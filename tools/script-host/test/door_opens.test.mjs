@@ -31,6 +31,7 @@ function world() {
   const opened = [];
   const objects = [1, 2].map((typeIndex) => ({ row: { bundle: 7, typeId: 4, typeIndex }, alive: true, objectRow: {} }));
   const runtime = {
+    journal: { last: () => undefined },
     now: 0, objects, writer: { set: (row, change) => opened.push([row.typeIndex, change.state.position, change.state.revision]) },
     context: { objectStates: new Map() },
   };
