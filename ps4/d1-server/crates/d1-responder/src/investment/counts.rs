@@ -21,6 +21,11 @@ fn kinds() -> &'static HashMap<u32, Vec<&'static str>> {
     })
 }
 
+/// Every word of a kill.
+pub(super) fn words(of: &[u32]) -> impl Iterator<Item = &'static str> + '_ {
+    of.iter().filter_map(|i| kinds().get(i)).flatten().copied()
+}
+
 /// Whether a kill was all of `asked` (`fallen+major/ultra`: a Fallen, and a Major or an Ultra).
 fn was(of: &[u32], asked: &str) -> bool {
     asked.split('+').all(|any| of.iter().filter_map(|i| kinds().get(i)).flatten().any(|k| any.split('/').any(|a| a == *k)))

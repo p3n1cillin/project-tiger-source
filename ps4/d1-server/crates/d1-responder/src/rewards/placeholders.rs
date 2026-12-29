@@ -47,7 +47,7 @@ pub const DISMANTLE_MARKS_ARMOR: u32 = 3;
 /// `grid.xp_share`: per mille of the character's XP each equipped grid item gains.
 pub const XP_SHARE_PER_MILLE: u32 = 1000;
 
-/// `kill.xp`: the XP one enemy kill pays (`D1_KILL_XP`, set to this in the full-game profile).
+/// `kill.xp`: the XP a kill pays whose report names no enemy (`D1_KILL_XP`, set to this in the full-game profile).
 /// ⚠ STAND-IN: the commonest amount of 1008 kills in six live captures (build 51539): 20 (353 kills),
 /// 35 (104), 55 (36), probably minor, major and ultra enemies. The enemy's rank is not readable from
 /// the kill chain yet, so every kill pays the same.
@@ -83,7 +83,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
-    ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; the enemy's rank is not read)"),
+    ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; for a kill whose report names no enemy)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),
     ("husk.drop", "HUSK_DROP_PER_CENT = 10"),
     ("crux.drop", "CRUX_DROP_PER_CENT = 5"),

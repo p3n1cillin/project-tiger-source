@@ -1,0 +1,29 @@
+# What an enemy of each kind pays at its own level, and the bosses: measured in the original game by Project Golden Age
+# (server/config/xp-rules.yaml: the XP shown on screen and the public API, October 2026). The kinds are those of kill-kinds.tsv.
+enemy	xp
+dreg	20
+shank	20
+servitor	30
+vandal	35
+invisible	70
+captain	55
+thrall	15
+trooper	20
+knight	55
+wizard	55
+ogre	100
+nightmask	0
+goblin	20
+harpy	25
+hobgoblin	35
+minotaur	55
+hydra	100
+titan	100
+psion	20
+legionary	25
+phalanx	35
+centurion	55
+gladiator	70
+pike	0
+interceptor	0
+goliath	0

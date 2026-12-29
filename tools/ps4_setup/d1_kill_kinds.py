@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Write what each kill incident of the owned 56578 client says about the kill, offline.
 
-A kill report lists every incident whose filter the kill passed. The filter of an incident (the race of the enemy, its rank,
-what killed it) is in the incident registry that d1_incidents.py reads; its layout and the label names are from Project Golden
+A kill report lists every incident whose filter the kill passed. The filter of an incident (the race of the enemy, its kind,
+its rank, what killed it) is in the incident registry that d1_incidents.py reads; its layout and the label names are from Project Golden
 Age's server (d1-oracle, incident_defs.rs). Only facts are written: python3 d1_kill_kinds.py --packages DIR --tiger DIR
 """
 
@@ -20,7 +20,7 @@ from d1_incidents import ROOT, fnv1, read_registry  # noqa: E402
 OUT = ROOT / "ps4/d1-server/crates/d1-responder/data/social/kill-kinds.tsv"
 COMBATANT = 2389            # an enemy of the game died: the kills of other players are elsewhere
 FILTER = 0x18
-RACE_AT, KILLER_ANY, KILLER_ALL, CLASS, RANK = 0x34, 0x60, 0xE0, 0x2C8, 0x2D8
+ENEMY, RACE_AT, KILLER_ANY, KILLER_ALL, CLASS, RANK = 0x24, 0x34, 0x60, 0xE0, 0x2C8, 0x2D8
 LABEL_LIST = 0x80800365
 RACES = {1: "cabal", 2: "fallen", 4: "hive", 6: "vex"}   # the Taken are a class label
 # the label -> our word. Left out: what is only reported for some of its kills (pulse rifle, sidearm, sword, launchers).
@@ -28,6 +28,12 @@ WORDS = {"taken": "taken", "precision": "precision", "primary weapon": "primary"
          "heavy weapon": "heavy", "auto rifle": "auto_rifle", "hand cannon": "hand_cannon", "scout rifle": "scout_rifle",
          "shotgun": "shotgun", "sniper rifle": "sniper_rifle", "energy weapon": "fusion_rifle", "melee": "melee",
          "grenade": "grenade", "super": "super"}
+# the enemy itself, by the name the game's content gives it: with its race before it or without (the Acolyte is a trooper, the
+# Colossus a gladiator, the Cyclops a titan, the Shrieker most likely the nightmask)
+UNITS = ("dreg", "shank", "servitor", "vandal", "captain", "invisible", "thrall", "trooper", "knight", "wizard", "ogre", "nightmask",
+         "goblin", "harpy", "hobgoblin", "minotaur", "hydra", "titan", "psion", "legionary", "phalanx", "centurion", "gladiator",
+         "pike", "interceptor", "goliath", "sparrow", "vehicle")
+WORDS |= {race + unit: unit for unit in UNITS for race in ("", "fallen_", "hive_", "vex_", "cabal_", "taken_")}
 LABELS = {fnv1(k.encode()): v for k, v in WORDS.items()} | {0xA4FB017C: "major", 0x8AA6EBC8: "ultra"}
 
 
@@ -57,7 +63,7 @@ def kinds(data):
                 return []
             return [LABELS.get(struct.unpack_from("<I", body, at + 16 + 24 * k)[0]) for k in range(n)]
         # of several only a list that asks for all of them says something of each
-        words = {RACES.get(body[FILTER + RACE_AT]), *labels(KILLER_ALL)}
+        words = {RACES.get(body[FILTER + RACE_AT]), LABELS.get(struct.unpack_from("<I", body, FILTER + ENEMY)[0]), *labels(KILLER_ALL)}
         for one in (labels(KILLER_ANY), labels(CLASS), labels(RANK)):
             words.update(one if len(one) == 1 else [])
         return by_name.get(struct.unpack_from("<I", body, 0)[0]), words - {None}
