@@ -292,8 +292,8 @@ mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_support1	sq_cave_platform_le
 mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_support2	sq_cave_platform_left_anchor+sq_cave_platform_left_support1	together	0		5
 mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_back_anchor	sq_cave_exit_center_anchor+sq_cave_exit_support1+sq_cave_exit_support2	time	155	a step between the two groups
 mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_back_support1	sq_cave_exit_center_anchor+sq_cave_exit_support1+sq_cave_exit_support2	time	155	a step between the two groups
-mars_portal_2	enc_tank_portal2.es	sq_staging_support2	sq_staging_anchor1+sq_staging_support1	together	2		4
-mars_portal_2	enc_tank_portal2.es	sq_staging_support3	sq_staging_anchor1+sq_staging_support1	together	3		4
+mars_portal_2	enc_tank_portal2.es	sq_staging_support2	sq_staging_anchor1+sq_staging_support1	together	2		5
+mars_portal_2	enc_tank_portal2.es	sq_staging_support3	sq_staging_anchor1+sq_staging_support1	together	3		5
 mars_portal_2	enc_tank_portal2.es	sq_repair_resident_anchor1	sq_staging_support2+sq_staging_support3	together	0	placed by the script's own helper, loop or branch
 mars_portal_2	enc_tank_portal2.es	sq_repair_ultra_reinf_support1	sq_repair_ultra_support1+sq_repair_ultra_support1a+sq_repair_reinforce_support1	few_left	0	placed by the script's own helper, loop or branch
 mars_portal_2	enc_tank_portal2.es	sq_repair_ultra_reinf_support1a	sq_repair_ultra_support1	together	0	placed by the script's own helper, loop or branch

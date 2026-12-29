@@ -281,6 +281,8 @@ def begin_boss():
 script sc_boss():
     o_ultra_titan_spawn_in.create()
     pt_start_boss.reset()
+    o_vex_block.create()
+    o_vex_block_1.create()
     sleep_until_timeout(pt_start_boss.is_triggered(), 60)  # open value: ours
     # as recorded in the original (Project Golden Age's notes; one run): the gate brings eighteen, then two, and she comes over them
     sleep(2.9)
@@ -302,13 +304,14 @@ script sc_boss():
     blocks_down()
     boss_done = true
 
+# As recorded: low (0.3) from the start, up (0.6) for the fight, low again when she is dead.
 def blocks_up():
-    o_vex_block.create()
-    o_vex_block_1.create()
+    o_vex_block.set_device_position(0.6)
+    o_vex_block_1.set_device_position(0.6)
 
 def blocks_down():
-    o_vex_block.delete_object()
-    o_vex_block_1.delete_object()
+    o_vex_block.set_device_position(0.3)
+    o_vex_block_1.set_device_position(0.3)
 
 # Five rounds, each at the next fifth of her health or after the time the recording took (the shares are inferred, the times are
 # recorded). Nothing waits on who comes.

@@ -103,8 +103,8 @@ export const NAMED_TARGETS = {
   mars_portal_3: ["wave_boss._squad[0]"], // the Undying Mind's lower garden: the last wave, a boss by its name
   mission_omen: ["_sq_echo"], // the echo of the last fight, a named mini-boss
   // by name and the objective they close (ours, from review)
-  mars_portal_1: ["sq_gate04_flayer3"], // the last boss
-  mars_portal_1_com01: ["sq_gate04_flayer3", "sq_atrium_named_major"],
+  mars_portal_1: ["sq_gate04_flayer1", "sq_gate04_flayer2", "sq_gate04_flayer3"], // the last three bosses
+  mars_portal_1_com01: ["sq_gate04_flayer1", "sq_gate04_flayer2", "sq_gate04_flayer3", "sq_atrium_named_major"],
   // several bodies under a named squad that may be a boss: held, as before (ours)
   strike_reliquary: ["sq_mind_a_fodder_1_named"],
   mars_portal_3_com01: ["sq_int_named"],
