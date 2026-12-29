@@ -366,6 +366,18 @@ GThread* d1_thread_adopt_main(const char* name) {
     return t;
 }
 
+// The floating point state the PS4 starts a thread with, as in the default environment of the game's own libc.prx: numbers
+// below a float's normal range count as zero (MXCSR 0x9FC0: DAZ and FTZ), x87 at full precision. The game never sets it and
+// relies on it: its cloth solver asks "is this length zero" with a compare, and the reciprocal root of a length just above
+// zero is infinite. With the host's state two points that all but touch become NaN there, for good. D1_GUEST_FP=0: the host's.
+void d1_guest_fp(void) {
+    const char* e = getenv("D1_GUEST_FP");
+    if (e && !strcmp(e, "0")) return;
+    const u16 x87 = 0x037F;
+    __asm__ volatile("fldcw %0" : : "m"(x87));
+    _mm_setcsr(0x9FC0);
+}
+
 static void* thread_trampoline(void* p) {
     GThread* t = p;
     cur_thread = t;
@@ -376,6 +388,7 @@ static void* thread_trampoline(void* p) {
     char nm[16];
     snprintf(nm, sizeof nm, "%s", t->name);
     pthread_setname_np(pthread_self(), nm);
+    d1_guest_fp();
     if (!setjmp(t->exit_jb)) t->ret = (void*)d1_call_guest((void*)t->entry, (u64)t->arg, 0, 0);
     run_tls_destructors();
     cur_thread = NULL;

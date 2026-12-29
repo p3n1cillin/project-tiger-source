@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The Abomination Heist (strike_turtle_dlc03) and The Wretched Eye (strike_oath), offline: the strike ends with its boss, whoever else
+// still stands, and nobody comes once he is dead.
+
+import assert from "node:assert/strict";
+import { dirname, join, resolve } from "node:path";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
+import { IncidentTable } from "../src/incidents.mjs";
+import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+
+const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
+const noBuild = findBullshcript() ? false : "no built BullShcript checkout";
+
+const open = async (world, phase, bundle) => {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesPathFor(world, process.env));
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
+  const session = await ActivitySession.create({ activity: world, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: phase, scripts });
+  const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 })));
+  const bodies = new Map();
+  const done = [];
+  const take = (out) => {
+    for (const m of out) {
+      if (m.type === "activity_complete") done.push(m);
+      for (const c of m.type === "rows" ? m.changes : []) {
+        const row = c.kind === "squad" && c.item.bundle >>> 0 === bundle && rows.find((r) => r.bundle === bundle && r.typeIndex === c.item.typeIndex);
+        if (row) bodies.set(row.name, c.state.bodies ?? 0);
+      }
+    }
+  };
+  const tell = (type, name, more) => {
+    const r = rows.find((x) => x.name === name && x.bundle === bundle) ?? rows.find((x) => x.name.endsWith(name));
+    take(session.handle({ type, bundle: r.bundle, type_index: r.typeIndex, ...more }));
+  };
+  const wait = (seconds) => { for (let i = 0; i < seconds * session.tickHz; i++) take(session.handle({ now: session.ticks + 1, type: "tick" })); };
+  const stand = (n) => tell("squad_alive", n, { count: bodies.get(n) });
+  const kill = (n) => {
+    stand(n);
+    wait(2);
+    tell("squad_tally", n, { tally: [bodies.get(n)] });
+    tell("squad_alive", n, { count: 0 });
+    wait(6);
+  };
+  const use = (name) => take(session.handle({ type: "interaction", names: [rows.find((r) => r.name === name).nameHash] }));
+  const here = () => [...bodies].filter(([, n]) => n > 0).map(([name]) => name);
+  take(session.handle({ type: "start" }));
+  take(session.handle({ key: "0", type: "player_spawned" }));
+  wait(20);
+  return { done, here, kill, stand, tell, use, wait };
+};
+
+describe("The Abomination Heist: the ogre", { skip: noBuild || (bundlesPathFor("strike_turtle_dlc03", process.env) ? false : "no content export (set D1_BUNDLES_DIR)") }, () => {
+  it("his death ends the strike, and the waves not yet come stay away", async () => {
+    const s = await open("strike_turtle_dlc03", 4, 0xf6337af2);
+    for (const t of ["pt_chamber_entrance01", "pt_loadboss01"]) { s.tell("trigger", t); s.wait(5); }
+    s.wait(20);
+    const first = s.here();
+    for (const n of ["sq_bossbattle_boss01", "sq_bossbattle_hive01", "sq_bossbattle_shrieker"]) assert.ok(first.includes(n), `${n} has come`);
+    for (const n of first) s.stand(n);
+    s.wait(30);
+    assert.equal(s.done.length, 0, "not while he stands");
+    s.kill("sq_bossbattle_boss01");
+    s.wait(30);
+    assert.equal(s.done.length, 1, "the strike is complete");
+    assert.ok(!s.here().some((n) => /^sq_bossbattle_reinf/.test(n)), "no wave after him");
+  });
+});
+
+describe("The Wretched Eye: Kovik", { skip: noBuild || (bundlesPathFor("strike_oath", process.env) ? false : "no content export (set D1_BUNDLES_DIR)") }, () => {
+  it("his death ends the strike, with the ogre and the adds standing", async () => {
+    const s = await open("strike_oath", 6, 0xfa12681a);
+    s.use("o_scanogre");
+    s.wait(30);
+    const first = s.here();
+    for (const n of ["sq_oath_boss", "sq_oath_boss_1", "sq_oath_adds[0]"]) assert.ok(first.includes(n), `${n} has come`);
+    for (const n of first) s.stand(n);
+    s.wait(30);
+    assert.equal(s.done.length, 0, "not while he stands");
+    s.kill("sq_oath_boss");
+    s.wait(30);
+    assert.equal(s.done.length, 1, "the strike is complete");
+  });
+});

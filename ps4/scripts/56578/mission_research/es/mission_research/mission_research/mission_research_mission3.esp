@@ -6,10 +6,10 @@
 # Phase 3, phase_fight2: the second bomb (inferred from the names). One objective,
 # pobj_defuse_bomb2 (an incoming and a completion line, no trigger of its own), done when the
 # bomb's interaction (the phase's object o_bomb2_interactable with an interactable bound to it)
-# has been used and the right side's squads are dead (ours: the bomb sides are inferred from the
-# squad names). The capture zone, the hack device and the interactable are raised as the objective
-# starts, the second bomb's salvage object and its two skiffs with them. The phase has no trigger
-# of its own. The bomb's sequences are not written.
+# has been used or a Ghost has scanned the bomb and the right side's squads are dead (ours: the
+# bomb sides are inferred from the squad names). The capture zone, the hack device and the
+# interactable are raised as the objective starts, the second bomb's salvage object and its two
+# skiffs with them. The phase has no trigger of its own. The bomb's sequences are not written.
 
 mission_research_objective pobj_defuse_bomb2
 nav_point nav_bomb2
@@ -17,6 +17,7 @@ object o_bomb2_capture_zone
 object o_bomb2_interactable
 object o_bomb2_hack_device
 interactable _use_bomb2
+interactable_incident_listener il_scan
 encounter_handle bundle_c7ffb218
 
 script init(): pass
@@ -34,7 +35,10 @@ script main():
     o_bomb2_interactable.create()
     _use_bomb2.enable_all_players()
     bundle_c7ffb218.begin_bomb2()
-    sleep_until(_use_bomb2.is_active())
+    il_scan.bind_scan("0x89C2DAB7", "phase_fight2.gl_bomb2")  # the game places a scan point at the bomb
+    il_scan.start_scan()
+    sleep_until(_use_bomb2.is_active() or il_scan.is_scanned())
+    il_scan.stop_scan()
     sleep_until(bundle_c7ffb218.bomb2_cleared())
     pobj_defuse_bomb2._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_defuse_bomb2.finish()

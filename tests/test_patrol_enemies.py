@@ -201,6 +201,9 @@ class PatrolEnemies(unittest.TestCase):
 
         everyone = {'enabled': True, 'filter': None, 'used': {'stamp': 0, 'value': False}}
         first = terminals()
+        door = first.pop((0x706F79F3, 0))
+        self.assertEqual((door['present'], door['device']), (True, {'position': 1.0, 'revision': 1}),
+                         'the way between the Mothyards and the Terrestrial Complex is open; no public instance runs that area')
         own = [n for k, n in rt.natives.items() if k[0] == 0x0EC11855 and k[1] == 4]
         self.assertEqual(len(own), 10 + 9 + 2 * 20, 'who can speak, what the scans are about, and the spikes of two races')
         self.assertFalse([n.name for n in own if n.present], 'none before a mission')

@@ -3,8 +3,9 @@
 #
 # es\strike_vampire\strike_vampire\strike_vampire_mission8.esp
 #
-# Phase 8, phase_moonbay_end: the end of the strike. The bay's last dregs fight; the strike is
-# complete when they are down.
+# Phase 8, phase_moonbay_end: the end of the strike. The bay's last dregs come and nobody waits
+# for them: in footage of the original the strike is complete at Taniks's death, with a small
+# enemy still up.
 
 encounter_handle bundle_9f24395b
 

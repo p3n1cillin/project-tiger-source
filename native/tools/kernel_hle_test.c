@@ -5,6 +5,8 @@
 //   3. sceKernelDeleteEventFlag: the same
 //   4. Dead thread handles after join, scePthreadExit, pre-detach, live-detach, late-detach
 //      and multi-pass SysV TLS key destructors running while cur_thread is still valid
+//   5. The game's threads compute as on the PS4 (d1_guest_fp). With D1_EBOOT, the executable's own cloth solver too:
+//      two points that all but touch stay where they are, and don't become NaN
 #define _GNU_SOURCE
 #ifdef NDEBUG
 #error This standalone regression requires assertions; compile with -UNDEBUG.
@@ -325,6 +327,63 @@ static void test_guest_thread_handles(void) {
     assert(atomic_load(&g_tls_key_count) == 0);
 }
 
+// ---- 5. The floating point state the game's code runs with ----
+// hclStandardLinkConstraintSet's loop over its links in build 56578: the length by reciprocal root, 0 where it is <= 0
+enum { SOLVER = 0xCF4524, SOLVER_END = 0xCF45CA };
+typedef PS4_SYSV_ABI void (*SolverFn)(const void* links, float (*pos)[4], const float (*mass)[4], int n);
+static SolverFn g_solver;
+static u32 g_worker_csr;
+static u16 g_worker_x87;
+static _Alignas(16) float g_points[2][4];
+
+static void load_solver(const char* path) {
+    static const u8 in[] = {0x53, 0x41, 0x56, 0x41, 0x57, 0x49, 0x89, 0xFE, 0x48, 0x89, 0xF3, 0x49, 0x89, 0xD7, 0x89, 0xC8};
+    //                      push rbx; push r14; push r15; mov r14,rdi; mov rbx,rsi; mov r15,rdx; mov eax,ecx
+    static const u8 out[] = {0x41, 0x5F, 0x41, 0x5E, 0x5B, 0xC3};
+    u8* x = mmap(NULL, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    assert(x != MAP_FAILED);
+    FILE* f = fopen(path, "rb");
+    assert(f);
+    memcpy(x, in, sizeof in);
+    assert(!fseek(f, 0x4000 + SOLVER, SEEK_SET) && fread(x + sizeof in, 1, SOLVER_END - SOLVER, f) == SOLVER_END - SOLVER);
+    fclose(f);
+    static const u8 first[] = {0x49, 0x8B, 0x4E, 0x20, 0x48, 0x83, 0xC1, 0x08};  // mov rcx,[r14+0x20]; add rcx,8
+    assert(!memcmp(x + sizeof in, first, sizeof first));
+    memcpy(x + sizeof in + SOLVER_END - SOLVER, out, sizeof out);
+    g_solver = (SolverFn)(uintptr_t)x;
+}
+static void solve(void) {
+    static const _Alignas(16) float mass[2][4] = {{0, 1}, {0, 1}};
+    static const struct { u16 a, b; float rest, stiffness; } link = {0, 1, 0.05f, 0.5f};
+    const void* links[5] = {[4] = &link};  // at +0x20
+    memset(g_points, 0, sizeof g_points);
+    g_points[1][0] = 1e-20f;  // its square is below a float's normal range
+    if (g_solver) g_solver(links, g_points, mass, 1);
+}
+static void* fp_worker(void* arg) {
+    g_worker_csr = _mm_getcsr();
+    __asm__ volatile("fnstcw %0" : "=m"(g_worker_x87));
+    volatile float tiny = 1e-39f, two = 2.0f, small = 2e-38f;
+    assert(tiny == 0.0f && small / two / two == 0.0f);  // read as zero, and written as zero
+    solve();
+    return arg;
+}
+static void test_guest_fp(void) {
+    const char* eboot = getenv("D1_EBOOT");
+    if (eboot && *eboot) load_solver(eboot);
+    else puts("kernel_hle_test: D1_EBOOT not set, the game's own solver isn't run");
+    const u32 host = _mm_getcsr();
+    GThread* th = NULL;
+    assert(scePthreadCreate(&th, NULL, fp_worker, NULL, "fp") == 0 && scePthreadJoin(th, NULL) == 0);
+    assert((g_worker_csr & ~0x3Fu) == 0x9FC0);  // but for the sticky flags of what it computed
+    assert(g_worker_x87 == 0x037F);
+    assert(_mm_getcsr() == host);  // the host's own threads keep theirs
+    if (!g_solver) return;
+    assert(g_points[0][0] == 0 && g_points[0][1] == 0 && g_points[1][0] == 1e-20f && g_points[1][1] == 0);
+    solve();  // and here, with the host's
+    assert(g_points[0][1] != g_points[0][1]);
+}
+
 int main(void) {
 #ifndef _WIN32
     alarm(15);
@@ -333,6 +392,7 @@ int main(void) {
     test_sema_delete();
     test_event_flag_delete();
     test_guest_thread_handles();
+    test_guest_fp();
     puts("kernel_hle_test: PASS");
     return 0;
 }

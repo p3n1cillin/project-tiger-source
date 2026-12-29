@@ -1736,10 +1736,11 @@ static void do_valu(T* t, const Valu* v) {
         return;
     } else if (!strcmp(nm, "v_cvt_pknorm_u16_f32") || !strcmp(nm, "v_cvt_pknorm_i16_f32")) {
         SpvId v2 = emit(t, SpvOpCompositeConstruct, t->t_v2f, 2, FS(0), FS(1));
-        // #1420 The old discriminator always selected signed packing. Match the decoded opcode.
-        const char* mode = getenv("D1_GCN_UNORM_PACK");
-        int pack = mode && !strcmp(mode, "1") && !strcmp(nm, "v_cvt_pknorm_u16_f32")
-                       ? GLSLPackUnorm2x16 : GLSLPackSnorm2x16;
+        // #1420 One pixel shader of build 56578 packs this way, the water's ripple gradient, unsigned for a UNORM16
+        // export (SPI_SHADER_COL_FORMAT 5). Packed signed, its neutral 0.5 came out of the export as 0.25: a slope
+        // everywhere, and half of the ripples' height.
+        const char* mode = getenv("D1_GCN_UNORM_PACK");  // 0: signed for both, as before
+        int pack = !strcmp(nm, "v_cvt_pknorm_u16_f32") && !(mode && !strcmp(mode, "0")) ? GLSLPackUnorm2x16 : GLSLPackSnorm2x16;
         vset(t, v->dst, ext(t, t->t_u32, pack, 1, v2));
         return;
     } else if (!strcmp(nm, "v_cvt_pk_u8_f32")) {

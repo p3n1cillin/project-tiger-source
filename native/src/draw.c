@@ -250,7 +250,7 @@ static struct {
     u64 pass_merges, pass_prefixes, pass_prefix_draws, pass_merge_pixels;
     u64 tex_pre_uploads, tex_pre_reuploads;
     u64 dep_detached, dep_preserved;
-    u64 dma_bar_saved, ds_new, ds_reuse, ds_cached, ds_full, tex_row_copies, depth_bounds_draws, partial_clears, depth_grown;
+    u64 dma_bar_saved, ds_new, ds_reuse, ds_cached, ds_full, tex_row_copies, depth_bounds_draws, depth_clamp_draws, partial_clears, depth_grown;
     VkDescriptorSet last_set; u64 last_set_batch; int last_nw; u32 last_bind[64]; VkDescriptorImageInfo last_ii[64];
     int async_irq;
     int tsok;
@@ -2821,6 +2821,7 @@ static const VkBlendOp BLEND_OP[5] = {VK_BLEND_OP_ADD, VK_BLEND_OP_SUBTRACT, VK_
 #define PIPE_DUAL_SRC (1u << 31)  // in PipeKey.color_control: the pixel shader was translated with a second colour
 #define PIPE_FB_COLOR (1u << 30)  // D1_FEEDBACK_LOOP: a draw samples a colour target it writes
 #define PIPE_FB_DEPTH (1u << 29)  // or the depth/stencil buffer it writes
+#define PIPE_DEPTH_CLAMP (1u << 28)  // see depth_clamp_bit()
 // Without one, the SRC1 factors (15..18) read the first colour.
 static VkBlendFactor bf(u32 v, int dual) {
     if (v >= 21) return VK_BLEND_FACTOR_ONE;
@@ -2852,6 +2853,11 @@ static int pipe_grow(void) {
     free(old);
     return 1;
 }
+
+// PA_CL_CLIP_CNTL.ZCLIP_NEAR_DISABLE and ZCLIP_FAR_DISABLE: what lies before the near plane or behind the far one is
+// drawn at that plane's depth, not cut off. The game sets both for its shadow maps (raster states 6 and 7 of build
+// 56578), so that a caster between the sun and a cascade's near plane still throws its shadow. Never only one of them.
+static u32 depth_clamp_bit(const u32* ctx) { return (ctx[0x204] >> 26 & 3) == 3 ? PIPE_DEPTH_CLAMP : 0; }
 
 static u32 blend_state_word(u32 b, int dual) {
     if (!(b & (1u << 30))) return 0;
@@ -2919,6 +2925,7 @@ static VkResult create_pipeline(const PipeKey* k, VkPipelineCreateFlags flags, V
     VkPipelineViewportStateCreateInfo vps = {VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, NULL, 0, 1, NULL, 1, NULL};
     VkPipelineRasterizationStateCreateInfo rs = {.sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
                                                  .polygonMode = VK_POLYGON_MODE_FILL, .lineWidth = 1,
+                                                 .depthClampEnable = !!(k->color_control & PIPE_DEPTH_CLAMP),
                                                  .depthBiasEnable = VK_TRUE};  // values are dynamic, 0 when the game has it off
     VkPipelineMultisampleStateCreateInfo ms = {.sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO, .rasterizationSamples = 1};
     VkPipelineDepthStencilStateCreateInfo ds = {.sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
@@ -3017,6 +3024,7 @@ static void pipe_bg_note_frame_draws(u64 cur_d) {
 enum { GPL_BUCKETS = 4096 };
 typedef struct GplPreEnt {
     VkShaderModule vs, gs;
+    int clamp;  // PIPE_DEPTH_CLAMP
     int building;
     VkPipeline lib;
     struct GplPreEnt* next;
@@ -3078,7 +3086,7 @@ static VkPipeline gpl_create_vi(u32 topo_class) {
     return r == VK_SUCCESS ? lib : VK_NULL_HANDLE;
 }
 
-static VkPipeline gpl_create_pre(VkShaderModule vs, VkShaderModule gs, VkPipelineCreateFlags extra) {
+static VkPipeline gpl_create_pre(VkShaderModule vs, VkShaderModule gs, int clamp, VkPipelineCreateFlags extra) {
     VkPipelineShaderStageCreateInfo st[2];
     u32 ns = 0;
     st[ns++] = (VkPipelineShaderStageCreateInfo){
@@ -3091,6 +3099,7 @@ static VkPipeline gpl_create_pre(VkShaderModule vs, VkShaderModule gs, VkPipelin
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .polygonMode = VK_POLYGON_MODE_FILL,
         .lineWidth = 1,
+        .depthClampEnable = clamp ? VK_TRUE : VK_FALSE,
         .depthBiasEnable = VK_TRUE};
     VkDynamicState dyn[5] = {VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_CULL_MODE,
                              VK_DYNAMIC_STATE_FRONT_FACE, VK_DYNAMIC_STATE_DEPTH_BIAS};
@@ -3226,13 +3235,13 @@ static VkPipeline gpl_get_vi(u32 topo_class) {
 }
 
 // mode: 0 = build or wait, 1 = cache-probe only (no compile/wait), 2 = build or return NULL if another worker is building
-static VkPipeline gpl_get_pre(VkShaderModule vs, VkShaderModule gs, int mode) {
-    u64 kvals[2] = {(uintptr_t)vs, (uintptr_t)gs};
+static VkPipeline gpl_get_pre(VkShaderModule vs, VkShaderModule gs, int clamp, int mode) {
+    u64 kvals[3] = {(uintptr_t)vs, (uintptr_t)gs, (u64)clamp};
     u32 b = (u32)(gpl_hash(kvals, sizeof kvals) & (GPL_BUCKETS - 1));
     pthread_mutex_lock(&g_gpl.m);
     for (;;) {
         GplPreEnt* e = g_gpl.pre[b];
-        while (e && (e->vs != vs || e->gs != gs)) e = e->next;
+        while (e && (e->vs != vs || e->gs != gs || e->clamp != clamp)) e = e->next;
         if (e) {
             if (!e->building) {
                 VkPipeline lib = e->lib;
@@ -3249,11 +3258,11 @@ static VkPipeline gpl_get_pre(VkShaderModule vs, VkShaderModule gs, int mode) {
         if (mode == 1) {
             pthread_mutex_unlock(&g_gpl.m);
             if (!d1vk_cache_control()) return VK_NULL_HANDLE;
-            VkPipeline built = gpl_create_pre(vs, gs, VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT);
+            VkPipeline built = gpl_create_pre(vs, gs, clamp, VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT);
             if (!built) return VK_NULL_HANDLE;
             pthread_mutex_lock(&g_gpl.m);
             GplPreEnt* cur = g_gpl.pre[b];
-            while (cur && (cur->vs != vs || cur->gs != gs)) cur = cur->next;
+            while (cur && (cur->vs != vs || cur->gs != gs || cur->clamp != clamp)) cur = cur->next;
             if (cur) {
                 VkPipeline lib = !cur->building ? cur->lib : VK_NULL_HANDLE;
                 pthread_mutex_unlock(&g_gpl.m);
@@ -3266,7 +3275,7 @@ static VkPipeline gpl_get_pre(VkShaderModule vs, VkShaderModule gs, int mode) {
                 if (vkDestroyPipeline) vkDestroyPipeline(D.dev, built, NULL);
                 return VK_NULL_HANDLE;
             }
-            *cur = (GplPreEnt){.vs = vs, .gs = gs, .lib = built, .next = g_gpl.pre[b]};
+            *cur = (GplPreEnt){.vs = vs, .gs = gs, .clamp = clamp, .lib = built, .next = g_gpl.pre[b]};
             g_gpl.pre[b] = cur;
             atomic_fetch_add_explicit(&D.gpl_pre_libs, 1, memory_order_relaxed);
             pthread_mutex_unlock(&g_gpl.m);
@@ -3277,10 +3286,10 @@ static VkPipeline gpl_get_pre(VkShaderModule vs, VkShaderModule gs, int mode) {
             pthread_mutex_unlock(&g_gpl.m);
             return VK_NULL_HANDLE;
         }
-        *e = (GplPreEnt){.vs = vs, .gs = gs, .building = 1, .next = g_gpl.pre[b]};
+        *e = (GplPreEnt){.vs = vs, .gs = gs, .clamp = clamp, .building = 1, .next = g_gpl.pre[b]};
         g_gpl.pre[b] = e;
         pthread_mutex_unlock(&g_gpl.m);
-        VkPipeline built = gpl_create_pre(vs, gs, 0);
+        VkPipeline built = gpl_create_pre(vs, gs, clamp, 0);
         pthread_mutex_lock(&g_gpl.m);
         if (built) {
             e->lib = built;
@@ -3380,7 +3389,7 @@ static VkPipeline gpl_get_fo(const PipeKey* k) {
     } else {
         memcpy(fk.blend, k->blend, sizeof fk.blend);
         fk.target_mask = k->target_mask;
-        fk.color_control = k->color_control;
+        fk.color_control = k->color_control & ~PIPE_DEPTH_CLAMP;
     }
     u32 b = (u32)(gpl_hash(&fk, sizeof fk) & (GPL_BUCKETS - 1));
     pthread_mutex_lock(&g_gpl.m);
@@ -3424,7 +3433,8 @@ static VkPipeline gpl_get_fo(const PipeKey* k) {
 
 static int gpl_try_get_cached_libs(const PipeKey* k, VkPipeline libs[4]) {
     u8 ds_fb_bit = (u8)(D.fb && (k->color_control & PIPE_FB_DEPTH));
-    VkPipeline pre = gpl_get_pre((VkShaderModule)k->vs, (VkShaderModule)k->gs, 1);
+    int clamp = !!(k->color_control & PIPE_DEPTH_CLAMP);
+    VkPipeline pre = gpl_get_pre((VkShaderModule)k->vs, (VkShaderModule)k->gs, clamp, 1);
     if (!pre) return 0;
     VkPipeline fs = gpl_get_fs((VkShaderModule)k->ps, ds_fb_bit, 1);
     if (!fs) return 0;
@@ -3442,10 +3452,11 @@ static int gpl_ensure_libs(const PipeKey* k, VkPipeline libs[4]) {
     u8 ds_fb_bit = (u8)(D.fb && (k->color_control & PIPE_FB_DEPTH));
     VkPipeline vi = gpl_get_vi(k->topo_class);
     VkPipeline fo = gpl_get_fo(k);
+    int clamp = !!(k->color_control & PIPE_DEPTH_CLAMP);
     // If another worker is already compiling pre_lib(vs), build fs_lib(ps) in parallel first.
-    VkPipeline pre = gpl_get_pre((VkShaderModule)k->vs, (VkShaderModule)k->gs, 2);
+    VkPipeline pre = gpl_get_pre((VkShaderModule)k->vs, (VkShaderModule)k->gs, clamp, 2);
     VkPipeline fs = gpl_get_fs((VkShaderModule)k->ps, ds_fb_bit, 0);
-    if (!pre) pre = gpl_get_pre((VkShaderModule)k->vs, (VkShaderModule)k->gs, 0);
+    if (!pre) pre = gpl_get_pre((VkShaderModule)k->vs, (VkShaderModule)k->gs, clamp, 0);
     if (!vi || !pre || !fs || !fo) return 0;
     libs[0] = vi;
     libs[1] = pre;
@@ -3587,7 +3598,7 @@ static void* pipe_worker(void* arg) {
 #if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
         if (j->gpl_mode == 3) {
             if (j->key.vs) {
-                if (gpl_get_pre((VkShaderModule)j->key.vs, VK_NULL_HANDLE, 0))
+                if (gpl_get_pre((VkShaderModule)j->key.vs, VK_NULL_HANDLE, 0, 0))
                     atomic_fetch_add_explicit(&D.gpl_precomp_vs, 1, memory_order_relaxed);
             } else if (j->key.ps) {
                 if (gpl_get_fs((VkShaderModule)j->key.ps, 0, 0))
@@ -5918,6 +5929,10 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         k.color_control = ctx[0x202] & 0x70;
         if (dual) k.color_control |= PIPE_DUAL_SRC;
     }
+    if (d1vk_depth_clamp() && depth_clamp_bit(ctx)) {
+        k.color_control |= PIPE_DEPTH_CLAMP;
+        D.depth_clamp_draws++;
+    }
     k.topo_class = topo_class;
     if (D.fb) {  // before the pipeline is asked for, so that none is built that no draw uses
         const u32* in = m ? m->data : NULL;
@@ -6676,8 +6691,8 @@ void d1_draw_stats(void) {
                (unsigned long)atomic_load_explicit(&D.gpl_precomp_ps, memory_order_relaxed),
                (unsigned long)atomic_load_explicit(&D.gpl_fallbacks, memory_order_relaxed));
     }
-    d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu found by content, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",
-           D.ds_new, D.ds_reuse, D.ds_cached, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
+    d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu found by content, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu shadow map draws not cut off at the near and far plane; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",
+           D.ds_new, D.ds_reuse, D.ds_cached, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.depth_clamp_draws, D.partial_clears, D.depth_grown);
     d1_log("[draw] fixed-function state: %lu driver calls, %lu draws needed none; table-dump lookups: %lu found by index, %lu needed the full search",
            (unsigned long)(g_rec.dyn_sets + atomic_load(&g_par.dyn_sets)), (unsigned long)(g_rec.dyn_skips + atomic_load(&g_par.dyn_skips)), (unsigned long)P.didx_hits, (unsigned long)P.didx_walks);
     d1_log("[draw] fence labels written at their pass's end: %lu", D.labels_waited);

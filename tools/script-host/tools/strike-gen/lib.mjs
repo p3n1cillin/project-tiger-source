@@ -403,6 +403,7 @@ def carried():
         sleep(0.1)
     if _use.next_user() != "":
         _placed = true
+    carry_holder_filter.clear()  # a use comes without a name and goes to the object open to him: this one no more
     if _placed:
         o_receptacle_end.set_device_position(1)
 `;

@@ -928,10 +928,25 @@ void d1_prompts_button_draw(int pic, u8* out, int n) {
 
 int d1_prompts_available(void) { return g_on; }
 
+// The game's font cache was just copied into its textures: the glyph atlas (512 x 512, a byte each) and the glyph table (512 of
+// eight bytes). Without a note the renderer looks at them again up to a quarter second later, and text drawn until then shows
+// other glyphs. The place is from Project Golden Age's native client (tiger_hooks_textures.c).
+static void on_font_upload(u64* r, float* x) {
+    (void)x;
+    const u64 cache = **(const u64* const*)(r[11] - 0x40);  // [rbp-0x40]: the function's argument
+    const u64 slot = (u64)(s64)*(const s32*)(cache + 0x34);
+    const u32* atlas = *(const u32* const*)(cache + 0x20 + 8 * slot);
+    const u32* table = *(const u32* const*)(cache + 0x28 + 8 * slot);
+    d1_draw_note_cpu_write(((u64)atlas[0] | (u64)(atlas[1] & 0xFF) << 32) << 8, 512 * 512);
+    d1_draw_note_cpu_write(((u64)table[0] | (u64)(table[1] & 0xFF) << 32) << 8, 512 * 8);
+}
+
 void d1_prompts_install(void) {
     const char* e = getenv("D1_PROMPTS_DEBUG");
     g_debug = e && *e == '1';
     if (!d1_module_by_addr(0x400000 + 0x8D5212)) return;
+    static const u8 up[] = {0x48, 0x83, 0xC4, 0x18, 0x5B};  // add rsp, 0x18; pop rbx: the only way out of 0x8BE050
+    if (!d1_detour(0x8BE13B, up, sizeof up, on_font_upload)) d1_log("[text] new glyphs may show late: the font upload isn't what build 56578 has");
     g_copy = calloc(NCOPY, sizeof *g_copy);
     if (!g_copy) return;
     // pop rbx; ret; padding   (every way out of the first lookup)

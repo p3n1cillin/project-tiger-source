@@ -139,9 +139,12 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
     if m.kind(vendor) == Kind::Gunsmith {
         armsday::check(&work, m, chr, vendor, sale, &title, clock)?;
     }
-    if let Some(&engram) = m.t.sealed_engrams.get(&sold.item) {
+    // An engram no decode sale takes opens as it is bought: the Cryptarch's for Legendary Marks is one opened already.
+    let engram = m.t.items.get(&sold.item).is_some_and(|r| r.item_type == cryptarch::ITEM_TYPE_ENGRAM);
+    if engram && !m.t.sealed_engrams.values().any(|sealed| *sealed == sold.item) {
         pay(&mut work, chr, &sold.costs)?;
-        let p = cryptarch::open(&mut work, m, &c, engram, sold.item, sold.bucket, None)?;
+        let sealed = m.t.sealed_engrams.get(&sold.item).copied().unwrap_or(sold.item);
+        let p = cryptarch::open(&mut work, m, &c, sealed, sold.item, sold.bucket, None)?;
         *s = work;
         return Ok(Purchase { what: format!("vendor {vendor} sale {sale}: bought for {:?}, {}", sold.costs, p.what), ..p });
     }

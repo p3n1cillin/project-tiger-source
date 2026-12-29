@@ -66,6 +66,7 @@ python3 tools/rewards_tables/gen_rewards_tables.py --manifest <dim-d1-manifest> 
 | Table | From | Rows |
 |---|---|---|
 | `items.tsv` | Items in the gear, engram, material and currency buckets: tier, bucket, class, grid, stack, primary-stat range, armour-stat ranges | 6,376 |
+| `drop_bands.tsv` | From which level Strike and Crucible drop each Common, Uncommon and Rare weapon and piece of armour, and with what Attack or Defense | 1,181 |
 | `progressions.tsv` | All progressions' step costs | 252 |
 | `talent_grids.tsv` | The grids those items use, with each node's level, flags, prerequisites and exclusions | 1,167 |
 | `activities.tsv` | Every activity's level and reward list | 653 |
@@ -106,6 +107,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `engram.min_tier` | Never below the engram's tier | Patch notes 2.0.0 (no materials from Legendary engrams), community | community |
 | `engram.upgrade` | One tier higher: 0‰ | Needs evidence | placeholder |
 | `engram.pool` | Slot pools from the engram pages | cryptarch-guide `rewardBoxData` | community |
+| `engram.level_band` | A Common, Uncommon or Rare engram gives the items of the highest drop band the Guardian's level reaches (Rare: 11, 16, 20, 27, 36), below level 40 with that band's Attack or Defense | Manifest `DestinyInventoryItemDefinition.sources`: the rows naming Strike, else Crucible (`drop_bands.tsv`). That an engram opens into those rows is inferred: the Rare engrams name the same two sources | verified |
 | `engram.pool.fallback` | Otherwise, every matching item that reaches the cap | Needs evidence | placeholder |
 | `engram.uncommon_convert` | At level 40, Uncommon engrams become weapon/armour materials on pickup | Patch notes 2.5.0 | verified |
 | `engram.uncommon_convert.amount` | One material each | Needs evidence | placeholder |
@@ -148,7 +150,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `quests.advance` | A step completes with its objectives; the next in the questline follows | Manifest (questline order) | community |
 
 Count:
-- 23 verified;
+- 24 verified;
 - 16 community;
 - 20 placeholder.
 

@@ -185,6 +185,9 @@ pub enum HostMsg {
         /// `D1_AH_SCRIPTS_START_PHASE` (lab): start at this phase ordinal; omitted by default.
         #[serde(skip_serializing_if = "Option::is_none")]
         phase_index: Option<u32>,
+        /// Where the scripts' random numbers start; without it every run draws the same ones.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        seed: Option<u32>,
     },
     Start,
     Tick { now: u64 },
@@ -321,8 +324,8 @@ pub type IncidentQueue = Arc<Mutex<VecDeque<(Vec<u8>, Option<[u8; 8]>)>>>;
 /// The udt 6 squad and player-monitor counts a public instance's connection reported, waiting for
 /// the mission bridge its join named (`D1_AH_SCRIPTS_PUBLIC_SENSE`).
 pub type SenseQueue = Arc<Mutex<VecDeque<SenseParcel>>>;
-/// One udt 6 update's squad and monitor counts, squad states and squad tallies.
-pub type SenseParcel = (Vec<crate::sense::SquadCount>, Vec<SquadSense>, Vec<crate::sense::SquadTally>);
+/// One udt 6 update's squad and monitor counts, squad states, squad tallies and row states.
+pub type SenseParcel = (Vec<crate::sense::SquadCount>, Vec<SquadSense>, Vec<crate::sense::SquadTally>, Vec<crate::sense::RowStateSense>);
 
 /// Players a public instance saw ready (`D1_AH_SCRIPTS_READY_ON_SENSE`), waiting for one mission
 /// bridge: the player key and the id of the public instance that saw it.
@@ -434,7 +437,8 @@ pub fn public_incidents_knob() -> bool {
 /// `D1_AH_SCRIPTS_PUBLIC_SENSE=1` (default off): the squad and player-monitor counts a public
 /// instance's connection reports go to the mission bridge its join named. The client senses a row
 /// on the connection whose list holds it, so a mission's rows served from a public region (the
-/// Vault of Glass plates in 224) are counted there, where no script runs.
+/// Vault of Glass plates in 224) are counted there, where no script runs. The reports of the mission's objects, zones,
+/// effects and scans go the same way, from the member whose game runs the area.
 pub fn public_sense_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_PUBLIC_SENSE").is_ok_and(|v| v.trim() == "1")
 }
@@ -518,7 +522,7 @@ impl InteractionLinks {
         }
     }
 
-    /// Queue one udt 6 update's counts a public instance received for `mission_host`'s bridge;
+    /// Queue one udt 6 update's counts and row states a public instance received for `mission_host`'s bridge;
     /// false if no live bridge is registered under it.
     pub fn deliver_senses(
         &self,
@@ -526,11 +530,12 @@ impl InteractionLinks {
         counts: &[crate::sense::SquadCount],
         squads: &[SquadSense],
         tallies: &[crate::sense::SquadTally],
+        rows: &[crate::sense::RowStateSense],
     ) -> bool {
         let mut m = self.senses.lock().unwrap_or_else(|e| e.into_inner());
         match m.get(&mission_host).and_then(std::sync::Weak::upgrade) {
             Some(q) => {
-                q.lock().unwrap_or_else(|e| e.into_inner()).push_back((counts.to_vec(), squads.to_vec(), tallies.to_vec()));
+                q.lock().unwrap_or_else(|e| e.into_inner()).push_back((counts.to_vec(), squads.to_vec(), tallies.to_vec(), rows.to_vec()));
                 true
             }
             None => {
@@ -870,6 +875,12 @@ pub fn parse_sidecar_line(line: &str) -> Result<Option<SidecarMsg>, String> {
         return Ok(None);
     }
     serde_json::from_str(line).map(Some).map_err(|e| format!("{e}: {line:.200}"))
+}
+
+/// A run's own seed for its scripts, from the clock: 1 to 2^31 - 2, the range of their generator.
+fn run_seed() -> u32 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    (now.as_micros() % 0x7FFF_FFFE) as u32 + 1
 }
 
 /// One host message as its line (no newline).
@@ -5328,9 +5339,10 @@ impl ScriptBridge {
             Some((_, q)) => q.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect(),
             None => return,
         };
-        for (counts, squads, tallies) in updates {
+        for (counts, squads, tallies, rows) in updates {
             self.on_squad_tallies(&tallies);
             self.on_sense(&counts, &squads);
+            self.on_row_states(&rows);
         }
     }
 
@@ -5661,6 +5673,8 @@ impl ScriptBridge {
             run.attempts += 1;
             match (self.launch)(&run.activity) {
                 Ok(mut link) => {
+                    let seed = run_seed();
+                    tracing::info!("script bridge: {}: random seed {seed}", run.activity.activity);
                     let hello = HostMsg::Hello {
                         proto: PROTO,
                         build: "56578".into(),
@@ -5669,6 +5683,7 @@ impl ScriptBridge {
                         incidents_path: self.config.incidents_path.clone(),
                         tick_hz: TICK_HZ,
                         phase_index: self.start_phase.get(&run.activity.index).copied(),
+                        seed: Some(seed),
                     };
                     match link.send(&hello) {
                         Ok(()) => {
@@ -6407,7 +6422,9 @@ impl ScriptBridge {
                 for k in groups {
                     reports.forget(&k);
                     self.encoders.forget(&k);
-                    if self.rows.reset(k) && self.routed_consoles.contains(&k) {
+                    // What a public area serves (`apply_change`): there, and in an instance opened later, the old value would stay.
+                    let routed = self.routed_consoles.contains(&k) || (self.encoders.interactable() && !self.rows.is_listed(&k));
+                    if self.rows.reset(k) && routed {
                         if let (Some(row), Some((mh, q))) = (self.rows.get(&k), self.interaction_link.as_ref()) {
                             public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, k, row);
                         }
@@ -8026,7 +8043,7 @@ pub(crate) mod tests {
         );
         let hello = host_line(&HostMsg::Hello {
             proto: 1, build: "56578".into(), activity: "cine_reveal".into(),
-            bundles_path: None, incidents_path: Some("i.tsv".into()), tick_hz: TICK_HZ, phase_index: None,
+            bundles_path: None, incidents_path: Some("i.tsv".into()), tick_hz: TICK_HZ, phase_index: None, seed: None,
         });
         assert_eq!(hello, r#"{"type":"hello","proto":1,"build":"56578","activity":"cine_reveal","incidents_path":"i.tsv","tick_hz":10}"#);
     }
@@ -8047,7 +8064,7 @@ pub(crate) mod tests {
     fn start_phase_hello_json_and_region() {
         let hello = |p| host_line(&HostMsg::Hello {
             proto: 1, build: "56578".into(), activity: "a".into(),
-            bundles_path: None, incidents_path: None, tick_hz: TICK_HZ, phase_index: p,
+            bundles_path: None, incidents_path: None, tick_hz: TICK_HZ, phase_index: p, seed: None,
         });
         assert_eq!(hello(None), r#"{"type":"hello","proto":1,"build":"56578","activity":"a","tick_hz":10}"#);
         assert_eq!(hello(Some(5)), r#"{"type":"hello","proto":1,"build":"56578","activity":"a","tick_hz":10,"phase_index":5}"#);
@@ -8073,6 +8090,14 @@ pub(crate) mod tests {
         assert!(b.config.start_phase_regions(&HashMap::from([(164, 1)])).is_empty());
         assert_eq!(b.config.start_phase_regions(&HashMap::from([(165, 1)])), vec![(165, Some(26))]);
         assert_eq!(b.config.start_phase_regions(&HashMap::from([(165, 9)])), vec![(165, None)]);
+    }
+
+    #[test]
+    fn each_run_has_its_own_seed() {
+        let first = run_seed();
+        std::thread::sleep(Duration::from_millis(2));
+        assert_ne!(first, run_seed());
+        assert!((1..0x7FFF_FFFF).contains(&first));
     }
 
     #[test]
@@ -9727,7 +9752,7 @@ pub(crate) mod tests {
             assert!(full.full && full.init && full.authority.is_some());
             assert_eq!(full.entries.len(), 4, "three listed rows and the lifetime");
             assert_eq!(lifetime_of(full), Some(0), "the list's @phase until the scripts set one");
-            assert!(matches!(&s.sent[0], HostMsg::Hello { activity, tick_hz: 10, .. } if activity == "cine_reveal"));
+            assert!(matches!(&s.sent[0], HostMsg::Hello { activity, tick_hz: 10, seed: Some(1..), .. } if activity == "cine_reveal"));
         }
         run_for(&mut b, &mut t, 0.5, &mut wire);
         {
@@ -12788,14 +12813,42 @@ pub(crate) mod tests {
         shared.lock().unwrap().sent.clear();
         // The same synthetic values as squad_counts_go_to_the_sidecar_by_bundle.
         let counts = [crate::sense::SquadCount { group: 0x9243_DFFB, kind: 1, index: 17, live: 0 }];
-        assert!(interaction_links().deliver_senses(MISSION, &counts, &[], &[]));
+        assert!(interaction_links().deliver_senses(MISSION, &counts, &[], &[], &[]));
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         assert!(
             shared.lock().unwrap().sent.contains(&HostMsg::SquadAlive { bundle: 0x9243_DFFB, type_index: 17, count: 0 }),
             "the count reached the scripts"
         );
         drop(b);
-        assert!(!interaction_links().deliver_senses(MISSION, &counts, &[], &[]), "a stopped bridge is gone from the link");
+        assert!(!interaction_links().deliver_senses(MISSION, &counts, &[], &[], &[]), "a stopped bridge is gone from the link");
+    }
+
+    /// What a game says of the mission's own object in a public area (it stands, it is gone) reaches the scripts too.
+    #[test]
+    fn a_public_areas_word_on_the_missions_object_reaches_the_scripts() {
+        const MISSION: u64 = 0xD1A0_0000_0000_7EB8; // synthetic id
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        b.set_public_sense(true);
+        b.set_object_states(true);
+        let mut t = Instant::now();
+        b.on_client_message(&join(1), 165, MISSION, t);
+        run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+        b.apply(placement_and_filter(), t);
+        let group = b.run.as_ref().expect("run").activity.group_of(PLACED);
+        let mut said = |incarnation: u32, stands: u8| {
+            shared.lock().unwrap().sent.clear();
+            let image = [&incarnation.to_le_bytes()[..], &[stands, 0, 0, 0]].concat();
+            let rows = [crate::sense::RowStateSense { group, kind: 4, index: 52, image }];
+            assert!(interaction_links().deliver_senses(MISSION, &[], &[], &[], &rows));
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            let sent = shared.lock().unwrap().sent.clone();
+            sent.into_iter().filter(|m| matches!(m, HostMsg::ObjectAlive { .. })).collect::<Vec<_>>()
+        };
+        let alive = |alive| vec![HostMsg::ObjectAlive { bundle: PLACED, type_index: 52, alive }];
+        assert!(said(0, 0).is_empty(), "not made yet");
+        assert_eq!(said(1, 1), alive(true));
+        assert_eq!(said(1, 0), alive(false));
     }
 
     /// Knob off: the bridge registers no sense queue.
@@ -12808,7 +12861,7 @@ pub(crate) mod tests {
         let t = Instant::now();
         b.on_client_message(&join(1), 165, MISSION, t);
         let counts = [crate::sense::SquadCount { group: 0x9243_DFFB, kind: 1, index: 17, live: 0 }];
-        assert!(!interaction_links().deliver_senses(MISSION, &counts, &[], &[]));
+        assert!(!interaction_links().deliver_senses(MISSION, &counts, &[], &[], &[]));
     }
 
     // ── D1_AH_SCRIPTS_READY_ON_SENSE: ready on the client's second, changed sense of its player row ──
@@ -13163,6 +13216,26 @@ pub(crate) mod tests {
         let player = entry(&first, 0xeaaf16e2, 0xc, 0).a_value.clone().expect("the client's own player row");
         assert_eq!((u32_at(&player.1, 0x4C), u32_at(&player.1, 0x50)), (1, TEST_FLAG), "and the flag");
         assert!(p.take_routed_delta().is_empty(), "nothing more is due");
+    }
+
+    /// A row a wipe clears goes back to the default in the public area that serves it, and in an instance opened later.
+    #[test]
+    fn a_row_a_wipe_clears_does_not_stay_in_the_public_area() {
+        const MISSION: u64 = 0xD1A0_0000_0000_7F08;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t) = routing_bridge(&shared, MISSION, true);
+        let group = b.run.as_ref().expect("run").activity.group_of(PLACED);
+        let (mut p, _) = routed_public(MISSION, group, true);
+        let mut prop = placement_change();
+        prop.item.type_index = 51;
+        prop.state = serde_json::json!({"incarnation": 1, "present": true});
+        let item = prop.item;
+        b.apply(SidecarMsg::Rows { changes: vec![prop] }, t);
+        assert!(entry(&p.take_routed_delta(), group, 4, 51).a_value.is_some());
+        b.apply(SidecarMsg::RowsCleared { items: vec![item] }, t);
+        assert!(entry(&p.take_routed_delta(), group, 4, 51).a_value.is_none(), "back to the default");
+        let (_, seen) = routed_public(MISSION, group, true);
+        assert!(entry(&seen.lock().unwrap()[0], group, 4, 51).a_value.is_none(), "and so in a new instance");
     }
 
     #[test]

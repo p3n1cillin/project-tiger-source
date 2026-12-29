@@ -444,9 +444,11 @@ def raid_defs(catalog, sequences, community, prior=None):
         if not community:
             need.append('encounter loot (community loot tables not read)')
         d['encounters'] = encounters
-        d['rewards'] = [{'label': 'manifest activity rewards (union over the difficulties)',
-                         'items': sorted({h for r in rows for g in r['rewards'] for h in g}),
-                         'evidence': ev('manifest', 'DestinyActivityDefinition.rewards')}]
+        own = {}  # each difficulty its own list: only a raid as the week's featured one names the Age of Triumph Ornament
+        for r in sorted(rows, key=lambda r: r['hash']):
+            own.setdefault(tuple(sorted({h for g in r['rewards'] for h in g})), []).append(r['hash'])
+        d['rewards'] = [{'label': 'manifest activity rewards', 'activity_hashes': hashes, 'items': list(items),
+                         'evidence': ev('manifest', 'DestinyActivityDefinition.rewards')} for items, hashes in own.items() if items]
         chests = raid_chests(name) if community else []
         if chests:
             d['chests'] = chests

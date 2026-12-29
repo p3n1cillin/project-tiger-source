@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Synthetic VOP2 and compressed MRT1 export. No device, window or game data.
 #include <assert.h>
+#include <math.h>
 #include "../src/gcn_translate.h"
 #include "../src/spirv.h"
 
-static void check(unsigned opcode, unsigned format, unsigned pack, unsigned unpack) {
+// 0.5 packed by one instruction and unpacked by the other, as GLSL.std.450 defines them
+static float half_after(unsigned pack, unsigned unpack) {
+    uint32_t bits = pack == GLSLPackUnorm2x16 ? (uint32_t)rintf(0.5f * 65535) : pack == GLSLPackSnorm2x16 ? (uint32_t)rintf(0.5f * 32767) : 0x3800;
+    return unpack == GLSLUnpackUnorm2x16 ? (float)bits / 65535 : unpack == GLSLUnpackSnorm2x16 ? (float)bits / 32767 : bits == 0x3800 ? 0.5f : 0;
+}
+static void check(unsigned opcode, unsigned format, unsigned pack, unsigned unpack, float half) {
     const uint32_t code[] = {(opcode << 25) | 256, 0xf8000c1f, 0, 0xbf810000};
     GcnShaderIn in = {.stage = GCN_STAGE_PS, .code = code, .code_dwords = 4, .col_format = 4 | (format << 4)};
     GcnShaderOut out = {0};
@@ -16,7 +22,7 @@ static void check(unsigned opcode, unsigned format, unsigned pack, unsigned unpa
         packs += out.spirv[i + 4] == pack;
         unpacks += out.spirv[i + 4] == unpack;
     }
-    assert(packs == 1 && unpacks == 2);
+    assert(packs == 1 && unpacks == 2 && fabsf(half_after(pack, unpack) - half) < 1e-4f);
     gcn_translate_free(&out);
 }
 
@@ -48,8 +54,9 @@ static void check_cube_gradients(void) {
 int main(int argc, char** argv) {
     (void)argv;
     check_cube_gradients();
-    check(45, 6, GLSLPackSnorm2x16, GLSLUnpackSnorm2x16);
-    check(46, 5, argc > 1 ? GLSLPackUnorm2x16 : GLSLPackSnorm2x16, GLSLUnpackUnorm2x16);
-    check(47, 4, GLSLPackHalf2x16, GLSLUnpackHalf2x16);
+    check(45, 6, GLSLPackSnorm2x16, GLSLUnpackSnorm2x16, 0.5f);
+    // with an argument: D1_GCN_UNORM_PACK=0, the signed packing of before, halves what a unorm target gets
+    check(46, 5, argc > 1 ? GLSLPackSnorm2x16 : GLSLPackUnorm2x16, GLSLUnpackUnorm2x16, argc > 1 ? 0.25f : 0.5f);
+    check(47, 4, GLSLPackHalf2x16, GLSLUnpackHalf2x16, 0.5f);
     return 0;
 }

@@ -156,7 +156,7 @@ const HELD = [
     mars_portal_3_com01: "1 taken_boss_cleared, 3 cyclops_dead, 3 interior_cleared",
     mission_darksnow: "4 knight_arrived, 4 knight_dead",
     mission_deja: "3 boss_cleared",
-    mission_memory: "2 boss_cleared, 3 fake_cleared, 4 ambush_cleared",
+    mission_memory: "3 fake_cleared, 4 ambush_cleared",
     mission_pursuit: "1 is_tank_done",
     mission_word: "2 miniboss_cleared",
     quest_hydrogen: "2 attack_cleared",

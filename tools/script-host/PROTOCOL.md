@@ -133,7 +133,7 @@ The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_K
 | `incidents_path` | `ps4/fixtures/56578/incidents-56578.tsv` if present | the incident catalogue |
 | `phase_index` | 0 | start at a later phase (resume, debugging) |
 | `tick_hz` | 10 | script ticks per second |
-| `seed` | 1 | the scripts' random seed |
+| `seed` | 1 | the scripts' random seed. The host sends a new one for each run and logs it (`random seed N`) |
 | `log` | none | `"lua"` sends every Lua note as `log` |
 
 **The content export.** `tools/export-bundles.mjs` writes one file per world into a private

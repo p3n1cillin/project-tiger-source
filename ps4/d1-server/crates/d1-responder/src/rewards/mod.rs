@@ -190,6 +190,7 @@ pub const RULES: &[Rule] = &[
     rule("engram.min_tier", "An engram never decrypts below its own tier (no materials from Legendary engrams)", "Patch notes 2.0.0 (Legendary engrams no longer give materials); community for the general rule", Community),
     rule("engram.upgrade", "Chance to decrypt one tier higher: 0", "Placeholder, needs evidence (not public)", Placeholder),
     rule("engram.pool", "Decrypt pools per slot from the community engram pages", "cryptarch-guide rewardBoxData (legendary-/exotic-<slot>-engram)", Community),
+    rule("engram.level_band", "A Common, Uncommon or Rare engram gives the items of the highest drop band the Guardian's level reaches, below level 40 with that band's Attack or Defense", "Manifest: DestinyInventoryItemDefinition.sources (minLevelRequired, computedStats) of the rows naming Strike, else Crucible (drop_bands.tsv). That an engram opens into those rows is inferred: the Rare engrams name the same two sources", Verified),
     rule("engram.pool.fallback", "Without a community pool: every instanced item of that tier, bucket and class; for Rare and higher, only those whose primary maximum reaches the Light cap", "Placeholder, needs evidence", Placeholder),
     rule("engram.uncommon_convert", "Level-40 characters turn Uncommon engrams into weapon or armour materials on pickup", "Patch notes 2.5.0", Verified),
     rule("engram.uncommon_convert.amount", "One material per converted engram", "Placeholder, needs evidence", Placeholder),

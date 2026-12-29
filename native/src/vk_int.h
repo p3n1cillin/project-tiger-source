@@ -45,6 +45,7 @@ FUNCS(X)
 VkDevice d1vk_device(void);
 int d1vk_has_timeline(void);
 int d1vk_depth_bounds(void);  // the depth bounds test is available
+int d1vk_depth_clamp(void);   // the depthClamp device feature is on
 int d1vk_cache_control(void);  // pipelines can be asked for "only if already compiled"
 int d1vk_depth_copy(void);
 VkPhysicalDevice d1vk_physical(void);

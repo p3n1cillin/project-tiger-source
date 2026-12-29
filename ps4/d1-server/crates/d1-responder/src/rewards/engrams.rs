@@ -22,7 +22,7 @@ use super::item_instance::ItemInstance;
 use super::light::{self, DropSource, LIGHT_CAP};
 use super::placeholders as ph;
 use super::store::{CharacterId, InstanceId, RewardStore};
-use super::tables::tables;
+use super::tables::{tables, DropBand};
 use super::Rng;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -83,6 +83,30 @@ pub fn candidate_pool(tier: Tier, bucket: u32, class_type: u32) -> (Vec<u32>, &'
     (fallback, "engram.pool.fallback")
 }
 
+/// `engram.level_band`: what a Common, Uncommon or Rare engram for `bucket` gives a Guardian of `class_type` at `level`, by item
+/// hash: the items of the highest band the level reaches (a band is what the game's own item sources say drops from that level
+/// on), by Strike's bands where the level reaches one, else by Crucible's. Below every band: the lowest one.
+pub fn band_pool(tier: Tier, bucket: u32, class_type: u32, level: u32) -> Vec<u32> {
+    let t = tables();
+    let fits = |h: &u32| t.items.get(h).is_some_and(|d| d.tier == tier && d.bucket == bucket && d.fits_class(class_type));
+    let rows: Vec<(u32, &DropBand)> = t.drop_bands.iter().filter(|(h, _)| fits(h)).flat_map(|(h, v)| v.iter().map(|b| (*h, b))).collect();
+    let highest = |strike: bool| {
+        let own = rows.iter().map(|r| r.1).filter(|b| b.strike == strike && b.required_level <= level);
+        own.map(|b| (b.required_level, strike)).max()
+    };
+    let lowest = || rows.iter().map(|r| (r.1.required_level, r.1.strike)).min();
+    let Some(band) = highest(true).or_else(|| highest(false)).or_else(lowest) else { return Vec::new() };
+    let mut pool: Vec<u32> = rows.iter().filter(|r| (r.1.required_level, r.1.strike) == band).map(|r| r.0).collect();
+    pool.sort_unstable();
+    pool
+}
+
+/// `light` held to what `item` drops with at `level`: its highest band the level reaches, Strike's first; None without one.
+pub fn band_light(item: u32, light: u32, level: u32) -> Option<u32> {
+    let band = tables().drop_bands.get(&item)?.iter().filter(|b| b.required_level <= level && b.max > 0).max_by_key(|b| (b.strike, b.required_level))?;
+    Some(light.clamp(band.min.min(band.max), band.max))
+}
+
 /// Decrypt the engram instance `engram` the character holds: it is consumed and the new item put
 /// in its place.
 pub fn decrypt(store: &mut dyn RewardStore, character: CharacterId, engram: InstanceId, rng: &mut Rng) -> Result<DecryptOutcome> {
@@ -141,21 +165,22 @@ pub fn on_pickup(store: &mut dyn RewardStore, character: CharacterId, engram_has
     Ok(Pickup::Converted { item: material, quantity: g.granted })
 }
 
-/// The engram item of `tier` for `bucket` that end-of-activity loot drops (the lowest hash of the
-/// matching engrams: which of several same-tier engrams a source used is not known). Never an opened
-/// one ([`crate::tables::Tables::sealed_engrams`]): a Cryptarch does not take it.
+/// The engram item of `tier` for `bucket` that drops: of those a Cryptarch takes (the price of a decode sale), the one
+/// whose definition names the most reward sources. The game keeps the engrams of its earlier years beside the last
+/// version's; they name none, or fewer. No Legacy or Sublime one, which open a pool of their own.
 /// None for an Exotic class item engram: the game holds the items, the original never dropped them.
-/// A Common or Uncommon engram must be the price of a decode sale; no Common one is, so those are None.
+/// None for a Common one: no decode sale takes one.
 pub fn engram_for(tier: Tier, bucket: u32) -> Option<u32> {
     if tier == Tier::Exotic && Slot::from_bucket_hash(bucket) == Some(Slot::ClassItem) {
         return None;
     }
-    let opened = |hash| crate::content::item_index(hash).is_some_and(|c| crate::tables::tables().sealed_engrams.contains_key(&c));
-    let sold_for = |hash| crate::content::item_index(hash).is_some_and(|c| crate::tables::tables().sealed_engrams.values().any(|s| *s == c));
-    tables().items.values()
-        .filter(|d| d.is_engram() && d.tier == tier && d.bucket == bucket && d.instanced && !opened(d.hash))
-        .filter(|d| !matches!(tier, Tier::Common | Tier::Uncommon) || sold_for(d.hash))
-        .map(|d| d.hash).min()
+    let (t, social) = (tables(), crate::tables::tables());
+    let own_pool = |hash: &u32| t.engram_pools.iter().any(|p| p.engrams.contains(hash));
+    social.sealed_engrams.values()
+        .filter_map(|c| Some((c, crate::content::item_hash(*c)?)))
+        .filter(|(_, h)| t.items.get(h).is_some_and(|d| d.is_engram() && d.tier == tier && d.bucket == bucket && d.instanced) && !own_pool(h))
+        .max_by_key(|(c, h)| (social.sources.get(c).map_or(0, Vec::len), std::cmp::Reverse(*h)))
+        .map(|(_, h)| h)
 }
 
 #[cfg(test)]
@@ -187,6 +212,9 @@ mod tests {
                 let hash = engram_for(tier, slot.bucket_hash()).expect("an engram");
                 let content = crate::content::item_index(hash).expect("in the item table");
                 assert!(crate::tables::tables().sealed_engrams.values().any(|s| *s == content), "{tier:?} {slot:?}: {content}");
+                // The last version's, not one of an earlier year: its definition says that Strike and Patrol give it.
+                let sources = &crate::tables::tables().sources[&content];
+                assert!([3_602_080_346, 2_682_516_238].iter().all(|s| sources.contains(s)), "{tier:?} {slot:?}: {content}");
             }
         }
     }
@@ -207,7 +235,7 @@ mod tests {
                 for sold in &decodes {
                     let tier = t.items[&sold.item].tier;
                     assert_eq!(u32::from(tier), Tier::Uncommon as u32);
-                    for p in [pool(t, sold.bucket, tier, class), pool_for_engram(t, engram, sold.bucket, tier, class)] {
+                    for p in [pool(t, sold.bucket, tier, class), pool_for_engram(t, engram, sold.bucket, tier, class, 5)] {
                         assert!(!p.is_empty(), "{slot:?} class {class}");
                         assert!(p.iter().all(|c| t.items[c].tier == tier && (t.items[c].class == class || t.items[c].class == 3)));
                     }

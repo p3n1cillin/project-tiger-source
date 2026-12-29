@@ -310,8 +310,14 @@ def one_match(world):
 
 
 def ensure_mesh(world, key):
-    """The world's nav mesh: navmesh-<key>.json if kept, else a scan of the loaded world (navscan.py)."""
+    """The world's nav mesh: navmesh-<key>.json if kept, else the game's own from your packages (navmaps.py), else a scan of the loaded world (navscan.py)."""
     mesh = os.path.join(HERE, 'navmesh-factory.json' if key == 'default' else f'navmesh-{key}.json')
+    if not os.path.exists(mesh) and not os.path.exists(mesh[:-5] + '.tried'):
+        try:
+            out = py('navmaps.py', world, 'factory' if key == 'default' else key, timeout=120)[1]
+            say('walking map: ' + (out.strip().splitlines() or ['nothing said'])[-1][:200])
+        except subprocess.TimeoutExpired:
+            say('walking map: reading it took longer than two minutes, the match goes on without it')
     # 16 Dec 01:55 (you, G3: navigation scanning took 78 s of a 125 s match start): navscan finds no nav tags outside
     # Rusted Lands, and an empty scan was not kept, so EVERY match on those maps scanned again before the bots joined.
     # An empty scan now leaves navmesh-<key>.none and is not repeated (the bots route over the learned floor instead;

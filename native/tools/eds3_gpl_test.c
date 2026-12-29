@@ -73,6 +73,7 @@ static _Atomic int m_fast_links, m_lto_links, m_mono_builds;
 static _Atomic int m_pcache_hit_lto;
 static _Atomic int m_fail_gpl_link;
 static _Atomic int m_last_eds3_dyn_seen;
+static _Atomic int m_last_clamp = -1;  // depthClampEnable of the last pipeline or library with a raster state
 static _Atomic int m_destroyed;
 static _Atomic int m_stage_destroyed;
 static _Atomic u64 m_next_mod = 0x50000;
@@ -102,6 +103,7 @@ static VkResult VKAPI_CALL mock_create_pipes(VkDevice dev, VkPipelineCache pc, u
                                              const VkAllocationCallbacks* a, VkPipeline* out) {
     (void)dev; (void)pc; (void)a;
     assert(count == 1);
+    if (ci->pRasterizationState) atomic_store(&m_last_clamp, (int)ci->pRasterizationState->depthClampEnable);
 #if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
     const VkBaseInStructure* pnext = (const VkBaseInStructure*)ci->pNext;
     const VkGraphicsPipelineLibraryCreateInfoEXT* gpl_ci = NULL;
@@ -239,6 +241,31 @@ static void test_eds3_dynamic_state(void) {
     assert(create_pipeline(&k, 0, &tmp) == VK_SUCCESS);
     assert(atomic_load(&m_last_eds3_dyn_seen) == 0);
     D.eds3_ok = 1;
+#endif
+}
+
+// PA_CL_CLIP_CNTL (0x204): the shadow maps' raster states turn clipping at the near and the far plane off (bits 26, 27)
+static void test_depth_clamp(void) {
+    static u32 ctx[0x400];
+    ctx[0x204] = 0x00080000;  // DX_CLIP_SPACE_DEF: every other draw
+    assert(depth_clamp_bit(ctx) == 0);
+    ctx[0x204] |= 3u << 26;
+    assert(depth_clamp_bit(ctx) == PIPE_DEPTH_CLAMP);
+    D.eds3_ok = D.gpl_ok = 0;
+    PipeKey k = {.vs = (void*)(uintptr_t)0x501, .depth = VK_FORMAT_D32_SFLOAT, .topo_class = 2};
+    VkPipeline p = VK_NULL_HANDLE;
+    assert(create_pipeline(&k, 0, &p) == VK_SUCCESS && atomic_load(&m_last_clamp) == VK_FALSE);
+    k.color_control |= PIPE_DEPTH_CLAMP;
+    assert(create_pipeline(&k, 0, &p) == VK_SUCCESS && atomic_load(&m_last_clamp) == VK_TRUE);
+#if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
+    // the same shaders with and without: two pre-rasterization libraries, one fragment output library
+    PipeKey c = k, n = k;
+    n.color_control &= ~PIPE_DEPTH_CLAMP;
+    VkPipeline lc[4], ln[4];
+    assert(gpl_ensure_libs(&c, lc) && atomic_load(&m_last_clamp) == VK_TRUE);
+    assert(gpl_ensure_libs(&n, ln) && atomic_load(&m_last_clamp) == VK_FALSE);
+    assert(lc[1] != ln[1] && lc[2] == ln[2] && lc[3] == ln[3]);
+    assert(gpl_ensure_libs(&c, ln) && ln[1] == lc[1]);
 #endif
 }
 
@@ -491,6 +518,7 @@ int main(void) {
 
     test_eds3_dynamic_state();
     test_gpl_fast_link_and_lto();
+    test_depth_clamp();
     printf("eds3_gpl_test: PASS\n");
     return 0;
 }

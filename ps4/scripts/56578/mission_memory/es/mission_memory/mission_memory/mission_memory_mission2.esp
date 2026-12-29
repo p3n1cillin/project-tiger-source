@@ -35,5 +35,5 @@ script main():
     bundle_dc87362c.begin_street()
     sleep_until(bundle_dc87362c.street_cleared() or bundle_d04b35d2.passed())
     bundle_dc87362c.begin_boss()
-    sleep_until(bundle_dc87362c.boss_cleared())
+    sleep_until(bundle_dc87362c.boss_cleared() or bundle_d04b35d2.passed())
     pobj_chasecaptain.finish()

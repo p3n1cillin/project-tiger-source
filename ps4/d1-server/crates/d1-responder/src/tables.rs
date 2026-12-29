@@ -75,13 +75,6 @@ pub const FLAG_EXCLUSIVE: u8 = 8;
 pub const TIER_LEGENDARY: u8 = 5;
 pub const TIER_EXOTIC: u8 = 6;
 
-impl Tables {
-    /// Every source some engram has: the sources an engram can decode from.
-    pub fn engram_sources(&self) -> std::collections::HashSet<u32> {
-        self.items.iter().filter(|(_, r)| r.item_type == 8).filter_map(|(c, _)| self.sources.get(c)).flatten().copied().collect()
-    }
-}
-
 impl ItemRow {
     pub fn instanced(&self) -> bool {
         self.flags & FLAG_INSTANCED != 0

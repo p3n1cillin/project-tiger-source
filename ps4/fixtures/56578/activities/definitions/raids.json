@@ -652,12 +652,58 @@
    ],
    "rewards": [
     {
-     "label": "manifest activity rewards (union over the difficulties)",
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      856898338
+     ],
      "items": [
-      1743040968,
       1772473720,
       3747303650,
       3974974481
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      2659248068,
+      2659248069
+     ],
+     "items": [
+      1743040968,
+      1772473720,
+      3747303650
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      2659248071
+     ],
+     "items": [
+      1743040968,
+      1772473720
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      4038697181
+     ],
+     "items": [
+      1772473720,
+      3747303650
      ],
      "evidence": {
       "kind": "manifest",
@@ -1501,11 +1547,56 @@
    ],
    "rewards": [
     {
-     "label": "manifest activity rewards (union over the difficulties)",
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      1836893116
+     ],
+     "items": [
+      1772473720,
+      3974960059
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      1836893119
+     ],
      "items": [
       1772473720,
       3747303650,
-      3974960059,
+      3974960059
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      2324706853
+     ],
+     "items": [
+      1772473720,
+      3747303650
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      4000873610
+     ],
+     "items": [
+      1772473720,
+      3747303650,
       3974974481
      ],
      "evidence": {
@@ -1894,7 +1985,38 @@
    ],
    "rewards": [
     {
-     "label": "manifest activity rewards (union over the difficulties)",
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      1016659723
+     ],
+     "items": [
+      1772473720,
+      3747303650
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      1733556769,
+      3534581229
+     ],
+     "items": [
+      1772473720
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      3978884648
+     ],
      "items": [
       1772473720,
       3747303650,
@@ -2151,7 +2273,38 @@
    ],
    "rewards": [
     {
-     "label": "manifest activity rewards (union over the difficulties)",
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      260765522,
+      1387993552
+     ],
+     "items": [
+      1772473720
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      430160982
+     ],
+     "items": [
+      1772473720,
+      3747303650
+     ],
+     "evidence": {
+      "kind": "manifest",
+      "source": "DestinyActivityDefinition.rewards"
+     }
+    },
+    {
+     "label": "manifest activity rewards",
+     "activity_hashes": [
+      3356249023
+     ],
      "items": [
       1772473720,
       3747303650,

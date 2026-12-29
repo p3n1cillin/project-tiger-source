@@ -41,7 +41,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 **inferred** = a reading of ours from the row names, the bundle structure and the slice sets the bundles are served in, with the way to confirm it (a lab run); **ours** = an arrangement we chose;
 **open value** = a number that no row or source gives, a placeholder of ours (each is marked `# open value: ours` in the script).
 
-**The world is one phase, one objective and one slice set** (rows: `carbon_phase00`, `carbon_phase00.carbon_generic_objective`). The mission's bundle (`0x542fad1e`, slice set 0, no name found) holds eight wells of light (`quest_well_of_light00` to `07`, each an object, a volume and a monitor), the darkness objective (a chest and a hop-on) and kill volumes: the world has no squads. The wells' order is inferred from their numbers, and that the darkness objective's chest follows them is ours.
+**The world is one phase, one objective and one slice set** (rows: `carbon_phase00`, `carbon_phase00.carbon_generic_objective`). The mission's bundle (`0x542fad1e`, slice set 0, no name found) holds eight wells of light (`quest_well_of_light00` to `07`, each an object, a volume and a monitor), the darkness objective (a chest and a hop-on) and kill volumes: the world has no squads. The recording makes all eight wells and the Taken effect device as the mission starts, and puts the device out in its last second. That the chest is what ends it is ours.
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
@@ -60,36 +60,36 @@ The region `pvp_city_defense` equals the region hash of slice set 0.
 
 ## Phases and objectives
 
-Order is inferred (above): one phase, so no order is needed; the order of the wells is the numbers in their names. The objectives of a phase are listed in the order of the phase files.
+Order is inferred (above): one phase, so no order is needed. The objectives of a phase are listed in the order of the phase files.
 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
-| 1 | `carbon_phase00` | `pvp_city_defense` (0, the start) | `carbon_generic_objective` | `bundle_542fad1e` | ready; the eight wells one after the other, each reached when a player is in its volume (inferred); the chest; `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 1 | `carbon_phase00` | `pvp_city_defense` (0, the start) | `carbon_generic_objective` | `bundle_542fad1e` | ready; the eight wells, the Darkness and the chest at once; the chest is used (ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: the world has one slice set.
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-the one phase begins at 0 s, `activity_complete` at about 169 s with 8 assist releases in that replay (the placeholder assist's own output). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+the one phase begins at 0 s, `activity_complete` with 1 assist release in that replay (the placeholder assist's own output). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (28 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice (and that the capture's start slice is one of the world's), that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance, including the elements of an array of class instances), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- The order of the wells (their numbers) and that the chest follows them are ours.
+- That opening the chest ends the mission is ours.
 - 15 s: the objective's incoming and completion lines. Open value, ours.
 
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (the capture gives no timeline), failure and retry, checkpoints and rewards are in neither the rows nor the capture as it is used here.
-Open: whether the wells come in the order of their numbers; what the darkness objective is and what the marked-void hop-on does; the conditions of the monitors.
+Open: what the marked-void hop-on does and whom it hits; what the wells' monitors are for.
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger or a monitor whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
 
 - The dialogue and music sequences, the objective's own incoming and completion lines beyond waiting on them.
-- The kill volumes (`kv_death_fall` and the others), the soft-collision volumes, the marked-void hop-on and the Taken effect device.
+- The kill volumes (`kv_death_fall` and the others), the soft-collision volumes and the marked-void hop-on.
 - Checkpoints and rewards: not in the rows.
 
 ## Running it

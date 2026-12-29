@@ -82,6 +82,20 @@ def run_folder():
     return (os.path.dirname(folder) if os.path.basename(folder) == 'profile' else folder), ctl_       # (<run>/profile/server.env on Linux and macOS)
 
 
+def server_setting(name, folder=None):
+    """What the live session's servers were started with for `name` (its server.env), or None."""
+    folder = folder or run_folder()[0]
+    for path_ in (os.path.join(folder or '', 'server.env'), os.path.join(folder or '', 'profile', 'server.env')):
+        try:
+            with open(path_, encoding='utf-8', errors='replace') as f_:
+                for line in f_:
+                    if line.startswith(name + '='):
+                        return line.split('=', 1)[1].strip() or None
+        except OSError:
+            continue
+    return None
+
+
 _LAUNCH_RE = re.compile(r'the client launched activity hash (0x[0-9a-fA-F]+) = index (\d+)')
 
 

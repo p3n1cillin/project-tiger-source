@@ -6,11 +6,11 @@
 # Phase 2, phase_fight: the first bomb (inferred from the names; fight comes before fight2). One
 # objective, pobj_defuse_bomb1 (an incoming and a completion line, no trigger of its own), done
 # when the phase's trigger pt_bomb1 (bound to tv_bomb1) has fired, the bomb's interaction (the
-# phase's object o_bomb1_interactable with an interactable bound to it) has been used and the left
-# side's squads are dead (ours: the bomb sides are inferred from the squad names; in game the
-# trigger wait would stall if it never fires). The capture zone, the hack device and the
-# interactable are raised when the trigger has fired, the first bomb's salvage object and the two
-# skiffs of the first bomb with it. The bomb's sequences are not written.
+# phase's object o_bomb1_interactable with an interactable bound to it) has been used or a Ghost
+# has scanned the bomb and the left side's squads are dead (ours: the bomb sides are inferred from
+# the squad names; in game the trigger wait would stall if it never fires). The capture zone, the
+# hack device and the interactable are raised when the trigger has fired, the first bomb's salvage
+# object and the two skiffs of the first bomb with it. The bomb's sequences are not written.
 
 mission_research_objective pobj_defuse_bomb1
 nav_point nav_bomb1
@@ -18,6 +18,7 @@ object o_bomb1_capture_zone
 object o_bomb1_interactable
 object o_bomb1_hack_device
 interactable _use_bomb1
+interactable_incident_listener il_scan
 encounter_handle bundle_c7ffb218
 trigger_volume tv_bomb1
 player_trigger pt_bomb1 bind(tv_bomb1)
@@ -39,7 +40,10 @@ script main():
     o_bomb1_interactable.create()
     _use_bomb1.enable_all_players()
     bundle_c7ffb218.begin_bomb1()
-    sleep_until(_use_bomb1.is_active())
+    il_scan.bind_scan("0x89C2DAB7", "phase_fight.gl_bomb1")  # the game places a scan point at the bomb
+    il_scan.start_scan()
+    sleep_until(_use_bomb1.is_active() or il_scan.is_scanned())
+    il_scan.stop_scan()
     sleep_until(bundle_c7ffb218.bomb1_cleared())
     pobj_defuse_bomb1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_defuse_bomb1.finish()

@@ -6,12 +6,15 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('region_aim_under_test', ROOT / 'lab/tower-route/region_aim.py')
 R = importlib.util.module_from_spec(spec)
 sys.modules['region_aim_under_test'] = R
-spec.loader.exec_module(R)
+with mock.patch.dict(sys.modules):
+    sys.modules.pop('navmesh', None)  # the bots have a navmesh.py too, and their tests may have loaded it
+    spec.loader.exec_module(R)
 
 SCRIPT = '''
 @activity("w")

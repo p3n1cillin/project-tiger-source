@@ -20,6 +20,7 @@ import math
 import os
 import pickle
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEAM_TOL = 0.5       # LAB: tile seams and T-junctions: edges this close (m) in xy count as the same edge
@@ -47,6 +48,34 @@ MARGIN = 0.3         # m the path keeps from polygon corners (portal ends are pu
 
 class NoRoute(Exception):
     pass
+
+
+class NoTime(NoRoute):
+    """The search was broken off (Budget). way: as far as it had come, to the place nearest to the goal: a Route, or None."""
+
+    def __init__(self, why, way=None):
+        super().__init__(why)
+        self.way = way
+
+
+class Budget:
+    """What looking for a way may cost, all in all: so many polygons, and so much of this thread's own time as the last resort (the first is the same on every PC). A search of
+    64,000 polygons for a way there is none takes long, and meanwhile nobody else is played."""
+
+    def __init__(self, nodes, secs, clock=time.thread_time):
+        self.left, self.clock, self.until = nodes, clock, clock() + secs
+
+    def spend(self, n=1):
+        """False: there is nothing left."""
+        self.left -= n
+        if self.left >= 0 and (self.left & 0xFF or self.clock() < self.until):
+            return True
+        self.left = min(self.left, -1)
+        return False
+
+    @property
+    def out(self):
+        return self.left < 0
 
 
 def _decoder():
@@ -249,11 +278,15 @@ class NavMesh:
         no shared edges. Join polygons of different tiles that overlap in xy at the same height; the
         portal is one point inside both (the walker passes through it)."""
         seen = set()
+        box = [(a - 0.01, b - 0.01, c + 0.01, d + 0.01) for a, b, c, d in self._bbox]
         for cell in self._grid.values():
             for x in range(len(cell)):
                 for y in range(x + 1, len(cell)):
                     i, j = cell[x], cell[y]
-                    if self.tile_of[i] == self.tile_of[j] or (i, j) in seen:
+                    if self.tile_of[i] == self.tile_of[j]:
+                        continue
+                    p, q = box[i], box[j]           # (most only share a cell: 2.9 million pairs in the Cosmodrome)
+                    if p[0] > q[2] or q[0] > p[2] or p[1] > q[3] or q[1] > p[3] or (i, j) in seen:
                         continue
                     seen.add((i, j))
                     pt = self._common_point(i, j)
@@ -390,8 +423,10 @@ class NavMesh:
         Boomers stand on towers no way leads to, and each bot that shot at one looked for it twenty times a second.) The
         search walks a whole piece of floor before it gives up, this asks once per piece. Kept until links_changed()."""
         a, b = self.islands[i], self.islands[j]
-        if a == b:
-            return True
+        return a == b or b in self._from(a)
+
+    def _from(self, a):
+        """The pieces of floor one can get to from that one, itself among them."""
         got = self._reach.get(a)
         if got is None:
             if self._links is None:
@@ -406,15 +441,32 @@ class NavMesh:
                         got.add(n)
                         todo.append(n)
             self._reach[a] = got
-        return b in got
+        return got
 
     def links_changed(self):
         self._reach, self._links = {}, None
 
-    def corridor(self, start_poly, start_pt, goal_poly, goal_pt, avoid=()):
+    def nearest(self, i, at, most=400.0):
+        """The place nearest to `at` that one can get to from polygon i, within so many metres; None: there is none. Only those near it are looked at."""
+        can, best = self._from(self.islands[i]), None
+        cx, cy = int(at[0] // CELL), int(at[1] // CELL)
+        for ring in range(int(most // CELL) + 2):
+            if best is not None and best[0] < (ring - 1) * CELL:
+                break
+            for gx in range(cx - ring, cx + ring + 1):
+                for gy in (range(cy - ring, cy + ring + 1) if abs(gx - cx) == ring else (cy - ring, cy + ring) if ring else (cy,)):
+                    for j in self._grid.get((gx, gy), ()):
+                        if self.islands[j] in can:
+                            d = math.dist(self.cent[j], at)
+                            if best is None or d < best[0]:
+                                best = d, j
+        return self.cent[best[1]] if best else None
+
+    def corridor(self, start_poly, start_pt, goal_poly, goal_pt, avoid=(), budget=None):
         """A* over polygons; the cost of a step is the distance between the portal midpoints it passes
         (a link costs the walk to it plus LINK_COST). Returns (polygon ids, the crossing at each hop, cost) or None;
-        a crossing is ('portal', a, b), ('link', from, to) or ('bridge', from, to)."""
+        a crossing is ('portal', a, b), ('link', from, to) or ('bridge', from, to). avoid: (x, y, radius[, what a step in there costs]).
+        With the budget spent it is the way to the place nearest to the goal, (..., cost, that place)."""
         if start_poly == goal_poly:
             return [start_poly], [], math.dist(start_pt, goal_pt)
         mids = self.__dict__.get('_mids')
@@ -424,19 +476,27 @@ class NavMesh:
         g = {start_poly: 0.0}
         prev = {}
         heap = [(math.dist(start_pt, goal_pt), 0.0, start_poly)]
-        done = set()
+        done, near = set(), (math.dist(start_pt, goal_pt), start_poly)
+        avoid = [(ax, ay, r, cost[0] if cost else BLOCKER_COST) for ax, ay, r, *cost in avoid]
+
+        def way(to):
+            out, segs = [to], []
+            while out[-1] in prev:
+                p, seg = prev[out[-1]]
+                out.append(p)
+                segs.append(seg)
+            return out[::-1], segs[::-1], g[to]
         while heap:
-            _, gc, cur = heapq.heappop(heap)
+            f, gc, cur = heapq.heappop(heap)
             if cur in done:
                 continue
+            if budget is not None and not budget.spend():
+                return *way(near[1]), pos[near[1]]
             done.add(cur)
             if cur == goal_poly:
-                out, segs = [cur], []
-                while out[-1] in prev:
-                    p, seg = prev[out[-1]]
-                    out.append(p)
-                    segs.append(seg)
-                return out[::-1], segs[::-1], gc
+                return way(cur)
+            if budget is not None and f - gc < near[0]:
+                near = f - gc, cur
             steps = mids[cur]
             if steps is None:
                 steps = mids[cur] = [(nb, ('portal', a, b), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)) for nb, a, b in self.adj[cur]]
@@ -448,8 +508,8 @@ class NavMesh:
                         LINK_COST if seg[0] == 'link' else BRIDGE_COST)
                 else:
                     ng = gc + math.dist(pos[cur], m)
-                if avoid and any(math.dist(m[:2], (ax, ay)) < r for ax, ay, r in avoid):
-                    ng += BLOCKER_COST
+                if avoid:
+                    ng += max((cost for ax, ay, r, cost in avoid if (m[0] - ax) ** 2 + (m[1] - ay) ** 2 < r * r), default=0.0)
                 if nb == goal_poly:
                     ng += math.dist(m, goal_pt)
                 if ng < g.get(nb, 1e18) - 1e-9:
@@ -476,13 +536,13 @@ class NavMesh:
                 f = m / ln
                 left, right = (tuple(left[k] + (right[k] - left[k]) * f for k in range(3)),
                                tuple(right[k] + (left[k] - right[k]) * f for k in range(3)))
-            for ax, ay, r in avoid:           # pull a portal end that lies within r of a blocker towards the other end
+            for ax, ay, r, *_ in avoid:       # pull a portal end that lies within r of a blocker towards the other end
                 left, right = _clear(left, right, ax, ay, r), _clear(right, left, ax, ay, r)
             out.append((left, right))
         return out
 
-    def route(self, src, dst, margin=MARGIN, snap=SNAP_R, avoid=(), door=0.0):
-        """Route between two points (x, y[, z]). Raises NoRoute if either is off the mesh or no path joins them.
+    def route(self, src, dst, margin=MARGIN, snap=SNAP_R, avoid=(), door=0.0, budget=None):
+        """Route between two points (x, y[, z]). Raises NoRoute if either is off the mesh or no path joins them, NoTime when budget (Budget) did not do.
         door > 0: a run of portals narrower than `door` m (a doorway) is crossed on its axis, through its middle,
         from DOOR_LEAD m before it to DOOR_LEAD m after it, the way a player lines up with a door."""
         if not all(math.isfinite(v) for v in tuple(src) + tuple(dst)):
@@ -499,12 +559,21 @@ class NavMesh:
             for d in goals:
                 if not self.reaches(s[0], d[0]):
                     continue
-                found = self.corridor(s[0], s[1], d[0], d[1], avoid)
+                found = self.corridor(s[0], s[1], d[0], d[1], avoid, budget)
+                if found is not None and len(found) == 4:
+                    if best is not None:                 # (another floor has a way already)
+                        break
+                    way = self._way(found[:3], s, (d[0], found[3]), margin, avoid, door) if len(found[0]) > 1 else None
+                    raise NoTime('no way found in the time there was', way)
                 if found is not None and (best is None or found[2] < best[0][2]):
                     best = (found, s, d)
         if best is None:
             raise NoRoute('no path over the nav mesh between the two points')
-        (corr, segs, _), s, d = best
+        return self._way(*best, margin, avoid, door)
+
+    def _way(self, found, s, d, margin, avoid, door):
+        """The Route along a corridor from s to d (polygon, place)."""
+        corr, segs, _ = found
         pts, jumps, start, lo = [], [], s[1], 0
         for k in range(len(segs) + 1):       # funnel each run of portals between links
             if k == len(segs) or segs[k][0] != 'portal':

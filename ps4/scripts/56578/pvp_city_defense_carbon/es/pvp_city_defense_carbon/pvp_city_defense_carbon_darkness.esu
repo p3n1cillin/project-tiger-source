@@ -4,10 +4,17 @@
 # es\pvp_city_defense_carbon\pvp_city_defense_carbon_darkness.esu
 #
 # The darkness objective as the bundle keeps it (rows quest_darkness_objective.candy_chest and
-# .ho_marked_void): a chest object and a hop-on, the latter not written. The script raises the
-# chest once the wells are done (ours: inferred from the name). Our name for the class.
+# .ho_marked_void): a chest object and a hop-on, the latter not written. The chest stands from the
+# start, and opening it is what the mission asks for (ours: inferred from the names). Our name for
+# the class.
 
+# The content has the chest at ten places; the game picks one.
 object candy_chest
+incident_listener il_chest
 
 def raise():
+    il_chest.bind_incident_name_hash("0x7A0FD954")  # gather_material: what the game reports when the chest is opened
     candy_chest.create()
+
+def opened():
+    return il_chest.get_count() > 0

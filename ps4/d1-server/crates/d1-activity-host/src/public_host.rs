@@ -954,6 +954,8 @@ pub struct PublicHost {
     squad_losses: HashMap<RowKey, (u32, i32)>,
     character: u64,
     selected: Option<InstanceKey>,
+    /// The client left this instance: until it joins again, no report of its picks an area here.
+    left: bool,
     /// The open-world layer, when the host was given one ([`Self::with_open_world`]).
     plans: Arc<HashMap<InstanceKey, RegionPlan>>,
     services: Option<OpenWorldServices>,
@@ -1032,6 +1034,7 @@ impl PublicHost {
             claim: 0,
             character: 0,
             selected: None,
+            left: false,
             plans: Arc::new(HashMap::new()),
             services: None,
             ambient: None,
@@ -1898,6 +1901,11 @@ impl PublicHost {
         }
     }
 
+    /// This member's game runs the instance's world: its word on the area's things counts.
+    pub fn runs_the_world(&self) -> bool {
+        !self.guest
+    }
+
     /// This connection's player key, from its join.
     pub fn player_key(&self) -> Option<[u8; 8]> {
         crate::row_encoders::player_key_of_identity(&self.identity.identity)
@@ -1931,8 +1939,9 @@ impl PublicHost {
     pub fn on_join(&mut self, join_request: &[u8], world: &str, host_id: u64, now: Instant) -> HostRole {
         // D1_AH_PUBLIC_AMBIENT: a second join on this connection leaves where it was first.
         if self.ambient.is_some() {
-            self.on_leave(now);
+            self.leave_area(now);
         }
+        self.left = false;
         let role = role_of_join(join_request);
         self.role = Some(role);
         // A new instance grants from 1 again.
@@ -2046,7 +2055,9 @@ impl PublicHost {
 
     /// The client's udt 21 on a public instance: once it names a public region of `world`'s
     /// destination this host has a list for, register the instance and return the region's frame
-    /// (once). `Err` is a region with a list whose frame could not be built.
+    /// (once). `Err` is a region with a list whose frame could not be built. A client that turns back
+    /// to the area it stands in sends its leave and then this report, which names that area: it is
+    /// not this instance's.
     pub fn on_slice_report(
         &mut self,
         world: &str,
@@ -2055,7 +2066,7 @@ impl PublicHost {
         bubbles: Option<usize>,
         now: Instant,
     ) -> Option<Result<(InstanceKey, Vec<u8>), String>> {
-        if !self.is_public_instance() || self.selected.is_some() {
+        if !self.is_public_instance() || self.selected.is_some() || self.left {
             return None;
         }
         let (current, target) = slice_regions(udt21);
@@ -2266,12 +2277,17 @@ impl PublicHost {
     /// `D1_AH_PUBLIC_AMBIENT`: the connection's lease lapsed (it spoke no more): as a leave.
     pub fn on_lease_expired(&mut self, now: Instant) {
         if self.ambient.is_some() {
-            self.on_leave(now);
+            self.leave_area(now);
         }
     }
 
     /// The client left this instance (peer leave or lost connection).
     pub fn on_leave(&mut self, now: Instant) {
+        self.leave_area(now);
+        self.left = true;
+    }
+
+    fn leave_area(&mut self, now: Instant) {
         if self.selected.take().is_some() {
             self.serving_grown = false;
             self.last_current = None;
@@ -2550,6 +2566,24 @@ mod tests {
         q.on_join(&join(3, 0xD1A0_0000_0000_0001, 0, 8), "act_cosmo_m1_dome_a", host + 1, now);
         assert!(q.on_slice_report("act_mars_m01_valley", &udt21(None, Some(0)), host + 1, None, now).is_none());
         assert!(q.on_slice_report("act_cosmo_m1_dome_a", &udt21(None, Some(0)), host + 1, None, now).unwrap().is_err());
+    }
+
+    /// Seen in the log of a lab game (Restoration, 28 Dec 2026): the player turned from the Mothyards' gate to another one,
+    /// and the Mothyards' instance took the Steppes, where they stood, between its leave and the end of its connection.
+    #[test]
+    fn an_instance_the_client_left_takes_no_other_area() {
+        let area = |region| InstanceKey::Bubble { destination: Destination::Earth, region };
+        let mut p = host_with(&[(area(56), Ok(vec![0x56])), (area(48), Ok(vec![0x48]))]);
+        let (now, world, host) = (Instant::now(), "act_cosmo_m0_5_hangar", 0xD1A0_0000_0000_0006);
+        let img = join(3, 0xD1A0_0000_0000_0004, 0, 7);
+        p.on_join(&img, world, host, now);
+        assert_eq!(p.on_slice_report(world, &udt21(Some(56), Some(48)), host, None, now).unwrap().unwrap().0, area(48));
+        p.on_leave(now);
+        assert!(p.on_slice_report(world, &udt21(Some(56), Some(104)), host, None, now).is_none());
+        assert_eq!(p.registry().lock().unwrap().get(host).unwrap().player_count(), 0, "nobody is in it");
+        // Joined again, it picks one as any other.
+        p.on_join(&img, world, host, now);
+        assert_eq!(p.on_slice_report(world, &udt21(Some(56), Some(48)), host, None, now).unwrap().unwrap().0, area(48));
     }
 
     // ---- per-player records of a shared public instance (offline: unit tests, no client) ----

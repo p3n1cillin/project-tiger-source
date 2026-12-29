@@ -253,11 +253,12 @@ def scanned():
 def begin_boss():
     sc_boss.wake()
 
+# Kovik's death ends the fight: footage of the original has the mission complete a few seconds after it, with the ogre still up
+# (very probably him).
 script sc_boss():
     ${e.P("sq_oath_boss", "sq_oath_boss_1", "sq_oath_adds", "sq_oath_addshank")}
     wait_fall(sq_oath_boss__korvik)
-    wait_fall(sq_oath_boss_1__blind_ogre)
-    sleep_until(${e.D("sq_oath_adds", "sq_oath_addshank")})
+    sleep_until(${e.D("sq_oath_boss")})
     boss_done = true
 
 def boss_cleared():

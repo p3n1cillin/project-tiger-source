@@ -143,7 +143,7 @@ kill_bay_generic_objective.finish()`,
       region: "moonbay",
       short: "the end of the strike",
       outro: true,
-      comment: `the end of the strike. The phase row holds no other row; the last dregs of the bay (sq_end_dregs) fight, and when they are down the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified).`,
+      comment: `the end of the strike. The phase row holds no other row; the last dregs of the bay (sq_end_dregs) come, nobody waits for them (by analogy with strike_vampire, footage), the strike is complete and the lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified).`,
       objectives: [],
       encs: [MB],
       body: `${MB}.begin_end()
@@ -335,7 +335,7 @@ script sc_boss():
     wait_fall(sq_boss_tank__boss)
     ${e.P("sq_boss_final")}
     wait_fall(sq_boss_final__boss)
-    sleep_until(${e.D(/^sq_boss_(right_vandal|right_shank|right_capt|left_dreg|left_sniper|left_maj_shank|third_exp_shanks|third_dreggs|left_capt|shanks_rain)$/, /^sq_shrieker_(left|center|right)$/, "sq_boss_tank", "sq_boss_final")})
+    sleep_until(${e.D("sq_boss_final")})  # his death ends the fight (by analogy with strike_vampire, footage)
     boss_done = true
 
 def boss_cleared():
@@ -345,7 +345,7 @@ def begin_end():
     sc_end.wake()
 
 script sc_end():
-    ${e.F("sq_end_dregs")}
+    ${e.P("sq_end_dregs")}
     end_done = true
 
 def end_cleared():

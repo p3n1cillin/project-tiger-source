@@ -291,7 +291,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | Completion rewards (the activity's reward list) | yes | verified (manifest) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #323, #327 | unit | Granted from scripted runs and `ActivityRun` only. Every item has a content index since #327. |
 | End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
 | Engrams from killed enemies | partial | capture (44 Rare and 2 Legendary in 2,046 kills, build 51539) | `D1_REWARDS=1`, `D1_ENEMY_DROPS=1` | #1641 | unit; native on This PC with `all` (drop, pickup, decode; also from patrol enemies) | Every enemy has the same chance; a teammate's kill drops nothing; one picked up with no engram slot free is lost at the next sign-in. Two players not seen. |
-| Engram decryption | partial | verified (bucket, Uncommon → materials at 40); community (pools, class, minimum tier); placeholder (upgrade chance, fallback pool) | `D1_REWARDS=1` | #311 | unit | – |
+| Engram decryption | partial | verified (bucket, what a Common, Uncommon or Rare engram gives at each level, Uncommon → materials at 40); community (pools, class, minimum tier); placeholder (upgrade chance, fallback pool) | `D1_REWARDS=1` | #311 | unit | – |
 | Drop Light | partial | verified (caps 400 and 385, at-or-above rule, Rare 365, Exotic 400); community (Legendary 390, the basis); placeholder (spread, slow zone) | `D1_REWARDS=1` | #311 | unit | – |
 | Character Light | partial | community (DIM's weights) | – | #311 | unit | Read the client's own sum (`0x265EF0`). The lab Guardian is Light 385 throughout. |
 | Infusion (804) | partial | verified (the client's refusal mask, formula and rates); placeholder (no cost, level rounding, talent quality taken as 0) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #318, #322, stream P | unit | Served; no reply or push was ever seen, so the push is by analogy. The category bits are not exported. |
@@ -491,27 +491,27 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | patrol / partial | 6 | 93-97, 424 |
 | patrol / offline only | 3 | 9-11 |
 | patrol / stub | 1 | 8 |
-| quest / works in game | 4 | 247, 249, 258, 265 |
-| quest / partial | 7 | 213, 222, 226, 250, 457, 459-460 |
+| quest / works in game | 8 | 222, 225, 244, 247, 249, 258, 261, 265 |
+| quest / partial | 6 | 213, 226, 250, 457, 459-460 |
 | quest / offline only | 5 | 248, 251-252, 264, 458 |
-| quest / stub | 22 | 225, 227-228, 237, 243-246, 253, 256-257, 261-263, 266-267, 339, 535, 539, 541, 543-544 |
-| raid / works in game | 2 | 15, 624 |
-| raid / partial | 3 | 12, 160, 380 |
+| quest / stub | 19 | 227-228, 237, 243, 245-246, 253, 256-257, 262-263, 266-267, 339, 535, 539, 541, 543-544 |
+| raid / works in game | 3 | 12, 15, 624 |
+| raid / partial | 2 | 160, 380 |
 | raid / offline only | 12 | 13-14, 16, 161, 381, 619-623, 625-626 |
 | social / partial | 3 | 0-1, 39 |
 | social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
-| story / works in game | 46 | 166, 168-170, 172-176, 178, 180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-209, 211-212, 214, 216, 218, 220, 223, 235, 241, 254, 270, 273, 275, 277, 387, 593, 599-600 |
-| story / partial | 9 | 164, 240, 259, 268, 389, 391, 393, 395, 606 |
-| story / offline only | 98 | 171, 177, 179, 181, 188, 192, 194, 197, 199, 201, 203, 205, 210, 215, 217, 219, 221, 224, 236, 238-239, 242, 255, 260, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
+| story / works in game | 52 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 240-241, 254, 259-260, 270, 273, 275, 277, 387, 593, 599-600 |
+| story / partial | 7 | 164, 268, 389, 391, 393, 395, 606 |
+| story / offline only | 94 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 238-239, 242, 255, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
 | story / stub | 5 | 573-577 |
 | strike / works in game | 8 | 302-303, 305-307, 309-310, 473 |
 | strike / partial | 21 | 21, 72, 74, 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
 | strike / offline only | 180 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 304, 308, 340-341, 426-456, 462-472, 474-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
-| strike-playlist / works in game | 1 | 314 |
-| strike-playlist / offline only | 32 | 280-287, 298-299, 301, 311-313, 315-331, 342 |
+| strike-playlist / works in game | 2 | 314, 318 |
+| strike-playlist / offline only | 31 | 280-287, 298-299, 301, 311-313, 315-317, 319-331, 342 |
 
-Activity counts: works in game 66, partial 51, offline only 399, stub 137, missing 0. Total 653.
+Activity counts: works in game 78, partial 47, offline only 394, stub 134, missing 0. Total 653.
 
 
 ## Summary counts

@@ -103,6 +103,33 @@ def items_table(m):
     return rows
 
 
+# DestinyRewardSourceDefinition: the two sources every random Common, Uncommon and Rare drop names ("Strike", "Crucible").
+STRIKE, CRUCIBLE = 3602080346, 1111209135
+
+
+def drop_bands_table(m):
+    """From which character level Strike and Crucible drop each Common, Uncommon and Rare weapon and piece of armour, and
+    with what Attack or Defense: the rows of the item's own `sources` that name one of the two, as
+    `requiredLevel:min:max:strike` (strike 1: the row names Strike). Of two rows of one level the later item level counts."""
+    rows = []
+    for v in m['DestinyInventoryItemDefinition'].values():
+        if v.get('tierType') not in (2, 3, 4) or v.get('bucketTypeHash') not in WEAPON_BUCKETS | ARMOR_BUCKETS \
+                or not v.get('instanced') or not v.get('equippable') or v.get('itemType') == ITEM_TYPE_ENGRAM:
+            continue
+        bands = {}
+        for s in v.get('sources') or []:
+            names = set(s.get('sourceHashes') or [])
+            if names & {STRIKE, CRUCIBLE}:
+                stat = (s.get('computedStats') or {}).get(str(v.get('primaryBaseStatHash', 0) or 0)) or {}
+                key = (s.get('minLevelRequired', 0), int(STRIKE in names))
+                band = (s.get('level', 0), stat.get('minimum', 0), stat.get('maximum', 0))
+                bands[key] = max(bands.get(key, band), band)
+        if bands:
+            rows.append((v['itemHash'], joined(f'{need}:{lo}:{hi}:{strike}' for (need, strike), (_, lo, hi) in sorted(bands.items()))))
+    rows.sort()
+    return rows
+
+
 def progressions_table(m):
     rows = []
     for v in m['DestinyProgressionDefinition'].values():
@@ -362,6 +389,8 @@ def main():
     items = items_table(m)
     write(a.out, 'items.tsv', [src, gen, 'hash\ttier\tbucket\titemType\tclassType\tinstanced\tequippable'
                                '\ttalentGrid\tmaxStack\tprimaryStat\tprimaryMin\tprimaryMax\trolledStats (hash:min:max)\trequiredLevel'], items)
+    write(a.out, 'drop_bands.tsv', [src, gen, 'hash\tbands (requiredLevel:primaryMin:primaryMax:strike), the levels Strike or Crucible drop it at'],
+          drop_bands_table(m))
     write(a.out, 'progressions.tsv', [src, gen, 'hash\tscope\trepeatLastStep\tstepCosts'], progressions_table(m))
     wanted = {r[7] for r in items if r[7]}
     write(a.out, 'talent_grids.tsv', [src, gen, 'grid\tprogression\tmaxGridLevel\tnodes (index:row:column:'

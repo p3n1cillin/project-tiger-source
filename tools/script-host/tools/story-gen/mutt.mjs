@@ -240,11 +240,13 @@ def brought(cell, slot, bearers):
         return false
     slot.next_user()     # what was used before is not his
     bearers.add_player(bearer)
-    while cell.holder() == bearer and cell.is_alive():
-        if slot.next_user() != "":
-            return true
+    done = false
+    while cell.holder() == bearer and cell.is_alive() and not done:
+        done = slot.next_user() != ""
         sleep(0.1)
-    return slot.next_user() != ""
+    done = done or slot.next_user() != ""
+    bearers.clear()  # a use comes without a name and goes to the object open to him: this one no more
+    return done
 
 ${cell(1)}
 

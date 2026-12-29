@@ -19,8 +19,9 @@
 //              or a side room start that far from their fight (The Archon Slayer's first room; they stood in the rock).
 // Left out: a squad whose cells are all named actors (the scripts drive those themselves), turrets and snipers (by row name:
 // they hold where they spawn), ships (strike-gen's transportTest(), or a row name with dropship or skiff), and the activities
-// in PLAYS_RIGHT. A boss (boss or ultra as a word in its name) gets a task only within 5 m of its spawn. Every class is read
-// from all parts of the dotted row name. The session uses a line only for a squad that would get no task without it.
+// in PLAYS_RIGHT. A boss (boss or ultra as a word in its name, but no part of his fight's waves: add, wave, tier) gets a task only
+// within 5 m of its spawn. Every class is read from all parts of the dotted row name. The session uses a line only for a squad that
+// would get no task without it.
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -63,7 +64,7 @@ export function squadClass(row) {
   if (row.cells?.length > 0 && row.cells.every((n) => n === 0)) return { no: "named actors only" };
   if (/turret|sniper/i.test(name)) return { no: "turret or sniper" };
   if (/dropship|skiff/i.test(name) || parts.some((part) => transportTest()({ ...row, name: part }))) return { no: "ship" };
-  const boss = parts.some((part) => /(^|_)(mini|m)?(boss|ultra)(?![a-z])/i.test(part) && !/cloud|trash|add|minion|wave/i.test(part));
+  const boss = parts.some((part) => /(^|_)(mini|m)?(boss|ultra)(?![a-z])/i.test(part) && !/cloud|trash|add|minion|wave|tier/i.test(part));
   return { tooFar: boss ? BOSS_TOO_FAR : TOO_FAR };
 }
 

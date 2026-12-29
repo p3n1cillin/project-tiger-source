@@ -18,8 +18,8 @@
 #
 # The encounter is the mission's own bundle (served in the world's one slice set); no name was
 # found for it, so it is a file named for its group id. It holds eight wells of light, the
-# darkness objective and the Taken effect device, and the world has no squads. Which wells come in
-# which order is ours (inferred from their numbers; see the README).
+# darkness objective and the Taken effect device, and the world has no squads. A recording makes
+# them all as the mission starts.
 
 @activity_bundle(0x1b5f889f)
 # The region is the slice set's own (FNV-1 of pvp_city_defense equals the region hash of slice set

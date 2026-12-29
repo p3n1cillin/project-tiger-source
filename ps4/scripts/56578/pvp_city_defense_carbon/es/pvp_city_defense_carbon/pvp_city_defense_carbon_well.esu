@@ -4,9 +4,8 @@
 # es\pvp_city_defense_carbon\pvp_city_defense_carbon_well.esu
 #
 # A well of light as the bundle keeps it (rows quest_well_of_light<NN>.o_well, .pm_trigger and
-# ._triggervolume): the well's object, the volume and the player monitor over it. The script
-# raises the object and the well is reached once a player is inside the volume (inferred from the
-# names). The kill volumes and the Taken effect device of the bundle are not written. Our name for
+# ._triggervolume): the well's object, the volume and the player monitor over it. A recording of
+# the original makes all eight as the mission starts; nothing waits for them here. Our name for
 # the class.
 
 object o_well
@@ -16,6 +15,3 @@ player_monitor pm_trigger bind(_triggervolume)
 def raise():
     o_well.create()
     o_well.set_device_position(0.2)  # the position a recording of the original makes it with
-
-def reached():
-    return pm_trigger.test_any_inside()

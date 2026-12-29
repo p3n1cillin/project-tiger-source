@@ -1107,7 +1107,7 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
-static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy, g_dual_src, g_min_lod, g_vs_features, g_storage_write, g_feedback_loop;
+static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_clamp, g_depth_copy, g_dual_src, g_min_lod, g_vs_features, g_storage_write, g_feedback_loop;
 static int g_eds3, g_gpl;
 #ifdef VK_EXT_extended_dynamic_state3
 static D1VkEds3Fns g_eds3_fns;
@@ -1123,6 +1123,7 @@ void d1vk_eds3_fns(D1VkEds3Fns* out) {
 }
 #endif
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
+int d1vk_depth_clamp(void) { return g_depth_clamp; }
 int d1vk_cache_control(void) { return g_cache_control; }
 int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
 int d1vk_bias_clamp(void) { return g_bias_clamp; }
@@ -1278,6 +1279,7 @@ static int dev_init(void) {
     en.features.fragmentStoresAndAtomics = have.features.fragmentStoresAndAtomics;
     en.features.textureCompressionBC = have.features.textureCompressionBC;
     en.features.depthClamp = have.features.depthClamp;
+    g_depth_clamp = have.features.depthClamp && !getenv("D1_NO_DEPTH_CLAMP");
     en.features.shaderResourceMinLod = have.features.shaderResourceMinLod;
     g_min_lod = have.features.shaderResourceMinLod;
     en.features.depthBiasClamp = have.features.depthBiasClamp;

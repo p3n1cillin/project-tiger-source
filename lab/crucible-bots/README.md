@@ -101,6 +101,17 @@ and the `crucible-bot-join` / `crucible-bot-report` control lines only do someth
 This is a lab tool: every bot lives inside your one client, so a match simulates a 6v6 rather than exercising
 Crucible matchmaking. Bots that join through `d1-mp`/shadnet matchmaking would test that, later.
 
+## The walking map (`navmaps.py`)
+
+The game has a walking map of its own for every place its enemies walk: patrol zones, strikes, raids, the Tower, some Crucible maps. When the bots come to a world they have no map
+of, `matchbots.py` has `navmaps.py` read it from your packages (some seconds, once for each world). It is made from game data, stays on your PC and is git-ignored
+(`bodylab/navmesh-<world>.json`). It needs `d1-oracle`, which a session has.
+
+Where the game has none (most Crucible maps) it is as before: a scan of the running game, else the floor the bots have learned. `bodylab/navmesh-<world>.tried` says so; delete it to
+have the packages read again.
+
+Known gap: the game's enemies stay in their areas, so its map ends at doorways. The planner steps over a gap of up to 4 m there, and that guess leads into a wall at times.
+
 ## Who they are (`people.py`)
 
 `matchbots.py people` makes every bot somebody, out of a cast of 1,000 made-up players (`names.py`). One brain plays them all; a person is what differs:
@@ -340,6 +351,9 @@ The Crucible, strikes and patrols use the same brains. These are not behind a se
   together; standing where it was told to stand is not taken for being stuck; a reload is held for 0.9 s.
 - What a life against the game's own enemies teaches no longer moves the Crucible's knobs (`_learn_pve` in `brain-memory.json`).
 - Bots are put beside you only where there is floor.
+- Looking for a way may cost so much and no more (`PLAN_NODES`, `PLAN_S` in `brain.py`): in The Devils' Lair a search for a way that there is not once took 24 s, and all bots stood
+  still. Offline on that map (64,000 polygons, 200 pairs of places up to 120 m apart, a third of them without a way): 7.8 s at worst before, 0.14 s now, with the same ways found.
+  Nobody looks again for 20 s, or until the map has a new way; a bot without one goes as near as it gets.
 
 Off unless you ask for them:
 
@@ -440,7 +454,8 @@ a row says otherwise.
 | `bodylab/goto.py`, `bodylab/shot.py`, `bodylab/noafk.py` | Positions, window screenshots, the inactivity kick |
 | `lab/lab.py`, `director/director.py`, `perf/sampler.py`, `unlock/unlock_crucible.py` | Shared helpers: the game attach, entity probes, frame timing, the memory reader loader |
 | `bodylab/gamelog.py` | Where you are, by the game's log |
-| `bodylab/navscan.py`, `bodylab/navmesh.py` | The nav-data memory scan and routes (Rusted Lands only so far) |
+| `bodylab/navmaps.py`, `bodylab/navmesh.py` | The game's own walking maps, from your packages, and routes on them |
+| `bodylab/navscan.py` | The nav-data memory scan, where the packages give nothing |
 | `bodylab/guard*.py` | Crash guards (code caves) for client crashes seen in bot sessions |
 | `bodylab/godaim.py` | Lab-only aim probe: chains into the action cave, patches no game code itself |
 | `bodylab/raypulse.py` | Down rays over a small square, repeated: finds the cells of a floor that moves |

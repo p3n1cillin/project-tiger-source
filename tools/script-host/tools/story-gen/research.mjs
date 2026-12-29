@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { SCAN, SCANNER } from "./common.mjs";
+import { SCAN, SCANNER, UNPLACED } from "./common.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { NO_CAPTURE, buildBatch11, sections } from "./batch12_common.mjs";
 
@@ -29,7 +29,7 @@ export const spec = {
       name: "phase_prep",
       region: REGION,
       short: "the preparations: console to defence (the start)",
-      comment: `the start (inferred from its name, prep), so once the party is ready the activity goes live here. Five objectives in the order of the export's rows (ours): pobj_console (done once a Ghost has scanned the library console, gl_library_console), pobj_library (done when the phase's trigger pt_library has fired, bound to tv_library; inferred from the names; or after 180 s, ours: its waypoint, itself ours, is 1.3 m outside that volume, so the trigger may never fire), pobj_workshop (a Ghost scans the weapons table, gl_weapons_table), pobj_activate_turrets (the five turret objects are raised; a Ghost scans gl_turret_billboard) and pobj_defend (the ambush: it starts when pt_ambush has fired, bound to tv_ambush, inferred, and is done when the ambush squads are dead). Each objective has an incoming and a completion line and no trigger of its own. The launcher shell object is raised with the first. The ambush's three waves of squads, the hawk and the three skiffs are the encounter bundle's (${LAB}), placed in the order of their names (ours). The glyphs, the sequences, and the second and third library and workshop lines are not written.`,
+      comment: `the start (inferred from its name, prep), so once the party is ready the activity goes live here. Five objectives in the order of the export's rows (ours): pobj_console (the library console, gl_library_console: the game has no place for that scan point, nor for gl_turret_billboard, so these two end by themselves after 30 s, ours), pobj_library (done when the phase's trigger pt_library has fired, bound to tv_library; inferred from the names; or after 180 s, ours: its waypoint, itself ours, is 1.3 m outside that volume, so the trigger may never fire), pobj_workshop (a Ghost scans the weapons table, gl_weapons_table), pobj_activate_turrets (the five turret objects are raised; a Ghost scans gl_turret_billboard) and pobj_defend (the ambush: it starts when pt_ambush has fired, bound to tv_ambush, inferred, and is done when the ambush squads are dead). Each objective has an incoming and a completion line and no trigger of its own. The launcher shell object is raised with the first. The ambush's three waves of squads, the hawk and the three skiffs are the encounter bundle's (${LAB}), placed in the order of their names (ours). The glyphs, the sequences, and the second and third library and workshop lines are not written.`,
       objectives: ["pobj_console", "pobj_library", "pobj_workshop", "pobj_activate_turrets", "pobj_defend"],
       decls: [["object", "o_launcher_shell"]],
       instances: [SCANNER("il_scan")],
@@ -38,7 +38,7 @@ export const spec = {
       body: `${READY}
 pobj_console.announce()
 o_launcher_shell.create()
-${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_library_console")}
+${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_library_console", UNPLACED)}
 pobj_console.finish()
 pobj_library.announce()
 sleep_until_timeout(pt_library.is_triggered(), 180)  # ours: the objective's waypoint is outside that volume
@@ -48,7 +48,7 @@ ${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_weapons_table")}
 pobj_workshop.finish()
 pobj_activate_turrets.announce()
 ${LAB}.raise_turrets()
-${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_turret_billboard")}
+${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_turret_billboard", UNPLACED)}
 pobj_activate_turrets.finish()
 pobj_defend.announce()
 sleep_until(pt_ambush.is_triggered())
@@ -60,10 +60,10 @@ pobj_defend.finish()`,
       name: "phase_fight",
       region: REGION,
       short: "defuse the first bomb",
-      comment: `the first bomb (inferred from the names; fight comes before fight2). One objective, pobj_defuse_bomb1 (an incoming and a completion line, no trigger of its own), done when the phase's trigger pt_bomb1 (bound to tv_bomb1) has fired, the bomb's interaction (the phase's object o_bomb1_interactable with an interactable bound to it) has been used and the left side's squads are dead (ours: the bomb sides are inferred from the squad names; in game the trigger wait would stall if it never fires). The capture zone, the hack device and the interactable are raised when the trigger has fired, the first bomb's salvage object and the two skiffs of the first bomb with it. The bomb's sequences are not written.`,
+      comment: `the first bomb (inferred from the names; fight comes before fight2). One objective, pobj_defuse_bomb1 (an incoming and a completion line, no trigger of its own), done when the phase's trigger pt_bomb1 (bound to tv_bomb1) has fired, the bomb's interaction (the phase's object o_bomb1_interactable with an interactable bound to it) has been used or a Ghost has scanned the bomb and the left side's squads are dead (ours: the bomb sides are inferred from the squad names; in game the trigger wait would stall if it never fires). The capture zone, the hack device and the interactable are raised when the trigger has fired, the first bomb's salvage object and the two skiffs of the first bomb with it. The bomb's sequences are not written.`,
       objectives: ["pobj_defuse_bomb1"],
       decls: [["object", "o_bomb1_capture_zone"], ["object", "o_bomb1_interactable"], ["object", "o_bomb1_hack_device"]],
-      instances: [["interactable", "_use_bomb1"]],
+      instances: [["interactable", "_use_bomb1"], SCANNER("il_scan")],
       userImport: ["_use_bomb1.import_only_bind(o_bomb1_interactable)"],
       trigs: ["pt_bomb1"],
       encs: [LAB],
@@ -71,7 +71,10 @@ pobj_defend.finish()`,
 sleep_until(pt_bomb1.is_triggered())
 ${BOMB(1).replace(/^ {4}/gm, "")}
 ${LAB}.begin_bomb1()
-sleep_until(_use_bomb1.is_active())
+il_scan.bind_scan("0x89C2DAB7", "phase_fight.gl_bomb1")  # the game places a scan point at the bomb
+il_scan.start_scan()
+sleep_until(_use_bomb1.is_active() or il_scan.is_scanned())
+il_scan.stop_scan()
 sleep_until(${LAB}.bomb1_cleared())
 pobj_defuse_bomb1.finish()`,
     },
@@ -79,16 +82,19 @@ pobj_defuse_bomb1.finish()`,
       name: "phase_fight2",
       region: REGION,
       short: "defuse the second bomb",
-      comment: `the second bomb (inferred from the names). One objective, pobj_defuse_bomb2 (an incoming and a completion line, no trigger of its own), done when the bomb's interaction (the phase's object o_bomb2_interactable with an interactable bound to it) has been used and the right side's squads are dead (ours: the bomb sides are inferred from the squad names). The capture zone, the hack device and the interactable are raised as the objective starts, the second bomb's salvage object and its two skiffs with them. The phase has no trigger of its own. The bomb's sequences are not written.`,
+      comment: `the second bomb (inferred from the names). One objective, pobj_defuse_bomb2 (an incoming and a completion line, no trigger of its own), done when the bomb's interaction (the phase's object o_bomb2_interactable with an interactable bound to it) has been used or a Ghost has scanned the bomb and the right side's squads are dead (ours: the bomb sides are inferred from the squad names). The capture zone, the hack device and the interactable are raised as the objective starts, the second bomb's salvage object and its two skiffs with them. The phase has no trigger of its own. The bomb's sequences are not written.`,
       objectives: ["pobj_defuse_bomb2"],
       decls: [["object", "o_bomb2_capture_zone"], ["object", "o_bomb2_interactable"], ["object", "o_bomb2_hack_device"]],
-      instances: [["interactable", "_use_bomb2"]],
+      instances: [["interactable", "_use_bomb2"], SCANNER("il_scan")],
       userImport: ["_use_bomb2.import_only_bind(o_bomb2_interactable)"],
       encs: [LAB],
       body: `pobj_defuse_bomb2.announce()
 ${BOMB(2).replace(/^ {4}/gm, "")}
 ${LAB}.begin_bomb2()
-sleep_until(_use_bomb2.is_active())
+il_scan.bind_scan("0x89C2DAB7", "phase_fight2.gl_bomb2")  # the game places a scan point at the bomb
+il_scan.start_scan()
+sleep_until(_use_bomb2.is_active() or il_scan.is_scanned())
+il_scan.stop_scan()
 sleep_until(${LAB}.bomb2_cleared())
 pobj_defuse_bomb2.finish()`,
     },

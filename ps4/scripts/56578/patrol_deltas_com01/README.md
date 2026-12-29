@@ -8,6 +8,7 @@ Taken and scan missions and surveys.
 | --- | --- |
 | The terminals (`patrol_terminal*._terminal`), their bundles and slice sets | row |
 | There from the start, usable by every player | ours |
+| The shutter between the Mothyards and the Terrestrial Complex (`o_door01` of slice set 64) is open | capture (every recording that has the row has it at 1) |
 | No beacon can be used while a mission runs | how the game was (a player's account) |
 | Nor has it a marker on the screen then | ours, so that it does not look usable |
 | Lifetime 3 from the first list (`lifetime=3` in `ps4/fixtures/56578/scripts/patrol-activities.txt`) | as the patrols were served before |

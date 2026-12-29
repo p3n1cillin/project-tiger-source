@@ -50,7 +50,7 @@ describe("the generator's rule", () => {
     for (const name of ["sq_after_door_turret", "sq_pocket_snipers", "sq_dropship_hive01", "sp_x.sq_skiff"]) assert.ok(of(name).no, name);
     assert.ok(of("cloud_sniper5._squad[0]").no);
     for (const name of ["sq_boss", "sq_taken_blight_boss_1", "sp_boss01._squad[0]"]) assert.deepEqual(of(name, 1), { tooFar: 5 }, name);
-    assert.deepEqual(of("sq_bossbattle_ground1", 1), { tooFar: 25 });
+    for (const name of ["sq_bossbattle_ground1", "sq_boss_tier2_servitor"]) assert.deepEqual(of(name, 1), { tooFar: 25 }, name);
     assert.deepEqual(of("sq_grunts", 1), { tooFar: 25 });
     const far = [{ typeIndex: 1, name: "obj", tasks: [{ name: 0, at: [12] }] }];
     assert.equal(squadOrders({ name: "sq_boss" }, far, [[1, 1, 0]], areasOf, 5).no, "nearest area over 5 m");
