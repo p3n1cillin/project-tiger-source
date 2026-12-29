@@ -242,13 +242,27 @@ script carry_clock():
           return `${sq}.set_objective(${objective})\n    ${sq}.set_task("${task}")\n    ${sq}.place()`;
         };
         const others = [...Object.keys(AHEAD), "sq_overlook_anchor1"];
-        // each wave on its own objective, as the capture has it; the objectives have several tasks each, so none is set
-        const wave = (n) => {
+        // Each wave on its own objective, its groups, tasks, order and moves: Project Golden Age's recording of the original.
+        // A wave's list: "sq task" places, "sq > n" sends to the objective's task n, a number sleeps, "dead" waits for the groups so far.
+        const wave = (n, ...steps) => {
           const objective = `obj_uppercitadel_m4_w${n}`;
           if (e.rows.byName.get(objective)?.typeId !== 3) throw new Error(`no objective ${objective}`);
           e.decl("objective", objective);
-          const re = new RegExp(`^sq_chainroom_wave${n}_`);
-          return `${e.rows.bases(1, re).map((sq) => `${sq}.set_objective(${objective})`).join("\n    ")}\n    ${e.F(re)}`;
+          let up = [];
+          return steps.flatMap((step) => {
+            if (typeof step === "number") return [`sleep(${step})`];
+            if (step === "dead") {
+              const wait = `sleep_until(${e.D(...up)})`;
+              up = [];
+              return [wait, "sleep(1)"];
+            }
+            const [short, task, index] = step.split(" ");
+            const sq = `sq_chainroom_wave${n}_${short}`;
+            if (task === ">") return [`${sq}.set_task(${index})`];
+            e.sq(sq);
+            up.push(sq);
+            return [`${sq}.set_objective(${objective})`, `${sq}.set_task("${task}")`, `${sq}.place()`];
+          }).join("\n    ");
         };
         return `def begin_overlook():
     sc_overlook.wake()
@@ -281,9 +295,15 @@ def relic_held():
 def begin_chainroom():
     sc_chainroom.wake()
 
-# The four waves, one after the other, each on its own objective (the capture).
+# The four waves, one after the other, each on its own objective.
 script sc_chainroom():
-    ${[0, 1, 2, 3].map(wave).join("\n    ")}
+    ${wave(0, "melee1 0x94721D5B", "melee2 0x94721D5B", "melee3 0x94721D5B", 4.8, "melee1 > 0", "melee3 > 0", "dead",
+      "support1 0x8B260D77", "support2 0x8B260D77", 4.7, "support1 > 4", "support2 > 4", "dead",
+      "melee4 0xA0A802A4", "melee5 0xA0A802A4", "support3 0x8B260D75", "support4 0x8B260D72", 3.9, "melee4 > 2", 11.3, "support3 > 6", "dead")}
+    ${wave(1, "melee2 0xF269C0B9", "melee3 0xF269C0B9", 2, "melee1 0xF269C0B9", 2, "major1 0x88745F06", 2.2, "melee1 > 2", "melee3 > 2", 2.7, "major1 > 0", "dead")}
+    ${wave(2, "support1 0x6EA47128", "support2 0x6EA47128", 2, "support3 0x6EA47128", 1, "major1 0x06E8163B", 2.9, "support1 > 2", "support2 > 5", 0.9, "support2 > 1", "major1 > 1", 5.5, "support1 > 1", "dead")}
+    ${wave(3, "support1 0x28DB7ABD", "support2 0x28DB7ABD", "support3 0x28DB7ABD", 3, "melee1 0x104C355F", "melee2 0x104C355F", 2, "melee3 0x104C355F", 2, "major1 0x42BC5A30",
+      2.9, "support1 > 5", "support2 > 2", 4.1, "melee1 > 3", "melee3 > 3", 3, "support1 > 2", "support2 > 1", "major1 > 1", "dead")}
     chainroom_done = true
 
 def chainroom_cleared():

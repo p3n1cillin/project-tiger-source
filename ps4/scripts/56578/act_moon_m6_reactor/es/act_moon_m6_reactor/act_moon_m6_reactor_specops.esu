@@ -5,11 +5,19 @@
 #
 # The reactor's own prefab as the bundle keeps it (rows sp_specops_reactor.o_reactor_core,
 # .o_reactor_core_destruction and .o_reactor_machine, with a hop-on and an object filter that keep
-# the core invulnerable). The script places the core and the machine; destroying the core, the
-# destruction effect and the invulnerability are not written. Our name for the class.
+# the core invulnerable). The script places the core and the machine without that protection, and
+# shows the destruction once the players have broken the core. Our name for the class.
 
 object o_reactor_core
+object o_reactor_core_destruction
 object o_reactor_machine
 
 def arm():
     pass
+
+def is_destroyed():
+    return not o_reactor_core.is_alive()
+
+def break_core():
+    o_reactor_core.delete_object()
+    o_reactor_core_destruction.create()

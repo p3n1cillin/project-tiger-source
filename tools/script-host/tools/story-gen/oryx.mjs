@@ -17,18 +17,27 @@ const WI = "enc_wisdom_m6";
 const RE = "enc_reactor_m6";
 const LOW = "enc_lowercitadel_amb1";
 
+const BOSS_LATE = ["sq_minions_c_trooper_a", "sq_minions_c_trooper_b", "sq_minions_c_knight_a"];
 const SPECOPS = `${HDR.trim()}
 #
 # es\\${W}\\${W}_specops.esu
 #
-${comment(`The reactor's own prefab as the bundle keeps it (rows sp_specops_reactor.o_reactor_core, .o_reactor_core_destruction and .o_reactor_machine, with a hop-on and an object filter that keep the core invulnerable). The script places the core and the machine; destroying the core, the destruction effect and the invulnerability are not written. Our name for the class.`)}
+${comment(`The reactor's own prefab as the bundle keeps it (rows sp_specops_reactor.o_reactor_core, .o_reactor_core_destruction and .o_reactor_machine, with a hop-on and an object filter that keep the core invulnerable). The script places the core and the machine without that protection, and shows the destruction once the players have broken the core. Our name for the class.`)}
 
 object o_reactor_core
+object o_reactor_core_destruction
 object o_reactor_machine
 
 def arm():
     o_reactor_core.create()
     o_reactor_machine.create()
+
+def is_destroyed():
+    return not o_reactor_core.is_alive()
+
+def break_core():
+    o_reactor_core.delete_object()
+    o_reactor_core_destruction.create()
 `;
 
 export const spec = {
@@ -129,14 +138,16 @@ sp_objective_boss.finish()`,
       region: "reactor",
       short: "destroy the reactor, the end",
       outro: true,
-      comment: `the end of the mission. One objective, destroy (no trigger rows): the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the objective is done after a wait. What destroys the core is not observed and not in the rows: the 10 s wait is an open value, a placeholder of ours. The mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
+      comment: `the end of the mission. One objective, destroy (no trigger rows): the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the objective is done once the players have broken the core, or after a minute (ours). The mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: ["sp_objective_destroy"],
       encs: [RE],
       body: `sp_objective_destroy.announce()
 ${RE}.arm_reactor()
-sleep(10)  # open value: ours, nothing observed says what destroys the core
-sp_objective_destroy.finish()
 sleep(3)
+sleep_until_timeout(${RE}.core_destroyed(), 60)  # ours: the mission ends even if the core never reports its end
+${RE}.break_core()
+sp_objective_destroy.finish()
+sleep(7)
 set_activity_complete()`,
     },
   ],
@@ -315,16 +326,37 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    ${e.P(/^sq_minions_/, "sq_boss")}
+    ${e.P(/^sq_minions_a_(trooper_[ab]|thrall_a)$/, "sq_boss")}
+    sc_boss_waves.wake()
     wait_fall(sq_boss__knight_ultra)
-    sleep_until(${e.D(/^sq_minions_/)})
     boss_done = true
+    for sq in ${e.list([...BOSS_LATE])}:
+        sq.kill()
+
+# The boss's helpers: Project Golden Age's recording of the original has the first three groups made up again at his first wound
+# and the last three when he is nearly down. Not in it: thrall_b, the b groups and knight_b.
+script sc_boss_waves():
+    sleep_until(boss_done or sq_boss__knight_ultra.get_health_fraction() < 1)
+    if boss_done:
+        return
+    for sq in [sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a]:
+        sq.respawn()
+    sleep_until(boss_done or sq_boss__knight_ultra.get_health_fraction() <= 0.1)
+    if boss_done:
+        return
+    ${e.P(...BOSS_LATE)}
 
 def boss_cleared():
     return boss_done
 
 def arm_reactor():
-    sp_specops_reactor.arm()`;
+    sp_specops_reactor.arm()
+
+def core_destroyed():
+    return sp_specops_reactor.is_destroyed()
+
+def break_core():
+    sp_specops_reactor.break_core()`;
       },
     },
   ],
