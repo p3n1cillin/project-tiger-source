@@ -345,7 +345,7 @@ describe("an ordinary wave of the last fight goes on once idle, a boss never", {
 describe("the last boss of mars_portal_1 is never released", { skip }, () => {
   for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
     it(`${world}: the flayer reported alive and left alone holds the strike`, async () => {
-      const t = await start(world, 8);
+      const t = await start(world, 7);
       const before = ["boss01", "boss02", "boss03", "boss04", ...[1, 2].flatMap((i) => [`flayer${i}`, `flayer${i}_minions`, `flayer${i}_minions_1`, `flayer${i}_minions_2`])];
       const minions = ["flayer3_minions", "flayer3_minions_1", "flayer3_minions_2"];
       for (const n of [...before, ...minions, "flayer3"]) t.watch.add(`sq_gate04_${n}`);
