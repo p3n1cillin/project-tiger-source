@@ -53,7 +53,7 @@ async function replay(phaseIndex) {
 }
 
 describe("The Will of Crota, year 3 version (replay, assist off)", { skip }, () => {
-  it("Omnigul stays above half health, leaves at it, and the rounds follow with the orders of her room", async () => {
+  it("Omnigul stays above half health, leaves at it, and fights alone in her room while the waves come", async () => {
     const { bodies, fall, orders, stand, tell, wait } = await replay(7);
     wait(5);
     assert.equal(bodies.get("sq_bossbattle_boss01"), 1, "she comes first");
@@ -63,22 +63,22 @@ describe("The Will of Crota, year 3 version (replay, assist off)", { skip }, () 
     tell("actor_health", "sq_bossbattle_boss01__wizard01", { fraction: 0.6 });
     wait(60);
     assert.equal(bodies.get("sq_bossbattle_boss01"), 1, "still there at 0.6");
-    assert.ok(!bodies.get("sq_bossbattle_boss02"), "no round yet");
+    assert.ok(!bodies.get("sq_finalboss"), "not in her room yet");
     tell("actor_health", "sq_bossbattle_boss01__wizard01", { fraction: 0.45 });
     wait(3);
     assert.equal(bodies.get("sq_bossbattle_boss01"), 0, "gone below half");
-    assert.equal(bodies.get("sq_bossbattle_boss02"), 1, "the first round");
-    const first = [...bodies].filter(([name, n]) => n > 0 && /^sq_boss(battle)?_/.test(name)).map(([name]) => name);
-    stand(first);
-    tell("actor_alive", "sq_bossbattle_boss02__doppleganger", { alive: true });
+    assert.equal(bodies.get("sq_finalboss"), 1, "in her room");
+    assert.equal(orders.get("sq_acolytes1"), "obj_witch_battle");
+    stand(["sq_finalboss", "sq_acolytes1"]);
+    tell("actor_alive", "sq_finalboss__boss", { alive: true });
+    wait(5);
+    assert.ok(!bodies.get("sq_boss_add_wave1"), "no wave yet");
+    tell("actor_health", "sq_finalboss__boss", { fraction: 0.7 });
     wait(3);
-    tell("actor_alive", "sq_bossbattle_boss02__doppleganger", { alive: false });
-    fall(first);
-    wait(10);
-    for (const name of ["sq_bossbattle_knight02", "sq_bossbattle_knight02x2", "sq_bossbattle_hive02", "sq_acolytes1"]) {
-      assert.ok(bodies.get(name) > 0, `${name} comes with the second round`);
-      assert.equal(orders.get(name), "obj_witch_battle", name);
-    }
+    assert.ok(bodies.get("sq_boss_add_wave1") > 0, "the first wave with the Acolytes still alive");
+    assert.ok(!bodies.get("sq_boss_add_wave2"));
+    wait(250);
+    assert.ok(bodies.get("sq_boss_add_wave2") > 0, "the second after the recorded time");
   });
 
   it("nothing waits for the captain and the Servitor of the later room", async () => {

@@ -111,12 +111,24 @@
 0x5485bb38	cosmo_portal_2	sq_hive_trash03	out	never placed in a step that was played
 0x5485bb38	cosmo_portal_2	sq_objective_major01	out	never placed in a step that was played
 0x74d68dd5	cosmo_portal_2	sq_bossbattle_boomer4_major	out	never placed in a step that was played
-0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss02	kept	boss variant: which of the bosses comes is not shown
-0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss03	kept	boss variant: which of the bosses comes is not shown
-0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss04	kept	boss variant: which of the bosses comes is not shown
-0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss05	kept	boss variant: which of the bosses comes is not shown
-0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss06	kept	boss variant: which of the bosses comes is not shown
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss02	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss03	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss04	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss05	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_boss06	out	never placed in a step that was played
 0x74d68dd5	cosmo_portal_2	sq_bossbattle_exploder4	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_hive01	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_hive02	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_hive03	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_hive04	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight01	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight01x2	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight02	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight02x2	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight03	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight03x2	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight04	out	never placed in a step that was played
+0x74d68dd5	cosmo_portal_2	sq_bossbattle_knight04x2	out	never placed in a step that was played
 0x74d68dd5	cosmo_portal_2	sq_bossbattle_wizard1_major	out	never placed in a step that was played
 0x156b66c9	mars_portal_1	sq_gate04_boss01	out	never placed in a step that was played
 0x156b66c9	mars_portal_1	sq_gate04_boss03	out	never placed in a step that was played

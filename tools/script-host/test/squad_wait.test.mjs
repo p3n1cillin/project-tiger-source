@@ -147,6 +147,8 @@ describe("what the rules make of a squad's row", () => {
     // a world that ends on a trigger, a cinematic or an interaction closes on the last kill wait before it
     const back = finalSquads([{ body: "sleep_until(bundle_a.kill_cleared())\nsleep_until(pt_exfil.is_triggered())" }, { body: "sleep_until(cine.finished())\nsleep_until(console.used())" }], enc);
     assert.deepEqual([...back.get("bundle_a")].sort(), ["sq_2", "sq_3"], "the last kill wait, whatever ends the later phases");
+    const boss = new Map([...enc, ["bundle_b", { body: "script sc():\n    wait_fall(sq_boss__boss)\n    sc_waves.kill()\n    boss_done = true\n\ndef boss_dead():\n    return boss_done" }]]);
+    assert.equal(finalSquads([{ body: "sleep_until(bundle_a.kill_cleared())" }, { body: "sleep_until(bundle_b.boss_dead())" }], boss).size, 0, "one boss ends it: no earlier squad is final");
     assert.equal(finalSquads([{ body: "sleep_until(pt_exfil.is_triggered())" }], enc).size, 0, "no kill wait at all: nothing is final");
     assert.equal(slotMode({ ref: "sq_2", row: row("sq_2", "dreg") }, new Set(["sq_2"])).mode, "never");
     assert.equal(slotMode({ ref: "sq_9", row: row("sq_9", "dreg") }, new Set(["sq_2"])).mode, "plain");

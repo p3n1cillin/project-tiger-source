@@ -4,10 +4,9 @@
 # es\strike_dolphin_dlc03\strike_dolphin_dlc03\strike_dolphin_dlc03_mission8.esp
 #
 # Phase 8, phase06: the boss. The objective (named phase05_m2 in this phase's own rows) is
-# announced, and when the party walks into the awakening volume (pt_awaken_boss01) the witch and
-# her five doppelgangers come in rounds with their knights, thralls, exploders, boomers and
-# wizards and the three waves of adds (ours), then the last boss. The phase ends when the last
-# boss is dead.
+# announced, and when the party walks into the awakening volume (pt_awaken_boss01) Omnigul shows
+# herself, then fights in her room while three waves of adds come (ours). The phase ends when she
+# is dead.
 
 strike_dolphin_dlc03_objective obj_r1_s2_strike2_phase05_m2
 nav_point ap_kill_boss01

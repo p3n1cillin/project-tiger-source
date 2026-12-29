@@ -412,20 +412,18 @@ const crota = bundlesPathFor("cosmo_portal_2", process.env);
 const noCrota = !findBullshcript() ? "no built BullShcript checkout" : !crota ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (noCrota) console.log(`# Omnigul's first appearance skipped: ${noCrota}`);
 describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", { skip: noCrota }, () => {
-  it("she stays above half health, leaves at it, and the rounds follow with the orders of her room", async () => {
+  it("she shows herself at the hillside, stays above half health and leaves at it", async () => {
     const W = "cosmo_portal_2";
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(crota);
     const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, W)), bundles);
-    const session = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 6, scripts });
+    const session = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 5, scripts });
     const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
     const bodies = new Map();
-    const orders = new Map();
     const take = (out) => {
       for (const c of out.filter((m) => m.type === "rows").flatMap((m) => m.changes)) {
         const row = rows.find((r) => r.bundle === c.item.bundle && r.typeIndex === c.item.typeIndex);
         if (c.kind === "squad") bodies.set(row.name, c.state.bodies ?? 0);
-        if (c.kind === "squad" && c.state.objective) orders.set(row.name, rows.find((r) => r.bundle === c.state.objective.bundle && r.typeId === c.state.objective.typeId && r.typeIndex === c.state.objective.typeIndex).name);
         if (c.kind === "playerTrigger" && c.state.enabled) take(session.handle({ type: "trigger", bundle: c.item.bundle, type_index: c.item.typeIndex }));
       }
     };
@@ -443,47 +441,8 @@ describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", {
     tell("actor_health", "sq_bossbattle_boss01__wizard01", { fraction: 0.6 });
     wait(60);
     assert.equal(bodies.get("sq_bossbattle_boss01"), 1, "still there at 0.6");
-    assert.ok(!bodies.get("sq_bossbattle_boss02"), "no round yet");
     tell("actor_health", "sq_bossbattle_boss01__wizard01", { fraction: 0.45 });
     wait(3);
     assert.equal(bodies.get("sq_bossbattle_boss01"), 0, "gone below half");
-    assert.equal(bodies.get("sq_bossbattle_boss02"), 1, "the first round");
-    const first = [...bodies].filter(([name, n]) => n > 0 && name.startsWith("sq_bossbattle_"));
-    for (const [name] of first) tell("squad_alive", name, { count: 1 });
-    tell("actor_alive", "sq_bossbattle_boss02__doppleganger", { alive: true });
-    wait(3);
-    tell("actor_alive", "sq_bossbattle_boss02__doppleganger", { alive: false });
-    for (const [name, n] of first) {
-      tell("squad_tally", name, { tally: [n] });
-      tell("squad_alive", name, { count: 0 });
-    }
-    wait(10);
-    for (const name of ["sq_bossbattle_knight02", "sq_bossbattle_knight02x2", "sq_bossbattle_hive02"]) {
-      assert.ok(bodies.get(name) > 0, `${name} comes with the second round`);
-      assert.equal(orders.get(name), "obj_witch_battle", name);
-    }
-    // Rounds two and three, played out; the Acolytes of the third never appear (a tester's run: the room stood empty for 81 s, and the tester left)
-    const dead = new Set([...first.map(([name]) => name), "sq_bossbattle_boss01"]);
-    const play = (boss, missing) => {
-      const wave = [...bodies].filter(([name, n]) => n > 0 && /^sq_(bossbattle_|acolytes)/.test(name) && !dead.has(name));
-      const seen = wave.filter(([name]) => name !== missing);
-      assert.ok(seen.some(([name]) => name === boss) && (!missing || wave.length > seen.length), `${boss} has come`);
-      for (const [name] of seen) tell("squad_alive", name, { count: 1 });
-      tell("actor_alive", `${boss}__doppleganger`, { alive: true });
-      wait(4);
-      tell("actor_alive", `${boss}__doppleganger`, { alive: false });
-      for (const [name, n] of seen) {
-        tell("squad_tally", name, { tally: [n] });
-        tell("squad_alive", name, { count: 0 });
-      }
-      for (const [name] of wave) dead.add(name);
-    };
-    play("sq_bossbattle_boss03");
-    wait(10);
-    play("sq_bossbattle_boss04", "sq_acolytes2");
-    wait(40);
-    assert.ok(!bodies.get("sq_bossbattle_boss05"), "the Acolytes still have time to appear");
-    wait(35);
-    assert.equal(bodies.get("sq_bossbattle_boss05"), 1, "the fourth round comes without them");
   });
 });

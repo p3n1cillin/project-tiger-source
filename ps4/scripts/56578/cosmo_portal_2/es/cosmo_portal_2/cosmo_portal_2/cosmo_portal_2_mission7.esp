@@ -1,11 +1,9 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Phase 7, phase06: the witch. The objective (its rows are named phase05_m2 in the
-# bundle) is announced, and when the party walks into the awakening volume
-# (pt_awaken_boss01, 1328 s in the capture) the witch and her doppelgangers come
-# in five rounds with their knights, thralls, exploders and wizards, then the
-# last boss. The phase ends when the last boss is dead.
+# Phase 7, phase06: Omnigul. The objective (its rows are named phase05_m2 in the
+# bundle) is announced and she stands in her room with the first of her helpers.
+# The phase ends when she is dead, whoever else still stands.
 
 cosmo_portal_2_objective obj_r1_s2_strike2_phase05_m2
 encounter_handle enc_dome_hive_portal2
@@ -17,13 +15,9 @@ script init(): pass
 
 script complete(): pass
 
-trigger_volume tv_awaken_boss01
-player_trigger pt_awaken_boss01 bind(tv_awaken_boss01)
 script main():
     obj_r1_s2_strike2_phase05_m2.announce()
     dome_open = true
-    pt_awaken_boss01.reset()
-    sleep_until(pt_awaken_boss01.is_triggered())
     enc_dome_hive_portal2.begin_boss()
     enc_dome_hive_portal2.zones_boss()
     sleep_until(enc_dome_hive_portal2.boss_dead())

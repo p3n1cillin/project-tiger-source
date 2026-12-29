@@ -1091,7 +1091,7 @@ export const ENTRANCES = [
   // the original orders it when the fight begins (two runs, 111 and 173 s after it made him); ours makes him then
   ["act_venus_m06_ketch", "enc_ketch_m06", "sc_throne", "place_squads([sq_throne_captain, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], [])", "sq_throne_captain__captain", "0xAC48BEB4", 0.5],
   // one run: 6.75 s after she is placed, with her laugh
-  ["cosmo_portal_2", "enc_dome_hive_portal2", "sc_boss", "place_group([sq_bossbattle_boss01])", "sq_bossbattle_boss01__wizard01", "0xC1D2964B", 6.75],
+  ["cosmo_portal_2", "enc_dome_hive_portal2", "sc_intro", "place_group([sq_bossbattle_boss01])", "sq_bossbattle_boss01__wizard01", "0xC1D2964B", 6.75],
 ];
 
 // Why a recorded switch is not ordered: reason -> "world:row:state".

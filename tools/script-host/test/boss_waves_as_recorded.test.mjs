@@ -108,3 +108,15 @@ test("Cerberus Vae III: seven groups come while Valus Ta'aurc fights, each at it
   [34.5, 74.3, 127.2, 161.4, 261.2, 325].forEach((want, i) => assert.ok(Math.abs(after[i] - want) <= 3, `group ${i}: ${after[i]} s, recorded ${want} s`));
   assert.deepEqual(run.phases.filter(([, n]) => n === "phase06_postgame_wrapup").map(([t]) => t >= 420), [true], "his death alone ends it");
 });
+
+test("The Will of Crota: one Omnigul, her helpers on the recorded clock, and her death alone ends it", { skip: !bundlesPathFor("cosmo_portal_2") && "no content export" }, async () => {
+  const run = await fight("cosmo_portal_2", 6, "sq_finalboss", 450, 490);
+  const boss = run.at("sq_finalboss");
+  assert.ok(boss < 5, "she stands there from the start");
+  // first round's melee; the second round begins 130 s in, the third 245 s later
+  for (const [name, want] of [["bossbattle_melee1", 14.4], ["bossbattle_boomer5", 38.2], ["bossbattle_wizard1", 130], ["acolytes2", 157.2], ["bossbattle_wizard2", 375], ["bossbattle_boomer4", 403.9]]) {
+    const after = run.at(`sq_${name}`) - boss;
+    assert.ok(Math.abs(after - want) <= 4, `${name}: ${after} s, recorded ${want} s`);
+  }
+  assert.deepEqual(run.phases.filter(([, n]) => n === "phase07").map(([t]) => t >= 450), [true]);
+});

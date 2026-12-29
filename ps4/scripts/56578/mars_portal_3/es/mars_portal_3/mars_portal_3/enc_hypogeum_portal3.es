@@ -87,25 +87,25 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_entry_probe:
-        return cw_0.gone(sq_entry_probe, "sq_entry_probe", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_entry_probe, "sq_entry_probe", false, "")
     if sq == sq_entry_anchor:
-        return cw_1.gone(sq_entry_anchor, "sq_entry_anchor", true, "in the last fight of this world, before its end")
+        return cw_1.gone(sq_entry_anchor, "sq_entry_anchor", false, "")
     if sq == sq_entry_upper:
-        return cw_2.gone(sq_entry_upper, "sq_entry_upper", true, "in the last fight of this world, before its end")
+        return cw_2.gone(sq_entry_upper, "sq_entry_upper", false, "")
     if sq == sq_bouncer360:
-        return cw_3.gone(sq_bouncer360, "sq_bouncer360", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_bouncer360, "sq_bouncer360", false, "")
     if sq == sq_initial_sac:
-        return cw_4.gone(sq_initial_sac, "sq_initial_sac", true, "in the last fight of this world, before its end")
+        return cw_4.gone(sq_initial_sac, "sq_initial_sac", false, "")
     if sq == sq_sac_1:
-        return cw_5.gone(sq_sac_1, "sq_sac_1", true, "in the last fight of this world, before its end")
+        return cw_5.gone(sq_sac_1, "sq_sac_1", false, "")
     if sq == sq_sac_2:
-        return cw_6.gone(sq_sac_2, "sq_sac_2", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_sac_2, "sq_sac_2", false, "")
     if sq == sq_ammo:
-        return cw_7.gone(sq_ammo, "sq_ammo", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_ammo, "sq_ammo", false, "")
     if sq == sq_ammo_1:
-        return cw_8.gone(sq_ammo_1, "sq_ammo_1", true, "in the last fight of this world, before its end")
+        return cw_8.gone(sq_ammo_1, "sq_ammo_1", false, "")
     if sq == sq_back_bouncer:
-        return cw_9.gone(sq_back_bouncer, "sq_back_bouncer", true, "in the last fight of this world, before its end")
+        return cw_9.gone(sq_back_bouncer, "sq_back_bouncer", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -114,16 +114,16 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_entry_probe, "sq_entry_probe", true, "in the last fight of this world, before its end") or held
-        held = cw_1.observe(sq_entry_anchor, "sq_entry_anchor", true, "in the last fight of this world, before its end") or held
-        held = cw_2.observe(sq_entry_upper, "sq_entry_upper", true, "in the last fight of this world, before its end") or held
-        held = cw_3.observe(sq_bouncer360, "sq_bouncer360", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(sq_initial_sac, "sq_initial_sac", true, "in the last fight of this world, before its end") or held
-        held = cw_5.observe(sq_sac_1, "sq_sac_1", true, "in the last fight of this world, before its end") or held
-        held = cw_6.observe(sq_sac_2, "sq_sac_2", true, "in the last fight of this world, before its end") or held
-        held = cw_7.observe(sq_ammo, "sq_ammo", true, "in the last fight of this world, before its end") or held
-        held = cw_8.observe(sq_ammo_1, "sq_ammo_1", true, "in the last fight of this world, before its end") or held
-        held = cw_9.observe(sq_back_bouncer, "sq_back_bouncer", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_entry_probe, "sq_entry_probe", false, "") or held
+        held = cw_1.observe(sq_entry_anchor, "sq_entry_anchor", false, "") or held
+        held = cw_2.observe(sq_entry_upper, "sq_entry_upper", false, "") or held
+        held = cw_3.observe(sq_bouncer360, "sq_bouncer360", false, "") or held
+        held = cw_4.observe(sq_initial_sac, "sq_initial_sac", false, "") or held
+        held = cw_5.observe(sq_sac_1, "sq_sac_1", false, "") or held
+        held = cw_6.observe(sq_sac_2, "sq_sac_2", false, "") or held
+        held = cw_7.observe(sq_ammo, "sq_ammo", false, "") or held
+        held = cw_8.observe(sq_ammo_1, "sq_ammo_1", false, "") or held
+        held = cw_9.observe(sq_back_bouncer, "sq_back_bouncer", false, "") or held
         if held:
             n = n + 1
             if n >= 60:

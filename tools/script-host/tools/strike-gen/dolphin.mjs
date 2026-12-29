@@ -144,8 +144,8 @@ sleep_until(${DH}.hillside_cleared())`,
     {
       name: "phase06",
       region: "dome_hive",
-      short: "the witch, her doppelgangers and the last boss",
-      comment: `the boss. The objective (named phase05_m2 in this phase's own rows) is announced, and when the party walks into the awakening volume (pt_awaken_boss01) the witch and her five doppelgangers come in rounds with their knights, thralls, exploders, boomers and wizards and the three waves of adds (ours), then the last boss. The phase ends when the last boss is dead.`,
+      short: "Omnigul",
+      comment: `the boss. The objective (named phase05_m2 in this phase's own rows) is announced, and when the party walks into the awakening volume (pt_awaken_boss01) Omnigul shows herself, then fights in her room while three waves of adds come (ours). The phase ends when she is dead.`,
       objectives: [P(5) + "_m2"],
       trigs: ["pt_awaken_boss01"],
       encs: [DH],
@@ -274,29 +274,24 @@ def array_cleared():
     },
     {
       bundle: DH,
-      header: `The Hive dome: the encounter of phase05 and phase06, in the bundle ${DH} (slice set 80). Ground Hive (three squads and their reinforcements), the hillside (Hive, wizards, six exploder thralls, a boomer, cleavers), the Fallen of the hill (four initial squads, four hall ambushes, the ledge, four skirmish squads, two ogres, two Hive squads and a skiff with its pilot), the witch (sq_bossbattle_boss01, her member wizard01) with five doppelgangers (boss02 to boss06) and the squads that come with each round, the three waves of adds (with their anchors), the thralls and exploder thralls, and the last boss (sq_finalboss). Authored from the row names (a wizard member and members named doppleganger); which squads come with which round, and the order, are ours. Not written: the skiff's four commands, the reinforcement timer, the pheromone clouds, the Hive lock and arena door controller objects, the boss's heavy and special ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss room's volume, the teleport, the AI objectives but the rounds' obj_witch_battle (the witch intro and doppelganger objectives, the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
+      header: `The Hive dome: the encounter of phase05 and phase06, in the bundle ${DH} (slice set 80). Ground Hive (three squads and their reinforcements), the hillside (Hive, wizards, six exploder thralls, a boomer, cleavers), the Fallen of the hill (four initial squads, four hall ambushes, the ledge, four skirmish squads, two ogres, two Hive squads and a skiff with its pilot), and Omnigul: she shows herself (sq_bossbattle_boss01, her member wizard01) and is fought in her room (sq_finalboss) with the three waves of adds (with their anchors), the thralls and exploder thralls. Which squads come when is ours. Not written: the five doppelgangers with the Knights and the Hive of their rounds (a recording of the year 1 strike never sent them), the skiff's four commands, the reinforcement timer, the pheromone clouds, the Hive lock and arena door controller objects, the boss's heavy and special ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss room's volume, the teleport, the AI objectives but the rounds' obj_witch_battle (the witch intro and doppelganger objectives, the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
       extraDecls: [`${W}_interact pf_strike_ghost02`],
       body(e) {
         e.bools.push("hillside_done = false", "boss_done = false");
         e.trig("pt_fallen_hill_spawn", "pt_fallen_hill_start_skirmish", "pt_fallen_hill_skiff_drop", "pt_spawn_boss_init", "pt_spawn_boss_attack01", "pt_hill01", "pt_final_hillside", "pt_spawn_boss_attack02", "pt_boss_fight");
         e.member("sq_bossbattle_boss01__wizard01");
-        for (const n of [2, 3, 4, 5, 6]) e.member(`sq_bossbattle_boss0${n}__doppleganger`);
         e.member("sq_finalboss__boss");
         e.decl("objective", "obj_witch_battle");
-        const rounds = [
-          { boss: 2, sq: ["sq_bossbattle_knight01", "sq_bossbattle_knight01x2", "sq_bossbattle_hive01", "sq_bossbattle_exploder1", "sq_bossbattle_melee1", "sq_bossbattle_boomer1", "sq_bossbattle_boomer1_major", "sq_bossbattle_wizard1", /^sq_boss_(add|anchor)_wave1(_\d)?$/] },
-          { boss: 3, sq: ["sq_bossbattle_knight02", "sq_bossbattle_knight02x2", "sq_bossbattle_hive02", "sq_bossbattle_exploder2", "sq_bossbattle_melee2", "sq_bossbattle_boomer2", "sq_acolytes1"] },
-          { boss: 4, sq: ["sq_bossbattle_knight03", "sq_bossbattle_knight03x2", "sq_bossbattle_hive03", "sq_bossbattle_exploder3", "sq_bossbattle_melee3", "sq_bossbattle_boomer3", "sq_bossbattle_boomer4", "sq_bossbattle_boomer4_major", "sq_bossbattle_wizard1_major", "sq_acolytes2", /^sq_boss_(add|anchor)_wave2(_\d+)?$/] },
-          { boss: 5, sq: ["sq_bossbattle_knight04", "sq_bossbattle_knight04x2", "sq_bossbattle_hive04", "sq_bossbattle_exploder4", "sq_bossbattle_boomer5", "sq_bossbattle_boomer5_major", "sq_bossbattle_wizard2", "sq_acolytes3", /^sq_boss_thrall(_\d+)?$/, /^sq_boss_expl_thrall(_\d+)?$/] },
-          { boss: 6, sq: ["sq_bossbattle_boomer6", "sq_bossbattle_boomer7", "sq_bossbattle_wizard2_major", /^sq_boss_(add|anchor)_wave3$/] },
+        e.decl("sequence", "seq_wizard_laugh");
+        const room = ["sq_acolytes1", "sq_bossbattle_boomer1", "sq_bossbattle_boomer2", "sq_bossbattle_boomer3"];
+        const lines = [
+          { share: 0.75, limit: 130, sq: [/^sq_boss_(add|anchor)_wave1(_\d)?$/, "sq_bossbattle_wizard1"] },
+          { share: 0.5, limit: 245, sq: [/^sq_boss_(add|anchor)_wave2(_\d+)?$/, "sq_bossbattle_wizard2"] },
+          { share: 0.25, limit: 265, sq: [/^sq_boss_(add|anchor)_wave3$/, /^sq_boss_thrall(_\d+)?$/, /^sq_boss_expl_thrall(_\d+)?$/, "sq_bossbattle_wizard2_major"] },
         ];
-        const round = (r, i) => `    # round ${i + 1}: the doppelganger sq_bossbattle_boss0${r.boss} with its squads
-    for sq in [${r.sq.filter((n) => typeof n === "string" && !n.startsWith("sq_boss_")).join(", ")}]:
-        sq.set_objective(obj_witch_battle)
-    ${e.P(...r.sq)}
-    ${e.P(`sq_bossbattle_boss0${r.boss}`)}
-    wait_fall(sq_bossbattle_boss0${r.boss}__doppleganger)
-    sleep_until(${e.D(...r.sq)})`;
+        const line = (r) => `    sleep_until_timeout(sq_finalboss.was_reported_alive() and sq_finalboss__boss.get_health_fraction() <= ${r.share}, ${r.limit})
+    seq_wizard_laugh.start()
+    ${e.P(...r.sq)}`;
         return `${consoleDefs("pf_strike_ghost02")}
 
 def begin_ground():
@@ -339,20 +334,28 @@ def hillside_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# The witch first, then the five doppelgangers in rounds, each with the squads that come with it, then
-# the last boss. The Hive of the rounds get the objective those squads have in the recordings of the year 1
-# strike (cosmo_portal_2), by analogy: left to the host, the Knights and Acolytes of rounds 2 to 4 take the
-# one of the room before (nearest).
+# One Omnigul, as a recording of the year 1 strike shows it (cosmo_portal_2), by analogy: she shows herself, then fights in her room
+# until she dies, and that alone ends it. The three waves the rows of this version name come at three quarters, half and a quarter of
+# her health, or after the times of that recording (which wave comes when is ours). Her helpers get the objective those of year 1 have:
+# left to the host, some take the one of the room before (nearest).
 script sc_boss():
     ${e.P("sq_bossbattle_boss01")}
     # she leaves at half health (ours, as in cosmo_portal_2; that she flees is a tester's account of the original); killed first, the fight goes on the same
     sleep_until_timeout(sq_bossbattle_boss01__wizard01.is_alive(), 30)  # open value: ours
     sleep_until(not sq_bossbattle_boss01__wizard01.is_alive() or sq_bossbattle_boss01__wizard01.get_health_fraction() <= 0.5)
     sq_bossbattle_boss01.remove()
-${rounds.map(round).join("\n")}
+    for sq in [${room.join(", ")}, sq_bossbattle_wizard1, sq_bossbattle_wizard2, sq_bossbattle_wizard2_major]:
+        sq.set_objective(obj_witch_battle)
+    seq_wizard_laugh.start()
     ${e.P("sq_finalboss")}
+    ${e.P(...room)}
+    sc_waves.wake()
     wait_fall(sq_finalboss__boss)
+    sc_waves.kill()
     boss_done = true
+
+script sc_waves():
+${lines.map(line).join("\n")}
 
 def boss_dead():
     return boss_done`;

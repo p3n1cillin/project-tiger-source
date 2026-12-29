@@ -29,7 +29,7 @@
 #   strike_dolphin_dlc03_mission5.esp  phase03_trans  the transition at the array
 #   strike_dolphin_dlc03_mission6.esp  phase04        the last Fallen squad, the Hive trash, the way to the dome
 #   strike_dolphin_dlc03_mission7.esp  phase05        the Hive dome: the ground and the hillside
-#   strike_dolphin_dlc03_mission8.esp  phase06        the witch, her doppelgangers and the last boss
+#   strike_dolphin_dlc03_mission8.esp  phase06        Omnigul
 #   strike_dolphin_dlc03_mission9.esp  phase07        the end of the strike
 #
 # The encounters are the strike's own bundles, each in the file named for its bundle (the FNV-1 of

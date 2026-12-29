@@ -415,12 +415,22 @@ function waitSquads(wt, encounters) {
 // phases (a trigger, a cinematic, reached(), an interaction, a timeout). The first wait (from the end) that names squads decides. An empty Map means
 // the world has no kill wait at all.
 export function finalSquads(phases, encounters) {
+  // a method whose flag comes right after a wait on one boss (wait_fall): that boss is the last fight, no squad of an earlier one is
+  const bossEnds = (wt) => [...wt.matchAll(/\b(\w+)\.(\w+)\(/g)].some((m) => {
+    const blocks = blocksOf(encounters.get(m[1])?.body ?? "");
+    const flag = /^\s*return\s+(\w+)\s*$/m.exec(blocks.get(m[2])?.text ?? "")?.[1];
+    return flag && [...blocks.values()].some((b) => {
+      const at = b.text.search(new RegExp(`^\\s*${flag}\\s*=\\s*true\\b`, "m"));
+      return at >= 0 && /wait_fall\(/.test(b.text.slice(0, at).split("\n").filter((l) => /\b(?:sleep_until(?:_timeout)?|wait_fall)\(/.test(l)).at(-1) ?? "");
+    });
+  });
   for (let i = phases.length - 1; i >= 0; i--) {
     const all = [...(phases[i].body ?? "").matchAll(/sleep_until\(([^\n]*)\)\s*$/gm)].map((m) => m[1]);
     for (const wt of all.reverse()) {
       // A phase-owned terminal squad has its own wait instance, not an encounter slot.
       // Do not mark a preceding encounter (e.g. the Nexus dig site) as the final fight.
       if (/^squad_gone\(\w+\)$/.test(wt)) return new Map();
+      if (bossEnds(wt)) return new Map();
       const got = waitSquads(wt, encounters);
       if (got.size) return got;
     }
