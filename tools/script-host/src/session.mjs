@@ -274,7 +274,7 @@ export class ActivitySession {
     // With the generations off no member row may go out that did not before.
     this.gateGlow = comeAndGo() ? new GateGlow(this.bundles, this.types) : undefined;
     this.runtime = new Runtime({
-      bundles: /^ambient_/.test(this.activity.name) ? this.bundles.map((t) => this.pointsAtObjects(t)) : this.bundles,
+      bundles: this.bundles.map((t) => this.pointsAtObjects(t)),
       clock: { activityTicks: () => this.now },
       log: (line) => this.log(line),
       // The activity host encodes only the reference of navPoints[0]; the export has no positions, so none are given.
@@ -588,7 +588,7 @@ export class ActivitySession {
     });
   }
 
-  // A public event's marker hangs on an object of it (nav_point_activate): the client finds where one stands by its reference
+  // A marker can hang on an object: a public event's, a beacon's (nav_point_activate): the client finds where one stands by its reference
   // (56578 0x109880), as with a nav point's below, and the export has no places.
   pointsAtObjects(tag) {
     const { bundle } = tag;

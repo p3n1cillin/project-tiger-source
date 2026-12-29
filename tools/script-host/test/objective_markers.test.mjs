@@ -185,6 +185,15 @@ async function replay(world) {
 }
 
 describe("offline replay: a marked objective shows its waypoint when announced", { skip }, () => {
+  it("Dread Patrol: a beacon marks the object to use", async () => {
+    const seen = await replay("quest_deadflower");
+    for (const [phase, beacon] of [["plant0sight_breach_phase", 0], ["plant1_wall_phase", 1], ["plant2_core_phase", 2]]) {
+      const entry = seen.get(`${phase}.plant_beacon${beacon}._player_objective`);
+      assert.deepEqual([...entry.points], [`${phase}._object`]);
+      assert.ok(entry.cleared, `${phase}: the marker goes`);
+    }
+  });
+
   it("Scourge of Winter: all six objectives of its four phases, each cleared at finish", async () => {
     const seen = await replay("act_venus_m06_ketch");
     const want = {
