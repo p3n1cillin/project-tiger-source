@@ -27,9 +27,10 @@
 # The grid triggers and the thrall triggers are declared without a volume: the
 # rows name the volumes (tv_grid_upper_level, tv_grid_mid_level, ...) but not
 # which belongs to which trigger.
-# Not written: the darkness snare (that run sets ho_darkness_snare on of_darkness_snare as
-# the maze starts; nobody has seen what it does to a player here, or what takes it off, and
-# it could close the crossing), the shrieker timer (sent but never started in that run), the thrall
+# The darkness snare (ho_darkness_snare) is on everybody from the maze's start, as in that run:
+# the Weight of Darkness, which grows away from the lamps and goes beside one; the lamps do
+# that by themselves. The door behind the last bridge opens as the plate is first stood on.
+# Not written: the shrieker timer (sent but never started in that run), the thrall
 # spawn machines, ho_kill and ho_invulnerable (that run puts neither on anybody we
 # can tell) and ai_avoidance_volume.
 
@@ -37,7 +38,9 @@
 objective obj_grid
 objective obj_knights
 objective obj_finale
+@member_counts([{0x8FC74ADA: 6, 0x72C51822: 1}, {0x8FC74ADA: 6, 0x72C51822: 1}, {0x8FC74ADA: 6, 0x72C51822: 1}, {0x8FC74ADA: 6, 0x72C51822: 1}])
 static_array<squad, 4> sq_thrall
+@member_counts([{0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}])
 static_array<squad, 6> sq_thrall_triggered
 static_array<squad, 4> sq_shrieker
 squad sq_thrall_bridge
@@ -56,10 +59,15 @@ static_array<object, 7> o_chest_device_controller
 object o_door_device_controller
 object o_darkness_snare_protection
 static_array<object, 6> o_darkness_snare_protection_bridge
+hop_on ho_darkness_snare
+object_filter of_darkness_snare
 sequence au_hive_wave_announce
 encounter_handle moon_raid_1_audio
 int first_knight_seconds = 22    # after the Abyss starts, in one run of the original; no trigger is seen
 int second_knight_seconds = 52   # after the first
+int refill_seconds = 12          # thrall keep coming until the plate is stood on: ours, as are the counts
+int crowded = 20                 # no more of them while so many stand
+static_array<bool, 10> thrall_on
 moon_raid_1_abyss_sigil finale_sigil
 trigger_volume tv_bridge
 player_monitor pm_bridge bind(tv_bridge)
@@ -139,30 +147,55 @@ def begin():
     sc_sigil.wake()
     sc_knights.wake()
     sc_audio.wake()
+    sc_refill.wake()
+
+def thrall(i):
+    if i < 4:
+        return sq_thrall[i]
+    return sq_thrall_triggered[i - 4]
+
+def send(i):
+    thrall(i).place()
+    thrall_on[i] = true
+
+# The thrall of every place the party has been to come again, a place at a time.
+script sc_refill():
+    while not finale_sigil.stood_on():
+        for i in range(0, 10):
+            if thrall_on[i] and not finale_sigil.stood_on():
+                n = 0
+                for k in range(0, 10):
+                    n = n + thrall(k).alive_count()
+                if n < crowded and thrall(i).alive_count() <= 1:
+                    thrall(i).respawn()
+                    sleep(refill_seconds)
+        sleep(1)
 
 # The thrall that wake as the party passes each trigger (paired by index,
 # ours).
 script sc_triggered_0():
     sleep_until(pt_thrall_trigger[0].is_triggered())
-    sq_thrall_triggered[0].place()
+    send(4)
 
 script sc_triggered_1():
     sleep_until(pt_thrall_trigger[1].is_triggered())
-    sq_thrall_triggered[1].place()
+    send(5)
 
 script sc_triggered_2():
     sleep_until(pt_thrall_trigger[2].is_triggered())
-    sq_thrall_triggered[2].place()
+    send(6)
 
 script sc_triggered_4():
     sleep_until(pt_thrall_trigger[4].is_triggered())
-    sq_thrall_triggered[4].place()
+    send(8)
 
 script sc_triggered_5():
     sleep_until(pt_thrall_trigger[5].is_triggered())
-    sq_thrall_triggered[5].place()
+    send(9)
 
 script sc_abyss():
+    of_darkness_snare.add_all_players()
+    ho_darkness_snare.set_filter(of_darkness_snare)
     o_darkness_snare_protection.create()
     for obj in o_darkness_snare_protection_bridge:
         obj.create()
@@ -171,7 +204,7 @@ script sc_abyss():
         o_chest_device_controller[i].create()
         o_chest[i].create()
     # That run has the first thrall up from the start.
-    sq_thrall[0].place()
+    send(0)
 
 script sc_knights():
     sleep(first_knight_seconds)
@@ -190,28 +223,28 @@ script sc_audio():
 # The grid: three levels, a thrall squad as the party reaches each.
 script sc_grid_1():
     sleep_until(pt_grid_level_1.is_triggered())
-    sq_thrall[1].place()
+    send(1)
 
 script sc_grid_2():
     sleep_until(pt_grid_level_2.is_triggered())
-    sq_thrall[2].place()
+    send(2)
 
 script sc_grid_3():
     sleep_until(pt_grid_level_3.is_triggered())
-    sq_thrall[3].place()
+    send(3)
 
 # The finale's plate. That run opens the door and raises the sigil's controller
-# together, some 20 s before its bridge builds. What it waited for is not seen;
-# ours waits for somebody in the finale's area, or on the plate, so that nobody is
-# held. The ogres come as the plate is stood on, and the bridge's thrall as soon as
+# together, 80 s before its bridge stands. What it waited for is not seen; ours raises
+# the controller for somebody in the finale's area, and opens the door as the plate is
+# stood on (a player's memory: shut at first, it opens while the bridge is built). The ogres come as the plate is stood on, and the bridge's thrall as soon as
 # the bridge has risen.
 script sc_sigil():
     finale_sigil.make()
     o_door_device_controller.create()
     sleep_until(finale_sigil.specops_abyss_bridge.reached() or finale_sigil.stood_on())
     finale_sigil.raise()
-    o_door_device_controller.set_device_position(1)
     sleep_until(finale_sigil.stood_on())
+    o_door_device_controller.set_device_position(1)
     sq_ogres.place()
     moon_raid_1_audio.abyss_finale()
     au_hive_wave_announce.start()
@@ -231,6 +264,13 @@ script sc_sigil():
 # The host makes a bundle active only for a slice set the client is in; the monitor is the second sign.
 def entered():
     return sq_thrall_bridge.area_entered() or pm_check_for_cheese_message.was_entered()
+
+# The party is out: no darkness and no more thrall.
+def leave():
+    sc_refill.kill()
+    ho_darkness_snare.clear_filter()
+    for i in range(0, 10):
+        thrall(i).remove()
 
 # The party is past the finale: it walked there, whatever still lives.
 def cleared():

@@ -67,8 +67,7 @@ content) and that the bridge is over when the hall begins stand in `activities/d
 
 ## Open values worth a recording
 
-In the order they would change the scripts most: what the Abyss' darkness snare does to a player, whether its lamps protect from it and what takes it off (not set
-until that is seen); whether the far plate of the lens bridge answers to fewer than three; the length of Ir Yut's song and what starts it; whether the
+In the order they would change the scripts most: whether the far plate of the lens bridge answers to fewer than three; the length of Ir Yut's song and what starts it; whether the
 original switches Crota's knee (`temper_shield_stun`) on from the start, and what the second temperament with the same knee (`0x32CD8801`, no name found) is for; the time between Swordbearers and what makes him enrage; how many of each squad come and when the next do.
 
 ## Not written
