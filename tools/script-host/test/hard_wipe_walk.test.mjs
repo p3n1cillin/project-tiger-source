@@ -113,8 +113,6 @@ async function walk(world, start, after, limit = 1500) {
   return { lost: [...lost], zones, wiped: reached };
 }
 
-// Known: the assist has the bridge phase begin in the moment the Abyss door opens, so it stood shut as the phase began.
-const KNOWN = { moon_raid_1: ["raid1_lens_bridge_phase: o_door_device_controller was open, closed after the wipe"] };
 const skip = worlds.length ? false : "no content export (set D1_BUNDLES_DIR)";
 
 describe("A hard wipe keeps what the party left", { skip }, () => {
@@ -130,7 +128,7 @@ describe("A hard wipe keeps what the party left", { skip }, () => {
         if (never.length) console.log(`# ${world}: phases ${never.join(", ")} not wiped at ${after} s`);
         for (const r of runs) for (const l of r.lost) lost.add(l);
       }
-      assert.deepEqual([...lost], KNOWN[world] ?? []);
+      assert.deepEqual([...lost], []);
     });
   }
 });
