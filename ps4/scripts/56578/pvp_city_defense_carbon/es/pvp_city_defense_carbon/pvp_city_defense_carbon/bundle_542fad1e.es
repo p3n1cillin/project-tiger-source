@@ -4,13 +4,12 @@
 # es\pvp_city_defense_carbon\pvp_city_defense_carbon\bundle_542fad1e.es
 #
 # The wells: the bundle 0x542fad1e (the world's one slice set; no name found for it). Written: the
-# eight wells of light (each its object, volume and monitor) and the darkness objective's chest.
-# The order of the wells (their numbers) and that the chest follows them are ours (inferred). Not
-# written: the kill volumes (kv_death_fall and the others), the soft-collision volumes, the
-# marked-void hop-on and the Taken effect device: nothing says what places them.
+# eight wells of light (each its object, volume and monitor), the Taken effect device and the
+# darkness objective's chest. Not written: the kill volumes (kv_death_fall and the others), the
+# soft-collision volumes and the marked-void hop-on: nothing says what places them.
 
 @activity_bundle(0x542fad1e)
-bool wells_done = false
+device device_taken_fx
 pvp_city_defense_carbon_well quest_well_of_light00
 pvp_city_defense_carbon_well quest_well_of_light01
 pvp_city_defense_carbon_well quest_well_of_light02
@@ -21,18 +20,13 @@ pvp_city_defense_carbon_well quest_well_of_light06
 pvp_city_defense_carbon_well quest_well_of_light07
 pvp_city_defense_carbon_darkness quest_darkness_objective
 
-def arm_squad(sq):
-    pass
-
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -66,28 +60,18 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def begin_wells():
-    sc_wells.wake()
-
-script sc_wells():
+def begin():
+    device_taken_fx.snap_device_position(0.9)  # the position a recording of the original makes it with
+    device_taken_fx.create()
     quest_well_of_light00.raise()
-    sleep_until(quest_well_of_light00.reached())
     quest_well_of_light01.raise()
-    sleep_until(quest_well_of_light01.reached())
     quest_well_of_light02.raise()
-    sleep_until(quest_well_of_light02.reached())
     quest_well_of_light03.raise()
-    sleep_until(quest_well_of_light03.reached())
     quest_well_of_light04.raise()
-    sleep_until(quest_well_of_light04.reached())
     quest_well_of_light05.raise()
-    sleep_until(quest_well_of_light05.reached())
     quest_well_of_light06.raise()
-    sleep_until(quest_well_of_light06.reached())
     quest_well_of_light07.raise()
-    sleep_until(quest_well_of_light07.reached())
     quest_darkness_objective.raise()
-    wells_done = true
 
-def wells_cleared():
-    return wells_done
+def lift():
+    device_taken_fx.set_device_position(0)
