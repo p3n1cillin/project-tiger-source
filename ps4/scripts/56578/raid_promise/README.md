@@ -50,7 +50,7 @@ number nothing gives us.
 | Guard caves written in `z_guard` and run until the third air lock's volume | ours: the phase has no complete trigger of its own |
 | Boss of the Foundry and the Den is Vosik, of the war rig the Siege Engine, of the last fight Aksis | community: no row names any of them (`sq_machine`, `boss`) |
 | Voltage charges, SIVA charges, cannon colours, safe rooms, Critical SIVA Density, pillars | community; only the pieces that have rows are written |
-| Four rounds in the Foundry (four beacon sets, four grunt waves a lane) | inferred from the counts |
+| The Foundry's rules: four deliveries fill a foundry, the first one brings Vosik down, three full ones make the charges, a 40 s window without his shield, he leaves after the third window (or after six fillings) | Project Golden Age's notes on the encounter: their lab runs and the public guides, no recording of the original |
 | Three rounds of add waves in the Den (five of the fifteen monitors each) and the `_p2` squads at half health | ours from the counts and names; the half is community, unverified |
 | The first stage of the war rig stepped through the seven progress triggers | ours: the trigger order is the rows' index order |
 | Aksis: three rounds, one pillar after each, the fourth pillar at about five percent health | ours; the 5 percent is community, uncited |
@@ -63,7 +63,7 @@ number nothing gives us.
 
 | # | Phase row | Region | Encounter bundle (group) | Completes on |
 |---|---|---|---|---|
-| 1 | `foundry_phase` | z_foundry | `raid_promise_foundry` (0x9248431d) | `pt_complete_phase` after the boss falls |
+| 1 | `foundry_phase` | z_foundry | `raid_promise_foundry` (0x9248431d) | `pt_complete_phase` once Vosik has left |
 | 2 | `nest_phase` | z_nest | none (jump scares in the root) | `pm_complete_phase` |
 | 3 | `nest_boss_phase` | z_nest | `raid_promise_nest_boss` (0x9d51e118) | `pt_complete_phase` after the boss falls and the chest stands |
 | 4 | `nest_exit_phase` | z_nest | none (hallway squads and jump scares in the root) | `pt_complete_phase` |
@@ -99,8 +99,10 @@ all of it assist waits (a player would be the real wait).
 - The hard-mode rows (Den hard monitors and blockers, war rig hard squads and carry objects) and the
   phases' `o_normal_chest` / `o_hard_chest`: nothing in the script can read the difficulty.
 - What the war rig's repair and record timers (`at_war_rig_repair_time`, `at_record_time`), the
-  carry-object monitors and the Foundry's voltage do: no length or rule in the rows, and the object
+  carry-object monitors do: no length or rule in the rows, and the object
   monitors have no script type here.
+- In the Foundry: which foundry a delivery was made at (its monitors need a filter by effect, which the scripts lack; the
+  foundries fill one after the other), the Voltage Eaters' drain, and the kill of a carrier whose time runs out.
 - The war rig's seven progress triggers are declared without their volumes (the rows pair them by
   index; an array member cannot be bound), as are the Server Farm's four puzzle monitors.
 - The Guard bundle's slice set 72 name and where the party actually is during the Guard phases: both

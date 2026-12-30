@@ -4,17 +4,15 @@
 # es\raid_promise\raid_promise\raid_promise_foundry.es
 #
 # The Foundry: the encounter of foundry_phase, in bundle 2454209309
-# (fnv1("raid_promise_foundry")). The community's Vosik at the generators
-# (Destinypedia, unverified). Three stations and, around them, four sets of ten
-# beacons; grunts in a centre, a right and a left lane, four waves of each; three
-# shank squads; the machine boss (sq_machine). Authored from the row names and
-# the community description. Ours, not data: the party's walk-in trigger starts
-# it (pt_engagement); each of four rounds lights a set of beacons (the four sets
-# and four waves per lane suggest four rounds, inferred), raises a station in the
-# first three, and brings one wave per lane; the shanks come after the last round.
-# Not written: the voltage charges and what they do, the generators' device
-# doors, the ho_* hooks, the object monitors, the resurrection prototype and the
-# station triggers (README, open items).
+# (fnv1("raid_promise_foundry")). Vosik cannot be killed here. The party picks
+# up Voltage at the beacons and brings it to the three foundries: four deliveries
+# fill one, the first brings Vosik down into the yard. Three full ones make SIVA
+# charges; thrown at him they take his shield down for a while. After the third
+# such window he leaves, and the way on is free. From Project Golden Age's notes
+# on this encounter (their lab runs and the public guides); the pickups, the
+# charges and their events are the game's own. Not written: which foundry a
+# delivery was made at (they fill one after the other), the Voltage Eaters'
+# drain, and the kill of a carrier whose time runs out.
 
 @activity_bundle("raid_promise_foundry")
 objective obj_machine
@@ -33,169 +31,168 @@ static_array<object, 10> station_zero_beacon
 static_array<object, 10> station_one_beacon
 static_array<object, 10> station_two_beacon
 static_array<object, 10> station_three_beacon
-trigger_volume tv_engagement
-player_trigger pt_engagement bind(tv_engagement)
-bool boss_dead = false
-raid_promise_squadwait cw_0
-raid_promise_squadwait cw_1
-raid_promise_squadwait cw_2
-raid_promise_squadwait cw_3
-raid_promise_squadwait cw_4
-raid_promise_squadwait cw_5
-raid_promise_squadwait cw_6
-raid_promise_squadwait cw_7
-raid_promise_squadwait cw_8
-raid_promise_squadwait cw_9
-raid_promise_squadwait cw_10
-raid_promise_squadwait cw_11
-raid_promise_squadwait cw_12
-raid_promise_squadwait cw_13
-raid_promise_squadwait cw_14
+device d_station0
+device d_station1
+device d_station2
+hop_on ho_fallen_shield
+hop_on ho_invincibility
+hop_on ho_death_prevention_pre_req
+object_filter of_boss
+object_filter of_clear
+action_point ps_boss_teleport
+action_point ps_boss_leave
+incident_listener il_delivery
+incident_listener il_thrown
+incident_listener il_shield_down
+int delivered = 0
+int spot = 0
+bool charging = false
+bool boss_gone = false
 
-# The wait on a squad (ours, see raid_promise_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-def carry_mark(sq):
-    if sq == sq_grunts_center[0]:
-        cw_0.mark()
-    if sq == sq_grunts_center[1]:
-        cw_1.mark()
-    if sq == sq_grunts_center[2]:
-        cw_2.mark()
-    if sq == sq_grunts_center[3]:
-        cw_3.mark()
-    if sq == sq_grunts_right[0]:
-        cw_4.mark()
-    if sq == sq_grunts_right[1]:
-        cw_5.mark()
-    if sq == sq_grunts_right[2]:
-        cw_6.mark()
-    if sq == sq_grunts_right[3]:
-        cw_7.mark()
-    if sq == sq_grunts_left[0]:
-        cw_8.mark()
-    if sq == sq_grunts_left[1]:
-        cw_9.mark()
-    if sq == sq_grunts_left[2]:
-        cw_10.mark()
-    if sq == sq_grunts_left[3]:
-        cw_11.mark()
-    if sq == sq_shank_center:
-        cw_12.mark()
-    if sq == sq_shank_right:
-        cw_13.mark()
-    if sq == sq_shank_left:
-        cw_14.mark()
-    pass
+command_script cs_jump(points, place):
+    point_targeted_ability("teleport", "command_script", points, place)
 
-def squad_gone(sq):
-    if sq == sq_grunts_center[0]:
-        return cw_0.gone(sq_grunts_center[0], "sq_grunts_center[0]", false, "")
-    if sq == sq_grunts_center[1]:
-        return cw_1.gone(sq_grunts_center[1], "sq_grunts_center[1]", false, "")
-    if sq == sq_grunts_center[2]:
-        return cw_2.gone(sq_grunts_center[2], "sq_grunts_center[2]", false, "")
-    if sq == sq_grunts_center[3]:
-        return cw_3.gone(sq_grunts_center[3], "sq_grunts_center[3]", false, "")
-    if sq == sq_grunts_right[0]:
-        return cw_4.gone(sq_grunts_right[0], "sq_grunts_right[0]", false, "")
-    if sq == sq_grunts_right[1]:
-        return cw_5.gone(sq_grunts_right[1], "sq_grunts_right[1]", false, "")
-    if sq == sq_grunts_right[2]:
-        return cw_6.gone(sq_grunts_right[2], "sq_grunts_right[2]", false, "")
-    if sq == sq_grunts_right[3]:
-        return cw_7.gone(sq_grunts_right[3], "sq_grunts_right[3]", false, "")
-    if sq == sq_grunts_left[0]:
-        return cw_8.gone(sq_grunts_left[0], "sq_grunts_left[0]", false, "")
-    if sq == sq_grunts_left[1]:
-        return cw_9.gone(sq_grunts_left[1], "sq_grunts_left[1]", false, "")
-    if sq == sq_grunts_left[2]:
-        return cw_10.gone(sq_grunts_left[2], "sq_grunts_left[2]", false, "")
-    if sq == sq_grunts_left[3]:
-        return cw_11.gone(sq_grunts_left[3], "sq_grunts_left[3]", false, "")
-    if sq == sq_shank_center:
-        return cw_12.gone(sq_shank_center, "sq_shank_center", false, "")
-    if sq == sq_shank_right:
-        return cw_13.gone(sq_shank_right, "sq_shank_right", false, "")
-    if sq == sq_shank_left:
-        return cw_14.gone(sq_shank_left, "sq_shank_left", false, "")
-    return sq.alive_count() == 0
+def beacons():
+    return [station_zero_beacon, station_one_beacon, station_two_beacon, station_three_beacon]
 
-@startup()
-script carry_clock():
-    n = 0
-    while true:
-        sleep(1)
-        held = false
-        held = cw_0.observe(sq_grunts_center[0], "sq_grunts_center[0]", false, "") or held
-        held = cw_1.observe(sq_grunts_center[1], "sq_grunts_center[1]", false, "") or held
-        held = cw_2.observe(sq_grunts_center[2], "sq_grunts_center[2]", false, "") or held
-        held = cw_3.observe(sq_grunts_center[3], "sq_grunts_center[3]", false, "") or held
-        held = cw_4.observe(sq_grunts_right[0], "sq_grunts_right[0]", false, "") or held
-        held = cw_5.observe(sq_grunts_right[1], "sq_grunts_right[1]", false, "") or held
-        held = cw_6.observe(sq_grunts_right[2], "sq_grunts_right[2]", false, "") or held
-        held = cw_7.observe(sq_grunts_right[3], "sq_grunts_right[3]", false, "") or held
-        held = cw_8.observe(sq_grunts_left[0], "sq_grunts_left[0]", false, "") or held
-        held = cw_9.observe(sq_grunts_left[1], "sq_grunts_left[1]", false, "") or held
-        held = cw_10.observe(sq_grunts_left[2], "sq_grunts_left[2]", false, "") or held
-        held = cw_11.observe(sq_grunts_left[3], "sq_grunts_left[3]", false, "") or held
-        held = cw_12.observe(sq_shank_center, "sq_shank_center", false, "") or held
-        held = cw_13.observe(sq_shank_right, "sq_shank_right", false, "") or held
-        held = cw_14.observe(sq_shank_left, "sq_shank_left", false, "") or held
-        if held:
-            n = n + 1
-            if n >= 60:
-                n = 0
-                print("raid_promise: no squad report from the game yet in this world: waits hold")
+def eaters():
+    return [sq_shank_center, sq_shank_right, sq_shank_left]
 
 def begin():
     sc_foundry.wake()
 
-def place_group(squads, objective_row):
-    for sq in squads:
-        sq.set_objective(objective_row)
-        carry_mark(sq)
-        sq.place()
+def fill_foundries():
+    d_station0.set_device_position(level(0))
+    d_station1.set_device_position(level(1))
+    d_station2.set_device_position(level(2))
 
-def group_dead(squads):
-    ok = true
-    for sq in squads:
-        if not squad_gone(sq):
-            ok = false
-    return ok
+# How full a foundry is: they fill one after the other, four deliveries each
+def level(n):
+    have = delivered - n * 4
+    if have >= 4:
+        return 1.0
+    if have > 0:
+        return have * 0.25
+    return 0.0
 
-def light_beacons(round):
-    if round == 0:
-        for b in station_zero_beacon:
-            b.create()
-    elif round == 1:
-        for b in station_one_beacon:
-            b.create()
-    elif round == 2:
-        for b in station_two_beacon:
-            b.create()
-    else:
-        for b in station_three_beacon:
-            b.create()
+def shield_on():
+    ho_fallen_shield.set_filter(of_clear)
+    ho_fallen_shield.set_filter(of_boss)
 
-def shanks():
-    return [sq_shank_center, sq_shank_right, sq_shank_left]
+# His four places in the yard, in turn: a task of his objective and the point he jumps to
+def next_spot():
+    tasks = [7, 0, 8, 9]
+    points = [3, 1, 0, 2]
+    sq_machine.set_task(tasks[spot])
+    sq_machine__boss.execute(cs_jump(ps_boss_teleport, points[spot]))
+    spot = spot + 1
+    if spot > 3:
+        spot = 0
+
+# Voltage lies in the yard while the foundries are being filled: a beacon somebody took comes back after 8 s (ours). One that is picked up
+# again at once was never reported as standing and would stay dark, so every time one of the four sets is lit afresh as well.
+script sc_beacons():
+    for group in beacons():
+        for b in group:
+            b.create()
+    turn = 0
+    while true:
+        sleep(8)
+        for i in range(0, 4):
+            for b in beacons()[i]:
+                if charging and (i == turn or not b.is_alive()):
+                    b.delete_object()
+                    b.create()
+        turn = turn + 1
+        if turn > 3:
+            turn = 0
 
 script sc_foundry():
-    pt_engagement.reset()
-    sleep_until(pt_engagement.is_triggered())
-    place_group([sq_machine], obj_machine)
-    for round in range(0, 4):
-        light_beacons(round)
-        if round < 3:
-            station[round].create()
-        place_group([sq_grunts_center[round]], obj_grunts_side[0])
-        place_group([sq_grunts_right[round]], obj_grunts_side[1])
-        place_group([sq_grunts_left[round]], obj_grunts_side[2])
-        sleep_until(group_dead([sq_grunts_center[round], sq_grunts_right[round], sq_grunts_left[round]]))
-    place_group(shanks(), obj_shank)
-    sleep_until(group_dead(shanks()))
-    sleep_until_timeout(sq_machine__boss.is_alive(), 30)  # open value: a boss killed before it is seen standing must not hang the phase
-    sleep_until(not sq_machine__boss.is_alive())
-    boss_dead = true
+    il_delivery.bind_incident_name_hash("0x06FBB745")  # Voltage brought to a foundry
+    il_thrown.bind_incident_name_hash("0x7F697195")  # a SIVA charge thrown
+    il_shield_down.bind_incident_name_hash("0x5A92ABAE")  # his shield is broken
+    for s in station:
+        s.create()
+    fill_foundries()
+    charging = true
+    sc_beacons.wake()
+    for i in range(0, 4):
+        side(sq_grunts_center[i], obj_grunts_side[0], i)
+        side(sq_grunts_right[i], obj_grunts_side[1], i)
+        side(sq_grunts_left[i], obj_grunts_side[2], i)
+    # he waits on his ledge above the yard
+    side(sq_machine, obj_machine, 5)
+    of_boss.add(sq_machine)
+    ho_death_prevention_pre_req.set_filter(of_boss)
+    shield_on()
+    windows = 0
+    rounds = 0
+    # three windows the party opened, or six fillings (Golden Age's safety net)
+    while windows < 3 and rounds < 6:
+        rounds = rounds + 1
+        charge()
+        if damage_window():
+            windows = windows + 1
+    leave()
+    boss_gone = true
+
+def side(sq, objective_row, task):
+    sq.set_objective(objective_row)
+    sq.set_task(task)
+    sq.place()
+
+# The foundries are filled: every delivery is a quarter of one
+def charge():
+    charging = true
+    fill_foundries()
+    il_delivery.reset()
+    before = delivered
+    while delivered < 12:
+        sleep_until(before + il_delivery.get_count() > delivered)
+        if delivered == before:
+            next_spot()
+            for sq in eaters():
+                sq.set_objective(obj_shank)
+                sq.respawn()
+        delivered = before + il_delivery.get_count()
+        fill_foundries()
+    charging = false
+
+# Full foundries make SIVA charges by themselves. His shield falls when the game says so, with the third charge thrown, or
+# 8 s after the first (a small team). After 50 s without any it falls all the same, so that nobody waits for ever, but that window does not count.
+def damage_window():
+    il_thrown.reset()
+    il_shield_down.reset()
+    for sq in eaters():
+        sq.kill()
+    for group in beacons():
+        for b in group:
+            b.delete_object()
+    sleep_until_timeout(il_shield_down.get_count() > 0 or il_thrown.get_count() > 0, 50)
+    sleep_until_timeout(il_shield_down.get_count() > 0 or il_thrown.get_count() > 2, 8)
+    ho_fallen_shield.set_filter(of_clear)
+    for i in range(0, 4):
+        sleep(10)
+        next_spot()
+    shield_on()
+    # a quarter stays in one of them
+    delivered = 1
+    fill_foundries()
+    return il_shield_down.get_count() > 0 or il_thrown.get_count() > 0
+
+# He climbs out of the yard and is gone
+def leave():
+    ho_invincibility.set_filter(of_boss)
+    tasks = [1, 4, 5, 6]
+    for i in range(0, 4):
+        sq_machine.set_task(tasks[i])
+        sq_machine__boss.execute(cs_jump(ps_boss_leave, i + 1))
+        sleep(4)
+    sq_machine.remove()
+    for sq in eaters():
+        sq.kill()
+    for hop in [ho_fallen_shield, ho_invincibility, ho_death_prevention_pre_req]:
+        hop.set_filter(of_clear)
 
 def cleared():
-    return boss_dead
+    return boss_gone

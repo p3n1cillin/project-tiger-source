@@ -182,9 +182,16 @@ describe("the Wrath of the Machine replay on the content export", { skip: skipRe
 
     let completeAt;
     const phaseAt = [];
+    let deliveries = 0;
     for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
       const out = session.handle({ now: tick, type: "tick" });
       take(out);
+      // In the Foundry the party brings Voltage to the foundries and throws the charges they make: events of the game, no assist gives them.
+      if (phaseAt.length <= 1 && tick % (2 * session.tickHz) === 0) {
+        take(session.handle({ type: "incident", name_hash: 0x06fbb745 }));
+        take(session.handle({ type: "incident", name_hash: 0x7f697195 }));
+        deliveries++;
+      }
       for (const m of out) if (m.type === "phase") phaseAt.push([m.name, session.runtime.now]);
       if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) {
         completeAt = session.runtime.now;
