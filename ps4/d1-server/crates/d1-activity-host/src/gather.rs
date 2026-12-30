@@ -20,6 +20,13 @@ const CHESTS: [u32; 5] = [1879, 2402, 3451, 2545, 1292];
 const GOLD_CHESTS: [u32; 20] = [
     3119, 3120, 3121, 3122, 3123, 1113, 1114, 1115, 1116, 1117, 826, 827, 828, 829, 830, 268, 269, 270, 271, 272,
 ];
+/// The profile's progress byte (the `completed` field's) that takes a gold chest away for the character who opened it: the chest's
+/// own definition names its flag. The flags' bytes 276 to 295 follow the counters 352 to 371, planet by planet and name by name.
+pub fn gold_chest_sub(types: &[u32]) -> Option<u16> {
+    const BY_COUNTER: [u32; 20] =
+        [3123, 3122, 3121, 3120, 3119, 1115, 1116, 1113, 1114, 1117, 829, 830, 827, 828, 826, 268, 269, 270, 271, 272];
+    BY_COUNTER.iter().position(|i| types.contains(i)).map(|n| 276 + n as u16)
+}
 /// The Prison of Elders' treasure room, seen in a run on 56578: Variks' large chest in the middle (0x73fda074, opened at -1.2, -422.8)
 /// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
 const PRISON_BIG_CHEST: u32 = 1741;
@@ -203,6 +210,18 @@ pub fn material_of(destination: Option<Destination>) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each gold chest's counter in the client's incident table and its flag's byte run side by side.
+    #[test]
+    fn every_gold_chest_has_its_own_byte() {
+        let table = include_str!("../../../../fixtures/56578/incidents-56578.tsv");
+        for chest in GOLD_CHESTS {
+            let aux = table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|f| f[0] == chest.to_string()).unwrap()[4];
+            let counter: u16 = aux.split(',').nth(1).unwrap().parse().unwrap();
+            assert_eq!(gold_chest_sub(&[GATHER_MATERIAL, chest]), Some(276 + counter - 352), "{chest}");
+        }
+        assert_eq!(gold_chest_sub(&[GATHER_MATERIAL, CHESTS[0]]), None);
+    }
 
     #[test]
     fn the_chest_pool_holds_the_named_years_and_year_3_by_default() {
