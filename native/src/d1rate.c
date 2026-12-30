@@ -54,9 +54,9 @@
 // D1_NATIVE_INTERP=1     fixed simulation rate, interpolated display (also "Interpolated rendering" in F10)
 // D1_SIM_FPS=N    simulation rate with interpolation: 30 (default) or 60
 // D1_CLOCK_CONTINUITY=0  let a live rate change move the engine's elapsed time, as before
-// D1_FPS_GUARD    1 (default): when the engine can't simulate the rate (game time below real time),
+// D1_FPS_GUARD    1: when the engine can't simulate the rate (game time below real time),
 //                 lower rate and pacing to what it achieves and try higher again later.
-//                 2: while fewer frames are drawn than the rate, one tick a frame (override byte 1) and
+//                 2 (default): while fewer frames are drawn than the rate, one tick a frame (override byte 1) and
 //                 the tick length follows the frames drawn (d1_follow_frame); the pacing keeps the rate.
 //                 Under 30 drawn it paces 30 as rule 1 does. 0: off. Not used with interpolation.
 // D1_RATE_RULES=0 leaves the recoil, jump, ground-window, weapon, grenade, spinner and cursor rules alone.

@@ -176,6 +176,17 @@ int main(void) {
     setenv("D1_FPS", "90", 1);
     d1_settings_load();
     assert(g_set.fps == 90 && g_set.fullscreen == 0);
+    // the frame rate rule: up to 0.1.44 a saved 1 was only the default, now it is "Follow the picture"; a choice stays
+    static const struct { const char* line; int rule; } rules[] = {{"fps_guard = 1", 2}, {"fps_guard = 0", 0}, {"fps_rule = 1", 1}, {"fps = 60", 2}};
+    unsetenv("D1_FPS_GUARD");
+    for (int i = 0; i < 4; i++) {
+        assert((f = fopen(ini, "w")));
+        fprintf(f, "%s\n", rules[i].line);
+        fclose(f);
+        d1_settings_load();
+        assert(g_set.fps_guard == rules[i].rule);
+    }
+
     // the Director's strip: a click on a switch is taken and saved, one beside them is the game's
     static u8 strip[1 << 22];
     UiRect box[4];

@@ -255,6 +255,13 @@ def mode_for(hash_):
     return next((m for m in d['modes'] if m['id'] == pl['mode']), None)
 
 
+def bots_play(hash_):
+    """Trials of Osiris and Iron Banner are for people, and the bots cannot race."""
+    d = json.load(open(CRUCIBLE, encoding='utf-8'))
+    name = next((p['name'] for p in d['playlists'] if p['hash'] == hash_), '')
+    return not name.startswith(('Trials', 'Iron Banner', 'Sparrow Racing'))
+
+
 def py(*a, env=None, timeout=None):
     r = subprocess.run([sys.executable, os.path.join(HERE, a[0]), *a[1:]], cwd=MOD, env=env, capture_output=True, text=True,
                        timeout=timeout, **NO_WINDOW)
@@ -303,9 +310,9 @@ def invite(env, n, mode, team_of):
 
 def one_match(world):
     h = launched()
-    mode = mode_for(h) if h is not None else None
+    mode = mode_for(h) if h is not None and bots_play(h) else None
     if mode is None:
-        say(f'in {world}: launched {h if h is None else hex(h)} is not a Crucible playlist; no bots')
+        say(f'in {world}: launched {h if h is None else hex(h)} is not a Crucible playlist bots play in; no bots')
         return
     humans = int(os.environ.get('CB_HUMANS', '1'))
     n = max(0, min(int(mode['max_players']) - humans, int(os.environ.get('CB_MAX_BOTS', '11'))))
@@ -694,7 +701,7 @@ def main():
         # within seconds; solo_launch (off) was the old memory skip. A search still running after 45 s is worth a line.
         if st == 'setup:matchmaking':
             since = follow.setdefault('mm_since', time.time())
-            if team_gap and not follow.get('mm_done') and (team_pick_refused() or time.time() - since >= team_gap_after):
+            if team_gap and not follow.get('mm_done') and (team_pick_refused() or time.time() - since >= team_gap_after) and bots_play(launched()):
                 follow['mm_done'] = True
                 import threading
                 stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
