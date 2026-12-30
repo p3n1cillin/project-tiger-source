@@ -74,6 +74,8 @@ describe("Eye of a Gatelord follows the reference", { skip: skipFor(M07) }, () =
     near(stop, kill + 6, "the music stops 6 s after the kill");
     near(at(logs, seq("md_vn07_020_120", "play")), stop + 1, "1 s later the first line");
     near(at(logs, seq("md_vn07_020_130", "play")), stop + 5, "4 s later the second");
+    assert.ok(at(logs, obj("pf_vex_node01", "active")) - at(logs, /pf_vex_node01\._incoming_sequence:start\(\)/) >= 2, "the mission's card stays 2 s");
+    at(logs, /lifetime timer running \(end_game, 10 s\)/); // shown for a third of the 30 s
     assert.ok(at(logs, /lifetime end_game \(results, 30 s\)/) >= at(logs, seq("md_vn07_020_130", "play")), "the game ends after the lines");
   });
 });
@@ -202,7 +204,7 @@ describe("Wolves' Gambit follows the reference", { skip: skipFor(SAF) }, () => {
     const chain = ["sq_spear_cap", "sq_cap_left", "sq_cap_right", "sq_intro_cap"].map((q) => at(logs, new RegExp(`^lua ${q}:set_task`)));
     inOrder(chain, "the captains in turn");
     inOrder(["sq_intro_cap", "sq_intro_cap_a", "sq_cap_left_a", "sq_cap_right_a"].map((q) => at(logs, new RegExp(`^lua ${q} t1#\\d+ bodies=[1-9]`))), "the captains' second squads come beside the last captain");
-    near(at(logs, obj("kill_all_generic_objective", "incoming")) + 1.1, spear, "the spear captain goes in with the objective");
+    near(at(logs, obj("kill_all_generic_objective", "incoming")) + 2.2, spear, "the spear captain goes in once the objective's card is over");
   });
 });
 

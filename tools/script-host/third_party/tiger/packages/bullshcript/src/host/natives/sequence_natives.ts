@@ -428,7 +428,7 @@ function startLifetimeTimer(self: BoundInstance, seconds: number): void {
         },
       },
     },
-    "lifetime timer running (end_game)"
+    `lifetime timer running (end_game, ${seconds} s)`
   );
 }
 
