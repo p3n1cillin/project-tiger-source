@@ -16,12 +16,12 @@ raid_promise_objective po_guard_boss
 raid_promise_chest chest_rewards
 raid_promise_chest chest_rewards_always
 encounter_handle raid_promise_guard_boss
+int stay_seconds = 300     # open value: how long the party may stay when it is over, as the other raids
 
 script init(): pass
 
 script complete():
-    # 30 follows the #506 scripts' usage, unverified
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game(stay_seconds)
 
 script main():
     po_guard_boss.announce()

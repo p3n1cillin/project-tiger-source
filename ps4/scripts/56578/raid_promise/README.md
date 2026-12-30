@@ -56,7 +56,7 @@ number nothing gives us.
 | Aksis: three rounds, one pillar after each, the fourth pillar at about five percent health | ours; the 5 percent is community, uncited |
 | Safe-house force fields stand until the monitors light | inferred from the names |
 | Hard wipe armed in the boss phases (foundry, nest boss, horizon, guard boss) | ours: retail's flag is unknown |
-| `end_game(30)` | restored: follows the #506 scripts' usage, unverified |
+| `end_game(300)` | open value: the time to stay that the other raids give |
 | the 15 s limit on each objective line (`raid_promise_objective.esu`) | open value: a placeholder of ours |
 
 ## Phase to encounter mapping
