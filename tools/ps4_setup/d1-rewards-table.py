@@ -62,6 +62,14 @@ def pay(level, type_name, kind, world, own, first, low):
     return f'{xp}/{0 if kind == "STORY_CINEMATIC" else 500}', f'its first clear ({source}) / a repeat'
 
 
+def reputation(name, type_name, level):
+    """The reputation column, by Project Golden Age's rules (its server/config/reputation-rules.yaml): 40 for a strike and 120
+    for a heroic one from community summaries, 25 for the level 28 Prison of Elders measured in the original game."""
+    if type_name == 'Strike':
+        return f'faction_fotc_vanguard:{120 if "Heroic" in name else 40}'
+    return 'faction_fotc_vanguard:25' if type_name == 'Prison of Elders' and level == 28 else '-'
+
+
 def build():
     text = open(OUT, encoding='utf-8').read().splitlines()
     head = []
@@ -85,7 +93,9 @@ def build():
         flag = f'own completion flag (row {row})' if own else 'no completion flag'
         paid = pay(level, r[11], worlds[a][0], worlds[a][1], own, first, low)
         if paid:
-            rows.append('\t'.join([str(a), name, f'{sub}=2' if own else '-', paid[0], '-', '-', '-', 'stand-in', f'{flag}; xp Golden Age, {paid[1]}']))
+            rep = reputation(name, r[11], level)
+            source = f'{flag}; xp Golden Age, {paid[1]}' + ('; reputation Golden Age' if rep != '-' else '')
+            rows.append('\t'.join([str(a), name, f'{sub}=2' if own else '-', paid[0], rep, '-', '-', 'stand-in', source]))
     return '\n'.join(head + rows) + '\n'
 
 

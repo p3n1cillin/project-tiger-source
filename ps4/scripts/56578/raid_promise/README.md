@@ -55,7 +55,7 @@ number nothing gives us.
 | The first stage of the war rig stepped through the seven progress triggers | ours: the trigger order is the rows' index order |
 | Aksis: three rounds, one pillar after each, the fourth pillar at about five percent health | ours; the 5 percent is community, uncited |
 | Safe-house force fields stand until the monitors light | inferred from the names |
-| Hard wipe armed in the boss phases (foundry, nest boss, horizon, guard boss) | ours: retail's flag is unknown |
+| Hard wipe armed in nest boss, horizon, guard and guard boss, not in the Foundry | row: the phases' own flags (`darkness-zones.tsv`) |
 | `end_game(30)` | restored: follows the #506 scripts' usage, unverified |
 | the 15 s limit on each objective line (`raid_promise_objective.esu`) | open value: a placeholder of ours |
 

@@ -6571,7 +6571,9 @@ impl ScriptBridge {
             SidecarMsg::Phase { index, name, name_hash, slice_hash, region } => {
                 // While a wipe runs they are still to be taken away.
                 if self.wipe.is_none() {
-                    self.phase_placed.clear();
+                    // Enemies stay on the list: the wipe takes away whoever still stands from an earlier phase, and a mission's
+                    // scripts then place them again. Left alone, the old bodies stood in the new world, whole and frozen.
+                    self.phase_placed.retain(|k| k.kind != crate::row_encoders::KIND_OBJECT);
                 }
                 let name_hash = name_hash
                     .as_ref()
@@ -14183,6 +14185,31 @@ pub(crate) mod tests {
         assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe));
         assert_eq!(bodies(&rig.b, 9), None, "dead before the wipe: never placed in the new world");
         assert_eq!(bodies(&rig.b, 11), Some(1), "one that still stood is there again");
+    }
+
+    /// Crota's End and Paradox, 30 Dec: a wipe left who still stood from the phase before behind, whole and frozen.
+    #[test]
+    fn a_wipe_takes_away_who_still_stands_from_an_earlier_phase() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.encoders.set_squad_generation(true);
+        let squad = change("squad", 9, 1, serde_json::json!({"wave": 0, "bodies": 1, "roster": [1], "placedAt": 10}));
+        let door = change("object", 20, 4, serde_json::json!({"incarnation": 1, "present": true}));
+        rig.b.apply(SidecarMsg::Rows { changes: vec![squad, door] }, rig.t);
+        // The generation, the cells and the bodies the row asks for.
+        let row = |b: &ScriptBridge| b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == 9).and_then(|(_, r)| r.a.clone()).map(|(_, i)| (le(&i, 0x44), le(&i, 0x2C), i[0x30]));
+        let (generation, _, bodies) = row(&rig.b).unwrap();
+        assert_eq!(bodies, 1);
+        rig.b.apply(SidecarMsg::Phase { index: 1, name: Some("next".into()), name_hash: None, slice_hash: None, region: None }, rig.t);
+        assert_eq!(rig.b.phase_placed.iter().map(|k| k.kind).collect::<Vec<_>>(), [1], "the door stays as it is");
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        let start = rig.b.wipe.map(|w| w.start).unwrap();
+        while rig.tick() < start + WIPE_TAKE_AWAY {
+            rig.step(0.1, &shared);
+        }
+        assert_eq!(row(&rig.b), Some((generation + 1, crate::row_encoders::SQUAD_CELLS as u32, 0)), "taken away before the world restarts");
+        rig.step(0.1 * 40.0, &shared);
+        assert_eq!(row(&rig.b), None, "and never placed in the new one until the scripts do");
     }
 
     /// King's Fall, 28 Dec: six sacks hung over Golgoroth four seconds after the party had died. They hung in the next fight
