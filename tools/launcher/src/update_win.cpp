@@ -796,7 +796,10 @@ bool installStaged(const Config& cfg, const d1l::ReadyInfo& ready, std::string& 
 
 // One background look: a release newer than the running one is downloaded, verified and unpacked into update-staging\<tag>; ready.json is
 // written last. Never touches the live install. Runs on a thread of its own: tlQuiet keeps the update screen's state as it is.
+std::mutex stagingLock;  // the background look and the check at start (or "Check for updates") both use update-staging
+
 bool stageLatestOnce(const Config& cfg) {
+    std::lock_guard<std::mutex> one(stagingLock);
     tlQuiet = true;
     struct Reset {
         ~Reset() { tlQuiet = false; }
@@ -843,6 +846,11 @@ bool stageLatestOnce(const Config& cfg) {
         return false;
     }
     log("update: " + info.tag + " ready: applies next time you start");
+    {
+        std::lock_guard<std::mutex> g(shared().lock);
+        shared().state.ready = r.target;
+    }
+    if (cfg.window) PostMessageW(cfg.window, kMsgUpdate, 0, 0);
     return true;
 }
 
@@ -870,16 +878,18 @@ void backgroundLoop() {
 
 void runCheckWorker() {
     setPhase(Phase::Checking);
+    std::lock_guard<std::mutex> one(stagingLock);  // a background download that runs is let finish: it is what gets installed then
     Config cfg;
     {
         std::lock_guard<std::mutex> g(shared().lock);
         cfg = shared().config;
     }
-    const auto finish = [&](const std::string& line) {
+    const auto finish = [&](const std::string& line, const char* said = "The update check did not finish. The launcher's log says why") {
         log(line);
         {
             std::lock_guard<std::mutex> g(shared().lock);
             shared().busy = false;
+            shared().state.said = said;
         }
         setPhase(Phase::Done);
     };
@@ -887,7 +897,7 @@ void runCheckWorker() {
         return finish("update: previous swap could not be recovered; continuing without an update");
     }
     removeStaleFolders(cfg.root, cfg.installed, cfg.log);
-    if (noUpdateCheck()) return finish("update check: switched off (D1_NO_UPDATE_CHECK=1); continuing without an update");
+    if (noUpdateCheck()) return finish("update check: switched off (D1_NO_UPDATE_CHECK=1); continuing without an update", "Update checks are switched off (D1_NO_UPDATE_CHECK=1)");
     // An update the last run downloaded in the background goes first, before any look at the server.
     d1l::ReadyInfo staged;
     if (checkStaged(cfg.root, cfg.installed, staged, cfg.log) == StagedOutcome::Ready) {
@@ -921,12 +931,14 @@ void runCheckWorker() {
     if (!d1l::urlAllowed(url)) return finish("update check: the release address is not allowed (https only); continuing without an update");
     std::string body, error;
     if (!fetchText(url, 1024 * 1024, true, 10000, body, error)) {
-        return finish("update check: could not ask for the latest release: " + error + "; continuing without an update");
+        return finish("update check: could not ask for the latest release: " + error + "; continuing without an update",
+                      "Could not reach the update server. Try again later");
     }
     d1l::ReleaseInfo info;
     if (!d1l::parseLatestRelease(body, info, error)) return finish("update check: " + error + "; continuing without an update");
     if (!d1l::isNewer(info.version, cfg.installed)) {
-        return finish("update check: installed " + d1l::versionText(cfg.installed) + ", latest " + d1l::versionText(info.version) + ", nothing to do");
+        return finish("update check: installed " + d1l::versionText(cfg.installed) + ", latest " + d1l::versionText(info.version) + ", nothing to do",
+                      "You have the newest version");
     }
     log("update check: " + d1l::versionText(cfg.installed) + " to " + d1l::versionText(info.version) + " is available");
     {

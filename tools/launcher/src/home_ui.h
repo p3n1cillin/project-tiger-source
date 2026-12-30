@@ -23,6 +23,8 @@ struct HomeModel {
     bool tester = false;            // tester release: the Setup tile and pill show
     bool hosted = false;            // the session will run on our servers (Missions & strikes is playable only then)
     std::string releaseLabel;       // "Tester release 0.1.0" or "Developer checkout"
+    bool canUpdate = false;         // an installed release: "Check for updates" shows
+    std::string updateReady;        // "0.1.9": downloaded already, the button installs it
     bool discordOn = true;          // launcher.env D1_DISCORD is not "0"
     d1l_wizard::Summary setup;      // the last setup check
     std::string note;               // a line above the footer (a setup problem, a stale-file recovery)
@@ -40,7 +42,7 @@ struct HomeState {
     bool focusVisible = false;
 };
 
-enum class HomeKind { None, Play, OpenSetup, OpenSettings, BugReport, SendReport, PickActivity, KnownIssues };  // the Options button is OpenSettings; PickActivity opens the Missions & strikes list; KnownIssues opens the known-issues page
+enum class HomeKind { None, Play, OpenSetup, OpenSettings, BugReport, SendReport, PickActivity, KnownIssues, CheckUpdates };  // the Options button is OpenSettings; PickActivity opens the Missions & strikes list; KnownIssues opens the known-issues page
 struct HomeAct {
     HomeKind kind = HomeKind::None;
     d1l::Session session = d1l::Session::Orbit;  // for Play
