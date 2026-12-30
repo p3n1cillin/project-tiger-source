@@ -306,7 +306,9 @@ def count_kills():
             for sq in b._sq_taken:
                 now = now + sq.alive_count()
     if now < standing:
-        kills = min(kills + standing - now, 20)
+        kills = kills + standing - now
+    if kills > 20:
+        kills = 20
     standing = now
     return kills`;
       },
