@@ -315,12 +315,12 @@ script sc_deliver():
     ${e.F("sq_third_stage_adds")}
 
 def begin_boss():
+    ${e.P("sq_boss")}
+    of_boss.add(sq_boss)
+    ho_boss_invulnerability.set_filter(of_boss)  # off while the beam is out, see beam_out
     sc_boss.wake()
 
 script sc_boss():
-    ${e.P("sq_boss")}
-    of_boss.add(sq_boss)
-    ho_boss_invulnerability.set_filter(of_boss)
     wait_fall(sq_boss__ultra_harpy)
     boss_done = true
 
