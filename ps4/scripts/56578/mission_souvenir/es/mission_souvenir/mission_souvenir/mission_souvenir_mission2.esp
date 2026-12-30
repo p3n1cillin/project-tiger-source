@@ -28,7 +28,7 @@ mission_souvenir_objective lens_goto_funeral_objective
 mission_souvenir_carry carry_hive
 encounter_handle bundle_b6cb0732
 encounter_handle bundle_7cfedd66
-encounter_handle bundle_2879c98c  # recorded sequences
+encounter_handle bundle_2879c98c
 
 script init(): pass
 
@@ -36,15 +36,20 @@ script complete(): pass
 
 script main():
     bundle_b6cb0732.shut_ways()
-    bundle_7cfedd66.cloak()
-    bundle_b6cb0732.place_sentries()
-    goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: ours, the way across the lens
-    sleep(15)  # ours: about where the original has the next objective; the bridge trigger is at the far end of the bridge
     goto_lens_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     goto_lens_objective.finish()
+    sleep_until_timeout(bundle_b6cb0732.party_here(), 60)  # the recording's clock starts as the party stands in the hall; 60 is ours
+    sleep(3.2)
+    bundle_b6cb0732.place_sentries()
+    bundle_2879c98c.arrival()
+    sleep(3.2)
+    bundle_7cfedd66.cloak()
+    sleep(7.9)
     lens_get_key_objective.announce()
+    bundle_2879c98c.get_key()
     carry_hive.arm()
     sleep_until(carry_hive.taken())
+    bundle_2879c98c.key_taken()
     lens_get_key_objective.finish()
     lens_summon_bridge_objective.announce()
     sleep_until(carry_hive.used())
@@ -52,24 +57,11 @@ script main():
     lens_summon_bridge_objective.finish()
     lens_goto_funeral_objective.announce()
     lens_goto_funeral_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: by analogy (ours)
+    bundle_2879c98c.bridge_up()
     door_trigger.reset()
     interior_trigger.reset()
     sleep_until(door_trigger.is_triggered() or interior_trigger.is_triggered())
     bundle_b6cb0732.open_gate()
-    lens_goto_funeral_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
-    lens_goto_funeral_objective.finish()
+    bundle_2879c98c.gate_open()
     end_trigger.reset()
     sleep_until(end_trigger.is_triggered())
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(lens_get_key_objective.seq_is_up())
-    bundle_2879c98c.mnm_svr_010_060_sequence.cue_start()
-    bundle_2879c98c.mnm_svr_010_090_sequence.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(lens_goto_funeral_objective.seq_is_done())
-    bundle_2879c98c.mnm_svr_010_137_sequence.cue_start()
-# end of recorded sequences

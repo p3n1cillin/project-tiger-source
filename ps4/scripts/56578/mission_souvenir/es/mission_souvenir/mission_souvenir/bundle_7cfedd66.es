@@ -63,9 +63,7 @@ def wait_fall(boss):
 # goes on). The effect is the row's; that it is kept on everybody from the lens to the tomb is ours.
 def cloak():
     invisibility_hop_on.keep_all_players()
+    ring_controller_object.create()
 
 def uncloak():
     invisibility_hop_on.clear_filter()
-
-def arm_ring():
-    ring_controller_object.create()

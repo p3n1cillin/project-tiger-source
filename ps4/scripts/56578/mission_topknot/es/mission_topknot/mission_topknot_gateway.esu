@@ -3,19 +3,26 @@
 #
 # es\mission_topknot\mission_topknot_gateway.esu
 #
-# The wall gateway prefab as the bundle keeps it (rows <name>.gateway_object and
-# .startup_fx_object). That the object stands from the start of the assault, and that activating
-# it creates the effect and sets the object's device position to 1, is read from the row names;
-# the value is ours (the sibling missions' open). The prefab's device row (gateway_device) is not
-# written: one run of the live capture shows it only at 0, never open, so that nobody is shut out.
-# Nor are its two push objects. Our name for the class.
+# A gateway the party walks through, as the recordings of the original (Project Golden Age's and
+# ours) show it: the gateway stands from the moment it is made usable, its two push objects go
+# again 2 s later, and its device rests at 0, sent as a snap. Position 1 is the other state, in
+# which Oryx's henchmen come out. Our name for the class.
 
 object gateway_object
-object startup_fx_object
-
-def place():
-    pass
+object _o_gateway_push_1
+object _o_gateway_push_2
+device gateway_device
 
 def activate():
-    startup_fx_object.create()
-    gateway_object.set_device_position(1)
+    _o_gateway_push_1.create()
+    _o_gateway_push_2.create()
+    gateway_device.snap_device_position(0)
+    sc_pushes.wake()
+
+script sc_pushes():
+    sleep(2)
+    _o_gateway_push_1.delete_object()
+    _o_gateway_push_2.delete_object()
+
+def move(position):
+    gateway_device.set_device_position(position)

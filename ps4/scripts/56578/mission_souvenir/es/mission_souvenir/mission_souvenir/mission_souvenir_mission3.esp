@@ -3,16 +3,25 @@
 #
 # es\mission_souvenir\mission_souvenir\mission_souvenir_mission3.esp
 #
-# Phase 3, lens_hallway_phase: the hallway behind the gate. It has no objective of its own; it
-# ends when its end trigger has fired (inferred from the row name).
+# Phase 3, lens_hallway_phase: the hallway behind the gate. The way to the funeral is still the
+# objective here, with this phase's own waypoint (Project Golden Age's recording); it ends when
+# its end trigger has fired.
 
+nav_point end_nav_point
 trigger_volume end_volume
 player_trigger end_trigger bind(end_volume)
+mission_souvenir_objective lens_goto_funeral_objective
+encounter_handle bundle_2879c98c
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    lens_goto_funeral_objective._player_objective.nav_point_activate(end_nav_point)
     end_trigger.reset()
     sleep_until(end_trigger.is_triggered())
+    lens_goto_funeral_objective._player_objective.nav_point_clear()
+    lens_goto_funeral_objective.finish()
+    bundle_2879c98c.funeral_ahead()
+    sleep(4.3)  # Project Golden Age's recording: this line ends before the funeral begins

@@ -18,7 +18,7 @@ nav_point coffin_nav_point
 interactable_incident_listener il_essence
 interactable _use_tomb
 encounter_handle bundle_04c4619a
-encounter_handle bundle_2879c98c  # recorded sequences
+encounter_handle bundle_2879c98c
 
 script init(): pass
 
@@ -31,6 +31,7 @@ script main():
     bundle_04c4619a.open_recorded_4()
     coffin_ghost_link_objective.announce()
     coffin_ghost_link_objective._player_objective.nav_point_activate(coffin_nav_point)  # waypoint: the live capture's
+    bundle_2879c98c.funeral()
     sarcophagus_object.create()
     _use_tomb.enable_all_players()  # the original switches the tomb to usable as this step starts
     bundle_04c4619a.arm_chants()
@@ -41,10 +42,5 @@ script main():
     il_essence.stop_scan()
     coffin_ghost_link_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     coffin_ghost_link_objective.finish()
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(coffin_ghost_link_objective.seq_is_up())
-    bundle_2879c98c.mnm_svr_010_150_sequence.cue_start()
-# end of recorded sequences
+    bundle_2879c98c.essence_taken()
+    sleep(8.8)  # the recording: the cloak goes as Eris has spoken

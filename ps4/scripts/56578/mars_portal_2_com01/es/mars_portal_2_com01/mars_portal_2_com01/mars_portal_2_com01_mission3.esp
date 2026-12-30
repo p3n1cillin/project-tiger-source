@@ -42,7 +42,8 @@ script main():
     sleep_until(pt_cabal_outpost.is_triggered())
     pf_obj_gatehouse_outer_loot.announce()
     enc_gatehouse_outer_portal2_com01.begin_drop()
-    sleep_until_timeout(pf_obj_gatehouse_outer_loot.collected(), 180)  # stand-in, ours: never a dead end
+    # the pickup is never sent (no known layout for loot rows): it counts as taken once the guards who carry it are down
+    sleep_until(pf_obj_gatehouse_outer_loot.collected() or enc_gatehouse_outer_portal2_com01.drop_cleared() or enc_tank_portal2_com01.passed())
     pf_obj_gatehouse_outer_loot.finish()
     sleep_until(enc_gatehouse_outer_portal2_com01.drop_cleared() or enc_tank_portal2_com01.passed())
     pf_obj_gatehouse_outer_kill_squad.announce()

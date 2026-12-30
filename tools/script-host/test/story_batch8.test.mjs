@@ -404,7 +404,7 @@ describe("Last Rites: the abyss", () => {
     assert.match(bundle, /def close_ways\(\):\r?\n +bridge_device\.set_device_position\(0\)\r?\n +door_device\.set_device_position\(0\)/);
     const phase = read("mission_souvenir_mission1.esp");
     assert.match(phase, /^player_trigger exit_trigger bind\(exit_volume\)\r?$/m);
-    assert.match(phase, /close_ways\(\)[\s\S]*sleep\(30\)[\s\S]*open_door\(\)[\s\S]*sleep\(16\)[\s\S]*raise_bridge\(\)[\s\S]*exit_trigger\.reset\(\)\r?\n(?: +#.*\r?\n)? +sleep_until\(exit_trigger\.is_triggered\(\)(?: or \w+\.entered\(\))?\)\s*$/);
+    assert.match(phase, /close_ways\(\)[\s\S]*sleep\(30\)[\s\S]*open_door\(\)[\s\S]*sleep\(16\)[\s\S]*raise_bridge\(\)[\s\S]*exit_trigger\.reset\(\)\r?\n(?: +#.*\r?\n)? +sleep_until\(exit_trigger\.is_triggered\(\)(?: or \w+\.entered\(\))?\)\n +bundle_2879c98c\.crossing_over\(\)\s*$/);
     assert.doesNotMatch(phase, /goto_lens_objective\.finish/);
     assert.match(read("mission_souvenir_mission2.esp"), /goto_lens_objective\.finish\(\)/);
   });
@@ -414,13 +414,14 @@ describe("Regicide: the wall gateway", () => {
   it("waits for its trigger, activates the gateway prefab, then waits for the party to enter", () => {
     const text = readFileSync(join(SCRIPTS, "mission_topknot/es/mission_topknot/mission_topknot/mission_topknot_mission2.esp"), "utf8");
     assert.match(text, /^player_trigger gateway_activate_trigger bind\(gateway_activate_volume\)$/m);
-    assert.match(text, /sleep_until\(gateway_activate_trigger\.is_triggered\(\) or enter_gateway\.reached\(\)[^\n]*\n +bundle_71a2d9c5\.activate_gateway\(\)\n +sleep_until\(enter_gateway\.reached\(\)/);
+    assert.match(text, /sleep_until_timeout\(gateway_activate_trigger\.is_triggered\(\) or enter_gateway\.reached\(\)[^\n]*\n +bundle_71a2d9c5\.activate_gateway\(\)\n +sleep_until\(enter_gateway\.reached\(\)/);
   });
 });
 
 const topknotBundles = bundlesPathFor("mission_topknot");
 describe("Regicide: the wall gateway on the content export", { skip: skipCompile || (topknotBundles ? false : "D1_BUNDLES_DIR is not set") }, () => {
-  it("arms the gateway trigger and sets the gateway object's device position to 1 when it is reported", async () => {
+  it("arms the gateway trigger and makes the gateway usable, its device at rest, when it is reported", async () => {
+    process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1";
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(topknotBundles);
     const find = (name) => {
@@ -430,7 +431,7 @@ describe("Regicide: the wall gateway on the content export", { skip: skipCompile
       }
     };
     const trigger = find("phase_topknot_assault_wall.gateway_activate_trigger");
-    const gateway = find("wall_gateway.gateway_object");
+    const gateway = find("wall_gateway.gateway_device");
     const session = await ActivitySession.create({
       activity: "mission_topknot",
       bs,
@@ -447,12 +448,13 @@ describe("Regicide: the wall gateway on the content export", { skip: skipCompile
       for (let i = 0; i < seconds * session.tickHz; i++) out.push(...session.handle({ now: ++now, type: "tick" }));
     };
     const of = (row) => out.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.item.bundle >>> 0 === row.bundle && c.item.typeIndex === row.typeIndex);
-    const opened = () => of(gateway).some((c) => c.state.device?.position === 1);
-    run(200);
-    assert.ok(of(trigger).some((c) => c.state.enabled), "the gateway trigger row is armed");
+    const opened = () => of(gateway).some((c) => (c.state.position ?? c.state.device?.position) === 0);
+    const armed = () => of(trigger).some((c) => c.state.enabled);
+    for (let i = 0; i < 200 && !armed(); i++) run(1);
+    assert.ok(armed(), "the gateway trigger row is armed");
     assert.ok(!opened());
     session.handle({ bundle: trigger.bundle, type: "trigger", type_index: trigger.typeIndex });
-    run(5);
+    run(2);
     assert.ok(opened(), "the report activates the gateway");
   });
 });

@@ -45,7 +45,7 @@ script main():
     bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts
     gateway_activate_trigger.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
-    sleep_until(gateway_activate_trigger.is_triggered() or enter_gateway.reached() or bundle_9caeadd0.entered())  # ours: inferred from the row names
+    sleep_until_timeout(gateway_activate_trigger.is_triggered() or enter_gateway.reached() or bundle_9caeadd0.entered(), 10)  # the original's comes 10 s after the last Taken
     bundle_71a2d9c5.activate_gateway()
     sleep_until(enter_gateway.reached() or bundle_9caeadd0.entered())
     enter_gateway.finish()

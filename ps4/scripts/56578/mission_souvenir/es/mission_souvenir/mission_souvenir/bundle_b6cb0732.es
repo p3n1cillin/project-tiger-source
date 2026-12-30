@@ -83,5 +83,9 @@ def open_bridge():
 def open_gate():
     door_device.set_device_position(1)
 
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def party_here():
+    return right_balcony_patrol_squad.area_entered()
+
 def place_sentries():
     place_squads([right_balcony_patrol_squad, left_balcony_patrol_squad, key_room_patrol_squad, left_patrol_squad, right_patrol_squad, far_left_patrol_squad, door_patrol_squad, right_door_patrol_squad, left_door_patrol_squad, wizard_squad], [])

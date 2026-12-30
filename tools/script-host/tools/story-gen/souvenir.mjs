@@ -11,6 +11,7 @@ const SENTRY = "bundle_b6cb0732";
 const FUNERAL = "bundle_04c4619a";
 const RING = "bundle_7cfedd66";
 const ABYSS = "bundle_23064a8e";
+const LINES = "bundle_2879c98c";
 
 // The objective class of the rows with an incoming and a completion line and no trigger. Last Rites' objectives are rows of the phase
 // bundle that carry no phase prefix (goto_lens_objective._player_objective), except the one of the bomb phase.
@@ -80,7 +81,6 @@ export const spec = {
   start: ["abyss", "abyss_phase"],
   pad: 24,
   generic: true, // the abyss devices are not a hand tuning of the squads: the other bundles keep their helpers
-  generic: true, // the abyss devices are not a hand tuning of the squads: the other bundles keep their helpers
   binds: {
     0: [["exit_trigger", "exit_volume"]],
     1: [["interior_trigger", "interior_volume"], ["door_trigger", "door_volume"], ["end_trigger", "end_volume"]],
@@ -101,16 +101,18 @@ export const spec = {
       objectives: [],
       instances: [obj("goto_lens_objective")],
       decls: [["trigger_volume", "exit_volume"], ["player_trigger", "exit_trigger"]],
-      encs: [ABYSS],
+      encs: [ABYSS, LINES],
       body: `${READY}
 goto_lens_objective.announce()
 ${ABYSS}.close_ways()
 ${ABYSS}.arm_checkpoints()
 sleep(30)
 ${ABYSS}.open_door()
+${LINES}.crossing()
 sleep(16)
 ${ABYSS}.raise_bridge()
-sleep_until(exit_trigger.is_triggered())`,
+sleep_until(exit_trigger.is_triggered())
+${LINES}.crossing_over()`,
     },
     {
       name: "lens_bridge_phase",
@@ -124,35 +126,48 @@ sleep_until(exit_trigger.is_triggered())`,
                 ["trigger_volume", "door_volume"], ["player_trigger", "door_trigger"],
         ["trigger_volume", "end_volume"], ["player_trigger", "end_trigger"],
       ],
-      encs: [SENTRY, RING],
+      encs: [SENTRY, RING, LINES],
       body: `${SENTRY}.shut_ways()
-${RING}.cloak()
-${SENTRY}.place_sentries()
-goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: ours, the way across the lens
-sleep(15)  # ours: about where the original has the next objective; the bridge trigger is at the far end of the bridge
 goto_lens_objective.finish()
+sleep_until_timeout(${SENTRY}.party_here(), 60)  # the recording's clock starts as the party stands in the hall; 60 is ours
+sleep(3.2)
+${SENTRY}.place_sentries()
+${LINES}.arrival()
+sleep(3.2)
+${RING}.cloak()
+sleep(7.9)
 lens_get_key_objective.announce()
+${LINES}.get_key()
 carry_hive.arm()
 sleep_until(carry_hive.taken())
+${LINES}.key_taken()
 lens_get_key_objective.finish()
 lens_summon_bridge_objective.announce()
 sleep_until(carry_hive.used())
 ${SENTRY}.open_bridge()
 lens_summon_bridge_objective.finish()
 lens_goto_funeral_objective.announce()
+${LINES}.bridge_up()
 sleep_until(door_trigger.is_triggered() or interior_trigger.is_triggered())
 ${SENTRY}.open_gate()
-lens_goto_funeral_objective.finish()
+${LINES}.gate_open()
 sleep_until(end_trigger.is_triggered())`,
     },
     {
       name: "lens_hallway_phase",
       region: "lens",
       short: "go to the funeral",
-      comment: `the hallway behind the gate. It has no objective of its own; it ends when its end trigger has fired (inferred from the row name).`,
+      comment: `the hallway behind the gate. The way to the funeral is still the objective here, with this phase's own waypoint (Project Golden Age's recording); it ends when its end trigger has fired.`,
       objectives: [],
-      decls: [["trigger_volume", "end_volume"], ["player_trigger", "end_trigger"]],
-      body: `sleep_until(end_trigger.is_triggered())`,
+      instances: [obj("lens_goto_funeral_objective")],
+      decls: [["nav_point", "end_nav_point"], ["trigger_volume", "end_volume"], ["player_trigger", "end_trigger"]],
+      encs: [LINES],
+      body: `lens_goto_funeral_objective._player_objective.nav_point_activate(end_nav_point)
+sleep_until(end_trigger.is_triggered())
+lens_goto_funeral_objective._player_objective.nav_point_clear()
+lens_goto_funeral_objective.finish()
+${LINES}.funeral_ahead()
+sleep(4.3)  # Project Golden Age's recording: this line ends before the funeral begins`,
     },
     {
       name: "lens_funeral_phase",
@@ -162,9 +177,10 @@ sleep_until(end_trigger.is_triggered())`,
       objectives: [],
       instances: [obj("coffin_ghost_link_objective"), SCANNER("il_essence"), ["interactable", "_use_tomb"]],
       decls: [["object", "sarcophagus_object"]],
-      encs: [FUNERAL],
+      encs: [FUNERAL, LINES],
       userImport: ["_use_tomb.import_only_bind(sarcophagus_object)"],
       body: `coffin_ghost_link_objective.announce()
+${LINES}.funeral()
 sarcophagus_object.create()
 _use_tomb.enable_all_players()  # the original switches the tomb to usable as this step starts
 ${FUNERAL}.arm_chants()
@@ -173,7 +189,9 @@ il_essence.bind_scan("0x6828D1A7", "lens_funeral_phase.crota_ghost_link")
 il_essence.start_scan()
 sleep_until_timeout(il_essence.is_scanned() or _use_tomb.is_active(), 600)
 il_essence.stop_scan()
-coffin_ghost_link_objective.finish()`,
+coffin_ghost_link_objective.finish()
+${LINES}.essence_taken()
+sleep(8.8)  # the recording: the cloak goes as Eris has spoken`,
     },
     {
       name: "lens_bomb_phase",
@@ -181,15 +199,16 @@ coffin_ghost_link_objective.finish()`,
       short: "survive the Taken",
       comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) come on the clock of Project Golden Age's recording of the original, which starts with the first of them seen alive: nobody has to be killed. The objective is done 105 s after the first reinforcements' cue, the Ogre and the Centurion come then, and 26 s later the party is brought back to the first graveyard. Whoever is left is gone then (ours). The phase's teleport success volume and monitor are not written.`,
       objectives: ["survive_taken_objective"],
-      encs: [FUNERAL, RING],
+      encs: [FUNERAL, RING, LINES],
       body: `${RING}.uncloak()
 ${FUNERAL}.end_funeral()
 ${FUNERAL}.arm_bomb()
-${RING}.arm_ring()
+${LINES}.last_fight()
 survive_taken_objective.announce()
 ${FUNERAL}.begin_bomb()
 sleep_until(${FUNERAL}.bomb_cleared())
 survive_taken_objective.finish()
+${LINES}.survived()
 sleep(26.2)  # Project Golden Age's recording: from the objective's end to the way out
 ${FUNERAL}.teleport_out()
 sleep(1.1)
@@ -202,8 +221,9 @@ ${FUNERAL}.end_bomb()`,
       outro: true,
       comment: `the end. The phase row holds no objective; one run of the live capture shows the mission complete after the survive objective, and which rows change at the end is the teleport objects, so the four teleport points are placed and the phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
-      encs: [FUNERAL],
-      body: `sleep(3)  # open value: ours
+      encs: [FUNERAL, LINES],
+      body: `${LINES}.home()
+sleep(3)  # open value: ours
 set_activity_complete()`,
     },
   ],
@@ -251,6 +271,10 @@ def open_bridge():
 # the original shuts it again ten seconds later: not written, so that nobody is shut out
 def open_gate():
     door_device.set_device_position(1)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def party_here():
+    return right_balcony_patrol_squad.area_entered()
 
 def place_sentries():
     ${e.P(...PATROLS)}`;
@@ -355,6 +379,100 @@ def arm_teleports():
       },
     },
     {
+      bundle: LINES,
+      id: 0x2879c98c,
+      header: "Eris's lines (slice sets 0, 16 and 32; no name found for it), in the order and on the clock of Project Golden Age's recording of the original. Not written: the lines 040, 070 and 080, which that run never plays, and the music.",
+      body(e) {
+        const n = (x) => `mnm_svr_010_${x}_sequence`;
+        for (const x of ["020", "030", "050", "055", "060", "090", "100", "110", "120", "130", "135", "137", "140", "150", "160", "170", "180", "181", "182", "183", "190", "200", "220"]) e.decl("sequence", n(x));
+        const play = (...x) => x.map((y) => `    ${n(y)}.cue_start()`).join("\n");
+        const hush = (...x) => x.map((y) => `    ${n(y)}.cue_stop()`).join("\n");
+        const after = (x, most) => `    sleep_until_timeout(${n(x)}.is_done(), ${most})`;
+        return `def crossing():
+${play("030")}
+    sc_crossing.wake()
+
+script sc_crossing():
+    sleep(2.6)
+${play("020")}
+
+def crossing_over():
+${hush("030")}
+
+def arrival():
+${play("050")}
+    sc_arrival.wake()
+
+script sc_arrival():
+    sleep(3.2)
+${play("055")}
+
+def get_key():
+${play("060", "090")}
+
+def key_taken():
+${hush("060", "090")}
+${play("100")}
+
+def bridge_up():
+    sc_bridge_up.wake()
+
+script sc_bridge_up():
+    sleep(4)
+${play("110", "130", "135")}
+
+def gate_open():
+    sc_gate_open.wake()
+
+script sc_gate_open():
+    sleep(2.3)
+${play("120")}
+
+def funeral_ahead():
+${hush("130", "135")}
+${play("137")}
+
+def funeral():
+${play("140")}
+    sc_funeral_lines.wake()
+
+script sc_funeral_lines():
+${after("140", 10)}
+${play("150")}
+
+def essence_taken():
+    sc_funeral_lines.kill()
+${hush("150")}
+${play("160")}
+
+def last_fight():
+    sc_fight_lines.wake()
+
+script sc_fight_lines():
+${play("170")}
+${after("170", 16)}
+${play("180")}
+${after("180", 4)}
+${play("181")}
+${after("181", 5)}
+${play("182")}
+    sleep(51)
+${play("183")}
+
+def survived():
+    sc_fight_lines.kill()
+${play("190")}
+
+def home():
+${play("200")}
+    sc_home.wake()
+
+script sc_home():
+${after("200", 20)}
+${play("220")}`;
+      },
+    },
+    {
       bundle: RING,
       id: 0x7cfedd66,
       header: `The ring controller: the bundle 0x7cfedd66 (slice set 32; no name found for it). Written: the ring controller object one run of the live capture shows change. Not written: the failure teleport object, the failed sequence, the invisibility and failure hop-ons and the player filter: one run of the live capture does not show them change, or the language has no verb for them.`,
@@ -366,12 +484,10 @@ def arm_teleports():
 # goes on). The effect is the row's; that it is kept on everybody from the lens to the tomb is ours.
 def cloak():
     invisibility_hop_on.keep_all_players()
+    ring_controller_object.create()
 
 def uncloak():
-    invisibility_hop_on.clear_filter()
-
-def arm_ring():
-    ring_controller_object.create()`;
+    invisibility_hop_on.clear_filter()`;
       },
     },
   ],

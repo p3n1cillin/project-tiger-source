@@ -4,12 +4,12 @@
 # es\mission_topknot\mission_topknot\bundle_e57d6be6.es
 #
 # The tower arena's doors: the bundle 0xe57d6be6 (no name found for it). Written: the arena door
-# device and the tower gateway prefab's device row. Not written: the cell door and the gateway
-# objects: one run of the live capture does not show them ordered as doors.
+# device and the tower gateway prefab. Not written: the cell door: one run of the live capture
+# does not show it ordered.
 
 @activity_bundle(0xe57d6be6)
 device tower_arena_door_device
-mission_topknot_gate tower_gateway
+mission_topknot_gateway tower_gateway
 object tower_gateway1_destination
 object tower_gateway2_destination
 object tower_gateway3_destination
@@ -67,7 +67,18 @@ def rest_gateway():
     tower_gateway.move(0)
 
 def open_gateway():
+    sc_henchmen_out.wake()
+
+script sc_henchmen_out():
     tower_gateway.move(1)
+    sleep(7)
+    tower_gateway.move(0)
+    sleep(7.1)
+    tower_gateway.move(1)
+
+def invite():
+    sc_henchmen_out.kill()
+    tower_gateway.activate()
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

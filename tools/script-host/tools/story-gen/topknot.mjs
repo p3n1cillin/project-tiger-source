@@ -40,25 +40,24 @@ const CLASSES = [
 #
 # es\\${W}\\${W}_gateway.esu
 #
-${comment("The wall gateway prefab as the bundle keeps it (rows <name>.gateway_object and .startup_fx_object). That the object stands from the start of the assault, and that activating it creates the effect and sets the object's device position to 1, is read from the row names; the value is ours (the sibling missions' open). The prefab's device row (gateway_device) is not written: one run of the live capture shows it only at 0, never open, so that nobody is shut out. Nor are its two push objects. Our name for the class.")}
+${comment("A gateway the party walks through, as the recordings of the original (Project Golden Age's and ours) show it: the gateway stands from the moment it is made usable, its two push objects go again 2 s later, and its device rests at 0, sent as a snap. Position 1 is the other state, in which Oryx's henchmen come out. Our name for the class.")}
 
 object gateway_object
-object startup_fx_object
-
-def place():
-    gateway_object.create()
+object _o_gateway_push_1
+object _o_gateway_push_2
+device gateway_device
 
 def activate():
-    startup_fx_object.create()
-    gateway_object.set_device_position(1)
-`],
-  [`${W}_gate`, `${HDR.trim()}
-#
-# es\\${W}\\${W}_gate.esu
-#
-${comment("The device row of the tower's gateway prefab (row <name>.gateway_device). Our name for the class.")}
+    gateway_object.create()
+    _o_gateway_push_1.create()
+    _o_gateway_push_2.create()
+    gateway_device.snap_device_position(0)
+    sc_pushes.wake()
 
-device gateway_device
+script sc_pushes():
+    sleep(2)
+    _o_gateway_push_1.delete_object()
+    _o_gateway_push_2.delete_object()
 
 def move(position):
     gateway_device.set_device_position(position)
@@ -118,7 +117,7 @@ sleep_until(${WALL}.assault_cleared())
 assault_gateway.finish()
 enter_gateway.announce()
 ${CATACOMB}.open_gate()  # one run of the live capture creates it at 1 as this objective starts
-sleep_until(gateway_activate_trigger.is_triggered() or enter_gateway.reached())  # ours: inferred from the row names
+sleep_until_timeout(gateway_activate_trigger.is_triggered() or enter_gateway.reached(), 10)  # the original's comes 10 s after the last Taken
 ${WALL}.activate_gateway()
 sleep_until(enter_gateway.reached())
 enter_gateway.finish()
@@ -173,7 +172,6 @@ kill_henchmen.announce()
 ${TOWER}.begin_henchmen()
 # one run of the live capture opens the tower gateway as the gladiator appears
 ${ARENA}.open_gateway()
-# That run shuts it again as the arena anchor appears and after the henchmen; not written, so that nobody is shut out.
 sleep_until(${TOWER}.henchmen_cleared())
 kill_henchmen.finish()`,
     },
@@ -183,8 +181,9 @@ kill_henchmen.finish()`,
       short: "go to the shroud",
       comment: `the way to the shroud. One objective, goto_volume_shroud (a volume with its own trigger), active in slice 136: that it is done when the party is in the volume is inferred from the row names. The phase's teleport trigger and volume, the shroud trigger and the nav point are not written.`,
       objectives: ["goto_volume_shroud"],
-      handles: [SHROUD, OUTER],
-      body: `# one run of the live capture opens the outer door and raises the bridge during the walk to the orb; here as this walk starts, so that neither can lie before a volume the party must reach
+      handles: [SHROUD, OUTER, ARENA],
+      body: `${ARENA}.invite()
+# one run of the live capture opens the outer door and raises the bridge during the walk to the orb; here as this walk starts, so that neither can lie before a volume the party must reach
 ${OUTER}.open_outer_door()
 ${SHROUD}.raise_bridge()
 goto_volume_shroud.announce()
@@ -280,14 +279,13 @@ def place_patrols():
     {
       bundle: WALL,
       id: 0x71a2d9c5,
-      header: `The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 152, in that order (the Cabal minion, the Hive minions and anchor; then the Taken minion and anchor, the first turret and summoner, the second minion and the second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the gateway prefab's device row and push objects, the approach triggers and the assault objective: one run of the live capture does not show them change and what places them is not in the rows. The gateway prefab is written although that run does not show it change (ours).`,
+      header: `The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 152, in that order (the Cabal minion, the Hive minions and anchor; then the Taken minion and anchor, the first turret and summoner, the second minion and the second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the approach triggers and the assault objective: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_gateway wall_gateway`],
       body(e) {
         e.bools.push("assault_done = false");
         e.trig("gateway_approach_trigger:gateway_approach_volume");
         e.trig("bow_approach_trigger:bow_approach_volume");
         return `def begin_assault():
-    wall_gateway.place()
     sc_assault.wake()
 
 def activate_gateway():
@@ -546,8 +544,8 @@ def closing_cleared():
     {
       bundle: ARENA,
       id: 0xe57d6be6,
-      header: `The tower arena's doors: the bundle 0xe57d6be6 (no name found for it). Written: the arena door device and the tower gateway prefab's device row. Not written: the cell door and the gateway objects: one run of the live capture does not show them ordered as doors.`,
-      extraDecls: [`${W}_gate tower_gateway`],
+      header: `The tower arena's doors: the bundle 0xe57d6be6 (no name found for it). Written: the arena door device and the tower gateway prefab. Not written: the cell door: one run of the live capture does not show it ordered.`,
+      extraDecls: [`${W}_gateway tower_gateway`],
       body(e) {
         e.decl("device", "tower_arena_door_device");
         return `def open_arena_door():
@@ -557,7 +555,18 @@ def rest_gateway():
     tower_gateway.move(0)
 
 def open_gateway():
-    tower_gateway.move(1)`;
+    sc_henchmen_out.wake()
+
+script sc_henchmen_out():
+    tower_gateway.move(1)
+    sleep(7)
+    tower_gateway.move(0)
+    sleep(7.1)
+    tower_gateway.move(1)
+
+def invite():
+    sc_henchmen_out.kill()
+    tower_gateway.activate()`;
       },
     },
     {

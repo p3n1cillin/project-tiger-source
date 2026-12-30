@@ -21,11 +21,11 @@ const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/s
 const DOORS = {
   mission_topknot: {
     phase_topknot_goto_wall: ["stern_door_device=1", "lz_device=1"],
-    phase_topknot_assault_wall: ["catacomb_gate_device=1", "entrance_lure_device=0", "encounter_lure_device=0"],
+    phase_topknot_assault_wall: ["catacomb_gate_device=1", "wall_gateway.gateway_device=0", "entrance_lure_device=0", "encounter_lure_device=0"],
     phase_topknot_goto_tower: ["entrance_lure_device=1"],
     phase_topknot_assault_tower: ["encounter_lure_device=1", "tower_arena_door_device=1"],
-    phase_topknot_henchmen_tower: ["tower_arena_door_device=1", "tower_gateway.gateway_device=0", "tower_gateway.gateway_device=1"],
-    phase_topknot_goto_shroud: ["orb_outter_door_device=1"],
+    phase_topknot_henchmen_tower: ["tower_arena_door_device=1", "tower_gateway.gateway_device=0", "tower_gateway.gateway_device=1", "tower_gateway.gateway_device=0", "tower_gateway.gateway_device=1"],
+    phase_topknot_goto_shroud: ["tower_gateway.gateway_device=0", "orb_outter_door_device=1"],
     phase_topknot_goto_orb: ["orb_flame_door_device=0.1", "orb_inner_door_device=1", "orb_outter_door_device=1"],
     phase_topknot_deadking_opening_orb: ["orb_inner_door_device=1"],
   },
@@ -68,8 +68,9 @@ const DOORS = {
   },
 };
 
-// No door is ordered shut once it has stood open; the lures block nothing and the lift car goes both ways.
-const MAY_CLOSE = /lure|\.d_elevator$/;
+// No door is ordered shut once it has stood open; the lures block nothing, the lift car goes both ways, and a
+// gateway at 0 is one the party may walk through (at 1 the henchmen come out).
+const MAY_CLOSE = /lure|\.d_elevator$|_gateway\.gateway_device$/;
 
 async function ordered(world) {
   process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1";
