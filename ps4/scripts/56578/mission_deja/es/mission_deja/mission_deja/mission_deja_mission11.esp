@@ -14,7 +14,12 @@
 location moonbay
 player_trigger moonbay_trigger
 mission_deja_objective escape_objective
+mission_deja_objective explore_ketch_objective
+mission_deja_objective clear_ketch_objective
 encounter_handle bundle_f3b33635
+encounter_handle bundle_96e58c53
+encounter_handle bundle_d502800f
+encounter_handle bundle_d1250fdc
 
 script init(): pass
 
@@ -24,7 +29,37 @@ script complete():
 def user_import():
     moonbay_trigger.import_only_bind(moonbay)
 
+# Taniks' Ketch, the secret: every Taken aboard within ten minutes, or the party goes home with nothing. The order of the rooms and
+# doors is Project Golden Age's recording of the original (the second room's door 183 s after the secret door, its way out 100 s later,
+# the boss's door 33 s after that, the end 329 s later); the ten minutes and the rule are in several guides of 2015.
+script sc_ketch():
+    bundle_96e58c53.begin_room()
+    sleep_until(bundle_96e58c53.room_cleared())
+    bundle_d502800f.open_entrance()
+    bundle_d502800f.begin_room()
+    sleep_until(bundle_d502800f.room_cleared())
+    bundle_d502800f.open_exit()
+    bundle_d502800f.begin_hall()
+    sleep_until(bundle_d502800f.hall_cleared())
+    bundle_d1250fdc.open_entrance()
+    bundle_d1250fdc.begin_boss()
+
 script main():
+    if bundle_96e58c53.aboard():
+        sc_ketch.wake()
+        explore_ketch_objective.finish()
+        clear_ketch_objective.announce()
+        clear_ketch_objective._player_objective.timer_activate(600)
+        clear_ketch_objective._player_objective.timer_start()
+        sleep_until(bundle_d1250fdc.boss_cleared() or clear_ketch_objective._player_objective.timer_is_complete())
+        if not bundle_d1250fdc.boss_cleared():
+            clear_ketch_objective._player_objective.set_failed()
+            sleep(5)  # ours
+            return
+        clear_ketch_objective.finish()
+        sleep(3)  # ours
+        set_activity_complete()
+        return
     bundle_f3b33635.begin_f()
     # the party is at the way out: the original ends about 20 s from here with nothing left to kill (footage); the 30 s are ours
     moonbay_trigger.reset()

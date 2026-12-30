@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mission_deja\mission_deja_polyp.esu
+#
+# A blight as the bundle keeps it (rows polyps[i].o_blight and .o_polyp): the script raises both objects. The Taken squad beside them
+# (.sq_taken) has no members in the content and is not used. Our name for the class.
+
+object o_blight
+object o_polyp
+
+def raise():
+    o_blight.create()
+    o_polyp.create()

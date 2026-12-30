@@ -47,7 +47,8 @@ const WORLDS = (() => {
       ...at("strength_escape_b_phase", 0xff0bf112, [5], 1),
       ...at("strength_escape_b_phase", 0xf3b33635, [43], 0.5), ...relics("strength_escape_b_phase", 0xf3b33635, second),
       ...at("goto_launchtubes_phase", 0xff0bf112, [5], 1), ...at("goto_launchtubes_phase", 0xf3b33635, second, 1),
-      ...at("goto_launchtubes_phase", 0xf3b33635, [42], 1), ...at("launchtubes_escape_a_phase", 0xf3b33635, [43], 0.5),
+      ...at("goto_launchtubes_phase", 0xf3b33635, [42], 1), ...at("launchtubes_escape_a_phase", 0xff0bf112, [6], 1),
+      ...at("launchtubes_escape_a_phase", 0xf3b33635, [43], 0.5), ...at("launchtubes_escape_b_phase", 0xff0bf112, [6], 1), // the hidden door to the Ketch
     ];
   };
   const touchdown = () => {

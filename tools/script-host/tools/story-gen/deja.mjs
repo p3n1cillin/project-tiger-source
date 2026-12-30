@@ -14,6 +14,11 @@ const STRENGTH = "bundle_63e75cfa";
 const SELECTION = "bundle_72133705";
 const TUBES = "bundle_f3b33635";
 
+// Taniks' Ketch, the secret of the heroic mission (slice set 56): two rooms and the boss's.
+const KETCH_1 = "bundle_96e58c53";
+const KETCH_2 = "bundle_d502800f";
+const KETCH_3 = "bundle_d1250fdc";
+
 const OBJECTIVE = plainObjective(W);
 const obj = (name) => [OBJECTIVE.cls, name];
 
@@ -94,6 +99,30 @@ def carried():
     if _placed:
         interact_object.set_device_position(1)
 `;
+const POLYP = `${W}_polyp`;
+const POLYP_CLASS = `${HDR.trim()}
+#
+# es\\${W}\\${POLYP}.esu
+#
+# A blight as the bundle keeps it (rows polyps[i].o_blight and .o_polyp): the script raises both objects. The Taken squad beside them
+# (.sq_taken) has no members in the content and is not used. Our name for the class.
+
+object o_blight
+object o_polyp
+
+def raise():
+    o_blight.create()
+    o_polyp.create()
+`;
+// Aboard the Ketch or on the way out: the two phases at the launch tubes end by either.
+const wayOut = `sleep_until(destination_trigger.is_triggered() or secret_door_trigger.is_triggered() or ${KETCH_1}.aboard())
+if not destination_trigger.is_triggered() and not ${KETCH_1}.aboard():
+    explore_ketch_objective.announce()
+    sleep_until(destination_trigger.is_triggered() or ${KETCH_1}.aboard())`;
+const SECRET = {
+  instances: [obj("explore_ketch_objective"), ["device", "secret_door_device"], ["trigger_volume", "secret_door_volume"], ["player_trigger", "secret_door_trigger"]],
+  userImport: ["secret_door_trigger.import_only_bind(secret_door_volume)"],
+};
 // The strength doors and the launch-tubes door are device rows of the phase bundle itself: the phases that order them declare them.
 const STRENGTH_DOORS = ["a", "b", "c", "d", "e"].map((x) => `strength_door_${x}_device`);
 
@@ -111,7 +140,7 @@ export const spec = {
     8: [["destination_trigger", "destination_volume"]],
     9: [["destination_trigger", "destination_volume"]],
   },
-  extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text], [LOCK, LOCK_CLASS]],
+  extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text], [LOCK, LOCK_CLASS], [POLYP, POLYP_CLASS]],
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The bundles of the slices that run does not visit (0xd1250fdc and 0x61b7ee6b) are not used.`,
   rootComment: `Lost to Light (world ${W}; activity 238, the normal path, and the activities that name the same world; activity 230 is a derived cinematic row of it). The root starts nothing of its own: it declares the eleven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order the export lists them, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); which phase holds which objective is inferred from the phases' names, and the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The secret branch (the ketch objectives and the secret door; activity 239) is not in the normal path and is not scripted (open). The mission's music, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: lowercitadel is slice set 40, strength 88, selection 80 and launchtubes 24). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 40 and move 40, 88, 80, 88, 24. A phase's region here is the slice its first objective is served in; the phases that hold no objective take the slice the objectives around them are in, and the last three phases take launchtubes, the slice that run ends in (the last phase's own location, moonbay, is slice set 56, which that run does not visit). The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -260,10 +289,13 @@ sleep_until(launchtubes_trigger.is_triggered())`,
       comment: `the first launch-tubes ambush. The phase holds no objective (the escape objective is still active). The launch tubes' bundle (${TUBES}, served on the entry to slice 24) places the D ambush's first waves in the order one run of the live capture shows them change (the first wave's anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors with the first assault squad; the second assault squad), one step at a time, each once the one before is dead (ours; that the steps are sequential is not observed). The third door opens once its three relics are placed, as both runs of the live capture show. The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name). It does not wait for the squads: this is an escape, and a tester who ran through reached the trigger before they were dead, after which nothing ended the phase.`,
       objectives: [],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
+      ...SECRET,
       encs: [TUBES],
-      body: `${TUBES}.arm_door()  # again, for a start at this phase
+      handles: [KETCH_1],
+      body: `secret_door_device.set_device_position(1)  # the host lets it open in the heroic mission only, and not after a wipe
+${TUBES}.arm_door()  # again, for a start at this phase
 ${TUBES}.begin_d()
-sleep_until(destination_trigger.is_triggered())`,
+${wayOut}`,
     },
     {
       name: "launchtubes_escape_b_phase",
@@ -272,9 +304,12 @@ sleep_until(destination_trigger.is_triggered())`,
       comment: `the second launch-tubes ambush. The phase holds no objective. The launch tubes' bundle places the rest of what one run of the live capture shows change, in that order: the D ambush's first-wave snipers, the third wave's Fallen anchor and snipers and the third assault squad, then the E ambush's snipers, skirmishers and turret squad, one step at a time, each once the one before is dead (ours). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name). It does not wait for the squads: this is an escape, and a tester who ran through reached the trigger before they were dead, after which nothing ended the phase.`,
       objectives: [],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
+      ...SECRET,
       encs: [TUBES],
-      body: `${TUBES}.begin_e()
-sleep_until(destination_trigger.is_triggered())`,
+      handles: [KETCH_1],
+      body: `secret_door_device.set_device_position(1)  # again, for a start at this phase
+${TUBES}.begin_e()
+${wayOut}`,
     },
     {
       name: "moonbay_phase",
@@ -283,11 +318,41 @@ sleep_until(destination_trigger.is_triggered())`,
       outro: true,
       comment: `the end. The phase's own location (moonbay) and trigger (moonbay_trigger, bound to it) are declared; one run of the live capture shows the activity complete in slice 24, without a visit to the moon bay (slice set 56). The launch tubes' bundle places the F ambush's wizard and hunter squads and the phase waits for them to be dead or for a player to be out in the moon bay (ours); the escape objective is then finished and the activity completed after a short wait (an open value of ours). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
-      instances: [obj("escape_objective")],
+      instances: [obj("escape_objective"), obj("explore_ketch_objective"), obj("clear_ketch_objective")],
       decls: [["location", "moonbay"], ["player_trigger", "moonbay_trigger"]],
       userImport: ["moonbay_trigger.import_only_bind(moonbay)"],
       encs: [TUBES],
-      body: `${TUBES}.begin_f()
+      handles: [KETCH_1, KETCH_2, KETCH_3],
+      defs: `# Taniks' Ketch, the secret: every Taken aboard within ten minutes, or the party goes home with nothing. The order of the rooms and
+# doors is Project Golden Age's recording of the original (the second room's door 183 s after the secret door, its way out 100 s later,
+# the boss's door 33 s after that, the end 329 s later); the ten minutes and the rule are in several guides of 2015.
+script sc_ketch():
+    ${KETCH_1}.begin_room()
+    sleep_until(${KETCH_1}.room_cleared())
+    ${KETCH_2}.open_entrance()
+    ${KETCH_2}.begin_room()
+    sleep_until(${KETCH_2}.room_cleared())
+    ${KETCH_2}.open_exit()
+    ${KETCH_2}.begin_hall()
+    sleep_until(${KETCH_2}.hall_cleared())
+    ${KETCH_3}.open_entrance()
+    ${KETCH_3}.begin_boss()`,
+      body: `if ${KETCH_1}.aboard():
+    sc_ketch.wake()
+    explore_ketch_objective.finish()
+    clear_ketch_objective.announce()
+    clear_ketch_objective._player_objective.timer_activate(600)
+    clear_ketch_objective._player_objective.timer_start()
+    sleep_until(${KETCH_3}.boss_cleared() or clear_ketch_objective._player_objective.timer_is_complete())
+    if not ${KETCH_3}.boss_cleared():
+        clear_ketch_objective._player_objective.set_failed()
+        sleep(5)  # ours
+        return
+    clear_ketch_objective.finish()
+    sleep(3)  # ours
+    set_activity_complete()
+    return
+${TUBES}.begin_f()
 # the party is at the way out: the original ends about 20 s from here with nothing left to kill (footage); the 30 s are ours
 sleep_until_timeout(${TUBES}.f_cleared() or moonbay_trigger.is_triggered(), 30)
 escape_objective.finish()
@@ -459,6 +524,75 @@ ${sections(e, {
             { pw: ["ambush_e_turret_squad"] },
           ],
           f: [{ pw: [...el(e, "ambush_f_wizard_squads", 0), ...el(e, "ambush_f_hunter_squads", 0)] }],
+        })}`;
+      },
+    },
+    {
+      bundle: KETCH_1,
+      id: 0x96e58c53,
+      extraDecls: [`static_array<${POLYP}, 2> polyps`],
+      header: `Taniks' Ketch, the first room (slice set 56; no name found for it). Two blights with the room's squads, and the hallway's squads as a player enters it. No recording shows the squads: which stand together is inferred from the rows' names.`,
+      body(e) {
+        e.trig("hallway_trigger:hallway_volume");
+        return `def aboard():
+    return anchor_squad.area_entered()
+
+${sections(e, {
+          room: [
+            { x: ["for p in polyps:", "    p.raise()"] },
+            { p: ["anchor_squad", ...all(e, "primary_squads")] },
+            { w: all(e, "primary_squads") },
+            { p: all(e, "secondary_squads") },
+            { g: "hallway_trigger" },
+            { p: all(e, "hallway_squads") },
+            { w: ["anchor_squad", ...all(e, "primary_squads"), ...all(e, "secondary_squads"), ...all(e, "hallway_squads")] },
+          ],
+        })}`;
+      },
+    },
+    {
+      bundle: KETCH_2,
+      id: 0xd502800f,
+      extraDecls: [`static_array<${POLYP}, 3> polyps`],
+      header: `Taniks' Ketch, the second room (slice set 56; no name found for it). Three blights with the room's squads; its way out opens once they are dead, and the squads of the hall behind hold the boss's door. No recording shows the squads: which stand together is inferred from the rows' names.`,
+      body(e) {
+        e.decl("device", "entrance_door_device");
+        e.decl("device", "exit_door_device");
+        return `def open_entrance():
+    entrance_door_device.set_device_position(1)
+
+def open_exit():
+    exit_door_device.set_device_position(1)
+
+${sections(e, {
+          room: [
+            { x: ["for p in polyps:", "    p.raise()"] },
+            { p: [...all(e, "anchor_squads"), ...all(e, "primary_squads")] },
+            { w: all(e, "primary_squads") },
+            { p: [...all(e, "secondary_squads"), ...all(e, "shadow_squads")] },
+            { w: [...all(e, "anchor_squads"), ...all(e, "primary_squads"), ...all(e, "secondary_squads"), ...all(e, "shadow_squads")] },
+          ],
+          hall: [{ pw: all(e, "hallway_squads") }],
+        })}`;
+      },
+    },
+    {
+      bundle: KETCH_3,
+      id: 0xd1250fdc,
+      extraDecls: [`static_array<${POLYP}, 8> polyps`],
+      header: `Taniks' Ketch, the boss's room (slice set 56; no name found for it). The Taken boss, and four waves: each brings two of the eight blights with their squads (guides of 2015: eight blights, two at a time) and its own. No recording shows the squads.`,
+      body(e) {
+        e.decl("device", "entrance_door_device");
+        const wave = (n) => [...el(e, "primary_squads", 2 * n, 2 * n + 1), ...all(e, `wave_${n + 1}_squads`)];
+        return `def open_entrance():
+    entrance_door_device.set_device_position(1)
+
+${sections(e, {
+          boss: [
+            { p: ["boss_squad"] },
+            ...[0, 1, 2, 3].flatMap((n) => [{ x: [`polyps[${2 * n}].raise()`, `polyps[${2 * n + 1}].raise()`] }, { pw: wave(n) }]),
+            { w: ["boss_squad"] },
+          ],
         })}`;
       },
     },

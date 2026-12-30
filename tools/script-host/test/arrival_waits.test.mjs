@@ -99,7 +99,7 @@ const LEFT = [
     mars_portal_2: "5 pf_obj_tank_goto",
     mars_portal_2_com01: "5 pf_obj_tank_goto",
     mission_darksnow: "5 goto_airfield_trigger_volume_objective, 6 exfil_trigger_volume_objective, 6 ship_fly_in_trigger+exfil_trigger_volume_objective",
-    mission_deja: "7 destination_trigger, 8 launchtubes_trigger, 9 destination_trigger, 10 destination_trigger",
+    mission_deja: "7 destination_trigger, 8 launchtubes_trigger",
     mission_destroyer: "1 goto_bubble_block, 3 goto_carry",
     mission_elevator: "3 goto_boss_trigger_volume_objective",
     mission_marathon_titan: "1 pm_enter_forge",

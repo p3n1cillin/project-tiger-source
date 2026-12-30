@@ -14,13 +14,26 @@
 
 trigger_volume destination_volume
 player_trigger destination_trigger bind(destination_volume)
+mission_deja_objective explore_ketch_objective
+device secret_door_device
+trigger_volume secret_door_volume
+player_trigger secret_door_trigger
 encounter_handle bundle_f3b33635
+encounter_handle bundle_96e58c53
 
 script init(): pass
 
 script complete(): pass
 
+def user_import():
+    secret_door_trigger.import_only_bind(secret_door_volume)
+
 script main():
+    secret_door_device.set_device_position(1)  # again, for a start at this phase
     bundle_f3b33635.begin_e()
     destination_trigger.reset()
-    sleep_until(destination_trigger.is_triggered())
+    secret_door_trigger.reset()
+    sleep_until(destination_trigger.is_triggered() or secret_door_trigger.is_triggered() or bundle_96e58c53.aboard())
+    if not destination_trigger.is_triggered() and not bundle_96e58c53.aboard():
+        explore_ketch_objective.announce()
+        sleep_until(destination_trigger.is_triggered() or bundle_96e58c53.aboard())

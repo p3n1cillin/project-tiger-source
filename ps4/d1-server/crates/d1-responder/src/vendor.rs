@@ -1854,12 +1854,13 @@ thread_local! {
 
 /// The mission items the current player's record still owes.
 fn mission_items_due() -> Vec<u32> {
-    use crate::rewards::mission_items::{due, given, midway_due, ATTR_EARNED, ATTR_GIVEN};
+    use crate::rewards::mission_items::{due, given, midway_due, secret_due, ATTR_EARNED, ATTR_GIVEN};
     crate::player_store::view(|s| {
         let (completed, given) = (|a| s.chr().completions.contains_key(&a), given(s.chr().attributes.get(ATTR_GIVEN)));
         let mut all = due(completed, &given);
         let earned = crate::rewards::mission_items::given(s.chr().attributes.get(ATTR_EARNED));
         all.extend(midway_due(|a| completed(a) || earned.contains(&a.into()), &given));
+        all.extend(secret_due(&earned, &given));
         all
     })
     .unwrap_or_default()

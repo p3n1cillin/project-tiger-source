@@ -47,13 +47,17 @@ const THIRD_SUBCLASS: [(u16, u32); 3] = [(248, 21_395_672), (247, 4_143_670_657)
 /// (Project Golden Age's recording of the original).
 const FIRST_SPARROW: ([u16; 3], u32) = ([170, 171, 608], 1_614_459_137);
 
+/// Lost to Light in its heroic activities, and the Black Spindle for the Ketch cleared in time. Finishing the mission the
+/// usual way does not give it.
+const KETCH_SECRET: ([u16; 3], u32) = ([239, 537, 594], 3_227_022_822);
+
 /// The character attribute that keeps the quest missions played as far as the film that gives the subclass: `[index, ..]`.
 /// It is given there, before the last fight, also to a Guardian who then leaves.
 pub const ATTR_EARNED: &str = "rewards.subclass_earned";
 
-/// Whether `activity` gives a subclass or the first Sparrow on the way.
+/// Whether `activity` gives a subclass, the first Sparrow or the Black Spindle on the way.
 pub fn gives_midway(activity: u16) -> bool {
-    THIRD_SUBCLASS.iter().any(|(a, _)| *a == activity) || FIRST_SPARROW.0.contains(&activity)
+    KETCH_SECRET.0.contains(&activity) || THIRD_SUBCLASS.iter().any(|(a, _)| *a == activity) || FIRST_SPARROW.0.contains(&activity)
 }
 
 /// The third subclasses and the first Sparrow of the completed missions that were never given, whatever the Guardian's class.
@@ -62,6 +66,12 @@ pub fn midway_due(completed: impl Fn(u16) -> bool, given: &[u32]) -> Vec<u32> {
     let mut owed: Vec<u32> = missions.filter(|(a, s)| completed(*a) && !given.contains(s)).map(|(_, s)| s).collect();
     owed.dedup();
     owed
+}
+
+/// The Black Spindle of a Ketch cleared (`earned` is [`ATTR_EARNED`]'s) that was never given.
+pub fn secret_due(earned: &[u32], given: &[u32]) -> Option<u32> {
+    let (activities, rifle) = KETCH_SECRET;
+    (activities.iter().any(|a| earned.contains(&(*a).into())) && !given.contains(&rifle)).then_some(rifle)
 }
 
 /// Put one `token` into `chr`'s mission items, as `give` does: `Ok(false)` when one is held already, a refusal when
@@ -117,6 +127,19 @@ mod tests {
         let (t, mut s) = (crate::tables::tables(), memory());
         assert!(hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap());
         assert!(!hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap(), "held already");
+    }
+
+    #[test]
+    fn the_ketch_gives_the_black_spindle_once_and_the_mission_alone_does_not() {
+        assert!(midway_due(|a| a == 239, &[]).is_empty());
+        assert_eq!(secret_due(&[], &[]), None);
+        assert_eq!(secret_due(&[594], &[]), Some(KETCH_SECRET.1));
+        assert_eq!(secret_due(&[239, 594], &[KETCH_SECRET.1]), None);
+        assert!(KETCH_SECRET.0.into_iter().all(gives_midway));
+        let (t, mut s) = (crate::tables::tables(), memory());
+        assert!(hand_out(&mut s, t, CHR, KETCH_SECRET.1).unwrap());
+        let content = crate::content::item_index(KETCH_SECRET.1).unwrap();
+        assert!(count(&s, owner_of(t.items[&content].bucket, CHR), t.items[&content].bucket, content) == 1);
     }
 
     #[test]

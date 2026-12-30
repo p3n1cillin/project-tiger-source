@@ -1629,6 +1629,24 @@ const SUBCLASS_PHASES: [(u16, &str); 6] = [
     (608, "cosmo_m2_phase01_dry_sea"),
 ];
 
+/// Lost to Light's secret, Taniks' Ketch: its heroic activities, and in its phase bundle (0xff0bf112) the hidden door and the
+/// objective "clear the Ketch". Several guides of 2015: only the heroic mission opens it, not to a party that wiped on the
+/// way, and everybody gets the Black Spindle (`rewards/mission_items.rs`, by these activities).
+const KETCH_SECRET: [u16; 3] = [239, 537, 594];
+const KETCH_DOOR: (u32, u8, i16) = (0xff0b_f112, crate::row_encoders::KIND_DEVICE, 6);
+const KETCH_CLEARED: (u32, u8, i16) = (0xff0b_f112, crate::row_encoders::KIND_PLAYER_OBJECTIVE, 26);
+
+/// What the activity `hash` gives on the way is due to `players`.
+fn give_midway(rewards: &Mutex<dyn ActivityRewards + Send>, players: &[CharacterRef], hash: u32) {
+    if let Ok(mut rewards) = rewards.lock() {
+        for c in players {
+            if let Err(e) = rewards.subclass_earned(c, hash) {
+                tracing::warn!("mission item for {c:?}: {e}");
+            }
+        }
+    }
+}
+
 /// F49: the loot cache opened: each of `players` gets their class's special weapon and a chest's Glimmer (three recordings of the
 /// original show 48, 51 and 51 with the weapon; how it is rolled is not known, so it is what a chest pays). The callers (a
 /// script run here, a step-driven instance in `state.rs`) hold it to once a run.
@@ -2524,6 +2542,8 @@ struct Run {
     special_weapon_granted: bool,
     /// The enabled loot rows' materials, by (bundle, type index), as the sidecar names them (`wire.material`).
     loot_materials: BTreeMap<(u32, i16), u32>,
+    /// The party was wiped out in this run.
+    wiped: bool,
     /// `D1_AH_SCRIPTS_SCOREBOARD`: kills and deaths the client reported this run (precision kills
     /// are not counted: no client incident for them is known).
     /// Kills, deaths and orb creation reports by player key.
@@ -5106,6 +5126,7 @@ impl ScriptBridge {
             phase_region: None,
             pending_skip: None,
             loot_materials: Default::default(),
+            wiped: false,
             start_relisted: false,
             reports: RowReports::default(),
             full_at: None,
@@ -6182,6 +6203,9 @@ impl ScriptBridge {
         let start = self.rows.tick(now) + WIPE_ROW_DELAY;
         tracing::info!("⭐ script bridge: every member is dead in a darkness zone: the hard wipe counts down from tick {start} (D1_AH_HARD_WIPE)");
         self.wipe = Some(Wipe { start, step: 0, held: 0 });
+        if let Some(run) = self.run.as_mut() {
+            run.wiped = true;
+        }
         (self.wipe_tries, self.wipe_first) = (1, start);
         (self.wipe_back, self.wipe_joined) = (false, false);
         self.restart_party = self.present().map(player_key_bytes).collect();
@@ -6540,13 +6564,7 @@ impl ScriptBridge {
                     status.set_phase(index, name.as_deref());
                 }
                 if SUBCLASS_PHASES.iter().any(|(a, p)| *a == run.activity.index && Some(*p) == name.as_deref()) {
-                    if let Ok(mut rewards) = self.config.rewards.lock() {
-                        for c in &self.players {
-                            if let Err(e) = rewards.subclass_earned(c, run.activity.hash) {
-                                tracing::warn!("subclass for {c:?}: {e}");
-                            }
-                        }
-                    }
+                    give_midway(&self.config.rewards, &self.players, run.activity.hash);
                 }
                 let begins_here = index > 0
                     && run.mission_phase.is_none()
@@ -7009,6 +7027,16 @@ impl ScriptBridge {
             return;
         }
         self.sandbox_scaled(&mut c);
+        if let Some(run) = self.run.as_ref() {
+            let row = (c.item.bundle, c.item.type_id, c.item.type_index);
+            let heroic = KETCH_SECRET.contains(&run.activity.index);
+            if row == KETCH_DOOR && (!heroic || run.wiped) {
+                return;
+            }
+            if row == KETCH_CLEARED && heroic && c.state.get("state").and_then(Value::as_u64) == Some(3) {
+                give_midway(&self.config.rewards, &self.players, run.activity.hash);
+            }
+        }
         if let Some(status) = self.status.as_mut() {
             status.observe_change(crate::status_file::Ref::new(c.item.bundle, c.item.type_id, c.item.type_index), &c.kind, &c.state);
         }
@@ -14530,6 +14558,31 @@ pub(crate) mod tests {
         ];
         for ((activity, phase), script) in SUBCLASS_PHASES.iter().zip(scripts) {
             assert!(script.contains(&format!("@phase(\"{phase}\"")), "{activity}: its script has no {phase}");
+        }
+    }
+
+    /// Lost to Light's hidden door opens in the heroic mission only and not after a wipe; the cleared Ketch earns the rifle.
+    #[test]
+    fn the_ketch_opens_to_a_heroic_party_without_a_wipe() {
+        let row = |(bundle, type_id, type_index): (u32, u8, i16)| ItemRef { bundle, type_id, type_index };
+        for (activity, wiped, opens, pays) in [(239, false, true, 1), (594, false, true, 1), (239, true, false, 1), (238, false, false, 0)] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            let mut t0 = Instant::now();
+            b.on_client_message(&join(7), 165, HOST, t0);
+            run_for(&mut b, &mut t0, 0.2, &mut Vec::new());
+            b.encoders.device_rows = true;
+            let run = b.run.as_mut().unwrap();
+            (run.activity.index, run.wiped) = (activity, wiped);
+            let group = run.activity.group_of(KETCH_DOOR.0);
+            let mut change = |item, kind: &str, state| b.apply_change(ItemChange { item, kind: kind.into(), state, initial: false, wire: None }, t0);
+            change(row(KETCH_DOOR), "device", serde_json::json!({"position": 1.0, "revision": 1}));
+            change(row(KETCH_CLEARED), "playerObjective", serde_json::json!({"state": 2}));
+            change(row(KETCH_CLEARED), "playerObjective", serde_json::json!({"state": 3}));
+            let key = RowKey { group, kind: KETCH_DOOR.1, index: KETCH_DOOR.2 };
+            assert_eq!(b.rows.get(&key).is_some_and(|r| r.a.is_some()), opens, "{activity}, wiped {wiped}: the door");
+            let paid = shared.lock().unwrap().lifecycle.iter().filter(|l| l.0 == "subclass").count();
+            assert_eq!(paid, pays, "{activity}: the rifle");
         }
     }
 

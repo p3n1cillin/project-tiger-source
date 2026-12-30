@@ -35,19 +35,21 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The start slice is `capture`: slice set 40** (`lowercitadel`), which matches the fixture (activity 238's row).
 
-**The slice sequence is `capture`:** one run of the live capture shows 40, 88, 80, 88, 24 (`lowercitadel` is slice set 40, `strength` 88, `selection` 80 and `launchtubes` 24). The objective order in that run is `capture`: the goto-selection objective from 40 (announced again in 80); kill the boss (announced only), gather the shard and the dummy objective (announced only) in 80; the escape objective in 80 and then 88; the pick-up-key objective in 88; the escape objective again in 88 and then 24; then the activity completes. The explore-ketch and clear-ketch objectives belong to the secret branch (activity 239, the heroic variant; slices 64 and 56), not the normal path, and are not scripted (open).
+**The slice sequence is `capture`:** one run of the live capture shows 40, 88, 80, 88, 24 (`lowercitadel` is slice set 40, `strength` 88, `selection` 80 and `launchtubes` 24). The objective order in that run is `capture`: the goto-selection objective from 40 (announced again in 80); kill the boss (announced only), gather the shard and the dummy objective (announced only) in 80; the escape objective in 80 and then 88; the pick-up-key objective in 88; the escape objective again in 88 and then 24; then the activity completes. The explore-ketch and clear-ketch objectives belong to the secret branch (the heroic variant; slices 64 and 56).
+
+**The secret, Taniks' Ketch (slice 56).** The host lets the hidden door in the launch tubes open in the heroic activities (239, 537, 594) only, and not after a wipe (guides of 2015). A party that is aboard as the last phase begins has ten minutes for every Taken in three rooms, or goes home without the mission; the Ketch cleared in time gives the Black Spindle (`rewards/mission_items.rs`). The doors and their order are from one recording (Project Golden Age); no recording shows the squads there, so which stand together is inferred from the rows' names.
 
 **The phase order is the export's, not the capture's.** The eleven phase rows are type 60, which never appear on that run's wire; the order here is the order the export lists them. **Which phase holds which objective is inferred from the phase names** (goto-selection and selection-entrance for the goto objective; selection-boss for kill-boss and the shard; selection-crystal for the dummy objective; selection-escape through moon bay for the escape objective, the key and the escape again). The objective rows carry no phase prefix (except the dummy objective): placing them is ours. The pick-up-key objective is put in the phase where the return to slice 88 fits (ours). The escape objective is one objective across the last phases; the phase that announces it again, and the one that finishes it, are ours.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The citadel's ambient squads (40); the strength bundle's ambient squads (88, the first visit) and the three ambush groups the export holds (a, b and c) together on the return to 88; the selection's ambient squads, the boss squad with its reinforcements, thralls, anchors and Oryx, and the ambush that follows (80); the launch tubes' D, E and F ambushes (24), the E ambush's squads and the D ambush's last items placed together in the second tubes phase (ours). The two bundles of the slices the party never visits in the normal path (`0xd1250fdc`, `0x61b7ee6b`) are not used.
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The citadel's ambient squads (40); the strength bundle's ambient squads (88, the first visit) and the three ambush groups the export holds (a, b and c) together on the return to 88; the selection's ambient squads, the boss squad with its reinforcements, thralls, anchors and Oryx, and the ambush that follows (80); the launch tubes' D, E and F ambushes (24), the E ambush's squads and the D ambush's last items placed together in the second tubes phase (ours). `0x61b7ee6b` is not used.
 
-**Trigger rows are `row`; what each gates is inferred.** The phase triggers end the phases that wait on them (inferred from the names: a trigger named for a location is bound to the phase's location of that name). The moon bay trigger is declared and not waited on: that run shows the activity complete in slice 24 and the moon bay is slice set 56, which it does not visit (open). The secret door trigger is not used.
+**Trigger rows are `row`; what each gates is inferred.** The phase triggers end the phases that wait on them (inferred from the names: a trigger named for a location is bound to the phase's location of that name). The moon bay trigger is declared and not waited on: that run shows the activity complete in slice 24 and the moon bay is slice set 56, which it does not visit (open).
 
 **A community source gives one thing:** that Oryx comes after the crystal (Destinypedia's transcript of the mission). Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name (`mission_deja`); no name was found for the four script bundles of the visited slices, so each is a file named for its group id. The phase bundle also holds the strength and launch-tubes doors' devices (ordered), the secret door's and the music row (not written); `0xd1250fdc` and `0x61b7ee6b` and the bundles of the slices that run never visits are not used.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name (`mission_deja`); no name was found for the four script bundles of the visited slices, so each is a file named for its group id. The phase bundle also holds the strength and launch-tubes doors' devices (ordered), the secret door's, and the music row (not written); `0x61b7ee6b` is not used.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -56,6 +58,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `bundle_63e75cfa` | `0x63e75cfa` | the strength: the ambient and ambush squads, the doors' locks and keys (242 rows) |
 | `bundle_72133705` | `0x72133705` | the selection: the ambient, boss, thrall, anchor, Oryx and ambush squads (190 rows) |
 | `bundle_f3b33635` | `0xf3b33635` | the launch tubes: the D, E and F ambushes (180 rows) |
+| `bundle_96e58c53`, `bundle_d502800f`, `bundle_d1250fdc` | `0x96e58c53`, `0xd502800f`, `0xd1250fdc` | Taniks' Ketch: the first room, the second and the hall behind it, the boss's room |
 
 The regions `lowercitadel` 40, `selection` 80, `strength` 88 and `launchtubes` 24 each equal the region hash of that slice set.
 
@@ -75,13 +78,13 @@ Order is the export's (type-60 rows are never on the wire); the objective order 
 | 8 | `goto_launchtubes_phase` | `strength` (88, then 24) | none | none | the launch tubes trigger (bound to the `launchtubes` location) |
 | 9 | `launchtubes_escape_a_phase` | `launchtubes` (24) | none | `bundle_f3b33635` | the D ambush's first steps; the destination trigger |
 | 10 | `launchtubes_escape_b_phase` | `launchtubes` (24) | none | `bundle_f3b33635` | the D ambush's last items and the E ambush; the destination trigger |
-| 11 | `moonbay_phase` | `launchtubes` (24) | finishes the escape | `bundle_f3b33635` | the F ambush; `set_activity_complete()` after a short wait (open value), the lifetime's `end_game(30)`; the moon bay location and trigger declared |
+| 11 | `moonbay_phase` | `launchtubes` (24) | finishes the escape | `bundle_f3b33635` | the Ketch for a party that is aboard; else the F ambush; `set_activity_complete()` after a short wait (open value), the lifetime's `end_game(30)`; the moon bay location and trigger declared |
 
 Regions: a phase's region is the slice its first objective is served in in that run; the phases without an objective take the slice around them, and the last three take `launchtubes`, where that run ends (the moon bay phase's own location is slice set 56, which it does not visit).
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`selection_entrance_phase` begins at 23 s, `selection_boss_phase` 46, `selection_crystal_phase` 81, `selection_escape_phase` 92, `strength_escape_a_phase` 115, `strength_escape_b_phase` 138, `goto_launchtubes_phase` 161, `launchtubes_escape_a_phase` 182, `launchtubes_escape_b_phase` 306, `moonbay_phase` 447, `activity_complete` at 472 s with 21 assists (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+`selection_entrance_phase` begins at 23 s, `selection_boss_phase` 46, `selection_crystal_phase` 81, `selection_escape_phase` 92, `strength_escape_a_phase` 115, `strength_escape_b_phase` 138, `goto_launchtubes_phase` 161, `launchtubes_escape_a_phase` 182, `launchtubes_escape_b_phase` 306, `moonbay_phase` 447, `activity_complete` at 472 s with 23 assists (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (152 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
@@ -96,15 +99,15 @@ The test also checks that every declared member (152 of them) is a row of its bu
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: the secret branch (the explore-ketch and clear-ketch objectives, the secret door trigger and volume, activity 239); what completes the shard, the dummy objective and the escape; the moon bay trigger; the conditions of every trigger; the cinematics.
+Open: which squads of the Ketch stand together and how its waves follow; what completes the shard, the dummy objective and the escape; the moon bay trigger; the conditions of every trigger; the cinematics.
 A section that waits on an in-game trigger whose condition is inferred from its row name would stall the mission in game if that trigger never fires (open). Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The music row and the objectives' own incoming and completion lines beyond waiting on them.
-- The secret door device (the strength and launch-tubes doors are ordered, as are the first to fourth doors and their locks; the boss door is left open, ours; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1), the nav points and the quarantine, third-door, approaching-surface, approaching-arena, secret-door and trans-to-selection volumes (no phase prefix) and the secret door trigger.
+- The doors of the Ketch's first room (the strength and launch-tubes doors are ordered, as are the first to fourth doors and their locks; the boss door is left open, ours; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1), the nav points and the quarantine, third-door, approaching-surface, approaching-arena and trans-to-selection volumes (no phase prefix).
 - The lower citadel's AI objective and volumes; the strength bundle's other ambient squads, keys, receptacles and monitor; the selection's crystal and blight objects, spawners, performances and triggers; the launch tubes' F suppressor, E suppressors, E and F triggers.
-- The secret-path bundles and the two unused bundles.
+- The unused bundle, and the Taken squads of the Ketch's blights (they have no members in the content).
 - The squad groups and firing areas (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 
@@ -123,28 +126,3 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
-
-## A party already past the spot (ours)
-
-Ours: phases 1, 2, 5, 6 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
-
-## Opening orders taken from a recording of the original
-
-Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
-again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 445 are ordered by a script and 593 are left out.
-
-- start of `strength_escape_b_phase`: `secret_door_device`
-- start of `goto_selection_phase`: `o_door_dummy`
-
-## The wait on a squad (ours)
-
-**Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `mission_deja_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.
-- A squad counts as fallen only after the client reported it alive (`was_reported_alive()`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (`alive_count()`, or `count_at_firing_area()` when a named member keeps the roster up) has then held at 0 for 3 s (`held_down()`, measured by the host from the client's own reports; a count above 0 in that time starts the 3 s again). A squad reported alive has no cap of its own, but the wait on every ordinary squad (never a boss, a tank or a named mini-boss, nor a one-member squad of a last fight that was reported alive) also goes on once nothing in the fight of its script has changed for 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party is in the area with nobody down, also when the squad was never reported alive; so a stuck or unreachable enemy cannot hold the mission, and a fight left alone for that long goes on too (ours).
-- A squad the client has not reported alive (never reported, or reported only at 0) more than 60 s after ITS OWN placement is carried on: the wait ends and the script writes one line, `mission_deja: the client never reported <squad> alive within 60 s of placing it, carrying on`, never earlier, never for a squad that is not placed, never twice; a new placement (after a hard wipe) starts the 60 s again. No squad is carried on until the client has reported at least one squad alive in this world (`reports_flowing()`); until then every wait holds and one line per 60 s says "no squad report from the game yet in this world: waits hold".
-- Never carried on: a boss (a one-member squad whose row name ends in `boss`, `boss_squad`, `miniboss` or `ultra`, with none of cloud, trash, add, minion or wave in it; ours, the export has no boss flag) and the squads of the world's last kill wait before its end unless it is written as squads_spent() (computed by the generator from the phase scripts). They log what they wait for every 60 s. Also never carried on: the squads of the world's last kill wait(s) before its end (a last wait written as squads_spent() is not one of these) (and, for a phase that ends on an interaction, the fight before it), and the named bosses of the footage of the original (carry.mjs NAMED_TARGETS; The Coming War's Taken knight, Syrok).
-- Not waited on: a squad whose members are all transport archetypes (dropship, pilot, skiff, cloud) AND that is a vehicle (its archetypes include a dropship, skiff or cloud, or its name holds dropship, drop, skiff, cutter, hawk, cloud or harvester; a name with pike, tank, cyclops, minion or anchor never is (bar a harvester), nor is a boss that is not a skiff; a name with cloud always is). It is placed as before; the script says "not waited on (transport)" once per run. A squad with no member archetype in the export is not tracked: it keeps the plain count, released at once.
-- Open, not seen: a squad re-placed after a hard wipe at the same count may not be re-reported by the client; a never-carried squad would then hold.
-- Open, not changed: footage of the original shows a mission-end countdown of about 30 s after the complete banner (one observation); ours waits 3 s before set_activity_complete().
-- Every wait writes a line when it starts and one naming what released it. The 3 s, 60 s and 60 s, the boss and transport rules and the carry-on itself are open values of ours. No clock ends a fight in which something still happens; the 180 s idle release above is the one time limit on a squad. A squad of this world that the scripts wait on in another way (a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.

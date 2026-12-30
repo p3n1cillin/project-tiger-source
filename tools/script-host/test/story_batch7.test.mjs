@@ -131,10 +131,14 @@ const STRIKES = [
       "goto_selection_phase.goto_selection_objective", "selection_entrance_phase.goto_selection_objective", "selection_boss_phase.kill_boss_objective",
       "selection_boss_phase.gather_shard_objective", "selection_crystal_phase.dummy_objective", "selection_escape_phase.escape_objective",
       "strength_escape_a_phase.pick_up_key_objective", "strength_escape_b_phase.escape_objective",
+      "launchtubes_escape_a_phase.explore_ketch_objective", "launchtubes_escape_b_phase.explore_ketch_objective", "moonbay_phase.clear_ketch_objective",
     ],
+    aside: ["moonbay_phase.clear_ketch_objective"], // for a party aboard the Ketch only (deja_ketch.test.mjs)
     // objective rows with no phase prefix: the host binds each phase member under the phase's name and then bare
-    bare: ["goto_selection_objective", "kill_boss_objective", "gather_shard_objective", "escape_objective", "pick_up_key_objective", "selection_nav_point"],
-    encounters: { bundle_f9ce1750: 0xf9ce1750, bundle_63e75cfa: 0x63e75cfa, bundle_72133705: 0x72133705, bundle_f3b33635: 0xf3b33635 },
+    bare: ["goto_selection_objective", "kill_boss_objective", "gather_shard_objective", "escape_objective", "pick_up_key_objective", "selection_nav_point", "explore_ketch_objective", "clear_ketch_objective",
+      "secret_door_volume", "secret_door_trigger"],
+    encounters: { bundle_f9ce1750: 0xf9ce1750, bundle_63e75cfa: 0x63e75cfa, bundle_72133705: 0x72133705, bundle_f3b33635: 0xf3b33635,
+      bundle_96e58c53: 0x96e58c53, bundle_d502800f: 0xd502800f, bundle_d1250fdc: 0xd1250fdc },
     regions: { lowercitadel: [40], selection: [80], strength: [88], launchtubes: [24] },
     minMembers: 10,
   },
@@ -355,6 +359,7 @@ for (const strike of STRIKES) {
       const rowsOfBundle = bundles.bundles.find((b) => b.bundle >>> 0 === group).rows;
       const expected = [];
       for (const full of strike.objectives) {
+        if (strike.aside?.includes(full)) continue;
         const [phase, name] = full.split(".");
         const row =
           rowsOfBundle.find((r) => r.name === `${phase}.${name}._player_objective`) ??
