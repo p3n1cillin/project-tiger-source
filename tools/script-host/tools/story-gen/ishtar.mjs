@@ -119,13 +119,14 @@ script sc_follow():
 def begin_secure():
     sc_secure.wake()
 
-# The Fallen in three groups, the second and third once the party is at a fallback volume.
+# Seven groups at once and two more after 60 and 105 s, or sooner when the first are down (Project Golden Age's recording of the original).
 script sc_secure():
-    ${e.F(/^sq_fallen0[1-4]$/, "sq_fallen_dropship1")}
-    sleep_until(pt_fallen_fallback01.is_triggered())
-    ${e.F(/^sq_fallen0[5-7]$/)}
-    sleep_until(pt_fallen_fallback02.is_triggered())
-    ${e.F(/^sq_fallen0[89]$/, "sq_fallen_dropship2")}
+    ${e.P(/^sq_fallen0[1-589]$/)}
+    sleep_until_timeout(${e.D(/^sq_fallen0[1-4]$/)}, 60)
+    ${e.P("sq_fallen07")}
+    sleep_until_timeout(${e.D(/^sq_fallen0[1-589]$/)}, 45)
+    ${e.P("sq_fallen06")}
+    sleep_until(${e.D(/^sq_fallen0[1-9]$/)})
     secure_done = true
 
 def secured():

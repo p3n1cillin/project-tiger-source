@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
-import { buildBatch7, sections } from "./batch7_common.mjs";
+import { buildBatch7, lists, sections } from "./batch7_common.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "mission_elevator";
@@ -254,21 +254,34 @@ def open_crate():
           ring: [
             { g: "spawn_ring_trigger" },
             { p: ["fallen_ring_squad01", "fallen_ring_squad02", "sniper_ring_squad"] },
-            { g: "knight_ring_spawn_trigger" },
-            { p: ["phalanx_ring_squad01"] },
+            // the party meets the taken one first (recording)
             { g: "taken_ring_spawn_trigger" },
+            { p: ["phalanx_ring_squad01"] },
+            { g: "knight_ring_spawn_trigger" },
             { p: ["phalanx_ring_squad02"] },
             { g: "lift_spawn_trigger" },
             { p: ["lift_sniper_squad", "lift_squad", "lift_anchor_squad", "boss_kill_squad"] },
           ],
           boss: [
-            { g: "boss_trigger" },
+            { x: ["boss_kill_squad.remove()"] },
             { p: ["boss_squad"] },
-            { p: ["psion_boss_squad01", "psion_boss_squad02", "psion_boss_squad03"] },
-            { p: ["sniper_boss_center_squad", "sniper_boss_left_squad", "sniper_boss_right_squad"] },
+            { x: ["sc_boss_waves.wake()"] },
             { w: ["boss_squad"] },
+            { x: ["sc_boss_waves.kill()"] },
           ],
-        });
+        }) + `
+
+# Project Golden Age's clock, from a recording of the original: the Psions after 29 s, then the Snipers and the Psions again every 48 s.
+script sc_boss_waves():
+    sleep(29)
+    place_squads(${lists(e, ["psion_boss_squad01", "psion_boss_squad02", "psion_boss_squad03"])})
+    while true:
+        sleep(47)
+        for sq in ${lists(e, ["sniper_boss_center_squad", "sniper_boss_left_squad", "sniper_boss_right_squad"]).split("], [")[0]}]:
+            sq.respawn()
+        sleep(1)
+        for sq in [psion_boss_squad01, psion_boss_squad02, psion_boss_squad03]:
+            sq.respawn()`;
       },
     },
   ],

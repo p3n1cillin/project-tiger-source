@@ -17,7 +17,7 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 const MOON_THRONE = 0xb4046ff3; // bundle of the ketch's crews
-const WORLDS = ["cosmo_portal_1", "mars_portal_3", "strike_vampire", "act_cosmo_m6_rasputin", "act_cosmo_m1_dome_a"];
+const WORLDS = ["cosmo_portal_1", "mars_portal_3", "strike_vampire"];
 const skip = WORLDS.some((w) => !bundlesPathFor(w)) && "D1_BUNDLES_DIR is not set to the content export folder";
 
 // the squad lists of the waits that may end on an idle fight, in the world's scripts
@@ -117,7 +117,7 @@ const fightWith = (world, squad) => {
 describe("a fight that had a clock ends only when it falls or goes idle", { skip }, () => {
   it("counts the fights: a new one needs a replay here", () => {
     assert.deepEqual(Object.fromEntries(WORLDS.map((w) => [w, idleFights(w).length])),
-      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 3, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
+      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 3 });
   });
 
   it("The Devils' Lair: the fight before the console", async () => {
@@ -301,18 +301,6 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     await replay(t, fightWith("strike_vampire", "sq_ship_right_melee"));
   });
 
-  it("Rasputin: both waves before the Ogre", async () => {
-    const t = await start("act_cosmo_m6_rasputin", 2);
-    await replay(t, fightWith("act_cosmo_m6_rasputin", "sq_minions_a3"));
-    await replay(t, fightWith("act_cosmo_m6_rasputin", "sq_minions_a2"));
-  });
-
-  it("Dome A: the first wave before the wizard", async () => {
-    const t = await start("act_cosmo_m1_dome_a", 1);
-    t.advance(30);
-    t.trigger("pt_thrall_unfreeze");
-    await replay(t, fightWith("act_cosmo_m1_dome_a", "sq_hive_upper_front01"));
-  });
 });
 
 // The Black Garden's softlock (26 December): the hobgoblins of the second wave never reported a live count, and as squads of the

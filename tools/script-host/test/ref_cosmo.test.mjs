@@ -36,7 +36,7 @@ describe("The Dark Within", () => {
   });
   it("tasks the first upper wave and the wizard before each is placed", () => {
     const u = e.slice(e.indexOf("script run_upper():"));
-    inOrder(u, ["sleep_until(pt_thrall_unfreeze.is_triggered())", 'sq_hive_upper_front02.set_task("0xA422EB12")', "place_squads([sq_hive_upper_front01", 'sq_hive_upper_wizard01.set_task("0x8F0587D6")', 'sq_hive_upper_rush02.set_task("0x8F0587DA")', "place_squads([sq_hive_upper_wizard01, sq_hive_upper_rush02, sq_hive_upper_back02]", 'set_task("0x8F0587D9")', 'sq_hive_upper_rush01.set_task("0x185D6C4D")']);
+    inOrder(u, ['sq_hive_upper_front02.set_task("0xA422EB12")', 'sq_hive_upper_wizard01.set_task("0x8F0587D6")', "place_squads([sq_hive_upper_front01", 'set_task("0x8F0587D9")', 'sq_hive_upper_rush02.set_task("0x8F0587DA")', "place_squads([sq_hive_upper_rush02, sq_hive_upper_back02]", 'sq_hive_upper_rush01.set_task("0x185D6C4D")']);
   });
 });
 

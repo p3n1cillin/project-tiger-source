@@ -13,8 +13,7 @@
 bool tank_done = false
 objective main_objective
 static_array<squad, 4> pool_wave1_dreg_squads
-static_array<squad, 3> pool_wave3_vandal_squads
-static_array<squad, 2> pool_wave3_captain_squads
+static_array<squad, 4> pool_wave2_shank_squads
 squad pool_spider_tank_squad
 static_array<squad, 1> deck_servitor_major_squads
 squad pool_skiff_squad
@@ -25,16 +24,36 @@ control_point_set pool_skiff_enter_point_sequence
 control_point_set pool_skiff_exit_point_sequence
 c_command_script __cs
 mission_pursuit_squadwait cw_0
+mission_pursuit_squadwait cw_1
+mission_pursuit_squadwait cw_2
+mission_pursuit_squadwait cw_3
+mission_pursuit_squadwait cw_4
 
 # The wait on a squad (ours, see mission_pursuit_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
     if sq == pool_spider_tank_squad:
         cw_0.mark()
+    if sq == pool_wave1_dreg_squads[0]:
+        cw_1.mark()
+    if sq == pool_wave1_dreg_squads[1]:
+        cw_2.mark()
+    if sq == pool_wave1_dreg_squads[2]:
+        cw_3.mark()
+    if sq == pool_wave1_dreg_squads[3]:
+        cw_4.mark()
     pass
 
 def squad_gone(sq):
     if sq == pool_spider_tank_squad:
         return cw_0.gone(pool_spider_tank_squad, "pool_spider_tank_squad", false, "")
+    if sq == pool_wave1_dreg_squads[0]:
+        return cw_1.gone(pool_wave1_dreg_squads[0], "pool_wave1_dreg_squads[0]", false, "")
+    if sq == pool_wave1_dreg_squads[1]:
+        return cw_2.gone(pool_wave1_dreg_squads[1], "pool_wave1_dreg_squads[1]", false, "")
+    if sq == pool_wave1_dreg_squads[2]:
+        return cw_3.gone(pool_wave1_dreg_squads[2], "pool_wave1_dreg_squads[2]", false, "")
+    if sq == pool_wave1_dreg_squads[3]:
+        return cw_4.gone(pool_wave1_dreg_squads[3], "pool_wave1_dreg_squads[3]", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -44,16 +63,28 @@ script carry_clock():
         sleep(1)
         held = false
         held = cw_0.observe(pool_spider_tank_squad, "pool_spider_tank_squad", false, "") or held
+        held = cw_1.observe(pool_wave1_dreg_squads[0], "pool_wave1_dreg_squads[0]", false, "") or held
+        held = cw_2.observe(pool_wave1_dreg_squads[1], "pool_wave1_dreg_squads[1]", false, "") or held
+        held = cw_3.observe(pool_wave1_dreg_squads[2], "pool_wave1_dreg_squads[2]", false, "") or held
+        held = cw_4.observe(pool_wave1_dreg_squads[3], "pool_wave1_dreg_squads[3]", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_pursuit: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending():
-            if idle_after([pool_spider_tank_squad], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
+            if idle_after([pool_spider_tank_squad, pool_wave1_dreg_squads[0], pool_wave1_dreg_squads[1], pool_wave1_dreg_squads[2], pool_wave1_dreg_squads[3]], []) > 0:
                 cw_0.give_up("pool_spider_tank_squad", pool_spider_tank_squad, true)
-            elif (cw_0.met(pool_spider_tank_squad)) and fight_quiet([pool_spider_tank_squad]):
+                cw_1.give_up("pool_wave1_dreg_squads[0]", pool_wave1_dreg_squads[0], false)
+                cw_2.give_up("pool_wave1_dreg_squads[1]", pool_wave1_dreg_squads[1], false)
+                cw_3.give_up("pool_wave1_dreg_squads[2]", pool_wave1_dreg_squads[2], false)
+                cw_4.give_up("pool_wave1_dreg_squads[3]", pool_wave1_dreg_squads[3], false)
+            elif (cw_0.met(pool_spider_tank_squad) or cw_1.met(pool_wave1_dreg_squads[0]) or cw_2.met(pool_wave1_dreg_squads[1]) or cw_3.met(pool_wave1_dreg_squads[2]) or cw_4.met(pool_wave1_dreg_squads[3])) and fight_quiet([pool_spider_tank_squad, pool_wave1_dreg_squads[0], pool_wave1_dreg_squads[1], pool_wave1_dreg_squads[2], pool_wave1_dreg_squads[3]]):
                 cw_0.leave_out("pool_spider_tank_squad", pool_spider_tank_squad)
+                cw_1.leave_out("pool_wave1_dreg_squads[0]", pool_wave1_dreg_squads[0])
+                cw_2.leave_out("pool_wave1_dreg_squads[1]", pool_wave1_dreg_squads[1])
+                cw_3.leave_out("pool_wave1_dreg_squads[2]", pool_wave1_dreg_squads[2])
+                cw_4.leave_out("pool_wave1_dreg_squads[3]", pool_wave1_dreg_squads[3])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -76,6 +107,14 @@ def lone_up(squads, groups):
 def squad_still(sq):
     if sq == pool_spider_tank_squad:
         return cw_0.still_for()
+    if sq == pool_wave1_dreg_squads[0]:
+        return cw_1.still_for()
+    if sq == pool_wave1_dreg_squads[1]:
+        return cw_2.still_for()
+    if sq == pool_wave1_dreg_squads[2]:
+        return cw_3.still_for()
+    if sq == pool_wave1_dreg_squads[3]:
+        return cw_4.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -193,34 +232,38 @@ script begin_pool_1():
     sleep(6)
     pool_wave1_dreg_squads[0].set_objective(main_objective)
     pool_wave1_dreg_squads[0].set_task("0x5E202A4D")
+    carry_mark(pool_wave1_dreg_squads[0])
     pool_wave1_dreg_squads[0].place()
     pool_wave1_dreg_squads[1].set_objective(main_objective)
     pool_wave1_dreg_squads[1].set_task("0x5E202A4D")
+    carry_mark(pool_wave1_dreg_squads[1])
     pool_wave1_dreg_squads[1].place()
     sleep(5)
     pool_wave1_dreg_squads[2].set_objective(main_objective)
     pool_wave1_dreg_squads[2].set_task("0x5E202A4D")
+    carry_mark(pool_wave1_dreg_squads[2])
     pool_wave1_dreg_squads[2].place()
     pool_wave1_dreg_squads[3].set_objective(main_objective)
     pool_wave1_dreg_squads[3].set_task("0x5E202A4D")
+    carry_mark(pool_wave1_dreg_squads[3])
     pool_wave1_dreg_squads[3].place()
-    sleep(5)
-    sleep(5.6)
-    sleep(6.3)
-    pool_wave3_vandal_squads[0].set_objective(main_objective)
-    pool_wave3_vandal_squads[0].set_task("0xD6470C7B")
-    pool_wave3_vandal_squads[0].place()
-    pool_wave3_vandal_squads[1].set_objective(main_objective)
-    pool_wave3_vandal_squads[1].set_task("0xD6470C7B")
-    pool_wave3_vandal_squads[1].place()
-    sleep(3.9)
-    pool_wave3_vandal_squads[2].set_objective(main_objective)
-    pool_wave3_vandal_squads[2].set_task("0xD6470C7B")
-    pool_wave3_vandal_squads[2].place()
-    sleep(4.3)
-    pool_wave3_captain_squads[1].set_objective(main_objective)
-    pool_wave3_captain_squads[1].set_task("0xA151713F")
-    pool_wave3_captain_squads[1].place()
+    sleep_until_timeout(squads_dead([], [pool_wave1_dreg_squads]), 34)
+    pool_skiff_squad.set_objective(main_objective)
+    sc_fly_pool_skiff_squad.wake()
+    sleep(5.8)
+    pool_wave2_shank_squads[0].set_objective(main_objective)
+    pool_wave2_shank_squads[0].set_task("0x27759676")
+    pool_wave2_shank_squads[0].place()
+    pool_wave2_shank_squads[1].set_objective(main_objective)
+    pool_wave2_shank_squads[1].set_task("0x27759676")
+    pool_wave2_shank_squads[1].place()
+    sleep(3.2)
+    pool_wave2_shank_squads[2].set_objective(main_objective)
+    pool_wave2_shank_squads[2].set_task("0x27759676")
+    pool_wave2_shank_squads[2].place()
+    pool_wave2_shank_squads[3].set_objective(main_objective)
+    pool_wave2_shank_squads[3].set_task("0x27759676")
+    pool_wave2_shank_squads[3].place()
 
 def is_tank_done():
     return tank_done

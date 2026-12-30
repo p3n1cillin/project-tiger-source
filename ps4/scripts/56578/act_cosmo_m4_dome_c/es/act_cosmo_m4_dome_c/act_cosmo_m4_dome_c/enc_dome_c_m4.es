@@ -167,7 +167,7 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
             if idle_after([sq_fallen_flank01, sq_hive_assault_thrall_first2, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy03a], []) > 0:
                 cw_0.give_up("sq_fallen_flank01", sq_fallen_flank01, false)
-                cw_1.give_up("sq_hive_assault_thrall_first2", sq_hive_assault_thrall_first2, true)
+                cw_1.give_up("sq_hive_assault_thrall_first2", sq_hive_assault_thrall_first2, false)
                 cw_2.give_up("sq_hive_assault_trooper02a", sq_hive_assault_trooper02a, true)
                 cw_3.give_up("sq_hive_assault_trooper02b", sq_hive_assault_trooper02b, true)
                 cw_4.give_up("sq_hive_assault_trooper03a", sq_hive_assault_trooper03a, true)
@@ -186,8 +186,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_hive_assault_thrall_first2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_hive_assault_trooper02a:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_hive_assault_trooper02b:

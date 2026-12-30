@@ -66,20 +66,14 @@ const near = (at, want, what) => assert.ok(at >= want && at <= want + 1.5, `${wh
 const fight = (from, to) => FIGHT.flatMap((n) => [[from, "alive", REFINERY, n], [to, "dead", REFINERY, n]]);
 
 describe("The Ruling House, its servitors (replay, assist off)", { skip }, () => {
-  it("the refinery's servitor comes at its own spawn trigger, not before", async () => {
-    const seen = await play([[20, "trigger", REFINERY, "pt_servitor_spawn"]], { seconds: 30 });
-    near(seen.servitor, 20, "the servitor");
+  it("the refinery's servitor stands there from the start", async () => {
+    const seen = await play([], { seconds: 30 });
+    assert.ok(seen.servitor < 15, `the servitor: ${seen.servitor}`);
   });
 
-  it("it comes once the rest of the fight is over, for a party the trigger never reports", async () => {
-    const seen = await play(fight(10, 20), { seconds: 40 });
-    // the shared wait takes a squad for dead 3 s after its count is 0
-    near(seen.servitor, 23, "the servitor");
-  });
-
-  it("no phase waits on it: the way to the command centre begins with it standing", async () => {
-    const seen = await play([...fight(10, 20), [12, "trigger", REFINERY, "pt_servitor_spawn"], [14, "alive", REFINERY, SERVITOR]], { seconds: 40 });
-    near(seen.phases.phase_command, 24, "the next phase");
+  it("its death ends the fight, not the others'", async () => {
+    const seen = await play([...fight(10, 20), [10, "alive", REFINERY, SERVITOR], [40, "dead", REFINERY, SERVITOR]], { seconds: 60 });
+    near(seen.phases.phase_command, 44, "the next phase");
   });
 
   it("the first lines follow the shore's servitor, the next ones the refinery's", async () => {

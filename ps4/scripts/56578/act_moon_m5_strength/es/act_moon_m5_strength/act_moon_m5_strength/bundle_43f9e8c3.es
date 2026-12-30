@@ -4,17 +4,34 @@
 # es\act_moon_m5_strength\act_moon_m5_strength\bundle_43f9e8c3.es
 #
 # The launch tubes: the bundle 0x43f9e8c3 (slice set 24; no name found for it). Written: the
-# eleven squads one run of the live capture shows activate in slice 24, in that order (the low and
-# high court squads, the tube shuttle, front, rear and thralls, and the end squads). Not written:
-# the other court, hold-point, gate and end squads, the triggers and the monitor, the squad groups
-# (the rows list no children) and the ogre roar sequence: one run of the live capture does not
-# show them change and what places them is not in the rows. The gate objects (o_gate_exit,
-# o_gate_intro, o_gate_blocker) are opened by the generic stand-in in the first phase that lists
-# the bundle, the cinematic.
+# court, tube and end squads one run of the live capture shows activate in slice 24, each at its
+# volume. Not written: the hold-point, gate and other end squads, the other triggers and the
+# monitor, the squad groups (the rows list no children) and the ogre roar sequence: one run of the
+# live capture does not show them change and what places them is not in the rows. The gate objects
+# (o_gate_exit, o_gate_intro, o_gate_blocker) are opened by the generic stand-in in the first
+# phase that lists the bundle, the cinematic.
 
 @activity_bundle(0x43f9e8c3)
-squad sq_court_low_b
+trigger_volume tv_hecate
+player_trigger pt_hecate bind(tv_hecate)
+trigger_volume tv_spawn_courtlow
+player_trigger pt_spawn_courtlow bind(tv_spawn_courtlow)
+trigger_volume tv_tube
+player_trigger pt_tube bind(tv_tube)
+trigger_volume tv_spawn_tube_mid
+player_trigger pt_spawn_tube_mid bind(tv_spawn_tube_mid)
+trigger_volume tv_spawn_tube_low
+player_trigger pt_spawn_tube_low bind(tv_spawn_tube_low)
+trigger_volume tv_tube_retreat
+player_trigger pt_tube_retreat bind(tv_tube_retreat)
+trigger_volume tv_arena_end
+player_trigger pt_arena_end bind(tv_arena_end)
+trigger_volume tv_exit
+player_trigger pt_exit bind(tv_exit)
+squad sq_court_low_a
+squad sq_court_high_a
 objective obj_launchtubes_ch01_m03_friendly
+squad sq_court_low_b
 squad sq_court_high_b
 squad sq_tube_shuttle
 squad sq_tube_thrall_a
@@ -80,17 +97,55 @@ def open_doors():
     o_gate_intro.set_device_position(1)
     o_gate_blocker.set_device_position(1)
 
+# Who comes when: Project Golden Age's recording of the original. Ours: a group also comes when the next one's volume is crossed.
 def place_tubes():
+    place_squads([sq_court_low_a, sq_court_high_a], [])
+    sc_court.wake()
+    sc_tube_shuttle.wake()
+    sc_tube_mid.wake()
+    sc_tube_low.wake()
+    sc_tube_retreat.wake()
+    sc_end_center.wake()
+    sc_end_exit.wake()
+
+script sc_court():
+    pt_hecate.reset()
+    pt_spawn_courtlow.reset()
+    sleep_until(pt_hecate.is_triggered() or pt_spawn_courtlow.is_triggered())
+    sleep_until(sq_court_low_a.alive_count() + sq_court_high_a.alive_count() <= 3 or pt_spawn_courtlow.is_triggered())
     place_squads([sq_court_low_b], [])
+    sleep(3)
+    sleep_until(sq_court_low_a.alive_count() + sq_court_high_a.alive_count() + sq_court_low_b.alive_count() <= 1)
     place_squads([sq_court_high_b], [])
-    place_squads([sq_tube_shuttle], [])
-    place_squads([sq_tube_thrall_a], [])
-    place_squads([sq_tube_front], [])
-    place_squads([sq_tube_rear], [])
-    place_squads([sq_tube_thrall_b], [])
+
+script sc_tube_shuttle():
+    pt_tube.reset()
+    pt_spawn_tube_mid.reset()
+    sleep_until(pt_tube.is_triggered() or pt_spawn_tube_mid.is_triggered())
+    place_squads([sq_tube_shuttle, sq_tube_thrall_a], [])
+
+script sc_tube_mid():
+    pt_spawn_tube_low.reset()
+    sleep_until(pt_spawn_tube_mid.is_triggered() or pt_spawn_tube_low.is_triggered())
+    place_squads([sq_tube_front, sq_tube_rear, sq_tube_thrall_b], [])
+
+script sc_tube_low():
+    pt_tube_retreat.reset()
+    sleep_until(pt_spawn_tube_low.is_triggered() or pt_tube_retreat.is_triggered())
     place_squads([sq_tube_rear_upper], [])
+
+script sc_tube_retreat():
+    sleep_until(pt_tube_retreat.is_triggered())
     place_squads([sq_tube_thrall_c], [])
+
+script sc_end_center():
+    pt_arena_end.reset()
+    pt_exit.reset()
+    sleep_until(pt_arena_end.is_triggered() or pt_exit.is_triggered())
     place_squads([sq_end_center_thrall], [])
+
+script sc_end_exit():
+    sleep_until(pt_exit.is_triggered())
     place_squads([sq_end_exit_thrall], [])
 
 # objects a recording of the original has from the moment the area loads: made when it first does

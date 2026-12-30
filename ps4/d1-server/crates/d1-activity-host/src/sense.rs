@@ -434,6 +434,10 @@ impl WorkerDecoder {
     }
 }
 
+/// Reports that may wait. Each area makes a new decoder, which on a busy server was not ready for 1.7 s, and a game at 120
+/// updates a second sent more than 32 meanwhile: the counts then stopped for the rest of the mission, and a boss never fell.
+const QUEUED: usize = 1024;
+
 /// Bounded, connection-owned decoder. No global baselines or result receiver.
 /// On a lost/refused delta, fail closed until the next connection/world epoch. Reconstructing
 /// a decoder from later deltas would invent a baseline. Dropping this object closes its queues.
@@ -452,8 +456,8 @@ impl SenseWorker {
             tracing::warn!("D1_AH_SENSE_SCHEMAS={spec:?} is not unambiguous KIND:TAG,...; squad counts are off");
             return None;
         };
-        let (tx, rx) = sync_channel::<Vec<u8>>(32);
-        let (otx, out) = sync_channel(32);
+        let (tx, rx) = sync_channel::<Vec<u8>>(QUEUED);
+        let (otx, out) = sync_channel(QUEUED);
         std::thread::Builder::new().name("d1-ah-sense".into()).spawn(move || {
             let mut decoder = match WorkerDecoder::new(schemas) {
                 Ok(d) => d,
@@ -511,6 +515,19 @@ impl SenseWorker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Two seconds of reports, faster than the decoder starts, are all still counted.
+    #[test]
+    fn reports_wait_for_a_decoder_that_is_still_starting() {
+        let (tx, rx) = sync_channel(QUEUED);
+        let (_otx, out) = sync_channel(1);
+        let mut w = SenseWorker { epoch: 1, tx, out, pending: 0, failed: false };
+        for _ in 0..240 {
+            w.submit(&[0; 64]);
+        }
+        assert!(!w.failed);
+        assert_eq!(rx.try_iter().count(), 240);
+    }
 
     #[test]
     fn schemas_take_hex_and_decimal_and_refuse_junk() {

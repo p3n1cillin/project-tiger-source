@@ -229,17 +229,17 @@ script carry_clock():
                 cw_3.give_up("sq_sniper_near2", sq_sniper_near2, false)
                 cw_4.give_up("sq_sniper_far1", sq_sniper_far1, false)
                 cw_5.give_up("sq_sniper_far2", sq_sniper_far2, false)
-                cw_6.give_up("sq_fodder_near1", sq_fodder_near1, true)
-                cw_7.give_up("sq_fodder_near2", sq_fodder_near2, true)
-                cw_8.give_up("sq_fodder_far1", sq_fodder_far1, true)
-                cw_9.give_up("sq_fodder_far2", sq_fodder_far2, true)
-                cw_10.give_up("sq_bouncer_near", sq_bouncer_near, true)
-                cw_11.give_up("sq_bouncer_far", sq_bouncer_far, true)
-                cw_12.give_up("sq_pipe_hoppers", sq_pipe_hoppers, true)
-                cw_15.give_up("sq_fodder_near3", sq_fodder_near3, true)
-                cw_16.give_up("sq_fodder_far3", sq_fodder_far3, true)
-                cw_17.give_up("sq_fodder_far4", sq_fodder_far4, true)
-                cw_18.give_up("sq_fodder_far5", sq_fodder_far5, true)
+                cw_6.give_up("sq_fodder_near1", sq_fodder_near1, false)
+                cw_7.give_up("sq_fodder_near2", sq_fodder_near2, false)
+                cw_8.give_up("sq_fodder_far1", sq_fodder_far1, false)
+                cw_9.give_up("sq_fodder_far2", sq_fodder_far2, false)
+                cw_10.give_up("sq_bouncer_near", sq_bouncer_near, false)
+                cw_11.give_up("sq_bouncer_far", sq_bouncer_far, false)
+                cw_12.give_up("sq_pipe_hoppers", sq_pipe_hoppers, false)
+                cw_15.give_up("sq_fodder_near3", sq_fodder_near3, false)
+                cw_16.give_up("sq_fodder_far3", sq_fodder_far3, false)
+                cw_17.give_up("sq_fodder_far4", sq_fodder_far4, false)
+                cw_18.give_up("sq_fodder_far5", sq_fodder_far5, false)
                 cw_19.give_up("sq_pipe_shanks", sq_pipe_shanks, false)
                 cw_22.give_up("sq_servitor_catwalk", sq_servitor_catwalk, true)
                 cw_23.give_up("sq_servitor_final", sq_servitor_final, true)
@@ -270,28 +270,6 @@ def lone(sq):
     if sq == sq_captain_boss_fake:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_servitors:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_near1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_near2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_far1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_far2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_bouncer_near:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_bouncer_far:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_pipe_hoppers:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_near3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_far3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_far4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_far5:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_servitor_catwalk:
         return sq.was_reported_alive() and sq.alive_count() > 0

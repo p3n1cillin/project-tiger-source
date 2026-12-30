@@ -29,7 +29,6 @@ act_mars_m07_lowergarden	enc_lowergarden_m07.es	sq_cloud_minions	sq_minions_init
 act_mars_m07_lowergarden	enc_lowergarden_m07.es	sq_minions_a_harpy_a	sq_minions_init_hobgoblin_a+sq_minions_init_hobgoblin_b+sq_minions_init_hobgoblin_c+sq_cloud_minions	few_left	0	a boss or the last fight
 act_mars_m07_lowergarden	enc_lowergarden_m07.es	sq_minions_a_harpy_b	sq_minions_init_hobgoblin_a+sq_minions_init_hobgoblin_b+sq_minions_init_hobgoblin_c+sq_cloud_minions	few_left	0	a boss or the last fight
 act_mars_m07_lowergarden	enc_lowergarden_m07.es	sq_minions_a_harpy_c	sq_minions_init_hobgoblin_a+sq_minions_init_hobgoblin_b+sq_minions_init_hobgoblin_c+sq_cloud_minions	few_left	0	a boss or the last fight
-act_moon_m3_lowercitadel	enc_lowercitadel_amb1.es	sq_wisdom_wave2	sq_wisdom_wave1	time	30	placed by the script's own helper, loop or branch
 act_moon_m4_uppercitadel	enc_uppercitadel_m4.es	sq_chainroom_anchor1	sq_overlook_support1+sq_overlook_support3+sq_chainroom_melee1+sq_chainroom_melee2+sq_chainroom_support1+sq_chainroom_support2+sq_chainroom_support3+sq_chainroom_support4+sq_overlook_anchor1	time	75	a step between the two groups
 act_moon_m6_reactor	enc_lowercitadel_amb1.es	sq_wisdom_wave2	sq_wisdom_wave1	time	30	placed by the script's own helper, loop or branch
 act_moon_m7_selection	act_moon_m7_selection_oversoul.esu	sq_oversoul	sq_arena_a_wizard_a+sq_arena_a_wizard_b+sq_arena_a_wizard_c+sq_arena_a_wizard_d+sq_arena_a_knight_a+sq_arena_a_knight_b+sq_arena_a_knight_c+sq_arena_a_knight_d+sq_arena_a_trooper_a+sq_arena_a_trooper_b+sq_arena_a_trooper_c+sq_arena_a_trooper_d	together	0	the earlier group is waited on elsewhere
@@ -72,8 +71,8 @@ act_venus_m06_ketch	enc_ketch_m06.es	sq_control03	sq_equipment01+sq_equipment02+
 act_venus_m06_ketch	enc_ketch_m06.es	sq_control_servitor	sq_equipment01+sq_equipment02+sq_equipment03	together	0	a trigger stands between
 act_venus_m06_ketch	enc_ketch_m06.es	sq_control_right_mc	sq_hall_dregs+sq_hall_vandals+sq_control_anchor+sq_control01+sq_control02+sq_control03+sq_control_servitor	trigger	0	a trigger stands between
 act_venus_m06_ketch	enc_ketch_m06.es	sq_throne_captain	sq_throne_front+sq_throne_back	together	0	a trigger stands between
-act_venus_m06_ketch	enc_thieves_den_m06.es	sq_den_ledge01	sq_caldera_ent01+sq_den_bottom01+sq_den_bottom02+sq_den_bottom03	together	5		6
-act_venus_m06_ketch	enc_thieves_den_m06.es	sq_den_ledge02	sq_caldera_ent01+sq_den_bottom01+sq_den_bottom02+sq_den_bottom03	together	3		6
+act_venus_m06_ketch	enc_thieves_den_m06.es	sq_den_ledge01	sq_caldera_ent01+sq_den_bottom01+sq_den_bottom02+sq_den_bottom03	together	5	the earlier group is waited on elsewhere
+act_venus_m06_ketch	enc_thieves_den_m06.es	sq_den_ledge02	sq_caldera_ent01+sq_den_bottom01+sq_den_bottom02+sq_den_bottom03	together	3	the earlier group is waited on elsewhere
 act_venus_m06_ketch	enc_thieves_den_m06.es	sq_den_ledge03	sq_caldera_ent01+sq_den_bottom01+sq_den_bottom02+sq_den_bottom03	trigger	0	our script has no trigger between them
 act_venus_m06_ketch	enc_thieves_den_m06.es	sq_ledge_sniper01	sq_caldera_ent01+sq_den_bottom01+sq_den_bottom02+sq_den_bottom03	together	0	more at once than any recording shows
 act_venus_m06_ketch	enc_thieves_den_m06.es	sq_major_vandals_rifle	sq_den_ledge01+sq_den_ledge02+sq_den_ledge03+sq_ledge_sniper01	together	0	a trigger stands between
@@ -258,9 +257,6 @@ mars_portal_1	enc_courtyard_portal1.es	sq_dropship_cabal01	sq_gate04_psion03+sq_
 mars_portal_1	enc_courtyard_portal1.es	sq_reinf_cabal01	sq_gate04_psion03+sq_gate04_psion04+sq_gate04_ammo_psions	time	15	more at once than any recording shows
 mars_portal_1	enc_courtyard_portal1.es	sq_gate04_flayer2	sq_gate04_flayer1	together	0	more at once than any recording shows
 mars_portal_1	enc_courtyard_portal1.es	sq_gate04_flayer3	sq_gate04_flayer2+sq_gate04_flayer2_minions+sq_gate04_flayer2_minions_2	together	0	a boss or the last fight
-mars_portal_1	enc_penthouse_portal1.es	sq_foyer_cabal03	sq_foyer_psion01+sq_foyer_psion02	together	0		5
-mars_portal_1	enc_penthouse_portal1.es	sq_foyer_cabal04	sq_foyer_psion01+sq_foyer_psion02	together	0		5
-mars_portal_1	enc_penthouse_portal1.es	sq_foyer_cabal05	sq_foyer_psion01+sq_foyer_psion02	together	0		5
 mars_portal_1_com01	enc_atrium_portal1_com01.es	sq_gate01_cabal03a	sq_gate01_cabal01b+sq_gate01_cabal02	together	0		5
 mars_portal_1_com01	enc_atrium_portal1_com01.es	sq_gate02_cabal03	sq_gate02_cabal01+sq_gate02_cabal02a	time	10		6
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_dropship_cabal01	sq_gate04_psion03+sq_gate04_psion04	together	0	more at once than any recording shows
@@ -272,9 +268,6 @@ mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_gate04_flayer3	sq_gate04_f
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_gate04_flayer3_minions	sq_gate04_flayer2+sq_gate04_flayer2_minions+sq_gate04_flayer2_minions_1+sq_gate04_flayer2_minions_2	few_left	0	a boss or the last fight
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_gate04_flayer3_minions_1	sq_gate04_flayer2+sq_gate04_flayer2_minions+sq_gate04_flayer2_minions_1+sq_gate04_flayer2_minions_2	few_left	0	a boss or the last fight
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_gate04_flayer3_minions_2	sq_gate04_flayer2+sq_gate04_flayer2_minions+sq_gate04_flayer2_minions_1+sq_gate04_flayer2_minions_2	few_left	0	a boss or the last fight
-mars_portal_1_com01	enc_penthouse_portal1_com01.es	sq_foyer_cabal03	sq_foyer_psion01+sq_foyer_psion02	together	0		5
-mars_portal_1_com01	enc_penthouse_portal1_com01.es	sq_foyer_cabal04	sq_foyer_psion01+sq_foyer_psion02	together	0		5
-mars_portal_1_com01	enc_penthouse_portal1_com01.es	sq_foyer_cabal05	sq_foyer_psion01+sq_foyer_psion02	together	0		5
 mars_portal_2	enc_gatehouse_outer_portal2.es	sq_outpost_push_anchor1	sq_outpost_drop_anchor1__major_phalanx+sq_outpost_drop_anchor1	few_left	0	the earlier group is waited on elsewhere
 mars_portal_2	enc_gatehouse_outer_portal2.es	sq_outpost_push_support1	sq_outpost_drop_anchor1__major_phalanx+sq_outpost_drop_anchor1	few_left	0	the earlier group is waited on elsewhere
 mars_portal_2	enc_gatehouse_outer_portal2.es	sq_outpost_push_anchor2	sq_outpost_drop_anchor1__major_phalanx+sq_outpost_drop_anchor1	few_left	0	the earlier group is waited on elsewhere
@@ -496,15 +489,15 @@ mission_toaster	bundle_438dbb7b.es	minion_hive04_squad	officer01_squad+officer02
 mission_toaster	bundle_438dbb7b.es	minion_hive05_squad	officer01_squad+officer02_squad+guard03_squad	trigger	0	our script has no trigger between them
 mission_toaster	bundle_438dbb7b.es	minion_hive06_squad	officer01_squad+officer02_squad+guard03_squad	trigger	0	our script has no trigger between them
 mission_toaster	bundle_438dbb7b.es	anchor_hive02_squad	officer01_squad+officer02_squad+guard03_squad	trigger	0	our script has no trigger between them
-mission_topknot	bundle_71a2d9c5.es	hive_minion1_squad	cabal_minion1_squad+hive_minion2_squad+hive_anchor1_squad	together	0		6
-mission_topknot	bundle_71a2d9c5.es	hive_minion3_squad	cabal_minion1_squad+hive_minion2_squad+hive_anchor1_squad+hive_minion1_squad	together	1		6
-mission_topknot	bundle_71a2d9c5.es	hive_minion4_squad	cabal_minion1_squad+hive_minion2_squad+hive_anchor1_squad+hive_minion1_squad+hive_minion3_squad	together	1		6
-mission_topknot	bundle_71a2d9c5.es	taken_turret1_squad	taken_minion1_squad+taken_anchor1_squad	together	1		6
-mission_topknot	bundle_71a2d9c5.es	taken_summon1_squad	taken_minion1_squad+taken_anchor1_squad	together	1		6
-mission_topknot	bundle_71a2d9c5.es	taken_turret2_squad	taken_minion2_squad	together	1		6
-mission_topknot	bundle_9caeadd0.es	door_minion4_squad	door_anchor1_squad	time	30		3
-mission_topknot	bundle_9caeadd0.es	door_minion5_squad	door_anchor1_squad	time	30		3
-mission_topknot	bundle_9caeadd0.es	arena_anchor1_squad	gladiator_squad+ogre_squad	time	10		3
+mission_topknot	bundle_71a2d9c5.es	hive_minion1_squad	cabal_minion1_squad+hive_minion2_squad+hive_anchor1_squad	together	0	a step between the two groups
+mission_topknot	bundle_71a2d9c5.es	hive_minion3_squad	cabal_minion1_squad+hive_minion2_squad+hive_anchor1_squad+hive_minion1_squad	together	1	a step between the two groups
+mission_topknot	bundle_71a2d9c5.es	hive_minion4_squad	cabal_minion1_squad+hive_minion2_squad+hive_anchor1_squad+hive_minion1_squad+hive_minion3_squad	together	1	a step between the two groups
+mission_topknot	bundle_71a2d9c5.es	taken_turret1_squad	taken_minion1_squad+taken_anchor1_squad	together	1	a step between the two groups
+mission_topknot	bundle_71a2d9c5.es	taken_summon1_squad	taken_minion1_squad+taken_anchor1_squad	together	1	a step between the two groups
+mission_topknot	bundle_71a2d9c5.es	taken_turret2_squad	taken_minion2_squad	together	1	a step between the two groups
+mission_topknot	bundle_9caeadd0.es	door_minion4_squad	door_anchor1_squad	time	30	the earlier group is waited on elsewhere
+mission_topknot	bundle_9caeadd0.es	door_minion5_squad	door_anchor1_squad	time	30	the earlier group is waited on elsewhere
+mission_topknot	bundle_9caeadd0.es	arena_anchor1_squad	gladiator_squad+ogre_squad	time	10	the earlier group is waited on elsewhere
 moon_portal_2	enc_uppercitadel_portal2.es	sq_wave_left_sustain01	sq_wave_left01+sq_wave_left02+sq_wave_left03	time	15	a step between the two groups
 moon_portal_2	enc_uppercitadel_portal2.es	sq_wave_left_sustain02	sq_wave_left01+sq_wave_left02+sq_wave_left03	time	15	a step between the two groups
 moon_portal_2	enc_uppercitadel_portal2.es	sq_wave_right_sustain01	sq_wave_right01+sq_wave_right02+sq_wave_right03	time	20	a step between the two groups

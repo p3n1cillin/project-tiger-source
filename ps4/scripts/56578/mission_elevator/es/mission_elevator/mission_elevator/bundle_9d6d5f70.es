@@ -335,11 +335,11 @@ script sc_ring():
     spawn_ring_trigger.reset()
     sleep_until(spawn_ring_trigger.is_triggered())
     place_squads([fallen_ring_squad01, fallen_ring_squad02, sniper_ring_squad], [])
-    knight_ring_spawn_trigger.reset()
-    sleep_until(knight_ring_spawn_trigger.is_triggered())
-    place_squads([phalanx_ring_squad01], [])
     taken_ring_spawn_trigger.reset()
     sleep_until(taken_ring_spawn_trigger.is_triggered())
+    place_squads([phalanx_ring_squad01], [])
+    knight_ring_spawn_trigger.reset()
+    sleep_until(knight_ring_spawn_trigger.is_triggered())
     place_squads([phalanx_ring_squad02], [])
     lift_spawn_trigger.reset()
     sleep_until(lift_spawn_trigger.is_triggered())
@@ -353,16 +353,27 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    boss_trigger.reset()
-    sleep_until(boss_trigger.is_triggered())
+    boss_kill_squad.remove()
     place_squads([boss_squad], [])
-    place_squads([psion_boss_squad01, psion_boss_squad02, psion_boss_squad03], [])
-    place_squads([sniper_boss_center_squad, sniper_boss_left_squad, sniper_boss_right_squad], [])
+    sc_boss_waves.wake()
     sleep_until(squads_dead([boss_squad], []))
+    sc_boss_waves.kill()
     boss_done = true
 
 def boss_cleared():
     return boss_done
+
+# Project Golden Age's clock, from a recording of the original: the Psions after 29 s, then the Snipers and the Psions again every 48 s.
+script sc_boss_waves():
+    sleep(29)
+    place_squads([psion_boss_squad01, psion_boss_squad02, psion_boss_squad03], [])
+    while true:
+        sleep(47)
+        for sq in [sniper_boss_center_squad, sniper_boss_left_squad, sniper_boss_right_squad]:
+            sq.respawn()
+        sleep(1)
+        for sq in [psion_boss_squad01, psion_boss_squad02, psion_boss_squad03]:
+            sq.respawn()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

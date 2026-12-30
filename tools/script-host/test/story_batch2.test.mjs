@@ -436,7 +436,12 @@ describe("Siege of the Warmind's boss fight", () => {
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "2", type: "player_spawned" }));
     // Omnigul is never reported dead: the fight goes on without it
-    run(120, () => has("sq_minions_c3_1"));
+    const FIRST = wave("init_thrall init_thrall_1 init_thrall_2 init_thrall_4");
+    run(30, () => FIRST.every(has));
+    report(FIRST, 1);
+    run(5);
+    report(FIRST, 0);
+    run(60, () => has("sq_minions_c3_1"));
     assert.ok(events.indexOf("shield") >= 0 && events.indexOf("shield") < events.indexOf("sq_omnigul_watch"), "shielded, then placed");
     assert.ok(events.indexOf("sq_omnigul") < events.indexOf("sq_omnigul_watch"));
     assert.ok(WAVE1.every(has) && !WAVE2.some(has) && !has("sq_boss"), "the first wave alone");

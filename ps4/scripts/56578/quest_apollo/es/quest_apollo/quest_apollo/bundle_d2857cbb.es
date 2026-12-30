@@ -100,16 +100,16 @@ script carry_clock():
                 print("quest_apollo: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending():
             if idle_after([first_thrall_squad, second_thrall_squad, encounter_c_primary_squads[0], encounter_c_primary_squads[1], encounter_c_anchor_squads[0], encounter_c_anchor_squads[1], encounter_c_thrall_squads[0], encounter_c_thrall_squads[1], encounter_c_thrall_squads[2], encounter_c_thrall_squads[3]], []) > 0:
-                cw_0.give_up("first_thrall_squad", first_thrall_squad, true)
+                cw_0.give_up("first_thrall_squad", first_thrall_squad, false)
                 cw_1.give_up("second_thrall_squad", second_thrall_squad, false)
                 cw_2.give_up("encounter_c_primary_squads[0]", encounter_c_primary_squads[0], true)
                 cw_3.give_up("encounter_c_primary_squads[1]", encounter_c_primary_squads[1], true)
                 cw_4.give_up("encounter_c_anchor_squads[0]", encounter_c_anchor_squads[0], true)
                 cw_5.give_up("encounter_c_anchor_squads[1]", encounter_c_anchor_squads[1], true)
-                cw_6.give_up("encounter_c_thrall_squads[0]", encounter_c_thrall_squads[0], true)
-                cw_7.give_up("encounter_c_thrall_squads[1]", encounter_c_thrall_squads[1], true)
-                cw_8.give_up("encounter_c_thrall_squads[2]", encounter_c_thrall_squads[2], true)
-                cw_9.give_up("encounter_c_thrall_squads[3]", encounter_c_thrall_squads[3], true)
+                cw_6.give_up("encounter_c_thrall_squads[0]", encounter_c_thrall_squads[0], false)
+                cw_7.give_up("encounter_c_thrall_squads[1]", encounter_c_thrall_squads[1], false)
+                cw_8.give_up("encounter_c_thrall_squads[2]", encounter_c_thrall_squads[2], false)
+                cw_9.give_up("encounter_c_thrall_squads[3]", encounter_c_thrall_squads[3], false)
             elif (cw_0.met(first_thrall_squad) or cw_1.met(second_thrall_squad) or cw_2.met(encounter_c_primary_squads[0]) or cw_3.met(encounter_c_primary_squads[1]) or cw_4.met(encounter_c_anchor_squads[0]) or cw_5.met(encounter_c_anchor_squads[1]) or cw_6.met(encounter_c_thrall_squads[0]) or cw_7.met(encounter_c_thrall_squads[1]) or cw_8.met(encounter_c_thrall_squads[2]) or cw_9.met(encounter_c_thrall_squads[3])) and fight_quiet([first_thrall_squad, second_thrall_squad, encounter_c_primary_squads[0], encounter_c_primary_squads[1], encounter_c_anchor_squads[0], encounter_c_anchor_squads[1], encounter_c_thrall_squads[0], encounter_c_thrall_squads[1], encounter_c_thrall_squads[2], encounter_c_thrall_squads[3]]):
                 cw_0.leave_out("first_thrall_squad", first_thrall_squad)
                 cw_1.leave_out("second_thrall_squad", second_thrall_squad)
@@ -124,8 +124,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == first_thrall_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == encounter_c_primary_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == encounter_c_primary_squads[1]:
@@ -133,14 +131,6 @@ def lone(sq):
     if sq == encounter_c_anchor_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == encounter_c_anchor_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == encounter_c_thrall_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == encounter_c_thrall_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == encounter_c_thrall_squads[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == encounter_c_thrall_squads[3]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

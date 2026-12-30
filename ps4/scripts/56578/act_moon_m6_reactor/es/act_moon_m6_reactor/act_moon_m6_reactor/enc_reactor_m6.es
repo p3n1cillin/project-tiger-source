@@ -53,31 +53,15 @@ squad sq_chamber_trooper_b
 squad sq_minions_a_trooper_a
 squad sq_minions_a_trooper_b
 squad sq_minions_a_thrall_a
-squad sq_minions_a_thrall_b
-squad sq_minions_b_trooper_a
-squad sq_minions_b_trooper_b
-squad sq_minions_b_wizard_a
+squad sq_boss
 squad sq_minions_c_trooper_a
 squad sq_minions_c_trooper_b
 squad sq_minions_c_knight_a
-squad sq_minions_c_knight_b
-squad sq_boss
 object o_door
 act_moon_m6_reactor_interact sp_placement_button
 act_moon_m6_reactor_specops sp_specops_reactor
 act_moon_m6_reactor_squadwait cw_0
 act_moon_m6_reactor_squadwait cw_1
-act_moon_m6_reactor_squadwait cw_2
-act_moon_m6_reactor_squadwait cw_3
-act_moon_m6_reactor_squadwait cw_4
-act_moon_m6_reactor_squadwait cw_5
-act_moon_m6_reactor_squadwait cw_6
-act_moon_m6_reactor_squadwait cw_7
-act_moon_m6_reactor_squadwait cw_8
-act_moon_m6_reactor_squadwait cw_9
-act_moon_m6_reactor_squadwait cw_10
-act_moon_m6_reactor_squadwait cw_11
-act_moon_m6_reactor_squadwait cw_12
 object o_capacitor_a
 sequence seq_ogre_announce  # recorded sequences
 encounter_handle bundle_917e8c7e  # recorded sequences
@@ -91,28 +75,6 @@ def carry_mark(sq):
         cw_0.mark()
     if sq == sq_chamber_trooper_b:
         cw_1.mark()
-    if sq == sq_minions_a_trooper_a:
-        cw_2.mark()
-    if sq == sq_minions_a_trooper_b:
-        cw_3.mark()
-    if sq == sq_minions_a_thrall_a:
-        cw_4.mark()
-    if sq == sq_minions_a_thrall_b:
-        cw_5.mark()
-    if sq == sq_minions_b_trooper_a:
-        cw_6.mark()
-    if sq == sq_minions_b_trooper_b:
-        cw_7.mark()
-    if sq == sq_minions_b_wizard_a:
-        cw_8.mark()
-    if sq == sq_minions_c_trooper_a:
-        cw_9.mark()
-    if sq == sq_minions_c_trooper_b:
-        cw_10.mark()
-    if sq == sq_minions_c_knight_a:
-        cw_11.mark()
-    if sq == sq_minions_c_knight_b:
-        cw_12.mark()
     pass
 
 def squad_gone(sq):
@@ -120,28 +82,6 @@ def squad_gone(sq):
         return cw_0.gone(sq_chamber_trooper_a, "sq_chamber_trooper_a", false, "")
     if sq == sq_chamber_trooper_b:
         return cw_1.gone(sq_chamber_trooper_b, "sq_chamber_trooper_b", false, "")
-    if sq == sq_minions_a_trooper_a:
-        return cw_2.gone(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_trooper_b:
-        return cw_3.gone(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_thrall_a:
-        return cw_4.gone(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_thrall_b:
-        return cw_5.gone(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_trooper_a:
-        return cw_6.gone(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_trooper_b:
-        return cw_7.gone(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_wizard_a:
-        return cw_8.gone(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_trooper_a:
-        return cw_9.gone(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_trooper_b:
-        return cw_10.gone(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_knight_a:
-        return cw_11.gone(sq_minions_c_knight_a, "sq_minions_c_knight_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_knight_b:
-        return cw_12.gone(sq_minions_c_knight_b, "sq_minions_c_knight_b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -152,76 +92,21 @@ script carry_clock():
         held = false
         held = cw_0.observe(sq_chamber_trooper_a, "sq_chamber_trooper_a", false, "") or held
         held = cw_1.observe(sq_chamber_trooper_b, "sq_chamber_trooper_b", false, "") or held
-        held = cw_2.observe(sq_minions_a_trooper_a, "sq_minions_a_trooper_a", true, "in the last fight of this world, before its end") or held
-        held = cw_3.observe(sq_minions_a_trooper_b, "sq_minions_a_trooper_b", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(sq_minions_a_thrall_a, "sq_minions_a_thrall_a", true, "in the last fight of this world, before its end") or held
-        held = cw_5.observe(sq_minions_a_thrall_b, "sq_minions_a_thrall_b", true, "in the last fight of this world, before its end") or held
-        held = cw_6.observe(sq_minions_b_trooper_a, "sq_minions_b_trooper_a", true, "in the last fight of this world, before its end") or held
-        held = cw_7.observe(sq_minions_b_trooper_b, "sq_minions_b_trooper_b", true, "in the last fight of this world, before its end") or held
-        held = cw_8.observe(sq_minions_b_wizard_a, "sq_minions_b_wizard_a", true, "in the last fight of this world, before its end") or held
-        held = cw_9.observe(sq_minions_c_trooper_a, "sq_minions_c_trooper_a", true, "in the last fight of this world, before its end") or held
-        held = cw_10.observe(sq_minions_c_trooper_b, "sq_minions_c_trooper_b", true, "in the last fight of this world, before its end") or held
-        held = cw_11.observe(sq_minions_c_knight_a, "sq_minions_c_knight_a", true, "in the last fight of this world, before its end") or held
-        held = cw_12.observe(sq_minions_c_knight_b, "sq_minions_c_knight_b", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_moon_m6_reactor: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending():
-            if idle_after([sq_chamber_trooper_a, sq_chamber_trooper_b, sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b], []) > 0:
+        if cw_0.pending() or cw_1.pending():
+            if idle_after([sq_chamber_trooper_a, sq_chamber_trooper_b], []) > 0:
                 cw_0.give_up("sq_chamber_trooper_a", sq_chamber_trooper_a, false)
                 cw_1.give_up("sq_chamber_trooper_b", sq_chamber_trooper_b, false)
-                cw_2.give_up("sq_minions_a_trooper_a", sq_minions_a_trooper_a, true)
-                cw_3.give_up("sq_minions_a_trooper_b", sq_minions_a_trooper_b, true)
-                cw_4.give_up("sq_minions_a_thrall_a", sq_minions_a_thrall_a, true)
-                cw_5.give_up("sq_minions_a_thrall_b", sq_minions_a_thrall_b, true)
-                cw_6.give_up("sq_minions_b_trooper_a", sq_minions_b_trooper_a, true)
-                cw_7.give_up("sq_minions_b_trooper_b", sq_minions_b_trooper_b, true)
-                cw_8.give_up("sq_minions_b_wizard_a", sq_minions_b_wizard_a, true)
-                cw_9.give_up("sq_minions_c_trooper_a", sq_minions_c_trooper_a, true)
-                cw_10.give_up("sq_minions_c_trooper_b", sq_minions_c_trooper_b, true)
-                cw_11.give_up("sq_minions_c_knight_a", sq_minions_c_knight_a, true)
-                cw_12.give_up("sq_minions_c_knight_b", sq_minions_c_knight_b, true)
-            elif (cw_0.met(sq_chamber_trooper_a) or cw_1.met(sq_chamber_trooper_b) or cw_2.met(sq_minions_a_trooper_a) or cw_3.met(sq_minions_a_trooper_b) or cw_4.met(sq_minions_a_thrall_a) or cw_5.met(sq_minions_a_thrall_b) or cw_6.met(sq_minions_b_trooper_a) or cw_7.met(sq_minions_b_trooper_b) or cw_8.met(sq_minions_b_wizard_a) or cw_9.met(sq_minions_c_trooper_a) or cw_10.met(sq_minions_c_trooper_b) or cw_11.met(sq_minions_c_knight_a) or cw_12.met(sq_minions_c_knight_b)) and fight_quiet([sq_chamber_trooper_a, sq_chamber_trooper_b, sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b]):
+            elif (cw_0.met(sq_chamber_trooper_a) or cw_1.met(sq_chamber_trooper_b)) and fight_quiet([sq_chamber_trooper_a, sq_chamber_trooper_b]):
                 cw_0.leave_out("sq_chamber_trooper_a", sq_chamber_trooper_a)
                 cw_1.leave_out("sq_chamber_trooper_b", sq_chamber_trooper_b)
-                cw_2.leave_out("sq_minions_a_trooper_a", sq_minions_a_trooper_a)
-                cw_3.leave_out("sq_minions_a_trooper_b", sq_minions_a_trooper_b)
-                cw_4.leave_out("sq_minions_a_thrall_a", sq_minions_a_thrall_a)
-                cw_5.leave_out("sq_minions_a_thrall_b", sq_minions_a_thrall_b)
-                cw_6.leave_out("sq_minions_b_trooper_a", sq_minions_b_trooper_a)
-                cw_7.leave_out("sq_minions_b_trooper_b", sq_minions_b_trooper_b)
-                cw_8.leave_out("sq_minions_b_wizard_a", sq_minions_b_wizard_a)
-                cw_9.leave_out("sq_minions_c_trooper_a", sq_minions_c_trooper_a)
-                cw_10.leave_out("sq_minions_c_trooper_b", sq_minions_c_trooper_b)
-                cw_11.leave_out("sq_minions_c_knight_a", sq_minions_c_knight_a)
-                cw_12.leave_out("sq_minions_c_knight_b", sq_minions_c_knight_b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_minions_a_trooper_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a_trooper_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a_thrall_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a_thrall_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b_trooper_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b_trooper_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b_wizard_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c_trooper_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c_trooper_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c_knight_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c_knight_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -241,28 +126,6 @@ def squad_still(sq):
         return cw_0.still_for()
     if sq == sq_chamber_trooper_b:
         return cw_1.still_for()
-    if sq == sq_minions_a_trooper_a:
-        return cw_2.still_for()
-    if sq == sq_minions_a_trooper_b:
-        return cw_3.still_for()
-    if sq == sq_minions_a_thrall_a:
-        return cw_4.still_for()
-    if sq == sq_minions_a_thrall_b:
-        return cw_5.still_for()
-    if sq == sq_minions_b_trooper_a:
-        return cw_6.still_for()
-    if sq == sq_minions_b_trooper_b:
-        return cw_7.still_for()
-    if sq == sq_minions_b_wizard_a:
-        return cw_8.still_for()
-    if sq == sq_minions_c_trooper_a:
-        return cw_9.still_for()
-    if sq == sq_minions_c_trooper_b:
-        return cw_10.still_for()
-    if sq == sq_minions_c_knight_a:
-        return cw_11.still_for()
-    if sq == sq_minions_c_knight_b:
-        return cw_12.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -416,16 +279,37 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    place_squads([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b, sq_boss], [])
+    place_squads([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_boss], [])
+    sc_boss_waves.wake()
     wait_fall(sq_boss__knight_ultra)
-    sleep_until(squads_dead([sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a, sq_minions_a_thrall_b, sq_minions_b_trooper_a, sq_minions_b_trooper_b, sq_minions_b_wizard_a, sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a, sq_minions_c_knight_b], []))
     boss_done = true
+    for sq in [sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a]:
+        sq.kill()
+
+# The boss's helpers: Project Golden Age's recording of the original has the first three groups made up again at his first wound
+# and the last three when he is nearly down. Not in it: thrall_b, the b groups and knight_b.
+script sc_boss_waves():
+    sleep_until(boss_done or sq_boss__knight_ultra.get_health_fraction() < 1)
+    if boss_done:
+        return
+    for sq in [sq_minions_a_trooper_a, sq_minions_a_trooper_b, sq_minions_a_thrall_a]:
+        sq.respawn()
+    sleep_until(boss_done or sq_boss__knight_ultra.get_health_fraction() <= 0.1)
+    if boss_done:
+        return
+    place_squads([sq_minions_c_trooper_a, sq_minions_c_trooper_b, sq_minions_c_knight_a], [])
 
 def boss_cleared():
     return boss_done
 
 def arm_reactor():
     sp_specops_reactor.arm()
+
+def core_destroyed():
+    return sp_specops_reactor.is_destroyed()
+
+def break_core():
+    sp_specops_reactor.break_core()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

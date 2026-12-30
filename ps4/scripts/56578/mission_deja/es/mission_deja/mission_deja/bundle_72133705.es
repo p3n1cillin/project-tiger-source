@@ -20,19 +20,19 @@ bool oryx_done = false
 bool escape_done = false
 object boss_door_object
 object taken_fx_object
+static_array<squad, 2> boss_thrall_squads
+trigger_volume ambush_forward_c_volume
+player_trigger ambush_forward_c_trigger bind(ambush_forward_c_volume)
 squad_member boss_squad__boss
 static_array<squad, 6> ambient_squads
-static_array<squad, 3> ambient_reinforcement_squads
-static_array<squad, 2> boss_thrall_squads
-static_array<squad, 4> boss_anchor_squads
-static_array<squad, 2> ambush_rear_squads
-static_array<squad, 4> ambush_chaser_squads
 static_array<squad, 3> ambush_forward_a_squads
+static_array<squad, 4> ambush_chaser_squads
+static_array<squad, 2> ambush_rear_squads
 static_array<squad, 4> ambush_forward_b_squads
-static_array<squad, 4> ambush_forward_c_squads
 squad boss_squad
 squad oryx_squad
 squad taken_boss_squad
+static_array<squad, 4> ambush_forward_c_squads
 mission_deja_squadwait cw_0
 encounter_handle bundle_28edd4dd  # recorded sequences
 
@@ -134,9 +134,8 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    place_squads([boss_squad, ambient_reinforcement_squads[0], ambient_reinforcement_squads[1], ambient_reinforcement_squads[2]], [])
-    place_squads([boss_thrall_squads[0]], [])
-    place_squads([boss_thrall_squads[1], boss_anchor_squads[0], boss_anchor_squads[1], boss_anchor_squads[2], boss_anchor_squads[3]], [])
+    place_squads([boss_squad], [])
+    sc_boss_thralls.wake()
     sleep_until_timeout(boss_squad__boss.is_alive(), 30)
     sleep_until(boss_squad__boss.get_health_fraction() < 0.05 or squads_dead([boss_squad], []))  # he is taken: he cannot be killed
     taken_fx_object.create()
@@ -161,14 +160,48 @@ def begin_escape():
     sc_escape.wake()
 
 script sc_escape():
-    place_squads([taken_boss_squad], [])
-    place_squads([ambush_rear_squads[0], ambush_rear_squads[1]], [])
-    place_squads([ambush_chaser_squads[0], ambush_chaser_squads[1], ambush_chaser_squads[2], ambush_chaser_squads[3]], [])
-    place_squads([ambush_forward_a_squads[0], ambush_forward_a_squads[1], ambush_forward_a_squads[2], ambush_forward_b_squads[0], ambush_forward_b_squads[1], ambush_forward_b_squads[2], ambush_forward_b_squads[3], ambush_forward_c_squads[0], ambush_forward_c_squads[1], ambush_forward_c_squads[2], ambush_forward_c_squads[3]], [])
+    sleep(4.2)
+    place_squads([ambush_forward_a_squads[0], ambush_forward_a_squads[1], ambush_forward_a_squads[2], ambush_chaser_squads[3]], [])
+    sleep(2.9)
+    place_squads([ambush_chaser_squads[1]], [])
+    sleep(0.7)
+    place_squads([taken_boss_squad, ambush_rear_squads[0], ambush_rear_squads[1]], [])
+    sleep(2.2)
+    place_squads([ambush_forward_b_squads[0], ambush_forward_b_squads[1], ambush_forward_b_squads[2], ambush_forward_b_squads[3], ambush_chaser_squads[0]], [])
+    sc_forward_c.wake()
+    sleep(3.3)
+    place_squads([ambush_chaser_squads[2]], [])
+    sc_chasers.wake()
     escape_done = true
 
 def escape_cleared():
     return escape_done
+
+script sc_boss_thralls():
+    sleep(13.9)
+    if boss_done:
+        return
+    place_squads([boss_thrall_squads[0]], [])
+    sleep(29.7)
+    if not boss_done:
+        boss_thrall_squads[0].respawn()
+
+script sc_forward_c():
+    ambush_forward_c_trigger.reset()
+    sleep_until(ambush_forward_c_trigger.is_triggered())
+    place_squads([ambush_forward_c_squads[0], ambush_forward_c_squads[1], ambush_forward_c_squads[2], ambush_forward_c_squads[3]], [])
+
+# three more rounds, one group after the other
+script sc_chasers():
+    for w in range(3):
+        sleep(14.9)
+        ambush_chaser_squads[3].respawn()
+        sleep(2.9)
+        ambush_chaser_squads[1].respawn()
+        sleep(3)
+        ambush_chaser_squads[0].respawn()
+        sleep(3.2)
+        ambush_chaser_squads[2].respawn()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

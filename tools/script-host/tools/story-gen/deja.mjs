@@ -350,6 +350,8 @@ script sc_second_door():
       header: `The selection: the bundle 0x72133705 (slice set 80; no name found for it). Written: the squads one run of the live capture shows change, in that order: ambient squads 0, 1, 2 and 3, 4, 5; the boss squad with the ambient reinforcement squads 0 to 2; boss thrall squad 0; boss thrall squad 1 with the boss anchors 0 to 3; Oryx's squad; the Taken boss squad, the rear squads, the chaser squads and the forward squads A, B and C. The boss door object is created and moved. Not written: the Taken fx, blight and crystal objects, the invulnerability hop-on and filter, the blight and closet spawners, the performances, the boss, forward and rear-advance triggers and volumes, the objective rows and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.obj("boss_door_object", "taken_fx_object");
+        e.sq("boss_thrall_squads");
+        e.trig("ambush_forward_c_trigger:ambush_forward_c_volume");
         e.member("boss_squad__boss");
         return `# The door is a wall of smoke and its position 1 is shut (seen by a tester, 28 December 2026: the script shut it with the party still 35 m in
 # front of it). The original shuts it in the boss phase. Ours leaves it open: no order opens it again and the way out is behind it.
@@ -365,9 +367,9 @@ ${sections(e, {
             { p: el(e, "ambient_squads", 5) },
           ],
           boss: [
-            { p: ["boss_squad", ...all(e, "ambient_reinforcement_squads")] },
-            { p: el(e, "boss_thrall_squads", 0) },
-            { p: [...el(e, "boss_thrall_squads", 1), ...all(e, "boss_anchor_squads")] },
+            // his Thrall: Project Golden Age's recording of the original; the other groups are not in it
+            { p: ["boss_squad"] },
+            { x: ["sc_boss_thralls.wake()"] },
             // Baxx cannot be killed: a tester's run of 28 December 2026 has his health stop at 0.036 for good, as the boss of Queen's Ransom
             // does (traitor.mjs). The blight takes him; Oryx himself comes after the crystal (begin_oryx). Ours: the 5 %, the seconds, and that he is removed while the effect plays; his
             // performance (boss_performance) is not started, because no source gives the name of its scene.
@@ -375,12 +377,45 @@ ${sections(e, {
           ],
           oryx: [{ p: ["oryx_squad"] }],
           escape: [
-            { p: ["taken_boss_squad"] },
-            { p: all(e, "ambush_rear_squads") },
-            { p: all(e, "ambush_chaser_squads") },
-            { p: [...all(e, "ambush_forward_a_squads"), ...all(e, "ambush_forward_b_squads"), ...all(e, "ambush_forward_c_squads")] },
+            // the order and the clock: Project Golden Age's recording of the original (Oryx is there since the crystal)
+            { x: ["sleep(4.2)"] },
+            { p: [...all(e, "ambush_forward_a_squads"), ...el(e, "ambush_chaser_squads", 3)] },
+            { x: ["sleep(2.9)"] },
+            { p: el(e, "ambush_chaser_squads", 1) },
+            { x: ["sleep(0.7)"] },
+            { p: ["taken_boss_squad", ...all(e, "ambush_rear_squads")] },
+            { x: ["sleep(2.2)"] },
+            { p: [...all(e, "ambush_forward_b_squads"), ...el(e, "ambush_chaser_squads", 0)] },
+            { x: ["sc_forward_c.wake()", "sleep(3.3)"] },
+            { p: el(e, "ambush_chaser_squads", 2) },
+            { x: ["sc_chasers.wake()"] },
           ],
-        })}`;
+        })}
+
+script sc_boss_thralls():
+    sleep(13.9)
+    if boss_done:
+        return
+    place_squads([boss_thrall_squads[0]], [])
+    sleep(29.7)
+    if not boss_done:
+        boss_thrall_squads[0].respawn()
+
+script sc_forward_c():
+    sleep_until(ambush_forward_c_trigger.is_triggered())
+    place_squads([${all(e, "ambush_forward_c_squads").join(", ")}], [])
+
+# three more rounds, one group after the other
+script sc_chasers():
+    for w in range(3):
+        sleep(14.9)
+        ambush_chaser_squads[3].respawn()
+        sleep(2.9)
+        ambush_chaser_squads[1].respawn()
+        sleep(3)
+        ambush_chaser_squads[0].respawn()
+        sleep(3.2)
+        ambush_chaser_squads[2].respawn()`;
       },
     },
     {

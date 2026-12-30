@@ -369,12 +369,12 @@ script carry_clock():
             if idle_after([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2, sq_balcony1, sq_balcony2, sq_thrall1, sq_left, sq_right, sq_left_wizard, sq_right_wizard, sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02, sq_blight_left, sq_blight_right, sq_blight_left2, sq_blight_right2, sq_terrace_left, sq_terrace_right, sq_terrace_anchor, sq_lurkturret_left, sq_suppressturret_left, sq_lurkturret_right, sq_surpressturret_right, sq_suppress_left, sq_suppress_right, sq_door_guardian, sq_door_enforcer, sq_door_bouncer, sq_door_shadow, sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret, sq_sweeper1], []) > 0:
                 cw_0.give_up("sq_right_shrieker", sq_right_shrieker, true)
                 cw_1.give_up("sq_left_shrieker", sq_left_shrieker, true)
-                cw_2.give_up("sq_initial_fodder", sq_initial_fodder, true)
+                cw_2.give_up("sq_initial_fodder", sq_initial_fodder, false)
                 cw_3.give_up("sq_sentinel1", sq_sentinel1, true)
                 cw_4.give_up("sq_sentinel2", sq_sentinel2, false)
                 cw_5.give_up("sq_balcony1", sq_balcony1, true)
                 cw_6.give_up("sq_balcony2", sq_balcony2, true)
-                cw_7.give_up("sq_thrall1", sq_thrall1, true)
+                cw_7.give_up("sq_thrall1", sq_thrall1, false)
                 cw_13.give_up("sq_left", sq_left, false)
                 cw_14.give_up("sq_right", sq_right, false)
                 cw_15.give_up("sq_left_wizard", sq_left_wizard, false)
@@ -398,11 +398,11 @@ script carry_clock():
                 cw_33.give_up("sq_suppress_right", sq_suppress_right, false)
                 cw_34.give_up("sq_door_guardian", sq_door_guardian, true)
                 cw_35.give_up("sq_door_enforcer", sq_door_enforcer, true)
-                cw_36.give_up("sq_door_bouncer", sq_door_bouncer, true)
+                cw_36.give_up("sq_door_bouncer", sq_door_bouncer, false)
                 cw_37.give_up("sq_door_shadow", sq_door_shadow, true)
                 cw_38.give_up("sq_stormers_weak", sq_stormers_weak, true)
                 cw_39.give_up("sq_stormers_strong", sq_stormers_strong, true)
-                cw_40.give_up("sq_after_door_fodder", sq_after_door_fodder, true)
+                cw_40.give_up("sq_after_door_fodder", sq_after_door_fodder, false)
                 cw_41.give_up("sq_after_door_enforcer", sq_after_door_enforcer, false)
                 cw_42.give_up("sq_after_door_anchor", sq_after_door_anchor, true)
                 cw_43.give_up("sq_after_door_turret", sq_after_door_turret, true)
@@ -455,15 +455,11 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_shrieker:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_initial_fodder:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_sentinel1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_balcony1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_balcony2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_thrall1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_surge_wizard01:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -499,15 +495,11 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_door_enforcer:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_door_bouncer:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_door_shadow:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stormers_weak:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stormers_strong:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_after_door_fodder:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_after_door_anchor:
         return sq.was_reported_alive() and sq.alive_count() > 0

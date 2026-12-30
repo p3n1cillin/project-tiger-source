@@ -178,7 +178,7 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending():
             if idle_after([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1], sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1], sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]], []) > 0:
                 cw_0.give_up("sq_entrance_anchor", sq_entrance_anchor, true)
-                cw_1.give_up("sq_entrance_shadow_thrall", sq_entrance_shadow_thrall, true)
+                cw_1.give_up("sq_entrance_shadow_thrall", sq_entrance_shadow_thrall, false)
                 cw_2.give_up("sq_entrance_side[0]", sq_entrance_side[0], true)
                 cw_3.give_up("sq_entrance_side[1]", sq_entrance_side[1], true)
                 cw_4.give_up("sq_entrance_forward[0]", sq_entrance_forward[0], true)
@@ -195,8 +195,8 @@ script carry_clock():
                 cw_15.give_up("sq_reactor_ripper", sq_reactor_ripper, true)
                 cw_16.give_up("sq_reactor_necromancer[0]", sq_reactor_necromancer[0], true)
                 cw_17.give_up("sq_reactor_necromancer[1]", sq_reactor_necromancer[1], true)
-                cw_18.give_up("sq_reactor_shadow_thrall[0]", sq_reactor_shadow_thrall[0], true)
-                cw_19.give_up("sq_reactor_shadow_thrall[1]", sq_reactor_shadow_thrall[1], true)
+                cw_18.give_up("sq_reactor_shadow_thrall[0]", sq_reactor_shadow_thrall[0], false)
+                cw_19.give_up("sq_reactor_shadow_thrall[1]", sq_reactor_shadow_thrall[1], false)
             elif (cw_0.met(sq_entrance_anchor) or cw_1.met(sq_entrance_shadow_thrall) or cw_2.met(sq_entrance_side[0]) or cw_3.met(sq_entrance_side[1]) or cw_4.met(sq_entrance_forward[0]) or cw_5.met(sq_entrance_forward[1]) or cw_6.met(sq_accelerator[0]) or cw_7.met(sq_accelerator[1]) or cw_8.met(sq_sneaky_sniper[0]) or cw_9.met(sq_sneaky_sniper[1]) or cw_10.met(sq_center) or cw_11.met(sq_center_door) or cw_12.met(sq_ramp[0]) or cw_13.met(sq_ramp[1]) or cw_14.met(sq_reactor_revenant) or cw_15.met(sq_reactor_ripper) or cw_16.met(sq_reactor_necromancer[0]) or cw_17.met(sq_reactor_necromancer[1]) or cw_18.met(sq_reactor_shadow_thrall[0]) or cw_19.met(sq_reactor_shadow_thrall[1])) and fight_quiet([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1], sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1], sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]]):
                 cw_0.leave_out("sq_entrance_anchor", sq_entrance_anchor)
                 cw_1.leave_out("sq_entrance_shadow_thrall", sq_entrance_shadow_thrall)
@@ -223,8 +223,6 @@ script carry_clock():
 def lone(sq):
     if sq == sq_entrance_anchor:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_entrance_shadow_thrall:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_entrance_side[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_entrance_side[1]:
@@ -244,10 +242,6 @@ def lone(sq):
     if sq == sq_reactor_necromancer[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_reactor_necromancer[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_reactor_shadow_thrall[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_reactor_shadow_thrall[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

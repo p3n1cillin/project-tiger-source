@@ -172,7 +172,7 @@ ${AIRFIELD}.harvester_crash()
 ${AIRFIELD}.exfil()
 sleep(2.8)
 ${EXFIL}.announce()
-sleep_until(ship_fly_in_trigger.is_triggered())
+sleep_until(ship_fly_in_trigger.is_triggered() or ${EXFIL}.reached())
 ci_159_sep_entry.start()  # the party's ship flies in and hovers
 sleep_until(${EXFIL}.reached())
 ${EXFIL}.finish()

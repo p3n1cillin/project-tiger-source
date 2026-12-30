@@ -50,7 +50,6 @@ sleep_until(pt_goto_dock.is_triggered())
 pf_goto_dock.finish()
 pf_infiltrate_ketch.announce()
 ${DOCK}.begin_fight()
-sleep_until(${DOCK}.cleared())
 sleep_until(pt_ketch.is_triggered())
 pf_infiltrate_ketch.finish()`,
     },
@@ -94,7 +93,7 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: DEN,
-      header: `The thieves' den: the encounter of phase_thieves_den_hunt_kell, in the bundle ${DEN} (slice set 184). The caldera entry squad, the den's bottom, ledge and top squads, the major vandals (rifle and blade), the vandal shanks and the ledge snipers. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the candy objects (explosive), the squad groups (the rows list no children) and the encounter's AI objective.`,
+      header: `The thieves' den: the encounter of phase_thieves_den_hunt_kell, in the bundle ${DEN} (slice set 184). The caldera entry squad, the den's bottom, ledge and top squads, the major vandals (rifle and blade) and the ledge snipers. Not written: the top squad and the shank support (not in the recording), the candy objects (explosive), the squad groups (the rows list no children) and the encounter's AI objective.`,
       body(e) {
         e.bools.push("fight_done = false");
         e.trig("pt_bottom", "pt_top", "pt_vandals_advance");
@@ -105,14 +104,22 @@ def arrived():
 def begin_fight():
     sc_fight.wake()
 
+# Who comes when is Project Golden Age's recording of the original: most of the den and the two majors from the start, two groups
+# as the party goes on, and the majors' death ends it.
 script sc_fight():
-    ${e.F("sq_caldera_ent01", /^sq_den_bottom/)}
-    ${e.F(/^sq_den_ledge/, /^sq_ledge_sniper/, "sq_vandal_shank_support")}
-    sleep_until(pt_vandals_advance.is_triggered())
-    ${e.F(/^sq_major_vandals_/)}
-    sleep_until(pt_top.is_triggered())
-    ${e.F("sq_den_top01")}
+    ${e.P("sq_caldera_ent01", /^sq_den_bottom0[12]$/, /^sq_den_ledge0[12]$/, /^sq_ledge_sniper/, /^sq_major_vandals_/)}
+    sc_bottom.wake()
+    sc_ledge.wake()
+    sleep_until(${e.D(/^sq_major_vandals_/)})
     fight_done = true
+
+script sc_bottom():
+    sleep_until(pt_bottom.is_triggered() or ${e.D(/^sq_den_bottom0[12]$/)})
+    ${e.P("sq_den_bottom03")}
+
+script sc_ledge():
+    sleep_until(pt_vandals_advance.is_triggered() or pt_top.is_triggered() or ${e.D(/^sq_den_ledge0[12]$/)})
+    ${e.P("sq_den_ledge03")}
 
 def cleared():
     return fight_done`;
@@ -121,62 +128,89 @@ def cleared():
     {
       bundle: DOCK,
       id: 0x3a9ab084,
-      header: `The dock: the encounter of phase_ketch_infiltrate, in the bundle 0x3a9ab084 (slice set 48; no name found for it). The den's entrance squad, the dock's four squads, anchor and snipers, the bridge's squads and snipers, the bay's squads, captain, vandals and snipers, and the skiff (with its pilot). Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the candy objects (dynamic and explosive), the firing areas, the skiff's control-point sets, the kill volumes, the squad groups (the rows list no children) and the encounter's AI objective.`,
+      header: `The dock: the encounter of phase_ketch_infiltrate, in the bundle 0x3a9ab084 (slice set 48; no name found for it). The den's entrance squad, the dock's four squads, anchor and snipers, the bridge's squads and snipers, the bay's squads, captain, vandals and snipers, and the skiff (with its pilot). Not written: the candy objects (dynamic and explosive), the firing areas, the skiff's control-point sets, the kill volumes, the squad groups (the rows list no children) and the encounter's AI objective.`,
       body(e) {
-        e.bools.push("fight_done = false");
-        e.trig("pt_dock01", "pt_dock02", "pt_dock03", "pt_bay01", "pt_skiff");
+        e.sq("sq_dock03", "sq_bay02"); // never placed in the original
+        e.trig("pt_dock01", "pt_dock03", "pt_bay01", "pt_skiff");
         return `def begin_fight():
     sc_fight.wake()
 
+# Who comes when is Project Golden Age's recording of the original: the dock stands there, the skiff brings two at its volume, the
+# bridge and the bay come as the party goes on. Nothing waits for them: the party may run to the ketch.
 script sc_fight():
-    ${e.F("sq_den_entrance")}
-    sleep_until(pt_dock01.is_triggered())
-    ${e.F(/^sq_dock0[12]$/, "sq_dock_sniper01")}
-    sleep_until(pt_dock02.is_triggered())
-    ${e.F(/^sq_dock0[34]$/, "sq_dock_anchor", "sq_dock_sniper02")}
-    sleep_until(pt_dock03.is_triggered())
-    ${e.F(/^sq_bridge/)}
-    sleep_until(pt_bay01.is_triggered())
-    ${e.F(/^sq_bay/)}
-    sleep_until(pt_skiff.is_triggered())
-    ${e.F("sq_skiff")}
-    fight_done = true
+    ${e.P("sq_den_entrance", "sq_dock01", "sq_dock04", "sq_dock_anchor", /^sq_dock_sniper/, /^sq_bridge_sniper/, /^sq_bay_sniper/)}
+    sc_skiff.wake()
+    sc_bridge.wake()
+    sc_bay.wake()
 
-def cleared():
-    return fight_done`;
+script sc_skiff():
+    sleep_until(pt_skiff.is_triggered())
+    ${e.P("sq_skiff")}
+    sleep(4.8)
+    ${e.P("sq_dock02")}
+
+script sc_bridge():
+    sleep_until(pt_dock01.is_triggered() or pt_dock03.is_triggered() or pt_bay01.is_triggered())
+    ${e.P("sq_bridge01", "sq_bay01")}
+    sleep(3)
+    ${e.P("sq_bridge02")}
+    sleep_until_timeout(pt_dock03.is_triggered(), 40)
+    ${e.P("sq_bridge03")}
+
+script sc_bay():
+    sleep_until(pt_dock01.is_triggered() or pt_dock03.is_triggered() or pt_bay01.is_triggered())
+    sleep_until_timeout(pt_bay01.is_triggered(), 25)
+    ${e.P("sq_bay_vandals", "sq_bay_captain")}`;
       },
     },
     {
       bundle: KE,
-      header: `The ketch: the encounter of phase_ketch_goto_throne and phase_ketch_kill_captain, in the bundle ${KE} (slice set 88). The equipment, hall and control squads (the control room's anchor, servitor and two side squads), the throne's squads and the captain (squad sq_throne_captain, member __captain) with his dregs, shanks and vandals. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the candy objects (explosive), the squad groups (the rows list no children), the spawn volumes (pt_spawn01, pt_spawn02) and the encounter's AI objective.`,
+      header: `The ketch: the encounter of phase_ketch_goto_throne and phase_ketch_kill_captain, in the bundle ${KE} (slice set 88). The equipment, hall and control squads (the control room's anchor, servitor and right side squad), the throne's squads and the captain (squad sq_throne_captain, member __captain) with his shanks. Not written: the left side squad, his dregs and vandals (not in the recording), the candy objects (explosive), the squad groups (the rows list no children) and the encounter's AI objective.`,
       body(e) {
         e.bools.push("throne_done = false", "throne_placed = false");
-        e.trig("pt_hall", "pt_right_mc", "pt_left_mc", "pt_front_throne", "pt_throne");
+        e.trig("pt_hall", "pt_right_mc", "pt_front_throne", "pt_throne", "pt_spawn01", "pt_spawn02");
         e.member("sq_throne_captain__captain");
         return `def begin_approach():
     sc_approach.wake()
 
+# Who comes when is Project Golden Age's recording of the original. The Captain stands on his throne from the start there; here he
+# comes, with his entrance, as the party reaches the throne room.
 script sc_approach():
-    ${e.F(/^sq_equipment/)}
-    sleep_until(pt_hall.is_triggered())
-    ${e.F(/^sq_hall_/, "sq_control_anchor", /^sq_control0/, "sq_control_servitor")}
+    ${e.P("sq_equipment01")}
+    sc_hall.wake()
+    sc_equipment.wake()
+    sc_right_mc.wake()
+    sc_throne_guard.wake()
+
+script sc_hall():
+    sleep_until(pt_spawn01.is_triggered() or pt_hall.is_triggered())
+    ${e.P("sq_equipment03", /^sq_hall_/, "sq_control_anchor", /^sq_control0/, "sq_control_servitor")}
+
+script sc_equipment():
+    sleep_until(pt_spawn02.is_triggered())
+    ${e.P("sq_equipment02")}
+
+script sc_right_mc():
     sleep_until(pt_right_mc.is_triggered())
-    ${e.F("sq_control_right_mc")}
-    sleep_until(pt_left_mc.is_triggered())
-    ${e.F("sq_control_left_mc")}
+    ${e.P("sq_control_right_mc")}
+
+script sc_throne_guard():
+    sleep_until(pt_spawn02.is_triggered() or pt_front_throne.is_triggered() or pt_throne.is_triggered())
+    ${e.P("sq_throne_front", "sq_throne_back")}
 
 def begin_throne():
     sc_throne.wake()
 
 script sc_throne():
-    sleep_until(pt_front_throne.is_triggered())
-    ${e.F("sq_throne_front", "sq_throne_back")}
-    sleep_until(pt_throne.is_triggered())
-    ${e.P("sq_throne_captain", /^sq_captain_/)}
+    ${e.P("sq_throne_captain")}
     throne_placed = true
+    sc_shanks.wake()
     wait_fall(sq_throne_captain__captain)
-    sleep_until(${e.D(/^sq_captain_/)})
     throne_done = true
+
+script sc_shanks():
+    sleep_until_timeout(pt_throne.is_triggered() or sq_throne_captain__captain.get_health_fraction() <= 0.5, 40)
+    ${e.P(/^sq_captain_shanks/)}
 
 def captain_placed():
     return throne_placed

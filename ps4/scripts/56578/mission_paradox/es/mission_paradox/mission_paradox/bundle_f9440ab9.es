@@ -170,8 +170,8 @@ script carry_clock():
                 cw_9.give_up("wave_3_forward_squads[1]", wave_3_forward_squads[1], true)
                 cw_10.give_up("wave_3_rear_squads[0]", wave_3_rear_squads[0], true)
                 cw_11.give_up("wave_3_rear_squads[1]", wave_3_rear_squads[1], true)
-                cw_12.give_up("wave_4_hobgoblin_squads[0]", wave_4_hobgoblin_squads[0], true)
-                cw_13.give_up("wave_4_hobgoblin_squads[1]", wave_4_hobgoblin_squads[1], true)
+                cw_12.give_up("wave_4_hobgoblin_squads[0]", wave_4_hobgoblin_squads[0], false)
+                cw_13.give_up("wave_4_hobgoblin_squads[1]", wave_4_hobgoblin_squads[1], false)
                 cw_14.give_up("wave_4_minotaur_squads[0]", wave_4_minotaur_squads[0], false)
                 cw_15.give_up("wave_4_minotaur_squads[1]", wave_4_minotaur_squads[1], false)
             elif (cw_0.met(wave_1_forward_squads[0]) or cw_1.met(wave_1_forward_squads[1]) or cw_2.met(wave_1_rear_squads[0]) or cw_3.met(wave_1_rear_squads[1]) or cw_4.met(wave_2_forward_assault_squad) or cw_5.met(wave_2_forward_sniper_squad) or cw_6.met(wave_2_rear_squads[0]) or cw_7.met(wave_2_rear_squads[1]) or cw_8.met(wave_3_forward_squads[0]) or cw_9.met(wave_3_forward_squads[1]) or cw_10.met(wave_3_rear_squads[0]) or cw_11.met(wave_3_rear_squads[1]) or cw_12.met(wave_4_hobgoblin_squads[0]) or cw_13.met(wave_4_hobgoblin_squads[1]) or cw_14.met(wave_4_minotaur_squads[0]) or cw_15.met(wave_4_minotaur_squads[1])) and fight_quiet([wave_1_forward_squads[0], wave_1_forward_squads[1], wave_1_rear_squads[0], wave_1_rear_squads[1], wave_2_forward_assault_squad, wave_2_forward_sniper_squad, wave_2_rear_squads[0], wave_2_rear_squads[1], wave_3_forward_squads[0], wave_3_forward_squads[1], wave_3_rear_squads[0], wave_3_rear_squads[1], wave_4_hobgoblin_squads[0], wave_4_hobgoblin_squads[1], wave_4_minotaur_squads[0], wave_4_minotaur_squads[1], boss_squad]):
@@ -211,10 +211,6 @@ def lone(sq):
     if sq == wave_3_rear_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == wave_3_rear_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == wave_4_hobgoblin_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == wave_4_hobgoblin_squads[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == boss_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0

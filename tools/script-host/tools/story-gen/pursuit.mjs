@@ -107,8 +107,7 @@ set_activity_complete()`,
       body(e) {
         e.decl("objective", MAIN);
         const w1 = arr(e, "pool_wave1_dreg_squads");
-        const vandals = arr(e, "pool_wave3_vandal_squads");
-        const captains = arr(e, "pool_wave3_captain_squads");
+        const shanks = arr(e, "pool_wave2_shank_squads"); // their task has no known name: the one between wave 1's and wave 3's
         e.sq("pool_spider_tank_squad", "deck_servitor_major_squads", "pool_skiff_squad");
         return flow(e, {
           entry: "begin_pool",
@@ -118,7 +117,8 @@ set_activity_complete()`,
               { put: ["deck_servitor_major_squads[0]"], task: 0xE94F0FDF }, { put: arr(e, "deck_shank_shock_turret_squads"), task: "deck_shank_shock_turret_task" },
               { dead: ["pool_spider_tank_squad"] }, { mark: "tank_done" }],
             [9, { put: ["pool_skiff_squad"], task: null }, 6, { put: w1.slice(0, 2), task: "pool_wave1_dreg_task" }, 5, { put: w1.slice(2), task: "pool_wave1_dreg_task" },
-              5, 5.6, 6.3, { put: vandals.slice(0, 2), task: "pool_wave3_vandal_task" }, 3.9, { put: vandals.slice(2), task: "pool_wave3_vandal_task" }, 4.3, { put: [captains[1]], task: "pool_wave3_captain_task" }],
+              `sleep_until_timeout(squads_dead([], [pool_wave1_dreg_squads]), 34)`, { put: ["pool_skiff_squad"], task: null },
+              5.8, { put: shanks.slice(0, 2), task: 0x27759676 }, 3.2, { put: shanks.slice(2), task: 0x27759676 }],
           ],
         });
       },

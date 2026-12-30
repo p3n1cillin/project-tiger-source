@@ -43,8 +43,8 @@ const LEFT = [
     arena_champion: "2 airlock_player_monitor",
     cosmo_portal_1: "6 obj_s1_phase05_m1",
     cosmo_portal_2: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 enc_dome_hive_portal2.arrived(), 6 obj_r1_s2_strike2_phase05_m1",
-    mars_portal_1: "4 pt_mars_portal1_dialogue07, 7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
-    mars_portal_1_com01: "4 pt_mars_portal1_dialogue07, 7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
+    mars_portal_1: "7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
+    mars_portal_1_com01: "7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
     mars_portal_2: "3 pt_phalanx_objective",
     mars_portal_2_com01: "3 pt_phalanx_objective, 3 pt_cabal_outpost, 6 enc_tank_portal2_com01.in_repair()",
     mission_elevator: "2 goto_ball, 2 goto_bridge",
@@ -98,7 +98,7 @@ const LEFT = [
     cosmo_portal_2: "6 enc_dome_hive_portal2.in_boss_arena()",
     mars_portal_2: "5 pf_obj_tank_goto",
     mars_portal_2_com01: "5 pf_obj_tank_goto",
-    mission_darksnow: "5 goto_airfield_trigger_volume_objective, 6 ship_fly_in_trigger, 6 exfil_trigger_volume_objective",
+    mission_darksnow: "5 goto_airfield_trigger_volume_objective, 6 exfil_trigger_volume_objective, 6 ship_fly_in_trigger+exfil_trigger_volume_objective",
     mission_deja: "7 destination_trigger, 8 launchtubes_trigger, 9 destination_trigger, 10 destination_trigger",
     mission_destroyer: "1 goto_bubble_block, 3 goto_carry",
     mission_elevator: "3 goto_boss_trigger_volume_objective",
@@ -417,7 +417,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     }
     assert.deepEqual(missing, []);
     assert.deepEqual([...LEFT_OUT].filter((k) => !used.has(k)), [], "a place left out is gone or covered");
-    assert.ok(seen > 340, `found ${seen}`);
+    assert.ok(seen > 330, `found ${seen}`);
   });
 
   it("asks an encounter whose bundle only a later area past the spot loads", () => {

@@ -52,6 +52,15 @@ object o_gate_selection
 object o_gate_selection_b
 act_moon_m3_lowercitadel_squadwait cw_0
 act_moon_m3_lowercitadel_squadwait cw_1
+act_moon_m3_lowercitadel_squadwait cw_2
+act_moon_m3_lowercitadel_squadwait cw_3
+act_moon_m3_lowercitadel_squadwait cw_4
+act_moon_m3_lowercitadel_squadwait cw_5
+act_moon_m3_lowercitadel_squadwait cw_6
+act_moon_m3_lowercitadel_squadwait cw_7
+act_moon_m3_lowercitadel_squadwait cw_8
+act_moon_m3_lowercitadel_squadwait cw_9
+act_moon_m3_lowercitadel_squadwait cw_10
 encounter_handle bundle_e2388efa  # recorded sequences
 
 def arm_squad(sq):
@@ -63,6 +72,24 @@ def carry_mark(sq):
         cw_0.mark()
     if sq == sq_m3_guard_rear:
         cw_1.mark()
+    if sq == sq_m3_rear:
+        cw_2.mark()
+    if sq == sq_m3_thrall_a:
+        cw_3.mark()
+    if sq == sq_m3_push_a_a:
+        cw_4.mark()
+    if sq == sq_m3_push_a_b:
+        cw_5.mark()
+    if sq == sq_m3_push_a_c:
+        cw_6.mark()
+    if sq == sq_m3_exploder1:
+        cw_7.mark()
+    if sq == sq_m3_exploder2:
+        cw_8.mark()
+    if sq == sq_m3_push_b_a:
+        cw_9.mark()
+    if sq == sq_m3_push_b_b:
+        cw_10.mark()
     pass
 
 def squad_gone(sq):
@@ -70,6 +97,24 @@ def squad_gone(sq):
         return cw_0.gone(sq_m3_guard_front, "sq_m3_guard_front", false, "")
     if sq == sq_m3_guard_rear:
         return cw_1.gone(sq_m3_guard_rear, "sq_m3_guard_rear", false, "")
+    if sq == sq_m3_rear:
+        return cw_2.gone(sq_m3_rear, "sq_m3_rear", false, "")
+    if sq == sq_m3_thrall_a:
+        return cw_3.gone(sq_m3_thrall_a, "sq_m3_thrall_a", false, "")
+    if sq == sq_m3_push_a_a:
+        return cw_4.gone(sq_m3_push_a_a, "sq_m3_push_a_a", false, "")
+    if sq == sq_m3_push_a_b:
+        return cw_5.gone(sq_m3_push_a_b, "sq_m3_push_a_b", false, "")
+    if sq == sq_m3_push_a_c:
+        return cw_6.gone(sq_m3_push_a_c, "sq_m3_push_a_c", false, "")
+    if sq == sq_m3_exploder1:
+        return cw_7.gone(sq_m3_exploder1, "sq_m3_exploder1", false, "")
+    if sq == sq_m3_exploder2:
+        return cw_8.gone(sq_m3_exploder2, "sq_m3_exploder2", false, "")
+    if sq == sq_m3_push_b_a:
+        return cw_9.gone(sq_m3_push_b_a, "sq_m3_push_b_a", false, "")
+    if sq == sq_m3_push_b_b:
+        return cw_10.gone(sq_m3_push_b_b, "sq_m3_push_b_b", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -80,21 +125,52 @@ script carry_clock():
         held = false
         held = cw_0.observe(sq_m3_guard_front, "sq_m3_guard_front", false, "") or held
         held = cw_1.observe(sq_m3_guard_rear, "sq_m3_guard_rear", false, "") or held
+        held = cw_2.observe(sq_m3_rear, "sq_m3_rear", false, "") or held
+        held = cw_3.observe(sq_m3_thrall_a, "sq_m3_thrall_a", false, "") or held
+        held = cw_4.observe(sq_m3_push_a_a, "sq_m3_push_a_a", false, "") or held
+        held = cw_5.observe(sq_m3_push_a_b, "sq_m3_push_a_b", false, "") or held
+        held = cw_6.observe(sq_m3_push_a_c, "sq_m3_push_a_c", false, "") or held
+        held = cw_7.observe(sq_m3_exploder1, "sq_m3_exploder1", false, "") or held
+        held = cw_8.observe(sq_m3_exploder2, "sq_m3_exploder2", false, "") or held
+        held = cw_9.observe(sq_m3_push_b_a, "sq_m3_push_b_a", false, "") or held
+        held = cw_10.observe(sq_m3_push_b_b, "sq_m3_push_b_b", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_moon_m3_lowercitadel: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending():
-            if idle_after([sq_m3_guard_front, sq_m3_guard_rear], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending():
+            if idle_after([sq_m3_guard_front, sq_m3_guard_rear, sq_m3_rear, sq_m3_thrall_a, sq_m3_push_a_a, sq_m3_push_a_b, sq_m3_push_a_c, sq_m3_exploder1, sq_m3_exploder2, sq_m3_push_b_a, sq_m3_push_b_b], []) > 0:
                 cw_0.give_up("sq_m3_guard_front", sq_m3_guard_front, false)
                 cw_1.give_up("sq_m3_guard_rear", sq_m3_guard_rear, false)
-            elif (cw_0.met(sq_m3_guard_front) or cw_1.met(sq_m3_guard_rear)) and fight_quiet([sq_m3_guard_front, sq_m3_guard_rear]):
+                cw_2.give_up("sq_m3_rear", sq_m3_rear, false)
+                cw_3.give_up("sq_m3_thrall_a", sq_m3_thrall_a, false)
+                cw_4.give_up("sq_m3_push_a_a", sq_m3_push_a_a, true)
+                cw_5.give_up("sq_m3_push_a_b", sq_m3_push_a_b, false)
+                cw_6.give_up("sq_m3_push_a_c", sq_m3_push_a_c, false)
+                cw_7.give_up("sq_m3_exploder1", sq_m3_exploder1, false)
+                cw_8.give_up("sq_m3_exploder2", sq_m3_exploder2, false)
+                cw_9.give_up("sq_m3_push_b_a", sq_m3_push_b_a, true)
+                cw_10.give_up("sq_m3_push_b_b", sq_m3_push_b_b, false)
+            elif (cw_0.met(sq_m3_guard_front) or cw_1.met(sq_m3_guard_rear) or cw_2.met(sq_m3_rear) or cw_3.met(sq_m3_thrall_a) or cw_4.met(sq_m3_push_a_a) or cw_5.met(sq_m3_push_a_b) or cw_6.met(sq_m3_push_a_c) or cw_7.met(sq_m3_exploder1) or cw_8.met(sq_m3_exploder2) or cw_9.met(sq_m3_push_b_a) or cw_10.met(sq_m3_push_b_b)) and fight_quiet([sq_m3_guard_front, sq_m3_guard_rear, sq_m3_rear, sq_m3_thrall_a, sq_m3_push_a_a, sq_m3_push_a_b, sq_m3_push_a_c, sq_m3_exploder1, sq_m3_exploder2, sq_m3_push_b_a, sq_m3_push_b_b]):
                 cw_0.leave_out("sq_m3_guard_front", sq_m3_guard_front)
                 cw_1.leave_out("sq_m3_guard_rear", sq_m3_guard_rear)
+                cw_2.leave_out("sq_m3_rear", sq_m3_rear)
+                cw_3.leave_out("sq_m3_thrall_a", sq_m3_thrall_a)
+                cw_4.leave_out("sq_m3_push_a_a", sq_m3_push_a_a)
+                cw_5.leave_out("sq_m3_push_a_b", sq_m3_push_a_b)
+                cw_6.leave_out("sq_m3_push_a_c", sq_m3_push_a_c)
+                cw_7.leave_out("sq_m3_exploder1", sq_m3_exploder1)
+                cw_8.leave_out("sq_m3_exploder2", sq_m3_exploder2)
+                cw_9.leave_out("sq_m3_push_b_a", sq_m3_push_b_a)
+                cw_10.leave_out("sq_m3_push_b_b", sq_m3_push_b_b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == sq_m3_push_a_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_m3_push_b_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -114,6 +190,24 @@ def squad_still(sq):
         return cw_0.still_for()
     if sq == sq_m3_guard_rear:
         return cw_1.still_for()
+    if sq == sq_m3_rear:
+        return cw_2.still_for()
+    if sq == sq_m3_thrall_a:
+        return cw_3.still_for()
+    if sq == sq_m3_push_a_a:
+        return cw_4.still_for()
+    if sq == sq_m3_push_a_b:
+        return cw_5.still_for()
+    if sq == sq_m3_push_a_c:
+        return cw_6.still_for()
+    if sq == sq_m3_exploder1:
+        return cw_7.still_for()
+    if sq == sq_m3_exploder2:
+        return cw_8.still_for()
+    if sq == sq_m3_push_b_a:
+        return cw_9.still_for()
+    if sq == sq_m3_push_b_b:
+        return cw_10.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -291,14 +385,20 @@ script scan_run():
     field(sq_m3_push_a_a, "0x07FDAD6B")
     field(sq_m3_push_a_b, "0x07FDAD6B")
     field(sq_m3_push_a_c, "0x07FDAD6B")
-    sleep(22)
+    # from here each group waits for the one before it, as recorded (Project Golden Age)
+    sleep_until_timeout(sq_m3_push_a_a.was_reported_alive(), 10)
+    sleep_until_timeout(sq_m3_push_a_a.alive_count() + sq_m3_push_a_b.alive_count() + sq_m3_push_a_c.alive_count() <= 1, 60)
+    sleep(4)
     field(sq_m3_exploder1, "0xF705539D")
-    sleep(3)
+    sleep(3.7)
     field(sq_m3_exploder2, "0xF705539D")
-    sleep(13)
+    sleep(9.5)
+    sleep_until_timeout(squads_dead([sq_m3_rear, sq_m3_thrall_a, sq_m3_push_a_a, sq_m3_push_a_b, sq_m3_push_a_c, sq_m3_exploder1, sq_m3_exploder2], []), 90)
+    sleep(0.5)
     field(sq_m3_push_b_a, "0x07FDAD6B")
     field(sq_m3_push_b_b, "0x07FDAD6B")
-    sleep(19)
+    sleep_until_timeout(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []), 60)
+    sleep(4.7)
     o_m3_console_scan.create()
     o_m3_console_scan.set_device_position(1)
     o_m3_console_cage.set_device_position(1)

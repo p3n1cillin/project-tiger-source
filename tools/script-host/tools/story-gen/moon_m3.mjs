@@ -19,15 +19,12 @@ const HALL = [
 const BRIDGE = "0x7B4421FA";
 const BRIDGE_THRALL = "0x6F994D3E";
 const DROP_AFTER = 10; // s from a cutter arriving to its drop (the older script's header: about nine and a half)
-const WISDOM_DROP = "0x288BE48A";
-// Stand-in (ours): the reference writes the name "deck" for this drop, and that name is not among the nine tasks of the bundle's objective in the
-// export. This is the task the reference gives the strength side's waves and hall, the one the strength side's squads share.
-const STRENGTH_DROP = "0xE60B0F71";
-const STRENGTH_DECK = "0xE60B0F71";
-const WISDOM_WAVE = "0xDE76F79F";
+// The tasks by their number in Project Golden Age's recording of the original (nine tasks, 0 to 8).
+const STRENGTH_DROP = "0xBE17016B";
+const WISDOM_DROP = "0xBE170175";
+const STRENGTH_DECK = "0x3C18FBCE";
 const GROUPS = [
-  ["pt_strike_front", "sq_wisdom_trans", "0x3C18FBCE"], ["pt_strength_bouncers", "sq_strength_trans", "0xF25CEA8D"],
-  ["pt_wisdom_hall", "sq_hall_wisdom", WISDOM_WAVE], ["pt_strength_hall", "sq_hall_strength", STRENGTH_DECK],
+  ["pt_strike_front", "sq_wisdom_trans", "0xDE76F79F"], ["pt_strength_bouncers", "sq_strength_trans", "0xE60B0F71"],
 ];
 const STR_ALL = [
   "sq_m3_guard_front", "sq_m3_guard_rear", "sq_m3_thrall_intro", "sq_m3_guard_entry", "sq_m3_thrall_stairs", "sq_m3_trooper_stairs", "sq_m3_rear", "sq_m3_thrall_a",
@@ -231,14 +228,14 @@ def top_up(sq):
       body(e) {
         e.bools.push("arena_done = false", "dropped_wisdom = false", "dropped_strength = false");
         e.obj("dynamics");
-        e.sq("sq_wormway", "sq_strength_wave1", "sq_strength_wave2", "sq_wisdom_wave1", "sq_wisdom_wave2", ...GROUPS.map(([, n]) => n), "sq_drop_wisdom_cutter", "sq_drop_wisdom", "sq_drop_strength_cutter", "sq_drop_strength", "sq_arena", "sq_arena_minions", "sq_arena_minions_2");
+        e.sq("sq_wormway", "sq_strength_wave1", ...GROUPS.map(([, n]) => n), "sq_drop_wisdom_cutter", "sq_drop_wisdom", "sq_drop_strength_cutter", "sq_drop_strength", "sq_arena", "sq_arena_minions", "sq_arena_minions_2");
         e.member("sq_drop_wisdom_cutter__pilot");
         e.member("sq_drop_strength_cutter__pilot");
         for (const n of ["cps_drop_wisdom_entry_path", "cps_drop_wisdom_exit_path", "cps_drop_strength_entry_path", "cps_drop_strength_exit_path"]) e.decl("control_point_set", n);
-        e.trig("pt_dropship_wisdom", "pt_dropship_strength", "pt_wisdom_wave", ...GROUPS.map(([pt]) => pt));
+        e.trig("pt_dropship_wisdom", "pt_dropship_strength", ...GROUPS.map(([pt]) => pt));
         const groups = GROUPS.map(([pt, n, t]) => `script at_${pt.slice(3)}():
 ${atVolume(pt, `field(${n}, "${t}")`)}`).join("\n\n");
-        const wake = ["at_main", "at_wisdom_wave", "at_wisdom_drop", "at_strength_drop", ...GROUPS.map(([pt]) => `at_${pt.slice(3)}`)].map((n) => `    ${n}.wake()`).join("\n");
+        const wake = ["at_wisdom_drop", "at_strength_drop", ...GROUPS.map(([pt]) => `at_${pt.slice(3)}`)].map((n) => `    ${n}.wake()`).join("\n");
         return `${FIELD}
 
 ${SHIP_RUNTIME}
@@ -252,27 +249,15 @@ ${FERRY("strength", STRENGTH_DROP)}
 def begin_bubble():
     for prop in dynamics:
         prop.create()
-    arm_squad(sq_wormway)
-    sq_wormway.place()
-${wake}
-
-script at_main():
+    field(sq_wormway, "0xF25CEA8D")
     field(sq_strength_wave1, "${STRENGTH_DECK}")
-    sleep_until(${e.D("sq_strength_wave1")})
-    field(sq_strength_wave2, "${STRENGTH_DECK}")
-
-script at_wisdom_wave():
-${atVolume("pt_wisdom_wave", `field(sq_wisdom_wave1, "${WISDOM_WAVE}")
-sleep_until(${e.D("sq_wisdom_wave1")})
-sleep(1)
-field(sq_wisdom_wave2, "${WISDOM_WAVE}")`)}
+${wake}
 
 script at_wisdom_drop():
 ${atVolume("pt_dropship_wisdom", "ferry_wisdom()")}
 
 script at_strength_drop():
     sleep_until(pt_dropship_strength.is_triggered())
-    sleep_until(not dropped_wisdom or ${e.D("sq_drop_wisdom")})
     sleep(1)
     ferry_strength()
 
@@ -282,10 +267,11 @@ def begin_citadel():
     arena.wake()
 
 script arena():
-    field(sq_arena, "0x91D0E73E")
-    field(sq_arena_minions, "0xF071D9A4")
-    sleep_until(${e.D("sq_arena_minions")})
-    field(sq_arena_minions_2, "0xF071D9A4")
+    sleep(2.7)
+    field(sq_arena, "0x288BE48A")
+    field(sq_arena_minions, "0x91D0E73E")
+    sleep(5.4)
+    field(sq_arena_minions_2, "0x91D0E73E")
     sleep_until(${e.D("sq_arena", "sq_arena_minions", "sq_arena_minions_2")})
     arena_done = true
 
@@ -313,11 +299,6 @@ def arena_cleared():
           [2, ["make_door()"]],
           [2, [...onTask(["sq_m3_rear"], "0x4EA73E1E"), ...onTask(["sq_m3_thrall_a"], "0xF705539D")]],
           [9, onTask(["sq_m3_push_a_a", "sq_m3_push_a_b", "sq_m3_push_a_c"], "0x07FDAD6B")],
-          [22, onTask(["sq_m3_exploder1"], "0xF705539D")],
-          [3, onTask(["sq_m3_exploder2"], "0xF705539D")],
-          [13, onTask(["sq_m3_push_b_a", "sq_m3_push_b_b"], "0x07FDAD6B")],
-          [19, ["o_m3_console_scan.create()", "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)"]],
-          [1, ["o_m3_console_cage.delete_object()"]],
         ];
         return `def field(sq, task):
     sq.set_objective(obj_strength_m3)
@@ -385,6 +366,25 @@ def begin_defend():
 
 script scan_run():
 ${timeline(defend)}
+    # from here each group waits for the one before it, as recorded (Project Golden Age)
+    sleep_until_timeout(sq_m3_push_a_a.was_reported_alive(), 10)
+    sleep_until_timeout(sq_m3_push_a_a.alive_count() + sq_m3_push_a_b.alive_count() + sq_m3_push_a_c.alive_count() <= 1, 60)
+    sleep(4)
+    field(sq_m3_exploder1, "0xF705539D")
+    sleep(3.7)
+    field(sq_m3_exploder2, "0xF705539D")
+    sleep(9.5)
+    sleep_until_timeout(${e.D("sq_m3_rear", "sq_m3_thrall_a", "sq_m3_push_a_a", "sq_m3_push_a_b", "sq_m3_push_a_c", "sq_m3_exploder1", "sq_m3_exploder2")}, 90)
+    sleep(0.5)
+    field(sq_m3_push_b_a, "0x07FDAD6B")
+    field(sq_m3_push_b_b, "0x07FDAD6B")
+    sleep_until_timeout(${e.D("sq_m3_push_b_a", "sq_m3_push_b_b")}, 60)
+    sleep(4.7)
+    o_m3_console_scan.create()
+    o_m3_console_scan.set_device_position(1)
+    o_m3_console_cage.set_device_position(1)
+    sleep(1)
+    o_m3_console_cage.delete_object()
 
 def spec_ops_up():
     return o_m3_spec_ops.is_alive()

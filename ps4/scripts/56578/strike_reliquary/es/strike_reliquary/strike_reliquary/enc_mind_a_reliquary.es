@@ -241,16 +241,16 @@ script carry_clock():
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
             if idle_after([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c], []) > 0:
-                cw_0.give_up("sq_mind_a_fodder", sq_mind_a_fodder, true)
-                cw_1.give_up("sq_mind_a_fodder_anchor", sq_mind_a_fodder_anchor, true)
-                cw_2.give_up("sq_mind_a_fodder_1", sq_mind_a_fodder_1, true)
-                cw_3.give_up("sq_mind_a_fodder_1a", sq_mind_a_fodder_1a, true)
-                cw_4.give_up("sq_mind_a_fodder_1b", sq_mind_a_fodder_1b, true)
-                cw_6.give_up("sq_mind_a_fodder_anchor_1", sq_mind_a_fodder_anchor_1, true)
-                cw_7.give_up("sq_mind_a_fodder_2", sq_mind_a_fodder_2, true)
-                cw_8.give_up("sq_mind_a_fodder_2a", sq_mind_a_fodder_2a, true)
-                cw_9.give_up("sq_mind_a_fodder_anchor_2", sq_mind_a_fodder_anchor_2, true)
-                cw_14.give_up("sq_mind_a_hallway_shanks", sq_mind_a_hallway_shanks, true)
+                cw_0.give_up("sq_mind_a_fodder", sq_mind_a_fodder, false)
+                cw_1.give_up("sq_mind_a_fodder_anchor", sq_mind_a_fodder_anchor, false)
+                cw_2.give_up("sq_mind_a_fodder_1", sq_mind_a_fodder_1, false)
+                cw_3.give_up("sq_mind_a_fodder_1a", sq_mind_a_fodder_1a, false)
+                cw_4.give_up("sq_mind_a_fodder_1b", sq_mind_a_fodder_1b, false)
+                cw_6.give_up("sq_mind_a_fodder_anchor_1", sq_mind_a_fodder_anchor_1, false)
+                cw_7.give_up("sq_mind_a_fodder_2", sq_mind_a_fodder_2, false)
+                cw_8.give_up("sq_mind_a_fodder_2a", sq_mind_a_fodder_2a, false)
+                cw_9.give_up("sq_mind_a_fodder_anchor_2", sq_mind_a_fodder_anchor_2, false)
+                cw_14.give_up("sq_mind_a_hallway_shanks", sq_mind_a_hallway_shanks, false)
                 cw_15.give_up("sq_mind_a_fallen", sq_mind_a_fallen, false)
                 cw_16.give_up("sq_mind_a_fallen_anchor", sq_mind_a_fallen_anchor, true)
                 cw_17.give_up("sq_mind_a_fallen_anchor_named", sq_mind_a_fallen_anchor_named, true)
@@ -287,26 +287,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_mind_a_fodder:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_anchor:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_1a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_1b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_anchor_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_2a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_anchor_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_hallway_shanks:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_fallen_anchor:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_fallen_anchor_named:

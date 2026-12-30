@@ -286,13 +286,13 @@ script carry_clock():
                 print("strike_starfish: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending():
             if idle_after([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_trash02_fallen01, sq_trash02_fallen02, sq_trash02_fallen03, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02, sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c, sq_objective_fallen01d, sq_objective_fallen01e, sq_objective_fallen02a, sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e, sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04, sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03, sq_objective_suppressors04, sq_objective_suppressors05], []) > 0:
-                cw_0.give_up("sq_trash01_hive01", sq_trash01_hive01, true)
-                cw_1.give_up("sq_trash01_hive02", sq_trash01_hive02, true)
+                cw_0.give_up("sq_trash01_hive01", sq_trash01_hive01, false)
+                cw_1.give_up("sq_trash01_hive02", sq_trash01_hive02, false)
                 cw_2.give_up("sq_trash01_hive03", sq_trash01_hive03, false)
                 cw_3.give_up("sq_trash01_fallen01", sq_trash01_fallen01, false)
                 cw_4.give_up("sq_trash02_fallen01", sq_trash02_fallen01, false)
                 cw_5.give_up("sq_trash02_fallen02", sq_trash02_fallen02, false)
-                cw_6.give_up("sq_trash02_fallen03", sq_trash02_fallen03, true)
+                cw_6.give_up("sq_trash02_fallen03", sq_trash02_fallen03, false)
                 cw_7.give_up("sq_playfight_fallen01", sq_playfight_fallen01, false)
                 cw_8.give_up("sq_playfight_fallen02", sq_playfight_fallen02, true)
                 cw_9.give_up("sq_playfight_hive01", sq_playfight_hive01, false)
@@ -356,12 +356,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_trash01_hive01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_trash01_hive02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_trash02_fallen03:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_playfight_fallen02:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_objective_fallen02a:

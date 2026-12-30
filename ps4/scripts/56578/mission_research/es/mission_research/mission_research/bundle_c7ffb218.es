@@ -376,7 +376,7 @@ script carry_clock():
                 cw_17.give_up("sq_left_courtyard", sq_left_courtyard, false)
                 cw_18.give_up("sq_left_catwalk", sq_left_catwalk, false)
                 cw_19.give_up("sq_left_hallway", sq_left_hallway, true)
-                cw_20.give_up("sq_left_fodder", sq_left_fodder, true)
+                cw_20.give_up("sq_left_fodder", sq_left_fodder, false)
                 cw_21.give_up("sq_left_bomb_guards", sq_left_bomb_guards, true)
                 cw_22.give_up("sq_left_upper", sq_left_upper, true)
                 cw_23.give_up("sq_left_rooftop", sq_left_rooftop, false)
@@ -388,7 +388,7 @@ script carry_clock():
                 cw_31.give_up("sq_right_courtyard", sq_right_courtyard, false)
                 cw_32.give_up("sq_right_catwalk", sq_right_catwalk, false)
                 cw_33.give_up("sq_right_hallway", sq_right_hallway, true)
-                cw_34.give_up("sq_right_fodder", sq_right_fodder, true)
+                cw_34.give_up("sq_right_fodder", sq_right_fodder, false)
                 cw_35.give_up("sq_right_bomb_guards", sq_right_bomb_guards, true)
                 cw_36.give_up("sq_right_upper", sq_right_upper, true)
                 cw_37.give_up("sq_right_rooftop", sq_right_rooftop, false)
@@ -450,8 +450,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_hallway:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_left_fodder:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_bomb_guards:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_upper:
@@ -461,8 +459,6 @@ def lone(sq):
     if sq == sq_right_ledge:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_right_hallway:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_right_fodder:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_right_bomb_guards:
         return sq.was_reported_alive() and sq.alive_count() > 0

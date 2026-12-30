@@ -29,6 +29,7 @@ player_trigger pt_2levels_upper_spawn bind(tv_2levels_upper_spawn)
 trigger_volume captains_flee_trigger_volume
 player_trigger captains_flee_player_trigger bind(captains_flee_trigger_volume)
 squad sq_fallen_lockerroom01
+squad sq_fallen_servitor
 squad sq_fallen_lunchroom01
 squad sq_fallen_lunchroom02
 squad sq_fallen_lunchroom03
@@ -37,16 +38,15 @@ squad sq_fallen_2levels_upper01
 squad sq_fallen_2levels_lower02
 squad sq_fallen_2levels_upper02
 squad sq_fallen_2levels_upper03
-squad sq_fallen_servitor
+squad sq_boss_devils
+squad sq_boss_wolves
+squad sq_boss_kings
 squad sq_adds_devils01
 squad sq_adds_kings_left01
 squad sq_adds_kings_right01
 squad sq_adds_wolves_center01
-squad sq_boss_devils
 squad sq_adds_wolves_left01
 squad sq_adds_wolves_right01
-squad sq_boss_wolves
-squad sq_boss_kings
 squad sq_adds_kings_left02
 squad sq_adds_kings_right02
 mission_pact_squadwait cw_0
@@ -322,20 +322,36 @@ def wait_fall(boss):
 def begin_rooms():
     sc_rooms.wake()
 
-# The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
+# Who comes when: Project Golden Age's recording of the original. Ours: a room also fills when the next one's volume is crossed.
 script sc_rooms():
-    place_squads([sq_fallen_lockerroom01], [])
-    place_squads([sq_fallen_lunchroom01], [])
-    place_squads([sq_fallen_lunchroom02], [])
-    place_squads([sq_fallen_lunchroom03], [])
-    place_squads([sq_fallen_2levels_lower01], [])
-    place_squads([sq_fallen_2levels_upper01], [])
-    place_squads([sq_fallen_2levels_lower02], [])
-    place_squads([sq_fallen_2levels_upper02], [])
-    place_squads([sq_fallen_2levels_upper03], [])
-    place_squads([sq_fallen_servitor], [])
+    place_squads([sq_fallen_lockerroom01, sq_fallen_servitor], [])
+    sc_lunchroom.wake()
+    sc_two_levels.wake()
+    sc_upper.wake()
     sleep_until(squads_dead([sq_fallen_lockerroom01, sq_fallen_lunchroom01, sq_fallen_lunchroom02, sq_fallen_lunchroom03, sq_fallen_2levels_lower01, sq_fallen_2levels_upper01, sq_fallen_2levels_lower02, sq_fallen_2levels_upper02, sq_fallen_2levels_upper03, sq_fallen_servitor], []))
     rooms_done = true
+
+script sc_lunchroom():
+    pt_lunchroom_spawn.reset()
+    pt_lunchroom_ambush_spawn.reset()
+    pt_tightroom_spawn.reset()
+    pt_2levels_lower_spawn.reset()
+    sleep_until(pt_lunchroom_spawn.is_triggered() or pt_lunchroom_ambush_spawn.is_triggered() or pt_tightroom_spawn.is_triggered() or pt_2levels_lower_spawn.is_triggered())
+    place_squads([sq_fallen_lunchroom01], [])
+    sleep(3.8)
+    place_squads([sq_fallen_lunchroom02, sq_fallen_lunchroom03], [])
+
+script sc_two_levels():
+    pt_2levels_upper_spawn.reset()
+    sleep_until(pt_tightroom_spawn.is_triggered() or pt_2levels_lower_spawn.is_triggered() or pt_2levels_upper_spawn.is_triggered())
+    place_squads([sq_fallen_2levels_lower01, sq_fallen_2levels_upper01], [])
+    sleep(5.1)
+    place_squads([sq_fallen_2levels_lower02], [])
+
+script sc_upper():
+    captains_flee_player_trigger.reset()
+    sleep_until(pt_2levels_upper_spawn.is_triggered() or captains_flee_player_trigger.is_triggered() or squads_dead([sq_fallen_2levels_lower01, sq_fallen_2levels_lower02], []))
+    place_squads([sq_fallen_2levels_upper02, sq_fallen_2levels_upper03], [])
 
 def rooms_cleared():
     return rooms_done
@@ -343,18 +359,16 @@ def rooms_cleared():
 def begin_bosses():
     sc_bosses.wake()
 
+# The captains, their groups at the flee volume or after 10 s, the Kings' second groups once one captain is down or after 96 s: Project Golden Age's recording of the original.
 script sc_bosses():
-    place_squads([sq_adds_devils01], [])
-    place_squads([sq_adds_kings_left01], [])
-    place_squads([sq_adds_kings_right01], [])
-    place_squads([sq_adds_wolves_center01], [])
-    place_squads([sq_boss_devils], [])
-    place_squads([sq_adds_wolves_left01], [])
-    place_squads([sq_adds_wolves_right01], [])
-    place_squads([sq_boss_wolves], [])
-    place_squads([sq_boss_kings], [])
-    place_squads([sq_adds_kings_left02], [])
-    place_squads([sq_adds_kings_right02], [])
+    place_squads([sq_boss_devils, sq_boss_wolves, sq_boss_kings], [])
+    sleep_until_timeout(captains_flee_player_trigger.is_triggered(), 10)
+    sleep(2.8)
+    place_squads([sq_adds_devils01, sq_adds_kings_left01, sq_adds_kings_right01, sq_adds_wolves_center01], [])
+    sleep(1.6)
+    place_squads([sq_adds_wolves_left01, sq_adds_wolves_right01], [])
+    sleep_until_timeout(squads_dead([sq_boss_devils], []) or squads_dead([sq_boss_wolves], []) or squads_dead([sq_boss_kings], []), 96)
+    place_squads([sq_adds_kings_left02, sq_adds_kings_right02], [])
     sleep_until(squads_dead([sq_boss_devils, sq_boss_wolves, sq_boss_kings], []))
     bosses_done = true
 

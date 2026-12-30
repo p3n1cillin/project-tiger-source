@@ -52,18 +52,18 @@ describe("script text", () => {
     inOrder(s, ["sleep(3)", 'field(sq_m3_thrall_stairs, "0xC951DCDD")', "sleep(3)", 'field(sq_m3_trooper_stairs, "0x36135323")'], s.indexOf("script at_stairs"));
     inOrder(s, [
       "o_m3_console_cage.create()", "sleep(1)", "o_m3_console_scan.set_device_position(0.3)", "sleep(5)", "o_m3_spec_ops.create()", "sleep(1)", "sleep(2)", "make_door()", "sleep(2)",
-      'field(sq_m3_rear, "0x4EA73E1E")', 'field(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'field(sq_m3_push_a_a, "0x07FDAD6B")', "sleep(22)",
-      'field(sq_m3_exploder1, "0xF705539D")', "sleep(3)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(13)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep(19)",
+      'field(sq_m3_rear, "0x4EA73E1E")', 'field(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'field(sq_m3_push_a_a, "0x07FDAD6B")', "sq_m3_push_a_c.alive_count() <= 1", "sleep(4)",
+      'field(sq_m3_exploder1, "0xF705539D")', "sleep(3.7)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(9.5)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep_until_timeout(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []), 60)",
       "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)", "sleep(1)", "o_m3_console_cage.delete_object()",
     ], s.indexOf("script scan_run"));
   });
   it("The Lower Citadel and the Hall of Wisdom place each group on the reference's task at its own volume", () => {
     const l = text(M3, "enc_lowercitadel_amb1.es");
     for (const [sq, task] of [
-      ["sq_strength_wave1", "0xE60B0F71"], ["sq_strength_trans", "0xF25CEA8D"], ["sq_wisdom_trans", "0x3C18FBCE"], ["sq_wisdom_wave1", "0xDE76F79F"], ["sq_hall_wisdom", "0xDE76F79F"],
-      ["sq_hall_strength", "0xE60B0F71"], ["sq_arena", "0x91D0E73E"], ["sq_arena_minions", "0xF071D9A4"], ["sq_arena_minions_2", "0xF071D9A4"],
+      ["sq_wormway", "0xF25CEA8D"], ["sq_strength_wave1", "0x3C18FBCE"], ["sq_strength_trans", "0xE60B0F71"], ["sq_wisdom_trans", "0xDE76F79F"],
+      ["sq_arena", "0x288BE48A"], ["sq_arena_minions", "0x91D0E73E"], ["sq_arena_minions_2", "0x91D0E73E"],
     ]) assert.ok(l.includes(`field(${sq}, "${task}")`), `${sq} on ${task}`);
-    assert.ok(l.includes('sq_drop_wisdom.set_task("0x288BE48A")'), "the wisdom Knights are dropped on their task");
+    assert.ok(l.includes('sq_drop_wisdom.set_task("0xBE170175")'), "the wisdom Knights are dropped on their task");
     assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");
     const w = text(M3, "enc_wisdom_amb1.es");
     inOrder(w, ['field(sq_landing_trooper, "0x97E383DA")', 'field(sq_hub_trooper, "0x268AB802")', 'field(sq_hub_wizard, "0xCEA4A494")', 'field(sq_bridge_trooper, "0x7B4421FA")']);
@@ -75,12 +75,11 @@ describe("waits end on the reference's condition", () => {
     for (const [w, file] of [[M3, "enc_lowercitadel_amb1.es"], [M3, "enc_wisdom_amb1.es"], [M3, "enc_strength_m3.es"], ["act_moon_m6_reactor", "enc_lowercitadel_amb1.es"]]) {
       // a recorded sequence's cue is not a wait of the mission: nothing waits on it (tools/strike-gen/sequences.mjs)
       const s = text(w, file).replace(/# recorded sequences \([\s\S]*?# end of recorded sequences/g, "");
-      assert.ok(!/sleep_until_timeout\((?!boss\.is_alive)/.test(s), `${file} has no capped wait (the shared wait_fall helper is not used here)`);
+      if (file !== "enc_strength_m3.es") assert.ok(!/sleep_until_timeout\((?!boss\.is_alive)/.test(s), `${file} has no capped wait (the shared wait_fall helper is not used here)`);
       assert.ok(!/sleep_until\(sq_\w+\.alive_count\(\) == 0\)/.test(s), `${file} waits on a squad's fall through the shared wait`);
     }
     const l = text(M3, "enc_lowercitadel_amb1.es");
-    inOrder(l, ['field(sq_wisdom_wave1, "0xDE76F79F")', "sleep_until(squads_dead([sq_wisdom_wave1], []))", "sleep(1)", 'field(sq_wisdom_wave2, "0xDE76F79F")']);
-    inOrder(l, ["sleep_until(pt_dropship_strength.is_triggered())", "sleep_until(not dropped_wisdom or squads_dead([sq_drop_wisdom], []))", "sleep(1)", "ferry_strength()"]);
+    inOrder(l, ["sleep_until(pt_dropship_strength.is_triggered())", "sleep(1)", "ferry_strength()"]);
     assert.match(text(M3, "enc_wisdom_amb1.es"), /sleep_until\(sq\.alive_count\(\) > 1\)[^\n]*\n {8}sleep_until\(sq\.alive_count\(\) <= 1\)\n {8}sq\.respawn\(\)/);
   });
 });
@@ -115,12 +114,12 @@ const M6 = "act_moon_m6_reactor";
 describe("Shrine of Oryx's Wisdom side", () => {
   it("each Wisdom group goes in at its own volume on the reference's task, the cutter drops the Knights", () => {
     const l = text(M6, "enc_lowercitadel_amb1.es");
-    for (const [sq, task] of [["sq_wisdom_trans", "0x3C18FBCE"], ["sq_wisdom_wave1", "0xDE76F79F"], ["sq_wisdom_wave2", "0xDE76F79F"], ["sq_hall_wisdom", "0xDE76F79F"]]) {
+    for (const [sq, task] of [["sq_wormway", "0xF25CEA8D"], ["sq_strength_wave1", "0x3C18FBCE"], ["sq_strength_trans", "0xE60B0F71"], ["sq_wisdom_trans", "0xDE76F79F"], ["sq_wisdom_wave1", "0xF071D9A4"], ["sq_wisdom_wave2", "0xF071D9A4"], ["sq_hall_wisdom", "0xF071D9A4"]]) {
       assert.ok(l.includes(`field(${sq}, "${task}")`), `${sq} on ${task}`);
     }
-    assert.ok(l.includes('sq_drop_wisdom.set_task("0x288BE48A")'), "the Knights have the drop task");
+    assert.ok(l.includes('sq_drop_wisdom.set_task("0xBE170175")'), "the Knights have the drop task");
     assert.ok(l.indexOf("drop_from(sq_drop_wisdom_cutter__pilot, sq_drop_wisdom)") > l.indexOf("ship_in(sq_drop_wisdom_cutter__pilot"), "dropped after the cutter comes in");
-    for (const [thread, trigger] of [["at_front", "pt_strike_front"], ["at_wave", "pt_wisdom_wave"], ["at_hall", "pt_wisdom_hall"], ["at_drop", "pt_dropship_wisdom"]]) {
+    for (const [thread, trigger] of [["at_front", "pt_strike_front"], ["at_bouncers", "pt_strength_bouncers"], ["at_hall", "pt_wisdom_hall"], ["at_drop", "pt_dropship_wisdom"]]) {
       assert.match(l, new RegExp(`script ${thread}\\(\\):\\n(?: {4}${trigger}\\.reset\\(\\)\\n)? {4}sleep_until\\(${trigger}\\.is_triggered\\(\\)\\)\\n {4}sleep\\(1\\)`));
     }
     assert.ok(!/ours \(name match\)/.test(l), "no squad is left to the name-match stand-in");

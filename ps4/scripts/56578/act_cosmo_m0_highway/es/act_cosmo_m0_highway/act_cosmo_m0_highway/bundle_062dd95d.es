@@ -16,37 +16,53 @@
 
 @activity_bundle(0x062dd95d)
 bool fallen_done = false
+bool inside = false
 object o_ship
 object o_ship_wires
+trigger_volume tv_main_room
+player_trigger pt_main_room bind(tv_main_room)
+trigger_volume tv_fallen_ship
+player_trigger pt_fallen_ship bind(tv_fallen_ship)
+squad sq_m0_fallen_init
+squad sq_m0_fallen_init_b
 squad sq_m0_fallen_gating
-objective obj_m0_hangar_fallen
 squad sq_ch1_fallen_on_playership_1
 squad sq_ch1_fallen_on_playership_2
 squad sq_ch1_fallen_on_playership_3
 squad sq_m0_fallen_1
 squad sq_m0_fallen_2
-squad sq_m0_fallen_init
-squad sq_m0_fallen_init_b
 act_cosmo_m0_highway_placement obj_placement_m0_m05
 act_cosmo_m0_highway_squadwait cw_0
 act_cosmo_m0_highway_squadwait cw_1
-
-def arm_squad(sq):
-    sq.set_objective(obj_m0_hangar_fallen)
+act_cosmo_m0_highway_squadwait cw_2
+act_cosmo_m0_highway_squadwait cw_3
+act_cosmo_m0_highway_squadwait cw_4
 
 # The wait on a squad (ours, see act_cosmo_m0_highway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_m0_fallen_1:
+    if sq == sq_ch1_fallen_on_playership_1:
         cw_0.mark()
-    if sq == sq_m0_fallen_2:
+    if sq == sq_ch1_fallen_on_playership_2:
         cw_1.mark()
+    if sq == sq_ch1_fallen_on_playership_3:
+        cw_2.mark()
+    if sq == sq_m0_fallen_1:
+        cw_3.mark()
+    if sq == sq_m0_fallen_2:
+        cw_4.mark()
     pass
 
 def squad_gone(sq):
+    if sq == sq_ch1_fallen_on_playership_1:
+        return cw_0.gone(sq_ch1_fallen_on_playership_1, "sq_ch1_fallen_on_playership_1", true, "in the last fight of this world, before its end")
+    if sq == sq_ch1_fallen_on_playership_2:
+        return cw_1.gone(sq_ch1_fallen_on_playership_2, "sq_ch1_fallen_on_playership_2", true, "in the last fight of this world, before its end")
+    if sq == sq_ch1_fallen_on_playership_3:
+        return cw_2.gone(sq_ch1_fallen_on_playership_3, "sq_ch1_fallen_on_playership_3", true, "in the last fight of this world, before its end")
     if sq == sq_m0_fallen_1:
-        return cw_0.gone(sq_m0_fallen_1, "sq_m0_fallen_1", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_m0_fallen_1, "sq_m0_fallen_1", true, "in the last fight of this world, before its end")
     if sq == sq_m0_fallen_2:
-        return cw_1.gone(sq_m0_fallen_2, "sq_m0_fallen_2", true, "in the last fight of this world, before its end")
+        return cw_4.gone(sq_m0_fallen_2, "sq_m0_fallen_2", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -55,23 +71,38 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_m0_fallen_1, "sq_m0_fallen_1", true, "in the last fight of this world, before its end") or held
-        held = cw_1.observe(sq_m0_fallen_2, "sq_m0_fallen_2", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_ch1_fallen_on_playership_1, "sq_ch1_fallen_on_playership_1", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(sq_ch1_fallen_on_playership_2, "sq_ch1_fallen_on_playership_2", true, "in the last fight of this world, before its end") or held
+        held = cw_2.observe(sq_ch1_fallen_on_playership_3, "sq_ch1_fallen_on_playership_3", true, "in the last fight of this world, before its end") or held
+        held = cw_3.observe(sq_m0_fallen_1, "sq_m0_fallen_1", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(sq_m0_fallen_2, "sq_m0_fallen_2", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_cosmo_m0_highway: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending():
-            if idle_after([sq_m0_fallen_1, sq_m0_fallen_2], []) > 0:
-                cw_0.give_up("sq_m0_fallen_1", sq_m0_fallen_1, true)
-                cw_1.give_up("sq_m0_fallen_2", sq_m0_fallen_2, false)
-            elif (cw_0.met(sq_m0_fallen_1) or cw_1.met(sq_m0_fallen_2)) and fight_quiet([sq_m0_fallen_1, sq_m0_fallen_2]):
-                cw_0.leave_out("sq_m0_fallen_1", sq_m0_fallen_1)
-                cw_1.leave_out("sq_m0_fallen_2", sq_m0_fallen_2)
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
+            if idle_after([sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3, sq_m0_fallen_1, sq_m0_fallen_2], []) > 0:
+                cw_0.give_up("sq_ch1_fallen_on_playership_1", sq_ch1_fallen_on_playership_1, true)
+                cw_1.give_up("sq_ch1_fallen_on_playership_2", sq_ch1_fallen_on_playership_2, true)
+                cw_2.give_up("sq_ch1_fallen_on_playership_3", sq_ch1_fallen_on_playership_3, true)
+                cw_3.give_up("sq_m0_fallen_1", sq_m0_fallen_1, true)
+                cw_4.give_up("sq_m0_fallen_2", sq_m0_fallen_2, false)
+            elif (cw_0.met(sq_ch1_fallen_on_playership_1) or cw_1.met(sq_ch1_fallen_on_playership_2) or cw_2.met(sq_ch1_fallen_on_playership_3) or cw_3.met(sq_m0_fallen_1) or cw_4.met(sq_m0_fallen_2)) and fight_quiet([sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3, sq_m0_fallen_1, sq_m0_fallen_2]):
+                cw_0.leave_out("sq_ch1_fallen_on_playership_1", sq_ch1_fallen_on_playership_1)
+                cw_1.leave_out("sq_ch1_fallen_on_playership_2", sq_ch1_fallen_on_playership_2)
+                cw_2.leave_out("sq_ch1_fallen_on_playership_3", sq_ch1_fallen_on_playership_3)
+                cw_3.leave_out("sq_m0_fallen_1", sq_m0_fallen_1)
+                cw_4.leave_out("sq_m0_fallen_2", sq_m0_fallen_2)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == sq_ch1_fallen_on_playership_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ch1_fallen_on_playership_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ch1_fallen_on_playership_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_m0_fallen_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
@@ -89,10 +120,16 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == sq_m0_fallen_1:
+    if sq == sq_ch1_fallen_on_playership_1:
         return cw_0.still_for()
-    if sq == sq_m0_fallen_2:
+    if sq == sq_ch1_fallen_on_playership_2:
         return cw_1.still_for()
+    if sq == sq_ch1_fallen_on_playership_3:
+        return cw_2.still_for()
+    if sq == sq_m0_fallen_1:
+        return cw_3.still_for()
+    if sq == sq_m0_fallen_2:
+        return cw_4.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -132,14 +169,12 @@ def fight_quiet(squads):
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             carry_mark(sq)
             sq.place()
 
@@ -178,23 +213,36 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# Who comes when: Project Golden Age's recording of the original.
 def begin_gating():
     obj_placement_m0_m05.place()
     o_ship.create()
     o_ship_wires.create()
-    sc_gating.wake()
+    place_squads([sq_m0_fallen_init, sq_m0_fallen_init_b, sq_m0_fallen_gating], [])
+    sc_ship.wake()
+    sc_main_room.wake()
 
-script sc_gating():
-    place_squads([sq_m0_fallen_gating], [])
+script sc_ship():
+    pt_fallen_ship.reset()
+    sleep_until(pt_fallen_ship.is_triggered() or inside)
     place_squads([sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3], [])
 
+script sc_main_room():
+    pt_main_room.reset()
+    sleep_until(pt_main_room.is_triggered() or inside)
+    sleep_until_timeout(pt_main_room.is_triggered(), 6)
+    place_squads([sq_m0_fallen_1], [])
+    for sq in [sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3]:
+        sq.set_task("0x3FA9362E")
+    sleep(13.1)
+    place_squads([sq_m0_fallen_2], [])
+
 def begin_fallen():
+    inside = true
     sc_fallen.wake()
 
 script sc_fallen():
-    place_squads([sq_m0_fallen_1], [])
-    place_squads([sq_m0_fallen_2], [])
-    sleep_until(squads_dead([sq_m0_fallen_1, sq_m0_fallen_2], []))
+    sleep_until(squads_dead([sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3, sq_m0_fallen_1, sq_m0_fallen_2], []))
     fallen_done = true
 
 def fallen_cleared():
@@ -204,16 +252,6 @@ def put_ship_away():
     o_ship.delete_object()
     o_ship_wires.delete_object()
 
-def begin_outro():
-    sc_outro.wake()
-
-script sc_outro():
-    place_squads([sq_m0_fallen_init, sq_m0_fallen_init_b], [])
-
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_m0_fallen_gating.area_entered()
-
-# Every player of the party has been here (with one player: it has been here).
-def passed():
-    return sq_m0_fallen_gating.area_passed()
