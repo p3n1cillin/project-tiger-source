@@ -170,15 +170,15 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
             if idle_after([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], []) > 0:
                 cw_0.give_up("sq_captain", sq_captain, false)
-                cw_1.give_up("sq_vandals_right", sq_vandals_right, true)
+                cw_1.give_up("sq_vandals_right", sq_vandals_right, false)
                 cw_2.give_up("sq_sniper_rock", sq_sniper_rock, false)
                 cw_3.give_up("sq_sniper_back_left", sq_sniper_back_left, false)
                 cw_4.give_up("sq_sniper_back_right", sq_sniper_back_right, false)
                 cw_5.give_up("sq_sniper_teleporter_left", sq_sniper_teleporter_left, false)
                 cw_6.give_up("sq_sniper_teleporter_right", sq_sniper_teleporter_right, false)
                 cw_7.give_up("sq_sniper_far_right", sq_sniper_far_right, false)
-                cw_8.give_up("sq_vandal_sword_left", sq_vandal_sword_left, true)
-                cw_9.give_up("sq_vandal_sword_right", sq_vandal_sword_right, true)
+                cw_8.give_up("sq_vandal_sword_left", sq_vandal_sword_left, false)
+                cw_9.give_up("sq_vandal_sword_right", sq_vandal_sword_right, false)
                 cw_10.give_up("sq_dreg_major_left", sq_dreg_major_left, false)
                 cw_11.give_up("sq_dreg_major_right", sq_dreg_major_right, false)
                 cw_12.give_up("sq_ship_right_melee", sq_ship_right_melee, true)
@@ -207,12 +207,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_vandals_right:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vandal_sword_left:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vandal_sword_right:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_ship_right_melee:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_ship_right_captain:

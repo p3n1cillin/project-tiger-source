@@ -131,9 +131,11 @@ export function bossName(ref) {
 export const PURE_WAITS = { cosmo_portal_1: [1, 2, 3, 4].map((i) => `sq_bossbattle_fallen0${i}`) };
 
 // A squad the content declares with one member (cells; the script's rows do not carry the count). By name, for the hand-kept scripts:
-// any row of that name with one member counts. Such a squad is never let go, since it may be a target; a sniper is none, and
-// one on a ledge nobody looks at held a strike's last room for good (27 December).
-export const isLone = (row) => row?.cells?.reduce((a, b) => a + Number(b), 0) === 1 && !/sniper/i.test(row.name ?? "");
+// any row of that name with one member counts. Such a squad is never let go, since it may be a target; an ordinary enemy by its name is none:
+// a sniper on a ledge nobody looks at held a strike's last room for good (27 December), one Dreg the end of A Khvostov Rising (30 December).
+const ORDINARY = /sniper|fodder|trash|thrall|dreg|vandal|shank|acolyte|goblin|harpy|legionary|phalanx|psion|hopper|trickle|bouncer|minion|helper/i;
+const NAMED = /boss|ultra|major|captain|servitor|tank|named|elite|vip|target/i;
+export const isLone = (row) => row?.cells?.reduce((a, b) => a + Number(b), 0) === 1 && !(ORDINARY.test(row.name ?? "") && !NAMED.test(row.name ?? ""));
 const loneNames = new Map(); // world -> { lone, all }
 export function loneSquad(world, label) {
   if (!loneNames.has(world)) {

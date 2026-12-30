@@ -75,10 +75,10 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([pool_spider_tank_squad, pool_wave1_dreg_squads[0], pool_wave1_dreg_squads[1], pool_wave1_dreg_squads[2], pool_wave1_dreg_squads[3]], []) > 0:
                 cw_0.give_up("pool_spider_tank_squad", pool_spider_tank_squad, true)
-                cw_1.give_up("pool_wave1_dreg_squads[0]", pool_wave1_dreg_squads[0], true)
-                cw_2.give_up("pool_wave1_dreg_squads[1]", pool_wave1_dreg_squads[1], true)
-                cw_3.give_up("pool_wave1_dreg_squads[2]", pool_wave1_dreg_squads[2], true)
-                cw_4.give_up("pool_wave1_dreg_squads[3]", pool_wave1_dreg_squads[3], true)
+                cw_1.give_up("pool_wave1_dreg_squads[0]", pool_wave1_dreg_squads[0], false)
+                cw_2.give_up("pool_wave1_dreg_squads[1]", pool_wave1_dreg_squads[1], false)
+                cw_3.give_up("pool_wave1_dreg_squads[2]", pool_wave1_dreg_squads[2], false)
+                cw_4.give_up("pool_wave1_dreg_squads[3]", pool_wave1_dreg_squads[3], false)
             elif (cw_0.met(pool_spider_tank_squad) or cw_1.met(pool_wave1_dreg_squads[0]) or cw_2.met(pool_wave1_dreg_squads[1]) or cw_3.met(pool_wave1_dreg_squads[2]) or cw_4.met(pool_wave1_dreg_squads[3])) and fight_quiet([pool_spider_tank_squad, pool_wave1_dreg_squads[0], pool_wave1_dreg_squads[1], pool_wave1_dreg_squads[2], pool_wave1_dreg_squads[3]]):
                 cw_0.leave_out("pool_spider_tank_squad", pool_spider_tank_squad)
                 cw_1.leave_out("pool_wave1_dreg_squads[0]", pool_wave1_dreg_squads[0])
@@ -89,14 +89,6 @@ script carry_clock():
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
     if sq == pool_spider_tank_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pool_wave1_dreg_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pool_wave1_dreg_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pool_wave1_dreg_squads[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pool_wave1_dreg_squads[3]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

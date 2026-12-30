@@ -49,18 +49,14 @@ script carry_clock():
                 print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending():
             if idle_after([sq_bunker_psion_a, sq_bunker_psion_b], []) > 0:
-                cw_0.give_up("sq_bunker_psion_a", sq_bunker_psion_a, true)
-                cw_1.give_up("sq_bunker_psion_b", sq_bunker_psion_b, true)
+                cw_0.give_up("sq_bunker_psion_a", sq_bunker_psion_a, false)
+                cw_1.give_up("sq_bunker_psion_b", sq_bunker_psion_b, false)
             elif (cw_0.met(sq_bunker_psion_a) or cw_1.met(sq_bunker_psion_b)) and fight_quiet([sq_bunker_psion_a, sq_bunker_psion_b]):
                 cw_0.leave_out("sq_bunker_psion_a", sq_bunker_psion_a)
                 cw_1.leave_out("sq_bunker_psion_b", sq_bunker_psion_b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_bunker_psion_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_bunker_psion_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):

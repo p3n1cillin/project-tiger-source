@@ -239,27 +239,27 @@ script carry_clock():
                 print("act_cosmo_m6_rasputin: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending():
             if idle_after([sq_minions_init_thrall, sq_minions_init_thrall_1, sq_minions_init_thrall_2, sq_minions_init_thrall_4, sq_minions_wizard3, sq_minions_a3, sq_minions_b3, sq_minions_c3, sq_minions_d3, sq_minions_a3_1, sq_minions_c3_1, sq_minions_wizard2, sq_minions_wizard4, sq_minions_a2, sq_minions_a4, sq_minions_b2, sq_minions_b4, sq_minions_c2, sq_minions_c4, sq_minions_d2, sq_minions_d4, sq_minions_a2_1, sq_minions_a4_1, sq_minions_c2_1, sq_minions_c4_1, sq_boss], []) > 0:
-                cw_0.give_up("sq_minions_init_thrall", sq_minions_init_thrall, true)
-                cw_1.give_up("sq_minions_init_thrall_1", sq_minions_init_thrall_1, true)
-                cw_2.give_up("sq_minions_init_thrall_2", sq_minions_init_thrall_2, true)
-                cw_3.give_up("sq_minions_init_thrall_4", sq_minions_init_thrall_4, true)
-                cw_4.give_up("sq_minions_wizard3", sq_minions_wizard3, true)
+                cw_0.give_up("sq_minions_init_thrall", sq_minions_init_thrall, false)
+                cw_1.give_up("sq_minions_init_thrall_1", sq_minions_init_thrall_1, false)
+                cw_2.give_up("sq_minions_init_thrall_2", sq_minions_init_thrall_2, false)
+                cw_3.give_up("sq_minions_init_thrall_4", sq_minions_init_thrall_4, false)
+                cw_4.give_up("sq_minions_wizard3", sq_minions_wizard3, false)
                 cw_5.give_up("sq_minions_a3", sq_minions_a3, false)
-                cw_6.give_up("sq_minions_b3", sq_minions_b3, true)
+                cw_6.give_up("sq_minions_b3", sq_minions_b3, false)
                 cw_7.give_up("sq_minions_c3", sq_minions_c3, false)
-                cw_8.give_up("sq_minions_d3", sq_minions_d3, true)
+                cw_8.give_up("sq_minions_d3", sq_minions_d3, false)
                 cw_9.give_up("sq_minions_a3_1", sq_minions_a3_1, false)
                 cw_10.give_up("sq_minions_c3_1", sq_minions_c3_1, false)
-                cw_11.give_up("sq_minions_wizard2", sq_minions_wizard2, true)
-                cw_12.give_up("sq_minions_wizard4", sq_minions_wizard4, true)
+                cw_11.give_up("sq_minions_wizard2", sq_minions_wizard2, false)
+                cw_12.give_up("sq_minions_wizard4", sq_minions_wizard4, false)
                 cw_13.give_up("sq_minions_a2", sq_minions_a2, false)
                 cw_14.give_up("sq_minions_a4", sq_minions_a4, false)
-                cw_15.give_up("sq_minions_b2", sq_minions_b2, true)
-                cw_16.give_up("sq_minions_b4", sq_minions_b4, true)
+                cw_15.give_up("sq_minions_b2", sq_minions_b2, false)
+                cw_16.give_up("sq_minions_b4", sq_minions_b4, false)
                 cw_17.give_up("sq_minions_c2", sq_minions_c2, false)
                 cw_18.give_up("sq_minions_c4", sq_minions_c4, false)
-                cw_19.give_up("sq_minions_d2", sq_minions_d2, true)
-                cw_20.give_up("sq_minions_d4", sq_minions_d4, true)
+                cw_19.give_up("sq_minions_d2", sq_minions_d2, false)
+                cw_20.give_up("sq_minions_d4", sq_minions_d4, false)
                 cw_21.give_up("sq_minions_a2_1", sq_minions_a2_1, false)
                 cw_22.give_up("sq_minions_a4_1", sq_minions_a4_1, false)
                 cw_23.give_up("sq_minions_c2_1", sq_minions_c2_1, false)
@@ -293,32 +293,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_minions_init_thrall:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_init_thrall_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_init_thrall_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_init_thrall_4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_wizard3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_wizard2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_wizard4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false

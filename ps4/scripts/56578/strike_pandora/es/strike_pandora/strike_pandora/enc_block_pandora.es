@@ -165,13 +165,13 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_10.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending():
             if idle_after([sq_initial_lower, sq_initial_thrall01, sq_initial_thrall02, sq_rabbit, sq_main_trooper, sq_thrall_from_soup, sq_shadow_thrall1, sq_shadow_thrall2, sq_troopers1, sq_wizard1, sq_reinf_left, sq_reinf_right, sq_anchor_wizard, sq_named_wizard, sq_named_knight, sq_lurkturret_left, sq_lurkturret_right], []) > 0:
                 cw_0.give_up("sq_initial_lower", sq_initial_lower, true)
-                cw_1.give_up("sq_initial_thrall01", sq_initial_thrall01, true)
-                cw_2.give_up("sq_initial_thrall02", sq_initial_thrall02, true)
+                cw_1.give_up("sq_initial_thrall01", sq_initial_thrall01, false)
+                cw_2.give_up("sq_initial_thrall02", sq_initial_thrall02, false)
                 cw_3.give_up("sq_rabbit", sq_rabbit, true)
                 cw_4.give_up("sq_main_trooper", sq_main_trooper, true)
-                cw_5.give_up("sq_thrall_from_soup", sq_thrall_from_soup, true)
-                cw_6.give_up("sq_shadow_thrall1", sq_shadow_thrall1, true)
-                cw_7.give_up("sq_shadow_thrall2", sq_shadow_thrall2, true)
+                cw_5.give_up("sq_thrall_from_soup", sq_thrall_from_soup, false)
+                cw_6.give_up("sq_shadow_thrall1", sq_shadow_thrall1, false)
+                cw_7.give_up("sq_shadow_thrall2", sq_shadow_thrall2, false)
                 cw_8.give_up("sq_troopers1", sq_troopers1, true)
                 cw_10.give_up("sq_wizard1", sq_wizard1, false)
                 cw_12.give_up("sq_reinf_left", sq_reinf_left, true)
@@ -204,19 +204,9 @@ script carry_clock():
 def lone(sq):
     if sq == sq_initial_lower:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_initial_thrall01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_initial_thrall02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_rabbit:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_main_trooper:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_thrall_from_soup:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_shadow_thrall1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_shadow_thrall2:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_troopers1:
         return sq.was_reported_alive() and sq.alive_count() > 0

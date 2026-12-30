@@ -624,8 +624,8 @@ script carry_clock():
                 cw_65.give_up("sq_pike_4", sq_pike_4, true)
                 cw_68.give_up("sq_tower_exploders_1", sq_tower_exploders_1, true)
                 cw_69.give_up("sq_tower_exploders_2", sq_tower_exploders_2, true)
-                cw_70.give_up("sq_tower_fodder_1", sq_tower_fodder_1, true)
-                cw_71.give_up("sq_tower_fodder_2", sq_tower_fodder_2, true)
+                cw_70.give_up("sq_tower_fodder_1", sq_tower_fodder_1, false)
+                cw_71.give_up("sq_tower_fodder_2", sq_tower_fodder_2, false)
             elif (cw_0.met(sq_scouts_1) or cw_1.met(sq_scouts_2) or cw_2.met(sq_scouts_3) or cw_3.met(sq_airplane_scouts_1) or cw_4.met(sq_airplane_scouts_2) or cw_5.met(sq_airplane_scouts_3) or cw_6.met(sq_depot_scouts_1) or cw_7.met(sq_depot_scouts_2) or cw_8.met(sq_depot_scouts_3) or cw_9.met(sq_pikes_right) or cw_10.met(sq_pikes_left) or cw_11.met(sq_bridge_guards) or cw_12.met(sq_base_guards_1) or cw_13.met(sq_base_guards_2) or cw_14.met(sq_tower_ledge) or cw_15.met(sq_tower_snipers) or cw_16.met(sq_tower_front) or cw_18.met(sq_right_drop_1) or cw_19.met(sq_right_drop_2) or cw_20.met(sq_right_drop_3) or cw_21.met(sq_right_drop_4) or cw_22.met(sq_right_drop_5) or cw_23.met(sq_right_drop_6) or cw_24.met(sq_right_depot_1) or cw_25.met(sq_right_depot_2) or cw_26.met(sq_right_depot_3) or cw_27.met(sq_right_depot_4) or cw_28.met(sq_right_depot_5) or cw_29.met(sq_right_depot_6) or cw_31.met(sq_center_drop_1) or cw_32.met(sq_center_drop_2) or cw_33.met(sq_center_drop_3) or cw_34.met(sq_center_drop_4) or cw_35.met(sq_center_drop_5) or cw_36.met(sq_center_drop_6) or cw_37.met(sq_center_tower_1) or cw_38.met(sq_center_tower_2) or cw_39.met(sq_center_tower_3) or cw_40.met(sq_center_tower_4) or cw_41.met(sq_center_tower_5) or cw_42.met(sq_center_tower_6) or cw_43.met(sq_tower_melee) or cw_44.met(sq_clearing_melee) or cw_46.met(sq_left_drop_1) or cw_47.met(sq_left_drop_2) or cw_48.met(sq_left_drop_3) or cw_49.met(sq_left_drop_4) or cw_50.met(sq_left_drop_5) or cw_51.met(sq_left_drop_6) or cw_52.met(sq_left_tower_1) or cw_53.met(sq_left_tower_2) or cw_54.met(sq_left_tower_3) or cw_55.met(sq_left_tower_4) or cw_56.met(sq_left_tower_5) or cw_57.met(sq_left_tower_6) or cw_58.met(sq_spidertank_1) or cw_59.met(sq_spidertank_2) or cw_60.met(sq_spidertank_shanks_1) or cw_61.met(sq_spidertank_shanks_2) or cw_62.met(sq_pike_1) or cw_63.met(sq_pike_2) or cw_64.met(sq_pike_3) or cw_65.met(sq_pike_4) or cw_68.met(sq_tower_exploders_1) or cw_69.met(sq_tower_exploders_2) or cw_70.met(sq_tower_fodder_1) or cw_71.met(sq_tower_fodder_2)) and fight_quiet([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3, sq_pikes_right, sq_pikes_left, sq_bridge_guards, sq_base_guards_1, sq_base_guards_2, sq_tower_ledge, sq_tower_snipers, sq_tower_front, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6, sq_tower_melee, sq_clearing_melee, sq_left_drop_1, sq_left_drop_2, sq_left_drop_3, sq_left_drop_4, sq_left_drop_5, sq_left_drop_6, sq_left_tower_1, sq_left_tower_2, sq_left_tower_3, sq_left_tower_4, sq_left_tower_5, sq_left_tower_6, sq_spidertank_1, sq_spidertank_2, sq_spidertank_shanks_1, sq_spidertank_shanks_2, sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4, sq_tower_exploders_1, sq_tower_exploders_2, sq_tower_fodder_1, sq_tower_fodder_2]):
                 cw_0.leave_out("sq_scouts_1", sq_scouts_1)
                 cw_1.leave_out("sq_scouts_2", sq_scouts_2)
@@ -790,10 +790,6 @@ def lone(sq):
     if sq == sq_tower_exploders_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_tower_exploders_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tower_fodder_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tower_fodder_2:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

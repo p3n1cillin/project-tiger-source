@@ -714,8 +714,8 @@ script carry_clock():
                 cw_13.give_up("sq_fallen_sniper05", sq_fallen_sniper05, false)
                 cw_14.give_up("sq_fallen_sniper06", sq_fallen_sniper06, false)
                 cw_15.give_up("sq_fallen_captain05", sq_fallen_captain05, true)
-                cw_16.give_up("sq_fallen_shanks", sq_fallen_shanks, true)
-                cw_17.give_up("sq_fallen_shanks_1", sq_fallen_shanks_1, true)
+                cw_16.give_up("sq_fallen_shanks", sq_fallen_shanks, false)
+                cw_17.give_up("sq_fallen_shanks_1", sq_fallen_shanks_1, false)
                 cw_18.give_up("sq_fallen_stealth", sq_fallen_stealth, true)
                 cw_19.give_up("sq_fallen_stealth_1", sq_fallen_stealth_1, true)
                 cw_20.give_up("sq_phase02_initial01", sq_phase02_initial01, false)
@@ -739,8 +739,8 @@ script carry_clock():
                 cw_41.give_up("sq_array_hive_initial_2", sq_array_hive_initial_2, false)
                 cw_42.give_up("sq_array_fallen_initial", sq_array_fallen_initial, false)
                 cw_43.give_up("sq_array_fallen_initial_1", sq_array_fallen_initial_1, false)
-                cw_44.give_up("sq_array_hive_trickle", sq_array_hive_trickle, true)
-                cw_45.give_up("sq_array_hive_trickle_1", sq_array_hive_trickle_1, true)
+                cw_44.give_up("sq_array_hive_trickle", sq_array_hive_trickle, false)
+                cw_45.give_up("sq_array_hive_trickle_1", sq_array_hive_trickle_1, false)
                 cw_46.give_up("sq_array_hive_boomer", sq_array_hive_boomer, true)
                 cw_47.give_up("sq_array_hive_boomer_1", sq_array_hive_boomer_1, true)
                 cw_48.give_up("sq_array_hive_dropsquad", sq_array_hive_dropsquad, false)
@@ -752,16 +752,16 @@ script carry_clock():
                 cw_54.give_up("sq_array_hive_dropsquad_final", sq_array_hive_dropsquad_final, true)
                 cw_55.give_up("sq_array_hive_dropsquad_final_1", sq_array_hive_dropsquad_final_1, true)
                 cw_56.give_up("sq_array_hive_dropsquad_final_2", sq_array_hive_dropsquad_final_2, true)
-                cw_57.give_up("sq_array_hive_dropsquad_final_fodder", sq_array_hive_dropsquad_final_fodder, true)
-                cw_58.give_up("sq_array_hive_dropsquad_final_fodder_1", sq_array_hive_dropsquad_final_fodder_1, true)
+                cw_57.give_up("sq_array_hive_dropsquad_final_fodder", sq_array_hive_dropsquad_final_fodder, false)
+                cw_58.give_up("sq_array_hive_dropsquad_final_fodder_1", sq_array_hive_dropsquad_final_fodder_1, false)
                 cw_60.give_up("sq_objective_endsquad", sq_objective_endsquad, true)
-                cw_61.give_up("sq_hive_trash00", sq_hive_trash00, true)
-                cw_62.give_up("sq_hive_trash01", sq_hive_trash01, true)
-                cw_63.give_up("sq_hive_trash02", sq_hive_trash02, true)
-                cw_64.give_up("sq_hive_trash03", sq_hive_trash03, true)
-                cw_65.give_up("sq_hive_trash04", sq_hive_trash04, true)
-                cw_66.give_up("sq_hive_trash05", sq_hive_trash05, true)
-                cw_67.give_up("sq_hive_trash06", sq_hive_trash06, true)
+                cw_61.give_up("sq_hive_trash00", sq_hive_trash00, false)
+                cw_62.give_up("sq_hive_trash01", sq_hive_trash01, false)
+                cw_63.give_up("sq_hive_trash02", sq_hive_trash02, false)
+                cw_64.give_up("sq_hive_trash03", sq_hive_trash03, false)
+                cw_65.give_up("sq_hive_trash04", sq_hive_trash04, false)
+                cw_66.give_up("sq_hive_trash05", sq_hive_trash05, false)
+                cw_67.give_up("sq_hive_trash06", sq_hive_trash06, false)
                 cw_68.give_up("sq_fallen_trash05", sq_fallen_trash05, false)
                 cw_69.give_up("sq_fallen_trash06", sq_fallen_trash06, false)
                 cw_70.give_up("sq_fallen_trash_boss01", sq_fallen_trash_boss01, false)
@@ -888,10 +888,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen_captain05:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_shanks:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_shanks_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen_stealth:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen_stealth_1:
@@ -918,10 +914,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_objective_dropsquad06:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_array_hive_trickle:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_array_hive_trickle_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_array_hive_boomer:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_array_hive_boomer_1:
@@ -936,25 +928,7 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_array_hive_dropsquad_final_2:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_array_hive_dropsquad_final_fodder:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_array_hive_dropsquad_final_fodder_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_objective_endsquad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash00:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash03:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash04:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash05:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_trash06:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen_trash_boss02:
         return sq.was_reported_alive() and sq.alive_count() > 0

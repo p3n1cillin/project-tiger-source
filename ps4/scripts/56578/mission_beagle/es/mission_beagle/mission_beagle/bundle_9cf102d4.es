@@ -170,21 +170,21 @@ script carry_clock():
                 cw_1.give_up("sq_initial_hive[1]", sq_initial_hive[1], false)
                 cw_2.give_up("sq_hive[0]", sq_hive[0], false)
                 cw_3.give_up("sq_hive[1]", sq_hive[1], false)
-                cw_4.give_up("sq_fallen_vandals_1", sq_fallen_vandals_1, true)
+                cw_4.give_up("sq_fallen_vandals_1", sq_fallen_vandals_1, false)
                 cw_5.give_up("sq_fallen[0]", sq_fallen[0], true)
                 cw_6.give_up("sq_fallen[1]", sq_fallen[1], true)
                 cw_7.give_up("sq_fallen[2]", sq_fallen[2], true)
-                cw_8.give_up("sq_fallen_vandals_reinforce_1", sq_fallen_vandals_reinforce_1, true)
+                cw_8.give_up("sq_fallen_vandals_reinforce_1", sq_fallen_vandals_reinforce_1, false)
                 cw_9.give_up("sq_fallen_reinforce[0]", sq_fallen_reinforce[0], true)
                 cw_10.give_up("sq_fallen_reinforce[1]", sq_fallen_reinforce[1], true)
                 cw_11.give_up("sq_fallen_reinforce[2]", sq_fallen_reinforce[2], true)
                 cw_12.give_up("sq_fallen_reinforce[3]", sq_fallen_reinforce[3], true)
                 cw_13.give_up("sq_fallen_reinforce[4]", sq_fallen_reinforce[4], true)
-                cw_14.give_up("sq_fallen_ambush_vandal_1", sq_fallen_ambush_vandal_1, true)
-                cw_15.give_up("sq_fallen_ambush_vandal_2", sq_fallen_ambush_vandal_2, true)
-                cw_16.give_up("sq_fallen_ambush_vandal_3", sq_fallen_ambush_vandal_3, true)
-                cw_17.give_up("sq_fallen_ambush_vandal_4", sq_fallen_ambush_vandal_4, true)
-                cw_18.give_up("sq_fallen_ambush_vandal_5", sq_fallen_ambush_vandal_5, true)
+                cw_14.give_up("sq_fallen_ambush_vandal_1", sq_fallen_ambush_vandal_1, false)
+                cw_15.give_up("sq_fallen_ambush_vandal_2", sq_fallen_ambush_vandal_2, false)
+                cw_16.give_up("sq_fallen_ambush_vandal_3", sq_fallen_ambush_vandal_3, false)
+                cw_17.give_up("sq_fallen_ambush_vandal_4", sq_fallen_ambush_vandal_4, false)
+                cw_18.give_up("sq_fallen_ambush_vandal_5", sq_fallen_ambush_vandal_5, false)
             elif (cw_0.met(sq_initial_hive[0]) or cw_1.met(sq_initial_hive[1]) or cw_2.met(sq_hive[0]) or cw_3.met(sq_hive[1]) or cw_4.met(sq_fallen_vandals_1) or cw_5.met(sq_fallen[0]) or cw_6.met(sq_fallen[1]) or cw_7.met(sq_fallen[2]) or cw_8.met(sq_fallen_vandals_reinforce_1) or cw_9.met(sq_fallen_reinforce[0]) or cw_10.met(sq_fallen_reinforce[1]) or cw_11.met(sq_fallen_reinforce[2]) or cw_12.met(sq_fallen_reinforce[3]) or cw_13.met(sq_fallen_reinforce[4]) or cw_14.met(sq_fallen_ambush_vandal_1) or cw_15.met(sq_fallen_ambush_vandal_2) or cw_16.met(sq_fallen_ambush_vandal_3) or cw_17.met(sq_fallen_ambush_vandal_4) or cw_18.met(sq_fallen_ambush_vandal_5)) and fight_quiet([sq_initial_hive[0], sq_initial_hive[1], sq_hive[0], sq_hive[1], sq_fallen_vandals_1, sq_fallen[0], sq_fallen[1], sq_fallen[2], sq_fallen_vandals_reinforce_1, sq_fallen_reinforce[0], sq_fallen_reinforce[1], sq_fallen_reinforce[2], sq_fallen_reinforce[3], sq_fallen_reinforce[4], sq_fallen_ambush_vandal_1, sq_fallen_ambush_vandal_2, sq_fallen_ambush_vandal_3, sq_fallen_ambush_vandal_4, sq_fallen_ambush_vandal_5]):
                 cw_0.leave_out("sq_initial_hive[0]", sq_initial_hive[0])
                 cw_1.leave_out("sq_initial_hive[1]", sq_initial_hive[1])
@@ -210,15 +210,11 @@ script carry_clock():
 def lone(sq):
     if sq == sq_initial_hive[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_vandals_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_vandals_reinforce_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen_reinforce[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -229,16 +225,6 @@ def lone(sq):
     if sq == sq_fallen_reinforce[3]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_fallen_reinforce[4]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_ambush_vandal_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_ambush_vandal_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_ambush_vandal_3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_ambush_vandal_4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_ambush_vandal_5:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

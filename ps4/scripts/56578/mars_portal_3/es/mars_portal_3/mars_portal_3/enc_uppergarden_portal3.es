@@ -276,7 +276,7 @@ script carry_clock():
                 cw_7.give_up("sq_stair_d", sq_stair_d, true)
                 cw_8.give_up("sq_bottom", sq_bottom, false)
                 cw_9.give_up("sq_bottom_1", sq_bottom_1, true)
-                cw_10.give_up("sq_harpy1", sq_harpy1, true)
+                cw_10.give_up("sq_harpy1", sq_harpy1, false)
                 cw_11.give_up("sq_stair_upper", sq_stair_upper, true)
                 cw_12.give_up("vexcloud_upper_a1._squad[0]", vexcloud_upper_a1._squad[0], false)
                 cw_13.give_up("vexcloud_upper_a2._squad[0]", vexcloud_upper_a2._squad[0], false)
@@ -294,7 +294,7 @@ script carry_clock():
                 cw_25.give_up("vexcloud_upper_f1._squad[0]", vexcloud_upper_f1._squad[0], false)
                 cw_26.give_up("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0], true)
                 cw_27.give_up("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0], false)
-                cw_28.give_up("sq_turret_minions", sq_turret_minions, true)
+                cw_28.give_up("sq_turret_minions", sq_turret_minions, false)
             elif (cw_0.met(sq_hypo) or cw_1.met(sq_ledge) or cw_2.met(sq_pit) or cw_3.met(sq_annex) or cw_4.met(sq_stair_a) or cw_5.met(sq_stair_b) or cw_6.met(sq_stair_c) or cw_7.met(sq_stair_d) or cw_8.met(sq_bottom) or cw_9.met(sq_bottom_1) or cw_10.met(sq_harpy1) or cw_11.met(sq_stair_upper) or cw_12.met(vexcloud_upper_a1._squad[0]) or cw_13.met(vexcloud_upper_a2._squad[0]) or cw_14.met(vexcloud_upper_a3._squad[0]) or cw_15.met(vexcloud_upper_b1._squad[0]) or cw_16.met(vexcloud_upper_b2._squad[0]) or cw_17.met(vexcloud_upper_b3._squad[0]) or cw_18.met(vexcloud_upper_c1._squad[0]) or cw_19.met(vexcloud_upper_c2._squad[0]) or cw_20.met(vexcloud_upper_d1._squad[0]) or cw_21.met(vexcloud_upper_d2._squad[0]) or cw_22.met(vexcloud_upper_e1._squad[0]) or cw_23.met(vexcloud_upper_e2._squad[0]) or cw_24.met(vexcloud_upper_e3._squad[0]) or cw_25.met(vexcloud_upper_f1._squad[0]) or cw_26.met(vexcloud_upper_f2._squad[0]) or cw_27.met(vexcloud_upper_f3._squad[0]) or cw_28.met(sq_turret_minions)) and fight_quiet([sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0], sq_turret_minions]):
                 cw_0.leave_out("sq_hypo", sq_hypo)
                 cw_1.leave_out("sq_ledge", sq_ledge)
@@ -346,8 +346,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_bottom_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_harpy1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stair_upper:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == vexcloud_upper_b3._squad[0]:
@@ -361,8 +359,6 @@ def lone(sq):
     if sq == vexcloud_upper_e3._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == vexcloud_upper_f2._squad[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_turret_minions:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

@@ -204,21 +204,21 @@ script carry_clock():
                 print("mission_hound: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending():
             if idle_after([hound_trench_1_dreg_squad, hound_trench_2_dreg_squad, hound_trench_3_dreg_squad, hound_trenches_dreg_2_capt_1_squad, hound_trenches_vandal_2_shank_1_squad, hound_trenches_shank_2_capt_1_squad, hound_trenches_dreg_3_squad, hound_trenches_vandal_1_squad, hound_trenches_vandal_1_squad_1, hound_trenches_serv_2_squad, hound_trenches_dreg_2_squad, hound_trenches_vandal_1_dreg_2_squad, hound_trenches_dreg_4_squad, hound_trenches_vandal_1_shank_2_squad, hound_trenches_shank_2_squad, hound_trenches_siva_tank_squad], []) > 0:
-                cw_0.give_up("hound_trench_1_dreg_squad", hound_trench_1_dreg_squad, true)
-                cw_1.give_up("hound_trench_2_dreg_squad", hound_trench_2_dreg_squad, true)
-                cw_2.give_up("hound_trench_3_dreg_squad", hound_trench_3_dreg_squad, true)
+                cw_0.give_up("hound_trench_1_dreg_squad", hound_trench_1_dreg_squad, false)
+                cw_1.give_up("hound_trench_2_dreg_squad", hound_trench_2_dreg_squad, false)
+                cw_2.give_up("hound_trench_3_dreg_squad", hound_trench_3_dreg_squad, false)
                 cw_3.give_up("hound_trenches_dreg_2_capt_1_squad", hound_trenches_dreg_2_capt_1_squad, false)
                 cw_4.give_up("hound_trenches_vandal_2_shank_1_squad", hound_trenches_vandal_2_shank_1_squad, false)
                 cw_5.give_up("hound_trenches_shank_2_capt_1_squad", hound_trenches_shank_2_capt_1_squad, false)
-                cw_6.give_up("hound_trenches_dreg_3_squad", hound_trenches_dreg_3_squad, true)
-                cw_7.give_up("hound_trenches_vandal_1_squad", hound_trenches_vandal_1_squad, true)
-                cw_8.give_up("hound_trenches_vandal_1_squad_1", hound_trenches_vandal_1_squad_1, true)
+                cw_6.give_up("hound_trenches_dreg_3_squad", hound_trenches_dreg_3_squad, false)
+                cw_7.give_up("hound_trenches_vandal_1_squad", hound_trenches_vandal_1_squad, false)
+                cw_8.give_up("hound_trenches_vandal_1_squad_1", hound_trenches_vandal_1_squad_1, false)
                 cw_9.give_up("hound_trenches_serv_2_squad", hound_trenches_serv_2_squad, true)
-                cw_10.give_up("hound_trenches_dreg_2_squad", hound_trenches_dreg_2_squad, true)
+                cw_10.give_up("hound_trenches_dreg_2_squad", hound_trenches_dreg_2_squad, false)
                 cw_11.give_up("hound_trenches_vandal_1_dreg_2_squad", hound_trenches_vandal_1_dreg_2_squad, false)
-                cw_12.give_up("hound_trenches_dreg_4_squad", hound_trenches_dreg_4_squad, true)
+                cw_12.give_up("hound_trenches_dreg_4_squad", hound_trenches_dreg_4_squad, false)
                 cw_13.give_up("hound_trenches_vandal_1_shank_2_squad", hound_trenches_vandal_1_shank_2_squad, false)
-                cw_14.give_up("hound_trenches_shank_2_squad", hound_trenches_shank_2_squad, true)
+                cw_14.give_up("hound_trenches_shank_2_squad", hound_trenches_shank_2_squad, false)
                 cw_15.give_up("hound_trenches_siva_tank_squad", hound_trenches_siva_tank_squad, true)
             elif (cw_0.met(hound_trench_1_dreg_squad) or cw_1.met(hound_trench_2_dreg_squad) or cw_2.met(hound_trench_3_dreg_squad) or cw_3.met(hound_trenches_dreg_2_capt_1_squad) or cw_4.met(hound_trenches_vandal_2_shank_1_squad) or cw_5.met(hound_trenches_shank_2_capt_1_squad) or cw_6.met(hound_trenches_dreg_3_squad) or cw_7.met(hound_trenches_vandal_1_squad) or cw_8.met(hound_trenches_vandal_1_squad_1) or cw_9.met(hound_trenches_serv_2_squad) or cw_10.met(hound_trenches_dreg_2_squad) or cw_11.met(hound_trenches_vandal_1_dreg_2_squad) or cw_12.met(hound_trenches_dreg_4_squad) or cw_13.met(hound_trenches_vandal_1_shank_2_squad) or cw_14.met(hound_trenches_shank_2_squad) or cw_15.met(hound_trenches_siva_tank_squad)) and fight_quiet([hound_trench_1_dreg_squad, hound_trench_2_dreg_squad, hound_trench_3_dreg_squad, hound_trenches_dreg_2_capt_1_squad, hound_trenches_vandal_2_shank_1_squad, hound_trenches_shank_2_capt_1_squad, hound_trenches_dreg_3_squad, hound_trenches_vandal_1_squad, hound_trenches_vandal_1_squad_1, hound_trenches_serv_2_squad, hound_trenches_dreg_2_squad, hound_trenches_vandal_1_dreg_2_squad, hound_trenches_dreg_4_squad, hound_trenches_vandal_1_shank_2_squad, hound_trenches_shank_2_squad, hound_trenches_siva_tank_squad]):
                 cw_0.leave_out("hound_trench_1_dreg_squad", hound_trench_1_dreg_squad)
@@ -240,25 +240,7 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == hound_trench_1_dreg_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trench_2_dreg_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trench_3_dreg_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trenches_dreg_3_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trenches_vandal_1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trenches_vandal_1_squad_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == hound_trenches_serv_2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trenches_dreg_2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trenches_dreg_4_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_trenches_shank_2_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == hound_trenches_siva_tank_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0

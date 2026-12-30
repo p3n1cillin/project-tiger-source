@@ -293,11 +293,11 @@ script carry_clock():
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending():
             if idle_after([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_boss], []) > 0:
-                cw_0.give_up("sq_fodder_left1", sq_fodder_left1, true)
-                cw_1.give_up("sq_fodder_left2", sq_fodder_left2, true)
+                cw_0.give_up("sq_fodder_left1", sq_fodder_left1, false)
+                cw_1.give_up("sq_fodder_left2", sq_fodder_left2, false)
                 cw_2.give_up("sq_fodder_left3", sq_fodder_left3, false)
-                cw_3.give_up("sq_fodder_right1", sq_fodder_right1, true)
-                cw_4.give_up("sq_fodder_right2", sq_fodder_right2, true)
+                cw_3.give_up("sq_fodder_right1", sq_fodder_right1, false)
+                cw_4.give_up("sq_fodder_right2", sq_fodder_right2, false)
                 cw_5.give_up("sq_fodder_right3", sq_fodder_right3, false)
                 cw_6.give_up("sq_enforcers", sq_enforcers, false)
                 cw_7.give_up("sq_shrieker_always1", sq_shrieker_always1, true)
@@ -363,14 +363,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_fodder_left1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_left2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_right1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder_right2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_shrieker_always1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_shrieker_always2:

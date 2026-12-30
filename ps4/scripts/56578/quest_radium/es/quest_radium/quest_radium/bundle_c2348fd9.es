@@ -315,42 +315,42 @@ script carry_clock():
                 print("quest_radium: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending():
             if idle_after([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8, sq_minions_b0, sq_minions_b1, sq_minions_b2, sq_minions_b3, sq_minions_b4, sq_minions_b5, sq_minions_b6, sq_minions_b7, sq_minions_c0, sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c4, sq_minions_c10, sq_minions_c11, sq_minions_c12, sq_minions_c13, sq_minions_c14, sq_minions_d0, sq_minions_d1, sq_minions_d2, sq_minions_d3, sq_minions_d4, sq_minions_d5, sq_minions_d6, sq_minions_d7, sq_minions_e0], []) > 0:
-                cw_0.give_up("sq_minions_a0", sq_minions_a0, true)
-                cw_1.give_up("sq_minions_a1", sq_minions_a1, true)
-                cw_2.give_up("sq_minions_a2", sq_minions_a2, true)
-                cw_3.give_up("sq_minions_a3", sq_minions_a3, true)
-                cw_4.give_up("sq_minions_a4", sq_minions_a4, true)
-                cw_5.give_up("sq_minions_a5", sq_minions_a5, true)
-                cw_6.give_up("sq_minions_a6", sq_minions_a6, true)
-                cw_7.give_up("sq_minions_a7", sq_minions_a7, true)
-                cw_8.give_up("sq_minions_a8", sq_minions_a8, true)
-                cw_9.give_up("sq_minions_b0", sq_minions_b0, true)
-                cw_10.give_up("sq_minions_b1", sq_minions_b1, true)
-                cw_11.give_up("sq_minions_b2", sq_minions_b2, true)
-                cw_12.give_up("sq_minions_b3", sq_minions_b3, true)
-                cw_13.give_up("sq_minions_b4", sq_minions_b4, true)
-                cw_14.give_up("sq_minions_b5", sq_minions_b5, true)
-                cw_15.give_up("sq_minions_b6", sq_minions_b6, true)
-                cw_16.give_up("sq_minions_b7", sq_minions_b7, true)
-                cw_17.give_up("sq_minions_c0", sq_minions_c0, true)
-                cw_18.give_up("sq_minions_c1", sq_minions_c1, true)
-                cw_19.give_up("sq_minions_c2", sq_minions_c2, true)
-                cw_20.give_up("sq_minions_c3", sq_minions_c3, true)
-                cw_21.give_up("sq_minions_c4", sq_minions_c4, true)
-                cw_22.give_up("sq_minions_c10", sq_minions_c10, true)
-                cw_23.give_up("sq_minions_c11", sq_minions_c11, true)
-                cw_24.give_up("sq_minions_c12", sq_minions_c12, true)
-                cw_25.give_up("sq_minions_c13", sq_minions_c13, true)
-                cw_26.give_up("sq_minions_c14", sq_minions_c14, true)
-                cw_27.give_up("sq_minions_d0", sq_minions_d0, true)
-                cw_28.give_up("sq_minions_d1", sq_minions_d1, true)
-                cw_29.give_up("sq_minions_d2", sq_minions_d2, true)
-                cw_30.give_up("sq_minions_d3", sq_minions_d3, true)
-                cw_31.give_up("sq_minions_d4", sq_minions_d4, true)
-                cw_32.give_up("sq_minions_d5", sq_minions_d5, true)
-                cw_33.give_up("sq_minions_d6", sq_minions_d6, true)
-                cw_34.give_up("sq_minions_d7", sq_minions_d7, true)
-                cw_35.give_up("sq_minions_e0", sq_minions_e0, true)
+                cw_0.give_up("sq_minions_a0", sq_minions_a0, false)
+                cw_1.give_up("sq_minions_a1", sq_minions_a1, false)
+                cw_2.give_up("sq_minions_a2", sq_minions_a2, false)
+                cw_3.give_up("sq_minions_a3", sq_minions_a3, false)
+                cw_4.give_up("sq_minions_a4", sq_minions_a4, false)
+                cw_5.give_up("sq_minions_a5", sq_minions_a5, false)
+                cw_6.give_up("sq_minions_a6", sq_minions_a6, false)
+                cw_7.give_up("sq_minions_a7", sq_minions_a7, false)
+                cw_8.give_up("sq_minions_a8", sq_minions_a8, false)
+                cw_9.give_up("sq_minions_b0", sq_minions_b0, false)
+                cw_10.give_up("sq_minions_b1", sq_minions_b1, false)
+                cw_11.give_up("sq_minions_b2", sq_minions_b2, false)
+                cw_12.give_up("sq_minions_b3", sq_minions_b3, false)
+                cw_13.give_up("sq_minions_b4", sq_minions_b4, false)
+                cw_14.give_up("sq_minions_b5", sq_minions_b5, false)
+                cw_15.give_up("sq_minions_b6", sq_minions_b6, false)
+                cw_16.give_up("sq_minions_b7", sq_minions_b7, false)
+                cw_17.give_up("sq_minions_c0", sq_minions_c0, false)
+                cw_18.give_up("sq_minions_c1", sq_minions_c1, false)
+                cw_19.give_up("sq_minions_c2", sq_minions_c2, false)
+                cw_20.give_up("sq_minions_c3", sq_minions_c3, false)
+                cw_21.give_up("sq_minions_c4", sq_minions_c4, false)
+                cw_22.give_up("sq_minions_c10", sq_minions_c10, false)
+                cw_23.give_up("sq_minions_c11", sq_minions_c11, false)
+                cw_24.give_up("sq_minions_c12", sq_minions_c12, false)
+                cw_25.give_up("sq_minions_c13", sq_minions_c13, false)
+                cw_26.give_up("sq_minions_c14", sq_minions_c14, false)
+                cw_27.give_up("sq_minions_d0", sq_minions_d0, false)
+                cw_28.give_up("sq_minions_d1", sq_minions_d1, false)
+                cw_29.give_up("sq_minions_d2", sq_minions_d2, false)
+                cw_30.give_up("sq_minions_d3", sq_minions_d3, false)
+                cw_31.give_up("sq_minions_d4", sq_minions_d4, false)
+                cw_32.give_up("sq_minions_d5", sq_minions_d5, false)
+                cw_33.give_up("sq_minions_d6", sq_minions_d6, false)
+                cw_34.give_up("sq_minions_d7", sq_minions_d7, false)
+                cw_35.give_up("sq_minions_e0", sq_minions_e0, false)
             elif (cw_0.met(sq_minions_a0) or cw_1.met(sq_minions_a1) or cw_2.met(sq_minions_a2) or cw_3.met(sq_minions_a3) or cw_4.met(sq_minions_a4) or cw_5.met(sq_minions_a5) or cw_6.met(sq_minions_a6) or cw_7.met(sq_minions_a7) or cw_8.met(sq_minions_a8) or cw_9.met(sq_minions_b0) or cw_10.met(sq_minions_b1) or cw_11.met(sq_minions_b2) or cw_12.met(sq_minions_b3) or cw_13.met(sq_minions_b4) or cw_14.met(sq_minions_b5) or cw_15.met(sq_minions_b6) or cw_16.met(sq_minions_b7) or cw_17.met(sq_minions_c0) or cw_18.met(sq_minions_c1) or cw_19.met(sq_minions_c2) or cw_20.met(sq_minions_c3) or cw_21.met(sq_minions_c4) or cw_22.met(sq_minions_c10) or cw_23.met(sq_minions_c11) or cw_24.met(sq_minions_c12) or cw_25.met(sq_minions_c13) or cw_26.met(sq_minions_c14) or cw_27.met(sq_minions_d0) or cw_28.met(sq_minions_d1) or cw_29.met(sq_minions_d2) or cw_30.met(sq_minions_d3) or cw_31.met(sq_minions_d4) or cw_32.met(sq_minions_d5) or cw_33.met(sq_minions_d6) or cw_34.met(sq_minions_d7) or cw_35.met(sq_minions_e0)) and fight_quiet([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8, sq_minions_b0, sq_minions_b1, sq_minions_b2, sq_minions_b3, sq_minions_b4, sq_minions_b5, sq_minions_b6, sq_minions_b7, sq_minions_c0, sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c4, sq_minions_c10, sq_minions_c11, sq_minions_c12, sq_minions_c13, sq_minions_c14, sq_minions_d0, sq_minions_d1, sq_minions_d2, sq_minions_d3, sq_minions_d4, sq_minions_d5, sq_minions_d6, sq_minions_d7, sq_minions_e0]):
                 cw_0.leave_out("sq_minions_a0", sq_minions_a0)
                 cw_1.leave_out("sq_minions_a1", sq_minions_a1)
@@ -391,78 +391,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_minions_a0:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_a8:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b0:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_b7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c0:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c10:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c11:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c12:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c13:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_c14:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d0:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_d7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_minions_e0:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):

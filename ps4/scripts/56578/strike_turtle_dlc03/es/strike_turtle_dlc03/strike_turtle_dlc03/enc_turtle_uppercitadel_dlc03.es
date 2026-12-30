@@ -217,7 +217,7 @@ script carry_clock():
                 cw_0.give_up("sq_overlook_hive01a", sq_overlook_hive01a, true)
                 cw_1.give_up("sq_overlook_hive01b", sq_overlook_hive01b, true)
                 cw_2.give_up("sq_overlook_hive02", sq_overlook_hive02, false)
-                cw_3.give_up("sq_lowerhall_bouncer01", sq_lowerhall_bouncer01, true)
+                cw_3.give_up("sq_lowerhall_bouncer01", sq_lowerhall_bouncer01, false)
                 cw_4.give_up("sq_lowerhall_hive01", sq_lowerhall_hive01, true)
                 cw_5.give_up("sq_lowerhall_hive03", sq_lowerhall_hive03, true)
                 cw_6.give_up("sq_wave_left01", sq_wave_left01, true)
@@ -265,8 +265,6 @@ def lone(sq):
     if sq == sq_overlook_hive01a:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_overlook_hive01b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_lowerhall_bouncer01:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_lowerhall_hive01:
         return sq.was_reported_alive() and sq.alive_count() > 0

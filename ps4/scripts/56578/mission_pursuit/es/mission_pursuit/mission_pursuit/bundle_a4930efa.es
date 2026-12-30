@@ -181,19 +181,19 @@ script carry_clock():
                 cw_1.give_up("pit_captain_blade_squads[0]", pit_captain_blade_squads[0], true)
                 cw_2.give_up("pit_captain_major_squads[0]", pit_captain_major_squads[0], true)
                 cw_3.give_up("pit_captain_major_squads[1]", pit_captain_major_squads[1], true)
-                cw_4.give_up("pit_dreg_squads[0]", pit_dreg_squads[0], true)
-                cw_5.give_up("pit_dreg_squads[1]", pit_dreg_squads[1], true)
+                cw_4.give_up("pit_dreg_squads[0]", pit_dreg_squads[0], false)
+                cw_5.give_up("pit_dreg_squads[1]", pit_dreg_squads[1], false)
                 cw_6.give_up("pit_shank_sniper_squads[0]", pit_shank_sniper_squads[0], false)
                 cw_7.give_up("pit_shank_sniper_squads[1]", pit_shank_sniper_squads[1], false)
-                cw_8.give_up("pit_vandal_squads[0]", pit_vandal_squads[0], true)
-                cw_9.give_up("pit_vandal_squads[1]", pit_vandal_squads[1], true)
+                cw_8.give_up("pit_vandal_squads[0]", pit_vandal_squads[0], false)
+                cw_9.give_up("pit_vandal_squads[1]", pit_vandal_squads[1], false)
                 cw_10.give_up("pit_servitor_major_squads[0]", pit_servitor_major_squads[0], true)
-                cw_11.give_up("pit_shank_exploder_squads[0]", pit_shank_exploder_squads[0], true)
-                cw_12.give_up("pit_shank_exploder_squads[1]", pit_shank_exploder_squads[1], true)
-                cw_13.give_up("pit_vandal_stealth_squads[0]", pit_vandal_stealth_squads[0], true)
+                cw_11.give_up("pit_shank_exploder_squads[0]", pit_shank_exploder_squads[0], false)
+                cw_12.give_up("pit_shank_exploder_squads[1]", pit_shank_exploder_squads[1], false)
+                cw_13.give_up("pit_vandal_stealth_squads[0]", pit_vandal_stealth_squads[0], false)
                 cw_14.give_up("pit_captain_spear_squads[0]", pit_captain_spear_squads[0], true)
-                cw_15.give_up("pit_shank_turret_squads[0]", pit_shank_turret_squads[0], true)
-                cw_16.give_up("pit_shank_turret_squads[1]", pit_shank_turret_squads[1], true)
+                cw_15.give_up("pit_shank_turret_squads[0]", pit_shank_turret_squads[0], false)
+                cw_16.give_up("pit_shank_turret_squads[1]", pit_shank_turret_squads[1], false)
                 cw_17.give_up("pit_vandal_major_squads[0]", pit_vandal_major_squads[0], true)
                 cw_18.give_up("pit_vandal_major_squads[1]", pit_vandal_major_squads[1], true)
             elif (cw_0.met(mesa_captain_spear_squad) or cw_1.met(pit_captain_blade_squads[0]) or cw_2.met(pit_captain_major_squads[0]) or cw_3.met(pit_captain_major_squads[1]) or cw_4.met(pit_dreg_squads[0]) or cw_5.met(pit_dreg_squads[1]) or cw_6.met(pit_shank_sniper_squads[0]) or cw_7.met(pit_shank_sniper_squads[1]) or cw_8.met(pit_vandal_squads[0]) or cw_9.met(pit_vandal_squads[1]) or cw_10.met(pit_servitor_major_squads[0]) or cw_11.met(pit_shank_exploder_squads[0]) or cw_12.met(pit_shank_exploder_squads[1]) or cw_13.met(pit_vandal_stealth_squads[0]) or cw_14.met(pit_captain_spear_squads[0]) or cw_15.met(pit_shank_turret_squads[0]) or cw_16.met(pit_shank_turret_squads[1]) or cw_17.met(pit_vandal_major_squads[0]) or cw_18.met(pit_vandal_major_squads[1])) and fight_quiet([mesa_captain_spear_squad, pit_captain_blade_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_shank_sniper_squads[0], pit_shank_sniper_squads[1], pit_vandal_squads[0], pit_vandal_squads[1], pit_servitor_major_squads[0], pit_shank_exploder_squads[0], pit_shank_exploder_squads[1], pit_vandal_stealth_squads[0], pit_captain_spear_squads[0], pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1]]):
@@ -227,27 +227,9 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == pit_captain_major_squads[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_dreg_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_dreg_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_vandal_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_vandal_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == pit_servitor_major_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_shank_exploder_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_shank_exploder_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_vandal_stealth_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == pit_captain_spear_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_shank_turret_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == pit_shank_turret_squads[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == pit_vandal_major_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0

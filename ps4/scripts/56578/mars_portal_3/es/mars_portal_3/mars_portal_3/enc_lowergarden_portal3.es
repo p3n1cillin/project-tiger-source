@@ -254,8 +254,8 @@ script carry_clock():
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending():
             if idle_after([sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]], []) > 0:
-                cw_0.give_up("sq_harpy_right", sq_harpy_right, true)
-                cw_1.give_up("sq_harpy_left", sq_harpy_left, true)
+                cw_0.give_up("sq_harpy_right", sq_harpy_right, false)
+                cw_1.give_up("sq_harpy_left", sq_harpy_left, false)
                 cw_2.give_up("sq_sniper_right", sq_sniper_right, false)
                 cw_3.give_up("sq_sniper_left", sq_sniper_left, false)
                 cw_4.give_up("smp_lower1._squad[0]", smp_lower1._squad[0], false)
@@ -275,11 +275,11 @@ script carry_clock():
                 cw_18.give_up("wave_2_front._squad[0]", wave_2_front._squad[0], false)
                 cw_19.give_up("wave_2_top._squad[0]", wave_2_top._squad[0], true)
                 cw_20.give_up("wave_2_top_1._squad[0]", wave_2_top_1._squad[0], true)
-                cw_21.give_up("wave_2_harpy1._squad[0]", wave_2_harpy1._squad[0], true)
-                cw_22.give_up("wave_2_harpy2._squad[0]", wave_2_harpy2._squad[0], true)
+                cw_21.give_up("wave_2_harpy1._squad[0]", wave_2_harpy1._squad[0], false)
+                cw_22.give_up("wave_2_harpy2._squad[0]", wave_2_harpy2._squad[0], false)
                 cw_23.give_up("wave_3_back._squad[0]", wave_3_back._squad[0], false)
-                cw_24.give_up("wave_3_harpy1._squad[0]", wave_3_harpy1._squad[0], true)
-                cw_25.give_up("wave_3_harpy2._squad[0]", wave_3_harpy2._squad[0], true)
+                cw_24.give_up("wave_3_harpy1._squad[0]", wave_3_harpy1._squad[0], false)
+                cw_25.give_up("wave_3_harpy2._squad[0]", wave_3_harpy2._squad[0], false)
                 cw_26.give_up("cloud_hydra_top._squad[0]", cloud_hydra_top._squad[0], true)
                 cw_27.give_up("cloud_hydra_left._squad[0]", cloud_hydra_left._squad[0], true)
                 cw_28.give_up("cloud_hydra_right._squad[0]", cloud_hydra_right._squad[0], true)
@@ -318,10 +318,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_harpy_right:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_harpy_left:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == smp_lower3._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == smp_lower4._squad[0]:
@@ -331,14 +327,6 @@ def lone(sq):
     if sq == wave_2_top._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == wave_2_top_1._squad[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == wave_2_harpy1._squad[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == wave_2_harpy2._squad[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == wave_3_harpy1._squad[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == wave_3_harpy2._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == cloud_hydra_top._squad[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0

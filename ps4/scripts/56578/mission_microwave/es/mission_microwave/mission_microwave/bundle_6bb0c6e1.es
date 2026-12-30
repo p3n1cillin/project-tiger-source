@@ -245,7 +245,7 @@ script carry_clock():
                 cw_2.give_up("encounter_c_wizard_squads[0]", encounter_c_wizard_squads[0], true)
                 cw_3.give_up("encounter_c_wizard_squads[1]", encounter_c_wizard_squads[1], true)
                 cw_4.give_up("encounter_c_psion_squads[0]", encounter_c_psion_squads[0], false)
-                cw_5.give_up("encounter_c_psion_squads[1]", encounter_c_psion_squads[1], true)
+                cw_5.give_up("encounter_c_psion_squads[1]", encounter_c_psion_squads[1], false)
                 cw_6.give_up("encounter_d_primary_squads[0]", encounter_d_primary_squads[0], true)
                 cw_7.give_up("encounter_d_primary_squads[1]", encounter_d_primary_squads[1], true)
                 cw_8.give_up("encounter_d_primary_squads[2]", encounter_d_primary_squads[2], true)
@@ -301,8 +301,6 @@ def lone(sq):
     if sq == encounter_c_wizard_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == encounter_c_wizard_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == encounter_c_psion_squads[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == encounter_d_primary_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
