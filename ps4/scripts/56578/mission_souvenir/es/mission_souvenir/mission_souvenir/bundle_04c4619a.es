@@ -15,6 +15,7 @@
 
 @activity_bundle(0x04c4619a)
 bool bomb_done = false
+hop_on teleport_hop_on
 object deathsinger_chants_a
 object deathsinger_chants_b
 object deathsinger_chants_c
@@ -129,29 +130,34 @@ def arm_bomb():
 def begin_bomb():
     sc_bomb.wake()
 
-# The Taken come on a clock, not on deaths; the two ultras come last and the party leaves them behind: Project Golden Age's recording of the original.
+# The Taken on the clock of Project Golden Age's recording of the original, from the first of them seen alive: nobody has to be
+# killed. The two side groups come back as they fall; the Ogre and the Centurion come as the party has survived.
 script sc_bomb():
     sleep(4)
     place_squads([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], [])
-    sleep_until(bomb_fought())  # ours: a game that reports nobody starts no clock
-    sleep(5.5)
+    sleep_until(bomb_fought())
+    sleep(20.4)
     place_squads([taken_left_adds_squad, taken_right_adds_squad], [])
     sleep(3)
     place_squads([taken_right_squad, taken_left_squad], [])
     sc_sides.wake()
     sleep(52)
-    place_squads([taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad], [])
+    place_squads([taken_left_tower_squad, taken_right_tower_squad], [])
     taken_left_sniper_squad.respawn()
-    sleep(46.6)
-    place_squads([ultra_ogre_squad, ultra_centurion_squad], [])
-    sleep(26)
+    sleep(3.4)
+    place_squads([taken_right_back_squad, taken_left_back_squad], [])
+    sleep(41.7)
     bomb_done = true
+    sleep(1.5)
+    place_squads([ultra_ogre_squad, ultra_centurion_squad], [])
+    taken_right_back_squad.respawn()
+    taken_left_back_squad.respawn()
 
 script sc_sides():
     while not bomb_done:
-        sleep(1)
-        for sq in [taken_right_squad, taken_left_squad]:
-            if sq.was_reported_alive():
+        sleep(8)
+        for sq in [taken_left_squad, taken_right_squad]:
+            if sq.was_reported_alive() and sq.alive_count() == 0 and not bomb_done:
                 sq.respawn()
 
 def bomb_cleared():
@@ -164,9 +170,16 @@ def bomb_fought():
             return true
     return bomb_done
 
-# Ours: the Taken still there are gone once the party has survived long enough, and no more of them come.
+# Eris brings the party back to the first graveyard (the original's hop-on on every player, taken off again after 1.1 s).
+def teleport_out():
+    arm_teleports()
+    teleport_hop_on.keep_all_players()
+
+# Ours: the Taken still there are gone once the party is out.
 def end_bomb():
+    teleport_hop_on.clear_filter()
     sc_bomb.kill()
+    sc_sides.kill()
     for sq in [taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad]:
         sq.remove()
 

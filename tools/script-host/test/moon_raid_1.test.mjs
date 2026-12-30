@@ -418,18 +418,28 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     for (const [name, n] of asked) assert.ok(n <= 40, `${name} is number ${n}`);
   });
 
-  // In play, 29 Dec: after a wipe at Crota Ir Yut's whole room stood again.
-  it("a wipe at Crota brings nobody of Ir Yut's fight back", async () => {
+  // In play, 29 and 30 Dec: after a wipe at Crota Ir Yut's room stood again, first the dead, then whoever the party had passed by.
+  for (const [party, council_] of [["killed them all", {}], ["passed most by and falls before the crystal", { kps: 0.2, stats: {} }]]) it(`a wipe at Crota brings nobody of Ir Yut's fight back (the party ${party})`, async () => {
     const { World } = await import("./raid_client.mjs");
     const P = await import("./moon_raid_1_parties.mjs");
     const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
-    const parts = [P.council(), P.crota({ shot: 99 })], council = 0x51d22aa9;
+    const parts = [P.council(council_), ...(council_.kps ? [] : [P.crota({ shot: 99 })])], council = 0x51d22aa9;
     const standing = () => [
       ...[...w.squads.values()].filter((s) => s.row.bundle === council && s.alive.length).map((s) => s.row.name),
       ...[...w.actors.values()].filter((a) => a.row?.bundle === council && a.placed && !a.dead).map((a) => a.row.name)];
     const seen = new Set(); let before = 0, wipedAt;
+    // The host's own list keeps every row as the scripts last sent it, and goes out again in full after a wipe.
+    const list = new Map(), onOut = w.onOut.bind(w);
+    w.onOut = (m) => {
+      for (const c of m.type === "rows" ? m.changes : []) if (c.kind === "squad" && c.item.bundle >>> 0 === council) list.set(c.item.typeIndex, c.state.bodies ?? 0);
+      for (const i of m.type === "rows_cleared" ? m.items : []) if (i.bundle >>> 0 === council && i.typeId === 1) list.delete(i.typeIndex);
+      onOut(m);
+    };
     await w.start(PHASES.indexOf("raid1_lens_council_phase"));
+    let crotaAt;
     await w.run(LIMIT_SECONDS, (world) => { for (const part of parts) part(world); }, () => {
+      if (w.phase === "raid1_lens_finale_phase") crotaAt ??= w.now;
+      if (council_.kps && !w.wiped && w.now === crotaAt + 140) w.dead = true; // her room is cleared at the crystal
       if (w.phase === "raid1_lens_council_phase") before = Math.max(before, standing().length);
       if (w.wiped) { wipedAt ??= w.now; for (const n of standing()) seen.add(n); }
       return w.errors.length > 0 || w.now > wipedAt + 300;
@@ -438,6 +448,7 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     assert.deepEqual([w.phase, w.wiped], ["raid1_lens_finale_phase", 1]);
     assert.ok(before > 5, `her room was full (${before})`);
     assert.deepEqual([...seen], []);
+    assert.deepEqual([...list].filter(([, bodies]) => bodies > 0), []);
   });
 
   // The party is lost once where a totem is left alone, and once more by the end of Ir Yut's song.

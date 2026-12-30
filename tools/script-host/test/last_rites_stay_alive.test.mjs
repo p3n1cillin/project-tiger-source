@@ -60,14 +60,17 @@ describe("Last Rites: stay alive (replay, assist off)", { skip }, () => {
   const said = (s, what) => s.logs.some((l) => l.includes("survive_taken_objective._player_objective") && l.endsWith(`player objective ${what}`));
   const up = (s) => [...s.bodies].filter(([n, count]) => count > 0 && /^(taken|ultra)_/.test(n)).map(([n]) => n);
 
-  it("ends after a while with Taken still standing, who are gone then, and no more come", async () => {
+  it("ends on the original's clock with Taken still standing, then come the two big ones, and then everybody is gone", async () => {
     const s = await open(4);
     assert.ok(up(s).includes("taken_bottom_squad"), "the first Taken have come");
     for (const n of up(s)) s.stand(n);
-    s.wait(125);
-    assert.ok(!said(s, "complete"), "not after 125 s");
-    s.wait(30);
-    assert.ok(said(s, "complete"), "after 155 s");
+    s.wait(115);
+    assert.ok(!said(s, "complete"), "not after 115 s");
+    assert.ok(up(s).includes("taken_right_back_squad") && !up(s).includes("ultra_ogre_squad"), up(s).join(" "));
+    s.wait(12);
+    assert.ok(said(s, "complete"), "after 127 s");
+    assert.ok(up(s).includes("ultra_ogre_squad") && up(s).includes("ultra_centurion_squad"), up(s).join(" "));
+    s.wait(35);
     assert.deepEqual(up(s), [], "whoever was left is gone");
     s.wait(60);
     assert.deepEqual(up(s), [], "and no more come");
@@ -79,16 +82,12 @@ describe("Last Rites: stay alive (replay, assist off)", { skip }, () => {
     assert.ok(!said(s, "complete"));
   });
 
-  it("brings its groups on the recorded clock, whoever has fallen", async () => {
+  it("a side group that has fallen comes back", async () => {
     const s = await open(4);
-    for (const n of up(s)) s.kill(n, 1);
-    s.wait(12);
-    assert.ok(up(s).includes("taken_right_squad"), "the sides");
-    assert.ok(!up(s).includes("taken_left_tower_squad"));
-    s.wait(55);
-    assert.ok(up(s).includes("taken_left_tower_squad") && !up(s).includes("ultra_ogre_squad"), "the towers and the back");
-    s.wait(48);
-    assert.ok(up(s).includes("ultra_ogre_squad"), "the last of them came");
-    assert.ok(!said(s, "complete"));
+    for (const n of up(s)) s.stand(n);
+    s.wait(26);
+    const before = s.bodies.get("taken_left_squad");
+    s.kill("taken_left_squad", 12);
+    assert.ok(s.bodies.get("taken_left_squad") > before, `${before} -> ${s.bodies.get("taken_left_squad")}`);
   });
 });

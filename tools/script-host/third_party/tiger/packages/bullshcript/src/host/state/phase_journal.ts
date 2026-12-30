@@ -51,6 +51,15 @@ export function rowKey(item: ItemRef): string {
   return `${item.bundle >>> 0}:${item.typeId}:${item.typeIndex}`;
 }
 
+// Project Tiger: whether the change placed enemies. The original's hard wipe
+// empties the world, and only its phase's own enemies come back: what an earlier
+// phase placed would stand in the next try (Ir Yut's whole room at Crota).
+export function standing(change: ItemChange | undefined): boolean {
+  return change?.kind === "squad"
+    ? change.state.placedAt !== undefined
+    : change?.kind === "actor" && change.state.placed;
+}
+
 function copyOf<T>(states: ReadonlyMap<string, T> | undefined): Map<string, T> {
   return new Map(
     [...(states ?? [])].map(([key, state]) => [key, structuredClone(state)])
@@ -120,6 +129,13 @@ export class PhaseJournal {
   // The top-level scripts that wrote since the phase started.
   get writers(): ReadonlySet<LuaTable> {
     return this.writtenBy;
+  }
+
+  // The rows (by rowKey) of the enemies earlier phases placed.
+  standing(): string[] {
+    return [...this.baseline.values()]
+      .filter(standing)
+      .map(({ item }) => rowKey(item));
   }
 
   // Every row touched since the phase started, and every row sent of the

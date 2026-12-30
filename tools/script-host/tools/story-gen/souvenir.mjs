@@ -160,16 +160,18 @@ sleep_until(end_trigger.is_triggered())`,
       short: "the funeral, the coffin",
       comment: `the funeral. One objective, coffin_ghost_link_objective (its row carries no phase prefix; placing it here is ours), in the order one run of the live capture shows it. The sarcophagus object is placed as it starts, and so are the four deathsinger chants objects (ours). The funeral's squads (the bundle ${FUNERAL}, served with the sentry group on the entry to slice 32; the wizard, then the catwalk, tower and pit patrols, in the order that run shows them change) are placed as it starts (ours). The objective is done once a Ghost has taken the essence from the coffin (crota_ghost_link; footage: a held prompt, about eight seconds, with none of the funeral killed).`,
       objectives: [],
-      instances: [obj("coffin_ghost_link_objective"), SCANNER("il_essence")],
+      instances: [obj("coffin_ghost_link_objective"), SCANNER("il_essence"), ["interactable", "_use_tomb"]],
       decls: [["object", "sarcophagus_object"]],
       encs: [FUNERAL],
+      userImport: ["_use_tomb.import_only_bind(sarcophagus_object)"],
       body: `coffin_ghost_link_objective.announce()
 sarcophagus_object.create()
+_use_tomb.enable_all_players()  # the original switches the tomb to usable as this step starts
 ${FUNERAL}.arm_chants()
 ${FUNERAL}.begin_funeral()
 il_essence.bind_scan("0x6828D1A7", "lens_funeral_phase.crota_ghost_link")
 il_essence.start_scan()
-sleep_until_timeout(il_essence.is_scanned(), 120)  # ours: the client does not say that this one was scanned
+sleep_until_timeout(il_essence.is_scanned() or _use_tomb.is_active(), 600)
 il_essence.stop_scan()
 coffin_ghost_link_objective.finish()`,
     },
@@ -177,7 +179,7 @@ coffin_ghost_link_objective.finish()`,
       name: "lens_bomb_phase",
       region: "lens",
       short: "survive the Taken",
-      comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) come on the clock of Project Golden Age's recording, and the objective is done as it runs out, or 150 s after the game first reports one of them alive, with some still standing: the game's text for it is to survive the assault "long enough" to flee, and footage of the original has it end in the middle of the fight, about 2 min 27 s in. Whoever is left is gone then (ours; the players are moved away from them). The phase's teleport success volume and monitor are not written.`,
+      comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) come on the clock of Project Golden Age's recording of the original, which starts with the first of them seen alive: nobody has to be killed. The objective is done 105 s after the first reinforcements' cue, the Ogre and the Centurion come then, and 26 s later the party is brought back to the first graveyard. Whoever is left is gone then (ours). The phase's teleport success volume and monitor are not written.`,
       objectives: ["survive_taken_objective"],
       encs: [FUNERAL, RING],
       body: `${RING}.uncloak()
@@ -186,10 +188,12 @@ ${FUNERAL}.arm_bomb()
 ${RING}.arm_ring()
 survive_taken_objective.announce()
 ${FUNERAL}.begin_bomb()
-sleep_until(${FUNERAL}.bomb_fought())
-sleep_until_timeout(${FUNERAL}.bomb_cleared(), 150)  # ours: the length read off one run (2 min 27 s)
-${FUNERAL}.end_bomb()
-survive_taken_objective.finish()`,
+sleep_until(${FUNERAL}.bomb_cleared())
+survive_taken_objective.finish()
+sleep(26.2)  # Project Golden Age's recording: from the objective's end to the way out
+${FUNERAL}.teleport_out()
+sleep(1.1)
+${FUNERAL}.end_bomb()`,
     },
     {
       name: "lens_outro_phase",
@@ -199,8 +203,7 @@ survive_taken_objective.finish()`,
       comment: `the end. The phase row holds no objective; one run of the live capture shows the mission complete after the survive objective, and which rows change at the end is the teleport objects, so the four teleport points are placed and the phase waits a short time and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
       encs: [FUNERAL],
-      body: `${FUNERAL}.arm_teleports()
-sleep(3)  # open value: ours
+      body: `sleep(3)  # open value: ours
 set_activity_complete()`,
     },
   ],
@@ -263,6 +266,7 @@ def place_sentries():
       ],
       body(e) {
         e.bools.push("bomb_done = false");
+        e.decl("hop_on", "teleport_hop_on");
         e.obj("deathsinger_chants_a", "deathsinger_chants_b", "deathsinger_chants_c", "deathsinger_chants_d");
         e.obj("teleport_point", "teleport_point_1", "teleport_point_2", "teleport_point_3");
         return `def arm_chants():
@@ -290,29 +294,34 @@ ${BLIGHTS.map((n) => `    ${n}.arm()`).join("\n")}
 def begin_bomb():
     sc_bomb.wake()
 
-# The Taken come on a clock, not on deaths; the two ultras come last and the party leaves them behind: Project Golden Age's recording of the original.
+# The Taken on the clock of Project Golden Age's recording of the original, from the first of them seen alive: nobody has to be
+# killed. The two side groups come back as they fall; the Ogre and the Centurion come as the party has survived.
 script sc_bomb():
     sleep(4)
     ${e.P(...BOMB_STEPS[0])}
-    sleep_until(bomb_fought())  # ours: a game that reports nobody starts no clock
-    sleep(5.5)
+    sleep_until(bomb_fought())
+    sleep(20.4)
     ${e.P(...BOMB_STEPS[1])}
     sleep(3)
     ${e.P(...BOMB_STEPS[2])}
     sc_sides.wake()
     sleep(52)
-    ${e.P(...BOMB_STEPS[3], ...BOMB_STEPS[4])}
+    ${e.P(...BOMB_STEPS[3])}
     taken_left_sniper_squad.respawn()
-    sleep(46.6)
-    ${e.P(...BOMB_STEPS[5])}
-    sleep(26)
+    sleep(3.4)
+    ${e.P(...BOMB_STEPS[4])}
+    sleep(41.7)
     bomb_done = true
+    sleep(1.5)
+    ${e.P(...BOMB_STEPS[5])}
+    taken_right_back_squad.respawn()
+    taken_left_back_squad.respawn()
 
 script sc_sides():
     while not bomb_done:
-        sleep(1)
-        for sq in [taken_right_squad, taken_left_squad]:
-            if sq.was_reported_alive():
+        sleep(8)
+        for sq in [taken_left_squad, taken_right_squad]:
+            if sq.was_reported_alive() and sq.alive_count() == 0 and not bomb_done:
                 sq.respawn()
 
 def bomb_cleared():
@@ -325,9 +334,16 @@ def bomb_fought():
             return true
     return bomb_done
 
-# Ours: the Taken still there are gone once the party has survived long enough, and no more of them come.
+# Eris brings the party back to the first graveyard (the original's hop-on on every player, taken off again after 1.1 s).
+def teleport_out():
+    arm_teleports()
+    teleport_hop_on.keep_all_players()
+
+# Ours: the Taken still there are gone once the party is out.
 def end_bomb():
+    teleport_hop_on.clear_filter()
     sc_bomb.kill()
+    sc_sides.kill()
     for sq in [${BOMB_STEPS.flat().join(", ")}]:
         sq.remove()
 

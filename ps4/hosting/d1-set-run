@@ -354,7 +354,11 @@ if [[ $together == 1 ]]; then
   if [[ $testset == 0 ]] && d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
   # public-events-test.on: the Test servers' patrols run their public events and moving enemies (#1065); d1-orbit-env has
   # already listed the ambient_* scripts.
-  if [[ $testset == 1 ]] && d1h_flag public-events-test.on; then echo D1_AH_PUBLIC_AMBIENT=1 >> "$RUN/together.env"; fi
+  if [[ $testset == 1 ]] && d1h_flag public-events-test.on; then
+    echo D1_AH_PUBLIC_AMBIENT=1 >> "$RUN/together.env"
+    # the patrols' beacons, chests and nodes: lab/script-runner/tools/worldexport.py's folder
+    if [[ -d $D1H_PRIVATE/patrol-56578 ]]; then echo "D1_AH_PUBLIC_PATROL_CONTENT=$D1H_PRIVATE/patrol-56578" >> "$RUN/together.env"; fi
+  fi
   # chat.on, chat-test.on: the chat mod's server side, in both shared sets or the Test servers' alone. ShadNet takes the relay's vouched connections on 31317 (the
   # relay opens no such port for a client) and passes mod messages to the responder on 31318. What it keeps is under the
   # store root (a set may write there, not under D1H_PRIVATE); the hub folder is how the two sets reach each other.

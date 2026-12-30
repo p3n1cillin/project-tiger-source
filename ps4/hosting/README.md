@@ -277,6 +277,9 @@ only where you accept that.
 Their patrols then run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1`). It counts from the
 set's next start. The shared set everybody plays in has no such flag: it follows the release's own settings.
 
+Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
+`<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
+
 ### Chat in the shared sets (`chat.on`, or `chat-test.on` for the Test servers' set alone)
 
 Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: restart the relay service with the new binary,

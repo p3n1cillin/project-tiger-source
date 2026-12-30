@@ -47,7 +47,6 @@ const NAMED = [
   ["enc_strength_m5.es", "sq_cave_ledge.held_down", "opens a gate; nothing waits on the cave's squads"],
   ["enc_subway_m06.es", "placed_sq_warpgate5_support_infinite", "the squad refills: its clear would never come"],
   ["mission_deja_mission11.esp", "bundle_f3b33635.f_cleared()", "the escape's end, at the way out: the original ends there with enemies left (footage), and nobody has to kill them"],
-  ["mission_souvenir_mission5.esp", "bundle_04c4619a.bomb_cleared()", "\"stay alive\" is survived, not cleared: the original ends it with enemies left (footage and its own text)"],
   ["strike_oyster/bundle_cc212d95.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
   ["strike_oyster/bundle_f35bc347.es", "sq.was_reported_alive()", "Taniks moves on or slips away at that time, as recorded; only his death ends the last fight"],
   ["strike_oyster/bundle_f35bc347.es", "right_out and squads_dead(", "Taniks comes back to the middle; only his death ends the last fight"],
