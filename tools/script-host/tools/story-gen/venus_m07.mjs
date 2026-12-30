@@ -263,16 +263,25 @@ def begin_pocket():
 script sc_pocket():
     sleep_until(pt_pocket.is_triggered())
     ${e.P(...g)}
+    sc_refill_pocket.wake()
     sleep_until(pt_gate01.is_triggered())
     ${e.P(...g1)}
+    sc_refill_gate01.wake()
     sleep_until(pt_gate02.is_triggered())
     ${e.P(...g2)}
+    sc_refill_gate03.wake()
     sleep_until(pt_gate03.is_triggered())
     ${e.P(...g3)}
+    sc_refill_gate05.wake()
+    sc_refill_gate06.wake()
     sleep(6)
     ${e.P("sq_gate05_anchor")}
     ${e.P("sq_gate03_goblins_b")}
-    pocket_done = true`;
+    pocket_done = true
+
+# one recording: a gate sends its squad again this long after the first drop; not once the party has gone by (ours)
+${[["pocket", "sq_pocket_goblins01", 14.0], ["gate01", "sq_gate01_goblins", 15.1], ["gate03", "sq_gate03_goblins", 35.7], ["gate05", "sq_gate05_goblins", 49.1], ["gate06", "sq_gate06_harpies", 30.7, 4.2]]
+  .map(([n, sq, ...waits]) => `script sc_refill_${n}():\n${waits.map((w) => `    sleep(${w})\n    if not passed():\n        ${sq}.respawn()`).join("\n")}`).join("\n\n")}`;
       },
     },
     {
@@ -310,8 +319,8 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord is placed, its adds 14 s on and the hobgoblins with their clouds a second after; the drop through the gate is a plain
-# placement here. He is invincible as he comes, as in one run of the live capture; that it ends as his adds come is ours. It ends on this
+# The Gatelord is placed, his adds come later (sc_boss_adds); the drop through the gate is a plain
+# placement here. He is invincible as he comes, as in one run of the live capture; that it ends 14 s on is ours. It ends on this
 # clock alone, so he cannot stay invincible, and after a team wipe the clock starts again with him.
 script sc_boss():
     of_boss.clear()
@@ -320,14 +329,21 @@ script sc_boss():
     ${e.P("sq_boss")}
     sleep(14)
     ho_invincible.clear_filter()
-    ${e.P(...adds)}
-    sleep(1)
-    ${e.P(...hobs)}
+    sc_boss_adds.wake()
     sleep_until(${e.D("sq_boss")})
     boss_done = true
 
 def boss_cleared():
     return boss_done
+
+# one recording: the adds come 40 s after him and the hobgoblins 6 s after those; neither once he is dead
+script sc_boss_adds():
+    sleep(26)
+    if not boss_done:
+        ${e.P(...adds).replace(/\n/g, "\n    ")}
+    sleep(6)
+    if not boss_done:
+        ${e.P(...hobs).replace(/\n/g, "\n    ")}
 
 # the gate goes two seconds after the Gatelord falls
 script sc_warpgate():

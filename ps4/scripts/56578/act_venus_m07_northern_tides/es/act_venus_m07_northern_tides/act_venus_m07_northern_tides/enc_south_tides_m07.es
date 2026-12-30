@@ -132,6 +132,7 @@ script sc_pocket():
     arm_squad(sq_pocket_goblins01)
     sq_pocket_goblins01.set_task("0xD5908456")  # ours (name match)
     sq_pocket_goblins01.place()
+    sc_refill_pocket.wake()
     pt_gate01.reset()
     sleep_until(pt_gate01.is_triggered())
     arm_squad(sq_gate01_goblins)
@@ -140,6 +141,7 @@ script sc_pocket():
     arm_squad(sq_gate01_anchor)
     sq_gate01_anchor.set_task("0xD0A6019F")  # ours (name match)
     sq_gate01_anchor.place()
+    sc_refill_gate01.wake()
     pt_gate02.reset()
     sleep_until(pt_gate02.is_triggered())
     place_squads([sq_gate02_goblins], [])
@@ -149,6 +151,7 @@ script sc_pocket():
     arm_squad(sq_gate03_goblins)
     sq_gate03_goblins.set_task("0xE2D4FE1F")  # ours (name match)
     sq_gate03_goblins.place()
+    sc_refill_gate03.wake()
     pt_gate03.reset()
     sleep_until(pt_gate03.is_triggered())
     place_squads([sq_gate03_goblins_a], [])
@@ -158,12 +161,43 @@ script sc_pocket():
     arm_squad(sq_gate06_harpies)
     sq_gate06_harpies.set_task("0x2B6B76AC")  # ours (name match)
     sq_gate06_harpies.place()
+    sc_refill_gate05.wake()
+    sc_refill_gate06.wake()
     sleep(6)
     arm_squad(sq_gate05_anchor)
     sq_gate05_anchor.set_task("0x4065352A")  # ours (name match)
     sq_gate05_anchor.place()
     place_squads([sq_gate03_goblins_b], [])
     pocket_done = true
+
+# one recording: a gate sends its squad again this long after the first drop; not once the party has gone by (ours)
+script sc_refill_pocket():
+    sleep(14)
+    if not passed():
+        sq_pocket_goblins01.respawn()
+
+script sc_refill_gate01():
+    sleep(15.1)
+    if not passed():
+        sq_gate01_goblins.respawn()
+
+script sc_refill_gate03():
+    sleep(35.7)
+    if not passed():
+        sq_gate03_goblins.respawn()
+
+script sc_refill_gate05():
+    sleep(49.1)
+    if not passed():
+        sq_gate05_goblins.respawn()
+
+script sc_refill_gate06():
+    sleep(30.7)
+    if not passed():
+        sq_gate06_harpies.respawn()
+    sleep(4.2)
+    if not passed():
+        sq_gate06_harpies.respawn()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

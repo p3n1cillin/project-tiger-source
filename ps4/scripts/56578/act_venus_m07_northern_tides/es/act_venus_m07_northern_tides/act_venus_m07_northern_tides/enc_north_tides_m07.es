@@ -173,8 +173,8 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord is placed, its adds 14 s on and the hobgoblins with their clouds a second after; the drop through the gate is a plain
-# placement here. He is invincible as he comes, as in one run of the live capture; that it ends as his adds come is ours. It ends on this
+# The Gatelord is placed, his adds come later (sc_boss_adds); the drop through the gate is a plain
+# placement here. He is invincible as he comes, as in one run of the live capture; that it ends 14 s on is ours. It ends on this
 # clock alone, so he cannot stay invincible, and after a team wipe the clock starts again with him.
 script sc_boss():
     of_boss.clear()
@@ -186,32 +186,39 @@ script sc_boss():
     sq_boss.place()
     sleep(14)
     ho_invincible.clear_filter()
-    place_squads([sq_cloud_adds], [])
-    arm_squad(sq_boss_goblins01)
-    sq_boss_goblins01.set_task("0x2E3AB9C8")  # ours (name match)
-    sq_boss_goblins01.place()
-    arm_squad(sq_boss_goblins02)
-    sq_boss_goblins02.set_task("0x2E3AB9C8")  # ours (name match)
-    sq_boss_goblins02.place()
-    arm_squad(sq_boss_goblins03)
-    sq_boss_goblins03.set_task("0x2E3AB9C8")  # ours (name match)
-    sq_boss_goblins03.place()
-    sleep(1)
-    place_squads([sq_cloud_left_hobgoblin, sq_cloud_right_hobgoblin01, sq_cloud_right_hobgoblin02], [])
-    arm_squad(sq_boss_hobgoblin_left)
-    sq_boss_hobgoblin_left.set_task("0xF4E785B1")  # ours (name match)
-    sq_boss_hobgoblin_left.place()
-    arm_squad(sq_boss_hobgoblin_right01)
-    sq_boss_hobgoblin_right01.set_task("0x15766666")  # ours (name match)
-    sq_boss_hobgoblin_right01.place()
-    arm_squad(sq_boss_hobgoblin_right02)
-    sq_boss_hobgoblin_right02.set_task("0xB342D187")  # ours (name match)
-    sq_boss_hobgoblin_right02.place()
+    sc_boss_adds.wake()
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
 
 def boss_cleared():
     return boss_done
+
+# one recording: the adds come 40 s after him and the hobgoblins 6 s after those; neither once he is dead
+script sc_boss_adds():
+    sleep(26)
+    if not boss_done:
+        place_squads([sq_cloud_adds], [])
+    arm_squad(sq_boss_goblins01)
+    sq_boss_goblins01.set_task("0x2E3AB9C8")  # ours (name match)
+    sq_boss_goblins01.place()
+    arm_squad(sq_boss_goblins02)
+    sq_boss_goblins02.set_task("0x2E3AB9C8")  # ours (name match)
+    sq_boss_goblins02.place()
+    arm_squad(sq_boss_goblins03)
+    sq_boss_goblins03.set_task("0x2E3AB9C8")  # ours (name match)
+    sq_boss_goblins03.place()
+    sleep(6)
+    if not boss_done:
+        place_squads([sq_cloud_left_hobgoblin, sq_cloud_right_hobgoblin01, sq_cloud_right_hobgoblin02], [])
+    arm_squad(sq_boss_hobgoblin_left)
+    sq_boss_hobgoblin_left.set_task("0xF4E785B1")  # ours (name match)
+    sq_boss_hobgoblin_left.place()
+    arm_squad(sq_boss_hobgoblin_right01)
+    sq_boss_hobgoblin_right01.set_task("0x15766666")  # ours (name match)
+    sq_boss_hobgoblin_right01.place()
+    arm_squad(sq_boss_hobgoblin_right02)
+    sq_boss_hobgoblin_right02.set_task("0xB342D187")  # ours (name match)
+    sq_boss_hobgoblin_right02.place()
 
 # the gate goes two seconds after the Gatelord falls
 script sc_warpgate():
