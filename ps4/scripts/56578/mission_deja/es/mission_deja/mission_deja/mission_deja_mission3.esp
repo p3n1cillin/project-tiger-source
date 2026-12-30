@@ -36,6 +36,17 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(kill_boss_objective.seq_is_up())
+    bundle_28edd4dd.dialog_34_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_boss_objective.seq_is_done())
+    sleep(1)
+    bundle_28edd4dd.dialog_35_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
     sleep_until(gather_shard_objective.seq_is_done())
     bundle_28edd4dd.dialog_40_sequence.cue_start()
 # end of recorded sequences

@@ -23,6 +23,7 @@ trigger_volume ship_fly_in_volume
 player_trigger ship_fly_in_trigger bind(ship_fly_in_volume)
 cinematic ci_159_sep_entry
 encounter_handle bundle_15823806
+encounter_handle bundle_1702136e  # recorded sequences
 
 script init(): pass
 
@@ -40,3 +41,11 @@ script main():
     sleep_until(exfil_trigger_volume_objective.reached())
     exfil_trigger_volume_objective.finish()
     bundle_15823806.ship_arrived()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(exfil_trigger_volume_objective.seq_is_up())
+    bundle_1702136e.phm_dks_010_190_dialogue_sequence.cue_start()
+    bundle_1702136e.phm_dks_010_210_dialogue_sequence.cue_start()
+# end of recorded sequences

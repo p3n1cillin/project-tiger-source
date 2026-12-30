@@ -254,6 +254,15 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
         })
     });
     let account = crate::env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+    if let (Job::TurnIn(item), true) = (&job, result.is_ok()) {
+        let content = item.index as u16;
+        // on its own thread: counting waits for this push, which waits for this one
+        crate::vendor::spawn_as_player(move || {
+            if let Some(n) = starter_quest::on_counted(counts::Event::TurnIn(content), 0) {
+                tracing::info!("a bounty handed in{n}");
+            }
+        });
+    }
     match result {
         Ok((what, committed)) => {
             let changes = committed.as_ref().map(|c| c.changes.clone()).unwrap_or_default();

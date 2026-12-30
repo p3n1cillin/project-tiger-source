@@ -69,6 +69,7 @@ mission_deja_squadwait cw_30
 mission_deja_squadwait cw_31
 mission_deja_squadwait cw_32
 mission_deja_squadwait cw_33
+encounter_handle bundle_28edd4dd  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -615,3 +616,10 @@ def f_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return ambush_d_wave_1_anchor_squads[0].area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(third_door_device.get_device_position() == 1)
+    bundle_28edd4dd.dialog_140_sequence.cue_start()
+# end of recorded sequences

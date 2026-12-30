@@ -17,6 +17,8 @@
 #include <mutex>
 #include <numbers>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
 #include <fmt/format.h>
 #include <libkern/OSCacheControl.h>
 #include <mach/mach.h>
@@ -118,6 +120,8 @@ struct Translator {
     s64 write_offset{}; // writable alias - executable address
     u32* last_stub{};
     std::vector<Place> places;
+    std::vector<Place> late_places;               ///< those of the pages from HostX86Base on, once more
+    std::unordered_map<u64, u32*> redirects;      ///< (Patch) guest address -> code that goes where its table slot says
     std::FILE*
         map_file{}; ///< D1_GUEST_MAP=path: `places` as they come, to name a profile's addresses
     std::map<u64, std::pair<std::string, const void*>> unknown;
@@ -159,6 +163,7 @@ struct Translator {
         jit.image = WindowBase;
         jit.imageSize = BridgeBase - WindowBase;
         jit.table = table;
+        jit.rewrittenFrom = HostX86Base;
         jit.soft = true;
         jit.tso = true;
         jit.writeOffset = write_offset;
@@ -248,6 +253,9 @@ struct Translator {
             places.push_back({static_cast<u32>(reinterpret_cast<u64>(ins.host) - CodeBase),
                               static_cast<u32>(ins.va - WindowBase)});
         }
+        if (entry >= HostX86Base) {
+            late_places.insert(late_places.end(), places.end() - jit.list.size(), places.end());
+        }
         if (map_file) {
             std::fwrite(&places[places.size() - jit.list.size()], sizeof(Place), jit.list.size(),
                         map_file);
@@ -280,6 +288,122 @@ struct Translator {
                 waiting[e.target].push_back(e.at);
             }
         }
+    }
+
+    /// Host code that looks `va` up in the table each time, within reach of a branch at `from`.
+    u32* Redirect(u64 va, const u32* from) {
+        u32*& at = redirects[va];
+        if (!at || !Jit::inReach(from, at)) {
+            if (static_cast<u64>((jit.p - last_stub) * 4) > StubDistance) {
+                EmitStub();
+            }
+            at = jit.p;
+            const bool link = std::exchange(jit.link, false);
+            jit.exitDirect(va);
+            jit.link = link;
+            sys_icache_invalidate(at, (jit.p - at) * 4);
+        }
+        return at;
+    }
+
+    static size_t LengthAt(const ZydisDecoder& decoder, const u8* code) {
+        ZydisDecodedInstruction i;
+        return ZYAN_SUCCESS(ZydisDecoderDecodeInstruction(&decoder, nullptr, code, 15, &i)) ? i.length : 1;
+    }
+
+    const char* Patch(u64 addr, const u8* bytes, size_t n) {
+        if (addr < WindowBase + 16 || n > 0x10000 || addr + n > BridgeBase - 16) {
+            return "not in the game's code";
+        }
+        std::scoped_lock lock{mutex};
+        const u64 end = addr + n;
+        if (!n || !std::memcmp(reinterpret_cast<const void*>(addr), bytes, n)) {
+            return nullptr;
+        }
+        // Everything translated from an instruction that is written over, all of it or a part. `places` has every copy.
+        struct Old {
+            u32* host;
+            u64 va;
+            bool own; // it has host code of its own: a NOP shares the next one's
+        };
+        std::vector<Old> old;
+        const auto& from = addr >= HostX86Base ? late_places : places;
+        u64 first = addr;
+        const u32 lo = static_cast<u32>(addr - 15 - WindowBase), hi = static_cast<u32>(end - WindowBase);
+        for (size_t k = 0; k < from.size(); k++) {
+            if (from[k].guest - lo >= hi - lo) {
+                continue;
+            }
+            const u64 va = WindowBase + from[k].guest;
+            if (va < addr && va + LengthAt(jit.dec, reinterpret_cast<const u8*>(va)) <= addr) {
+                continue;
+            }
+            first = std::min(first, va);
+            old.push_back({reinterpret_cast<u32*>(CodeBase + from[k].host), va,
+                           k + 1 == from.size() || from[k + 1].host != from[k].host});
+        }
+        // The first instructions that are changed must be told apart from what follows them.
+        for (const Old& o : old) {
+            if (o.va <= addr && !o.own) {
+                return "an instruction there has no translation of its own";
+            }
+        }
+        if (!Write(addr, bytes, n)) {
+            return "the memory there cannot be written";
+        }
+        for (u64 a = addr; a < end; a++) {
+            jit.rewritten.insert(a);
+        }
+        // Where instructions start now. A thread that is between two of the old ones finishes the old way.
+        std::unordered_set<u64> starts;
+        for (const u64 from_here : {first, addr}) {
+            for (u64 a = from_here; a < end;) {
+                starts.insert(a);
+                a += LengthAt(jit.dec, reinterpret_cast<const u8*>(a));
+            }
+        }
+        for (const Old& o : old) {
+            if (o.own && starts.contains(o.va)) {
+                __atomic_store_n(&table[o.va - WindowBase], 0, __ATOMIC_RELEASE);
+            }
+        }
+        for (const Old& o : old) {
+            if (o.own && starts.contains(o.va)) {
+                const u32* to = Redirect(o.va, o.host);
+                __atomic_store_n(jit.wr_(o.host), Jit::branch(o.host, to), __ATOMIC_RELEASE);
+                sys_icache_invalidate(o.host, 4);
+            }
+        }
+        return nullptr;
+    }
+
+    static bool Write(u64 addr, const u8* bytes, size_t n) {
+        const auto task = mach_task_self();
+        for (const u64 end = addr + n; addr < end;) {
+            mach_vm_address_t start = addr;
+            mach_vm_size_t size = 0;
+            vm_region_basic_info_data_64_t info;
+            mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
+            mach_port_t name;
+            if (mach_vm_region(task, &start, &size, VM_REGION_BASIC_INFO_64,
+                               reinterpret_cast<vm_region_info_t>(&info), &count, &name) != KERN_SUCCESS ||
+                start > addr) {
+                return false;
+            }
+            const size_t part = std::min<u64>(end, start + size) - addr;
+            const bool locked = !(info.protection & VM_PROT_WRITE);
+            if (locked && mach_vm_protect(task, addr, part, false,
+                                          VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY) != KERN_SUCCESS) {
+                return false;
+            }
+            std::memcpy(reinterpret_cast<void*>(addr), bytes, part);
+            if (locked) {
+                mach_vm_protect(task, addr, part, false, info.protection);
+            }
+            addr += part;
+            bytes += part;
+        }
+        return true;
     }
 
     /// Links the exits that were waiting for `va`. Other threads may be running them: a NOP may be
@@ -615,6 +739,12 @@ bool InterpretX87(Cpu& c, u8 opcode, u8 modrm, u64 a) {
     case 0xD9EE:
         push(0.0);
         return true;
+    case 0xD9F3: { // fpatan, the bots' aim (lab/crucible-bots/bodylab/godaim.py)
+        const double angle = std::atan2(st(1), st(0));
+        pop();
+        st(0) = angle;
+        return true;
+    }
     case 0xD9FA:
         st(0) = std::sqrt(st(0));
         return true;
@@ -1347,6 +1477,10 @@ void AddHook(u64 addr, Hook fn, u64 data, int null_guard) {
     auto& t = Instance();
     std::scoped_lock lock{t.mutex};
     t.jit.hooks[addr] = {fn, data, null_guard};
+}
+
+const char* PatchCode(u64 addr, const void* bytes, size_t n) {
+    return Instance().Patch(addr, static_cast<const u8*>(bytes), n);
 }
 
 size_t TranslateAhead(const char* path, bool ahead) {

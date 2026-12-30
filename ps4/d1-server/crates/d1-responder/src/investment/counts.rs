@@ -26,10 +26,17 @@ pub(super) fn words(of: &[u32]) -> impl Iterator<Item = &'static str> + '_ {
     of.iter().filter_map(|i| kinds().get(i)).flatten().copied()
 }
 
-/// Whether a kill was all of `asked` (`fallen+major/ultra`: a Fallen, and a Major or an Ultra).
-fn was(of: &[u32], asked: &str) -> bool {
-    asked.split('+').all(|any| of.iter().filter_map(|i| kinds().get(i)).flatten().any(|k| any.split('/').any(|a| a == *k)))
+/// Whether a kill was all of `asked` (`fallen+major/ultra`: a Fallen, and a Major or an Ultra). A Guardian counts only where
+/// `asked` says so, and then nothing else does.
+fn was(kill: &Kills, asked: &str) -> bool {
+    let (pvp, asked) = asked.strip_prefix("guardian").map_or((false, asked), |a| (true, a.trim_start_matches('+')));
+    let said: Vec<&str> = words(&kill.of).chain(MATCH_FACTS.iter().filter(|f| kill.of.contains(&f.0)).map(|f| f.1)).collect();
+    pvp == (kill.playlist != 0) && (asked.is_empty() || asked.split('+').all(|any| any.split('/').any(|a| said.contains(&a))))
 }
+
+/// What only the match knows of a Guardian's defeat (the activity host's `pvp_driver::kill_facts`).
+const MATCH_FACTS: [(u32, &str); 6] =
+    [(100_001, "first_blood"), (100_002, "payback"), (100_003, "leading"), (100_004, "third_rapid"), (100_005, "second_in_life"), (100_006, "assisted")];
 
 /// Something the activity host reported of the current player, with the activity it happened in.
 #[derive(Debug, Clone, Copy)]
@@ -42,6 +49,9 @@ pub enum Event<'a> {
     /// A Crucible match's outcome word (`crucible:won:place=1:trials=3-1`).
     /// shortcut: a Private Match counts too, until the host's outcome says it was one.
     Match(&'a str),
+    /// A bounty handed in, by its content index.
+    TurnIn(u16),
+    Public,
 }
 
 struct Rule {
@@ -65,25 +75,47 @@ pub fn on() -> bool {
 }
 
 impl Rule {
+    fn here(&self, at: &[&ActivityRow]) -> bool {
+        self.places == ["*"] || at.iter().any(|a| {
+            self.places.iter().any(|p| *p == a.name || *p == a.type_name || p.parse() == Ok(a.destination) || p.strip_prefix('#').is_some_and(|i| i.parse() == Ok(a.index)))
+        })
+    }
+
     /// How much `event`, in one of `at`, adds.
     fn adds(&self, event: Event, at: &[&ActivityRow]) -> u32 {
-        let here = self.places == ["*"] || at.iter().any(|a| {
-            self.places.iter().any(|p| *p == a.name || *p == a.type_name || p.parse() == Ok(a.destination) || p.strip_prefix('#').is_some_and(|i| i.parse() == Ok(a.index)))
-        });
-        if !here {
+        // a match's playlist says where it was
+        if let (Event::Kills(k), Some(asked)) = (event, self.event.strip_prefix("kill:").filter(|a| a.starts_with("guardian"))) {
+            return k.iter().filter(|k| was(k, asked) && self.here(&tables().activities.values().filter(|a| a.hash == k.playlist).collect::<Vec<_>>()))
+                .fold(0, |n, k| n.saturating_add(k.count));
+        }
+        if !self.here(at) {
             return 0;
         }
         match (event, self.event) {
             (Event::Kills(k), rule) if rule == "kill" || rule.starts_with("kill:") => {
-                let asked = rule.strip_prefix("kill:");
-                k.iter().filter(|k| asked.is_none_or(|a| was(&k.of, a))).fold(0, |n, k| n.saturating_add(k.count))
+                let asked = rule.strip_prefix("kill:").unwrap_or_default();
+                k.iter().filter(|k| was(k, asked)).fold(0, |n, k| n.saturating_add(k.count))
             }
-            (Event::Patrol, "patrol") | (Event::Finished, "finish") => 1,
+            (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public, "event") => 1,
+            (Event::TurnIn(content), rule) => {
+                let faction = rule.strip_prefix("turnin:").and_then(|p| p.parse::<u32>().ok());
+                let t = tables();
+                (faction.is_some() && t.bounties.get(&content).is_some_and(|b| b.rewards.iter().any(|r| crate::bounties::reward_progression(t, r.0) == faction))).into()
+            }
             (Event::Encounter(id), rule) => (rule.strip_prefix("encounter:") == Some(id)).into(),
             (Event::Match(word), rule) => {
                 let mut words = word.split(':').skip(1);
                 let won = words.next() == Some("won");
+                let number = |of: &str| word.split(':').find_map(|w| w.strip_prefix(of)?.strip_prefix('=')?.parse::<u32>().ok()).unwrap_or(0);
                 match rule {
+                    "played" => 1,
+                    "fireteam" => word.split(':').any(|w| w == "fireteam").into(),
+                    "fireteam:win" => (won && word.split(':').any(|w| w == "fireteam")).into(),
+                    r if r.starts_with("top:") => (1..=r[4..].parse().unwrap_or(0)).contains(&number("top")).into(),
+                    "assists" | "rounds" => number(rule),
+                    r if r.starts_with("place:") => (1..=r[6..].parse().unwrap_or(0)).contains(&number("place")).into(),
+                    r if r.starts_with("score:") => (number("score") >= r[6..].parse().unwrap_or(u32::MAX)).into(),
+                    r if r.starts_with("win:") => (won && number("score") >= r[4..].parse().unwrap_or(u32::MAX)).into(),
                     "win" => won.into(),
                     "match" => if won { 3 } else { 1 },
                     "trials" => words.any(|w| w.starts_with("trials=")).into(),
@@ -124,8 +156,9 @@ mod tests {
         for r in rules() {
             assert!(tables().bounties.values().any(|b| b.objectives.iter().any(|o| o.0 == r.objective)), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
-            assert!(["kill", "patrol", "finish", "win", "match", "trials"].contains(&r.event) || r.event.starts_with("encounter:")
-                || r.event.strip_prefix("kill:").is_some_and(|k| k.split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w))), "{}", r.event);
+            assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
+                || r.event.starts_with("encounter:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event.strip_prefix("kill:").is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
             }
@@ -146,7 +179,7 @@ mod tests {
 
     #[test]
     fn kills_and_patrols_count_where_they_were_made() {
-        let three = [Kills { count: 3, of: vec![] }];
+        let three = [Kills { count: 3, of: vec![], playlist: 0 }];
         let (mars, moon) = (items(Event::Kills(&three), "Blood in the Garden"), items(Event::Kills(&three), "Patrol the Moon"));
         assert!(!mars.is_empty() && !moon.is_empty() && !mars.iter().any(|c| moon.contains(c)), "{mars:?} {moon:?}");
         assert_eq!(counts(mars[0], Event::Kills(&three), &[at("Blood in the Garden")]), [(0, 3)]);
@@ -156,7 +189,7 @@ mod tests {
 
     #[test]
     fn a_race_counts_on_what_asks_for_it_and_only_where_it_asks() {
-        let of = |race| [Kills { count: 2, of: vec![734, race] }, Kills { count: 1, of: vec![734] }];
+        let of = |race| [Kills { count: 2, of: vec![734, race], playlist: 0 }, Kills { count: 1, of: vec![734], playlist: 0 }];
         let (hive, fallen) = (of(2414), of(3856));
         let adds = |k: &[Kills], place: &str, objective: u32| rules().iter().find(|r| r.objective == objective).unwrap().adds(Event::Kills(k), &[at(place)]);
         // Hive Hunting, Eliksni Hunting, Thin the Pack (the Moon).
@@ -165,11 +198,26 @@ mod tests {
         assert_eq!([adds(&fallen, "Patrol the Moon", 3_240_413_255), adds(&fallen, "Blood in the Garden", 3_240_413_255)], [2, 0]);
     }
 
+    #[test]
+    fn a_match_counts_by_what_the_player_did_in_it_and_a_guardian_is_no_enemy() {
+        let adds = |event: Event, objective: u32| rules().iter().find(|r| r.objective == objective).unwrap().adds(event, &[at("Clash")]);
+        let word = Event::Match("crucible:won:place=3:top=2:score=1600:assists=4:rounds=2");
+        // Top 3 Finish, Highest Score, Match with 1500 Points, Win with 2500 Points, Assists, a win in Clash and in Rift, Top 3 of the team (Clash), As a Team.
+        assert_eq!([3_158_882_058, 524_059_418, 3_763_281_728, 3_092_808_990, 3_471_761_478, 3_870_382_018, 238_834_486, 2_008_423_102, 626_564_726].map(|o| adds(word, o)), [1, 0, 1, 0, 4, 1, 0, 1, 0]);
+        assert_eq!(adds(Event::Match("crucible:won"), 3_158_882_058), 0, "no place, no Top 3");
+        // Kills, Grenade Kills and Hand Cannon Kills of Guardians; Grenade Kills of enemies.
+        // Lucky Number Seven and Hard to Kill (both Clash).
+        let of = |of: &[u32], place: &str| [3_489_581_682, 821_067_872, 1_333_600_317, 1_524_518_890, 2_593_822_557]
+            .map(|o| adds(Event::Kills(&[Kills { count: 1, of: of.to_vec(), playlist: if place.is_empty() { 0 } else { at(place).hash } }]), o));
+        assert_eq!([of(&[124], "Clash"), of(&[653, 100_005], "Clash"), of(&[653, 100_005], "Rumble"), of(&[2389, 3571], ""), of(&[], "")],
+            [[1, 1, 0, 0, 0], [1, 0, 1, 1, 0], [0, 0, 1, 0, 0], [0, 0, 0, 0, 1], [0; 5]]);
+    }
+
     /// Kill reports of hosted sessions, each as the client sent it.
     #[test]
     fn a_kill_counts_on_what_it_was_made_with_and_for_the_enemys_rank() {
         let adds = |of: &[u32], place: &str, objective: u32| {
-            rules().iter().find(|r| r.objective == objective).unwrap().adds(Event::Kills(&[Kills { count: 1, of: of.to_vec() }]), &[at(place)])
+            rules().iter().find(|r| r.objective == objective).unwrap().adds(Event::Kills(&[Kills { count: 1, of: of.to_vec(), playlist: 0 }]), &[at(place)])
         };
         // A Fallen Major, and a Dreg.
         let (major, dreg) = ([2389, 2793, 3856, 1846, 2920, 1864, 3072, 3336, 604, 970, 2601, 812], [2389, 3246, 3856, 1220, 1864, 3336, 3020, 812]);

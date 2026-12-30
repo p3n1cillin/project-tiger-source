@@ -304,6 +304,7 @@ DumpPick pickImpl(const fs::path& chosen, fs::path* orphanUpdate) {
     }
     // Descend through single known-title children (the folder itself, its parent, or D:\CUSA00219\CUSA00219) until eboot.bin shows.
     fs::path dump = chosen.has_filename() ? chosen : chosen.parent_path();  // "...\CUSA00219\" -> "...\CUSA00219"
+    if (!fs::exists(dump / "eboot.bin", ec) && fs::exists(dump.parent_path() / "eboot.bin", ec)) dump = dump.parent_path();  // its sce_module, packages...
     for (int depth = 0; depth < 3 && !fs::exists(dump / "eboot.bin", ec); ++depth) {
         std::vector<fs::path> hits;
         for (fs::directory_iterator it(dump, ec), end; !ec && it != end; it.increment(ec)) {
@@ -858,7 +859,7 @@ std::string plainProblem(std::string_view id) {
     } kSentences[] = {
         {"pwsh", "PowerShell 7 is missing, and Destiny needs it to run its checks."},
         {"game", "Destiny cannot see your game dump yet."},
-        {"eboot_pin", "This copy of the game is not the supported version (update 01.33)."},
+        {"eboot_pin", "The game's executable (eboot.bin) is not the one of update 01.33, or your copy is not decrypted."},
         {"param_sfo", "The folder you chose does not look like a Destiny dump."},
         {"packages", "The dump has no packages folder with the game files."},
         {kSkuFileCheckId, kSkuConfigDamagedText},

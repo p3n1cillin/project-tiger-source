@@ -20,6 +20,10 @@ fn values() -> &'static HashMap<&'static str, u32> {
     })
 }
 
+/// Another Guardian defeated, and a Crucible match played to its end.
+const GUARDIAN: u32 = 70;
+pub const MATCH: u32 = 2200;
+
 /// What one kill whose report says `of` is worth at the enemy's own level; `unnamed` when the report names no kind of enemy.
 fn worth(of: &[u32], unnamed: u32) -> u32 {
     let words: Vec<&str> = super::counts::words(of).collect();
@@ -59,7 +63,8 @@ pub fn pay(kills: &[Kills], unnamed: u32, activity: Option<(u32, &str)>, level: 
     }
     let share = activity.filter(|a| a.0 > 0).map_or(1000, |a| share(standing(level, light), a.0));
     kills.iter().fold((0u32, 0u32), |(own, items), k| {
-        let one = worth(&k.of, unnamed);
+        // never cut: in the Crucible nobody is above anybody
+        let (one, share) = if k.playlist != 0 { (GUARDIAN, 1000) } else { (worth(&k.of, unnamed), share) };
         (own.saturating_add((one * share / 1000).saturating_mul(k.count)), items.saturating_add(one.saturating_mul(k.count)))
     })
 }
@@ -74,7 +79,7 @@ mod tests {
     use super::*;
 
     fn kill(count: u32, of: &[u32]) -> Vec<Kills> {
-        vec![Kills { count, of: of.to_vec() }]
+        vec![Kills { count, of: of.to_vec(), playlist: 0 }]
     }
 
     #[test]
@@ -94,6 +99,7 @@ mod tests {
         assert_eq!(pay(&kill(1, &[1220]), 20, patrol(21), 20, 0).0, 21, "one level under it");
         assert_eq!(pay(&kill(1, &[1220]), 20, None, 40, 400), (20, 20));
         assert_eq!(pay(&kill(9, &[1220]), 20, Some((30, "Raid")), 30, 0), (0, 0));
+        assert_eq!(pay(&[Kills { count: 2, of: vec![653], playlist: 7 }], 20, Some((1, "Clash")), 40, 400), (140, 140), "two Guardians");
     }
 
     #[test]

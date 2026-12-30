@@ -16,6 +16,7 @@ void d1_kbm_get(D1KbmGameplayState* out) { *out = g_test_kbm; }
 void d1_log(const char* fmt, ...) { (void)fmt; }
 static int render_h = 1080;
 int d1_render_height(void) { return render_h; }
+int d1_abilities_sunbreaker(void) { return 0; }
 int d1_interp_enabled(void) { return 1; }
 int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }  // tools/abilities_test.c

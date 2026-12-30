@@ -4,6 +4,12 @@
 #   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
+#   kill:guardian+WHAT   another Guardian in the Crucible (never counted by the two above), in the same words, those of the match
+#            (`MATCH_FACTS` in counts.rs) or, with nothing behind it, any; where: the playlist
+#   played   a played Crucible match                fireteam, fireteam:win   with another member of the fireteam in it
+#   place:N, top:N   among the first N of the match, of the own team of four or more       score:N, win:N   N points, and won
+#   assists, rounds   as many as the player's assists and the team's won rounds
+#   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # A bounty that asks for more than the server sees (an element, a time, no death, a medal, fireteam) is not listed: it would count wrongly.
@@ -104,3 +110,106 @@ objective	event	where	text
 472255096	kill:super/grenade/melee	*	Slay Enemies: 50 with your Fist of Havoc, grenade or melee attack
 2931440993	kill:super/grenade/melee	*	Slay Enemies: 50 with your Golden Gun, grenade or melee attack
 3605959191	kill:super/grenade/melee	*	Slay Enemies: 50 with your Nova Bomb, grenade or melee attack
+4286441921	turnin:3233510749	*	Completionist: Bounties Completed
+3414103069	turnin:3233510749	*	Completionist: Bounties Completed
+581223697	kill:precision	Challenge of the Elders|#332|#335|#336	Dead Shot: Enemies Killed
+1610074847	kill:heavy	Challenge of the Elders|#332|#335|#336	Heavy Hitter: Enemies Killed
+2587222923	kill	Challenge of the Elders|#332|#335|#336	Kill Them Back: Enemies Killed
+4289134253	kill:grenade	Challenge of the Elders|#332|#335|#336	Close Still Counts: Enemies Killed
+1374770710	event	2468353467	Together We Rise: Events Completed
+3675518548	kill:guardian+precision	*	Sharpshooter: Precision Kills
+821067872	kill:guardian+grenade	*	Erupting Light: Grenade Kills
+88668878	kill:guardian+primary	*	Practical Shooting: Primary Kills
+1960388392	kill:guardian+special	*	Specialist: Special Kills
+3585974128	kill:guardian+heavy	*	Brute Force: Heavy Weapon Kills
+3763281728	score:1500	*	Crucible Journeyman: Match with 1500 Points
+187406432	kill:guardian+grenade/melee/super	*	Lightbringer: Ability Kills
+3092808990	win:2500	Arsenal|Clash|Classic 3v3|Classic 6v6|Classic Free-For-All|Combined Arms|Control|Crimson Doubles|Doubles|Elimination|Freelance 3v3|Freelance 6v6|Inferno 3v3|Inferno 6v6|Inferno Clash|Inferno Control|Inferno Doubles|Inferno Rumble|Inferno Salvage|Inferno Skirmish|Inferno Supremacy|Iron Banner Clash|Iron Banner Control|Iron Banner Rift|Iron Banner Supremacy|Rift|Rumble|Rumble Supremacy|Salvage|Skirmish|Supremacy|Trials of Osiris|Zone Control	Hard Fought: Win with 2500 Points
+524059418	place:1	*	Top Score: Highest Score
+3158882058	place:3	Clash|Control|Rift|Zone Control|Supremacy|Rumble	Stand Alone: Top 3 Finish
+1292267700	win:2500	Arsenal|Clash|Classic 3v3|Classic 6v6|Classic Free-For-All|Combined Arms|Control|Crimson Doubles|Doubles|Elimination|Freelance 3v3|Freelance 6v6|Inferno 3v3|Inferno 6v6|Inferno Clash|Inferno Control|Inferno Doubles|Inferno Rumble|Inferno Salvage|Inferno Skirmish|Inferno Supremacy|Iron Banner Clash|Iron Banner Control|Iron Banner Rift|Iron Banner Supremacy|Rift|Rumble|Rumble Supremacy|Salvage|Skirmish|Supremacy|Trials of Osiris|Zone Control	Hard Fought: Win with 2500 Points
+3507666622	kill:guardian+blink_strike	*	Backstabber: Blink Strike Kill
+2061354760	kill:guardian+throwing_knife+precision	*	Aerial Surgeon: Throwing Knife Precision Kill
+524231010	kill:guardian+shoulder_charge	*	Speeding Locomotive: Shoulder Charge Kill
+2438969930	kill:guardian+disintegrate	*	Attack and Defend: Disintegrate Kill
+2361086586	kill:guardian+burning_punch	*	Knuckle Branding: Sunstrike Kill
+3332826498	kill:guardian+arc_lightning	*	Lightning Touched: Thunderstrike Kill
+2899540378	kill:guardian+scorch	*	Flame Touched: Scorch Kill
+2008423102	top:3	Clash	Certified Clasher: Top 3 Finish
+3489581682	kill:guardian	Clash	Lucky Number Seven: Kills
+3434294258	score:1500	Clash	Overachiever: Match with 1500 Points
+4215691550	top:3	Control	Best and Brightest: Top 3 Finish
+2153858718	top:3	Rift	Top Rifter: Top 3 Finish (Rift)
+938240206	top:3	Rumble	Distinguished Rumbler: Top 3 Finish (Rumble)
+4074877378	kill:guardian	Rumble	Target Rich Environment: Kills
+1523712254	fireteam	*	Organized Play: Matches Complete
+800881312	fireteam:win	*	Winning Team: Win a Match
+3709382570	kill:guardian+precision	*	Sharpshooter: Precision Kills
+1420563670	kill:guardian+grenade	*	Erupting Light: Grenade Kills
+2923687472	kill:guardian+primary	*	Practical Shooting: Primary Kills
+3325502774	kill:guardian+special	*	Specialist: Special Kills
+2350528934	kill:guardian+heavy	*	Brute Force: Heavy Weapon Kills
+1953984646	score:1500	*	Crucible Journeyman: Match with 1500 Points
+4003615958	kill:guardian+grenade/melee/super	*	Lightbringer: Ability Kills
+4274244451	fireteam	*	Organized Play: Matches Complete
+3817017485	fireteam:win	*	Winning Team: Win a Match
+2790698959	top:3	Clash	Certified Clasher: Top 3 Finish
+4089843527	kill:guardian	Clash	Lucky Number Seven: Kills
+3437087687	score:1500	Clash	Overachiever: Match with 1500 Points
+18982563	top:3	Control	Best and Brightest: Top 3 Finish
+444004257	top:3	Rift	Top Rifter: Top 3 Finish (Rift)
+1824277859	top:3	Rumble	Distinguished Rumbler: Top 3 Finish (Rumble)
+4266257131	kill:guardian	Rumble	Target Rich Environment: Kills
+1612082934	score:1500	*	Individual Achievement: Match with 1500 Points
+1618231806	win	Control	Crucible Combat: Control
+3870382018	win	Clash	Crucible Combat: Clash
+238834486	win	Rift	Crucible Combat: Rift
+3414161348	win	Skirmish	Crucible Combat: Skirmish
+3000608815	win	Salvage	Crucible Combat: Salvage
+2911744927	win	Elimination	Crucible Combat: Elimination
+1593834848	win	Control	Crucible Combat: Control
+2855320428	win	Salvage	Crucible Combat: Salvage
+2799933392	win	Rift	Crucible Combat: Rift
+1669995821	win	Clash	Crucible Combat: Clash
+56613094	win	Skirmish	Crucible Combat: Skirmish
+3612060993	win	Elimination	Crucible Combat: Elimination
+1942223042	win	Control	Crucible Combat: Control
+2115301686	win	Clash	Crucible Combat: Clash
+1637831863	win	Skirmish	Crucible Combat: Skirmish
+1535395934	kill:guardian+auto_rifle	*	Rifles and Cannons: Auto Rifle Kills
+1333600317	kill:guardian+hand_cannon	*	Rifles and Cannons: Hand Cannon Kills
+3829755864	kill:guardian+pulse_rifle	*	Rifles and Cannons: Pulse Rifle Kills
+3593194561	kill:guardian+scout_rifle	*	Rifles and Cannons: Scout Rifle Kills
+626564726	fireteam	*	As a Team: Matches Complete
+861781492	kill:guardian	Trials of Osiris	Persistence: Kills
+344835828	trials	*	Determined: Matches Completed
+3471761478	assists	*	Support Network: Assists
+2435392326	kill:guardian+assisted	Rumble	Mine!: Assisted Kill
+1251628718	kill:guardian+assisted	Skirmish	Focus Fire: Assisted Kills
+3336741868	assists	*	Support Network: Assists
+1072538967	kill:guardian+assisted	Rumble	Mine!: Assisted Kill
+3117705568	kill:guardian+assisted	Skirmish	Focus Fire: Assisted Kills
+3379780956	played	Clash	Back To Basics: Matches Complete
+845044781	kill:guardian+primary	Clash	Back To Basics: Primary Kills
+692085175	kill:guardian+assisted	Clash	Back To Basics: Assisted Kills
+319702953	kill:guardian+grenade/melee/super	Clash	Back To Basics: Ability Kills
+2747713880	kill:guardian+assisted	*	Attack of Opportunity: Assisted Kills
+4086252376	rounds	Trials of Osiris	Trials Journeyman: Rounds Won
+3906869084	kill:guardian+payback	*	Settle the Score: Payback Kills
+3696032096	kill:guardian+leading	*	Press the Advantage: Kills While Leading
+2972627030	kill:guardian+third_rapid	*	Killing Wind: Multikill
+2511675510	kill:guardian+first_blood	*	Alpha Strike: Strike First
+506265020	kill:guardian+third_rapid	*	Killing Wind: Multikill
+1524518890	kill:guardian+second_in_life	Clash	Hard to Kill: Kills in One Life
+3908671034	kill:guardian+second_in_life	Rumble	Can't Stop: Kills in One Life
+4294066626	kill:guardian+payback	*	Settle the Score: Payback Kills
+2274578830	kill:guardian+leading	*	Press the Advantage: Kills While Leading
+2353825057	kill:guardian+third_rapid	*	Killing Wind: Multikill
+2514562911	kill:guardian+second_in_life	Clash	Hard to Kill: Kills in One Life
+870184419	kill:guardian+second_in_life	Rumble	Can't Stop: Kills in One Life
+329862370	played	Supremacy	A Hunt for Glory: Matches Complete
+2502495675	kill:guardian+primary	Supremacy	A Hunt for Glory: Primary Kills
+2561322348	played	Control	Taking Control: Matches Complete
+3587587006	played	Rift	A Game of Rift: Matches Complete
+4099507975	kill:guardian+primary	Rift	A Game of Rift: Primary Kills
+3535573121	kill:guardian+assisted	Rift	A Game of Rift: Assisted Kills

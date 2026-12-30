@@ -44,6 +44,7 @@ script seq_cue_1():
     sleep_until(kill_mesa_generic_objective.seq_is_done())
     sleep(1.7)
     mission_pursuit.skolas_flee_dialog.cue_start()
+    mission_pursuit.skolas_ambush_dialog.cue_stop()
 
 @startup()
 script seq_cue_2():

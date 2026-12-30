@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <unordered_set>
 #include <Zydis/Zydis.h>
 #include "core/arm64/guest_cpu.h"
 #include "emit.h"
@@ -47,6 +48,10 @@ struct Jit : Emit {
     bool allowCalls = true;
     bool soft = false; // emulator: stop at an unknown instruction only when it runs
     std::map<u64, HookSite> hooks;
+    // Guest bytes that were written over after the start (PatchCode), and where whole pages of such code begin. It may use the
+    // flags in ways a compiler does not: across a call, a return or a jump to other code.
+    std::unordered_set<u64> rewritten;
+    u64 rewrittenFrom = ~0ull;
     std::deque<HookPoint> hookPoints; // never freed, like the code
     bool link = false;                // exits branch straight to code that is already translated
     bool linkLater = false;           // the others start with a NOP that can become that branch
@@ -376,6 +381,10 @@ struct Jit : Emit {
         bool x = false;
         for (int k = 0; k < n.i.operand_count_visible; k++)
             x |= isR(n.o[k]) && ZydisRegisterGetClass(n.o[k].reg.value) == ZYDIS_REGCLASS_XMM;
+        // (these four can read memory and write a general register: no xmm to see)
+        const auto m = n.i.mnemonic;
+        x |= m == ZYDIS_MNEMONIC_CVTTSS2SI || m == ZYDIS_MNEMONIC_CVTTSD2SI ||
+             m == ZYDIS_MNEMONIC_CVTSS2SI || m == ZYDIS_MNEMONIC_CVTSD2SI;
         if (!x)
             return;
         static const auto names = [] {
@@ -492,6 +501,9 @@ struct Jit : Emit {
     static bool inRegion(u64 t, u64 entry) {
         return t >= entry && t < entry + 0x4000;
     }
+    bool byHand(u64 va) const {
+        return va >= rewrittenFrom || (!rewritten.empty() && rewritten.contains(va));
+    }
     void liveness() {
         for (bool ch = true; ch;) {
             ch = false;
@@ -506,10 +518,12 @@ struct Jit : Emit {
                         out |= list[it->second].liveIn;
                 };
                 if (m == ZYDIS_MNEMONIC_RET || m == ZYDIS_MNEMONIC_CALL)
-                    out = 0;
+                    out = byHand(n.va) ? fALL : 0;
                 else if (m == ZYDIS_MNEMONIC_JMP) {
                     if (isI(n.o[0]))
                         from(nx + n.o[0].imm.value.s);
+                    if (byHand(n.va) && !(isI(n.o[0]) && at.count(nx + n.o[0].imm.value.s)))
+                        out = fALL;
                 } else {
                     from(nx);
                     if (!at.count(nx))
