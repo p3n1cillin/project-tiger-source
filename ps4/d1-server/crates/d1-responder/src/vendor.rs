@@ -1931,6 +1931,11 @@ pub(crate) fn give_mission_items_now() -> anyhow::Result<bool> {
     })
 }
 
+/// Whether the current player's record has `activity` completed.
+fn completed(activity: u16) -> bool {
+    crate::player_store::view(|s| s.chr().completions.contains_key(&activity)).unwrap_or(false)
+}
+
 /// Give what is due from `st`, and publish it with its marks. A push carries one item element: whether another item with one
 /// waits for the next.
 fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
@@ -1939,7 +1944,7 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
     // Read again under the lock: another run may have given them meanwhile.
     let due = mission_items_due();
     let before = Snapshot::of(st);
-    let (mut marked, mut new, mut element, mut waits) = (Vec::new(), 0, None, false);
+    let (mut marked, mut new, mut element, mut waits, mut worn) = (Vec::new(), 0, None, false, None);
     for token in due {
         if let Some((content, class)) = crate::content::item_index(token).and_then(|c| Some((c, crate::player_store::subclass_class(c)?))) {
             if crate::player_store::guardian_class(Some(&st.profile)) != Some(class) {
@@ -1952,6 +1957,11 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
                 Ok(added) => {
                     marked.push(token);
                     new += usize::from(added.is_some());
+                    // Its mission is still on: the last fight is played with it. One owed from before stays in the bag.
+                    if let Some(i) = added.as_ref().map(|a| a.0).filter(|_| !crate::rewards::mission_items::midway_due(completed, &[]).contains(&token)) {
+                        apply_equip(&mut st.profile, i)?;
+                        worn = Some(i);
+                    }
                     element = added.or(element);
                 }
                 Err(e) => tracing::warn!("      subclass {token} waits: {e:#}"),
@@ -1995,6 +2005,9 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
             return Err(e);
         }
         tracing::warn!("      ⭐⭐ mission items given: {new} ({marked:?})");
+        if let Some(item) = worn.and_then(|i| worn_entry(&st.profile, i)) {
+            follow(vec![item]);
+        }
     } else {
         let store = crate::player_store::current_store().ok_or_else(|| anyhow::anyhow!("the player store went away"))?;
         let mut s = store.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
