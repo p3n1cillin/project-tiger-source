@@ -16,6 +16,7 @@ script complete(): pass
 
 script main():
     sp_objective_kill.announce()
+    sleep(27)  # one recording: the third minotaur lands 27 s into the phase
     enc_lowergarden_m07.place_mino_c()
     sleep_until(enc_lowergarden_m07.mino_c_dead())
     enc_lowergarden_m07.light_statue_c()

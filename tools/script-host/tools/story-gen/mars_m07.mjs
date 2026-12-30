@@ -373,6 +373,7 @@ sp_objective_kill.finish()`,
       objectives: ["sp_objective_kill"],
       encs: [LOW],
       body: `sp_objective_kill.announce()
+sleep(27)  # one recording: the third minotaur lands 27 s into the phase
 ${LOW}.place_mino_c()
 sleep_until(${LOW}.mino_c_dead())
 ${LOW}.light_statue_c()
@@ -701,12 +702,73 @@ def show_spectacle():
 
 def place_mino_a():
     sp_specops_heart.place_a()
+    sc_mino_a_adds.wake()
 
 def place_mino_b():
     sp_specops_heart.place_b()
+    sc_mino_b_adds.wake()
 
 def place_mino_c():
     sp_specops_heart.place_c()
+    sc_mino_c_adds.wake()
+
+# one recording: the adds drop again while the minotaur of the letter lives, on these clocks from its landing; they are never waited on, and which letter's adds go with which minotaur is ours
+script sc_mino_a_adds():
+    sleep(20.6)
+    if not mino_a_dead():
+        sq_minions_init_hobgoblin_a.respawn()
+        sq_minions_init_hobgoblin_b.respawn()
+        sq_minions_init_hobgoblin_c.respawn()
+    sleep(44.8)
+    if not mino_a_dead():
+        sq_minions_init_hobgoblin_a.respawn()
+        sq_minions_init_hobgoblin_b.respawn()
+        sq_minions_init_hobgoblin_c.respawn()
+
+script sc_mino_b_adds():
+    if not mino_b_dead():
+        sq_minions_a_harpy_a.respawn()
+        sq_minions_a_harpy_b.respawn()
+        sq_minions_a_harpy_c.respawn()
+        sq_minions_a_harpy_d.respawn()
+        sq_minions_a_harpy_e.respawn()
+        sq_minions_a_harpy_f.respawn()
+    sleep(31.0)
+    if not mino_b_dead():
+        sq_minions_a_harpy_a.respawn()
+        sq_minions_a_harpy_b.respawn()
+        sq_minions_a_harpy_c.respawn()
+        sq_minions_a_harpy_d.respawn()
+        sq_minions_a_harpy_e.respawn()
+        sq_minions_a_harpy_f.respawn()
+    sleep(25.9)
+    if not mino_b_dead():
+        sq_minions_a_harpy_a.respawn()
+        sq_minions_a_harpy_b.respawn()
+        sq_minions_a_harpy_c.respawn()
+        sq_minions_a_harpy_d.respawn()
+        sq_minions_a_harpy_e.respawn()
+        sq_minions_a_harpy_f.respawn()
+
+script sc_mino_c_adds():
+    sleep(3.3)
+    if not mino_c_dead():
+        sq_minions_c_minotaur_a.respawn()
+        sq_minions_c_minotaur_b.respawn()
+        sq_minions_c_goblin_b.respawn()
+        sq_minions_c_goblin_a.respawn()
+    sleep(46.8)
+    if not mino_c_dead():
+        sq_minions_c_minotaur_a.respawn()
+        sq_minions_c_minotaur_b.respawn()
+        sq_minions_c_goblin_b.respawn()
+        sq_minions_c_goblin_a.respawn()
+    sleep(44.4)
+    if not mino_c_dead():
+        sq_minions_c_minotaur_a.respawn()
+        sq_minions_c_minotaur_b.respawn()
+        sq_minions_c_goblin_b.respawn()
+        sq_minions_c_goblin_a.respawn()
 
 def mino_a_dead():
     return sp_specops_heart.dead_a()
