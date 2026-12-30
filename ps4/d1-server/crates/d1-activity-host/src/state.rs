@@ -5096,12 +5096,13 @@ mod tests {
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            if text.matches('\n').count() == 2 { break text; }
+            if text.matches('\n').count() == 3 { break text; }
             assert!(Instant::now() < until, "{text:?}");
             std::thread::sleep(Duration::from_millis(5));
         };
         std::fs::remove_file(path).unwrap();
-        let (chest, node) = text.trim().split_once('\n').unwrap();
+        let [chest, gone, node] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        assert!(gone.ends_with(" discovered 276"), "{gone}");
         assert!(chest.contains(" 0x00000000 completed stacks=3159615086:") && chest.contains(",2882093969:"), "{chest}");
         assert!(node.ends_with(" stacks=2882093969:1 source=gathered"), "{node}");
     }

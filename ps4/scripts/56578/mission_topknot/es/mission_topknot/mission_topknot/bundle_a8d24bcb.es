@@ -15,9 +15,19 @@ sequence top0020_dialogue  # recorded sequences
 sequence top0030_dialogue  # recorded sequences
 sequence top0040_dialogue  # recorded sequences
 sequence top0045_dialogue  # recorded sequences
+sequence top0070_dialogue  # recorded sequences
 sequence top0080_dialogue  # recorded sequences
+sequence top0110_dialogue  # recorded sequences
+sequence top0120_dialogue  # recorded sequences
 sequence top0145_dialogue  # recorded sequences
+sequence top0147_dialogue  # recorded sequences
 sequence top0150_dialogue  # recorded sequences
+sequence top0160_dialogue  # recorded sequences
+sequence top0190_dialogue  # recorded sequences
+sequence top0210_dialogue  # recorded sequences
+sequence top0220_dialogue  # recorded sequences
+sequence top0340_dialogue  # recorded sequences
+sequence top0420_dialogue  # recorded sequences
 
 def arm_squad(sq):
     pass
