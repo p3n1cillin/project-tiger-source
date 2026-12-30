@@ -20,8 +20,10 @@ const CHESTS: [u32; 5] = [1879, 2402, 3451, 2545, 1292];
 const GOLD_CHESTS: [u32; 20] = [
     3119, 3120, 3121, 3122, 3123, 1113, 1114, 1115, 1116, 1117, 826, 827, 828, 829, 830, 268, 269, 270, 271, 272,
 ];
-/// The two small chests of the Prison of Elders' treasure room (0x73fda074 and 75), seen in runs on 56578.
-const PRISON_CHESTS: [u32; 2] = [1741, 1742];
+/// The Prison of Elders' treasure room, seen in a run on 56578: Variks' large chest in the middle (0x73fda074, opened at -1.2, -422.8)
+/// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
+const PRISON_BIG_CHEST: u32 = 1741;
+const PRISON_CHEST: u32 = 1742;
 /// The tutorial's weapon cache is paid on its own way (F49).
 const TUTORIAL_CACHE: u32 = 1131;
 /// Paid material and no Glimmer in the captures (Venus, Moon, Mars, Cosmodrome).
@@ -36,6 +38,8 @@ pub enum Opened {
     Chest,
     Node,
     PrisonChest,
+    /// What it pays is the store's to say (`rewards::prison_chest` in the responder).
+    PrisonBigChest,
 }
 
 pub fn knob() -> bool {
@@ -57,8 +61,10 @@ pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
         Ok(Opened::Chest)
     } else if has(&NODES) {
         Ok(Opened::Node)
-    } else if has(&PRISON_CHESTS) {
+    } else if has(&[PRISON_CHEST]) {
         Ok(Opened::PrisonChest)
+    } else if has(&[PRISON_BIG_CHEST]) {
+        Ok(Opened::PrisonBigChest)
     } else {
         Err(types)
     })
@@ -152,7 +158,7 @@ mod tests {
         for t in [2501, 1613] {
             assert_eq!(opened(&[1851, t]), Some(Err(&[1851, t][..])));
         }
-        assert_eq!(opened(&[1851, 1742]), Some(Ok(Opened::PrisonChest)));
+        assert_eq!((opened(&[1851, 1742]), opened(&[1851, 1741])), (Some(Ok(Opened::PrisonChest)), Some(Ok(Opened::PrisonBigChest))));
         assert_eq!(pays(Opened::PrisonChest, None, 0), [(GLIMMER, 37), (STRANGE_COIN, 1), (MOTE_OF_LIGHT, 1), (2_882_093_969, 2)]);
         assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
     }

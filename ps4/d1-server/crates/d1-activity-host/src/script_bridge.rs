@@ -1695,6 +1695,15 @@ pub(crate) fn pay_stacks(rewards: &Mutex<dyn ActivityRewards + Send>, who: &Char
     }
 }
 
+/// The Prison's large chest, opened in `activity` (`D1_AH_GATHER_REWARDS`).
+pub(crate) fn pay_prison_chest(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, activity: u32) {
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.prison_chest(who, activity) {
+            tracing::warn!("the Prison's chest for {who:?}: {e}");
+        }
+    }
+}
+
 /// Everything `D1_AH_SCRIPTS` configures. Built once at startup; shared by every instance.
 pub struct ScriptConfig {
     pub sidecar: Vec<String>,

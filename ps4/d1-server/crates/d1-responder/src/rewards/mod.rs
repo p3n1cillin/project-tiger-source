@@ -28,6 +28,7 @@ pub mod loot;
 pub mod mission_items;
 pub mod placeholders;
 pub mod player_store_adapter;
+pub mod prison_chest;
 pub mod public_event;
 pub mod records;
 pub mod remote;

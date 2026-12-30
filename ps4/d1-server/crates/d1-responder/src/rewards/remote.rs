@@ -16,6 +16,7 @@
 //! * `ACTIVITY_HASH`: the manifest hash the client launched (`0x` hex or decimal);
 //! * `OUTCOME`: `completed`, `incomplete` or `abandoned` (only `completed` grants anything, as
 //!   [`super::loot::grant_activity_rewards`] rules);
+//! * `chest=prison`: the Prison of Elders' large chest instead ([`super::prison_chest`]);
 //! * `event=TIER[:MATERIAL]`: a public event's pay instead ([`super::public_event`]);
 //! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
@@ -144,6 +145,8 @@ pub enum NamedItem {
     TutorialSpecial,
     /// `event=TIER[:MATERIAL]`: what a finished public event pays ([`super::public_event`]).
     Event(super::public_event::Event),
+    /// `chest=prison`: what the Prison of Elders' large chest pays ([`super::prison_chest`]).
+    PrisonChest,
 }
 
 fn num64(s: &str) -> Result<u64> {
@@ -192,7 +195,8 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
             Some(("xp", v)) => {
                 c.xp = u32::try_from(num64(v)?).ok().filter(|n| *n <= 10_000).ok_or_else(|| anyhow!("{t:?}: XP above 10000"))?
             }
-            Some(("item" | "items" | "stacks" | "event", _)) if c.item.is_some() => bail!("{t:?}: a grant names item=, items=, stacks= or event= once"),
+            Some(("item" | "items" | "stacks" | "event" | "chest", _)) if c.item.is_some() => bail!("{t:?}: a grant names item=, items=, stacks=, event= or chest= once"),
+            Some(("chest", "prison")) => c.item = Some(NamedItem::PrisonChest),
             Some(("event", v)) => c.item = Some(NamedItem::Event(super::public_event::Event::parse(v)?)),
             Some(("stacks", v)) => {
                 let word = |s: &str| u32::try_from(num64(s)?).map_err(|_| anyhow!("{t:?}: {s:?} is not 32-bit"));
@@ -213,7 +217,7 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                     .collect::<Result<Vec<_>>>()?;
                 c.item = Some(NamedItem::List(hashes));
             }
-            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks= or event="),
+            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event= or chest=prison"),
         }
     }
     Ok(c)
@@ -248,6 +252,7 @@ pub fn format(c: &GrantCommand) -> String {
     }
     match &c.item {
         Some(NamedItem::List(_) | NamedItem::Stacks(_)) => {}
+        Some(NamedItem::PrisonChest) => line += " chest=prison",
         Some(NamedItem::Event(e)) => line += &format!(" event={}", e.word()),
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
@@ -738,7 +743,8 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 }
             }
             Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
-            Some(NamedItem::Event(_)) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
+            Some(NamedItem::Event(_) | NamedItem::PrisonChest) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
+            Some(NamedItem::PrisonChest) => super::prison_chest::grant(&mut a, own, class_type, cmd.activity_hash, cmd.seed),
             Some(NamedItem::Event(e)) => {
                 let (g, pays) = super::public_event::grant(&mut a, own, *e, cmd.seed);
                 xp += pays.xp;
@@ -829,7 +835,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
-    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_))) {
+    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest)) {
         kept.push(summary.json()); // an opened chest or a public event is no activity: it would push those out of the short list
     }
     let drop = kept.len().saturating_sub(GRANTS_KEPT);
@@ -906,6 +912,13 @@ mod tests {
         assert_eq!(paid.each_ref().map(|g| (g.xp, g.items, g.rules[0])), [(4000, 1, "event.first_gold"), (1500, 1, "event.tier")]);
         assert_eq!(s.chr().progress["faction_fotc_vanguard"], had + 50);
         assert_eq!(parse(&format(&c).split_whitespace().skip(1).collect::<Vec<_>>()).unwrap(), c);
+        // The Prison's large chest (`prison_chest_line` there): the first one after Skolas's Revenge has its three extras, once.
+        let line = format!("grant {:#018x} 0x8aa7cde7 completed source=prison-chest chest=prison", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        assert_eq!(format(&c), line);
+        let paid = [(); 2].map(|_| execute(&mut s, &c, &index, 0, true).unwrap());
+        assert!((4..=6).contains(&paid[0].items) && (1..=3).contains(&paid[1].items), "{} {}", paid[0].items, paid[1].items);
+        assert!(parse(&["0x1", "0", "completed", "chest=vault"]).is_err());
         assert!(parse(&["0x1", "0", "completed", "xp=10001"]).is_err());
     }
 

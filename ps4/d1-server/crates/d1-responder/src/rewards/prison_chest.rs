@@ -1,0 +1,118 @@
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! What Variks' large chest in the Prison of Elders' treasure room pays (`grant .. chest=prison`). Since update 2.2.0 it opens
+//! without a Treasure Key (destinypedia.com "Treasure Key", destinygamewiki.com "The Prison of Elders").
+//!
+//! What lies in it: Project Golden Age's table (its docs/catalogs/raid-chest-loot.tsv), and from the wiki page that a week's
+//! first one has "a very high chance" of an Exotic and later ones a far smaller one, and that the first one after Skolas's
+//! Revenge at level 35 has the ship, the shader and the emblem. The odds are not known: Golden Age's choice, and [`FIRST_EXOTIC`] ours.
+//! No source says what level 41 has: it gets the same.
+
+use super::currencies::{self, Source, MOTE_OF_LIGHT, STRANGE_COIN};
+use super::loot::{grant_item, RewardGrant};
+use super::store::{Owner, Period, RewardStore};
+use super::Rng;
+
+/// The Queen's and the Fallen's weapons.
+const WEAPONS: [u32; 18] = [
+    0xece6_4cb4, 0x433f_9a77, 0xda9b_10c1, 0xeffb_d1e3, 0x0401_db36, 0x4553_a863, 0x3e00_0359, 0x5ffa_5b54, 0x50d3_d0e8, 0x8542_4448,
+    0xa4be_5cb3, 0x1026_4a9d, 0x5408_5a9f, 0x5c52_0332, 0xe0d4_eed7, 0xb865_bab5, 0x1755_1690, 0x0b5e_5544,
+];
+/// Their second versions, from Skolas's Revenge alone.
+const WEAPONS_II: [u32; 4] = [0x8542_4449, 0x1026_4a9c, 0x5c52_0333, 0xb865_bab4];
+/// The Kell armour with its class item: Titan, Hunter, Warlock.
+const ARMOUR: [[u32; 5]; 3] = [
+    [0x4579_269a, 0xeed6_c7ee, 0xabf3_e2ab, 0xac22_eed4, 0x1b17_a6b7],
+    [0x9eac_7866, 0xda40_7d0a, 0x8952_711f, 0x8465_5d60, 0x0035_8e1b],
+    [0xda29_8309, 0xef31_a40f, 0xd7d2_b6b8, 0xe917_5adb, 0x3c02_2e9e],
+];
+const EXOTICS: [u32; 20] = [
+    0x071f_2860, 0x071f_2861, 0x071f_2862, 0x14a6_504b, 0xbca0_36d5, 0xbca0_36d7, 0xbe3e_f847, 0x0819_179b, 0x4bf4_be3f, 0x4bf4_be3e,
+    0xd00c_98fd, 0x52d7_4f29, 0xb9e3_450c, 0xb9e3_450d, 0xdcd8_d7c0, 0x9fd0_0f0d, 0x9bbc_aee3, 0x8bbe_267e, 0x8bbe_267f, 0x5cd4_629f,
+];
+/// Hildian Seeker, The Queen's Web, Kellbreaker.
+const SKOLAS_FIRST: [u32; 3] = [0x370b_7c3b, 0xf06e_0b95, 0xd9ec_6fc4];
+const ETHERIC_LIGHT: u32 = 0xb95d_20b0;
+
+/// Out of 1000.
+const ARMOUR_CHANCE: u32 = 250;
+const EXOTIC: u32 = 70;
+const FIRST_EXOTIC: u32 = 900;
+const HALF: u32 = 500;
+
+const THIS_WEEK: &str = "prison.big_chest";
+const SKOLAS: &str = "prison.skolas";
+
+fn one(rng: &mut Rng, of: &[u32]) -> u32 {
+    of[rng.range(0, of.len() as u32 - 1) as usize]
+}
+
+/// The pieces and the stacks. `level`: the activity's; `first`: the character's first one of the week.
+fn draw(class: u32, level: u32, first: bool, rng: &mut Rng) -> (Vec<u32>, Vec<(u32, u32)>) {
+    let weapon = rng.range(0, if level == 35 { 21 } else { 17 }) as usize;
+    let mut pieces = vec![WEAPONS.iter().chain(&WEAPONS_II).copied().nth(weapon).unwrap_or(WEAPONS[0])];
+    if let Some(armour) = ARMOUR.get(class as usize).filter(|_| rng.chance(ARMOUR_CHANCE)) {
+        pieces.push(one(rng, armour));
+    }
+    if rng.chance(if first { FIRST_EXOTIC } else { EXOTIC }) {
+        pieces.push(one(rng, &EXOTICS));
+    }
+    let mut stacks = Vec::new();
+    for (item, most, here) in [(STRANGE_COIN, 3, true), (MOTE_OF_LIGHT, 2, true), (ETHERIC_LIGHT, 1, (32..=35).contains(&level))] {
+        if here && rng.chance(HALF) {
+            stacks.push((item, rng.range(1, most)));
+        }
+    }
+    (pieces, stacks)
+}
+
+pub fn grant(store: &mut dyn RewardStore, character: u64, class: u32, activity: u32, seed: Option<u64>) -> RewardGrant {
+    let me = Owner::Character(character);
+    let level = super::tables::tables().activities.get(&activity).map_or(0, |a| a.level);
+    let seed = seed.unwrap_or_else(|| std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), store.now()));
+    let mut rng = Rng::new(seed);
+    let first = store.counter(me, THIS_WEEK, Period::Weekly) == 0;
+    store.add_counter(me, THIS_WEEK, Period::Weekly, 1);
+    let (mut pieces, stacks) = draw(class, level, first, &mut rng);
+    if level == 35 && store.counter(me, SKOLAS, Period::Forever) == 0 {
+        store.add_counter(me, SKOLAS, Period::Forever, 1);
+        pieces.extend(SKOLAS_FIRST);
+    }
+    let mut g = RewardGrant { character, seed, rules: vec!["prison.big_chest"], ..Default::default() };
+    for item in pieces {
+        match grant_item(store, character, item, Some(rng.next_u64())) {
+            Ok(one) => g.items.extend(one.items),
+            Err(e) => tracing::warn!("rewards: the Prison's chest, {item:#010x}: {e}"),
+        }
+    }
+    for (item, n) in stacks {
+        g.currencies.push(currencies::grant(store, character, item, n, &Source::Activity));
+    }
+    g
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_piece_is_known_and_fits_the_class_that_draws_it() {
+        let t = super::super::tables::tables();
+        for class in 0..3 {
+            for (level, seeds) in [(41, 0..400), (35, 0..400)] {
+                let mut exotics = [0; 2];
+                for seed in seeds {
+                    for first in [false, true] {
+                        let (pieces, stacks) = draw(class, level, first, &mut Rng::new(seed));
+                        assert!(pieces.iter().all(|h| t.items.get(h).is_some_and(|d| d.instanced && d.fits_class(class))), "{pieces:x?}");
+                        assert!(stacks.iter().all(|(h, n)| *n > 0 && t.items.get(h).is_some_and(|d| !d.instanced)), "{stacks:x?}");
+                        assert!(level == 35 || !(WEAPONS_II.contains(&pieces[0]) || stacks.iter().any(|s| s.0 == ETHERIC_LIGHT)));
+                        exotics[usize::from(first)] += pieces.iter().filter(|h| EXOTICS.contains(h)).count();
+                    }
+                }
+                assert!(exotics[0] < 60 && exotics[1] > 320, "{exotics:?}");
+            }
+        }
+        assert!(SKOLAS_FIRST.iter().all(|h| t.items.contains_key(h)));
+    }
+}
