@@ -33,6 +33,7 @@ static void* fake_open(u32 device, const SdlSpec* spec, void* cb, void* ctx) {
 }
 static bool fake_put(void* s, const void* pcm_f, int bytes) {
     assert(bytes == sizeof(float));
+    if (!*(const float*)pcm_f) return true;  // the silence ahead of the first buffer
     assert(*(const float*)pcm_f == (s == &stream[0] ? 0.125f : 0.25f));
     return true;
 }
@@ -89,81 +90,31 @@ static void starvation(void) {
         assert(!pthread_join(t, NULL));
     }
 }
-static SdlAudioStreamCb reg_cb;
-static void* reg_ud;
-static atomic_int cb_cleared, cb_destroyed, cb_queued;
-static bool fake_set_cb(void* s, SdlAudioStreamCb cb, void* ud) {
-    (void)s;
-    if (!cb) {
-        assert(!atomic_load(&cb_destroyed)); // callback must be cleared before stream destroy
-        atomic_store(&cb_cleared, 1);
-    }
-    reg_cb = cb;
-    reg_ud = ud;
-    return true;
+// The buffers go out one buffer's time apart, also when the device takes several at once, and two ports fed together
+// take the time of one.
+static int level, taken;
+static bool count_put(void* s, const void* d, int bytes) { level += bytes; return true; }
+static int device_level(void* s) {
+    if (level > 8 * 1024) level -= 4 * 1024, taken++;
+    return level;
 }
-static int cb_queue(void* s) { (void)s; return atomic_load(&cb_queued); }
-static void cb_destroy(void* s) {
-    (void)s;
-    assert(atomic_load(&cb_cleared));
-    atomic_fetch_add(&cb_destroyed, 1);
-}
-static void* cb_output_once(void* arg) {
-    (void)arg;
-    sceAudioOutOutput(h1, &pcm);
-    return NULL;
-}
-static void callback_pacing_and_close(void) {
+static void steady_pace(void) {
+    static s16 buffer[256];
     sdl_audio = 1;
     opened = 0;
-    reg_cb = NULL;
-    reg_ud = NULL;
-    atomic_store(&cb_cleared, 0);
-    atomic_store(&cb_destroyed, 0);
-    aSDL_PutAudioStreamData = any_put;
-    aSDL_GetAudioStreamQueued = cb_queue;
-    aSDL_SetAudioStreamGetCallback = fake_set_cb;
-    aSDL_DestroyAudioStream = cb_destroy;
-
-    // 1. Callback wakes a blocked output thread promptly when queued bytes drop.
-    h1 = sceAudioOutOpen(0, 0, 0, 1, 48000, 0);
-    assert(h1 > 0);
-    atomic_store(&cb_queued, 1 << 20);
-    pthread_t t;
-    assert(!pthread_create(&t, NULL, cb_output_once, NULL));
-    for (int i = 0; i < 200; i++) {
-        pthread_mutex_lock(&ports[h1].pace_lock);
-        int w = ports[h1].waiting;
-        pthread_mutex_unlock(&ports[h1].pace_lock);
-        if (w == 1) break;
-        usleep(1000);
-    }
-    assert(reg_cb && reg_ud == &ports[h1]);
+    aSDL_PutAudioStreamData = count_put;
+    aSDL_GetAudioStreamQueued = device_level;
+    h1 = sceAudioOutOpen(0, 0, 0, 256, 48000, 0);
+    h2 = sceAudioOutOpen(0, 1, 0, 256, 48000, 0);
+    OutputParam both[2] = {{h1, 0, buffer}, {h2, 0, buffer}};
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
-    atomic_store(&cb_queued, 0);
-    reg_cb(reg_ud, &stream[0], 0, 0);
-    assert(!pthread_join(t, NULL));
+    for (int i = 0; i < 60; i++) sceAudioOutOutputs(both, 2);
     clock_gettime(CLOCK_MONOTONIC, &t1);
     double ms = (t1.tv_sec - t0.tv_sec) * 1e3 + (t1.tv_nsec - t0.tv_nsec) / 1e6;
-    assert(ms < 100);
-
-    // 2. Closing a port while callback-paced output is waiting wakes output, clears the
-    // callback before destroying the stream, and drains cleanly.
-    atomic_store(&cb_queued, 1 << 20);
-    assert(!pthread_create(&t, NULL, cb_output_once, NULL));
-    for (int i = 0; i < 200; i++) {
-        pthread_mutex_lock(&ports[h1].pace_lock);
-        int w = ports[h1].waiting;
-        pthread_mutex_unlock(&ports[h1].pace_lock);
-        if (w == 1) break;
-        usleep(1000);
-    }
+    assert(taken > 5 && ms > 290 && ms < 400);  // 320 ms of sound
     sceAudioOutClose(h1);
-    assert(!pthread_join(t, NULL));
-    assert(atomic_load(&cb_cleared) == 1 && atomic_load(&cb_destroyed) == 1);
-    aSDL_SetAudioStreamGetCallback = NULL;
-    aSDL_DestroyAudioStream = fake_destroy;
+    sceAudioOutClose(h2);
 }
 int main(void) {
     alarm(8); // Bound every wait, including joins, if a lock regresses.
@@ -196,7 +147,7 @@ int main(void) {
     sceAudioOutClose(h2);
     assert(opened == 3 && atomic_load(&destroyed) == 3);
     starvation();
-    callback_pacing_and_close();
+    steady_pace();
     puts("audio_port_lifetime_test: PASS");
     return 0;
 }
