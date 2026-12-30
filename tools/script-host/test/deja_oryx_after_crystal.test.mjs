@@ -55,6 +55,8 @@ describe("Lost to Light, from Baxx to the escape (replay)", { skip }, () => {
 
   it("the ambush of the escape comes after him", () => {
     assert.ok(placed("taken_boss_squad") > placed("oryx_squad"), `the ambush at ${placed("taken_boss_squad")} s, Oryx at ${placed("oryx_squad")} s`);
-    assert.equal(placed("taken_boss_squad"), placed("ambush_forward_a_squads[0]"));
+    // The recording: the first squads, and the ambush's own boss 3.6 s later.
+    const later = placed("taken_boss_squad") - placed("ambush_forward_a_squads[0]");
+    assert.ok(later >= 3 && later <= 5, `the ambush's boss ${later} s after its first squads`);
   });
 });
