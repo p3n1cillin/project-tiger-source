@@ -1513,20 +1513,20 @@ mission_topknot	a8d24bcb	top0030_dialogue	start	objective_up	phase_topknot_assau
 mission_topknot	a8d24bcb	top0040_dialogue	start	objective_done	phase_topknot_goto_tower.goto_volume_tower._player_objective	2.9	1	-
 mission_topknot	a8d24bcb	top0045_dialogue	start	after	top0040_dialogue	0.4	1	-
 mission_topknot	a8d24bcb	top0060_dialogue	start	report	entrance_lure_device	1.9	1	a report our scripts do not wait for
-mission_topknot	a8d24bcb	top0070_dialogue	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
+mission_topknot	a8d24bcb	top0070_dialogue	start	placed	visage_squad	0.0	1	-
 mission_topknot	a8d24bcb	top0080_dialogue	start	placed	visage_squad	0.9	1	-
-mission_topknot	a8d24bcb	top0110_dialogue	start	report	tower_gateway.gateway_object	1.2	1	a report our scripts do not wait for
-mission_topknot	a8d24bcb	top0120_dialogue	start	order	taken_fx.taken_area_fx_object	0.6	1	the event's row is not in our scripts
+mission_topknot	a8d24bcb	top0110_dialogue	start	objective_up	phase_topknot_goto_shroud.goto_volume_shroud._player_objective	0.0	1	-
+mission_topknot	a8d24bcb	top0120_dialogue	start	objective_up	phase_topknot_goto_orb.goto_volume_orb._player_objective	0.0	1	-
 mission_topknot	a8d24bcb	top0145_dialogue	start	order	orb_outter_door_device	2.6	1	-
-mission_topknot	a8d24bcb	top0147_dialogue	start	fallen	door_minion1_squad	0.1	1	the event's row is not in our scripts
+mission_topknot	a8d24bcb	top0147_dialogue	start	order	orb_outter_door_device	18.6	1	-
 mission_topknot	a8d24bcb	top0150_dialogue	start	objective_done	phase_topknot_goto_orb.goto_volume_orb._player_objective	0.0	1	-
-mission_topknot	a8d24bcb	top0160_dialogue	start	order	taken_fx.taken_area_fx_object	0.5	1	the event's row is not in our scripts
-mission_topknot	a8d24bcb	top0190_dialogue	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
-mission_topknot	a8d24bcb	top0210_dialogue	start	order	music	0.0	1	the event's row is not in our scripts
+mission_topknot	a8d24bcb	top0160_dialogue	start	at	bundle_d07a6888|sc_opening|sleep_until_timeout(deadking_kickoff_trigger.is_triggered(), 60)	0.0	1	-
+mission_topknot	a8d24bcb	top0190_dialogue	start	at	bundle_d07a6888|sc_closing|sc_veil.wake()	6.0	1	-
+mission_topknot	a8d24bcb	top0210_dialogue	start	at	bundle_d07a6888|sc_closing|sc_veil.kill()	0.0	1	-
 mission_topknot	a8d24bcb	top0210_dialogue	stop	order	music	0.0	1	nothing here starts the piece
-mission_topknot	a8d24bcb	top0220_dialogue	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
-mission_topknot	a8d24bcb	top0340_dialogue	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
-mission_topknot	a8d24bcb	top0420_dialogue	start	report	immune_hopon	2.1	1	a report our scripts do not wait for
+mission_topknot	a8d24bcb	top0220_dialogue	start	at	bundle_d07a6888|sc_opening|sc_stage2.kill()	0.0	1	-
+mission_topknot	a8d24bcb	top0340_dialogue	start	at	bundle_d07a6888|sc_opening|sc_stage2.wake()	0.0	1	-
+mission_topknot	a8d24bcb	top0420_dialogue	start	at	bundle_d07a6888|sc_closing|sc_veil.wake()	0.0	1	-
 mission_touchdown	0c6ea3a4	cabal_alarm_sequence	start	fallen	hive_w1s1_squad	1.2	1	loops, and no stop of it that is sure to come can be ordered
 mission_touchdown	0c6ea3a4	cabal_door_tank_sequence	start	report	door_stern	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_touchdown	5476e5b1	tch0010_ghost_dialogue	start	at	mission_touchdown_mission1|main|sleep_until(pf_cinematic_bookend.done())	0.0	1	-

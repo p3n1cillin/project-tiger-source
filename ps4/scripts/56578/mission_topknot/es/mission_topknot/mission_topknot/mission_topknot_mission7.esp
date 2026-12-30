@@ -36,6 +36,11 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(goto_volume_orb.seq_is_up())
+    bundle_a8d24bcb.top0120_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(goto_volume_orb.seq_is_done())
     bundle_a8d24bcb.top0150_dialogue.cue_start()
 # end of recorded sequences

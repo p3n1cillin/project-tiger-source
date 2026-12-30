@@ -35,7 +35,13 @@ squad stage4_minion1_node5_squad
 squad stage4_minion1_node3_squad
 squad stage4_minion1_node2_squad
 mission_topknot_squadwait cw_0
+encounter_handle bundle_a8d24bcb  # recorded sequences
 
+bool seq_at_1c670021 = false  # recorded sequences
+bool seq_at_e0f621c8 = false  # recorded sequences
+bool seq_at_1add7c78 = false  # recorded sequences
+bool seq_at_7b8d713 = false  # recorded sequences
+bool seq_at_f877c297 = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -125,13 +131,16 @@ script sc_opening():
     place_squads([deadking_squad], [])
     deadking_kickoff_trigger.reset()
     sleep_until_timeout(deadking_kickoff_trigger.is_triggered(), 60)
+    seq_at_1c670021 = true  # recorded sequences
     sc_stage1.wake()
     sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.75)
     sc_stage1.kill()
     if not king_down():
         sc_stage2.wake()
+        seq_at_f877c297 = true  # recorded sequences
     sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.5)
     sc_stage2.kill()
+    seq_at_7b8d713 = true  # recorded sequences
     opening_done = true
 
 script sc_stage1():
@@ -162,8 +171,10 @@ script sc_closing():
     sc_stage3.kill()
     if not king_down():
         sc_veil.wake()
+        seq_at_e0f621c8 = true  # recorded sequences
     sleep_until(king_down())
     sc_veil.kill()
+    seq_at_1add7c78 = true  # recorded sequences
     closing_done = true
 
 script sc_stage3():
@@ -194,3 +205,36 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return stage1_minion1_squad.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_1c670021)
+    bundle_a8d24bcb.top0160_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_e0f621c8)
+    sleep(6)
+    bundle_a8d24bcb.top0190_dialogue.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_1add7c78)
+    bundle_a8d24bcb.top0210_dialogue.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(seq_at_7b8d713)
+    bundle_a8d24bcb.top0220_dialogue.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(seq_at_f877c297)
+    bundle_a8d24bcb.top0340_dialogue.cue_start()
+
+@startup()
+script seq_cue_6():
+    sleep_until(seq_at_e0f621c8)
+    bundle_a8d24bcb.top0420_dialogue.cue_start()
+# end of recorded sequences

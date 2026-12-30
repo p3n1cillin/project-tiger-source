@@ -374,6 +374,11 @@ def entered():
 @startup()
 script seq_cue_1():
     sleep_until(visage_squad.was_reported_alive())
+    bundle_a8d24bcb.top0070_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(visage_squad.was_reported_alive())
     sleep(0.9)
     bundle_a8d24bcb.top0080_dialogue.cue_start()
 # end of recorded sequences
