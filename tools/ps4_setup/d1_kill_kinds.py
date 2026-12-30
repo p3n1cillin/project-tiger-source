@@ -18,7 +18,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from d1_incidents import ROOT, fnv1, read_registry  # noqa: E402
 
 OUT = ROOT / "ps4/d1-server/crates/d1-responder/data/social/kill-kinds.tsv"
-COMBATANT = 2389            # an enemy of the game died: the kills of other players are elsewhere
+COMBATANT = 2389            # an enemy of the game died
+KILL = 1825                 # anybody died: what is not below COMBATANT says it of other players' deaths too
 FILTER = 0x18
 ENEMY, RACE_AT, KILLER_ANY, KILLER_ALL, CLASS, RANK = 0x24, 0x34, 0x60, 0xE0, 0x2C8, 0x2D8
 LABEL_LIST = 0x80800365
@@ -35,10 +36,20 @@ UNITS = ("dreg", "shank", "servitor", "vandal", "captain", "invisible", "thrall"
          "pike", "interceptor", "goliath", "sparrow", "vehicle")
 WORDS |= {race + unit: unit for unit in UNITS for race in ("", "fallen_", "hive_", "vex_", "cabal_", "taken_")}
 LABELS = {fnv1(k.encode()): v for k, v in WORDS.items()} | {0xA4FB017C: "major", 0x8AA6EBC8: "ultra"}
+# of a player's death every weapon is reported, and the ability by its name
+ABILITIES = ("blink strike", "throwing knife", "shoulder charge", "disintegrate", "burning punch", "arc lightning", "scorch",
+             "fist of havoc", "thermal hammer", "nova bomb", "radiance")
+PLAYER_LABELS = {k: v for k, v in LABELS.items() if v not in UNITS} | {fnv1(k.encode()): k.replace(" ", "_") for k in ("pulse rifle", *ABILITIES)}
 
 
 def kinds(data):
     """[(incident, its words)] of a registry."""
+    enemies = below(data, COMBATANT, LABELS)
+    return sorted([*enemies.items(), *((i, w) for i, w in below(data, KILL, PLAYER_LABELS, COMBATANT).items() if i not in enemies)])
+
+
+def below(data, root, names, stop=None):
+    """{incident: its words} of what is reported when `root` is, and not `stop`."""
     def u32(at): return struct.unpack_from("<I", data, at)[0]
     def i64(at): return struct.unpack_from("<q", data, at)[0]
     count, first = i64(0x20), 0x28 + i64(0x28) + 16
@@ -61,22 +72,22 @@ def kinds(data):
             at += 8 + off
             if not 0 < n < 64 or at + 16 + 24 * n > len(body) or struct.unpack_from("<QI", body, at) != (n, LABEL_LIST):
                 return []
-            return [LABELS.get(struct.unpack_from("<I", body, at + 16 + 24 * k)[0]) for k in range(n)]
+            return [names.get(struct.unpack_from("<I", body, at + 16 + 24 * k)[0]) for k in range(n)]
         # of several only a list that asks for all of them says something of each
-        words = {RACES.get(body[FILTER + RACE_AT]), LABELS.get(struct.unpack_from("<I", body, FILTER + ENEMY)[0]), *labels(KILLER_ALL)}
+        words = {RACES.get(body[FILTER + RACE_AT]), names.get(struct.unpack_from("<I", body, FILTER + ENEMY)[0]), *labels(KILLER_ALL)}
         for one in (labels(KILLER_ANY), labels(CLASS), labels(RANK)):
             words.update(one if len(one) == 1 else [])
         return by_name.get(struct.unpack_from("<I", body, 0)[0]), words - {None}
 
-    out = []
+    out = {}
     for i in range(count):
         words, at, seen = set(), i, set()
-        while at is not None and at not in seen and at != COMBATANT:
+        while at is not None and at not in seen and at not in (root, stop):
             seen.add(at)
             at, more = own(at)
             words |= more
-        if at == COMBATANT and words:
-            out.append((i, sorted(words)))
+        if at == root and words:
+            out[i] = sorted(words)
     return out
 
 

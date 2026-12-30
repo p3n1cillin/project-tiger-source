@@ -218,6 +218,11 @@ pub trait ActivityRewards {
     fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32, _of: &[u32]) -> Result<(), String> {
         Ok(())
     }
+    /// Another Guardian the character defeated in a match of `playlist`; `of` as in [`Self::enemy_killed`], with what the match
+    /// knows of it (`crate::pvp_driver::kill_facts`). The default does nothing.
+    fn guardian_defeated(&mut self, _character: &CharacterRef, _playlist: u32, _of: &[u32]) -> Result<(), String> {
+        Ok(())
+    }
     /// One enemy the character killed and itself reported: the report's `serial`
     /// ([`crate::state::incident_serial`]) and the killer's u64 `id` as the report has it. The store may
     /// owe a drop (`D1_ENEMY_DROPS`). The default does nothing.
@@ -287,6 +292,8 @@ impl ActivityRewards for LoggedRewards {
 /// Records every grant and hand-off, for tests and for a host run with no progression service.
 #[derive(Debug, Default)]
 pub struct RecordingRewards {
+    /// The Guardians defeated: (killer, playlist, what is known of it).
+    pub guardians: Vec<(CharacterRef, u32, Vec<u32>)>,
     /// `(character key, activity hash, outcome)`.
     pub grants: Vec<(u64, u32, ActivityOutcome)>,
     /// The identities granted, in the same order.
@@ -302,6 +309,10 @@ pub struct RecordingRewards {
 }
 
 impl ActivityRewards for RecordingRewards {
+    fn guardian_defeated(&mut self, character: &CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
+        self.guardians.push((character.clone(), playlist, of.to_vec()));
+        Ok(())
+    }
     fn grant_activity_rewards(
         &mut self,
         character: &CharacterRef,

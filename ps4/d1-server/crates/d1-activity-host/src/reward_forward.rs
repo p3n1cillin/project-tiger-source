@@ -174,6 +174,11 @@ pub fn kill_line(target: &GrantTarget, count: u32, of: &[u32]) -> Result<String,
     Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") } + &of_word(of))
 }
 
+/// `kill CHARACTER in=PLAYLIST [of=N,N]`: another Guardian, defeated in a Crucible match.
+pub fn guardian_line(target: &GrantTarget, playlist: u32, of: &[u32]) -> Result<String, String> {
+    Ok(format!("kill {} in={playlist:#010x}{}", target_word(target)?, of_word(of)))
+}
+
 pub fn handoff_line(target: &GrantTarget, next_index: u16, from_hash: u32, next_hash: u32) -> Result<String, String> {
     Ok(format!("handoff {} {next_index} from={from_hash:#010x} hash={next_hash:#010x}", target_word(target)?))
 }
@@ -233,7 +238,7 @@ pub fn rolls_engrams(on: bool, outcome: &crate::rewards::ActivityOutcome) -> boo
 }
 
 /// ── stream R ── A Crucible outcome as one log word: `crucible:won` / `crucible:lost`, then
-/// `:mercy`, `:ib` (Iron Banner), `:place=N` and `:trials=W-L` (with `:flawless`, `:ended`).
+/// `:mercy`, `:ib` (Iron Banner), `:place=N`, `:top=N` (on the own team), `:score=N`, `:assists=N`, `:rounds=N`, `:fireteam` and `:trials=W-L` (with `:flawless`, `:ended`).
 pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     use crate::pvp_driver::{CardState, Faction};
     let mut s = format!("crucible:{}", if c.won { "won" } else { "lost" });
@@ -243,7 +248,10 @@ pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     if c.faction == Faction::IronBanner {
         s += ":ib";
     }
-    s += &format!(":place={}", c.place);
+    s += &format!(":place={}:top={}:score={}:assists={}:rounds={}", c.place, c.team_place, c.score, c.assists, c.rounds);
+    if c.fireteam {
+        s += ":fireteam";
+    }
     if let Some(t) = c.trials {
         s += &format!(":trials={}-{}", t.wins, t.losses);
         match t.state {
@@ -514,6 +522,12 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         }
         self.send(kill_line(&target_of(character), count.clamp(1, 100), of)?)
     }
+    fn guardian_defeated(&mut self, character: &crate::rewards::CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
+        if !self.kill_xp {
+            return Ok(());
+        }
+        self.send(guardian_line(&target_of(character), playlist, of)?)
+    }
     fn enemy_drop(&mut self, character: &crate::rewards::CharacterRef, serial: u32, id: u64, of: &[u32]) -> Result<(), String> {
         if !self.drops {
             return Ok(());
@@ -653,7 +667,7 @@ mod tests {
     #[test]
     fn end_of_activity_engrams_follow_the_switch_and_skip_chests_nodes_and_unfinished_runs() {
         let crucible = ActivityOutcome::Crucible(crate::pvp_driver::CrucibleOutcome {
-            playlist: 0, won: false, mercy: false, place: 4, faction: crate::pvp_driver::Faction::Crucible,
+            playlist: 0, won: false, mercy: false, place: 4, team_place: 1, fireteam: false, score: 0, assists: 0, rounds: 0, faction: crate::pvp_driver::Faction::Crucible,
             reputation: 0, level_advantages: false, trials: None,
         });
         for o in [ActivityOutcome::Completed, ActivityOutcome::PatrolMission { beacon: 1 }, crucible,
@@ -715,14 +729,14 @@ mod tests {
     fn a_crucible_outcome_goes_out_with_its_reputation_and_card() {
         use crate::pvp_driver::{CardState, CrucibleOutcome, Faction, TrialsCard};
         let card = TrialsCard { wins: 9, losses: 0, state: CardState::Complete { flawless: true }, wins_added: 1, losses_added: 0, rewards_reached: 3 };
-        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card) };
-        assert_eq!(crucible_source(&o), "crucible:won:place=2:trials=9-0:flawless");
+        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, team_place: 1, fireteam: true, score: 1500, assists: 4, rounds: 5, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card) };
+        assert_eq!(crucible_source(&o), "crucible:won:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:trials=9-0:flawless");
         assert_eq!(
             crucible_reputation(&o),
             vec![("faction_pvp".to_string(), 100), ("r1_s4_tickets.pvp.trials_of_osiris.wins".to_string(), 1)]
         );
         let lost = CrucibleOutcome { won: false, mercy: true, faction: Faction::IronBanner, reputation: 0, trials: None, ..o };
-        assert_eq!(crucible_source(&lost), "crucible:lost:mercy:ib:place=2");
+        assert_eq!(crucible_source(&lost), "crucible:lost:mercy:ib:place=2:top=1:score=1500:assists=4:rounds=5:fireteam");
         assert!(crucible_reputation(&lost).is_empty());
         assert_eq!(GrantOutcome::from(ActivityOutcome::Crucible(lost)), GrantOutcome::Completed, "played to the results");
     }

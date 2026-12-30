@@ -529,9 +529,9 @@ impl CrucibleConn {
                     match killer {
                         Some(killer) => {
                             tracing::info!("crucible: {me:#x} was killed by {killer:#x}");
-                            r.death(host, me, killer, ms);
+                            r.death(host, me, killer, &crate::state::kill_facts(struct_image), ms);
                         }
-                        None => r.report(host, me, &names, ms),
+                        None => r.report(host, me, &names, &crate::state::kill_facts(struct_image), ms),
                     }
                 }
             }
@@ -1154,7 +1154,7 @@ impl CrucibleConn {
         let names: Vec<u32> = incidents.iter().filter_map(|t| self.config.catalog.name_hash(*t)).collect();
         let ms = self.config.ms(now);
         if let Ok(mut r) = self.config.registry.lock() {
-            r.report(host, character, &names, ms);
+            r.report(host, character, &names, &[], ms);
         }
         tracing::info!("crucible: bot {character:#x} reports {incidents:?}");
     }

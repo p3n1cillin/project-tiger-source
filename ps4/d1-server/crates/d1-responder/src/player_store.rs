@@ -7784,15 +7784,20 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
         }
         Some("kill") => {
             let (of, f) = kill_facts(&f, line)?;
+            let mut playlist = 0;
             let (who, count) = match f {
                 [_, who] => (who, 1),
+                [_, who, p] if p.starts_with("in=0x") => {
+                    playlist = u32::from_str_radix(&p[5..], 16).map_err(|e| anyhow::anyhow!("{line:?}: {p}: {e}"))?;
+                    (who, 1)
+                }
                 [_, who, c] => {
                     let n = c.strip_prefix("count=").and_then(|n| n.parse::<u32>().ok()).filter(|n| (1..=100).contains(n));
                     (who, n.ok_or_else(|| anyhow::anyhow!("{line:?}: count is 1 to 100"))?)
                 }
-                _ => anyhow::bail!("{line:?}: kill takes CHARACTER [count=N] [of=N,N]"),
+                _ => anyhow::bail!("{line:?}: kill takes CHARACTER [count=N | in=PLAYLIST] [of=N,N]"),
             };
-            Command::Kill(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, vec![crate::investment::husk::Kills { count, of }])
+            Command::Kill(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, vec![crate::investment::husk::Kills { count, of, playlist }])
         }
         Some("drop") => {
             let (of, f) = kill_facts(&f, line)?;
@@ -8889,6 +8894,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             let event = match source.as_str() {
                 "script" => Some(Event::Finished),
                 "patrol" => Some(Event::Patrol),
+                "public-event" => Some(Event::PublicEvent),
                 s if s.starts_with("encounter:") => Some(Event::Encounter(&s["encounter:".len()..])),
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
@@ -8897,7 +8903,8 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         }
         _ => String::new(),
     };
-    let paid = match summary.xp {
+    let played = g.outcome == remote::GrantOutcome::Completed && !summary.retargeted && g.source.as_ref().is_some_and(|s| s.starts_with("crucible:"));
+    let paid = match summary.xp + if played { crate::investment::kill_xp::MATCH } else { 0 } {
         0 => String::new(),
         xp => match pay_xp(m, xp, xp, &[], "XP") {
             Ok(w) => format!("; {w}"),
@@ -11041,9 +11048,10 @@ mod tests {
     #[test]
     fn a_kill_line_parses_with_a_count_of_1_to_100() {
         use crate::rewards::remote::GrantTarget;
-        assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![] }]));
-        assert_eq!(parse_command("kill 0xd100000000000101 count=2 of=3056,2414").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 2, of: vec![3056, 2414] }]));
-        assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 100, of: vec![] }]));
+        assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![], playlist: 0 }]));
+        assert_eq!(parse_command("kill 0xd100000000000101 count=2 of=3056,2414").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 2, of: vec![3056, 2414], playlist: 0 }]));
+        assert_eq!(parse_command("kill 0xd100000000000101 in=0x3e5612af of=653").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![653], playlist: 0x3E56_12AF }]));
+        assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 100, of: vec![], playlist: 0 }]));
         for bad in ["kill", "kill 0xd100000000000101 count=0", "kill 0xd100000000000101 count=101", "kill 0xd100000000000101 3", "kill 0xd100000000000101 count=1 x", "kill 0xd100000000000101 of=x"] {
             assert!(parse_command(bad).is_err(), "{bad}");
         }
@@ -13161,7 +13169,7 @@ mod tests {
         let bar = take_loadout_push();
         let was = std::env::var_os("D1_KILL_XP");
         std::env::set_var("D1_KILL_XP", "20");
-        let killed = run_kill(m, &[crate::investment::husk::Kills { count: 3, of: vec![] }]);
+        let killed = run_kill(m, &[crate::investment::husk::Kills { count: 3, of: vec![], playlist: 0 }]);
         match was {
             Some(v) => std::env::set_var("D1_KILL_XP", v),
             None => std::env::remove_var("D1_KILL_XP"),
