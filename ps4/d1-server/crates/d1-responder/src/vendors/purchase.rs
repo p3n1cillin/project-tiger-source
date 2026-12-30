@@ -168,6 +168,13 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
         *s = work;
         return Ok(Purchase { what: format!("vendor {vendor} sale {sale}: bought for {:?}, {}", sold.costs, p.what), ..p });
     }
+    if let Some(&(progression, points)) = m.t.donations.get(&(vendor, sale)) {
+        pay(&mut work, chr, &sold.costs)?;
+        work.add_progression(chr, progression, points);
+        *s = work;
+        return Ok(Purchase { item: Item::stack(sold.item, 1), bucket: sold.bucket, slot: 0, receipt: None,
+                             what: format!("vendor {vendor} sale {sale}: donated {:?}; +{points} of {progression}", sold.costs) });
+    }
     // A temporary sale stores nothing: without a bounty's or quest's rewards the price buys nothing.
     let rewarded = sold.costs.iter().map(|c| c.0).chain([sold.item]).any(|ci| m.t.bounties.get(&ci).is_some_and(|b| !b.rewards.is_empty()));
     if sold.bucket == store::TEMPORARY && !rewarded && sold.costs.iter().any(|c| c.1 > 0) {
@@ -225,6 +232,32 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
                       if receipt.is_some() { "; refundable" } else { "" }),
         item, bucket: sold.bucket, slot, receipt,
     })
+}
+
+#[cfg(test)]
+#[test]
+fn a_donation_takes_its_price_and_raises_the_faction() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, WEDNESDAY};
+    let m = market();
+    assert_eq!(m.t.donations.len(), 42);
+    let clock = Clock { unix: WEDNESDAY, stamp: 1 };
+    for (&(vendor, sale), (progression, _)) in &m.t.donations {
+        assert!(m.sales[&(vendor, sale)].bucket == store::TEMPORARY && m.t.progressions.contains_key(progression));
+    }
+    // Dead Orbit: 5 Motes of Light.
+    let (mote, price, bucket) = m.sales[&(13, 101)].costs[0];
+    let owner = store::owner_of(bucket, CHR);
+    let mut s = rich();
+    store::give(&mut s, owner, bucket, Item::stack(mote, 5), 0).unwrap();
+    let held = store::count(&s, owner, bucket, mote);
+    buy_with_quantity(&mut s, &m, CHR, 13, 101, clock, BuyOptions::default(), true).unwrap();
+    assert_eq!((held - store::count(&s, owner, bucket, mote), s.progression(CHR, 2778795080)), (u64::from(price), 100));
+    // With too few nothing changes.
+    let left = store::count(&s, owner, bucket, mote);
+    store::take(&mut s, owner, bucket, mote, left as u32).unwrap();
+    assert!(buy_with_quantity(&mut s, &m, CHR, 13, 101, clock, BuyOptions::default(), true).is_err());
+    assert_eq!(s.progression(CHR, 2778795080), 100);
 }
 
 #[cfg(test)]
@@ -641,7 +674,7 @@ mod tests {
         for (v, k) in keys {
             let sold = &m.sales[&(v, k)];
             if sold.bucket != crate::store::TEMPORARY || !sold.costs.iter().any(|c| c.1 > 0)
-                || t.decode_sales.contains_key(&(v, k)) || t.sealed_engrams.contains_key(&sold.item)
+                || t.donations.contains_key(&(v, k)) || t.decode_sales.contains_key(&(v, k)) || t.sealed_engrams.contains_key(&sold.item)
                 || m.vendor(v).is_some_and(|x| x.inhibit_buying)
             {
                 continue;

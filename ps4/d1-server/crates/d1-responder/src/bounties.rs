@@ -36,6 +36,7 @@ pub fn reward_progression(t: &Tables, content: u16) -> Option<u32> {
         "Vanguard Reputation" => 3233510749,  // faction_fotc_vanguard
         "Crucible Reputation" => 1357277120,  // faction_pvp
         "Cryptarch Reputation" => 529303302,  // faction_cryptarch
+        "Crota's Bane Reputation" => 174528503, // faction_eris
         _ => *hash,
     })
 }

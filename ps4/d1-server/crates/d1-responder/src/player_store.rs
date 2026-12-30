@@ -8455,7 +8455,7 @@ fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, 
 }
 
 /// The nine subclasses' talent grids (tools/ps4_setup/d1-talent-grid.py).
-const SUBCLASS_GRIDS: [std::ops::RangeInclusive<u16>; 2] = [130..=135, 888..=890];
+pub(crate) const SUBCLASS_GRIDS: [std::ops::RangeInclusive<u16>; 2] = [130..=135, 888..=890];
 
 /// A `kill` from the activity host: what it is worth (`kill_xp::pay`) to the character and its equipped items
 /// (the subclass included when it has a grid), then the profile and the items pushed.

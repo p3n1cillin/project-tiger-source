@@ -134,6 +134,7 @@ const PASSED_PAID: &str = "investment.strangers_rifle";
 
 const LINES: &str = include_str!("../../../../../fixtures/56578/vendor/quest-lines.tsv");
 const TURN_INS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-turnins.tsv");
+const STEP_XP: &str = include_str!("../../../../../fixtures/56578/vendor/quest-xp.tsv");
 const MISSIONS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-missions.tsv");
 
 /// The generated tables, 56578.
@@ -149,6 +150,8 @@ struct Quests {
     ahead: HashMap<u32, BTreeMap<u32, u32>>,
     /// `(questline hash, step)` -> the activities whose completion ends it (any one).
     missions: HashMap<(u32, u32), Vec<u16>>,
+    /// The step item's hash -> the experience and the `(progression, reputation)` it pays when it ends.
+    pays: HashMap<u32, (u32, Vec<(u32, u32)>)>,
 }
 
 fn quests() -> &'static Quests {
@@ -167,6 +170,10 @@ fn quests() -> &'static Quests {
             ahead.entry(line).or_default().insert(step, 100 * by_value.saturating_sub(step));
         }
         Quests {
+            pays: rows(STEP_XP).filter_map(|f| {
+                let pair = |p: &str| p.split_once(':').and_then(|(h, n)| Some((h.parse().ok()?, n.parse().ok()?)));
+                Some((hash(f.first()?)?, (f.get(1)?.parse().ok()?, f.get(3)?.split(',').filter_map(pair).collect())))
+            }).collect(),
             values,
             slots: rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(2)?.parse::<usize>().ok()?))).collect(),
             turn_ins,
@@ -663,7 +670,9 @@ fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) 
         }
     };
     super::bounties::live_order(&mut s.log);
-    Ok(format!("quest {line:#010x}: step {step} {instance:#x} deleted, {given}"))
+    let pays = line_step(line, step).ok().and_then(crate::content::item_hash).and_then(|h| quests().pays.get(&h));
+    let paid = pays.map(|(xp, rep)| super::bounties::pay_step(s, *xp, rep, store_io::curves().as_ref())).unwrap_or_default();
+    Ok(format!("quest {line:#010x}: step {step} {instance:#x} deleted, {given}{paid}"))
 }
 
 /// The starter quest's two equip steps, `(step, whether a weapon ends it)`.
@@ -1065,6 +1074,28 @@ mod tests {
         assert_eq!(crate::content::item_hash(step_content(0, 0).unwrap()), Some(2_425_003_314));
         assert!(step_content(3, 0).is_err());
         assert!(step_content(1, 9).is_err());
+    }
+
+    #[test]
+    fn an_ended_step_pays_its_experience_to_the_guardian_and_the_subclass_only() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let steps = &crate::rewards::tables::tables().quests;
+        assert!(quests().pays.len() > 200 && quests().pays.iter().all(|(h, (xp, rep))| steps.contains_key(h) && (*xp > 0 || !rep.is_empty())));
+        // Escape the Cosmodrome: 500, noted by the swap.
+        let mut s = as_class(0);
+        grant_first(&mut s, &T, false).unwrap();
+        assert!(advance(&mut s, A_GUARDIAN_RISES, false, &T).unwrap().unwrap().contains("+500 XP"));
+        let (mut s, ids) = (as_class(0), [0x701u64, 0x702]);
+        for (i, (id, grid)) in ids.into_iter().zip([130u16, 200]).enumerate() {
+            let at = crate::progression::layout::EQUIPPED + 8 * i;
+            s.profile[at..at + 8].copy_from_slice(&id.to_le_bytes());
+            let mut e = vec![0; el::BYTES];
+            e[el::GRID..el::GRID + 2].copy_from_slice(&grid.to_le_bytes());
+            s.elements.insert(id, e);
+        }
+        super::super::bounties::pay_step(&mut s, 500, &[(3_233_510_749, 50)], None);
+        assert_eq!(s.reputation_grants, [("faction_fotc_vanguard".to_string(), 50)]);
+        assert_eq!(ids.map(|id| el::u32_at(&s.elements[&id], el::XP)), [500, 0], "the subclass, not the weapon");
     }
 
     #[test]
