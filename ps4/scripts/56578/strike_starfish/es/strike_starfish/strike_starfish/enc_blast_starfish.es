@@ -54,6 +54,23 @@ strike_starfish_squadwait cw_15
 strike_starfish_squadwait cw_16
 static_array<strike_starfish_area_o_siva_tendril_cloud, 11> o_siva_cloud_blast
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -374,7 +391,7 @@ script sc_blast():
     sq_fallen_door01.set_task("0xA422EB12")
     carry_mark(sq_fallen_door01)
     sq_fallen_door01.place()
-    sleep_until(squads_dead([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01], []))
+    sleep_until(squads_dead([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01], []) or squads_low([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01], [], 2))
     place_squads([sq_dropship_turret], [])
     sq_fallen_shanks01.set_objective(obj_ground)
     sq_fallen_shanks01.set_task("shanks01")
@@ -388,7 +405,7 @@ script sc_blast():
     sq_fallen_anticheese01.set_task("right02")
     carry_mark(sq_fallen_anticheese01)
     sq_fallen_anticheese01.place()
-    sleep_until(squads_dead([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], []))
+    sleep_until(squads_dead([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], []) or squads_low([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], [], 2))
     place_squads([sq_dropship_tank], [])
     sq_tank.set_objective(obj_tank)
     sq_tank.set_task("tank")

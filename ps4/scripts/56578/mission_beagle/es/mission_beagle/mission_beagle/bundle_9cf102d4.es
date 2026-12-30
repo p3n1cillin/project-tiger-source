@@ -48,6 +48,23 @@ mission_beagle_squadwait cw_17
 mission_beagle_squadwait cw_18
 mission_beagle_area_o_siva_tendril_cloud siva_tendril_cloud_1
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -382,9 +399,9 @@ def begin_hostiles():
 
 script sc_hostiles():
     place_squads([sq_fallen_vandals_1], [sq_fallen])
-    sleep_until(squads_dead([sq_fallen_vandals_1], [sq_fallen]))
+    sleep_until(squads_dead([sq_fallen_vandals_1], [sq_fallen]) or squads_low([sq_fallen_vandals_1], [sq_fallen], 2))
     place_squads([sq_fallen_vandals_reinforce_1], [sq_fallen_reinforce])
-    sleep_until(squads_dead([sq_fallen_vandals_reinforce_1], [sq_fallen_reinforce]))
+    sleep_until(squads_dead([sq_fallen_vandals_reinforce_1], [sq_fallen_reinforce]) or squads_low([sq_fallen_vandals_reinforce_1], [sq_fallen_reinforce], 2))
     place_squads([sq_fallen_ambush_vandal_1, sq_fallen_ambush_vandal_2, sq_fallen_ambush_vandal_3, sq_fallen_ambush_vandal_4, sq_fallen_ambush_vandal_5], [])
     sleep_until(squads_dead([sq_fallen_ambush_vandal_1, sq_fallen_ambush_vandal_2, sq_fallen_ambush_vandal_3, sq_fallen_ambush_vandal_4, sq_fallen_ambush_vandal_5], []))
     hostiles_done = true

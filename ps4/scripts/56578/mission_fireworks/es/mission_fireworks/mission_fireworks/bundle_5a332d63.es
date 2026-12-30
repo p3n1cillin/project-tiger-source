@@ -181,6 +181,23 @@ mission_fireworks_squadwait cw_69
 mission_fireworks_squadwait cw_70
 mission_fireworks_squadwait cw_71
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -1037,10 +1054,10 @@ def begin_approach():
 
 script sc_approach():
     place_squads([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3], [])
-    sleep_until(squads_dead([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3], []))
+    sleep_until(squads_dead([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3], []) or squads_low([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3], [], 2))
     place_squads([sq_highway_snipers], [])
     place_squads([sq_pikes_right, sq_pikes_left, sq_bridge_guards], [])
-    sleep_until(squads_dead([sq_pikes_right, sq_pikes_left, sq_bridge_guards], []))
+    sleep_until(squads_dead([sq_pikes_right, sq_pikes_left, sq_bridge_guards], []) or squads_low([sq_pikes_right, sq_pikes_left, sq_bridge_guards], [], 2))
     place_squads([sq_base_guards_1, sq_base_guards_2, sq_tower_ledge, sq_tower_snipers, sq_tower_front], [])
     sleep_until(squads_dead([sq_base_guards_1, sq_base_guards_2, sq_tower_ledge, sq_tower_snipers, sq_tower_front], []))
     approach_done = true
@@ -1054,10 +1071,10 @@ def begin_defend():
 script sc_defend():
     sc_fly_sq_skiff_defend_right.wake()
     place_squads([sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6], [])
-    sleep_until(squads_dead([sq_skiff_defend_right, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6], []))
+    sleep_until(squads_dead([sq_skiff_defend_right, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6], []) or squads_low([sq_skiff_defend_right, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6], [], 2))
     sc_fly_sq_skiff_defend_center.wake()
     place_squads([sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6], [])
-    sleep_until(squads_dead([sq_skiff_defend_center, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6], []))
+    sleep_until(squads_dead([sq_skiff_defend_center, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6], []) or squads_low([sq_skiff_defend_center, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6], [], 2))
     place_squads([sq_tower_melee, sq_clearing_melee], [])
     sleep_until(squads_dead([sq_tower_melee, sq_clearing_melee], []))
     sc_fly_sq_skiff_defend_left.wake()
@@ -1077,7 +1094,7 @@ script sc_finale():
     sc_fly_sq_skiff_tank_dropper_1.wake()
     sc_fly_sq_skiff_tank_dropper_2.wake()
     place_squads([sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4], [])
-    sleep_until(squads_dead([sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4, sq_skiff_tank_dropper_1, sq_skiff_tank_dropper_2], []))
+    sleep_until(squads_dead([sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4, sq_skiff_tank_dropper_1, sq_skiff_tank_dropper_2], []) or (squads_low([sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4], [], 2) and squads_dead([sq_skiff_tank_dropper_1, sq_skiff_tank_dropper_2], [])))
     place_squads([sq_tower_exploders_1, sq_tower_exploders_2, sq_tower_fodder_1, sq_tower_fodder_2], [])
     sleep_until(squads_dead([sq_tower_exploders_1, sq_tower_exploders_2, sq_tower_fodder_1, sq_tower_fodder_2], []))
     finale_done = true

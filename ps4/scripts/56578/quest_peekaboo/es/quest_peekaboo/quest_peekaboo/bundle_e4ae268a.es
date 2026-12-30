@@ -46,6 +46,23 @@ quest_peekaboo_squadwait cw_19
 quest_peekaboo_squadwait cw_20
 quest_peekaboo_squadwait cw_21
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -394,7 +411,7 @@ script sc_attack():
     place_squads([l0_captain_squad, l0_thrall_squad], [])
     sleep_until(squads_dead([l0_captain_squad, l0_thrall_squad], []))
     place_squads([l1_front_ambush_squad, l1_front_thrall_squad, l1_rear_captain_squad, l1_rear_trooper_squad, l1_turret_squad], [l1_rear_sniper_squads])
-    sleep_until(squads_dead([l1_front_ambush_squad, l1_front_thrall_squad, l1_rear_captain_squad, l1_rear_trooper_squad, l1_turret_squad], [l1_rear_sniper_squads]))
+    sleep_until(squads_dead([l1_front_ambush_squad, l1_front_thrall_squad, l1_rear_captain_squad, l1_rear_trooper_squad, l1_turret_squad], [l1_rear_sniper_squads]) or (squads_low([l1_front_ambush_squad, l1_front_thrall_squad, l1_rear_trooper_squad, l1_turret_squad], [l1_rear_sniper_squads], 2) and squads_dead([l1_rear_captain_squad], [])))
     place_squads([l2_boss_squad], [l2_thrall_squads, l2_knight_squads, l2_turret_squads, l2_minion_squads])
     sleep_until(squads_dead([l2_boss_squad], [l2_thrall_squads, l2_knight_squads, l2_turret_squads, l2_minion_squads]))
     attack_done = true

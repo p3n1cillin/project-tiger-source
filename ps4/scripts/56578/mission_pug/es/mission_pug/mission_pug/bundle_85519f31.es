@@ -89,6 +89,23 @@ mission_pug_squadwait cw_7
 mission_pug_squadwait cw_8
 
 # The wait on a squad (ours, see mission_pug_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == sq_worshippers_intro:
         cw_0.mark()
@@ -302,7 +319,7 @@ script sc_worshippers():
     sc_fly_sq_dropship_3.wake()
     sc_fly_sq_dropship_4.wake()
     sc_fly_sq_dropship_5.wake()
-    sleep_until(squads_dead([sq_dropship_1, sq_dropship_2, sq_dropship_3, sq_dropship_4, sq_dropship_5], []))
+    sleep_until(squads_dead([sq_dropship_1, sq_dropship_2, sq_dropship_3, sq_dropship_4, sq_dropship_5], []) or squads_low([sq_dropship_1, sq_dropship_2, sq_dropship_3, sq_dropship_4, sq_dropship_5], [], 2))
     place_squads([sq_worshippers, sq_worshippers_reinforce], [])
     sleep_until(squads_dead([sq_worshippers, sq_worshippers_reinforce], []))
     worshippers_done = true

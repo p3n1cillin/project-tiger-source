@@ -54,6 +54,23 @@ quest_hydrogen_squadwait cw_26
 quest_hydrogen_squadwait cw_27
 object teleporter_object
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -490,15 +507,15 @@ def begin_attack():
 
 script sc_attack():
     place_squads([], [wave00_primary_squads, wave00_secondary_squads, wave00_anchor_squads])
-    sleep_until(squads_dead([], [wave00_primary_squads, wave00_secondary_squads, wave00_anchor_squads]))
+    sleep_until(squads_dead([], [wave00_primary_squads, wave00_secondary_squads, wave00_anchor_squads]) or squads_low([], [wave00_primary_squads, wave00_secondary_squads, wave00_anchor_squads], 2))
     place_squads([], [wave01_primary_squads, wave01_secondary_squads, wave01_primary_squads_b, wave01_anchor_squads_b])
-    sleep_until(squads_dead([], [wave01_primary_squads, wave01_secondary_squads, wave01_primary_squads_b, wave01_anchor_squads_b]))
+    sleep_until(squads_dead([], [wave01_primary_squads, wave01_secondary_squads, wave01_primary_squads_b, wave01_anchor_squads_b]) or squads_low([], [wave01_primary_squads, wave01_secondary_squads, wave01_primary_squads_b, wave01_anchor_squads_b], 2))
     place_squads([], [wave02_secondary_squads, wave02_anchor_squads])
     sleep_until(squads_dead([], [wave02_secondary_squads, wave02_anchor_squads]))
     place_squads([], [wave03_primary_squads, wave03_anchor_squads])
-    sleep_until(squads_dead([], [wave03_primary_squads, wave03_anchor_squads]))
+    sleep_until(squads_dead([], [wave03_primary_squads, wave03_anchor_squads]) or squads_low([], [wave03_primary_squads, wave03_anchor_squads], 2))
     place_squads([], [wave04_secondary_squads, wave04_primary_squads_b])
-    sleep_until(squads_dead([], [wave04_secondary_squads, wave04_primary_squads_b]))
+    sleep_until(squads_dead([], [wave04_secondary_squads, wave04_primary_squads_b]) or squads_low([], [wave04_secondary_squads, wave04_primary_squads_b], 2))
     place_squads([wave05_boss_squad], [wave05_primary_squads])
     sleep_until(squads_dead([wave05_boss_squad], [wave05_primary_squads]))
     attack_done = true

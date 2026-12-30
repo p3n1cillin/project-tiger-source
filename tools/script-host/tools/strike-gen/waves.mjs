@@ -11,7 +11,7 @@
 // is read from the script itself. A "together" row's `seconds` is the spacing of the two in the recording: a sleep in front of the later squad. Ours: the 2 that are "few". Each generator calls applyWaves() after writing; running it again changes nothing (hand-written worlds too).
 // test/waves_as_recorded.test.mjs walks every row.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { splitTop } from "./carry.mjs";
 
@@ -433,6 +433,46 @@ export function scriptDir(out, world, script) {
   return null;
 }
 
+// ---- worlds no recording covers ----------------------------------------------------------------------------------------------------------
+// Ours: in every pair of groups waves.tsv holds, the later one came with some of the earlier still standing. A world without a recording gets
+// the "few left" of the others: of a group of FROM squads or more, the last two no longer hold back the next. A named enemy still has to fall.
+export const FROM = 3;
+const NAMED = /boss|captain|major|ultra|champion|servitor|walker|tank|elite|commander|baron|wizard|ogre|knight|leader|hydra|minotaur|centurion|colossus|valus/i;
+const NEXT = /^\s+(?:#|sc_fly_\w+\.wake\(\)|\w+\.wake\(\)|carry_mark\(|arm_squad\()/;
+
+export function easeUnrecorded(text) {
+  if (!flags(text).kit || !/^def squads_dead\(/m.test(text)) return text; // a raid's own encounters are gates
+  const arrays = arraysOf(text);
+  const lines = text.split("\n");
+  let low = false;
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s+)sleep_until\((squads_dead\((\[.*\], \[.*\])\)|group_dead\((\[.*\])\))\)$/.exec(lines[i]);
+    if (!m) continue;
+    let n = i + 1;
+    while (NEXT.test(lines[n] ?? "")) n++;
+    if (!/^\s+(?:fight|place_\w+)\(/.test(lines[n] ?? "")) continue;
+    const squads = refs(m[3] ?? m[4], arrays);
+    if (!squads) continue;
+    const named = squads.filter((s) => NAMED.test(s));
+    const rest = squads.filter((s) => !named.includes(s));
+    if (rest.length < FROM) continue;
+    const call = (fn, list, more = "") => `${fn}(${lists(list, arrays).join(", ")}${more})`;
+    const few = call("squads_low", rest, `, ${FEW}`);
+    lines[i] = `${m[1]}sleep_until(${m[2]} or ${named.length ? `(${few} and ${call("squads_dead", named)})` : few})`;
+    low = true;
+  }
+  return low ? addLow(lines.join("\n")) : text;
+}
+
+const easeWorlds = (out) => {
+  const recorded = new Set(rows().map((r) => r.world));
+  for (const world of readdirSync(out)) {
+    if (recorded.has(world) || !existsSync(`${out}/${world}/es/${world}/${world}`)) continue;
+    const dir = `${out}/${world}/es/${world}/${world}`;
+    for (const f of readdirSync(dir)) if (f.endsWith(".es")) edit(`${dir}/${f}`, easeUnrecorded);
+  }
+};
+
 // Applies every row to the scripts under `out`; returns Map row -> "" or why the row does not hold.
 export function applyWaves(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS, list = rows()) {
   const why = new Map();
@@ -456,5 +496,6 @@ export function applyWaves(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS, list 
       return done.text;
     });
   }
+  easeWorlds(out);
   return why;
 }

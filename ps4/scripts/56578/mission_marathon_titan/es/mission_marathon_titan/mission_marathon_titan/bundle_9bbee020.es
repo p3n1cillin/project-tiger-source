@@ -67,6 +67,23 @@ mission_marathon_titan_squadwait cw_16
 mission_marathon_titan_squadwait cw_17
 mission_marathon_titan_squadwait cw_18
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -385,7 +402,7 @@ def begin_ambush():
 
 script sc_ambush():
     place_squads([sq_ambush01, sq_ambush02, sq_ambush03, sq_ambush04, sq_ambush_cloud01, sq_ambush_cloud02, sq_ambush_cloud03, sq_ambush_cloud04], [])
-    sleep_until(squads_dead([sq_ambush01, sq_ambush02, sq_ambush03, sq_ambush04, sq_ambush_cloud01, sq_ambush_cloud02, sq_ambush_cloud03, sq_ambush_cloud04], []))
+    sleep_until(squads_dead([sq_ambush01, sq_ambush02, sq_ambush03, sq_ambush04, sq_ambush_cloud01, sq_ambush_cloud02, sq_ambush_cloud03, sq_ambush_cloud04], []) or squads_low([sq_ambush01, sq_ambush02, sq_ambush03, sq_ambush04, sq_ambush_cloud01, sq_ambush_cloud02, sq_ambush_cloud03, sq_ambush_cloud04], [], 2))
     place_squads([sq_ambush05, sq_ambush06, sq_ambush07, sq_ambush08, sq_ambush_cloud05, sq_ambush_cloud06, sq_ambush_cloud07, sq_ambush_cloud08], [])
     sleep_until(squads_dead([sq_ambush05, sq_ambush06, sq_ambush07, sq_ambush08, sq_ambush_cloud05, sq_ambush_cloud06, sq_ambush_cloud07, sq_ambush_cloud08], []))
     ambush_done = true

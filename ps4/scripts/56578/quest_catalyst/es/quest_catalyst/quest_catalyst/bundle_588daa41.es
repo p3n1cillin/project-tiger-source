@@ -44,6 +44,23 @@ quest_catalyst_squadwait cw_14
 quest_catalyst_squadwait cw_15
 
 # The wait on a squad (ours, see quest_catalyst_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == wave_1_sniper_squad:
         cw_0.mark()
@@ -350,7 +367,7 @@ script sc_waves():
     place_squads([wave_2_primary_squad], [wave_2_sniper_squads])
     sleep_until(wave_3_trigger.is_triggered() or squads_dead([wave_2_primary_squad], []))
     place_squads([], [wave_3_primary_squads, wave_3_secondary_squads])
-    sleep_until(squads_dead([wave_1_sniper_squad, wave_1_primary_squad, wave_2_primary_squad], [wave_2_sniper_squads, wave_3_primary_squads, wave_3_secondary_squads]))
+    sleep_until(squads_dead([wave_1_sniper_squad, wave_1_primary_squad, wave_2_primary_squad], [wave_2_sniper_squads, wave_3_primary_squads, wave_3_secondary_squads]) or squads_low([wave_1_sniper_squad, wave_1_primary_squad, wave_2_primary_squad], [wave_2_sniper_squads, wave_3_primary_squads, wave_3_secondary_squads], 2))
     place_squads([wave_4_anchor_squad], [wave_4_primary_squads])
     sleep_until(squads_dead([wave_4_anchor_squad], [wave_4_primary_squads]))
     lift_device.set_device_position(1)

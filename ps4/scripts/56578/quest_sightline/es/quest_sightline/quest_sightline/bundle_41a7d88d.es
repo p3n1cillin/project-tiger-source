@@ -44,6 +44,23 @@ quest_sightline_squadwait cw_20
 quest_sightline_squadwait cw_21
 quest_sightline_squadwait cw_22
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     pass
 
@@ -405,11 +422,11 @@ def begin_echo():
 
 script sc_echo():
     place_squads([], [wave_1_squads])
-    sleep_until(squads_dead([], [wave_1_squads]))
+    sleep_until(squads_dead([], [wave_1_squads]) or squads_low([], [wave_1_squads], 2))
     place_squads([wave_2_spawn_owner_squad, wave_2_turret_squad], [wave_2_squads])
-    sleep_until(squads_dead([wave_2_spawn_owner_squad, wave_2_turret_squad], [wave_2_squads]))
+    sleep_until(squads_dead([wave_2_spawn_owner_squad, wave_2_turret_squad], [wave_2_squads]) or squads_low([wave_2_spawn_owner_squad, wave_2_turret_squad], [wave_2_squads], 2))
     place_squads([wave_3_spawn_owner_squad], [wave_3_squads])
-    sleep_until(squads_dead([wave_3_spawn_owner_squad], [wave_3_squads]))
+    sleep_until(squads_dead([wave_3_spawn_owner_squad], [wave_3_squads]) or squads_low([wave_3_spawn_owner_squad], [wave_3_squads], 2))
     place_squads([boss_squad], [wave_4_squads])
     sleep_until(squads_dead([boss_squad], []))
     echo_done = true
