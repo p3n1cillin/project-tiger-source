@@ -28,6 +28,8 @@ describe("waves of a world without a recording", () => {
   it("not in front of a step, and once only", () => {
     const step = script("    sleep_until(squads_dead([sq_a, sq_b, sq_c], []))\n    door_done = true\n    place_squads([sq_d], [])");
     assert.equal(easeUnrecorded(step), step);
+    const phase = `def squad_gone(sq):\n    return true\ndef group_dead(squads):\n    return true\nscript main():\n    sleep_until(group_dead([sq_a, sq_b, sq_c]))\n    obj_go.announce()\n`;
+    assert.match(easeUnrecorded(phase), /group_dead\(\[sq_a, sq_b, sq_c\]\) or squads_low\(\[sq_a, sq_b, sq_c\], \[\], 2\)\)/);
     const once = easeUnrecorded(script("    sleep_until(squads_dead([sq_a, sq_b, sq_c], []))\n    place_squads([sq_d], [])"));
     assert.equal(easeUnrecorded(once), once);
   });

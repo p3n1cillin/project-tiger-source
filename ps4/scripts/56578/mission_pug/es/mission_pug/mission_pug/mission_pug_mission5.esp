@@ -76,6 +76,23 @@ player_trigger pt_top_060_20 bind(tv_top_060_20)
 trigger_volume tv_top_070_10
 player_trigger pt_top_070_10 bind(tv_top_070_10)
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 script init(): pass
 
 script complete(): pass
@@ -376,7 +393,7 @@ script main():
     obj_mountain_clear.announce()
     place_group([sq_intro_stealth, sq_intro_stealth_1, sq_intro_stealth_2, sq_intro_stealth_3, sq_intro_stealth_4, sq_intro_stealth_5])
     place_group([sq_mountain_mid_1, sq_mountain_mid_2, sq_mountain_mid_3, sq_mountain_mid_4])
-    sleep_until(group_dead([sq_intro_stealth, sq_intro_stealth_1, sq_intro_stealth_2, sq_intro_stealth_3, sq_intro_stealth_4, sq_intro_stealth_5, sq_mountain_mid_1, sq_mountain_mid_2, sq_mountain_mid_3, sq_mountain_mid_4]))
+    sleep_until(group_dead([sq_intro_stealth, sq_intro_stealth_1, sq_intro_stealth_2, sq_intro_stealth_3, sq_intro_stealth_4, sq_intro_stealth_5, sq_mountain_mid_1, sq_mountain_mid_2, sq_mountain_mid_3, sq_mountain_mid_4]) or squads_low([sq_intro_stealth, sq_intro_stealth_1, sq_intro_stealth_2, sq_intro_stealth_3, sq_intro_stealth_4, sq_intro_stealth_5, sq_mountain_mid_1, sq_mountain_mid_2, sq_mountain_mid_3, sq_mountain_mid_4], [], 2))
     obj_mountain_clear.finish()
     obj_sepiks_investigate.announce()
     sleep_until(obj_sepiks_investigate.reached())
@@ -387,7 +404,7 @@ script main():
     place_group([sq_mountain_top_1, sq_mountain_top_2])
     bundle_85519f31.begin_worshippers()
     bundle_85519f31.begin_sepiks()
-    sleep_until(group_dead([sq_reinforce_intro, sq_reinforce_intro_2, sq_dropship_top_1, sq_dropship_top_2, sq_dropship_top_3, sq_dropship_top_4, sq_mountain_top_1, sq_mountain_top_2]))
+    sleep_until(group_dead([sq_reinforce_intro, sq_reinforce_intro_2, sq_dropship_top_1, sq_dropship_top_2, sq_dropship_top_3, sq_dropship_top_4, sq_mountain_top_1, sq_mountain_top_2]) or squads_low([sq_reinforce_intro, sq_reinforce_intro_2, sq_dropship_top_1, sq_dropship_top_2, sq_dropship_top_3, sq_dropship_top_4, sq_mountain_top_1, sq_mountain_top_2], [], 2))
     sleep_until(bundle_85519f31.worshippers_cleared())
     bundle_85519f31.send_sepiks_off()
     sleep_until(bundle_85519f31.sepiks_cleared())

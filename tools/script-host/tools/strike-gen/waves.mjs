@@ -441,7 +441,8 @@ const NAMED = /boss|captain|major|ultra|champion|servitor|walker|tank|elite|comm
 const NEXT = /^\s+(?:#|sc_fly_\w+\.wake\(\)|\w+\.wake\(\)|carry_mark\(|arm_squad\()/;
 
 export function easeUnrecorded(text) {
-  if (!flags(text).kit || !/^def squads_dead\(/m.test(text)) return text; // a raid's own encounters are gates
+  const phase = /^script main\(\):/m.test(text); // a phase file: its big groups stand on the way to the next step
+  if (!flags(text).kit || !/^def (?:squads|group)_dead\(/m.test(text)) return text;
   const arrays = arraysOf(text);
   const lines = text.split("\n");
   let low = false;
@@ -450,26 +451,27 @@ export function easeUnrecorded(text) {
     if (!m) continue;
     let n = i + 1;
     while (NEXT.test(lines[n] ?? "")) n++;
-    if (!/^\s+(?:fight|place_\w+)\(/.test(lines[n] ?? "")) continue;
+    if (!phase && !/^\s+(?:fight|place_\w+)\(/.test(lines[n] ?? "")) continue;
     const squads = refs(m[3] ?? m[4], arrays);
     if (!squads) continue;
     const named = squads.filter((s) => NAMED.test(s));
     const rest = squads.filter((s) => !named.includes(s));
     if (rest.length < FROM) continue;
-    const call = (fn, list, more = "") => `${fn}(${lists(list, arrays).join(", ")}${more})`;
+    const call = (fn, list, more = "") => fn === "group_dead" ? `${fn}(${lists(list, arrays)[0]})` : `${fn}(${lists(list, arrays).join(", ")}${more})`;
     const few = call("squads_low", rest, `, ${FEW}`);
-    lines[i] = `${m[1]}sleep_until(${m[2]} or ${named.length ? `(${few} and ${call("squads_dead", named)})` : few})`;
+    lines[i] = `${m[1]}sleep_until(${m[2]} or ${named.length ? `(${few} and ${call(/^def squads_dead\(/m.test(text) ? "squads_dead" : "group_dead", named)})` : few})`;
     low = true;
   }
   return low ? addLow(lines.join("\n")) : text;
 }
 
+// a raid's own encounters are gates
 const easeWorlds = (out) => {
   const recorded = new Set(rows().map((r) => r.world));
   for (const world of readdirSync(out)) {
-    if (recorded.has(world) || !existsSync(`${out}/${world}/es/${world}/${world}`)) continue;
+    if (recorded.has(world) || world.startsWith("raid_") || !existsSync(`${out}/${world}/es/${world}/${world}`)) continue;
     const dir = `${out}/${world}/es/${world}/${world}`;
-    for (const f of readdirSync(dir)) if (f.endsWith(".es")) edit(`${dir}/${f}`, easeUnrecorded);
+    for (const f of readdirSync(dir)) if (/\.esp?$/.test(f)) edit(`${dir}/${f}`, easeUnrecorded);
   }
 };
 
