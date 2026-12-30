@@ -28,7 +28,7 @@ def arm():
     _placed = false
     o_receptacle_start.create()
     o_receptacle_end.create()
-    sc_carry.wake()
+    sc_carry.restart()  # not wake(): the same carry may be armed again
 
 # somebody has it, or had it
 def taken():
