@@ -36,7 +36,9 @@ import {
   unboundLabel,
 } from "../natives/natives.ts";
 import { playerCount as monitorPlayerCount } from "../natives/object_natives.ts";
+import { aliveCount } from "../natives/squad_natives.ts";
 import { itemRef } from "../state/items.ts";
+import { rowKey } from "../state/phase_journal.ts";
 import { fnv1 } from "../tags/name_hash.ts";
 
 // sleep() rounds anything shorter up to this (0x835CC7F0).
@@ -139,7 +141,7 @@ export function startPhase(
   how: string
 ): void {
   self.writer.note(`mission ${phase.declName} starting${how}`);
-  self.journal.begin(self.context);
+  self.journal.begin(self.context, enemiesAlive(self));
   self.hardWipeOverride = undefined;
   armHardWipe(self, phase.hardWipe);
   self.options.onPhaseStarted?.(phase.declName);
@@ -153,6 +155,26 @@ export function startPhase(
       phase.declName
     );
   }
+}
+
+// Project Tiger: the squads and members (by rowKey) alive now, for a hard wipe
+// to put back.
+function enemiesAlive(self: EncounterHostContext): Set<string> {
+  const alive = new Set<string>();
+  if (self.options.wipeKeepsEarlierEnemies !== true) {
+    return alive;
+  }
+  for (const bound of self.objects) {
+    const { row } = bound;
+    if (
+      row !== undefined &&
+      (row.typeId === self.types.Squad || row.typeId === self.types.Actor) &&
+      aliveCount(bound) > 0
+    ) {
+      alive.add(rowKey(row));
+    }
+  }
+  return alive;
 }
 
 // The activity's hard_wipe_globals row says whether a hard wipe is armed, as

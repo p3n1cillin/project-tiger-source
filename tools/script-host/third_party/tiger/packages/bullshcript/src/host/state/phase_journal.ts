@@ -77,6 +77,8 @@ export class PhaseJournal {
   // The top-level scripts that wrote any of the touched rows.
   private writtenBy = new Set<LuaTable>();
   private capture: PhaseShadow | undefined;
+  // Project Tiger: the enemies (by rowKey) alive as the phase started.
+  alive: ReadonlySet<string> = new Set();
 
   // A change was sent, by the top-level script `writer` when it is known.
   note(change: ItemChange, writer: LuaTable | undefined): void {
@@ -107,7 +109,8 @@ export class PhaseJournal {
   }
 
   // A phase starts: the world as it stands is what a reset puts back.
-  begin(context: HostContext): void {
+  begin(context: HostContext, alive: ReadonlySet<string> = new Set()): void {
+    this.alive = alive;
     this.origin ??= new Map(this.sent);
     this.baseline = new Map(this.sent);
     this.touched.clear();

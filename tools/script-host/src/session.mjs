@@ -369,6 +369,8 @@ export class ActivitySession {
         this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
       },
       onPhaseStarted: (decl) => this.phaseStarted(decl),
+      // a raid's phases place their own fights, as the original's; a story phase may wait for the one before's
+      wipeKeepsEarlierEnemies: !/raid/.test(options.activity),
       phaseProgress: {
         read: () => this.phaseIndex,
         write: (index) => {
