@@ -116,8 +116,11 @@ fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]
         Err(e) => return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} not given: {e}")),
     };
     let soid = q::new_step(s, content, template).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+    // The line's value goes along: by it the next vendor offers the step's turn-in.
+    let mut notes = vec![format!("vendor {vendor} interaction {a}: questline {line:#x} step {step} ({content}) given as {soid:#x}")];
+    q::settle(s, template, &mut notes);
     super::bounties::live_order(&mut s.log);
-    Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} step {step} ({content}) given as {soid:#x}"))
+    Ok(notes.join("; "))
 }
 
 /// What a package gives: `(content, amount)` stacks and gear items (content index, level shown).
