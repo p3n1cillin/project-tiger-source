@@ -707,6 +707,12 @@ class SetRunDryRun(unittest.TestCase):
                                    ('together', ['public-events-test.on'], None)):
             env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
             self.assertEqual(env.get('D1_AH_PUBLIC_AMBIENT'), on, (session, flags))
+            self.assertNotIn('D1_AH_PUBLIC_PATROL_CONTENT', env)
+        content = self.t / 'private' / 'patrol-56578'
+        content.mkdir(parents=True)
+        for session, on in (('test-together', content.as_posix()), ('together', None)):
+            env, _, _ = self.run_set(session, tester=session, tier='tester', flags=['public-events-test.on'])
+            self.assertEqual(env.get('D1_AH_PUBLIC_PATROL_CONTENT'), on, session)
 
     def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
         ours, _, _ = self.run_set('together')
