@@ -63,7 +63,7 @@ pf_obj_travel_to_st.finish()`,
       name: "phase_engineering_get_cache",
       region: "engineering",
       short: "find the antenna",
-      comment: `the antenna (inferred from the objective's name, pf_obj_find_antenna; an incoming and a completion line, no trigger of its own). The engineering bundle (${ENG}, slice set 56) raises the antenna and its light, places the antenna's three squads and, once they are dead, arms the antenna's interaction (pf_placement_find_antenna, an object with an interactable): the objective is done once a player has used it. The upstairs squads (on pt_eng_upstairs_spawn) and the squads that leave (on pt_eng_leaving_spawn; both inferred from the names) come if somebody walks into their trigger, and nothing waits for them: a player who never did could not use the antenna. The order is ours. The nav point is not written.`,
+      comment: `the antenna (inferred from the objective's name, pf_obj_find_antenna; an incoming and a completion line, no trigger of its own). The engineering bundle (${ENG}, slice set 56) raises the antenna and its light, places the antenna's three squads and, once they are dead, arms the antenna's interaction (pf_placement_find_antenna, an object with an interactable): the objective is done once a player has used it, which also opens the door to the way upstairs. The upstairs squads (on pt_eng_upstairs_spawn) and the squads that leave (on pt_eng_leaving_spawn; both inferred from the names) come if somebody walks into their trigger, and nothing waits for them: a player who never did could not use the antenna. The order is ours. The nav point is not written.`,
       objectives: ["pf_obj_find_antenna"],
       encs: [ENG],
       body: `pf_obj_find_antenna.announce()
@@ -74,6 +74,7 @@ sleep_until(${ENG}.antenna_cleared())
 ${ENG}.arm_antenna()
 sleep_until(${ENG}.antenna_used())
 ${ENG}.antenna_disarm()
+${ENG}.open_door()
 ${ENG}.begin_leaving()
 pf_obj_find_antenna.finish()`,
     },
@@ -126,11 +127,11 @@ set_activity_complete()`,
     {
       bundle: ENG,
       id: 0x7e4ce41d,
-      header: `The engineering: the bundle 0x7e4ce41d (slice set 56; no name found for it). Written: the eight squads (the antenna's three, the upstairs three and the two that leave), the antenna and its light and the antenna's interaction (pf_placement_find_antenna, an object with an interactable), and the two spawn triggers with their volumes. The groups, their order and which trigger each waits for (the one of its own name) are ours (inferred from the names). Not written: the engineering door and its monitor, the leaving despawn trigger, the enemy objective (obj_engineering_main), the goblin actor row, the squad members, the 15 dynamic and five explosive objects, the cover point set, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The engineering: the bundle 0x7e4ce41d (slice set 56; no name found for it). Written: the eight squads (the antenna's three, the upstairs three and the two that leave), the antenna and its light and the antenna's interaction (pf_placement_find_antenna, an object with an interactable), and the two spawn triggers with their volumes. The groups, their order and which trigger each waits for (the one of its own name) are ours (inferred from the names). The engineering door (o_engineering_door, in the way from the antenna up to the balcony) stands from the start and opens once the antenna has been used (the moment is ours; that it is a door to open comes from Project Golden Age's door audit). Not written: the door's monitor, the leaving despawn trigger, the enemy objective (obj_engineering_main), the goblin actor row, the squad members, the 15 dynamic and five explosive objects, the cover point set, the firing areas and influencer sets: nothing says what places them.`,
       extraDecls: [`${W}_interact pf_placement_find_antenna`],
       body(e) {
         e.trig("pt_eng_upstairs_spawn", "pt_eng_leaving_spawn");
-        e.obj("o_antenna", "o_antenna_light");
+        e.obj("o_antenna", "o_antenna_light", "o_engineering_door");
         const text = sections(e, {
           antenna: [{ pw: ["sq_eng_antenna_anchor01", "sq_eng_antenna_back01", "sq_eng_antenna_left01"] }],
           upstairs: [{ g: "pt_eng_upstairs_spawn" }, { pw: ["sq_eng_upstairs_main", "sq_eng_upstairs_balcony", "sq_eng_upstairs_flank"] }],
@@ -139,6 +140,10 @@ set_activity_complete()`,
         return `def raise_antenna():
     o_antenna.create()
     o_antenna_light.create()
+    o_engineering_door.create()
+
+def open_door():
+    o_engineering_door.set_device_position(1)
 
 def arm_antenna():
     pf_placement_find_antenna.arm()

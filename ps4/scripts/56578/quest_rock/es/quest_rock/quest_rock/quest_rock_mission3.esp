@@ -7,11 +7,11 @@
 # pf_obj_find_antenna; an incoming and a completion line, no trigger of its own). The engineering
 # bundle (bundle_7e4ce41d, slice set 56) raises the antenna and its light, places the antenna's
 # three squads and, once they are dead, arms the antenna's interaction (pf_placement_find_antenna,
-# an object with an interactable): the objective is done once a player has used it. The upstairs
-# squads (on pt_eng_upstairs_spawn) and the squads that leave (on pt_eng_leaving_spawn; both
-# inferred from the names) come if somebody walks into their trigger, and nothing waits for them:
-# a player who never did could not use the antenna. The order is ours. The nav point is not
-# written.
+# an object with an interactable): the objective is done once a player has used it, which also
+# opens the door to the way upstairs. The upstairs squads (on pt_eng_upstairs_spawn) and the
+# squads that leave (on pt_eng_leaving_spawn; both inferred from the names) come if somebody walks
+# into their trigger, and nothing waits for them: a player who never did could not use the
+# antenna. The order is ours. The nav point is not written.
 
 quest_rock_objective_nav pf_obj_find_antenna
 encounter_handle bundle_7e4ce41d
@@ -31,5 +31,6 @@ script main():
     bundle_7e4ce41d.arm_antenna()
     sleep_until(bundle_7e4ce41d.antenna_used() or bundle_ff87b71e.passed())
     bundle_7e4ce41d.antenna_disarm()
+    bundle_7e4ce41d.open_door()
     bundle_7e4ce41d.begin_leaving()
     pf_obj_find_antenna.finish()

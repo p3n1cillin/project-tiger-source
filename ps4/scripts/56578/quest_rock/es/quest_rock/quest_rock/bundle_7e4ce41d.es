@@ -7,11 +7,13 @@
 # squads (the antenna's three, the upstairs three and the two that leave), the antenna and its
 # light and the antenna's interaction (pf_placement_find_antenna, an object with an interactable),
 # and the two spawn triggers with their volumes. The groups, their order and which trigger each
-# waits for (the one of its own name) are ours (inferred from the names). Not written: the
-# engineering door and its monitor, the leaving despawn trigger, the enemy objective
-# (obj_engineering_main), the goblin actor row, the squad members, the 15 dynamic and five
-# explosive objects, the cover point set, the firing areas and influencer sets: nothing says what
-# places them.
+# waits for (the one of its own name) are ours (inferred from the names). The engineering door
+# (o_engineering_door, in the way from the antenna up to the balcony) stands from the start and
+# opens once the antenna has been used (the moment is ours; that it is a door to open comes from
+# Project Golden Age's door audit). Not written: the door's monitor, the leaving despawn trigger,
+# the enemy objective (obj_engineering_main), the goblin actor row, the squad members, the 15
+# dynamic and five explosive objects, the cover point set, the firing areas and influencer sets:
+# nothing says what places them.
 
 @activity_bundle(0x7e4ce41d)
 bool antenna_done = false
@@ -23,6 +25,7 @@ trigger_volume tv_eng_leaving_spawn
 player_trigger pt_eng_leaving_spawn bind(tv_eng_leaving_spawn)
 object o_antenna
 object o_antenna_light
+object o_engineering_door
 squad sq_eng_antenna_anchor01
 squad sq_eng_antenna_back01
 squad sq_eng_antenna_left01
@@ -254,6 +257,10 @@ def wait_fall(boss):
 def raise_antenna():
     o_antenna.create()
     o_antenna_light.create()
+    o_engineering_door.create()
+
+def open_door():
+    o_engineering_door.set_device_position(1)
 
 def arm_antenna():
     pf_placement_find_antenna.arm()
