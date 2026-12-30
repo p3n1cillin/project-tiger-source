@@ -3100,8 +3100,12 @@ fn squad_messages(bundle: u32, tally: &crate::sense::SquadTally, wire: Option<&c
             true => asked,
             false => i64::from(tally.lost.get(i).copied().unwrap_or(0)).clamp(0, asked),
         };
-        let cells: Vec<i64> = wire.cells.iter().enumerate().map(|(i, n)| lost(i, *n)).collect();
+        let mut cells: Vec<i64> = wire.cells.iter().enumerate().map(|(i, n)| lost(i, *n)).collect();
         let standing: i64 = wire.cells.iter().zip(&cells).map(|(asked, lost)| asked - lost).sum();
+        if !wire.empty {
+            // The scripts count everybody who fell, those before the area was entered again too.
+            cells.iter_mut().zip(&wire.fallen).for_each(|(n, down)| *n += down);
+        }
         out.push(HostMsg::SquadTally { bundle, type_index, tally: cells.iter().map(|n| *n as i32).collect() });
         out.push(HostMsg::SquadAlive { bundle, type_index, count: standing as i32 });
     }
@@ -4421,6 +4425,7 @@ impl ScriptBridge {
             );
             let lifetime = run.activity.lifetime;
             relist_rows(&mut self.rows, run.skip_key(), list, &[lifetime]);
+            self.keep_the_fallen_down();
         }
     }
 
@@ -4446,6 +4451,7 @@ impl ScriptBridge {
             run.list_slice = Some(region);
             let lifetime = run.activity.lifetime;
             relist_rows(&mut self.rows, run.skip_key(), list, &[lifetime]);
+            self.keep_the_fallen_down();
         }
     }
 
@@ -4536,6 +4542,7 @@ impl ScriptBridge {
         run.list_slice = Some(region);
         let lifetime = run.activity.lifetime;
         relist_rows(&mut self.rows, run.skip_key(), list, &[lifetime]);
+        self.keep_the_fallen_down();
         true
     }
 
@@ -4723,6 +4730,9 @@ impl ScriptBridge {
     /// `D1_AH_SCRIPTS_SQUAD_GENERATION`: the squads' own counts to the scripts. Call it before [`Self::on_sense`] with the
     /// same update: the count that one carries is of the members at their firing area.
     pub fn on_squad_tallies(&mut self, tallies: &[crate::sense::SquadTally]) {
+        for t in tallies {
+            self.encoders.note_lost(&RowKey { group: t.group, kind: crate::row_encoders::KIND_SQUAD, index: t.index }, t.generation, &t.lost);
+        }
         if !self.encoders.squad_generation() {
             return;
         }
@@ -4731,6 +4741,17 @@ impl ScriptBridge {
             let Some(run) = self.run.as_mut() else { return };
             run.reports.tallies.insert(key, t.clone());
             self.squad_report(key);
+        }
+    }
+
+    /// An area's list goes out: the squads that fell are asked for no more, or they would all stand there again (Our servers, 30 Dec:
+    /// up to 31 squads of a strike, each time somebody walked back into its last area).
+    fn keep_the_fallen_down(&mut self) {
+        for key in self.encoders.squads_down() {
+            let Some(row) = self.rows.get(&key).cloned() else { continue };
+            if let Some(row) = self.encoders.fallen(&key, &row) {
+                self.rows.set(key, row);
+            }
         }
     }
 
@@ -6307,6 +6328,8 @@ impl ScriptBridge {
                     // So is who fell in an earlier phase, squads and named members: their rows still ask for the bodies.
                     let mut unplaced = std::mem::take(&mut self.phase_placed);
                     unplaced.extend(self.lost_enemies());
+                    unplaced.extend(self.encoders.squads_down());
+                    self.encoders.forget_losses();
                     for k in unplaced {
                         self.encoders.forget(&k);
                         changed += usize::from(self.rows.reset(k));
@@ -10142,6 +10165,47 @@ pub(crate) mod tests {
                 assert_eq!(b.run.as_ref().unwrap().list_slice, Some(56), "knob off: no relist");
                 assert!(!b.rows.is_listed(&key), "still held back");
             }
+        }
+    }
+
+    /// Our servers, 30 Dec (Northern Tides): each walk back into an area had its dead squads stand there again.
+    #[test]
+    fn who_fell_stays_down_when_the_area_is_entered_again() {
+        for rows_activity in [false, true] {
+            let (mut b, t) = mission_host_bridge();
+            b.set_relist_private_slices(true);
+            if rows_activity {
+                b.encoders.set_squad_generation(true);
+            } else {
+                b.encoders.set_squads_leave();
+            }
+            let squad = |index, state| change("squad", index, 1, state);
+            let placed = |n: [i64; 2], wave| serde_json::json!({"wave": wave, "bodies": n[0] + n[1], "roster": n, "placedAt": 10});
+            b.apply(SidecarMsg::Rows { changes: vec![squad(9, placed([2, 1], 0)), squad(11, placed([2, 1], 0))] }, t);
+            let key = |b: &ScriptBridge, index| *b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == index).unwrap().0;
+            let (down, hurt) = (key(&b, 9), key(&b, 11));
+            // (its generation, what becomes of who stands, the bodies of its two cells)
+            let row = |b: &ScriptBridge, k: &RowKey| {
+                let (_, i) = b.rows.get(k).unwrap().a.clone().unwrap();
+                (le(&i, 0x44), i[0x30], i[0x32])
+            };
+            assert_eq!((row(&b, &down), row(&b, &hurt)), ((1, 2, 1), (1, 2, 1)));
+            let report = |b: &mut ScriptBridge, k: &RowKey, lost: Vec<i32>| {
+                let generation = row(b, k).0;
+                b.on_squad_tallies(&[crate::sense::SquadTally { group: k.group, index: k.index, generation, at_area: 0, engaged: false, lost, drop: (0, false) }]);
+            };
+            report(&mut b, &down, vec![2, 1]);
+            report(&mut b, &hurt, vec![2, 0]);
+            assert_eq!(row(&b, &down), (1, 2, 1), "nothing changes while nobody leaves");
+            b.on_client_message(&slice(104), 165, HOST, t);
+            assert_eq!(b.run.as_ref().unwrap().list_slice, Some(104));
+            assert_eq!(row(&b, &down), (2, 0, 0), "nobody is asked for any more");
+            assert_eq!(row(&b, &hurt), (1, 2, 1), "one still stands: the row stays");
+            // Two more in the same wave are two more, and a new wave is everybody.
+            b.apply(SidecarMsg::Rows { changes: vec![squad(9, placed([4, 1], 0))] }, t);
+            assert_eq!(row(&b, &down), (3, 2, 0));
+            b.apply(SidecarMsg::Rows { changes: vec![squad(9, placed([2, 1], 1))] }, t);
+            assert_eq!((row(&b, &down).1, row(&b, &down).2), (2, 1));
         }
     }
 

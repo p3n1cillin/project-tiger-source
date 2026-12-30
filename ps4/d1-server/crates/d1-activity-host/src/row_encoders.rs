@@ -362,6 +362,10 @@ pub struct SquadWire {
     /// and whether one still waits for its placement.
     pub bumps: u32,
     gone: bool,
+    /// Per cell, who fell before the area was entered again ([`RowEncoders::fallen`]): the scripts' totals still hold them, `cells` does not.
+    pub fallen: Vec<i64>,
+    /// Per cell, what the client last said this generation lost.
+    lost: Vec<i32>,
 }
 
 /// What a script's squad state says about its placement.
@@ -399,12 +403,32 @@ impl SquadWire {
             killed: p.killed,
             bumps: 0,
             gone: false,
+            fallen: Vec::new(),
+            lost: Vec::new(),
+        }
+    }
+
+    /// Everybody it was asked for fell. Not said of one that stands through named members too, or whose count is the content's own.
+    fn all_down(&self) -> bool {
+        let cells: i64 = self.cells.iter().sum();
+        let named = self.asked > cells + self.fallen.iter().sum::<i64>();
+        !self.empty && !named && cells > 0 && self.cells.iter().enumerate().all(|(i, n)| i64::from(self.lost.get(i).copied().unwrap_or(0)) >= *n)
+    }
+
+    /// More bodies in the same wave come on top of the fallen; anything else places the squad anew.
+    fn less_the_fallen(&mut self, p: &mut SquadPlacement) {
+        if p.wave > self.wave || p.killed > self.killed || p.asked() < self.asked || (p.asked() == self.asked && p.placed_at != self.placed_at) {
+            self.fallen.clear();
+        }
+        self.asked = p.asked();
+        if !self.empty {
+            p.cells.iter_mut().zip(&self.fallen).for_each(|(n, down)| *n = (*n - down).max(0));
         }
     }
 
     /// [`Self::step`] outside the row knobs' activities: the generation stays the wave's, but for a kill, a removal and the
     /// placement after one of them.
-    fn step_leaving(&mut self, p: SquadPlacement) {
+    fn step_leaving(&mut self, mut p: SquadPlacement) {
         let (before, asked) = (self.asked, p.asked());
         self.widest = self.widest.max(p.cells.len());
         if p.killed > self.killed {
@@ -424,19 +448,25 @@ impl SquadWire {
             }
             self.empty = false;
         }
-        self.generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.bumps);
-        (self.asked, self.cells, self.placed_at) = (asked, p.cells, p.placed_at);
+        let generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.bumps);
+        if generation != self.generation {
+            self.lost.clear();
+        }
+        self.generation = generation;
+        self.less_the_fallen(&mut p);
+        (self.cells, self.placed_at) = (p.cells, p.placed_at);
         (self.wave, self.killed) = (self.wave.max(p.wave), self.killed.max(p.killed));
     }
 
     /// The squad's next state from the script. A kill, a new wave, fewer bodies and a placement after a kill or a removal are
     /// each a new generation; more bodies are the same one.
-    fn step(&mut self, p: SquadPlacement) {
+    fn step(&mut self, mut p: SquadPlacement) {
         let (before, asked) = (self.asked, p.asked());
         self.widest = self.widest.max(p.cells.len());
         let next = |s: &mut Self, policy: i8, empty: bool| {
             s.generation = s.generation.wrapping_add(1);
             (s.policy, s.empty) = (policy, empty);
+            s.lost.clear();
         };
         if p.killed > self.killed {
             next(self, 1, true);
@@ -451,7 +481,8 @@ impl SquadWire {
         if p.objective != self.objective && p.objective.is_some() {
             self.binding += 1;
         }
-        (self.asked, self.objective, self.cells, self.placed_at) = (asked, p.objective, p.cells, p.placed_at);
+        self.less_the_fallen(&mut p);
+        (self.objective, self.cells, self.placed_at) = (p.objective, p.cells, p.placed_at);
         (self.wave, self.killed) = (self.wave.max(p.wave), self.killed.max(p.killed));
     }
 }
@@ -1449,6 +1480,12 @@ impl RowEncoders {
         self.rows_wanted.0 = on;
     }
 
+    /// The same knob outside `D1_AH_SCRIPTS_ROWS_ACTIVITIES`: squads just leave.
+    #[cfg(test)]
+    pub fn set_squads_leave(&mut self) {
+        (self.squad_generation, self.rows_wanted.0) = (false, true);
+    }
+
     pub fn squad_generation(&self) -> bool {
         self.squad_generation
     }
@@ -1629,6 +1666,44 @@ impl RowEncoders {
         Some(Row { has_a: true, has_b: false, a: Some((TAG_ACTOR, image)), b: None })
     }
 
+    /// What the client says a squad lost, per cell. A report of another generation than the row's is an old one.
+    pub fn note_lost(&mut self, key: &RowKey, generation: u32, lost: &[i32]) {
+        if let Some(w) = self.squads.get_mut(key).filter(|w| w.generation == generation) {
+            w.lost = lost.to_vec();
+        }
+    }
+
+    /// The client's new world has lost nobody yet.
+    pub fn forget_losses(&mut self) {
+        self.squads.values_mut().for_each(|w| w.lost.clear());
+    }
+
+    /// The squads that were asked for and fell to the last.
+    pub fn squads_down(&self) -> Vec<RowKey> {
+        self.squads.iter().filter(|(_, w)| w.all_down()).map(|(k, _)| *k).collect()
+    }
+
+    /// The row of a squad that fell to the last: nobody is asked for until the scripts place more. A client that enters the
+    /// area again has forgotten the losses and would make them all once more.
+    // shortcut: a squad that lost only some comes back whole, until a row can leave the living of another player's game alone.
+    pub fn fallen(&mut self, key: &RowKey, row: &Row) -> Option<Row> {
+        let (tag, image) = row.a.as_ref()?;
+        let w = self.squads.get_mut(key).filter(|w| w.all_down())?;
+        w.fallen.resize(w.cells.len().max(w.fallen.len()), 0);
+        w.fallen.iter_mut().zip(&w.cells).for_each(|(down, n)| *down += n);
+        w.cells.clone_from(&w.fallen);
+        w.lost.clear();
+        w.generation = w.generation.wrapping_add(1);
+        w.bumps += 1;
+        (w.policy, w.empty, w.gone) = (1, true, true);
+        let mut image = image.clone();
+        put_u32(&mut image, 0x2C, w.widest.clamp(1, SQUAD_CELLS) as u32);
+        image[0x30..0x30 + 2 * SQUAD_CELLS].fill(0);
+        put_u32(&mut image, 0x44, w.generation);
+        image[0x74] = 1;
+        Some(Row { a: Some((*tag, image)), ..row.clone() })
+    }
+
     /// A row the scripts put back to where it started (a hard wipe): what is made of it next counts from the start.
     pub fn forget(&mut self, key: &RowKey) {
         self.squads.remove(key);
@@ -1804,7 +1879,7 @@ impl RowEncoders {
                 // placement was 1 (hangar, 866 s), BullShcript's place() wave 0: generation =
                 // wave + 1.
                 put_u32(&mut image, 0x44, (wave + 1) as u32);
-                let (mut emptied, mut widest) = (false, 0);
+                let (mut emptied, mut widest, mut fallen) = (false, 0, Vec::new());
                 if self.leaves() {
                     let all = self.squad_generation;
                     let placement = SquadPlacement {
@@ -1827,6 +1902,7 @@ impl RowEncoders {
                         std::collections::hash_map::Entry::Vacant(e) => e.insert(SquadWire::first(placement)),
                     };
                     (emptied, widest) = (wire.empty, wire.widest);
+                    fallen.clone_from(&wire.fallen);
                     put_u32(&mut image, 0x44, wire.generation);
                     if all || wire.bumps > 0 {
                         image[0x74] = wire.policy as u8;
@@ -1908,6 +1984,10 @@ impl RowEncoders {
                 }
                 if emptied {
                     image[0x30..0x30 + 2 * SQUAD_CELLS].fill(0);
+                }
+                for (cell, down) in image[0x30..0x30 + 2 * SQUAD_CELLS].chunks_exact_mut(2).zip(&fallen) {
+                    let asked = i64::from(i16::from_le_bytes([cell[0], cell[1]]));
+                    cell.copy_from_slice(&((asked - down).max(0) as i16).to_le_bytes());
                 }
                 // The client takes over the cells that are counted here and keeps what it was last asked for in the others
                 // (56578 0x103792), which a new generation fills again: a squad of three cells that was taken away with the
