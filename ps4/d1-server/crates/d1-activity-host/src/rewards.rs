@@ -218,6 +218,10 @@ pub trait ActivityRewards {
     fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32, _of: &[u32]) -> Result<(), String> {
         Ok(())
     }
+    /// The character opened a chest that stays gone for them: the progress byte `sub` is set. The default does nothing.
+    fn discovered(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
+        Ok(())
+    }
     /// Another Guardian the character defeated in a match of `playlist`; `of` as in [`Self::enemy_killed`], with what the match
     /// knows of it (`crate::pvp_driver::kill_facts`). The default does nothing.
     fn guardian_defeated(&mut self, _character: &CharacterRef, _playlist: u32, _of: &[u32]) -> Result<(), String> {

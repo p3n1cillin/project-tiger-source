@@ -285,7 +285,7 @@ else {
         $isElf = [bool]$entry.eboot_sha256 -and $len -eq $entry.eboot_bytes -and $sha -eq $entry.eboot_sha256
         $ok = $isSelf -or $isElf
         Add-Check 'eboot_pin' $ok $(if ($ok) { "build $($reg.Build) ($($entry.build_label)): $len bytes, pin ok$(if ($isElf -and -not $isSelf) { ' (already a plain ELF)' })$(if ($dump -and $dump.Kind -eq 'split') { ' (the update folder''s executable)' })" } else { "not build $($reg.Build)'s pinned image: $len bytes, sha256 $sha (expected $($entry.launch_bytes) bytes, $($entry.launch_sha256))$(if ($dumpMismatch) { "; $($dumpMismatch.Hint)" } elseif ($regionNote) { "; $regionNote" })" }) `
-            "Only the Destiny 1 PS4 executable of build $($entry.build_label)$(if ($entry.package_version) { " (package version $($entry.package_version))" }) is supported. Update the game on your console to the final version and dump it again."
+            "$(if ($len -eq $entry.launch_bytes) { 'eboot.bin has the right size but other contents: the copy is probably not decrypted, or damaged. Make a full decrypted copy of your own game again. ' })Only the Destiny 1 PS4 executable of build $($entry.build_label)$(if ($entry.package_version) { " (package version $($entry.package_version))" }) is supported. Update the game on your console to the final version and dump it again."
     }
 }
 

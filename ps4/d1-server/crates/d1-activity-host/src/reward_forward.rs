@@ -174,6 +174,11 @@ pub fn kill_line(target: &GrantTarget, count: u32, of: &[u32]) -> Result<String,
     Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") } + &of_word(of))
 }
 
+/// `as CHARACTER discovered SUB`: a gold chest opened for good.
+pub fn discovered_line(target: &GrantTarget, sub: u16) -> Result<String, String> {
+    Ok(format!("as {} discovered {sub}", target_word(target)?))
+}
+
 /// `kill CHARACTER in=PLAYLIST [of=N,N]`: another Guardian, defeated in a Crucible match.
 pub fn guardian_line(target: &GrantTarget, playlist: u32, of: &[u32]) -> Result<String, String> {
     Ok(format!("kill {} in={playlist:#010x}{}", target_word(target)?, of_word(of)))
@@ -521,6 +526,9 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
             return Ok(());
         }
         self.send(kill_line(&target_of(character), count.clamp(1, 100), of)?)
+    }
+    fn discovered(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
+        self.send(discovered_line(&target_of(character), sub)?)
     }
     fn guardian_defeated(&mut self, character: &crate::rewards::CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
         if !self.kill_xp {

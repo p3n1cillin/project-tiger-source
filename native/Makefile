@@ -165,7 +165,7 @@ CFLAGS := $(filter-out -mstackrealign -fPIE,$(CFLAGS)) -include mac/mac_compat.h
 LDFLAGS := -lc++ -framework CoreFoundation -framework Foundation -framework Metal $(ZYDIS_LIBS)
 MAC_CXXFLAGS := -std=c++23 -O2 -g -fno-omit-frame-pointer -Imac/shim -I../emulator/src -isystem $(EXTERNALS)/fmt/include -isystem $(EXTERNALS)/zydis/include \
 	-isystem $(EXTERNALS)/zydis/dependencies/zycore/include -DFMT_HEADER_ONLY -Wall -Wno-bitwise-op-parentheses
-MAC_OBJS := build/mac/jit_glue.o build/mac/guest_cpu.o build/mac/mac_sys.o build/mac/pixel_to_compute.o build/mac/rect_vertex.o build/mac/gpu_awake.o build/mac/hitch.o
+MAC_OBJS := build/mac/jit_glue.o build/mac/guest_cpu.o build/mac/mac_sys.o build/mac/pixel_to_compute.o build/mac/rect_vertex.o build/mac/gpu_awake.o build/mac/hitch.o build/mac/bots_port.o
 build/mac/guest_cpu.o: ../emulator/src/core/arm64/guest_cpu.cpp $(wildcard ../emulator/src/core/arm64/*)
 build/mac/jit_glue.o: mac/jit_glue.cpp ../emulator/src/core/arm64/guest_cpu.h
 build/mac/guest_cpu.o build/mac/jit_glue.o:
@@ -177,6 +177,9 @@ build/mac/rect_vertex.o build/mac/pixel_to_compute.o:
 	@mkdir -p $(@D)
 	$(CXX) -std=c++23 -O2 -g -Wall -isystem $(EXTERNALS)/sirit/externals/SPIRV-Headers/include -c -o $@ $(filter %.cpp,$^)
 build/mac/mac_sys.o: mac/mac_sys.c mac/mac_compat.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+build/mac/bots_port.o: mac/bots_port.c mac/mac_compat.h mac/mac_jit.h
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) -c -o $@ $<
 build/mac/hitch.o: mac/hitch.c

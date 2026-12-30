@@ -7673,6 +7673,8 @@ pub enum Command {
     ClearActivity,
     /// The activity's completion subs back to 0 (`progression::uncomplete`).
     Uncomplete(u16),
+    /// `discovered SUB`: a gold chest the character opened, by its byte in the profile's field [11]; it stays away.
+    Discovered(u16),
     /// `uncompleted CHARACTER ACTIVITY_HASH`: the activity no longer completed on the character
     /// (its completion subs cleared, its completion record dropped); XP stays. The patrol launch
     /// uses it so the sign-in launches A Guardian Rises (served as the patrol) instead of orbit.
@@ -7826,6 +7828,11 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
                 _ => Command::Ended(target, hash),
             }
         }
+        Some("discovered") => {
+            let sub = num(1)?;
+            anyhow::ensure!((276..=295).contains(&sub), "{line:?}: the gold chests' bytes are 276 to 295");
+            Command::Discovered(sub as u16)
+        }
         Some("reputation") => Command::Reputation(f.get(1).ok_or_else(|| anyhow::anyhow!("{line:?}: no progression"))?.to_string(), num(2)?),
         Some("give") => {
             anyhow::ensure!((2..=3).contains(&f.len()), "{line:?}: give takes HASH [QTY]");
@@ -7909,6 +7916,10 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
         }
         Command::CompleteAside(a) => progression::complete_aside(obj, &store.curves, *a, store.rewards.0.get(a), store_gear_light(store).unwrap_or(0)).map(|r| r.0),
         Command::ClearActivity => progression::clear_activity(obj),
+        Command::Discovered(sub) => {
+            obj[progression::layout::COMPLETIONS + usize::from(*sub)] = 2;
+            Ok(format!("gold chest {sub} opened for good"))
+        }
         Command::Uncomplete(a) => progression::uncomplete(obj, *a, store.rewards.0.get(a)),
         Command::Recomplete(a) => {
             let no_xp = match store.rewards.0.get(a) {
@@ -11051,6 +11062,8 @@ mod tests {
         assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 count=2 of=3056,2414").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 2, of: vec![3056, 2414], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 in=0x3e5612af of=653").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![653], playlist: 0x3E56_12AF }]));
+        assert!(matches!(parse_command("as 0xd100000000000101 discovered 276").unwrap(), Command::As(_, c) if *c == Command::Discovered(276)));
+        assert!(parse_command("discovered 296").is_err());
         assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 100, of: vec![], playlist: 0 }]));
         for bad in ["kill", "kill 0xd100000000000101 count=0", "kill 0xd100000000000101 count=101", "kill 0xd100000000000101 3", "kill 0xd100000000000101 count=1 x", "kill 0xd100000000000101 of=x"] {
             assert!(parse_command(bad).is_err(), "{bad}");

@@ -1246,6 +1246,12 @@ class DumpRegion(unittest.TestCase):
         self.assertFalse(c['eboot_pin']['ok'])
         self.assertNotIn('region', c['eboot_pin']['detail'])
 
+    def test_an_eboot_of_the_right_size_is_called_not_decrypted(self):
+        for eboot, said in ((bytes(len(EBOOT)), True), (b'some other build', False)):
+            with tempfile.TemporaryDirectory() as tmp:
+                r = pwsh(['-File', str(TESTER_SETUP), '-Json'], Layout(tmp, eboot=eboot).env())
+            self.assertEqual('probably not decrypted' in r.stdout, said, r.stdout)
+
     def test_unknown_title_is_refused(self):
         c = self.setup_checks(make_sfo(title_id='CUSA99999'))
         self.assertFalse(c['param_sfo']['ok'])

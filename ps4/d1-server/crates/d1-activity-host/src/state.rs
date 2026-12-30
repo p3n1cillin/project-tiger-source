@@ -1574,7 +1574,8 @@ impl ActivityInstance {
                     if let Some((_, place)) = crate::gather::report(image) {
                         self.gathered.insert(place);
                     }
-                    self.pay_opened(o, image)
+                    self.pay_opened(o, image);
+                    self.keep_gold_chest(types);
                 }
                 crate::world_loot::Report::Again(o) => tracing::info!("gathered: {o:?}: this player opened it before; nothing is paid"),
             };
@@ -1600,6 +1601,26 @@ impl ActivityInstance {
             return tracing::info!("gathered: {opened:?} at {at:?}: paid before (or {} places paid already)", crate::gather::PLACES_MAX);
         }
         self.pay_opened(opened, image);
+        self.keep_gold_chest(types);
+    }
+
+    /// A gold chest this player opened is gone for their character from now on.
+    fn keep_gold_chest(&self, types: &[u32]) {
+        use crate::rewards::ActivityRewards;
+        let (Some(sub), Some(id)) = (crate::gather::gold_chest_sub(types), self.joined_identity().map(<[u8]>::to_vec)) else { return };
+        let who = crate::rewards::CharacterRef { identity: id };
+        let sent = if let Some(cfg) = &self.script_config {
+            cfg.rewards.lock().map(|mut r| r.discovered(&who, sub)).map_err(drop)
+        } else if let Some(forwarder) = &self.step_forwarder {
+            forwarder.lock().map(|mut r| r.discovered(&who, sub)).map_err(drop)
+        } else {
+            return;
+        };
+        match sent {
+            Ok(Ok(())) => tracing::info!("gathered: gold chest {sub}: gone for this character"),
+            Ok(Err(e)) => tracing::warn!("gathered: gold chest {sub}: {e}"),
+            Err(()) => tracing::warn!("gathered: gold chest {sub}: the rewards service lock is poisoned"),
+        }
     }
 
     /// `D1_AH_LIGHTHOUSE_*`: whatever the Lighthouse reports opened is its chest, which pays what
@@ -5075,12 +5096,13 @@ mod tests {
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            if text.matches('\n').count() == 2 { break text; }
+            if text.matches('\n').count() == 3 { break text; }
             assert!(Instant::now() < until, "{text:?}");
             std::thread::sleep(Duration::from_millis(5));
         };
         std::fs::remove_file(path).unwrap();
-        let (chest, node) = text.trim().split_once('\n').unwrap();
+        let [chest, gone, node] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        assert!(gone.ends_with(" discovered 276"), "{gone}");
         assert!(chest.contains(" 0x00000000 completed stacks=3159615086:") && chest.contains(",2882093969:"), "{chest}");
         assert!(node.ends_with(" stacks=2882093969:1 source=gathered"), "{node}");
     }
