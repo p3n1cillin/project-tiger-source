@@ -49,7 +49,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_RESEND_FAMILIES` | `<unset>` | ⛔ re-send family answers as BASELINES - at state 3 that PURGES to the keep-list (0x56B2D0). Use D1_FAMILY4_INVALIDATE for family 4 |
 | `D1_ACK_PROFILE_SETUP` | `1` | answer 0x0015 (UPO) and 0x0020 (user message). ⚠ 0 becomes a 500 under FIFO |
 | `D1_CFG_COOKIE` | `0` | 0x0013 client_config cookie |
-| `D1_INACTIVITY_MS` | `<unset>` | 56578 signon: the PvE idle limit in ms (engine-config key 1020, client default 900000 = 15 min) |
+| `D1_INACTIVITY_MS` | `<unset>` | 56578 signon: the idle limit in ms outside social places (engine-config keys 1020, 1021 and 0x60CF7F, client defaults 900000 = 15 min and twice 300000 = 5 min) |
 | `D1_SOCIAL_INACTIVITY_MS` | `<unset>` | 56578 signon: the social idle limit in ms (engine-config key 1022, client default 3600000 = 60 min) |
 | `D1_CFG_SOCIAL_MM_ID` | `0` | 0x0013 social_matchmaking_id |
 | `D1_AIDT` | `<unset>` | online id for platform_to_investment_response |

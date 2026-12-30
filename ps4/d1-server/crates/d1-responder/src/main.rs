@@ -649,14 +649,18 @@ struct SignonCfg {
 /// The idle return to orbit (`error.inactivity_timed_out`) compares against engine-config `+0x3214`
 /// (default 900,000 ms, PvE) and `+0x3220` (3,600,000 ms, social), set by the defaults constructor
 /// `0x34E620` that the reset `0x1DB2E0` runs. Setter keys 1020 and 1022 in `0x1033F80` write them
-/// as raw u32 (`read_fixed32`), so the server can raise them without a client patch
+/// as raw u32 (`read_fixed32`), so the server can raise them without a client patch. Two more limits
+/// of 300,000 ms, `+0x321C` (key 1021) and `+0x3218` (key `0x60CF7F`), hold in some activities instead
+/// of the 15 minutes; a strike ended by one. `D1_INACTIVITY_MS` sets all three
 /// (notes/ps4-56578-idle-timer-2026-10-31.md). Sent only for 56578, and only when set.
 fn client_config_delta(manifest_url: &str, build: Option<&str>, inactivity: Inactivity) -> Vec<u8> {
     const MAGIC: u32 = 0x0012_3456;
     const KEY_CONTENT_MANIFEST_URL: u32 = 100;
     const KEY_56578_SIGNON_EXTERNAL_FALLBACK: u32 = 0x000F_1048;
     const KEY_56578_INACTIVITY_MS: u32 = 1020;
+    const KEY_56578_INACTIVITY_SHORT_MS: u32 = 1021;
     const KEY_56578_SOCIAL_INACTIVITY_MS: u32 = 1022;
+    const KEY_56578_INACTIVITY_SHORT_2_MS: u32 = 0x0060_CF7F;
 
     let mut v = Vec::new();
     v.extend_from_slice(&MAGIC.to_le_bytes());
@@ -668,7 +672,12 @@ fn client_config_delta(manifest_url: &str, build: Option<&str>, inactivity: Inac
     if build.is_some_and(|b| b.starts_with("56578.")) {
         v.extend_from_slice(&KEY_56578_SIGNON_EXTERNAL_FALLBACK.to_le_bytes());
         v.push(1); // bool: one raw byte
-        for (key, ms) in [(KEY_56578_INACTIVITY_MS, inactivity.pve_ms), (KEY_56578_SOCIAL_INACTIVITY_MS, inactivity.social_ms)] {
+        for (key, ms) in [
+            (KEY_56578_INACTIVITY_MS, inactivity.pve_ms),
+            (KEY_56578_INACTIVITY_SHORT_MS, inactivity.pve_ms),
+            (KEY_56578_INACTIVITY_SHORT_2_MS, inactivity.pve_ms),
+            (KEY_56578_SOCIAL_INACTIVITY_MS, inactivity.social_ms),
+        ] {
             if let Some(ms) = ms {
                 v.extend_from_slice(&key.to_le_bytes());
                 v.extend_from_slice(&ms.to_le_bytes()); // u32, read_fixed32
@@ -679,7 +688,7 @@ fn client_config_delta(manifest_url: &str, build: Option<&str>, inactivity: Inac
     v
 }
 
-/// The inactivity limits a 56578 signon sets (`None`: the client's defaults, 15 and 60 minutes).
+/// The inactivity limits a 56578 signon sets (`None`: the client's defaults, 15 or 5 and 60 minutes).
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
 struct Inactivity {
     pve_ms: Option<u32>,
@@ -3480,7 +3489,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_RESEND_FAMILIES", "<unset>", "⛔ re-send family answers as BASELINES - at state 3 that PURGES to the keep-list (0x56B2D0). Use D1_FAMILY4_INVALIDATE for family 4"),
     ("D1_ACK_PROFILE_SETUP", "1", "answer 0x0015 (UPO) and 0x0020 (user message). ⚠ 0 becomes a 500 under FIFO"),
     ("D1_CFG_COOKIE", "0", "0x0013 client_config cookie"),
-    ("D1_INACTIVITY_MS", "<unset>", "56578 signon: the PvE idle limit in ms (engine-config key 1020, client default 900000 = 15 min)"),
+    ("D1_INACTIVITY_MS", "<unset>", "56578 signon: the idle limit in ms outside social places (engine-config keys 1020, 1021 and 0x60CF7F, client defaults 900000 = 15 min and twice 300000 = 5 min)"),
     ("D1_SOCIAL_INACTIVITY_MS", "<unset>", "56578 signon: the social idle limit in ms (engine-config key 1022, client default 3600000 = 60 min)"),
     ("D1_CFG_SOCIAL_MM_ID", "0", "0x0013 social_matchmaking_id"),
     ("D1_AIDT", "<unset>", "online id for platform_to_investment_response"),
@@ -7419,13 +7428,17 @@ mod tests {
         assert_eq!(&later[46..50], &0x000F_1048u32.to_le_bytes());
         assert_eq!(later[50], 1);
         assert_eq!(&later[51..], &[0, 0, 0, 0]);
-        // The inactivity limits: keys 1020 and 1022, u32 LE each, 56578 only.
+        // The inactivity limits: u32 LE each, 56578 only. The three outside social places go together.
         let idle = Inactivity { pve_ms: Some(86_400_000), social_ms: None };
         let set = client_config_delta(url, Some("56578.17.04.12.1251.evil"), idle);
         assert_eq!(&set[..51], &later[..51]);
         assert_eq!(&set[51..55], &1020u32.to_le_bytes());
         assert_eq!(&set[55..59], &86_400_000u32.to_le_bytes());
-        assert_eq!(&set[59..], &[0, 0, 0, 0]);
+        assert_eq!(&set[59..63], &1021u32.to_le_bytes());
+        assert_eq!(&set[63..67], &86_400_000u32.to_le_bytes());
+        assert_eq!(&set[67..71], &0x0060_CF7Fu32.to_le_bytes());
+        assert_eq!(&set[71..75], &86_400_000u32.to_le_bytes());
+        assert_eq!(&set[75..], &[0, 0, 0, 0]);
         assert_eq!(client_config_delta(url, Some("52553.16.09.28.1551.evil"), idle), blob, "never for 01.29");
     }
 }
