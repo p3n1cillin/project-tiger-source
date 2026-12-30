@@ -52,8 +52,8 @@ describe("script text", () => {
     inOrder(s, ["sleep(3)", 'field(sq_m3_thrall_stairs, "0xC951DCDD")', "sleep(3)", 'field(sq_m3_trooper_stairs, "0x36135323")'], s.indexOf("script at_stairs"));
     inOrder(s, [
       "o_m3_console_cage.create()", "sleep(1)", "o_m3_console_scan.set_device_position(0.3)", "sleep(5)", "o_m3_spec_ops.create()", "sleep(1)", "sleep(2)", "make_door()", "sleep(2)",
-      'field(sq_m3_rear, "0x4EA73E1E")', 'field(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'field(sq_m3_push_a_a, "0x07FDAD6B")', "sleep(22)",
-      'field(sq_m3_exploder1, "0xF705539D")', "sleep(3)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(13)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep(19)",
+      'field(sq_m3_rear, "0x4EA73E1E")', 'field(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'field(sq_m3_push_a_a, "0x07FDAD6B")', "sq_m3_push_a_c.alive_count() <= 1", "sleep(4)",
+      'field(sq_m3_exploder1, "0xF705539D")', "sleep(3.7)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(9.5)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep_until(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []))",
       "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)", "sleep(1)", "o_m3_console_cage.delete_object()",
     ], s.indexOf("script scan_run"));
   });
