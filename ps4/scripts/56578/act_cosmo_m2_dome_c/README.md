@@ -93,6 +93,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 - The mission's dialogue and music sequences (the sequence bundle `0x82945a01`) and the objectives' own incoming and completion lines beyond waiting on them.
 - The phase volumes `tv_obj_m2_o2b`, `tv_obj_m2_04a`, `tv_obj_m2_04b`, the action point `ap_m2_o4a`, the o2b placement objects (`obj_m2_o2b._objects`, `obj_m2_o2b_placement`) and the objectives' phase-side objects and nav points.
+- What the tank's skiff brings (`sq_dropship_tank`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle, and the way in begins where the ship appears. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.
 - The other tier-2 squads, the stairs ambush squad, the spawn monitors and triggers, the wave announce sequence and the firing areas of the dome bundle; the ambient squad prefabs of the tank bundle; the fourth sea cave squad and exploratory squad of the road bundle.
 - The other slice bundles (patrols, chests, events, ambient squads of the world).
 - Checkpoints and rewards: not in the rows.

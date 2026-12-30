@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Coming War (mission_darksnow): the party's ship flies in at the airfield, and the base's two lures float ahead of the party and flee. A replay on the content export (D1_BUNDLES_DIR; skipped
+// The Coming War (mission_darksnow): the party's ship flies in at the airfield, and the base's two lures float ahead of the party and flee, and the visage of Oryx comes before the Taken. A replay on the content export (D1_BUNDLES_DIR; skipped
 // without it) in which the test reports the triggers itself. Offline: says nothing about what the game shows.
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -76,6 +76,38 @@ describe("The Coming War's ship (replay)", { skip }, () => {
     const film = seen.find((s) => s.name === FILM).at;
     assert.deepEqual(seen.filter((s) => s.kind === "lifetime" && s.at >= FLY_IN && s.at < EXFIL), []);
     assert.ok(seen.some((s) => s.name === "activity_complete" && s.at <= film));
+  });
+});
+
+describe("The Coming War's reveal (replay)", { skip }, () => {
+  const VISAGE = "visage_squad";
+  const KNIGHT = "taken_knight_squad";
+  const STEP = "taken_reveal_base_phase.reveal_trigger";
+  const REVEAL = 5;
+  const FALL = 40;
+  // The knight is reported alive and then down; the visage is never reported.
+  const reports = [[REVEAL, "trigger", STEP], [25, "squad_alive", KNIGHT, { count: 1 }], [FALL, "squad_alive", KNIGHT, { count: 0 }]];
+  const placed = (seen) => seen.filter((s) => s.kind === "squad" && s.state.bodies > 0).filter((s, i, all) => all.findIndex((o) => o.name === s.name) === i);
+
+  it("the visage comes first, 10 s before the knight and the psions", async () => {
+    const squads = placed(await replay(3, 30, reports.slice(0, 2), ["ready"]));
+    assert.equal(squads[0]?.name, VISAGE);
+    assert.ok(squads[0].at >= REVEAL && squads[0].at < REVEAL + 2.5, `the visage comes at ${squads[0].at} s`);
+    const others = squads.slice(1).filter((s) => Math.abs(s.at - squads[0].at - 10) < 0.5).map((s) => s.name).sort();
+    assert.deepEqual(others, ["init_psion_squad01", "init_psion_squad02", "init_psion_squad03", "init_psion_squad04", KNIGHT]);
+  });
+
+  it("comes again after a wipe", async () => {
+    const seen = await replay(3, 45, [[REVEAL, "trigger", STEP], [20, "hard_wipe", KNIGHT], [30, "trigger", STEP]], ["ready"]);
+    assert.ok(seen.some((s) => s.name === VISAGE && s.kind === "squad" && s.state.bodies > 0 && s.at < 20));
+    assert.ok(seen.some((s) => s.name === VISAGE && s.kind === "squad" && s.state.bodies > 0 && s.at > 20));
+  });
+
+  it("the step ends on the knight alone: nothing waits on the visage", async () => {
+    const seen = await replay(3, 60, reports, ["ready"]);
+    const after = seen.filter((s) => s.name === "hall_spawn_trigger" && s.at > REVEAL); // armed as the next step opens the hall
+    assert.ok(after[0]?.at > FALL && after[0].at < FALL + 10, `the hall opens at ${after[0]?.at} s`);
+    assert.ok(seen.some((s) => s.name === VISAGE && s.state.bodies > 0), "the visage is there");
   });
 });
 

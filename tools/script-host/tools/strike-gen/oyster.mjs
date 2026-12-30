@@ -1,8 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "./build.mjs";
-import { LEAVES } from "./lib.mjs";
-import { taniks } from "./taniks.mjs";
+import { boarding, cavern, taniks } from "./taniks.mjs";
 
 const W = "strike_oyster";
 // No name was found for the three encounter bundles: each is a file named for its group id (ours).
@@ -55,20 +54,11 @@ sleep_until(${LT}.exit_reached())`,
       name: "phase_moonthrone_main",
       region: "moonthrone",
       short: "the throne: to the ketch, the boss and his guard",
-      comment: `the moon throne. One goto objective (the ketch, done at its volume) and the throne's player trigger (pt_to_moonthrone, tv_to_moonthrone, the way in). The captain, the vandals, snipers, sword vandals and majors fight from the start volume, the ships' crews (melee, captains, snipers) from the advanced volume, and the boss stands once the party is at the teleport entry. Which of these is before the ketch and which after is not in the rows and is ours. The teleporter up to the ketch (the o_teleporter_* rows) opens once the throne's first squads are down, before the ketch objective can be reached, and the teleport entry is armed then, so a party that passed it on the way is not waited for again (which objects make the teleporter and when it opens are ours, read from the row names). The non-combat boss, the turret prefab, the dropship's path and the boss-flee performance are not written.`,
+      comment: `the moon throne. One goto objective (the ketch, done at its volume) and the throne's player trigger (pt_to_moonthrone, tv_to_moonthrone, the way in). The captain, the vandals, snipers, sword vandals and majors fight from the start volume, the ships' crews (melee, captains, snipers) from the advanced volume, and the boss comes to the teleporter's foot. Which of these is before the ketch and which after is not in the rows and is ours. The teleporter up to the ketch (the o_teleporter_* rows) stands from the start, as in the recording of the earlier version (strike_vampire: the same objects in the same places), and comes out in the ketch's own volume (tv_ketch): a party there is not held by the fights on the ground, and the boss is not brought behind its back (ours, as strike_vampire does). The teleport entry's trigger (pt_teleport_entry) is not used: its volume is a small one on the cavern's floor, away from the teleporter, and what the original does with it is not known. The non-combat boss, the turret prefab, the dropship's path and the boss-flee performance are not written.`,
       objectives: ["ketch_trigger_volume_objective"],
       trigs: ["pt_to_moonthrone"],
       encs: [MT],
-      body: `sleep_until(pt_to_moonthrone.is_triggered())
-ketch_trigger_volume_objective.announce()
-${MT}.begin_guard()
-sleep_until(${MT}.throne_cleared())
-${MT}.open_teleporter()
-sleep_until(${MT}.guard_cleared())
-sleep_until_timeout(ketch_trigger_volume_objective.reached(), 180)  # ours: the waypoint is outside this volume
-ketch_trigger_volume_objective.finish()
-${MT}.begin_boss()
-sleep_until(${MT}.boss_cleared())`,
+      body: boarding(MT),
     },
     {
       name: "phase_moonbay_eye",
@@ -174,7 +164,7 @@ set_activity_complete()`,
     {
       bundle: LT,
       id: 0x6e792092,
-      header: `The launch tubes: the encounter of phase_launchtubes_main, in the bundle 0x6e792092 (slice set 24; no name found for it). The gateway (a Hive drop with its pilot, a turret, ranged and melee squads, thralls), the court, the tube (Fallen and Hive) and the tube objective squads, and the pods (boomers and acolytes, knights, wizard). Every squad also has an _alt copy (the other variant: the rows hold both and no rule picking one); the plain set is placed, ours. Authored from the row names; the order, and which squad belongs to which volume, are ours. Not written: the three siva turrets with their power nodes, generators and destruction hop-ons, the six tendril clouds, the eighteen bone traps, the ammo drops, the two control-point sets, the kill volumes and the AI objectives (obj_launchtubes_hive and its _alt).`,
+      header: `The launch tubes: the encounter of phase_launchtubes_main, in the bundle 0x6e792092 (slice set 24; no name found for it). The gateway (a Hive drop with its pilot, a turret, ranged and melee squads, thralls), the court, the tube (Fallen and Hive) and the tube objective squads, and the pods (boomers and acolytes, knights, wizard). Every squad also has an _alt copy (the other variant: the rows hold both and no rule picking one); the plain set is placed, ours. Authored from the row names; the order, and which squad belongs to which volume, are ours. Not written: the three siva turrets with their power nodes, generators and destruction hop-ons, the six tendril clouds, the eighteen bone traps, the ammo drops, the kill volumes and the AI objectives (obj_launchtubes_hive and its _alt). The gateway's Hive ship flies in, waits and leaves (ships.mjs).`,
       body(e) {
         e.bools.push("gateway_done = false", "bowl_done = false");
         e.trig("pt_launchtubes_start01", "pt_court", "pt_descent", "pt_tube", "pt_objective", "pt_arena_end", "pt_exit_launchtubes");
@@ -217,63 +207,21 @@ def exit_reached():
     {
       bundle: MT,
       id: 0xcc212d95,
-      header: `The moon throne: the encounter of phase_moonthrone_main, in the bundle 0xcc212d95 (slice set 64; no name found for it). The captain with the vandals, snipers (rock, back left and right, the two teleporters, far right), the sword vandals and the dreg majors; the ships' crews on both sides (melee, captains, snipers); and the boss (squad sq_boss, member __boss). Every squad also has an _alt copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which volume, are ours. Not written: sq_boss_noncombat (a second, non-combat boss squad with its _alt), the two dropship squads (the _alt dropship and its reinforcements, with the enter and exit paths), the boss-flee performance, the boss teleport and non-combat states, the spawn-effect and invincibility hop-ons, the turret prefab, the five tendril clouds, the kill volumes and the AI objectives. The teleporter's objects (o_teleporter_*) are the way up to the ketch: its light (o_teleporter_illum) stands from the start and the rest are created once the first squads are down, with the light at position 0.2 (an open value of ours).`,
+      header: `The moon throne: the encounter of phase_moonthrone_main, in the bundle 0xcc212d95 (slice set 64; no name found for it). The captain with the vandals, snipers (rock, back left and right, the two teleporters, far right), the sword vandals and the dreg majors; the ships' crews on both sides (melee, captains, snipers); and the boss (squad sq_boss, member __boss). Every squad also has an _alt copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which volume, are ours. Not written: sq_boss_noncombat (a second, non-combat boss squad with its _alt), the two dropship squads (the _alt dropship and its reinforcements, with the enter and exit paths), the boss-flee performance, the boss teleport and non-combat states, the spawn-effect and invincibility hop-ons, the turret prefab, the five tendril clouds, the kill volumes and the AI objectives. The teleporter's objects (o_teleporter_*) are the way up to the ketch: made as the phase begins and never ordered, by analogy with the recording of strike_vampire.`,
       body(e) {
-        e.bools.push("throne_done = false", "guard_done = false", "boss_done = false");
-        const tele = ["o_teleporter_destination", "o_teleporter_destination_1", "o_teleporter_destination_2", "o_teleporter_phantom", "o_teleporter_gravlift"];
-        e.obj(...tele, "o_teleporter_illum");
-        e.trig("pt_start", "pt_player_advanced", "pt_teleport_entry");
-        e.member("sq_boss__boss");
-        return `def begin_guard():
-    o_teleporter_illum.create()
-    sc_guard.wake()
-
-def throne_cleared():
-    return throne_done
-
-# The teleport entry is armed here, not when the boss phase starts: the party may cross it on the way to the ketch.
-def open_teleporter():
-    pt_teleport_entry.reset()
-    ${tele.map((n) => `${n}.create()`).join("\n    ")}
-    o_teleporter_illum.set_device_position(0.2)
-
-script sc_guard():
-    sleep_until(pt_start.is_triggered())
-    ${e.F("sq_captain", "sq_vandals_right", /^sq_sniper_(rock|back_left|back_right|teleporter_left|teleporter_right|far_right)$/, /^sq_vandal_sword_(left|right)$/, /^sq_dreg_major_(left|right)$/)}
-    throne_done = true
-    sleep_until(pt_player_advanced.is_triggered())
-    ${e.F(/^sq_ship_(left|right)_(melee|captain)$/, "sq_ship_left_snipers")}
-    guard_done = true
-
-def guard_cleared():
-    return guard_done
-
-def begin_boss():
-    sc_boss.wake()
-
-${LEAVES}
-
-script sc_boss():
-    sleep_until(pt_teleport_entry.is_triggered())
-    ${e.P("sq_boss")}
-    wait_leave(sq_boss, sq_boss__boss)
-    boss_done = true
-
-def boss_cleared():
-    return boss_done`;
+        return cavern(e);
       },
     },
     {
       bundle: MB,
       id: 0xf35bc347,
-      header: `The moon bay: the encounter of the six moon-bay phases, in the bundle 0xf35bc347 (slice set 56; no name found for it). The eye (sword vandals, the bouncer captain, snipers, shock vandals, shanks, dagger dregs, exit dregs, bait and the eye's boss, member sq_eye_boss__boss); the bay's squads (front, mid and far, left and right, the balcony snipers, suicide shanks, panic vandals, exit dregs and shanks); the tank (sq_tank, pilot member __pilot, and sq_tank_drop with its holder); the chase (shanks, dregs, vandals); the boss fight (the boss's tank, sq_boss_tank, and the final boss, sq_boss_final, members __boss, with the right and left escorts, expedition shanks and dregs, the shanks' rain and the shriekers) and the end dregs. Every squad of the eye and of the bay also has an _alt copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which phase, are ours (the rows say neither). The side door (o_side_door) is created and opened with the eye (stand-in, ours). Not written: the two door devices, the bubble shield, the 82 anti-cheese objects with their monitors and volumes and the teleport objects and hop-ons, the damage and invulnerability hop-ons, the spider tank's state, the dropship passengers, the 28 tendril clouds, the kill volumes, the spawn-override volume, the AI objectives and the control volume.`,
+      header: `The moon bay: the encounter of the six moon-bay phases, in the bundle 0xf35bc347 (slice set 56; no name found for it). The eye (sword vandals, the bouncer captain, snipers, shock vandals, shanks, dagger dregs, exit dregs, bait and the eye's boss, member sq_eye_boss__boss); the bay's squads (front, mid and far, left and right, the balcony snipers, suicide shanks, panic vandals, exit dregs and shanks); the tank (sq_tank, pilot member __pilot, and sq_tank_drop with its holder); the chase (shanks, dregs, vandals); the boss fight (the boss's tank, sq_boss_tank, and the final boss, sq_boss_final, members __boss, with the right and left escorts, expedition shanks and dregs, the shanks' rain and the shriekers) and the end dregs. Every squad of the eye and of the bay also has an _alt copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which phase, are ours (the rows say neither). The side door (o_side_door) is made with the eye and never ordered, by analogy with the recording of strike_vampire (the same door in the same place). Not written: the two door devices, the bubble shield, the 82 anti-cheese objects with their monitors and volumes and the teleport objects and hop-ons, the damage and invulnerability hop-ons, the spider tank's state, the dropship passengers, the 28 tendril clouds, the kill volumes, the spawn-override volume, the AI objectives and the control volume.`,
       body(e) {
         e.bools.push("eye_done = false", "bay_done = false", "tank_done = false", "chase_done = false", "boss_done = false", "end_done = false");
         e.trig("pt_eye_start:tv_eye_start", "pt_boss_trigger:tv_boss_trigger");
         e.obj("o_side_door");
         return `def begin_eye():
-    o_side_door.create()
-    o_side_door.set_device_position(1)
+    o_side_door.create()  # never ordered in the recording of the earlier version
     sc_eye.wake()
 
 ${taniks(e, { first: [/^sq_shrieker_(left|center|right)$/], third: ["sq_boss_third_exp_shanks", "sq_boss_third_dreggs", "sq_boss_shanks_rain"] })}

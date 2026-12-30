@@ -12,8 +12,7 @@
 # named blight squads, and the seven volumes (the gate, the approach, two
 # entrances, the centre and two exits). Which squads go with which of the phase's
 # objectives, and the order, are ours; the volumes are waited on in the order of
-# their names. Not written: the doors (devices d_original_door and d_taken_door,
-# objects o_lowergarden_door*), the blight and polyp prefabs, the AI objectives,
+# their names. The Vex barriers at the way on are made and stay down. Not written: the blight and polyp prefabs, the AI objectives,
 # the squad groups (the rows list no children), the kill volumes and the props.
 
 @activity_bundle("enc_lowergarden_portal3_com01")
@@ -659,14 +658,12 @@ script sc_taken_boss():
 def taken_boss_cleared():
     return taken_boss_done
 
-# recorded opening orders: made as the phase starts, opened at the step below
-def make_recorded_1():
+# The Vex barriers across the way on: 0 is nothing there, 1 is the barrier standing. They are only made. d_original_door moves
+# o_lowergarden_door, which is the barrier of the non-Taken twin (mars_portal_3: same model, same place), and a tester's clip shows
+# that one shutting the party in at 1. d_taken_door moves a second one of the same model. A recording of the original orders them
+# to 1; if and when it takes them down again is not known here, and both exit volumes are behind them. Left down: ours.
+@startup()
+script sc_doors():
     d_original_door.create()
     d_taken_door.create()
     o_lowergarden_door.create()
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
-def open_recorded_1():
-    d_original_door.set_device_position(1)
-    d_taken_door.set_device_position(1)
-    o_lowergarden_door.set_device_position(1)

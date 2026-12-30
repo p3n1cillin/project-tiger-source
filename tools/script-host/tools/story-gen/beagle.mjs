@@ -137,7 +137,7 @@ set_activity_complete()`,
     {
       bundle: BREACH,
       id: 0xe5211e7b,
-      header: `The breach: the bundle 0xe5211e7b (slice set 16; no name found for it). Written: its four single squads (the dropship and its dudes and the two garage Vandal squads) and its two triggers (pt_hallway and pt_fallen_vandal_spawn, with volumes), declared and not waited on. Not written: the seven sniper squads and the five hall squads (their names are also rows of public bundles of the world, 0xbadc6729 and 0xbd4c32bf, which the offline host cannot tell apart: open), the breach objective: nothing says what places it.`,
+      header: `The breach: the bundle 0xe5211e7b (slice set 16; no name found for it). Written: its four single squads (the dropship and its dudes and the two garage Vandal squads) and its two triggers (pt_hallway and pt_fallen_vandal_spawn, with volumes), declared and not waited on. The dropship flies in, waits and leaves (ships.mjs). Not written: the seven sniper squads and the five hall squads (their names are also rows of public bundles of the world, 0xbadc6729 and 0xbd4c32bf, which the offline host cannot tell apart: open), the breach objective: nothing says what places it.`,
       body(e) {
         e.trig("pt_hallway", "pt_fallen_vandal_spawn");
         return sections(e, { breach: [{ p: ["dropship", "dropship_dudes"] }, { p: ["sq_fallen_garage_vandals_2", "sq_fallen_garage_vandals_3"] }] });

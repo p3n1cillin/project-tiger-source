@@ -8,19 +8,20 @@
 # goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and
 # the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart
 # prefab sp_specops_heart), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each
-# behind a volume; read from the names, ours) and the kiosk placement. Written besides (the 56578
-# reference notes' values, order and timing; the trigger each waits on is ours where the
-# reference's glyph or kiosk object is not written): the two control devices
-# (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are reached, the two
-# ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower of the
-# door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is
-# used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart
-# (position 1, 27 s after the lasers appear). Not written: the glyph placements' object arrays,
-# the glyph objects, the monitor and kill volumes, the minion objectives, the nav points and the
-# boss row of type 62.
+# behind a volume; read from the names, ours), the two glyphs (sp_placement_glyphs; their objects
+# are recorded going from 0 to 1) and the kiosk placement. Written besides (the 56578 reference
+# notes' values, order and timing; a glyph's devices follow its scan, as there): the two control
+# devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are scanned,
+# the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower
+# of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk
+# is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the
+# heart (position 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a,
+# o_glyph_b), which no recording shows made, the monitor and kill volumes, the minion objectives,
+# the nav points and the boss row of type 62.
 
 @activity_bundle("enc_lowergarden_m07")
 bool glyphs_done = false
+bool glyphs_late = false
 bool center_done = false
 bool minions_done = false
 bool center_placed = false
@@ -82,6 +83,7 @@ squad sq_glyph_b_anchor
 squad sq_nexus_a
 squad sq_nexus_b
 act_mars_m07_lowergarden_interact sp_placement_kiosk
+act_mars_m07_lowergarden_interact_pair sp_placement_glyphs
 act_mars_m07_lowergarden_heart sp_specops_heart
 act_mars_m07_lowergarden_door sp_specops_door
 act_mars_m07_lowergarden_squadwait cw_0
@@ -605,35 +607,40 @@ def begin_lower():
     o_device_control_west.create()
     o_device_control_west.set_device_position(0)
     sp_specops_door.place_door()
+    sp_placement_glyphs.arm()
+    pt_glyph_a.reset()  # both from here on, whichever glyph the party goes to first
+    pt_glyph_b.reset()
     sc_west_devices.wake()
     sc_east_devices.wake()
     sc_lower.wake()
 
-# the west glyph's devices: the Ghost's cage appears 1 s after the party reaches the glyph (ours: the reference waits for the glyph placement, which
-# is not written), the control goes to 1 4 s later, and 2 s after that the spire's scaffolding and eye appear and the cage goes to 1 (the 56578
-# reference notes' order and timing; its glyph objects are not written)
+# the west glyph (the first object stands there, content) and its devices: the Ghost's cage appears 1 s after the scan starts, the control goes to 1 4 s
+# later, and 2 s after that the spire's scaffolding and eye appear and the cage goes to 1 (the 56578 reference notes' order and timing). The glyph's
+# own object is recorded at 0 and 1: 1 is what ends the scan, and that it comes with the control's is ours
 script sc_west_devices():
-    pt_glyph_a.reset()
-    sleep_until(pt_glyph_a.is_triggered())
+    sleep_until(sp_placement_glyphs.used_first() or glyphs_late)
+    sp_placement_glyphs.disarm_used()
     sleep(1)
     o_west_ghost_cage.create()
     sleep(4)
     o_device_control_west.set_device_position(1)
+    sp_placement_glyphs._objects[0].set_device_position(1)
     sleep(2)
     sp_specops_door.raise_scaffolding()
     o_west_ghost_cage.set_device_position(1)
     sleep(1)
     o_west_ghost_cage.delete_object()
 
-# the east glyph's devices, the same with the tower (the cage 1 s after the glyph is reached, the control 2 s later, the tower and the cage's position 2 s
-# after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0
+# the east glyph (the second object) and its devices, the same with the tower (the cage 1 s after the scan starts, the control 2 s later, the tower
+# and the cage's position 2 s after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0
 script sc_east_devices():
-    pt_glyph_b.reset()
-    sleep_until(pt_glyph_b.is_triggered())
+    sleep_until(sp_placement_glyphs.used_second() or glyphs_late)
+    sp_placement_glyphs.disarm_used()
     sleep(1)
     o_east_ghost_cage.create()
     sleep(2)
     o_device_control_east.set_device_position(1)
+    sp_placement_glyphs._objects[1].set_device_position(1)
     sleep(2)
     sp_specops_door.raise_tower()
     o_east_ghost_cage.set_device_position(1)
@@ -696,6 +703,14 @@ script sc_lower():
 
 def glyphs_cleared():
     return glyphs_done
+
+def glyphs_scanned():
+    return sp_placement_glyphs.used()
+
+# a glyph nobody scanned loses its prompt, and its devices still move, as the way on needs them (ours)
+def glyphs_over():
+    glyphs_late = true
+    sp_placement_glyphs.disarm()
 
 def arm_kiosk():
     sc_block.wake()

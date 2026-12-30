@@ -12,6 +12,8 @@ const TOMB_SHIP = { path: ["enter_1", "exit_1"], place: ["enter_1", "exit_1"], d
 // ship, [way in, its last marker], [way out, its last marker], the squads it brings; a way the content lacks: the ship starts or leaves
 // where it is placed.
 const fly = (kind, enter, exit, ...cargo) => ({ kind, enter, exit, cargo });
+// a ship that only leaves: it stands at the start of its way out and goes at once
+const flee = (kind, exit) => ({ kind, enter: null, exit, cargo: [], flees: true });
 export const SHIPS = {
   "66bd8c9f": { sq_cabal_dropship: fly(HARVESTER, ["_seq_cabal_dropship_entry", 3], ["_seq_cabal_dropship_exit", 2], "sq_cabal_drop_troops") },
   "5a332d63": {
@@ -109,6 +111,35 @@ export const SHIPS = {
   },
   // Scourge of Winter: the dock
   "3a9ab084": { sq_skiff: fly(SKIFF, ["cps_skiff_enter", 3], ["cps_skiff_exit", 2]) },
+  // The road's tank, one bundle of The Dark Within, The Warmind and Siege of the Warmind
+  "51f665ba": { sq_dropship_tank: fly(SKIFF, ["dropship_entry_path", 2], ["dropship_exit_path", 1]) },
+  // Queen's Ransom: the boss's two skiffs
+  "8a595800": {
+    sq_boss_skiff01: fly(SKIFF, ["cps_enter_boss_skiff01", 1], ["cps_exit_boss_skiff01", 1]),
+    sq_boss_skiff02: fly(SKIFF, ["cps_enter_boss_skiff02", 1], ["cps_exit_boss_skiff02", 3]),
+  },
+  // The Walls Come Down: the breach
+  e5211e7b: { dropship: fly(SKIFF, ["skiff_enter", 0], ["skiff_exit", 0]) },
+  // The Wretched Eye: the bridge. The way in ends over the place where the reinforcements appear.
+  f5babc9e: { sq_oath_bridge_drop: fly(SKIFF, ["oath_skiff_enter", 1], ["oath_skiff_exit", 1]) },
+  // The Shadow Thief, reworked and original: the launch tubes' gateway
+  ...Object.fromEntries(["6e792092", "d733da5c"].map((b) => [b, { sq_gateway_hive_drop: fly(TOMB_SHIP, ["cps_enter", 0], ["cps_exit", 0]) }])),
+  // The Will of Crota and Winter's Run, then its reworked world, written by hand too: their scripts were given these flights from here. The ships
+  // that are not placed there (never-placed.tsv) are not listed.
+  "5485bb38": { sq_dropship_fallen01: fly(SKIFF, ["cp_dropship_fallen01_enter", 0], ["cp_dropship_fallen01_exit", 0]) },
+  b51c3dae: { sq_skiff01: fly(SKIFF, ["cps_enter_skiff01", 2], ["cps_exit_skiff01", 2]) },
+  d2503051: Object.fromEntries(["01", "02"].map((n) => [`sq_skiff${n}`, fly(SKIFF, [`cps_enter_skiff${n}`, 2], [`cps_exit_skiff${n}`, 2])])),
+  // Blighted Chalice: the wormway. The names are the tank's ship's; the other ship's two ways meet over the Cabal drop squads. (A third way,
+  // ps_dropship_enter_path, is one marker by itself; it is not used.)
+  a773c623: {
+    sq_harvester: fly(HARVESTER, ["ps_dropship_enter_path_1", 7], ["ps_dropship_exit_path", 7]),
+    sq_harvester_tank: fly(HARVESTER, ["ps_tank_dropoff", 3], ["ps_tank_exit", 1]),
+  },
+  // The Iron Tomb: the fortress. Its ships are the skiff of Sepiks Perfected's tank (the same actor).
+  "87934d52": {
+    ...Object.fromEntries([1, 2, 3].map((n) => [`fleeing_dropship0${n}_squad`, flee(SKIFF, [`fleeing_dropship0${n}_command`, 0])])),
+    waiting_dropship01_squad: fly(SKIFF, ["waiting_dropship01_enter_command", 0], ["waiting_dropship01_exit_command", 0]),
+  },
   "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
   "9243dffb": {
     sq_fallen_dropship_1: fly(SKIFF, ["cp_dropship_enter_1", 1], ["cp_dropship_exit_1", 0], "sq_fallen_m0_drop_1"),
@@ -132,7 +163,7 @@ const hops = (path, from, last, stop) => Array.from({ length: Math.max(0, last -
 // The ship's one member, by the name the content gives it.
 const pilotOf = (enc, ship) => `${ship}__${["dropship", "skiff"].find((m) => enc.rows?.has(`${ship}__${m}`)) ?? "pilot"}`;
 
-function flight(ship, pilot, { kind, enter, exit, cargo }) {
+function flight(ship, pilot, { kind, enter, exit, cargo, flees }) {
   const [comes, goes] = enter?.[1] || exit?.[1] ? kind.path : kind.place;
   const flown = `    sleep(2)\n    sleep_until_timeout(${pilot}.get_command_script_state() != e_command_script_state.executing, ${FLIGHT})\n`;
   return `
@@ -145,8 +176,8 @@ ${enter ? `    __cs.clear()
 ${hops(enter[0], 1, enter[1], true)}${kind.doors ? '    __cs.set_channel_scalar("doors", 1)\n' : ""}    ${pilot}.execute(__cs)
 ${flown}` : ""}${cargo.length ? `${cargo.map((c) => `    arm_squad(${c})\n    carry_mark(${c})\n    ${pilot}.drop_squad(${c})\n`).join("")}    sleep(2)
     sleep_until_timeout(not ${pilot}.is_dropping(), ${DROP})
-` : `    sleep(${DROP})  # ours: which squads it brings is not known, they are placed as before\n`}    __cs.clear()
-${kind.doors ? '    __cs.set_channel_scalar("doors", 0)\n' : ""}${exit ? hops(exit[0], 0, exit[1], false) : ""}    __cs.ability("dropship", "${goes}")
+` : flees ? "" : `    sleep(${DROP})  # ours: which squads it brings is not known, they are placed as before\n`}    __cs.clear()
+${flees ? `    __cs.snap_to(${exit[0]}, 0)\n` : ""}${kind.doors ? '    __cs.set_channel_scalar("doors", 0)\n' : ""}${exit ? hops(exit[0], flees ? 1 : 0, exit[1], false) : ""}    __cs.ability("dropship", "${goes}")
     ${pilot}.execute(__cs)
 ${flown}    ${pilot}.remove()
 `;
@@ -166,11 +197,18 @@ export function flyShips(enc, id, body) {
     const left = names.filter((n) => !gone.has(n));
     return `${wake(names, ind)}${left.length || arrays !== "[]" ? `${ind}place_squads([${left.join(", ")}], ${arrays})${rest}\n` : ""}${fn === "fight" ? `${ind}sleep_until(squads_dead([${list}], ${arrays}))\n` : ""}`;
   }).replace(/^([ \t]*)(?:carry_mark\((\w+)\)\n[ \t]*)?(\w+)\.place\(\).*\n?/gm, (line, ind, _m, n) => (gone.has(n) ? wake([n], ind) : line));
-  for (const s of flown) {
+  return `${out.trimEnd()}\n\n${flights(enc, id, flown)}`;
+}
+
+// The flights of these ships, for a generator that places its squads in its own words (ttk-a): it wakes them itself.
+export function flights(enc, id, ships) {
+  const known = SHIPS[(id >>> 0).toString(16).padStart(8, "0")];
+  for (const s of ships) {
     enc.member(pilotOf(enc, s));
     for (const way of [known[s].enter, known[s].exit]) if (way) enc.decl("control_point_set", way[0]);
   }
-  return `${out.trimEnd()}\n\n# The ships (ours: ships.mjs): in, their squads out, off again.\n${flown.map((s) => flight(s, pilotOf(enc, s), known[s])).join("").trimStart()}`;
+  const text = ships.map((s) => flight(s, pilotOf(enc, s), known[s])).join("").trimStart();
+  return `# The ships (ours: ships.mjs): in, their squads out, off again.\n${text}`;
 }
 
 // __cs is the one order sheet all flights write and hand over at once.

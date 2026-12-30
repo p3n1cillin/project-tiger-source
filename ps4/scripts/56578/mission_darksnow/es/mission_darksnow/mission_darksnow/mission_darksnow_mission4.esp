@@ -6,12 +6,12 @@
 # Phase 4, taken_reveal_base_phase: the Taken reveal. One run of the live capture shows the reveal
 # trigger (reveal_trigger, with its volume reveal_volume) crossed just before the objective
 # kill_taken_objective starts, so the objective starts once the trigger has fired (trigger firing
-# is never on the wire: inferred from that order). The knight squad, the last two psion squads and
-# the hall squads that run shows change next (taken_knight_squad, init_psion_squad03 and 04,
-# door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad) are placed as the
-# objective starts (ours), and it is done once the knight squad is dead (ours: what counts is not
-# observed). The phase's other objective, trip_mine_objective, never activates in that run and is
-# not scripted (open); its mine object, nav point and the reveal's music are not written.
+# is never on the wire: inferred from that order). The first squads that run shows change come
+# with the reveal (ours): the visage squad as it starts, the knight and the four psion squads 10 s
+# later; the hall squads come at their own trigger, in the next phase. The visage is not waited
+# on; the objective is done once the knight squad is dead (ours: what counts is not observed). The
+# phase's other objective, trip_mine_objective, never activates in that run and is not scripted
+# (open); its mine object, nav point and the reveal's music are not written.
 
 mission_darksnow_objective kill_taken_objective
 trigger_volume reveal_volume

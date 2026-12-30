@@ -11,8 +11,9 @@
 # its enter and exit points) and the third-bounty reinforcement. Authored from the row names; the
 # order is ours. Not written: the anti-camp squads and monitors, the stealth test squad, the
 # damage-the-player hop-on, the upper-floor damage volume, the phogoth proximity trigger, the test
-# trigger, the boss room's quarantine volume, the kill volumes, the AI objectives and the squad
-# groups (the rows list no children).
+# trigger, the boss room's quarantine volume, the kill volumes, the Fallen's AI objective and the
+# squad groups (the rows list no children). The AI objectives' tasks are those of The Summoning
+# Pits' squads of the same names, where this version has the task; the others get none.
 
 @activity_bundle("enc_turtle_wormway_dlc03")
 bool fallen_done = false
@@ -46,6 +47,8 @@ squad sq_bossbattle_ground02_1
 squad sq_bossbattle_sword_knight
 squad sq_bossbattle_sword_knight_1
 squad sq_dropship_hive01
+objective obj_boss
+objective obj_bossbattle_hive_new
 squad sq_bossbattle_shrieker
 squad sq_bossbattle_shrieker_1
 squad sq_bossbattle_shrieker_2
@@ -533,7 +536,29 @@ def begin_boss():
 # ends the fight: footage of the original has the mission complete about 5 s after it.
 script sc_boss():
     sc_fly_sq_dropship_hive01.wake()
-    place_squads([sq_bossbattle_boss01, sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers01_1, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_ground01, sq_bossbattle_ground01_1, sq_bossbattle_ground02, sq_bossbattle_ground02_1, sq_bossbattle_sword_knight, sq_bossbattle_sword_knight_1], [])
+    place_squads([sq_bossbattle_snipers01_1, sq_bossbattle_snipers02, sq_bossbattle_ground01, sq_bossbattle_ground01_1, sq_bossbattle_ground02, sq_bossbattle_ground02_1, sq_bossbattle_sword_knight, sq_bossbattle_sword_knight_1], [])
+    sq_bossbattle_boss01.set_objective(obj_boss)
+    sq_bossbattle_boss01.set_task("0x82903A2F")
+    carry_mark(sq_bossbattle_boss01)
+    sq_bossbattle_boss01.place()
+    sq_bossbattle_hive01.set_objective(obj_bossbattle_hive_new)
+    sq_bossbattle_hive01.set_task("0xF0BD0FA3")
+    sq_bossbattle_hive01.place()
+    sq_bossbattle_hive02.set_objective(obj_bossbattle_hive_new)
+    sq_bossbattle_hive02.set_task("0xF0BD0FA3")
+    sq_bossbattle_hive02.place()
+    sq_bossbattle_hive03.set_objective(obj_bossbattle_hive_new)
+    sq_bossbattle_hive03.set_task("0x9C9F9DAB")
+    sq_bossbattle_hive03.place()
+    sq_bossbattle_hive04.set_objective(obj_bossbattle_hive_new)
+    sq_bossbattle_hive04.set_task("0x9C9F9DAB")
+    sq_bossbattle_hive04.place()
+    sq_bossbattle_snipers01.set_objective(obj_bossbattle_hive_new)
+    sq_bossbattle_snipers01.set_task("0x18A8066A")
+    sq_bossbattle_snipers01.place()
+    sq_bossbattle_snipers03.set_objective(obj_bossbattle_hive_new)
+    sq_bossbattle_snipers03.set_task("0xA70B5572")
+    sq_bossbattle_snipers03.place()
     sc_boss_waves.wake()
     wait_fall(sq_bossbattle_boss01__ogre)
     sleep_until(squads_dead([sq_bossbattle_boss01], []))
@@ -541,16 +566,47 @@ script sc_boss():
 
 script sc_boss_waves():
     if not boss_done:
-        place_squads([sq_bossbattle_shrieker, sq_bossbattle_shrieker_1, sq_bossbattle_shrieker_2, sq_bossbattle_shrieker_3, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf01_1, sq_bossbattle_snipers_reinf02, sq_bossbattle_snipers_reinf02_1], [])
+        place_squads([sq_bossbattle_shrieker, sq_bossbattle_shrieker_1, sq_bossbattle_shrieker_2, sq_bossbattle_shrieker_3, sq_bossbattle_snipers_reinf01_1, sq_bossbattle_snipers_reinf02, sq_bossbattle_snipers_reinf02_1], [])
+        sq_bossbattle_snipers_reinf01.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_snipers_reinf01.set_task("0x2BEB3C63")
+        carry_mark(sq_bossbattle_snipers_reinf01)
+        sq_bossbattle_snipers_reinf01.place()
         sleep_until(squads_dead([sq_bossbattle_shrieker, sq_bossbattle_shrieker_1, sq_bossbattle_shrieker_2, sq_bossbattle_shrieker_3, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf01_1, sq_bossbattle_snipers_reinf02, sq_bossbattle_snipers_reinf02_1], []) or boss_done)
     if not boss_done:
-        place_squads([sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf01_2nd], [])
+        sq_bossbattle_reinf01_3rd.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf01_3rd.set_task("0xC2507157")
+        carry_mark(sq_bossbattle_reinf01_3rd)
+        sq_bossbattle_reinf01_3rd.place()
+        sq_bossbattle_reinf01_4th.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf01_4th.set_task("0xC2507157")
+        carry_mark(sq_bossbattle_reinf01_4th)
+        sq_bossbattle_reinf01_4th.place()
+        sq_bossbattle_reinf01_2nd.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf01_2nd.set_task("0xA098B5FA")
+        carry_mark(sq_bossbattle_reinf01_2nd)
+        sq_bossbattle_reinf01_2nd.place()
         sleep_until(squads_dead([sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf01_2nd], []) or boss_done)
     if not boss_done:
-        place_squads([sq_bossbattle_reinf02_1st, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th], [])
+        place_squads([sq_bossbattle_reinf02_1st], [])
+        sq_bossbattle_reinf02_3rd.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf02_3rd.set_task("0xA098B5F9")
+        carry_mark(sq_bossbattle_reinf02_3rd)
+        sq_bossbattle_reinf02_3rd.place()
+        sq_bossbattle_reinf02_4th.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf02_4th.set_task("0xA098B5F9")
+        carry_mark(sq_bossbattle_reinf02_4th)
+        sq_bossbattle_reinf02_4th.place()
         sleep_until(squads_dead([sq_bossbattle_reinf02_1st, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th], []) or boss_done)
     if not boss_done:
-        place_squads([sq_bossbattle_reinf03_bounty, sq_bossbattle_reinf03_4th, sq_bossbattle_reinf03_1st, sq_bossbattle_reinf03_3rd], [])
+        place_squads([sq_bossbattle_reinf03_bounty, sq_bossbattle_reinf03_1st], [])
+        sq_bossbattle_reinf03_4th.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf03_4th.set_task("0xA098B5F8")
+        carry_mark(sq_bossbattle_reinf03_4th)
+        sq_bossbattle_reinf03_4th.place()
+        sq_bossbattle_reinf03_3rd.set_objective(obj_bossbattle_hive_new)
+        sq_bossbattle_reinf03_3rd.set_task("0xA098B5F8")
+        carry_mark(sq_bossbattle_reinf03_3rd)
+        sq_bossbattle_reinf03_3rd.place()
         sleep_until(squads_dead([sq_bossbattle_reinf03_bounty, sq_bossbattle_reinf03_4th, sq_bossbattle_reinf03_1st, sq_bossbattle_reinf03_3rd], []) or boss_done)
 
 def boss_cleared():

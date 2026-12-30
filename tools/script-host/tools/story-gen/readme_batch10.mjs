@@ -268,6 +268,7 @@ const WALLS = {
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the sensor grid waits for; the conditions of every trigger; the highway's dialogue trigger (no volume row of its own name); the seven sniper and five hall squads of the breach (their names are also rows of public bundles of the world, which the offline host cannot tell apart).",
   notWritten: [
     "The dialogue and music sequences (`0xdf5c1ea0` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.",
+    "What the breach's skiff brings (`dropship`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.",
     "The breach's seven sniper squads and five hall squads (names shared with public bundles of the world), the bundles' objectives, the rocketyard's laser wall, blocker and Hive attack object.",
     "The highway's dialogue trigger.",
     "The squad groups (the rows list no children).",
@@ -401,6 +402,7 @@ const TOMB = {
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
     "The phases' monitors and volumes (the tanker destroy volume, the escape's door-close monitor).",
     "The ship's doors and the cable object; the fortress's cable object and three triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, seven triggers and six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.",
+    "What the fortress's waiting ship brings, and what sets the ships off: they fly as the fortress squads are placed (ours, `strike-gen/ships.mjs`). From the content: the ways and their markers; the ships are the same skiff as in Sepiks Perfected. Inferred: which way is whose, from the names, and that the three fleeing ships start on their way's one marker and only leave (each has one way, and all three have the same spawn). Ours: the 12 s wait of the waiting ship and at most 40 s for a flight.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

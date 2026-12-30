@@ -24,6 +24,14 @@ describe("strike doors", () => {
       assert.ok(!text.includes(`${wall}.set_device_position(`), `${wall} is never ordered`);
     }
   });
+  it("mars_portal_3_com01 makes the lower garden's barriers and never raises them: both exits are behind them", () => {
+    const text = file("mars_portal_3_com01", "enc_lowergarden_portal3_com01.es");
+    const scripts = [text, file("mars_portal_3_com01", "mars_portal_3_com01_mission1.esp")];
+    for (const barrier of ["o_lowergarden_door", "d_original_door", "d_taken_door"]) {
+      assert.ok(text.includes(`${barrier}.create()`), `${barrier} is created`);
+      for (const t of scripts) assert.ok(!new RegExp(`${barrier}\\.(?:set|snap)_device_position\\(`).test(t), `${barrier} is never ordered`);
+    }
+  });
   it("strike_reliquary makes its crypt entrance open as the mission starts, as recorded", () => {
     assert.match(file("strike_reliquary", "enc_crypt_reliquary.es"), /def make_area\(\):\r?\n(    .*\r?\n)*    o_crypt_entrance_door\.create\(\)\r?\n    o_crypt_entrance_door\.set_device_position\(1\)/);
   });

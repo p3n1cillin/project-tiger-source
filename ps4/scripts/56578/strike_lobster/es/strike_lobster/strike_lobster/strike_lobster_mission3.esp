@@ -7,8 +7,8 @@
 # dig site (done at its volume; the first strike squads fight on the way), carry (the dig site's
 # carry prefab, pf_vex_carry_digsite: a player brings the relic to its place) and the pad (the
 # pad's counter squads fight and are to be dead). The suicide, hydra and music volumes of the
-# encounter release the waves. The pad's altar, volume and monitor, and the door device are not
-# written.
+# encounter release the waves. The way on is shut by the dig site's door (strike_door_device)
+# until the dig site's squads are down. The pad's altar, volume and monitor are not written.
 
 strike_lobster_goto_nav trigger_volume_dig_site
 strike_lobster_objective carry_objective

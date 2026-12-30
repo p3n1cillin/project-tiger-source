@@ -84,6 +84,7 @@ The test also checks that every declared member (102 of them) is a row of its bu
 - 10 s: what completes the loot. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts and which trigger gates which group are ours or inferred.
+- Five lines are started when a goto comes up, not when it is done: `cdm_ele_010_020` (the goto to the ship), and `cdm_ele_010_132`, `010_134`, `020_010` and `020_015` (the goto to the boss). Their stops are recorded, as that goto is done; the starts are ours: the recording has each at the same event as its stop. In the content the client holds each back (its mode is "postpone") until a player is in the volume of its name: the field before the ship, and four places on the climb, at heights of 307 to 381, where the boss's goto ends at 509. That a held line waits for its place is inferred, and none was heard in game.
 
 ## Not observable (open)
 
@@ -93,7 +94,7 @@ A section that waits on an in-game trigger whose condition is inferred from its 
 
 ## Not written
 
-- The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the objectives' own incoming and completion lines beyond waiting on them.
 - The phase bundle's pipes, gantry ghost link, elevator device and objects, nav points, loot button object and filter.
 - The blast's initial squads, mid snipers, skiff, blights, Taken fx and schism loop objects; the ship's snipers, anchors, psion spawn trigger and hangar door object; the ball's first ambush sniper, ball elevator objects, hop-on and filters, spawn overrides, teleport point and ketch monitor.
 - The shade performance (declared, not driven).

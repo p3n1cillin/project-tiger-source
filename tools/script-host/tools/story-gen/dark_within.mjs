@@ -245,7 +245,7 @@ def basement_line():
     {
       bundle: TANK,
       id: 0x51f665ba,
-      header: `The road's tank: in the bundle 0x51f665ba (no name found for it), served by one run of the live capture from the start until slice 64 is entered. Written: the tank (sq_tank) and the dropship tank (sq_dropship_tank). Not written: the ambient squad prefabs (amb_smpl_*, each a squad, an objective, a monitor and a volume), the skiff passenger, the placed object and its filter. Authored from the row names.`,
+      header: `The road's tank: in the bundle 0x51f665ba (no name found for it), served by one run of the live capture from the start until slice 64 is entered. Written: the tank (sq_tank) and the tank's skiff (sq_dropship_tank), which flies in, waits and leaves (ships.mjs). Not written: the ambient squad prefabs (amb_smpl_*, each a squad, an objective, a monitor and a volume), the skiff passenger, the placed object and its filter. Authored from the row names.`,
       body(e) {
         return `def place_tank():
     ${e.P("sq_tank", "sq_dropship_tank")}`;

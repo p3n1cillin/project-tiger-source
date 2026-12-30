@@ -13,11 +13,12 @@
 # shanks and dregs, the shanks' rain and the shriekers) and the end dregs. Every squad of the eye
 # and of the bay also has an _alt copy (the plain set is placed, ours). Authored from the row
 # names; the order, and which squad belongs to which phase, are ours (the rows say neither). The
-# side door (o_side_door) is created and opened with the eye (stand-in, ours). Not written: the
-# two door devices, the bubble shield, the 82 anti-cheese objects with their monitors and volumes
-# and the teleport objects and hop-ons, the damage and invulnerability hop-ons, the spider tank's
-# state, the dropship passengers, the 28 tendril clouds, the kill volumes, the spawn-override
-# volume, the AI objectives and the control volume.
+# side door (o_side_door) is made with the eye and never ordered, by analogy with the recording of
+# strike_vampire (the same door in the same place). Not written: the two door devices, the bubble
+# shield, the 82 anti-cheese objects with their monitors and volumes and the teleport objects and
+# hop-ons, the damage and invulnerability hop-ons, the spider tank's state, the dropship
+# passengers, the 28 tendril clouds, the kill volumes, the spawn-override volume, the AI
+# objectives and the control volume.
 
 @activity_bundle(0xf35bc347)
 bool eye_done = false
@@ -501,8 +502,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_eye():
-    o_side_door.create()
-    o_side_door.set_device_position(1)
+    o_side_door.create()  # never ordered in the recording of the earlier version
     sc_eye.wake()
 
 # From here on as Project Golden Age's notes on a recording of the original (one run) have it: who comes when, where Taniks goes and the

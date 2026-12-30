@@ -236,7 +236,9 @@ act_cosmo_m6_rasputin	ed3c5b0a	pf_event_dropship_multipoint_fallen[1].pf_preset.
 act_cosmo_m6_rasputin	ed3c5b0a	pf_event_dropship_multipoint_fallen[1].pf_preset.seq_glimmer_complete_gold	start	slice	slice 00000030	0.0	1	cued by entering an area: our host has no question for a slice
 act_cosmo_m6_rasputin	ed3c5b0a	pf_event_dropship_multipoint_fallen[1].pf_preset.seq_glimmer_update_wave_generic	start	slice	slice 00000030	0.0	1	cued by entering an area: our host has no question for a slice
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_delta_intro	start	after	seq_dialog_vendor_door_opened	0.0	1	-
-act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_delta_sea_transition	start	objective_done	phase_rasputin_vendor_main.sp_objective_goto._player_objective	0.8	1	-
+# seq_dialog_delta_sea_transition: the recording has it 0.8 s after the vendor goto is done. In the content the client holds it back until a player is in
+# tv_delta_sea_transition (postpone), some 450 m before that goto's own volume, with tv_sea and tv_sea_stairs between them. The start is moved to when the goto comes up (ours).
+act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_delta_sea_transition	start	objective_up	phase_rasputin_vendor_main.sp_objective_goto._player_objective	0.0	1	-
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_activate_controls	start	report	o_core_lights	1.5	1	a report our scripts do not wait for
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_find_controls	start	monitor	vestige.pf_vestige[1].pm_vestige	2.0	1	a report our scripts do not wait for
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_hive	start	report	o_wizard_spawn	2.3	1	a report our scripts do not wait for
@@ -349,10 +351,12 @@ act_mars_m05_warbase	3d68033c	seq_alarm_mesa	stop	after	seq_d_o2_s01	1.3	1	nothi
 act_mars_m05_warbase	3d68033c	seq_d_o1_s01	start	objective_up	phase_1_rubicon_goto.pf_objective_goto._player_objective	1.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o1_s03	start	start	lifetime	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o1_s03	stop	objective_done	phase_1_rubicon_goto.pf_objective_goto._player_objective	0.0	1	ends by itself
-act_mars_m05_warbase	3d68033c	seq_d_o1_s06	start	objective_done	phase_4_mesa.pf_objective_button._player_objective	0.0	1	-
-act_mars_m05_warbase	3d68033c	seq_d_o1_s06	stop	report	pf_placement_button._object	1.3	1	ends by itself
-act_mars_m05_warbase	3d68033c	seq_d_o1_s07	start	objective_done	phase_4_mesa.pf_objective_button._player_objective	0.0	1	-
-act_mars_m05_warbase	3d68033c	seq_d_o1_s07	stop	report	pf_placement_button._object	1.3	1	ends by itself
+# seq_d_o1_s06 and s07: the recording has both as the console's objective is done, the moment it stops them. In the content the client holds them back until a
+# player is in tv_seq_d_o1_s06, the mesa up to the console, or tv_seq_d_o1_s07, around the console (postpone). The start is moved to when that objective comes up (ours).
+act_mars_m05_warbase	3d68033c	seq_d_o1_s06	start	objective_up	phase_4_mesa.pf_objective_button._player_objective	0.0	1	-
+act_mars_m05_warbase	3d68033c	seq_d_o1_s06	stop	report	pf_placement_button._object	1.3	1	-
+act_mars_m05_warbase	3d68033c	seq_d_o1_s07	start	objective_up	phase_4_mesa.pf_objective_button._player_objective	0.0	1	-
+act_mars_m05_warbase	3d68033c	seq_d_o1_s07	stop	report	pf_placement_button._object	1.3	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o1_s08	start	report	pf_placement_button._object	2.3	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o1_s09	start	objective_up	phase_5_gatehouse_goto.pf_objective_goto._player_objective	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o2_s01	start	objective_done	phase_5_gatehouse_goto.pf_objective_goto._player_objective	0.0	1	-
@@ -570,13 +574,16 @@ act_moon_m3_lowercitadel	e2388efa	seq_strength_music	start	fallen	sq_m3_thrall_s
 act_moon_m3_lowercitadel	e2388efa	seq_strength_music	stop	report	phase_strength_b.pf_obj_strength_interact_place._object	0.0	1	nothing here starts the piece
 act_moon_m3_lowercitadel	e2388efa	seq_wis_wave_announce1	start	placed	sq_bridge_thrall	0.0	1	loops, and no stop of it that is sure to come can be ordered
 act_moon_m4_uppercitadel	861cc3e2	seq_d_accel_lz_s01	start	objective_up	phase_m4_hellmouth_goto.pf_objective_hellmouth_goto._player_objective	1.0	1	-
-act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s01	start	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_kill._player_objective	0.0	1	-
-act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s01	stop	fallen	pf_encounter_simple_henge_wave1_b._squad[1]	0.6	1	ends by itself
+# seq_d_hellmouth_henge_s01, seq_d_hellmouth_to_upperc_s01 and seq_d_hellmouth_travel_s01: the recording has each start as its objective is done, the moment it is stopped.
+# The start is moved to when that objective comes up (ours): the content has the client hold each back until a player is in its place (postpone): tv_hellmouth_henge, where
+# that fight is, tv_hellmouth_to_upperc, the passage to the next area, and the location hellmouth. The passage may reach to where the goto ends, so to_upperc's stop is not written: it could cut the line.
+act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s01	start	objective_up	phase_m4_hellmouth.pf_objective_hellmouth_henge_kill._player_objective	0.0	1	-
+act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s01	stop	fallen	pf_encounter_simple_henge_wave1_b._squad[1]	0.6	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s02	start	fallen	pf_encounter_simple_henge_wave1_b._squad[0]	2.6	1	-
-act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_to_upperc_s01	start	objective_done	phase_m4_uppercitadel_goto.pf_objective_uppercitadel_goto._player_objective	0.0	1	-
+act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_to_upperc_s01	start	objective_up	phase_m4_uppercitadel_goto.pf_objective_uppercitadel_goto._player_objective	0.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_to_upperc_s01	stop	objective_done	phase_m4_uppercitadel_goto.pf_objective_uppercitadel_goto._player_objective	0.0	1	ends by itself
-act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	start	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_goto._player_objective	0.0	1	-
-act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	stop	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_goto._player_objective	0.0	1	ends by itself
+act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	start	objective_up	phase_m4_hellmouth.pf_objective_hellmouth_henge_goto._player_objective	0.0	1	-
+act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	stop	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_goto._player_objective	0.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_climax_wave	start	fallen	sq_chainroom_wave0_support3	1.7	1	loops, and no stop of it that is sure to come can be ordered
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_prince_arrive_s01	start	placed	sq_chainroom_wave1_melee2	2.9	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_prince_killed_s01	start	report	pf_sword_relic.o_sword	0.9	1	a report our scripts do not wait for
@@ -1208,12 +1215,16 @@ mission_darksnow	1702136e	phm_dks_010_210_dialogue_sequence	stop	objective_done	
 mission_darksnow	1702136e	phm_dks_990_020_dialogue_sequence	start	report	takeoff_object	0.4	1	a report our scripts do not wait for
 mission_darksnow	1702136e	phm_dks_990_050_dialogue_sequence	start	objective_done	kill_cabal_stronghold_phase.enter_base_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_990_050_dialogue_sequence	stop	objective_done	kill_cabal_stronghold_phase.enter_base_trigger_volume_objective._player_objective	0.0	1	-
+# phm_dks_990_070, 090 and 100 below: each waits for a player in the volume of its name (suppression mode 2, postpone). For such a line the 56578 client
+# checks no age (0x40D000, 0x40C7E0): while its row is on it can still be said, however late. The Taken reveal is fought in that room, and the volume the party
+# comes back in there (taken_reveal_spawn_override, read by its name) reaches into those of 070 and 100, so the recorded stops are written. Our objective ends 3 s after the party is at the door: 070 (5.4 s)
+# and 090 (7.0 s) are over by then. The place of 100 is at the door itself, so its stop waits for its length more (3.4 s, ours; recorded: 0.0).
 mission_darksnow	1702136e	phm_dks_990_070_dialogue_sequence	start	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
-mission_darksnow	1702136e	phm_dks_990_070_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	ends by itself
+mission_darksnow	1702136e	phm_dks_990_070_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_990_090_dialogue_sequence	start	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
-mission_darksnow	1702136e	phm_dks_990_090_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	ends by itself
+mission_darksnow	1702136e	phm_dks_990_090_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_990_100_dialogue_sequence	start	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
-mission_darksnow	1702136e	phm_dks_990_100_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	ends by itself
+mission_darksnow	1702136e	phm_dks_990_100_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	3.4	1	-
 mission_darksnow	1702136e	phm_dks_990_105_dialogue_sequence	start	report	taken_door_device	0.0	1	a report our scripts do not wait for
 mission_darksnow	1702136e	phm_dks_990_130_dialogue_sequence	start	report	taken_door_device	0.4	1	a report our scripts do not wait for
 mission_darksnow	1702136e	phm_dks_990_140_dialogue_sequence	start	objective_done	taken_reveal_base_phase.kill_taken_objective._player_objective	1.4	1	-
@@ -1264,7 +1275,9 @@ mission_destroyer	eb839ccf	dst0030_dialogue	start	objective_up	contain_block_pha
 mission_destroyer	eb839ccf	dst0040_dialogue	start	objective_done	contain_block_phase.get_key._player_objective	0.0	1	-
 mission_destroyer	eb839ccf	dst0050_dialogue	start	placed	swarm_s13_squad	0.0	1	-
 mission_destroyer	eb839ccf	dst0310_dialogue	start	objective_done	kraken_block_phase.kill_kraken._player_objective	2.3	1	-
-mission_elevator	1142d37d	cdm_ele_010_020_dialogue_sequence	start	objective_done	goto_ship_phase.goto_ship_trigger_volume_objective._player_objective	0.0	1	-
+# cdm_ele_010_020: recorded as the goto to the ship is done, the moment it is also stopped. In the content the client holds it back until a player is in
+# cdm_ele_010_020_volume (postpone), the field before that goto's own volume. The start is moved to when the goto comes up (ours).
+mission_elevator	1142d37d	cdm_ele_010_020_dialogue_sequence	start	objective_up	goto_ship_phase.goto_ship_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_020_dialogue_sequence	stop	objective_done	goto_ship_phase.goto_ship_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_030_dialogue_sequence	start	objective_up	gantry_ball_phase.goto_ball._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_030_dialogue_sequence	stop	report	specops_ball_elevator_b.d_door_bottom	1.6	1	a report our scripts do not wait for
@@ -1284,20 +1297,22 @@ mission_elevator	1142d37d	cdm_ele_010_110_dialogue_sequence	start	report	specops
 mission_elevator	1142d37d	cdm_ele_010_120_dialogue_sequence	start	objective_up	gantry_ball_phase.gantry_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_130_dialogue_sequence	start	objective_up	gantry_ball_phase.gantry_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_130_dialogue_sequence	stop	objective_done	gantry_ball_phase.gantry_objective._player_objective	0.0	1	-
-mission_elevator	1142d37d	cdm_ele_010_132_dialogue_sequence	start	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
-mission_elevator	1142d37d	cdm_ele_010_132_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	ends by itself
-mission_elevator	1142d37d	cdm_ele_010_134_dialogue_sequence	start	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
-mission_elevator	1142d37d	cdm_ele_010_134_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	ends by itself
+# cdm_ele_010_132, 010_134, 020_010 and 020_015: the recording has all four, start and stop, as the goto to the boss is done (its volume is at a height of 509 to 525). In the
+# content the client holds each back until a player is in the volume of its name (postpone), at heights of 307 to 381 on the climb. The start is moved to when that goto comes up (ours).
+mission_elevator	1142d37d	cdm_ele_010_132_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+mission_elevator	1142d37d	cdm_ele_010_132_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+mission_elevator	1142d37d	cdm_ele_010_134_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+mission_elevator	1142d37d	cdm_ele_010_134_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_136_dialogue_sequence	start	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_140_dialogue_sequence	start	objective_up	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_elevator	1142d37d	cdm_ele_010_150_dialogue_sequence	start	objective_done	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_160_dialogue_sequence	start	after	cdm_ele_010_150_dialogue_sequence	0.6	1	-
 mission_elevator	1142d37d	cdm_ele_010_170_dialogue_sequence	start	order	taken_fx_controller_ball.taken_area_fx_object	1.6	1	the event's row is not in our scripts
 mission_elevator	1142d37d	cdm_ele_010_180_dialogue_sequence	start	after	cdm_ele_010_170_dialogue_sequence	0.4	1	follows a piece nothing here plays
-mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	start	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
-mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	ends by itself
-mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	start	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
-mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	ends by itself
+mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_marathon_warlock	89f003d7	_seq_second_meditation_begin	start	fallen	_sq_meditate_site_1_initial	1.4	1	-
 mission_marathon_warlock	89f003d7	_seq_third_meditation_begin	start	objcount	cleanse_arc_01_phase.pf_obj_cleanse_arc._player_objective	1.0	1	cued by an objective's count: which count is not recorded
 mission_marathon_warlock	9b7e4984	attune_arc_02_phase._seq_start_attune	start	objective_up	attune_arc_02_phase.pf_obj_attune_arc._player_objective	0.0	1	our scripts name it: left to them

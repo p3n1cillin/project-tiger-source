@@ -96,6 +96,7 @@ A section that waits on an in-game trigger whose condition is inferred from its 
 
 - The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.
 - The elevator phase's invisible device and object, the kill-Fallen volume and action point, the kill phase's defend-ghost action point, the bridge guardian filter, the nav points and the jump, grav and citadel volumes.
+- What the boss's two skiffs bring (`sq_boss_skiff01`, `sq_boss_skiff02`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the names: which way is whose; each ship also appears at the start of its own way. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, monitors, captain announce and kill volumes; the blocks bundle's two volumes.
 - The firing areas and the squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

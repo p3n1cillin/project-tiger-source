@@ -34,6 +34,7 @@ export const commands=[
  {name:'setup',description:'How to set up the tester release',options:[{type:5,name:'share',description:'Post the answer in the channel instead of only showing it to you'}]},
  {name:'known',description:'Where known issues are listed',options:[{type:5,name:'share',description:'Post the answer in the channel instead of only showing it to you'}]},
  {name:'rules',description:'The server rules in short',options:[{type:5,name:'share',description:'Post the answer in the channel instead of only showing it to you'}]},
+ {name:'voice',description:'Call the bot to your voice channel to take bug reports, or send it away',options:[{type:3,name:'action',description:'What should it do?',required:true,choices:[{name:'Join my voice channel',value:'join'},{name:'Leave',value:'leave'}]}]},
  pollCommand,
  ...testerKeyCommands,
  {name:'mission-status',description:'What works in each mission, from testers’ mission notes',options:[{type:3,name:'mission',description:'A mission name or world id (leave empty for the list)',max_length:80},{type:5,name:'share',description:'Post the answer in the channel instead of only showing it to you'}]}
@@ -108,6 +109,9 @@ export function commandReply(name,options,blogs,{issues=null,live=[],channels={}
  return {type:4,data:{content,allowed_mentions:{parse:[]},flags:option('share')===true?0:EPHEMERAL,...(buttons.length?{components:[{type:1,components:buttons.slice(0,5)}]}:{})}};
 }
 
+// The voice bot runs elsewhere: it sees this answer in the channel (so it's never ephemeral), acts on it and edits it to what happened.
+export const voiceReply=options=>({type:4,data:{content:options?.find(o=>o.name==='action')?.value==='leave'?'Leaving voice.':'Coming to your voice channel.',allowed_mentions:{parse:[]}}});
+
 // Open starter issues for /tasks. Discord wants an answer within three seconds, so GitHub gets one and a half.
 async function starterIssues(env){
  const data=await githubFetch(env,'/repos/'+GITHUB_OWNER+'/project-tiger-source/issues?state=open&labels=good%20first%20issue&per_page=5',{timeout:1500});
@@ -141,6 +145,7 @@ export async function discordInteraction(request,env,ctx){
  let interaction;try{interaction=JSON.parse(body);}catch{return reply({error:'invalid_json'},400);}
  if(interaction.type===1)return reply({type:1});
  if(interaction.type!==2)return reply({error:'unsupported'},400);
+ if(interaction.data?.name==='voice')return reply(voiceReply(interaction.data.options));
  if(interaction.data?.name==='poll')return reply(await pollInteraction(interaction,env,{ctx}));
  if(['tester-key','revoke-tester-key','tester-info'].includes(interaction.data?.name))return reply(await testerKeyInteraction(interaction,env));
  if(interaction.data?.name==='mission-status'){

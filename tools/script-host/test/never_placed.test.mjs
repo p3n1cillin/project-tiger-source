@@ -34,7 +34,7 @@ test("every script of every world leaves out the groups the original never place
 test("a group shown only by its member rows is not left out", () => {
   for (const [bundle, row] of [[0x8a595800, "sq_boss_skiff02"], [0x502ef696, "sq_chainroom_wave0_melee3"]]) {
     assert.ok(!NEVER_PLACED.some((r) => r.bundle === bundle && r.row === row && r.status === "out"), row);
-    assert.ok(scripts.some(({ text }) => new RegExp(`\\b${row}(\\.place\\(\\)|[,\\]])`).test(text)), `${row} is placed`);
+    assert.ok(scripts.some(({ text }) => new RegExp(`\\b${row}(?:__\\w+)?(\\.place\\(\\)|[,\\]])`).test(text)), `${row} is placed`);
   }
 });
 

@@ -87,8 +87,11 @@ Replay (script seconds, from the test): `phase_dock_goto_redux` begins at 23, `p
 
 ## Not written (open items)
 
-- The Vex variants of every room, the Vex tokens, the skiffs' flight and the cheese-skiff volume, the AI objectives,
+- The Vex variants of every room, the Vex tokens, the cheese-skiff volume, the AI objectives,
   the squad groups (the rows list no children), the props (mines, polyps, stains, candy objects), the kill volumes.
+- What the two skiffs bring (`sq_skiff01`, `sq_skiff02`): they fly in, wait and leave (the flight of
+  `tools/script-host/tools/strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the names:
+  which way is whose. Ours: the 12 s wait and at most 40 s for a flight.
 - Everything the base README lists as not written.
 
 ## Run it

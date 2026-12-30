@@ -242,6 +242,31 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     }
   });
 
+  // the client holds each back until a player is in its place, and that place is on the way to where the objective ends
+  for (const [world, phaseIndex, names] of [
+    ["mission_elevator", 0, ["cdm_ele_010_020_dialogue_sequence"]],
+    ["mission_elevator", 2, ["010_132", "010_134", "020_010", "020_015"].map((n) => `cdm_ele_${n}_dialogue_sequence`)],
+    ["act_moon_m4_uppercitadel", 1, ["seq_d_hellmouth_travel_s01"]],
+    ["act_moon_m4_uppercitadel", 2, ["seq_d_hellmouth_to_upperc_s01"]],
+    ["act_mars_m05_warbase", 2, ["seq_d_o1_s06", "seq_d_o1_s07"]],
+    ["act_cosmo_m6_rasputin", 0, ["seq_dialog_delta_sea_transition"]],
+  ]) {
+    it(`replay: ${world}, ${names.join(", ")} started on the way, not at its end`, async () => {
+      // nobody arrives and nothing is used here, so the objective stays up
+      const { plays } = await replay(world, { seconds: 20, phaseIndex, kinds: ["ready"] });
+      for (const name of names) assert.equal(plays(name).length, 1, name);
+    });
+  }
+
+  it("replay: Sword of Crota's line at the henge is said as its fight begins, before the line of its second half", async () => {
+    const { plays, seen } = await replay("act_moon_m4_uppercitadel", { seconds: 120, phaseIndex: 1 });
+    const [first, second] = ["seq_d_hellmouth_henge_s01", "seq_d_hellmouth_henge_s02"].map((n) => plays(n));
+    assert.deepEqual([first.length, second.length], [1, 1]);
+    assert.ok(first[0][3] < second[0][3], `${first[0][3]} s, then ${second[0][3]} s`);
+    const stop = seen.find((s) => s[0] === "seq_d_hellmouth_henge_s01" && s[1] === "stop")?.[3];
+    assert.ok(stop > first[0][3] + 2.9, `stopped at ${stop} s, after its 2.9 s`);
+  });
+
   it("replay: a line follows an objective whose row names no phase, and one the mission ends with done()", async () => {
     for (const [name, phaseIndex, row] of [
       ["mission_paradox", 5, "dialog_110_sequence"],
@@ -298,6 +323,20 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     // the wipe falls while the cues of the first phase are still coming: this line was said 6 s before it
     const { plays } = await replay("act_moon_m3_lowercitadel", { seconds: 200, wipeAt: 70 });
     assert.deepEqual(plays("seq_d_o2_s01").map((s) => s[4]), [false]);
+  });
+
+  it("replay: The Coming War's lines on the way to the reveal are off before its fight, and none is cut", async () => {
+    const { seen, rows, plays } = await replay("mission_darksnow", { seconds: 200, phaseIndex: 2 });
+    const fight = plays("phm_dks_990_140_dialogue_sequence")[0]?.[3]; // once the fight is over
+    assert.ok(fight, "the fight is over");
+    for (const [line, more] of [["070", 0], ["090", 0], ["100", 3.4]]) {
+      const name = `phm_dks_990_${line}_dialogue_sequence`;
+      const length = [...rows.values()].find((r) => r.name === name).sequenceDurationSeconds;
+      assert.ok(more === 0 || more >= length, `${name} is ${length} s long`);
+      assert.equal(plays(name).length, 1, name);
+      const stop = seen.find((s) => s[0] === name && s[1] === "stop")?.[3];
+      assert.ok(stop >= plays(name)[0][3] + length && stop < fight, `${name} stops at ${stop}, the fight is over at ${fight}`);
+    }
   });
 
   it("replay: a line one of our own scripts starts is played once", async () => {

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "./build.mjs";
+import { spent } from "./carry.mjs";
 import { INTERACT_CLASS, consoleAtPlace, consoleDefs } from "../story-gen/common.mjs";
 
 const W = "strike_turtle_dlc03";
@@ -15,8 +16,33 @@ def done(o):
     o.set_complete()
     o.clear()`;
 
+// The orders of the squads this version shares with The Summoning Pits (moon_portal_2.mjs): the same squad on the task of the same name, where
+// this version's objective has that task over areas of the same names. By analogy; the squads only this version has get none.
+const under = (objective, orders) => Object.entries(orders).flatMap(([task, squads]) => squads.split(" ").map((n) => [`sq_${n}`, [objective, task]]));
+const ORDERS = new Map([
+  ...under("obj_uppercitadel_trash", {
+    "0x631D1ECB": "overlook_hive01a", "0x32429F75": "overlook_hive01b", "0x32429F76": "overlook_hive02",
+    "0x2B7C8519": "lowerhall_bouncer01", // ours: this version's name for the task over the bouncer's area
+    "0xE63235BD": "lowerhall_hive01 lowerhall_hive03", // hive03 is ours: its own task is not in this version, this one is nearest
+  }),
+  ...under("obj_uppercitadel_objective", {
+    "0x98EF3AF4": "wave_left01 wave_left02 wave_left03", "0x3223A0F6": "wave_left_sustain01 wave_left_sustain02",
+    "0x938DF279": "wave_right01 wave_right02 wave_right03", "0x7D1550BB": "wave_right_sustain01 wave_right_sustain02",
+    "0x7213C5B5": "wave_rear01", rear01: "wave_rear02", rear02: "wave_rear03", rear03: "wave_rear04", rear04: "wave_boss",
+  }),
+  ...under("obj_boss", { "0x82903A2F": "bossbattle_boss01" }),
+  ...under("obj_bossbattle_hive_new", {
+    "0xF0BD0FA3": "bossbattle_hive01 bossbattle_hive02", "0x9C9F9DAB": "bossbattle_hive03 bossbattle_hive04",
+    "0x18A8066A": "bossbattle_snipers01", "0xA70B5572": "bossbattle_snipers03", "0x2BEB3C63": "bossbattle_snipers_reinf01",
+    "0xA098B5FA": "bossbattle_reinf01_2nd", "0xC2507157": "bossbattle_reinf01_3rd bossbattle_reinf01_4th",
+    "0xA098B5F9": "bossbattle_reinf02_3rd bossbattle_reinf02_4th", "0xA098B5F8": "bossbattle_reinf03_3rd bossbattle_reinf03_4th",
+  }),
+]);
+const orders = (name) => ORDERS.get(name);
+
 const spec = {
   world: W,
+  generic: true,  // the gate's orders below are no hand tuning of the other bundles' squads and doors
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the console of the upper citadel's door.", { disarm: true })]],
   phaseBundle: "strike_turtle_dlc03",
   start: ["launchtubes", "phase00"],
@@ -28,7 +54,7 @@ const spec = {
       name: "phase00",
       region: "launchtubes",
       short: "to the upper citadel's entrance and its door",
-      comment: `from the launch tubes to the upper citadel. Once the party is ready the activity goes live. Three objectives in the order their names give: go to the upper citadel's entrance, go to the objective's entrance (the gate guards are woken by their volume on the way) and use the door (done when its console, pf_i_door_placement, is used; a console not used counts as used 45 s after the door's trigger, pt_objective_door; ours). The dialogue triggers (pt_dialog120_played, pt_play_m02_10t) and the respiration points are not used. The launch tubes' squads (the gate guards, the court, the tubes) are in a bundle with no name found and are not written.`,
+      comment: `from the launch tubes to the upper citadel. Once the party is ready the activity goes live. Three objectives in the order their names give: go to the upper citadel's entrance, go to the objective's entrance (the gate guards are woken by their volume on the way) and use the door (done when its console, pf_i_door_placement, is used; the gate behind it stands shut from the citadel's entrance on, where the overlook's Hive are placed; a console not used counts as used 45 s after the door's trigger, pt_objective_door; ours). The dialogue triggers (pt_dialog120_played, pt_play_m02_10t) and the respiration points are not used. The launch tubes' squads (the gate guards, the court, the tubes) are in a bundle with no name found and are not written.`,
       objectives: ["pf_tv_uppercitadel_entrance", "pf_tv_objective_entrance", "pf_i_door"],
       trigs: ["pt_spawn_gate_guards", "pt_objective_door"],
       handles: [UP],
@@ -36,6 +62,7 @@ const spec = {
 pf_tv_uppercitadel_entrance.announce()
 sleep_until(pf_tv_uppercitadel_entrance.reached())
 pf_tv_uppercitadel_entrance.finish()
+${UP}.begin_overlook()
 pf_tv_objective_entrance.announce()
 sleep_until(pt_spawn_gate_guards.is_triggered())
 sleep_until(pf_tv_objective_entrance.reached())
@@ -48,15 +75,14 @@ pf_i_door.finish()`,
       name: "phase01",
       region: "uppercitadel",
       short: "survive the three waves, kill the reinforcements",
-      comment: `the upper citadel. The overlook and the lower hall's Hive squads stand first (at their skirmish volumes); then the countdown objective (survive) runs three rounds of waves from the left, the right and the rear, each announced by its line (moon_portal2_wave_announce1 to 3); then the player objective po_kill_reinforcements shows and the wave boss (an ogre with two more) must fall. The countdown's encounter binding (a timer row) is not used: how long the countdown runs is not in the rows. The Fallen variant of the waves (_fallen squads) is not written.`,
+      comment: `the upper citadel. The countdown objective (survive) runs three rounds of waves from the left, the right and the rear, each announced by its line (moon_portal2_wave_announce1 to 3); then the player objective po_kill_reinforcements shows and the wave boss (an ogre with two more) must fall. The gate to the lower citadel has three locks: the first goes with the first round, the second with the second and the last with the wave boss, by analogy with The Summoning Pits (moon_portal_2), whose recording opens the same three one after the other; which goes with what is ours. The countdown's encounter binding (a timer row) is not used: how long the countdown runs is not in the rows. The Fallen variant of the waves (_fallen squads) is not written.`,
       objectives: ["pf_countdown_survive"],
       bare: ["po_kill_reinforcements"],
       seqs: ["moon_portal2_wave_announce1", "moon_portal2_wave_announce2", "moon_portal2_wave_announce3"],
       encs: [UP],
       defs: SHOW,
       body: `pf_countdown_survive.announce()
-${UP}.begin_hall()
-sleep_until(${UP}.hall_cleared())
+${UP}.begin_scan()
 moon_portal2_wave_announce1.start()
 ${UP}.begin_round1()
 sleep_until(${UP}.round1_cleared())
@@ -133,67 +159,75 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: UP,
-      header: `The upper citadel: the encounter of phase01, in the bundle ${UP} (slice set 96). The Hive set (the overlook, the lower hall, three rounds of left, right and rear waves with sustain squads, and the wave boss: a wave-boss squad and two ogre squads with members __ogre) and, not written, the Fallen set (the _fallen squads and the two hive_fallen mixes). Authored from the row names; the order, and the number in a name as the round, are ours. Not written: the three seraph turrets, the bone traps, the ogre-roar, room-b spawn and fly-by volumes, the kill volume, the AI objectives and the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
+      header: `The upper citadel: the encounter of phase01, in the bundle ${UP} (slice set 96). The Hive set (the overlook, the lower hall, three rounds of left, right and rear waves with sustain squads, and the wave boss: a wave-boss squad and two ogre squads with members __ogre) and, not written, the Fallen set (the _fallen squads and the two hive_fallen mixes). Authored from the row names; the order, and the number in a name as the round, are ours. Not written: the three seraph turrets, the bone traps, the ogre-roar and fly-by volumes, the kill volume, the Fallen set's and the backup AI objectives and the squad groups (the rows list no children). The gate to the lower citadel (three locks and o_door_dummy) and the scan sphere are in the same places as in The Summoning Pits and play as there (the door panel's own positions are not written). The lower hall's squads come at either of two volumes, one of them behind the gate, and nothing waits on them. The AI objectives' tasks are those of The Summoning Pits' squads of the same names; the two ogres get none. The tendril clouds are made by objects.mjs.`,
       extraDecls: [`${W}_interact pf_i_door_placement`],
+      orders,
       body(e) {
-        e.bools.push("hall_done = false", "round1_done = false", "round2_done = false", "round3_done = false", "boss_done = false");
-        e.trig("pt_spawn_overlook_skirmish", "pt_spawn_skirmish");
-        e.member("sq_wave_boss_ogre__ogre");
-        e.member("sq_wave_boss_ogre_1__ogre");
+        e.bools.push("round1_done = false", "round2_done = false", "round3_done = false", "boss_done = false");
+        e.trig("pt_spawn_skirmish", "pt_room_b_spawn");
+        e.obj("o_gate_lock01", "o_gate_lock02", "o_gate_lock03", "o_door_dummy", "o_scan_sphere_1", "o_strike2_norender_scan");
+        // The gate stays shut while a round stands, and never longer than this: nobody is locked in by an enemy that is stuck or never reported.
+        const hold = (wait) => `sleep_until_timeout(${spent(wait)}, 600)  # ours: the gate opens in any case, no party is locked in`;
+        const round = (n, lock, ...squads) => `def begin_round${n}():
+    sc_round${n}.wake()
+
+script sc_round${n}():
+    ${e.P(...squads)}
+    ${hold(e.D(...squads))}${lock ? `\n    open_lock(${lock})` : ""}
+    round${n}_done = true
+
+def round${n}_cleared():
+    return round${n}_done`;
         return `${consoleDefs("pf_i_door_placement")}
 
-def begin_hall():
-    sc_hall.wake()
+def shut_gate():
+    o_gate_lock01.create()
+    o_gate_lock02.create()
+    o_gate_lock03.create()
+    o_door_dummy.create()
+    o_gate_lock01.set_device_position(0)
+    o_gate_lock02.set_device_position(0)
+    o_gate_lock03.set_device_position(0)
+    o_door_dummy.set_device_position(0)
 
-# The overlook at its skirmish volume, then the lower hall at its own.
-script sc_hall():
-    sleep_until(pt_spawn_overlook_skirmish.is_triggered())
-    ${e.F(/^sq_overlook_hive(01a|01b|02)$/)}
-    sleep_until(pt_spawn_skirmish.is_triggered())
-    ${e.F(/^sq_lowerhall_(bouncer01|hive01|hive03)$/)}
-    hall_done = true
+def open_lock(lock):
+    lock.set_device_position(1)
+    sleep(1)
+    lock.delete_object()
 
-def hall_cleared():
-    return hall_done
+def begin_overlook():
+    shut_gate()
+    o_strike2_norender_scan.create()
+    ${e.P(/^sq_overlook_hive(01a|01b|02)$/)}
 
-def begin_round1():
-    sc_round1.wake()
+# The gate again: a hard wipe drops what the phase before made.
+def begin_scan():
+    shut_gate()
+    o_scan_sphere_1.create()
+    sc_lowerhall.wake()
 
-script sc_round1():
-    ${e.F("sq_wave_left01", "sq_wave_right01", "sq_wave_rear01", "sq_wave_rear02")}
-    round1_done = true
+# The lower hall: at its own volume, or at the one behind the gate that brings it in The Summoning Pits. Nothing waits on it.
+script sc_lowerhall():
+    sleep_until(pt_spawn_skirmish.is_triggered() or pt_room_b_spawn.is_triggered())
+    ${e.P(/^sq_lowerhall_(bouncer01|hive01|hive03)$/)}
 
-def round1_cleared():
-    return round1_done
+${round(1, "o_gate_lock01", "sq_wave_left01", "sq_wave_right01", "sq_wave_rear01", "sq_wave_rear02")}
 
-def begin_round2():
-    sc_round2.wake()
+${round(2, "o_gate_lock02", "sq_wave_left02", "sq_wave_right02", "sq_wave_left_sustain01", "sq_wave_right_sustain01", "sq_wave_rear03")}
 
-script sc_round2():
-    ${e.F("sq_wave_left02", "sq_wave_right02", "sq_wave_left_sustain01", "sq_wave_right_sustain01", "sq_wave_rear03")}
-    round2_done = true
-
-def round2_cleared():
-    return round2_done
-
-def begin_round3():
-    sc_round3.wake()
-
-script sc_round3():
-    ${e.F("sq_wave_left03", "sq_wave_right03", "sq_wave_left_sustain02", "sq_wave_right_sustain02", "sq_wave_rear04")}
-    round3_done = true
-
-def round3_cleared():
-    return round3_done
+${round(3, "", "sq_wave_left03", "sq_wave_right03", "sq_wave_left_sustain02", "sq_wave_right_sustain02", "sq_wave_rear04")}
 
 def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
     ${e.P("sq_wave_boss", "sq_wave_boss_ogre", "sq_wave_boss_ogre_1")}
-    wait_fall(sq_wave_boss_ogre__ogre)
-    wait_fall(sq_wave_boss_ogre_1__ogre)
-    sleep_until(${e.D("sq_wave_boss", "sq_wave_boss_ogre", "sq_wave_boss_ogre_1")})
+    ${hold(e.D("sq_wave_boss", "sq_wave_boss_ogre", "sq_wave_boss_ogre_1"))}
+    o_scan_sphere_1.set_device_position(1)
+    sleep(1)
+    o_scan_sphere_1.delete_object()
+    open_lock(o_gate_lock03)
+    o_door_dummy.set_device_position(1)
     boss_done = true
 
 def boss_cleared():
@@ -230,7 +264,8 @@ def lower_cleared():
     },
     {
       bundle: WO,
-      header: `The wormway: the encounter of phase03 and phase04, in the bundle ${WO} (slice set 112). The Fallen start squads, two reinforcement waves and a skiff (the _d squads are the dark variants of the first two reinforcements and are placed with them), and the boss fight: the ogre (squad sq_bossbattle_boss01, member __ogre) with the Hive, snipers and their reinforcements, ground squads, sword knights, shriekers (members __shrieker), a dropship (with its enter and exit points) and the third-bounty reinforcement. Authored from the row names; the order is ours. Not written: the anti-camp squads and monitors, the stealth test squad, the damage-the-player hop-on, the upper-floor damage volume, the phogoth proximity trigger, the test trigger, the boss room's quarantine volume, the kill volumes, the AI objectives and the squad groups (the rows list no children).`,
+      header: `The wormway: the encounter of phase03 and phase04, in the bundle ${WO} (slice set 112). The Fallen start squads, two reinforcement waves and a skiff (the _d squads are the dark variants of the first two reinforcements and are placed with them), and the boss fight: the ogre (squad sq_bossbattle_boss01, member __ogre) with the Hive, snipers and their reinforcements, ground squads, sword knights, shriekers (members __shrieker), a dropship (with its enter and exit points) and the third-bounty reinforcement. Authored from the row names; the order is ours. Not written: the anti-camp squads and monitors, the stealth test squad, the damage-the-player hop-on, the upper-floor damage volume, the phogoth proximity trigger, the test trigger, the boss room's quarantine volume, the kill volumes, the Fallen's AI objective and the squad groups (the rows list no children). The AI objectives' tasks are those of The Summoning Pits' squads of the same names, where this version has the task; the others get none.`,
+      orders,
       body(e) {
         e.bools.push("fallen_done = false", "boss_done = false");
         e.trig("pt_start_figthing:tv_start_fighting");

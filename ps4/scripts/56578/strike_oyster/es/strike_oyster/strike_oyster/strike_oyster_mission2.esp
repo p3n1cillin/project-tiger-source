@@ -6,13 +6,15 @@
 # Phase 2, phase_moonthrone_main: the moon throne. One goto objective (the ketch, done at its
 # volume) and the throne's player trigger (pt_to_moonthrone, tv_to_moonthrone, the way in). The
 # captain, the vandals, snipers, sword vandals and majors fight from the start volume, the ships'
-# crews (melee, captains, snipers) from the advanced volume, and the boss stands once the party is
-# at the teleport entry. Which of these is before the ketch and which after is not in the rows and
-# is ours. The teleporter up to the ketch (the o_teleporter_* rows) opens once the throne's first
-# squads are down, before the ketch objective can be reached, and the teleport entry is armed
-# then, so a party that passed it on the way is not waited for again (which objects make the
-# teleporter and when it opens are ours, read from the row names). The non-combat boss, the turret
-# prefab, the dropship's path and the boss-flee performance are not written.
+# crews (melee, captains, snipers) from the advanced volume, and the boss comes to the
+# teleporter's foot. Which of these is before the ketch and which after is not in the rows and is
+# ours. The teleporter up to the ketch (the o_teleporter_* rows) stands from the start, as in the
+# recording of the earlier version (strike_vampire: the same objects in the same places), and
+# comes out in the ketch's own volume (tv_ketch): a party there is not held by the fights on the
+# ground, and the boss is not brought behind its back (ours, as strike_vampire does). The teleport
+# entry's trigger (pt_teleport_entry) is not used: its volume is a small one on the cavern's
+# floor, away from the teleporter, and what the original does with it is not known. The non-combat
+# boss, the turret prefab, the dropship's path and the boss-flee performance are not written.
 
 strike_oyster_goto_nav ketch_trigger_volume_objective
 encounter_handle bundle_cc212d95
@@ -25,15 +27,15 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_cc212d95.arm_ketch()
     pt_to_moonthrone.reset()
-    sleep_until(pt_to_moonthrone.is_triggered())
-    ketch_trigger_volume_objective.announce()
+    sleep_until(pt_to_moonthrone.is_triggered() or bundle_cc212d95.ketch_reached())
     bundle_cc212d95.begin_guard()
-    sleep_until(bundle_cc212d95.throne_cleared())
-    bundle_cc212d95.open_teleporter()
+    ketch_trigger_volume_objective.announce()
+    # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
-    sleep_until(bundle_cc212d95.guard_cleared() or bundle_f35bc347.passed())
-    sleep_until_timeout(ketch_trigger_volume_objective.reached(), 180)  # ours: the waypoint is outside this volume
+    sleep_until(bundle_cc212d95.guard_cleared() or bundle_cc212d95.ketch_reached() or bundle_f35bc347.passed())
+    sleep_until(ketch_trigger_volume_objective.reached() and bundle_cc212d95.ships_cleared() or bundle_cc212d95.ketch_reached() or bundle_cc212d95.ketch_idle() or bundle_f35bc347.passed())
     ketch_trigger_volume_objective.finish()
     bundle_cc212d95.begin_boss()
-    sleep_until(bundle_cc212d95.boss_cleared())
+    sleep_until(bundle_cc212d95.boss_cleared() or bundle_f35bc347.passed())

@@ -3,7 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
-import { INTERACT_CLASS } from "./common.mjs";
+import { INTERACT_CLASS, INTERACT_PAIR } from "./common.mjs";
 import { PRELUDE, beats, lane } from "./beats.mjs";
 
 export const W = "act_mars_m07_lowergarden";
@@ -223,6 +223,7 @@ export const spec = {
   pad: 30,
   extraClasses: [
     [`${W}_interact`, INTERACT_CLASS(W, "Used by the kiosk placement.", { disarm: true })],
+    [`${W}_interact_pair`, INTERACT_PAIR(W, "Used by the lower garden's two glyphs (sp_placement_glyphs).")],
     [`${W}_cutscene`, CUTSCENE_CLASS(W).replace("es${world}${world}_cutscene.esu", "es\\" + W + "\\" + W + "_cutscene.esu")], // the shared class text names its own file with an unexpanded template; written out here
     [`${W}_heart`, HEART],
     [`${W}_door`, DOOR],
@@ -298,7 +299,7 @@ sp_objective_kill.finish()`,
       name: "phase_lowergarden",
       region: "uppergarden",
       short: "goto, glyphs, kiosk, the heart",
-      comment: `the lower garden. Four objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slices 200 and then 104), the glyphs, the kiosk and the way to the heart (a volume with its own trigger; all served in 104). The foyer, glyph, centre and nexus squads of ${LOW} (served in that run on the entry to 104, in that order) are placed as the glyphs start, behind pt_foyer, pt_glyph_a, pt_glyph_b and pt_center (read from the names, ours); the glyphs are done once the glyph squads are dead (ours: the glyph placements' objects are not written). The kiosk's placement (sp_placement_kiosk, an object with its filter in ${LOW}) is placed as the kiosk starts and the objective is done once a player has used it (ours).`,
+      comment: `the lower garden. Four objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slices 200 and then 104), the glyphs, the kiosk and the way to the heart (a volume with its own trigger; all served in 104). The foyer, glyph, centre and nexus squads of ${LOW} (served in that run on the entry to 104, in that order) are placed as the glyphs start, behind pt_foyer, pt_glyph_a, pt_glyph_b and pt_center (read from the names, ours); the two glyphs (sp_placement_glyphs) can be scanned from then on, in either order. The glyphs are done once both are scanned (from the content: the objective's two listeners carry the identifiers of the two glyphs' objects) and the glyph squads are dead (ours), or without the scans 180 s after those squads are dead (ours). The kiosk's placement (sp_placement_kiosk, an object with its filter in ${LOW}) is placed as the kiosk starts and the objective is done once a player has used it (ours).`,
       objectives: ["sp_objective_goto", "sp_objective_glyphs", "sp_objective_kiosk", "sp_objective_heart_goto"],
       encs: [LOW],
       body: `sp_objective_goto.announce()
@@ -307,6 +308,8 @@ sp_objective_goto.finish()
 sp_objective_glyphs.announce()
 ${LOW}.begin_lower()
 sleep_until(${LOW}.glyphs_cleared())
+sleep_until_timeout(${LOW}.glyphs_scanned(), 180)  # ours: the mission goes on if nobody scans them
+${LOW}.glyphs_over()
 sp_objective_glyphs.finish()
 sp_objective_kiosk.announce()
 ${LOW}.arm_kiosk()
@@ -536,10 +539,10 @@ def upper_cleared():
     },
     {
       bundle: LOW,
-      header: `The lower garden: the bundle ${LOW} (slice sets 104 and 105). Written: the squads one run of the live capture shows activate, in that order (on the entry to 104 the foyer's goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart prefab sp_specops_heart), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each behind a volume; read from the names, ours) and the kiosk placement. Written besides (the 56578 reference notes' values, order and timing; the trigger each waits on is ours where the reference's glyph or kiosk object is not written): the two control devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are reached, the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart (position 1, 27 s after the lasers appear). Not written: the glyph placements' object arrays, the glyph objects, the monitor and kill volumes, the minion objectives, the nav points and the boss row of type 62.`,
-      extraDecls: [`${W}_interact sp_placement_kiosk`, `${W}_heart sp_specops_heart`, `${W}_door sp_specops_door`],
+      header: `The lower garden: the bundle ${LOW} (slice sets 104 and 105). Written: the squads one run of the live capture shows activate, in that order (on the entry to 104 the foyer's goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart prefab sp_specops_heart), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each behind a volume; read from the names, ours), the two glyphs (sp_placement_glyphs; their objects are recorded going from 0 to 1) and the kiosk placement. Written besides (the 56578 reference notes' values, order and timing; a glyph's devices follow its scan, as there): the two control devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are scanned, the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart (position 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a, o_glyph_b), which no recording shows made, the monitor and kill volumes, the minion objectives, the nav points and the boss row of type 62.`,
+      extraDecls: [`${W}_interact sp_placement_kiosk`, `${W}_interact_pair sp_placement_glyphs`, `${W}_heart sp_specops_heart`, `${W}_door sp_specops_door`],
       body(e) {
-        e.bools.push("glyphs_done = false", "center_done = false", "minions_done = false", "center_placed = false", "kiosk_seen = false", "heart_door_done = false");
+        e.bools.push("glyphs_done = false", "glyphs_late = false", "center_done = false", "minions_done = false", "center_placed = false", "kiosk_seen = false", "heart_door_done = false");
         e.obj("o_block", "o_east_ghost_cage", "o_west_ghost_cage", "o_device_control_east", "o_device_control_west");
         e.trig("pt_foyer", "pt_glyph_a", "pt_glyph_b", "pt_center");
         const glyphs = [...GLYPH_A, ...GLYPH_B];
@@ -552,33 +555,40 @@ def begin_lower():
     o_device_control_west.create()
     o_device_control_west.set_device_position(0)
     sp_specops_door.place_door()
+    sp_placement_glyphs.arm()
+    pt_glyph_a.reset()  # both from here on, whichever glyph the party goes to first
+    pt_glyph_b.reset()
     sc_west_devices.wake()
     sc_east_devices.wake()
     sc_lower.wake()
 
-# the west glyph's devices: the Ghost's cage appears 1 s after the party reaches the glyph (ours: the reference waits for the glyph placement, which
-# is not written), the control goes to 1 4 s later, and 2 s after that the spire's scaffolding and eye appear and the cage goes to 1 (the 56578
-# reference notes' order and timing; its glyph objects are not written)
+# the west glyph (the first object stands there, content) and its devices: the Ghost's cage appears 1 s after the scan starts, the control goes to 1 4 s
+# later, and 2 s after that the spire's scaffolding and eye appear and the cage goes to 1 (the 56578 reference notes' order and timing). The glyph's
+# own object is recorded at 0 and 1: 1 is what ends the scan, and that it comes with the control's is ours
 script sc_west_devices():
-    sleep_until(pt_glyph_a.is_triggered())
+    sleep_until(sp_placement_glyphs.used_first() or glyphs_late)
+    sp_placement_glyphs.disarm_used()
     sleep(1)
     o_west_ghost_cage.create()
     sleep(4)
     o_device_control_west.set_device_position(1)
+    sp_placement_glyphs._objects[0].set_device_position(1)
     sleep(2)
     sp_specops_door.raise_scaffolding()
     o_west_ghost_cage.set_device_position(1)
     sleep(1)
     o_west_ghost_cage.delete_object()
 
-# the east glyph's devices, the same with the tower (the cage 1 s after the glyph is reached, the control 2 s later, the tower and the cage's position 2 s
-# after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0
+# the east glyph (the second object) and its devices, the same with the tower (the cage 1 s after the scan starts, the control 2 s later, the tower
+# and the cage's position 2 s after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0
 script sc_east_devices():
-    sleep_until(pt_glyph_b.is_triggered())
+    sleep_until(sp_placement_glyphs.used_second() or glyphs_late)
+    sp_placement_glyphs.disarm_used()
     sleep(1)
     o_east_ghost_cage.create()
     sleep(2)
     o_device_control_east.set_device_position(1)
+    sp_placement_glyphs._objects[1].set_device_position(1)
     sleep(2)
     sp_specops_door.raise_tower()
     o_east_ghost_cage.set_device_position(1)
@@ -637,6 +647,14 @@ ${CENTER.map((s) => `    ${e.P(...s)}`).join("\n")}
 
 def glyphs_cleared():
     return glyphs_done
+
+def glyphs_scanned():
+    return sp_placement_glyphs.used()
+
+# a glyph nobody scanned loses its prompt, and its devices still move, as the way on needs them (ours)
+def glyphs_over():
+    glyphs_late = true
+    sp_placement_glyphs.disarm()
 
 def arm_kiosk():
     sc_block.wake()

@@ -115,7 +115,7 @@ ${GOTO}.finish()`,
       name: "enter_base_phase",
       region: "stronghold",
       short: "investigate the base",
-      comment: `the way into the base. One objective, ${INVESTIGATE} (a volume with its own trigger; one run of the live capture shows it active in slice 24 and then in slice 8): that it is done when the party is in the volume is inferred from the row names. The base's bundle (${BASE}) is served on the entry to slice 8, with its squads in the order that run shows them change; the first group (the visage squad and the first two psion squads) is placed as the objective starts (ours: which objective a squad belongs to is not observed).`,
+      comment: `the way into the base. One objective, ${INVESTIGATE} (a volume with its own trigger; one run of the live capture shows it active in slice 24 and then in slice 8): that it is done when the party is in the volume is inferred from the row names. The base's bundle (${BASE}) is served on the entry to slice 8, with its squads in the order that run shows them change; none of them is placed in this phase, they come with the reveal (ours: which objective a squad belongs to is not observed).`,
       objectives: [INVESTIGATE],
       encs: [BASE],
       body: `${BASE}.begin_base()
@@ -129,7 +129,7 @@ ${INVESTIGATE}.finish()`,
       name: "taken_reveal_base_phase",
       region: "base",
       short: "the reveal, kill the Taken",
-      comment: `the Taken reveal. One run of the live capture shows the reveal trigger (reveal_trigger, with its volume reveal_volume) crossed just before the objective ${KILL} starts, so the objective starts once the trigger has fired (trigger firing is never on the wire: inferred from that order). The knight squad, the last two psion squads and the hall squads that run shows change next (taken_knight_squad, init_psion_squad03 and 04, door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad) are placed as the objective starts (ours), and it is done once the knight squad is dead (ours: what counts is not observed). The phase's other objective, trip_mine_objective, never activates in that run and is not scripted (open); its mine object, nav point and the reveal's music are not written.`,
+      comment: `the Taken reveal. One run of the live capture shows the reveal trigger (reveal_trigger, with its volume reveal_volume) crossed just before the objective ${KILL} starts, so the objective starts once the trigger has fired (trigger firing is never on the wire: inferred from that order). The first squads that run shows change come with the reveal (ours): the visage squad as it starts, the knight and the four psion squads 10 s later; the hall squads come at their own trigger, in the next phase. The visage is not waited on; the objective is done once the knight squad is dead (ours: what counts is not observed). The phase's other objective, trip_mine_objective, never activates in that run and is not scripted (open); its mine object, nav point and the reveal's music are not written.`,
       objectives: [KILL],
       decls: [["trigger_volume", "reveal_volume"], ["player_trigger", "reveal_trigger"]],
       encs: [BASE],
@@ -235,7 +235,7 @@ ${lane(e, "lane_buzzby", [["trig", "buzzby_trigger"], 1.5, ["prop", "buzzby_obje
         const hall = ["door_phalanx_squad", "hall_cabal_squad", "hall_psion_squad", "cabal_playfight_squad", "hall_phalanx_squad01", "hall_phalanx_squad02", "hall_phalanx_squad03", "hall_anchor_squad01", "hall_anchor_squad02", "hall_anchor_phalanx_squad01"];
         e.bools.push("knight_here = false");
         e.decl("objective", "mission_darksnow_base_objective");
-        e.sq(...psions, "taken_knight_squad", ...hall, "taken_portal_squad01");
+        e.sq("visage_squad", ...psions, "taken_knight_squad", ...hall, "taken_portal_squad01");
         e.member("taken_portal_squad01__centurion");
         e.decl("device", "taken_door_device");
         e.decl("device", "post_taken_door_device");
@@ -246,7 +246,7 @@ ${lane(e, "lane_buzzby", [["trig", "buzzby_trigger"], 1.5, ["prop", "buzzby_obje
 # The base as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its strobes, elevator cinematic, portal
 # performances and Taken effect are not written).
 def begin_base():
-    for sq in ${e.list([...psions, "taken_knight_squad", ...hall])}:
+    for sq in ${e.list(["visage_squad", ...psions, "taken_knight_squad", ...hall])}:
         sq.set_objective(mission_darksnow_base_objective)
     # 1 is open: the original has it so until the reveal; without an order it stands shut (hosted runs, 27 December 2026)
     ${beats(e, [["prop", "taken_door_device", 1], ["member", "taken_portal_squad01__centurion"]])}
@@ -260,12 +260,14 @@ script lane_lure_first():
 script lane_lure_second():
     specops_base_lures.second()
 
-# the reveal: the original shuts the door behind the party (not written, so nobody is shut out), 10 s later the psion squads and the knight come, and the psions fall back in turn
+# the reveal: the original shuts the door behind the party (not written, so nobody is shut out), 10 s later the psion squads and the knight come, and the psions fall back in turn.
+# The visage of Oryx is first, as in one run of the live capture; that he comes as the reveal starts is ours (destinypedia tells of his figure in this
+# room before the Taken rise). No wait looks at him, and how he leaves is not written.
 def begin_reveal():
     ${beats(e, [["wake", "lane_reveal"]])}
 
 ${lane(e, "lane_reveal", [
-  10, ["place", ...T("psions", ...psions), ["taken_knight_squad", "0xBE3D4ABB"]], ["flag", "knight_here"], 3,
+  ["place", "visage_squad"], 10, ["place", ...T("psions", ...psions), ["taken_knight_squad", "0xBE3D4ABB"]], ["flag", "knight_here"], 3,
   ["tasks", ["init_psion_squad02", "psions_upper_back"]], 1, ["tasks", ["init_psion_squad04", "psions_upper_back"]], 3, ["tasks", ["init_psion_squad01", "psions_upper_back"]],
 ])}
 

@@ -4,10 +4,11 @@
 # es\strike_starfish\strike_starfish\strike_starfish_mission5.esp
 #
 # Phase 5, phase04: the blast furnace. One kill objective ("eliminate fallen"): the ground Fallen,
-# the shanks, the anti-cheese squad and the tank with its dropship. The door object is placed
-# while they stand and removed when they are down; the phase ends when the party reaches the
-# ship's entry volume (pt_d9_ship_entry). The dialogue trigger (pt_play_s01_x100_s01_x110) is not
-# used.
+# the shanks, the anti-cheese squad and the tank with its dropship. The door to the ship stands
+# shut until they are down and then opens (positions 0 and 1), by analogy with the recording of
+# The Devils' Lair (cosmo_portal_1), which has the same door in the same place; the phase ends
+# when the party reaches the ship's entry volume (pt_d9_ship_entry). The dialogue trigger
+# (pt_play_s01_x100_s01_x110) is not used.
 
 strike_starfish_objective obj_s1_phase04_m1
 nav_point ap_eliminate_fallen01
@@ -23,14 +24,15 @@ script complete(): pass
 
 script main():
     enc_blast_starfish.place_area_5()
-    o_cosmo_strike01_door01.create()
+    o_cosmo_strike01_door01.create()  # stands shut until the tank is dead
+    o_cosmo_strike01_door01.set_device_position(0)
     obj_s1_phase04_m1.announce()
     obj_s1_phase04_m1._player_objective.nav_point_activate(ap_eliminate_fallen01)  # waypoint: by analogy (ours)
     enc_blast_starfish.begin_blast()
     sleep_until(enc_blast_starfish.blast_cleared())
-    o_cosmo_strike01_door01.delete_object()
     obj_s1_phase04_m1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_s1_phase04_m1.finish()
+    o_cosmo_strike01_door01.set_device_position(1)
     pt_d9_ship_entry.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_d9_ship_entry.is_triggered() or enc_ship_starfish.entered())

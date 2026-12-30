@@ -88,12 +88,13 @@ of it assist waits (20 s each) where a player would be the real wait.
 - Which of the plain set and the Taken set (`_taken` squads) of each fight a run gets: the rows hold both and no rule picking one. The plain set is placed, ours.
 - The carry prefab (`strike_lobster_carry.esu`): a player takes the object (the client reports who holds it), only the bearer can use the place it belongs, and an object that is lost is laid out again (ours). The receptacles' positions are recorded: 0.5 laid out, 0.1 taken, 1 delivered.
 - What the ruins' `word_objective` and `relic_objective` ask beyond their names is not in the rows; they run the ledge's squads and the strike waves, ours.
+- The dig site's door (`strike_door_device`) and, in the ruins, the steps, the aperture, the rings and the boss's light (`o_titan_stim`): by analogy with the recording of `venus_portal_1`, which has the same objects in the same places. The door opens when the ten strike squads are down, the way to the boss 12 s after his last guard. Ours: the door also opens after 600 s and the way after 300 s, so nobody is shut in. Not seen in game in this version.
 
 ## Not written (open items)
 
 - The Taken variant of every fight (`_taken` squads) and of the objectives (`kill_squad_engineering_taken`, `obj_dig_site_taken`, the ruins' and engineering's Taken objectives); the Blight prefabs (Taken, polyps and tendril clouds) of all three encounters.
-- The ruins' four relics (shatter and well hop-ons), three wells of light with their monitors and volumes, four Vex block doors, rings, aperture and steps, the quarantine and numbered monitors and volumes, the boss's invincibility, shield and void-mark hop-ons and the safe volume.
-- The dig site's pad prefab (altar, volume, monitor), the Vex clouds, the door device and the music and shenanigans volumes; engineering's bubble monitor and the phase's portal end door.
+- The ruins' four relics (shatter and well hop-ons), three wells of light with their monitors and volumes, four Vex block doors, the quarantine and numbered monitors and volumes, the boss's invincibility, shield and void-mark hop-ons and the safe volume.
+- The dig site's pad prefab (altar, volume, monitor), the Vex clouds and the music and shenanigans volumes; engineering's bubble monitor and the phase's portal end door (it stands between the squads of the kill objective, so a shut one could keep some of them out of reach).
 - The mines, turret prefabs, ammo drops and candy objects of all three bundles, the squad groups (the rows list no children), the AI objectives, the firing areas and the kill volumes; the phases' action points and nav points; the audio bundle.
 - Whether the reworked strike's order, start and slices differ from the original's (above: analogy only).
 

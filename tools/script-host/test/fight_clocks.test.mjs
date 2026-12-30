@@ -32,6 +32,7 @@ export function capped(text) {
 
 // [file suffix, the condition's start, why the clock is right]
 const NAMED = [
+  ["strike_turtle_dlc03/enc_turtle_uppercitadel_dlc03.es", "squads_spent(", "opens the gate the party is shut in by after ten minutes; what still stands may be left behind"],
   ["moon_portal_2/enc_wormway_portal2.es", "sq.alive_count() == 0", "sends the next floor squad forward; only Phogoth's death ends the fight"],
   // pacing: the cap only brings the next wave or the next part of the fight early; it ends nothing
   ["enc_lowergarden_portal3.es", "group_dead(squads)", "brings the next wave; the sequence ends on a wait for every wave"],
@@ -60,6 +61,8 @@ const NAMED = [
   ["mission_pursuit/bundle_6d57825c.es", "squads_dead([], [pool_wave1_dreg_squads])", "brings the second skiff; only the tank's death ends the phase"],
   ["mission_omen/bundle_14d44d70.es", "echo_dead() or squads_dead([_sq_hive_boss_fodder_low_side", "brings the second wave; only the gatekeeper's death ends the fight"],
   ["strike_overlord/enc_crux_overlord.es", "group_dead([sq_enforcers_lite01, sq_enforcers_lite02])", "Tlu'urn comes a little later while the second group still stands, as recorded; only the two bosses' deaths end the fight"],
+  ["strike_lobster/enc_dig_site_lobster.es", "approach_done", "opens the dig site's door after ten minutes; what still stands may be left behind"],
+  ["strike_lobster/enc_ruins_lobster.es", "squads_dead([sq_boss_guard01", "opens the way to the boss; only his death and his guards' end the fight"],
   ["act_moon_m3_lowercitadel/enc_strength_m3.es", "sq_m3_push_a_a.", "brings the next defenders; only the scan ends the mission"],
   ["act_moon_m3_lowercitadel/enc_strength_m3.es", "squads_dead([sq_m3_rear", "brings the last defenders; only the scan ends the mission"],
   ["act_moon_m3_lowercitadel/enc_strength_m3.es", "squads_dead([sq_m3_push_b_a", "the scan ends; nobody has to kill the last defenders"],

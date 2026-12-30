@@ -84,6 +84,7 @@ The test also checks that every declared member (90 of them) is a row of its bun
 - Which squad is the first Blade Prince (the major knight of the second henge wave) and the order of the two henge waves: ours.
 - The order of the four chain room waves is ours (the rows list none).
 - The chain room squads placed with the trigger objective count towards the 60 s never-reported carry-on from the clear objective's announcement, not from their placement (ours).
+- Three lines are started when their objective comes up, not when it is done: `seq_d_hellmouth_travel_s01` (the goto to the henge), `seq_d_hellmouth_henge_s01` (the henge's fight) and `seq_d_hellmouth_to_upperc_s01` (the goto to the Upper Citadel). The starts are ours: the recording has each at the moment it is stopped. In the content the client holds each back (its mode is "postpone") until a player is in a place: the location `hellmouth`, `tv_hellmouth_henge` where that fight is, and `tv_hellmouth_to_upperc`, the passage to the Upper Citadel. The first two are stopped as recorded; the last one's stop is not written, as it could cut the line at the end of the passage. That a held line waits for its place is inferred, and none was heard in game.
 
 ## Not observable (open)
 
@@ -92,7 +93,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The mission's dialogue and music sequences (the audio bundle's `seq_d_*` and `seq_m_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.
+- The mission's dialogue and music sequences (the audio bundle's `seq_d_*` and `seq_m_*` rows) beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the phase objectives' own incoming and completion lines beyond waiting on them.
 - The doors and gate locks (objects), the relic container (`om_relic_container`, `tv_up_relic_container`), the sword prefab's shatter hop-on (`pf_sword_relic.ho_shatter_artifact`) and what picking the sword up does, the chain room wizard's spawn performance, the object filter `of_relic` of the encounter.
 - The squad groups (the rows list no children), the kill volumes and the `sp_shared_uppercitadel_simple` prefab, the nav points and action points of the phases, the phase-side squad of the darkness kill (row type 61), the overlook exit volume (`pt_overlook_exit`), the henge volume (`tv_hive_henge_near_m4`) and the chain room volume of the phase (`tv_up_chainroom_whole`).
 - The Moon's public bundles of slices 8 and 16, which hold public events (the henge's among them, by row names); nothing ties them to a phase here.

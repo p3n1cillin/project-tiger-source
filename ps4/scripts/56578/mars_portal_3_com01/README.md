@@ -70,7 +70,11 @@ Replay (script seconds, from the test): `phase_lowergarden` begins at 0, `phase_
 
 ## Not written (open items)
 
-- Doors other than the four of the upper garden (devices `d_*`, objects `o_*door*`, the phase bundle's `lower_garden_door` row), the Vex clouds, warp
+- The lower garden's Vex barriers (`d_original_door` and `d_taken_door`, which move `o_lowergarden_door` and `o_lowergarden_door_taken`)
+  are made and stay down. A recording of the original orders them to 1, which is the barrier standing: the first is the same model
+  in the same place as the base strike's, which shut a tester's party in. Both exit volumes are behind it, and if and when the original
+  takes it down again is not known here. That they stay down is **ours**; what is lost is the sight of them.
+- Doors other than these and the four of the upper garden (devices `d_*`, objects `o_*door*`, the phase bundle's `lower_garden_door` row), the Vex clouds, warp
   gate, titan spawn-in and hop-ons of the Hypogeum, the blight and polyp prefabs, the turrets' prefabs, the
   containment wall, the boss chest (`o_boss_chest`), the nightfall controller, the AI objectives, the squad groups
   (the rows list no children), the kill volumes, the mines and ammo props, the dialogue triggers of the audio bundle.
@@ -114,5 +118,4 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 (`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
 - start of the activity: `lower_garden_door`
-- after `pf_objective_lower_taken_kill.announce()` in `phase_lowergarden`: `d_original_door`, `d_taken_door`, `o_lowergarden_door`
 - after `pf_objective_lower_taken_boss.announce()` in `phase_lowergarden`: `d_door_hypogeum`, `d_door_lowergarden`

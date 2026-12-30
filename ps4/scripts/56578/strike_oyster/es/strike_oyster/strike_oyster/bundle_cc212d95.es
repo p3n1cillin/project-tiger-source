@@ -13,26 +13,26 @@
 # with the enter and exit paths), the boss-flee performance, the boss teleport and non-combat
 # states, the spawn-effect and invincibility hop-ons, the turret prefab, the five tendril clouds,
 # the kill volumes and the AI objectives. The teleporter's objects (o_teleporter_*) are the way up
-# to the ketch: its light (o_teleporter_illum) stands from the start and the rest are created once
-# the first squads are down, with the light at position 0.2 (an open value of ours).
+# to the ketch: made as the phase begins and never ordered, by analogy with the recording of
+# strike_vampire.
 
 @activity_bundle(0xcc212d95)
-bool throne_done = false
 bool guard_done = false
+bool ships_done = false
 bool boss_done = false
-object o_teleporter_destination
-object o_teleporter_destination_1
-object o_teleporter_destination_2
-object o_teleporter_phantom
-object o_teleporter_gravlift
-object o_teleporter_illum
 trigger_volume tv_start
 player_trigger pt_start bind(tv_start)
 trigger_volume tv_player_advanced
 player_trigger pt_player_advanced bind(tv_player_advanced)
-trigger_volume tv_teleport_entry
-player_trigger pt_teleport_entry bind(tv_teleport_entry)
+trigger_volume tv_ketch
+player_trigger pt_ketch bind(tv_ketch)
 squad_member sq_boss__boss
+object o_teleporter_destination
+object o_teleporter_destination_1
+object o_teleporter_destination_2
+object o_teleporter_gravlift
+object o_teleporter_phantom
+object o_teleporter_illum
 squad sq_captain
 squad sq_vandals_right
 squad sq_sniper_rock
@@ -306,6 +306,21 @@ def fight_quiet(squads):
             return false
     return true
 
+def fight_idle(squads, groups):
+    if lone_up(squads, groups):
+        return false
+    after = idle_after(squads, groups)
+    if after == 180:
+        print("strike_oyster: nothing changed in this fight for 180 s, going on")
+    if after == 240:
+        print("strike_oyster: nothing changed in this fight for 240 s with one body left, going on")
+    return after > 0
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
+
 def place_group(squads):
     for sq in squads:
         carry_mark(sq)
@@ -353,21 +368,13 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_guard():
-    o_teleporter_illum.create()
-    sc_guard.wake()
-
-def throne_cleared():
-    return throne_done
-
-# The teleport entry is armed here, not when the boss phase starts: the party may cross it on the way to the ketch.
-def open_teleporter():
-    pt_teleport_entry.reset()
     o_teleporter_destination.create()
     o_teleporter_destination_1.create()
     o_teleporter_destination_2.create()
-    o_teleporter_phantom.create()
     o_teleporter_gravlift.create()
-    o_teleporter_illum.set_device_position(0.2)
+    o_teleporter_phantom.create()
+    o_teleporter_illum.create()
+    sc_guard.wake()
 
 script sc_guard():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
@@ -376,14 +383,30 @@ script sc_guard():
     pt_start.reset()
     pt_player_advanced.reset()
     sleep_until(pt_start.is_triggered())
-    fight([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
-    throne_done = true
-    sleep_until(pt_player_advanced.is_triggered())
-    fight([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
+    place_squads([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
+    sleep_until(squads_spent([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], []))
     guard_done = true
+    sleep_until(pt_player_advanced.is_triggered())
+    place_squads([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
+    sleep_until(squads_spent([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], []))
+    ships_done = true
 
 def guard_cleared():
     return guard_done
+
+def ships_cleared():
+    return ships_done
+
+# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
+def arm_ketch():
+    pt_ketch.reset()
+
+def ketch_reached():
+    return pt_ketch.is_triggered()
+
+# ours: nothing changed for 180 s in the crews of the throne and the ships (a new squad of theirs is a change)
+def ketch_idle():
+    return fight_idle([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
 
 def begin_boss():
     sc_boss.wake()
@@ -396,9 +419,10 @@ def wait_leave(sq, boss):
     sq.remove()
 
 script sc_boss():
-    sleep_until(pt_teleport_entry.is_triggered())
-    place_squads([sq_boss], [])
-    wait_leave(sq_boss, sq_boss__boss)
+    # he comes to the teleporter once the cavern is quiet, as in footage of the original; nobody waits for him aboard
+    if not pt_ketch.is_triggered():
+        place_squads([sq_boss], [])
+        wait_leave(sq_boss, sq_boss__boss)
     boss_done = true
 
 def boss_cleared():

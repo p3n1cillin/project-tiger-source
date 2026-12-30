@@ -5,10 +5,11 @@
 #
 # The breach: the bundle 0xe5211e7b (slice set 16; no name found for it). Written: its four single
 # squads (the dropship and its dudes and the two garage Vandal squads) and its two triggers
-# (pt_hallway and pt_fallen_vandal_spawn, with volumes), declared and not waited on. Not written:
-# the seven sniper squads and the five hall squads (their names are also rows of public bundles of
-# the world, 0xbadc6729 and 0xbd4c32bf, which the offline host cannot tell apart: open), the
-# breach objective: nothing says what places it.
+# (pt_hallway and pt_fallen_vandal_spawn, with volumes), declared and not waited on. The dropship
+# flies in, waits and leaves (ships.mjs). Not written: the seven sniper squads and the five hall
+# squads (their names are also rows of public bundles of the world, 0xbadc6729 and 0xbd4c32bf,
+# which the offline host cannot tell apart: open), the breach objective: nothing says what places
+# it.
 
 @activity_bundle(0xe5211e7b)
 bool breach_done = false
@@ -20,7 +21,11 @@ squad dropship
 squad dropship_dudes
 squad sq_fallen_garage_vandals_2
 squad sq_fallen_garage_vandals_3
+squad_member dropship__skiff
+control_point_set skiff_enter
+control_point_set skiff_exit
 objective obj_breach
+c_command_script __cs
 
 def arm_squad(sq):
     sq.set_objective(obj_breach)
@@ -71,12 +76,33 @@ def begin_breach():
     sc_breach.wake()
 
 script sc_breach():
-    place_squads([dropship, dropship_dudes], [])
+    sc_fly_dropship.wake()
+    place_squads([dropship_dudes], [])
     place_squads([sq_fallen_garage_vandals_2, sq_fallen_garage_vandals_3], [])
     breach_done = true
 
 def breach_cleared():
     return breach_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_dropship():
+    dropship__skiff.place()
+    __cs.clear()
+    __cs.snap_to(skiff_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    dropship__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(dropship__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(skiff_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    dropship__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(dropship__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    dropship__skiff.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

@@ -13,8 +13,9 @@
 # top and bottom, mid fodder, anchor and heavy, each with a tier two where the rows
 # have one) for the new pf_kill_taken objective, and a Taken Archon (sq_boss_taken,
 # ultra captain member) for pf_summon_taken_boss and pf_kill_taken_boss. The order,
-# and which squads go with which objective, are ours. Not written: the skiffs'
-# flight, the invincible hop-on, the boss monitor's use, the filters, the squad
+# and which squads go with which objective, are ours. The skiffs fly in,
+# wait and leave (tools/strike-gen/ships.mjs). Not written: the invincible
+# hop-on, the boss monitor's use, the filters, the squad
 # groups (the rows list no children), the AI objective, the props.
 
 @activity_bundle("enc_technogod_portal2_redux")
@@ -68,6 +69,13 @@ squad sq_taken_anchor
 squad sq_taken_anchor_tier2
 squad sq_taken_heavy
 squad sq_taken_heavy_tier2
+squad_member sq_skiff01__skiff
+control_point_set cps_enter_skiff01
+control_point_set cps_exit_skiff01
+squad_member sq_skiff02__skiff
+control_point_set cps_enter_skiff02
+control_point_set cps_exit_skiff02
+c_command_script __cs
 venus_portal_2_redux_squadwait cw_0
 venus_portal_2_redux_squadwait cw_1
 venus_portal_2_redux_squadwait cw_2
@@ -592,6 +600,55 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff01():
+    carry_mark(sq_skiff01)
+    sq_skiff01__skiff.place()
+    __cs.clear()
+    __cs.snap_to(cps_enter_skiff01, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_enter_skiff01, 1, false)
+    __cs.move_to(cps_enter_skiff01, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff01__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff01__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_exit_skiff01, 0, false)
+    __cs.move_to(cps_exit_skiff01, 1, false)
+    __cs.move_to(cps_exit_skiff01, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff01__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff01__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff01__skiff.remove()
+
+script sc_fly_sq_skiff02():
+    carry_mark(sq_skiff02)
+    sq_skiff02__skiff.place()
+    __cs.clear()
+    __cs.snap_to(cps_enter_skiff02, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_enter_skiff02, 1, false)
+    __cs.move_to(cps_enter_skiff02, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff02__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff02__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_exit_skiff02, 0, false)
+    __cs.move_to(cps_exit_skiff02, 1, false)
+    __cs.move_to(cps_exit_skiff02, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff02__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff02__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff02__skiff.remove()
+
 def begin_fallen():
     sc_fallen.wake()
 
@@ -599,8 +656,8 @@ script sc_fallen():
     fight([sq_fallen_init, sq_vex, sq_ledge_sniper01])
     fight([sq_ledge_sniper02, sq_shock_daggers01, sq_shock_daggers02])
     fight([sq_shock_shanks01, sq_shock_shanks02])
-    place_group([sq_skiff01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
-    place_group([sq_skiff02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sc_fly_sq_skiff01.wake()  # ours: a ship is not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sc_fly_sq_skiff02.wake()  # ours: a ship is not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fallen_done = true
 
 def fallen_cleared():

@@ -7,9 +7,9 @@
 # investigate_base_trigger_volume_objective (a volume with its own trigger; one run of the live
 # capture shows it active in slice 24 and then in slice 8): that it is done when the party is in
 # the volume is inferred from the row names. The base's bundle (bundle_0e747941) is served on the
-# entry to slice 8, with its squads in the order that run shows them change; the first group (the
-# visage squad and the first two psion squads) is placed as the objective starts (ours: which
-# objective a squad belongs to is not observed).
+# entry to slice 8, with its squads in the order that run shows them change; none of them is
+# placed in this phase, they come with the reveal (ours: which objective a squad belongs to is not
+# observed).
 
 mission_darksnow_goto_nav investigate_base_trigger_volume_objective
 encounter_handle bundle_0e747941
@@ -36,4 +36,16 @@ script seq_cue_1():
     bundle_1702136e.phm_dks_990_070_dialogue_sequence.cue_start()
     bundle_1702136e.phm_dks_990_090_dialogue_sequence.cue_start()
     bundle_1702136e.phm_dks_990_100_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(investigate_base_trigger_volume_objective.seq_is_done())
+    bundle_1702136e.phm_dks_990_070_dialogue_sequence.cue_stop()
+    bundle_1702136e.phm_dks_990_090_dialogue_sequence.cue_stop()
+
+@startup()
+script seq_cue_3():
+    sleep_until(investigate_base_trigger_volume_objective.seq_is_done())
+    sleep(3.4)
+    bundle_1702136e.phm_dks_990_100_dialogue_sequence.cue_stop()
 # end of recorded sequences

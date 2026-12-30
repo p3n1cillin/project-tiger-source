@@ -116,8 +116,11 @@ of it assist waits (20 s each) where a player would be the real wait.
 
 ## Not written (open items)
 
-- The Fallen dropships' flight (pilots, enter and exit control-point sets): the drop squads are placed
-  directly. The lasers' and blocking grids' behaviour beyond standing until the ground floor is clear.
+- What the Fallen dropship brings (`sq_dropship_fallen01`): it flies in, waits and leaves (the flight of
+  `tools/script-host/tools/strike-gen/ships.mjs`), and the drop squads are placed directly. From the content: the ways and
+  their markers. Inferred from the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight. The other two
+  dropships are never placed (`never-placed.tsv`).
+- The lasers' and blocking grids' behaviour beyond standing until the ground floor is clear.
 - The squad groups (`sqg_*`: the rows list no children), the AI objectives (`obj_*` rows) but `obj_witch_battle` of the boss rounds, the firing areas,
   the kill volumes and the Ghost prefabs (`pf_strike_ghost01`, `pf_strike_ghost02`).
 - The flame sequences and their nav points, the fog horn and laugh cues, the reinforcement timer, the dialogue

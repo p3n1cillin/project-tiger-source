@@ -18,6 +18,7 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 import { reason } from "../tools/strike-gen/recorded.mjs";
 import { AT_ZERO, RECORDED, SITES } from "../tools/strike-gen/recorded_data.mjs";
 import { fnv1 } from "../tools/strike-gen/h.mjs";
+import { worldOrders } from "./ordered_rows.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 const VERB = /([A-Za-z_][\w.]*(?:\[\w+\])?)\.(?:set_device_position|snap_device_position|set_position|open|scan)\s*\(\s*([^)]*)\)/g;
@@ -150,6 +151,18 @@ describe("recorded opening orders", () => {
       assert.deepEqual(missing, []);
     });
   }
+
+  // a class of the world can order a row of the same short name (The Black Garden's sp_specops_door.o_door, and its o_door).
+  // Raids and arenas are checked by the short name only: some of their classes this reader does not follow.
+  it("orders each under its full name", () => {
+    const missing = [];
+    for (const [world, bundles] of Object.entries(RECORDED)) {
+      if (/^arena_|raid_/.test(world)) continue;
+      const names = new Set(worldOrders(SCRIPTS, world).flatMap((v) => v.orders).flatMap((o) => [o.name, o.plain]));
+      for (const name of Object.values(bundles).flatMap((n) => n.split(" "))) if (!reason(world, name) && !names.has(name)) missing.push(`${world} ${name}`);
+    }
+    assert.deepEqual(missing, []);
+  });
 
   it("writes only recorded rows it has no reason to leave out", () => {
     for (const [world, , bundle, names] of SITES) {

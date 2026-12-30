@@ -64,7 +64,7 @@ Order is the number in the phase rows' names (there is no capture to check it ag
 | # | Phase row | Region (slice set) | Encounter bundle | The phase |
 |---|---|---|---|---|
 | 1 | `phase00` | `launchtubes` (24) | none (the launch tubes' bundle is not scripted) | goto the upper citadel's entrance, the objective's entrance, use the door |
-| 2 | `phase01` | `uppercitadel` (96) | `enc_turtle_uppercitadel_dlc03` | the overlook and the lower hall, three survive rounds with announce lines, kill the reinforcements and the wave boss |
+| 2 | `phase01` | `uppercitadel` (96) | `enc_turtle_uppercitadel_dlc03` | three survive rounds with announce lines, kill the reinforcements and the wave boss, behind the gate's three locks |
 | 3 | `phase02` | `lowercitadel` (40) | `enc_turtle_lowercitadel_dlc03` | goto the lower citadel's entrance while the hall, floor, balcony, skiffs and blockers fight |
 | 4 | `phase03` | `wormway` (112) | `enc_turtle_wormway_dlc03` | three goto objectives (entrance, follow, push through the hall) with the Fallen of the wormway |
 | 5 | `phase04` | `wormway` (112) | `enc_turtle_wormway_dlc03` | go to the ogre: the boss fight and its reinforcement waves |
@@ -89,14 +89,16 @@ of it assist waits (20 s each) where a player would be the real wait.
 - `phase00_dark`: not played (above).
 - Which of the Hive set and the Fallen set (`_fallen` squads) of the upper citadel a run gets: the Hive set is placed, ours. The lower citadel's rows hold both factions with no suffix to tell them apart; all are placed.
 - The countdown (`pf_countdown_survive`): the rows give three rounds of squads, three announce lines and a countdown encounter binding (a timer); how long the countdown runs is not in the rows, so the phase runs the three rounds and waits for them to be dead.
+- The gate to the lower citadel (three locks, `o_door_dummy`) and the scan sphere: by analogy with the recording of The Summoning Pits (`moon_portal_2`), which has the same objects in the same places and opens the three locks one after the other. Which lock goes with what here is ours: the first two with the first two rounds, the last with the wave boss. Also ours: a round or the wave boss holds the gate 600 s at most (less when nothing changes in the fight), so no enemy that is stuck or never reported locks a party in. The lower hall's squads come at their own volume or at one behind the gate, and nothing waits on them.
+- The AI objectives' tasks: those of the squads of the same names in The Summoning Pits, where this version has the task (the lower hall's bouncer and `sq_lowerhall_hive03` take the task over the same area, ours). The two ogres of the wave boss, the lower citadel, the wormway's Fallen and the squads only this version has get none. Not seen in game in this version.
 
 ## Not written (open items)
 
 - `phase00_dark` (above), the launch tubes' encounter bundle (`0x43f9e8c3`: gate, court, tube and end squads and sixteen triggers; name not found) and the phase-00 dialogue triggers, the Hive door panel (the door objective's console, `pf_i_door_placement`, is written: offered with the objective; not used, it counts as used 45 s after the door's trigger, ours) and the respiration points.
 - The Fallen variant of the upper citadel (`_fallen` squads and the two `hive_fallen` mixes) and its objective rows.
-- The seraph turrets with their destruction hop-ons, the bone traps, the tendril clouds, the ogre-roar, fly-by and room-b volumes, the cutter-platform objects and monitor, the grounded hop-on, the no-spawn and spawn-override volumes, the kill volumes, the ammo drops.
+- The seraph turrets with their destruction hop-ons, the bone traps, the tendril clouds, the ogre-roar and fly-by volumes, the cutter-platform objects and monitor, the grounded hop-on, the no-spawn and spawn-override volumes, the kill volumes, the ammo drops.
 - The wormway's anti-camp squads and monitors, the stealth test squad, the damage hop-on and volumes, the phogoth proximity trigger, the boss room's quarantine volume, the dropship's enter and exit points.
-- The squad groups (the rows list no children), the AI objectives, the firing areas, the wave-announce and ogre-roar lines' use beyond starting the announce lines.
+- The squad groups (the rows list no children), the other AI objectives, the firing areas, the wave-announce and ogre-roar lines' use beyond starting the announce lines.
 - The countdown's encounter binding of `phase01` (row type 61).
 
 ## Run it

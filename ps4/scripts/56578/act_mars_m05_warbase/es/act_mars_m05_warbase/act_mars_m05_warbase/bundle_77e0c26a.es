@@ -91,4 +91,11 @@ script seq_cue_1():
     sleep_until(pf_placement_button.used())
     sleep(2.3)
     bundle_3d68033c.seq_d_o1_s08.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_placement_button.used())
+    sleep(1.3)
+    bundle_3d68033c.seq_d_o1_s06.cue_stop()
+    bundle_3d68033c.seq_d_o1_s07.cue_stop()
 # end of recorded sequences

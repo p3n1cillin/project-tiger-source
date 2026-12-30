@@ -266,7 +266,7 @@ def ship_cleared():
     {
       bundle: FORTRESS,
       id: 0x87934d52,
-      header: `The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and the waiting dropship squads and the entrance sniper), in the order of the names, one after the other, not waited on. Not written: the cable object, the two objectives and the three triggers (the explosion and music triggers): nothing says what places them.`,
+      header: `The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and the waiting dropship squads and the entrance sniper), in the order of the names, one after the other, not waited on. The fleeing ships leave, the waiting one comes, waits and leaves (ships.mjs). Not written: the cable object, the two objectives and the three triggers (the explosion and music triggers): nothing says what places them.`,
       body(e) {
         return sections(e, { fortress: [{ p: [/^outside_/] }, { p: [/^thunderdome_entrance_/] }, { p: [/^fleeing_dropship/, "waiting_dropship01_squad"] }, { p: ["entrance_sniper01_squad"] }] });
       },

@@ -142,6 +142,10 @@ they change at are `capture` (one run); tying a moment inside a phase to our eve
 
 ## Not written (open items)
 
+- What the wormway's two harvesters bring (`sq_harvester`, `sq_harvester_tank`): they fly in, wait and leave (the flight of
+  `tools/script-host/tools/strike-gen/ships.mjs`) as the goliath is placed, and it and the Cabal drop squads are placed directly, as before.
+  From the content: the ways and their markers. Inferred: which way is whose, from the names and from where the ways meet. Ours: the
+  12 s wait and at most 40 s for a flight. The seat `harvester_passenger` is not used.
 - The Hive twins of the lower citadel's, the Hall of Wisdom's and the reactor's squads and their objectives
   (`obj_hive_*`); the blight and polyp prefabs, the Fallen dropship prefabs and their pilots, the rest of the miasma
   prefab, the capacitor monitors and volumes, the cabal turret and transmat prefabs, the locks' objects and keys, the miasma prefab's floor

@@ -35,6 +35,20 @@ const FLOWN = [
   ["strike_starfish", "enc_blast_starfish", "sq_dropship_turret", "dropship", ["dropship_entry_path_turret", 2], ["dropship_exit_path_turret", 1]],
   ["strike_starfish", "enc_blast_starfish", "sq_dropship_tank", "dropship", ["dropship_entry_path", 2], ["dropship_exit_path", 1]],
   ["act_venus_m06_ketch", "bundle_3a9ab084", "sq_skiff", "pilot", ["cps_skiff_enter", 3], ["cps_skiff_exit", 2]],
+  ...["act_cosmo_m1_dome_a", "act_cosmo_m2_dome_c", "act_cosmo_m6_rasputin"].map((world) =>
+    [world, "bundle_51f665ba", "sq_dropship_tank", "dropship", ["dropship_entry_path", 2], ["dropship_exit_path", 1]]),
+  ...[["01", 1], ["02", 3]].map(([n, out]) =>
+    ["mission_traitor", "bundle_8a595800", `sq_boss_skiff${n}`, "skiff", [`cps_enter_boss_skiff${n}`, 1], [`cps_exit_boss_skiff${n}`, out]]),
+  ["mission_beagle", "bundle_e5211e7b", "dropship", "skiff", ["skiff_enter", 0], ["skiff_exit", 0]],
+  ["strike_oath", "enc_oath_bridge", "sq_oath_bridge_drop", "skiff", ["oath_skiff_enter", 1], ["oath_skiff_exit", 1]],
+  ...[["strike_oyster", "bundle_6e792092"], ["strike_vampire", "bundle_d733da5c"]].map(([world, script]) =>
+    [world, script, "sq_gateway_hive_drop", "pilot", ["cps_enter", 0], ["cps_exit", 0]]),
+  ["strike_kingpin", "strike_kingpin_wormway", "sq_harvester", "pilot", ["ps_dropship_enter_path_1", 7], ["ps_dropship_exit_path", 7]],
+  ["strike_kingpin", "strike_kingpin_wormway", "sq_harvester_tank", "pilot", ["ps_tank_dropoff", 3], ["ps_tank_exit", 1]],
+  ["mission_mutt", "bundle_87934d52", "waiting_dropship01_squad", "dropship", ["waiting_dropship01_enter_command", 0], ["waiting_dropship01_exit_command", 0]],
+  ["cosmo_portal_2", "enc_dome_c_portal2", "sq_dropship_fallen01", "pilot", ["cp_dropship_fallen01_enter", 0], ["cp_dropship_fallen01_exit", 0]],
+  ...[["venus_portal_2", "", "01"], ["venus_portal_2_redux", "_redux", "01"], ["venus_portal_2_redux", "_redux", "02"]].map(([world, more, n]) =>
+    [world, `enc_technogod_portal2${more}`, `sq_skiff${n}`, "skiff", [`cps_enter_skiff${n}`, 2], [`cps_exit_skiff${n}`, 2]]),
 ];
 for (const [world, script, ship, member, [enter, last], [exit, out]] of FLOWN) {
   test(`${world}: ${ship} comes, waits and leaves`, () => {
@@ -51,12 +65,38 @@ for (const [world, script, ship, member, [enter, last], [exit, out]] of FLOWN) {
   });
 }
 
+test("mission_mutt: the three fleeing ships only leave", () => {
+  const text = fs.readFileSync(path.join(SCRIPTS, "mission_mutt", "es", "mission_mutt", "mission_mutt", "bundle_87934d52.es"), "utf8");
+  for (const n of [1, 2, 3]) {
+    const ship = `fleeing_dropship0${n}_squad`;
+    assert.match(text, new RegExp(`^ +sc_fly_${ship}\\.wake\\(\\)`, "m"), "its flight is started");
+    const flight = text.split(`script sc_fly_${ship}():`)[1].split("\nscript ")[0];
+    const steps = [".place()", `snap_to(fleeing_dropship0${n}_command, 0)`, 'ability("dropship"', ".execute(__cs)", "sleep_until_timeout(", ".remove()"].map((s) => flight.indexOf(s));
+    assert.ok(steps.every((at, i) => at > (steps[i - 1] ?? -1)), steps.join(" "));
+    assert.equal(flight.match(/\.execute\(/g).length, 1, "one flight: it does not come first");
+    assert.doesNotMatch(flight, /sleep_until\(|sleep\(12\)/);
+  }
+});
+
 test("the waits on the squads beside these ships are as they were", () => {
   const read = (world, script) => fs.readFileSync(path.join(SCRIPTS, world, "es", world, world, `${script}.es`), "utf8");
   // two squads and a ship are no big group: the last two enemies still hold back the next ship (waves.mjs)
   assert.doesNotMatch(read("strike_dolphin_dlc03", "enc_dolphin_dome_c_dlc03"), /squads_low/);
   // a ship that sets off is the next group: the two eased waits in front of the skiffs stay eased
   assert.equal(read("strike_starfish", "enc_blast_starfish").match(/ or squads_low\(.*\)\n    sc_fly_/g)?.length, 2);
+  // the squads a ship stood beside are still placed with it, and waited for where they were
+  assert.match(read("strike_oath", "enc_oath_bridge"), /sc_fly_sq_oath_bridge_drop\.wake\(\)\n    place_squads\(\[\], \[sq_oath_bridgereinf\]\)\n    sleep_until\(squads_dead\(\[sq_oath_bridge_drop\], \[sq_oath_bridgereinf\]\)\)\n/);
+  assert.match(read("mission_beagle", "bundle_e5211e7b"), /sc_fly_dropship\.wake\(\)\n    place_squads\(\[dropship_dudes\], \[\]\)\n/);
+  assert.match(read("strike_kingpin", "strike_kingpin_wormway"), /    place_group\(\[sq_goliath\]\)\n    sc_fly_sq_harvester\.wake\(\)\n    sc_fly_sq_harvester_tank\.wake\(\)\n    wait_fall\(sq_goliath__tank\)\n    sleep_until\(group_dead\(\[sq_harvester, sq_harvester_tank\]\)\)\n/);
+  assert.match(read("mission_mutt", "bundle_87934d52"), /sc_fly_waiting_dropship01_squad\.wake\(\)\n    place_squads\(\[entrance_sniper01_squad\], \[\]\)\n    fortress_done = true\n/);
+  assert.match(read("cosmo_portal_2", "enc_dome_c_portal2"), /sc_fly_sq_dropship_fallen01\.wake\(\)\n    place_group\(\[sq_objective_dropsquad01, sq_objective_dropsquad02\]\)\n/);
+  assert.match(read("venus_portal_2", "enc_technogod_portal2"), /sc_fly_sq_skiff01\.wake\(\).*\n    place_group\(\[sq_drop01\]\)\n    place_group\(\[sq_drop02\]\)\n/);
+  for (const [world, script] of [["strike_oyster", "bundle_6e792092"], ["strike_vampire", "bundle_d733da5c"]]) {
+    assert.match(read(world, script), /sc_fly_sq_gateway_hive_drop\.wake\(\)\n    place_squads\(\[sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02(?:, sq_gateway_hive_melee)?\], \[\]\)\n/);
+  }
+  for (const world of ["act_cosmo_m1_dome_a", "act_cosmo_m2_dome_c", "act_cosmo_m6_rasputin"]) {
+    assert.match(read(world, "bundle_51f665ba"), /sc_fly_sq_dropship_tank\.wake\(\)\n(?:    .*\n)*?    (?:place_squads\(\[sq_tank\], \[\]\)|sq_tank\.place\(\))\n/);
+  }
 });
 
 test("no script also places a ship it flies, or what that ship brings", () => {

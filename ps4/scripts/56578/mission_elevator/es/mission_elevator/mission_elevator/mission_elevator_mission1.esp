@@ -36,7 +36,11 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(goto_ship_trigger_volume_objective.seq_is_done())
+    sleep_until(goto_ship_trigger_volume_objective.seq_is_up())
     bundle_1142d37d.cdm_ele_010_020_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(goto_ship_trigger_volume_objective.seq_is_done())
     bundle_1142d37d.cdm_ele_010_020_dialogue_sequence.cue_stop()
 # end of recorded sequences

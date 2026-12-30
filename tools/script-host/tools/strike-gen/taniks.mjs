@@ -1,8 +1,80 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Taniks in the moon bay, from the eye to his end: the scenes strike_vampire and its later version strike_oyster share. From Project Golden
-// Age's notes on a recording of strike_vampire; the later version has the same rows, and plays them by analogy.
+// The scenes strike_vampire and its later version strike_oyster share: the cavern up to the ketch, and Taniks in the moon bay, from the eye to
+// his end. The moon bay is from Project Golden Age's notes on a recording of strike_vampire; the later version has the same rows, and plays
+// them by analogy.
+
+import { spent } from "./carry.mjs";
+import { LEAVES } from "./lib.mjs";
+
+// The cavern's phase (mt: its encounter): it ends for a party aboard, whatever it left standing on the ground.
+export const boarding = (mt) => `${mt}.arm_ketch()
+sleep_until(pt_to_moonthrone.is_triggered() or ${mt}.ketch_reached())
+${mt}.begin_guard()
+ketch_trigger_volume_objective.announce()
+# the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
+sleep_until(${mt}.guard_cleared() or ${mt}.ketch_reached())
+sleep_until(ketch_trigger_volume_objective.reached() and ${mt}.ships_cleared() or ${mt}.ketch_reached() or ${mt}.ketch_idle())
+ketch_trigger_volume_objective.finish()
+${mt}.begin_boss()
+sleep_until(${mt}.boss_cleared())`;
+
+// The cavern's encounter: the crews, the teleporter up to the ketch, and Taniks at its foot. The teleporter comes out in tv_ketch.
+export function cavern(e) {
+  e.bools.push("guard_done = false", "ships_done = false", "boss_done = false");
+  e.trig("pt_start", "pt_player_advanced", "pt_ketch");
+  e.member("sq_boss__boss");
+  const tele = ["o_teleporter_destination", "o_teleporter_destination_1", "o_teleporter_destination_2", "o_teleporter_gravlift", "o_teleporter_phantom", "o_teleporter_illum"];
+  e.obj(...tele);
+  const crew = ["sq_captain", "sq_vandals_right", /^sq_sniper_(rock|back_left|back_right|teleporter_left|teleporter_right|far_right)$/, /^sq_vandal_sword_(left|right)$/, /^sq_dreg_major_(left|right)$/];
+  const ships = [/^sq_ship_(left|right)_(melee|captain)$/, "sq_ship_left_snipers"];
+  return `def begin_guard():
+    ${tele.map((n) => `${n}.create()`).join("\n    ")}
+    sc_guard.wake()
+
+script sc_guard():
+    sleep_until(pt_start.is_triggered())
+    ${e.P(...crew)}
+    sleep_until(${spent(e.D(...crew))})
+    guard_done = true
+    sleep_until(pt_player_advanced.is_triggered())
+    ${e.P(...ships)}
+    sleep_until(${spent(e.D(...ships))})
+    ships_done = true
+
+def guard_cleared():
+    return guard_done
+
+def ships_cleared():
+    return ships_done
+
+# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
+def arm_ketch():
+    pt_ketch.reset()
+
+def ketch_reached():
+    return pt_ketch.is_triggered()
+
+# ours: nothing changed for 180 s in the crews of the throne and the ships (a new squad of theirs is a change)
+def ketch_idle():
+    return ${e.D(...crew, ...ships).replace("squads_dead(", "fight_idle(")}
+
+def begin_boss():
+    sc_boss.wake()
+
+${LEAVES}
+
+script sc_boss():
+    # he comes to the teleporter once the cavern is quiet, as in footage of the original; nobody waits for him aboard
+    if not pt_ketch.is_triggered():
+        ${e.P("sq_boss")}
+        wait_leave(sq_boss, sq_boss__boss)
+    boss_done = true
+
+def boss_cleared():
+    return boss_done`;
+}
 
 // first, third: groups only the later version has: with his arrival in the last room, and after the left side.
 export function taniks(e, { arrive = "", first = [], third = [] } = {}) {

@@ -97,6 +97,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The phases' monitors and volumes (the tanker destroy volume, the escape's door-close monitor).
 - The ship's doors and the cable object; the fortress's cable object and three triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, seven triggers and six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.
+- What the fortress's waiting ship brings, and what sets the ships off: they fly as the fortress squads are placed (ours, `strike-gen/ships.mjs`). From the content: the ways and their markers; the ships are the same skiff as in Sepiks Perfected. Inferred: which way is whose, from the names, and that the three fleeing ships start on their way's one marker and only leave (each has one way, and all three have the same spawn). Ours: the 12 s wait of the waiting ship and at most 40 s for a flight.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

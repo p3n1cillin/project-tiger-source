@@ -116,4 +116,11 @@ script seq_cue_1():
     sleep_until(pf_encounter_simple_henge_wave1_b._squad[0].alive_count() == 0)
     sleep(2.6)
     bundle_861cc3e2.seq_d_hellmouth_henge_s02.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_encounter_simple_henge_wave1_b._squad[1].was_reported_alive())
+    sleep_until(pf_encounter_simple_henge_wave1_b._squad[1].alive_count() == 0)
+    sleep(0.6)
+    bundle_861cc3e2.seq_d_hellmouth_henge_s01.cue_stop()
 # end of recorded sequences

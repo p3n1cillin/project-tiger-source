@@ -182,6 +182,7 @@ const QUEEN = {
   notWritten: [
     "The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",
     "The elevator phase's invisible device and object, the kill-Fallen volume and action point, the kill phase's defend-ghost action point, the bridge guardian filter, the nav points and the jump, grav and citadel volumes.",
+    "What the boss's two skiffs bring (`sq_boss_skiff01`, `sq_boss_skiff02`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the names: which way is whose; each ship also appears at the start of its own way. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.",
     "The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, monitors, captain announce and kill volumes; the blocks bundle's two volumes.",
     "The firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
@@ -223,10 +224,10 @@ const STASH = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`gantry_ball_phase` begins at 23 s, `climb_ball_phase` 178, `boss_ball_phase` 201, `get_item_ball_phase` 246, `activity_complete` at 262 s with 17 assists (the first phase begins at 0 s)",
   members: 102,
-  openValues: "- 10 s: what completes the loot. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts and which trigger gates which group are ours or inferred.\n",
+  openValues: "- 10 s: what completes the loot. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts and which trigger gates which group are ours or inferred.\n- Five lines are started when a goto comes up, not when it is done: `cdm_ele_010_020` (the goto to the ship), and `cdm_ele_010_132`, `010_134`, `020_010` and `020_015` (the goto to the boss). Their stops are recorded, as that goto is done; the starts are ours: the recording has each at the same event as its stop. In the content the client holds each back (its mode is \"postpone\") until a player is in the volume of its name: the field before the ship, and four places on the climb, at heights of 307 to 381, where the boss's goto ends at 509. That a held line waits for its place is inferred, and none was heard in game.\n",
   openList: "Open: the elevator and checkpoint objectives (never appear in that run); what completes the gantry objective and the loot; the conditions of every trigger; the cinematics.",
   notWritten: [
-    "The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",
+    "The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the objectives' own incoming and completion lines beyond waiting on them.",
     "The phase bundle's pipes, gantry ghost link, elevator device and objects, nav points, loot button object and filter.",
     "The blast's initial squads, mid snipers, skiff, blights, Taken fx and schism loop objects; the ship's snipers, anchors, psion spawn trigger and hangar door object; the ball's first ambush sniper, ball elevator objects, hop-on and filters, spawn overrides, teleport point and ketch monitor.",
     "The shade performance (declared, not driven).",

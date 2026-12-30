@@ -519,7 +519,7 @@ for (const strike of STRIKES) {
           const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
           // a squad that waits for the boss's health: nothing in this replay hurts a boss, so only the script's own placing is checked
           if (one && strike.byHealth?.test(one[1])) assert.match(text, new RegExp(`place_squads\\(\\[[^\\]]*\\b${one[1]}\\b|sc_fly_${one[1]}\\.wake`));
-          else if (one) assert.ok(rows.includes(one[1]) || rows.includes(`${one[1]}__pilot`), `${name}: ${one[1]} is placed`);
+          else if (one) assert.ok(rows.includes(one[1]) || ["pilot", "dropship", "skiff"].some((m) => rows.includes(`${one[1]}__${m}`)), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a class instance is checked member by member below)
           else if (many) for (let i = 0; i < Number(many[1]); i++) assert.ok(rows.includes(`${many[2]}[${i}]`), `${name}: ${many[2]}[${i}] is placed`);
           else if (prefab) {

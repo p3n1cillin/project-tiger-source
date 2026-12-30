@@ -10,8 +10,11 @@
 # Authored from the row names; the order, and which squad belongs to which volume, are ours. Not
 # written: the three Vex clouds (cloud squads with their cloud members), the Taken polyps and
 # Blight prefabs, the pad prefab (altar, volume, monitor, AI objective), the turret prefab, the
-# mines, the ammo drops, the Vex shield, the door device, the candy objects, the bubble monitor,
-# the shenanigans volume and monitor, the kill volumes and the AI objectives.
+# mines, the ammo drops, the Vex shield, the candy objects, the bubble monitor, the shenanigans
+# volume and monitor, the kill volumes and the AI objectives. The door (strike_door_device) stands
+# shut and opens when the ten strike squads are down, by analogy with The Nexus (venus_portal_1),
+# which has the same door in the same place; or 600 s after the dig site begins, ours: the carry
+# and the pad have not been seen to work, and the way on is the only way past them.
 
 @activity_bundle("enc_dig_site_lobster")
 bool approach_done = false
@@ -22,6 +25,7 @@ trigger_volume tv_dig_site_hydra
 player_trigger pt_dig_site_hydra bind(tv_dig_site_hydra)
 trigger_volume tv_dig_site_music
 player_trigger pt_dig_site_music bind(tv_dig_site_music)
+object strike_door_device
 squad sq_strike01
 squad sq_strike02
 squad sq_strike03
@@ -337,7 +341,14 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_approach():
+    strike_door_device.create()  # stands shut until the step below opens it
+    strike_door_device.set_device_position(0)
     sc_approach.wake()
+    sc_door.wake()
+
+script sc_door():
+    sleep_until_timeout(approach_done, 600)  # ours: the door opens in any case, no party is shut in
+    strike_door_device.set_device_position(1)
 
 # The party is at the dig site: a tester's session (23 December 2026) reported this volume first, and not the suicide one.
 def entered():

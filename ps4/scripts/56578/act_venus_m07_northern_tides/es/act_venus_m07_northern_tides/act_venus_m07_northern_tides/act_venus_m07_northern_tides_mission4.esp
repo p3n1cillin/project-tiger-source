@@ -10,11 +10,11 @@
 # stood in the pillar's volume for 7 s; the Ghost's lines and the music steps are in the voice
 # bundle's helpers, and the boss's squads come up with the summon line, a second before the kill
 # objective. The kill places the boss (sq_boss, member __ultra_minotaur; the invincible hop-on
-# that run shows near it is not written), the adds with their goblins and the hobgoblins with
-# their clouds, in the order that run shows, and is done once the boss is dead (ours: which squads
-# it counts is not observed). The mega warpgate (one run of the live capture shows its object
-# change just before the mission completes) is placed after the kill. The phase's monitors and
-# firing area are not written.
+# that run shows near it is on him until his adds come, 14 s, ours), the adds with their goblins
+# and the hobgoblins with their clouds, in the order that run shows, and is done once the boss is
+# dead (ours: which squads it counts is not observed). The mega warpgate (one run of the live
+# capture shows its object change just before the mission completes) is placed after the kill. The
+# phase's monitors and firing area are not written.
 
 act_venus_m07_northern_tides_objective pf_summon_gatekeeper
 nav_point ap_boss

@@ -232,7 +232,7 @@ ${lift}`;
       bundle: TOWER,
       id: 0x8a595800,
       extraDecls: [`${ESCORT_CLASS} awoken_escort_prefab`],
-      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). begin_chasm() puts the servitors on their task and gives each of the three skiff volumes a Vex cloud and a Fallen pack; begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts, the shanks). The boss counts as taken once his health is under a twentieth and, unless D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578 performance starts at that health threshold and the Awoken ship comes with it (the moment is ours, see the class). Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud, the skiffs' flights, the captain's squads.`,
+      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). begin_chasm() puts the servitors on their task and gives each of the three skiff volumes a Vex cloud and a Fallen pack; begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts, the shanks). The boss counts as taken once his health is under a twentieth and, unless D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578 performance starts at that health threshold and the Awoken ship comes with it (the moment is ours, see the class). Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud, the flights of the other three skiffs (the boss's two fly in, wait and leave: ships.mjs), the captain's squads.`,
       body(e) {
         const O = "obj_tower_m09";
         e.decl("objective", O);

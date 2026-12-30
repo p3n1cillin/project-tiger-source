@@ -94,17 +94,18 @@ obj_s1_phase03_m1.finish()`,
       name: "phase04",
       region: "blast",
       short: "eliminate the Fallen at the blast furnace",
-      comment: `the blast furnace. One kill objective ("eliminate fallen"): the ground Fallen, the shanks, the anti-cheese squad and the tank with its dropship. The door object is placed while they stand and removed when they are down; the phase ends when the party reaches the ship's entry volume (pt_d9_ship_entry). The dialogue trigger (pt_play_s01_x100_s01_x110) is not used.`,
+      comment: `the blast furnace. One kill objective ("eliminate fallen"): the ground Fallen, the shanks, the anti-cheese squad and the tank with its dropship. The door to the ship stands shut until they are down and then opens (positions 0 and 1), by analogy with the recording of The Devils' Lair (cosmo_portal_1), which has the same door in the same place; the phase ends when the party reaches the ship's entry volume (pt_d9_ship_entry). The dialogue trigger (pt_play_s01_x100_s01_x110) is not used.`,
       objectives: ["obj_s1_phase04_m1"],
       decls: [["object", "o_cosmo_strike01_door01"]],
       trigs: ["pt_d9_ship_entry"],
       encs: [BL],
-      body: `o_cosmo_strike01_door01.create()
+      body: `o_cosmo_strike01_door01.create()  # stands shut until the tank is dead
+o_cosmo_strike01_door01.set_device_position(0)
 obj_s1_phase04_m1.announce()
 ${BL}.begin_blast()
 sleep_until(${BL}.blast_cleared())
-o_cosmo_strike01_door01.delete_object()
 obj_s1_phase04_m1.finish()
+o_cosmo_strike01_door01.set_device_position(1)
 sleep_until(pt_d9_ship_entry.is_triggered())`,
     },
     {

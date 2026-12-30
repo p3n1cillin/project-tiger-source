@@ -82,11 +82,12 @@ The test also checks that every declared member (73 of them) is a row of its bun
 - 10 s (twice): the Vex node scan and the summon of the Gatekeeper: nothing in the rows or the capture says what completes them. Open value, placeholder of ours.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, which trigger starts which group, and what kills the Gatekeeper are ours.
+- 14 s: how long the Gatekeeper is invincible as he comes (`ho_invincible` on the filter `of_boss`). One run of the live capture shows the hop-on near the boss; that it ends as his adds come is ours. It ends on the clock alone, also after a team wipe.
 
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: what a scan needs; what summons the Gatekeeper; the invincible hop-on; the squads that run does not show change.
+Open: what a scan needs; what summons the Gatekeeper; when his invincibility ends; whether he roars (that run shows neither the roar sequence nor its object); the squads that run does not show change.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
@@ -94,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above.
 - The mission's dialogue and music sequences (the sequence bundle `3854b365`), the roar sequence and the objectives' own incoming and completion lines beyond waiting on them.
 - The Vex node's scan positions (its object is not moved when it is used), and those of the doors of mars_portal_1 and mars_portal_1_com01.
 - The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the nav points and action points.
-- The invincible hop-on (`ho_invincible`) and the boss and clear filters, the warpgate's squad and its member, the minotaur roar object, the kill volumes, the candy objects.
+- The clear filter (`of_clear`), the warpgate's squad and its member, the minotaur roar object, the kill volumes, the candy objects.
 - The squads that run does not show change: the pocket and gate snipers and reinforcements, the north tides snipers and hydra and the warp gate prefabs; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

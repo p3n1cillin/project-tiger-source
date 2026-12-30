@@ -8,12 +8,12 @@
 # its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin
 # squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and
 # transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill,
-# pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object). Not
-# written: the harpies and snipers of the boss and the hills, the fourth boss goblin squad, the
-# back transition squad, the bottom hill squad, the roar sequence and the object, the invincible
-# hop-on and the boss and clear filters, the warpgate's squad and its member, the kill volume, the
-# squad groups (the rows list no children) and the candy objects: one run of the live capture does
-# not show them change and what places them is not in the rows.
+# pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object), and the
+# invincible hop-on with the boss filter as he comes. Not written: the harpies and snipers of the
+# boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill
+# squad, the roar sequence and the object, the clear filter, the warpgate's squad and its member,
+# the kill volume, the squad groups (the rows list no children) and the candy objects: one run of
+# the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle("enc_north_tides_m07")
 bool boss_done = false
@@ -26,6 +26,8 @@ player_trigger pt_top_hill bind(tv_top_hill)
 trigger_volume tv_transition
 player_trigger pt_transition bind(tv_transition)
 squad_member sq_boss__ultra_minotaur
+hop_on ho_invincible
+object_filter of_boss
 squad sq_transition_front
 squad sq_transition_back
 squad sq_btm_hill
@@ -171,14 +173,19 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord is placed, its adds 14 s on (the invincible hop-on's share of that is not written) and the hobgoblins with their clouds a
-# second after; the drop through the gate is a plain placement here.
+# The Gatelord is placed, its adds 14 s on and the hobgoblins with their clouds a second after; the drop through the gate is a plain
+# placement here. He is invincible as he comes, as in one run of the live capture; that it ends as his adds come is ours. It ends on this
+# clock alone, so he cannot stay invincible, and after a team wipe the clock starts again with him.
 script sc_boss():
+    of_boss.clear()
+    of_boss.add(sq_boss)
+    ho_invincible.set_filter(of_boss)
     arm_squad(sq_boss)
     sq_boss.set_task("0xADF8425E")  # ours (name match)
     carry_mark(sq_boss)
     sq_boss.place()
     sleep(14)
+    ho_invincible.clear_filter()
     place_squads([sq_cloud_adds], [])
     arm_squad(sq_boss_goblins01)
     sq_boss_goblins01.set_task("0x2E3AB9C8")  # ours (name match)

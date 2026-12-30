@@ -3,13 +3,15 @@
 #
 # es\strike_turtle_dlc03\strike_turtle_dlc03\strike_turtle_dlc03_mission2.esp
 #
-# Phase 2, phase01: the upper citadel. The overlook and the lower hall's Hive squads stand first
-# (at their skirmish volumes); then the countdown objective (survive) runs three rounds of waves
-# from the left, the right and the rear, each announced by its line (moon_portal2_wave_announce1
-# to 3); then the player objective po_kill_reinforcements shows and the wave boss (an ogre with
-# two more) must fall. The countdown's encounter binding (a timer row) is not used: how long the
-# countdown runs is not in the rows. The Fallen variant of the waves (_fallen squads) is not
-# written.
+# Phase 2, phase01: the upper citadel. The countdown objective (survive) runs three rounds of
+# waves from the left, the right and the rear, each announced by its line
+# (moon_portal2_wave_announce1 to 3); then the player objective po_kill_reinforcements shows and
+# the wave boss (an ogre with two more) must fall. The gate to the lower citadel has three locks:
+# the first goes with the first round, the second with the second and the last with the wave boss,
+# by analogy with The Summoning Pits (moon_portal_2), whose recording opens the same three one
+# after the other; which goes with what is ours. The countdown's encounter binding (a timer row)
+# is not used: how long the countdown runs is not in the rows. The Fallen variant of the waves
+# (_fallen squads) is not written.
 
 strike_turtle_dlc03_objective_nav pf_countdown_survive
 player_objective po_kill_reinforcements
@@ -34,12 +36,10 @@ def done(o):
 script main():
     enc_turtle_uppercitadel_dlc03.place_area_2()
     pf_countdown_survive.announce()
-    enc_turtle_uppercitadel_dlc03.open_doors()  # stand-in (ours): opened when the area's objective starts
-    enc_turtle_uppercitadel_dlc03.begin_hall()
-    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
-    sleep_until(enc_turtle_uppercitadel_dlc03.hall_cleared() or enc_turtle_lowercitadel_dlc03.passed())
+    enc_turtle_uppercitadel_dlc03.begin_scan()
     moon_portal2_wave_announce1.start()
     enc_turtle_uppercitadel_dlc03.begin_round1()
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(enc_turtle_uppercitadel_dlc03.round1_cleared() or enc_turtle_lowercitadel_dlc03.passed())
     moon_portal2_wave_announce2.start()
     enc_turtle_uppercitadel_dlc03.begin_round2()
@@ -50,5 +50,5 @@ script main():
     pf_countdown_survive.finish()
     show(po_kill_reinforcements)
     enc_turtle_uppercitadel_dlc03.begin_boss()
-    sleep_until(enc_turtle_uppercitadel_dlc03.boss_cleared())
+    sleep_until(enc_turtle_uppercitadel_dlc03.boss_cleared() or enc_turtle_lowercitadel_dlc03.passed())
     done(po_kill_reinforcements)

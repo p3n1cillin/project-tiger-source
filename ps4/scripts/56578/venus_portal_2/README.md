@@ -127,10 +127,14 @@ waits (20 s each) where a player would be the real wait.
 - The three `goto` triggers have no volume row; each is bound to the phase's location row (`thieves_den`,
   `dock`, `technogod`) in the phase file. `tv_clear_dock`, `tv_kill_fallen`, `tv_kill_archon` and
   `sv_boss_fight_respawn` are volumes with no trigger or monitor row and are not used.
-- The objectives' objects (their nav points are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the skiffs' flight (their members and enter and exit paths), the
+- The objectives' objects (their nav points are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the
   soul coffin's seat (a passenger row), the invincible hop-on, the filters, the explosive and dynamic props
   (about twenty per encounter), the kill volumes, the squad groups (`sqg_*`: the rows list no children) and
   the AI objectives (`obj_*` rows).
+- What the skiff brings (`sq_skiff01`): it flies in, waits and leaves (the flight of
+  `tools/script-host/tools/strike-gen/ships.mjs`), and the drop squads are placed directly. From the content: the ways and
+  their markers. Inferred from the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight. The second
+  skiff is never placed (`never-placed.tsv`).
 - The dock's engagement volume (`pm_engagement`) only starts the waves; `pm_bottom` and `tv_bottom_hydra` of the
   den are not used (the hydra comes on `pt_bottom_hydra`).
 - The audio bundle (`0x989f44bc`, name unknown).

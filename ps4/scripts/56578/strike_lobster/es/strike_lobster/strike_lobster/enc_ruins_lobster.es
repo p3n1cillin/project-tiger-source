@@ -10,10 +10,13 @@
 # placed, ours). Authored from the row names; the order, and which squad belongs to which
 # objective, are ours. Not written: the four Blight prefabs, the relics (four objects with their
 # filters and shatter and well hop-ons), the three wells of light with their monitors and volumes,
-# the four Vex block doors and their objects, the ring, aperture, step and Taken area-effect
-# objects, the mines, the turret prefab, the ammo drops, the candy objects, the quarantine and
-# numbered monitors and volumes, the boss's invincibility, shield and void-mark hop-ons, the safe
-# volume and the AI objectives.
+# the four Vex block doors and their objects, the Taken area-effect objects, the mines, the turret
+# prefab, the ammo drops, the candy objects, the quarantine and numbered monitors and volumes, the
+# boss's invincibility, shield and void-mark hop-ons, the safe volume and the AI objectives. The
+# steps, the aperture, the rings and the boss's light (o_titan_stim) play as in The Nexus
+# (venus_portal_1), whose recording they are from and which has them in the same places: the way
+# to the boss opens once his guards are down, and shuts at his death. That it opens after 300 s in
+# any case is ours.
 
 @activity_bundle("enc_ruins_lobster")
 bool ledge_done = false
@@ -24,6 +27,10 @@ player_trigger pt_ledge bind(tv_ledge)
 trigger_volume tv_kickoff
 player_trigger pt_kickoff bind(tv_kickoff)
 squad_member sq_boss__ultra_hydra
+object o_steps
+object o_aperture
+object o_rings
+object o_titan_stim
 squad_member warpstorm01__storm
 squad_member warpstorm02__storm
 squad_member warpstorm03__storm
@@ -439,6 +446,9 @@ def entered():
     return pt_ledge.is_triggered()
 
 def begin_ledge():
+    o_steps.create()
+    o_aperture.create()
+    o_rings.create()
     sc_ledge.wake()
 
 script sc_ledge():
@@ -468,12 +478,28 @@ def waves_cleared():
 
 def begin_boss():
     sc_boss.wake()
+    sc_way.wake()
 
 script sc_boss():
     place_squads([sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06], [])
     wait_fall(sq_boss__ultra_hydra)
     sleep_until(squads_dead([sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06], []))
+    sc_way.kill()
+    o_steps.set_device_position(0)
+    o_aperture.set_device_position(0)
+    o_rings.set_device_position(0)
     boss_done = true
+
+# The way to the boss, as recorded in the earlier version: 12 s after his last guard, his light 4 s later.
+script sc_way():
+    sleep(1)
+    sleep_until_timeout(squads_dead([sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06], []), 300)  # ours: it opens in any case, the boss is never shut away
+    sleep(12)
+    o_steps.set_device_position(1)
+    o_aperture.set_device_position(1)
+    o_rings.set_device_position(1)
+    sleep(4)
+    o_titan_stim.create()
 
 def boss_cleared():
     return boss_done

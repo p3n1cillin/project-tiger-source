@@ -6,8 +6,9 @@
 # The bridge: the encounter of phase_gotobunker, in the bundle enc_oath_bridge (slice set 24). The
 # Fallen set (defenders, attackers, a landing squad, reinforcements and the skiff drop) and, not
 # written, the Hive set (sq_oath_h_*: attackers, eight defenders, reinforcements and six
-# many-thrall squads). Authored from the row names; the order is ours. Not written: the squad
-# groups (the rows list no children) and the bridge objective.
+# many-thrall squads). Authored from the row names; the order is ours. The skiff flies in, waits
+# and leaves (ships.mjs). Not written: the squad groups (the rows list no children) and the bridge
+# objective.
 
 @activity_bundle("enc_oath_bridge")
 bool bridge_done = false
@@ -19,6 +20,10 @@ static_array<squad, 2> sq_oath_bridgeatk
 objective obj_bridge
 static_array<squad, 3> sq_oath_bridgereinf
 squad sq_oath_bridge_drop
+squad_member sq_oath_bridge_drop__skiff
+control_point_set oath_skiff_enter
+control_point_set oath_skiff_exit
+c_command_script __cs
 strike_oath_squadwait cw_0
 strike_oath_squadwait cw_1
 strike_oath_squadwait cw_2
@@ -282,8 +287,33 @@ script sc_bridge():
     pt_reinforce.reset()
     fight([sq_oath_bridge_land], [sq_oath_bridgedef, sq_oath_bridgeatk])
     sleep_until(pt_reinforce.is_triggered())
-    fight([sq_oath_bridge_drop], [sq_oath_bridgereinf])
+    sc_fly_sq_oath_bridge_drop.wake()
+    place_squads([], [sq_oath_bridgereinf])
+    sleep_until(squads_dead([sq_oath_bridge_drop], [sq_oath_bridgereinf]))
     bridge_done = true
 
 def bridge_cleared():
     return bridge_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_oath_bridge_drop():
+    carry_mark(sq_oath_bridge_drop)
+    sq_oath_bridge_drop__skiff.place()
+    __cs.clear()
+    __cs.snap_to(oath_skiff_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(oath_skiff_enter, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_oath_bridge_drop__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_oath_bridge_drop__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(oath_skiff_exit, 0, false)
+    __cs.move_to(oath_skiff_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_oath_bridge_drop__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_oath_bridge_drop__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_oath_bridge_drop__skiff.remove()

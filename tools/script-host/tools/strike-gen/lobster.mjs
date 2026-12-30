@@ -20,6 +20,7 @@ const spec = {
   phaseBundle: "strike_lobster_activity",
   start: ["0x1AD5E415", "engineering_phase"], // the region hash of the public slice set 120 (its name was not found)
   pad: 24,
+  generic: true,  // the devices ordered below are no hand tuning of the squads
   carry: "Used by the dig site's one carry prefab (pf_vex_carry_digsite).",
   rootComment: `The Nexus (world strike_lobster; activity 558 and the weekly, nightfall and playlist strike activities that name the same world: 559, 560, 565, 568, 650). The root starts nothing of its own: it declares the five phase rows of its bundle (named strike_lobster_activity: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. The phase rows are named for what they hold and carry no number. The order, the start slice and the slices come from the live capture (Xbox 360, build 51539) of the ORIGINAL world of this strike, venus_portal_1, not of this world, applied by analogy (the world's slice table and the five phase names are the same): engineering, the walk from engineering to the dig site (engineering_trans_phase), the dig site, the ruins and the end phase last; the Taken King rework may differ. The flow inside a phase is read from row names and is ours. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: dig_site is slice set 40, engineering 56, vex_ruins 216; the public slice set 120 has no name found and is written as its region hash). The live capture of the original world (venus_portal_1, Xbox 360, build 51539; label: capture of the original world, applied by analogy) starts in the public slice set 120 and moves 120, 56, 40, 216. The first phase plays in the start slice (its goto is active in 120 and ends in engineering); the transition plays in engineering, the dig site phase in the dig site, the ruins and the end phase in the ruins: which phase sits in which slice is inferred from that sequence. The activity table's own start for this world is a stand-in (the first private slice set, archive, 0).`,
@@ -63,7 +64,7 @@ obj_generic_engineering.finish()`,
       name: "dig_site_phase",
       region: "dig_site",
       short: "the dig site: waves, the carry and the pad",
-      comment: `the dig site. Three objectives in the order their names give: go to the dig site (done at its volume; the first strike squads fight on the way), carry (the dig site's carry prefab, pf_vex_carry_digsite: a player brings the relic to its place) and the pad (the pad's counter squads fight and are to be dead). The suicide, hydra and music volumes of the encounter release the waves. The pad's altar, volume and monitor, and the door device are not written.`,
+      comment: `the dig site. Three objectives in the order their names give: go to the dig site (done at its volume; the first strike squads fight on the way), carry (the dig site's carry prefab, pf_vex_carry_digsite: a player brings the relic to its place) and the pad (the pad's counter squads fight and are to be dead). The suicide, hydra and music volumes of the encounter release the waves. The way on is shut by the dig site's door (strike_door_device) until the dig site's squads are down. The pad's altar, volume and monitor are not written.`,
       objectives: ["trigger_volume_dig_site", "carry_objective", "pad_objective"],
       encs: [DS, RU],
       body: `trigger_volume_dig_site.announce()
@@ -117,13 +118,21 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: DS,
-      header: `The dig site: the encounter of dig_site_phase, in the bundle ${DS} (slice set 40). Ten strike squads (sq_strike01 to 10, with the three parts of the fifth), the three pad counter squads and the carry prefab (pf_vex_carry_digsite). Every squad also has a _taken copy (the Taken set; the rows hold both and no rule picking one); the plain set is placed, ours. Authored from the row names; the order, and which squad belongs to which volume, are ours. Not written: the three Vex clouds (cloud squads with their cloud members), the Taken polyps and Blight prefabs, the pad prefab (altar, volume, monitor, AI objective), the turret prefab, the mines, the ammo drops, the Vex shield, the door device, the candy objects, the bubble monitor, the shenanigans volume and monitor, the kill volumes and the AI objectives.`,
+      header: `The dig site: the encounter of dig_site_phase, in the bundle ${DS} (slice set 40). Ten strike squads (sq_strike01 to 10, with the three parts of the fifth), the three pad counter squads and the carry prefab (pf_vex_carry_digsite). Every squad also has a _taken copy (the Taken set; the rows hold both and no rule picking one); the plain set is placed, ours. Authored from the row names; the order, and which squad belongs to which volume, are ours. Not written: the three Vex clouds (cloud squads with their cloud members), the Taken polyps and Blight prefabs, the pad prefab (altar, volume, monitor, AI objective), the turret prefab, the mines, the ammo drops, the Vex shield, the candy objects, the bubble monitor, the shenanigans volume and monitor, the kill volumes and the AI objectives. The door (strike_door_device) stands shut and opens when the ten strike squads are down, by analogy with The Nexus (venus_portal_1), which has the same door in the same place; or 600 s after the dig site begins, ours: the carry and the pad have not been seen to work, and the way on is the only way past them.`,
       extraDecls: ["strike_lobster_carry pf_vex_carry_digsite"],
       body(e) {
         e.bools.push("approach_done = false", "pad_done = false");
         e.trig("pt_dig_site_suicide", "pt_dig_site_hydra", "pt_dig_site_music");
+        e.obj("strike_door_device");
         return `def begin_approach():
+    strike_door_device.create()  # stands shut until the step below opens it
+    strike_door_device.set_device_position(0)
     sc_approach.wake()
+    sc_door.wake()
+
+script sc_door():
+    sleep_until_timeout(approach_done, 600)  # ours: the door opens in any case, no party is shut in
+    strike_door_device.set_device_position(1)
 
 # The party is at the dig site: a tester's session (23 December 2026) reported this volume first, and not the suicide one.
 def entered():
@@ -188,11 +197,12 @@ def objective_cleared():
     },
     {
       bundle: RU,
-      header: `The ruins: the encounter of ruins_phase, in the bundle ${RU} (slice set 216, the region vex_ruins). The four ledge squads, the three warp storms (members __storm), the nine strike squads (sq_strike01_4, _6, _8 and the same for 02 and 03) and the boss (squad sq_boss, member __ultra_hydra) with its six guards. Every squad also has a _taken copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which objective, are ours. Not written: the four Blight prefabs, the relics (four objects with their filters and shatter and well hop-ons), the three wells of light with their monitors and volumes, the four Vex block doors and their objects, the ring, aperture, step and Taken area-effect objects, the mines, the turret prefab, the ammo drops, the candy objects, the quarantine and numbered monitors and volumes, the boss's invincibility, shield and void-mark hop-ons, the safe volume and the AI objectives.`,
+      header: `The ruins: the encounter of ruins_phase, in the bundle ${RU} (slice set 216, the region vex_ruins). The four ledge squads, the three warp storms (members __storm), the nine strike squads (sq_strike01_4, _6, _8 and the same for 02 and 03) and the boss (squad sq_boss, member __ultra_hydra) with its six guards. Every squad also has a _taken copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which objective, are ours. Not written: the four Blight prefabs, the relics (four objects with their filters and shatter and well hop-ons), the three wells of light with their monitors and volumes, the four Vex block doors and their objects, the Taken area-effect objects, the mines, the turret prefab, the ammo drops, the candy objects, the quarantine and numbered monitors and volumes, the boss's invincibility, shield and void-mark hop-ons, the safe volume and the AI objectives. The steps, the aperture, the rings and the boss's light (o_titan_stim) play as in The Nexus (venus_portal_1), whose recording they are from and which has them in the same places: the way to the boss opens once his guards are down, and shuts at his death. That it opens after 300 s in any case is ours.`,
       body(e) {
         e.bools.push("ledge_done = false", "waves_done = false", "boss_done = false");
         e.trig("pt_ledge", "pt_kickoff");
         e.member("sq_boss__ultra_hydra");
+        e.obj("o_steps", "o_aperture", "o_rings", "o_titan_stim");
         e.member("warpstorm01__storm");
         e.member("warpstorm02__storm");
         e.member("warpstorm03__storm");
@@ -201,6 +211,9 @@ def entered():
     return pt_ledge.is_triggered()
 
 def begin_ledge():
+    o_steps.create()
+    o_aperture.create()
+    o_rings.create()
     sc_ledge.wake()
 
 script sc_ledge():
@@ -228,12 +241,28 @@ def waves_cleared():
 
 def begin_boss():
     sc_boss.wake()
+    sc_way.wake()
 
 script sc_boss():
     ${e.P("sq_boss", /^sq_boss_guard0[1-6]$/)}
     wait_fall(sq_boss__ultra_hydra)
     sleep_until(${e.D("sq_boss", /^sq_boss_guard0[1-6]$/)})
+    sc_way.kill()
+    o_steps.set_device_position(0)
+    o_aperture.set_device_position(0)
+    o_rings.set_device_position(0)
     boss_done = true
+
+# The way to the boss, as recorded in the earlier version: 12 s after his last guard, his light 4 s later.
+script sc_way():
+    sleep(1)
+    sleep_until_timeout(${e.D(/^sq_boss_guard0[1-6]$/)}, 300)  # ours: it opens in any case, the boss is never shut away
+    sleep(12)
+    o_steps.set_device_position(1)
+    o_aperture.set_device_position(1)
+    o_rings.set_device_position(1)
+    sleep(4)
+    o_titan_stim.create()
 
 def boss_cleared():
     return boss_done`;

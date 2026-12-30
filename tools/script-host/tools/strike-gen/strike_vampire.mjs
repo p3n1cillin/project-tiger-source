@@ -5,10 +5,8 @@
 // the later version (strike_oyster, oyster.mjs) without the later additions, and the flow is that script's. Names and types are the
 // content export's; order, delays and time limits are stand-ins, not seen in the game's data, and so is which squad takes which step.
 import { READY, build } from "./build.mjs";
-import { spent } from "./carry.mjs";
-import { LEAVES } from "./lib.mjs";
 import { ownReadme } from "./own.mjs";
-import { taniks } from "./taniks.mjs";
+import { boarding, cavern, taniks } from "./taniks.mjs";
 
 const W = "strike_vampire";
 // No name was found for the three encounter bundles: each is a file named for its group id (ours).
@@ -63,16 +61,7 @@ sleep_until(${LT}.exit_reached())`,
         objectives: ["ketch_trigger_volume_objective"],
         trigs: ["pt_to_moonthrone"],
         encs: [MT],
-        body: `${MT}.arm_ketch()
-sleep_until(pt_to_moonthrone.is_triggered() or ${MT}.ketch_reached())
-${MT}.begin_guard()
-ketch_trigger_volume_objective.announce()
-# the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
-sleep_until(${MT}.guard_cleared() or ${MT}.ketch_reached())
-sleep_until(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared() or ${MT}.ketch_reached() or ${MT}.ketch_idle())
-ketch_trigger_volume_objective.finish()
-${MT}.begin_boss()
-sleep_until(${MT}.boss_cleared())`,
+        body: boarding(MT),
       }),
     phase("phase_moonbay_eye", "moonbay", "the moon bay: to the eye, its guard and its boss",
       `the eye. Its squads fight from the eye start volume, then the exit dregs, then the eye's boss must fall.`,
@@ -183,58 +172,7 @@ def exit_reached():
       id: 0xb4046ff3,
       header: `The moon throne: the encounter of phase_moonthrone_main, bundle 0xb4046ff3 (no name found). The captain's crew, the ships' crews and the boss. The teleporter's objects (o_teleporter_*) are created as the rows name them; whether that gets a player aboard the ketch is not known (issue #952). The non-combat boss and the dropship are not written.`,
       body(e) {
-        e.bools.push("guard_done = false", "ships_done = false", "boss_done = false");
-        e.trig("pt_start", "pt_player_advanced", "pt_ketch");
-        e.member("sq_boss__boss");
-        const tele = ["o_teleporter_destination", "o_teleporter_destination_1", "o_teleporter_destination_2", "o_teleporter_gravlift", "o_teleporter_phantom", "o_teleporter_illum"];
-        e.obj(...tele);
-        const crew = ["sq_captain", "sq_vandals_right", /^sq_sniper_(rock|back_left|back_right|teleporter_left|teleporter_right|far_right)$/, /^sq_vandal_sword_(left|right)$/, /^sq_dreg_major_(left|right)$/];
-        const ships = [/^sq_ship_(left|right)_(melee|captain)$/, "sq_ship_left_snipers"];
-        return `def begin_guard():
-    ${tele.map((n) => `${n}.create()`).join("\n    ")}
-    sc_guard.wake()
-
-script sc_guard():
-    sleep_until(pt_start.is_triggered())
-    ${e.P(...crew)}
-    sleep_until(${spent(e.D(...crew))})
-    guard_done = true
-    sleep_until(pt_player_advanced.is_triggered())
-    ${e.P(...ships)}
-    sleep_until(${spent(e.D(...ships))})
-    ships_done = true
-
-def guard_cleared():
-    return guard_done
-
-def ships_cleared():
-    return ships_done
-
-# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
-def arm_ketch():
-    pt_ketch.reset()
-
-def ketch_reached():
-    return pt_ketch.is_triggered()
-
-# ours: nothing changed for 180 s in the crews of the throne and the ships (a new squad of theirs is a change)
-def ketch_idle():
-    return ${e.D(...crew, ...ships).replace("squads_dead(", "fight_idle(")}
-
-def begin_boss():
-    sc_boss.wake()
-
-${LEAVES}
-
-script sc_boss():
-    # he comes to the teleporter once the cavern is quiet, as in footage of the original; nobody waits for him aboard
-    if not pt_ketch.is_triggered():
-        ${e.P("sq_boss")}
-        wait_leave(sq_boss, sq_boss__boss)
-    boss_done = true
-
-def boss_cleared():
-    return boss_done`;
+        return cavern(e);
       },
     },
     {
@@ -273,4 +211,4 @@ def end_cleared():
 console.log(JSON.stringify(build(spec)));
 
 ownReadme(W, "The Shadow Thief", "activity 308", "strike_vampire.mjs",
-  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): the ketch step waits for the ships' crews, or for a player at the ketch, and also goes on once nothing has changed in the crews' fights for 180 s. The strike ends with Taniks: neither his escorts nor the last dregs are waited for (one run of the original, footage: complete within seconds of his death, a small enemy still up). Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");
+  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): the ketch step waits for the ships' crews, or for a player at the ketch, and also goes on once nothing has changed in the crews' fights for 180 s. The strike ends with Taniks: neither his escorts nor the last dregs are waited for (one run of the original, footage: complete within seconds of his death, a small enemy still up). Not written: the dialogue, the non-combat boss, the throne's\ndropships, the bubble shield, the anti-cheese objects, a hard wipe, and what the launch tubes' Hive ship brings (`sq_gateway_hive_drop`): it flies in,\nwaits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own (they are the only ones of the bundle) and that it is a Hive ship (its name). Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.");

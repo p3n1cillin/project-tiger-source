@@ -119,7 +119,7 @@ ${VOICE}.top_of_steps_line()`,
       name: "phase_northern_tides_boss",
       region: "northern_tides",
       short: "summon and kill the Gatekeeper",
-      comment: `the boss, slice 104. Two objectives in the order one run of the live capture shows them: summon the Gatekeeper and kill the Gatekeeper. The altar (pf_boss_pillar.o_altar; one run of the live capture shows its row change with the summon objective) is placed as the summon starts (ours) and the summon completes once a player has stood in the pillar's volume for 7 s; the Ghost's lines and the music steps are in the voice bundle's helpers, and the boss's squads come up with the summon line, a second before the kill objective. The kill places the boss (sq_boss, member __ultra_minotaur; the invincible hop-on that run shows near it is not written), the adds with their goblins and the hobgoblins with their clouds, in the order that run shows, and is done once the boss is dead (ours: which squads it counts is not observed). The mega warpgate (one run of the live capture shows its object change just before the mission completes) is placed after the kill. The phase's monitors and firing area are not written.`,
+      comment: `the boss, slice 104. Two objectives in the order one run of the live capture shows them: summon the Gatekeeper and kill the Gatekeeper. The altar (pf_boss_pillar.o_altar; one run of the live capture shows its row change with the summon objective) is placed as the summon starts (ours) and the summon completes once a player has stood in the pillar's volume for 7 s; the Ghost's lines and the music steps are in the voice bundle's helpers, and the boss's squads come up with the summon line, a second before the kill objective. The kill places the boss (sq_boss, member __ultra_minotaur; the invincible hop-on that run shows near it is on him until his adds come, 14 s, ours), the adds with their goblins and the hobgoblins with their clouds, in the order that run shows, and is done once the boss is dead (ours: which squads it counts is not observed). The mega warpgate (one run of the live capture shows its object change just before the mission completes) is placed after the kill. The phase's monitors and firing area are not written.`,
       objectives: ["pf_summon_gatekeeper", "pf_kill_gatekeeper"],
       instances: [[`${W}_altar`, "pf_boss_pillar"]],
       encs: [NORTH, VOICE],
@@ -285,12 +285,14 @@ script sc_pocket():
         sq_boss_goblins03: "0x2E3AB9C8", sq_boss_hobgoblin_left: "0xF4E785B1", sq_boss_hobgoblin_right01: "0x15766666",
         sq_boss_hobgoblin_right02: "0xB342D187",
       },
-      header: `The boss group: the bundle ${NORTH} (slice set 104). Written: the squads one run of the live capture shows activate, in that order (the first transition squad, the middle hill and its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill, pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object). Not written: the harpies and snipers of the boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill squad, the roar sequence and the object, the invincible hop-on and the boss and clear filters, the warpgate's squad and its member, the kill volume, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The boss group: the bundle ${NORTH} (slice set 104). Written: the squads one run of the live capture shows activate, in that order (the first transition squad, the middle hill and its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill, pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object), and the invincible hop-on with the boss filter as he comes. Not written: the harpies and snipers of the boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill squad, the roar sequence and the object, the clear filter, the warpgate's squad and its member, the kill volume, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_warpgate vex_mega_warpgate`],
       body(e) {
         e.bools.push("boss_done = false");
         e.trig("pt_btm_stairs", "pt_mid_stairs", "pt_top_hill", "pt_transition");
         e.member("sq_boss__ultra_minotaur");
+        e.decl("hop_on", "ho_invincible");
+        e.decl("object_filter", "of_boss");
         const adds = ["sq_boss_goblins01", "sq_boss_goblins02", "sq_boss_goblins03", "sq_cloud_adds"];
         const hobs = ["sq_boss_hobgoblin_left", "sq_boss_hobgoblin_right01", "sq_boss_hobgoblin_right02", "sq_cloud_left_hobgoblin", "sq_cloud_right_hobgoblin01", "sq_cloud_right_hobgoblin02"];
         return `# The transition and bottom squads and the hill snipers are placed as the ascent begins; the mid hill comes in at the bottom stairs and the
@@ -308,11 +310,16 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord is placed, its adds 14 s on (the invincible hop-on's share of that is not written) and the hobgoblins with their clouds a
-# second after; the drop through the gate is a plain placement here.
+# The Gatelord is placed, its adds 14 s on and the hobgoblins with their clouds a second after; the drop through the gate is a plain
+# placement here. He is invincible as he comes, as in one run of the live capture; that it ends as his adds come is ours. It ends on this
+# clock alone, so he cannot stay invincible, and after a team wipe the clock starts again with him.
 script sc_boss():
+    of_boss.clear()
+    of_boss.add(sq_boss)
+    ho_invincible.set_filter(of_boss)
     ${e.P("sq_boss")}
     sleep(14)
+    ho_invincible.clear_filter()
     ${e.P(...adds)}
     sleep(1)
     ${e.P(...hobs)}

@@ -139,7 +139,7 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: BR,
-      header: `The bridge: the encounter of phase_gotobunker, in the bundle ${BR} (slice set 24). The Fallen set (defenders, attackers, a landing squad, reinforcements and the skiff drop) and, not written, the Hive set (sq_oath_h_*: attackers, eight defenders, reinforcements and six many-thrall squads). Authored from the row names; the order is ours. Not written: the squad groups (the rows list no children) and the bridge objective.`,
+      header: `The bridge: the encounter of phase_gotobunker, in the bundle ${BR} (slice set 24). The Fallen set (defenders, attackers, a landing squad, reinforcements and the skiff drop) and, not written, the Hive set (sq_oath_h_*: attackers, eight defenders, reinforcements and six many-thrall squads). Authored from the row names; the order is ours. The skiff flies in, waits and leaves (ships.mjs). Not written: the squad groups (the rows list no children) and the bridge objective.`,
       body(e) {
         e.bools.push("bridge_done = false");
         e.trig("pt_reinforce");

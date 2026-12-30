@@ -16,6 +16,7 @@
 
 @activity_bundle(0x0e747941)
 bool knight_here = false
+bool placed_visage_squad = false
 bool placed_taken_knight_squad = false
 bool placed_init_psion_squad01 = false
 bool placed_init_psion_squad02 = false
@@ -32,6 +33,7 @@ bool placed_hall_anchor_squad01 = false
 bool placed_hall_anchor_squad02 = false
 bool placed_hall_anchor_phalanx_squad01 = false
 objective mission_darksnow_base_objective
+squad visage_squad
 squad init_psion_squad01
 squad init_psion_squad02
 squad init_psion_squad03
@@ -137,7 +139,7 @@ def thinned(sq, size, n):
 # The base as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its strobes, elevator cinematic, portal
 # performances and Taken effect are not written).
 def begin_base():
-    for sq in [init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04, taken_knight_squad, door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad, hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03, hall_anchor_squad01, hall_anchor_squad02, hall_anchor_phalanx_squad01]:
+    for sq in [visage_squad, init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04, taken_knight_squad, door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad, hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03, hall_anchor_squad01, hall_anchor_squad02, hall_anchor_phalanx_squad01]:
         sq.set_objective(mission_darksnow_base_objective)
     # 1 is open: the original has it so until the reveal; without an order it stands shut (hosted runs, 27 December 2026)
     taken_door_device.set_device_position(1)
@@ -152,11 +154,15 @@ script lane_lure_first():
 script lane_lure_second():
     specops_base_lures.second()
 
-# the reveal: the original shuts the door behind the party (not written, so nobody is shut out), 10 s later the psion squads and the knight come, and the psions fall back in turn
+# the reveal: the original shuts the door behind the party (not written, so nobody is shut out), 10 s later the psion squads and the knight come, and the psions fall back in turn.
+# The visage of Oryx is first, as in one run of the live capture; that he comes as the reveal starts is ours (destinypedia tells of his figure in this
+# room before the Taken rise). No wait looks at him, and how he leaves is not written.
 def begin_reveal():
     lane_reveal.wake()
 
 script lane_reveal():
+    visage_squad.place()
+    placed_visage_squad = true
     sleep(10)
     taken_knight_squad.set_task("0xBE3D4ABB")
     carry_mark(taken_knight_squad)
