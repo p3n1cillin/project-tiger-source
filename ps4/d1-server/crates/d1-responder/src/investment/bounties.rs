@@ -97,6 +97,30 @@ fn gear_xp(s: &mut Snapshot, amount: u32) {
     }
 }
 
+/// What an ended quest step pays: experience to the character and the subclass, none to the other gear, and reputation.
+pub(super) fn pay_step(s: &mut Snapshot, amount: u32, reputation: &[(u32, u32)], curves: Option<&crate::progression::Curves>) -> String {
+    let mut done = String::new();
+    for (p, n) in reputation {
+        if let Some(p) = crate::tables::tables().progressions.get(p) {
+            s.reputation_grants.push((p.name.clone(), *n));
+            done += &format!("; +{n} {}", p.name);
+        }
+    }
+    if amount == 0 {
+        return done;
+    }
+    done += &character_xp(s, amount, curves).map_or_else(|e| format!("; +{amount} XP not applied: {e}"), |d| format!("; {d}"));
+    for id in s.equipped() {
+        let Some(mut e) = s.elements.get(&id).cloned() else { continue };
+        if crate::player_store::SUBCLASS_GRIDS.iter().any(|g| g.contains(&el::u16_at(&e, el::GRID))) {
+            let xp = el::u32_at(&e, el::XP).saturating_add(amount);
+            el::set_i32(&mut e, el::XP, xp as i32);
+            s.set_element(id, e);
+        }
+    }
+    done
+}
+
 /// A Mote of Light's experience, for the character and the equipped gear. Refused (nothing changes) without curves.
 pub(super) fn mote_xp(s: &mut Snapshot, curves: Option<&crate::progression::Curves>) -> Result<String, Refusal> {
     let done = character_xp(s, super::MOTE_XP, curves).map_err(|e| Refusal::new(Status::NotAvailable, format!("no experience for it: {e}")))?;

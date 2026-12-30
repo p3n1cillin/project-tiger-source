@@ -164,6 +164,8 @@ pub struct Tables {
     /// Reward pseudo-item content -> (its hash, its name).
     pub reward_items: HashMap<u16, (u32, String)>,
     pub progressions: HashMap<u32, Progression>,
+    /// A faction's donation sale `(vendor, sale)` -> `(progression, points)`.
+    pub donations: HashMap<(u8, u16), (u32, u32)>,
     /// By engram content index.
     pub engrams: HashMap<u16, EngramRow>,
     pub decode_sales: HashMap<(u8, u16), u16>,
@@ -274,6 +276,9 @@ impl Tables {
             if r.len() >= 3 {
                 t.reward_items.insert(n(r[0]), (n(r[1]), r[2].to_string()));
             }
+        }
+        for r in rows(include_str!("../data/social/donations.tsv")) {
+            t.donations.insert((n(r[0]), n(r[1])), (n(r[2]), n(r[3])));
         }
         for r in rows(include_str!("../data/social/progressions.tsv")) {
             if r.len() >= 5 {

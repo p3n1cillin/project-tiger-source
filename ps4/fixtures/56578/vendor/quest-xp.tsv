@@ -1,0 +1,369 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+# What a quest step pays when it ends beside its own list, by the step item's hash. From Project Golden Age (server/config/quest-step-xp.tsv, reputation-rules.yaml).
+# source of the xp: pilot = read from a Guardian played through it, or its rule from such reads; design = set after a like quest. A step
+# without xp names no Experience in the client, or its mission's completion pays.
+# reputation = progression:amount, for each faction the step names without an amount: 50 (the Queen's 70), measured in the original
+# game on eight steps; five steps measured at 100.
+step	xp	source	reputation	quest	name
+0x00a6400e	500	design	-	A Warlock Rises	Equip Armor
+0x0156b0dc	0	-	3233510749:50	The Taken War: Mars	Tenebrous Tunnels
+0x02c77806	0	-	3233510749:50	A Nod from Cayde	Stand against the Shield Brothers
+0x0377c69c	250	pilot	-	The Executor's Champion	Talk to Executor Hideo
+0x0560b5b2	0	-	3233510749:50	A Nod from Cayde	Talk to Amanda
+0x05965e78	2300	pilot	-	Nothing Left but the Fall	Talk to Ikora
+0x05b142c6	250	pilot	1357277120:50	Crucible Combat	Talk to Lord Shaxx
+0x07997a20	250	pilot	-	Draw from the Void	Erupting Void
+0x07b4823c	500	design	-	Path of the Bladedancer	Slay Enemies
+0x084d1573	500	pilot	3233510749:50	Path of the Sunsinger	Talk to Ikora
+0x084d1574	500	design	-	Path of the Sunsinger	Talk to Ikora
+0x084d1575	1000	design	-	Path of the Sunsinger	Talk to Ikora
+0x084d1576	500	design	-	Path of the Sunsinger	Talk to Ikora
+0x084d1577	500	design	-	Path of the Sunsinger	Talk to Ikora
+0x09760308	250	pilot	3233510749:50	The Taken War: Earth	Kill Taken Champions
+0x0dbfe07f	500	design	-	A Hunter Rises	Speak to Cayde-6
+0x0ece2ad8	250	pilot	174528503:50	The Road to King's Fall	King's Fall
+0x1002b9fa	250	pilot	1357277120:50	Break the Ceiling	Talk to Arcite 99-40
+0x12d665fe	0	-	174528503:50	The Dark Below	The Wakening
+0x1670a08a	250	pilot	-	The Court of Oryx	Talk to Eris
+0x170ac85d	1000	pilot	-	A Titan Rises	Retrieve Your Ship
+0x17b68749	0	-	3641985238:50	The Wolves of Mars	Talk to Variks
+0x17d3a237	500	design	-	Path of the Gunslinger	Slay Enemies
+0x1b8c371e	250	pilot	-	Factions	Return to Arach Jalaal
+0x1c692481	250	pilot	-	Voidmaster	Talk to Ikora
+0x1c692482	250	pilot	-	Voidmaster	Talk to Ikora
+0x1c692483	250	pilot	1357277120:50	Voidmaster	Talk to Ikora
+0x1e26b0f2	250	pilot	-	A Song For the Sun	The Portable Sun
+0x1e2e2699	1000	design	-	A Hunter Rises	Retrieve Your Ship
+0x1e84d828	250	pilot	-	Factions	Future Rumble Cult
+0x1f994463	500	design	-	Path of the Sunsinger	Create Orbs of Light
+0x1ffa34cf	0	-	3233510749:50	The Taken King	Last Rites
+0x2011f3c7	250	pilot	-	Factions	Return to Lakshmi-2
+0x2229c2f9	250	pilot	-	A Broken Will	Withstand the Elements
+0x2229c2fa	250	pilot	-	A Broken Will	Reforging the Blade
+0x224d8b4e	0	-	3233510749:50	Make the Vanguard Smile	Prove Yourself in Rasputin's Bunker
+0x22cae56f	500	pilot	-	Nothing Left but the Fall	Secrets of the Fallen
+0x295588f4	250	pilot	-	Fulminator	Talk to Ikora
+0x295588f5	250	pilot	1357277120:50	Fulminator	Talk to Ikora
+0x295588f7	250	pilot	-	Fulminator	Talk to Ikora
+0x296f460c	250	pilot	3233510749:50	The Taken War: Venus	Gather Taken Chronoshards
+0x2ab2a073	500	pilot	-	A Titan Rises	Speak to Zavala
+0x2ac978c7	500	design	-	A Warlock Rises	Escape the Cosmodrome
+0x2bb96b5d	250	pilot	-	Factions	Meet with Dead Orbit
+0x2beca969	1000	design	-	Legend of the Warlock	Talk to Ikora Rey
+0x2cd90e54	500	design	-	Path of the Voidwalker	Create Orbs of Light
+0x2d95476f	250	pilot	-	Not Forged in Light	Talk to Lakshmi-2
+0x2e0e54a4	0	-	3641985238:50	The Wolves of Mars	Talk to Variks
+0x2ed4dfdc	250	pilot	-	Voidmaster	Siphoning Strike
+0x2f03bbc8	0	-	3233510749:50	The Sunbreakers' Challenge	Talk to Zavala
+0x2f37e298	0	-	3233510749:50	The Taken War: Earth	Kings of Decay
+0x311c2f0a	500	pilot	-	Nothing Left but the Fall	Restoration
+0x311c2f0e	500	pilot	-	Nothing Left but the Fall	The Last Array
+0x32c79a00	0	-	3233510749:50	The Vanguard's Hand	Talk to Cayde-6
+0x32e2b532	250	pilot	1357277120:50	Jolly Holliday	Shindig in the Crucible
+0x335b65bc	1000	pilot	174528503:50	The Dark Below	Talk to Eris
+0x3377194e	250	pilot	174528503:50	The Old Hunger	Spoils of the Fall
+0x355ee9b9	500	pilot	-	House of Wolves	Talk to Petra
+0x35fcdb2c	0	-	3233510749:50	The Taken War: Mars	Fear's Embrace
+0x377c088d	250	pilot	-	Veteran's Tour	Talk to Eris Morn
+0x37ab2e15	250	pilot	-	Sheathed Lightning	Shock and Awe
+0x38b37bc2	250	pilot	3641985238:50	The Taken War: Petra	Taken Assault: Earth
+0x38b504ba	0	-	174528503:50	Hunger Pangs	The Undying Mind
+0x3a4c1367	250	pilot	174528503:50	Shattered Past	Talk to Eris Morn
+0x3b0850be	500	pilot	-	Path of the Voidwalker	Ikora's Challenge
+0x3b110443	0	-	3233510749:100	The Taken King	Regicide
+0x3c0d391f	0	-	1357277120:50	Impress Lord Shaxx	Talk to Amanda
+0x3c48dffa	250	pilot	-	Lost and Found	Search the Court
+0x3d5ddae1	250	pilot	-	Weapon Master	Burst of Bullets
+0x3e66e052	500	design	-	Path of the Sunsinger	Slay Enemies
+0x3ee002b9	250	pilot	-	The Taken War: Earth	Talk to Cayde-6
+0x401f9fe9	250	pilot	-	Jolly Holliday	Talk to Amanda
+0x40ae337c	0	-	3233510749:50	The Stormcaller's Path	A Spark in Shadow
+0x40b779b1	250	pilot	-	Armored Void	Spheres of Destruction
+0x40f4c37b	250	pilot	174528503:50	Hunger Pangs	Promethean Code (Heroic)
+0x411e4d48	250	pilot	-	The Mountaintop	Crucible Master
+0x41e6b070	250	pilot	-	Jolly Holliday	Talk to Amanda
+0x45794fce	250	pilot	-	Draw from the Void	Cover of Night
+0x45aaf75d	250	pilot	-	Just a Handful of Bullets	Burn in Light
+0x46a053d9	500	pilot	-	Legend of the Titan	Talk to Zavala
+0x494536af	250	pilot	1357277120:50,3233510749:50	A Sword Reforged	Blade of Night
+0x4a1825f2	0	-	3233510749:50	The Stormcaller's Path	Talk to Ikora
+0x4b9db7c6	0	-	3233510749:50	A Nod from Cayde	Prove Yourself in the Sunless Cell
+0x4d43c200	250	pilot	-	Just a Handful of Bullets	Talk to Cayde-6
+0x4d43c201	250	pilot	1357277120:50	Just a Handful of Bullets	Talk to Cayde-6
+0x4d43c203	250	pilot	-	Just a Handful of Bullets	Talk to Cayde-6
+0x4d80f6bd	250	pilot	-	Flameforged	Talk to Zavala
+0x4d80f6be	250	pilot	-	Flameforged	Talk to Zavala
+0x4d80f6bf	250	pilot	1357277120:50	Flameforged	Talk to Zavala
+0x4e17f27d	0	-	3233510749:50	The Legion's Beachhead	Shield Brothers
+0x4f20efb2	250	pilot	-	The Taken War: Mars	Talk to Zavala
+0x4fc4c1d1	500	pilot	-	Path of the Striker	Zavala's Challenge
+0x50687c4d	1000	design	-	Fruit of the Garden	Talk to the Speaker
+0x51cd36cd	0	-	3233510749:50	Neverending Battle	Vanguard Nightfall Strikes
+0x51fdd4ac	500	pilot	174528503:50	The Dark Below	Talk to Eris
+0x527cd5fb	250	pilot	174528503:50	The Old Hunger	A Discordant Note
+0x52fb4fed	250	pilot	3233510749:50	The Taken King	Talk to Cayde-6
+0x55b8bf91	250	pilot	1357277120:50,3233510749:50	Jolly Holliday	Buckshot Bruiser
+0x5816e5eb	250	pilot	-	Crucible Combat	No Guns Barred
+0x5888db8c	0	-	3233510749:50	The Taken War: Venus	Entropy's Pinnacle
+0x5893c4b0	250	pilot	-	Lost and Found	Scour the Dreadnaught
+0x5ac9e152	250	pilot	-	Armored Void	Dawn Breaker
+0x5b11dd8f	250	pilot	-	Crucible Combat	Free For All
+0x5b2f2453	250	pilot	-	Factions	Return to Executor Hideo
+0x5d4d64f2	250	pilot	-	The Taken War: Petra	Taken Assault: Mars
+0x5d9da2cd	0	-	1357277120:50	Crimson Bonds	Return to Shaxx
+0x5eb9c957	1000	pilot	174528503:50	The Dark Below	Talk to Eris
+0x5f270c27	0	-	1357277120:50	Impress Lord Shaxx	Prove Yourself in the Crucible
+0x5fcf6784	250	pilot	-	The Taken War: Earth	Talk to Cayde-6
+0x600e9575	500	design	-	Path of the Defender	Create Orbs of Light
+0x61572ca2	0	-	3233510749:50	The Sunbreakers' Challenge	A March of Fire
+0x61ab5959	250	pilot	-	The Taken War: Petra	Talk to Petra
+0x62a978cc	0	-	3641985238:50	House of Wolves	Talk to Variks
+0x62a978cd	0	-	3641985238:50	House of Wolves	Talk to Variks
+0x62a978cf	0	-	3641985238:50	House of Wolves	Talk to Variks
+0x62c1fca6	500	pilot	-	Bounty Hunter	Complete a Bounty
+0x638f8101	250	pilot	1357277120:50,3233510749:50	A Sword Reforged	Essential Elements
+0x660416e0	0	-	174528503:50	The Road to King's Fall	Talk to Eris
+0x66ac79b4	250	pilot	3233510749:50	The Legion's Beachhead	Talk to Cayde-6
+0x67f8bdf0	500	design	-	Path of the Defender	Talk to Zavala
+0x67f8bdf1	500	design	-	Path of the Defender	Talk to Zavala
+0x67f8bdf2	500	design	-	Path of the Defender	Talk to Zavala
+0x67f8bdf3	1000	design	-	Path of the Defender	Talk to Zavala
+0x67f8bdf5	500	pilot	3233510749:50	Path of the Defender	Talk to Zavala
+0x687ef005	250	pilot	-	Flameforged	The Burning Hammer
+0x68980ee0	500	pilot	-	House of Wolves	Talk to Petra
+0x68980ee1	500	pilot	-	House of Wolves	Talk to Petra
+0x68980ee3	500	pilot	-	House of Wolves	Talk to Petra
+0x68980ee4	1000	pilot	-	House of Wolves	Talk to Petra
+0x68980ee5	500	pilot	-	House of Wolves	Talk to Petra
+0x68980ee7	500	pilot	-	House of Wolves	Talk to Petra
+0x69950936	500	design	-	A Hunter Rises	Equip Weapon
+0x6a375e52	250	pilot	-	Trials Practice	Eliminator
+0x6b099c9b	250	pilot	-	Veteran's Tour	Talk to Banshee-44
+0x6c1a50ab	250	pilot	-	Voidmaster	Embracing the Void
+0x6c577b49	0	-	3233510749:50	The Taken King	Enemy of My Enemy
+0x6cce4283	500	pilot	-	A Titan Rises	Equip Armor
+0x705ec829	500	pilot	-	Path of the Sunsinger	Ikora's Challenge
+0x708e2fb7	0	-	3641985238:50	The Taken War: Petra	Talk to Variks
+0x710eedf2	0	-	174528503:50	The Dark Below	Will of Crota
+0x71d1aeda	250	pilot	-	Crucible Forged	Staking a Claim
+0x71e11c47	0	-	3233510749:50	Neverending Battle	Vanguard Heroic Strikes
+0x720b596e	250	pilot	-	Striking Fist	Striking Light
+0x732fae3d	250	pilot	-	Draw from the Void	Talk to Cayde-6
+0x732fae3e	250	pilot	-	Draw from the Void	Talk to Cayde-6
+0x732fae3f	250	pilot	1357277120:50	Draw from the Void	Talk to Cayde-6
+0x735a5255	250	pilot	-	Veteran's Tour	Talk to Lakshmi-2
+0x74b5c059	250	pilot	-	Not Forged in Light	Talk to Lakshmi-2
+0x74e9c6fe	500	design	-	Legend of the Warlock	Talk to Ikora Rey
+0x74f3a43b	250	pilot	1357277120:50	Crucible Forged	Talk to Shaxx
+0x75219abd	250	pilot	-	Not Forged in Light	The Simulation Core
+0x76e2ebe2	0	-	3233510749:50	The Nightstalker's Trail	Talk to Cayde
+0x76f27c82	250	pilot	1357277120:50,3233510749:50	A Sword Reforged	Essential Elements
+0x7703dd36	250	pilot	-	Veteran's Tour	Talk to Lord Shaxx
+0x78110d8d	0	-	3233510749:50	The Taken King	The Coming War
+0x781fd844	0	-	3233510749:50	Neverending Battle	Vanguard Strikes
+0x78f424cb	500	pilot	-	Path of the Defender	Zavala's Challenge
+0x7bd8bfaa	250	pilot	-	Not Forged in Light	Approach the Twilight Gap
+0x7c9e55bd	250	pilot	-	Not Forged in Light	The Eye of Atheon
+0x7cc55b4d	250	pilot	-	Conquer the Day	Making a Statement
+0x7e968205	250	pilot	-	Striking Fist	Flying Fist
+0x808b18a4	0	-	1357277120:50	Impress Lord Shaxx	Prove Yourself in the Rift
+0x80c03a30	0	-	3641985238:50	The Wolves of Mars	Prime's Path
+0x80e284a0	250	pilot	-	A Song For the Sun	Talk to Ikora
+0x80e284a2	250	pilot	1357277120:50	A Song For the Sun	Talk to Ikora
+0x80e284a3	250	pilot	-	A Song For the Sun	Talk to Ikora
+0x8121c21f	250	pilot	3233510749:50	The Taken King	Talk to Zavala
+0x81426d57	500	design	-	A Hunter Rises	Equip Armor
+0x8258edff	500	pilot	-	Bounty Hunter	Talk to Xander 99-40
+0x82adc6c2	250	pilot	-	A Song For the Sun	Child of the Sun
+0x82f108a5	250	pilot	-	Veteran's Tour	Talk to Amanda Holliday
+0x84691dda	0	-	174528503:100,3233510749:50	The Taken King	Lost to Light
+0x8475e06c	0	-	174528503:50	The Dark Below	Siege of the Warmind
+0x849932e4	250	pilot	-	The Taken War: Petra	Taken Assault: Venus
+0x84c613fc	1000	design	-	Legend of the Hunter	Talk to Cayde-6
+0x84fd7c86	250	pilot	3641985238:50	The Wolves of Mars	Thin the Pack
+0x883b8f6a	250	pilot	3233510749:50	The Taken War: Mars	Kill Taken Lieutenants
+0x8882d42d	500	pilot	-	House of Wolves	Talk to Petra
+0x891f0817	0	-	3233510749:50	The Nightstalker's Trail	A Ranger Lost
+0x89950bc5	0	-	3233510749:50	The Taken War: Earth	Blighted Coven
+0x8cca10a1	250	pilot	-	Champion of the Cult	Talk to Lakshmi-2
+0x8cff744b	250	pilot	-	Not Forged in Light	Talk to Lakshmi-2
+0x8db26857	250	pilot	-	A Sword Reforged	Sealing the Blade
+0x8db44da7	250	pilot	-	Flameforged	Breaking Light
+0x8f257721	500	design	-	Path of the Bladedancer	Create Orbs of Light
+0x908a9d32	500	pilot	-	A Titan Rises	Escape the Cosmodrome
+0x90b6b24f	0	-	174528503:50	Hunger Pangs	Fear's Embrace
+0x918eb531	500	design	-	Legend of the Warlock	Talk to Ikora Rey
+0x918eb534	1000	design	-	Legend of the Warlock	Talk to Ikora Rey
+0x91a2701f	500	pilot	-	Path of the Bladedancer	Cayde's Challenge
+0x91d1818f	250	pilot	1357277120:50	Trials Practice	Talk to Shaxx
+0x91de4fc0	500	design	-	A Warlock Rises	Speak to Ikora Rey
+0x922ed9f3	0	-	3641985238:50	The Wolves of Mars	Talk to Variks
+0x9346f68b	500	pilot	-	Path of the Striker	Create Orbs of Light
+0x934b568b	500	pilot	174528503:50	The Dark Below	The Sword of Crota
+0x93a76c78	0	-	174528503:50	The Dark Below	Fist of Crota
+0x943e1864	0	-	174528503:50	Hunger Pangs	Talk to Eris Morn
+0x948eb98d	500	design	-	Legend of the Warlock	Talk to Ikora Rey
+0x94aac5ac	250	pilot	-	Neverending Battle	Talk to Ikora Rey
+0x94cd386f	250	pilot	174528503:50	The Old Hunger	Form the Ritual
+0x95ebd648	250	pilot	-	Crucible Combat	Small-Team Tactics
+0x96f3548a	500	pilot	-	Path of the Striker	Slay Enemies
+0x986ee4a1	500	pilot	-	Against the Hive	The World's Grave
+0x986ee4a3	500	pilot	-	Against the Hive	The Dark Beyond
+0x986ee4a7	500	pilot	-	Against the Hive	Chamber of Night
+0x9903c65c	250	pilot	174528503:50	The Court of Oryx	Depose the Court
+0x9947117a	250	pilot	-	Veteran's Tour	Talk to Executor Hideo
+0x9a4dec2d	500	design	-	Legend of the Hunter	Talk to Cayde-6
+0x9a5aafe7	250	pilot	-	Veteran's Tour	Talk to the Speaker
+0x9a7e9373	0	-	3233510749:50	The Vanguard's Hand	Dread Patrol
+0x9b47c5e2	500	pilot	529303302:50	Fruit of the Garden	Talk to Master Rahool
+0x9b4e34a8	250	pilot	1357277120:50	Factions	Return to Shaxx
+0x9d2ff67d	250	pilot	-	A Sword Reforged	Sealing the Blade
+0x9d5b1f11	250	pilot	-	Not Forged in Light	Ready for War
+0x9d9c8f9d	0	-	174528503:50	Hunger Pangs	Talk to Eris Morn
+0x9f143d70	1000	design	-	Path of the Gunslinger	Talk to Cayde-6
+0x9f143d71	500	design	-	Path of the Gunslinger	Talk to Cayde-6
+0x9f143d72	500	design	-	Path of the Gunslinger	Talk to Cayde-6
+0x9f143d73	500	design	-	Path of the Gunslinger	Talk to Cayde-6
+0x9f143d76	500	pilot	3233510749:50	Path of the Gunslinger	Talk to Cayde-6
+0x9f44ef8e	250	pilot	-	Veteran's Tour	Talk to Eva Lavante
+0xa0596c1e	0	-	3233510749:50	The Taken King	Cayde's Stash
+0xa18ed81f	250	pilot	1357277120:50,3233510749:50	A Sword Reforged	Honing the Edge
+0xa19e91c9	0	-	3233510749:50	The Taken King	The Dreadnaught
+0xa21a37ce	250	pilot	1357277120:50	Weapon Master	Talk to Banshee-44
+0xa3595e6c	500	pilot	174528503:50	The Dark Below	Talk to Eris
+0xa4be9929	250	pilot	-	The Taken War: Venus	Talk to Ikora
+0xa588e1e9	250	pilot	-	Jolly Holliday	Talk to Amanda
+0xa6153ff8	250	pilot	-	Factions	Meet with New Monarchy
+0xa63132c2	250	pilot	-	Sheathed Lightning	Knifework
+0xa6703b20	250	pilot	-	A Song For the Sun	A Touch of Flame
+0xa72eb3da	500	pilot	-	A Titan Rises	Equip Weapon
+0xa860b897	250	pilot	-	Sheathed Lightning	Carving a Path
+0xa9b59fd6	0	-	3233510749:50	A Cry for Help	Fallen S.A.B.E.R.
+0xaac3b1a6	250	pilot	-	Neverending Battle	Talk to Ikora Rey
+0xaaf54ada	500	pilot	-	Fruit of the Garden	Talk to Ikora
+0xaaf54adb	500	pilot	-	Fruit of the Garden	Talk to Ikora
+0xab59aece	500	design	-	A Hunter Rises	Escape the Cosmodrome
+0xad2cc218	500	pilot	-	Against the Hive	Talk to the Speaker
+0xad2cc219	500	pilot	-	Against the Hive	Talk to the Speaker
+0xad2cc21a	500	pilot	-	Against the Hive	Talk to the Speaker
+0xad2cc21b	500	pilot	-	Against the Hive	Talk to the Speaker
+0xaec49b8c	250	pilot	-	Weapon Master	Nimble Bullets
+0xb038a0e1	250	pilot	-	The Taken War: Venus	Talk to Ikora
+0xb03f51f9	250	pilot	-	Crucible Combat	Not My Runner
+0xb131f314	250	pilot	-	Just a Handful of Bullets	End Over End
+0xb1d95392	500	pilot	-	Legend of the Titan	Talk to Zavala
+0xb1d95397	1000	pilot	-	Legend of the Titan	Talk to Zavala
+0xb297a75c	250	pilot	174528503:50	Shattered Past	The Deep Lore
+0xb2d9550a	500	pilot	-	Legend of the Titan	Talk to Zavala
+0xb3e7e579	500	pilot	3233510749:50	Path of the Bladedancer	Talk to Cayde
+0xb3e7e57c	500	design	-	Path of the Bladedancer	Talk to Cayde
+0xb3e7e57d	500	design	-	Path of the Bladedancer	Talk to Cayde
+0xb3e7e57e	500	design	-	Path of the Bladedancer	Talk to Cayde
+0xb3e7e57f	1000	design	-	Path of the Bladedancer	Talk to Cayde
+0xb59a5288	0	-	3641985238:50	The Wolves of Mars	Knock Knock
+0xb6eb0d19	250	pilot	3233510749:50	High-Value Targets	Remnants of Darkness
+0xb8a8b2df	250	pilot	3641985238:50	The Wolves of Mars	Hunt the Archon
+0xb976acbc	250	pilot	-	Voidmaster	Erupting Void
+0xb9d32f3b	250	pilot	-	Lost and Found	Talk to Petra
+0xba5a03f4	250	pilot	-	Imprecation	The Right Word
+0xba5a03f6	250	pilot	-	Imprecation	Weapon Skills
+0xbb07c737	0	-	3641985238:50	The Wolves of Mars	Talk to Variks
+0xbb140a5a	250	pilot	-	Factions	Clash for the Future
+0xbb9d009c	0	-	3233510749:50	The Nightstalker's Trail	A Ranger Found
+0xbc4d4424	250	pilot	-	Weapon Master	Point and Shoot
+0xbd2be9a6	500	design	-	Path of the Gunslinger	Create Orbs of Light
+0xbdeb7ac7	0	-	3233510749:50	Make the Vanguard Smile	Talk to Amanda
+0xbeb11336	250	pilot	-	Factions	This is Dead Orbit Territory
+0xbec61ece	250	pilot	-	Armored Void	Building a Wall
+0xbf113647	0	-	3233510749:50	The Taken King	The Promethean Code
+0xbfb37dd8	500	design	-	Path of the Voidwalker	Talk to Ikora
+0xbfb37dd9	500	design	-	Path of the Voidwalker	Talk to Ikora
+0xbfb37dda	1000	design	-	Path of the Voidwalker	Talk to Ikora
+0xbfb37ddb	500	design	-	Path of the Voidwalker	Talk to Ikora
+0xbfb37ddc	500	pilot	3233510749:50	Path of the Voidwalker	Talk to Ikora
+0xc0426eab	500	pilot	3233510749:50	Path of the Striker	Talk to Zavala
+0xc0426eac	500	pilot	-	Path of the Striker	Talk to Zavala
+0xc0426ead	1000	pilot	-	Path of the Striker	Talk to Zavala
+0xc0426eae	500	pilot	-	Path of the Striker	Talk to Zavala
+0xc0426eaf	500	pilot	-	Path of the Striker	Talk to Zavala
+0xc093405b	250	pilot	-	Neverending Battle	Talk to Ikora Rey
+0xc1a7c04d	250	pilot	-	The Taken War: Petra	Talk to Petra
+0xc27661a1	250	pilot	-	Jolly Holliday	Talk to Amanda
+0xc3916c95	250	pilot	-	Not Forged in Light	Talk to Lakshmi-2
+0xc46c3da2	250	pilot	-	Draw from the Void	Drawn from the Light
+0xc53882ec	250	pilot	1357277120:50	The Mountaintop	Talk to Shaxx
+0xc70f6e36	0	-	174528503:100	The Taken King	Talk to Eris
+0xc76dbbdb	250	pilot	1357277120:50,3233510749:50	A Sword Reforged	Essential Elements
+0xc87fc65c	250	pilot	-	The Taken War: Mars	Talk to Zavala
+0xc8d98722	0	-	3233510749:100	The Taken King	Talk to Zavala
+0xc8e8052d	250	pilot	-	Weapon Master	More Bullets
+0xca9a83b0	250	pilot	-	Flameforged	On the Fist of a Sunbreaker
+0xcabc435a	0	-	1357277120:50	Glory and the Taking of It	Speak to Lord Shaxx
+0xcb264bea	250	pilot	-	Jolly Holliday	Visit Amanda
+0xcb53e6b4	250	pilot	3233510749:50	The Taken King	Talk to Cayde-6
+0xcbfd0b60	500	design	-	Path of the Defender	Slay Enemies
+0xcca781ec	250	pilot	174528503:50	The Taken King	Talk to Eris
+0xccc72b0d	250	pilot	174528503:50	The Old Hunger	A Dim Form
+0xcda68d9b	250	pilot	-	Veteran's Tour	Talk to Arach Jalaal
+0xce00d048	250	pilot	-	Sheathed Lightning	Talk to Cayde-6
+0xce00d04a	250	pilot	1357277120:50	Sheathed Lightning	Talk to Cayde-6
+0xce00d04b	250	pilot	-	Sheathed Lightning	Talk to Cayde-6
+0xcf009618	250	pilot	-	Striking Fist	Talk to Zavala
+0xcf009619	250	pilot	1357277120:50	Striking Fist	Talk to Zavala
+0xcf00961b	250	pilot	-	Striking Fist	Talk to Zavala
+0xcfe6b6fd	250	pilot	174528503:50	The Taken King	Talk to Eris
+0xd1e9d0ec	1000	design	-	A Warlock Rises	Retrieve Your Ship
+0xd20517fa	250	pilot	3233510749:50	The Taken King	Talk to Cayde-6
+0xd23e0ffb	0	-	3233510749:50	The Sunbreakers' Challenge	Bound by Fire
+0xd3e4ffbf	250	pilot	-	Fulminator	Call Lightning
+0xd588749b	0	-	1357277120:50,3233510749:50	A Sword Reforged	Blade of Day
+0xd5ce1814	1000	pilot	174528503:50	The Dark Below	Talk to Eris
+0xd7237840	250	pilot	-	Veteran's Tour	Talk to the Cryptarch
+0xd8f23870	750	pilot	3233510749:50	Patrols 101	Talk to Zavala
+0xd978e9ee	0	-	174528503:50	Successor to the Throne	The Sunless Cell
+0xd97edfed	500	design	-	A Warlock Rises	Equip Weapon
+0xda37b9f8	0	-	3233510749:50	The Stormcaller's Path	Bottle the Arc
+0xdb277f67	0	-	174528503:50	The Road to King's Fall	Summoner's Circle
+0xdb752eff	250	pilot	-	The Taken War: Petra	Talk to Petra
+0xdc619f5d	250	pilot	174528503:50	Hunger Pangs	Talk to Eris Morn
+0xdd53c14d	250	pilot	1357277120:50	Conquer the Day	Talk to Shaxx
+0xddc2c395	0	-	3233510749:50	Make the Vanguard Smile	Prove Yourself Through Energy Bursts
+0xde731ef1	250	pilot	-	Just a Handful of Bullets	A Gunslinger's Best Friend
+0xdf6c8774	250	pilot	-	Break the Ceiling	Crushing Victory
+0xe0267cc8	250	pilot	-	Imprecation	Speak to Banshee-44
+0xe0267cc9	250	pilot	-	Imprecation	Speak to Banshee-44
+0xe0267cca	250	pilot	-	Imprecation	Speak to Banshee-44
+0xe0267ccb	250	pilot	-	Imprecation	Speak to Banshee-44
+0xe24e6f61	250	pilot	-	Veteran's Tour	Talk to Zavala
+0xe3463df0	250	pilot	-	Factions	Dead Orbit Rifter
+0xe5f9408b	250	pilot	529303302:50	Jolly Holliday	Fiscal Persuasion
+0xe67ed7c5	0	-	3233510749:50	-	Return to Commander Zavala
+0xe6931016	250	pilot	3233510749:50	Jolly Holliday	Two for the Road
+0xe6b646b2	0	-	3233510749:50	The Legion's Beachhead	Outbound Signal
+0xe7e95394	0	-	3233510749:50	The Taken War: Venus	Paradox
+0xe7f9f1e1	0	-	3233510749:100	The Taken King	Talk to Cayde-6
+0xe878a5ca	1000	pilot	3233510749:50	Patrols 101	A Lay of the Land
+0xea5192f0	1000	pilot	-	Nothing Left but the Fall	Talk to Zavala
+0xea5192f1	1000	pilot	-	Nothing Left but the Fall	Talk to Zavala
+0xea5192f2	2200	pilot	-	Nothing Left but the Fall	Talk to Zavala
+0xea5192f4	1000	pilot	-	Nothing Left but the Fall	Talk to Zavala
+0xed3c746a	250	pilot	-	Fulminator	A Living Storm
+0xedce971f	250	pilot	-	The Sleeper Stirs	The Sleeper Simulant
+0xf045a3c4	0	-	3641985238:50	The Wolves of Mars	A New Den
+0xf10ba414	250	pilot	1357277120:50	Armored Void	Talk to Zavala
+0xf10ba415	250	pilot	-	Armored Void	Talk to Zavala
+0xf10ba416	250	pilot	-	Armored Void	Talk to Zavala
+0xf3539149	500	design	-	Path of the Voidwalker	Slay Enemies
+0xf5920218	1000	pilot	-	Legend of the Titan	Talk to Zavala
+0xf5a62a1a	250	pilot	-	Fulminator	Conjuring Thunder
+0xf6610b97	250	pilot	-	Not Forged in Light	Approach the Black Garden
+0xf8e829d6	250	pilot	-	Striking Fist	Lightning Strikes
+0xf9cccbd0	250	pilot	-	The Legion's Beachhead	Talk to Arach Jalaal
+0xfb84af50	500	pilot	-	Path of the Gunslinger	Cayde's Challenge
+0xfcd170cb	1000	design	-	Legend of the Hunter	Talk to Cayde-6
+0xfcd170ce	500	design	-	Legend of the Hunter	Talk to Cayde-6
+0xfcf80213	250	pilot	-	Factions	New Monarchy Skimisher
+0xfd81f7f0	250	pilot	-	A Sword Reforged	Sealing the Blade
+0xfdd172be	500	design	-	Legend of the Hunter	Talk to Cayde-6
+0xfffe8a7f	250	pilot	-	The Arach's Champion	Talk to Arach Jalaal

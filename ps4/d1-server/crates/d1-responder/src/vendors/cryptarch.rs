@@ -81,6 +81,14 @@ pub fn guardian_decode_light(basis: u32, tier: u8, seed: u64) -> u32 {
     base + if up > 0 { ((seed >> 7) % u64::from(up + 1)) as u32 } else { 0 }
 }
 
+/// `faction_cryptarch`.
+const CRYPTARCH: u32 = 529_303_302;
+
+/// The Cryptarch's reputation for a decoded engram of a client tier: Project Golden Age's amounts, stand-ins from its notes.
+fn decode_reputation(tier: u8) -> Option<u32> {
+    [None, None, Some(5), Some(30), Some(75), Some(250)].get(usize::from(tier)).copied().flatten()
+}
+
 pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vendor: u8, sale: u16, sold: &Sale) -> Result<Purchase, Refusal> {
     let c = super::purchase::character(s, chr)?;
     let Some(&(engram, q, eb)) = sold.costs.first() else {
@@ -93,6 +101,9 @@ pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, v
     };
     store::take(&mut work, owner, eb, engram, q.max(1)).map_err(|e| Refusal { status: Status::NoFunds, why: e })?;
     let p = open(&mut work, m, &c, engram, sold.item, sold.bucket, Some((held.instance, eslot as u64)))?;
+    if let Some(points) = decode_reputation(m.t.items.get(&sold.item).map_or(0, |r| r.tier)) {
+        work.add_progression(chr, CRYPTARCH, points);
+    }
     *s = work;
     Ok(Purchase { what: format!("decoded at vendor {vendor} sale {sale}: {}", p.what), ..p })
 }
