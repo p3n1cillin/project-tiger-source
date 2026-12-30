@@ -7,6 +7,9 @@ questline_hash	step	activities	name
 0x021b971e	7	244,245,539	Prime's Path
 0x0e161b98	4	459	A Symbol of Honor
 0x0e161b98	8	460	Beauty in Delivery
+0x1342b22e	4	92,432,433,434,482,504,519,648	The Abomination Heist
+0x14f7f490	0	332,335,336	Prison of Elders
+0x14f7f490	4	333,334,337,338	Challenge of the Elders
 0x18546b24	0	386,387,388,601	King of the Mountain
 0x18546b24	1	389,390,602	The Walls Come Down
 0x18546b24	6	391,392,603	The Plaguelands
@@ -26,6 +29,7 @@ questline_hash	step	activities	name
 0x2addf94e	0	237	Dread Patrol
 0x353bb72c	0	265	A Ranger Lost
 0x353bb72c	1	247	A Ranger Found
+0x3f3ee6ac	1	333,334,337,338	Challenge of the Elders
 0x3fe5f79c	0	184,185,616	A Stranger's Call
 0x3fe5f79c	2	187,188,617	Ishtar Collective
 0x3fe5f79c	4	193,194,526,584	Eye of a Gatelord
@@ -39,10 +43,12 @@ questline_hash	step	activities	name
 0x79eb42ad	1	174,175,609	The Dark Beyond
 0x79eb42ad	3	176,177,610	The World's Grave
 0x79eb42ad	5	180,181,522,580	Chamber of Night
+0x7a5c38f9	0	90,426,427,428,480,502,517,646	The Wretched Eye
 0x851c4765	0	259,260,542	Paradox
 0x851c4765	4	227,228,535	Entropy's Pinnacle
 0x94712b7f	0	261,262,543	Blighted Coven
 0x94712b7f	4	266,267,544	Kings of Decay
+0x97dfcda7	3	74,285,294,295,296,324,441,442,464,486,509,630	Shield Brothers
 0xa0933112	0	72,283,288,289,290,322,437,438,462,484,507,628	Fallen S.A.B.E.R
 0xa395c859	0	225	Tenebrous Tunnels
 0xa395c859	4	250,251,252	Fear's Embrace
@@ -55,8 +61,11 @@ questline_hash	step	activities	name
 0xb1da3ace	6	211,212,532,590	The Wakening
 0xb1da3ace	8	79,282,303,312,321,435,436,469,491,506,561,562,563,566,569,635,651	Will of Crota
 0xbbe6286a	0	339	Pretender to the Throne
+0xbbe6286a	3	87,330,340,341,453,454,477,499,515,643	Blighted Chalice
 0xcbe65078	0	74,285,294,295,296,324,441,442,464,486,509,630	Shield Brothers
 0xcbe65078	3	270,271,272,546	Outbound Signal
+0xded23b60	0	395,396,605	The Iron Tomb
+0xf7e62ce6	6	333,334,337,338	Challenge of the Elders
 0xf8c7d88d	0	84,287,308,317,329,445,446,474,496,514,555,556,557,564,567,640,649	The Shadow Thief
 0xf8c7d88d	1	85,309,318,475,497,558,559,560,565,568,641,650	The Nexus
 0xf8c7d88d	2	79,282,303,312,321,435,436,469,491,506,561,562,563,566,569,635,651	Will of Crota

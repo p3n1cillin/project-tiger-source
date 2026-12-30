@@ -3,9 +3,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Which mission or strike ends a quest step: `ps4/fixtures/56578/vendor/quest-missions.tsv`.
 
-The step's own text says it (`Complete mission "A March of Fire."`). The name is matched to the
+The step's own text says it (`Complete mission "A March of Fire."`, `Defeat Malok in the "Blighted Chalice" Strike`). The name is matched to the
 activities of that name, at every difficulty; a leading "A" or "The" may differ. A step whose text
-names two activities, or none that exists, gets no row.
+names two activities, or none that exists, gets no row. SAID reads the few that name one without quotes.
 
   python3 tools/rewards_tables/gen_quest_missions.py <d1-manifest-strings-en.json.gz>
 """
@@ -20,6 +20,15 @@ ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / 'ps4/d1-server/crates/d1-responder'
 OUT = ROOT / 'ps4/fixtures/56578/vendor/quest-missions.tsv'
 
+# the text: the activities' type or name, and their level (0: any)
+SAID = {
+    'Complete Level 41 Prison of Elders.': ('Prison of Elders', 41),
+    'Complete Challenge of the Elders.': ('Challenge of the Elders', 42),
+    'Complete the Challenge of Elders.': ('Challenge of the Elders', 42),
+    'Defeat Champions in the Challenge of the Elders.': ('Challenge of the Elders', 42),
+    'Finish the Rise of Iron campaign.': ('The Iron Tomb', 0),
+}
+
 
 def key(name):
     return re.sub(r'[^a-z0-9]', '', re.sub(r'^(a|the) ', '', name.lower()))
@@ -33,14 +42,18 @@ def main():
     with gzip.open(sys.argv[1]) as f:
         items = json.load(f)['DestinyInventoryItemDefinition']
     activities = collections.defaultdict(list)
-    for r in rows(CRATE / 'data/social/activities.tsv'):
+    table = rows(CRATE / 'data/social/activities.tsv')
+    for r in table:
         if r[11] in ('Story', 'Quest', 'Strike'):
             activities[key(r[12])].append(int(r[0]))
     out = []
     for step, line, position, _ in rows(CRATE / 'src/rewards/tables/quests.tsv'):
         text = items.get(step, {}).get('itemDescription', '')
-        names = re.findall(r'[Cc]omplete [^".]{0,40}"([^"]+?)\.?"', text)
+        names = re.findall(r'(?:[Cc]omplete|[Dd]efeat|[Ff]ace) [^".]{0,60}"([^"]+?)[.,]?"', text)
         ended_by = activities.get(key(names[0])) if len(names) == 1 else None
+        if text.strip() in SAID:
+            names = [SAID[text.strip()][0]]
+            ended_by = [int(r[0]) for r in table if names[0] in (r[11], r[12]) and SAID[text.strip()][1] in (0, int(r[2]))]
         if ended_by:
             out.append((int(line), int(position), ','.join(map(str, sorted(ended_by))), names[0]))
         elif names:
