@@ -6,6 +6,7 @@
 # Phase 3, race_wall_phase: the run through the energy spikes.
 
 quest_deadflower_race quest_deadflower_race
+sequence _sequence_race_outro  # recorded sequences
 
 script init(): pass
 
@@ -13,3 +14,10 @@ script complete(): pass
 
 script main():
     quest_deadflower_race.run()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(quest_deadflower_race.seq_is_done())
+    _sequence_race_outro.cue_start()
+# end of recorded sequences

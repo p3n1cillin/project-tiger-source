@@ -828,6 +828,17 @@ class Platform(unittest.TestCase):
         self.assertEqual(m.linux_zip_names((1, 2, 3))[0], "ProjectTiger-macos-1.2.3.zip")
         self.assertEqual(L.linux_zip_names((1, 2, 3))[0], f"ProjectTiger-{L.PLAT}-1.2.3.zip")
 
+    def test_an_update_is_checked_against_the_platforms_own_checksum_list(self):
+        names = [f"{kind}-{plat}{end}" for plat in ("linux", "macos") for kind, end in (("ProjectTiger", "-1.2.3.zip"), ("SHA256SUMS", ".txt"))]
+        release = json.dumps({"tag_name": "v1.2.3", "assets": [{"name": n, "browser_download_url": f"https://example.com/{n}"} for n in names]})
+        for system, plat in (("linux", "linux"), ("darwin", "macos")):
+            with self.subTest(system=system):
+                with patch.object(sys, "platform", system):
+                    m = load()
+                info = m.parse_latest_release(release)
+                self.assertEqual(info["zip_name"], f"ProjectTiger-{plat}-1.2.3.zip")
+                self.assertEqual(info["sums_url"], f"https://example.com/SHA256SUMS-{plat}.txt")
+
     def test_the_built_ui_is_served_over_loopback(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:

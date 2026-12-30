@@ -17,6 +17,7 @@ export const spec = {
     { primary_squads: primary, secondary_squads: secondary, anchor_squads: 1 }, [...empty, "anchor_squads[0]"])),
   world,
   phaseBundle: world,
+  readme: "Two recorded lines follow a squad whose name several bundles have; the recording does not say which. Inferred: both are the outer gatehouse's (`0x5b08155e`). It is the only bundle of the mission's own with a `boss`, and the content says `msm_oxy_040_010_seq` only inside `tv_dialog`, the outer gatehouse's ground. In our script the boss falls after the waves, so `msm_oxy_030_010_seq` comes after `msm_oxy_040_010_seq` (ours). `msm_oxy_070_010_seq` is not written: which bundle's squad it follows is not known.",
   start: ["0x2dec5fa8","oxygen_gatehouse_outer_goto_phase"],
   rootComment: note,
   encountersComment: note,

@@ -66,7 +66,7 @@ const NAMED = [
   ["act_moon_m3_lowercitadel/enc_strength_m3.es", "squads_dead([sq_m3_push_b_a", "the scan ends; nobody has to kill the last defenders"],
   // the game's own timers, lost when they run out
   ["venus_raid_1_oracle.esu", "not _destruct.is_alive()", "the oracle's time limit: running out is the miss"],
-  ["quest_safari_oracle.esu", "not _destruct.is_alive()", "an oracle nobody destroys goes by itself (#1962, on main): a quest object, not a squad"],
+  ["quest_safari_oracle.esu", "not _destruct.is_alive()", "an Oracle the client never reports destroyed goes after 180 s: a quest object, not a squad"],
   ["raid_epiphany_scepter.es", "is_dead(singer)", "the song's length: running out wipes the party"],
   ["_event_crews_3.esu", "pf_point[site].", "a public event's own time limit: it is lost"],
   ["_event_crews_4.esu", "pf_point[site].", "a public event's own time limit: it is lost"],

@@ -8,6 +8,7 @@
 @activity_bundle(0x861cc3e2)
 sequence seq_d_accel_lz_s01  # recorded sequences
 sequence seq_d_hellmouth_henge_s01  # recorded sequences
+sequence seq_d_hellmouth_henge_s02  # recorded sequences
 sequence seq_d_hellmouth_to_upperc_s01  # recorded sequences
 sequence seq_d_hellmouth_travel_s01  # recorded sequences
 sequence seq_d_upperc_prince_arrive_s01  # recorded sequences

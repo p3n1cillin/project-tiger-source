@@ -80,6 +80,7 @@ The test also checks that every declared member (64 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 180 s: the net on each amplifier's scan and on the Fallen tap's destruction, for a report that never comes. Ours.
 - 9 s: an amplifier's scan, from its use to its end (one run of the live capture). The objective has one nav point, at the first amplifier: the host sends one per objective.
+- Which amplifier object stands where: content gives both the same two places, one at each antenna cage; the first object takes the first and the second the second. Ours, by their numbers.
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).
 
 ## Not observable (open)

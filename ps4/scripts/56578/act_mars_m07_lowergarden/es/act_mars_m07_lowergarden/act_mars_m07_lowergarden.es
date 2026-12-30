@@ -10,18 +10,18 @@
 # the order they are played, and each phase is the mission file beside it. Authored for this
 # project from the rows of the content export; the start slice, the objective order and the slice
 # sequence come from one run of the live capture (Xbox 360, build 51539) of this same world
-# (provenance label capture); the places of the first phase (phase_plains), of the cinematic phase
-# and of the last phase (phase_lowergarden_final) are inferred; the flow inside a phase is read
-# from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the
-# README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and
-# music sequences, its cinematic playback and checkpoints are not written.
+# (provenance label capture); the places of the first phase (phase_plains) and of the last phase
+# (phase_lowergarden_final) are inferred; the flow inside a phase is read from row names and is
+# ours or inferred wherever it says so. It is not Bungie's script (see the README beside the
+# scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences,
+# its cinematic playback and checkpoints are not written.
 #
 #   act_mars_m07_lowergarden_mission1.esp  phase_plains                   the start (inferred first)
 #   act_mars_m07_lowergarden_mission2.esp  phase_valley                   goto the valley, kill, the gate
 #   act_mars_m07_lowergarden_mission3.esp  phase_catacombs                goto the catacombs
 #   act_mars_m07_lowergarden_mission4.esp  phase_uppergarden              the pit, kill the upper garden
 #   act_mars_m07_lowergarden_mission5.esp  phase_lowergarden              goto, glyphs, kiosk, the heart
-#   act_mars_m07_lowergarden_mission6.esp  phase_lowergarden_cinematic    the heart cinematic (inferred)
+#   act_mars_m07_lowergarden_mission6.esp  phase_lowergarden_cinematic    the heart cinematic
 #   act_mars_m07_lowergarden_mission7.esp  phase_lowergarden_hopdown      kill (inferred activation)
 #   act_mars_m07_lowergarden_mission8.esp  phase_lowergarden_darkness     kill (inferred activation)
 #   act_mars_m07_lowergarden_mission9.esp  phase_lowergarden_climax       kill (inferred activation)

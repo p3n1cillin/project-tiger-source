@@ -346,6 +346,13 @@ export function installNatives56578(bs, log) {
         return true;
       }
     );
+    // stop() of a cinematic row: idle again, as at the client's own report of its end (BullShcript's stop() knows sequences and
+    // timers only). For an in-world scene whose last shot repeats, which has no end of its own.
+    bs.nativeRegistry.rowVerb((self) => self.types !== undefined && self.row?.typeId === self.types.Cinematic, (self, method) => {
+      if (method !== "stop") return undefined;
+      bs.nativeRegistry.events.noteCinematicFinished(self);
+      return true;
+    });
     for (const [verb, plain] of [["cue_start", "start"], ["cue_stop", "stop"], ["cue_mask", "set_switch_mask"]]) {
       if (bs.nativeRegistry.lookup(verb)) continue;
       bs.nativeRegistry.verb(verb, (self, args) => {
@@ -464,6 +471,19 @@ export function installNatives56578(bs, log) {
         }
         waitStateByWriter.get(self.writer)?.spawnFrom?.set(bs.api.itemKey(self.row.bundle, self.row.typeIndex),
           { bundle: other.bundle, typeId: other.typeId, typeIndex: other.typeIndex });
+        return true;
+      });
+    }
+    // set_object_place(n): the object stands at the n-th of the places its row has in content, from 0 (row_encoders.rs, object state +4).
+    // Our name. Some rows list several places, and two rows may list the same ones; without it an object stands at the first. Said
+    // before create(); it stays until another is named.
+    if (!bs.nativeRegistry.lookup("set_object_place")) {
+      bs.nativeRegistry.verb("set_object_place", (self, args) => {
+        if (self.row?.typeId !== self.types.Object || !Number.isInteger(args[0]) || args[0] < 0) {
+          self.writer.note(`${self.path}:set_object_place() wants an object and a whole number from 0`);
+          return false;
+        }
+        waitStateByWriter.get(self.writer)?.objectPlaces?.set(bs.api.itemKey(self.row.bundle, self.row.typeIndex), args[0]);
         return true;
       });
     }

@@ -18,7 +18,6 @@
 
 @activity_bundle(0xf300fb1f)
 bool intro_cleared = false
-bool oracles_cleared = false
 bool captains_cleared = false
 trigger_volume tv_outer
 player_trigger pt_outer bind(tv_outer)
@@ -71,25 +70,25 @@ quest_safari_squadwait cw_14
 
 # The wait on a squad (ours, see quest_safari_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_or_1_guard_a:
-        cw_0.mark()
-    if sq == sq_or_1_guard_b:
-        cw_1.mark()
-    if sq == sq_or_2_guard_a:
-        cw_2.mark()
-    if sq == sq_or_2_guard_b:
-        cw_3.mark()
-    if sq == sq_or_3_guard_a:
-        cw_4.mark()
-    if sq == sq_or_3_guard_b:
-        cw_5.mark()
-    if sq == sq_or_4_guard_a:
-        cw_6.mark()
     if sq == sq_spear_cap:
-        cw_7.mark()
+        cw_0.mark()
     if sq == sq_cap_left:
-        cw_8.mark()
+        cw_1.mark()
     if sq == sq_cap_right:
+        cw_2.mark()
+    if sq == sq_or_1_guard_a:
+        cw_3.mark()
+    if sq == sq_or_1_guard_b:
+        cw_4.mark()
+    if sq == sq_or_2_guard_a:
+        cw_5.mark()
+    if sq == sq_or_2_guard_b:
+        cw_6.mark()
+    if sq == sq_or_3_guard_a:
+        cw_7.mark()
+    if sq == sq_or_3_guard_b:
+        cw_8.mark()
+    if sq == sq_or_4_guard_a:
         cw_9.mark()
     if sq == sq_intro_cap:
         cw_10.mark()
@@ -104,26 +103,26 @@ def carry_mark(sq):
     pass
 
 def squad_gone(sq):
-    if sq == sq_or_1_guard_a:
-        return cw_0.gone(sq_or_1_guard_a, "sq_or_1_guard_a", false, "")
-    if sq == sq_or_1_guard_b:
-        return cw_1.gone(sq_or_1_guard_b, "sq_or_1_guard_b", false, "")
-    if sq == sq_or_2_guard_a:
-        return cw_2.gone(sq_or_2_guard_a, "sq_or_2_guard_a", false, "")
-    if sq == sq_or_2_guard_b:
-        return cw_3.gone(sq_or_2_guard_b, "sq_or_2_guard_b", false, "")
-    if sq == sq_or_3_guard_a:
-        return cw_4.gone(sq_or_3_guard_a, "sq_or_3_guard_a", false, "")
-    if sq == sq_or_3_guard_b:
-        return cw_5.gone(sq_or_3_guard_b, "sq_or_3_guard_b", false, "")
-    if sq == sq_or_4_guard_a:
-        return cw_6.gone(sq_or_4_guard_a, "sq_or_4_guard_a", false, "")
     if sq == sq_spear_cap:
-        return cw_7.gone(sq_spear_cap, "sq_spear_cap", false, "")
+        return cw_0.gone(sq_spear_cap, "sq_spear_cap", false, "")
     if sq == sq_cap_left:
-        return cw_8.gone(sq_cap_left, "sq_cap_left", false, "")
+        return cw_1.gone(sq_cap_left, "sq_cap_left", false, "")
     if sq == sq_cap_right:
-        return cw_9.gone(sq_cap_right, "sq_cap_right", true, "in the last fight of this world, before its end")
+        return cw_2.gone(sq_cap_right, "sq_cap_right", true, "a named boss with a kill step of its own")
+    if sq == sq_or_1_guard_a:
+        return cw_3.gone(sq_or_1_guard_a, "sq_or_1_guard_a", true, "in the last fight of this world, before its end")
+    if sq == sq_or_1_guard_b:
+        return cw_4.gone(sq_or_1_guard_b, "sq_or_1_guard_b", true, "in the last fight of this world, before its end")
+    if sq == sq_or_2_guard_a:
+        return cw_5.gone(sq_or_2_guard_a, "sq_or_2_guard_a", true, "in the last fight of this world, before its end")
+    if sq == sq_or_2_guard_b:
+        return cw_6.gone(sq_or_2_guard_b, "sq_or_2_guard_b", true, "in the last fight of this world, before its end")
+    if sq == sq_or_3_guard_a:
+        return cw_7.gone(sq_or_3_guard_a, "sq_or_3_guard_a", true, "in the last fight of this world, before its end")
+    if sq == sq_or_3_guard_b:
+        return cw_8.gone(sq_or_3_guard_b, "sq_or_3_guard_b", true, "in the last fight of this world, before its end")
+    if sq == sq_or_4_guard_a:
+        return cw_9.gone(sq_or_4_guard_a, "sq_or_4_guard_a", true, "in the last fight of this world, before its end")
     if sq == sq_intro_cap:
         return cw_10.gone(sq_intro_cap, "sq_intro_cap", true, "in the last fight of this world, before its end")
     if sq == sq_cap_add_1_a:
@@ -142,16 +141,16 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_or_1_guard_a, "sq_or_1_guard_a", false, "") or held
-        held = cw_1.observe(sq_or_1_guard_b, "sq_or_1_guard_b", false, "") or held
-        held = cw_2.observe(sq_or_2_guard_a, "sq_or_2_guard_a", false, "") or held
-        held = cw_3.observe(sq_or_2_guard_b, "sq_or_2_guard_b", false, "") or held
-        held = cw_4.observe(sq_or_3_guard_a, "sq_or_3_guard_a", false, "") or held
-        held = cw_5.observe(sq_or_3_guard_b, "sq_or_3_guard_b", false, "") or held
-        held = cw_6.observe(sq_or_4_guard_a, "sq_or_4_guard_a", false, "") or held
-        held = cw_7.observe(sq_spear_cap, "sq_spear_cap", false, "") or held
-        held = cw_8.observe(sq_cap_left, "sq_cap_left", false, "") or held
-        held = cw_9.observe(sq_cap_right, "sq_cap_right", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_spear_cap, "sq_spear_cap", false, "") or held
+        held = cw_1.observe(sq_cap_left, "sq_cap_left", false, "") or held
+        held = cw_2.observe(sq_cap_right, "sq_cap_right", true, "a named boss with a kill step of its own") or held
+        held = cw_3.observe(sq_or_1_guard_a, "sq_or_1_guard_a", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(sq_or_1_guard_b, "sq_or_1_guard_b", true, "in the last fight of this world, before its end") or held
+        held = cw_5.observe(sq_or_2_guard_a, "sq_or_2_guard_a", true, "in the last fight of this world, before its end") or held
+        held = cw_6.observe(sq_or_2_guard_b, "sq_or_2_guard_b", true, "in the last fight of this world, before its end") or held
+        held = cw_7.observe(sq_or_3_guard_a, "sq_or_3_guard_a", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(sq_or_3_guard_b, "sq_or_3_guard_b", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(sq_or_4_guard_a, "sq_or_4_guard_a", true, "in the last fight of this world, before its end") or held
         held = cw_10.observe(sq_intro_cap, "sq_intro_cap", true, "in the last fight of this world, before its end") or held
         held = cw_11.observe(sq_cap_add_1_a, "sq_cap_add_1_a", false, "") or held
         held = cw_12.observe(sq_cap_add_1_b, "sq_cap_add_1_b", false, "") or held
@@ -162,31 +161,31 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_safari: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
-            if idle_after([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a, sq_spear_cap, sq_cap_left, sq_cap_right, sq_intro_cap, sq_cap_add_1_a, sq_cap_add_1_b, sq_cap_add_2_a, sq_cap_add_2_b], []) > 0:
-                cw_0.give_up("sq_or_1_guard_a", sq_or_1_guard_a, true)
-                cw_1.give_up("sq_or_1_guard_b", sq_or_1_guard_b, true)
-                cw_2.give_up("sq_or_2_guard_a", sq_or_2_guard_a, false)
-                cw_3.give_up("sq_or_2_guard_b", sq_or_2_guard_b, true)
-                cw_4.give_up("sq_or_3_guard_a", sq_or_3_guard_a, true)
-                cw_5.give_up("sq_or_3_guard_b", sq_or_3_guard_b, true)
-                cw_6.give_up("sq_or_4_guard_a", sq_or_4_guard_a, false)
-                cw_7.give_up("sq_spear_cap", sq_spear_cap, true)
-                cw_8.give_up("sq_cap_left", sq_cap_left, true)
+        if cw_0.pending() or cw_1.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
+            if idle_after([sq_spear_cap, sq_cap_left, sq_cap_right, sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a, sq_intro_cap, sq_cap_add_1_a, sq_cap_add_1_b, sq_cap_add_2_a, sq_cap_add_2_b], []) > 0:
+                cw_0.give_up("sq_spear_cap", sq_spear_cap, true)
+                cw_1.give_up("sq_cap_left", sq_cap_left, true)
+                cw_3.give_up("sq_or_1_guard_a", sq_or_1_guard_a, true)
+                cw_4.give_up("sq_or_1_guard_b", sq_or_1_guard_b, true)
+                cw_5.give_up("sq_or_2_guard_a", sq_or_2_guard_a, false)
+                cw_6.give_up("sq_or_2_guard_b", sq_or_2_guard_b, true)
+                cw_7.give_up("sq_or_3_guard_a", sq_or_3_guard_a, true)
+                cw_8.give_up("sq_or_3_guard_b", sq_or_3_guard_b, true)
+                cw_9.give_up("sq_or_4_guard_a", sq_or_4_guard_a, false)
                 cw_11.give_up("sq_cap_add_1_a", sq_cap_add_1_a, false)
                 cw_12.give_up("sq_cap_add_1_b", sq_cap_add_1_b, false)
                 cw_13.give_up("sq_cap_add_2_a", sq_cap_add_2_a, false)
                 cw_14.give_up("sq_cap_add_2_b", sq_cap_add_2_b, false)
-            elif (cw_0.met(sq_or_1_guard_a) or cw_1.met(sq_or_1_guard_b) or cw_2.met(sq_or_2_guard_a) or cw_3.met(sq_or_2_guard_b) or cw_4.met(sq_or_3_guard_a) or cw_5.met(sq_or_3_guard_b) or cw_6.met(sq_or_4_guard_a) or cw_7.met(sq_spear_cap) or cw_8.met(sq_cap_left) or cw_11.met(sq_cap_add_1_a) or cw_12.met(sq_cap_add_1_b) or cw_13.met(sq_cap_add_2_a) or cw_14.met(sq_cap_add_2_b)) and fight_quiet([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a, sq_spear_cap, sq_cap_left, sq_cap_right, sq_intro_cap, sq_cap_add_1_a, sq_cap_add_1_b, sq_cap_add_2_a, sq_cap_add_2_b]):
-                cw_0.leave_out("sq_or_1_guard_a", sq_or_1_guard_a)
-                cw_1.leave_out("sq_or_1_guard_b", sq_or_1_guard_b)
-                cw_2.leave_out("sq_or_2_guard_a", sq_or_2_guard_a)
-                cw_3.leave_out("sq_or_2_guard_b", sq_or_2_guard_b)
-                cw_4.leave_out("sq_or_3_guard_a", sq_or_3_guard_a)
-                cw_5.leave_out("sq_or_3_guard_b", sq_or_3_guard_b)
-                cw_6.leave_out("sq_or_4_guard_a", sq_or_4_guard_a)
-                cw_7.leave_out("sq_spear_cap", sq_spear_cap)
-                cw_8.leave_out("sq_cap_left", sq_cap_left)
+            elif (cw_0.met(sq_spear_cap) or cw_1.met(sq_cap_left) or cw_3.met(sq_or_1_guard_a) or cw_4.met(sq_or_1_guard_b) or cw_5.met(sq_or_2_guard_a) or cw_6.met(sq_or_2_guard_b) or cw_7.met(sq_or_3_guard_a) or cw_8.met(sq_or_3_guard_b) or cw_9.met(sq_or_4_guard_a) or cw_11.met(sq_cap_add_1_a) or cw_12.met(sq_cap_add_1_b) or cw_13.met(sq_cap_add_2_a) or cw_14.met(sq_cap_add_2_b)) and fight_quiet([sq_spear_cap, sq_cap_left, sq_cap_right, sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a, sq_intro_cap, sq_cap_add_1_a, sq_cap_add_1_b, sq_cap_add_2_a, sq_cap_add_2_b]):
+                cw_0.leave_out("sq_spear_cap", sq_spear_cap)
+                cw_1.leave_out("sq_cap_left", sq_cap_left)
+                cw_3.leave_out("sq_or_1_guard_a", sq_or_1_guard_a)
+                cw_4.leave_out("sq_or_1_guard_b", sq_or_1_guard_b)
+                cw_5.leave_out("sq_or_2_guard_a", sq_or_2_guard_a)
+                cw_6.leave_out("sq_or_2_guard_b", sq_or_2_guard_b)
+                cw_7.leave_out("sq_or_3_guard_a", sq_or_3_guard_a)
+                cw_8.leave_out("sq_or_3_guard_b", sq_or_3_guard_b)
+                cw_9.leave_out("sq_or_4_guard_a", sq_or_4_guard_a)
                 cw_11.leave_out("sq_cap_add_1_a", sq_cap_add_1_a)
                 cw_12.leave_out("sq_cap_add_1_b", sq_cap_add_1_b)
                 cw_13.leave_out("sq_cap_add_2_a", sq_cap_add_2_a)
@@ -194,6 +193,12 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == sq_spear_cap:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cap_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cap_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_or_1_guard_a:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_or_1_guard_b:
@@ -203,12 +208,6 @@ def lone(sq):
     if sq == sq_or_3_guard_a:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_or_3_guard_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_spear_cap:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_cap_left:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_cap_right:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_intro_cap:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -227,25 +226,25 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == sq_or_1_guard_a:
-        return cw_0.still_for()
-    if sq == sq_or_1_guard_b:
-        return cw_1.still_for()
-    if sq == sq_or_2_guard_a:
-        return cw_2.still_for()
-    if sq == sq_or_2_guard_b:
-        return cw_3.still_for()
-    if sq == sq_or_3_guard_a:
-        return cw_4.still_for()
-    if sq == sq_or_3_guard_b:
-        return cw_5.still_for()
-    if sq == sq_or_4_guard_a:
-        return cw_6.still_for()
     if sq == sq_spear_cap:
-        return cw_7.still_for()
+        return cw_0.still_for()
     if sq == sq_cap_left:
-        return cw_8.still_for()
+        return cw_1.still_for()
     if sq == sq_cap_right:
+        return cw_2.still_for()
+    if sq == sq_or_1_guard_a:
+        return cw_3.still_for()
+    if sq == sq_or_1_guard_b:
+        return cw_4.still_for()
+    if sq == sq_or_2_guard_a:
+        return cw_5.still_for()
+    if sq == sq_or_2_guard_b:
+        return cw_6.still_for()
+    if sq == sq_or_3_guard_a:
+        return cw_7.still_for()
+    if sq == sq_or_3_guard_b:
+        return cw_8.still_for()
+    if sq == sq_or_4_guard_a:
         return cw_9.still_for()
     if sq == sq_intro_cap:
         return cw_10.still_for()
@@ -400,31 +399,42 @@ script begin_oracles_0():
     sq_or_3_guard_b.set_task("0x2B7C8512")
     carry_mark(sq_or_3_guard_b)
     sq_or_3_guard_b.place()
-    sleep_until(squads_dead([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a], []))
-    oracles_cleared = true
 
 script begin_oracles_1():
     sleep(5)
     vex_security_fa.appear()
-    sleep_until(not vex_security_fa.standing)
+    sleep_until(vex_security_fa.gone)
     sleep(3)
     vex_security_re.appear()
-    sleep_until(not vex_security_re.standing)
+    sleep_until(vex_security_re.gone)
     sleep(3)
     vex_security_do.appear()
-    sleep_until(not vex_security_do.standing)
+    sleep_until(vex_security_do.gone)
     sleep(3)
     vex_security_mi.appear()
-    sleep_until(not vex_security_mi.standing)
+    sleep_until(vex_security_mi.gone)
     sleep(3)
     vex_security_ti.appear()
-    sleep_until(not vex_security_ti.standing)
+    sleep_until(vex_security_ti.gone)
     sleep(3)
     vex_security_so.appear()
-    sleep_until(not vex_security_so.standing)
+    sleep_until(vex_security_so.gone)
 
-def is_oracles_cleared():
-    return oracles_cleared
+def oracles_gone():
+    n = 0
+    if vex_security_fa.gone:
+        n = n + 1
+    if vex_security_re.gone:
+        n = n + 1
+    if vex_security_do.gone:
+        n = n + 1
+    if vex_security_mi.gone:
+        n = n + 1
+    if vex_security_ti.gone:
+        n = n + 1
+    if vex_security_so.gone:
+        n = n + 1
+    return n
 
 def begin_captains():
     begin_captains_0.wake()
@@ -471,6 +481,7 @@ script begin_captains_0():
     sq_intro_cap.set_task("0x2B7C8519")
     carry_mark(sq_intro_cap)
     sq_intro_cap.place()
+    sleep_until(squads_dead([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a], []))
     sleep_until(squads_dead([sq_intro_cap], []))
     sleep(1)
     captains_cleared = true

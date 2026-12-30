@@ -15,6 +15,7 @@ bool henge_done = false
 act_moon_m4_uppercitadel_henge_a pf_encounter_simple_henge_wave1_a
 act_moon_m4_uppercitadel_henge_b pf_encounter_simple_henge_wave1_b
 static_array<object, 10> dynamics
+encounter_handle bundle_861cc3e2  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -107,3 +108,12 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_encounter_simple_henge_wave1_b._squad[0].was_reported_alive())
+    sleep_until(pf_encounter_simple_henge_wave1_b._squad[0].alive_count() == 0)
+    sleep(2.6)
+    bundle_861cc3e2.seq_d_hellmouth_henge_s02.cue_start()
+# end of recorded sequences

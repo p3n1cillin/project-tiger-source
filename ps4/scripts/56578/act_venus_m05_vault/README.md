@@ -64,7 +64,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | 1 | `phase_goto_archive` | start slice (24) | enter-bubble (goto) | none | ready, then the goto bound to the phase's location row (`archive`) until the party enters the interior |
 | 2 | `phase_archive_objective01` | `archive` (0) | kill-fallen, open-door | `enc_archive_m05` | wait for the downstairs squads, vault anchors and back squad, then the open-door interaction. The upper sniper spawns and can survive the objective (ours, #1231). |
 | 3 | `phase_goto_vault` | `vault` (208) | vault-core | none | the vault-core interaction |
-| 4 | `phase_vault_objective02` | `vault` (208) | defend-terminal, repair1, repair2, kill, vault-terminal | `enc_vault_m05` | the first waves, two repair interactions with an interior group each, then the big wave (wave4) and the follow squads, the terminal interaction |
+| 4 | `phase_vault_objective02` | `vault` (208) | defend-terminal, repair1, repair2, kill, vault-terminal | `enc_vault_m05` | the first waves, the power failure with the first interior group, two repair interactions (the second interior group at the first, the big wave, wave4, at the second), the follow squads, the power back, the terminal interaction |
 | 5 | `phase_vault_outro` | `vault` (208) | none | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
 Regions: the first phase plays in the start slice (its goto is done on entering slice 0); the others in the slice their name carries. The capture's walk through slices 160, 64 and 120 is public space with no phase of its own: it is part of `phase_goto_archive`.
@@ -72,14 +72,14 @@ Regions: the first phase plays in the start slice (its goto is done on entering 
 ## Replay
 
 Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_goto_archive` begins at 0 s, `phase_archive_objective01` 23, `phase_goto_vault` 111, `phase_vault_objective02` 134, `phase_vault_outro` 431, `activity_complete` at about 435 s with 20 assists. Most of it is assist waits where a player would be the real wait.
-The test also checks that every declared member (91 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the capture's order.
+The test also checks that every declared member (176 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the capture's order.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - The upper sniper spawns without holding the objective (ours, #1231). This change has not been seen in game.
-- The first waves come in the order their names give. wave4 comes after the two repairs: in recordings of the original the fight's music starts at the first repair and gains a part as wave4 falls, and the transcript of the mission on Destinypedia has the same order. Which interior group belongs to which repair is read from where their places are (ours); a group whose ambush volume never reports the party comes once its repair is done (ours).
+- The first waves come in the order their names give. wave4 comes after the two repairs: in recordings of the original the fight's music starts at the first repair and gains a part as wave4 falls, and the transcript of the mission on Destinypedia has the same order. The steps and pauses of the vault are those measured in one run of the original (Project Golden Age's notes, given on #2334): wave1_f4 and the defend objective about 19 s after the terminal's first use, wave2_f1 3 s after the first wave, its other squads 10.9 s later, the power out 4 s after the second wave with the first interior group, the first repair offered 9.1 s later, the second interior group at the first repair, wave4 at the second with its objective 15.3 s later, the power back 8.5 s after the fight and the terminal 1 s after that. Ours: wave1_f1 comes 3.5 s later than in that run, so the Ghost's line is not cut; wave4_f6 comes after 55.7 s or once the rest of wave4 is down; int1_f2, which the notes do not name, comes with its group; the follow squads, not named either, are still fought before the power comes back.
 
 ## Not observable (open)
 
@@ -89,7 +89,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue (`seq_vn05_*`), music (`seq_act_venus_m5_*`) and power sequences, and the audio bundle's entrance, archive and vault triggers.
-- What the interactions do to the world beyond the vault door (`o_vault_door`, moved to position 1 once the open-door interaction is used: ours, a stand-in), the panels and the terminal; the sparks panel sequence and its action points; the core volume (`tv_core`); the candy objects (explosive, dynamic); `light_seq_event1`.
+- What the interactions do to the world beyond the vault door (`o_vault_door`, moved to position 1 once the open-door interaction is used: ours, a stand-in), the panels and the terminal; the sparks panel sequence and its action points; the core volume (`tv_core`); the candy objects (explosive, dynamic). `light_seq_event1` is the vault's power: 1 as it fails, 0 as it comes back. Both positions are recorded, which is which is ours.
 - The last terminal's first-round positions (0.5 from the goto-vault phase, 1 when the defence completes): the terminal is not made until its own objective at the end.
 - The squad groups (the rows list no children), the firing areas and their influencers, the follow tasks, the kill volume, the back volumes' use (`pt_back_mc01`, `pt_back_mc02`), the phase-side objects of the objectives (row type 61) and their nav points and action points.
 - The ambient, loot and materials bundles of the slice sets and the public-event bundles; the public walk's own content (slices 160, 64, 120).
@@ -122,7 +122,7 @@ rows and their opening are recorded; the phase or step they are given in is ours
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
 (`LEFT_OUT`). In all worlds: 87 rows are written this way, in 35 worlds; of 1038 recorded rows, 443 are ordered by a script and 595 are left out.
 
-- after `pf_po_open_door.announce()` in `phase_archive_objective01`: `light_seq_event1`
+- after `pf_defend_terminal.finish()` in `phase_vault_objective02`: `light_seq_event1`
 
 ## The wait on a squad (ours)
 

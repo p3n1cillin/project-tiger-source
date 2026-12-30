@@ -8,9 +8,11 @@
 # volume is inferred from the row names), get_key and place_key (no trigger of their own). The
 # block's second group of squads (the hounds and the sentries, in the four steps that run shows
 # them change) is placed as the first objective starts, each step once the one before is dead
-# (ours); the carry prefab of the bundle is not shown changing in that run and is not written.
-# Nothing observed says what completes the key objectives (the key and its point rows are not
-# written): each wait is an open value of ours.
+# (ours). The key is the block's carry prefab (specops_carry_hive), laid out as get_key starts:
+# get_key is done when somebody takes it and place_key when its bearer has put it in its
+# receptacle (both read from the names, as in Last Rites; no recording says what completes them).
+# Each of the two waits ends after 300 s all the same, so that a client that never reports the key
+# does not hold the mission (ours).
 
 mission_destroyer_goto_nav goto_carry
 mission_destroyer_objective get_key
@@ -33,12 +35,17 @@ script main():
     goto_carry.finish()
     get_key.announce()
     get_key._player_objective.nav_point_activate(get_key_point)  # waypoint: the live capture's
-    sleep(10)  # open value: ours, nothing observed says what completes the key pick-up
+    bundle_b3cdc348.lay_out_key()
+    sleep_until_timeout(bundle_b3cdc348.key_taken(), 300)  # the limit is ours: a silent client does not hold the mission
+    if not bundle_b3cdc348.key_taken():
+        print("mission_destroyer: nobody was reported with the key within 300 s, carrying on")
     get_key._player_objective.nav_point_clear()  # waypoint: the live capture's
     get_key.finish()
     place_key.announce()
     place_key._player_objective.nav_point_activate(place_key_point)  # waypoint: the live capture's
-    sleep(10)  # open value: ours, nothing observed says what completes the key placing
+    sleep_until_timeout(bundle_b3cdc348.key_placed(), 300)  # the limit is ours, as above
+    if not bundle_b3cdc348.key_placed():
+        print("mission_destroyer: the key was not reported placed within 300 s, carrying on")
     place_key._player_objective.nav_point_clear()  # waypoint: the live capture's
     place_key.finish()
     # One run of the live capture shuts the catacomb gate again as the key is placed; not written, so that nobody is shut out.

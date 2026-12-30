@@ -64,16 +64,16 @@ Order is `capture` except the first and last phases' places, which are inferred 
 |---|---|---|---|---|---|
 | 1 | `phase_headlands` | `headlands` (80, the start) | none (inferred) | none | ready; ends at once |
 | 2 | `phase_baby_ruins` | `baby_ruins` (16) | `trough_trigger_volume_objective` | none | the objective's trigger (inferred) |
-| 3 | `phase_raid_bridge` | `raid_bridge` (128) | `vault_trigger_volume_objective`, `trough_trigger_volume_objective`, `kill_captain_generic_objective` | `bundle_f300fb1f` | the approach squads; the vault and trough triggers (inferred); the spear and captain squads; done once the captains' squads are dead (ours) |
-| 4 | `phase_raid_bridge_boss` | `raid_bridge` (128) | `kill_all_generic_objective` | `bundle_f300fb1f` | the last three squads; done once they are dead (ours) |
+| 3 | `phase_raid_bridge` | `raid_bridge` (128) | `vault_trigger_volume_objective`, `trough_trigger_volume_objective`, `kill_captain_generic_objective` | `bundle_f300fb1f` | the approach squads; the vault and trough triggers (inferred); the six Oracles and their guards; done with the sixth Oracle destroyed (ours) |
+| 4 | `phase_raid_bridge_boss` | `raid_bridge` (128) | `kill_all_generic_objective` | `bundle_f300fb1f` | the captains, one after the other, with their squads; done once the captains and the guards of the Oracles are dead (ours) |
 | 5 | `phase_raid_bridge_end` | `raid_bridge` (128) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice set named like its phase; slice 224 (`warp_ruins`) has no phase of its own.
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`phase_baby_ruins` begins at 1 s, `phase_raid_bridge` 24, `phase_raid_bridge_boss` 92, `phase_raid_bridge_end` 117, `activity_complete` at about 120 s with 5 assist releases in that replay (the placeholder assist's own output) (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (55 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts declare is placed (its rows change in the replay; every element of an array and every member of a prefab instance), and that the objectives are announced in the order one run of the live capture shows.
+`phase_baby_ruins` begins at 1 s, `phase_raid_bridge` 24, `phase_raid_bridge_boss` 1188, `phase_raid_bridge_end` 1291, `activity_complete` at about 1293 s with 10 assist releases in that replay (nobody destroys the six Oracles there: each goes after its 180 s) (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (105 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts declare is placed (its rows change in the replay; every element of an array and every member of a prefab instance), and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
@@ -82,6 +82,9 @@ The test also checks that every declared member (55 of them) is a row of its bun
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which objective each squad belongs to and which squads an objective counts are ours.
+- The Oracles objective counts the six Oracles (its count goes up between two Oracles in one recording; the count's values are not in it, so the total of 6 is the bundle's six Oracle prefabs). An Oracle stays until it is destroyed: its rows hold no timer. 180 s: when one the client never reports destroyed is let go, so that it cannot hold the mission. Open value, ours.
+- The lines on the way to the vault are all started at the mission's start, and all but the landing line are stopped 1.6 s after the last objective is done, as in one recording. In the content the headlands exit, warp ruins enter, warp ruins exit and raid bridge enter lines each name the volume of the same name, with the mode "postpone". That the client holds each back until a player is in its volume is inferred: the field names the volume, not which side of it holds the line.
+- Variks's lines at the Oracles: 0, 2.8 and 3.1 s after the objective's count goes up are one recording's, and there the last line comes as the sixth Oracle sings. Which count the second and third line follow is not recorded: the first and second Oracle destroyed, by the lines' names (ours). The first line comes with the objective (ours; recorded as a squad of the approach falls), and lines 2 and 3 wait for the end of the line before (ours).
 
 ## Not observable (open)
 
@@ -91,8 +94,8 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, the headlands and warp ruins volumes.
-- The bridge bundle's dreg squads and captain squad, the finale objective, the hop-ons and filters of the six vex security prefabs (the Oracles; their objects and sounds are written, one at a time in one recording's order and nothing waits on them), the damage hop-on, the two filters, the main trigger and volume and the kill volumes.
+- The music sequences, the objectives' own incoming and completion lines beyond waiting on them.
+- The bridge bundle's dreg squads and captain squad, the finale objective, the hop-ons and filters of the six vex security prefabs (the Oracles; their objects and sounds are written, one at a time in one recording's order), the damage hop-on, the two filters, the main trigger and volume and the kill volumes.
 - The Oracle navigation points and the fallback monitor and volume of the bridge phase.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

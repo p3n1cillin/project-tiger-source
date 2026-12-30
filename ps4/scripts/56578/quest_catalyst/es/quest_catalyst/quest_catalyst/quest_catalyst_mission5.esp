@@ -8,6 +8,7 @@
 
 quest_catalyst_objective kill_shade_objective
 encounter_handle bundle_c6348bb7
+encounter_handle quest_catalyst  # recorded sequences
 
 script init(): pass
 
@@ -21,3 +22,10 @@ script main():
     kill_shade_objective.finish()
     sleep(3)  # ours, as in other quests
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_shade_objective.seq_is_done())
+    quest_catalyst.dialog_30_10_sequence.cue_start()
+# end of recorded sequences

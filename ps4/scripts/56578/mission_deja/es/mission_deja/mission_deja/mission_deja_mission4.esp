@@ -6,12 +6,18 @@
 # Phase 4, selection_crystal_phase: the crystal. One objective, dummy_objective (the only
 # objective row that carries its phase's prefix; it has no incoming or completion sequence), shown
 # announced only in slice 80 in one run of the live capture, after the shard. It is announced,
-# held for a short time and completed (ours: nothing observed says what it waits for; the wait is
-# an open value of ours). One run of the live capture shuts the boss door again as this objective
-# goes active; not written, so that nobody is shut out. The phase's third-door volume (no phase
-# prefix) is not written.
+# held for a short time and completed (ours: nothing observed says what it waits for). In one
+# filmed run the restricted zone is back about 30 s after the crystal is taken, and the escape
+# objective comes about 8 s after that; the lines that play from the crystal on
+# (dialog_40_sequence, recorded at the shard's end) last 28.9 s in the content. So Oryx's squad
+# comes 30 s in, and the phase ends 10 s later (round figures, ours). That he comes only after the
+# crystal, not in the fight, is from a published transcript of the mission; that run of the live
+# capture has his squad after the boss's and before the ambush's, which fits. One run of the live
+# capture shuts the boss door again as this objective goes active; not written, so that nobody is
+# shut out. The phase's third-door volume (no phase prefix) is not written.
 
 player_objective dummy_objective
+encounter_handle bundle_72133705
 
 script init(): pass
 
@@ -20,6 +26,8 @@ script complete(): pass
 script main():
     dummy_objective.set_incoming()
     dummy_objective.set_active()
-    sleep(10)  # open value: ours, nothing observed says what the dummy objective waits for
+    sleep(30)  # ours: the lines after the crystal last 28.9 s (content), and one filmed run is quiet for about 30 s
+    bundle_72133705.begin_oryx()
+    sleep(10)  # ours: about 8 s in that run
     dummy_objective.set_complete()
     dummy_objective.clear()

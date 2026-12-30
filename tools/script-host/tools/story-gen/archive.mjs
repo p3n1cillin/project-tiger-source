@@ -25,6 +25,20 @@ export const spec = {
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README).`,
   rootComment: `The Archive (world ${W}; activity 189 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the last phase (phase_vault_outro) is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: archive is slice set 0, vault 208; the public slice set 24 the mission starts in has no name found, so the script writes its region hash). The live capture (Xbox 360, build 51539; label capture) shows the party start in slice 24 (agreeing with the activity table) and move 24, 160, 64, 120 (a public walk across Venus), 0 (the interior) and 208 (the vault). The first phase plays in the start slice (its goto is done when the party enters slice 0, by its trigger); the other phases play in the slice their own name carries. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
+  rootDecls: "object light_seq_event1\nbool power_back = false",
+  rootDefs: `# The vault's power is back: the light event returns to 0 (0 and 1 are its two recorded positions; that 0 is the light on is ours).
+# Called as the kill objective is done, so that the Ghost's line for it, counted from there too, comes with the light however long the
+# objective's own line is. 8.5 s: measured from the last Servitor's death in one run.
+def restore_power():
+    sc_restore_power.wake()
+
+def is_power_back():
+    return power_back
+
+script sc_restore_power():
+    sleep(8.5)
+    light_seq_event1.set_device_position(0)
+    power_back = true`,
   phases: [
     {
       name: "phase_goto_archive",
@@ -101,35 +115,38 @@ sleep(12.6)  # the Ghost's two lines at the terminal, by their lengths in the co
       name: "phase_vault_objective02",
       region: "vault",
       short: "defend the terminal, repair twice, kill, use the terminal",
-      comment: `the vault's defence. Five objectives in the capture's order: defend the terminal (the encounter's first waves), the two repairs (each an interaction, with the interior group whose places are beside it), the kill (wave4, then the follow squads) and the terminal (an interaction). That wave4 comes after the repairs is recorded: the fight's music starts at the first repair and gains a part as wave4 falls. Which objective each squad belongs to, and that the repairs and the terminal are done by their interactions, are inferred from the row names; no count, kill or timer is observed. The sparks sequence and its two action points, the core volume (tv_core) and the objectives' phase-side objects (row type 61) are not written. The interactions' objects have no import identifier in the export: each is bound to the identifier of its objective's listener (ours: the pairing is read from the row names, pf_ia_x with pf_po_x), so its flag and its interaction carry that identifier, and the script clears the flag once it has seen the use (disarm).`,
+      comment: `the vault's defence. Five objectives in the capture's order: defend the terminal (the encounter's first waves, until the power fails), the two repairs (each an interaction; the interior groups come as the power fails and at the first repair), the kill (wave4, there from the second repair, then the follow squads; the power comes back after it) and the terminal (an interaction). The pauses between these steps are those of one measured run of the original. That wave4 comes after the repairs is recorded: the fight's music starts at the first repair and gains a part as wave4 falls. Which objective each squad belongs to, and that the repairs and the terminal are done by their interactions, are inferred from the row names; no count, kill or timer is observed. The sparks sequence and its two action points, the looping power sounds, the core volume (tv_core) and the objectives' phase-side objects (row type 61) are not written. The interactions' objects have no import identifier in the export: each is bound to the identifier of its objective's listener (ours: the pairing is read from the row names, pf_ia_x with pf_po_x), so its flag and its interaction carry that identifier, and the script clears the flag once it has seen the use (disarm).`,
       objectives: ["pf_defend_terminal", "pf_po_vault_repair1", "pf_po_vault_repair2", "pf_po_kill", "pf_po_vault_terminal"],
       instances: [[`${W}_interact`, "pf_ia_vault_repair1"], [`${W}_interact`, "pf_ia_vault_repair2"], [`${W}_interact`, "pf_ia_vault_terminal"]],
       userImport: bound("phase_vault_objective02"),
       encs: [VA],
-      body: `pf_defend_terminal.announce()
-${VA}.begin_defend()
+      body: `${VA}.begin_defend()
+sleep(6.5)  # with the 12.6 s before this phase, the 19.1 s of the original between the terminal's first use and this objective
+pf_defend_terminal.announce()
 sleep_until(${VA}.defended())
 pf_defend_terminal.finish()
+sleep(9.1)  # the power is out: the first repair is offered this long after (measured)
 pf_po_vault_repair1.announce()
-${VA}.begin_repair1()
 pf_ia_vault_repair1.arm()
 sleep_until(pf_ia_vault_repair1.used())
 pf_ia_vault_repair1.disarm()
-${VA}.end_repair1()
+${VA}.begin_second_group()
 pf_ia_vault_repair1.scan(0.1, 6)
 pf_po_vault_repair1.finish()
 pf_po_vault_repair2.announce()
-${VA}.begin_repair2()
 pf_ia_vault_repair2.arm()
 sleep_until(pf_ia_vault_repair2.used())
 pf_ia_vault_repair2.disarm()
-${VA}.end_repair2()
+${VA}.begin_kill()
 pf_ia_vault_repair2.scan(0.1, 6)
 pf_po_vault_repair2.finish()
+sleep(15.3)  # the big wave is there at the repair, its objective this long after (measured)
 pf_po_kill.announce()
-${VA}.begin_kill()
 sleep_until(${VA}.kill_cleared())
+${W}.restore_power()
 pf_po_kill.finish()
+sleep_until(${W}.is_power_back())
+sleep(1)
 pf_po_vault_terminal.announce()
 pf_ia_vault_terminal.arm()
 pf_ia_vault_terminal._object.set_device_position(0.5)  # it stands at 0.5 until it is used
@@ -177,51 +194,46 @@ def cleared():
     },
     {
       bundle: VA,
-      header: `The vault: the encounter of phase_vault_objective02, in the bundle ${VA} (slice set 208). Five waves of Fallen (wave0 to wave4, with a servitor major), two interior groups (int1, int2, with two vandals) and six follow squads, with the two ambush volumes and the follow-up monitor and volume. Authored from the row names; the order of the groups is ours except wave4's, which recordings of the original show after the repairs. The interior groups stand by the conduits their places are nearest to (int1 the first, int2 the second). Not written: the dynamic and explosive candy objects, the 60 firing areas and their influencers, the squad groups (the rows list no children), the follow tasks (obj_vault_m05__task_follow and its stealth variant) and the kill volume.`,
+      header: `The vault: the encounter of phase_vault_objective02, in the bundle ${VA} (slice set 208). Five waves of Fallen (wave0 to wave4, with a servitor major; no recording shows wave0 or wave3 placed, so they are only declared), two interior groups (int1, int2, with two vandals) and six follow squads, with the follow-up monitor and volume; the two ambush volumes are not used. Authored from the row names; the order of the groups is ours except wave4's, which recordings of the original show after the repairs. The interior groups stand by the conduits their places are nearest to (int1 the first, int2 the second): int1 comes as the power fails, int2 at the first repair, as in one measured run of the original. Not written: the dynamic and explosive candy objects, the 60 firing areas and their influencers, the squad groups (the rows list no children), the follow tasks (obj_vault_m05__task_follow and its stealth variant) and the kill volume.`,
       body(e) {
-        e.bools.push("defend_done = false", "repair1_done = false", "repair2_done = false", "kill_done = false");
-        e.trig("pt_ambush1", "pt_ambush2");
+        e.bools.push("defend_done = false", "kill_done = false");
         e.mon("pm_follow_up");
+        e.sq(/^sq_wave0_/, /^sq_wave3_/); // declared, never placed: never-placed.tsv has them all
         return `def begin_defend():
     sc_defend.wake()
 
+# The pauses are the original's, measured in one run of it: 3 s after the first wave, 4 s after the second. The power fails there, and the
+# first interior group comes with it, not at its ambush volume, which that run never armed.
 script sc_defend():
-    ${e.F(/^sq_wave0_/)}
-    ${e.F(/^sq_wave1_/)}
-    ${e.F(/^sq_wave2_/)}
-    ${e.F(/^sq_wave3_/)}
+    ${e.P("sq_wave1_f1")}
+    sleep(6.5)
+    ${e.P("sq_wave1_f4")}
+    sleep_until(${e.D(/^sq_wave1_/)})
+    sleep(3)
+    ${e.P("sq_wave2_f1")}
+    sleep(10.9)
+    ${e.P("sq_wave2_f2", "sq_wave2_f4")}
+    sleep_until(${e.D(/^sq_wave2_/)})
+    sleep(4)
+    ${e.P(/^sq_int1_/)}
     defend_done = true
 
 def defended():
     return defend_done
 
-# Each repair has its interior group: it comes at its ambush volume, or once the repair is done without it (ours: nobody waits on the
-# volume). The repair does not wait for the group to fall; the kill objective does.
-def begin_repair1():
-    sc_repair1.wake()
-
-def end_repair1():
-    repair1_done = true
-
-script sc_repair1():
-    sleep_until(pt_ambush1.is_triggered() or repair1_done)
-    ${e.P(/^sq_int1_/)}
-
-def begin_repair2():
-    sc_repair2.wake()
-
-def end_repair2():
-    repair2_done = true
-
-script sc_repair2():
-    sleep_until(pt_ambush2.is_triggered() or repair2_done)
+# The second interior group comes with the first repair.
+def begin_second_group():
     ${e.P(/^sq_int2_/)}
 
+# The big wave comes with the second repair; its last squad 55.7 s later in that run, or once the others are down (ours).
 def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
-    ${e.F(/^sq_wave4_/)}
+    ${e.P("sq_wave4_f1", "sq_wave4_f2", "sq_wave4_f3")}
+    sleep_until_timeout(${e.D("sq_wave4_f1", "sq_wave4_f2", "sq_wave4_f3")}, 55.7)
+    ${e.P("sq_wave4_f6")}
+    sleep_until(${e.D(/^sq_wave4_/)})
     sleep_until(${e.D(/^sq_int1_/)})
     sleep_until(${e.D(/^sq_int2_/)})
     sleep_until(pm_follow_up.test_any_inside())

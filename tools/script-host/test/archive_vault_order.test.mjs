@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Archive from the vault's terminal on: the first waves, a repair with its interior group, the second repair with the other one, and
-// only then wave4, the big one. The Ghost's two lines at the terminal come before the alarm's line, and the fight's music ends at the last
+// The Archive from the vault's terminal on: the first waves, the power out with the first interior group, a repair with the other one, the
+// second repair with wave4, the big one, and the power back. The Ghost's two lines at the terminal come before the alarm's line, and the fight's music ends at the last
 // use of the terminal. A replay with the lab assist; it needs the content export (D1_BUNDLES_DIR) and says nothing about the game itself.
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -77,8 +77,16 @@ describe("The Archive's vault, in the original's order (replay)", { skip: !file 
         ["the first repair", use("pf_ia_vault_repair1")], ["the second repair", use("pf_ia_vault_repair2")],
         ["wave4", placed("sq_wave4_f1")], ["the last use of the terminal", use("pf_ia_vault_terminal")],
       ]));
-      it("sends each repair's own group, wherever the party walks", () => {
-        inOrder([["wave2", placed("sq_wave2_f1")], ["int1", placed("sq_int1_f1")], ["int2", placed("sq_int2_f1")], ["the end of the fight", use("pf_ia_vault_terminal")]]);
+      it("fails the power after the second wave, with the first interior group, and brings it back after the fight", () => {
+        const light = seen.filter(([, n, s]) => n === "light_seq_event1" && s.device);
+        const out = light.find(([, , s]) => s.device.position === 1)?.[0];
+        const back = light.find(([at, , s]) => at > out && s.device.position === 0)?.[0];
+        inOrder([
+          ["wave2", placed("sq_wave2_f1")], ["int1", placed("sq_int1_f1")], ["the power fails", out], ["s070", plays("seq_vn05_020_s070")],
+          ["the first repair", use("pf_ia_vault_repair1")], ["int2", placed("sq_int2_f1")], ["the second repair", use("pf_ia_vault_repair2")],
+          ["wave4", placed("sq_wave4_f1")], ["the power is back", back], ["the last use of the terminal", use("pf_ia_vault_terminal")],
+        ]);
+        assert.ok(Math.abs(plays("seq_vn05_020_s127") - back) < 1, "the Ghost's line comes with the power's return");
       });
       it("plays the Ghost's lines at the terminal before the alarm, and ends the fight's music at its last use", () => {
         inOrder([

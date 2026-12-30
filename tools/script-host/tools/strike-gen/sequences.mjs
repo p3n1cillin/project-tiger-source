@@ -143,11 +143,17 @@ export class Variant {
   event(kind, row, bundle) {
     if (kind === "start") return { file: this.root, wait: ["c_player_script_utilities.all_players_are_ready()"] };
     if (kind === "lifetime6") return { file: this.root, wait: ["c_lifetime_script_utilities.get_lifetime_sensor().is_over()"] };
+    const scan = kind === "report" || kind === "order" ? this.scanned(row) : undefined;
+    if (scan) return scan;
     if (kind === "report" || kind === "monitor") return this.asked(kind, row, bundle);
-    const found = this.declared(row, bundle);
+    // "<bundle>:<row>" in the list: a row name several bundles have, and which of them it is
+    const [, from, name] = /^([0-9a-f]{8}):(.+)$/.exec(row) ?? [];
+    const found = from ? this.declared(name, parseInt(from, 16), true) : this.declared(row, bundle);
     if (kind === "objective_up" || kind === "objective_done") {
       const obj = row.replace(/\._(player_objective|meta_objective)$/, "");
-      const [verb, mark] = kind === "objective_up" ? ["announce", "set_active"] : ["finish", "set_complete"];
+      // [the class's method, the line in it]: run() is a race's or a sighting's whole objective
+      const ways = kind === "objective_up" ? [["announce", "set_active"], ["run", "set_active"]] : [["finish", "set_complete"], ["run", "show_complete"]];
+      const [verb] = ways[0];
       const phases = this.scripts.filter((x) => x.phase);
       let own = phases.filter((x) => obj.startsWith(`${x.phase}.`));
       // a row with no phase in its name (goto_selection_objective): the one mission that shows or ends it
@@ -156,9 +162,9 @@ export class Variant {
       for (const f of own) {
         const ref = obj.startsWith(`${f.phase}.`) ? obj.slice(f.phase.length + 1) : obj;
         const cls = this.files.get(f.members.get(ref)?.type);
-        if (!cls?.defs.get(verb)?.some((l) => l === `_player_objective.${mark}()`)) continue;
-        if (!f.text.includes(`${ref}.${verb}()`)) continue;
-        return { file: f, wait: [`${ref}.seq_is_${kind === "objective_up" ? "up" : "done"}()`], flag: { cls, mark, name: kind === "objective_up" ? "up" : "done" } };
+        const way = ways.find(([v, mark]) => cls?.defs.get(v)?.includes(`_player_objective.${mark}()`) && f.text.includes(`${ref}.${v}()`));
+        if (!way) continue;
+        return { file: f, wait: [`${ref}.seq_is_${kind === "objective_up" ? "up" : "done"}()`], flag: { cls, way, name: kind === "objective_up" ? "up" : "done" } };
       }
       // a plain player_objective the mission ends with its own done() (Fist of Crota): a mark right after that line
       const plain = phases.filter((x) => obj.startsWith(`${x.phase}.`) && x.members.get(obj.slice(x.phase.length + 1))?.type === "player_objective" && x.text.includes(`\n    done(${obj.slice(x.phase.length + 1)})\n`));
@@ -171,11 +177,14 @@ export class Variant {
     if (!found.length) return "the event's row is not in our scripts";
     if (kind === "fallen" || kind === "placed") {
       const hit = found.find(({ file, expr }) => new RegExp(`(?<![\\w.])${base(expr).replace(/\./g, "\\.")}(?![\\w])`).test(
-        file.text.split("\n").filter((l) => !/^(squad|static_array|dynamic_array)\b/.test(l)).join("\n")));
+        file.text.split("\n").filter((l) => !/^(squad|static_array|dynamic_array)\b/.test(l)).join("\n"))) ?? found.find((x) => this.placedInside(x));
       if (!hit) return "a squad our scripts do not place";
-      const wait = [`${hit.expr}.was_reported_alive()`];
-      if (kind === "fallen") wait.push(`${hit.expr}.alive_count() == 0`);
-      return { file: hit.file, wait };
+      // a squad named with its bundle is asked from the root when the cued row is the root's own, which that bundle's script cannot name
+      const far = from && bundle === this.root.bundle && hit.file !== this.root;
+      const squad = far ? `${hit.file.stem}.${hit.expr}` : hit.expr;
+      const wait = [`${squad}.was_reported_alive()`];
+      if (kind === "fallen") wait.push(`${squad}.alive_count() == 0`);
+      return far ? { file: this.root, wait, edits: [[this.root, `encounter_handle ${hit.file.stem}`]] } : { file: hit.file, wait };
     }
     if (kind === "order") {
       for (const { file, expr } of found) {
@@ -185,6 +194,17 @@ export class Variant {
       return "an order our scripts give no one position for (nothing to ask)";
     }
     return "no question on our host";
+  }
+
+  // A ghost link, which a script names only in bind_scan(): once a Ghost has scanned it. A report is the client's word of that. An
+  // order may also be what lets it be scanned: the list says why its one is read as the end (mission_omen).
+  scanned(row) {
+    for (const f of this.scripts) {
+      for (const [, il, name] of f.text.matchAll(/^\s*(\w+)\.bind_scan\("0x[0-9a-fA-F]+", "([^"]+)"\)/gm)) {
+        if (name === row) return { file: f, wait: [`${il}.is_scanned()`] };
+      }
+    }
+    return undefined;
   }
 
   // an object's or monitor's report: what one of our scripts already asks of that row
@@ -217,6 +237,25 @@ export class Variant {
     const found = kind === "monitor" ? this.declared(row, bundle).find((x) => x.at.type === "player_monitor") : undefined;
     if (found) return { file: found.file, wait: [`${found.expr}.was_entered()`] };
     return "a report our scripts do not wait for";
+  }
+
+  // a squad of a class (a wave, a ship) which the class places in one of its methods, and the script calls that method
+  placedInside({ file, expr, at }) {
+    const dot = expr.lastIndexOf(".");
+    if (dot < 0) return false;
+    return [...at.owner.defs].some(([verb, body]) => body.includes(`${expr.slice(dot + 1)}.place()`) && file.text.includes(`${expr.slice(0, dot)}.${verb}()`));
+  }
+
+  // "slice <its set>": the party enters an area. Asked of a squad of ours whose bundle that slice set alone loads.
+  area(row, bundle) {
+    const set = parseInt(row.split(" ")[1], 16);
+    for (const f of this.scripts) {
+      const squad = f.ext === "es" && f !== this.root && this.areas?.get(f.bundle) === set && /^squad (\w+)$/m.exec(f.text)?.[1];
+      if (!squad) continue;
+      if (bundle !== this.root.bundle) return { file: f, wait: [`${squad}.area_entered()`] };
+      return { file: this.root, wait: [`${f.stem}.${squad}.area_entered()`], edits: [[this.root, `encounter_handle ${f.stem}`]] };
+    }
+    return "cued by entering an area none of our squads is in";
   }
 
   // How the cue in `file` names the sequence row, declaring it where need be; a string says why it cannot.
@@ -290,8 +329,8 @@ export class Variant {
     (file.marks ??= new Map()).set(name, line);
   }
 
-  flag({ cls, mark, name }) {
-    (cls.flags ??= new Map()).set(name, mark);
+  flag({ cls, way, name }) {
+    (cls.flags ??= new Map()).set(name, way);
   }
 
   write() {
@@ -314,8 +353,7 @@ export class Variant {
         all.splice(all.indexOf(line) + 1, 0, `    ${name} = true${TAG}`);
         all.splice(all.findIndex((l) => /^(def|script)\b/.test(l)), 0, `bool ${name} = false${TAG}`);
       }
-      for (const [name, mark] of f.flags ?? []) {
-        const verb = mark === "set_active" ? "announce" : "finish";
+      for (const [name, [verb, mark]] of f.flags ?? []) {
         let at = all.findIndex((l) => l.startsWith(`def ${verb}():`));
         while (all[at].trim() !== `_player_objective.${mark}()`) at += 1;
         all.splice(at + 1, 0, `${all[at].match(/^\s*/)[0]}seq_${name} = true${TAG}`);
@@ -347,6 +385,7 @@ export function plan(variants, list, meta) {
   const made = new Map(); // "bundle:row" -> the cue that starts it
   const keyOf = (l) => `${parseInt(l.bundle, 16)}:${l.row}`;
   const loops = (key) => meta.get(key)?.sequenceDurationSeconds === 0;
+  for (const v of variants) v.areas = meta.areas;
   const partAtStart = new Map(); // "bundle:row" -> the line of the part it starts with
   const todo = [];
   for (const line of list) {
@@ -364,7 +403,7 @@ export function plan(variants, list, meta) {
       const other = variant.declared(line.event_row, bundle).find((x) => variant.calls.get(`${x.bundle}:${line.event_row}`)?.has("start"));
       return other ? { file: other.file, wait: [`sleep_until(${other.expr}.is_done())`] } : "follows a piece nothing here plays";
     }
-    const at = variant.event(line.event, line.event_row, bundle);
+    const at = line.event === "slice" ? variant.area(line.event_row, bundle) : variant.event(line.event, line.event_row, bundle);
     return typeof at === "string" ? at : { ...at, wait: at.wait.map((w) => `sleep_until(${w})`) };
   };
   const reachable = (variant, line) => {
@@ -381,7 +420,7 @@ export function plan(variants, list, meta) {
       if (typeof found === "string") { reason = found; continue; }
       if (dry) return "";
       const { at, seq } = found;
-      variant.declare(seq.edits);
+      variant.declare([...(at.edits ?? []), ...seq.edits]);
       if (at.flag) variant.flag(at.flag);
       if (at.mark) variant.mark(at.mark);
       const delay = Math.max(0, Number(line.delay) || 0);
@@ -418,7 +457,12 @@ export function plan(variants, list, meta) {
 export function sequenceMeta(exports, world) {
   const file = path.join(exports ?? "", `${world}.json`);
   if (!existsSync(file)) return undefined;
-  return new Map((JSON.parse(readFileSync(file, "utf8")).bundles ?? []).flatMap((b) => b.rows.filter((r) => r.typeId === 5).map((r) => [`${b.bundle >>> 0}:${r.name}`, r])));
+  const { bundles = [], slices = [] } = JSON.parse(readFileSync(file, "utf8"));
+  const meta = new Map(bundles.flatMap((b) => b.rows.filter((r) => r.typeId === 5).map((r) => [`${b.bundle >>> 0}:${r.name}`, r])));
+  // bundle -> the one slice set that loads it
+  meta.areas = new Map();
+  for (const s of slices) for (const b of s.bundles) meta.areas.set(b >>> 0, meta.areas.has(b >>> 0) ? undefined : s.slice_set);
+  return meta;
 }
 
 export const variantsOf = (out, world) => readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world) && existsSync(path.join(out, world, "es", v, `${v}.es`)))

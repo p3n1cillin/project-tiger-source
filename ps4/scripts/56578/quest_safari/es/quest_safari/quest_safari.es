@@ -12,7 +12,7 @@
 # the first and the last phase (phase_headlands and phase_raid_bridge_end) is inferred; the flow
 # inside a phase is read from row names and is ours or inferred wherever it says so. It is not
 # Bungie's script (see the README beside the scripts). The bundle lists the phases in no order.
-# The mission's dialogue and music sequences, its cinematics and checkpoints are not written.
+# The mission's dialogue is written; its music, its cinematics and checkpoints are not.
 #
 #   quest_safari_mission1.esp  phase_headlands            the headlands (the start, inferred)
 #   quest_safari_mission2.esp  phase_baby_ruins           the trough in the baby ruins
@@ -50,10 +50,31 @@ quest_safari_mission2 phase_baby_ruins
 quest_safari_mission3 phase_raid_bridge
 quest_safari_mission4 phase_raid_bridge_boss
 quest_safari_mission5 phase_raid_bridge_end
+
+sequence oracle_1_dialog
+sequence oracle_2_dialog
+sequence oracle_3_dialog
+sequence oracle_last_dialog
 sequence fallen_kill_dialog  # recorded sequences
+sequence headlands_exit_dialog  # recorded sequences
+sequence landing_dialog  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
+sequence raid_bridge_enter_dialog  # recorded sequences
+sequence warp_ruins_enter_dialog  # recorded sequences
+sequence warp_ruins_exit_dialog  # recorded sequences
 
 @startup()
 script ss_quest_safari():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    headlands_exit_dialog.cue_start()
+    landing_dialog.cue_start()
+    raid_bridge_enter_dialog.cue_start()
+    warp_ruins_enter_dialog.cue_start()
+    warp_ruins_exit_dialog.cue_start()
+# end of recorded sequences

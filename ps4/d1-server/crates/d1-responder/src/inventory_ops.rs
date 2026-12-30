@@ -22,6 +22,7 @@ use crate::tables::{ItemAction, Tables, TIER_EXOTIC};
 pub enum Refused {
     ItemUnequippable(String),
     ItemUniqueEquipRestricted(String),
+    ItemFailedLevelCheck(String),
     ItemNotOnCharacter(String),
     ItemIsEquipped(String),
     NotTransferrable(String),
@@ -52,11 +53,18 @@ fn is_armor(b: u8) -> bool {
 }
 
 /// 403: equip. One exotic weapon and one exotic armour piece at a time; class-locked gear for its
-/// class only; the bucket's equipped index from the geared fixture (`vendor::equipped_index`).
+/// class only; not above the character's level; the bucket's equipped index from the geared fixture (`vendor::equipped_index`).
 pub fn equip<S: PlayerStore + Clone>(s: &mut S, t: &Tables, chr: CharacterId, instance: u64) -> Result<String, Refused> {
     let (b, slot, it) = on_character(s, chr, instance)?;
     let index = crate::vendor::equipped_index(b).ok_or_else(|| Refused::Unsupported(format!("bucket {b:#x} has no known equipped index")))?;
-    let class = s.characters().into_iter().find(|c| c.id == chr).map(|c| c.class).unwrap_or(3);
+    let who = s.characters().into_iter().find(|c| c.id == chr);
+    let class = who.as_ref().map(|c| c.class).unwrap_or(3);
+    // The definition's level, not the one the instance is stored at: a low Guardian can hold starting gear stored at
+    // level 40 (#1432). Buying above it stays possible (`vendors::purchase::short_of_level`).
+    let needs = crate::content::level_to_wear(it.content);
+    if let Some(level) = who.map(|c| c.level).filter(|l| *l < needs) {
+        return Err(Refused::ItemFailedLevelCheck(format!("{} requires level {needs}, the character is level {level}", it.content)));
+    }
     if let Some(r) = t.items.get(&it.content) {
         if !r.equippable() {
             return Err(Refused::ItemUnequippable(format!("{} is not equippable", it.content)));
@@ -303,6 +311,41 @@ mod tests {
         let hunter_helm = *t().items.iter().filter(|(_, r)| r.bucket == 0x07 && r.class == 1 && r.equippable()).map(|(c, _)| c).min().unwrap();
         give(&mut s, Owner::Character(CHR), 0x07, Item::instanced(hunter_helm, 0x20, 0), 1).unwrap();
         assert!(matches!(equip(&mut s, t(), CHR, 0x20), Err(Refused::ItemUnequippable(_))));
+    }
+
+    #[test]
+    fn gear_is_worn_from_its_level_on() {
+        let at = |level: u32| {
+            let mut s = crate::store::MemoryStore::new();
+            s.insert_character(crate::store::Character { level, ..crate::store::tests::titan() }).unwrap();
+            s
+        };
+        let legendary = *t().items.iter()
+            .filter(|(c, r)| r.bucket == 0x02 && r.tier == crate::tables::TIER_LEGENDARY && r.equippable() && r.instanced() && r.class == 3 && crate::content::level_to_wear(**c) == 40)
+            .map(|(c, _)| c).min().unwrap();
+        for (level, worn) in [(5, false), (39, false), (40, true)] {
+            let mut s = at(level);
+            give(&mut s, Owner::Character(CHR), 0x02, Item::instanced(3598, 0x30b, 0), 1).unwrap();
+            give(&mut s, Owner::Character(CHR), 0x02, Item::instanced(legendary, 0x30, 0), 1).unwrap();
+            equip(&mut s, t(), CHR, 0x30b).unwrap(); // the Khvostov
+            let r = equip(&mut s, t(), CHR, 0x30);
+            assert_eq!(matches!(r, Err(Refused::ItemFailedLevelCheck(_))), !worn, "level {level}: {r:?}");
+            assert_eq!(s.equipped(CHR)[6], if worn { 0x30 } else { 0x30b }, "level {level}");
+        }
+        // Everything a new Guardian is given can be worn at level 1, whatever level it is stored at.
+        for kit in [include_str!("../../../../fixtures/56578/characters/starting-kit.tsv"), include_str!("../../../../fixtures/56578/characters/starting-kit-retail.tsv")] {
+            let kit = crate::character_create::parse_kit(kit);
+            assert_eq!(kit.len(), 3);
+            for (class, items) in &kit {
+                let mut s = crate::store::MemoryStore::new();
+                s.insert_character(crate::store::Character { level: 1, class: *class, ..crate::store::tests::titan() }).unwrap();
+                for (i, &(bucket, content)) in items.iter().enumerate().filter(|(_, (b, _))| crate::vendor::equipped_index(*b).is_some()) {
+                    let instance = 0x500 + i as u64;
+                    give(&mut s, Owner::Character(CHR), bucket, Item::instanced(content, instance, 400), 1).unwrap();
+                    equip(&mut s, t(), CHR, instance).unwrap_or_else(|e| panic!("class {class}: {e}"));
+                }
+            }
+        }
     }
 
     #[test]

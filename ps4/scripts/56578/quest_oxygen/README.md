@@ -6,6 +6,8 @@ A New Den (256). Phase and wave order are ours, inferred from 56578 names and sl
 
 Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 
+Two recorded lines follow a squad whose name several bundles have; the recording does not say which. Inferred: both are the outer gatehouse's (`0x5b08155e`). It is the only bundle of the mission's own with a `boss`, and the content says `msm_oxy_040_010_seq` only inside `tv_dialog`, the outer gatehouse's ground. In our script the boss falls after the waves, so `msm_oxy_030_010_seq` comes after `msm_oxy_040_010_seq` (ours). `msm_oxy_070_010_seq` is not written: which bundle's squad it follows is not known.
+
 ## Waypoints
 
 Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of

@@ -39,7 +39,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The phase order is `capture` for the three middle phases; the first and the last are inferred.** The type-60 rows are the breech, hold, deck and defend phases and the outro. The breech phase (`infiltrate_breech_phase`) is placed first from its name and ends at once (it holds the start); the outro phase (`phase_toaster_outro`) is placed last and completes the activity by our choice.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours). Public-instance content that the same slices serve is not part of the mission script and is not written, but for the landing zone device.
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours), but for the Taken ultra: it still stands when the second Fallen group comes (**recorded**, `tools/script-host/tools/strike-gen/waves.tsv`). That it has to fall before the Cabal come, and that the first Fallen group has to before the second comes, is ours: the recording's delay between the ultra and the second group is 0 s rounded to 5, so the second may come sooner still (open). Public-instance content that the same slices serve is not part of the mission script and is not written, but for the landing zone device.
 
 **The doors are ordered as one run of the live capture orders them** (the command and hull doors' moment is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
 
@@ -70,7 +70,7 @@ Order is `capture` for the middle three phases, inferred for the first and the l
 | 1 | `infiltrate_breech_phase` | `breech` (8, the start) | none (inferred; `breech_hold` never active) | none | ready; ends at once |
 | 2 | `assassinate_hold_phase` | `breech` (8) | go to the hold, kill the AI | `bundle_438dbb7b` | the hold volume; the four squad steps one at a time (ours) |
 | 3 | `infiltrate_deck_phase` | `hold` (96) | go to the deck | none | the deck volume |
-| 4 | `defend_deck_phase` | `deck` (88) | defend the Ghost | `bundle_14ea3af7` | the eleven squad steps one at a time (ours) |
+| 4 | `defend_deck_phase` | `deck` (88) | defend the Ghost | `bundle_14ea3af7` | the eleven squad steps one at a time (ours), the Taken ultra still standing for the second Fallen group (recorded) |
 | 5 | `phase_toaster_outro` | `deck` (88) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run.

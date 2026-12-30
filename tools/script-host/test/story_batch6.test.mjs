@@ -55,6 +55,8 @@ const STRIKES = [
       "taken_reveal_base_phase.kill_taken_objective", "goto_airfield_phase.goto_airfield_trigger_volume_objective",
       "exfil_airfield_phase.exfil_trigger_volume_objective",
     ],
+    // the outro ends the hovering ship's scene, a row of the phase before: found by its whole name, without the outro's own
+    whole: ["exfil_airfield_phase.ci_159_sep_entry"],
     encounters: { bundle_b38f4748: 0xb38f4748, bundle_0e747941: 0x0e747941, bundle_15823806: 0x15823806 },
     regions: { airfield: [0, 1], base: [8], stronghold: [24, 25] },
     minMembers: 10,
@@ -278,7 +280,7 @@ for (const strike of STRIKES) {
     it("binds every declared member to a row of its bundle, with the row's type", async () => {
       const bs = await loadBullshcript();
       const scripts = ScriptSet.fromDir(bs.api, FOLDER);
-      const { checked, problems } = declaredMembersProblems(bs, scripts, scripts.activity(world), readBundlesFile(bundlesFile), strike.phaseBundle, strike.bare);
+      const { checked, problems } = declaredMembersProblems(bs, scripts, scripts.activity(world), readBundlesFile(bundlesFile), strike.phaseBundle, [...(strike.bare ?? []), ...(strike.whole ?? [])]);
       console.log(`# ${world}: ${checked} declared members checked against their rows`);
       assert.ok(checked > strike.minMembers, `the folder declares many members (${checked})`);
       assert.deepEqual(problems, []);

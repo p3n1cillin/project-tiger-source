@@ -3,7 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { PRELUDE, beats, lane } from "./beats.mjs";
-import { INTERACT_CLASS, listenerBind } from "./common.mjs";
+import { INTERACT_CLASS, SCANNER, listenerBind } from "./common.mjs";
 
 export const W = "mission_touchdown";
 const P = "phase_touchdown_";
@@ -33,6 +33,13 @@ def raise_floor():
     for part in aod_floor_device:
         part.set_device_position(1)
 `;
+// A node's shell stands until a Ghost has scanned it. The content puts each node's ghost link on that node's shell object, which the phase
+// creates. ours: the 300 s run from the party's arrival at the node, so a scan the game never reports does not stop the mission.
+const NODE_SCAN = (n) => `il_${n}.bind_scan("0x368A1501", "${P}disable_core.${n}_node_ghost_link")
+    il_${n}.start_scan()
+    sleep_until(${n}_node_capture_trigger.is_triggered() or il_${n}.is_scanned())
+    sleep_until_timeout(il_${n}.is_scanned(), 300)  # open value: ours
+    il_${n}.stop_scan()`;
 const LINK = "deploy_link_placement";
 const BIND = listenerBind(W, W, `${P}goto_breech`, LINK, "deploy_link");
 
@@ -103,7 +110,7 @@ goto_core_fallback.finish()`,
       name: `${P}disable_core`,
       region: "core",
       short: "goto the core, disable the shroud",
-      comment: `the core. The three guard squads of bundle 0x45de78dc (guard01..03, the ambient guard-engaged task; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Three objectives in the order one run of the live capture shows: goto_core, goto_core_fallback and disable_shroud. None of the three has a trigger of its own (the rows hold none), so what completes them is ours, read from the phase's own trigger names: the view trigger (the party has the core in view) completes goto_core; one run of the live capture shows the fallback after its main one (the 60 s hold is an open value: ours), done at the view trigger or at the fallback trigger; disable_shroud is done once the shroud's three nodes have each had their capture trigger fire (inferred from the row names; one run of the live capture shows none of them). The three triggers are armed together as the objective goes up, so a node the party reaches early still counts. Each node's shell object is placed at the start of the phase and removed once its node is reached, in any order (the holds are the 56578 reference notes'). As one run of the live capture shows (capture): the three conduits are created up as the phase starts, and so is the ring's floor; each node's shell device moves to 1 when the node is begun (the trigger as the moment is inferred), then its light comes on and its conduit goes out as the shell goes; the breech door to the next area opens after the third. That run moves the third node's shell back and forth while it is contested; only the opening is ordered. The wall node's shell goes about 12 s after its device moves, as in that run. The ghost links (no script class reads them), turret squads, stun hop-on and look triggers are not written.`,
+      comment: `the core. The three guard squads of bundle 0x45de78dc (guard01..03, the ambient guard-engaged task; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Three objectives in the order one run of the live capture shows: goto_core, goto_core_fallback and disable_shroud. None of the three has a trigger of its own (the rows hold none), so what completes them is ours, read from the phase's own trigger names: the view trigger (the party has the core in view) completes goto_core; one run of the live capture shows the fallback after its main one (the 60 s hold is an open value: ours), done at the view trigger or at the fallback trigger; disable_shroud is done once a Ghost has scanned each of the shroud's three nodes, in any order (testers' notes on the original). The content puts each node's ghost link (passage_, wall_, breech_node_ghost_link) on that node's shell object. A scan the game never reports lets the node go on 300 s after its capture trigger fired (open value: ours). The three triggers are armed together as the objective goes up, so a node the party reaches early still counts. Each node's shell object is placed at the start of the phase and removed once its node is scanned (the holds are the 56578 reference notes'). As one run of the live capture shows (capture): the three conduits are created up as the phase starts, and so is the ring's floor; each node's shell device moves to 1 when the node is begun (the scan as the moment is inferred), then its light comes on and its conduit goes out as the shell goes; the breech door to the next area opens after the third. That run moves the third node's shell back and forth while it is contested; only the opening is ordered. The wall node's shell goes about 12 s after its device moves, as in that run. The other ghost link (invisible_highlight1_ghostlink), turret squads, stun hop-on and look triggers are not written.`,
       objectives: ["goto_core", "goto_core_fallback", "disable_shroud"],
       decls: [
         ["trigger_volume", "view_volume"],
@@ -122,6 +129,7 @@ goto_core_fallback.finish()`,
         ["player_trigger", "breech_node_capture_trigger bind(breech_node_capture_volume)"],
         ["player_trigger", "passage_node_capture_trigger bind(passage_node_capture_volume)"],
         ["player_trigger", "wall_node_capture_trigger bind(wall_node_capture_volume)"],
+        ...["passage", "wall", "breech"].map((n) => SCANNER(`il_${n}`)),
       ],
       encs: [GUARD, DEF, GATE],
       defs: `bool passage_done = false
@@ -129,7 +137,7 @@ bool wall_done = false
 bool breech_done = false
 
 script sc_passage_node():
-    sleep_until(passage_node_capture_trigger.is_triggered())
+    ${NODE_SCAN("passage")}
     ${DEF}.after_passage()
     passage_shell_device.set_device_position(1)
     sleep(18)
@@ -139,7 +147,7 @@ script sc_passage_node():
     passage_done = true
 
 script sc_wall_node():
-    sleep_until(wall_node_capture_trigger.is_triggered())
+    ${NODE_SCAN("wall")}
     wall_shell_device.set_device_position(1)
     sleep(12)  # capture, one run
     wall_shell.delete_object()
@@ -148,7 +156,7 @@ script sc_wall_node():
     wall_done = true
 
 script sc_breech_node():
-    sleep_until(breech_node_capture_trigger.is_triggered())
+    ${NODE_SCAN("breech")}
     ${DEF}.after_breech_node()
     breech_shell_device.set_device_position(1)
     sleep(47)
@@ -174,7 +182,7 @@ disable_shroud.announce()
 passage_node_capture_trigger.reset()
 wall_node_capture_trigger.reset()
 breech_node_capture_trigger.reset()
-# in any order, as the tester's notes on the original have it; each node's shell goes on its own once its node is reached, and the holds are the 56578 reference notes'
+# in any order, as the tester's notes on the original have it; each node's shell goes on its own once its node is scanned, and the holds are the 56578 reference notes'
 sc_passage_node.wake()
 sc_wall_node.wake()
 sc_breech_node.wake()

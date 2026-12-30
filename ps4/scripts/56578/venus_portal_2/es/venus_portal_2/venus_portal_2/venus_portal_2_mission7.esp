@@ -9,6 +9,7 @@
 # respawns is our reading of its name.
 
 venus_portal_2_objective pf_summon_boss
+nav_point ap_boss
 venus_portal_2_objective pf_kill_archon
 trigger_volume sv_boss_fight_respawn
 trigger_group tg_boss_fight_respawn bind(sv_boss_fight_respawn)
@@ -21,14 +22,18 @@ script complete(): pass
 
 script main():
     pf_summon_boss.announce()
+    pf_summon_boss._player_objective.nav_point_activate(ap_boss)  # waypoint: by analogy (ours)
     enc_technogod_portal2.raise_coffin()
     sleep_until(enc_technogod_portal2.at_coffin())
+    pf_summon_boss._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_summon_boss.finish()
     pf_kill_archon.announce()
+    pf_kill_archon._player_objective.nav_point_activate(ap_boss)  # waypoint: by analogy (ours)
     tg_boss_fight_respawn.activate()
     enc_technogod_portal2.begin_boss()
     sleep_until(enc_technogod_portal2.boss_dead())
     tg_boss_fight_respawn.deactivate()
+    pf_kill_archon._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_kill_archon.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

@@ -18,6 +18,7 @@ quest_oxygen_wave00 quest_encounter_wave00
 quest_oxygen_wave01 quest_encounter_wave01
 quest_oxygen_wave03 quest_encounter_wave03
 quest_oxygen_squadwait cw_0
+encounter_handle bundle_38520963  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -118,3 +119,19 @@ def attack_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return boss.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(boss.was_reported_alive())
+    sleep_until(boss.alive_count() == 0)
+    sleep(1)
+    bundle_38520963.msm_oxy_030_010_seq.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(quest_encounter_wave01.primary_squads[3].was_reported_alive())
+    sleep_until(quest_encounter_wave01.primary_squads[3].alive_count() == 0)
+    sleep(2.3)
+    bundle_38520963.msm_oxy_040_010_seq.cue_start()
+# end of recorded sequences

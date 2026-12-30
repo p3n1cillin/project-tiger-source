@@ -47,7 +47,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 ${m.provenance}
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+${m.sources ?? "**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred."}
 
 ## Bundle names
 
@@ -156,6 +156,7 @@ const QUEEN = {
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The lower tower's squads, served on the entry to 96, in the order that run shows them (one Vex squad; the Fallen sniper and reinforcements, a second Vex squad and the cloud squad; the major Vandal blade squad); the tower's squads, served on the entry to 192, in the order that run shows them, split by us over the chasm, find-boss and kill-boss objectives by their names. The bundle served on the entry to 192 that holds the chasm's platforms (\`0x4c527387\`, two rows of five blocks) is written: they cycle from the start of the crossing phase until the boss objective is done (the crossing objective is ended by one player, and the others still have to cross), after which a block that is up finishes its cycle and none is created again. Their timing (5 s between neighbours; up 0.5 s after creation, down 11 s later, deleted 3 s after that, back 10 s later) is from the 56578 reference notes, one source, not observed by us; that a block is solid at device position 1 is an assumption.
 
 **Trigger rows are \`row\`; what each gates is inferred.** The goto objectives' triggers end their objectives (inferred from the names). The tower bundle's skiff and spawn triggers, the phase monitors and the music-cue trigger (no phase prefix) are declared; what they gate is not observed.`,
+  sources: "**One community source, for one fact:** Destinypedia's transcript of the mission has a ship arrive once Skolas has fallen, before Petra's closing lines. Every other flow below is read from row names and is labelled ours or inferred.",
   names: "The phase bundle is the world's own name (`mission_traitor`); no name was found for the three script bundles of the visited slices, so each is a file named for its group id. The phase bundle also holds the mission's dialogue and music sequences (not written).",
   bundles: [
     ["`mission_traitor`", "`0x532e5a33`", "the six phase rows (type 60), their objectives, triggers, volumes and the dialogue and music sequences (86 rows)"],
@@ -176,12 +177,12 @@ const QUEEN = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_lower_tower_elevator` begins at 23 s, `phase_tower_cross` 100, `phase_tower_find` 146, `phase_tower_kill` 169, `phase_tower_outro` 212, `activity_complete` at 216 s with 13 assists (the first phase begins at 0 s)",
   members: 99,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- The platforms' cycle and offsets follow the 56578 reference notes, one source; not observed.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the kill-boss steps are sequential and that the boss squad is what the kill counts are ours.\n",
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.\n- The platforms' cycle and offsets follow the 56578 reference notes, one source; not observed.\n- The Awoken ship at the capture (`awoken_escort_prefab`): that its two objects are made at device position 0 and go to 0.3 (`o_escort_c`) and 1 (`o_scanline`) is recorded, with no moment. That a ship comes once he has fallen and before Petra's closing lines is from a community transcript (Destinypedia). Ours: both start with the capture performance, 0.5 s after they are made, and only when the capture is on. Not seen in game yet.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the kill-boss steps are sequential and that the boss squad is what the kill counts are ours.\n",
   openList: "Open: what the elevator objective waits for; what the vanguard is; what the skiff and spawn triggers of the tower gate; the conditions of every trigger; the cinematics; the last phase.",
   notWritten: [
     "The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.",
     "The elevator phase's invisible device and object, the kill-Fallen volume and action point, the kill phase's defend-ghost action point, the bridge guardian filter, the nav points and the jump, grav and citadel volumes.",
-    "The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, escort prefab, monitors, captain announce and kill volumes; the blocks bundle's two volumes.",
+    "The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, monitors, captain announce and kill volumes; the blocks bundle's two volumes.",
     "The firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],
@@ -237,6 +238,7 @@ const STASH = {
 const LIGHT = {
   world: "mission_deja",
   title: "Lost to Light",
+  sources: "**A community source gives one thing:** that Oryx comes after the crystal (Destinypedia's transcript of the mission). Every other flow below is read from row names and is labelled ours or inferred.",
   activity: "238 (the normal path; activity 230 is a derived cinematic row of it)",
   spec: "deja.mjs",
   extraClass: "the objective with an incoming and a completion line and no trigger (rows with no phase prefix)",
@@ -264,7 +266,7 @@ const LIGHT = {
     ["1", "`goto_selection_phase`", "`lowercitadel` (40, the start)", "goto selection", "`bundle_f9ce1750`, `bundle_63e75cfa`", "ready; the ambient squads; the selection trigger (bound to the `selection` location)"],
     ["2", "`selection_entrance_phase`", "`selection` (80)", "goto selection again", "`bundle_72133705`", "the selection's ambient squads; the destination trigger"],
     ["3", "`selection_boss_phase`", "`selection` (80)", "kill the boss, gather the shard", "`bundle_72133705`", "the boss fight, done once the boss squad is dead (ours); a wait (open value)"],
-    ["4", "`selection_crystal_phase`", "`selection` (80)", "the dummy objective", "none", "set incoming, active, a wait (open value), complete"],
+    ["4", "`selection_crystal_phase`", "`selection` (80)", "the dummy objective", "`bundle_72133705`", "set incoming, active; Oryx's squad after 30 s, done 10 s later (ours)"],
     ["5", "`selection_escape_phase`", "`selection` (80, then 88)", "escape", "`bundle_72133705`", "the ambush; the strength trigger; two triggers declared"],
     ["6", "`strength_escape_a_phase`", "`strength` (88)", "pick up the key", "`bundle_63e75cfa`", "the three ambush groups; the quarantine trigger"],
     ["7", "`strength_escape_b_phase`", "`strength` (88)", "escape (again)", "none", "the destination trigger"],
@@ -276,7 +278,7 @@ const LIGHT = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run; the phases without an objective take the slice around them, and the last three take `launchtubes`, where that run ends (the moon bay phase's own location is slice set 56, which it does not visit).",
   replay: "`selection_entrance_phase` begins at 23 s, `selection_boss_phase` 46, `selection_crystal_phase` 81, `selection_escape_phase` 92, `strength_escape_a_phase` 115, `strength_escape_b_phase` 138, `goto_launchtubes_phase` 161, `launchtubes_escape_a_phase` 182, `launchtubes_escape_b_phase` 306, `moonbay_phase` 447, `activity_complete` at 472 s with 21 assists (the first phase begins at 0 s)",
   members: 152,
-  openValues: "- 10 s (twice): what completes the shard and the dummy objective. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the ambush steps are sequential and which phase holds which objective are ours or inferred.\n",
+  openValues: "- 10 s: what completes the shard. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.\n- 30 s, then 10 s: from the crystal to Oryx's squad, and from there to the escape. Round figures of ours: the lines that play from the crystal on last 28.9 s in the content, and one filmed run is quiet for about 30 s and has the escape objective about 8 s after that. That Oryx comes after the crystal and not in the fight with Baxx is from a published transcript of the mission (Destinypedia); the live capture's order (after the boss's squads, before the ambush) fits. Not known: whether his squad is ever taken away again; it is not.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, that the ambush steps are sequential and which phase holds which objective are ours or inferred.\n",
   openList: "Open: the secret branch (the explore-ketch and clear-ketch objectives, the secret door trigger and volume, activity 239); what completes the shard, the dummy objective and the escape; the moon bay trigger; the conditions of every trigger; the cinematics.",
   notWritten: [
     "The music row and the objectives' own incoming and completion lines beyond waiting on them.",

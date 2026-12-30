@@ -42,6 +42,7 @@ const OWN_WAITS = {
   "raid_epiphany_oryx_boss:first_of_the_taken": "raid mechanic: the two Knights that hold the plates before Oryx goes on",
   "raid_epiphany_ogre_pool:sc_hang": "an object (the sack), not a squad",
   "bundle_5ea85051:brought": "an object (the reactor's cell), not a squad",
+  "mission_destroyer_carry:carried": "an object (the key), not a squad",
   "mission_souvenir_carry:carried": "an object (the shard), not a squad",
   "mission_deja_lock:carried": "an object (a relic), not a squad",
   "strike_lobster_carry:carried": "an object (the relic), not a squad",

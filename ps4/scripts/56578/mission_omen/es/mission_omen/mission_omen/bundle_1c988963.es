@@ -32,6 +32,7 @@ mission_omen_squadwait cw_4
 mission_omen_squadwait cw_5
 mission_omen_squadwait cw_6
 mission_omen_squadwait cw_7
+encounter_handle bundle_9368148a  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(_obj_cabal)
@@ -283,3 +284,10 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return _sq_front_room_floor_fodder.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(il_terminal.is_scanned())
+    bundle_9368148a._seq_scan_cabal_terminal.cue_start()
+# end of recorded sequences

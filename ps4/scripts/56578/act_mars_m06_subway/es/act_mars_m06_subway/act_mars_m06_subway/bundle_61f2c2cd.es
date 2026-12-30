@@ -96,4 +96,10 @@ script seq_cue_1():
     sleep_until(pf_placement_m06_interact.used())
     sleep(1.6)
     bundle_04e6ac69.seq_d_bg_obj_s01.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_placement_m06_interact.used())
+    sleep(0.4)
+    bundle_04e6ac69.seq_d_bg_travel_s01.cue_stop()
 # end of recorded sequences

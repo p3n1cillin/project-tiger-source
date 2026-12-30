@@ -43,7 +43,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **Trigger rows are `row`; what each gates is inferred.** The phase triggers end the phases that wait on them (inferred from the names: a trigger named for a location is bound to the phase's location of that name). The moon bay trigger is declared and not waited on: that run shows the activity complete in slice 24 and the moon bay is slice set 56, which it does not visit (open). The secret door trigger is not used.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**A community source gives one thing:** that Oryx comes after the crystal (Destinypedia's transcript of the mission). Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -68,7 +68,7 @@ Order is the export's (type-60 rows are never on the wire); the objective order 
 | 1 | `goto_selection_phase` | `lowercitadel` (40, the start) | goto selection | `bundle_f9ce1750`, `bundle_63e75cfa` | ready; the ambient squads; the selection trigger (bound to the `selection` location) |
 | 2 | `selection_entrance_phase` | `selection` (80) | goto selection again | `bundle_72133705` | the selection's ambient squads; the destination trigger |
 | 3 | `selection_boss_phase` | `selection` (80) | kill the boss, gather the shard | `bundle_72133705` | the boss fight, done once the boss squad is dead (ours); a wait (open value) |
-| 4 | `selection_crystal_phase` | `selection` (80) | the dummy objective | none | set incoming, active, a wait (open value), complete |
+| 4 | `selection_crystal_phase` | `selection` (80) | the dummy objective | `bundle_72133705` | set incoming, active; Oryx's squad after 30 s, done 10 s later (ours) |
 | 5 | `selection_escape_phase` | `selection` (80, then 88) | escape | `bundle_72133705` | the ambush; the strength trigger; two triggers declared |
 | 6 | `strength_escape_a_phase` | `strength` (88) | pick up the key | `bundle_63e75cfa` | the three ambush groups; the quarantine trigger |
 | 7 | `strength_escape_b_phase` | `strength` (88) | escape (again) | none | the destination trigger |
@@ -88,7 +88,8 @@ The test also checks that every declared member (152 of them) is a row of its bu
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s (twice): what completes the shard and the dummy objective. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.
+- 10 s: what completes the shard. Nothing in the rows or in one run of the live capture (Xbox 360, build 51539) says. Open value, placeholder of ours.
+- 30 s, then 10 s: from the crystal to Oryx's squad, and from there to the escape. Round figures of ours: the lines that play from the crystal on last 28.9 s in the content, and one filmed run is quiet for about 30 s and has the escape objective about 8 s after that. That Oryx comes after the crystal and not in the fight with Baxx is from a published transcript of the mission (Destinypedia); the live capture's order (after the boss's squads, before the ambush) fits. Not known: whether his squad is ever taken away again; it is not.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, that the ambush steps are sequential and which phase holds which objective are ours or inferred.
 

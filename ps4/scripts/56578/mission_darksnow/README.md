@@ -64,10 +64,10 @@ Order is `capture` except the two cinematic phases, which are inferred (above). 
 |---|---|---|---|---|---|
 | 1 | `intro_cine_stronghold_phase` | `stronghold` (25, the start) | none | none | ready; the opening cinematic (inferred) |
 | 2 | `kill_cabal_stronghold_phase` | `stronghold` (24) | enter the base (goto) | `bundle_b38f4748` | the two stronghold squads, then the trigger |
-| 3 | `enter_base_phase` | `stronghold` (24, then 8) | investigate the base (goto) | `bundle_0e747941` | the visage and first psion squads, then the trigger |
+| 3 | `enter_base_phase` | `stronghold` (24, then 8) | investigate the base (goto) | `bundle_0e747941` | the visage and first psion squads and the two lures, then the trigger. A lure (`specops_base_lures`) floats at its place and flees as somebody is inside its own volume: the first one's positions 0 and 1 and the second one's 0 are recorded, the volumes are content, the second one's 1, the moment they appear and the 3.5 s until they are taken away are ours |
 | 4 | `taken_reveal_base_phase` | `base` (8) | kill the Taken | `bundle_0e747941` | the reveal trigger, then the knight and hall squads, done once the knight is dead (ours; the knight is a named boss with a health bar, Syrok, Word of Oryx, and the step ends when it dies: footage of the original, order and presence only. It is never carried on) |
 | 5 | `goto_airfield_phase` | `base` (8, then 0) | goto the airfield | `bundle_0e747941` | the hall phalanxes and anchors, then the trigger (the capture crosses the next phase's fly-in trigger about 6 s before this one; the phase arms its trigger as it starts and a fire within the 10 s before that still counts (an older one is forgotten), so either order works) |
-| 6 | `exfil_airfield_phase` | `airfield` (0) | exfil (goto) | `bundle_15823806` | the four airfield groups; the fly-in trigger (the capture crosses it first, before the goto trigger of the previous phase) and the exfil trigger; nothing waits on a squad |
+| 6 | `exfil_airfield_phase` | `airfield` (0) | exfil (goto) | `bundle_15823806` | the four airfield groups; the fly-in trigger (the capture crosses it first, before the goto trigger of the previous phase) and the exfil trigger; the party's ship (`ci_159_sep_entry`) flies in at the fly-in trigger; nothing waits on a squad |
 | 7 | `outro_cine_airfield_phase` | `airfield` (0 and 1) | none | none | `set_activity_complete()`, the fade-out sequence, the outro cinematic (inferred), the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run (the cinematic phases take the slice they play in).
@@ -75,7 +75,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 ## Offline replay against the content export (synthetic, the lab assist's 20 s release; script seconds)
 
 `kill_cabal_stronghold_phase` begins at 21 s, `enter_base_phase` 44, `taken_reveal_base_phase` 66, `goto_airfield_phase` 110, `exfil_airfield_phase` 133, `outro_cine_airfield_phase` 178, `activity_complete` at 178 s with 9 assists (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (61 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
+The test also checks that every declared member (108 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
@@ -88,15 +88,15 @@ The test also checks that every declared member (61 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: which cinematic each of the two is; the trip-mine objective (never activates in that run); the conditions of the triggers; the ship's fly-in and its wipe-players hop-on (never used).
+Open: which cinematic each of the two is; the trip-mine objective (never activates in that run); the conditions of the triggers; when the original starts and ends the ship's scene (`ci_159_sep_entry`: what it shows is content, its start at the fly-in trigger is inferred from the names, its end as the outro's film begins is ours); the wipe-players hop-on (never used).
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The dialogue and music sequences (`0x1702136e`) and the objectives' own incoming and completion lines beyond waiting on them.
-- The phase bundle's two ghost links, the cinematic `ci_154a_sto`, `ci_159_sep_entry`, the trip-mine objective and its mine object and nav point, the wipe-players hop-on, the return-to-orbit overrides, the nav points.
+- The phase bundle's two ghost links, the cinematic `ci_154a_sto`, the trip-mine objective and its mine object and nav point, the wipe-players hop-on, the return-to-orbit overrides, the nav points.
 - The stronghold's other squads (mid, anchor, ledge, below-ledge, dropship, scare tactics, crawlers), its objects, sequences, triggers, command scripts and firing areas.
-- The base's ambush, back-hall, portal and casualty squads, its lures and strobes and its doors; the airfield's interior and second bridge psion squads, its blight and carrier prefabs and its doors.
+- The base's ambush, back-hall, portal and casualty squads, its strobes (light objects of the lures' prefab) and its doors; the airfield's interior and second bridge psion squads, its blight and carrier prefabs and its doors.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

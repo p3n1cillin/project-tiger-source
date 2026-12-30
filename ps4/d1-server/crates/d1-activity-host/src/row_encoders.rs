@@ -2034,7 +2034,7 @@ impl RowEncoders {
                     return e;
                 }
                 let usable = self.interactable || self.public_uses;
-                let known: &[&str] = if usable { &["incarnation", "present", "device", "interactable", "countdown", "objectTimer", "icon", "marker", "markerFaction", "markerNumber"] } else { &["incarnation", "present", "device", "countdown", "objectTimer"] };
+                let known: &[&str] = if usable { &["incarnation", "present", "place", "device", "interactable", "countdown", "objectTimer", "icon", "marker", "markerFaction", "markerNumber"] } else { &["incarnation", "present", "place", "device", "countdown", "objectTimer"] };
                 self.note_fields_rows(kind, state, known, &["commands", "capturable"]);
                 // D1_AH_SCRIPTS_INTERACTABLE: the placement's mission-interactable command, from
                 // the script's own set_enabled_player_filter / set_disabled_player_filter / enable_all_players / clear.
@@ -2059,6 +2059,10 @@ impl RowEncoders {
                 put_u32(&mut image, 0, incarnation.max(1));
                 let present = state.get("present").and_then(Value::as_bool).unwrap_or(false);
                 image[8] = u8::from(present);
+                // Which of its places in content it stands at (56578 0x124af7), when the script says so (`set_object_place`).
+                if let Some(place) = state.get("place").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok()) {
+                    put_u32(&mut image, 4, place);
+                }
                 // With the row knobs a new object of the row begins at rest: the row is built on the one the client holds,
                 // which still says what the last object was told.
                 let rows = self.rows();
@@ -2085,7 +2089,7 @@ impl RowEncoders {
                 // o_breach_gating_lights to position 1 with BullShcript's stamp (`revision`) 1.
                 // ⚠ Inferred beyond those values: each channel's first i32 carries the stamp, the
                 // second the position as an integer, the float the position. `+4` is not a stamp but
-                // which of the object's places it appears at (56578 0x124af7): it stays as served.
+                // which of the object's places it appears at (56578 0x124af7): the script's `place` above, else as served.
                 // Outside the rows' activities only an object to carry has them: without its command the client never says who has it.
                 let wanted = |c: &&Vec<Value>| !c.is_empty() && (rows || c.iter().any(|c| c.get("carry").is_some()));
                 if let Some(cmds) = state.get("commands").and_then(Value::as_array).filter(wanted) {
@@ -3055,6 +3059,22 @@ mod object_timer_tests {
         for at in [100, 200, 300, 400, 500] {
             assert_eq!(say(&mut e, &mut row, run(at)), [format!("timer 1 0 {at}")]);
         }
+    }
+
+    #[test]
+    fn an_object_stands_at_the_place_its_script_names() {
+        let mut e = with_row_knobs();
+        let mut row = None;
+        let mut sent = |state: Value| {
+            say(&mut e, &mut row, state);
+            let image = &row.as_ref().unwrap().a.as_ref().unwrap().1;
+            (u32_at(image, 4).unwrap(), image[8])
+        };
+        assert_eq!(sent(json!({"incarnation": 1, "present": true})), (0, 1), "no place named: the first");
+        assert_eq!(sent(json!({"incarnation": 2, "present": true, "place": 1})), (1, 1));
+        let moved = json!({"incarnation": 2, "present": true, "place": 1, "device": {"position": 0.5, "revision": 1}});
+        assert_eq!(sent(moved), (1, 1), "a device's move leaves it there");
+        assert_eq!(sent(json!({"incarnation": 3, "present": true, "place": 0})), (0, 1));
     }
 
     #[test]

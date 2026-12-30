@@ -5,9 +5,9 @@
 #
 # Phase 4, phase_raid_bridge_boss: the end of the bridge. One objective,
 # kill_all_generic_objective (no trigger of its own), active in slice 128. It starts the captain
-# table of the bridge bundle after a short pause and ends a few seconds after the last captain is
-# down. The last three squads the bridge bundle shows change in that run are placed from that
-# table.
+# table of the bridge bundle after a short pause and ends a few seconds after the last captain and
+# the guards of the Oracles are down. The last three squads the bridge bundle shows change in that
+# run are placed from that table.
 
 quest_safari_objective kill_all_generic_objective
 encounter_handle bundle_f300fb1f
@@ -31,4 +31,8 @@ script seq_cue_1():
     sleep_until(kill_all_generic_objective.seq_is_done())
     sleep(1.6)
     quest_safari.mission_done_dialog.cue_start()
+    quest_safari.headlands_exit_dialog.cue_stop()
+    quest_safari.raid_bridge_enter_dialog.cue_stop()
+    quest_safari.warp_ruins_enter_dialog.cue_stop()
+    quest_safari.warp_ruins_exit_dialog.cue_stop()
 # end of recorded sequences

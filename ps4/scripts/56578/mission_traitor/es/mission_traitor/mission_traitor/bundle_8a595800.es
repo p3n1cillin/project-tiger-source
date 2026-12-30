@@ -8,8 +8,9 @@
 # begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts,
 # the shanks). The boss counts as taken once his health is under a twentieth and, unless
 # D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578
-# performance starts at that health threshold. Not written: the boss's two stages, the stand-down
-# after the capture, the mid platform's cloud, the skiffs' flights, the captain's squads.
+# performance starts at that health threshold and the Awoken ship comes with it (the moment is
+# ours, see the class). Not written: the boss's two stages, the stand-down after the capture, the
+# mid platform's cloud, the skiffs' flights, the captain's squads.
 
 @activity_bundle(0x8a595800)
 bool boss_captured = false
@@ -38,6 +39,7 @@ squad cloud_bend_squad
 squad cloud_end_squad
 squad_member sq_boss__ultra_captain
 performance boss_capture_performance
+mission_traitor_escort awoken_escort_prefab
 mission_traitor_squadwait cw_0
 
 # The wait on a squad (ours, see mission_traitor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -187,6 +189,7 @@ script begin_boss_0():
     sleep_until(sq_boss__ultra_captain.get_health_fraction() < 0.05)
     if sq_boss.capture_enabled():
         boss_capture_performance.start_performance("0xEF912B79")
+        awoken_escort_prefab.arrive()  # the moment is ours
     else:
         sleep_until(squads_dead([sq_boss], []))
     boss_captured = true

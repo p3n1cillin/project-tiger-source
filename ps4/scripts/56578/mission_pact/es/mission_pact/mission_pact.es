@@ -11,8 +11,8 @@
 # live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of
 # the last phase (phase_command_end) is inferred; the flow inside a phase is read from row names
 # and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside
-# the scripts). The bundle lists the phases in no order. The mission's dialogue and music
-# sequences, its cinematics and checkpoints are not written.
+# the scripts). The bundle lists the phases in no order. The mission's cinematics and checkpoints
+# are not written.
 #
 #   mission_pact_mission1.esp  phase_hive_shore         the shore, the cave (the start)
 #   mission_pact_mission2.esp  phase_refinery           the refinery
@@ -22,8 +22,8 @@
 #
 # The encounters are the mission's own bundles; none has a name found, so each is a file named for
 # its group id. Which phase and objective a squad belongs to is ours; that one run of the live
-# capture serves it, and in which order, is capture (see the README). The dialogue and cue
-# sequences of the phase bundle are not written.
+# capture serves it, and in which order, is capture (see the README). The dialogue and music of
+# the phase bundle are played at their recorded cues (tools/strike-gen/sequences.tsv).
 
 @activity_bundle("mission_pact")
 # The regions are the slice sets' own (FNV-1 of the names equals the region hashes: command is
@@ -47,9 +47,22 @@ mission_pact_mission2 phase_refinery
 mission_pact_mission3 phase_command
 mission_pact_mission4 phase_command_boss
 mission_pact_mission5 phase_command_end
+encounter_handle bundle_61b048de  # recorded sequences
+sequence command_enter_dialog  # recorded sequences
 sequence grotto_enter_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
+encounter_handle bundle_99f4fbfa  # recorded sequences
+sequence refinery_enter_dialog  # recorded sequences
+sequence refinery_exit_dialog  # recorded sequences
+sequence refinery_mid_dialog  # recorded sequences
+sequence rocketyard_enter_dialog  # recorded sequences
+sequence rocketyard_exit_dialog  # recorded sequences
+sequence seq_m_cue3  # recorded sequences
+sequence servitor_a_done_dialog  # recorded sequences
+sequence servitor_b_approach_dialog  # recorded sequences
+sequence servitor_b_done_dialog  # recorded sequences
+encounter_handle bundle_66c01eb9  # recorded sequences
 
 @startup()
 script ss_mission_pact():
@@ -59,7 +72,43 @@ script ss_mission_pact():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(bundle_61b048de.sq_fallen_servitor.was_reported_alive())
+    sleep_until(bundle_61b048de.sq_fallen_servitor.alive_count() == 0)
+    sleep(1.7)
+    command_enter_dialog.cue_start()
+    refinery_exit_dialog.cue_start()
+    rocketyard_enter_dialog.cue_start()
+    rocketyard_exit_dialog.cue_start()
+    servitor_b_done_dialog.cue_start()
+    servitor_b_approach_dialog.cue_stop()
+
+@startup()
+script seq_cue_2():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     grotto_enter_dialog.cue_start()
     landing_dialog.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_99f4fbfa.sq_fallen_servitor.was_reported_alive())
+    sleep_until(bundle_99f4fbfa.sq_fallen_servitor.alive_count() == 0)
+    sleep(0.7)
+    refinery_enter_dialog.cue_start()
+    refinery_mid_dialog.cue_start()
+    servitor_a_done_dialog.cue_start()
+    servitor_b_approach_dialog.cue_start()
+    grotto_enter_dialog.cue_stop()
+
+@startup()
+script seq_cue_4():
+    sleep_until(bundle_61b048de.sq_fallen_servitor.was_reported_alive())
+    sleep_until(bundle_61b048de.sq_fallen_servitor.alive_count() == 0)
+    sleep(2.1)
+    seq_m_cue3.cue_mask(1)
+    seq_m_cue3.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(bundle_66c01eb9.sq_adds_kings_left02.was_reported_alive())
+    seq_m_cue3.cue_mask(7)
 # end of recorded sequences

@@ -391,8 +391,9 @@ export class ActivitySession {
     this.doors = this.standIn || process.env.D1_AH_SCRIPTS_DEVICE_ROWS !== "1" ? undefined
       : new DoorOpens(bs, this.runtime, this.bundles, this.types, this.activity.name, (line) => this.log(line));
     this.spawnFrom = spawnPlaces(this.api.itemKey, this.types.Squad); // squad key -> the squad whose spawn places it uses
+    this.objectPlaces = new Map(); // object key -> which of its places in content it stands at (set_object_place)
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
-      spawnFrom: this.spawnFrom,
+      spawnFrom: this.spawnFrom, objectPlaces: this.objectPlaces,
       down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
       publicArea: /^ambient_/.test(this.activity.name),
     });
@@ -639,6 +640,8 @@ export class ActivitySession {
       const changes = this.changes.map((change) => {
         const spawnFrom = change.kind === "squad" && change.item && this.spawnFrom?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
         if (spawnFrom) change = { ...change, state: { ...change.state, spawnFrom } };
+        const place = change.kind === "object" && change.item && this.objectPlaces?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
+        if (Number.isInteger(place)) change = { ...change, state: { ...change.state, place } };
         // Here, after named_members.mjs has said which squads are placed.
         if (change.kind === "squad" && this.tempers) return withRecorded(change, this.tempers);
         if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {

@@ -11,6 +11,7 @@ missing, Play / Stop, Settings (edits ~/.config/ProjectTiger/linux.env and the t
 Diagnostics tab that makes a bug report with keys and addresses removed. Administrator passwords are asked
 in a dialog (sudo --askpass), on macOS in the system's own window. The tester key is never shown or logged.
 """
+import contextlib
 import getpass
 import glob
 import hashlib
@@ -37,6 +38,11 @@ import urllib.request
 import uuid
 import zipfile
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:                                     # Windows (the tests): no lock there
+    fcntl = None
 
 VERSION = "0.2"
 HERE = Path(__file__).resolve().parent
@@ -1079,14 +1085,14 @@ QGroupBox::title { subcontrol-origin: margin; left: 14px; color: #dbb768; }
 
 
 
-# ---------------------------------------------------------------- updating the release (a newer Linux zip of the project)
+# ---------------------------------------------------------------- updating the release (a newer Linux or macOS zip of the project)
 # The same rules as the Windows launcher (tools/launcher/src/update.cpp): the newest release comes from the project's own address,
-# only a vX.Y.Z tag counts, the zip must match the SHA-256 in SHA256SUMS-linux.txt (and the digest the release lists, when it lists
+# only a vX.Y.Z tag counts, the zip must match the SHA-256 in UPDATE_SUMS (and the digest the release lists, when it lists
 # one), nothing outside the release folder is written, and the user's own data (settings, tester key, the emulator's user/ folder)
 # is never replaced. The files are swapped in one by one, each old file kept in a backup that puts them back if a step fails.
 UPDATE_URL = "https://d1reimagined.com/api/releases/latest"
 UPDATE_ENV = "D1_UPDATE_API"                      # a test server; plain http is allowed only to 127.0.0.1 or localhost
-UPDATE_SUMS = "SHA256SUMS-linux.txt"
+UPDATE_SUMS = f"SHA256SUMS-{PLAT}.txt"
 ZIP_MAX = 8 * 1024 ** 3
 USER_FILE_NAMES = ("config.json", "paths.json", "launcher.env", "tester-key.txt", "linux.env", "client-knobs.cache.json")
 STAGING = "update-staging"                        # <release>/update-staging/<tag>/ (zip + tree) and ready.json, written last
@@ -1443,8 +1449,34 @@ def rollback(plan, root, new, backup):
         raise error                                      # keep the journal and backups for the next start
 
 
+@contextlib.contextmanager
+def update_lock(root):
+    """Held while an update is installed or undone. Yields False when another running launcher holds it: leave the update alone then.
+    The lock is on the install folder itself (no lock file to clean up) and ends with the launcher, also when that crashes."""
+    fd, mine = None, True
+    try:
+        fd = os.open(root, os.O_RDONLY) if fcntl else None
+        if fd is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        mine = False
+    except OSError:                                     # a drive without locks: update as before
+        pass
+    try:
+        yield mine
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def recover_interrupted(root):
-    """A swap that was cut off (power, crash): put the files back. Returns the version text of the interrupted update, or ''."""
+    """A swap that was cut off (power, crash): put the files back. Returns the version text of the interrupted update, or ''
+    (also while another launcher is still installing it)."""
+    with update_lock(root) as mine:
+        return _recover_interrupted(root) if mine else ""
+
+
+def _recover_interrupted(root):
     upd = Path(root) / ".update"
     journal = upd / "swap-journal.json"
     if not journal.is_file():
@@ -1682,7 +1714,7 @@ def forget_old_unpacks(keep_appimage):
 
 
 def stage_release(info, work, progress, cancelled, keep_zip=False):
-    """Download, check (SHA256SUMS-linux.txt, the release's digest, its own SHA256SUMS.txt) and unpack `info` into work/tree. The install is
+    """Download, check (UPDATE_SUMS, the release's digest, its own SHA256SUMS.txt) and unpack `info` into work/tree. The install is
     not touched. Returns (tree, rels, zip_sha256)."""
     progress("Checking the release's checksum list...", -1)
     try:
@@ -1741,6 +1773,13 @@ def clear_update(work, backup):
 
 def do_update(info, root, progress, cancelled):
     """Download, check, unpack and swap in the release `info`. progress(text, percent or -1). Raises UpdateError."""
+    with update_lock(root) as mine:                     # from the start: both launchers would use the same .update/<version>
+        if not mine:
+            raise UpdateError("another launcher is updating this folder. Wait until it is done")
+        _do_update(info, root, progress, cancelled)
+
+
+def _do_update(info, root, progress, cancelled):
     root = Path(root)
     vt = version_text(info["version"])
     upd = root / ".update"
@@ -1937,6 +1976,11 @@ def apply_staged_at_start(log=lambda text: print(text, file=sys.stderr)):
 def _apply_staged_at_start(log):
     if REL is None or read_env().get("D1_USE_OWN") == "1" or update_check_disabled():
         return False
+    with update_lock(REL) as mine:
+        return _apply_staged_locked(log) if mine else False    # another launcher is updating: its files and the staging are left alone
+
+
+def _apply_staged_locked(log):
     if (REL / ".update" / "swap-journal.json").exists():
         return False                                        # a cut-off update: the window undoes it first
     installed = installed_version()

@@ -33,4 +33,13 @@ script main():
 script seq_cue_1():
     sleep_until(kill_generic_objective.seq_is_done())
     mission_pact.mission_done_dialog.cue_start()
+    mission_pact.command_enter_dialog.cue_stop()
+    mission_pact.refinery_exit_dialog.cue_stop()
+    mission_pact.rocketyard_exit_dialog.cue_stop()
+    mission_pact.seq_m_cue3.cue_stop()
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_generic_objective.seq_is_up())
+    mission_pact.seq_m_cue3.cue_mask(3)
 # end of recorded sequences

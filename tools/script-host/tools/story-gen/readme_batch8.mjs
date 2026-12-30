@@ -164,7 +164,7 @@ const SIGNAL = {
 
 **The phase order is \`capture\` for the three middle phases; the first and the last are inferred.** The type-60 rows are the breech, hold, deck and defend phases and the outro. The breech phase (\`infiltrate_breech_phase\`) is placed first from its name and ends at once (it holds the start); the outro phase (\`phase_toaster_outro\`) is placed last and completes the activity by our choice.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours). Public-instance content that the same slices serve is not part of the mission script and is not written, but for the landing zone device.
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours), but for the Taken ultra: it still stands when the second Fallen group comes (**recorded**, \`tools/script-host/tools/strike-gen/waves.tsv\`). That it has to fall before the Cabal come, and that the first Fallen group has to before the second comes, is ours: the recording's delay between the ultra and the second group is 0 s rounded to 5, so the second may come sooner still (open). Public-instance content that the same slices serve is not part of the mission script and is not written, but for the landing zone device.
 
 **The doors are ordered as one run of the live capture orders them** (the command and hull doors' moment is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with \`D1_AH_SCRIPTS_DEVICE_ROWS=1\`.`,
   names: "The phase bundle is the world's own name; no name was found for the other bundles written, so each is a file named for its group id. The dialogue and trigger bundle (`0x24360d4c`, whose triggers that run shows change: hold, deck, hold-to-deck and door-alarm) and the other slices' bundles are not written.",
@@ -183,7 +183,7 @@ const SIGNAL = {
     ["1", "`infiltrate_breech_phase`", "`breech` (8, the start)", "none (inferred; `breech_hold` never active)", "none", "ready; ends at once"],
     ["2", "`assassinate_hold_phase`", "`breech` (8)", "go to the hold, kill the AI", "`bundle_438dbb7b`", "the hold volume; the four squad steps one at a time (ours)"],
     ["3", "`infiltrate_deck_phase`", "`hold` (96)", "go to the deck", "none", "the deck volume"],
-    ["4", "`defend_deck_phase`", "`deck` (88)", "defend the Ghost", "`bundle_14ea3af7`", "the eleven squad steps one at a time (ours)"],
+    ["4", "`defend_deck_phase`", "`deck` (88)", "defend the Ghost", "`bundle_14ea3af7`", "the eleven squad steps one at a time (ours), the Taken ultra still standing for the second Fallen group (recorded)"],
     ["5", "`phase_toaster_outro`", "`deck` (88)", "none (inferred)", "none", "a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
@@ -268,7 +268,7 @@ const CIRCLE = {
   title: "Summoner's Circle",
   activity: 240,
   spec: "destroyer.mjs",
-  extraClass: "the objective class and its goto and area variants",
+  extraClass: "the objective class and its goto and area variants, the carry prefab",
   encLayout: "| `es/mission_destroyer/mission_destroyer/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for either) |\n",
   provenance: `**The start slice is \`capture\`: slice set 8** (\`breech\`), which matches the fixture.
 
@@ -277,6 +277,8 @@ const CIRCLE = {
 **The phase order is \`capture\`;** the outro phase (\`phase_destroyer_outro\`) is **inferred** last and completes the activity by our choice.
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The block's squads in the order that run shows them after slice 0 is entered (the summoners, mezzanine squads and shadows, the sentries and hounds, the Kraken, the swarm squads one after another, the Kraken's adds), split by us into three groups; the bubbling tar object changes during the Kraken fight. The 20 object rows the export holds in \`0x50e92c05\` are served on the entry to 0. The squads are placed one step at a time, each once the one before is dead (ours).
+
+**The key is the block's carry prefab** (\`specops_carry_hive\`: five **rows**). The positions of its two receptacles are recorded (0, 0.1 and 0.5 for the one it stands in, 0 and 1 for the one it goes to); which position means what is the reading of the shared carry class (Last Rites, S.A.B.E.R.). That taking it completes \`get_key\` and placing it completes \`place_key\` is **inferred** from the names. A lost key is laid out again, and each of the two waits ends after 300 s without a report from the client (**ours**).
 
 **The doors and the catacomb gate are ordered as one run of the live capture orders them** (when the bow door and the gate first open is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with \`D1_AH_SCRIPTS_DEVICE_ROWS=1\`.`,
   names: "The phase bundle is the world's own name; no name was found for the other bundles written, so each is a file named for its group id. The dialogue bundle (`0xeb839ccf`) and the other slices' bundles are not written.",
@@ -294,19 +296,19 @@ const CIRCLE = {
   phases: [
     ["1", "`goto_block_phase`", "`breech` (8, the start)", "go to the block (the bubble objective)", "none", "ready; the objective's trigger, bound to the phase's block location (ours)"],
     ["2", "`recon_core_phase`", "`block` (0)", "collect the loot", "`bundle_b3cdc348`, `bundle_50e92c05`", "the objects; the five recon steps one at a time (ours); a 10 s wait (open value, ours)"],
-    ["3", "`contain_block_phase`", "`block` (0)", "go to the carry, get the key, place the key", "`bundle_b3cdc348`", "the hound and sentry steps; the carry volume; two 10 s waits (open values, ours)"],
+    ["3", "`contain_block_phase`", "`block` (0)", "go to the carry, get the key, place the key", "`bundle_b3cdc348`", "the hound and sentry steps; the carry volume; the key taken, then placed by its bearer (inferred), each for 300 s at most (ours)"],
     ["4", "`kraken_block_phase`", "`block` (0)", "kill the Kraken", "`bundle_b3cdc348`", "the bubbling tar; the Kraken, the swarms one at a time and the adds; done once the Kraken is dead (ours)"],
     ["5", "`phase_destroyer_outro`", "`block` (0)", "none (inferred)", "none", "a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
-  replay: "`recon_core_phase` begins at 23 s, `contain_block_phase` 140, `kraken_block_phase` 187, `phase_destroyer_outro` 654, `activity_complete` at about 657 s with 34 assists (the first phase begins at 0 s)",
-  members: 89,
-  openValues: "- 10 s (three times): what completes the loot count, the key pick-up and the key placing. Nothing in the rows or the live capture says. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- That the squad steps are sequential, which objective each squad belongs to and that the Kraken's squad is what the kill objective counts are ours.\n- The objects are placed with one line per element: in the offline host a loop over an array of its 20 object rows also took in same-named rows of other bundles.\n",
-  openList: "Open: the block-volume objective; what completes the loot, key and key-placing objectives; what the bubbling tar does; the conditions of every trigger; the carry prefab; the cinematics.",
+  replay: "`recon_core_phase` begins at 23 s, `contain_block_phase` 125, `kraken_block_phase` 175, `phase_destroyer_outro` 306, `activity_complete` at about 309 s with 11 assists (the first phase begins at 0 s)",
+  members: 117,
+  openValues: "- 10 s: what completes the loot count. Nothing in the rows or the live capture says. Open value, placeholder of ours.\n- 300 s (twice): how long the key may stay untaken, and then unplaced, before the mission goes on without it. Ours, so that a client that never reports the key does not hold the mission (it also ends the wait of a party that takes longer); the script writes one line when it happens.\n- 3 s: the wait before the activity completes. Open value, ours.\n- That the squad steps are sequential, which objective each squad belongs to and that the Kraken's squad is what the kill objective counts are ours.\n- The objects are placed with one line per element: in the offline host a loop over an array of its 20 object rows also took in same-named rows of other bundles.\n",
+  openList: "Open: the block-volume objective; what completes the loot objective; whether anything besides the key completes the two key objectives; what the bubbling tar does; the conditions of every trigger; the cinematics.",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
     "The loot and squad rows of the recon phase, the block trigger, the nav points and the phase's point rows.",
-    "The block's first two hounds, seventh and eighth hounds, fourth sentry, carry prefab and filter, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.",
+    "The block's first two hounds, seventh and eighth hounds, fourth sentry, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.",
     "The tower-door device (`0x92fe2532`).",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

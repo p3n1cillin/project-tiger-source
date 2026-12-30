@@ -8,12 +8,12 @@
 # once the boss squad is dead is ours) and gather_shard_objective (what completes it is not
 # observed: its wait is an open value of ours). The objective rows carry no phase prefix, so
 # placing them here is ours. The selection's bundle places the boss squad with the three ambient
-# reinforcement squads, the first boss thrall squad, the second boss thrall squad with the four
-# boss anchors, and Oryx's squad, in the order that run shows them change, as the first objective
-# starts (one step at a time, ours); it is done once the boss squad is dead. The boss door (an
-# object, created as the party enters the selection) is shut here by the original (both runs of
-# the live capture order position 1); ours leaves it open, as no order opens it again and the way
-# out is behind it. The phase's quarantine volume is not written.
+# reinforcement squads, the first boss thrall squad, and the second boss thrall squad with the
+# four boss anchors, in the order that run shows them change, as the first objective starts (one
+# step at a time, ours); it is done once the boss squad is dead. The boss door (an object, created
+# as the party enters the selection) is shut here by the original (both runs of the live capture
+# order position 1); ours leaves it open, as no order opens it again and the way out is behind it.
+# The phase's quarantine volume is not written.
 
 mission_deja_objective kill_boss_objective
 mission_deja_objective gather_shard_objective

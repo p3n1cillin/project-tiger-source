@@ -17,6 +17,7 @@ missing, Play / Stop, Settings (edits ~/.config/ProjectTiger/linux.env and the t
 Diagnostics tab that makes a bug report with keys and addresses removed. Administrator passwords are asked
 in a dialog (sudo --askpass). The tester key is never shown or logged.
 """
+import contextlib
 import getpass
 import glob
 import hashlib
@@ -42,6 +43,11 @@ import urllib.request
 import uuid
 import zipfile
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:                                     # Windows (the tests): no lock there
+    fcntl = None
 
 VERSION = "0.2-native.1"
 HERE = Path(__file__).resolve().parent
@@ -1512,8 +1518,34 @@ def rollback(plan, root, new, backup):
         raise error                                      # keep the journal and backups for the next start
 
 
+@contextlib.contextmanager
+def update_lock(root):
+    """Held while an update is installed or undone. Yields False when another running launcher holds it: leave the update alone then.
+    The lock is on the install folder itself (no lock file to clean up) and ends with the launcher, also when that crashes."""
+    fd, mine = None, True
+    try:
+        fd = os.open(root, os.O_RDONLY) if fcntl else None
+        if fd is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        mine = False
+    except OSError:                                     # a drive without locks: update as before
+        pass
+    try:
+        yield mine
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
 def recover_interrupted(root):
-    """A swap that was cut off (power, crash): put the files back. Returns the version text of the interrupted update, or ''."""
+    """A swap that was cut off (power, crash): put the files back. Returns the version text of the interrupted update, or ''
+    (also while another launcher is still installing it)."""
+    with update_lock(root) as mine:
+        return _recover_interrupted(root) if mine else ""
+
+
+def _recover_interrupted(root):
     upd = Path(root) / ".update"
     journal = upd / "swap-journal.json"
     if not journal.is_file():
@@ -1789,6 +1821,13 @@ def clear_update(work, backup):
 
 def do_update(info, root, progress, cancelled):
     """Download, check, unpack and swap in the release `info`. progress(text, percent or -1). Raises UpdateError."""
+    with update_lock(root) as mine:                     # from the start: both launchers would use the same .update/<version>
+        if not mine:
+            raise UpdateError("another launcher is updating this folder. Wait until it is done")
+        _do_update(info, root, progress, cancelled)
+
+
+def _do_update(info, root, progress, cancelled):
     root = Path(root)
     vt = version_text(info["version"])
     upd = root / ".update"
@@ -1985,6 +2024,11 @@ def apply_staged_at_start(log=lambda text: print(text, file=sys.stderr)):
 def _apply_staged_at_start(log):
     if REL is None or read_env().get("D1_USE_OWN") == "1" or update_check_disabled():
         return False
+    with update_lock(REL) as mine:
+        return _apply_staged_locked(log) if mine else False    # another launcher is updating: its files and the staging are left alone
+
+
+def _apply_staged_locked(log):
     if (REL / ".update" / "swap-journal.json").exists():
         return False                                        # a cut-off update: the window undoes it first
     installed = installed_version()

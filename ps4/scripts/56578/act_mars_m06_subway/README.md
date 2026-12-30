@@ -86,6 +86,7 @@ The test also checks that every declared member (109 of them) is a row of its bu
 - 180 s: how long the script waits for the use of the battleground console `pf_placement_m06_interact` (bundle `61f2c2cd`) before it goes on. Ours, so an unreported use never stops the mission.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, which trigger starts which group, and what completes the warp gate kill are ours.
+- Three lines are started when an objective comes up, not when it is done: `seq_d_bg_travel_s01` (the battleground interaction), `seq_d_lobby_dark_s01` (the south trigger) and `seq_d_bg_to_transit_s01` (the goto to the subway). Their stops are recorded; the starts are ours: the recording has each within 1 s of its stop. In the content the client holds each back (its mode is "postpone") until a player is in a place: `tv_bg_obj_near` around the console, the location `lobby`, and `tv_lobby_to_subway`, which ends before the goto's own volume. That a held line waits for its place is inferred, and none was heard in game. The climax music, recorded 0.7 s after the last line's start, stays 0.7 s after the goto is done.
 
 ## Not observable (open)
 
@@ -95,7 +96,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The mission's sequences (the bundle `0x04e6ac69`) and the objectives' own incoming and completion lines beyond waiting on them.
+- The mission's sequences (the bundle `0x04e6ac69`) beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the objectives' own incoming and completion lines beyond waiting on them.
 - `pt_bubble` (no volume of its own name in the gatehouse ambush bundle), the gatehouse ambush's squads, doors, lights device and dynamics, the lobby objectives' encounter rows and every nav point and action point.
 - The warp gate prefabs (`pf_warp_gate1` to 5 with their squads and members), the warp gate hop-on (`ho_warpgate_invincible`) and filter, the destroy and clear volumes, the ghost pulse and Vex block objects, the squad groups, the clouds' members and the firing areas.
 - The squads that run does not show change (`sq_s_cloud3` and its support, `sq_n_cloud2_support1` and `_support2`, the first gate's second and infinite supports, the infinite supports of gates 2 to 4 and the anchors of gates 3 and 5).

@@ -10,19 +10,32 @@
 # (ours: a hosted run on 21 Dec reported the vault trigger and never the bridge's trough trigger,
 # so the trigger alone stalled the phase)). The bridge bundle's intro table (bundle_f300fb1f) is
 # started first: it places the ambush a second after the outer volume is crossed. The kill-captain
-# objective runs the guard table and shows the six Oracles beside it; what the Oracles decide is
-# not shown, so the objective is done once the guards are dead (ours), and the captains are the
-# next phase's.
+# objective is the game's own "Destroy the Oracles": it counts the six Oracles and is done with
+# the sixth (the recording shows its count go up between two Oracles; the total of 6 is the
+# bundle's six Oracle prefabs, and that it ends with the last one is ours). The guards of the
+# Oracles come beside them and are left to the next phase.
 
 quest_safari_goto_nav vault_trigger_volume_objective
 quest_safari_goto_nav trough_trigger_volume_objective
-quest_safari_objective kill_captain_generic_objective
+quest_safari_objective_count kill_captain_generic_objective
 encounter_handle bundle_f300fb1f
-encounter_handle quest_safari  # recorded sequences
+encounter_handle quest_safari
 
 script init(): pass
 
 script complete(): pass
+
+# Variks's lines: the seconds after a count are one recording's, and so is the last line's place; the count of the second and third is ours
+script oracle_lines():
+    quest_safari.oracle_1_dialog.start()
+    sleep_until(bundle_f300fb1f.oracles_gone() >= 1 and quest_safari.oracle_1_dialog.is_done())
+    quest_safari.oracle_2_dialog.start()
+    sleep_until(bundle_f300fb1f.oracles_gone() >= 2 and quest_safari.oracle_2_dialog.is_done())
+    sleep(2.8)
+    quest_safari.oracle_3_dialog.start()
+    sleep_until(bundle_f300fb1f.oracles_gone() >= 5)
+    sleep(3.1)
+    quest_safari.oracle_last_dialog.start()
 
 script main():
     bundle_f300fb1f.begin_intro()
@@ -33,8 +46,13 @@ script main():
     sleep_until(trough_trigger_volume_objective.reached() or bundle_f300fb1f.is_intro_cleared())
     trough_trigger_volume_objective.finish()
     kill_captain_generic_objective.announce()
+    oracle_lines.wake()
     bundle_f300fb1f.begin_oracles()
-    sleep_until(bundle_f300fb1f.is_oracles_cleared())
+    n = 0
+    while n < 6:
+        sleep_until(bundle_f300fb1f.oracles_gone() > n)
+        n = bundle_f300fb1f.oracles_gone()
+        kill_captain_generic_objective.count(n)
     kill_captain_generic_objective.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

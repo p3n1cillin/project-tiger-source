@@ -326,6 +326,31 @@ export const ANALOGY = {
   strike_turtle_dlc03: {
     "phase04/pf_go_ogre": "ap_go_ogre",
   },
+  // Winter's Run: the scripts are written by hand, so the calls are too. The names match, or it is the one point of a phase
+  // with one objective. In the boss phase, as in act_venus_m07_northern_tides, summoning and killing the boss share ap_boss.
+  // The rework follows the base world; its pf_kill_taken has no entry (two objectives, one point, no name that says so).
+  venus_portal_2: {
+    "phase_thieves_den_goto/pf_goto_thieves_den": "ap_thieves_den_goto",
+    "phase_dock_goto/pf_goto_dock": "ap_dock_goto",
+    "phase_dock_objective01/pf_clear_dock": "ap_dock_obj",
+    "phase_dock_defend/pf_defend_ghost": "ap_defend_ghost",
+    "phase_technogod_goto/pf_goto_technogod": "ap_technogod_obj",
+    "phase_technogod_objective02/pf_kill_fallen": "ap_technogod_obj",
+    "phase_technogod_boss/pf_summon_boss": "ap_boss",
+    "phase_technogod_boss/pf_kill_archon": "ap_boss",
+  },
+  venus_portal_2_redux: {
+    "phase_thieves_den_goto_redux/pf_goto_thieves_den": "ap_thieves_den_goto",
+    "phase_dock_goto_redux/pf_goto_dock": "ap_dock_goto",
+    "phase_dock_objective1_redux/pf_clear_dock": "ap_dock_obj",
+    "phase_dock_defend_redux/pf_defend_ghost": "ap_defend_ghost",
+    "phase_technogod_goto_redux/pf_goto_technogod": "ap_technogod_obj",
+    "phase_technogod_objective_redux/pf_kill_fallen": "ap_technogod_obj",
+    "phase_technogod_boss_redux/pf_summon_boss": "ap_boss",
+    "phase_technogod_boss_redux/pf_kill_archon": "ap_boss",
+    "phase_technogod_boss_redux/pf_summon_taken_boss": "ap_boss",
+    "phase_technogod_boss_redux/pf_kill_taken_boss": "ap_boss",
+  },
 };
 
 const NOTE = { capture: "  # waypoint: the live capture's", analogy: "  # waypoint: by analogy (ours)" };

@@ -366,7 +366,8 @@ fixed or removable drive (network and CD drives are never touched). It skips Win
 `$Recycle.Bin`, System Volume Information and AppData, and stops after about 20 seconds. It only reads folder names, each
 `param.sfo` and, when the title and update match, the size and SHA-256 of `eboot.bin`; nothing is written, copied or sent.
 
-A base folder and its update folder are listed as one dump (the base). Each dump found is listed with its title id, update and region, and whether it is the supported build. Dumps whose executable is not the supported build,
+A base folder and its update folder are listed as one dump (the base). When they are not next to each other, and exactly one base and one
+01.33 update of the same title are found, both are listed with the move to make. Each dump found is listed with its title id, update and region, and whether it is the supported build. Dumps whose executable is not the supported build,
 or of another update, are listed with the reason ([docs/REGIONS.md](REGIONS.md) says how to find out if yours could work).
 
 **Copying your dump from the console.** If you copy it by FTP, set the transfer type to **Binary**. Many FTP programs send `.txt`

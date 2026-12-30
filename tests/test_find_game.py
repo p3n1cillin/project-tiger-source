@@ -195,6 +195,52 @@ class FindGame(unittest.TestCase):
         self.assertTrue(c['supported'])
         self.assertIn("Rename the update folder 'CUSA00568_patch_folder' to 'CUSA00568-UPDATE'", c['reason'])
 
+    def halves(self, title, base_version='01.00', update_level='01.33'):
+        """A base and an update of `title`, each in a uroot folder of its own (#2052)."""
+        base = make_dump(self.tree / f'{title}-app' / 'uroot', eboot=b'older build',
+                         sfo=make_sfo(title_id=title, version=base_version, app_ver='01.00', category='gd'))
+        upd = make_dump(self.tree / f'{title}-patch' / 'uroot', sfo=make_sfo(title_id=title, version='01.00', app_ver=update_level, category='gp'))
+        return base, upd
+
+    def test_a_base_and_its_update_in_two_uroot_folders_both_get_the_move(self):
+        # Europe's base says VERSION 01.01 (docs/REGIONS.md). Both titles at once: each half is told about its own title only.
+        pairs = {'CUSA00219': self.halves('CUSA00219'), 'CUSA00568': self.halves('CUSA00568', base_version='01.01')}
+        before = sorted(str(p.relative_to(self.tree)) for p in self.tree.rglob('*'))
+        out = self.find(self.tree)
+        self.assertEqual(len(out['candidates']), 4, out)
+        for title in pairs:
+            with self.subTest(title=title):
+                got = [c for c in out['candidates'] if c['title_id'] == title]
+                self.assertEqual([c['supported'] for c in got], [False, False])       # not usable until it is moved
+                self.assertEqual(got[0]['reason'], got[1]['reason'])
+                self.assertRegex(got[0]['reason'], r"^The update folder 'uroot' \(.*" + title + r"-patch.uroot\) is not next to the base folder 'uroot'\.")
+                self.assertRegex(got[0]['reason'], r"Move it into .*" + title + r"-app and name it 'uroot-UPDATE'; nothing was moved for you\.$")
+        self.assertEqual(sorted(str(p.relative_to(self.tree)) for p in self.tree.rglob('*')), before)
+        for base, upd in pairs.values():                                             # the move it names is the one that works
+            upd.rename(base.parent / 'uroot-UPDATE')
+        self.assertEqual([c['supported'] for c in self.find(self.tree)['candidates']], [True, True])
+
+    def test_no_move_is_named_without_exactly_one_base_and_the_right_update(self):
+        def two_bases():
+            self.halves('CUSA00219')
+            make_dump(self.tree / 'other' / 'uroot', eboot=b'older build', sfo=make_sfo(version='01.00', category='gd'))
+
+        def two_updates():
+            self.halves('CUSA00219')
+            make_dump(self.tree / 'other' / 'uroot', sfo=make_sfo(version='01.00', app_ver='01.33', category='gp'))
+
+        def two_titles():
+            make_dump(self.tree / 'a' / 'uroot', eboot=b'older build', sfo=make_sfo(version='01.00', category='gd'))
+            make_dump(self.tree / 'b' / 'uroot', sfo=make_sfo(title_id='CUSA00568', version='01.00', app_ver='01.33', category='gp'))
+
+        for layout in (two_bases, two_updates, two_titles, lambda: self.halves('CUSA00219', update_level='01.29')):
+            with self.subTest(layout=layout.__name__):
+                shutil.rmtree(self.tree)
+                self.tree.mkdir()
+                layout()
+                for c in self.find(self.tree)['candidates']:
+                    self.assertFalse(c['supported'])
+                    self.assertNotIn('Move it into', c['reason'])
 
     def test_the_tester_setup_script_delegates_with_find_game(self):
         make_dump(self.tree / 'dump')

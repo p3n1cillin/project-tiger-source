@@ -4,41 +4,37 @@
 # es\act_venus_m05_vault\act_venus_m05_vault\enc_vault_m05.es
 #
 # The vault: the encounter of phase_vault_objective02, in the bundle enc_vault_m05 (slice set
-# 208). Five waves of Fallen (wave0 to wave4, with a servitor major), two interior groups (int1,
-# int2, with two vandals) and six follow squads, with the two ambush volumes and the follow-up
-# monitor and volume. Authored from the row names; the order of the groups is ours except wave4's,
-# which recordings of the original show after the repairs. The interior groups stand by the
-# conduits their places are nearest to (int1 the first, int2 the second). Not written: the dynamic
-# and explosive candy objects, the 60 firing areas and their influencers, the squad groups (the
-# rows list no children), the follow tasks (obj_vault_m05__task_follow and its stealth variant)
-# and the kill volume.
+# 208). Five waves of Fallen (wave0 to wave4, with a servitor major; no recording shows wave0 or
+# wave3 placed, so they are only declared), two interior groups (int1, int2, with two vandals) and
+# six follow squads, with the follow-up monitor and volume; the two ambush volumes are not used.
+# Authored from the row names; the order of the groups is ours except wave4's, which recordings of
+# the original show after the repairs. The interior groups stand by the conduits their places are
+# nearest to (int1 the first, int2 the second): int1 comes as the power fails, int2 at the first
+# repair, as in one measured run of the original. Not written: the dynamic and explosive candy
+# objects, the 60 firing areas and their influencers, the squad groups (the rows list no
+# children), the follow tasks (obj_vault_m05__task_follow and its stealth variant) and the kill
+# volume.
 
 @activity_bundle("enc_vault_m05")
 bool defend_done = false
-bool repair1_done = false
-bool repair2_done = false
 bool kill_done = false
-trigger_volume tv_ambush1
-player_trigger pt_ambush1 bind(tv_ambush1)
-trigger_volume tv_ambush2
-player_trigger pt_ambush2 bind(tv_ambush2)
 player_monitor pm_follow_up
 squad sq_wave0_f1
 squad sq_wave0_f2
-objective obj_vault_m05
-squad sq_wave1_f1
-squad sq_wave1_f2
-squad sq_wave1_f3
-squad sq_wave1_f4
-squad sq_wave2_f1
-squad sq_wave2_f2
-squad sq_wave2_f3
-squad sq_wave2_f4
 squad sq_wave3_f1
 squad sq_wave3_f2
 squad sq_wave3_f3
 squad sq_wave3_f4
 squad sq_wave3_f5
+squad sq_wave1_f1
+objective obj_vault_m05
+squad sq_wave1_f4
+squad sq_wave1_f2
+squad sq_wave1_f3
+squad sq_wave2_f1
+squad sq_wave2_f2
+squad sq_wave2_f4
+squad sq_wave2_f3
 squad sq_int1_f1
 squad sq_int1_f2
 squad sq_int1_f3
@@ -53,33 +49,33 @@ squad sq_int2_f6
 squad sq_wave4_f1
 squad sq_wave4_f2
 squad sq_wave4_f3
+squad sq_wave4_f6
 squad sq_wave4_f4
 squad sq_wave4_f5
-squad sq_wave4_f6
 squad sq_follow_f1
 squad sq_follow_f2
 squad sq_follow_f3
 squad sq_follow_f4
 squad sq_follow_f5
 squad sq_follow_f6
-act_venus_m05_vault_squadwait cw_2
+act_venus_m05_vault_squadwait cw_0
+act_venus_m05_vault_squadwait cw_3
+act_venus_m05_vault_squadwait cw_4
 act_venus_m05_vault_squadwait cw_5
-act_venus_m05_vault_squadwait cw_6
 act_venus_m05_vault_squadwait cw_7
+act_venus_m05_vault_squadwait cw_8
 act_venus_m05_vault_squadwait cw_9
+act_venus_m05_vault_squadwait cw_10
+act_venus_m05_vault_squadwait cw_13
+act_venus_m05_vault_squadwait cw_14
 act_venus_m05_vault_squadwait cw_15
 act_venus_m05_vault_squadwait cw_16
-act_venus_m05_vault_squadwait cw_17
+act_venus_m05_vault_squadwait cw_19
 act_venus_m05_vault_squadwait cw_20
-act_venus_m05_vault_squadwait cw_21
-act_venus_m05_vault_squadwait cw_22
-act_venus_m05_vault_squadwait cw_23
-act_venus_m05_vault_squadwait cw_26
+act_venus_m05_vault_squadwait cw_24
+act_venus_m05_vault_squadwait cw_25
 act_venus_m05_vault_squadwait cw_27
-act_venus_m05_vault_squadwait cw_31
-act_venus_m05_vault_squadwait cw_32
-act_venus_m05_vault_squadwait cw_34
-act_venus_m05_vault_squadwait cw_36
+act_venus_m05_vault_squadwait cw_29
 static_array<object, 15> candy_dynamic_objects
 encounter_handle bundle_a7fdba00  # recorded sequences
 
@@ -89,80 +85,80 @@ def arm_squad(sq):
 # The wait on a squad (ours, see act_venus_m05_vault_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
     if sq == sq_wave1_f1:
-        cw_2.mark()
+        cw_0.mark()
     if sq == sq_wave1_f4:
-        cw_5.mark()
+        cw_3.mark()
     if sq == sq_wave2_f1:
-        cw_6.mark()
+        cw_4.mark()
     if sq == sq_wave2_f2:
-        cw_7.mark()
+        cw_5.mark()
     if sq == sq_wave2_f4:
-        cw_9.mark()
+        cw_7.mark()
     if sq == sq_wave4_f1:
-        cw_15.mark()
+        cw_8.mark()
     if sq == sq_wave4_f2:
-        cw_16.mark()
+        cw_9.mark()
     if sq == sq_wave4_f3:
-        cw_17.mark()
+        cw_10.mark()
     if sq == sq_wave4_f6:
-        cw_20.mark()
+        cw_13.mark()
     if sq == sq_int1_f1:
-        cw_21.mark()
+        cw_14.mark()
     if sq == sq_int1_f2:
-        cw_22.mark()
+        cw_15.mark()
     if sq == sq_int1_f3:
-        cw_23.mark()
+        cw_16.mark()
     if sq == sq_int2_f1:
-        cw_26.mark()
+        cw_19.mark()
     if sq == sq_int2_f2:
-        cw_27.mark()
+        cw_20.mark()
     if sq == sq_int2_f6:
-        cw_31.mark()
+        cw_24.mark()
     if sq == sq_follow_f1:
-        cw_32.mark()
+        cw_25.mark()
     if sq == sq_follow_f3:
-        cw_34.mark()
+        cw_27.mark()
     if sq == sq_follow_f5:
-        cw_36.mark()
+        cw_29.mark()
     pass
 
 def squad_gone(sq):
     if sq == sq_wave1_f1:
-        return cw_2.gone(sq_wave1_f1, "sq_wave1_f1", false, "")
+        return cw_0.gone(sq_wave1_f1, "sq_wave1_f1", false, "")
     if sq == sq_wave1_f4:
-        return cw_5.gone(sq_wave1_f4, "sq_wave1_f4", false, "")
+        return cw_3.gone(sq_wave1_f4, "sq_wave1_f4", false, "")
     if sq == sq_wave2_f1:
-        return cw_6.gone(sq_wave2_f1, "sq_wave2_f1", false, "")
+        return cw_4.gone(sq_wave2_f1, "sq_wave2_f1", false, "")
     if sq == sq_wave2_f2:
-        return cw_7.gone(sq_wave2_f2, "sq_wave2_f2", false, "")
+        return cw_5.gone(sq_wave2_f2, "sq_wave2_f2", false, "")
     if sq == sq_wave2_f4:
-        return cw_9.gone(sq_wave2_f4, "sq_wave2_f4", false, "")
+        return cw_7.gone(sq_wave2_f4, "sq_wave2_f4", false, "")
     if sq == sq_wave4_f1:
-        return cw_15.gone(sq_wave4_f1, "sq_wave4_f1", false, "")
+        return cw_8.gone(sq_wave4_f1, "sq_wave4_f1", false, "")
     if sq == sq_wave4_f2:
-        return cw_16.gone(sq_wave4_f2, "sq_wave4_f2", false, "")
+        return cw_9.gone(sq_wave4_f2, "sq_wave4_f2", false, "")
     if sq == sq_wave4_f3:
-        return cw_17.gone(sq_wave4_f3, "sq_wave4_f3", false, "")
+        return cw_10.gone(sq_wave4_f3, "sq_wave4_f3", false, "")
     if sq == sq_wave4_f6:
-        return cw_20.gone(sq_wave4_f6, "sq_wave4_f6", false, "")
+        return cw_13.gone(sq_wave4_f6, "sq_wave4_f6", false, "")
     if sq == sq_int1_f1:
-        return cw_21.gone(sq_int1_f1, "sq_int1_f1", false, "")
+        return cw_14.gone(sq_int1_f1, "sq_int1_f1", false, "")
     if sq == sq_int1_f2:
-        return cw_22.gone(sq_int1_f2, "sq_int1_f2", false, "")
+        return cw_15.gone(sq_int1_f2, "sq_int1_f2", false, "")
     if sq == sq_int1_f3:
-        return cw_23.gone(sq_int1_f3, "sq_int1_f3", false, "")
+        return cw_16.gone(sq_int1_f3, "sq_int1_f3", false, "")
     if sq == sq_int2_f1:
-        return cw_26.gone(sq_int2_f1, "sq_int2_f1", false, "")
+        return cw_19.gone(sq_int2_f1, "sq_int2_f1", false, "")
     if sq == sq_int2_f2:
-        return cw_27.gone(sq_int2_f2, "sq_int2_f2", false, "")
+        return cw_20.gone(sq_int2_f2, "sq_int2_f2", false, "")
     if sq == sq_int2_f6:
-        return cw_31.gone(sq_int2_f6, "sq_int2_f6", false, "")
+        return cw_24.gone(sq_int2_f6, "sq_int2_f6", false, "")
     if sq == sq_follow_f1:
-        return cw_32.gone(sq_follow_f1, "sq_follow_f1", true, "in the last fight of this world, before its end")
+        return cw_25.gone(sq_follow_f1, "sq_follow_f1", true, "in the last fight of this world, before its end")
     if sq == sq_follow_f3:
-        return cw_34.gone(sq_follow_f3, "sq_follow_f3", true, "in the last fight of this world, before its end")
+        return cw_27.gone(sq_follow_f3, "sq_follow_f3", true, "in the last fight of this world, before its end")
     if sq == sq_follow_f5:
-        return cw_36.gone(sq_follow_f5, "sq_follow_f5", true, "in the last fight of this world, before its end")
+        return cw_29.gone(sq_follow_f5, "sq_follow_f5", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -171,68 +167,68 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_2.observe(sq_wave1_f1, "sq_wave1_f1", false, "") or held
-        held = cw_5.observe(sq_wave1_f4, "sq_wave1_f4", false, "") or held
-        held = cw_6.observe(sq_wave2_f1, "sq_wave2_f1", false, "") or held
-        held = cw_7.observe(sq_wave2_f2, "sq_wave2_f2", false, "") or held
-        held = cw_9.observe(sq_wave2_f4, "sq_wave2_f4", false, "") or held
-        held = cw_15.observe(sq_wave4_f1, "sq_wave4_f1", false, "") or held
-        held = cw_16.observe(sq_wave4_f2, "sq_wave4_f2", false, "") or held
-        held = cw_17.observe(sq_wave4_f3, "sq_wave4_f3", false, "") or held
-        held = cw_20.observe(sq_wave4_f6, "sq_wave4_f6", false, "") or held
-        held = cw_21.observe(sq_int1_f1, "sq_int1_f1", false, "") or held
-        held = cw_22.observe(sq_int1_f2, "sq_int1_f2", false, "") or held
-        held = cw_23.observe(sq_int1_f3, "sq_int1_f3", false, "") or held
-        held = cw_26.observe(sq_int2_f1, "sq_int2_f1", false, "") or held
-        held = cw_27.observe(sq_int2_f2, "sq_int2_f2", false, "") or held
-        held = cw_31.observe(sq_int2_f6, "sq_int2_f6", false, "") or held
-        held = cw_32.observe(sq_follow_f1, "sq_follow_f1", true, "in the last fight of this world, before its end") or held
-        held = cw_34.observe(sq_follow_f3, "sq_follow_f3", true, "in the last fight of this world, before its end") or held
-        held = cw_36.observe(sq_follow_f5, "sq_follow_f5", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_wave1_f1, "sq_wave1_f1", false, "") or held
+        held = cw_3.observe(sq_wave1_f4, "sq_wave1_f4", false, "") or held
+        held = cw_4.observe(sq_wave2_f1, "sq_wave2_f1", false, "") or held
+        held = cw_5.observe(sq_wave2_f2, "sq_wave2_f2", false, "") or held
+        held = cw_7.observe(sq_wave2_f4, "sq_wave2_f4", false, "") or held
+        held = cw_8.observe(sq_wave4_f1, "sq_wave4_f1", false, "") or held
+        held = cw_9.observe(sq_wave4_f2, "sq_wave4_f2", false, "") or held
+        held = cw_10.observe(sq_wave4_f3, "sq_wave4_f3", false, "") or held
+        held = cw_13.observe(sq_wave4_f6, "sq_wave4_f6", false, "") or held
+        held = cw_14.observe(sq_int1_f1, "sq_int1_f1", false, "") or held
+        held = cw_15.observe(sq_int1_f2, "sq_int1_f2", false, "") or held
+        held = cw_16.observe(sq_int1_f3, "sq_int1_f3", false, "") or held
+        held = cw_19.observe(sq_int2_f1, "sq_int2_f1", false, "") or held
+        held = cw_20.observe(sq_int2_f2, "sq_int2_f2", false, "") or held
+        held = cw_24.observe(sq_int2_f6, "sq_int2_f6", false, "") or held
+        held = cw_25.observe(sq_follow_f1, "sq_follow_f1", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(sq_follow_f3, "sq_follow_f3", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(sq_follow_f5, "sq_follow_f5", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_venus_m05_vault: no squad report from the game yet in this world: waits hold")
-        if cw_2.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_9.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_26.pending() or cw_27.pending() or cw_31.pending() or cw_32.pending() or cw_34.pending() or cw_36.pending():
+        if cw_0.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_19.pending() or cw_20.pending() or cw_24.pending() or cw_25.pending() or cw_27.pending() or cw_29.pending():
             if idle_after([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5], []) > 0:
-                cw_2.give_up("sq_wave1_f1", sq_wave1_f1, true)
-                cw_5.give_up("sq_wave1_f4", sq_wave1_f4, true)
-                cw_6.give_up("sq_wave2_f1", sq_wave2_f1, false)
-                cw_7.give_up("sq_wave2_f2", sq_wave2_f2, true)
-                cw_9.give_up("sq_wave2_f4", sq_wave2_f4, false)
-                cw_15.give_up("sq_wave4_f1", sq_wave4_f1, false)
-                cw_16.give_up("sq_wave4_f2", sq_wave4_f2, false)
-                cw_17.give_up("sq_wave4_f3", sq_wave4_f3, true)
-                cw_20.give_up("sq_wave4_f6", sq_wave4_f6, true)
-                cw_21.give_up("sq_int1_f1", sq_int1_f1, true)
-                cw_22.give_up("sq_int1_f2", sq_int1_f2, true)
-                cw_23.give_up("sq_int1_f3", sq_int1_f3, true)
-                cw_26.give_up("sq_int2_f1", sq_int2_f1, true)
-                cw_27.give_up("sq_int2_f2", sq_int2_f2, true)
-                cw_31.give_up("sq_int2_f6", sq_int2_f6, true)
-                cw_32.give_up("sq_follow_f1", sq_follow_f1, true)
-                cw_34.give_up("sq_follow_f3", sq_follow_f3, true)
-                cw_36.give_up("sq_follow_f5", sq_follow_f5, true)
-            elif (cw_2.met(sq_wave1_f1) or cw_5.met(sq_wave1_f4) or cw_6.met(sq_wave2_f1) or cw_7.met(sq_wave2_f2) or cw_9.met(sq_wave2_f4) or cw_15.met(sq_wave4_f1) or cw_16.met(sq_wave4_f2) or cw_17.met(sq_wave4_f3) or cw_20.met(sq_wave4_f6) or cw_21.met(sq_int1_f1) or cw_22.met(sq_int1_f2) or cw_23.met(sq_int1_f3) or cw_26.met(sq_int2_f1) or cw_27.met(sq_int2_f2) or cw_31.met(sq_int2_f6) or cw_32.met(sq_follow_f1) or cw_34.met(sq_follow_f3) or cw_36.met(sq_follow_f5)) and fight_quiet([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5]):
-                cw_2.leave_out("sq_wave1_f1", sq_wave1_f1)
-                cw_5.leave_out("sq_wave1_f4", sq_wave1_f4)
-                cw_6.leave_out("sq_wave2_f1", sq_wave2_f1)
-                cw_7.leave_out("sq_wave2_f2", sq_wave2_f2)
-                cw_9.leave_out("sq_wave2_f4", sq_wave2_f4)
-                cw_15.leave_out("sq_wave4_f1", sq_wave4_f1)
-                cw_16.leave_out("sq_wave4_f2", sq_wave4_f2)
-                cw_17.leave_out("sq_wave4_f3", sq_wave4_f3)
-                cw_20.leave_out("sq_wave4_f6", sq_wave4_f6)
-                cw_21.leave_out("sq_int1_f1", sq_int1_f1)
-                cw_22.leave_out("sq_int1_f2", sq_int1_f2)
-                cw_23.leave_out("sq_int1_f3", sq_int1_f3)
-                cw_26.leave_out("sq_int2_f1", sq_int2_f1)
-                cw_27.leave_out("sq_int2_f2", sq_int2_f2)
-                cw_31.leave_out("sq_int2_f6", sq_int2_f6)
-                cw_32.leave_out("sq_follow_f1", sq_follow_f1)
-                cw_34.leave_out("sq_follow_f3", sq_follow_f3)
-                cw_36.leave_out("sq_follow_f5", sq_follow_f5)
+                cw_0.give_up("sq_wave1_f1", sq_wave1_f1, true)
+                cw_3.give_up("sq_wave1_f4", sq_wave1_f4, true)
+                cw_4.give_up("sq_wave2_f1", sq_wave2_f1, false)
+                cw_5.give_up("sq_wave2_f2", sq_wave2_f2, true)
+                cw_7.give_up("sq_wave2_f4", sq_wave2_f4, false)
+                cw_8.give_up("sq_wave4_f1", sq_wave4_f1, false)
+                cw_9.give_up("sq_wave4_f2", sq_wave4_f2, false)
+                cw_10.give_up("sq_wave4_f3", sq_wave4_f3, true)
+                cw_13.give_up("sq_wave4_f6", sq_wave4_f6, true)
+                cw_14.give_up("sq_int1_f1", sq_int1_f1, true)
+                cw_15.give_up("sq_int1_f2", sq_int1_f2, true)
+                cw_16.give_up("sq_int1_f3", sq_int1_f3, true)
+                cw_19.give_up("sq_int2_f1", sq_int2_f1, true)
+                cw_20.give_up("sq_int2_f2", sq_int2_f2, true)
+                cw_24.give_up("sq_int2_f6", sq_int2_f6, true)
+                cw_25.give_up("sq_follow_f1", sq_follow_f1, true)
+                cw_27.give_up("sq_follow_f3", sq_follow_f3, true)
+                cw_29.give_up("sq_follow_f5", sq_follow_f5, true)
+            elif (cw_0.met(sq_wave1_f1) or cw_3.met(sq_wave1_f4) or cw_4.met(sq_wave2_f1) or cw_5.met(sq_wave2_f2) or cw_7.met(sq_wave2_f4) or cw_8.met(sq_wave4_f1) or cw_9.met(sq_wave4_f2) or cw_10.met(sq_wave4_f3) or cw_13.met(sq_wave4_f6) or cw_14.met(sq_int1_f1) or cw_15.met(sq_int1_f2) or cw_16.met(sq_int1_f3) or cw_19.met(sq_int2_f1) or cw_20.met(sq_int2_f2) or cw_24.met(sq_int2_f6) or cw_25.met(sq_follow_f1) or cw_27.met(sq_follow_f3) or cw_29.met(sq_follow_f5)) and fight_quiet([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5]):
+                cw_0.leave_out("sq_wave1_f1", sq_wave1_f1)
+                cw_3.leave_out("sq_wave1_f4", sq_wave1_f4)
+                cw_4.leave_out("sq_wave2_f1", sq_wave2_f1)
+                cw_5.leave_out("sq_wave2_f2", sq_wave2_f2)
+                cw_7.leave_out("sq_wave2_f4", sq_wave2_f4)
+                cw_8.leave_out("sq_wave4_f1", sq_wave4_f1)
+                cw_9.leave_out("sq_wave4_f2", sq_wave4_f2)
+                cw_10.leave_out("sq_wave4_f3", sq_wave4_f3)
+                cw_13.leave_out("sq_wave4_f6", sq_wave4_f6)
+                cw_14.leave_out("sq_int1_f1", sq_int1_f1)
+                cw_15.leave_out("sq_int1_f2", sq_int1_f2)
+                cw_16.leave_out("sq_int1_f3", sq_int1_f3)
+                cw_19.leave_out("sq_int2_f1", sq_int2_f1)
+                cw_20.leave_out("sq_int2_f2", sq_int2_f2)
+                cw_24.leave_out("sq_int2_f6", sq_int2_f6)
+                cw_25.leave_out("sq_follow_f1", sq_follow_f1)
+                cw_27.leave_out("sq_follow_f3", sq_follow_f3)
+                cw_29.leave_out("sq_follow_f5", sq_follow_f5)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -280,41 +276,41 @@ def lone_up(squads, groups):
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_wave1_f1:
-        return cw_2.still_for()
+        return cw_0.still_for()
     if sq == sq_wave1_f4:
-        return cw_5.still_for()
+        return cw_3.still_for()
     if sq == sq_wave2_f1:
-        return cw_6.still_for()
+        return cw_4.still_for()
     if sq == sq_wave2_f2:
-        return cw_7.still_for()
+        return cw_5.still_for()
     if sq == sq_wave2_f4:
-        return cw_9.still_for()
+        return cw_7.still_for()
     if sq == sq_wave4_f1:
-        return cw_15.still_for()
+        return cw_8.still_for()
     if sq == sq_wave4_f2:
-        return cw_16.still_for()
+        return cw_9.still_for()
     if sq == sq_wave4_f3:
-        return cw_17.still_for()
+        return cw_10.still_for()
     if sq == sq_wave4_f6:
-        return cw_20.still_for()
+        return cw_13.still_for()
     if sq == sq_int1_f1:
-        return cw_21.still_for()
+        return cw_14.still_for()
     if sq == sq_int1_f2:
-        return cw_22.still_for()
+        return cw_15.still_for()
     if sq == sq_int1_f3:
-        return cw_23.still_for()
+        return cw_16.still_for()
     if sq == sq_int2_f1:
-        return cw_26.still_for()
+        return cw_19.still_for()
     if sq == sq_int2_f2:
-        return cw_27.still_for()
+        return cw_20.still_for()
     if sq == sq_int2_f6:
-        return cw_31.still_for()
+        return cw_24.still_for()
     if sq == sq_follow_f1:
-        return cw_32.still_for()
+        return cw_25.still_for()
     if sq == sq_follow_f3:
-        return cw_34.still_for()
+        return cw_27.still_for()
     if sq == sq_follow_f5:
-        return cw_36.still_for()
+        return cw_29.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -403,43 +399,38 @@ def wait_fall(boss):
 def begin_defend():
     sc_defend.wake()
 
+# The pauses are the original's, measured in one run of it: 3 s after the first wave, 4 s after the second. The power fails there, and the
+# first interior group comes with it, not at its ambush volume, which that run never armed.
 script sc_defend():
-    fight([sq_wave1_f1, sq_wave1_f4], [])
-    fight([sq_wave2_f1, sq_wave2_f2, sq_wave2_f4], [])
+    place_squads([sq_wave1_f1], [])
+    sleep(6.5)
+    place_squads([sq_wave1_f4], [])
+    sleep_until(squads_dead([sq_wave1_f1, sq_wave1_f4], []))
+    sleep(3)
+    place_squads([sq_wave2_f1], [])
+    sleep(10.9)
+    place_squads([sq_wave2_f2, sq_wave2_f4], [])
+    sleep_until(squads_dead([sq_wave2_f1, sq_wave2_f2, sq_wave2_f4], []))
+    sleep(4)
+    place_squads([sq_int1_f1, sq_int1_f2, sq_int1_f3], [])
     defend_done = true
 
 def defended():
     return defend_done
 
-# Each repair has its interior group: it comes at its ambush volume, or once the repair is done without it (ours: nobody waits on the
-# volume). The repair does not wait for the group to fall; the kill objective does.
-def begin_repair1():
-    sc_repair1.wake()
-
-def end_repair1():
-    repair1_done = true
-
-script sc_repair1():
-    pt_ambush1.reset()
-    sleep_until(pt_ambush1.is_triggered() or repair1_done)
-    place_squads([sq_int1_f1, sq_int1_f2, sq_int1_f3], [])
-
-def begin_repair2():
-    sc_repair2.wake()
-
-def end_repair2():
-    repair2_done = true
-
-script sc_repair2():
-    pt_ambush2.reset()
-    sleep_until(pt_ambush2.is_triggered() or repair2_done)
+# The second interior group comes with the first repair.
+def begin_second_group():
     place_squads([sq_int2_f1, sq_int2_f2, sq_int2_f6], [])
 
+# The big wave comes with the second repair; its last squad 55.7 s later in that run, or once the others are down (ours).
 def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
-    fight([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6], [])
+    place_squads([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3], [])
+    sleep_until_timeout(squads_dead([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3], []), 55.7)
+    place_squads([sq_wave4_f6], [])
+    sleep_until(squads_dead([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6], []))
     sleep_until(squads_dead([sq_int1_f1, sq_int1_f2, sq_int1_f3], []))
     sleep_until(squads_dead([sq_int2_f1, sq_int2_f2, sq_int2_f6], []))
     sleep_until(pm_follow_up.test_any_inside())

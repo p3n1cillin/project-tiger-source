@@ -18,8 +18,8 @@ sequence _completion_sequence
 player_trigger _player_trigger
 nav_point _nav_point
 
-bool seq_done = false  # recorded sequences
 bool seq_up = false  # recorded sequences
+bool seq_done = false  # recorded sequences
 def bind_area(area):
     _player_trigger.import_only_bind(area)
 
@@ -44,9 +44,9 @@ def finish():
     _player_objective.clear()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
-def seq_is_done():
-    return seq_done
-
 def seq_is_up():
     return seq_up
+
+def seq_is_done():
+    return seq_done
 # end of recorded sequences

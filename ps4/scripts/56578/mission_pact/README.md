@@ -39,6 +39,8 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The shore's squads in the order that run shows them (the Hive entrance thrall, then the cave squads); the refinery's eight; the command centre's rooms, then the adds and the three bosses in the order that run shows them. The three bosses are read as the kill objective.
 
+**The refinery's servitor and the lines of the two servitors.** That run does not show the refinery's `sq_fallen_servitor` change, but the content has it with a spawn trigger of its own (`pt_servitor_spawn`), so it is placed there; that the trigger places it is inferred from its name. Ours: it also comes once the rest of the refinery's fight is over, and no objective waits on it. A recording of the original starts or stops most of the mission's lines as a `sq_fallen_servitor` falls, some 0.7 s and some 1.7 or 2.1 s after. Three bundles have a squad of that name. The first group is read as the shore's servitor and the second as the refinery's (inferred): the content ties `servitor_a_done_dialog` to the area `hive_shore` and `servitor_b_done_dialog` to `refinery`. The other lines each have a volume of their own on the way, and the client holds a started line back until a player is in it (read from the content's mode, not seen in game).
+
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
@@ -90,10 +92,10 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The dialogue and cue sequences of the phase bundle and the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music of the phase bundle beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`; the first two pieces of music are not among those played) and the objectives' own incoming and completion lines beyond waiting on them.
 - The fallback and transition volumes, the action points, the per-phase globals, the nav points.
 - The shore's Fallen pike guards, dropship and entrance squads, the Hive road, entrance front and back squads, the shrieker and cave 01 squads, the despawn monitors and control point sets.
-- The refinery's second Fallen strike, pod and guard squads, its servitor, the second Hive pod, the runner monitors.
+- The refinery's runner monitors.
 - The command centre's second-tier squads (`sq_t2_*`), the sword vandals, the ammo adds, the wave announce sequences, the monitors, the flee performances, the kill volumes.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

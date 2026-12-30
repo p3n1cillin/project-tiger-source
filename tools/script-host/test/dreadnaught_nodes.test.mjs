@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The Dreadnaught's three nodes, replayed on the content export (D1_BUNDLES_DIR; skips without it): each shell goes once
-// its own node is reached, whatever the order, and the core falls after the third.
-// Offline: nothing here says a blight can be damaged in game.
+// a Ghost has scanned its own node, whatever the order, and the core falls after the third. A party standing at a node is not enough
+// until the limit of ours. Offline: nothing here says a prompt shows or a blight can be damaged in game.
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
 import { it } from "node:test";
@@ -17,7 +17,9 @@ const W = "mission_touchdown";
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 const file = process.env.D1_BUNDLES_DIR && bundlesPathFor(W);
 
-it("takes the Dreadnaught's nodes in any order", { skip: !file && "D1_BUNDLES_DIR is not set" }, async () => {
+const skip = !file && "D1_BUNDLES_DIR is not set";
+
+async function core() {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(file);
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, W)), bundles);
@@ -32,18 +34,45 @@ it("takes the Dreadnaught's nodes in any order", { skip: !file && "D1_BUNDLES_DI
     assert.fail(`row ${name}`);
   };
   const reach = (name) => take(s.handle({ type: "trigger", bundle: row(name).bundle, type_index: row(name).typeIndex, players: 1 }));
+  // what the host reports of the node's ghost link: its state now, for the scan the script last asked for
+  const asked = (node) => sent.filter((m) => m.type === "rows").flatMap((m) => m.changes)
+    .filter((c) => c.kind === "ghostLink" && c.item.bundle === row(`${node}_node_ghost_link`).bundle && c.item.typeIndex === row(`${node}_node_ghost_link`).typeIndex).at(-1)?.state;
+  const scan = (node, done) => take(s.handle({ type: "ghost_scan", bundle: row(`${node}_node_ghost_link`).bundle, type_index: row(`${node}_node_ghost_link`).typeIndex, done, epoch: asked(node).epoch }));
   const gone = (node) => sent.filter((m) => m.type === "rows").flatMap((m) => m.changes)
     .filter((c) => c.item.bundle === row(`${node}_shell`).bundle && c.item.typeIndex === row(`${node}_shell`).typeIndex).at(-1)?.state.present === false;
   const nextPhase = () => sent.some((m) => m.type === "phase" && m.name === "phase_touchdown_goto_breech");
   advance(2);
   reach("view_trigger");
   advance(15); // the objective changes first
+  return { advance, asked, gone, nextPhase, reach, scan };
+}
+
+it("takes the Dreadnaught's nodes in any order, each once a Ghost has scanned it", { skip }, async () => {
+  const { advance, asked, gone, nextPhase, reach, scan } = await core();
+  for (const node of ["breech", "wall", "passage"]) assert.equal(asked(node)?.enabled, true, `${node} can be scanned`);
   for (const [node, seconds] of [["breech", 50], ["wall", 15], ["passage", 20]]) {
-    assert.ok(!gone(node) && !nextPhase(), `${node} still stands`);
     reach(`${node}_node_capture_trigger`);
+    scan(node, false); // begun, not full
+    advance(60);
+    assert.ok(!gone(node) && !nextPhase(), `${node} still stands: being there is not a scan`);
+    scan(node, true);
     advance(seconds);
     assert.ok(gone(node), `${node}'s shell goes`);
+    assert.equal(asked(node).enabled, false, `${node} is not scanned twice`);
   }
   advance(20);
   assert.ok(nextPhase(), "the breech is next");
+});
+
+it("counts a scan where the capture trigger never fired, and goes on by itself where no scan is ever reported", { skip }, async () => {
+  const { advance, gone, nextPhase, reach, scan } = await core();
+  scan("wall", true);
+  advance(15);
+  assert.ok(gone("wall"), "scanned from outside the capture volume");
+  reach("passage_node_capture_trigger");
+  reach("breech_node_capture_trigger");
+  advance(290);
+  assert.ok(!gone("passage") && !gone("breech"), "the limit of ours is not up");
+  advance(80);
+  assert.ok(gone("passage") && gone("breech") && nextPhase(), "a scan never reported does not stop the mission");
 });

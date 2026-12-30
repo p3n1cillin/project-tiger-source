@@ -9,6 +9,7 @@ player_objective _player_objective
 nav_point _nav_pt
 static_array<quest_deadflower_spike, 17> _patrol_race_trigger
 
+bool seq_done = false  # recorded sequences
 def run():
     charge = 0  # hundredths of a percent
     _player_objective.nav_point_activate(_nav_pt)
@@ -33,5 +34,11 @@ def run():
         spike.take_away()
     _player_objective.nav_point_clear()
     _player_objective.show_complete()
+    seq_done = true  # recorded sequences
     sleep(5)  # as long as the game keeps it on the screen
     _player_objective.clear()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+def seq_is_done():
+    return seq_done
+# end of recorded sequences

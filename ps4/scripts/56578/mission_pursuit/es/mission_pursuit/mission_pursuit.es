@@ -49,9 +49,12 @@ mission_pursuit_mission4 phase_thieves_den_boss
 mission_pursuit_mission5 phase_thieves_den_end
 sequence baby_exit_dialog  # recorded sequences
 sequence block_dialog  # recorded sequences
+encounter_handle bundle_a4930efa  # recorded sequences
+sequence cannon_dialog  # recorded sequences
 sequence cove_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 sequence music_cue1  # recorded sequences
+sequence pit_complete_dialog  # recorded sequences
 sequence skolas_flee_dialog  # recorded sequences
 sequence skolas_intro_dialog  # recorded sequences
 sequence tank_dialog  # recorded sequences
@@ -66,9 +69,23 @@ script ss_mission_pursuit():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(bundle_a4930efa.mesa_captain_spear_squad.was_reported_alive())
+    sleep_until(bundle_a4930efa.mesa_captain_spear_squad.alive_count() == 0)
+    sleep(0.8)
+    cannon_dialog.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     landing_dialog.cue_start()
     music_cue1.cue_mask(1)
     music_cue1.cue_start()
     tank_dialog.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_a4930efa.pit_vandal_major_squads[1].was_reported_alive())
+    sleep_until(bundle_a4930efa.pit_vandal_major_squads[1].alive_count() == 0)
+    sleep(1.3)
+    pit_complete_dialog.cue_start()
 # end of recorded sequences

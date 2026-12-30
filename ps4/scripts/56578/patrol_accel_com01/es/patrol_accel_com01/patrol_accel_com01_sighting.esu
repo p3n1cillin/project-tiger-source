@@ -7,8 +7,9 @@
 # is the place to look from): the counter goes up while somebody stands there. Capture: about ten
 # steps a second. Incidents by name hash: one of the four the original hosts said for a survey taken
 # (capture: two of them); done, bounty_complete and the one recorded for it. 50 Vanguard reputation
-# as since the update of April 2016 (Game Informer, 3 April 2016). Ours: 100 steps, 50 Glimmer and 250 XP.
+# as since the update of April 2016 (Game Informer, 3 April 2016). Ours: 100 steps, 250 XP.
 # Not written: the two sequences at the place (_seq_attract, _seq_enter_ping).
+# 250 Glimmer: what recordings of the original show most often for a patrol mission (14 payments); that this kind pays it: ours.
 
 player_objective _player_objective
 nav_point _nav_point
@@ -34,7 +35,7 @@ def run():
         _player_objective.progress_update(done)
         sleep(0.1)
     if not dropped:
-        pay_patrol_mission(50, 50, 250, 0x382e9e8f)
+        pay_patrol_mission(50, 250, 250, 0x382e9e8f)
         _player_objective.show_complete()
         sleep(5)  # as long as the game keeps it on the screen
     _player_objective.clear()

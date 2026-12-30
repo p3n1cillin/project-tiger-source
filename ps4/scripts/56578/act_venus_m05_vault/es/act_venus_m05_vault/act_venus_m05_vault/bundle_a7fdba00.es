@@ -20,10 +20,10 @@ sequence seq_vn05_020_s030  # recorded sequences
 sequence seq_vn05_020_s040  # recorded sequences
 sequence seq_vn05_020_s050  # recorded sequences
 sequence seq_vn05_020_s060  # recorded sequences
+sequence seq_vn05_020_s070  # recorded sequences
 sequence seq_vn05_020_s090  # recorded sequences
 sequence seq_vn05_020_s100  # recorded sequences
 sequence seq_vn05_020_s110  # recorded sequences
 sequence seq_vn05_020_s125  # recorded sequences
 sequence seq_vn05_020_s127  # recorded sequences
 sequence seq_vn05_020_s130  # recorded sequences
-sequence seq_vn05_020_s070  # recorded sequences

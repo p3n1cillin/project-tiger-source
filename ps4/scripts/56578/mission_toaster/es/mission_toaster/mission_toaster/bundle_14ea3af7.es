@@ -92,19 +92,19 @@ def carry_mark(sq):
         cw_7.mark()
     if sq == guard6_squad:
         cw_8.mark()
-    if sq == taken_ultra_squad:
-        cw_9.mark()
     if sq == wave1_fallen1_squad:
-        cw_10.mark()
+        cw_9.mark()
     if sq == wave1_fallen2_squad:
-        cw_11.mark()
+        cw_10.mark()
     if sq == wave1_fallen3_squad:
-        cw_12.mark()
+        cw_11.mark()
     if sq == wave1_fallen4_squad:
-        cw_13.mark()
+        cw_12.mark()
     if sq == wave1_fallen5_squad:
-        cw_14.mark()
+        cw_13.mark()
     if sq == wave1_fallen6_squad:
+        cw_14.mark()
+    if sq == taken_ultra_squad:
         cw_15.mark()
     if sq == wave2_cabal1_squad:
         cw_16.mark()
@@ -147,20 +147,20 @@ def squad_gone(sq):
         return cw_7.gone(guard5_squad, "guard5_squad", false, "")
     if sq == guard6_squad:
         return cw_8.gone(guard6_squad, "guard6_squad", false, "")
-    if sq == taken_ultra_squad:
-        return cw_9.gone(taken_ultra_squad, "taken_ultra_squad", true, "a boss")
     if sq == wave1_fallen1_squad:
-        return cw_10.gone(wave1_fallen1_squad, "wave1_fallen1_squad", false, "")
+        return cw_9.gone(wave1_fallen1_squad, "wave1_fallen1_squad", false, "")
     if sq == wave1_fallen2_squad:
-        return cw_11.gone(wave1_fallen2_squad, "wave1_fallen2_squad", false, "")
+        return cw_10.gone(wave1_fallen2_squad, "wave1_fallen2_squad", false, "")
     if sq == wave1_fallen3_squad:
-        return cw_12.gone(wave1_fallen3_squad, "wave1_fallen3_squad", false, "")
+        return cw_11.gone(wave1_fallen3_squad, "wave1_fallen3_squad", false, "")
     if sq == wave1_fallen4_squad:
-        return cw_13.gone(wave1_fallen4_squad, "wave1_fallen4_squad", false, "")
+        return cw_12.gone(wave1_fallen4_squad, "wave1_fallen4_squad", false, "")
     if sq == wave1_fallen5_squad:
-        return cw_14.gone(wave1_fallen5_squad, "wave1_fallen5_squad", false, "")
+        return cw_13.gone(wave1_fallen5_squad, "wave1_fallen5_squad", false, "")
     if sq == wave1_fallen6_squad:
-        return cw_15.gone(wave1_fallen6_squad, "wave1_fallen6_squad", false, "")
+        return cw_14.gone(wave1_fallen6_squad, "wave1_fallen6_squad", false, "")
+    if sq == taken_ultra_squad:
+        return cw_15.gone(taken_ultra_squad, "taken_ultra_squad", true, "a boss")
     if sq == wave2_cabal1_squad:
         return cw_16.gone(wave2_cabal1_squad, "wave2_cabal1_squad", false, "")
     if sq == wave2_cabal3_squad:
@@ -198,13 +198,13 @@ script carry_clock():
         held = cw_6.observe(guard4_squad, "guard4_squad", false, "") or held
         held = cw_7.observe(guard5_squad, "guard5_squad", false, "") or held
         held = cw_8.observe(guard6_squad, "guard6_squad", false, "") or held
-        held = cw_9.observe(taken_ultra_squad, "taken_ultra_squad", true, "a boss") or held
-        held = cw_10.observe(wave1_fallen1_squad, "wave1_fallen1_squad", false, "") or held
-        held = cw_11.observe(wave1_fallen2_squad, "wave1_fallen2_squad", false, "") or held
-        held = cw_12.observe(wave1_fallen3_squad, "wave1_fallen3_squad", false, "") or held
-        held = cw_13.observe(wave1_fallen4_squad, "wave1_fallen4_squad", false, "") or held
-        held = cw_14.observe(wave1_fallen5_squad, "wave1_fallen5_squad", false, "") or held
-        held = cw_15.observe(wave1_fallen6_squad, "wave1_fallen6_squad", false, "") or held
+        held = cw_9.observe(wave1_fallen1_squad, "wave1_fallen1_squad", false, "") or held
+        held = cw_10.observe(wave1_fallen2_squad, "wave1_fallen2_squad", false, "") or held
+        held = cw_11.observe(wave1_fallen3_squad, "wave1_fallen3_squad", false, "") or held
+        held = cw_12.observe(wave1_fallen4_squad, "wave1_fallen4_squad", false, "") or held
+        held = cw_13.observe(wave1_fallen5_squad, "wave1_fallen5_squad", false, "") or held
+        held = cw_14.observe(wave1_fallen6_squad, "wave1_fallen6_squad", false, "") or held
+        held = cw_15.observe(taken_ultra_squad, "taken_ultra_squad", true, "a boss") or held
         held = cw_16.observe(wave2_cabal1_squad, "wave2_cabal1_squad", false, "") or held
         held = cw_17.observe(wave2_cabal3_squad, "wave2_cabal3_squad", false, "") or held
         held = cw_18.observe(wave2_cabal4_squad, "wave2_cabal4_squad", false, "") or held
@@ -220,8 +220,8 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_toaster: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
-            if idle_after([guard1_squad, intruder1_squad, guard2_squad, guard7_squad, intruder2_squad, guard3_squad, guard4_squad, guard5_squad, guard6_squad, taken_ultra_squad, wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad, wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad, wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad, wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad, wave3_hive2_squad, wave3_hive3_squad], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
+            if idle_after([guard1_squad, intruder1_squad, guard2_squad, guard7_squad, intruder2_squad, guard3_squad, guard4_squad, guard5_squad, guard6_squad, wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad, wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad, taken_ultra_squad, wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad, wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad, wave3_hive2_squad, wave3_hive3_squad], []) > 0:
                 cw_0.give_up("guard1_squad", guard1_squad, false)
                 cw_1.give_up("intruder1_squad", intruder1_squad, true)
                 cw_2.give_up("guard2_squad", guard2_squad, true)
@@ -231,12 +231,12 @@ script carry_clock():
                 cw_6.give_up("guard4_squad", guard4_squad, false)
                 cw_7.give_up("guard5_squad", guard5_squad, false)
                 cw_8.give_up("guard6_squad", guard6_squad, false)
-                cw_10.give_up("wave1_fallen1_squad", wave1_fallen1_squad, true)
-                cw_11.give_up("wave1_fallen2_squad", wave1_fallen2_squad, true)
-                cw_12.give_up("wave1_fallen3_squad", wave1_fallen3_squad, true)
-                cw_13.give_up("wave1_fallen4_squad", wave1_fallen4_squad, true)
-                cw_14.give_up("wave1_fallen5_squad", wave1_fallen5_squad, true)
-                cw_15.give_up("wave1_fallen6_squad", wave1_fallen6_squad, true)
+                cw_9.give_up("wave1_fallen1_squad", wave1_fallen1_squad, true)
+                cw_10.give_up("wave1_fallen2_squad", wave1_fallen2_squad, true)
+                cw_11.give_up("wave1_fallen3_squad", wave1_fallen3_squad, true)
+                cw_12.give_up("wave1_fallen4_squad", wave1_fallen4_squad, true)
+                cw_13.give_up("wave1_fallen5_squad", wave1_fallen5_squad, true)
+                cw_14.give_up("wave1_fallen6_squad", wave1_fallen6_squad, true)
                 cw_16.give_up("wave2_cabal1_squad", wave2_cabal1_squad, true)
                 cw_17.give_up("wave2_cabal3_squad", wave2_cabal3_squad, true)
                 cw_18.give_up("wave2_cabal4_squad", wave2_cabal4_squad, true)
@@ -247,7 +247,7 @@ script carry_clock():
                 cw_23.give_up("wave3_hive1_summon_squad", wave3_hive1_summon_squad, true)
                 cw_24.give_up("wave3_hive2_squad", wave3_hive2_squad, true)
                 cw_25.give_up("wave3_hive3_squad", wave3_hive3_squad, true)
-            elif (cw_0.met(guard1_squad) or cw_1.met(intruder1_squad) or cw_2.met(guard2_squad) or cw_3.met(guard7_squad) or cw_4.met(intruder2_squad) or cw_5.met(guard3_squad) or cw_6.met(guard4_squad) or cw_7.met(guard5_squad) or cw_8.met(guard6_squad) or cw_10.met(wave1_fallen1_squad) or cw_11.met(wave1_fallen2_squad) or cw_12.met(wave1_fallen3_squad) or cw_13.met(wave1_fallen4_squad) or cw_14.met(wave1_fallen5_squad) or cw_15.met(wave1_fallen6_squad) or cw_16.met(wave2_cabal1_squad) or cw_17.met(wave2_cabal3_squad) or cw_18.met(wave2_cabal4_squad) or cw_19.met(wave2_cabal2_squad) or cw_20.met(wave2_cabal5_squad) or cw_21.met(wave2_cabal6_squad) or cw_22.met(wave3_hive1_squad) or cw_23.met(wave3_hive1_summon_squad) or cw_24.met(wave3_hive2_squad) or cw_25.met(wave3_hive3_squad)) and fight_quiet([guard1_squad, intruder1_squad, guard2_squad, guard7_squad, intruder2_squad, guard3_squad, guard4_squad, guard5_squad, guard6_squad, taken_ultra_squad, wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad, wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad, wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad, wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad, wave3_hive2_squad, wave3_hive3_squad]):
+            elif (cw_0.met(guard1_squad) or cw_1.met(intruder1_squad) or cw_2.met(guard2_squad) or cw_3.met(guard7_squad) or cw_4.met(intruder2_squad) or cw_5.met(guard3_squad) or cw_6.met(guard4_squad) or cw_7.met(guard5_squad) or cw_8.met(guard6_squad) or cw_9.met(wave1_fallen1_squad) or cw_10.met(wave1_fallen2_squad) or cw_11.met(wave1_fallen3_squad) or cw_12.met(wave1_fallen4_squad) or cw_13.met(wave1_fallen5_squad) or cw_14.met(wave1_fallen6_squad) or cw_16.met(wave2_cabal1_squad) or cw_17.met(wave2_cabal3_squad) or cw_18.met(wave2_cabal4_squad) or cw_19.met(wave2_cabal2_squad) or cw_20.met(wave2_cabal5_squad) or cw_21.met(wave2_cabal6_squad) or cw_22.met(wave3_hive1_squad) or cw_23.met(wave3_hive1_summon_squad) or cw_24.met(wave3_hive2_squad) or cw_25.met(wave3_hive3_squad)) and fight_quiet([guard1_squad, intruder1_squad, guard2_squad, guard7_squad, intruder2_squad, guard3_squad, guard4_squad, guard5_squad, guard6_squad, wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad, wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad, taken_ultra_squad, wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad, wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad, wave3_hive2_squad, wave3_hive3_squad]):
                 cw_0.leave_out("guard1_squad", guard1_squad)
                 cw_1.leave_out("intruder1_squad", intruder1_squad)
                 cw_2.leave_out("guard2_squad", guard2_squad)
@@ -257,12 +257,12 @@ script carry_clock():
                 cw_6.leave_out("guard4_squad", guard4_squad)
                 cw_7.leave_out("guard5_squad", guard5_squad)
                 cw_8.leave_out("guard6_squad", guard6_squad)
-                cw_10.leave_out("wave1_fallen1_squad", wave1_fallen1_squad)
-                cw_11.leave_out("wave1_fallen2_squad", wave1_fallen2_squad)
-                cw_12.leave_out("wave1_fallen3_squad", wave1_fallen3_squad)
-                cw_13.leave_out("wave1_fallen4_squad", wave1_fallen4_squad)
-                cw_14.leave_out("wave1_fallen5_squad", wave1_fallen5_squad)
-                cw_15.leave_out("wave1_fallen6_squad", wave1_fallen6_squad)
+                cw_9.leave_out("wave1_fallen1_squad", wave1_fallen1_squad)
+                cw_10.leave_out("wave1_fallen2_squad", wave1_fallen2_squad)
+                cw_11.leave_out("wave1_fallen3_squad", wave1_fallen3_squad)
+                cw_12.leave_out("wave1_fallen4_squad", wave1_fallen4_squad)
+                cw_13.leave_out("wave1_fallen5_squad", wave1_fallen5_squad)
+                cw_14.leave_out("wave1_fallen6_squad", wave1_fallen6_squad)
                 cw_16.leave_out("wave2_cabal1_squad", wave2_cabal1_squad)
                 cw_17.leave_out("wave2_cabal3_squad", wave2_cabal3_squad)
                 cw_18.leave_out("wave2_cabal4_squad", wave2_cabal4_squad)
@@ -286,8 +286,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == guard3_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_ultra_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == wave1_fallen1_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == wave1_fallen2_squad:
@@ -299,6 +297,8 @@ def lone(sq):
     if sq == wave1_fallen5_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == wave1_fallen6_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == taken_ultra_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == wave2_cabal1_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -353,19 +353,19 @@ def squad_still(sq):
         return cw_7.still_for()
     if sq == guard6_squad:
         return cw_8.still_for()
-    if sq == taken_ultra_squad:
-        return cw_9.still_for()
     if sq == wave1_fallen1_squad:
-        return cw_10.still_for()
+        return cw_9.still_for()
     if sq == wave1_fallen2_squad:
-        return cw_11.still_for()
+        return cw_10.still_for()
     if sq == wave1_fallen3_squad:
-        return cw_12.still_for()
+        return cw_11.still_for()
     if sq == wave1_fallen4_squad:
-        return cw_13.still_for()
+        return cw_12.still_for()
     if sq == wave1_fallen5_squad:
-        return cw_14.still_for()
+        return cw_13.still_for()
     if sq == wave1_fallen6_squad:
+        return cw_14.still_for()
+    if sq == taken_ultra_squad:
         return cw_15.still_for()
     if sq == wave2_cabal1_squad:
         return cw_16.still_for()
@@ -492,10 +492,11 @@ script sc_defence():
     place_group([wave1_fallen1_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([wave1_fallen2_squad, wave1_fallen3_squad])
-    sleep_until(squads_dead([taken_ultra_squad], []))
     sleep_until(squads_dead([wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad], []))
     place_squads([wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad], [])
     sleep_until(squads_dead([wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad], []))
+    # recorded: the ultra still stands when the second Fallen group comes; that it has to fall before the Cabal come is ours
+    sleep_until(squads_dead([taken_ultra_squad], []))
     place_squads([wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad], [])
     sleep_until(squads_dead([wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad], []))
     place_squads([wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad], [])

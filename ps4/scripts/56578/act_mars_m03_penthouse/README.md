@@ -84,6 +84,7 @@ The test also checks that every declared member (103 of them) is a row of its bu
 - Squad tasks, their triggers and the gaps between steps of the Buried City's office, atrium and penthouse come from the reference notes of the 2014 build (v41375), not from the 56578 build's (whose scripts for these steps are not available to us); values and order only, the code and words are ours. The tasks are checked against the 56578 content export (each is a task of its objective row). Not seen in game yet.
 - 180 s: how long the script waits for the use of the downtown console `pf_placement_m03_button` (bundle `4b13d95c`) before it goes on. Ours, so an unreported use never stops the mission.
 - The order of the squads inside the encounters and the volume each comes at are ours (the rows list neither).
+- Three lines are started when their walk begins and stopped when it is done: `seq_d_downtown_travel_s01` and `_s02` with the downtown trigger objective, `seq_d_atrium_to_penthouse_s01` with the goto to the penthouse. The stop is recorded; the start is ours: the recording has it at the same event as the stop (2.7 s later for the last one). In the content the client holds each back (its mode is "postpone") until a player is in a place: the location `downtown`, `tv_downtown_travel` around the way to that objective, and `tv_atrium_to_penthouse` at the top of the atrium, below the penthouse. That a held line waits for its place is inferred, and none was heard in game.
 
 ## Not observable (open)
 
@@ -92,7 +93,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The mission's dialogue and music sequences (the audio bundle's `seq_d_*`, `seq_m_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.
+- The mission's dialogue and music sequences (the audio bundle's `seq_d_*`, `seq_m_*` rows) beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the phase objectives' own incoming and completion lines beyond waiting on them.
 - The close sequence's objects (`o_penthouse_ai_dummy`, `o_ghost_bottom_cage`, `o_ghost_top_cage`) and what the interaction does to the world, the dummy doors and the courtyard door (objects), the downtown interact objective's phase-side object (type 61), the downtown overlook trigger, volume and monitor (`pt_downtown_overlook`), the penthouse bubble monitor.
 - The squad groups (the rows list no children), the third office volume, the atrium's landing, balcony and up volumes, the second room's exit volume, the nav points and action points and the encounters' AI objectives.
 - The ambient, loot and materials bundles of the slice sets and the public bundles.

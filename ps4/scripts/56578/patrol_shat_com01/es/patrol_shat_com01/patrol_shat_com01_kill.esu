@@ -6,7 +6,8 @@
 # "Kill enemies" (row <name>._player_objective): any enemy a member of the fireteam kills on this patrol
 # counts. Incidents by name hash: one of the four the original hosts said for a kill mission taken
 # (capture: two of them); done, bounty_complete and the one recorded for it. 40 Vanguard reputation as
-# since the update of April 2016 (Game Informer, 3 April 2016). Ours: 20 enemies, 50 Glimmer and 250 XP.
+# since the update of April 2016 (Game Informer, 3 April 2016). Ours: 20 enemies, 250 XP.
+# 250 Glimmer: what recordings of the original show most often for a patrol mission (14 payments); that this kind pays it: ours.
 
 player_objective _player_objective
 bool dropped = false
@@ -31,7 +32,7 @@ def run():
             done = 20
         _player_objective.progress_update(done)
     if not dropped:
-        pay_patrol_mission(40, 50, 250, 0xb91e0757)
+        pay_patrol_mission(40, 250, 250, 0xb91e0757)
         _player_objective.show_complete()
         sleep(5)  # as long as the game keeps it on the screen
     _player_objective.clear()

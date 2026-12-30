@@ -30,8 +30,7 @@ const SECONDS = 7200;
 //    squad wait.
 //  - moon_raid_1, raid_promise: the last fight is the raid boss and what its mechanics count; no raid mechanic has a wait instance.
 //  - act_moon_m7_selection, quest_deadflower: every wait of theirs is a plain one, no squad is named as the last fight.
-//  - strike_vampire: the dregs before the end are waited on with squads_spent() (ours: carried on if never reported, or once idle).
-const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "act_mars_m06_subway", "act_moon_m7_selection", "mars_portal_2", "mars_portal_3_com01", "moon_portal_2", "moon_raid_1", "quest_deadflower", "raid_promise", "strike_vampire", "venus_portal_2", "venus_portal_2_redux"]);
+const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "act_mars_m06_subway", "act_moon_m7_selection", "mars_portal_2", "mars_portal_3_com01", "moon_portal_2", "moon_raid_1", "quest_deadflower", "raid_promise", "venus_portal_2", "venus_portal_2_redux"]);
 
 const walk = (dir) => readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => /\.(es|esu|esp)$/.test(f));
 const worlds = existsSync(SCRIPTS)

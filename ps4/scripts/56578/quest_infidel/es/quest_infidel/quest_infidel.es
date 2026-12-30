@@ -53,6 +53,8 @@ sequence fang_dialog  # recorded sequences
 sequence graveyard_exit_dialog  # recorded sequences
 sequence highway_enter_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
+encounter_handle bundle_bd3354e6  # recorded sequences
+sequence mission_done_dialog  # recorded sequences
 sequence music_intro  # recorded sequences
 sequence traps_dialog  # recorded sequences
 
@@ -68,4 +70,11 @@ script seq_cue_1():
     graveyard_exit_dialog.cue_start()
     landing_dialog.cue_start()
     music_intro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_bd3354e6.enc_fa_drop_c._squad[2].was_reported_alive())
+    sleep_until(bundle_bd3354e6.enc_fa_drop_c._squad[2].alive_count() == 0)
+    sleep(2.4)
+    mission_done_dialog.cue_start()
 # end of recorded sequences

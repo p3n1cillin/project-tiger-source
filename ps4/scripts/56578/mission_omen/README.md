@@ -84,6 +84,7 @@ The test also checks that every declared member (119 of them) is a row of its bu
 - 300 s: the longest wait for the scan of the terminal and of each statue, so that a scan the game never reports does not stop the mission. Open value, placeholder of ours.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, which trigger ends which objective (read from the row names) and that the echo is the gatekeeper are ours.
+- The two lines on the Cabal ship: `_seq_enter_cabal_ship` as its door is reached, `_seq_scan_cabal_terminal` once the terminal is scanned. The recording shows the rows starting; which moment each belongs to is inferred from the transcript (destinypedia) and the rows' lengths.
 
 ## Not observable (open)
 

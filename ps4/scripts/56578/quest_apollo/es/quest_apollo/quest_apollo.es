@@ -61,7 +61,13 @@ quest_apollo_mission7 uppergarden_scan_phase
 # flags every player holds for the whole activity (recorded; no name found for them)
 activity_flag player1_activity_flag
 sequence dialog_20_10_sequence  # recorded sequences
+encounter_handle bundle_d2857cbb  # recorded sequences
+sequence dialog_30_10_sequence  # recorded sequences
 sequence dialog_40_10_sequence  # recorded sequences
+encounter_handle bundle_19c643d9  # recorded sequences
+sequence dialog_40_20_sequence  # recorded sequences
+encounter_handle bundle_fa1c069f  # recorded sequences
+sequence dialog_40_30_sequence  # recorded sequences
 
 @startup()
 script ss_quest_apollo():
@@ -69,3 +75,23 @@ script ss_quest_apollo():
     player1_activity_flag.import_only_bind("0x1364ECDD")
     player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(bundle_d2857cbb.first_thrall_squad.area_entered())
+    sleep(0.8)
+    dialog_30_10_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_19c643d9.chase_a_squad.was_reported_alive())
+    sleep(0.4)
+    dialog_40_20_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_fa1c069f.shade_squad.was_reported_alive())
+    sleep(0.9)
+    dialog_40_30_sequence.cue_start()
+# end of recorded sequences

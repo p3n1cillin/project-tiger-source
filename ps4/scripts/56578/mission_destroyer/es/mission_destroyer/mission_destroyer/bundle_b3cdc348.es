@@ -7,17 +7,19 @@
 # run of the live capture shows change after the party enters slice 0, in that order (the
 # summoners, the mezzanine squads, the shadows, the first sentries, the hounds 3 to 6, the third
 # and the fifth and sixth sentries, the Kraken, the swarm squads one after another, then the
-# Kraken's adds), and the bubbling tar object. The split into the three groups the phases place is
-# ours. Not written: the first two hounds, the seventh and eighth, the fourth sentry, the carry
-# prefab and its filter, the stun and immune hop-ons and filters, the monitors, the triggers, the
-# sentry alert tasks, the objectives and the ultra ogre performance: one run of the live capture
-# does not show them change, or the language has no verb for them.
+# Kraken's adds), the bubbling tar object and the carry prefab (the key; its receptacles'
+# positions are recorded, see its class). The split into the three groups the phases place is
+# ours. Not written: the first two hounds, the seventh and eighth, the fourth sentry, the stun and
+# immune hop-ons and filters, the monitors, the triggers, the sentry alert tasks, the objectives
+# and the ultra ogre performance: one run of the live capture does not show them change, or the
+# language has no verb for them.
 
 @activity_bundle(0xb3cdc348)
 bool recon_done = false
 bool contain_done = false
 bool kraken_done = false
 object bubbling_tar
+mission_destroyer_carry specops_carry_hive
 squad kraken_squad
 squad swarm_s01_squad
 squad swarm_s02_squad
@@ -785,6 +787,15 @@ script sc_contain():
     place_squads([sentry5_squad, sentry6_squad], [])
     sleep_until(squads_dead([sentry5_squad, sentry6_squad], []))
     contain_done = true
+
+def lay_out_key():
+    specops_carry_hive.arm()
+
+def key_taken():
+    return specops_carry_hive.taken()
+
+def key_placed():
+    return specops_carry_hive.used()
 
 def begin_kraken():
     sc_kraken.wake()

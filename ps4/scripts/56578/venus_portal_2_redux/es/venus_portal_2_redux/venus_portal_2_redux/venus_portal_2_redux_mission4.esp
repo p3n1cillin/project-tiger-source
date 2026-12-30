@@ -9,6 +9,7 @@
 
 venus_portal_2_redux_objective_nav pf_open_door
 venus_portal_2_redux_objective pf_defend_ghost
+nav_point ap_defend_ghost
 object o_fallen_door
 encounter_handle enc_fallen_dock_portal2_redux
 encounter_handle bundle_da38da7b  # recorded sequences
@@ -24,9 +25,11 @@ script main():
     enc_fallen_dock_portal2_redux.terminal_scan()
     pf_open_door.finish()
     pf_defend_ghost.announce()
+    pf_defend_ghost._player_objective.nav_point_activate(ap_defend_ghost)  # waypoint: by analogy (ours)
     enc_fallen_dock_portal2_redux.begin_defend()
     sleep_until(enc_fallen_dock_portal2_redux.defend_cleared())
     enc_fallen_dock_portal2_redux.terminal_scanned()
+    pf_defend_ghost._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_defend_ghost.finish()
     o_fallen_door.set_device_position(1)  # a recording of the original opens it as the defence ends, not at the scan
 

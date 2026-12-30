@@ -66,7 +66,7 @@ Order is `capture` except the first and last phases, which are inferred (above).
 |---|---|---|---|---|---|
 | 1 | `phase_touchdown_cinematic_landing` | `shroud` (129, the start) | none | none | ready, then the landing cinematic until it is done (inferred first) |
 | 2 | `phase_touchdown_infiltrate_shroud` | `shroud` | goto_core, find_path, goto_core, goto_core_fallback | `bundle_9405a5b0`, `bundle_9e35e180` | find_path at its trigger, goto_core again, a wait (open value), the fallback at its trigger |
-| 3 | `phase_touchdown_disable_core` | `core` (72) | goto_core, goto_core_fallback, disable_shroud | `bundle_45de78dc` | the view trigger (a wait of 60 s first, open value), the fallback, then the three node capture triggers, armed together (inferred), each node's shell removed once reached |
+| 3 | `phase_touchdown_disable_core` | `core` (72) | goto_core, goto_core_fallback, disable_shroud | `bundle_45de78dc` | the view trigger (a wait of 60 s first, open value), the fallback, then a Ghost's scan of each of the three nodes, in any order (300 s after its capture trigger at the latest, ours), each node's shell removed once scanned |
 | 4 | `phase_touchdown_goto_breech` | `breech` (8) | investigate_cabal, deploy_link | `bundle_9e7d3c02` | investigate at its trigger, deploy_link once the deploy link placement is used (inferred) or after 90 s |
 | 5 | `phase_touchdown_secure_breech` | `breech` (8) | eliminate_cabal | `bundle_0c6ea3a4` | the ten Cabal squads, done once they are dead (ours) |
 | 6 | `phase_touchdown_outro` | `breech` (8) | none | none | a 3 s wait (ours), then `set_activity_complete()` and the lifetime's `end_game(30)` (inferred last) |
@@ -75,8 +75,8 @@ Regions: the first two phases play in `shroud`, the disable-core phase in `core`
 
 ## Replay
 
-Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 90, `phase_touchdown_goto_breech` 263, `phase_touchdown_secure_breech` 311, `phase_touchdown_outro` 381, `activity_complete` at about 399 s with 17 assists. Most of it is assist waits where a player would be the real wait.
-The test also checks that every declared member (122 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the order one run of the live capture shows.
+Against the content export, with the lab assist (20 s) releasing the player-only waits: `phase_touchdown_cinematic_landing` begins at 0 s, `phase_touchdown_infiltrate_shroud` 21, `phase_touchdown_disable_core` 90, `phase_touchdown_goto_breech` 213, `phase_touchdown_secure_breech` 262, `phase_touchdown_outro` 332, `activity_complete` at about 350 s with 20 assists. Most of it is assist waits where a player would be the real wait.
+The test also checks that every declared member (175 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
@@ -84,7 +84,8 @@ The test also checks that every declared member (122 of them) is a row of its bu
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.
 - 60 s: how long a main objective is held before its fallback follows (infiltrate and disable-core phases). Open value, ours.
-- 18 s and 47 s: how long after the passage and breech nodes are reached their shells go (the wall's goes at once): the 56578 reference notes' holds.
+- 300 s: how long a party at a node is waited on for the Ghost's scan before the node goes on by itself. Open value, ours.
+- 18 s and 47 s: how long after the passage and breech nodes are scanned their shells go: the 56578 reference notes' holds. The wall's goes after 12 s (one run of the live capture).
 - 90 s: how long the deploy link placement is waited on before the mission goes on (ours).
 - 3 s: the wait before the activity completes. Ours.
 
@@ -97,7 +98,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue (the ghost dialogue sequences) and the objectives' own incoming and completion lines beyond waiting on them; the secure phase's dustoff cinematic.
-- The infiltrate phase's other triggers and volumes (platforms, caves, exploring, the ghost prompt), the ghost links, turret squads, stun hop-on and filter, look triggers and loot, the breech phases' caches, every nav point and the deck's other doors (the doors, bridges, shells, lights and conduits that one run of the live capture orders are ordered as device rows, D1_AH_SCRIPTS_DEVICE_ROWS=1).
+- The infiltrate phase's other triggers and volumes (platforms, caves, exploring, the ghost prompt), the ghost link `invisible_highlight1_ghostlink`, turret squads, stun hop-on and filter, look triggers and loot, the breech phases' caches, every nav point and the deck's other doors (the doors, bridges, shells, lights and conduits that one run of the live capture orders are ordered as device rows, D1_AH_SCRIPTS_DEVICE_ROWS=1).
 - The rest of the five scripted encounter bundles (the courtyard's mezzanine, shard and blight squads, the breech defence's gateway, passage, wall and transept squads, the assault's Hive squads, cutters and goliath), the squadless bundles and the other slice bundles.
 - Checkpoints and rewards: not in the rows.
 

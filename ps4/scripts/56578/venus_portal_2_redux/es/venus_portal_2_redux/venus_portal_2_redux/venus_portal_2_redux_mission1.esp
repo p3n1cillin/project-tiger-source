@@ -7,6 +7,7 @@
 # location row (thieves_den). It is the base world's reading of the same rows.
 
 venus_portal_2_redux_objective pf_goto_thieves_den
+nav_point ap_thieves_den_goto
 location thieves_den
 player_trigger pt_thieves_den bind(thieves_den)
 encounter_handle enc_fallen_dock_portal2_redux
@@ -20,9 +21,11 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_goto_thieves_den.announce()
+    pf_goto_thieves_den._player_objective.nav_point_activate(ap_thieves_den_goto)  # waypoint: by analogy (ours)
     pt_thieves_den.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_thieves_den.is_triggered() or enc_fallen_dock_portal2_redux.entered())
+    pf_goto_thieves_den._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_goto_thieves_den.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

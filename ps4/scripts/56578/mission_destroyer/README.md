@@ -18,7 +18,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_destroyer/mission_destroyer.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_destroyer/mission_destroyer/mission_destroyer_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_destroyer/mission_destroyer/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for either) |
-| `es/mission_destroyer/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the objective class and its goto and area variants) |
+| `es/mission_destroyer/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the objective class and its goto and area variants, the carry prefab) |
 
 ## The binder is written from the rows
 
@@ -40,6 +40,8 @@ its values are test targets, not constants, and no timing is taken from it (phas
 **The phase order is `capture`;** the outro phase (`phase_destroyer_outro`) is **inferred** last and completes the activity by our choice.
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The block's squads in the order that run shows them after slice 0 is entered (the summoners, mezzanine squads and shadows, the sentries and hounds, the Kraken, the swarm squads one after another, the Kraken's adds), split by us into three groups; the bubbling tar object changes during the Kraken fight. The 20 object rows the export holds in `0x50e92c05` are served on the entry to 0. The squads are placed one step at a time, each once the one before is dead (ours).
+
+**The key is the block's carry prefab** (`specops_carry_hive`: five **rows**). The positions of its two receptacles are recorded (0, 0.1 and 0.5 for the one it stands in, 0 and 1 for the one it goes to); which position means what is the reading of the shared carry class (Last Rites, S.A.B.E.R.). That taking it completes `get_key` and placing it completes `place_key` is **inferred** from the names. A lost key is laid out again, and each of the two waits ends after 300 s without a report from the client (**ours**).
 
 **The doors and the catacomb gate are ordered as one run of the live capture orders them** (when the bow door and the gate first open is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
 
@@ -69,7 +71,7 @@ Order is `capture` except the outro phase, which is inferred (above). The object
 |---|---|---|---|---|---|
 | 1 | `goto_block_phase` | `breech` (8, the start) | go to the block (the bubble objective) | none | ready; the objective's trigger, bound to the phase's block location (ours) |
 | 2 | `recon_core_phase` | `block` (0) | collect the loot | `bundle_b3cdc348`, `bundle_50e92c05` | the objects; the five recon steps one at a time (ours); a 10 s wait (open value, ours) |
-| 3 | `contain_block_phase` | `block` (0) | go to the carry, get the key, place the key | `bundle_b3cdc348` | the hound and sentry steps; the carry volume; two 10 s waits (open values, ours) |
+| 3 | `contain_block_phase` | `block` (0) | go to the carry, get the key, place the key | `bundle_b3cdc348` | the hound and sentry steps; the carry volume; the key taken, then placed by its bearer (inferred), each for 300 s at most (ours) |
 | 4 | `kraken_block_phase` | `block` (0) | kill the Kraken | `bundle_b3cdc348` | the bubbling tar; the Kraken, the swarms one at a time and the adds; done once the Kraken is dead (ours) |
 | 5 | `phase_destroyer_outro` | `block` (0) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
@@ -77,14 +79,15 @@ Regions: a phase's region is the slice its first objective is served in in that 
 
 ## Offline replay against the content export (synthetic, the the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`recon_core_phase` begins at 23 s, `contain_block_phase` 140, `kraken_block_phase` 187, `phase_destroyer_outro` 654, `activity_complete` at about 657 s with 34 assists (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (89 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts declare is placed (its rows change in the replay), and that the objectives are announced in the order one run of the live capture shows.
+`recon_core_phase` begins at 23 s, `contain_block_phase` 125, `kraken_block_phase` 175, `phase_destroyer_outro` 306, `activity_complete` at about 309 s with 11 assists (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (117 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts declare is placed (its rows change in the replay), and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s (three times): what completes the loot count, the key pick-up and the key placing. Nothing in the rows or the live capture says. Open value, placeholder of ours.
+- 10 s: what completes the loot count. Nothing in the rows or the live capture says. Open value, placeholder of ours.
+- 300 s (twice): how long the key may stay untaken, and then unplaced, before the mission goes on without it. Ours, so that a client that never reports the key does not hold the mission (it also ends the wait of a party that takes longer); the script writes one line when it happens.
 - 3 s: the wait before the activity completes. Open value, ours.
 - That the squad steps are sequential, which objective each squad belongs to and that the Kraken's squad is what the kill objective counts are ours.
 - The objects are placed with one line per element: in the offline host a loop over an array of its 20 object rows also took in same-named rows of other bundles.
@@ -92,14 +95,14 @@ The test also checks that every declared member (89 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: the block-volume objective; what completes the loot, key and key-placing objectives; what the bubbling tar does; the conditions of every trigger; the carry prefab; the cinematics.
+Open: the block-volume objective; what completes the loot objective; whether anything besides the key completes the two key objectives; what the bubbling tar does; the conditions of every trigger; the cinematics.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The loot and squad rows of the recon phase, the block trigger, the nav points and the phase's point rows.
-- The block's first two hounds, seventh and eighth hounds, fourth sentry, carry prefab and filter, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.
+- The block's first two hounds, seventh and eighth hounds, fourth sentry, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.
 - The tower-door device (`0x92fe2532`).
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

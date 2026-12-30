@@ -35,7 +35,7 @@ export function batch14() {
 ${spec.rootComment}
 
 Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
-`);
+${spec.readme ? `\n${spec.readme}\n` : ""}`);
   }
   readmesBatch14();
   return stats;

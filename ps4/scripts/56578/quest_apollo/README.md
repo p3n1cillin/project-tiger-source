@@ -91,6 +91,7 @@ The test also checks that every declared member (84 of them) is a row of its bun
 - 300 s: the longest wait for the scan of the gate. Open value, ours.
 - 3 s: the pause before the end. Open value, ours.
 - The order and grouping of the squads, which objective belongs to which phase and what each trigger does are ours.
+- Two bundles have a `shade_squad`, and the recording does not say which one `dialog_40_30_sequence` follows. Inferred: the upper garden's (`0xfa1c069f`). In the content the client holds that line back until a player is in `dialog_40_30_volume`, at the way into the upper garden.
 
 ## Not observable (open)
 
@@ -100,7 +101,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue sequences and the music, the objectives' own incoming and completion lines beyond waiting on them, the nav points.
+- The dialogue sequences and the music beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`), the objectives' own incoming and completion lines beyond waiting on them, the nav points.
 - The lobby's polyp, the Taken effect objects, the AI objectives, the squad groups and utility prefabs, the Shade's teleport points and trigger, the chase and thrall triggers, the kill volumes and the background blights.
 - The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.
 - Checkpoints and rewards: not in the rows.

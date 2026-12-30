@@ -41,7 +41,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **Trigger rows are `row`; what each gates is inferred.** The goto objectives' triggers end their objectives (inferred from the names). The tower bundle's skiff and spawn triggers, the phase monitors and the music-cue trigger (no phase prefix) are declared; what they gate is not observed.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source, for one fact:** Destinypedia's transcript of the mission has a ship arrive once Skolas has fallen, before Petra's closing lines. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -82,6 +82,7 @@ The test also checks that every declared member (99 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.
 - The platforms' cycle and offsets follow the 56578 reference notes, one source; not observed.
+- The Awoken ship at the capture (`awoken_escort_prefab`): that its two objects are made at device position 0 and go to 0.3 (`o_escort_c`) and 1 (`o_scanline`) is recorded, with no moment. That a ship comes once he has fallen and before Petra's closing lines is from a community transcript (Destinypedia). Ours: both start with the capture performance, 0.5 s after they are made, and only when the capture is on. Not seen in game yet.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, that the kill-boss steps are sequential and that the boss squad is what the kill counts are ours.
 
@@ -95,7 +96,7 @@ A section that waits on an in-game trigger whose condition is inferred from its 
 
 - The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.
 - The elevator phase's invisible device and object, the kill-Fallen volume and action point, the kill phase's defend-ghost action point, the bridge guardian filter, the nav points and the jump, grav and citadel volumes.
-- The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, escort prefab, monitors, captain announce and kill volumes; the blocks bundle's two volumes.
+- The lower tower's other Vex and Fallen squads, major captain, entrance squad, lift shield, bridge cage, dynamic and explosive objects, triggers and monitor; the tower's other skiffs, second-tier adds, warp gate prefabs, monitors, captain announce and kill volumes; the blocks bundle's two volumes.
 - The firing areas and the squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

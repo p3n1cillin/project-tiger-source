@@ -124,6 +124,7 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     t.tell("squad_alive", squad, { count: 0 });
     t.advance(6);
   };
+  const FLIGHT = 45; // longer than a ship's way in may take
   const counts = (t) => [...new Set(t.changes(KILL).map((c) => JSON.stringify(c.state.progress)).filter(Boolean))].length;
 
   it("places the outpost's guards one after another, the first as the party comes in", async () => {
@@ -137,6 +138,7 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     t.advance(100);
     assert.ok(!t.placed("sq_outpost_drop_anchor1"), "not before he falls");
     fell(t, "sq_outpost_platform_anchor");
+    t.advance(FLIGHT);
     assert.ok(t.placed("sq_outpost_drop_anchor1") && !t.placed("sq_outpost_push_anchor2"));
     fell(t, "sq_outpost_drop_anchor1");
     assert.ok(t.placed("sq_outpost_push_anchor2"));
@@ -155,6 +157,7 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     t.advance(20);
     assert.ok(!t.placed("sq_outpost_drop_anchor1"), "no wave for a guard nobody has seen");
     fell(t, "sq_outpost_platform_anchor");
+    t.advance(FLIGHT);
     assert.ok(t.placed("sq_outpost_drop_anchor1"), "his real death brings it");
   });
 
@@ -163,7 +166,7 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     fell(t, "sq_outpost_platform_anchor");
     assert.ok(!t.placed("sq_outpost_drop_anchor1"), "the next wave waits for the objective");
     t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
-    t.advance(6);
+    t.advance(6 + FLIGHT);
     assert.ok(t.placed("sq_outpost_drop_anchor1"));
   });
 
@@ -183,10 +186,51 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     assert.equal(counts(t), 3, "2 of 3");
   });
 
-  it("has the Goliath in the arena from the start", async () => {
+  it("has the second guard's squads come out of their ship, and does not count him as fallen before", async () => {
+    const t = await start(2);
+    t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
+    t.advance(5);
+    fell(t, "sq_outpost_platform_anchor");
+    const ship = "sq_outpost_drop_ship__harvester";
+    const drops = () => t.changes(ship).findLast((c) => c.state.drop)?.state.drop.squads.length;
+    assert.ok(t.changes(ship).some((c) => c.state.placed), "the ship comes at once");
+    assert.ok(!t.placed("sq_outpost_drop_anchor1") && !drops(), "with them on board");
+    t.advance(FLIGHT);
+    assert.equal(drops(), 4);
+    for (const name of ["anchor1", "anchor2", "support1", "support2"]) assert.ok(t.placed(`sq_outpost_drop_${name}`), name);
+    t.tell("squad_alive", "sq_outpost_drop_anchor1", { count: 1 });
+    t.advance(120);
+    assert.ok(!t.placed("sq_outpost_push_anchor2"), "he stands");
+    assert.equal(t.changes(ship).at(-1).state.placed, false, "the ship has gone");
+  });
+
+  // The seat's own changes: who hangs in it, then nobody.
+  const seat = (t) => t.changes("harvester_passenger").map((c) => Boolean(c.state.passenger));
+  const comes = (t) => new Set(t.changes("sq_arena_major").filter((c) => c.state.bodies > 0).map((c) => c.state.placedAt)).size;
+
+  it("has the Goliath hang under his ship until it lets go of him", async () => {
     const t = await start(3);
-    t.advance(1);
-    assert.ok(t.placed("sq_arena_major"));
+    t.advance(3);
+    assert.deepEqual(seat(t), [true]);
+    t.tell("squad_alive", "sq_arena_major", { count: 1 });
+    t.advance(FLIGHT);
+    assert.deepEqual(seat(t), [true, false]);
+    t.advance(120);
+    assert.equal(comes(t), 1, "he is not placed again");
+    assert.equal(t.changes("sq_arena_dropship__harvester").at(-1).state.placed, false, "the ship has gone");
+    assert.ok(!t.phases().includes("phase04_tank_goto"), "he stands");
+    fell(t, "sq_arena_major");
+    t.advance(40);
+    assert.ok(t.phases().includes("phase04_tank_goto"), "his death ends the phase");
+  });
+
+  it("places the Goliath anew when nothing says his ship brought him", async () => {
+    const t = await start(3);
+    t.advance(FLIGHT + 15);
+    assert.equal(comes(t), 2);
+    assert.equal(t.changes("sq_arena_major").at(-1).state.bodies, 1);
+    t.advance(300);
+    assert.ok(!t.phases().includes("phase04_tank_goto"), "and nobody takes him for dead");
   });
 
   it("has Ta'aurc come once the bay's guards are dead and ends on his death with a wave alive", async () => {

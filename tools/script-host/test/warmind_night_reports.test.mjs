@@ -30,7 +30,7 @@ async function open(world, phaseIndex) {
     for (const b of bundles.bundles) for (const r of b.rows) if (r.name === name) return { bundle: b.bundle, type_index: r.typeIndex, ident: r.importIdent, key: `${b.bundle >>> 0}:${r.typeIndex}` };
     throw new Error(`no row ${name}`);
   };
-  const g = { t: 0, phases: [], positions: new Map(), pending: [], logs: [] };
+  const g = { t: 0, phases: [], positions: new Map(), places: new Map(), pending: [], logs: [] };
   const take = (messages) => {
     for (const m of messages) {
       if (m.type === "phase") g.phases.push([g.t, m.name]);
@@ -38,6 +38,7 @@ async function open(world, phaseIndex) {
       for (const c of m.type === "rows" ? m.changes : []) {
         const k = `${c.item.bundle >>> 0}:${c.item.typeIndex}`;
         if (c.kind === "object" && c.state?.device) g.positions.set(k, c.state.device.position);
+        if (c.kind === "object" && c.state?.present) g.places.set(k, c.state.place ?? 0);
         if (c.kind === "squad" && c.state?.placedAt !== undefined && c.state.bodies > 0) g.pending.push({ k, bundle: c.item.bundle, type_index: c.item.typeIndex, count: c.state.bodies });
       }
     }
@@ -65,6 +66,7 @@ async function open(world, phaseIndex) {
   g.trigger = (name) => g.send({ type: "trigger", ...row(name) });
   g.alive = (name, count) => g.send({ type: "squad_alive", ...row(name), count });
   g.position = (name) => g.positions.get(row(name).key);
+  g.place = (name) => g.places.get(row(name).key);
   g.phase = () => g.phases.at(-1)?.[1];
   g.send({ type: "start" });
   g.send({ key: "0", type: "player_spawned" });
@@ -98,6 +100,19 @@ describe("The Warmind, on the client's reports", { skip }, () => {
     });
   }
 
+  // #1993: content gives both objects the same two places, and both scans stood on the first amplifier.
+  it("puts each amplifier's scan at a place of its own, armed and after a start at the dome", async () => {
+    const places = (g) => [0, 1].map((i) => g.place(amplifier(i)));
+    const armed = await atAmplifiers();
+    assert.deepEqual(places(armed), [0, 1]);
+    armed.use(amplifier(1));
+    armed.run(12);
+    assert.deepEqual(places(armed), [0, 1], "its scan does not move it");
+    const dome = await open(WARMIND, 2);
+    dome.run(5);
+    assert.deepEqual(places(dome), [0, 1]);
+  });
+
   it("does not end the amplifier step within 170 s of nothing, nor of one amplifier alone", async () => {
     const none = await atAmplifiers();
     none.run(140); // 170 s from the objective
@@ -124,6 +139,12 @@ const hell = "phase_2_hellmouth";
 
 describe("Chamber of Night, on the client's reports", { skip }, () => {
   const crack = (i) => `obj_m5_multi_placement._objects[${i}]`;
+
+  it("names no place for its two cracks", async () => {
+    const g = await open(NIGHT, 0);
+    g.run(30);
+    assert.deepEqual([0, 1].map((i) => g.place(crack(i))), [0, 0]);
+  });
 
   it("ends the Hellmouth step on the two scans, in either order, shortly after the Ghost's lines", async () => {
     for (const order of [[0, 1], [1, 0]]) {

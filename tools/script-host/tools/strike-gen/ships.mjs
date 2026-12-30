@@ -72,6 +72,13 @@ export const SHIPS = {
   // The Archon-Slayer, written by hand (story-gen does not write it): its two scripts were given their flights from here.
   "651ac41f": Object.fromEntries(["wisdom", "strength"].map((n) => [`sq_drop_${n}_cutter`,
     fly(TOMB_SHIP, [`cps_drop_${n}_entry_path`, 0], [`cps_drop_${n}_exit_path`, 0], `sq_drop_${n}`)])),
+  // Cerberus Vae III and its reworked world, written by hand too (its pilots are called __harvester). The outpost's four squads are let out. The arena's
+  // ship lets out no squad: the Goliath hangs in its seat (harvester_passenger) until it lets go of him.
+  ...Object.fromEntries(["70def2b4", "0d4148af"].map((b) => [b, {
+    sq_outpost_drop_ship: fly(HARVESTER, ["cps_outpost_enter", 1], ["cps_outpost_exit", 1],
+      "sq_outpost_drop_anchor1", "sq_outpost_drop_anchor2", "sq_outpost_drop_support1", "sq_outpost_drop_support2"),
+    sq_arena_dropship: fly(HARVESTER, ["cps_tankdrop_enter", 2], ["cps_tankdrop_exit", 2]),
+  }])),
   "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
   "9243dffb": {
     sq_fallen_dropship_1: fly(SKIFF, ["cp_dropship_enter_1", 1], ["cp_dropship_exit_1", 0], "sq_fallen_m0_drop_1"),

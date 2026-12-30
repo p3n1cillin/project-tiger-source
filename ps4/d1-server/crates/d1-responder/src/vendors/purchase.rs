@@ -60,7 +60,7 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
                 || t.categories.get(&(vendor, r.category)).is_some_and(|c| c.hide && c.title == "Rewards")));
     // (a free one stays held to its level: nothing is paid for it; and a foundry's order is no gear yet)
     let order = t.category_title(vendor, sale) == armsday::FOUNDRY_ORDERS;
-    let to_wear = || crate::content::item_hash(sold.item).and_then(|h| crate::rewards::tables::tables().items.get(&h)).map_or(0, |d| d.required_level).max(u32::try_from(sold.item_level).unwrap_or(0));
+    let to_wear = || crate::content::level_to_wear(sold.item).max(u32::try_from(sold.item_level).unwrap_or(0));
     (r.required_level > level && !claim && !(pays(&|_| true) && !order && r.required_level <= to_wear())).then_some(r.required_level)
 }
 

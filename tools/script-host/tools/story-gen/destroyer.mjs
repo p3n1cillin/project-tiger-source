@@ -22,6 +22,9 @@ const CONTAIN_STEPS = [["hound3", "hound4"], ["hound5", "hound6"], ["sentry3"], 
 const SWARMS = nums("swarm_s", 1, 20);
 const ADDS = [["kraken_add1", "kraken_add2", "kraken_add3", "kraken_add4", "kraken_add5", "kraken_add6"], ["kraken_add7", "kraken_add8"]].map((s) => s.map(sq));
 
+// Ours: how long the key may stay untaken, and then unplaced, before the mission goes on without it (a client that never reports it).
+const KEY_LIMIT = 300;
+
 const steps = (e, list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
 
 export const spec = {
@@ -29,6 +32,7 @@ export const spec = {
   phaseBundle: W,
   start: ["breech", "goto_block_phase"],
   pad: 24,
+  carry: "Used by the block's one carry prefab (specops_carry_hive), the key.",
   generic: true, // the door devices are not a hand tuning of the squads: the other bundles keep their helpers
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The other slice bundles (0xeb839ccf and the rest) are not written. Doors that are device rows (type 22) are sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1.`,
   rootComment: `Summoner's Circle (world ${W}; activity 240 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the outro phase (phase_destroyer_outro) is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
@@ -75,7 +79,7 @@ collect_loot.finish()`,
       name: "contain_block_phase",
       region: "block",
       short: "carry, get the key, place the key",
-      comment: `the containment. Three objectives in the order one run of the live capture shows them: goto_carry (a volume with its own trigger: done when the party is in the volume is inferred from the row names), get_key and place_key (no trigger of their own). The block's second group of squads (the hounds and the sentries, in the four steps that run shows them change) is placed as the first objective starts, each step once the one before is dead (ours); the carry prefab of the bundle is not shown changing in that run and is not written. Nothing observed says what completes the key objectives (the key and its point rows are not written): each wait is an open value of ours.`,
+      comment: `the containment. Three objectives in the order one run of the live capture shows them: goto_carry (a volume with its own trigger: done when the party is in the volume is inferred from the row names), get_key and place_key (no trigger of their own). The block's second group of squads (the hounds and the sentries, in the four steps that run shows them change) is placed as the first objective starts, each step once the one before is dead (ours). The key is the block's carry prefab (specops_carry_hive), laid out as get_key starts: get_key is done when somebody takes it and place_key when its bearer has put it in its receptacle (both read from the names, as in Last Rites; no recording says what completes them). Each of the two waits ends after ${KEY_LIMIT} s all the same, so that a client that never reports the key does not hold the mission (ours).`,
       objectives: ["goto_carry", "get_key", "place_key"],
       encs: [BLOCK],
       handles: [GATE],
@@ -85,10 +89,15 @@ ${BLOCK}.begin_contain()
 sleep_until(goto_carry.reached())
 goto_carry.finish()
 get_key.announce()
-sleep(10)  # open value: ours, nothing observed says what completes the key pick-up
+${BLOCK}.lay_out_key()
+sleep_until_timeout(${BLOCK}.key_taken(), ${KEY_LIMIT})  # the limit is ours: a silent client does not hold the mission
+if not ${BLOCK}.key_taken():
+    print("${W}: nobody was reported with the key within ${KEY_LIMIT} s, carrying on")
 get_key.finish()
 place_key.announce()
-sleep(10)  # open value: ours, nothing observed says what completes the key placing
+sleep_until_timeout(${BLOCK}.key_placed(), ${KEY_LIMIT})  # the limit is ours, as above
+if not ${BLOCK}.key_placed():
+    print("${W}: the key was not reported placed within ${KEY_LIMIT} s, carrying on")
 place_key.finish()
 # One run of the live capture shuts the catacomb gate again as the key is placed; not written, so that nobody is shut out.`,
     },
@@ -159,10 +168,11 @@ set_activity_complete()`,
     {
       bundle: BLOCK,
       id: 0xb3cdc348,
-      header: `The block: the bundle 0xb3cdc348 (slice set 0; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 0, in that order (the summoners, the mezzanine squads, the shadows, the first sentries, the hounds 3 to 6, the third and the fifth and sixth sentries, the Kraken, the swarm squads one after another, then the Kraken's adds), and the bubbling tar object. The split into the three groups the phases place is ours. Not written: the first two hounds, the seventh and eighth, the fourth sentry, the carry prefab and its filter, the stun and immune hop-ons and filters, the monitors, the triggers, the sentry alert tasks, the objectives and the ultra ogre performance: one run of the live capture does not show them change, or the language has no verb for them.`,
+      header: `The block: the bundle 0xb3cdc348 (slice set 0; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 0, in that order (the summoners, the mezzanine squads, the shadows, the first sentries, the hounds 3 to 6, the third and the fifth and sixth sentries, the Kraken, the swarm squads one after another, then the Kraken's adds), the bubbling tar object and the carry prefab (the key; its receptacles' positions are recorded, see its class). The split into the three groups the phases place is ours. Not written: the first two hounds, the seventh and eighth, the fourth sentry, the stun and immune hop-ons and filters, the monitors, the triggers, the sentry alert tasks, the objectives and the ultra ogre performance: one run of the live capture does not show them change, or the language has no verb for them.`,
       body(e) {
         e.bools.push("recon_done = false", "contain_done = false", "kraken_done = false");
         e.obj("bubbling_tar");
+        e.decl(`${W}_carry`, "specops_carry_hive");
         e.sq("kraken_squad");
         const swarm = SWARMS.map((n) => `    ${e.P(n)}\n    sleep_until(${e.D(n)})`).join("\n");
         return `def begin_recon():
@@ -182,6 +192,15 @@ def begin_contain():
 script sc_contain():
 ${steps(e, CONTAIN_STEPS)}
     contain_done = true
+
+def lay_out_key():
+    specops_carry_hive.arm()
+
+def key_taken():
+    return specops_carry_hive.taken()
+
+def key_placed():
+    return specops_carry_hive.used()
 
 def begin_kraken():
     sc_kraken.wake()

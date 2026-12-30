@@ -25,6 +25,7 @@ test("a placed ship and what it brings become one flight", () => {
 test("no script also places a ship it flies, or what that ship brings", () => {
   const only = [];
   const flown = new Set();
+  const lost = [];
   for (const file of fs.readdirSync(SCRIPTS, { recursive: true }).filter((f) => f.endsWith(".es"))) {
     const text = fs.readFileSync(path.join(SCRIPTS, file), "utf8");
     const id = /^@activity_bundle\((?:"(\w+)"|(0x\w+))\)/m.exec(text);
@@ -33,6 +34,15 @@ test("no script also places a ship it flies, or what that ship brings", () => {
       for (const ship of Object.keys(ships)) {
         if (!text.includes(`script sc_fly_${ship}():`)) continue;
         flown.add(`${bundle} ${ship}`);
+        // its flight goes to the last marker of each way and lets out what the table says, also where a script is written by hand
+        const flight = text.split(`script sc_fly_${ship}():`)[1].split("\nscript ")[0];
+        const { enter, exit, cargo } = ships[ship];
+        const same = enter && exit && enter[0] === exit[0];
+        for (const [way, last] of same ? [] : [enter, exit].filter(Boolean)) {
+          const to = [...flight.matchAll(new RegExp(`(?:move|snap)_to\\(${way}, (\\d+)`, "g"))].map((m) => Number(m[1]));
+          if (Math.max(-1, ...to) !== last) lost.push(`${path.basename(file)}: ${way} to ${Math.max(-1, ...to)}, not ${last}`);
+        }
+        for (const n of cargo) if (!flight.includes(`.drop_squad(${n})`)) lost.push(`${path.basename(file)}: ${ship} without ${n}`);
         for (const n of [ship, ...ships[ship].cargo]) {
           if (new RegExp(`(place_squads|fight)\\(\\[[^\\]]*\\b${n}\\b|^\\s*${n}\\.place\\(\\)`, "m").test(text)) only.push(`${path.basename(file)}: ${n}`);
         }
@@ -40,5 +50,6 @@ test("no script also places a ship it flies, or what that ship brings", () => {
     }
   }
   assert.deepEqual(only, []);
+  assert.deepEqual(lost, []);
   assert.deepEqual(Object.entries(SHIPS).flatMap(([b, ships]) => Object.keys(ships).map((s) => `${b} ${s}`)).filter((s) => !flown.has(s)), []);
 });

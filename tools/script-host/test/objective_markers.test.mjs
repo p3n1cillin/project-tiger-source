@@ -72,8 +72,7 @@ const UNMARKED = {
   strike_tracker: ["fallen_northerntides_phase/pf_tracker_door_obj", "gates_southerntides_phase/pf_bring_charge", "gates_southerntides_phase/pf_get_charge"],
   strike_turtle_dlc03: ["phase01/po_kill_reinforcements"],
   strike_vampire: ["phase_moonbay_boss/kill_bay_generic_objective", "phase_moonbay_tank/kill_tank_generic_objective"],
-  venus_portal_2: ["phase_dock_defend/pf_defend_ghost", "phase_dock_goto/pf_goto_dock", "phase_dock_objective01/pf_clear_dock", "phase_technogod_boss/pf_kill_archon", "phase_technogod_boss/pf_summon_boss", "phase_technogod_goto/pf_goto_technogod", "phase_technogod_objective02/pf_kill_fallen", "phase_thieves_den_goto/pf_goto_thieves_den"],
-  venus_portal_2_redux: ["phase_dock_defend_redux/pf_defend_ghost", "phase_dock_goto_redux/pf_goto_dock", "phase_dock_objective1_redux/pf_clear_dock", "phase_technogod_boss_redux/pf_kill_archon", "phase_technogod_boss_redux/pf_kill_taken_boss", "phase_technogod_boss_redux/pf_summon_boss", "phase_technogod_boss_redux/pf_summon_taken_boss", "phase_technogod_goto_redux/pf_goto_technogod", "phase_technogod_objective_redux/pf_kill_fallen", "phase_technogod_objective_redux/pf_kill_taken", "phase_thieves_den_goto_redux/pf_goto_thieves_den"],
+  venus_portal_2_redux: ["phase_technogod_objective_redux/pf_kill_taken"],
 };
 
 const skip = bundlesPathFor("act_venus_m06_ketch", process.env) ? false : "no content export (set D1_BUNDLES_DIR)";

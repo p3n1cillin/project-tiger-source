@@ -18,16 +18,28 @@ const HEART = `${HDR.trim()}
 #
 # es\\${W}\\${W}_heart.esu
 #
-${comment(`The heart's spec-ops prefab as the bundle keeps it (rows sp_specops_heart.sq_bg_mino_a, _b and _c, in the phase bundle under phase_lowergarden_cinematic and in the lowergarden bundle): the three heart minotaur squads. The script places each squad and is done with it when it is dead; their ultra members and o_mino_stim are not written. The heart, the statues and their controls are made with the area (strike-gen/recorded_area.mjs); what moves them here is one recording's positions at the nearest event this script has. Our name for the class.`)}
+${comment(`The heart's spec-ops prefab as the bundle keeps it (rows sp_specops_heart.sq_bg_mino_a, _b and _c, in the phase bundle under phase_lowergarden_cinematic and in the lowergarden bundle): the three heart minotaur squads. The lower garden's copy is the fight's: the script places each squad and is done with it when it is dead. The phase bundle's copy is the film's: it is only in the film's slice (105), which does not hold the lower garden's. Their ultra members and o_mino_stim are not written. The heart, the statues and their controls are made with the area (strike-gen/recorded_area.mjs); what moves them here is one recording's positions at the nearest event this script has. Our name for the class.`)}
 
 squad sq_bg_mino_a
 squad sq_bg_mino_b
 squad sq_bg_mino_c
 
-def place_all():
+def stand_in_film():
+    # made at 0 as recorded; the second control's 1 is one recording's, given at once (ours: when)
+    for prop in [o_spectacle, o_heart, o_statue_a, o_statue_b, o_statue_c, o_dumpling_control, o_dumpling_control_notrans, o_collar_illum]:
+        prop.create()
+    o_dumpling_control_notrans.set_device_position(1)
     sq_bg_mino_a.place()
     sq_bg_mino_b.place()
     sq_bg_mino_c.place()
+
+def leave_film():
+    # ours: taken away as the film ends, as what the next area does not list can stay on the client
+    for prop in [o_spectacle, o_heart, o_statue_a, o_statue_b, o_statue_c, o_dumpling_control, o_dumpling_control_notrans, o_collar_illum]:
+        prop.delete_object()
+    sq_bg_mino_a.remove()
+    sq_bg_mino_b.remove()
+    sq_bg_mino_c.remove()
 
 def place_a():
     sq_bg_mino_a.place()
@@ -219,7 +231,7 @@ export const spec = {
     [`${W}_overload`, OVERLOAD],
   ],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
-  rootComment: `The Black Garden (world ${W}; activity 204 and the activities that name the same world; the follow-on cinematic, A Hero's Return, activity 206, is a separate activity and not part of this script). The root starts nothing of its own: it declares the ten phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_plains), of the cinematic phase and of the last phase (phase_lowergarden_final) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematic playback and checkpoints are not written.`,
+  rootComment: `The Black Garden (world ${W}; activity 204 and the activities that name the same world; the follow-on cinematic, A Hero's Return, activity 206, is a separate activity and not part of this script). The root starts nothing of its own: it declares the ten phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (phase_plains) and of the last phase (phase_lowergarden_final) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematic playback and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: plains is slice set 144, cabal_checkpoint 24, valley 208, catacombs 32, uppergarden 200 and lowergarden 104 and 105 (one hash for both)). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 144 and move 144, 8, 24, 208, 32, 200, 104, 105 and back to 104 (slice 8 and 24 are passed through; 105 is the cinematic's detour). A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
   sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
   phases: [
@@ -310,15 +322,16 @@ sp_objective_heart_goto.finish()`,
     {
       name: "phase_lowergarden_cinematic",
       region: "lowergarden",
-      short: "the heart cinematic (inferred)",
-      comment: `the cinematic. Inferred: one run of the live capture shows the party in slice 105, a slice of the same region as 104, after the way to the heart, and back in 104; this phase row holds the cutscene (sp_cinematic_bookend) and the heart prefab (sp_specops_heart) and no objective, so it is placed here. The cutscene plays and the phase ends when it is done (a player watching or skipping it). The waves of ${LOW} that run shows served in 105 (the goblins, the hobgoblins and the cloud, the harpies, the second hobgoblins and goblins, the minotaurs and goblins, in that order) are placed as the cutscene starts, each once the one before is dead (ours). The three heart squads of this phase's own prefab are placed when the cutscene is done (ours: that run shows both the phase's and the bundle's heart squads change and what relates them is not observed).`,
+      short: "the heart cinematic",
+      comment: `the cinematic. The film plays in slice 105, which one run of the live capture shows after the way to the heart, before the party is back in 104: the content's name hash of 105 is this phase's name. Slice 105 does not hold ${LOW}, so the heart, the statues and the minotaurs of the lower garden are not in the film: this phase's own prefab (sp_specops_heart) holds the film's, and 104 does not hold those. The run shows them made at 0 and the three squads change. They stand from the phase's start until the film is done (ours: when, within the film's area). The phase ends when the cutscene is done (a player watching or skipping it). The waves of ${LOW} that run shows served in 105 (the goblins, the hobgoblins and the cloud, the harpies, the second hobgoblins and goblins, the minotaurs and goblins, in that order) are placed as the cutscene starts, each once the one before is dead (ours).`,
       objectives: [],
       instances: [[`${W}_cutscene`, "sp_cinematic_bookend"], [`${W}_heart`, "sp_specops_heart"]],
       encs: [LOW],
-      body: `sp_cinematic_bookend.play()
+      body: `sp_specops_heart.stand_in_film()
+sp_cinematic_bookend.play()
 ${LOW}.begin_minions()
 sleep_until(sp_cinematic_bookend.done())
-sp_specops_heart.place_all()`,
+sp_specops_heart.leave_film()`,
     },
     {
       name: "phase_lowergarden_hopdown",

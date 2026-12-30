@@ -7,6 +7,7 @@
 # phase's location row technogod).
 
 venus_portal_2_redux_objective pf_goto_technogod
+nav_point ap_technogod_obj
 location technogod
 player_trigger pt_technogod_obj bind(technogod)
 encounter_handle enc_baby_dock_portal2_redux
@@ -21,7 +22,9 @@ script complete(): pass
 script main():
     pt_technogod_obj.reset()
     pf_goto_technogod.announce()
+    pf_goto_technogod._player_objective.nav_point_activate(ap_technogod_obj)  # waypoint: by analogy (ours)
     enc_baby_dock_portal2_redux.begin_back()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
     sleep_until(pt_technogod_obj.is_triggered() or enc_baby_dock_portal2_redux.back_cleared())
+    pf_goto_technogod._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_goto_technogod.finish()

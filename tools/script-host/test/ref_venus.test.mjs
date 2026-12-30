@@ -20,13 +20,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
 const skipFor = (world) => (bundlesPathFor(world, process.env) ? false : "no content export (set D1_BUNDLES_DIR)");
 
-export async function replay(world, seconds) {
+export async function replay(world, seconds, more = []) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
   const session = await ActivitySession.create({
     activity: world,
-    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: 20 }, // ours
+    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", ...more]), seconds: 20 }, // ours
     bs,
     bundles,
     emit: () => undefined,
@@ -184,7 +184,7 @@ describe("Queen's Ransom follows the reference", { skip: skipFor(TRA) }, () => {
 const SAF = "quest_safari";
 describe("Wolves' Gambit follows the reference", { skip: skipFor(SAF) }, () => {
   it("the ambush takes its tasks, the oracle guards come before the captains, and the captains come in turn", async () => {
-    const logs = await replay(SAF, 400);
+    const logs = await replay(SAF, 400, ["destructible"]); // the Oracles are destroyed
     assert.ok(at(logs, /enc_intro_wave\._squad\[0\]:set_task/) < at(logs, obj("kill_captain_generic_objective", "incoming")), "the ambush is armed before the oracle objective");
     const guards = at(logs, /^lua sq_or_1_guard_a:set_task/);
     const spear = at(logs, /^lua sq_spear_cap:set_task/);

@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mission_darksnow\mission_darksnow_hovering_ship.esu
+#
+# The party's ship at the airfield (row <phase>.ci_159_sep_entry). Its phase starts the scene; the
+# outro ends it here. Our name for the class.
+
+cinematic ci_159_sep_entry
+
+def leave():
+    ci_159_sep_entry.stop()

@@ -78,6 +78,9 @@ to a row of their bundle with the row's type; "is not a row" count: 0.
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The order of squads within a phase and which squads go with which objective: ours (the rows say neither). That the
   scan's three lure triggers each bring one stage is inferred from the names.
+- The two ships fly as in the base world (its README says what is content, inferred and ours): the ways, their markers,
+  the seat, the four squads' row and the Goliath's identifier are the same in this bundle. That the drop's two supports
+  come with its anchors, and the Goliath's ship with him, after the arena's other squads, is ours.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags are unknown.
 
 ## Not written (open items)

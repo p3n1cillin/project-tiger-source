@@ -38,7 +38,8 @@ Taken and scan missions and surveys.
 | Its text gets readable with progress, and by itself after some minutes | destiny.fandom.com ("Patrol"); the twelve texts are the row's, their order is read from their names' hashes; three minutes: ours |
 | Who speaks for a scan mission: `announcer_` of the faction or shop in the mission's name | an inference from the names |
 | 40 Vanguard reputation for a kill or collect mission, 50 for the others but a race, 40 | the update of April 2016 (Game Informer, 3 April 2016); half as much for a faction is not written |
-| 50 Glimmer, 250 XP | ours; no amount was found |
+| 250 Glimmer for a kill, collect, VIP, scan or survey mission | recordings of the original: most often 250 for a patrol mission (14 payments; 300, 430 and 500 were seen too); which kind paid what is not known, the same for these five: ours |
+| 250 XP for these and a race, 50 Glimmer for a race | ours; no amount was found |
 | The incidents of a mission done: `bounty_complete` and one for its kind, in one message | capture (kill, VIP, collect, race and survey; the scan's from its place in the client's list); what their body says of the mission is open (`d1-activity-host/src/completion.rs`) |
 | A beacon has the icon of the mission it gives next: 1 VIP, 2 kill, 4 collect, 5 scan, 6 survey, 8 race, 10 Taken (`TAG_MARKER_COMMAND` in `row_encoders.rs`) | the pictures (seen) and a guide of the time (stevivor.com, September 2016); 1 for VIP and 10 for the Taken are inferences |
 | The same number in the objective's record, for the picture beside its text | an inference |

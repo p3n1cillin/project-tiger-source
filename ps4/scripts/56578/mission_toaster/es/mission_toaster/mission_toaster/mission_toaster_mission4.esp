@@ -7,8 +7,9 @@
 # active in slice 88. The deck's bundle (bundle_14ea3af7, served on the entry to slice 88) places
 # its squads in the eleven steps that run shows them change (the guards and intruders, the Taken
 # ultra, then three waves of Fallen, Cabal and Hive), each once the one before is dead (ours: that
-# the steps are sequential is not observed); the objective is done once the last is dead (ours:
-# what counts as defending is not observed).
+# the steps are sequential is not observed), but for the Taken ultra: it still stands when the
+# second Fallen group comes (recorded) and is waited on before the Cabal (ours); the objective is
+# done once the last is dead (ours: what counts as defending is not observed).
 
 mission_toaster_objective defend_ghost
 nav_point defend_navpoint

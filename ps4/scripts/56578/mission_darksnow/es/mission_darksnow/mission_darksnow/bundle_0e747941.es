@@ -8,11 +8,11 @@
 # them: the visage squad and the four psion squads with the knight (visage_squad,
 # init_psion_squad01, init_psion_squad02, taken_knight_squad, init_psion_squad03,
 # init_psion_squad04), then door_phalanx_squad, hall_cabal_squad, hall_psion_squad and
-# cabal_playfight_squad, then the hall phalanxes and anchors. Not written: the ambush, back-hall,
-# portal and casualty squads, the lures and strobes, the objects, the triggers, the doors and the
-# audio hop-on, the firing areas and the squad groups: one run of the live capture does not show
-# them change and what places them is not in the rows. The split into the three groups the phases
-# place is ours.
+# cabal_playfight_squad, then the hall phalanxes and anchors; and the two lures
+# (specops_base_lures, see mission_darksnow_lures.esu). Not written: the ambush, back-hall, portal
+# and casualty squads, the strobes, the objects, the triggers, the doors and the audio hop-on, the
+# firing areas and the squad groups: one run of the live capture does not show them change and
+# what places them is not in the rows. The split into the three groups the phases place is ours.
 
 @activity_bundle(0x0e747941)
 bool knight_here = false
@@ -57,6 +57,7 @@ trigger_volume hall_phalanxes_volume
 player_trigger hall_phalanxes_trigger bind(hall_phalanxes_volume)
 trigger_volume hall_anchor_volume
 player_trigger hall_anchor_trigger bind(hall_anchor_volume)
+mission_darksnow_lures specops_base_lures
 mission_darksnow_squadwait cw_0
 
 # The wait on a squad (ours, see mission_darksnow_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -133,7 +134,7 @@ def wait_fall(boss):
 def thinned(sq, size, n):
     return sq.was_reported_alive() and sq.alive_count() <= size - n
 
-# The base as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its lures, strobes, elevator cinematic, portal
+# The base as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its strobes, elevator cinematic, portal
 # performances and Taken effect are not written).
 def begin_base():
     for sq in [init_psion_squad01, init_psion_squad02, init_psion_squad03, init_psion_squad04, taken_knight_squad, door_phalanx_squad, hall_cabal_squad, hall_psion_squad, cabal_playfight_squad, hall_phalanx_squad01, hall_phalanx_squad02, hall_phalanx_squad03, hall_anchor_squad01, hall_anchor_squad02, hall_anchor_phalanx_squad01]:
@@ -141,6 +142,15 @@ def begin_base():
     # 1 is open: the original has it so until the reveal; without an order it stands shut (hosted runs, 27 December 2026)
     taken_door_device.set_device_position(1)
     taken_portal_squad01__centurion.place()
+    specops_base_lures.stand()
+    lane_lure_first.wake()
+    lane_lure_second.wake()
+
+script lane_lure_first():
+    specops_base_lures.first()
+
+script lane_lure_second():
+    specops_base_lures.second()
 
 # the reveal: the original shuts the door behind the party (not written, so nobody is shut out), 10 s later the psion squads and the knight come, and the psions fall back in turn
 def begin_reveal():

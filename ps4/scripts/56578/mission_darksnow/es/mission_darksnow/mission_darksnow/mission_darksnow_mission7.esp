@@ -14,6 +14,7 @@
 # is never on the wire.
 
 mission_darksnow_cutscene bookend_159_sep_exit_cinematic
+mission_darksnow_hovering_ship exfil_airfield_phase
 
 script init(): pass
 
@@ -24,5 +25,8 @@ script main():
     sleep(3.9)
     set_activity_complete()
     sleep(0.5)
+    # ours: the hovering ship's scene ends as the film with the same ship begins. With two playing, a report of a film's end that
+    # names no row is passed to neither, and the mission would not end.
+    exfil_airfield_phase.leave()
     bookend_159_sep_exit_cinematic.play()
     sleep_until(bookend_159_sep_exit_cinematic.done())

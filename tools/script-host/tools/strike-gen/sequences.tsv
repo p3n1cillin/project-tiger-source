@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Dialogue, sound and music rows changed in recordings of the original: the operation, the event it follows, the delay in seconds
-# (median) and how many recordings show it; `left_out` says why nothing is written for a line (`-`: tools/strike-gen/sequences.mjs writes it).
+# (median) and how many recordings show it; an event row can name its bundle, as <bundle>:<row>; `left_out` says why nothing is written for a line (`-`: tools/strike-gen/sequences.mjs writes it).
 world	bundle	row	op	event	event_row	delay	recordings	left_out
 ?	13dfffbf	13dfffbf/5/65	start	order	bridge_phase03.om_relic_container	0.0	1	row not named by the export
 ?	13dfffbf	13dfffbf/5/65	stop	order	bridge_phase03.om_relic_container	0.3	1	row not named by the export
@@ -308,8 +308,11 @@ act_mars_m03_penthouse	73f53631	taken_invasion_party[2].taken_invasion_spawn[1].
 act_mars_m03_penthouse	73f53631	taken_invasion_party[2].taken_invasion_spawn[1]._sequence	stop	after	taken_invasion_party[0].taken_invasion_spawn[1]._sequence	0.6	1	nothing here starts the piece
 act_mars_m03_penthouse	73f53631	taken_invasion_party[3].taken_invasion_spawn[3]._sequence	start	fallen	pf_encounter_simple_roof._squad[0]	8.2	1	nothing recorded within 3 s before it
 act_mars_m03_penthouse	73f53631	taken_invasion_party[3].taken_invasion_spawn[3]._sequence	stop	fallen	pf_encounter_simple_roof._squad[0]	15.2	1	nothing recorded within 3 s before it
-act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_s01	start	objective_done	phase_m03_penthouse_goto.pf_objective_penthouse_goto._player_objective	2.7	1	-
-act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_s01	stop	objective_done	phase_m03_penthouse_goto.pf_objective_penthouse_goto._player_objective	0.0	1	ends by itself
+# seq_d_atrium_to_penthouse_s01 and the two seq_d_downtown_travel lines below: the recording stops each as its walk ends, and has the start at that
+# same moment (2.7 s later for the first). The start is moved to the walk's beginning (ours): the content has the client hold each back until a
+# player is in its place (tv_atrium_to_penthouse, the location downtown, tv_downtown_travel), and the party is there during the walk.
+act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_s01	start	objective_up	phase_m03_penthouse_goto.pf_objective_penthouse_goto._player_objective	0.0	1	-
+act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_s01	stop	objective_done	phase_m03_penthouse_goto.pf_objective_penthouse_goto._player_objective	0.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_sfx01	start	objective_done	phase_m03_penthouse_goto.pf_objective_penthouse_goto._player_objective	0.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_sfx01	stop	objective_done	phase_m03_penthouse_goto.pf_objective_penthouse_goto._player_objective	0.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_atrium_vex_s01	start	fallen	sq_atrium_dn_cabal_support1	0.0	1	-
@@ -318,10 +321,10 @@ act_mars_m03_penthouse	c588d132	seq_d_downtown_obj_s01	start	objective_done	phas
 act_mars_m03_penthouse	c588d132	seq_d_downtown_obj_s02	start	after	seq_d_downtown_to_atrium_s01	0.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_downtown_to_atrium_s01	start	report	pf_placement_m03_button._object	1.5	1	-
 act_mars_m03_penthouse	c588d132	seq_d_downtown_to_atrium_s01	stop	objective_done	phase_m03_atrium_goto.pf_objective_atrium_goto._player_objective	2.9	1	ends by itself
-act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s01	start	objective_done	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
-act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s01	stop	objective_done	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	ends by itself
-act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s02	start	objective_done	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
-act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s02	stop	objective_done	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	ends by itself
+act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s01	start	objective_up	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
+act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s01	stop	objective_done	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
+act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s02	start	objective_up	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
+act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s02	stop	objective_done	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_penthouse_obj_s02	start	order	phase_m03_penthouse_close.o_ghost_top_cage	3.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_penthouse_obj_s03	start	order	phase_m03_penthouse_close.o_ghost_top_cage	3.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_penthouse_sfx01	start	order	phase_m03_penthouse_close.o_ghost_top_cage	3.0	1	-
@@ -406,12 +409,15 @@ act_mars_m05_warbase	f305afe6	seq_wave_announce_drop1	start	fallen	sq_boss_intro
 act_mars_m05_warbase	f305afe6	seq_wave_announce_drop2	start	fallen	sq_boss_reinforce	13.8	1	a nudge after a long wait
 act_mars_m05_warbase	f305afe6	seq_wave_announce1	start	placed	sq_bridge_b_a	0.0	1	loops, and no stop of it that is sure to come can be ordered
 act_mars_m06_subway	04e6ac69	seq_d_bg_obj_s01	start	report	pf_placement_m06_interact._object	1.6	1	-
-act_mars_m06_subway	04e6ac69	seq_d_bg_to_transit_s01	start	objective_done	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.0	1	-
-act_mars_m06_subway	04e6ac69	seq_d_bg_to_transit_s01	stop	objective_done	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.9	1	ends by itself
-act_mars_m06_subway	04e6ac69	seq_d_bg_travel_s01	start	objective_done	phase_m06_battleground.pf_objective_battleground_interact._player_objective	0.0	1	-
-act_mars_m06_subway	04e6ac69	seq_d_bg_travel_s01	stop	report	pf_placement_m06_interact._object	0.4	1	ends by itself
-act_mars_m06_subway	04e6ac69	seq_d_lobby_dark_s01	start	objective_done	phase_m06_lobby_s.pf_objective_lobby_s_trigger._player_objective	0.0	1	-
-act_mars_m06_subway	04e6ac69	seq_d_lobby_dark_s01	stop	objective_done	phase_m06_lobby_s.pf_objective_lobby_s_trigger._player_objective	0.0	1	ends by itself
+# seq_d_bg_to_transit_s01, seq_d_bg_travel_s01 and seq_d_lobby_dark_s01 below: the recording has each start as its objective is done, the moment
+# it is stopped (within 1 s). The start is moved to when that objective comes up (ours): the content has the client hold each back until a
+# player is in its place (tv_lobby_to_subway, tv_bg_obj_near, the location lobby), and the party is there before the objective is done.
+act_mars_m06_subway	04e6ac69	seq_d_bg_to_transit_s01	start	objective_up	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.0	1	-
+act_mars_m06_subway	04e6ac69	seq_d_bg_to_transit_s01	stop	objective_done	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.9	1	-
+act_mars_m06_subway	04e6ac69	seq_d_bg_travel_s01	start	objective_up	phase_m06_battleground.pf_objective_battleground_interact._player_objective	0.0	1	-
+act_mars_m06_subway	04e6ac69	seq_d_bg_travel_s01	stop	report	pf_placement_m06_interact._object	0.4	1	-
+act_mars_m06_subway	04e6ac69	seq_d_lobby_dark_s01	start	objective_up	phase_m06_lobby_s.pf_objective_lobby_s_trigger._player_objective	0.0	1	-
+act_mars_m06_subway	04e6ac69	seq_d_lobby_dark_s01	stop	objective_done	phase_m06_lobby_s.pf_objective_lobby_s_trigger._player_objective	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_d_lobby_to_subway_s01	start	objective_done	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_d_lobby_to_subway_s01	stop	objective_done	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.9	1	ends by itself
 act_mars_m06_subway	04e6ac69	seq_d_plains_lz_s01	start	objective_up	phase_m06_battleground_goto.pf_objective_battleground_goto._player_objective	1.0	1	-
@@ -423,7 +429,8 @@ act_mars_m06_subway	04e6ac69	seq_m_ascent_s01	start	report	phase_m06_subway_clos
 act_mars_m06_subway	04e6ac69	seq_m_climax_s01	mask:1	with_start	seq_m_climax_s01	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_m_climax_s01	mask:3	objective_done	phase_m06_subway.pf_objective_kill_warp_gates._player_objective	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_m_climax_s01	mask:7	fallen	sq_warpgate2_support4	18.1	1	nothing recorded within 3 s before it
-act_mars_m06_subway	04e6ac69	seq_m_climax_s01	start	after	seq_d_bg_to_transit_s01	0.7	1	-
+# recorded 0.7 s after seq_d_bg_to_transit_s01, which the recording has at this event: the music keeps its moment
+act_mars_m06_subway	04e6ac69	seq_m_climax_s01	start	objective_done	phase_m06_subway_goto.pf_objective_subway_goto._player_objective	0.7	1	-
 act_mars_m06_subway	04e6ac69	seq_m_climax_s01	stop	objective_done	phase_m06_subway.pf_objective_kill_warp_gates._player_objective	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_m_intro_s01	start	start	lifetime	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_plains_to_bg_s01	start	start	lifetime	0.0	1	-
@@ -555,7 +562,7 @@ act_moon_m3_lowercitadel	e2388efa	seq_wis_wave_announce1	start	placed	sq_bridge_
 act_moon_m4_uppercitadel	861cc3e2	seq_d_accel_lz_s01	start	objective_up	phase_m4_hellmouth_goto.pf_objective_hellmouth_goto._player_objective	1.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s01	start	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_kill._player_objective	0.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s01	stop	fallen	pf_encounter_simple_henge_wave1_b._squad[1]	0.6	1	ends by itself
-act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s02	start	fallen	pf_encounter_simple_henge_wave1_b._squad[0]	2.6	1	a squad our scripts do not place
+act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_henge_s02	start	fallen	pf_encounter_simple_henge_wave1_b._squad[0]	2.6	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_to_upperc_s01	start	objective_done	phase_m4_uppercitadel_goto.pf_objective_uppercitadel_goto._player_objective	0.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_to_upperc_s01	stop	objective_done	phase_m4_uppercitadel_goto.pf_objective_uppercitadel_goto._player_objective	0.0	1	ends by itself
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	start	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_goto._player_objective	0.0	1	-
@@ -787,7 +794,7 @@ act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue1_music	mask:3	report	phase_arc
 act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue1_music	start	report	phase_archive_objective01.pf_ia_open_door._object	1.6	2	-
 act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue1_music	stop	objective_done	phase_goto_vault.pf_po_vault_core._player_objective	6.0	2	-
 act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue2_music	mask:1	with_start	seq_act_venus_m5_cue2_music	0.0	2	-
-act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue2_music	mask:15	order	light_seq_event1	0.0	2	-
+act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue2_music	mask:15	objective_done	phase_vault_objective02.pf_po_kill._player_objective	8.5	2	-
 act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue2_music	mask:3	report	phase_vault_objective02.pf_ia_vault_repair2._object	0.7	2	-
 act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue2_music	mask:7	fallen	sq_wave4_f1	2.1	2	-
 act_venus_m05_vault	a7fdba00	seq_act_venus_m5_cue2_music	start	report	phase_vault_objective02.pf_ia_vault_repair1._object	0.8	2	-
@@ -810,12 +817,12 @@ act_venus_m05_vault	a7fdba00	seq_vn05_020_s030	start	after	seq_vn05_020_s020	1.1
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s040	start	report	phase_goto_vault.pf_ia_vault_core._object	0.4	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s050	start	after	seq_vn05_020_s040	0.5	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s060	start	objective_up	phase_vault_objective02.pf_defend_terminal._player_objective	0.0	2	-
-act_venus_m05_vault	a7fdba00	seq_vn05_020_s070	start	after	seq_vn05_020_s127	0.0	2	-
+act_venus_m05_vault	a7fdba00	seq_vn05_020_s070	start	order	light_seq_event1	0.0	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s090	start	report	phase_vault_objective02.pf_ia_vault_repair1._object	1.0	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s100	start	objective_done	phase_vault_objective02.pf_po_vault_repair1._player_objective	0.6	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s110	start	report	phase_vault_objective02.pf_ia_vault_repair2._object	1.0	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s125	start	after	seq_vn05_020_s110	1.8	2	-
-act_venus_m05_vault	a7fdba00	seq_vn05_020_s127	start	order	light_seq_event1	0.0	2	-
+act_venus_m05_vault	a7fdba00	seq_vn05_020_s127	start	objective_done	phase_vault_objective02.pf_po_kill._player_objective	8.5	2	-
 act_venus_m05_vault	a7fdba00	seq_vn05_020_s130	start	objective_done	phase_vault_objective02.pf_po_vault_terminal._player_objective	1.2	2	-
 act_venus_m05_vault	a7fdba00	seq_wave_spawn_fallen	start	after	seq_vn05_020_s125	0.8	2	loops, and no stop of it that is sure to come can be ordered
 act_venus_m05_vault	fca39099	phase_vault_objective02.seq_sparks_panel	start	order	light_seq_event1	0.0	2	loops, and no stop of it that is sure to come can be ordered
@@ -1288,14 +1295,16 @@ mission_marathon_warlock	9b7e4984	unleash_arc_03_phase._seq_start_unleash	start	
 mission_microwave	0eaa3407	dialog_20_20_sequence	start	objective_done	track_shade_objective._player_objective	0.0	1	-
 mission_microwave	0eaa3407	dialog_20_30_sequence	start	order	arena_door_device	0.0	1	-
 mission_microwave	0eaa3407	dialog_20_sequence	start	objective_done	track_shade_objective._player_objective	0.0	1	-
-mission_microwave	0eaa3407	dialog_30_sequence	start	fallen	boss_minion_squads[0]	1.2	1	a row of the activity's own bundle, out of reach of a bundle's script
+mission_microwave	0eaa3407	dialog_30_sequence	start	fallen	6bb0c6e1:boss_minion_squads[0]	1.2	1	-
 mission_omen	9368148a	_seq_approach_cabal_ship	start	objcount	goto_hold_phase._pf_obj_weaken_cabal._player_objective	4.6	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_approach_rupture	start	objective_done	contain_rupture_phase.pf_obj_approach_rupture._player_objective	1.0	1	-
 mission_omen	9368148a	_seq_boots_on_ground	start	report	goto_hold_phase.stern_door_device	2.8	1	a report our scripts do not wait for
 mission_omen	9368148a	_seq_cabal_doors_open_sfx	start	report	goto_hold_phase.o_door_stern	1.6	1	loops, and no stop of it that is sure to come can be ordered
 mission_omen	9368148a	_seq_cabal_falling_back	start	objective_done	goto_hold_phase._pf_obj_weaken_cabal._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_discover_cabal_terminal	start	fallen	_sq_final_room_lure_psions	5.2	1	nothing recorded within 3 s before it
-mission_omen	9368148a	_seq_enter_cabal_ship	start	objective_done	use_hold_computer_phase._pf_obj_use_computer._player_objective	0.0	1	-
+# Recorded with the end of _pf_obj_use_computer, but that is the terminal's scan, which has its own 19 s line. Inferred from the row's
+# name and the mission's transcript (destinypedia): this one is said on the way into the ship, so it follows the objective before.
+mission_omen	9368148a	_seq_enter_cabal_ship	start	objective_done	goto_hold_phase._pf_obj_enter_ship._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_forget_about_thrall	start	fallen	_sq_hive_portal_thrall_bot	1.9	1	-
 mission_omen	9368148a	_seq_get_through_reminder	start	fallen	_sq_hive_portal_thrall_bot	1.0	1	-
 mission_omen	9368148a	_seq_get_to_rupture_first_time	start	objective_done	activate_rupture_phase.pf_obj_scout_rupture._player_objective	0.0	1	-
@@ -1303,7 +1312,9 @@ mission_omen	9368148a	_seq_mission_complete	start	lifetime6	lifetime	0.0	1	-
 mission_omen	9368148a	_seq_rocksteady_pre_taken	start	report	_taken_area_fx	5.7	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_rocksteady_taken	start	report	_taken_area_fx	0.5	1	a report our scripts do not wait for
 mission_omen	9368148a	_seq_rupture_repels_players	start	objective_done	contain_rupture_phase.pf_obj_enter_rupture._player_objective	0.9	1	-
-mission_omen	9368148a	_seq_scan_cabal_terminal	start	order	gl_cabal_terminal	0.0	1	the event's row is not in our scripts
+# The recorded order does not say whether it lets the terminal be scanned or ends that. Inferred: it ends it. The transcript has one
+# short line before the scan and four after it, and this row is 19 s long.
+mission_omen	9368148a	_seq_scan_cabal_terminal	start	order	gl_cabal_terminal	0.0	1	-
 mission_omen	9368148a	_seq_scan_statue_1	start	objective_done	activate_rupture_phase.pf_obj_scan_first_statue._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_scan_statue_2	start	objcount	activate_rupture_phase.pf_obj_scan_other_statues._player_objective	0.0	1	cued by an objective's count: which count is not recorded
 mission_omen	9368148a	_seq_scan_statue_final_complete	start	objective_done	activate_rupture_phase.pf_obj_scan_other_statues._player_objective	0.0	1	-
@@ -1312,36 +1323,38 @@ mission_omen	9368148a	_seq_taken_boss_defeated	start	order	_music_score_omen	4.0
 mission_omen	9368148a	_seq_taken_boss_spawns	start	report	_o_gateway_extended_push[0]	6.0	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_thrall_spilling_out	start	after	_seq_approach_rupture	2.6	1	-
 mission_omen	9368148a	_seq_trigger_volume_near_first_statue	start	monitor	pm_thrall_tracker_mid	2.5	1	a report our scripts do not wait for
-mission_pact	0f0a7e94	command_enter_dialog	start	fallen	sq_fallen_servitor	1.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	command_enter_dialog	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	nothing here starts the piece
+# mission_pact: three bundles have a sq_fallen_servitor and the recording does not say which. The first is the shore's (99f4fbfa) and the second
+# the refinery's (61b048de), told apart by the two delays and by the area the content gives servitor_a_done_dialog and servitor_b_done_dialog.
+mission_pact	0f0a7e94	command_enter_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
+mission_pact	0f0a7e94	command_enter_dialog	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
 mission_pact	0f0a7e94	grotto_enter_dialog	start	start	lifetime	0.0	1	-
-mission_pact	0f0a7e94	grotto_enter_dialog	stop	fallen	sq_fallen_servitor	0.7	1	the event's row is not in our scripts
+mission_pact	0f0a7e94	grotto_enter_dialog	stop	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
 mission_pact	0f0a7e94	landing_dialog	start	start	lifetime	0.0	1	-
 mission_pact	0f0a7e94	mission_done_dialog	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
-mission_pact	0f0a7e94	refinery_enter_dialog	start	fallen	sq_fallen_servitor	0.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	refinery_exit_dialog	start	fallen	sq_fallen_servitor	1.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	refinery_exit_dialog	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	nothing here starts the piece
-mission_pact	0f0a7e94	refinery_mid_dialog	start	fallen	sq_fallen_servitor	0.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	rocketyard_enter_dialog	start	fallen	sq_fallen_servitor	1.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	rocketyard_exit_dialog	start	fallen	sq_fallen_servitor	1.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	rocketyard_exit_dialog	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	nothing here starts the piece
+mission_pact	0f0a7e94	refinery_enter_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
+mission_pact	0f0a7e94	refinery_exit_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
+mission_pact	0f0a7e94	refinery_exit_dialog	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
+mission_pact	0f0a7e94	refinery_mid_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
+mission_pact	0f0a7e94	rocketyard_enter_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
+mission_pact	0f0a7e94	rocketyard_exit_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
+mission_pact	0f0a7e94	rocketyard_exit_dialog	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
 mission_pact	0f0a7e94	seq_captain_roar	start	slice	slice 00000078	0.1	1	cued by entering an area: our host has no question for a slice
 mission_pact	0f0a7e94	seq_m_cue1	mask:3	with_start	seq_m_cue1	0.0	1	its start is not written
 mission_pact	0f0a7e94	seq_m_cue1	start	start	lifetime	0.0	1	loops, and no stop of it that is sure to come can be ordered
-mission_pact	0f0a7e94	seq_m_cue1	stop	fallen	sq_fallen_servitor	0.7	1	nothing here starts the piece
+mission_pact	0f0a7e94	seq_m_cue1	stop	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	nothing here starts the piece
 mission_pact	0f0a7e94	seq_m_cue2	mask:3	with_start	seq_m_cue2	0.0	1	its start is not written
-mission_pact	0f0a7e94	seq_m_cue2	start	fallen	sq_fallen_servitor	0.7	1	loops, and no stop of it that is sure to come can be ordered
-mission_pact	0f0a7e94	seq_m_cue2	stop	fallen	sq_fallen_servitor	1.7	1	nothing here starts the piece
-mission_pact	0f0a7e94	seq_m_cue3	mask:1	with_start	seq_m_cue3	0.0	1	its start is not written
-mission_pact	0f0a7e94	seq_m_cue3	mask:3	objective_up	phase_command_boss.kill_generic_objective._player_objective	0.0	1	nothing here starts the piece
-mission_pact	0f0a7e94	seq_m_cue3	mask:7	placed	sq_adds_kings_left02	0.0	1	nothing here starts the piece
-mission_pact	0f0a7e94	seq_m_cue3	start	fallen	sq_fallen_servitor	2.1	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	seq_m_cue3	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	nothing here starts the piece
+mission_pact	0f0a7e94	seq_m_cue2	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	loops, and no stop of it that is sure to come can be ordered
+mission_pact	0f0a7e94	seq_m_cue2	stop	fallen	61b048de:sq_fallen_servitor	1.7	1	nothing here starts the piece
+mission_pact	0f0a7e94	seq_m_cue3	mask:1	with_start	seq_m_cue3	0.0	1	-
+mission_pact	0f0a7e94	seq_m_cue3	mask:3	objective_up	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
+mission_pact	0f0a7e94	seq_m_cue3	mask:7	placed	66c01eb9:sq_adds_kings_left02	0.0	1	-
+mission_pact	0f0a7e94	seq_m_cue3	start	fallen	61b048de:sq_fallen_servitor	2.1	1	-
+mission_pact	0f0a7e94	seq_m_cue3	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
 mission_pact	0f0a7e94	seq_m_outro	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered
-mission_pact	0f0a7e94	servitor_a_done_dialog	start	fallen	sq_fallen_servitor	0.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	servitor_b_approach_dialog	start	fallen	sq_fallen_servitor	0.7	1	the event's row is not in our scripts
-mission_pact	0f0a7e94	servitor_b_approach_dialog	stop	fallen	sq_fallen_servitor	1.7	1	nothing here starts the piece
-mission_pact	0f0a7e94	servitor_b_done_dialog	start	fallen	sq_fallen_servitor	1.7	1	the event's row is not in our scripts
+mission_pact	0f0a7e94	servitor_a_done_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
+mission_pact	0f0a7e94	servitor_b_approach_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
+mission_pact	0f0a7e94	servitor_b_approach_dialog	stop	fallen	61b048de:sq_fallen_servitor	1.7	1	-
+mission_pact	0f0a7e94	servitor_b_done_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
 mission_pact	66c01eb9	seq_fallen_wave_announce2	start	placed	sq_adds_kings_left02	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_pact	66c01eb9	seq_fallen_wave_announce3	start	placed	sq_adds_kings_left02	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_pact	66c01eb9	seq_fallen_wave_announce4	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	2.6	1	loops, and no stop of it that is sure to come can be ordered
@@ -1350,7 +1363,7 @@ mission_paradox	36f21793	dialog_00_sequence	start	after	dialog_11_sequence	1.6	4
 mission_paradox	36f21793	dialog_100_sequence	start	order	boss_look_trigger	2.8	2	the event's row is not in our scripts
 mission_paradox	36f21793	dialog_11_sequence	start	start	lifetime	0.0	4	-
 mission_paradox	36f21793	dialog_110_sequence	start	objective_done	kill_boss_objective._player_objective	0.0	2	-
-mission_paradox	36f21793	dialog_130_sequence	start	report	pit_scan_phase.remains_ghost_link	0.7	1	a report our scripts do not wait for
+mission_paradox	36f21793	dialog_130_sequence	start	report	pit_scan_phase.remains_ghost_link	0.7	1	-
 mission_paradox	36f21793	dialog_140_sequence	start	objective_done	scan_remains_objective._player_objective	0.9	1	not every recording with the cue has it
 mission_paradox	36f21793	dialog_141_sequence	start	report	fake_blocks[1].o_block	0.3	1	a report our scripts do not wait for
 mission_paradox	36f21793	dialog_142_sequence	start	report	blocks[0].o_block	0.3	1	a report our scripts do not wait for
@@ -1366,7 +1379,7 @@ mission_paradox	36f21793	memory_b_sequence	start	report	memory_objects[1]	0.5	1	
 mission_paradox	36f21793	memory_c_sequence	start	report	memory_objects[2]	0.8	1	a report our scripts do not wait for
 mission_pursuit	77151182	baby_exit_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	block_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
-mission_pursuit	77151182	cannon_dialog	start	fallen	mesa_captain_spear_squad	0.8	1	a row of the activity's own bundle, out of reach of a bundle's script
+mission_pursuit	77151182	cannon_dialog	start	fallen	a4930efa:mesa_captain_spear_squad	0.8	1	-
 mission_pursuit	77151182	cove_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	dock_exit_dialog	start	report	laserweb_pusher_2_object	0.0	1	a report our scripts do not wait for
 mission_pursuit	77151182	landing_dialog	start	start	lifetime	0.0	1	-
@@ -1385,7 +1398,7 @@ mission_pursuit	77151182	music_cue3	mask:7	fallen	mesa_captain_spear_squad	0.8	1
 mission_pursuit	77151182	music_cue3	start	report	laserweb_pusher_2_object	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_pursuit	77151182	music_cue3	stop	fallen	pit_vandal_major_squads[1]	1.3	1	nothing here starts the piece
 mission_pursuit	77151182	music_outro	start	after	pit_complete_dialog	0.2	1	loops, and no stop of it that is sure to come can be ordered
-mission_pursuit	77151182	pit_complete_dialog	start	fallen	pit_vandal_major_squads[1]	1.3	1	a row of the activity's own bundle, out of reach of a bundle's script
+mission_pursuit	77151182	pit_complete_dialog	start	fallen	a4930efa:pit_vandal_major_squads[1]	1.3	1	-
 mission_pursuit	77151182	skolas_ambush_dialog	start	report	laserweb_pusher_2_object	0.0	1	a report our scripts do not wait for
 mission_pursuit	77151182	skolas_ambush_dialog	stop	objective_done	phase_thieves_den_boss.kill_mesa_generic_objective._player_objective	1.7	1	nothing here starts the piece
 mission_pursuit	77151182	skolas_flee_dialog	start	objective_done	phase_thieves_den_boss.kill_mesa_generic_objective._player_objective	1.7	1	-
@@ -1489,7 +1502,7 @@ mission_touchdown	9e7d3c02	core_destroyed_sequence	start	report	phase_touchdown_
 mission_traitor	532e5a33	citadel_exit_dialog	start	start	lifetime	0.0	1	-
 mission_traitor	532e5a33	clouds_dialog	start	report	timed_blocks_1[1].o_block	0.0	1	a report our scripts do not wait for
 mission_traitor	532e5a33	grav_enter_dialog	start	report	o_gravlift_shield_controller	0.8	1	a report our scripts do not wait for
-mission_traitor	532e5a33	grav_view_dialog	start	fallen	sq_fallen_entrance	0.5	1	a row of the activity's own bundle, out of reach of a bundle's script
+mission_traitor	532e5a33	grav_view_dialog	start	fallen	253d3c66:sq_fallen_entrance	0.5	1	-
 mission_traitor	532e5a33	jump_end_dialog	start	report	timed_blocks_1[1].o_block	0.8	1	a report our scripts do not wait for
 mission_traitor	532e5a33	jump_end_dialog	stop	report	timed_blocks_1[4].o_block	2.7	1	nothing here starts the piece
 mission_traitor	532e5a33	jump_enter_dialog	start	report	o_gravlift_shield_controller	0.8	1	a report our scripts do not wait for
@@ -2011,10 +2024,12 @@ patrol_shat_com01	f800f659	taken_invasion_party[3].taken_invasion_spawn[3]._sequ
 patrol_shat_com01	f800f659	taken_invasion_party[3].taken_invasion_spawn[4]._sequence	start	fallen	taken_invasion_party[3].fodder_squad[0]	2.8	2	a world with no scripts
 patrol_shat_com01	f800f659	taken_invasion_party[3].taken_invasion_spawn[4]._sequence	stop	report	taken_invasion_party[3].taken_area_fx_object	2.9	2	a world with no scripts
 quest_apollo	1364ecdd	dialog_20_10_sequence	start	objective_done	track_taken_objective._player_objective	0.0	1	-
-quest_apollo	1364ecdd	dialog_30_10_sequence	start	slice	slice 000000b0	0.8	1	cued by entering an area: our host has no question for a slice
+quest_apollo	1364ecdd	dialog_30_10_sequence	start	slice	slice 000000b0	0.8	1	-
 quest_apollo	1364ecdd	dialog_40_10_sequence	start	objective_done	chase_shade_objective._player_objective	0.0	1	-
-quest_apollo	1364ecdd	dialog_40_20_sequence	start	placed	chase_a_squad	0.4	1	a row of the activity's own bundle, out of reach of a bundle's script
-quest_apollo	1364ecdd	dialog_40_30_sequence	start	placed	shade_squad	0.9	1	the event's row is not in our scripts
+quest_apollo	1364ecdd	dialog_40_20_sequence	start	placed	19c643d9:chase_a_squad	0.4	1	-
+# quest_apollo: two bundles have a shade_squad and the recording does not say which. In the content the client holds this line back until a
+# player is in dialog_40_30_volume, at the way into the upper garden (over fa1c069f's background_blight_trigger_volume): so that one (inferred).
+quest_apollo	1364ecdd	dialog_40_30_sequence	start	placed	fa1c069f:shade_squad	0.9	1	-
 quest_apollo	1364ecdd	dialog_50_10_sequence	start	report	background_blights[8]	2.9	1	a report our scripts do not wait for
 quest_apollo	73f53631	taken_invasion_party[0].taken_invasion_spawn[0]._sequence	start	fallen	encounter_a_primary_squads[1]	2.4	1	loops, and no stop of it that is sure to come can be ordered
 quest_apollo	73f53631	taken_invasion_party[0].taken_invasion_spawn[0]._sequence	stop	fallen	encounter_a_primary_squads[1]	9.3	1	nothing recorded within 3 s before it
@@ -2045,22 +2060,22 @@ quest_bonzo_dlc01	da7309d3	seq_music_bonzo	start	objective_up	goto_bonzo_phase00
 quest_bonzo_dlc01	da7309d3	seq_music_bonzo	stop	fallen	sq_lake_thrall	0.9	1	nothing here starts the piece
 quest_bonzo_dlc01	da7309d3	seq_music_intro	start	objective_up	goto_bonzo_phase00.pf_goto_grotto._player_objective	0.0	1	-
 quest_bonzo_dlc01	da7309d3	seq_music_outro	start	objective_done	kill_bonzo_phase01.po_fight	5.0	1	loops, and no stop of it that is sure to come can be ordered
-quest_catalyst	ab4edcdd	dialog_20_10_sequence	start	start	lifetime	2.9	1	a world with no scripts
-quest_catalyst	ab4edcdd	dialog_20_20_sequence	start	start	lifetime	2.9	1	a world with no scripts
-quest_catalyst	ab4edcdd	dialog_20_30_sequence	start	slice	slice 00000060	1.2	1	cued by entering an area: our host has no question for a slice
-quest_catalyst	ab4edcdd	dialog_20_40_sequence	start	fallen	mid_squad	1.0	1	a world with no scripts
-quest_catalyst	ab4edcdd	dialog_30_10_sequence	start	objective_done	kill_shade_objective._player_objective	0.0	1	a world with no scripts
-quest_deadflower	2fe3797f	_outro	start	report	taken_hunt_shroud._taken_area_fx	0.8	1	a world with no scripts
-quest_deadflower	2fe3797f	plant0sight_breach_phase._sequence_sighting_outro	start	after	plant0sight_breach_phase.patrol_sighting0._seq_attract	0.7	1	a world with no scripts
-quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_attract	start	after	plant0sight_breach_phase.plant_beacon0._completion_sequence	2.3	1	a world with no scripts
-quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_attract	stop	after	plant0sight_breach_phase.patrol_sighting0._seq_enter_ping	0.0	1	a world with no scripts
+quest_catalyst	ab4edcdd	dialog_20_10_sequence	start	start	lifetime	2.9	1	-
+quest_catalyst	ab4edcdd	dialog_20_20_sequence	start	start	lifetime	2.9	1	-
+quest_catalyst	ab4edcdd	dialog_20_30_sequence	start	slice	slice 00000060	1.2	1	-
+quest_catalyst	ab4edcdd	dialog_20_40_sequence	start	fallen	c6348bb7:mid_squad	1.0	1	-
+quest_catalyst	ab4edcdd	dialog_30_10_sequence	start	objective_done	kill_shade_objective._player_objective	0.0	1	-
+quest_deadflower	2fe3797f	_outro	start	report	taken_hunt_shroud._taken_area_fx	0.8	1	a report our scripts do not wait for
+quest_deadflower	2fe3797f	plant0sight_breach_phase._sequence_sighting_outro	start	after	plant0sight_breach_phase.patrol_sighting0._seq_attract	0.7	1	follows a piece nothing here plays
+quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_attract	start	after	plant0sight_breach_phase.plant_beacon0._completion_sequence	2.3	1	loops, and no stop of it that is sure to come can be ordered
+quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_attract	stop	after	plant0sight_breach_phase.patrol_sighting0._seq_enter_ping	0.0	1	nothing here starts the piece
 quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_enter_ping	start	fallen	sp_pow_ca_ent_a._squad[0]	77.1	1	nothing recorded within 3 s before it
-quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_enter_ping	stop	after	plant0sight_breach_phase.patrol_sighting0._seq_attract	0.0	1	a world with no scripts
-quest_deadflower	2fe3797f	plant0sight_breach_phase.plant_beacon0._completion_sequence	start	report	plant0sight_breach_phase._object	1.7	1	a world with no scripts
-quest_deadflower	2fe3797f	plant0sight_breach_phase.plant_beacon0._incoming_sequence	start	objective_up	plant0sight_breach_phase.plant_beacon0._player_objective	2.3	1	a world with no scripts
-quest_deadflower	2fe3797f	plant1_wall_phase.plant_beacon1._completion_sequence	start	report	plant1_wall_phase._generic_ring	0.0	1	a world with no scripts
-quest_deadflower	2fe3797f	plant2_core_phase.plant_beacon2._completion_sequence	start	report	plant2_core_phase._object	2.4	1	a world with no scripts
-quest_deadflower	2fe3797f	race_wall_phase._sequence_race_outro	start	objective_done	race_wall_phase.quest_deadflower_race._player_objective	0.2	1	a world with no scripts
+quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_enter_ping	stop	after	plant0sight_breach_phase.patrol_sighting0._seq_attract	0.0	1	nothing here starts the piece
+quest_deadflower	2fe3797f	plant0sight_breach_phase.plant_beacon0._completion_sequence	start	report	plant0sight_breach_phase._object	1.7	1	our scripts name it: left to them
+quest_deadflower	2fe3797f	plant0sight_breach_phase.plant_beacon0._incoming_sequence	start	objective_up	plant0sight_breach_phase.plant_beacon0._player_objective	2.3	1	our scripts name it: left to them
+quest_deadflower	2fe3797f	plant1_wall_phase.plant_beacon1._completion_sequence	start	report	plant1_wall_phase._generic_ring	0.0	1	our scripts name it: left to them
+quest_deadflower	2fe3797f	plant2_core_phase.plant_beacon2._completion_sequence	start	report	plant2_core_phase._object	2.4	1	our scripts name it: left to them
+quest_deadflower	2fe3797f	race_wall_phase._sequence_race_outro	start	objective_done	race_wall_phase.quest_deadflower_race._player_objective	0.2	1	-
 quest_helium	45b25feb	seq_hive_announce	start	order	o_spawn0	4.1	1	nothing recorded within 3 s before it
 quest_hydrogen	2c728a67	msm_hyd_020_010_seq	start	objective_done	hydrogen_gatehouse_goto_phase.hydrogen_goto_gatehouse_objective._player_objective	0.0	1	-
 quest_hydrogen	2c728a67	msm_hyd_020_020_seq	start	fallen	quest_encounter_boss.secondary_squads[0]	21.7	1	a nudge after a long wait
@@ -2073,7 +2088,7 @@ quest_infidel	a1506a45	graveyard_exit_dialog	start	start	lifetime	0.0	1	-
 quest_infidel	a1506a45	highway_enter_dialog	start	objective_up	phase_breach.cliff_trigger_volume_objective._player_objective	0.0	1	-
 quest_infidel	a1506a45	highway_enter_dialog	stop	fallen	enc_fa_drop_c._squad[2]	0.8	1	ends by itself
 quest_infidel	a1506a45	landing_dialog	start	start	lifetime	0.0	1	-
-quest_infidel	a1506a45	mission_done_dialog	start	fallen	enc_fa_drop_c._squad[2]	2.4	1	a squad our scripts do not place
+quest_infidel	a1506a45	mission_done_dialog	start	fallen	bd3354e6:enc_fa_drop_c._squad[2]	2.4	1	-
 quest_infidel	a1506a45	music_cue1	mask:1	with_start	music_cue1	0.0	1	its start is not written
 quest_infidel	a1506a45	music_cue1	mask:3	objective_up	phase_highway.cliff_trigger_volume_objective._player_objective	0.0	1	nothing here starts the piece
 quest_infidel	a1506a45	music_cue1	mask:7	objective_done	phase_highway.final_wave._player_objective	0.0	1	nothing here starts the piece
@@ -2087,11 +2102,13 @@ quest_lithium	525631ef	msm_lit_030_010_seq	start	fallen	pf_cloud_pressure_b._squ
 quest_lithium	525631ef	msm_lit_040_010_seq	start	order	music	0.0	1	the event's row is not in our scripts
 quest_lithium	525631ef	msm_lit_050_010_seq	start	fallen	sq_spider_boss	2.4	1	-
 quest_oxygen	38520963	msm_oxy_020_010_seq	start	monitor	pm_strike2_valley	2.6	1	a report our scripts do not wait for
-quest_oxygen	38520963	msm_oxy_030_010_seq	start	fallen	boss	1.0	1	the event's row is not in our scripts
-quest_oxygen	38520963	msm_oxy_040_010_seq	start	fallen	quest_encounter_wave01.primary_squads[3]	2.3	1	a squad our scripts do not place
+# quest_oxygen: 5b08155e is the outer gatehouse, the only bundle of the mission's own with a boss; the other, 844f6b71, is loaded by 19 worlds.
+# The line after it is said only inside tv_dialog, the outer gatehouse's ground: its wave is that bundle's too (inferred, both).
+quest_oxygen	38520963	msm_oxy_030_010_seq	start	fallen	5b08155e:boss	1.0	1	-
+quest_oxygen	38520963	msm_oxy_040_010_seq	start	fallen	5b08155e:quest_encounter_wave01.primary_squads[3]	2.3	1	-
 quest_oxygen	38520963	msm_oxy_050_010_seq	start	order	music	0.0	1	the event's row is not in our scripts
 quest_oxygen	38520963	msm_oxy_060_010_seq	start	order	music	0.0	1	the event's row is not in our scripts
-quest_oxygen	38520963	msm_oxy_070_010_seq	start	fallen	quest_encounter_wave01.primary_squads[1]	1.2	1	a squad our scripts do not place
+quest_oxygen	38520963	msm_oxy_070_010_seq	start	fallen	quest_encounter_wave01.primary_squads[1]	1.2	1	two bundles have that squad, and which one fell is not recorded
 quest_paper	73f53631	taken_invasion_party[0].taken_invasion_spawn[0]._sequence	start	slice	slice 00000060	2.0	1	cued by entering an area: our host has no question for a slice
 quest_paper	73f53631	taken_invasion_party[0].taken_invasion_spawn[0]._sequence	stop	after	taken_invasion_party[2].taken_invasion_spawn[2]._sequence	0.0	1	nothing here starts the piece
 quest_paper	73f53631	taken_invasion_party[1].taken_invasion_spawn[1]._sequence	start	slice	slice 00000060	2.7	1	cued by entering an area: our host has no question for a slice
@@ -2112,7 +2129,7 @@ quest_paper	941b9b76	subway_boss_phase._seq_boss_spawning	start	placed	subway_bo
 quest_paper	941b9b76	subway_boss_phase.pf_obj_kill_vekron._completion_sequence	start	order	_music_score_paper	0.0	1	not every recording with the cue has it
 quest_peekaboo	2f95385a	dialog_20_10_sequence	start	objective_done	destroy_blights_objective._player_objective	0.0	1	-
 quest_peekaboo	2f95385a	dialog_20_13_sequence	start	objective_done	kill_taken_objective._player_objective	0.0	1	-
-quest_peekaboo	2f95385a	dialog_20_15_sequence	start	slice	slice 00000038	0.0	1	cued by entering an area: our host has no question for a slice
+quest_peekaboo	2f95385a	dialog_20_15_sequence	start	slice	slice 00000038	0.0	1	-
 quest_peekaboo	2f95385a	dialog_20_20_sequence	start	order	music	0.0	1	the event's row is not in our scripts
 quest_peekaboo	2f95385a	dialog_30_10_sequence	start	objective_done	kill_wizards_objective._player_objective	1.5	1	-
 quest_radium	1a6154a3	seq_light_event_sound	start	report	o_core_lights	0.0	1	loops, and no stop of it that is sure to come can be ordered
@@ -2139,9 +2156,12 @@ quest_safari	278551ae	taken_invasion_party[3].taken_invasion_spawn[0]._sequence	
 quest_safari	278551ae	taken_invasion_party[3].taken_invasion_spawn[1]._sequence	start	order	taken_invasion_party[3].taken_area_fx_object	5.9	1	nothing recorded within 3 s before it
 quest_safari	278551ae	taken_invasion_party[3].taken_invasion_spawn[1]._sequence	stop	after	taken_invasion_party[1].taken_invasion_spawn[3]._sequence	0.6	1	nothing here starts the piece
 quest_safari	38ad3280	fallen_kill_dialog	start	objective_done	phase_raid_bridge.kill_captain_generic_objective._player_objective	0.0	1	-
-quest_safari	38ad3280	headlands_exit_dialog	start	after	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	0.1	1	follows a piece nothing here plays
-quest_safari	38ad3280	headlands_exit_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	nothing here starts the piece
-quest_safari	38ad3280	landing_dialog	start	after	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	0.1	1	follows a piece nothing here plays
+# quest_safari's five lines below started together in the recording, 0.1 s after an effect of a public encounter in the start area, with the
+# opening music: that is the mission's start, and it is what they are cued by here. In the content all but the landing line name the
+# volume of the same name with the suppression mode 2, postpone: the client holds each back until a player is in it (inferred).
+quest_safari	38ad3280	headlands_exit_dialog	start	start		0.0	1	-
+quest_safari	38ad3280	headlands_exit_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	-
+quest_safari	38ad3280	landing_dialog	start	start		0.0	1	-
 quest_safari	38ad3280	mission_done_dialog	start	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	-
 quest_safari	38ad3280	music_cue1	mask:1	with_start	music_cue1	0.0	1	its start is not written
 quest_safari	38ad3280	music_cue1	mask:3	objective_up	phase_raid_bridge.vault_trigger_volume_objective._player_objective	0.0	1	nothing here starts the piece
@@ -2154,12 +2174,12 @@ quest_safari	38ad3280	oracle_1_dialog	start	fallen	enc_intro_wave._squad[1]	0.0	
 quest_safari	38ad3280	oracle_2_dialog	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	0.0	1	cued by an objective's count: which count is not recorded
 quest_safari	38ad3280	oracle_3_dialog	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	2.8	1	cued by an objective's count: which count is not recorded
 quest_safari	38ad3280	oracle_last_dialog	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	3.1	1	nothing recorded within 3 s before it
-quest_safari	38ad3280	raid_bridge_enter_dialog	start	after	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	0.1	1	follows a piece nothing here plays
-quest_safari	38ad3280	raid_bridge_enter_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	nothing here starts the piece
-quest_safari	38ad3280	warp_ruins_enter_dialog	start	after	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	0.1	1	follows a piece nothing here plays
-quest_safari	38ad3280	warp_ruins_enter_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	nothing here starts the piece
-quest_safari	38ad3280	warp_ruins_exit_dialog	start	after	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	0.1	1	follows a piece nothing here plays
-quest_safari	38ad3280	warp_ruins_exit_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	nothing here starts the piece
+quest_safari	38ad3280	raid_bridge_enter_dialog	start	start		0.0	1	-
+quest_safari	38ad3280	raid_bridge_enter_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	-
+quest_safari	38ad3280	warp_ruins_enter_dialog	start	start		0.0	1	-
+quest_safari	38ad3280	warp_ruins_enter_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	-
+quest_safari	38ad3280	warp_ruins_exit_dialog	start	start		0.0	1	-
+quest_safari	38ad3280	warp_ruins_exit_dialog	stop	objective_done	phase_raid_bridge_boss.kill_all_generic_objective._player_objective	1.6	1	-
 quest_safari	726e51de	seq_ambient_music	start	slice	slice 00000050	0.1	1	cued by entering an area: our host has no question for a slice
 quest_safari	f300fb1f	vex_security_do._sound	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	2.3	1	cued by an objective's count: which count is not recorded
 quest_safari	f300fb1f	vex_security_do._sound	stop	placed	sq_or_3_guard_b	0.0	1	ends by itself

@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mission_traitor\mission_traitor_escort.esu
+#
+# The Awoken ship that comes for Skolas (rows awoken_escort_prefab.o_escort_c and .o_scanline of
+# the tower's bundle). Recorded: both are made at device position 0, then o_escort_c goes to 0.3
+# and o_scanline to 1; no moment and no order between the two is known. That a ship comes once he
+# has fallen, before Petra's closing lines, is from a community transcript of the mission. Ours:
+# that both start with the capture performance, the half second at 0 before they move, and the
+# name of the class. Not seen in game.
+
+object o_escort_c
+object o_scanline
+
+def arrive():
+    o_escort_c.create()
+    o_scanline.create()
+    sc_move.wake()
+
+script sc_move():
+    sleep(0.5)  # ours: they stand at 0 first, so that the move is seen
+    o_escort_c.set_device_position(0.3)
+    o_scanline.set_device_position(1)

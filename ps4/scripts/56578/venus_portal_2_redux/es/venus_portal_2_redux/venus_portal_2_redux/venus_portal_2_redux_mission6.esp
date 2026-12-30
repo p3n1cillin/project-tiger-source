@@ -7,6 +7,7 @@
 # monitor row and is not used.
 
 venus_portal_2_redux_objective pf_kill_fallen
+nav_point ap_technogod_obj
 venus_portal_2_redux_objective pf_kill_taken
 encounter_handle enc_technogod_portal2_redux
 
@@ -16,8 +17,10 @@ script complete(): pass
 
 script main():
     pf_kill_fallen.announce()
+    pf_kill_fallen._player_objective.nav_point_activate(ap_technogod_obj)  # waypoint: by analogy (ours)
     enc_technogod_portal2_redux.begin_fallen()
     sleep_until(enc_technogod_portal2_redux.fallen_cleared())
+    pf_kill_fallen._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_kill_fallen.finish()
     pf_kill_taken.announce()
     enc_technogod_portal2_redux.begin_taken()

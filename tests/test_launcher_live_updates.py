@@ -18,7 +18,7 @@ import types
 import unittest
 import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,7 +66,7 @@ class FailedPlayReportTests(unittest.TestCase):
     def test_a_full_drive_is_said_in_full_and_the_next_play_starts_anyway(self):
         line = "d1-mac: Drive / is almost full: 12 MB free. Destiny needs at least 1 GB there for its data. Free some space first, or press Play again to try anyway."
         self.assertEqual(L.friendly(line), ("Not enough free space to start.", line.split(": ", 1)[1]))
-        w = unittest.mock.Mock(current_label="Play: local servers, orbit", stopping=False, queue=[], problem=L.friendly(line),
+        w = Mock(current_label="Play: local servers, orbit", stopping=False, queue=[], problem=L.friendly(line),
                                drive_anyway="")
         with unittest.mock.patch.object(L, "QMessageBox") as box:
             L.Launcher.on_finished(w, 77, None)
@@ -78,7 +78,7 @@ class FailedPlayReportTests(unittest.TestCase):
         process = types.SimpleNamespace(errorString=lambda: "command not found")
         launcher = types.SimpleNamespace(
             proc=process, current_label="Play: This PC", play_output="",
-            say=lambda _: None, on_finished=unittest.mock.Mock(),
+            say=lambda _: None, on_finished=Mock(),
         )
         errors = types.SimpleNamespace(FailedToStart=0)
         with patch.object(L, "QProcess", types.SimpleNamespace(ProcessError=errors)):
@@ -446,6 +446,45 @@ class SwapJournal(unittest.TestCase):
                     self.check_restored(root, tree, backup, journal)
                     self.assertEqual(launcher.recover_interrupted(root), "")
 
+    def test_undoing_the_same_cut_off_swap_twice_changes_nothing_more(self):
+        """The launcher closed after its undo but before the journal was deleted, or a second one had already read it (#2100)."""
+        for launcher in self.launchers:
+            for cut in range(len(self.original) + len(self.rels) + 1):
+                with self.subTest(launcher=launcher.__file__, cut=cut), tempfile.TemporaryDirectory() as t:
+                    root = Path(t)
+                    moves, tree, backup, journal = self.prepare(root, launcher)
+                    published = json.dumps(dict(moves=launcher.rollback_plan(moves), done=len(self.rels), new=str(tree), backup=str(backup),
+                                                version=self.version))
+                    for kind, rel in moves[:cut]:
+                        launcher._move(kind, rel, root, tree, backup)
+                    for _ in range(2):
+                        journal.write_text(published)
+                        self.assertEqual(launcher.recover_interrupted(root), self.version)
+                        self.check_restored(root, tree, backup, journal)
+
+    @unittest.skipIf(os.name == "nt", "these launchers run on Linux and macOS; the lock is fcntl's")
+    def test_recovery_leaves_the_update_alone_while_another_launcher_holds_the_folder(self):
+        import fcntl
+        for launcher in self.launchers:
+            with self.subTest(launcher=launcher.__file__), tempfile.TemporaryDirectory() as t:
+                root = Path(t)
+                moves, tree, backup, journal = self.prepare(root, launcher)
+                journal.write_text(json.dumps(dict(moves=launcher.rollback_plan(moves), done=len(self.rels), new=str(tree), backup=str(backup),
+                                                   version=self.version)))
+                for kind, rel in moves[:3]:
+                    launcher._move(kind, rel, root, tree, backup)
+                files = lambda: {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+                before = files()
+                other = os.open(root, os.O_RDONLY)          # the other launcher
+                try:
+                    fcntl.flock(other, fcntl.LOCK_EX)
+                    self.assertEqual(launcher.recover_interrupted(root), "")
+                    self.assertEqual(files(), before)
+                finally:
+                    os.close(other)                         # it closed or crashed: the next start undoes the update
+                self.assertEqual(launcher.recover_interrupted(root), self.version)
+                self.check_restored(root, tree, backup, journal)
+
     def test_old_progress_journal_includes_one_possible_rename_in_flight(self):
         for launcher, done, in_flight in product(self.launchers, range(len(self.original) + len(self.rels) + 1), (0, 1)):
             with self.subTest(launcher=launcher.__file__, done=done, in_flight=in_flight), tempfile.TemporaryDirectory() as t:
@@ -470,11 +509,11 @@ class SwapJournal(unittest.TestCase):
 
 
 class StagedUpdates(unittest.TestCase):
-    def make(self, root, tag, zip_bytes=b"zip", release="0.1.9", ready=True, exe_ok=True):
+    def make(self, root, tag, zip_bytes=b"zip", release="0.1.9", ready=True, exe_ok=True, launcher=L):
         v = L.parse_release_tag(tag)
         work = Path(root) / L.STAGING / tag
         (work / "tree" / "bin").mkdir(parents=True)
-        (work / L.linux_zip_names(v)[0]).write_bytes(zip_bytes)
+        (work / launcher.linux_zip_names(v)[0]).write_bytes(zip_bytes)
         (work / "tree" / "RELEASE.txt").write_text(f"tester release {release}\n")
         (work / "tree" / "bin" / "tool").write_bytes(b"tool")
         sums = "".join(f"{hashlib.sha256((work / 'tree' / r).read_bytes()).hexdigest()}  {r}\n" for r in ("RELEASE.txt", "bin/tool"))
@@ -586,6 +625,67 @@ class StagedUpdates(unittest.TestCase):
                 self.assertEqual((root / "bin" / "tool").read_bytes(), b"old")
                 self.assertEqual(launcher.installed_version(root), (0, 1, 8))
                 self.assertFalse((root / "SHA256SUMS.txt").exists())
+
+    @unittest.skipIf(os.name == "nt", "these launchers run on Linux and macOS; the lock is fcntl's")
+    def test_a_second_launcher_started_during_the_swap_does_not_undo_it(self):
+        """Either launcher may be the second one: both can update the same folder."""
+        for launcher, second, staged in product(SwapJournal.launchers, SwapJournal.launchers, (True, False)):
+            with self.subTest(launcher=launcher.__file__, second=second.__file__, staged=staged), tempfile.TemporaryDirectory() as t:
+                root = Path(t)
+                (root / "RELEASE.txt").write_text("tester release 0.1.8\n")
+                self.make(root, "v0.1.9", launcher=launcher)
+                move, seen = launcher._move, []
+
+                def start_second(*args):
+                    move(*args)
+                    self.assertFalse(second.apply_staged_at_start(lambda s: None))
+                    seen.append(second.recover_interrupted(root))
+                    with self.assertRaises(second.UpdateError):
+                        second.do_update({"version": (0, 1, 9)}, root, None, None)
+
+                def stage(info, work, *_):
+                    os.replace(root / launcher.STAGING / "v0.1.9" / "tree", work / "tree")
+                    self.make(root, "v0.1.10", release="0.1.10", launcher=second)          # what the second launcher could apply
+                    return work / "tree", launcher.tree_rels(work / "tree"), ""
+
+                with patch.multiple(launcher, REL=root, read_env=lambda: {}), patch.multiple(second, REL=root, read_env=lambda: {}), \
+                        patch.dict(os.environ, D1_NO_UPDATE_CHECK=""), patch.object(launcher, "_move", start_second), \
+                        patch.object(launcher, "stage_release", stage):
+                    if staged:
+                        self.assertTrue(launcher.apply_staged_at_start(lambda s: None))
+                    else:
+                        launcher.do_update({"version": (0, 1, 9)}, root, lambda text, pct: None, lambda: False)
+                self.assertEqual(seen, [""] * 4)                          # one old file away, three new ones in
+                self.assertEqual(launcher.installed_version(root), (0, 1, 9))
+                self.assertEqual((root / "bin" / "tool").read_bytes(), b"tool")
+                self.assertEqual((root / launcher.STAGING / launcher.READY_NAME).exists(), not staged)   # the second one's staging is kept
+
+    @unittest.skipIf(os.name == "nt", "these launchers run on Linux and macOS; the lock is fcntl's")
+    def test_a_start_keeps_the_staged_update_while_another_launcher_holds_the_folder(self):
+        import fcntl
+        for launcher in SwapJournal.launchers:
+            with self.subTest(launcher=launcher.__file__), tempfile.TemporaryDirectory() as t:
+                root = Path(t)
+                (root / "RELEASE.txt").write_text("tester release 0.1.8\n")
+                self.make(root, "v0.1.9", launcher=launcher)
+                other = os.open(root, os.O_RDONLY)
+                with patch.multiple(launcher, REL=root, read_env=lambda: {}), patch.dict(os.environ, D1_NO_UPDATE_CHECK=""):
+                    try:
+                        fcntl.flock(other, fcntl.LOCK_EX)
+                        self.assertFalse(launcher.apply_staged_at_start(lambda s: None))
+                    finally:
+                        os.close(other)
+                    self.assertEqual(launcher.installed_version(root), (0, 1, 8))
+                    self.assertTrue(launcher.apply_staged_at_start(lambda s: None))
+                self.assertEqual(launcher.installed_version(root), (0, 1, 9))
+
+    def test_a_folder_that_cannot_be_locked_updates_as_before(self):
+        """A drive without locks (some network ones) must not stop updates."""
+        for launcher in SwapJournal.launchers:
+            with self.subTest(launcher=launcher.__file__), tempfile.TemporaryDirectory() as t:
+                with patch.object(launcher, "fcntl", types.SimpleNamespace(LOCK_EX=2, LOCK_NB=4, flock=Mock(side_effect=OSError("no locks")))):
+                    with launcher.update_lock(t) as mine:
+                        self.assertTrue(mine)
 
     def test_no_staging_or_a_failed_update_leaves_startup_on_the_old_release(self):
         for launcher in SwapJournal.launchers:

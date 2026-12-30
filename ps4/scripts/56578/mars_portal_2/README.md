@@ -81,8 +81,8 @@ the phase rows' own triggers fire in this order (`phase01..._goto._player_trigge
 |---|---|---|---|---|
 | 1 | `phase00_mesa_garage` | `mesa` (112) | `enc_gatehouse_portal2` | the Mesa garage objective: the garage's console (`bundle_77e0c26a`, the mesa's own bundle), then the door and the cave's six areas |
 | 2 | `phase01_gatehouse_outer_goto` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the garage squads, a goto bound to the `gatehouse_outer` location |
-| 3 | `phase02_gatehouse_outer_outpost` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | kill the three guards, counted 0 to 3: the outpost's first groups, the first guard among them, stand as the phase begins, the objective comes at `pt_phalanx_objective`, each later guard is placed when the one before falls |
-| 4 | `phase03_gatehouse_outer_tank` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the arena: the major, drop ship, anchor and supports all from the start; ends when the major falls |
+| 3 | `phase02_gatehouse_outer_outpost` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | kill the three guards, counted 0 to 3: the outpost's first groups, the first guard among them, stand as the phase begins, the objective comes at `pt_phalanx_objective`, each later guard comes when the one before falls, the second with his squads from the outpost's ship |
+| 4 | `phase03_gatehouse_outer_tank` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the arena: the anchor and supports from the start, the major brought by his ship; ends when the major falls |
 | 5 | `phase04_tank_goto` | `tank` (184) | none | a goto bound to the `tank` location |
 | 6 | `phase05_tank_commander` | `tank` (184) | `enc_tank_portal2` | staging, then (at `pt_staging_repair_trans`) the repair bay: the ultra gladiator with the resident squads, the reinforcement waves each after the one before; ends when the gladiator falls, whatever is left |
 | 7 | `phase06_postgame_wrapup` | `tank` (184) | none | the last objective, `set_activity_complete()`; `end_game(30)` |
@@ -119,6 +119,13 @@ Replay (script seconds, from the test): `phase01` begins at 148 s, `phase02` 171
   neither). The guards are the three squads with a `major_phalanx` member: `sq_outpost_platform_anchor` first, then
   `sq_outpost_drop_anchor1`, then `sq_outpost_push_anchor2`; which of the last two is second is our reading. The
   first guard's wait reads the squad's count (no member row), the other two the member or the squad's count.
+- The two ships fly in, let go of what they bring, fly off and are taken away. From the content: their ways, each way's
+  last marker, and the seat under the arena's ship (`harvester_passenger`). Inferred: the outpost's ship brings the four
+  `sq_outpost_drop_*` squads (their spawns are single points in one row, 2 m apart, where the other outpost squads have
+  a room, and it is the outpost's only ship), and the seat is the Goliath's (only he has his ship's own identifier, and
+  his spawn is right under the end of its way in). Ours: at most 40 s for a flight and 12 s for a drop; the Goliath is
+  placed anew at his own spawn, without the ship, if the ship is still on its way in after that or the game has not
+  reported him 10 s after he was let go. Not seen in the game.
 - The bundle's interact and loot objectives of the outpost are not used: they are not part of the strike in
   gameplay of the original; the rows exist and may belong to another mode.
 - Orders: a squad whose spawn or room a task's area clearly is gets that objective and task as it is placed (ours;
@@ -134,8 +141,7 @@ Replay (script seconds, from the test): `phase01` begins at 148 s, `phase02` 171
   the same identifiers) and the nav points that are not an objective's own (those are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the cave's
   two reinforcement volumes (`tv_cave_center_reinf`, `tv_cave_exit_reinf`: volumes with no trigger or monitor
   row) and `phase03`'s volume (`tv_tank_objective`, the same).
-- The outer gatehouse's three vehicles, the interceptor squads, the drop ship's flight (the harvester passenger
-  and the enter and exit paths), the tank's sixteen danger-zone objects with their hop-ons, filters and
+- The outer gatehouse's three vehicles, the interceptor squads, the tank's sixteen danger-zone objects with their hop-ons, filters and
   volumes, the stim and the smoke, the anti-camp squads, the squad groups (`sqg_*`: the rows list no
   children) and the AI objectives (`obj_*` rows) beyond the orders above.
 - The two goto triggers (`phase01`, `phase04`) have no volume row; each is bound to the phase's location row

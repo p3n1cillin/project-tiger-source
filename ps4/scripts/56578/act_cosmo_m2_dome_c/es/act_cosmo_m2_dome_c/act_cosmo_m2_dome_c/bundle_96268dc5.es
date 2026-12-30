@@ -63,6 +63,7 @@ def restore_shore():
         place_cages()
         obj_m2_o2b_placement._objects[0].create()
         obj_m2_o2b_placement._objects[0].set_device_position(1)
+        obj_m2_o2b_placement._objects[1].set_object_place(1)
         obj_m2_o2b_placement._objects[1].create()
         obj_m2_o2b_placement._objects[1].set_device_position(1)
         o_m02_antenna1_cage.set_device_position(1)
@@ -74,6 +75,8 @@ def place_cages():
 
 def arm_arrays():
     began = true
+    # content gives both objects the same two places, one at each amplifier: without this both stand at the first (which object takes which place is ours, by their numbers)
+    obj_m2_o2b_placement._objects[1].set_object_place(1)
     obj_m2_o2b_placement.arm()
     sc_array0.wake()
     sc_array1.wake()

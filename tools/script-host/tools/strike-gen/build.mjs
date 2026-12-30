@@ -213,11 +213,11 @@ ${spec.phases.map((p) => `@phase("${p.name}", ${rg(p.region)})`).join("\n")}
 
 ${spec.phases.map((p, i) => `${spec.world}_mission${i + 1} ${p.name}`).join("\n")}
 
-${spec.rootDoors ? `# doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)\n${spec.rootDoors.map((d) => `object ${d}`).join("\n")}\n\n` : ""}${flagDecls(spec.world)}@startup()
+${spec.rootDoors ? `# doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)\n${spec.rootDoors.map((d) => `object ${d}`).join("\n")}\n\n` : ""}${spec.rootDecls ? `${spec.rootDecls}\n\n` : ""}${flagDecls(spec.world)}@startup()
 script ss_${spec.world}():
     print("script startup")
 ${flagStartup(spec.world)}${(spec.rootDoors ?? []).map((d) => `    ${d}.create()\n    ${d}.set_device_position(1)\n`).join("")}    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
-`;
+${spec.rootDefs ? `\n${spec.rootDefs}\n` : ""}`;
   write(path.join(root, `${spec.world}.es`), rootText);
   return stats;
 }

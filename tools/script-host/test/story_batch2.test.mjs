@@ -161,6 +161,8 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle) {
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
+        // a listener is the script's own; a scan gives it its ghost link by bundle and name (src/ghost_scans.mjs)
+        if (type === "interactable_incident_listener") continue;
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);
@@ -369,7 +371,7 @@ describe("The Promethean Code places its squads when their slice is loaded", () 
   });
 });
 
-// The Dreadnaught's two player steps wait on the player: the node triggers armed together, the link's placement used.
+// The Dreadnaught's two player steps wait on the player: the nodes scanned (their triggers armed together), the link's placement used.
 describe("The Dreadnaught waits for the nodes and for the link", () => {
   const dir = join(SCRIPTS, "mission_touchdown/es/mission_touchdown/mission_touchdown");
   const read = (n) => readFileSync(join(dir, `mission_touchdown_mission${n}.esp`), "utf8").replace(/\r/g, "");
@@ -379,7 +381,7 @@ describe("The Dreadnaught waits for the nodes and for the link", () => {
     const first = text.indexOf("sc_passage_node.wake()");
     for (const node of ["passage", "wall", "breech"]) {
       assert.ok(text.indexOf(`${node}_node_capture_trigger.reset()`) < first, `${node} is armed first`);
-      assert.match(text, new RegExp(`script sc_${node}_node\\(\\):\\n    sleep_until\\(${node}_node_capture_trigger\\.is_triggered\\(\\)\\)\\n[^]*?${node}_shell\\.delete_object\\(\\)[^]*?${node}_done = true`));
+      assert.match(text, new RegExp(`script sc_${node}_node\\(\\):\\n[^]*?sleep_until\\(${node}_node_capture_trigger\\.is_triggered\\(\\) or il_${node}\\.is_scanned\\(\\)\\)\\n    sleep_until_timeout\\(il_${node}\\.is_scanned\\(\\), 300\\)[^]*?${node}_shell\\.delete_object\\(\\)[^]*?${node}_done = true`));
       assert.match(text, new RegExp(`sleep_until\\([^\\n]*${node}_done`));
     }
   });

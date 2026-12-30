@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mission_darksnow\mission_darksnow_lures.esu
+#
+# The base's lures (rows <prefab>.o_lure_first and o_lure_second): the small lights that float ahead
+# of the party and flee as it comes near. Recorded: the first at device position 0, then 1; the
+# second at 0 (that recording does not show it leave). From content: each lure has a player monitor
+# and a volume of its own name; that the monitor is what sends it off is inferred. Ours: both stand
+# as the party enters the base, the second goes to 1 as the first does, and a lure is taken away
+# 3.5 s after it leaves, the time King's Fall takes its lures away after. The strobes of the same prefab are not written.
+# Our name for the class.
+
+object o_lure_first
+object o_lure_second
+trigger_volume tv_lure_first
+trigger_volume tv_lure_second
+player_monitor pm_lure_first bind(tv_lure_first)
+player_monitor pm_lure_second bind(tv_lure_second)
+
+def stand():
+    for lure in [o_lure_first, o_lure_second]:
+        lure.create()
+        lure.set_device_position(0)
+
+def flee(lure):
+    lure.set_device_position(1)
+    sleep(3.5)
+    lure.delete_object()
+
+def first():
+    sleep_until(pm_lure_first.test_any_inside())
+    flee(o_lure_first)
+
+def second():
+    sleep_until(pm_lure_second.test_any_inside())
+    flee(o_lure_second)

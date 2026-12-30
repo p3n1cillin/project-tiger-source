@@ -70,4 +70,9 @@ script main():
 script seq_cue_1():
     sleep_until(_pf_obj_weaken_cabal.seq_is_done())
     bundle_9368148a._seq_cabal_falling_back.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(_pf_obj_enter_ship.seq_is_done())
+    bundle_9368148a._seq_enter_cabal_ship.cue_start()
 # end of recorded sequences

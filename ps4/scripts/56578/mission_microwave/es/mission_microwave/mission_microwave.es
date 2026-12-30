@@ -45,8 +45,19 @@ mission_microwave_mission3 base_boss_phase
 sequence dialog_20_20_sequence  # recorded sequences
 sequence dialog_20_30_sequence  # recorded sequences
 sequence dialog_20_sequence  # recorded sequences
+encounter_handle bundle_6bb0c6e1  # recorded sequences
+sequence dialog_30_sequence  # recorded sequences
 
 @startup()
 script ss_mission_microwave():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(bundle_6bb0c6e1.boss_minion_squads[0].was_reported_alive())
+    sleep_until(bundle_6bb0c6e1.boss_minion_squads[0].alive_count() == 0)
+    sleep(1.2)
+    dialog_30_sequence.cue_start()
+# end of recorded sequences

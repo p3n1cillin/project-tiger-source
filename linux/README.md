@@ -252,7 +252,8 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   exists and shows **Update to X.Y.Z** in the top bar. The button asks first, then downloads `ProjectTiger-linux-X.Y.Z.zip`, checks its
   SHA-256 against `SHA256SUMS-linux.txt` (and the digest the release lists, if any), unpacks it into `.update/`, checks every file against the
   release's own `SHA256SUMS.txt`, and swaps the files in one by one, keeping each old file in `.update/backup-X.Y.Z/`. If a step fails, or the
-  launcher is cut off, the files are put back (at the next start for a cut-off). Never written: `bin/linux/user/`, `linux.env`,
+  launcher is cut off, the files are put back (at the next start for a cut-off). While one launcher updates the folder, a second one leaves the
+  update alone (a lock on the folder). Never written: `bin/linux/user/`, `linux.env`,
   `tester-key.txt`, `config.json`, `paths.json`, `launcher.env`; files the new release does not have are left alone. Paths outside the release,
   symlinks and a zip that holds another version than announced are refused. The launcher restarts when it is done; an update is not offered
   while the game or the item manager runs. **Check for updates** (Diagnostics) asks on demand; Advanced has "Don't look for updates at start"

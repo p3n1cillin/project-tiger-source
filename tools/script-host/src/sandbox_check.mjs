@@ -82,7 +82,7 @@ export function waitedNeverPlaced(files) {
 
 // A group's member (`sq_x__boss`) is waited on, and no line places the group: the wait sees a member that never was,
 // which a `not alive` wait takes for a dead one. Generous about what places: a call of anything that places, a loop over
-// a list, or the group handed on to another name.
+// a list, a ship that lets the group out, or the group handed on to another name.
 export function membersNeverPlaced(files) {
   const all = files.flatMap((f) => f.lines.map((text, i) => ({ file: f.file, line: i + 1, text })));
   const members = new Set(all.map((l) => /^squad_member (\w+?__\w+)/.exec(l.text)?.[1]).filter(Boolean));
@@ -123,7 +123,7 @@ export function membersNeverPlaced(files) {
     // a ship's pilot is placed by itself, not with its group
     const alone = all.some(({ text }) => wanted.test(text) && (new RegExp(`${wanted.source}\\.place\\(`).test(text) || (!/^\S/.test(text) && calls(places, text))));
     const placed = alone || all.some(({ text }) => !/^(squad|static_array|squad_member)\b/.test(text) && groups.some((g) => g.test(text))
-      && (groups.some((g) => new RegExp(`${g.source}(\\[[^\\]]*\\])?\\.place\\(`).test(text)) || calls(places, text) || /^\s*for \w+ in |^\s*[\w[\]]+\s*=\s*[^=()]*$|\bbind\w*\(/.test(text)));
+      && (groups.some((g) => new RegExp(`${g.source}(\\[[^\\]]*\\])?\\.place\\(`).test(text)) || calls(places, text) || /^\s*for \w+ in |^\s*[\w[\]]+\s*=\s*[^=()]*$|\bbind\w*\(|\.drop_squad\(/.test(text)));
     if (!placed) for (const l of at) out.push({ name: member, squad: full, file: l.file, line: l.line, code: l.text.trim() });
   }
   return out;

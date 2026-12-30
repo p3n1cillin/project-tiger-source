@@ -7,7 +7,7 @@
 //! |---|---|
 //! | 901 buy | `vendors::purchase::buy` (rules, decodes, bounties, Armsday) instead of `vendor::apply` |
 //! | 402 dismantle | as before; with `D1_DISMANTLE_PLACEHOLDER=1` too, the labelled placeholder yields |
-//! | 403 equip | `inventory_ops::equip` (one exotic, class gear) |
+//! | 403 equip | `inventory_ops::equip` (one exotic, class gear, the level to wear it) |
 //! | 404 unequip | `inventory_ops::unequip` |
 //! | 405 transfer | `inventory_ops::transfer`, its direction from where the item is (the u8s are open) |
 //! | 902 buyback | `vendors::sell::buyback` (the Vault) |

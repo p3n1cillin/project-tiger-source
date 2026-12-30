@@ -1075,7 +1075,7 @@ pub fn on_equip(req: Vec<u8>) {
                 st.profile = profile;
                 anyhow::bail!("{what}: overtaken by a newer equip, which pushes the profile");
             }
-            // ⭐ Stream I (D1_SOCIAL=1): the game's equip rules (one exotic, class gear).
+            // ⭐ Stream I (D1_SOCIAL=1): the game's equip rules (one exotic, class gear, the level to wear it).
             if crate::social_hooks::enabled() {
                 let what = with_wire_store(st, |w, _| { let chr = w.character.id; crate::inventory_ops::equip(w, crate::tables::tables(), chr, instance).map_err(|e| e.to_string()) })?;
                 publish(st, None, &format!("equip: {what}"), None)?;

@@ -34,6 +34,11 @@ const DECK_STEPS = [
   ["wave3_hive3_squad"],
 ];
 
+// The Taken ultra still stands when the second Fallen group comes (strike-gen/waves.tsv), so its fall is waited on only after that group. That it
+// has to fall before the Cabal come, and that the first Fallen group has to before the second comes, is ours.
+const ULTRA = 4;
+const FALLEN = [5, 6];
+
 const steps = (e, list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
 
 export const spec = {
@@ -96,7 +101,7 @@ goto_volume_deck.finish()`,
       name: "defend_deck_phase",
       region: "deck",
       short: "defend the Ghost on the deck",
-      comment: `the deck. One objective, defend_ghost (no trigger of its own), active in slice 88. The deck's bundle (${DECK}, served on the entry to slice 88) places its squads in the eleven steps that run shows them change (the guards and intruders, the Taken ultra, then three waves of Fallen, Cabal and Hive), each once the one before is dead (ours: that the steps are sequential is not observed); the objective is done once the last is dead (ours: what counts as defending is not observed).`,
+      comment: `the deck. One objective, defend_ghost (no trigger of its own), active in slice 88. The deck's bundle (${DECK}, served on the entry to slice 88) places its squads in the eleven steps that run shows them change (the guards and intruders, the Taken ultra, then three waves of Fallen, Cabal and Hive), each once the one before is dead (ours: that the steps are sequential is not observed), but for the Taken ultra: it still stands when the second Fallen group comes (recorded) and is waited on before the Cabal (ours); the objective is done once the last is dead (ours: what counts as defending is not observed).`,
       objectives: ["defend_ghost"],
       encs: [DECK],
       handles: [HOLD_DOORS, DECK_DOORS],
@@ -204,7 +209,12 @@ def open_deck_door():
 
 # The squads in the eleven steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_defence():
-${steps(e, DECK_STEPS)}
+${steps(e, DECK_STEPS.slice(0, ULTRA))}
+    ${e.P(...DECK_STEPS[ULTRA])}
+${steps(e, FALLEN.map((i) => DECK_STEPS[i]))}
+    # recorded: the ultra still stands when the second Fallen group comes; that it has to fall before the Cabal come is ours
+    sleep_until(${e.D(...DECK_STEPS[ULTRA])})
+${steps(e, DECK_STEPS.slice(FALLEN.at(-1) + 1))}
     defence_done = true
 
 def defence_cleared():

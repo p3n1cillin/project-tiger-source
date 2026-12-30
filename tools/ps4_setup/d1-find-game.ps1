@@ -126,13 +126,15 @@ $entry = $null
 try { $entry = (Get-D1BuildRegistry).Entry } catch { }
 $candidates = [Collections.Generic.List[object]]::new()
 $seenBase = [Collections.Generic.HashSet[string]]::new()
+$loneBases = [Collections.Generic.List[object]]::new()     # bases below the supported update, with no update beside them
+$loneUpdates = [Collections.Generic.List[object]]::new()   # update folders with no base beside them
 foreach ($found1 in $found) {
     # A split dump (base folder + update folder) is one dump: the candidate is the base, read through the update (Resolve-D1Dump).
     $dumpInfo = try { Resolve-D1Dump $found1 } catch { $null }
     $dir = if ($dumpInfo -and $dumpInfo.Base) { [string]$dumpInfo.Base } else { $found1 }
     if (-not $seenBase.Add($dir.ToLowerInvariant())) { continue }
     $readDir = if ($dumpInfo -and $dumpInfo.EbootDir) { [string]$dumpInfo.EbootDir } else { $dir }
-    $supported = $false; $reason = ''; $region = 'unknown'; $titleId = ''; $version = ''
+    $sfo = $null; $supported = $false; $reason = ''; $region = 'unknown'; $titleId = ''; $version = ''
     try {
         $sfo = Read-D1Sfo (Join-Path $readDir 'sce_sys\param.sfo')
         $titleId = [string]$sfo.TitleId; $version = Get-D1UpdateLevel $sfo
@@ -158,10 +160,28 @@ foreach ($found1 in $found) {
     } catch { $supported = $false; $reason = 'could not read this dump (eboot.bin or param.sfo is unreadable)' }
     if ($supported -eq $false -and $region -ne 'US' -and $region -ne 'unknown') { $reason = "$titleId ($region): " + $reason.TrimEnd('.') + '. See docs/REGIONS.md for other regions.' }
     if ($supported -and $dumpInfo -and $dumpInfo.Kind -eq 'split' -and $dumpInfo.Note) { $reason = $dumpInfo.Fix }
-    $candidates.Add([ordered]@{
+    $candidate = [ordered]@{
         path = $dir; title_id = $titleId; version = $version; region = $region
         supported = $supported; reason = $reason.Trim()
-    })
+    }
+    $candidates.Add($candidate)
+    if ($entry -and $dumpInfo -and $sfo -and $sfo.Ok) {
+        if ($dumpInfo.Kind -eq 'update-only') { $loneUpdates.Add($candidate) }
+        elseif ($dumpInfo.Kind -eq 'merged' -and $sfo.Category -eq 'gd' -and $version -ne [string]$entry.package_version) { $loneBases.Add($candidate) }
+    }
+}
+# A base and its update, each in a folder of its own (a "uroot" folder, for example): when a title has exactly one of each, both get the
+# move to make, in the words of nearbyMoveBase (tools/launcher/src/setup.cpp). Nothing is moved.
+foreach ($title in $script:D1KnownTitles.Keys) {
+    $bases = @($loneBases | Where-Object { $_.title_id -eq $title })
+    $updates = @($loneUpdates | Where-Object { $_.title_id -eq $title })
+    if ($bases.Count -ne 1 -or $updates.Count -ne 1 -or $updates[0].version -ne [string]$entry.package_version) { continue }
+    $basePath = [string]$bases[0].path; $updatePath = [string]$updates[0].path
+    $parent = Split-Path $basePath -Parent
+    if (-not $parent) { continue }   # the base is the root of a drive: nothing can sit beside it
+    $bn = Split-Path $basePath -Leaf; $un = Split-Path $updatePath -Leaf
+    $move = "The update folder '$un' ($updatePath) is not next to the base folder '$bn'. The emulator only uses an update that is in the same folder as the base and named '$bn-UPDATE'. Move it into $parent and name it '$bn-UPDATE'; nothing was moved for you."
+    $bases[0].reason = $move; $updates[0].reason = $move
 }
 # Supported dumps first, then the unverified, then by path.
 $sorted = @($candidates | Sort-Object @{ Expression = { if ($_.supported -eq $true) { 0 } elseif ($null -eq $_.supported) { 1 } else { 2 } } }, @{ Expression = { $_.path } })
