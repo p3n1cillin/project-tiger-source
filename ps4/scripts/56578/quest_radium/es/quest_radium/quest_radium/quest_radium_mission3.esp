@@ -15,6 +15,7 @@
 quest_radium_objective sp_objective_kill
 nav_point ap
 encounter_handle bundle_c2348fd9
+encounter_handle bundle_1a6154a3  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,10 @@ script main():
     sp_objective_kill.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_kill.seq_is_done())
+    bundle_1a6154a3.seq_music_rasputin.cue_stop()
+# end of recorded sequences

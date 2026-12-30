@@ -65,6 +65,12 @@ export const SHIPS = {
     sq_dropship_base: fly(HARVESTER, ["cps_dropship_base_entry", 0], ["cps_dropship_base_exit", 1]),
     sq_dropship_sand: fly(HARVESTER, ["cps_dropship_sand_entry", 0], ["cps_dropship_sand_exit", 1]),
   },
+  // The Garden's Spire. Its ways are not named after its ships: each ship has the one whose marker is nearest where it appears.
+  f305afe6: {
+    sq_dropship: fly(HARVESTER, ["cps_colossus_enter", 0], ["cps_colossus_exit", 0]),
+    sq_dropship_c1: fly(HARVESTER, ["cps_boss_a_enter", 0], ["cps_boss_a_exit", 0]),
+    sq_dropship_c2: fly(HARVESTER, ["cps_boss_b_enter", 0], ["cps_boss_b_exit", 0]),
+  },
   "502ef694": {
     sq_dropship_ledge: fly(SKIFF, ["cps_dropship_ledge_entry", 0], ["cps_dropship_ledge_exit", 0]),
     sq_dropship_window: fly(SKIFF, ["cps_dropship_window_entry", 0], ["cps_dropship_window_exit", 0]),
@@ -79,6 +85,30 @@ export const SHIPS = {
       "sq_outpost_drop_anchor1", "sq_outpost_drop_anchor2", "sq_outpost_drop_support1", "sq_outpost_drop_support2"),
     sq_arena_dropship: fly(HARVESTER, ["cps_tankdrop_enter", 2], ["cps_tankdrop_exit", 2]),
   }])),
+  // Echo Chamber: the Southern Tides, then the Northern Tides
+  "8e24a7e8": {
+    sq_skiff_campus: fly(SKIFF, ["ps_campus_skiff_enter", 0], ["ps_campus_skiff_exit", 0]),
+    ...Object.fromEntries([0, 1, 2].map((n) => [`sq_skiff_charge${n}`, fly(SKIFF, [`ps_charge_skiff_${n}_enter`, 0], [`ps_charge_skiff_${n}_exit`, 0])])),
+  },
+  ebdaafc6: {
+    sq_skiff_trench: fly(SKIFF, ["ps_trench_enter", 2], ["ps_trench_exit", 0]),
+    sq_skiff_steps: fly(SKIFF, ["ps_steps_enter", 2], ["ps_steps_exit", 2]),
+    sq_skiff_tank: fly(SKIFF, ["ps_tank_enter", 4], ["ps_tank_exit", 1]),
+  },
+  // The Will of Crota, year 3: dome C
+  "7c0c3adf": {
+    sq_dropship_fallen01: fly(SKIFF, ["cp_dropship_fallen01_enter", 0], ["cp_dropship_fallen01_exit", 0]),
+    sq_dropship_fallen02: fly(SKIFF, ["cp_dropship_fallen02_enter", 0], ["cp_dropship_fallen02_exit", 3]),
+    sq_dropship_fallen03: fly(SKIFF, ["cp_dropship_fallen03_enter", 0], ["cp_dropship_fallen03_exit", 3]),
+    sq_array_hive_ship: fly(TOMB_SHIP, ["cmd_hive_ship_enter", 0], ["cmd_hive_ship_exit", 0]),
+  },
+  // Sepiks Perfected: the blast furnace. The tank's ship has the pair of ways without a name of its own (the other pair is the turret's).
+  e7a4c0c5: {
+    sq_dropship_turret: fly(SKIFF, ["dropship_entry_path_turret", 2], ["dropship_exit_path_turret", 1]),
+    sq_dropship_tank: fly(SKIFF, ["dropship_entry_path", 2], ["dropship_exit_path", 1]),
+  },
+  // Scourge of Winter: the dock
+  "3a9ab084": { sq_skiff: fly(SKIFF, ["cps_skiff_enter", 3], ["cps_skiff_exit", 2]) },
   "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
   "9243dffb": {
     sq_fallen_dropship_1: fly(SKIFF, ["cp_dropship_enter_1", 1], ["cp_dropship_exit_1", 0], "sq_fallen_m0_drop_1"),
@@ -99,8 +129,10 @@ export const SHIPS = {
 
 const hops = (path, from, last, stop) => Array.from({ length: Math.max(0, last - from + 1) }, (_, i) => `    __cs.move_to(${path}, ${from + i}, ${stop && from + i === last})\n`).join("");
 
-function flight(ship, { kind, enter, exit, cargo }) {
-  const pilot = `${ship}__pilot`;
+// The ship's one member, by the name the content gives it.
+const pilotOf = (enc, ship) => `${ship}__${["dropship", "skiff"].find((m) => enc.rows?.has(`${ship}__${m}`)) ?? "pilot"}`;
+
+function flight(ship, pilot, { kind, enter, exit, cargo }) {
   const [comes, goes] = enter?.[1] || exit?.[1] ? kind.path : kind.place;
   const flown = `    sleep(2)\n    sleep_until_timeout(${pilot}.get_command_script_state() != e_command_script_state.executing, ${FLIGHT})\n`;
   return `
@@ -135,10 +167,10 @@ export function flyShips(enc, id, body) {
     return `${wake(names, ind)}${left.length || arrays !== "[]" ? `${ind}place_squads([${left.join(", ")}], ${arrays})${rest}\n` : ""}${fn === "fight" ? `${ind}sleep_until(squads_dead([${list}], ${arrays}))\n` : ""}`;
   }).replace(/^([ \t]*)(?:carry_mark\((\w+)\)\n[ \t]*)?(\w+)\.place\(\).*\n?/gm, (line, ind, _m, n) => (gone.has(n) ? wake([n], ind) : line));
   for (const s of flown) {
-    enc.member(`${s}__pilot`);
+    enc.member(pilotOf(enc, s));
     for (const way of [known[s].enter, known[s].exit]) if (way) enc.decl("control_point_set", way[0]);
   }
-  return `${out.trimEnd()}\n\n# The ships (ours: ships.mjs): in, their squads out, off again.\n${flown.map((s) => flight(s, known[s])).join("").trimStart()}`;
+  return `${out.trimEnd()}\n\n# The ships (ours: ships.mjs): in, their squads out, off again.\n${flown.map((s) => flight(s, pilotOf(enc, s), known[s])).join("").trimStart()}`;
 }
 
 // __cs is the one order sheet all flights write and hand over at once.

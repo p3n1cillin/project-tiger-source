@@ -112,7 +112,7 @@ const STRIKES = [
       ],
       [
         "oxygen_gatehouse_main_phase",
-        "0xae6c430f"
+        "0xe4f268a4"
       ]
     ],
     "objectives": [
@@ -123,7 +123,7 @@ const STRIKES = [
     ],
     "encounters": {
       "bundle_5b08155e": 1527256414,
-      "bundle_844f6b71": 2219797361
+      "bundle_1bd970ae": 467234990
     },
     "regions": {
       "0x2dec5fa8": [
@@ -132,8 +132,8 @@ const STRIKES = [
       "0x47b101e0": [
         80
       ],
-      "0xae6c430f": [
-        112
+      "0xe4f268a4": [
+        72
       ]
     },
     "minMembers": 8
@@ -325,7 +325,7 @@ const STRIKES = [
     phases: [["rocketyard_phase", "rocketyard"], ["command_entrance_phase", "rocketyard"], ["command_lookout_phase", "command"]],
     objectives: ["rocketyard_phase.rocketyard_kill_boss_objective", "command_entrance_phase.hunt_taken_objective", "command_lookout_phase.kill_shade_objective"],
     bare: ["rocketyard_kill_boss_objective", "hunt_taken_objective", "kill_shade_objective"],
-    encounters: { bundle_3fdf251c: 0x3fdf251c, bundle_41a7d88d: 0x41a7d88d },
+    encounters: { bundle_3fdf251c: 0x3fdf251c, bundle_47a9fe94: 0x47a9fe94, bundle_41a7d88d: 0x41a7d88d },
     regions: { rocketyard: [160], command: [32] },
     minMembers: 10,
   },
@@ -757,6 +757,7 @@ it("quest waves place their empty rows but do not wait for them", () => {
   const cases = {
     "quest_oxygen/es/quest_oxygen/quest_oxygen_wave00.esu": [["primary_squads[0]", "anchor_squads[0]"], ["secondary_squads[0]", "secondary_squads[2]"]],
     "quest_oxygen/es/quest_oxygen/quest_oxygen_wave01.esu": [["secondary_squads[0]", "anchor_squads[0]"], ["primary_squads[0]", "primary_squads[4]"]],
+    "quest_oxygen/es/quest_oxygen/quest_oxygen_gate_skirmish00.esu": [["primary_squads[0]"], ["secondary_squads[0]", "anchor_squads[1]", "primary_squads_b[2]"]],
     "quest_lithium/es/quest_lithium/quest_lithium_skirmish.esu": [["anchor_squads[0]", "anchor_squads_b[0]"], ["primary_squads[0]", "primary_squads_b[0]"]],
   };
   for (const [file, [empty, held]] of Object.entries(cases)) {
@@ -772,6 +773,7 @@ it("a wait on a squad that is only a spawn place ends at once", () => {
     "mission_microwave/es/mission_microwave/mission_microwave/bundle_6bb0c6e1.es": ["encounter_d_spawn_owner_squad"],
     "quest_apollo/es/quest_apollo/quest_apollo/bundle_c9515940.es": ["encounter_a_spawn_owner_squad"],
     "quest_nitrogen/es/quest_nitrogen/quest_nitrogen/bundle_1e92ac86.es": [1, 2, 3, 4, 5].map((i) => `reinforce_spawners0${i}`),
+    "quest_sightline/es/quest_sightline/quest_sightline/bundle_47a9fe94.es": ["encounter_a_spawn_owner_squad"],
     "quest_sightline/es/quest_sightline/quest_sightline/bundle_41a7d88d.es": ["wave_2_spawn_owner_squad", "wave_3_spawn_owner_squad"],
   };
   for (const [file, places] of Object.entries(cases)) {

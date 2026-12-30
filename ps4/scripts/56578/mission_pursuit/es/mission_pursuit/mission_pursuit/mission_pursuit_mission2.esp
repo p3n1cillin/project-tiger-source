@@ -53,4 +53,9 @@ script seq_cue_1():
     sleep_until(damage_skolas_generic_objective.seq_is_done())
     sleep(2.6)
     mission_pursuit.skolas_intro_dialog.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(fallen_door_object.get_device_position() == 1)
+    mission_pursuit.music_cue2.cue_stop()
 # end of recorded sequences

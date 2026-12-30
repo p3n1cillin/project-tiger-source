@@ -32,4 +32,6 @@ script seq_cue_1():
     sleep_until(pf_objective_goto.seq_is_done())
     bundle_d66ce681.seq_d_o2_s06.cue_start()
     bundle_d66ce681.seq_d_o2_s07.cue_start()
+    bundle_d66ce681.seq_music_launchtubes.cue_mask(1)
+    bundle_d66ce681.seq_music_launchtubes.cue_start()
 # end of recorded sequences

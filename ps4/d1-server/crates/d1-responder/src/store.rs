@@ -138,6 +138,10 @@ pub trait PlayerStore {
     /// Reputation and other progressions, by progression hash. (XP and ranks are stream C's.)
     fn progression(&self, chr: CharacterId, hash: u32) -> u32;
     fn add_progression(&mut self, chr: CharacterId, hash: u32, amount: u32);
+    /// The rank a character has reached in a progression; None when this store does not know it.
+    fn rank(&self, _chr: CharacterId, _hash: u32) -> Option<u32> {
+        None
+    }
 
     /// The profile's completion record (field [11]): one byte per sub; 2 = completed,
     /// 1 = in progress (`d1-profile-completions.py`).
@@ -452,6 +456,8 @@ pub struct WireStore {
     pub account_instances: BTreeMap<u16, u64>,
     pub profile: Vec<u8>,
     pub next_soid: u64,
+    /// The character's rank by progression hash, from the player store; empty without one.
+    pub ranks: BTreeMap<u32, u32>,
     /// What the served objects cannot hold yet.
     pub side: MemoryStore,
 }
@@ -581,6 +587,9 @@ impl PlayerStore for WireStore {
     fn add_progression(&mut self, chr: CharacterId, hash: u32, amount: u32) {
         self.side.add_progression(chr, hash, amount)
     }
+    fn rank(&self, chr: CharacterId, hash: u32) -> Option<u32> {
+        self.ranks.get(&hash).copied().filter(|_| chr == self.character.id)
+    }
     fn completion(&self, chr: CharacterId, sub: u16) -> u8 {
         if chr == self.character.id && self.profile_ok() && (sub as usize) < PROFILE_COMPLETION_COUNT {
             self.profile[PROFILE_COMPLETIONS + sub as usize]
@@ -647,7 +656,7 @@ pub(crate) mod tests {
 
     pub fn wire() -> WireStore {
         WireStore { character: titan(), account: BTreeMap::new(), account_instances: BTreeMap::new(),
-                    profile: empty_profile(), next_soid: 0xD100_0000_0000_0A01, side: MemoryStore::new() }
+                    profile: empty_profile(), next_soid: 0xD100_0000_0000_0A01, ranks: BTreeMap::new(), side: MemoryStore::new() }
     }
 
     #[test]

@@ -76,4 +76,9 @@ script seq_cue_4():
     sleep_until(pf_po_return.seq_is_done())
     sleep(2.3)
     bundle_7e8804eb.seq_vn02_020_s080.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(pf_po_defend.seq_is_done())
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_stop()
 # end of recorded sequences

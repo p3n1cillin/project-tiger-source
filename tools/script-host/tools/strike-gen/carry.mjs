@@ -426,13 +426,19 @@ export function finalSquads(phases, encounters) {
       return at >= 0 && /wait_fall\(/.test(b.text.slice(0, at).split("\n").filter((l) => /\b(?:sleep_until(?:_timeout)?|wait_fall)\(/.test(l)).at(-1) ?? "");
     });
   });
+  // the same when the flag comes right after a wait on a prefab (its class waits on its own squads)
+  const prefabEnds = (wt) => [...wt.matchAll(/\b(\w+)\.(\w+)\(/g)].some((m) => {
+    const body = encounters.get(m[1])?.body ?? "";
+    const flag = /^\s*return\s+(\w+)\s*$/m.exec(blocksOf(body).get(m[2])?.text ?? "")?.[1];
+    return flag && new RegExp(`^\\s*sleep_until\\([\\w.]+\\.dead\\(\\)\\)\\n\\s*${flag} = true\\b`, "m").test(body);
+  });
   for (let i = phases.length - 1; i >= 0; i--) {
     const all = [...(phases[i].body ?? "").matchAll(/sleep_until\(([^\n]*)\)\s*$/gm)].map((m) => m[1]);
     for (const wt of all.reverse()) {
       // A phase-owned terminal squad has its own wait instance, not an encounter slot.
       // Do not mark a preceding encounter (e.g. the Nexus dig site) as the final fight.
       if (/^squad_gone\(\w+\)$/.test(wt)) return new Map();
-      if (bossEnds(wt)) return new Map();
+      if (bossEnds(wt) || prefabEnds(wt)) return new Map();
       const got = waitSquads(wt, encounters);
       if (got.size) return got;
     }

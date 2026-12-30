@@ -534,12 +534,21 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         }
         self.send(stacks_line(&target_of(character), stacks)?)
     }
+
+    fn prison_chest(&mut self, character: &crate::rewards::CharacterRef, activity: u32) -> Result<(), String> {
+        self.send(prison_chest_line(&target_of(character), activity)?)
+    }
 }
 
 /// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=gathered`.
 pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)]) -> Result<String, String> {
     let list = stacks.iter().map(|(item, n)| format!("{item}:{n}")).collect::<Vec<_>>().join(",");
     Ok(format!("grant {} 0x00000000 completed stacks={list} source=gathered", target_word(target)?))
+}
+
+/// The control line for the Prison's large chest: `grant CHARACTER ACTIVITY completed source=prison-chest chest=prison`.
+pub fn prison_chest_line(target: &GrantTarget, activity: u32) -> Result<String, String> {
+    Ok(format!("grant {} {activity:#010x} completed source=prison-chest chest=prison", target_word(target)?))
 }
 
 /// The control line for a public event: `grant CHARACTER 0x00000000 completed source=public-event event=TIER:MATERIAL`. What a
@@ -582,6 +591,7 @@ mod tests {
         // The same line is parsed in the responder's `rewards::remote` tests.
         assert_eq!(event_line(&who, Gold, Some(2_882_093_969)).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=gold:2882093969");
         assert_eq!(event_line(&who, Bronze, None).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=bronze");
+        assert_eq!(prison_chest_line(&who, 0x8aa7_cde7).unwrap(), "grant 0xd100000000000101 0x8aa7cde7 completed source=prison-chest chest=prison");
     }
 
     #[test]

@@ -246,7 +246,7 @@ def waves_cleared():
     },
     {
       bundle: WAR,
-      header: `The warbase: the bundle ${WAR} (slice set 224). Written: the squads one run of the live capture shows activate, in that order (the bridge, the last line and the dropship; the last line's top squad and the second bridge squads; the two pre-boss squads; the boss intro, the boss, its reinforcement, the second dropship, the first boss wave, the first dropship and the second boss wave) and the triggers (pt_hardpoint, pt_bridge_spawn, pt_bridge_spawn_close, pt_preboss, pt_boss, pt_bridge_approach, pt_legionary_sq2, pt_phalanx_trench, each behind a volume; the others are declared and not waited on; pt_bubble has no volume of its own name in this bundle and is not written). Which trigger starts which group is read from the names (ours). Not written: the invulnerability hop-on (ho_ultra_invuln), the squads that never changed in that run, the key prefab's objects, the boss arena volume, the squad groups, the control points and the sequences.`,
+      header: `The warbase: the bundle ${WAR} (slice set 224). Written: the squads one run of the live capture shows activate, in that order (the bridge, the last line and the dropship; the last line's top squad and the second bridge squads; the two pre-boss squads; the boss intro, the boss, its reinforcement, the second dropship, the first boss wave, the first dropship and the second boss wave) and the triggers (pt_hardpoint, pt_bridge_spawn, pt_bridge_spawn_close, pt_preboss, pt_boss, pt_bridge_approach, pt_legionary_sq2, pt_phalanx_trench, each behind a volume; the others are declared and not waited on; pt_bubble has no volume of its own name in this bundle and is not written). Which trigger starts which group is read from the names (ours). The three ships fly in, wait and leave (ships.mjs; which way belongs to which ship is inferred). Not written: the invulnerability hop-on (ho_ultra_invuln), the squads that never changed in that run, the key prefab's objects, the boss arena volume, the squad groups and the sequences.`,
       body(e) {
         e.bools.push("bridge_done = false", "boss_done = false");
         e.trig("pt_hardpoint", "pt_bridge_spawn", "pt_bridge_spawn_close", "pt_preboss", "pt_boss", "pt_bridge_approach", "pt_legionary_sq2", "pt_phalanx_trench");
@@ -261,7 +261,7 @@ def begin_bridge():
         sq.set_objective(obj_warbase_ch3)
     ${beats(e, [["wake", "lane_front"], ["wake", "lane_rear"], ["wake", "lane_preboss"]])}
 
-# The bridge as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; the dropship is only placed, its flight is not written).
+# The bridge as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; the dropship's flight is below).
 ${lane(e, "lane_front", [
   ["trig", "pt_bridge_spawn_close"], 1,
   ["place", ["sq_bridge_a_a", "0xAA177D62"], ["sq_bridge_b_a", "0xAA177D61"], ["sq_lastline", "0x14D4C3BE"], "sq_dropship"], 2,
@@ -280,7 +280,7 @@ def bridge_cleared():
     return bridge_done
 
 # The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
-# squad, the boss and its reinforcement 5 s later, then the two dropships with the waves they carry (the waves and the reinforcement are the capture's).
+# squad, the boss and its reinforcement 5 s later, then the two dropships, each with a wave placed beside it (the waves and the reinforcement are the capture's; which squads a ship brings is not known).
 def begin_boss():
     ${beats(e, [["wake", "lane_boss"]])}
 

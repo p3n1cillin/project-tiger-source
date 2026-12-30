@@ -41,6 +41,7 @@ mission_rook_squadwait cw_3
 mission_rook_squadwait cw_4
 mission_rook_squadwait cw_5
 mission_rook_squadwait cw_6
+encounter_handle bundle_e4fea749  # recorded sequences
 
 # The wait on a squad (ours, see mission_rook_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -285,3 +286,18 @@ script sc_waves():
 
 def waves_cleared():
     return waves_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_initial1.area_entered())
+    sleep(0.5)
+    bundle_e4fea749.seq_hsm_rok_010_30.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_initial1.was_reported_alive())
+    sleep_until(sq_initial1.alive_count() == 0)
+    sleep(0.8)
+    bundle_e4fea749.seq_hsm_rok_010_60.cue_start()
+# end of recorded sequences

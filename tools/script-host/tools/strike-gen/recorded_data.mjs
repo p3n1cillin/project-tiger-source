@@ -9,8 +9,9 @@
 //
 // RECORDED is a hand-made list from the recordings, not generated from them: a row missing from it is not checked. Known to be
 // missing are recorded rows whose names the world's content export does not have: venus_raid_1's o_raid_bridge_door, its timed
-// blocks and vog_hard_mode_push*, and quest_peekaboo's command_lookout_phase.lure_object, shade_spawner_object and
-// taken_fx_object. test/recorded_orders.test.mjs walks the list.
+// blocks and vog_hard_mode_push*. Also missing: command_lookout_phase.lure_object, shade_spawner_object and taken_fx_object,
+// first noted here under quest_peekaboo, whose content has no such rows. Of all worlds only quest_sightline has the three, and
+// its script orders them. test/recorded_orders.test.mjs walks the list.
 
 export const SITES = [
   ["act_cosmo_m0_highway", 3, 0xfc0e45a3, "o_breach_control o_breach_gating_lights", "obj_investigate_wall.finish()"],

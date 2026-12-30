@@ -92,7 +92,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The dialogue and music of the phase bundle beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`; the first two pieces of music are not among those played) and the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music of the phase bundle beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the objectives' own incoming and completion lines beyond waiting on them.
 - The fallback and transition volumes, the action points, the per-phase globals, the nav points.
 - The shore's Fallen pike guards, dropship and entrance squads, the Hive road, entrance front and back squads, the shrieker and cave 01 squads, the despawn monitors and control point sets.
 - The refinery's runner monitors.

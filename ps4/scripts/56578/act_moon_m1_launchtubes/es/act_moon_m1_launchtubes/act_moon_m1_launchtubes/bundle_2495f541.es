@@ -76,6 +76,7 @@ act_moon_m1_launchtubes_squadwait cw_3
 act_moon_m1_launchtubes_squadwait cw_4
 act_moon_m1_launchtubes_squadwait cw_5
 act_moon_m1_launchtubes_squadwait cw_6
+encounter_handle bundle_d66ce681  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -410,3 +411,12 @@ script patrol_handover():
     sq_pike_a.place()
     sleep(2)
     sq_pike_a.set_task("0x02BB4AA3")
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_drop_d.was_reported_alive())
+    sleep_until(sq_drop_d.alive_count() == 0)
+    sleep(2.1)
+    bundle_d66ce681.seq_music_accelerator.cue_stop()
+# end of recorded sequences

@@ -2621,7 +2621,7 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                             }
                                                                             // A store item filled here is stored filled too, so the 801/802
                                                                             // handlers read the grid the client was served.
-                                                                            let before = (name == "player store" && rewards::item_instance::grids_on_serve()).then(|| raw.clone());
+                                                                            let before = (name == "player store" && (rewards::item_instance::grids_on_serve() || rewards::item_instance::without_artifact_grid(&raw).is_some())).then(|| raw.clone());
                                                                             let raw = content::shared_gear_element(rewards::item_instance::served_with_grid(raw)); // #966
                                                                             if before.is_some_and(|b| b != raw) {
                                                                                 filled.push((key, raw.clone()));

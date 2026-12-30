@@ -1,23 +1,36 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY } from "../strike-gen/build.mjs";
-import { sections } from "./batch14_common.mjs";
-
 import { questWave } from "./lithium.mjs";
 
 const world = "quest_oxygen";
-const note = "A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.";
+const note = "A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.";
 
 // The three sets of primary, secondary and anchor rows in the outer gatehouse.
 // The last entry: the rows with no member in the export.
+// The gatehouse is slice set 72 (row: gatehouse_encounter is in its bundle, which no other world has; its spawn places lie inside the last phase's
+// tv_oxygen_dialog; capture: the original goes from 208 into 80 and on into 72). The bundle 0x844f6b71 of slice set 112 is the House of Wolves
+// quests' own: 19 worlds load it, and its boss stands outside that volume.
+const GATE = "bundle_1bd970ae";
 const waves = [["00", 1, 3, ["primary_squads[0]"]], ["01", 5, 1, ["secondary_squads[0]"]], ["03", 2, 2, []]];
 export const spec = {
   generic: true, // the door order below must not count as hand-tuned squads (build.mjs)
   extraClasses: waves.map(([id, primary, secondary, empty]) => questWave(world, "wave" + id,
-    { primary_squads: primary, secondary_squads: secondary, anchor_squads: 1 }, [...empty, "anchor_squads[0]"])),
+    { primary_squads: primary, secondary_squads: secondary, anchor_squads: 1 }, [...empty, "anchor_squads[0]"])).concat([
+    questWave(world, "gate_skirmish00", { primary_squads: 1, secondary_squads: 2, anchor_squads: 2, primary_squads_b: 3, secondary_squads_b: 1, anchor_squads_b: 1 }, ["primary_squads[0]"]),
+    questWave(world, "gate_wave01", { primary_squads: 4, secondary_squads: 2, anchor_squads: 4 }),
+  ]),
   world,
   phaseBundle: world,
-  readme: "Two recorded lines follow a squad whose name several bundles have; the recording does not say which. Inferred: both are the outer gatehouse's (`0x5b08155e`). It is the only bundle of the mission's own with a `boss`, and the content says `msm_oxy_040_010_seq` only inside `tv_dialog`, the outer gatehouse's ground. In our script the boss falls after the waves, so `msm_oxy_030_010_seq` comes after `msm_oxy_040_010_seq` (ours). `msm_oxy_070_010_seq` is not written: which bundle's squad it follows is not known.",
+  readme: `The last fight is the gatehouse's own (\`0x1bd970ae\`, slice set 72, \`gatehouse_encounter\`). In the content no other world has that bundle, and its spawn places lie inside \`tv_oxygen_dialog\`, a volume of the last phase. In the live capture the original goes from slice set 208 into 80 and on into 72. Before, our script waited here for the boss of \`0x844f6b71\` (slice set 112), a bundle of the House of Wolves quests that 19 worlds load.
+
+Ours: \`quest_encounter_skirmish00\` comes first and \`quest_encounter_wave01\` once it is dead (by their numbers), both sides of the skirmish come together, and the mission ends when the second group is dead. The bundle has no boss. The enemies' objective is not written.
+
+Recorded lines that follow a squad whose name several bundles have; the recording does not say which:
+
+- \`msm_oxy_030_010_seq\`: the outer gatehouse's \`boss\` (\`0x5b08155e\`). In the content the outer objective (\`oxygen_main_gatehouse_outer_objective._squad\`) names that very squad.
+- \`msm_oxy_040_010_seq\`: inferred, the outer gatehouse's wave. The content says the line only inside \`tv_dialog\`, the outer gatehouse's ground. In our script the boss falls after the waves, so \`msm_oxy_030_010_seq\` comes after this line (ours).
+- \`msm_oxy_070_010_seq\`: inferred, the gatehouse's \`quest_encounter_wave01\`. It is the last line by number, and that is the last group of the last fight.`,
   start: ["0x2dec5fa8","oxygen_gatehouse_outer_goto_phase"],
   rootComment: note,
   encountersComment: note,
@@ -27,7 +40,7 @@ export const spec = {
       name: "oxygen_gatehouse_outer_goto_phase",
       region: "0x2dec5fa8",
       short: "oxygen_goto_gatehouse_outer_objective",
-      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.",
+      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.",
       objectives: ["oxygen_goto_gatehouse_outer_objective"],
       body: `${READY}
 oxygen_goto_gatehouse_outer_objective.announce()
@@ -38,7 +51,7 @@ oxygen_goto_gatehouse_outer_objective.finish()`,
       name: "oxygen_gatehouse_outer_main_phase",
       region: "0x47b101e0",
       short: "oxygen_main_gatehouse_outer_objective",
-      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.",
+      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.",
       objectives: ["oxygen_main_gatehouse_outer_objective"],
       encs: ["bundle_5b08155e"],
       body: `oxygen_main_gatehouse_outer_objective.announce()
@@ -50,7 +63,7 @@ oxygen_main_gatehouse_outer_objective.finish()`,
       name: "oxygen_gatehouse_goto_phase",
       region: "0x47b101e0",
       short: "oxygen_goto_gatehouse_objective",
-      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.",
+      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.",
       objectives: ["oxygen_goto_gatehouse_objective"],
       handles: ["bundle_5b08155e"],
       body: `bundle_5b08155e.open_gate()
@@ -60,15 +73,15 @@ oxygen_goto_gatehouse_objective.finish()`,
     },
     {
       name: "oxygen_gatehouse_main_phase",
-      region: "0xae6c430f",
+      region: "0xe4f268a4",
       short: "oxygen_main_gatehouse_objective",
-      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.",
+      comment: "Ours, inferred from the objective and encounter rows. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.",
       objectives: ["oxygen_main_gatehouse_objective"],
       outro: true,
-      encs: ["bundle_844f6b71"],
+      encs: [GATE],
       body: `oxygen_main_gatehouse_objective.announce()
-bundle_844f6b71.begin_attack()
-sleep_until(bundle_844f6b71.attack_cleared())
+${GATE}.begin_attack()
+sleep_until(${GATE}.attack_cleared())
 oxygen_main_gatehouse_objective.finish()
 sleep(3)  # ours, as in other quests
 set_activity_complete()`,
@@ -104,12 +117,24 @@ def attack_cleared():
       },
     },
     {
-      bundle: "bundle_844f6b71",
-      id: 0x844f6b71,
-      header: note,
+      bundle: GATE,
+      id: 0x1bd970ae,
+      header: `${note} The gatehouse (slice set 72): the prefabs quest_encounter_skirmish00 and wave01, one after the other (ours, by their numbers). Not written: the enemies' objective.`,
+      extraDecls: [`${world}_gate_skirmish00 quest_encounter_skirmish00`, `${world}_gate_wave01 quest_encounter_wave01`],
       body(e) {
-        const waves = [["boss"]];
-        return sections(e, { attack: waves.map((pw) => ({ pw })) });
+        e.bools.push("attack_done = false");
+        return `def begin_attack():
+    sc_attack.wake()
+
+script sc_attack():
+    quest_encounter_skirmish00.place_all()
+    sleep_until(quest_encounter_skirmish00.dead())
+    quest_encounter_wave01.place_all()
+    sleep_until(quest_encounter_wave01.dead())
+    attack_done = true
+
+def attack_cleared():
+    return attack_done`;
       },
     },
   ],

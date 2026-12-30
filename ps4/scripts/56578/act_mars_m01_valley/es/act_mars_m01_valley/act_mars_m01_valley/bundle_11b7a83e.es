@@ -17,6 +17,8 @@ sequence seq_dialog_valley_gate_near  # recorded sequences
 sequence seq_dialog_valley_monitor_complete  # recorded sequences
 sequence seq_dialog_valley_outro  # recorded sequences
 sequence seq_dialog_valley_overlook  # recorded sequences
+sequence seq_music_cabal_intro  # recorded sequences
+sequence seq_music_checkpoint  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_music_outro  # recorded sequences
 sequence seq_dialog_plains_control  # recorded sequences

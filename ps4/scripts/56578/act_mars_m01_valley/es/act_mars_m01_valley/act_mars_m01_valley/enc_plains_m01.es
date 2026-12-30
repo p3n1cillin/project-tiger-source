@@ -472,4 +472,11 @@ script seq_cue_1():
     sleep_until(sq_base_legionary_c.was_reported_alive())
     sleep_until(sq_base_legionary_c.alive_count() == 0)
     bundle_11b7a83e.seq_dialog_plains_base_arrive.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_sand_legionary_c.was_reported_alive())
+    sleep_until(sq_sand_legionary_c.alive_count() == 0)
+    sleep(0.6)
+    bundle_11b7a83e.seq_music_cabal_intro.cue_stop()
 # end of recorded sequences

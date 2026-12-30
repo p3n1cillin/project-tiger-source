@@ -6,12 +6,16 @@
 # Kings of Decay (266, 267, 544). The way is destinypedia's (Kings of Decay): Tsugoth in the
 # Rocketyard, then the King's Watch command centre and the Echo of Oryx. Which rows belong to
 # which step and the order of the waves are ours, inferred from the names and the slice
-# membership. The Rocketyard (slice set 160): the prefab public_boss_encounter. Not written: the
-# follow-up encounter and its turrets, the effect objects.
+# membership. The Rocketyard (slice set 160): the prefab public_boss_encounter, then the follow-up
+# squads with their turret, and a Taken effect with each. Nothing waits for the follow-up squads
+# but their effect.
 
 @activity_bundle(0x3fdf251c)
 bool boss_done = false
+static_array<object, 2> taken_fx_objects
+squad followup_turret_squad
 quest_sightline_public_boss public_boss_encounter
+quest_sightline_followup followup_encounter
 
 def arm_squad(sq):
     pass
@@ -62,9 +66,20 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
+    for fx in taken_fx_objects:
+        fx.snap_device_position(0.9)
+        fx.create()
     public_boss_encounter.place_all()
     sleep_until(public_boss_encounter.dead())
+    taken_fx_objects[1].set_device_position(0)  # the one at Tsugoth's place
+    sc_followup.wake()
     boss_done = true
+
+script sc_followup():
+    place_squads([followup_turret_squad], [])
+    followup_encounter.place_all()
+    sleep_until(followup_encounter.dead())
+    taken_fx_objects[0].set_device_position(0)  # the one at theirs
 
 def boss_cleared():
     return boss_done

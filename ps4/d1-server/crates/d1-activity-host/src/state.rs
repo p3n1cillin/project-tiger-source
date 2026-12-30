@@ -1607,10 +1607,20 @@ impl ActivityInstance {
     fn pay_opened(&self, opened: crate::gather::Opened, image: &[u8]) {
         let (Some(id), Some((_, place))) = (self.joined_identity().map(<[u8]>::to_vec), crate::gather::report(image)) else { return };
         let at = place.map(f32::from_bits);
+        let who = crate::rewards::CharacterRef { identity: id };
+        if opened == crate::gather::Opened::PrisonBigChest {
+            let hash = crate::activity_driver::Framework::get().and_then(|fw| self.framework_hash(fw)).or(self.followed.map(|(h, _)| h)).unwrap_or(0);
+            tracing::info!("⭐ gathered: {opened:?} at {at:?} in {hash:#010x}");
+            if let Some(cfg) = &self.script_config {
+                crate::script_bridge::pay_prison_chest(&cfg.rewards, &who, hash);
+            } else if let Some(forwarder) = &self.step_forwarder {
+                crate::script_bridge::pay_prison_chest(forwarder, &who, hash);
+            }
+            return;
+        }
         let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place);
         let stacks = crate::gather::pays(opened, crate::open_world::Destination::from_world_name(&self.activity_name), roll);
         tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}: {stacks:?}", self.activity_name);
-        let who = crate::rewards::CharacterRef { identity: id };
         if let Some(cfg) = &self.script_config {
             crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
         } else if let Some(forwarder) = &self.step_forwarder {

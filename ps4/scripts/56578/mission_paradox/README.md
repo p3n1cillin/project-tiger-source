@@ -96,7 +96,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The dialogue and music sequences, the memory objects and sequences, the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`), the memory objects and sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The secret objective and secret chest objective, the throne phases, the throne chest door, the pit floor trigger.
 - The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the monitor, the volumes and the AI objective (the vault's gate, the bridge door, the Taken area effect and the pit's door are ordered; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1); the vault's squads and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).
 - The pit's wave 2 to 4 boss and spawn squads, the shield generators and detain applicator, the shield hop-ons and filter, the blight spawners, the boss performance, look trigger and teleport and chase points, the AI objective.

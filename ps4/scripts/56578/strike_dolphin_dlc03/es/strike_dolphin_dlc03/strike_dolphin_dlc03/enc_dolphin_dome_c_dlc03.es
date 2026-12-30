@@ -10,12 +10,12 @@
 # the ship) with the Fallen initial squads, the last squad, the Hive and Fallen trash that come at
 # the two trash volumes and the Hive of the basement (ogres, base and anchor squads). Authored
 # from the row names; which squad belongs to which phase, and the order inside a phase, are ours
-# (the rows say neither), set by analogy with the cosmo_portal_2 script of this project. Not
-# written: the dropships' flight (their pilots, enter and exit paths), the lasers' and blocking
-# grids' behaviour and their nutblocks, the shrieker spawn objects, the pheromone clouds, the
-# heavy and special ammo drops, the Ghost prefab, the squad groups (the rows list no children),
-# the AI objectives, the firing areas, the kill volume and the upstairs volume. The tendril clouds
-# are made by objects.mjs.
+# (the rows say neither), set by analogy with the cosmo_portal_2 script of this project. The three
+# dropships and the Hive ship fly in, wait and leave (ships.mjs). Not written: the lasers' and
+# blocking grids' behaviour and their nutblocks, the shrieker spawn objects, the pheromone clouds,
+# the heavy and special ammo drops, the Ghost prefab, the squad groups (the rows list no
+# children), the AI objectives, the firing areas, the kill volume and the upstairs volume. The
+# tendril clouds are made by objects.mjs.
 
 @activity_bundle("enc_dolphin_dome_c_dlc03")
 bool ground_done = false
@@ -123,7 +123,20 @@ squad sq_base_final_hive
 squad sq_base_final_hive_1
 squad sq_base_final_hive_2
 squad sq_base_final_hive_3
+squad_member sq_dropship_fallen01__pilot
+control_point_set cp_dropship_fallen01_enter
+control_point_set cp_dropship_fallen01_exit
+squad_member sq_dropship_fallen02__pilot
+control_point_set cp_dropship_fallen02_enter
+control_point_set cp_dropship_fallen02_exit
+squad_member sq_dropship_fallen03__pilot
+control_point_set cp_dropship_fallen03_enter
+control_point_set cp_dropship_fallen03_exit
+squad_member sq_array_hive_ship__pilot
+control_point_set cmd_hive_ship_enter
+control_point_set cmd_hive_ship_exit
 strike_dolphin_dlc03_interact pf_strike_ghost01
+c_command_script __cs
 strike_dolphin_dlc03_squadwait cw_0
 strike_dolphin_dlc03_squadwait cw_1
 strike_dolphin_dlc03_squadwait cw_2
@@ -1275,13 +1288,21 @@ script sc_array():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_hive_array.reset()
-    fight([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02], [])
-    fight([sq_dropship_fallen02, sq_objective_dropsquad03, sq_objective_dropsquad04], [])
-    fight([sq_dropship_fallen03, sq_objective_dropsquad05, sq_objective_dropsquad06], [])
+    sc_fly_sq_dropship_fallen01.wake()
+    place_squads([sq_objective_dropsquad01, sq_objective_dropsquad02], [])
+    sleep_until(squads_dead([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02], []))
+    sc_fly_sq_dropship_fallen02.wake()
+    place_squads([sq_objective_dropsquad03, sq_objective_dropsquad04], [])
+    sleep_until(squads_dead([sq_dropship_fallen02, sq_objective_dropsquad03, sq_objective_dropsquad04], []))
+    sc_fly_sq_dropship_fallen03.wake()
+    place_squads([sq_objective_dropsquad05, sq_objective_dropsquad06], [])
+    sleep_until(squads_dead([sq_dropship_fallen03, sq_objective_dropsquad05, sq_objective_dropsquad06], []))
     sleep_until(pt_hive_array.is_triggered())
     fight([sq_array_hive_initial, sq_array_hive_initial_1, sq_array_hive_initial_2, sq_array_fallen_initial, sq_array_fallen_initial_1, sq_array_hive_trickle, sq_array_hive_trickle_1], [])
     fight([sq_array_hive_boomer, sq_array_hive_boomer_1, sq_array_hive_dropsquad, sq_array_hive_dropsquad_1, sq_array_hive_dropsquad_melee, sq_array_hive_dropsquad_melee_1, sq_array_hive_shrieker, sq_array_hive_shrieker_1], [])
-    fight([sq_array_hive_dropsquad_final, sq_array_hive_dropsquad_final_1, sq_array_hive_dropsquad_final_2, sq_array_hive_dropsquad_final_fodder, sq_array_hive_dropsquad_final_fodder_1, sq_array_hive_ship], [])
+    sc_fly_sq_array_hive_ship.wake()
+    place_squads([sq_array_hive_dropsquad_final, sq_array_hive_dropsquad_final_1, sq_array_hive_dropsquad_final_2, sq_array_hive_dropsquad_final_fodder, sq_array_hive_dropsquad_final_fodder_1], [])
+    sleep_until(squads_dead([sq_array_hive_dropsquad_final, sq_array_hive_dropsquad_final_1, sq_array_hive_dropsquad_final_2, sq_array_hive_dropsquad_final_fodder, sq_array_hive_dropsquad_final_fodder_1, sq_array_hive_ship], []))
     array_done = true
 
 def array_cleared():
@@ -1318,6 +1339,91 @@ script sc_end():
 
 def end_cleared():
     return end_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_fallen01():
+    carry_mark(sq_dropship_fallen01)
+    sq_dropship_fallen01__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_fallen01_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_fallen01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_fallen01_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_fallen01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_fallen01__pilot.remove()
+
+script sc_fly_sq_dropship_fallen02():
+    carry_mark(sq_dropship_fallen02)
+    sq_dropship_fallen02__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_fallen02_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_fallen02__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen02__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_fallen02_exit, 0, false)
+    __cs.move_to(cp_dropship_fallen02_exit, 1, false)
+    __cs.move_to(cp_dropship_fallen02_exit, 2, false)
+    __cs.move_to(cp_dropship_fallen02_exit, 3, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_fallen02__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen02__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_fallen02__pilot.remove()
+
+script sc_fly_sq_dropship_fallen03():
+    carry_mark(sq_dropship_fallen03)
+    sq_dropship_fallen03__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_fallen03_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_fallen03__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen03__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_fallen03_exit, 0, false)
+    __cs.move_to(cp_dropship_fallen03_exit, 1, false)
+    __cs.move_to(cp_dropship_fallen03_exit, 2, false)
+    __cs.move_to(cp_dropship_fallen03_exit, 3, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_fallen03__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen03__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_fallen03__pilot.remove()
+
+script sc_fly_sq_array_hive_ship():
+    carry_mark(sq_array_hive_ship)
+    sq_array_hive_ship__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cmd_hive_ship_enter, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_array_hive_ship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_array_hive_ship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cmd_hive_ship_exit, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_array_hive_ship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_array_hive_ship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_array_hive_ship__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

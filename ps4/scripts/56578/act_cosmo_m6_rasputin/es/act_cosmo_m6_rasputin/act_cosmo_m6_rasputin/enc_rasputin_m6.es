@@ -3,22 +3,25 @@
 #
 # es\act_cosmo_m6_rasputin\act_cosmo_m6_rasputin\enc_rasputin_m6.es
 #
-# The boss: the bundle enc_rasputin_m6 (slice set 136). Written, in the order one recording of the
-# original has it: Omnigul (sq_omnigul) with the first thrall; she leaves; she comes back higher
-# up (sq_omnigul_watch) in the filter of_omnigul_invulnerable with the hop-on ho_invulnerable on;
-# two waves of minions; the Ultra Ogre (sq_boss) with sq_ogre_minions_r0 to r6; his death ends the
-# fight, and she and what is left go. The pauses and the longest a wave is waited for are Project
-# Golden Age's reading of that recording. Ours: that she leaves once the first Thrall are down,
-# the filter being set before she is placed (the recording has it about 5 s after), the tasks
-# (name match) and what is killed at the end. No clock ends the fight. Not written: the squads the
-# recording does not place (sq_minions_init_thrall_3 and _5, the waves' wizard0, 1 and 5 and their
-# a0, a1, a5 sets, sq_ogre_minions_l0 to l6, the enforcers sq_rasputin_enforcer01 and 02), the
-# spawn objects, the laugh and announce sequences and the vestige prefab.
+# The boss: the bundle enc_rasputin_m6 (slice set 136). Written: the console of Rasputin's
+# controls (sp_placement_console), the room's light (o_core_lights) and, in the order one
+# recording of the original has it: Omnigul (sq_omnigul) with the first thrall; she leaves; she
+# comes back higher up (sq_omnigul_watch) in the filter of_omnigul_invulnerable with the hop-on
+# ho_invulnerable on; two waves of minions; the Ultra Ogre (sq_boss) with sq_ogre_minions_r0 to
+# r6; his death ends the fight, and she and what is left go. The pauses and the longest a wave is
+# waited for are Project Golden Age's reading of that recording. Ours: that she leaves once the
+# first Thrall are down, the filter being set before she is placed (the recording has it about 5 s
+# after), the tasks (name match) and what is killed at the end. No clock ends the fight. Not
+# written: the squads the recording does not place (sq_minions_init_thrall_3 and _5, the waves'
+# wizard0, 1 and 5 and their a0, a1, a5 sets, sq_ogre_minions_l0 to l6, the enforcers
+# sq_rasputin_enforcer01 and 02), the spawn objects, the laugh and announce sequences and the
+# vestige prefab.
 
 @activity_bundle("enc_rasputin_m6")
 bool boss_done = false
 object_filter of_omnigul_invulnerable
 hop_on ho_invulnerable
+object o_core_lights
 squad sq_omnigul
 objective obj_rasputin_m6
 squad sq_minions_init_thrall
@@ -58,6 +61,7 @@ squad sq_ogre_minions_r5
 squad sq_ogre_minions_r6
 object o_door_minions02
 object o_door_minions01
+act_cosmo_m6_rasputin_interact sp_placement_console
 act_cosmo_m6_rasputin_squadwait cw_0
 act_cosmo_m6_rasputin_squadwait cw_1
 act_cosmo_m6_rasputin_squadwait cw_2
@@ -84,7 +88,6 @@ act_cosmo_m6_rasputin_squadwait cw_22
 act_cosmo_m6_rasputin_squadwait cw_23
 act_cosmo_m6_rasputin_squadwait cw_24
 act_cosmo_m6_rasputin_squadwait cw_25
-object o_core_lights
 
 def arm_squad(sq):
     pass
@@ -451,6 +454,20 @@ def wait_fall(boss):
 def open_doors():
     o_door_minions02.set_device_position(1)
     o_door_minions01.set_device_position(1)
+
+# the console the party uses before the fight
+def arm_console():
+    sp_placement_console.arm()
+
+def console_used():
+    return sp_placement_console.used()
+
+def console_disarm():
+    sp_placement_console.disarm()
+
+# 0.5 during the fight, 1 after it (open_recorded_3): both recorded, the moment of the first is ours
+def alarm_lights():
+    o_core_lights.set_device_position(0.5)
 
 def begin_boss():
     sc_boss.wake()

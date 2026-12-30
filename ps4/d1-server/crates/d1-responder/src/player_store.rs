@@ -1925,6 +1925,19 @@ impl Store {
         message
     }
 
+    /// The rank of every progression by its hash: the higher of the store's total and what `profile` holds (none is
+    /// rank 0). A progression without a profile index and without a total is left out: its rank is not known.
+    pub fn ranks(&self, profile: &[u8]) -> BTreeMap<u32, u32> {
+        if profile.len() < layout::OBJECT_BYTES {
+            return BTreeMap::new();
+        }
+        let held = progression::progressions(profile);
+        self.curves.0.iter().filter_map(|c| {
+            let native = c.runtime_index.map(|i| held.get(&i).map_or(0, |p| u64::from(p.0)));
+            Some((c.hash, c.level(native.max(self.chr().progress.get(&c.name).copied())?)))
+        }).collect()
+    }
+
     /// Note every vendor reset since the last look (epoch minutes `now`).
     pub fn roll_vendor_resets(&mut self, schedules: &VendorResets, now: i64) -> Vec<String> {
         let mut out = Vec::new();
@@ -2706,9 +2719,16 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
                     tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
                 }
             }
+            let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
+            let matched = s.match_items_to_profile_at_signon(
+                |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-items-profile-other")),
+                |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-item-in-other")),
+                |o| Ok(crate::vendor::encode(&oracle, "0x80801732", o, &crate::vendor::unique_name("signon-item-out-other"))?.0),
+                template.as_deref(),
+            );
             let raw = s.encode_raw_items(encode_item);
-            if raw > 0 {
-                let what = format!("{raw} item(s) stored raw are encoded");
+            if raw + matched > 0 {
+                let what = format!("{raw} item(s) stored raw are encoded, {matched} item(s) matched to the profile");
                 tracing::warn!("      💾 player store: '{player}': {what}");
                 if let Err(e) = s.save(&what) {
                     tracing::warn!("      ⛔ player store: {e}");
@@ -11242,6 +11262,13 @@ mod tests {
         assert!(profile_push_due(&mut s).unwrap(), "the folded object is pushed");
         s.chr_mut().profile_stale = false; // as reencode leaves it
 
+        // The ranks a vendor's sales ask for: 6,600 is three steps (1,500 + 2,000 + 2,500), nothing earned is rank 0.
+        let (vanguard_hash, crucible_hash) = (3_233_510_749, 1_357_277_120);
+        let ranks = s.ranks(s.chr().profile_object.as_ref().unwrap());
+        assert_eq!((ranks[&vanguard_hash], ranks[&crucible_hash]), (3, 0));
+        assert_eq!(s.ranks(&profile_object())[&vanguard_hash], 3, "the store's total, where the profile lacks it");
+        assert!(s.ranks(&[]).is_empty(), "no profile, no known rank");
+
         // Decoded: straight into the object, the push due.
         let w = s.add_reputation("faction_fotc_vanguard", 400);
         assert!(w.contains("= 7000") && w.contains("progression 133 (push due)"), "{w}");
@@ -12402,6 +12429,53 @@ mod tests {
         assert_eq!(m.lock().unwrap().chr().completions.keys().copied().collect::<Vec<_>>(), [164, 165]);
         let saved = Store::open(&d.0, id.account, id.character, id.profile, &lab_sources()).unwrap();
         assert!(!arrival_unrecorded(&saved.chr().completions), "kept");
+    }
+
+    /// A listed item without its element empties the client's Director. The Sparrow of The Warmind comes with its own, and a
+    /// player beside the responder's own whose record lacks it gets it at the next sign-on.
+    #[test]
+    fn the_first_sparrow_has_its_element_and_a_record_without_it_is_repaired() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if d1_rsat::schemas().is_err() {
+            eprintln!("SKIP: the selected executable is absent; set D1_EBOOT to an owned image");
+            return;
+        }
+        let was = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE");
+        std::env::set_var("D1_VENDOR_ITEM_TEMPLATE", concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/vendor/vendor-item-template.obj"));
+        let sparrow = crate::content::item_index(1_614_459_137).unwrap();
+        let oracle = crate::vendor::oracle_path();
+        let named = |s: &Store| {
+            let object = s.chr().profile_object.clone().unwrap();
+            let at = (0..layout::ITEM_SLOT_COUNT).map(|i| layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * i)
+                .find(|at| object[*at..at + 2] == sparrow.to_le_bytes()).expect("the Sparrow is listed");
+            let soid = u64::from_le_bytes(object[at + 8..at + 16].try_into().unwrap());
+            let element = s.chr().items.iter().find(|i| i.soid == soid).map(|i| crate::vendor::decode_object(&oracle, "0x80801732", &i.element, "sparrow-test").unwrap());
+            (soid, element.map(|e| (u64::from_le_bytes(e[..8].try_into().unwrap()), u16::from_le_bytes([e[ITEM_CONTENT], e[ITEM_CONTENT + 1]]))))
+        };
+        let d = tempdir("sparrow");
+        let id = Identity { account: 0xD101_0000_0AAA_0003, character: 0xD101_0000_0AAA_0103, profile: 0xD101_0000_0AAA_0203 };
+        let id = identity_for(&d.0, "rider", id).unwrap();
+        let mut s = Store::open(&d.0, id.account, id.character, id.profile, &lab_sources()).unwrap();
+        s.chr_mut().profile_object = Some(profile_object());
+        s.record_completion(170, 0, 25, 1);
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let given = crate::vendor::give_mission_items_now();
+        TEST_STORE.with(|t| t.set(None));
+        assert!(!given.unwrap(), "nothing waits");
+        let mut s = m.lock().unwrap();
+        let (soid, element) = named(&s);
+        assert_eq!(element, Some((soid, sparrow)));
+
+        s.chr_mut().items.retain(|i| i.soid != soid);
+        s.save("as update 23 left it").unwrap();
+        assert_eq!(named(&s).1, None);
+        let other = open_other(&d.0, &id).expect("a filed player's record opens");
+        assert_eq!(named(&other.lock().unwrap()), (soid, Some((soid, sparrow))));
+        match was {
+            Some(v) => std::env::set_var("D1_VENDOR_ITEM_TEMPLATE", v),
+            None => std::env::remove_var("D1_VENDOR_ITEM_TEMPLATE"),
+        }
     }
 
     #[test]

@@ -11,9 +11,9 @@
 # pt_preboss, pt_boss, pt_bridge_approach, pt_legionary_sq2, pt_phalanx_trench, each behind a
 # volume; the others are declared and not waited on; pt_bubble has no volume of its own name in
 # this bundle and is not written). Which trigger starts which group is read from the names (ours).
+# The three ships fly in, wait and leave (ships.mjs; which way belongs to which ship is inferred).
 # Not written: the invulnerability hop-on (ho_ultra_invuln), the squads that never changed in that
-# run, the key prefab's objects, the boss arena volume, the squad groups, the control points and
-# the sequences.
+# run, the key prefab's objects, the boss arena volume, the squad groups and the sequences.
 
 @activity_bundle("enc_warbase_m05")
 bool bridge_done = false
@@ -69,6 +69,16 @@ squad sq_dropship_c2
 squad sq_boss_wave_a
 squad sq_dropship_c1
 squad sq_boss_wave_b
+squad_member sq_dropship__pilot
+control_point_set cps_colossus_enter
+control_point_set cps_colossus_exit
+squad_member sq_dropship_c1__pilot
+control_point_set cps_boss_a_enter
+control_point_set cps_boss_a_exit
+squad_member sq_dropship_c2__pilot
+control_point_set cps_boss_b_enter
+control_point_set cps_boss_b_exit
+c_command_script __cs
 act_mars_m05_warbase_squadwait cw_0
 act_mars_m05_warbase_squadwait cw_1
 act_mars_m05_warbase_squadwait cw_2
@@ -297,7 +307,7 @@ def begin_bridge():
     lane_rear.wake()
     lane_preboss.wake()
 
-# The bridge as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; the dropship is only placed, its flight is not written).
+# The bridge as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; the dropship's flight is below).
 script lane_front():
     pt_bridge_spawn_close.reset()
     sleep_until(pt_bridge_spawn_close.is_triggered())
@@ -314,8 +324,7 @@ script lane_front():
     carry_mark(sq_lastline)
     sq_lastline.place()
     placed_sq_lastline = true
-    carry_mark(sq_dropship)
-    sq_dropship.place()
+    sc_fly_sq_dropship.wake()
     placed_sq_dropship = true
     sleep(2)
     sleep_until(placed_sq_bridge_a_a and squads_dead([sq_bridge_a_a], []))
@@ -363,7 +372,7 @@ def bridge_cleared():
     return bridge_done
 
 # The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
-# squad, the boss and its reinforcement 5 s later, then the two dropships with the waves they carry (the waves and the reinforcement are the capture's).
+# squad, the boss and its reinforcement 5 s later, then the two dropships, each with a wave placed beside it (the waves and the reinforcement are the capture's; which squads a ship brings is not known).
 def begin_boss():
     lane_boss.wake()
 
@@ -380,18 +389,73 @@ script lane_boss():
     sleep(10)
     sq_boss_wave_a.place()
     placed_sq_boss_wave_a = true
-    sq_dropship_c2.place()
+    sc_fly_sq_dropship_c2.wake()
     placed_sq_dropship_c2 = true
     sleep(3)
     sq_boss_wave_b.place()
     placed_sq_boss_wave_b = true
-    sq_dropship_c1.place()
+    sc_fly_sq_dropship_c1.wake()
     placed_sq_dropship_c1 = true
     sleep_until(placed_sq_boss and squads_dead([sq_boss], []))
     boss_done = true
 
 def boss_cleared():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship():
+    carry_mark(sq_dropship)
+    sq_dropship__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_colossus_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    sq_dropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_colossus_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship__pilot.remove()
+
+script sc_fly_sq_dropship_c1():
+    carry_mark(sq_dropship_c1)
+    sq_dropship_c1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_boss_a_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    sq_dropship_c1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_c1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_boss_a_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_c1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_c1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_c1__pilot.remove()
+
+script sc_fly_sq_dropship_c2():
+    carry_mark(sq_dropship_c2)
+    sq_dropship_c2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_boss_b_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    sq_dropship_c2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_c2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_boss_b_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_c2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_c2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_c2__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

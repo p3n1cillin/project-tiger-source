@@ -451,12 +451,14 @@ export function easeUnrecorded(text) {
     if (!m) continue;
     let n = i + 1;
     while (NEXT.test(lines[n] ?? "")) n++;
-    if (!phase && !/^\s+(?:fight|place_\w+)\(/.test(lines[n] ?? "")) continue;
+    // a ship that sets off is the next group too
+    if (!phase && !lines.slice(i + 1, n + 1).some((l) => /^\s+(?:(?:fight|place_\w+)\(|sc_fly_)/.test(l))) continue;
     const squads = refs(m[3] ?? m[4], arrays);
     if (!squads) continue;
     const named = squads.filter((s) => NAMED.test(s));
     const rest = squads.filter((s) => !named.includes(s));
-    if (rest.length < FROM) continue;
+    const foes = rest.filter((s) => !text.includes(`script sc_fly_${s}():`)); // a flown ship is no enemy; a wait on ships alone never holds
+    if (rest.length < FROM || (foes.length && foes.length < FROM)) continue;
     const call = (fn, list, more = "") => fn === "group_dead" ? `${fn}(${lists(list, arrays)[0]})` : `${fn}(${lists(list, arrays).join(", ")}${more})`;
     const few = call("squads_low", rest, `, ${FEW}`);
     lines[i] = `${m[1]}sleep_until(${m[2]} or ${named.length ? `(${few} and ${call(/^def squads_dead\(/m.test(text) ? "squads_dead" : "group_dead", named)})` : few})`;

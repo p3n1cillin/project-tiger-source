@@ -75,4 +75,11 @@ script seq_cue_1():
 script seq_cue_2():
     sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
     bundle_3c2f5ed5.seq_m_ascent.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    sleep(0.4)
+    bundle_3c2f5ed5.seq_m_cue1.cue_mask(1)
+    bundle_3c2f5ed5.seq_m_cue1.cue_start()
 # end of recorded sequences

@@ -4,12 +4,11 @@
 # es\quest_oxygen\quest_oxygen\quest_oxygen_mission3.esp
 #
 # Phase 3, oxygen_gatehouse_goto_phase: Ours, inferred from the objective and encounter rows.
-# Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are
-# not scripted.
+# Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.
 
 quest_oxygen_goto_nav oxygen_goto_gatehouse_objective
 encounter_handle bundle_5b08155e
-encounter_handle bundle_844f6b71
+encounter_handle bundle_1bd970ae
 
 script init(): pass
 
@@ -19,5 +18,5 @@ script main():
     bundle_5b08155e.open_gate()
     oxygen_goto_gatehouse_objective.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
-    sleep_until(oxygen_goto_gatehouse_objective.reached() or bundle_844f6b71.entered())
+    sleep_until(oxygen_goto_gatehouse_objective.reached() or bundle_1bd970ae.entered())
     oxygen_goto_gatehouse_objective.finish()

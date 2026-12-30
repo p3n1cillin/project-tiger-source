@@ -58,6 +58,8 @@ sequence refinery_exit_dialog  # recorded sequences
 sequence refinery_mid_dialog  # recorded sequences
 sequence rocketyard_enter_dialog  # recorded sequences
 sequence rocketyard_exit_dialog  # recorded sequences
+sequence seq_m_cue1  # recorded sequences
+sequence seq_m_cue2  # recorded sequences
 sequence seq_m_cue3  # recorded sequences
 sequence servitor_a_done_dialog  # recorded sequences
 sequence servitor_b_approach_dialog  # recorded sequences
@@ -80,6 +82,7 @@ script seq_cue_1():
     rocketyard_enter_dialog.cue_start()
     rocketyard_exit_dialog.cue_start()
     servitor_b_done_dialog.cue_start()
+    seq_m_cue2.cue_stop()
     servitor_b_approach_dialog.cue_stop()
 
 @startup()
@@ -87,6 +90,8 @@ script seq_cue_2():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     grotto_enter_dialog.cue_start()
     landing_dialog.cue_start()
+    seq_m_cue1.cue_mask(3)
+    seq_m_cue1.cue_start()
 
 @startup()
 script seq_cue_3():
@@ -95,9 +100,12 @@ script seq_cue_3():
     sleep(0.7)
     refinery_enter_dialog.cue_start()
     refinery_mid_dialog.cue_start()
+    seq_m_cue2.cue_mask(3)
+    seq_m_cue2.cue_start()
     servitor_a_done_dialog.cue_start()
     servitor_b_approach_dialog.cue_start()
     grotto_enter_dialog.cue_stop()
+    seq_m_cue1.cue_stop()
 
 @startup()
 script seq_cue_4():

@@ -315,7 +315,13 @@ pub fn grids_on_serve() -> bool {
 /// in by [`fill_absent_grid`] when [`grids_on_serve`]. Anything that does not hold (the knob off, no
 /// grid to fill, the build's codec cannot read the element, the element does not re-encode to what
 /// was given, the filled one does not decode back to what was written) serves the original bytes.
+///
+/// An artifact stored with a grid loses it first, with the knob off too ([`without_artifact_grid`]).
 pub fn served_with_grid(wire: Vec<u8>) -> Vec<u8> {
+    if let Some(bare) = without_artifact_grid(&wire) {
+        tracing::warn!("      an artifact is served without its talent grid, which leaves the Director empty (#2424)");
+        return bare;
+    }
     if !grids_on_serve() {
         return wire;
     }
@@ -339,6 +345,39 @@ fn or_as_it_is(filled: Result<Option<(Vec<u8>, Vec<&'static str>)>>, wire: Vec<u
             wire
         }
     }
+}
+
+/// A stored artifact (wire-encoded) as it was before it got a talent grid: what [`fill_absent_grid`] writes, taken out
+/// again. The server gave artifacts one on 30 December 2026 and stored it, and the client then fills no node of the
+/// Director. `None`: no artifact, no grid, or an element that does not come through the build's codec unchanged.
+pub fn without_artifact_grid(wire: &[u8]) -> Option<Vec<u8>> {
+    let mut e = d1_rsat::decode(ELEMENT_TAG, wire).ok()?.object;
+    if e.len() != ELEMENT_BYTES || d1_rsat::encode(ELEMENT_TAG, &e).ok()?.payload != wire || !clear_artifact_grid(&mut e) {
+        return None;
+    }
+    let bare = d1_rsat::encode(ELEMENT_TAG, &e).ok()?.payload;
+    (d1_rsat::decode(ELEMENT_TAG, &bare).ok()?.object == e).then_some(bare)
+}
+
+/// [`without_artifact_grid`] on a decoded element; whether it had one to lose.
+fn clear_artifact_grid(e: &mut [u8]) -> bool {
+    let content = u16::from_le_bytes([e[0x24], e[0x25]]);
+    let grid = u16::from_le_bytes([e[0x58], e[0x59]]);
+    if crate::content::bucket_of(content) != Some(crate::vendor::ARTIFACT_BUCKET) || grid == NONE16 {
+        return false;
+    }
+    e[0x38..0x3C].fill(0);
+    e[0x44..0x46].copy_from_slice(&NONE16.to_le_bytes());
+    e[0x58..0x5A].copy_from_slice(&NONE16.to_le_bytes());
+    e[NODE_STATES..NODE_STATES + NODE_STATE_COUNT].fill(0);
+    // The roll bytes only where the grid is the one we wrote: of another one we don't know which are its own.
+    let own = crate::content::item_hash(content).and_then(|h| tables().items.get(&h)).map(|d| d.talent_grid);
+    if let Some(def) = own.filter(|h| ExportedIndex.grid_index(*h) == Some(grid)).and_then(|h| tables().grids.get(&h)) {
+        for b in def.nodes.iter().filter_map(|n| n.roll.and_then(|r| r.byte)) {
+            e[STEPS + usize::from(b)] = 0;
+        }
+    }
+    true
 }
 
 fn fill_wire(wire: &[u8], gear_only: bool) -> Result<Option<(Vec<u8>, Vec<&'static str>)>> {
@@ -655,6 +694,66 @@ mod tests {
         assert!(fill_absent_grid(&mut e, &Unknown).unwrap().is_none());
         assert_eq!(e, before);
         assert!(fill_absent_grid(&mut vec![0u8; 10], &ExportedIndex).is_err());
+    }
+
+    /// The items of client bucket `bucket` whose definition has a grid of the 56578 table.
+    fn with_grids(bucket: u8) -> Vec<u32> {
+        let grid = |h: &u32| ExportedIndex.grid_index(*h).is_some();
+        let of = |h: u32| crate::content::item_index(h).and_then(crate::content::bucket_of) == Some(bucket);
+        tables().items.values().filter(|d| grid(&d.talent_grid) && of(d.hash)).map(|d| d.hash).collect()
+    }
+
+    /// #2424: what the fill wrote into an artifact comes out again, to the last byte; a Ghost shell keeps its grid.
+    #[test]
+    fn an_artifact_loses_its_grid_and_a_ghost_shell_does_not() {
+        let artifacts = with_grids(crate::vendor::ARTIFACT_BUCKET);
+        assert!(artifacts.len() > 100, "{}", artifacts.len());
+        for item in artifacts {
+            let bare = absent(item);
+            let mut e = bare.clone();
+            assert!(!clear_artifact_grid(&mut e), "{item}: nothing to lose");
+            assert!(fill_absent_grid(&mut e, &ExportedIndex).unwrap().is_some());
+            assert_ne!(e, bare);
+            assert!(clear_artifact_grid(&mut e));
+            assert_eq!(e, bare, "{item}");
+        }
+        let ghosts = with_grids(0x0E);
+        assert!(ghosts.len() > 30, "{}", ghosts.len());
+        for item in ghosts {
+            let mut e = absent(item);
+            fill_absent_grid(&mut e, &ExportedIndex).unwrap().expect("filled");
+            let filled = e.clone();
+            assert!(!clear_artifact_grid(&mut e));
+            assert_eq!(e, filled);
+        }
+    }
+
+    /// The same as it is served: encoded, and with `D1_ITEM_GRIDS_ON_SERVE` off.
+    #[test]
+    fn a_stored_artifact_is_served_without_its_grid() {
+        let (Some(_), Some(repo)) = (std::env::var_os("D1_EBOOT"), std::env::var_os("D1_REPO")) else {
+            eprintln!("SKIP: set D1_EBOOT to the owned 56578 executable and D1_REPO to the repository root");
+            return;
+        };
+        let wire = std::fs::read(std::path::Path::new(&repo).join("ps4/fixtures/56578/characters/grants/khvostov-3598.bin")).unwrap();
+        let template = d1_rsat::decode(ELEMENT_TAG, &wire).unwrap().object;
+        let encoded = |bucket: u8, filled: bool| {
+            let mut e = template.clone();
+            let content = crate::content::item_index(with_grids(bucket)[0]).unwrap();
+            e[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+            if filled {
+                fill_absent_grid(&mut e, &ExportedIndex).unwrap().expect("filled");
+            }
+            d1_rsat::encode(ELEMENT_TAG, &e).unwrap().payload
+        };
+        let artifact = crate::vendor::ARTIFACT_BUCKET;
+        assert_eq!(without_artifact_grid(&encoded(artifact, true)), Some(encoded(artifact, false)));
+        assert_eq!(served_with_grid(encoded(artifact, true)), encoded(artifact, false));
+        assert!(fill_wire(&encoded(artifact, false), true).unwrap().is_none(), "and it gets no new one");
+        for other in [encoded(artifact, false), encoded(0x0E, true), wire] {
+            assert_eq!(without_artifact_grid(&other), None);
+        }
+        assert!(fill_wire(&encoded(0x0E, false), true).unwrap().is_some(), "a Ghost shell gets its own");
     }
 
     #[test]

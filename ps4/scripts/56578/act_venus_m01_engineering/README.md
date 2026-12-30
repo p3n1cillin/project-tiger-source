@@ -124,7 +124,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- Music and dialogue beyond the three entrance lines and the objectives' own sequences.
+- Music and dialogue beyond the three entrance lines, the objectives' own sequences and the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`).
 - The sensors' own bundle beyond the two terminals (the cage objects, the patrol beacons and the rest), the phase's globals, the nav points and action points, the kill and resist volumes, `pt_in_baby_shat` and its location `baby_shat`.
 - The door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and action point, the candy objects and the dig-site bundle.
 - The squad groups (the rows list no children).

@@ -55,6 +55,7 @@ sequence highway_enter_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 encounter_handle bundle_bd3354e6  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
+sequence music_cue1  # recorded sequences
 sequence music_intro  # recorded sequences
 sequence traps_dialog  # recorded sequences
 
@@ -69,6 +70,8 @@ script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     graveyard_exit_dialog.cue_start()
     landing_dialog.cue_start()
+    music_cue1.cue_mask(1)
+    music_cue1.cue_start()
     music_intro.cue_start()
 
 @startup()
@@ -77,4 +80,16 @@ script seq_cue_2():
     sleep_until(bundle_bd3354e6.enc_fa_drop_c._squad[2].alive_count() == 0)
     sleep(2.4)
     mission_done_dialog.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_bd3354e6.enc_fa_drop_c._squad[2].was_reported_alive())
+    sleep_until(bundle_bd3354e6.enc_fa_drop_c._squad[2].alive_count() == 0)
+    sleep(0.8)
+    music_cue1.cue_stop()
+
+@startup()
+script seq_cue_4():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    music_cue1.cue_stop()
 # end of recorded sequences

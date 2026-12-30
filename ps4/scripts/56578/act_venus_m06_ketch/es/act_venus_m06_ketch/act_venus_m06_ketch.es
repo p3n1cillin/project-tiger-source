@@ -65,5 +65,6 @@ script seq_cue_1():
 @startup()
 script seq_cue_2():
     sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_9ed3bc2b.venus_m06_music_ascent.cue_start()
     bundle_9ed3bc2b.venus_m06_music_cue2.cue_stop()
 # end of recorded sequences

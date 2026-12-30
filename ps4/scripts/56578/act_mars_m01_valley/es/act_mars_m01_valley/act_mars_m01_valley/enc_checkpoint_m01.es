@@ -29,6 +29,8 @@ bool placed_sq_boss_psion_a = false
 bool placed_sq_boss_psion_b = false
 bool placed_sq_boss_psion_c = false
 bool placed_sq_boss = false
+bool placed_sq_boss_legionary_a = false
+bool placed_sq_boss_legionary_b = false
 object o_checkpoint_ghost_cage
 trigger_volume tv_road
 player_trigger pt_road bind(tv_road)
@@ -301,7 +303,8 @@ script lane_cage():
     sleep(4)
     o_checkpoint_ghost_cage.set_device_position(1)
 
-# the boss's dropship, its escort, the psions and the boss (the 56578 reference notes' gaps; the squads stand on the ground, ours)
+# the boss's dropship, its escort, the psions, then the boss and his two guards (the 56578 reference notes' gaps; the squads stand on the ground, ours).
+# The capture has the guards activate after the boss; that they come in his step is ours. Only his death ends the fight (ours).
 script lane_boss():
     sleep(14)
     sc_fly_sq_dropship_boss.wake()
@@ -336,6 +339,12 @@ script lane_boss():
     carry_mark(sq_boss)
     sq_boss.place()
     placed_sq_boss = true
+    sq_boss_legionary_a.set_task("0x9DC7DA06")
+    sq_boss_legionary_a.place()
+    placed_sq_boss_legionary_a = true
+    sq_boss_legionary_b.set_task("0x9DC7DA06")
+    sq_boss_legionary_b.place()
+    placed_sq_boss_legionary_b = true
     sleep_until(placed_sq_boss and squads_dead([sq_boss], []))
     boss_done = true
 

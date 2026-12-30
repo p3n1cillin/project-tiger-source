@@ -4,8 +4,7 @@
 # es\quest_oxygen\quest_oxygen.es
 #
 # A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership.
-# Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are
-# not scripted.
+# Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.
 #
 #   quest_oxygen_mission1.esp  oxygen_gatehouse_outer_goto_phase oxygen_goto_gatehouse_outer_objective
 #   quest_oxygen_mission2.esp  oxygen_gatehouse_outer_main_phase oxygen_main_gatehouse_outer_objective
@@ -13,8 +12,7 @@
 #   quest_oxygen_mission4.esp  oxygen_gatehouse_main_phase  oxygen_main_gatehouse_objective
 #
 # A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership.
-# Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are
-# not scripted.
+# Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.
 
 @activity_bundle("quest_oxygen")
 # The region hashes and the start slice are the world table's (the start from its live capture,
@@ -24,7 +22,7 @@
 @phase("oxygen_gatehouse_outer_goto_phase", 0x2dec5fa8)
 @phase("oxygen_gatehouse_outer_main_phase", 0x47b101e0)
 @phase("oxygen_gatehouse_goto_phase", 0x47b101e0)
-@phase("oxygen_gatehouse_main_phase", 0xae6c430f)
+@phase("oxygen_gatehouse_main_phase", 0xe4f268a4)
 
 quest_oxygen_mission1 oxygen_gatehouse_outer_goto_phase
 quest_oxygen_mission2 oxygen_gatehouse_outer_main_phase

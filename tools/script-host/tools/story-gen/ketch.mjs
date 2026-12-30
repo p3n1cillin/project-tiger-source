@@ -128,7 +128,7 @@ def cleared():
     {
       bundle: DOCK,
       id: 0x3a9ab084,
-      header: `The dock: the encounter of phase_ketch_infiltrate, in the bundle 0x3a9ab084 (slice set 48; no name found for it). The den's entrance squad, the dock's four squads, anchor and snipers, the bridge's squads and snipers, the bay's squads, captain, vandals and snipers, and the skiff (with its pilot). Not written: the candy objects (dynamic and explosive), the firing areas, the skiff's control-point sets, the kill volumes, the squad groups (the rows list no children) and the encounter's AI objective.`,
+      header: `The dock: the encounter of phase_ketch_infiltrate, in the bundle 0x3a9ab084 (slice set 48; no name found for it). The den's entrance squad, the dock's four squads, anchor and snipers, the bridge's squads and snipers, the bay's squads, captain, vandals and snipers, and the skiff (with its pilot), which flies in, waits and leaves (ships.mjs). Not written: the candy objects (dynamic and explosive), the firing areas, the kill volumes, the squad groups (the rows list no children) and the encounter's AI objective.`,
       body(e) {
         e.sq("sq_dock03", "sq_bay02"); // never placed in the original
         e.trig("pt_dock01", "pt_dock03", "pt_bay01", "pt_skiff");

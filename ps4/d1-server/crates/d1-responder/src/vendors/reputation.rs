@@ -14,8 +14,10 @@
 //! in the inventory). Stream P serves that claim (`investment::packages`); a rank-up here only
 //! names the package it makes claimable. (It was delivered to the Postmaster's Lost Items before,
 //! which the capture contradicts.)
-//! ⚠ The faction **allegiance** itself (accepting a faction's badge) is refused by the client before
-//! any request is sent (run sense92); this module only counts reputation.
+//! The faction **allegiance** itself (accepting a faction's badge) is `investment::packages`. The client sends it only after ✕
+//! is held for 5 seconds: the vendor's display definition has that time for the badge sales (sale `+0x40` = 1, `+0x44` = 5.0),
+//! and 0xA101A0 loads it. Run sense92 held it for 4 seconds at most and saw
+//! nothing sent; a full hold has not been tried.
 
 use crate::store::{CharacterId, PlayerStore};
 use crate::tables::Tables;

@@ -92,6 +92,7 @@ The test also checks that every declared member (84 of them) is a row of its bun
 - 3 s: the pause before the end. Open value, ours.
 - The order and grouping of the squads, which objective belongs to which phase and what each trigger does are ours.
 - Two bundles have a `shade_squad`, and the recording does not say which one `dialog_40_30_sequence` follows. Inferred: the upper garden's (`0xfa1c069f`). In the content the client holds that line back until a player is in `dialog_40_30_volume`, at the way into the upper garden.
+- `dialog_40_10_sequence` is started when the chase's objective comes up, not when it is done. The start is ours: the recording has it as that objective is done. In the content the client holds the line back (its mode is "postpone") until a player is in `dialog_40_10_volume`, at the way into the catacombs, before every squad and trigger of the chase. That a held line waits for its place is inferred, and it was not heard in game.
 
 ## Not observable (open)
 

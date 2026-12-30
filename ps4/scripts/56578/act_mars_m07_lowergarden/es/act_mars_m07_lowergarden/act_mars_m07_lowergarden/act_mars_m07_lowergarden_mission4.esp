@@ -47,4 +47,5 @@ script main():
 script seq_cue_1():
     sleep_until(sp_objective_pit.seq_is_up())
     bundle_e44359c7.seq_dialog_uppergarden_kill.cue_start()
+    bundle_e44359c7.seq_music_garden.cue_mask(7)
 # end of recorded sequences

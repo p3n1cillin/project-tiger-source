@@ -21,6 +21,7 @@ const CONSOLES = [
   ["act_mars_m05_warbase", "pf_placement_button", 0x77e0c26a],
   ["act_mars_m01_valley", "scp_placement_monitor", 0x866b68df],
   ["act_mars_m03_penthouse", "pf_placement_m03_button", 0x4b13d95c],
+  ["act_cosmo_m6_rasputin", "sp_placement_console", 0x60aa1f18],
   ["act_mars_m06_subway", "pf_placement_m06_interact", 0x61f2c2cd],
   ["act_moon_m1_launchtubes", "pf_placement_m1_terminal", 0xc4e501ec],
   ["mars_portal_2_com01", "pf_obj_mesa_garage_placement", 0x77e0c26a, 45],

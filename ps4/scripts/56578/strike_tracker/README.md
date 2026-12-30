@@ -92,6 +92,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 ## Not written (open items)
 
 - The Vex clouds, the warpgates, the Blight prefabs (the Taken, polyps and tendril clouds), the seven intro skiffs' flight, the Taken area effect, the turrets and the boss pillar's altar and monitor: the squads they own are not placed.
+- What the seven skiffs of the two tides bring (`sq_skiff_*`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: which way is whose, from the names; each ship also appears at the start of its own way. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - The Tracker's moving walls and centre pieces and its exit door (devices), the wall and centre-avoidance objects, the beam's on and off per relay, any shutting of the tracker door or drop of the pit floor (so that nobody is shut out), the boss's invulnerability hop-on, the 29 kill-volume triggers. The campus gates, the tracker door, the beam and the pit floor are ordered open (device rows, sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`).
 - The squad groups (`sg_*`: the rows list no children), the AI objectives (`obj_*` rows of type objective), the firing areas and the influencers.
 - `po_left_behind` (a bare player objective with no lines), the shenanigans monitors and volumes, the ammo drops.

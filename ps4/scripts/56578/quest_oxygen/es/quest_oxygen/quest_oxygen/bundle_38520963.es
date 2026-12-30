@@ -8,3 +8,4 @@
 @activity_bundle(0x38520963)
 sequence msm_oxy_030_010_seq  # recorded sequences
 sequence msm_oxy_040_010_seq  # recorded sequences
+sequence msm_oxy_070_010_seq  # recorded sequences

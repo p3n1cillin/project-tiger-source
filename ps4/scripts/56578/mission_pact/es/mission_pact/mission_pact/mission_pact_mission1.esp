@@ -22,6 +22,7 @@ encounter_handle bundle_99f4fbfa
 encounter_handle bundle_61b048de
 encounter_handle bundle_66c01eb9
 player_monitor pm_obj_m7_o1a_fallback
+encounter_handle mission_pact  # recorded sequences
 
 script init(): pass
 
@@ -43,3 +44,10 @@ script main():
     sleep_until(bundle_99f4fbfa.cave_cleared() or bundle_61b048de.party_arrived() or bundle_66c01eb9.passed())
     obj_m7_o1b._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_m7_o1b.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m7_o1b.seq_is_done())
+    mission_pact.seq_m_cue1.cue_stop()
+# end of recorded sequences

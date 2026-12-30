@@ -93,6 +93,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 ## Not written (open items)
 
 - The `_althive` variants of the refinery and the blast furnace (including three ogres and their dropships at the blast furnace) and their objective rows (`obj_*_althive`).
+- What the blast furnace's two skiffs bring (`sq_dropship_turret`, `sq_dropship_tank`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: which way is whose. The turret's is named after it; the tank's ship has the pair without a name (`dropship_entry_path`, `dropship_exit_path`), which begins where the ship appears. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - The laser webs, the Hive objects (95 in the refinery, 80 at the blast furnace), bone traps, tendril clouds, the seven seraph turrets and the interact turret, the ammo drops.
 - The doors (devices) of the refinery and the hangar, the cheese-test monitors and volumes, the servitor's shield and invulnerability hop-ons, the soul effects, the boss teleport points, the kill volumes.
 - The squad groups (the rows list no children), the firing areas, the phase's `ap_*` action points, the phase's dialogue triggers (`pt_play_s01_*`, `pt_s01_xx40`) and the dialogue lines `m02_x20` to `m02_x60`.

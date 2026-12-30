@@ -49,4 +49,9 @@ script seq_cue_1():
     sleep_until(sp_objective_glyphs.seq_is_done())
     sleep(0.9)
     bundle_e44359c7.seq_dialog_lowergarden_glyph_b_scan.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sp_objective_heart_goto.seq_is_done())
+    bundle_e44359c7.seq_music_garden_ambience.cue_stop()
 # end of recorded sequences

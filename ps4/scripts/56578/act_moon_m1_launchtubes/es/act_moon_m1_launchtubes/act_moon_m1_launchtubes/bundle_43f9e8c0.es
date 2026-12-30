@@ -58,6 +58,7 @@ act_moon_m1_launchtubes_squadwait cw_3
 act_moon_m1_launchtubes_squadwait cw_4
 act_moon_m1_launchtubes_squadwait cw_5
 act_moon_m1_launchtubes_squadwait cw_6
+encounter_handle bundle_d66ce681  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_launchtubes_ch01_m03_friendly)
@@ -380,3 +381,25 @@ def knight_dead():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_gate_knights.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_gate_thrall_c.was_reported_alive())
+    sleep_until(sq_gate_thrall_c.alive_count() == 0)
+    sleep(0.4)
+    bundle_d66ce681.seq_music_launchtubes.cue_mask(31)
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_court_high_a_b.was_reported_alive())
+    sleep_until(sq_court_high_a_b.alive_count() == 0)
+    sleep(0.5)
+    bundle_d66ce681.seq_music_launchtubes.cue_mask(63)
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_court_high_a.was_reported_alive())
+    sleep_until(sq_court_high_a.alive_count() == 0)
+    bundle_d66ce681.seq_music_launchtubes.cue_stop()
+# end of recorded sequences

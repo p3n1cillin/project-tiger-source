@@ -63,6 +63,8 @@ mission_paradox_mission8 buffer_phase
 sequence dialog_11_sequence  # recorded sequences
 sequence dialog_110_sequence  # recorded sequences
 sequence dialog_130_sequence  # recorded sequences
+encounter_handle bundle_f9440ab9  # recorded sequences
+sequence dialog_80_sequence  # recorded sequences
 sequence dialog_00_sequence  # recorded sequences
 
 @startup()
@@ -78,6 +80,12 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(bundle_f9440ab9.sniper_squad.area_entered())
+    sleep(0.7)
+    dialog_80_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
     sleep_until(dialog_11_sequence.is_done())
     sleep(1.6)
     dialog_00_sequence.cue_start()

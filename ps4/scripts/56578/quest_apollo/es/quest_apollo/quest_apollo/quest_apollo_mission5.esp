@@ -30,6 +30,6 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(chase_shade_objective.seq_is_done())
+    sleep_until(chase_shade_objective.seq_is_up())
     quest_apollo.dialog_40_10_sequence.cue_start()
 # end of recorded sequences

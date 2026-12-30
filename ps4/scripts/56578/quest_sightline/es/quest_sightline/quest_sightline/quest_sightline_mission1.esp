@@ -4,10 +4,12 @@
 # es\quest_sightline\quest_sightline\quest_sightline_mission1.esp
 #
 # Phase 1, rocketyard_phase: Tsugoth, Gauntlet of Oryx, with four squads. Done when all are dead.
+# The follow-up squads on the way to the King's Watch come then.
 
 quest_sightline_objective rocketyard_kill_boss_objective
 nav_point fallback_nav_point
 encounter_handle bundle_3fdf251c
+encounter_handle quest_sightline  # recorded sequences
 
 script init(): pass
 
@@ -22,3 +24,10 @@ script main():
     sleep_until(bundle_3fdf251c.boss_cleared())
     rocketyard_kill_boss_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     rocketyard_kill_boss_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(rocketyard_kill_boss_objective.seq_is_done())
+    quest_sightline.dialog_20_15_sequence.cue_start()
+# end of recorded sequences

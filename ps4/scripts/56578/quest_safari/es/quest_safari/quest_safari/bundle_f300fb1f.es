@@ -44,6 +44,9 @@ squad sq_cap_add_3_b
 squad sq_cap_add_1_rush
 squad sq_cap_add_2_rush
 squad sq_cap_add_3_rush
+squad sq_intro_cap_a
+squad sq_cap_left_a
+squad sq_cap_right_a
 quest_safari_oracle vex_security_fa
 quest_safari_oracle vex_security_re
 quest_safari_oracle vex_security_do
@@ -481,6 +484,12 @@ script begin_captains_0():
     sq_intro_cap.set_task("0x2B7C8519")
     carry_mark(sq_intro_cap)
     sq_intro_cap.place()
+    sq_intro_cap_a.set_objective(main_objective)
+    sq_intro_cap_a.place()
+    sq_cap_left_a.set_objective(main_objective)
+    sq_cap_left_a.place()
+    sq_cap_right_a.set_objective(main_objective)
+    sq_cap_right_a.place()
     sleep_until(squads_dead([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a], []))
     sleep_until(squads_dead([sq_intro_cap], []))
     sleep(1)

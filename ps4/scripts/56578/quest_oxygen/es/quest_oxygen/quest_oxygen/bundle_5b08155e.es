@@ -4,11 +4,11 @@
 # es\quest_oxygen\quest_oxygen\bundle_5b08155e.es
 #
 # A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership.
-# Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are
-# not scripted. The outer door (gate_outer_prox_door, a device): one run of the live capture opens
-# it as the goto to the gatehouse is announced, right after the second wave's last squad report
-# (capture). Ours: it opens as the second wave is placed, so that nothing that follows is behind a
-# shut door (inferred).
+# Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted. The
+# outer door (gate_outer_prox_door, a device): one run of the live capture opens it as the goto to
+# the gatehouse is announced, right after the second wave's last squad report (capture). Ours: it
+# opens as the second wave is placed, so that nothing that follows is behind a shut door
+# (inferred).
 
 @activity_bundle(0x5b08155e)
 bool attack_done = false

@@ -6,9 +6,8 @@
 # Phase 4, phase03: dome C to the array. The first objective is the Fallen drops (three dropships
 # with their drop squads) and the Hive of the array (at the array volume, pt_hive_array); the
 # second is a goto whose player trigger has no volume row of its own: it is bound to the phase's
-# own location row, array (our reading), and sends the party on. The dropships' flight (their
-# pilots and control-point sets), the array's pheromone clouds and tendril clouds, and the array's
-# action point are not written.
+# own location row, array (our reading), and sends the party on. The array's pheromone clouds and
+# tendril clouds, and the array's action point are not written.
 
 strike_dolphin_dlc03_objective obj_r1_s2_strike2_phase03_m1
 strike_dolphin_dlc03_goto_area_nav obj_r1_s2_strike2_phase03_m2

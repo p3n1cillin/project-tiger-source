@@ -1,0 +1,194 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\quest_oxygen\quest_oxygen_gate_skirmish00.esu
+#
+# A quest encounter prefab as the bundle keeps it (rows <name>.primary_squads[i],
+# <name>.secondary_squads[i], <name>.anchor_squads[i], <name>.primary_squads_b[i],
+# <name>.secondary_squads_b[i], <name>.anchor_squads_b[i]): squads of the wave. The script places
+# them and waits for them; the prefab's spawner squads, dropships, firing areas and objective are
+# not written. Our name for the class.
+
+static_array<squad, 1> primary_squads
+static_array<squad, 2> secondary_squads
+static_array<squad, 2> anchor_squads
+static_array<squad, 3> primary_squads_b
+static_array<squad, 1> secondary_squads_b
+static_array<squad, 1> anchor_squads_b
+quest_oxygen_squadwait cw_0
+quest_oxygen_squadwait cw_1
+quest_oxygen_squadwait cw_2
+quest_oxygen_squadwait cw_3
+quest_oxygen_squadwait cw_4
+quest_oxygen_squadwait cw_5
+quest_oxygen_squadwait cw_6
+quest_oxygen_squadwait cw_7
+quest_oxygen_squadwait cw_8
+
+def place_all():
+    primary_squads[0].place()
+    cw_0.mark()
+    secondary_squads[0].place()
+    cw_1.mark()
+    secondary_squads[1].place()
+    cw_2.mark()
+    anchor_squads[0].place()
+    cw_3.mark()
+    anchor_squads[1].place()
+    cw_4.mark()
+    primary_squads_b[0].place()
+    cw_5.mark()
+    primary_squads_b[1].place()
+    cw_6.mark()
+    primary_squads_b[2].place()
+    cw_7.mark()
+    secondary_squads_b[0].place()
+    cw_8.mark()
+    anchor_squads_b[0].place()
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == secondary_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == secondary_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == anchor_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == anchor_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads_b[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads_b[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads_b[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == secondary_squads_b[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == anchor_squads_b[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == secondary_squads[0]:
+        return cw_0.still_for()
+    if sq == secondary_squads[1]:
+        return cw_1.still_for()
+    if sq == anchor_squads[0]:
+        return cw_2.still_for()
+    if sq == anchor_squads[1]:
+        return cw_3.still_for()
+    if sq == primary_squads_b[0]:
+        return cw_4.still_for()
+    if sq == primary_squads_b[1]:
+        return cw_5.still_for()
+    if sq == primary_squads_b[2]:
+        return cw_6.still_for()
+    if sq == secondary_squads_b[0]:
+        return cw_7.still_for()
+    if sq == anchor_squads_b[0]:
+        return cw_8.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0 and sq.was_reported_alive():
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0 and sq.was_reported_alive():
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 240:
+        return 240
+    return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
+@startup()
+script carry_clock():
+    while true:
+        sleep(1)
+        cw_0.observe(secondary_squads[0], "quest_oxygen_gate_skirmish00.secondary_squads[0]", false, "")
+        cw_1.observe(secondary_squads[1], "quest_oxygen_gate_skirmish00.secondary_squads[1]", false, "")
+        cw_2.observe(anchor_squads[0], "quest_oxygen_gate_skirmish00.anchor_squads[0]", false, "")
+        cw_3.observe(anchor_squads[1], "quest_oxygen_gate_skirmish00.anchor_squads[1]", false, "")
+        cw_4.observe(primary_squads_b[0], "quest_oxygen_gate_skirmish00.primary_squads_b[0]", false, "")
+        cw_5.observe(primary_squads_b[1], "quest_oxygen_gate_skirmish00.primary_squads_b[1]", false, "")
+        cw_6.observe(primary_squads_b[2], "quest_oxygen_gate_skirmish00.primary_squads_b[2]", false, "")
+        cw_7.observe(secondary_squads_b[0], "quest_oxygen_gate_skirmish00.secondary_squads_b[0]", false, "")
+        cw_8.observe(anchor_squads_b[0], "quest_oxygen_gate_skirmish00.anchor_squads_b[0]", false, "")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending():
+            if idle_after([secondary_squads[0], secondary_squads[1], anchor_squads[0], anchor_squads[1], primary_squads_b[0], primary_squads_b[1], primary_squads_b[2], secondary_squads_b[0], anchor_squads_b[0]], []) > 0:
+                cw_0.give_up("quest_oxygen_gate_skirmish00.secondary_squads[0]", secondary_squads[0], true)
+                cw_1.give_up("quest_oxygen_gate_skirmish00.secondary_squads[1]", secondary_squads[1], true)
+                cw_2.give_up("quest_oxygen_gate_skirmish00.anchor_squads[0]", anchor_squads[0], true)
+                cw_3.give_up("quest_oxygen_gate_skirmish00.anchor_squads[1]", anchor_squads[1], true)
+                cw_4.give_up("quest_oxygen_gate_skirmish00.primary_squads_b[0]", primary_squads_b[0], true)
+                cw_5.give_up("quest_oxygen_gate_skirmish00.primary_squads_b[1]", primary_squads_b[1], true)
+                cw_6.give_up("quest_oxygen_gate_skirmish00.primary_squads_b[2]", primary_squads_b[2], true)
+                cw_7.give_up("quest_oxygen_gate_skirmish00.secondary_squads_b[0]", secondary_squads_b[0], true)
+                cw_8.give_up("quest_oxygen_gate_skirmish00.anchor_squads_b[0]", anchor_squads_b[0], true)
+            elif (cw_0.met(secondary_squads[0]) or cw_1.met(secondary_squads[1]) or cw_2.met(anchor_squads[0]) or cw_3.met(anchor_squads[1]) or cw_4.met(primary_squads_b[0]) or cw_5.met(primary_squads_b[1]) or cw_6.met(primary_squads_b[2]) or cw_7.met(secondary_squads_b[0]) or cw_8.met(anchor_squads_b[0])) and fight_quiet([secondary_squads[0], secondary_squads[1], anchor_squads[0], anchor_squads[1], primary_squads_b[0], primary_squads_b[1], primary_squads_b[2], secondary_squads_b[0], anchor_squads_b[0]]):
+                cw_0.leave_out("quest_oxygen_gate_skirmish00.secondary_squads[0]", secondary_squads[0])
+                cw_1.leave_out("quest_oxygen_gate_skirmish00.secondary_squads[1]", secondary_squads[1])
+                cw_2.leave_out("quest_oxygen_gate_skirmish00.anchor_squads[0]", anchor_squads[0])
+                cw_3.leave_out("quest_oxygen_gate_skirmish00.anchor_squads[1]", anchor_squads[1])
+                cw_4.leave_out("quest_oxygen_gate_skirmish00.primary_squads_b[0]", primary_squads_b[0])
+                cw_5.leave_out("quest_oxygen_gate_skirmish00.primary_squads_b[1]", primary_squads_b[1])
+                cw_6.leave_out("quest_oxygen_gate_skirmish00.primary_squads_b[2]", primary_squads_b[2])
+                cw_7.leave_out("quest_oxygen_gate_skirmish00.secondary_squads_b[0]", secondary_squads_b[0])
+                cw_8.leave_out("quest_oxygen_gate_skirmish00.anchor_squads_b[0]", anchor_squads_b[0])
+
+def dead():
+    ok = true
+    if not cw_0.gone(secondary_squads[0], "quest_oxygen_gate_skirmish00.secondary_squads[0]", false, ""):
+        ok = false
+    if not cw_1.gone(secondary_squads[1], "quest_oxygen_gate_skirmish00.secondary_squads[1]", false, ""):
+        ok = false
+    if not cw_2.gone(anchor_squads[0], "quest_oxygen_gate_skirmish00.anchor_squads[0]", false, ""):
+        ok = false
+    if not cw_3.gone(anchor_squads[1], "quest_oxygen_gate_skirmish00.anchor_squads[1]", false, ""):
+        ok = false
+    if not cw_4.gone(primary_squads_b[0], "quest_oxygen_gate_skirmish00.primary_squads_b[0]", false, ""):
+        ok = false
+    if not cw_5.gone(primary_squads_b[1], "quest_oxygen_gate_skirmish00.primary_squads_b[1]", false, ""):
+        ok = false
+    if not cw_6.gone(primary_squads_b[2], "quest_oxygen_gate_skirmish00.primary_squads_b[2]", false, ""):
+        ok = false
+    if not cw_7.gone(secondary_squads_b[0], "quest_oxygen_gate_skirmish00.secondary_squads_b[0]", false, ""):
+        ok = false
+    if not cw_8.gone(anchor_squads_b[0], "quest_oxygen_gate_skirmish00.anchor_squads_b[0]", false, ""):
+        ok = false
+    return ok

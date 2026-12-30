@@ -38,8 +38,16 @@
 
 quest_bonzo_dlc01_mission1 goto_bonzo_phase00
 quest_bonzo_dlc01_mission2 kill_bonzo_phase01
+encounter_handle bundle_da7309d3  # recorded sequences
 
 @startup()
 script ss_quest_bonzo_dlc01():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_da7309d3.seq_music_bonzo.cue_stop()
+# end of recorded sequences

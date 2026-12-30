@@ -7,7 +7,9 @@
 # kill_all_generic_objective (no trigger of its own), active in slice 128. It starts the captain
 # table of the bridge bundle after a short pause and ends a few seconds after the last captain and
 # the guards of the Oracles are down. The last three squads the bridge bundle shows change in that
-# run are placed from that table.
+# run (the second squads of the intro, left and right captains) are placed from that table beside
+# the last captain; that moment is ours, and nothing waits for them, so they cannot hold the
+# mission.
 
 quest_safari_objective kill_all_generic_objective
 encounter_handle bundle_f300fb1f
@@ -35,4 +37,9 @@ script seq_cue_1():
     quest_safari.raid_bridge_enter_dialog.cue_stop()
     quest_safari.warp_ruins_enter_dialog.cue_stop()
     quest_safari.warp_ruins_exit_dialog.cue_stop()
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_all_generic_objective.seq_is_done())
+    quest_safari.music_cue1.cue_stop()
 # end of recorded sequences

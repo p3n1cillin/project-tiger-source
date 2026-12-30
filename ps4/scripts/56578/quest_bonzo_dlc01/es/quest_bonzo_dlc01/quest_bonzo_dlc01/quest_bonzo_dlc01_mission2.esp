@@ -59,4 +59,10 @@ script main():
 script seq_cue_1():
     sleep_until(seq_po_fight_done)
     bundle_da7309d3.seq_bonzo_dialog_kill_knight.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_po_fight_done)
+    sleep(2.3)
+    bundle_da7309d3.seq_music_bonzo.cue_mask(3)
 # end of recorded sequences

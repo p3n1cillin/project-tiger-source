@@ -1,55 +1,31 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# es\quest_oxygen\quest_oxygen\bundle_844f6b71.es
+# es\quest_oxygen\quest_oxygen\bundle_1bd970ae.es
 #
 # A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership.
-# Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are
-# not scripted.
+# Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted. The
+# gatehouse (slice set 72): the prefabs quest_encounter_skirmish00 and wave01, one after the other
+# (ours, by their numbers). Not written: the enemies' objective.
 
-@activity_bundle(0x844f6b71)
+@activity_bundle(0x1bd970ae)
 bool attack_done = false
-squad boss
-quest_oxygen_squadwait cw_0
+quest_oxygen_gate_skirmish00 quest_encounter_skirmish00
+quest_oxygen_gate_wave01 quest_encounter_wave01
+encounter_handle bundle_38520963  # recorded sequences
 
 def arm_squad(sq):
     pass
 
-# The wait on a squad (ours, see quest_oxygen_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-def carry_mark(sq):
-    if sq == boss:
-        cw_0.mark()
-    pass
-
-def squad_gone(sq):
-    if sq == boss:
-        return cw_0.gone(boss, "boss", true, "in the last fight of this world, before its end")
-    return sq.alive_count() == 0
-
-@startup()
-script carry_clock():
-    n = 0
-    while true:
-        sleep(1)
-        held = false
-        held = cw_0.observe(boss, "boss", true, "in the last fight of this world, before its end") or held
-        if held:
-            n = n + 1
-            if n >= 60:
-                n = 0
-                print("quest_oxygen: no squad report from the game yet in this world: waits hold")
-
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -57,24 +33,20 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
-    ok = true
     for sq in squads:
-        if not squad_gone(sq):
-            ok = false
-    return ok
+        if sq.alive_count() > 0:
+            return false
+    return true
 
 def arrays_dead(groups):
-    ok = true
     for group in groups:
         for sq in group:
-            if not squad_gone(sq):
-                ok = false
-    return ok
+            if sq.alive_count() > 0:
+                return false
+    return true
 
 def squads_dead(squads, groups):
-    a = group_dead(squads)
-    b = arrays_dead(groups)
-    return a and b
+    return group_dead(squads) and arrays_dead(groups)
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -91,8 +63,10 @@ def begin_attack():
     sc_attack.wake()
 
 script sc_attack():
-    place_squads([boss], [])
-    sleep_until(squads_dead([boss], []))
+    quest_encounter_skirmish00.place_all()
+    sleep_until(quest_encounter_skirmish00.dead())
+    quest_encounter_wave01.place_all()
+    sleep_until(quest_encounter_wave01.dead())
     attack_done = true
 
 def attack_cleared():
@@ -100,4 +74,13 @@ def attack_cleared():
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
-    return boss.area_entered()
+    return quest_encounter_skirmish00.secondary_squads[0].area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(quest_encounter_wave01.primary_squads[1].was_reported_alive())
+    sleep_until(quest_encounter_wave01.primary_squads[1].alive_count() == 0)
+    sleep(1.2)
+    bundle_38520963.msm_oxy_070_010_seq.cue_start()
+# end of recorded sequences

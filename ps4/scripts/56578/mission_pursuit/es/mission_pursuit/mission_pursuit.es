@@ -54,6 +54,7 @@ sequence cannon_dialog  # recorded sequences
 sequence cove_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 sequence music_cue1  # recorded sequences
+sequence music_cue2  # recorded sequences
 sequence pit_complete_dialog  # recorded sequences
 sequence skolas_flee_dialog  # recorded sequences
 sequence skolas_intro_dialog  # recorded sequences

@@ -43,7 +43,17 @@ squad sq_cave_captain
 squad sq_cave_dreg0
 squad sq_cave_dreg1
 squad sq_cave_dreg2
+squad_member sq_skiff_trench__pilot
+control_point_set ps_trench_enter
+control_point_set ps_trench_exit
+squad_member sq_skiff_steps__pilot
+control_point_set ps_steps_enter
+control_point_set ps_steps_exit
+squad_member sq_skiff_tank__pilot
+control_point_set ps_tank_enter
+control_point_set ps_tank_exit
 strike_tracker_carry pf_carry_object
+c_command_script __cs
 strike_tracker_squadwait cw_0
 strike_tracker_squadwait cw_1
 strike_tracker_squadwait cw_2
@@ -543,7 +553,11 @@ script sc_approach():
     sleep_until(pt_trigger_lower_steps.is_triggered())
     fight([sq_cyclops_crush], [sq_cyclops])
     sleep_until(pt_trigger_upper_steps.is_triggered())
-    fight([sq_skiff_trench, sq_skiff_steps, sq_skiff_tank], [sq_taken, sq_steps_drop])
+    sc_fly_sq_skiff_trench.wake()
+    sc_fly_sq_skiff_steps.wake()
+    sc_fly_sq_skiff_tank.wake()
+    place_squads([], [sq_taken, sq_steps_drop])
+    sleep_until(squads_dead([sq_skiff_trench, sq_skiff_steps, sq_skiff_tank], [sq_taken, sq_steps_drop]))
     sleep_until(pt_cave_approach.is_triggered())
     place_squads([sq_spider, sq_cave_captain, sq_cave_dreg0, sq_cave_dreg1, sq_cave_dreg2], [])
     wait_fall(sq_spider__tank)
@@ -562,6 +576,78 @@ def relic_brought():
 
 def at_gate():
     return pt_gate.is_triggered()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff_trench():
+    carry_mark(sq_skiff_trench)
+    sq_skiff_trench__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_trench_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_trench_enter, 1, false)
+    __cs.move_to(ps_trench_enter, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_trench__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_trench__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_trench_exit, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff_trench__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_trench__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_trench__pilot.remove()
+
+script sc_fly_sq_skiff_steps():
+    carry_mark(sq_skiff_steps)
+    sq_skiff_steps__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_steps_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_steps_enter, 1, false)
+    __cs.move_to(ps_steps_enter, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_steps__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_steps__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_steps_exit, 0, false)
+    __cs.move_to(ps_steps_exit, 1, false)
+    __cs.move_to(ps_steps_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff_steps__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_steps__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_steps__pilot.remove()
+
+script sc_fly_sq_skiff_tank():
+    carry_mark(sq_skiff_tank)
+    sq_skiff_tank__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_tank_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_tank_enter, 1, false)
+    __cs.move_to(ps_tank_enter, 2, false)
+    __cs.move_to(ps_tank_enter, 3, false)
+    __cs.move_to(ps_tank_enter, 4, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_tank__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_tank__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_tank_exit, 0, false)
+    __cs.move_to(ps_tank_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff_tank__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_tank__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_tank__pilot.remove()
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

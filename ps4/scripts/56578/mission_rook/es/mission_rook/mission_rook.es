@@ -31,8 +31,21 @@
 mission_rook_mission1 phase_rook_goto_block
 mission_rook_mission2 phase_block_malok
 mission_rook_mission3 phase_block_post_boss
+encounter_handle bundle_e4fea749  # recorded sequences
 
 @startup()
 script ss_mission_rook():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    bundle_e4fea749.seq_hsm_rok_010_20.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_e4fea749.seq_hsm_rok_010_90.cue_start()
+# end of recorded sequences

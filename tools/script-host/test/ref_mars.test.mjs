@@ -88,6 +88,14 @@ describe("Exclusion Zone follows the reference notes on the content export", { s
     near(t(/sq_backup_legionary_a:set_task\(.*\)/), l + 6, "the backup 3 s after that");
     assert.ok(t(/sq_anchor_centurion:set_task\(.*\)/) < t(/sq_sand_legionary_a:set_task\(.*\)/));
   });
+  it("the checkpoint's boss comes with his two guards", async () => {
+    const logs = await replay(M01, 1500);
+    const boss = first(logs, /^lua sq_boss t1#\d+ bodies=[1-9]/);
+    for (const guard of ["sq_boss_legionary_a", "sq_boss_legionary_b"]) {
+      assert.ok(first(logs, new RegExp(`${guard}:set_task\\(0x9DC7DA06\\)`)) >= boss, `${guard} has its task`);
+      near(first(logs, new RegExp(`^lua ${guard} t1#\\d+ bodies=[1-9]`)), boss, `${guard} is placed in the boss's step`);
+    }
+  });
 });
 function near(a, b, what) {
   assert.ok(Math.abs(a - b) < 0.5, `${what}: ${a} vs ${b}`);

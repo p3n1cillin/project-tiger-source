@@ -4,8 +4,7 @@
 # es\quest_oxygen\quest_oxygen\quest_oxygen_mission1.esp
 #
 # Phase 1, oxygen_gatehouse_outer_goto_phase: Ours, inferred from the objective and encounter
-# rows. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs
-# are not scripted.
+# rows. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.
 
 quest_oxygen_goto_nav oxygen_goto_gatehouse_outer_objective
 encounter_handle bundle_5b08155e

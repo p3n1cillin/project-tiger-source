@@ -52,4 +52,10 @@ script main():
 script seq_cue_1():
     sleep_until(final_wave.seq_is_done())
     quest_infidel.fang_dialog.cue_start()
+    quest_infidel.music_cue1.cue_mask(7)
+
+@startup()
+script seq_cue_2():
+    sleep_until(cliff_trigger_volume_objective.seq_is_up())
+    quest_infidel.music_cue1.cue_mask(3)
 # end of recorded sequences

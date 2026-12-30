@@ -52,6 +52,7 @@ squad sq_def_anchor02
 squad sq_cloud04
 act_venus_m01_engineering_interact pf_vex_block
 static_array<object, 15> candy_dynamic_objects
+encounter_handle bundle_529d4bdc  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_entrance_m01)
@@ -219,3 +220,11 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_dummies.area_entered())
+    sleep(0.3)
+    bundle_529d4bdc.md_vn01_020_30.cue_start()
+# end of recorded sequences

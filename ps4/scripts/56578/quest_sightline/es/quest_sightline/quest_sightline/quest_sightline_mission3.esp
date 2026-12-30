@@ -3,12 +3,17 @@
 #
 # es\quest_sightline\quest_sightline\quest_sightline_mission3.esp
 #
-# Phase 3, command_lookout_phase: the command centre: four waves, then the Echo of Oryx
-# (boss_squad). The mission is done with it. Not written: the wall, the lure and the quarantine
-# volume.
+# Phase 3, command_lookout_phase: the command centre: a lure stands in the room, and the fight
+# starts as a player comes near it (or after 60 s, ours: so the wait cannot stall on the spot).
+# Four waves, then the Echo of Oryx (boss_squad). The mission is done with it. Not written: the
+# wall and the quarantine volume.
 
+object lure_object
+trigger_volume lure_volume
+player_trigger lure_trigger bind(lure_volume)
 quest_sightline_objective kill_shade_objective
 encounter_handle bundle_41a7d88d
+encounter_handle quest_sightline  # recorded sequences
 
 script init(): pass
 
@@ -16,9 +21,24 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
 
 script main():
+    lure_object.create()
+    lure_object.set_device_position(0)
     kill_shade_objective.announce()
+    lure_trigger.reset()
+    sleep_until_timeout(lure_trigger.is_triggered(), 60)  # ours: the party may be past the spot, or it is never reported
     bundle_41a7d88d.begin_echo()
+    lure_object.set_device_position(1)  # it leaves
+    sleep(3.5)  # the time King's Fall takes its lures away after
+    lure_object.delete_object()
     sleep_until(bundle_41a7d88d.echo_cleared())
     kill_shade_objective.finish()
     sleep(3)  # ours, as in other quests
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_shade_objective.seq_is_done())
+    sleep(1.8)
+    quest_sightline.dialog_30_10_sequence.cue_start()
+# end of recorded sequences

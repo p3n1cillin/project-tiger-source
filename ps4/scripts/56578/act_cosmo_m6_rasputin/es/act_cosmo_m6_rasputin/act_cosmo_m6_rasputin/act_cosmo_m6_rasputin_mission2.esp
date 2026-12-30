@@ -7,13 +7,18 @@
 # with its own trigger, active in slice 144 and then 136, capture). The two hall troopers (the
 # hall bundle's sq_hall_trooper_a and sq_hall_trooper_b) are the squads one run of the live
 # capture serves; they are placed as the objective starts (ours; whether they must die is not
-# observed). The phase's own hive volume and trigger (pt_hive) are declared; the nav point and the
-# rest of the hall bundle (knights, thralls, the control room squads, the core door) are not
-# written.
+# observed). The console of Rasputin's controls (sp_placement_console of the boss bundle) is there
+# from the start of the phase, and its use ends the objective and brings the fight. Recorded: its
+# object goes from 0 to 1, and the line about activating the controls plays 1.5 s after a change
+# of the room's light. Inferred: that it is this objective's terminal and is used before the
+# fight. Ours: the fight comes without it 180 s after the objective's volume was reached. The
+# phase's own hive volume and trigger (pt_hive) are declared; the nav point and the rest of the
+# hall bundle (knights, thralls, the control room squads, the core door) are not written.
 
 act_cosmo_m6_rasputin_goto_nav sp_objective_goto_terminal
 encounter_handle enc_rasputin_m6_hall
 encounter_handle bundle_bc9a36c7
+encounter_handle enc_rasputin_m6
 trigger_volume tv_hive
 player_trigger pt_hive bind(tv_hive)
 
@@ -26,5 +31,8 @@ script main():
     bundle_bc9a36c7.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_rasputin_m6_hall.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_rasputin_m6_hall.place_hall()
+    enc_rasputin_m6.arm_console()
     sleep_until(sp_objective_goto_terminal.reached())
+    sleep_until_timeout(enc_rasputin_m6.console_used(), 180)  # ours: the mission goes on if nobody uses it
+    enc_rasputin_m6.console_disarm()
     sp_objective_goto_terminal.finish()

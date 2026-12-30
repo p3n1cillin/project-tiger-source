@@ -7,3 +7,4 @@
 
 @activity_bundle(0x1a6154a3)
 sequence seq_music_outro  # recorded sequences
+sequence seq_music_rasputin  # recorded sequences

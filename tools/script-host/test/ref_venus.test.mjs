@@ -183,6 +183,15 @@ describe("Queen's Ransom follows the reference", { skip: skipFor(TRA) }, () => {
 
 const SAF = "quest_safari";
 describe("Wolves' Gambit follows the reference", { skip: skipFor(SAF) }, () => {
+  it("places the captains' second squads and never waits for them", () => {
+    const text = esText(SAF, "bundle_f300fb1f.es");
+    for (const q of ["sq_intro_cap_a", "sq_cap_left_a", "sq_cap_right_a"]) {
+      assert.match(text, new RegExp(`^squad ${q}$`, "m"), `${q} is declared`);
+      assert.match(text, new RegExp(`^    ${q}\\.place\\(\\)$`, "m"), `${q} is placed`);
+      assert.doesNotMatch(text, new RegExp(`squads_dead\\(.*\\b${q}\\b`), `no fight waits for ${q}`);
+    }
+  });
+
   it("the ambush takes its tasks, the oracle guards come before the captains, and the captains come in turn", async () => {
     const logs = await replay(SAF, 400, ["destructible"]); // the Oracles are destroyed
     assert.ok(at(logs, /enc_intro_wave\._squad\[0\]:set_task/) < at(logs, obj("kill_captain_generic_objective", "incoming")), "the ambush is armed before the oracle objective");
@@ -192,6 +201,7 @@ describe("Wolves' Gambit follows the reference", { skip: skipFor(SAF) }, () => {
     assert.ok(at(logs, obj("kill_captain_generic_objective", "complete")) < at(logs, obj("kill_all_generic_objective", "incoming")), "the captains are the last objective");
     const chain = ["sq_spear_cap", "sq_cap_left", "sq_cap_right", "sq_intro_cap"].map((q) => at(logs, new RegExp(`^lua ${q}:set_task`)));
     inOrder(chain, "the captains in turn");
+    inOrder(["sq_intro_cap", "sq_intro_cap_a", "sq_cap_left_a", "sq_cap_right_a"].map((q) => at(logs, new RegExp(`^lua ${q} t1#\\d+ bodies=[1-9]`))), "the captains' second squads come beside the last captain");
     near(at(logs, obj("kill_all_generic_objective", "incoming")) + 1.1, spear, "the spear captain goes in with the objective");
   });
 });

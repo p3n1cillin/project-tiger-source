@@ -59,9 +59,12 @@ sequence fallen_kill_dialog  # recorded sequences
 sequence headlands_exit_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
+sequence music_cue1  # recorded sequences
+sequence music_intro  # recorded sequences
 sequence raid_bridge_enter_dialog  # recorded sequences
 sequence warp_ruins_enter_dialog  # recorded sequences
 sequence warp_ruins_exit_dialog  # recorded sequences
+encounter_handle bundle_f300fb1f  # recorded sequences
 
 @startup()
 script ss_quest_safari():
@@ -74,7 +77,17 @@ script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     headlands_exit_dialog.cue_start()
     landing_dialog.cue_start()
+    music_cue1.cue_mask(1)
+    music_cue1.cue_start()
+    music_intro.cue_start()
     raid_bridge_enter_dialog.cue_start()
     warp_ruins_enter_dialog.cue_start()
     warp_ruins_exit_dialog.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_f300fb1f.enc_intro_wave._squad[2].was_reported_alive())
+    sleep_until(bundle_f300fb1f.enc_intro_wave._squad[2].alive_count() == 0)
+    sleep(1.2)
+    music_cue1.cue_mask(7)
 # end of recorded sequences

@@ -122,7 +122,7 @@ kill_captain_generic_objective.finish()`,
       name: "phase_raid_bridge_boss",
       region: "raid_bridge",
       short: "kill them all",
-      comment: `the end of the bridge. One objective, kill_all_generic_objective (no trigger of its own), active in slice 128. It starts the captain table of the bridge bundle after a short pause and ends a few seconds after the last captain and the guards of the Oracles are down. The last three squads the bridge bundle shows change in that run are placed from that table.`,
+      comment: `the end of the bridge. One objective, kill_all_generic_objective (no trigger of its own), active in slice 128. It starts the captain table of the bridge bundle after a short pause and ends a few seconds after the last captain and the guards of the Oracles are down. The last three squads the bridge bundle shows change in that run (the second squads of the intro, left and right captains) are placed from that table beside the last captain; that moment is ours, and nothing waits for them, so they cannot hold the mission.`,
       objectives: ["kill_all_generic_objective"],
       encs: [BRIDGE],
       body: `sleep(5)
@@ -154,7 +154,9 @@ set_activity_complete()`,
         e.decl("objective", MAIN);
         e.decl("objective", FINALE);
         const guards = [...[1, 2, 3, 4].map((n) => `sq_or_${n}_guard_a`), ...[1, 2, 3].map((n) => `sq_or_${n}_guard_b`)];
-        e.sq(...guards, "sq_spear_cap", "sq_spear_cap_a", "sq_cap_left", "sq_cap_right", "sq_intro_cap", "sq_cap_add_1_a", "sq_cap_add_1_b", "sq_cap_add_2_a", "sq_cap_add_2_b", "sq_cap_add_3_a", "sq_cap_add_3_b", "sq_cap_add_1_rush", "sq_cap_add_2_rush", "sq_cap_add_3_rush");
+        // the captains' second squads, in the order the capture shows them change; no reference names their task, so they go in on the objective alone
+        const seconds = ["sq_intro_cap_a", "sq_cap_left_a", "sq_cap_right_a"];
+        e.sq(...guards, "sq_spear_cap", "sq_spear_cap_a", "sq_cap_left", "sq_cap_right", "sq_intro_cap", "sq_cap_add_1_a", "sq_cap_add_1_b", "sq_cap_add_2_a", "sq_cap_add_2_b", "sq_cap_add_3_a", "sq_cap_add_3_b", "sq_cap_add_1_rush", "sq_cap_add_2_rush", "sq_cap_add_3_rush", ...seconds);
         const armAmbush = (ambush, tasks) => tasks.map((t, i) => `${ambush}.arm(${i}, "${taskHash(e, MAIN, t)}")`).join("\n    ");
         const M = (sq, task) => ({ put: [sq], task });
         const F = (sq, task) => ({ put: [sq], task, objective: FINALE });
@@ -184,7 +186,7 @@ set_activity_complete()`,
             [F("sq_spear_cap", "task_5"), F("sq_spear_cap_a", "task_11"), F("sq_cap_add_1_a", "task"), F("sq_cap_add_1_b", "task_6"),
               { dead: ["sq_spear_cap"] }, F("sq_cap_add_1_rush", "task_16"), M("sq_cap_left", "task"),
               { dead: ["sq_cap_left"] }, F("sq_cap_add_2_rush", "task_16"), M("sq_cap_right", "task_1"),
-              { dead: ["sq_cap_right"] }, 3.5, F("sq_cap_add_3_rush", "task_16"), M("sq_intro_cap", "task_2"),
+              { dead: ["sq_cap_right"] }, 3.5, F("sq_cap_add_3_rush", "task_16"), M("sq_intro_cap", "task_2"), { put: seconds }, // nothing waits for the last three
               { dead: guards }, { dead: ["sq_intro_cap"] }, 1, { mark: "captains_cleared" }],
             [{ dead: ["sq_cap_add_1_a", "sq_cap_add_1_b"] }, F("sq_cap_add_2_a", "task_7"), F("sq_cap_add_2_b", "task_14"),
               { dead: ["sq_cap_add_2_a", "sq_cap_add_2_b"] }, F("sq_cap_add_3_a", "task_13"), F("sq_cap_add_3_b", "task_15")],

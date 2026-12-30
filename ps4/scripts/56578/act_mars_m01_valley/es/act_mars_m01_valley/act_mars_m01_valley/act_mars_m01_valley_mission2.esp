@@ -60,6 +60,7 @@ script seq_cue_1():
 script seq_cue_2():
     sleep_until(sp_objective_vent.seq_is_done())
     bundle_11b7a83e.seq_dialog_plains_vent_complete.cue_start()
+    bundle_11b7a83e.seq_music_cabal_intro.cue_mask(3)
 
 @startup()
 script seq_cue_3():

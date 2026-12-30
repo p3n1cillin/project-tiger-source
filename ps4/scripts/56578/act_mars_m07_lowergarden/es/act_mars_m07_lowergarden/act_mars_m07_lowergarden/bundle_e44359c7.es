@@ -15,4 +15,6 @@ sequence seq_dialog_plains_intro  # recorded sequences
 sequence seq_dialog_uppergarden_kill  # recorded sequences
 sequence seq_dialog_uppergarden_ledge  # recorded sequences
 sequence seq_dialog_valley_gate  # recorded sequences
+sequence seq_music_garden  # recorded sequences
+sequence seq_music_garden_ambience  # recorded sequences
 sequence seq_music_intro  # recorded sequences

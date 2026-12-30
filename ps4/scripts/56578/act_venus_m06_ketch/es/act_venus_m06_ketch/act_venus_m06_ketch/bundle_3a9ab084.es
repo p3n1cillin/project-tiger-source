@@ -6,9 +6,9 @@
 # The dock: the encounter of phase_ketch_infiltrate, in the bundle 0x3a9ab084 (slice set 48; no
 # name found for it). The den's entrance squad, the dock's four squads, anchor and snipers, the
 # bridge's squads and snipers, the bay's squads, captain, vandals and snipers, and the skiff (with
-# its pilot). Not written: the candy objects (dynamic and explosive), the firing areas, the
-# skiff's control-point sets, the kill volumes, the squad groups (the rows list no children) and
-# the encounter's AI objective.
+# its pilot), which flies in, waits and leaves (ships.mjs). Not written: the candy objects
+# (dynamic and explosive), the firing areas, the kill volumes, the squad groups (the rows list no
+# children) and the encounter's AI objective.
 
 @activity_bundle(0x3a9ab084)
 squad sq_dock03
@@ -40,7 +40,12 @@ squad sq_bridge02
 squad sq_bridge03
 squad sq_bay_vandals
 squad sq_bay_captain
+squad_member sq_skiff__pilot
+control_point_set cps_skiff_enter
+control_point_set cps_skiff_exit
+c_command_script __cs
 static_array<object, 15> candy_dynamic_objects
+encounter_handle bundle_9ed3bc2b  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_fallen_dock_m06)
@@ -107,7 +112,7 @@ script sc_fight():
 script sc_skiff():
     pt_skiff.reset()
     sleep_until(pt_skiff.is_triggered())
-    place_squads([sq_skiff], [])
+    sc_fly_sq_skiff.wake()
     sleep(4.8)
     place_squads([sq_dock02], [])
 
@@ -126,6 +131,31 @@ script sc_bay():
     sleep_until(pt_dock01.is_triggered() or pt_dock03.is_triggered() or pt_bay01.is_triggered())
     sleep_until_timeout(pt_bay01.is_triggered(), 25)
     place_squads([sq_bay_vandals, sq_bay_captain], [])
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff():
+    sq_skiff__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_skiff_enter, 1, false)
+    __cs.move_to(cps_skiff_enter, 2, false)
+    __cs.move_to(cps_skiff_enter, 3, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_exit, 0, false)
+    __cs.move_to(cps_skiff_exit, 1, false)
+    __cs.move_to(cps_skiff_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff__pilot.remove()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():
@@ -152,3 +182,12 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_bay01.was_reported_alive())
+    sleep_until(sq_bay01.alive_count() == 0)
+    sleep(1)
+    bundle_9ed3bc2b.venus_m06_music_cue1.cue_mask(31)
+# end of recorded sequences

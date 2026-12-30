@@ -47,6 +47,8 @@ script seq_cue_1():
     mission_pursuit.baby_exit_dialog.cue_start()
     mission_pursuit.block_dialog.cue_start()
     mission_pursuit.cove_dialog.cue_start()
+    mission_pursuit.music_cue2.cue_mask(1)
+    mission_pursuit.music_cue2.cue_start()
     mission_pursuit.tank_done_dialog.cue_start()
     mission_pursuit.music_cue1.cue_mask(3)
     mission_pursuit.music_cue1.cue_stop()

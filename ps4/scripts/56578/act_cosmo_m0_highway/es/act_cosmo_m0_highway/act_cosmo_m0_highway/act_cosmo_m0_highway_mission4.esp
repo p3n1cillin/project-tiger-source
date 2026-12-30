@@ -34,6 +34,7 @@ script main():
 script seq_cue_1():
     sleep_until(obj_goto_graveyard.seq_is_done())
     bundle_3c2f5ed5.seq_d_o3_30.cue_start()
+    bundle_3c2f5ed5.seq_m_cue1.cue_stop()
 
 @startup()
 script seq_cue_2():

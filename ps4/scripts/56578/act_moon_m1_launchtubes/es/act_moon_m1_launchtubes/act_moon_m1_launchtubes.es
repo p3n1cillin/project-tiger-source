@@ -81,5 +81,7 @@ script seq_cue_1():
 script seq_cue_2():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     sleep(0.4)
+    bundle_d66ce681.seq_music_accelerator.cue_mask(1)
+    bundle_d66ce681.seq_music_accelerator.cue_start()
     bundle_d66ce681.seq_music_intro.cue_start()
 # end of recorded sequences

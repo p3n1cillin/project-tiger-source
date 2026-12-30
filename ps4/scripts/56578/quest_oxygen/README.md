@@ -2,11 +2,19 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # quest_oxygen
 
-A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership. Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are not scripted.
+A New Den (256). Phase and wave order are ours, inferred from 56578 names and slice membership. Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.
 
 Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 
-Two recorded lines follow a squad whose name several bundles have; the recording does not say which. Inferred: both are the outer gatehouse's (`0x5b08155e`). It is the only bundle of the mission's own with a `boss`, and the content says `msm_oxy_040_010_seq` only inside `tv_dialog`, the outer gatehouse's ground. In our script the boss falls after the waves, so `msm_oxy_030_010_seq` comes after `msm_oxy_040_010_seq` (ours). `msm_oxy_070_010_seq` is not written: which bundle's squad it follows is not known.
+The last fight is the gatehouse's own (`0x1bd970ae`, slice set 72, `gatehouse_encounter`). In the content no other world has that bundle, and its spawn places lie inside `tv_oxygen_dialog`, a volume of the last phase. In the live capture the original goes from slice set 208 into 80 and on into 72. Before, our script waited here for the boss of `0x844f6b71` (slice set 112), a bundle of the House of Wolves quests that 19 worlds load.
+
+Ours: `quest_encounter_skirmish00` comes first and `quest_encounter_wave01` once it is dead (by their numbers), both sides of the skirmish come together, and the mission ends when the second group is dead. The bundle has no boss. The enemies' objective is not written.
+
+Recorded lines that follow a squad whose name several bundles have; the recording does not say which:
+
+- `msm_oxy_030_010_seq`: the outer gatehouse's `boss` (`0x5b08155e`). In the content the outer objective (`oxygen_main_gatehouse_outer_objective._squad`) names that very squad.
+- `msm_oxy_040_010_seq`: inferred, the outer gatehouse's wave. The content says the line only inside `tv_dialog`, the outer gatehouse's ground. In our script the boss falls after the waves, so `msm_oxy_030_010_seq` comes after this line (ours).
+- `msm_oxy_070_010_seq`: inferred, the gatehouse's `quest_encounter_wave01`. It is the last line by number, and that is the last group of the last fight.
 
 ## Waypoints
 

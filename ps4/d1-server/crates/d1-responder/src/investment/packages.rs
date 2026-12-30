@@ -29,6 +29,7 @@
 //!
 //! **Any other Rewards sale** (the Gunsmith's turn-in) gives its item into its bucket. ⚠ Which
 //! test weapon the turn-in consumes is open (the live push deleted one), so none is taken.
+//! **An allegiance** (the factions' badges) is a hidden sale with a price, sold in the vendor's conversation: see [`pledge`].
 //! **`sale = -1`** (the Shipwright's freebie): which item it gives is open; refused.
 
 use serde_json::json;
@@ -279,6 +280,33 @@ fn claimed_key(progression: u32) -> String {
     format!("investment.packages.{progression}")
 }
 
+/// Whether the sale is a faction's badge: its vendor's "Faction Allegiance" (the first one) or "Change Allegiance" sales.
+fn is_allegiance(vendor: u8, sale: u16) -> bool {
+    matches!(crate::tables::tables().category_title(vendor, sale), "Faction Allegiance" | "Change Allegiance")
+}
+
+/// Accept a faction's allegiance: its price for its badge. The client's offers (interactions of vendors 13, 14 and 15) hide
+/// these sales from the stock and sell them by a 904: 2,500 Glimmer for the first badge, another faction's badge to change.
+/// The badge is the allegiance: while it is held the client sets the flags its definition lists (2187 Dead Orbit, 2188
+/// Future War Cult, 2189 New Monarchy), which the factions' stock asks for.
+/// shortcut: a change is not limited in time. The offers also ask for flags 4810 to 4812, whose setter is not known.
+fn pledge(s: &mut Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale) -> Result<String, Refusal> {
+    let first = crate::tables::tables().category_title(vendor, sale) == "Faction Allegiance";
+    if first {
+        // The offer's own condition: none of the three flags.
+        let held = sales().iter().filter(|(k, _)| is_allegiance(k.0, k.1)).map(|(_, r)| r.item).find(|i| s.quantity(*i) > 0);
+        if let Some(badge) = held {
+            return Err(Refusal::new(Status::NotAvailable, format!("vendor {vendor} sale {sale}: badge {badge} is already held")));
+        }
+    }
+    let mut after = s.clone();
+    let costs: Vec<(u16, u32)> = row.costs.iter().map(|c| (c.0, c.1)).collect();
+    super::talents::charge(&mut after, &costs)?;
+    after.give(row.item, 1, 1).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+    *s = after;
+    Ok(format!("vendor {vendor} sale {sale}: allegiance, badge {} for {costs:?}", row.item))
+}
+
 pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, template: &[u8]) -> Result<String, Refusal> {
     let t = crate::tables::tables();
     let v = u8::try_from(vendor).ok().and_then(|v| t.vendors.get(&v))
@@ -288,7 +316,8 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     // live) is not given, until the item is known.
     use super::starter_quest as q;
     // A quest step's turn-in; the sale it names is its reward, free whatever its price.
-    if b == 0 && q::values_enabled() && q::turn_in_offers(v.index, a, sale) {
+    let turn_in = q::values_enabled() && q::turn_in_offers(v.index, a, sale);
+    if b == 0 && turn_in {
         let gifts = match u16::try_from(sale) {
             Ok(n) if !sale_fits(v.index, n, s.class_type) => {
                 return Err(Refusal::new(Status::NotAvailable, format!("vendor {} sale {sale} is another class's", v.index)));
@@ -299,6 +328,9 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         if let Some(what) = q::turn_in(s, v.index, a, &gifts, template)? {
             return Ok(format!("vendor {} interaction {a}: {what}", v.index));
         }
+    }
+    if turn_in && sale >= 0 {
+        return Err(Refusal::new(Status::NotAvailable, format!("vendor {} sale {sale} is the reward of a quest step that is not turned in (interaction {a}/{b})", v.index)));
     }
     if sale == -1 {
         if let Some(&line) = offers().get(&(v.index, a)) {
@@ -314,6 +346,9 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         return Err(Refusal::new(Status::Invalid, format!("vendor {} interaction {a}/{b} with no sale: its table is open", v.index)));
     };
     let row = sales().get(&(v.index, sale)).ok_or_else(|| Refusal::new(Status::Invalid, format!("vendor {} has no sale {sale}", v.index)))?;
+    if is_allegiance(v.index, sale) {
+        return pledge(s, v.index, sale, row);
+    }
     if !row.costs.is_empty() {
         return Err(Refusal::new(Status::Invalid, format!("vendor {} sale {sale} has a price: a purchase is a 901", v.index)));
     }
@@ -380,6 +415,35 @@ mod tests {
         let what = interact(&mut s, 9, 31, 0, -1, &T).unwrap();
         std::env::remove_var(q::VALUES_KNOB);
         assert_eq!(q::held(&s, 0).map(|h| h.1), Some(2), "{what}");
+    }
+
+    /// Every sale without a price that quests give as a reward: with no such quest held, neither the turn-in's own
+    /// answer nor a purchase gives it, once or again.
+    #[test]
+    fn a_quests_reward_is_not_given_without_the_quest() {
+        use super::super::starter_quest as q;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var(q::VALUES_KNOB, "1");
+        let mut s = snapshot();
+        s.minted = (0..64).map(|i| 0xD100_0000_0000_0901 + i).collect();
+        let before = s.clone();
+        let mut given = Vec::new();
+        let mut answers = 0;
+        for (&(vendor, sale), _) in sales().iter().filter(|(_, r)| r.costs.is_empty()) {
+            for a in (0..=i16::from(u8::MAX) * 2).filter(|a| q::turn_in_offers(vendor, *a, sale.into())) {
+                for b in 0..2 {
+                    answers += 1;
+                    match interact(&mut s, vendor as i8, a, b, sale.into(), &T) {
+                        Err(e) if e.status == Status::NotAvailable && s == before => {}
+                        r => given.push((vendor, sale, a, b, r.map_err(|e| e.why))),
+                    }
+                    s = before.clone();
+                }
+            }
+        }
+        std::env::remove_var(q::VALUES_KNOB);
+        assert!(answers > 400, "{answers}");
+        assert!(given.is_empty(), "{} of {answers} answers: {:?}", given.len(), &given[..given.len().min(3)]);
     }
 
     /// A reward comes at the level the vendor shows, not the template's.
@@ -572,6 +636,54 @@ mod tests {
         };
         assert_eq!(classes(0).into_iter().collect::<Vec<_>>(), [0, 3], "Titan and any-class only");
         assert!(classes(1).contains(&1), "a Hunter does get Hunter items");
+    }
+
+    /// `(vendor, first sale, badge)`, and the interaction that offers it: Dead Orbit, Future War Cult, New Monarchy.
+    const FACTIONS: [(u8, i32, u16, i16); 3] = [(13, 98, 4946, 6), (14, 99, 4947, 4), (15, 97, 4948, 6)];
+
+    #[test]
+    fn a_first_allegiance_costs_glimmer_and_gives_the_badge_once() {
+        for (vendor, sale, badge, a) in FACTIONS {
+            let mut s = snapshot();
+            let poor = s.clone();
+            assert_eq!(interact(&mut s, vendor as i8, a, 0, sale, &T).unwrap_err().status, Status::NoFunds);
+            assert_eq!(s, poor);
+            s.give(869, 3_000, 25_000).unwrap();
+            interact(&mut s, vendor as i8, a, 0, sale, &T).unwrap();
+            assert_eq!((s.quantity(869), s.quantity(badge)), (500, 1));
+            s.give(869, 3_000, 25_000).unwrap();
+            let before = s.clone();
+            for (other, sale, _, a) in FACTIONS {
+                assert_eq!(interact(&mut s, other as i8, a, 0, sale, &T).unwrap_err().status, Status::NotAvailable);
+                assert_eq!(s, before, "one allegiance at a time");
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_of_allegiance_takes_the_other_badge() {
+        let (mut s, mut changes) = (snapshot(), 0);
+        s.give(4946, 1, 1).unwrap();
+        // Dead Orbit to New Monarchy: the sale priced one 4946. The one priced a Future War Cult badge is refused.
+        for (sale, ok) in [(98, false), (99, true)] {
+            assert_eq!(interact(&mut s, 15, 4, 0, sale, &T).is_ok(), ok, "sale {sale}");
+            changes += u32::from(ok);
+            assert_eq!((s.quantity(4946), s.quantity(4948)), (1 - changes, changes));
+        }
+    }
+
+    #[test]
+    fn a_badge_with_no_room_is_refused_and_takes_nothing() {
+        let mut s = snapshot();
+        s.give(869, 3_000, 25_000).unwrap();
+        let (_, count, _) = crate::vendor::bucket(0x0f).unwrap();
+        for k in 0..count {
+            s.minted = vec![0xD100_0000_0000_0A00 + u64::from(k)];
+            s.give_instance(super::super::trials::PASSAGE, T.to_vec()).unwrap();
+        }
+        let before = s.clone();
+        assert_eq!(interact(&mut s, 15, 6, 0, 97, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(s, before);
     }
 
     #[test]

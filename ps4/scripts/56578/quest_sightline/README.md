@@ -6,6 +6,22 @@ Kings of Decay (266, 267, 544). The way is destinypedia's (Kings of Decay): Tsug
 
 Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 
+The second phase has its own fight: `0x47a9fe94` (slice set 32), which no other world loads and no script of ours used before, so the way into the command centre was empty. In the content its spawn places lie between where the party comes in and `command_entrance_phase.end_volume`. A recording has `encounter_a_turret_squads[2]` and `encounter_a_anchor_squads[1]` fall, and no other bundle of this world has squads of those names.
+
+Before, the phase ended as soon as a player entered the command centre. It now ends at `end_volume`, the spot its waypoint leads to, so the waves of the lookout no longer start while the party is still at the way in.
+
+Ours: both groups come together once a player is in the command centre, and the phase also ends when both are dead, so a spot that is never reported does not hold the mission. When the original placed the second group is not known. The Ruling House goes through the same rooms, and there a recording shows the groups of all of them placed as the party comes in.
+
+## The lookout's lure, the Taken effects and the lines
+
+- The lure. In the content `command_lookout_phase.lure_object` stands in the middle of `lure_volume`, the volume `lure_trigger` watches, in the lookout, and destinypedia tells of a single blight there that vanishes as the player comes near, before the Taken attack. So the lookout's fight starts when a player is in that volume, and the lure leaves (position 1). Recorded: a lure of the same model goes from 0 to 1 in Shadow Thief's base; this world's own lure is ordered to a position other than 0 in a recording (`recorded_data.mjs`). Ours: the fight starts after 60 s in any case, so a spot that is never reported holds nothing, and the lure is taken away 3.5 s after it leaves, as King's Fall does.
+- The Taken effects (`taken_fx_object` at the lookout, `taken_fx_objects` in the Rocketyard) stand at 0.9 and go back to 0. The two in the Rocketyard are recorded at 0.9 and 0, and so is the lookout's model in Fear's Embrace, where it goes to 0 as the last objective ends. That each comes and goes with the fight around it is ours.
+- `shade_spawner_object` stands on the Echo's own place and is ordered to 1 as he comes. A recording orders it to a position other than 0; the moment is ours.
+- The follow-up squads and their turret stand between Tsugoth and the King's Watch. The turret and one of the two squads are seen to fall in two recordings of this mission. That they come once Tsugoth is dead, and the second squad with them, is ours, from their name. Nothing waits for them to end the step.
+- Two recordings have the mission's three lines (`tools/script-host/tools/strike-gen/sequences.tsv`). The first is said 2.9 s after the start. The recordings tie the other two only to a Taken effect; that they follow Tsugoth's and the Echo's death is inferred from the mission's transcript (destinypedia), which during play has a line at each of these three moments and at no other.
+
+Not written: `wall_object`. It stands in the doorway of the lookout; no recording we know of raises it, and raised it could shut a player out. Also not written: the quarantine volume, the music, the Echo's performance, teleport points and shield: nothing says when they are used.
+
 ## Waypoints
 
 Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of

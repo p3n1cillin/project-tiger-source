@@ -19,6 +19,7 @@ encounter_handle bundle_66c01eb9
 player_monitor pm_refinery
 player_monitor pm_refinery_transition1
 player_monitor pm_refinery_transition2
+encounter_handle mission_pact  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,10 @@ script main():
     sleep_until(bundle_61b048de.fight_cleared() or bundle_66c01eb9.passed())
     obj_m7_o2b._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_m7_o2b.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m7_o2b.seq_is_done())
+    mission_pact.seq_m_cue2.cue_stop()
+# end of recorded sequences

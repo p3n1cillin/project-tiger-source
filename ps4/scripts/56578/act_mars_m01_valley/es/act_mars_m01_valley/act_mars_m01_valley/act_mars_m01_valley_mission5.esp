@@ -11,6 +11,7 @@
 
 act_mars_m01_valley_objective_nav sp_objective_loot
 encounter_handle enc_checkpoint_m01
+encounter_handle bundle_11b7a83e  # recorded sequences
 
 script init(): pass
 
@@ -22,3 +23,10 @@ script main():
     sleep_until(enc_checkpoint_m01.boss_cleared())
     sp_objective_loot.finish()
     sleep(3)  # the 56578 reference notes' wait after the loot
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_loot.seq_is_done())
+    bundle_11b7a83e.seq_music_checkpoint.cue_stop()
+# end of recorded sequences

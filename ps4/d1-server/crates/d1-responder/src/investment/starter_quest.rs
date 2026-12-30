@@ -590,6 +590,11 @@ pub(super) fn turn_in_offers(vendor: u8, a: i16, sale: i32) -> bool {
     quests().turn_ins.get(&(vendor, a)).is_some_and(|t| if t.3.is_empty() { sale == -1 } else { t.3.contains(&sale) })
 }
 
+/// Whether a quest step's turn-in gives this sale as its reward.
+pub(crate) fn is_reward(vendor: u8, sale: u16) -> bool {
+    quests().turn_ins.iter().any(|(k, t)| k.0 == vendor && t.3.contains(&i32::from(sale)))
+}
+
 /// A vendor's turn-in of a held step: its conditions checked, the step swapped, its rewards paid with
 /// `gifts` (what the sale taken holds: content, amount, level shown) and its completion recorded. A step several
 /// vendors turn in is swapped at the last visit. `Ok(None)`: the interaction turns in nothing held.

@@ -19,6 +19,7 @@ trigger_volume tv_ab
 player_trigger pt_ab bind(tv_ab)
 trigger_volume tv_ab_1
 player_trigger pt_ab_1 bind(tv_ab_1)
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 script init(): pass
 
@@ -30,3 +31,10 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(obj_m0_phase00_m1.reached() or bundle_fc0e45a3.entered())
     obj_m0_phase00_m1.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m0_phase00_m1.seq_is_done())
+    bundle_3c2f5ed5.seq_m_cue1.cue_mask(3)
+# end of recorded sequences

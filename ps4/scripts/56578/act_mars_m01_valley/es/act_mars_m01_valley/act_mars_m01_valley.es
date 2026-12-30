@@ -62,6 +62,8 @@ script ss_act_mars_m01_valley():
 script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     bundle_11b7a83e.seq_dialog_plains_tunnel.cue_start()
+    bundle_11b7a83e.seq_music_cabal_intro.cue_mask(1)
+    bundle_11b7a83e.seq_music_cabal_intro.cue_start()
     bundle_11b7a83e.seq_music_intro.cue_start()
 
 @startup()

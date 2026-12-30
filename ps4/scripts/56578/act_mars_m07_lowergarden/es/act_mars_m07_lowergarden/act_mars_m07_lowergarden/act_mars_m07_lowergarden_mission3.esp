@@ -32,4 +32,5 @@ script seq_cue_1():
     bundle_e44359c7.seq_dialog_catacombs_statues.cue_start()
     bundle_e44359c7.seq_dialog_catacombs_wander.cue_start()
     bundle_e44359c7.seq_dialog_uppergarden_ledge.cue_start()
+    bundle_e44359c7.seq_music_garden.cue_mask(3)
 # end of recorded sequences

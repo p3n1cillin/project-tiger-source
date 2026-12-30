@@ -70,7 +70,7 @@ pub(crate) fn grid_state(e: &[u8], g: &GridDef) -> GridState {
 }
 
 /// Charge `costs` (item content indices) from the snapshot; refuse without changing anything if short.
-fn charge(s: &mut Snapshot, costs: &[(u16, u32)]) -> Result<(), Refusal> {
+pub(super) fn charge(s: &mut Snapshot, costs: &[(u16, u32)]) -> Result<(), Refusal> {
     let mut total = std::collections::BTreeMap::new();
     for &(c, n) in costs {
         let t: &mut u32 = total.entry(c).or_default();

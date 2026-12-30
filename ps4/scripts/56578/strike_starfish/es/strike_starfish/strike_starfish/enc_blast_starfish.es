@@ -35,6 +35,13 @@ squad sq_dropship_turret
 squad sq_dropship_tank
 squad sq_tank
 objective obj_tank
+squad_member sq_dropship_turret__dropship
+control_point_set dropship_entry_path_turret
+control_point_set dropship_exit_path_turret
+squad_member sq_dropship_tank__dropship
+control_point_set dropship_entry_path
+control_point_set dropship_exit_path
+c_command_script __cs
 strike_starfish_squadwait cw_0
 strike_starfish_squadwait cw_1
 strike_starfish_squadwait cw_2
@@ -392,7 +399,7 @@ script sc_blast():
     carry_mark(sq_fallen_door01)
     sq_fallen_door01.place()
     sleep_until(squads_dead([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01], []) or squads_low([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01], [], 2))
-    place_squads([sq_dropship_turret], [])
+    sc_fly_sq_dropship_turret.wake()
     sq_fallen_shanks01.set_objective(obj_ground)
     sq_fallen_shanks01.set_task("shanks01")
     carry_mark(sq_fallen_shanks01)
@@ -406,7 +413,7 @@ script sc_blast():
     carry_mark(sq_fallen_anticheese01)
     sq_fallen_anticheese01.place()
     sleep_until(squads_dead([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], []) or squads_low([sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_turret], [], 2))
-    place_squads([sq_dropship_tank], [])
+    sc_fly_sq_dropship_tank.wake()
     sq_tank.set_objective(obj_tank)
     sq_tank.set_task("tank")
     carry_mark(sq_tank)
@@ -417,6 +424,53 @@ script sc_blast():
 
 def blast_cleared():
     return blast_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_turret():
+    carry_mark(sq_dropship_turret)
+    sq_dropship_turret__dropship.place()
+    __cs.clear()
+    __cs.snap_to(dropship_entry_path_turret, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(dropship_entry_path_turret, 1, false)
+    __cs.move_to(dropship_entry_path_turret, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_turret__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_turret__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(dropship_exit_path_turret, 0, false)
+    __cs.move_to(dropship_exit_path_turret, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_turret__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_turret__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_turret__dropship.remove()
+
+script sc_fly_sq_dropship_tank():
+    carry_mark(sq_dropship_tank)
+    sq_dropship_tank__dropship.place()
+    __cs.clear()
+    __cs.snap_to(dropship_entry_path, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(dropship_entry_path, 1, false)
+    __cs.move_to(dropship_entry_path, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_tank__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_tank__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(dropship_exit_path, 0, false)
+    __cs.move_to(dropship_exit_path, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_tank__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_tank__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_tank__dropship.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

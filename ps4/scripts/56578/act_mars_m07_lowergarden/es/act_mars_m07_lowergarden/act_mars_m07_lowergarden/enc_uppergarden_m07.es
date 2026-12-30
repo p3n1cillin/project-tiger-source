@@ -80,6 +80,7 @@ squad_member sq_cloud_gulch__pilot
 squad_member sq_cloud_gulch_cyclops__pilot
 act_mars_m07_lowergarden_squadwait cw_0
 act_mars_m07_lowergarden_squadwait cw_1
+encounter_handle bundle_e44359c7  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -354,3 +355,18 @@ def upper_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_overlook_hobgoblin.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(o_door_lowergarden.get_device_position() == 1)
+    bundle_e44359c7.seq_music_garden_ambience.cue_mask(1)
+    bundle_e44359c7.seq_music_garden_ambience.cue_start()
+    bundle_e44359c7.seq_music_garden.cue_stop()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_landing_harpy_b.was_reported_alive())
+    sleep_until(sq_landing_harpy_b.alive_count() == 0)
+    bundle_e44359c7.seq_music_garden.cue_mask(15)
+# end of recorded sequences

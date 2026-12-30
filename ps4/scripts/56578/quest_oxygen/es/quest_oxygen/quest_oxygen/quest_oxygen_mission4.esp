@@ -4,12 +4,11 @@
 # es\quest_oxygen\quest_oxygen\quest_oxygen_mission4.esp
 #
 # Phase 4, oxygen_gatehouse_main_phase: Ours, inferred from the objective and encounter rows.
-# Fight the outer boss and then the gatehouse boss. The dropships and reinforcement prefabs are
-# not scripted.
+# Fight the outer boss and then the gatehouse's two groups. The dropships are not scripted.
 
 quest_oxygen_objective oxygen_main_gatehouse_objective
 nav_point ap
-encounter_handle bundle_844f6b71
+encounter_handle bundle_1bd970ae
 
 script init(): pass
 
@@ -19,8 +18,8 @@ script complete():
 script main():
     oxygen_main_gatehouse_objective.announce()
     oxygen_main_gatehouse_objective._player_objective.nav_point_activate(ap)  # waypoint: the live capture's
-    bundle_844f6b71.begin_attack()
-    sleep_until(bundle_844f6b71.attack_cleared())
+    bundle_1bd970ae.begin_attack()
+    sleep_until(bundle_1bd970ae.attack_cleared())
     oxygen_main_gatehouse_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     oxygen_main_gatehouse_objective.finish()
     sleep(3)  # ours, as in other quests

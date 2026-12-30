@@ -30,6 +30,7 @@ squad sq_fallen_shanks02
 objective obj_tank
 objective obj_ground
 cosmo_portal_1_squadwait cw_0
+encounter_handle bundle_c65adeef  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -163,3 +164,11 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_tank.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_tank.area_entered())
+    sleep(2)
+    bundle_c65adeef.s01_x100.cue_start()
+# end of recorded sequences

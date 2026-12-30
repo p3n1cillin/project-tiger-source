@@ -29,9 +29,22 @@ squad sq_skiff_charge1
 squad sq_skiff_charge2
 static_array<squad, 3> sq_timotaur
 squad sq_wanderer
+squad_member sq_skiff_campus__pilot
+control_point_set ps_campus_skiff_enter
+control_point_set ps_campus_skiff_exit
+squad_member sq_skiff_charge0__pilot
+control_point_set ps_charge_skiff_0_enter
+control_point_set ps_charge_skiff_0_exit
+squad_member sq_skiff_charge1__pilot
+control_point_set ps_charge_skiff_1_enter
+control_point_set ps_charge_skiff_1_exit
+squad_member sq_skiff_charge2__pilot
+control_point_set ps_charge_skiff_2_enter
+control_point_set ps_charge_skiff_2_exit
 strike_tracker_carry pf_carry_object0
 static_array<strike_tracker_carry, 4> pf_carry_object1
 static_array<strike_tracker_carry, 4> pf_carry_object2
+c_command_script __cs
 strike_tracker_squadwait cw_0
 strike_tracker_squadwait cw_1
 strike_tracker_squadwait cw_2
@@ -617,7 +630,9 @@ def begin_campus():
     sc_campus.wake()
 
 script sc_campus():
-    fight([sq_skiff_campus], [sq_campus])
+    sc_fly_sq_skiff_campus.wake()
+    place_squads([], [sq_campus])
+    sleep_until(squads_dead([sq_skiff_campus], [sq_campus]))
     fight([], [sq_campus_drop, sq_campus_sniper])
 
 def begin_charge():
@@ -625,7 +640,11 @@ def begin_charge():
 
 script sc_charge():
     fight([], [sq_charge_guard, sq_charge_zone_fallen])
-    fight([sq_skiff_charge0, sq_skiff_charge1, sq_skiff_charge2], [sq_extras_fallen])
+    sc_fly_sq_skiff_charge0.wake()
+    sc_fly_sq_skiff_charge1.wake()
+    sc_fly_sq_skiff_charge2.wake()
+    place_squads([], [sq_extras_fallen])
+    sleep_until(squads_dead([sq_skiff_charge0, sq_skiff_charge1, sq_skiff_charge2], [sq_extras_fallen]))
     charge_done = true
 
 def arm_charge():
@@ -656,6 +675,87 @@ def begin_timotaurs():
 script sc_timotaurs():
     sleep_until(charge_done)
     fight([sq_wanderer], [sq_timotaur])
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff_campus():
+    carry_mark(sq_skiff_campus)
+    sq_skiff_campus__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_campus_skiff_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_campus__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_campus__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_campus_skiff_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_campus__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_campus__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_campus__pilot.remove()
+
+script sc_fly_sq_skiff_charge0():
+    carry_mark(sq_skiff_charge0)
+    sq_skiff_charge0__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_charge_skiff_0_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_charge0__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_charge0__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_charge_skiff_0_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_charge0__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_charge0__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_charge0__pilot.remove()
+
+script sc_fly_sq_skiff_charge1():
+    carry_mark(sq_skiff_charge1)
+    sq_skiff_charge1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_charge_skiff_1_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_charge1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_charge1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_charge_skiff_1_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_charge1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_charge1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_charge1__pilot.remove()
+
+script sc_fly_sq_skiff_charge2():
+    carry_mark(sq_skiff_charge2)
+    sq_skiff_charge2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_charge_skiff_2_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_charge2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_charge2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_charge_skiff_2_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_charge2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_charge2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_charge2__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

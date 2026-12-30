@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
+import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "act_cosmo_m6_rasputin";
 const HALL = "enc_rasputin_m6_hall";
@@ -34,6 +35,8 @@ export const spec = {
   phaseBundle: W,
   start: [S48, "phase_rasputin_vendor_main"],
   pad: 28,
+  generic: true, // the light's order below must not count as hand-tuned squads or doors (build.mjs)
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the console of Rasputin's controls.", { disarm: true })]],
   encountersComment: `The encounters are the mission's own bundles. Two have a name (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README); the two road bundles have none and are files named for their group id.`,
   rootComment: `Siege of the Warmind (world ${W}; activity 209 and the activities that name the same world). The root starts nothing of its own: it declares the four phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the last phase (phase_rasputin_final) is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: rasputin is slice set 136). The three public slices of the walk (sets 48, 88 and 144) have no name found: they are written by their region hash. One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 48 and move 48, 88, 144, 136. The first phase plays in the start slice, the intro in 144 and the boss and the last phase in rasputin (136); a goto objective is done after the party enters its destination slice (the first goto completes around the entry to 144, the intro's goto is active in 144 and then 136). The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -56,24 +59,29 @@ sp_objective_goto.finish()`,
       name: "phase_rasputin_intro",
       region: S144,
       short: "goto the terminal, the hall",
-      comment: `the way to the hall. One objective (goto the terminal: a volume with its own trigger, active in slice 144 and then 136, capture). The two hall troopers (the hall bundle's sq_hall_trooper_a and sq_hall_trooper_b) are the squads one run of the live capture serves; they are placed as the objective starts (ours; whether they must die is not observed). The phase's own hive volume and trigger (pt_hive) are declared; the nav point and the rest of the hall bundle (knights, thralls, the control room squads, the core door) are not written.`,
+      comment: `the way to the hall. One objective (goto the terminal: a volume with its own trigger, active in slice 144 and then 136, capture). The two hall troopers (the hall bundle's sq_hall_trooper_a and sq_hall_trooper_b) are the squads one run of the live capture serves; they are placed as the objective starts (ours; whether they must die is not observed). The console of Rasputin's controls (sp_placement_console of the boss bundle) is there from the start of the phase, and its use ends the objective and brings the fight. Recorded: its object goes from 0 to 1, and the line about activating the controls plays 1.5 s after a change of the room's light. Inferred: that it is this objective's terminal and is used before the fight. Ours: the fight comes without it 180 s after the objective's volume was reached. The phase's own hive volume and trigger (pt_hive) are declared; the nav point and the rest of the hall bundle (knights, thralls, the control room squads, the core door) are not written.`,
       objectives: ["sp_objective_goto_terminal"],
       trigs: ["pt_hive"],
       encs: [HALL, BUNKER],
+      handles: [BOSS],
       body: `sp_objective_goto_terminal.announce()
 ${HALL}.place_hall()
+${BOSS}.arm_console()
 sleep_until(sp_objective_goto_terminal.reached())
+sleep_until_timeout(${BOSS}.console_used(), 180)  # ours: the mission goes on if nobody uses it
+${BOSS}.console_disarm()
 sp_objective_goto_terminal.finish()`,
     },
     {
       name: "phase_rasputin_boss",
       region: "rasputin",
       short: "kill the boss",
-      comment: `the boss. One objective, kill (no trigger rows; sparse frames in the capture, which shows slice 136 for it). The fight is in the boss bundle, as one recording of the original has it: Omnigul shows herself and leaves, watches from above where she cannot be hurt, two waves of Hive come, then the Ultra Ogre (sq_boss) is the boss and the objective is done once he is dead. Neither of her squads is waited on.`,
+      comment: `the boss. One objective, kill (no trigger rows; sparse frames in the capture, which shows slice 136 for it). The fight is in the boss bundle, as one recording of the original has it: Omnigul shows herself and leaves, watches from above where she cannot be hurt, two waves of Hive come, then the Ultra Ogre (sq_boss) is the boss and the objective is done once he is dead. Neither of her squads is waited on. The room's light goes to 0.5 as the phase starts and to 1 once the ogre is dead: the positions and their order are recorded; ours: the first moment, from the music, whose fight part (switch mask 9) comes with the kill objective here and 0.9 s after a change of the same light in The First Firewall.`,
       objectives: ["sp_objective_kill"],
       decls: [["location", "rasputin"]],
       encs: [BOSS],
-      body: `sp_objective_kill.announce()
+      body: `${BOSS}.alarm_lights()
+sp_objective_kill.announce()
 ${BOSS}.begin_boss()
 sleep_until(${BOSS}.boss_cleared())
 sp_objective_kill.finish()`,
@@ -128,13 +136,29 @@ script sc_control():
     {
       bundle: BOSS,
       orders,
-      header: `The boss: the bundle ${BOSS} (slice set 136). Written, in the order one recording of the original has it: Omnigul (sq_omnigul) with the first thrall; she leaves; she comes back higher up (sq_omnigul_watch) in the filter of_omnigul_invulnerable with the hop-on ho_invulnerable on; two waves of minions; the Ultra Ogre (sq_boss) with sq_ogre_minions_r0 to r6; his death ends the fight, and she and what is left go. The pauses and the longest a wave is waited for are Project Golden Age's reading of that recording. Ours: that she leaves once the first Thrall are down, the filter being set before she is placed (the recording has it about 5 s after), the tasks (name match) and what is killed at the end. No clock ends the fight. Not written: the squads the recording does not place (sq_minions_init_thrall_3 and _5, the waves' wizard0, 1 and 5 and their a0, a1, a5 sets, sq_ogre_minions_l0 to l6, the enforcers sq_rasputin_enforcer01 and 02), the spawn objects, the laugh and announce sequences and the vestige prefab.`,
+      extraDecls: [`${W}_interact sp_placement_console`],
+      header: `The boss: the bundle ${BOSS} (slice set 136). Written: the console of Rasputin's controls (sp_placement_console), the room's light (o_core_lights) and, in the order one recording of the original has it: Omnigul (sq_omnigul) with the first thrall; she leaves; she comes back higher up (sq_omnigul_watch) in the filter of_omnigul_invulnerable with the hop-on ho_invulnerable on; two waves of minions; the Ultra Ogre (sq_boss) with sq_ogre_minions_r0 to r6; his death ends the fight, and she and what is left go. The pauses and the longest a wave is waited for are Project Golden Age's reading of that recording. Ours: that she leaves once the first Thrall are down, the filter being set before she is placed (the recording has it about 5 s after), the tasks (name match) and what is killed at the end. No clock ends the fight. Not written: the squads the recording does not place (sq_minions_init_thrall_3 and _5, the waves' wizard0, 1 and 5 and their a0, a1, a5 sets, sq_ogre_minions_l0 to l6, the enforcers sq_rasputin_enforcer01 and 02), the spawn objects, the laugh and announce sequences and the vestige prefab.`,
       body(e) {
         e.bools.push("boss_done = false");
         e.decl("object_filter", "of_omnigul_invulnerable");
         e.decl("hop_on", "ho_invulnerable");
+        e.obj("o_core_lights");
         const adds = [...THRALL, ...WAVE1, ...WAVE2, ...OGRE_ADDS];
-        return `def begin_boss():
+        return `# the console the party uses before the fight
+def arm_console():
+    sp_placement_console.arm()
+
+def console_used():
+    return sp_placement_console.used()
+
+def console_disarm():
+    sp_placement_console.disarm()
+
+# 0.5 during the fight, 1 after it (open_recorded_3): both recorded, the moment of the first is ours
+def alarm_lights():
+    o_core_lights.set_device_position(0.5)
+
+def begin_boss():
     sc_boss.wake()
 
 script sc_boss():

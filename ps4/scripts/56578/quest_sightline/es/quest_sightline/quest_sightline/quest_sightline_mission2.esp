@@ -3,8 +3,10 @@
 #
 # es\quest_sightline\quest_sightline\quest_sightline_mission2.esp
 #
-# Phase 2, command_entrance_phase: the way into the King's Watch. Done when a player reaches the
-# command centre, or the end volume of the phase in it.
+# Phase 2, command_entrance_phase: the way into the King's Watch and through it. The two groups on
+# the way come once a player is in the command centre. Done when a player reaches the end volume
+# of the phase, at the lookout, or when both groups are dead, whichever is first (ours: so the
+# wait cannot stall on the spot).
 
 location command
 player_trigger command_trigger
@@ -12,6 +14,7 @@ trigger_volume end_volume
 player_trigger end_trigger
 quest_sightline_objective hunt_taken_objective
 nav_point end_nav_point
+encounter_handle bundle_47a9fe94
 
 script init(): pass
 
@@ -25,6 +28,8 @@ script main():
     hunt_taken_objective._player_objective.nav_point_activate(end_nav_point)  # waypoint: by analogy (ours)
     command_trigger.reset()
     end_trigger.reset()
-    sleep_until(command_trigger.is_triggered() or end_trigger.is_triggered())
+    sleep_until(command_trigger.is_triggered() or bundle_47a9fe94.entered() or end_trigger.is_triggered())
+    bundle_47a9fe94.begin_entrance()
+    sleep_until(end_trigger.is_triggered() or bundle_47a9fe94.entrance_cleared())
     hunt_taken_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     hunt_taken_objective.finish()

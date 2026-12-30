@@ -371,6 +371,32 @@ describe("The Promethean Code places its squads when their slice is loaded", () 
   });
 });
 
+// Siege of the Warmind: the fight waits for Rasputin's console, and the room's light takes its three recorded positions in order.
+describe("Siege of the Warmind's control room", () => {
+  const dir = join(SCRIPTS, "act_cosmo_m6_rasputin/es/act_cosmo_m6_rasputin/act_cosmo_m6_rasputin");
+  const read = (n) => readFileSync(join(dir, n), "utf8").replace(/\r/g, "");
+  const inOrder = (text, steps) => {
+    const at = steps.map((s) => text.indexOf(s));
+    assert.ok(at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1])), `${steps} at ${at}`);
+  };
+
+  it("ends the way to the terminal once the console is used, or after the cap", () => {
+    inOrder(read("act_cosmo_m6_rasputin_mission2.esp"), [
+      "enc_rasputin_m6.arm_console()", "sleep_until(sp_objective_goto_terminal.reached())",
+      "sleep_until_timeout(enc_rasputin_m6.console_used(), 180)", "enc_rasputin_m6.console_disarm()", "sp_objective_goto_terminal.finish()",
+    ]);
+  });
+
+  it("puts the light at 0.5 before Omnigul comes and at 1 after the ogre's death", () => {
+    inOrder(read("act_cosmo_m6_rasputin_mission3.esp"), [
+      "make_recorded_3()", "alarm_lights()", "begin_boss()", "sp_objective_kill.finish()", "open_recorded_3()",
+    ]);
+    const boss = read("enc_rasputin_m6.es");
+    assert.match(boss, /def alarm_lights\(\):\n {4}o_core_lights\.set_device_position\(0\.5\)/);
+    assert.match(boss, /def open_recorded_3\(\):\n {4}o_core_lights\.set_device_position\(1\)/);
+  });
+});
+
 // The Dreadnaught's two player steps wait on the player: the nodes scanned (their triggers armed together), the link's placement used.
 describe("The Dreadnaught waits for the nodes and for the link", () => {
   const dir = join(SCRIPTS, "mission_touchdown/es/mission_touchdown/mission_touchdown");

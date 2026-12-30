@@ -532,8 +532,23 @@ script sc_area():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sq_fallen06.was_reported_alive())
+    sleep_until(sq_fallen06.alive_count() == 0)
+    sleep(2)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_mask(1)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(sq_fallen03.was_reported_alive())
     sleep_until(sq_fallen03.alive_count() == 0)
     sleep(1.2)
     bundle_7e8804eb.seq_vn02_020_s020.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_wave3_v5.was_reported_alive())
+    sleep_until(sq_wave3_v5.alive_count() == 0)
+    sleep(2.2)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_stop()
 # end of recorded sequences

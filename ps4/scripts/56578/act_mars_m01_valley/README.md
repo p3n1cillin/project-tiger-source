@@ -39,7 +39,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The first phase is inferred.** `phase_plains_cinematic` holds a cutscene and no objective; it is placed first. Cinematic playback and type-60 rows are never on the capture's wire.
 
-**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The plains bundle's squads in slice 144, in order (the base dropship, the base legionaries and phalanx, the backup legionaries, the sand dropship, the anchor centurion and the sand legionaries; `sq_anchor_phalanx` never changed), and the checkpoint bundle's in slice 24 (the road, the overlook and the bunker squads, then the boss part: the dropship, the phalanxes, the psions, the boss and its legionaries). Which trigger starts which group is read from the names (ours).
+**The squads are the ones one run of the live capture shows activate; which objective each belongs to is ours.** The plains bundle's squads in slice 144, in order (the base dropship, the base legionaries and phalanx, the backup legionaries, the sand dropship, the anchor centurion and the sand legionaries; `sq_anchor_phalanx` never changed), and the checkpoint bundle's in slice 24 (the road, the overlook and the bunker squads, then the boss part: the dropship, the phalanxes, the psions, the boss and its legionaries). Which trigger starts which group is read from the names (ours). The boss's two legionaries are placed right after him: their order is the capture's, their task `known-orders.tsv`'s, coming in his step is ours.
 
 **One community source:** the garage's doors and cages (the garage control, created 6 s after begin_garage_control, which runs once the control is armed, 1.8 s after the scan of the vent, and the Sparrow terminal's cage, created and set to 1, then the door and the lights set to 1; ours: once the control placement has been used, where the reference waits for the cage to be destroyed) and the checkpoint's Ghost cage (created and set to 1; ours: after the console is used, the reference times it from startup) follow Blam Network's restored 56578 mission scripts (Fukugen Daihon, read from a local checkout; see THIRD_PARTY.md), as values, order and timing in our own words. Every other flow below is read from row names and is labelled ours or inferred.
 
@@ -65,7 +65,7 @@ Order is `capture` except the first phase, which is inferred (above). The object
 | 2 | `phase_plains_intro` | `plains` (144) | vent, control | `enc_plains_m01` | the dunes trigger, the plains' squads and the vent placement; the control placement, 1.8 s after the vent's scan |
 | 3 | `phase_plains_base` | `plains` (144) | kill | `enc_plains_m01` | done once the plains' squads are dead (ours) |
 | 4 | `phase_checkpoint` | `plains` (144, then 24) | goto, console | `enc_checkpoint_m01` | the goto; the road squads behind their triggers and the console placement |
-| 5 | `phase_checkpoint_boss` | `cabal_checkpoint` (24) | loot | `enc_checkpoint_m01` | the boss part, done once the boss is dead (ours) |
+| 5 | `phase_checkpoint_boss` | `cabal_checkpoint` (24) | loot | `enc_checkpoint_m01` | the boss part, done once the boss is dead (ours; his two guards are not waited on) |
 | 6 | `phase_valley` | `cabal_checkpoint` (24, then 208) | monitor | none | the monitor's console used (180 s at most, ours), then a 3 s wait, `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run.

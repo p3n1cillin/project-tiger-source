@@ -191,4 +191,21 @@ script seq_cue_1():
     sleep_until(sq_fallen_first_vandal.alive_count() == 0)
     sleep(3)
     bundle_3c2f5ed5.seq_d_o3_10.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_fallen_bouncedown_c.was_reported_alive())
+    bundle_3c2f5ed5.seq_m_cue1.cue_mask(15)
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_fallen_first_vandal.was_reported_alive())
+    sleep_until(sq_fallen_first_vandal.alive_count() == 0)
+    sleep(0.7)
+    bundle_3c2f5ed5.seq_m_cue1.cue_mask(31)
+
+@startup()
+script seq_cue_4():
+    sleep_until(sq_fallen_garage_exit.was_reported_alive())
+    bundle_3c2f5ed5.seq_m_cue1.cue_stop()
 # end of recorded sequences

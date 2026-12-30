@@ -44,6 +44,7 @@ cosmo_portal_1_squadwait cw_5
 cosmo_portal_1_squadwait cw_6
 cosmo_portal_1_squadwait cw_7
 cosmo_portal_1_squadwait cw_8
+encounter_handle bundle_c65adeef  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -352,3 +353,11 @@ script sc_adds():
 
 def boss_cleared():
     return boss_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_bossbattle_fallen01.area_entered())
+    sleep(1.5)
+    bundle_c65adeef.s01_x120.cue_start()
+# end of recorded sequences

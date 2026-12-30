@@ -39,6 +39,13 @@ describe("script text", () => {
     const c = text(M01, "enc_checkpoint_m01.es");
     assert.match(c, /script lane_cage\(\):\n {4}sleep\(11\)\n {4}o_checkpoint_ghost_cage\.create\(\)\n {4}sleep\(4\)\n {4}o_checkpoint_ghost_cage\.set_device_position\(1\)/);
   });
+  it("Exclusion Zone places the boss's two guards after him and waits only for him", () => {
+    const c = text(M01, "enc_checkpoint_m01.es");
+    const lane = c.slice(c.indexOf("script lane_boss():"), c.indexOf("def psions_thinned"));
+    const order = ["sq_boss.place()", "sq_boss_legionary_a.place()", "sq_boss_legionary_b.place()", "squads_dead([sq_boss], [])", "boss_done = true"].map((s) => lane.indexOf(s));
+    assert.ok(order.every((i) => i >= 0), `every step is there: ${order}`);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+  });
   it("The Garden's Spire creates its doors at 0 and sets them as the waves and the button go", () => {
     const g = text(M05, "enc_gatehouse_m05.es");
     const w = g.slice(g.indexOf("script lane_waves():"), g.indexOf("def begin_ambush_door"));
