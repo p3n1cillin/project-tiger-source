@@ -34,7 +34,9 @@ OUT = os.path.join(HERE, 'matchbots.txt')
 # The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots
 SETTINGS = next((a[9:] for a in sys.argv[1:] if a.startswith('settings=')), None)
 BOT_BITS = ('crucible', 'strike', 'raid', 'arena', 'story', 'patrol')
-PEOPLE = ['people'] if 'people' in sys.argv[1:] else []      # every bot is somebody (people.py), with a key of its own
+# Every bot is somebody (people.py), with a key of its own. Always when the game starts them: a bot with your key dies your death to the
+# game, and 11 of them in a Clash gave you 115 deaths and a respawn countdown that began again with each. (30 Dec, 56578.)
+PEOPLE = ['people'] if 'people' in sys.argv[1:] or SETTINGS else []
 sys.path.insert(0, HERE)                    # (the release's Python does not look beside the script by itself)
 sys.path.insert(0, os.path.join(MOD, 'lab'))
 sys.path.insert(0, os.path.join(MOD, 'director'))
@@ -294,6 +296,7 @@ def invite(env, n, mode, team_of):
         return
     import people
     who = people.Roster(people.home()).cast(range(1, n + 1), team_of, mode)
+    env['CB_BOT_KEYS'] = '1'
     env['CB_PEOPLE'] = ','.join(who[i].p.name if i in who else '' for i in range(1, n + 1))
     say('people: ' + ', '.join(f'{p.p.name} ({p.p.kind})' for _, p in sorted(who.items())))
 
@@ -310,9 +313,9 @@ def one_match(world):
     key = 'default' if world == 'pvp_factory' else world          # Rusted Lands kept its old key (navmesh-factory.json)
     env = dict(os.environ, CB_MAP_KEY=key, CB_TEAM_MODE='ffa' if ffa else 'two')
     env.update(mode_env(mode))                     # 16 Dec: revives by mode; zone play only in Control
-    if 'keys' in sys.argv[1:] or PEOPLE:
+    if 'keys' in sys.argv[1:]:
         env['CB_BOT_KEYS'] = '1'
-    # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key; off: bots stopped fighting with it (14 Dec 11:20)
+    # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key
     invite(env, n, 'pvp', (lambda i: i) if ffa else (lambda i: i % 2))
     say(f'{mode["name"]} on {world}: {mode["max_players"]} players ({"free-for-all" if ffa else str(mode["teams"]) + " teams of " + str(mode["team_size"])}), '
         f'{n} bots')

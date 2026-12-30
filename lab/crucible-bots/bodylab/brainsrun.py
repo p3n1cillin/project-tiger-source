@@ -182,9 +182,8 @@ for a_ in sys.argv[2:]:
         BOTS = [int(v) for v in a_[5:].split(',')]
 # a bot with YOUR identity shooting you is the local player
 # shooting himself, which the game likely ignores; and your identity is why their medals/supers are yours.
-# No bot gets it unless asked: the death of a bot that has it is your death to the game. While you were down in a
-# Clash with six of them, each one's death began your respawn countdown again and you never came back. (30 Dec,
-# 56578.) Bots damage each other without it, and ability_swap lends it for a grenade or melee.
+# No bot gets it unless asked: bots damage each other without it (30 Dec, 56578: a Clash went on with both teams
+# scoring), and ability_swap lends it for a grenade or melee.
 #   localallies your teammates get your identity
 #   alllocal    every bot does
 LOCAL_MODE = 'allies' if 'localallies' in sys.argv[2:] else 'all' if 'alllocal' in sys.argv[2:] else 'none'

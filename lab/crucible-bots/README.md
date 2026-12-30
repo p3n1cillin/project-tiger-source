@@ -23,8 +23,7 @@ re-deriving and review before anything here is trusted or wired into the launche
 4. **Teams.** (With a host that names teams, Alpha is 16 and Bravo 17; `brain.game_team` goes by yours.) `firetest.set_body_team` writes the body-team byte (array at `[eboot+0x25D9CC0]`, indexed by
    biped handle & 0x1FFF). You are team 0; bot *i* is `i % 2`. The game then blocks friendly fire itself.
 5. **Localize.** A bot's record +0x620 set to the local identity (`firetest.localize`) makes the game take
-   the bot for you: a grenade or melee needs that for a moment (`ability_swap`). Shooting does not, and a
-   bot that keeps it restarts your respawn countdown with its own death.
+   the bot for you: a grenade or melee needs that for a moment (`ability_swap`). Shooting does not.
 
 ## What drives them
 
