@@ -34,7 +34,7 @@ describe("the Echo Chamber's boss (replay, assist off)", { skip }, () => {
           const row = c.kind === "squad" && rows.find((r) => r.typeId === 1 && r.bundle === c.item.bundle >>> 0 && r.typeIndex === c.item.typeIndex);
           if (row) bodies.set(row.name, c.state.bodies ?? 0);
           const o = c.kind === "object" && rows.find((r) => r.typeId === 4 && r.bundle === c.item.bundle >>> 0 && r.typeIndex === c.item.typeIndex);
-          if (o && c.state.alive !== false && !up.has(o.name)) { up.add(o.name); made.set(o.name, (made.get(o.name) ?? 0) + 1); } else if (o && c.state.alive === false) up.delete(o.name);
+          if (o && c.state.present && !up.has(o.name)) { up.add(o.name); made.set(o.name, (made.get(o.name) ?? 0) + 1); } else if (o && c.state.present === false) up.delete(o.name);
         }
       }
     };
