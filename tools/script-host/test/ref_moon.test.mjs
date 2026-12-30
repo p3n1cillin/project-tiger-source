@@ -53,7 +53,7 @@ describe("script text", () => {
     inOrder(s, [
       "o_m3_console_cage.create()", "sleep(1)", "o_m3_console_scan.set_device_position(0.3)", "sleep(5)", "o_m3_spec_ops.create()", "sleep(1)", "sleep(2)", "make_door()", "sleep(2)",
       'field(sq_m3_rear, "0x4EA73E1E")', 'field(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'field(sq_m3_push_a_a, "0x07FDAD6B")', "sq_m3_push_a_c.alive_count() <= 1", "sleep(4)",
-      'field(sq_m3_exploder1, "0xF705539D")', "sleep(3.7)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(9.5)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep_until(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []))",
+      'field(sq_m3_exploder1, "0xF705539D")', "sleep(3.7)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(9.5)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep_until_timeout(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []), 60)",
       "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)", "sleep(1)", "o_m3_console_cage.delete_object()",
     ], s.indexOf("script scan_run"));
   });

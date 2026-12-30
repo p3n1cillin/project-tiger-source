@@ -177,7 +177,7 @@ script run_upper():
       ["place", "sq_hive_upper_front01", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01", "sq_hive_upper_wizard01"],
       ["raw", "lane_upper_rush.wake()"],
       1.2, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D9"]],
-      ["raw", "sleep_until(pt_upper_rush02_spawn.is_triggered() or (sq_hive_upper_wizard01.was_reported_alive() and sq_hive_upper_wizard01.alive_count() == 0))"],
+      ["raw", `sleep_until(pt_upper_rush02_spawn.is_triggered() or ${e.D("sq_hive_upper_wizard01")})`],
       0.7, ["bring", ["sq_hive_upper_rush02", "0x8F0587DA"], ["sq_hive_upper_back02", "0x537FECCB"]],
     ])}
 

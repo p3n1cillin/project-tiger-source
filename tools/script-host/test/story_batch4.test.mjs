@@ -277,7 +277,7 @@ for (const strike of STRIKES) {
         const root = bundles.bundles.find((b) => b.bundle === (bs.api.fnv1(strike.phaseBundle) >>> 0));
         const trigger = root.rows.find((r) => r.name === "phase_lowercitadel.pf_obj_ultra_trigger._player_trigger");
         const encounter = bundles.bundles.find((b) => b.bundle === strike.encounters.enc_lowercitadel_amb1);
-        // The arena only (the 56578 reference): the ultra and its first minions go in as the loot objective starts, the second minions once the first are dead.
+        // The arena only (the 56578 reference): the ultra and its first minions go in as the loot objective starts, the second minions 5.4 s after them.
         // The drops and waves go in at their own volumes, which this replay does not cross.
         const waited = new Set(["sq_arena", "sq_arena_minions", "sq_arena_minions_2"]);
         const phasesWith = async (killsFromAlive, pickup = false) => {
@@ -320,11 +320,10 @@ for (const strike of STRIKES) {
             assert.ok(placedBodies(name) > 0, `${name} has been placed`);
             alive(name, placedBodies(name));
           }
-          assert.equal(placedBodies("sq_arena_minions_2"), undefined, "the second minions wait for the first");
           advance(2);
           alive("sq_arena_minions", 0);
           advance(8);
-          assert.ok(placedBodies("sq_arena_minions_2") > 0, "the second minions go in once the first are dead");
+          assert.ok(placedBodies("sq_arena_minions_2") > 0, "the second minions go in");
           alive("sq_arena_minions_2", placedBodies("sq_arena_minions_2"));
           advance(2);
           alive("sq_arena", 0);

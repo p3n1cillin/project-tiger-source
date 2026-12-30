@@ -397,7 +397,7 @@ script scan_run():
     sleep(0.5)
     field(sq_m3_push_b_a, "0x07FDAD6B")
     field(sq_m3_push_b_b, "0x07FDAD6B")
-    sleep_until(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []))
+    sleep_until_timeout(squads_dead([sq_m3_push_b_a, sq_m3_push_b_b], []), 60)
     sleep(4.7)
     o_m3_console_scan.create()
     o_m3_console_scan.set_device_position(1)

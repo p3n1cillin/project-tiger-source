@@ -18,7 +18,7 @@ const file = bundlesPathFor(W);
 for (const k of ["DEVICE_ROWS", "OBJECT_STATES", "CARRIERS"]) process.env[`D1_AH_SCRIPTS_${k}`] = "1"; // as in ps4/profiles/full-game.env
 
 describe("Lost to Light's relics", { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${W}.json` }, () => {
-  it("each opens its own lock, one bearer after the other door", async () => {
+  const play = async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(file);
     const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
@@ -32,6 +32,10 @@ describe("Lost to Light's relics", { skip: !file && `D1_BUNDLES_DIR is not set t
     const tell = (type, name, more) => take(s.handle({ type, bundle: row(name).bundle, type_index: row(name).typeIndex, ...more }));
     take(s.handle({ type: "start" }));
     take(s.handle({ key: "0", type: "player_spawned" }));
+    return { s, at, tell, take, advance, row };
+  };
+  it("each opens its own lock, one bearer after the other door", async () => {
+    const { s, at, tell, take, advance } = await play();
     advance(40);
     const locks = ["first_door_locks[0]", "second_door_locks[0]", "second_door_locks[1]"];
     for (const lock of locks) tell("object_alive", `${lock}.key_object`, { alive: true });
@@ -45,5 +49,21 @@ describe("Lost to Light's relics", { skip: !file && `D1_BUNDLES_DIR is not set t
     }
     advance(5);
     assert.equal(at("second_door_device"), 1);
+  });
+
+  // The tester's run: one relic placed, then on through the steps. Each step arms the doors again, and that must not open one.
+  it("no later door opens without its relics when the next steps begin", async () => {
+    const { s, at, tell, take, advance, row } = await play();
+    advance(40);
+    tell("object_alive", "first_door_locks[0].key_object", { alive: true });
+    tell("object_held", "first_door_locks[0].key_object", { held: true, key: "0" });
+    advance(2);
+    take(s.handle({ key: "0", names: [], type: "interaction" }));
+    advance(10);
+    assert.equal(at("first_door_device"), 1);
+    take(s.handle({ type: "active_bundles", bundles: [row("third_door_device").bundle], passed: [] }));
+    advance(120);
+    assert.notEqual(at("second_door_device"), 1, "the second door");
+    assert.notEqual(at("third_door_device"), 1, "the third door");
   });
 });

@@ -61,6 +61,9 @@ const NAMED = [
   ["mission_pursuit/bundle_6d57825c.es", "squads_dead([], [pool_wave1_dreg_squads])", "brings the second skiff; only the tank's death ends the phase"],
   ["mission_omen/bundle_14d44d70.es", "echo_dead() or squads_dead([_sq_hive_boss_fodder_low_side", "brings the second wave; only the gatekeeper's death ends the fight"],
   ["strike_overlord/enc_crux_overlord.es", "group_dead([sq_enforcers_lite01, sq_enforcers_lite02])", "Tlu'urn comes a little later while the second group still stands, as recorded; only the two bosses' deaths end the fight"],
+  ["act_moon_m3_lowercitadel/enc_strength_m3.es", "sq_m3_push_a_a.", "brings the next defenders; only the scan ends the mission"],
+  ["act_moon_m3_lowercitadel/enc_strength_m3.es", "squads_dead([sq_m3_rear", "brings the last defenders; only the scan ends the mission"],
+  ["act_moon_m3_lowercitadel/enc_strength_m3.es", "squads_dead([sq_m3_push_b_a", "the scan ends; nobody has to kill the last defenders"],
   // the game's own timers, lost when they run out
   ["venus_raid_1_oracle.esu", "not _destruct.is_alive()", "the oracle's time limit: running out is the miss"],
   ["quest_safari_oracle.esu", "not _destruct.is_alive()", "an oracle nobody destroys goes by itself (#1962, on main): a quest object, not a squad"],
