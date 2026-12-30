@@ -48,7 +48,7 @@ const UNMARKED = {
   mission_pug: ["phase_gondola/obj_ride_the_gondola", "phase_gondola/obj_start_gondola", "phase_mountain_top/obj_kill_worshippers", "phase_mountain_top/obj_mountain_clear"],
   mission_pursuit: ["phase_baby_dock_main/kill_tank_generic_objective"],
   mission_research: ["phase_prep/pobj_defend"],
-  mission_souvenir: ["lens_bridge_phase/lens_get_key_objective", "lens_bridge_phase/lens_summon_bridge_objective"],
+  mission_souvenir: ["lens_bridge_phase/goto_lens_objective", "lens_bridge_phase/lens_get_key_objective", "lens_bridge_phase/lens_summon_bridge_objective"],
   mission_topknot: ["phase_topknot_deadking_closing_orb/closing_stage", "phase_topknot_deadking_opening_orb/opening_stage"],
   mission_touchdown: ["phase_touchdown_disable_core/disable_shroud", "phase_touchdown_disable_core/goto_core_fallback"],
   mission_traitor: ["phase_tower_kill/pf_kill_boss"],
