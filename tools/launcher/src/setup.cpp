@@ -835,6 +835,7 @@ FixAction fixActionFor(std::string_view id) {
     if (id == "eboot_pin" || id == "param_sfo" || id == "packages" || id == "modules" || id == kSkuFileCheckId) return FixAction::ChooseFolder;
     if (id == "manifest" || id == "eboot_elf") return FixAction::PrepareData;
     if (id == "network") return FixAction::SetupNetwork;
+    if (id == kKeyCheckId) return FixAction::SignIn;
     if (id == "old_network") return FixAction::RemoveOldNetwork;
     return FixAction::None;
 }
@@ -846,6 +847,7 @@ std::string fixActionLabel(FixAction a) {
     case FixAction::ChooseFolder: return "Choose folder";
     case FixAction::PrepareData: return "Prepare";
     case FixAction::SetupNetwork: return "Set up";
+    case FixAction::SignIn: return "Sign in with Discord";
     case FixAction::RemoveOldNetwork: return "Remove it";
     case FixAction::RenameUpdate: return "Rename update folder";
     case FixAction::None: break;
@@ -874,7 +876,7 @@ std::string plainProblem(std::string_view id) {
         {"network", "The private game network is not set up yet."},
         {"old_network", "The old network setup is still on this PC. Destiny no longer needs it: it now uses its own private network and changes nothing in Windows. The old setup can stop other games from signing in. Press Remove it (Windows asks for permission once) to take it away."},
         {"relay", "The program that connects Destiny to our servers is missing from this release."},
-        {kKeyCheckId, "Destiny needs your tester key to connect to our servers."}};
+        {kKeyCheckId, "Sign in with Discord so that our servers know you."}};
     for (const auto& s : kSentences) {
         if (s.id == id) return std::string(s.sentence);
     }

@@ -218,7 +218,7 @@ std::string nextStepHint(NextStep s);
 // --- what fixes a failed check ---------------------------------------------------------------------------------------
 
 // The one button a failed check gets, when the launcher can fix it (the Setup screen puts it on the row).
-enum class FixAction { None, InstallPowerShell, FindGame, ChooseFolder, PrepareData, SetupNetwork, RenameUpdate, RemoveOldNetwork };
+enum class FixAction { None, InstallPowerShell, FindGame, ChooseFolder, PrepareData, SetupNetwork, RenameUpdate, RemoveOldNetwork, SignIn };
 FixAction fixActionFor(std::string_view checkId);
 // The text d1-tester-setup.ps1 puts in a failed param_sfo detail when a split dump's update folder has a name the emulator does not overlay.
 constexpr const char* kRenameUpdateMarker = "overlays an update only when it is named";
