@@ -141,9 +141,15 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
     Ok(RewardGrant { character, seed, items: vec![id], rules: vec!["item.named"], ..Default::default() })
 }
 
+/// The Challenge of the Elders' two playlist entries `(without a reward list, with it)`: name, level and rules are the same, and
+/// which one the client launches depends on the week.
+const CHALLENGE_OF_THE_ELDERS: (u32, u32) = (0xf790_34a8, 0x63c6_2a1a);
+
 /// Grant one player's rewards for an activity. See the module documentation.
 pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterId, activity_hash: u32, outcome: &ActivityOutcome) -> Result<RewardGrant> {
     let t = tables();
+    let (bare, listed) = CHALLENGE_OF_THE_ELDERS;
+    let activity_hash = if activity_hash == bare { listed } else { activity_hash };
     let Some(activity) = t.activities.get(&activity_hash) else { bail!("activity {activity_hash} is not in the manifest table") };
     let seed = outcome.seed.unwrap_or_else(|| seed_from_env(store.now()));
     let mut rng = Rng::new(seed ^ u64::from(activity_hash) ^ character.rotate_left(17));
@@ -402,6 +408,14 @@ mod tests {
         assert_eq!(s.progression(CHARACTER, CHARACTER_LEVEL), xp);
         assert_eq!(s.item(id).unwrap().grid.as_ref().unwrap().xp, xp * ph::XP_SHARE_PER_MILLE / 1000);
         assert_eq!(g.item_xp.len(), 1);
+    }
+
+    #[test]
+    fn both_entries_of_the_challenge_of_the_elders_share_one_weekly_bonus() {
+        let (mut s, (bare, listed)) = (store(), CHALLENGE_OF_THE_ELDERS);
+        let done = ActivityOutcome { completed: true, seed: Some(3), ..Default::default() };
+        let mut left = |a| grant_activity_rewards(&mut s, CHARACTER, a, &done).unwrap().weekly_bonus_left;
+        assert_eq!([left(bare), left(listed), left(bare), left(bare)], [Some(2), Some(1), Some(0), Some(0)]);
     }
 
     #[test]
