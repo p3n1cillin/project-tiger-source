@@ -145,6 +145,14 @@ export class Variant {
     const [row, position] = place.split("@");
     if (kind === "start") return { file: this.root, wait: ["c_player_script_utilities.all_players_are_ready()"] };
     if (kind === "lifetime6") return { file: this.root, wait: ["c_lifetime_script_utilities.get_lifetime_sensor().is_over()"] };
+    // "<file>|<def or script>|<line>": the moment one of our scripts has run that line, where no row of the recording's says it
+    if (kind === "at") {
+      const [stem, block, code] = row.split("|");
+      const file = this.files.get(stem);
+      if (!file?.defs.get(block)?.includes(code) || code.endsWith(":")) return "our scripts have no such line";
+      const name = `seq_at_${fnv1(row).toString(16)}`;
+      return { file, wait: [name], mark: { file, block, line: code, name } };
+    }
     const scan = kind === "report" || kind === "order" ? this.scanned(row) : undefined;
     if (scan) return scan;
     if (kind === "report" || kind === "monitor") return this.asked(kind, row, bundle);
@@ -328,8 +336,8 @@ export class Variant {
     (cues.get(key) ?? cues.set(key, { head, calls: [] }).get(key)).calls.push(...calls);
   }
 
-  mark({ file, line, name }) {
-    (file.marks ??= new Map()).set(name, line);
+  mark({ file, block, line, name }) {
+    (file.marks ??= new Map()).set(name, { block, line });
   }
 
   flag({ cls, way, name }) {
@@ -352,8 +360,10 @@ export class Variant {
         all.splice(at, 0, `${line}${TAG}`);
       }
       const block = [];
-      for (const [name, line] of f.marks ?? []) {
-        all.splice(all.indexOf(line) + 1, 0, `    ${name} = true${TAG}`);
+      for (const [name, { block: inside, line }] of f.marks ?? []) {
+        const from = inside ? all.findIndex((l) => new RegExp(`^(def|script) ${inside}\\(`).test(l)) : -1;
+        const at = inside ? all.findIndex((l, i) => i > from && l.split("#")[0].trim() === line) : all.indexOf(line);
+        all.splice(at + 1, 0, `${all[at].match(/^\s*/)[0]}${name} = true${TAG}`);
         all.splice(all.findIndex((l) => /^(def|script)\b/.test(l)), 0, `bool ${name} = false${TAG}`);
       }
       for (const [name, [verb, mark]] of f.flags ?? []) {

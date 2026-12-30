@@ -28,6 +28,7 @@ device strength_door_e_device
 encounter_handle bundle_72133705
 encounter_handle bundle_63e75cfa
 encounter_handle bundle_f3b33635
+encounter_handle bundle_28edd4dd  # recorded sequences
 
 script init(): pass
 
@@ -50,3 +51,12 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(strength_trigger.is_triggered() or bundle_f3b33635.entered())
     escape_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(escape_objective.seq_is_up())
+    bundle_28edd4dd.dialog_122_sequence.cue_start()
+    bundle_28edd4dd.dialog_30_sequence.cue_stop()
+    bundle_28edd4dd.dialog_33_sequence.cue_stop()
+# end of recorded sequences

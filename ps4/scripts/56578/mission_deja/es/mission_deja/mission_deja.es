@@ -87,4 +87,10 @@ script seq_cue_1():
     bundle_28edd4dd.dialog_10_sequence.cue_start()
     bundle_28edd4dd.dialog_30_sequence.cue_start()
     bundle_28edd4dd.dialog_33_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    sleep(2)
+    bundle_28edd4dd.dialog_20_sequence.cue_start()
 # end of recorded sequences

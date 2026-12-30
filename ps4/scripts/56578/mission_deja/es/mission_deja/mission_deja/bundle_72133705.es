@@ -212,4 +212,5 @@ def entered():
 script seq_cue_1():
     sleep_until(ambush_forward_a_squads[0].was_reported_alive())
     bundle_28edd4dd.dialog_60_sequence.cue_start()
+    bundle_28edd4dd.dialog_70_sequence.cue_start()
 # end of recorded sequences

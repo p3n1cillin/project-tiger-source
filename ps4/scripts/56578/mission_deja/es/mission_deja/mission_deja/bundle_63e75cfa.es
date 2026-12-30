@@ -38,6 +38,7 @@ static_array<squad, 1> ambush_c_wizard_squads
 static_array<squad, 1> ambush_c_turret_squads
 static_array<mission_deja_lock, 1> first_door_locks
 static_array<mission_deja_lock, 2> second_door_locks
+encounter_handle bundle_28edd4dd  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -130,3 +131,10 @@ script sc_second_door():
     sleep_until(second_door_locks[0].opened() and second_door_locks[1].opened())
     sleep(4)
     second_door_device.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(first_door_device.get_device_position() == 1)
+    bundle_28edd4dd.dialog_115_sequence.cue_start()
+# end of recorded sequences
