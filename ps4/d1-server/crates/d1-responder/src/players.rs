@@ -232,6 +232,11 @@ pub fn connections_of(identity: &Identity) -> Vec<u64> {
     v
 }
 
+/// Whether this work is for a player none of whose connections is open: nothing sent now would be taken.
+pub fn current_is_gone() -> bool {
+    current().is_some_and(|me| registry().lock().is_ok_and(|r| !r.values().any(|i| *i == me)))
+}
+
 /// The player this work is for: the thread's ([`run_as`]), else the connection task's, else
 /// `None` (the knobs' player; also always `None` with `D1_MP` off, since nothing registers).
 pub fn current() -> Option<Identity> {

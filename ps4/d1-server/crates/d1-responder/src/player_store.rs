@@ -4955,12 +4955,13 @@ fn write_push(encoded: &[u8]) -> anyhow::Result<()> {
     write_push_with_item(encoded, None)
 }
 
-/// Wait (up to 120 s) until the client took the last profile push (`D1_PROFILE_PUSH_FILE` gone).
+/// Wait (up to 120 s) until the client took the last profile push (`D1_PROFILE_PUSH_FILE` gone). Not for a player who
+/// left: everybody's rewards wait in the same line, and the next sign-on serves what the store has.
 pub fn wait_for_push_taken() {
     if let Some(push) = profile_push_file() {
         // Two minutes; in the tests nobody may be there to take it, and the others wait for that test.
         for _ in 0..if cfg!(test) { 20 } else { 1200 } {
-            if !push.exists() {
+            if !push.exists() || crate::players::current_is_gone() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(100));
@@ -8934,7 +8935,8 @@ fn put_encoded(s: &mut Store, items: &[(u64, Vec<u8>)], what: &str) -> Vec<u64> 
 
 /// Push one item and the profile (`profile` while a later writer waits: it may have saved an item that is not sent
 /// yet) as the store holds them when this push goes out, so that an older one never follows a newer one. False when
-/// the item left the store.
+/// the item left the store or the client has it: a push takes every item along that was not sent yet, so a kill's eleven
+/// go out in one, not in eleven with 0.25 s between them (engrams came 5 s late, and later the faster the kills).
 fn push_stored_item(m: &Mutex<Store>, soid: u64, profile: &[u8]) -> anyhow::Result<bool> {
     let push = profile_push_file();
     let turn = push.as_deref().map(|p| push_writer(p).reserve());
@@ -8943,7 +8945,7 @@ fn push_stored_item(m: &Mutex<Store>, soid: u64, profile: &[u8]) -> anyhow::Resu
     }
     let (element, newest) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        (s.chr().items.iter().find(|i| i.soid == soid).map(|i| i.element.clone()), s.chr().profile.clone())
+        (s.chr().items.iter().find(|i| i.soid == soid && s.unsent.contains(&soid)).map(|i| i.element.clone()), s.chr().profile.clone())
     };
     let Some(element) = element else { return Ok(false) };
     if let (Some(push), Some(turn)) = (&push, &turn) {
@@ -9892,6 +9894,46 @@ mod tests {
         assert_eq!((sent.as_slice(), kept.as_slice()), (b"after".as_slice(), b"after".as_slice()));
         assert_eq!(payload, b"profile after");
         assert_eq!(after_delivery, b"newer");
+    }
+
+    /// Items the client got with the push before do not go out again; the profile alone does when nothing else is left.
+    #[test]
+    fn a_kills_items_go_out_in_one_push() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("one-push");
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let items: Vec<u64> = (0xB01..0xB0C).map(|n| 0xD100_0000_0000_0000 + n).collect();
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        for soid in &items {
+            s.put_item(*soid, b"more xp");
+        }
+        s.chr_mut().profile = Some(b"profile".to_vec());
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        let done = std::sync::atomic::AtomicBool::new(false);
+        let pushes = std::thread::scope(|t| {
+            // the connection: it sends the push with everything unsent
+            let client = t.spawn(|| {
+                let mut pushes = 0;
+                while !done.load(std::sync::atomic::Ordering::SeqCst) || push.exists() {
+                    if push.exists() {
+                        let unsent = m.lock().unwrap().unsent_items();
+                        m.lock().unwrap().mark_sent(unsent.iter().map(|(s, e)| (*s, e.as_slice())));
+                        let _ = std::fs::remove_file(&push);
+                        let _ = std::fs::remove_file(push.with_extension("item"));
+                        pushes += 1;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                }
+                pushes
+            });
+            push_store_state(m, false, true, &items, "test").unwrap();
+            done.store(true, std::sync::atomic::Ordering::SeqCst);
+            client.join().unwrap()
+        });
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        assert_eq!(pushes, 1);
+        assert!(m.lock().unwrap().unsent_items().is_empty());
     }
 
     /// #1371: an empty element never replaces a stored one, and a push's item and soid are renamed into place.
