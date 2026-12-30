@@ -377,7 +377,7 @@ fn end_level_steps(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
 }
 
 /// After any quest change: the lines now due are started and the values written.
-fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
+pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
     if !values_enabled() {
         return;
     }
@@ -1201,6 +1201,20 @@ mod tests {
         let done = s.clone();
         assert_eq!(turn_in(&mut s, vendor, a, &[], &T), Ok(None), "that step is no longer held");
         assert_eq!(s, done);
+    }
+
+    #[test]
+    fn a_quest_taken_at_one_vendor_can_be_turned_in_at_the_next_at_once() {
+        with_knobs(|| {
+            let line = 0x9219_0b3d; // A Broken Will: vendor 30 gives it, Lord Shaxx (21) takes its first step
+            let mut s = as_class(1);
+            crate::investment::packages::interact(&mut s, 30, 39, 0, -1, &T).unwrap();
+            assert_eq!(held_line(&s, line).unwrap().1, 0);
+            let at = PROFILE_VALUES + 4 * quests().slots[&line];
+            assert_eq!(s.profile[at..at + 4], 100i32.to_le_bytes(), "the client reads the line's value here");
+            turn_in(&mut s, 21, 21, &[], &T).unwrap().unwrap();
+            assert_eq!(held_line(&s, line).unwrap().1, 1);
+        });
     }
 
     #[test]
