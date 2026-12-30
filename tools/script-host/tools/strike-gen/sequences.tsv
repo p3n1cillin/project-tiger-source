@@ -1324,8 +1324,8 @@ mission_elevator	1142d37d	cdm_ele_010_136_dialogue_sequence	start	objective_done
 mission_elevator	1142d37d	cdm_ele_010_140_dialogue_sequence	start	objective_up	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_elevator	1142d37d	cdm_ele_010_150_dialogue_sequence	start	objective_done	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_010_160_dialogue_sequence	start	after	cdm_ele_010_150_dialogue_sequence	0.6	1	-
-mission_elevator	1142d37d	cdm_ele_010_170_dialogue_sequence	start	order	taken_fx_controller_ball.taken_area_fx_object	1.6	1	the event's row is not in our scripts
-mission_elevator	1142d37d	cdm_ele_010_180_dialogue_sequence	start	after	cdm_ele_010_170_dialogue_sequence	0.4	1	follows a piece nothing here plays
+mission_elevator	1142d37d	cdm_ele_010_170_dialogue_sequence	start	at	mission_elevator_mission5|main|pf_placement_button_loot.disarm()	5.4	1	-
+mission_elevator	1142d37d	cdm_ele_010_180_dialogue_sequence	start	after	cdm_ele_010_170_dialogue_sequence	0.4	1	-
 mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
@@ -1400,7 +1400,7 @@ mission_pact	0f0a7e94	seq_m_cue3	mask:3	objective_up	phase_command_boss.kill_gen
 mission_pact	0f0a7e94	seq_m_cue3	mask:7	placed	66c01eb9:sq_adds_kings_left02	0.0	1	-
 mission_pact	0f0a7e94	seq_m_cue3	start	fallen	61b048de:sq_fallen_servitor	2.1	1	-
 mission_pact	0f0a7e94	seq_m_cue3	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	-
-mission_pact	0f0a7e94	seq_m_outro	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered
+mission_pact	0f0a7e94	seq_m_outro	start	lifetime6	lifetime	0.0	1	-
 mission_pact	0f0a7e94	servitor_a_done_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
 mission_pact	0f0a7e94	servitor_b_approach_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
 mission_pact	0f0a7e94	servitor_b_approach_dialog	stop	fallen	61b048de:sq_fallen_servitor	1.7	1	-
