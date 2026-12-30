@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The Abomination Heist (strike_turtle_dlc03) and The Wretched Eye (strike_oath), offline: the strike ends with its boss, whoever else
-// still stands, and nobody comes once he is dead.
+// The Abomination Heist (strike_turtle_dlc03), Sepiks Perfected (strike_starfish) and The Wretched Eye (strike_oath), offline: the strike
+// ends with its boss, whoever else still stands, and nobody comes once he is dead.
 
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -23,12 +23,14 @@ const open = async (world, phase, bundle) => {
   const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 })));
   const bodies = new Map();
   const done = [];
+  const killed = new Set();
   const take = (out) => {
     for (const m of out) {
       if (m.type === "activity_complete") done.push(m);
       for (const c of m.type === "rows" ? m.changes : []) {
         const row = c.kind === "squad" && c.item.bundle >>> 0 === bundle && rows.find((r) => r.bundle === bundle && r.typeIndex === c.item.typeIndex);
         if (row) bodies.set(row.name, c.state.bodies ?? 0);
+        if (row && c.state.killed > 0) killed.add(row.name);
       }
     }
   };
@@ -50,7 +52,7 @@ const open = async (world, phase, bundle) => {
   take(session.handle({ type: "start" }));
   take(session.handle({ key: "0", type: "player_spawned" }));
   wait(20);
-  return { done, here, kill, stand, tell, use, wait };
+  return { done, here, kill, killed, stand, tell, use, wait };
 };
 
 describe("The Abomination Heist: the ogre", { skip: noBuild || (bundlesPathFor("strike_turtle_dlc03", process.env) ? false : "no content export (set D1_BUNDLES_DIR)") }, () => {
@@ -67,6 +69,39 @@ describe("The Abomination Heist: the ogre", { skip: noBuild || (bundlesPathFor("
     s.wait(30);
     assert.equal(s.done.length, 1, "the strike is complete");
     assert.ok(!s.here().some((n) => /^sq_bossbattle_reinf/.test(n)), "no wave after him");
+  });
+});
+
+describe("Sepiks Perfected: the servitor", { skip: noBuild || (bundlesPathFor("strike_starfish", process.env) ? false : "no content export (set D1_BUNDLES_DIR)") }, () => {
+  it("his death ends the strike before the cannons have come, and they stay away", async () => {
+    const s = await open("strike_starfish", 6, 0x7e83354d);
+    s.wait(90);
+    const first = s.here();
+    for (const n of ["sq_bossbattle_boss01", "sq_bossbattle_shanks01", "sq_bossbattle_dropsquad01"]) assert.ok(first.includes(n), `${n} has come`);
+    for (const n of first) s.stand(n);
+    s.wait(30);
+    assert.equal(s.done.length, 0, "not while he stands");
+    s.kill("sq_bossbattle_boss01");
+    s.wait(30);
+    assert.equal(s.done.length, 1, "the strike is complete");
+    assert.ok(!s.here().some((n) => /cannon/.test(n)), "no cannon after him");
+  });
+
+  it("the cannons come once the transport's squads are down, and do not hold the end", async () => {
+    const s = await open("strike_starfish", 6, 0x7e83354d);
+    s.wait(90);
+    for (const n of s.here()) s.stand(n);
+    for (const n of ["sq_bossbattle_dropsquad01", "sq_bossbattle_dropsquad02"]) s.kill(n);
+    if (s.here().includes("sq_dropship_fallen01")) s.kill("sq_dropship_fallen01");
+    s.wait(10);
+    for (const n of ["sq_arc_cannon", "sq_void_cannon_1", "sq_bossbattle_cannon_support_s2"]) { assert.ok(s.here().includes(n), `${n} has come`); s.stand(n); }
+    s.wait(30);
+    assert.equal(s.done.length, 0, "not while he stands");
+    assert.equal(s.killed.size, 0, "nobody is taken while he stands");
+    s.kill("sq_bossbattle_boss01");
+    s.wait(30);
+    assert.equal(s.done.length, 1, "the strike is complete");
+    for (const n of ["sq_bossbattle_shanks01", "sq_bossbattle_reinf02", "sq_arc_cannon", "sq_bossbattle_cannon_support_s2"]) assert.ok(s.killed.has(n), `${n} falls with him`);
   });
 });
 
