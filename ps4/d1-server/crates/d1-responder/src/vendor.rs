@@ -1897,26 +1897,26 @@ fn mission_items_step() -> anyhow::Result<bool> {
     let _own = between_ops();
     let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
     let Some(st) = guard.as_mut() else { return Ok(false) };
-    give_mission_items(st)?;
-    Ok(true)
+    Ok(!give_mission_items(st)?)
 }
 
 #[cfg(test)]
-pub(crate) fn give_mission_items_now() -> anyhow::Result<()> {
+pub(crate) fn give_mission_items_now() -> anyhow::Result<bool> {
     give_mission_items(&mut State {
-        sales: Default::default(), account: Default::default(), profile: vec![0; crate::progression::layout::OBJECT_BYTES], template: Vec::new(),
+        sales: Default::default(), account: Default::default(), profile: vec![0; crate::progression::layout::OBJECT_BYTES], template: include_bytes!("../../../../fixtures/56578/vendor/vendor-item-template.obj").to_vec(),
         next_soid: FIRST_PURCHASE_SOID, oracle: oracle_path(), refunds: Vec::new(), account_instances: Default::default(),
     })
 }
 
-/// Give what is due from `st`, and publish it with its marks.
-fn give_mission_items(st: &mut State) -> anyhow::Result<()> {
+/// Give what is due from `st`, and publish it with its marks. A push carries one item element: whether another item with one
+/// waits for the next.
+fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
     use crate::rewards::mission_items::hand_out;
     sync_from_store(st)?;
     // Read again under the lock: another run may have given them meanwhile.
     let due = mission_items_due();
     let before = Snapshot::of(st);
-    let (mut marked, mut new, mut subclass) = (Vec::new(), 0, None);
+    let (mut marked, mut new, mut element, mut waits) = (Vec::new(), 0, None, false);
     for token in due {
         if let Some((content, class)) = crate::content::item_index(token).and_then(|c| Some((c, crate::player_store::subclass_class(c)?))) {
             if crate::player_store::guardian_class(Some(&st.profile)) != Some(class) {
@@ -1929,11 +1929,15 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<()> {
                 Ok(added) => {
                     marked.push(token);
                     new += usize::from(added.is_some());
-                    // At most one: a Guardian has one class, and a push carries one element.
-                    subclass = added.or(subclass);
+                    element = added.or(element);
                 }
                 Err(e) => tracing::warn!("      subclass {token} waits: {e:#}"),
             }
+            continue;
+        }
+        let instanced = crate::content::item_index(token).and_then(|c| crate::tables::tables().items.get(&c)).is_some_and(|r| r.instanced());
+        if instanced && element.is_some() {
+            waits = true;
             continue;
         }
         let done = with_wire_store(st, |w, _| {
@@ -1943,17 +1947,27 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<()> {
         match done {
             Ok(gave) => {
                 marked.push(token);
-                new += usize::from(gave);
+                new += usize::from(gave.is_some());
+                // Without its element the client waits for the item forever: the Director stays empty.
+                if let Some(item) = gave.map(|p| p.item).filter(|i| i.instance != 0) {
+                    match item_sidecar(&st.template, item.instance, item.content, |e| Ok(encode(&st.oracle, "0x80801732", e, "item")?.0)) {
+                        Ok(built) => element = Some(with_perks(item.content, built)),
+                        Err(e) => {
+                            before.restore(st);
+                            return Err(e);
+                        }
+                    }
+                }
             }
             Err(e) => tracing::warn!("      mission item {token} waits: {e:#}"),
         }
     }
     if marked.is_empty() {
-        return Ok(());
+        return Ok(waits);
     }
     if new > 0 {
         // The mark goes inside the commit: the item and the mark reach the disk together, or neither does.
-        if let Err(e) = publish_marking(st, subclass, &format!("mission items {marked:?}"), None, marked.clone()) {
+        if let Err(e) = publish_marking(st, element, &format!("mission items {marked:?}"), None, marked.clone()) {
             before.restore(st);
             return Err(e);
         }
@@ -1964,7 +1978,7 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<()> {
         s.mark_mission_items(&marked);
         s.save("mission items already held")?;
     }
-    Ok(())
+    Ok(waits)
 }
 
 /// The activity index of A Guardian Rises (hash 0x6e0dae89) in the record's completions.

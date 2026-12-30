@@ -7,6 +7,7 @@
 use serde_json::Value;
 
 use crate::store::{self, CharacterId, PlayerStore};
+use crate::vendors::purchase::Purchase;
 use crate::vendors::Refusal;
 
 const TABLE: &str = include_str!("../../../../../fixtures/56578/progression/mission-items.tsv");
@@ -74,16 +75,16 @@ pub fn secret_due(earned: &[u32], given: &[u32]) -> Option<u32> {
     (activities.iter().any(|a| earned.contains(&(*a).into())) && !given.contains(&rifle)).then_some(rifle)
 }
 
-/// Put one `token` into `chr`'s mission items, as `give` does: `Ok(false)` when one is held already, a refusal when
-/// there is no room (it stays due).
-pub fn hand_out<S: PlayerStore + Clone>(s: &mut S, t: &crate::tables::Tables, chr: CharacterId, token: u32) -> Result<bool, Refusal> {
+/// Put one `token` into `chr`'s inventory, as `give` does: `Ok(None)` when one is held already, a refusal when
+/// there is no room (it stays due). What has an instance (the Sparrow, the Black Spindle) still needs its item element.
+pub fn hand_out<S: PlayerStore + Clone>(s: &mut S, t: &crate::tables::Tables, chr: CharacterId, token: u32) -> Result<Option<Purchase>, Refusal> {
     let held = crate::content::item_index(token).is_some_and(|content| {
         t.items.get(&content).is_some_and(|row| store::count(s, store::owner_of(row.bucket, chr), row.bucket, content) > 0)
     });
     if held {
-        return Ok(false);
+        return Ok(None);
     }
-    crate::vendors::purchase::give(s, t, chr, token, 1).map(|_| true)
+    crate::vendors::purchase::give(s, t, chr, token, 1).map(Some)
 }
 
 #[cfg(test)]
@@ -125,8 +126,8 @@ mod tests {
         assert!(midway_due(|a| a == 608, &[FIRST_SPARROW.1]).is_empty());
         assert!(FIRST_SPARROW.0.into_iter().all(gives_midway));
         let (t, mut s) = (crate::tables::tables(), memory());
-        assert!(hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap());
-        assert!(!hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap(), "held already");
+        assert!(hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap().is_some_and(|p| p.item.instance != 0));
+        assert!(hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap().is_none(), "held already");
     }
 
     #[test]
@@ -137,7 +138,7 @@ mod tests {
         assert_eq!(secret_due(&[239, 594], &[KETCH_SECRET.1]), None);
         assert!(KETCH_SECRET.0.into_iter().all(gives_midway));
         let (t, mut s) = (crate::tables::tables(), memory());
-        assert!(hand_out(&mut s, t, CHR, KETCH_SECRET.1).unwrap());
+        assert!(hand_out(&mut s, t, CHR, KETCH_SECRET.1).unwrap().is_some_and(|p| p.item.instance != 0));
         let content = crate::content::item_index(KETCH_SECRET.1).unwrap();
         assert!(count(&s, owner_of(t.items[&content].bucket, CHR), t.items[&content].bucket, content) == 1);
     }
@@ -149,7 +150,7 @@ mod tests {
         let all: Vec<u32> = table().into_iter().map(|r| r.1).collect();
         let gave: Vec<bool> = all.iter().map(|&h| hand_out(&mut s, t, CHR, h).is_ok()).collect();
         assert_eq!(gave.iter().filter(|g| **g).count(), 10, "the mission bucket's ten slots");
-        assert_eq!(hand_out(&mut s, t, CHR, all[0]).unwrap(), false);
+        assert!(hand_out(&mut s, t, CHR, all[0]).unwrap().is_none());
     }
 
     /// Every token a sale takes (the three that are traded for included): a level 20 Guardian of each class holding one
