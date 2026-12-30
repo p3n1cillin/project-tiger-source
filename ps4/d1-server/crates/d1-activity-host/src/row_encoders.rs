@@ -172,8 +172,9 @@ pub const KIND_OBJECTIVE: u8 = 3;
 const SQUAD_AREAS: usize = 0x08;
 /// A squad's: the name of the spawn point it comes in at.
 const SQUAD_POINT: usize = 0x4C;
-/// A squad value's body-count cells: u16s from `+0x30` to the generation at `+0x44`.
-pub const SQUAD_CELLS: usize = 10;
+/// A squad value's body-count cells: u16s from `+0x30`. The client's schema (array 0x80805ba9) takes 8, and with one more the
+/// whole update stays unsent.
+pub const SQUAD_CELLS: usize = 8;
 /// A squad value's temperament hashes: u32s from `+0x14` to the cell count at `+0x2C`.
 pub const SQUAD_TEMPERAMENTS: usize = 6;
 pub const TAG_PLAYER_OBJECTIVE: u32 = d1_oracle::sensor_objective::TAG;
@@ -3536,7 +3537,7 @@ mod squad_generation_tests {
         let mut wiped = run_of(7);
         counts(&mut wiped, json!({"wave": 0, "roster": [2, 1, 2], "placedAt": 5}));
         let Some((_, i)) = wiped.take_away(&RowKey { group: 7, kind: KIND_SQUAD, index: 3 }).unwrap().a else { panic!() };
-        assert_eq!((u32_at(&i, 0x2C), &i[0x30..0x44]), (Some(10), &[0; 20][..]), "a wipe: nobody in any cell");
+        assert_eq!((u32_at(&i, 0x2C), &i[0x30..0x40]), (Some(8), &[0; 16][..]), "a wipe: nobody in any cell the client takes");
         let mut e = run_of(7);
         let mut counts = |state: Value| counts(&mut e, state);
         assert_eq!(counts(json!({"wave": 0, "roster": [2, 1, 2], "placedAt": 5})), (1, vec![2, 1, 2]));
