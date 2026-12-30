@@ -116,16 +116,19 @@ obj_m2_o1.finish()`,
 sleep_until(obj_m2_o2a.reached())
 obj_m2_o2a.finish()
 obj_m2_o2b.announce()
+obj_m2_o2b._player_objective.progress_activate(0, 2)  # one recording: the two amplifiers are counted
 ${SEA}.place_cages()
 ${SEA}.arm_arrays()
 ${LINES}.shore_reached()
 sleep_until_timeout(${SEA}.one_array_used(), 180)  # stand-in, ours: an unreported use never stops the mission
 if ${SEA}.one_array_used():
+    obj_m2_o2b._player_objective.progress_update(1)
     if ${SEA}.marked_array_used():
         obj_m2_o2b._player_objective.nav_point_clear()
     ${LINES}.first_scanned()
     sleep_until_timeout(${SEA}.arrays_used(), 180)  # stand-in, ours
     if ${SEA}.arrays_used():
+        obj_m2_o2b._player_objective.progress_update(2)
         ${LINES}.second_scanned()
 ${SEA}.disarm_arrays()
 sleep(2)  # one run of the live capture: the objective ends 2 s after the second use

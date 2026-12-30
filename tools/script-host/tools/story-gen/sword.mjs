@@ -167,7 +167,14 @@ pf_objective_uppercitadel_relic.finish()`,
       objectives: ["pf_objective_uppercitadel_kill"],
       encs: [UC],
       body: `pf_objective_uppercitadel_kill.announce()
+pf_objective_uppercitadel_kill._player_objective.progress_activate(0, 3)  # one recording: the three Swarm Princes are counted
 ${UC}.begin_chainroom()
+sleep_until(${UC}.princes() >= 1)
+pf_objective_uppercitadel_kill._player_objective.progress_update(1)
+sleep_until(${UC}.princes() >= 2)
+pf_objective_uppercitadel_kill._player_objective.progress_update(2)
+sleep_until(${UC}.princes() >= 3)
+pf_objective_uppercitadel_kill._player_objective.progress_update(3)
 sleep_until(${UC}.chainroom_cleared())
 pf_objective_uppercitadel_kill.finish()`,
     },
@@ -232,7 +239,7 @@ script carry_clock():
       extraDecls: [`${W}_relic pf_sword_relic`],
       clockAfter: { flag: "clear_announced", squads: CHAINROOM },
       body(e) {
-        e.bools.push("overlook_done = false", "chainroom_done = false", "clear_announced = false");
+        e.bools.push("overlook_done = false", "chainroom_done = false", "clear_announced = false", "princes_down = 0");
         e.trig("pt_chainroom_pool_approach");
         // set here, not on the spec: the first pass of build() calls body() without the spec's fields
         e.orders = (n) => ORDERS[n] && ["obj_uppercitadel_m4", ORDERS[n]];
@@ -295,15 +302,22 @@ def relic_held():
 def begin_chainroom():
     sc_chainroom.wake()
 
+# waves 1 to 3 each hold one major: the counter goes up as each of them has fallen (ours)
+def princes():
+    return princes_down
+
 # The four waves, one after the other, each on its own objective.
 script sc_chainroom():
     ${wave(0, "melee1 0x94721D5B", "melee2 0x94721D5B", "melee3 0x94721D5B", 4.8, "melee1 > 0", "melee3 > 0", "dead",
       "support1 0x8B260D77", "support2 0x8B260D77", 4.7, "support1 > 4", "support2 > 4", "dead",
       "melee4 0xA0A802A4", "melee5 0xA0A802A4", "support3 0x8B260D75", "support4 0x8B260D72", 3.9, "melee4 > 2", 11.3, "support3 > 6", "dead")}
     ${wave(1, "melee2 0xF269C0B9", "melee3 0xF269C0B9", 2, "melee1 0xF269C0B9", 2, "major1 0x88745F06", 2.2, "melee1 > 2", "melee3 > 2", 2.7, "major1 > 0", "dead")}
+    princes_down = 1
     ${wave(2, "support1 0x6EA47128", "support2 0x6EA47128", 2, "support3 0x6EA47128", 1, "major1 0x06E8163B", 2.9, "support1 > 2", "support2 > 5", 0.9, "support2 > 1", "major1 > 1", 5.5, "support1 > 1", "dead")}
+    princes_down = 2
     ${wave(3, "support1 0x28DB7ABD", "support2 0x28DB7ABD", "support3 0x28DB7ABD", 3, "melee1 0x104C355F", "melee2 0x104C355F", 2, "melee3 0x104C355F", 2, "major1 0x42BC5A30",
       2.9, "support1 > 5", "support2 > 2", 4.1, "melee1 > 3", "melee3 > 3", 3, "support1 > 2", "support2 > 1", "major1 > 1", "dead")}
+    princes_down = 3
     chainroom_done = true
 
 def chainroom_cleared():

@@ -18,6 +18,7 @@
 bool overlook_done = false
 bool chainroom_done = false
 bool clear_announced = false
+bool princes_down = 0
 trigger_volume tv_chainroom_pool_approach
 player_trigger pt_chainroom_pool_approach bind(tv_chainroom_pool_approach)
 squad sq_overlook_support1
@@ -670,6 +671,10 @@ def relic_held():
 def begin_chainroom():
     sc_chainroom.wake()
 
+# waves 1 to 3 each hold one major: the counter goes up as each of them has fallen (ours)
+def princes():
+    return princes_down
+
 # The four waves, one after the other, each on its own objective.
 script sc_chainroom():
     sq_chainroom_wave0_melee1.set_objective(obj_uppercitadel_m4_w0)
@@ -749,6 +754,7 @@ script sc_chainroom():
     sq_chainroom_wave1_major1.set_task(0)
     sleep_until(squads_dead([sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3, sq_chainroom_wave1_melee1, sq_chainroom_wave1_major1], []))
     sleep(1)
+    princes_down = 1
     sq_chainroom_wave2_support1.set_objective(obj_uppercitadel_m4_w2)
     sq_chainroom_wave2_support1.set_task("0x6EA47128")
     carry_mark(sq_chainroom_wave2_support1)
@@ -777,6 +783,7 @@ script sc_chainroom():
     sq_chainroom_wave2_support1.set_task(1)
     sleep_until(squads_dead([sq_chainroom_wave2_support1, sq_chainroom_wave2_support2, sq_chainroom_wave2_support3, sq_chainroom_wave2_major1], []))
     sleep(1)
+    princes_down = 2
     sq_chainroom_wave3_support1.set_objective(obj_uppercitadel_m4_w3)
     sq_chainroom_wave3_support1.set_task("0x28DB7ABD")
     carry_mark(sq_chainroom_wave3_support1)
@@ -820,6 +827,7 @@ script sc_chainroom():
     sq_chainroom_wave3_major1.set_task(1)
     sleep_until(squads_dead([sq_chainroom_wave3_support1, sq_chainroom_wave3_support2, sq_chainroom_wave3_support3, sq_chainroom_wave3_melee1, sq_chainroom_wave3_melee2, sq_chainroom_wave3_melee3, sq_chainroom_wave3_major1], []))
     sleep(1)
+    princes_down = 3
     chainroom_done = true
 
 def chainroom_cleared():
