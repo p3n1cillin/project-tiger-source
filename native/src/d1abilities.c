@@ -43,11 +43,13 @@ static const struct { u16 item; u8 element; } k_subclass[] = {
     {4324, SOLAR}, {4325, SOLAR}, {4326, ARC},  {4327, ARC},                  // Sunbreaker, Stormcaller
 };
 
+static atomic_int g_sunbreaker;
 static atomic_int g_element, g_wanted = -1;  // g_wanted: 0xRRGGBB, -1: the game's own
 #define GAME_BLUE 0x4887BA
 static int g_given[8], g_given_count;        // the colours boxes were given, the latest last (Game:Main)
 
 const char* d1_abilities_element(void) { return k_element[atomic_load_explicit(&g_element, memory_order_relaxed)]; }
+int d1_abilities_sunbreaker(void) { return atomic_load_explicit(&g_sunbreaker, memory_order_relaxed); }
 void d1_abilities_colour(int rgb) { atomic_store_explicit(&g_wanted, rgb, memory_order_relaxed); }
 
 static int read_at(u64 at, void* out, u64 n) {
@@ -70,7 +72,10 @@ static int worn_element(void) {
         for (size_t k = 0; k < sizeof k_subclass / sizeof *k_subclass; k++) {
             if (k_subclass[k].item != item) continue;
             for (int w = 0; w < WORN_COUNT; w++)
-                if (worn[w] == instance) return k_subclass[k].element;
+                if (worn[w] == instance) {
+                    atomic_store_explicit(&g_sunbreaker, item == 4324 || item == 4325, memory_order_relaxed);
+                    return k_subclass[k].element;
+                }
         }
     }
     return 0;

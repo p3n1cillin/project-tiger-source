@@ -17,7 +17,12 @@ static int replay_time(clockid_t id,struct timespec *t) { (void)id; t->tv_sec=10
 
 // Only the two cursor coordinates consumed by on_cursor are mapped in this mock.
 static struct { u8 unused[0x350]; float xy[2]; } menu_cursor;
-int d1_mem_valid(u64 addr,u64 len) { return addr==(uintptr_t)menu_cursor.xy && len==sizeof menu_cursor.xy; }
+static u8 holder_data[0x220]; // the Guardian's weapon holder: only the Super weapon's slot is read
+int d1_mem_valid(u64 addr,u64 len) {
+    return (addr==(uintptr_t)menu_cursor.xy && len==sizeof menu_cursor.xy) || (addr==(uintptr_t)holder_data+0x218 && len==8);
+}
+static int sunbreaker;
+int d1_abilities_sunbreaker(void) { return sunbreaker; }
 static bool keys[512];
 static int panel;
 static int render_h=1080;
@@ -666,6 +671,19 @@ int main(void) {
     event(0x401, 4, 0, 0);
     s = sample(); assert(s.buttons == B_L2 && !(s.buttons & B_SQUARE));
     event(0x402, 4, 0, 0);
+    // A Sunbreaker's hammer has the sword's context, but Fire throws it: only while the Super's own weapon is in hand.
+    u64 frame[0x150 / 8] = {0};
+    frame[1] = (uintptr_t)holder_data; // [rbp-0x148]
+    r_veh[11] = (uintptr_t)frame + 0x150;
+    u32* super_slot = (u32*)(holder_data + 0x218);
+    super_slot[0] = 1; super_slot[1] = 1; sunbreaker = 1;
+    on_gameplay_layout_flags(r_veh, NULL);
+    assert(!d1_mouse_in_sword());
+    event(0x401, 1, 0, 0); s = sample(); assert(s.buttons == B_R2 && s.r2 == 255); event(0x402, 1, 0, 0);
+    event(0x401, 3, 0, 0); s = sample(); assert(s.buttons == B_L2); event(0x402, 3, 0, 0);
+    super_slot[0] = 0xFFFFFFFFu; on_gameplay_layout_flags(r_veh, NULL); assert(d1_mouse_in_sword()); // the same Guardian's sword
+    super_slot[0] = 1; sunbreaker = 0; on_gameplay_layout_flags(r_veh, NULL); assert(d1_mouse_in_sword()); // another subclass's Super
+    r_veh[11] = 0;
     // Back to guns (bx = 0x01): LMB fires (R2), RMB aims (L2), V melees (R1).
     r_veh[12] = 0x0001ull;
     on_gameplay_layout_flags(r_veh, NULL);
