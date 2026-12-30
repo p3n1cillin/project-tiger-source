@@ -13023,6 +13023,19 @@ mod tests {
             let chr = w.character.id;
             crate::inventory_ops::equip(&mut w, crate::tables::tables(), chr, instance).unwrap();
             assert_eq!(crate::vendor::equipped_entry(&w.profile, instance), Some((content, 0)));
+
+            // Earned at the film with its mission still on: worn for the last fight.
+            {
+                let mut s = m.lock().unwrap();
+                s.chr_mut().completions.clear();
+                s.chr_mut().profile_object = Some(before.0.clone());
+                s.set_character_attribute(ATTR_GIVEN, serde_json::json!([]));
+                s.set_character_attribute(crate::rewards::mission_items::ATTR_EARNED, serde_json::json!([mission]));
+            }
+            give();
+            let now = state().0;
+            assert_eq!(el::u16_at(&now, third_slot.start), content);
+            assert_eq!(equipped_at(&now, 0), u64::from_le_bytes(now[third_slot.start + 8..third_slot.start + 16].try_into().unwrap()));
             assert_eq!(equipped_at(&w.profile, 0), instance);
             assert_eq!(equipped_subclass_class(&w.profile), Some(class as u8));
         }
