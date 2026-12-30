@@ -205,7 +205,9 @@ const noReplay = skip || (findBullshcript() ? false : "no built BullShcript chec
 describe("the doors in a replay", { skip: noReplay }, () => {
   for (const [world, rows] of Map.groupBy(doorRows().filter((r) => !r.after.length), (r) => r.world)) {
     it(`${world}: open in their steps`, async () => {
-      const opened = await replay(world, 7200);
+      // the Foundry goes on with what the party does there (wrath_foundry.test.mjs): no assist stands in for it
+      const foundry = (phase, second) => (phase === "foundry_phase" && second % 2 === 0 ? [0x06fbb745, 0x7f697195] : []).map((name_hash) => ({ type: "incident", name_hash }));
+      const opened = await replay(world, 7200, foundry);
       for (const r of rows) for (const d of r.doors) assert.equal(opened.get(d.name)?.[0], r.phase, d.name);
     });
   }
