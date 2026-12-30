@@ -64,6 +64,11 @@ pub fn pay(kills: &[Kills], unnamed: u32, activity: Option<(u32, &str)>, level: 
     })
 }
 
+/// What a clear worth `xp` pays: less the further the Guardian is above the activity, never more.
+pub fn clear(xp: u32, activity: u32, level: u32, light: u32) -> u32 {
+    if activity == 0 { xp } else { xp * share(standing(level, light), activity).min(1000) / 1000 }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,21 +1,19 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""d1-rewards-table.py - fill ps4/fixtures/56578/progression/activity-rewards.tsv for every activity that names XP.
+"""d1-rewards-table.py - fill ps4/fixtures/56578/progression/activity-rewards.tsv for every activity that pays XP.
 
     python -I d1-rewards-table.py [--check]
 
 Reads only committed files (no private input):
   * ps4/d1-server/crates/d1-responder/data/social/activities.tsv: per activity index, its hash, level and
     completion flag's kind and sub, taken from the client's own unlock-flag table (d1-social-tables.py);
-  * ps4/d1-server/crates/d1-responder/src/rewards/tables/activities.tsv: the manifest's reward list per hash;
-  * ps4/fixtures/56578/progression/progression-curves.tsv: the character_level and character_prestige steps.
+  * ps4/fixtures/56578/worlds/activities.tsv: its type and world;
+  * ps4/fixtures/56578/progression/first-clear-xp.tsv: what a mission's first clear pays.
 Rows 164 and 165 (hand-sourced, with their notes) are kept verbatim; every other row below the header is
 regenerated. --check exits 1 when the committed file differs from what this would write.
 
-A row is written for every activity whose reward list names "Experience" or "XP Bonus", and for the scripted story
-missions and strikes in SCRIPTED whatever their list names.
 Sourced: `subs` = the activity's own completion flag, kind 3, sub N set to 2 (flag row/sub from the client's table);
-`-` when it has none. Stand-in status: `xp` is no sourced per-activity value (see stand_in_xp).
+`-` when it has none. `xp`: see pay().
 """
 import argparse
 import os
@@ -25,17 +23,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 OUT = os.path.join(REPO, 'ps4', 'fixtures', '56578', 'progression', 'activity-rewards.tsv')
 ACTS = os.path.join(REPO, 'ps4', 'd1-server', 'crates', 'd1-responder', 'data', 'social', 'activities.tsv')
-CURVES = os.path.join(REPO, 'ps4', 'fixtures', '56578', 'progression', 'progression-curves.tsv')
-MANIFEST = os.path.join(REPO, 'ps4', 'd1-server', 'crates', 'd1-responder', 'src', 'rewards', 'tables', 'activities.tsv')
-XP_ITEMS = {'3006793116', '1315532320'}  # the manifest's pseudo rewards "Experience" and "XP Bonus"
+WORLDS = os.path.join(REPO, 'ps4', 'fixtures', '56578', 'worlds', 'activities.tsv')
+FIRST = os.path.join(REPO, 'ps4', 'fixtures', '56578', 'progression', 'first-clear-xp.tsv')
 
 KEEP = (164, 165)
-# 56578 story missions and vanilla strikes that have scripts (by activity index, from activities.txt).
-SCRIPTED = [166, 168, 170, 172, 207, 214, 216, 220, 223, 241,   # Earth
-              174, 176, 180,                                       # Moon
-              184, 193, 218,                                       # Venus
-              196, 200, 202, 204,                                  # Mars
-              78, 82, 83, 84, 85]                                  # strikes
 HEADER_END = 'activity\tname\t'
 
 
@@ -43,39 +34,32 @@ def tsv(path):
     return [l.rstrip('\n').split('\t') for l in open(path, encoding='utf-8') if l.strip() and not l.startswith('#')]
 
 
-def curve(name):
-    for r in tsv(CURVES)[1:]:
-        if r[1] == name:
-            return [int(x) for x in r[5].split(',')]
-    sys.exit(f'no curve {name}')
+def lowest_levels(acts, worlds):
+    """The level of the easiest story or quest copy of each world."""
+    low = {}
+    for a, r in acts.items():
+        if r[11] in ('Story', 'Quest') and a in worlds:
+            low[worlds[a][1]] = min(int(r[2]), low.get(worlds[a][1], 99))
+    return low
 
 
-def xp_hashes():
-    """Activity hashes whose manifest reward list (column 6, HASH:VALUE,...) names XP."""
-    return {int(r[0]) for r in tsv(MANIFEST)
-            if len(r) > 5 and XP_ITEMS & {p.split(':')[0] for p in r[5].split(',')}}
-
-
-# Measured in live captures of the older build (51539), for activity level 40 and above only; not per-activity values.
-# Strike: 625 with the completion + 500 on leaving; the 1125 total seen in five captured strikes (The Summoning Pits,
-# The Undying Mind, Echo Chamber, The Sunless Cell, Fallen S.A.B.E.R.); seven strikes paid the 625, The Devils' Lair
-# paid 1187 once.
-# Story: 500 + 500, seen for two (The Dark Within, Fist of Crota); others paid 500 to 3000 with no rule found.
-MEASURED_XP = {'Strike': 1125, 'Story': 1000}
-
-
-def stand_in_xp(level, type_name, levels, prestige):
-    """XP an activity pays. The manifest names the reward with value 0 (no amount) and the client holds none: the
-    original servers computed it.
-
-    Level 40 and above, Strike or Story: MEASURED_XP, our one value per type from what was measured. Everything else (quests and
-    Prison of Elders, which paid 500 to 6750 with no rule in the captures; every level below 40, where no
-    captured player was) is a stand-in: one character level's XP at the activity's level (curve step L = XP from
-    level L to L+1; 40 and above, one character_prestige step), the rule A Guardian Rises' 900 follows.
-    """
-    if level >= 40 and type_name in MEASURED_XP:
-        return MEASURED_XP[type_name]
-    return levels[level] if level < len(levels) else prestige[0]
+def pay(level, type_name, kind, world, own, first, low):
+    """(xp column, source) of an activity, by Project Golden Age's rules (its server/config/xp-rules.yaml, measured in the
+    original game); None when it pays no XP: Raids, Challenge of the Elders and the cutscenes."""
+    if kind == 'ACTIVITY_TYPE_NIGHTFALL':
+        return '3500!', 'every Nightfall'
+    if type_name == 'Strike':
+        return '2500', 'every strike'
+    if type_name == 'Prison of Elders':
+        return '2400!', 'the end of the match'
+    if type_name not in ('Story', 'Quest') or kind == 'CREDITS' or kind == 'STORY_CINEMATIC' and world != 'cine_speaker':
+        return None
+    xp, source = first.get(world, ('3500', 'stand-in'))
+    if level >= 42 and low[world] < level:
+        return '2500!', 'every heroic story mission'
+    if not own:
+        return '500!', 'a repeat clear, as no flag tells the first'
+    return f'{xp}/{0 if kind == "STORY_CINEMATIC" else 500}', f'its first clear ({source}) / a repeat'
 
 
 def build():
@@ -89,20 +73,19 @@ def build():
     kept = {int(l.split('\t')[0]): l for l in text if l and not l.startswith('#') and l.split('\t')[0].isdigit()
             and int(l.split('\t')[0]) in KEEP}
     acts = {int(r[0]): r for r in tsv(ACTS)[1:]}
-    levels, prestige = curve('character_level'), curve('character_prestige')
+    worlds = {int(r[0]): (r[3], r[4]) for r in tsv(WORLDS)[1:]}
+    first = {r[0]: (r[1], r[2]) for r in tsv(FIRST)[1:]}
+    low = lowest_levels(acts, worlds)
     rows = [kept[a] for a in KEEP]
-    named = xp_hashes()
-    wanted = set(SCRIPTED) | {a for a, r in acts.items() if int(r[1], 16) in named}
-    for a in sorted(wanted - set(KEEP)):
-        r = acts[a]
+    for a, r in sorted(acts.items()):
+        if a in KEEP or a not in worlds:
+            continue
         level, row, kind, sub, name = int(r[2]), int(r[6]), int(r[7]), int(r[8]), r[12]
         own = kind == 3 and sub >= 0
         flag = f'own completion flag (row {row})' if own else 'no completion flag'
-        measured = level >= 40 and r[11] in MEASURED_XP
-        src = f'{flag}; xp ' + (f'one value for every {r[11].lower()} at level 40+, ours from amounts measured on the older build' if measured
-                                else f'stand-in: one level at activity level {level}')
-        rows.append('\t'.join([str(a), name, f'{sub}=2' if own else '-', str(stand_in_xp(level, r[11], levels, prestige)),
-                               '-', '-', '-', 'stand-in', src]))
+        paid = pay(level, r[11], worlds[a][0], worlds[a][1], own, first, low)
+        if paid:
+            rows.append('\t'.join([str(a), name, f'{sub}=2' if own else '-', paid[0], '-', '-', '-', 'stand-in', f'{flag}; xp Golden Age, {paid[1]}']))
     return '\n'.join(head + rows) + '\n'
 
 

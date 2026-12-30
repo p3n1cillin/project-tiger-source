@@ -11,21 +11,31 @@ use crate::open_world::Destination;
 /// `gather_material` (0x7a0fd954).
 const GATHER_MATERIAL: u32 = 1851;
 /// Opened with Glimmer and material in the captures (Moon and Cosmodrome 0x7c4067d2, Venus 0x9c385120 and 0xe0b355e5, Mars
-/// 0xa618ca58), the one 56578 clients report for a gold chest in the Cosmodrome (0xcb7fe037, not in the captures), and the
-/// Hive chest of the Dreadnaught (0x567f0bad, 9 of its 11). An object names its incident itself (56578: at +0x674 of the
+/// 0xa618ca58), and the Hive chest of the Dreadnaught (0x567f0bad, 9 of its 11). An object names its incident itself (56578: at +0x674 of the
 /// interactable's definition): every chest and node of the six ambient worlds has one of these or of [`NODES`].
-const CHESTS: [u32; 6] = [1879, 2402, 3451, 2545, 3123, 1292];
+const CHESTS: [u32; 5] = [1879, 2402, 3451, 2545, 1292];
+/// The twenty gold chests, five a planet: four runs of name hashes, each one number apart (0xcb7fe033..37 the Cosmodrome's,
+/// 0x4b782d90..96, 0x37b82862..67, 0x12fc8748..4c), whose counters 352 to 371 stand in one row in the incident table. The
+/// next counters are the dead Ghosts' (375 to 460) and the Calcified Fragments' (916 on): they pay nothing.
+const GOLD_CHESTS: [u32; 20] = [
+    3119, 3120, 3121, 3122, 3123, 1113, 1114, 1115, 1116, 1117, 826, 827, 828, 829, 830, 268, 269, 270, 271, 272,
+];
+/// The two small chests of the Prison of Elders' treasure room (0x73fda074 and 75), seen in runs on 56578.
+const PRISON_CHESTS: [u32; 2] = [1741, 1742];
 /// The tutorial's weapon cache is paid on its own way (F49).
 const TUTORIAL_CACHE: u32 = 1131;
 /// Paid material and no Glimmer in the captures (Venus, Moon, Mars, Cosmodrome).
 const NODES: [u32; 4] = [433, 1432, 2280, 3418];
 
 pub const GLIMMER: u32 = 3_159_615_086;
+const STRANGE_COIN: u32 = 0x679a_9d15;
+const MOTE_OF_LIGHT: u32 = 0x37e1_f531;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opened {
     Chest,
     Node,
+    PrisonChest,
 }
 
 pub fn knob() -> bool {
@@ -43,10 +53,14 @@ pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
     if !gathers(types) {
         return None;
     }
-    Some(match (has(&CHESTS), has(&NODES)) {
-        (true, _) => Ok(Opened::Chest),
-        (_, true) => Ok(Opened::Node),
-        _ => Err(types),
+    Some(if has(&CHESTS) || has(&GOLD_CHESTS) {
+        Ok(Opened::Chest)
+    } else if has(&NODES) {
+        Ok(Opened::Node)
+    } else if has(&PRISON_CHESTS) {
+        Ok(Opened::PrisonChest)
+    } else {
+        Err(types)
     })
 }
 
@@ -68,15 +82,27 @@ pub fn report(image: &[u8]) -> Option<([u8; 8], [u32; 3])> {
     real.then_some((crate::state::body_bits(image, 225, 64)?.to_be_bytes(), place))
 }
 
-/// `(item, count)` stacks. A chest: 37 to 50 Glimmer (the captures' range, 29 chests on three planets) and one of the
+/// `(item, count)` stacks. A small chest of the Prison: Glimmer, and by chance Strange Coins, Motes of Light and a material. A chest: 37 to 50 Glimmer (the captures' range, 29 chests on three planets) and one of the
 /// destination's material, two in a quarter of them; a node: one. Which material belongs to which destination is the items'
 /// own naming, seen in the captures for Venus only.
 pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<(u32, u32)> {
     let material = material_of(destination);
     let mut out = Vec::new();
     let mut count = 1;
-    if opened == Opened::Chest {
+    if opened != Opened::Node {
         out.push((GLIMMER, 37 + (roll % 14) as u32));
+    }
+    if opened == Opened::PrisonChest {
+        // Project Golden Age's table (its docs/catalogs/raid-chest-loot.tsv): what lies in it is known, the odds are its choice.
+        // Left out: its Treasure Key and Tokens, which nothing here takes yet.
+        let bits = |at: u32, n: u64| (roll >> at) % n;
+        out.extend((bits(8, 2) == 0).then(|| (STRANGE_COIN, 1 + bits(16, 3) as u32)));
+        out.extend((bits(9, 2) == 0).then(|| (MOTE_OF_LIGHT, 1 + bits(24, 2) as u32)));
+        let any = [Destination::Earth, Destination::Moon, Destination::Venus, Destination::Mars][bits(32, 4) as usize];
+        out.extend((bits(10, 2) == 0).then(|| material_of(Some(any))).flatten().map(|m| (m, 2 + bits(40, 3) as u32)));
+        return out;
+    }
+    if opened == Opened::Chest {
         count += u32::from((roll >> 32) % 4 == 0);
     }
     out.extend(material.map(|m| (m, count)));
@@ -119,5 +145,15 @@ mod tests {
             assert_eq!(pays(Opened::Node, Some(d), 0).len(), 1, "{d:?}");
         }
         assert_eq!(pays(Opened::Node, None, 0), []);
+        // a gold chest of each planet, a dead Ghost, an orb of light
+        for t in [3119, 1117, 826, 272] {
+            assert_eq!(opened(&[1851, t]), Some(Ok(Opened::Chest)), "{t}");
+        }
+        for t in [2501, 1613] {
+            assert_eq!(opened(&[1851, t]), Some(Err(&[1851, t][..])));
+        }
+        assert_eq!(opened(&[1851, 1742]), Some(Ok(Opened::PrisonChest)));
+        assert_eq!(pays(Opened::PrisonChest, None, 0), [(GLIMMER, 37), (STRANGE_COIN, 1), (MOTE_OF_LIGHT, 1), (2_882_093_969, 2)]);
+        assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
     }
 }

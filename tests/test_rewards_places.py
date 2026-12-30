@@ -47,20 +47,16 @@ class Rewards(unittest.TestCase):
             r = got[a]
             self.assertRegex(r[2], r'^(\d+=[12],?)+$')
             self.assertEqual(r[7], 'stand-in', a)
-            self.assertTrue(r[3].isdigit() and r[8], a)
+            self.assertRegex(r[3], r'^(\d+/\d+|\d+[=!]?)$', a)
+            self.assertTrue(r[8], a)
 
-    def test_an_activity_that_names_xp_has_a_row(self):
-        got = {int(r[0]): r for r in rows(REWARDS)}
-        self.assertEqual(got[302][2:4], ['71=2', '9000'])  # The Devils' Lair, level 8: the manifest names Experience
-        self.assertIn(0xfbfdf050, R.xp_hashes())
-
-    def test_stand_in_xp_rule(self):
-        lv, pr = R.curve('character_level'), R.curve('character_prestige')
-        self.assertEqual(R.stand_in_xp(1, 'Story', lv, pr), 900)
-        self.assertEqual(R.stand_in_xp(2, 'Strike', lv, pr), 4100)
-        self.assertEqual(R.stand_in_xp(40, 'Quest', lv, pr), 25000)
-        self.assertEqual(R.stand_in_xp(40, 'Strike', lv, pr), 1125)
-        self.assertEqual(R.stand_in_xp(42, 'Story', lv, pr), 1000)
+    def test_what_each_kind_of_activity_pays(self):
+        got = {int(r[0]): r[3] for r in rows(REWARDS)}
+        self.assertEqual(got[166], '1800/500')  # Restoration
+        self.assertEqual(got[302], '2500')      # The Devils' Lair, level 8
+        self.assertEqual(got[484], '3500!')     # a Nightfall
+        self.assertEqual(got[335], '2400!')     # Prison of Elders
+        self.assertEqual({a for a in (12, 15, 28, 380, 8, 98) if a in got}, set())  # raids, Challenge of the Elders, patrol, Crucible
 
     def test_known_completion_subs(self):
         got = {int(r[0]): r[2] for r in rows(REWARDS)}
@@ -127,14 +123,15 @@ class TableBoundaries(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             acts, out = Path(tmp) / 'activities.tsv', Path(tmp) / 'rewards.tsv'
             out.write_text('activity\tname\tother\n', encoding='utf-8')
-            with mock.patch.multiple(R, ACTS=str(acts), OUT=str(out), KEEP=(), SCRIPTED=[7],
-                                     xp_hashes=lambda: set()), \
-                    mock.patch.object(R, 'curve', return_value=[100, 100]):
+            worlds, first = Path(tmp) / 'worlds.tsv', Path(tmp) / 'first.tsv'
+            worlds.write_text('header\n7\tx\tExample\tACTIVITY_TYPE_STORY\tw\n', encoding='utf-8')
+            first.write_text('header\nw\t100\tpilot\n', encoding='utf-8')
+            with mock.patch.multiple(R, ACTS=str(acts), OUT=str(out), KEEP=(), WORLDS=str(worlds), FIRST=str(first)):
                 for kind, sub in [(2, 3), (3, -1)]:
                     with self.subTest(kind=kind, sub=sub):
                         acts.write_text(f'header\n7\t0x1\t1\tx\tx\tx\t5\t{kind}\t{sub}\tx\tx\tStory\tExample\n',
                                         encoding='utf-8')
-                        self.assertEqual(R.build().splitlines()[-1].split('\t')[:4], ['7', 'Example', '-', '100'])
+                        self.assertEqual(R.build().splitlines()[-1].split('\t')[:4], ['7', 'Example', '-', '500!'])
 
 
 if __name__ == '__main__':

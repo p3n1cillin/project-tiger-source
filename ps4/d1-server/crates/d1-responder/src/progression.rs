@@ -310,12 +310,39 @@ pub struct Reward {
     pub activity: u16,
     pub name: String,
     pub subs: Vec<(u16, u8)>,
-    pub xp: Option<u32>,
+    pub xp: Option<ClearXp>,
     pub reputation: Vec<(String, u32)>,
     pub unlock_add: Vec<u16>,
     pub unlock_clear: Vec<u16>,
     pub status: String,
     pub source: String,
+}
+
+/// The table's xp column: what a clear pays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ClearXp {
+    /// `N=`: what the activity awards in all, the XP gained in it included.
+    InAll(u32),
+    /// `A/B`: the first clear, less for a Guardian above the activity, and every later one, in full.
+    First(u32, u32),
+    /// `N`: every clear, less for a Guardian above the activity.
+    Cut(u32),
+    /// `N!`: every clear, in full.
+    Full(u32),
+}
+
+impl ClearXp {
+    fn parse(s: &str) -> Option<Self> {
+        Some(if let Some((first, later)) = s.split_once('/') {
+            Self::First(first.parse().ok()?, later.parse().ok()?)
+        } else if let Some(n) = s.strip_suffix('!') {
+            Self::Full(n.parse().ok()?)
+        } else if let Some(n) = s.strip_suffix('=') {
+            Self::InAll(n.parse().ok()?)
+        } else {
+            Self::Cut(s.parse().ok()?)
+        })
+    }
 }
 
 #[derive(Debug, Clone, Default)]
@@ -337,7 +364,7 @@ impl Rewards {
                     let (s, v) = p.split_once('=')?;
                     Some((s.parse().ok()?, v.parse().ok()?))
                 }).collect(),
-                xp: f[3].parse().ok(),
+                xp: ClearXp::parse(&f[3]),
                 reputation: list(&f[4]).iter().filter_map(|p| {
                     let (n, v) = p.split_once(':')?;
                     Some((n.to_string(), v.parse().ok()?))
@@ -435,14 +462,14 @@ pub fn clear_activity(obj: &mut [u8]) -> anyhow::Result<String> {
 
 /// [`complete_activity`] for an activity that is not the current one (the lab's remap stand-in,
 /// `D1_STORE_SEED_COMPLETED`): its completion subs and XP, with field [6] left as it was.
-pub fn complete_aside(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>) -> anyhow::Result<(String, Option<XpGrant>)> {
-    complete_aside_with(obj, curves, activity, reward, completion_from_table())
+pub fn complete_aside(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>, light: u32) -> anyhow::Result<(String, Option<XpGrant>)> {
+    complete_aside_with(obj, curves, activity, reward, completion_from_table(), light)
 }
 
-fn complete_aside_with(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>, from_table: bool) -> anyhow::Result<(String, Option<XpGrant>)> {
+fn complete_aside_with(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>, from_table: bool, light: u32) -> anyhow::Result<(String, Option<XpGrant>)> {
     check(obj)?;
     let keep = obj[layout::ACTIVITY..layout::ACTIVITY + layout::ACTIVITY_RECORD_BYTES].to_vec();
-    let r = complete_activity_with(obj, curves, activity, reward, None, from_table)?;
+    let r = complete_activity_with(obj, curves, activity, reward, None, from_table, light)?;
     obj[layout::ACTIVITY..layout::ACTIVITY + layout::ACTIVITY_RECORD_BYTES].copy_from_slice(&keep);
     Ok((format!("{} (aside: field [6] kept)", r.0), r.1))
 }
@@ -561,12 +588,12 @@ const MOTE_OF_LIGHT: u16 = 889;
 const MOTES_PER_BAR: u32 = 5;
 
 /// Complete `activity`: field [6] completed (0 -> 1 is what the client announces), the reward's
-/// completion subs, and its XP topped up so the activity has given `reward.xp` since it started
-/// (`xp_at_start`, character_level + prestige progress then), so XP already granted mid-activity is
-/// not given twice. Returns what changed, and the XP grant if any.
+/// completion subs, and its XP ([`ClearXp`]; `light` is the Guardian's). An `InAll` one is topped up so
+/// the activity has given it since it started (`xp_at_start`, character_level + prestige progress
+/// then), so XP already granted mid-activity is not given twice. Returns what changed, and the XP grant if any.
 pub fn complete_activity(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>,
-                         xp_at_start: Option<u64>) -> anyhow::Result<(String, Option<XpGrant>)> {
-    complete_activity_with(obj, curves, activity, reward, xp_at_start, completion_from_table())
+                         xp_at_start: Option<u64>, light: u32) -> anyhow::Result<(String, Option<XpGrant>)> {
+    complete_activity_with(obj, curves, activity, reward, xp_at_start, completion_from_table(), light)
 }
 
 /// `D1_COMPLETION_FROM_TABLE=1` (#1067): a completed activity also writes its own completion byte.
@@ -589,12 +616,14 @@ pub fn own_completion_sub(activity: u16, reward: Option<&Reward>) -> Option<u16>
 }
 
 fn complete_activity_with(obj: &mut [u8], curves: &Curves, activity: u16, reward: Option<&Reward>,
-                          xp_at_start: Option<u64>, from_table: bool) -> anyhow::Result<(String, Option<XpGrant>)> {
+                          xp_at_start: Option<u64>, from_table: bool, light: u32) -> anyhow::Result<(String, Option<XpGrant>)> {
     check(obj)?;
     if activity_record(obj).map(|r| r.0) != Some(activity) {
         start_activity(obj, activity)?;
     }
     ensure_progressions(obj, &COMPLETION_PROGRESSIONS)?;
+    let row = crate::tables::tables().activities.get(&activity);
+    let cleared = row.and_then(|r| r.completion).is_some_and(|(_, kind, sub)| kind == 3 && obj.get(layout::COMPLETIONS + sub as usize) == Some(&2));
     obj[layout::ACTIVITY_COMPLETED] = 1;
     let mut what = vec![format!("activity {activity} completed")];
     let mut grant = None;
@@ -613,9 +642,19 @@ fn complete_activity_with(obj: &mut [u8], curves: &Curves, activity: u16, reward
             what.push(format!("subs {:?}", r.subs));
         }
         if let Some(xp) = r.xp {
-            let now = total_xp(obj, curves);
-            let given = now.saturating_sub(xp_at_start.unwrap_or(now));
-            let owed = u64::from(xp).saturating_sub(given) as u32;
+            let cut = |xp| {
+                let own = curves.by_name(CHARACTER_LEVEL).map_or(1, |c| c.level(total_xp(obj, curves)));
+                crate::investment::kill_xp::clear(xp, row.map_or(0, |r| r.level), own, light)
+            };
+            let owed = match xp {
+                ClearXp::InAll(n) => {
+                    let now = total_xp(obj, curves);
+                    u64::from(n).saturating_sub(now.saturating_sub(xp_at_start.unwrap_or(now))) as u32
+                }
+                ClearXp::First(_, later) if cleared => later,
+                ClearXp::First(n, _) | ClearXp::Cut(n) => cut(n),
+                ClearXp::Full(n) => n,
+            };
             if owed > 0 {
                 let g = add_xp(obj, curves, owed)?;
                 what.push(format!("+{owed} XP (level {} -> {})", g.level_before, g.level_after));
@@ -666,7 +705,7 @@ mod tests {
         let curves = Curves::load();
         for (a, sub) in [(275u16, 936usize), (548, 936), (391, 1281)] {
             let mut o = obj();
-            let (what, _) = complete_activity_with(&mut o, &curves, a, None, None, true).unwrap();
+            let (what, _) = complete_activity_with(&mut o, &curves, a, None, None, true, 0).unwrap();
             assert_eq!(sub_at(&o, sub), 2, "activity {a}");
             assert_eq!(activity_record(&o), Some((a, true)));
             assert!(what.contains(&format!("own completion sub {sub} = 2 (from the activity table)")), "{what}");
@@ -678,12 +717,12 @@ mod tests {
         let curves = Curves::load();
         let row = Reward { activity: 164, subs: vec![(40, 2), (673, 1)], ..Reward::default() };
         let mut o = obj();
-        complete_activity_with(&mut o, &curves, 164, Some(&row), None, true).unwrap();
+        complete_activity_with(&mut o, &curves, 164, Some(&row), None, true, 0).unwrap();
         assert_eq!(sub_at(&o, 673), 1);
         assert_eq!(sub_at(&o, 40), 2);
         assert_eq!(own_completion_sub(164, Some(&row)), None, "the row lists 164's own sub (40)");
         let mut o = obj();
-        complete_activity_with(&mut o, &curves, 0, None, None, true).unwrap();
+        complete_activity_with(&mut o, &curves, 0, None, None, true, 0).unwrap();
         assert!(completion_subs(&o).is_empty());
     }
 
@@ -692,11 +731,11 @@ mod tests {
         let curves = Curves::load();
         let other = Reward { activity: 275, subs: vec![(40, 1)], ..Reward::default() };
         let mut o = obj();
-        complete_activity_with(&mut o, &curves, 275, Some(&other), None, true).unwrap();
+        complete_activity_with(&mut o, &curves, 275, Some(&other), None, true, 0).unwrap();
         assert_eq!((sub_at(&o, 40), sub_at(&o, 936)), (1, 2));
         let same = Reward { activity: 275, subs: vec![(936, 1)], ..Reward::default() };
         let mut o = obj();
-        complete_activity_with(&mut o, &curves, 275, Some(&same), None, true).unwrap();
+        complete_activity_with(&mut o, &curves, 275, Some(&same), None, true, 0).unwrap();
         assert_eq!(sub_at(&o, 936), 1);
     }
 
@@ -704,7 +743,7 @@ mod tests {
     fn the_knob_off_writes_nothing_for_an_activity_with_no_row() {
         let curves = Curves::load();
         let mut o = obj();
-        complete_activity_with(&mut o, &curves, 275, None, None, false).unwrap();
+        complete_activity_with(&mut o, &curves, 275, None, None, false, 0).unwrap();
         assert!(completion_subs(&o).is_empty());
         assert_eq!(activity_record(&o), Some((275, true)));
         assert!(uncomplete_with(&mut o, 275, None, false).is_err());
@@ -715,7 +754,7 @@ mod tests {
         let curves = Curves::load();
         let mut o = obj();
         start_activity(&mut o, 165).unwrap();
-        complete_aside_with(&mut o, &curves, 275, None, true).unwrap();
+        complete_aside_with(&mut o, &curves, 275, None, true, 0).unwrap();
         assert_eq!(sub_at(&o, 936), 2);
         assert_eq!(activity_record(&o), Some((165, false)));
         // 936 is also 276's, 548's and 599's (variants): it is kept, not cleared.
@@ -738,7 +777,7 @@ mod tests {
             .min()
             .expect("an activity whose completion sub no other activity has");
         let mut o = obj();
-        complete_activity_with(&mut o, &curves, a, None, None, true).unwrap();
+        complete_activity_with(&mut o, &curves, a, None, None, true, 0).unwrap();
         assert_eq!(sub_at(&o, sub as usize), 2);
         uncomplete_with(&mut o, a, None, true).unwrap();
         assert_eq!(sub_at(&o, sub as usize), 0);
@@ -764,8 +803,8 @@ mod tests {
         start_activity(&mut o, 165).unwrap();
         assert_eq!(activity_record(&o), Some((165, false)));
         let before = o.clone();
-        let reward = Reward { subs: vec![(40, 2), (673, 1)], xp: Some(900), ..Reward::default() };
-        let (what, xp) = complete_aside(&mut o, &curves, 164, Some(&reward)).unwrap();
+        let reward = Reward { subs: vec![(40, 2), (673, 1)], xp: Some(ClearXp::InAll(900)), ..Reward::default() };
+        let (what, xp) = complete_aside(&mut o, &curves, 164, Some(&reward), 0).unwrap();
         assert!(what.contains("aside"), "{what}");
         assert!(xp.is_some(), "164's XP is paid");
         assert_eq!(activity_record(&o), Some((165, false)), "field [6] still names the served activity");
@@ -782,8 +821,8 @@ mod tests {
         let curves = Curves::load();
         let mut o = obj();
         start_activity(&mut o, 165).unwrap();
-        let reward = Reward { subs: vec![(40, 2), (673, 1)], xp: Some(900), ..Reward::default() };
-        complete_aside(&mut o, &curves, 164, Some(&reward)).unwrap();
+        let reward = Reward { subs: vec![(40, 2), (673, 1)], xp: Some(ClearXp::InAll(900)), ..Reward::default() };
+        complete_aside(&mut o, &curves, 164, Some(&reward), 0).unwrap();
         let done = o.clone();
         let what = uncomplete(&mut o, 164, Some(&reward)).unwrap();
         assert!(what.contains("cleared"), "{what}");
@@ -809,7 +848,7 @@ mod tests {
         assert_eq!(f.0.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["Eververse", "Silver Dust Vendor"]);
         let r = Rewards::parse(BUILTIN_REWARDS);
         assert_eq!(r.0[&164].subs, vec![(40, 2), (673, 1)]);
-        assert_eq!(r.0[&164].xp, Some(900));
+        assert_eq!(r.0[&164].xp, Some(ClearXp::InAll(900)));
         assert_eq!(r.0[&164].status, "stand-in");
         assert_eq!(r.0[&165].xp, None);
     }
@@ -930,6 +969,30 @@ mod tests {
     }
 
     #[test]
+    fn a_clear_pays_by_the_activity_whether_it_is_the_first_and_how_far_the_guardian_is_above_it() {
+        let c = Curves::parse(BUILTIN_CURVES);
+        let r = Rewards::parse(BUILTIN_REWARDS);
+        let start = |level: usize| {
+            let mut o = obj();
+            ensure_progressions(&mut o, &COMPLETION_PROGRESSIONS).unwrap();
+            add_xp(&mut o, &c, c.by_name(CHARACTER_LEVEL).unwrap().steps[..level - 1].iter().sum::<u32>()).unwrap();
+            o
+        };
+        let clear = |o: &mut Vec<u8>, a: u16, light| {
+            let before = total_xp(o, &c);
+            complete_activity(o, &c, a, r.0.get(&a), None, light).unwrap();
+            total_xp(o, &c) - before
+        };
+        let mut o = start(2);
+        assert_eq!([clear(&mut o, 166, 0), clear(&mut o, 166, 0)], [1800, 500], "Restoration, the first clear and the second");
+        let mut o = start(40);
+        assert_eq!([clear(&mut o, 166, 400), clear(&mut o, 166, 400)], [450, 500], "far above it: a quarter; a later clear is never cut");
+        assert_eq!([clear(&mut o, 78, 0), clear(&mut o, 78, 0)], [2500, 2500], "a strike, every time");
+        assert_eq!(clear(&mut o, 335, 400), 2400, "the end of a Prison of Elders match, in full");
+        assert_eq!(clear(&mut o, 380, 0), 0, "a raid");
+    }
+
+    #[test]
     fn completing_tops_up_the_activitys_xp_once() {
         let c = Curves::parse(BUILTIN_CURVES);
         let r = Rewards::parse(BUILTIN_REWARDS);
@@ -939,7 +1002,7 @@ mod tests {
         assert_eq!(progressions(&o).keys().copied().collect::<Vec<_>>(), COMPLETION_PROGRESSIONS.to_vec());
         let start = total_xp(&o, &c);
         add_xp(&mut o, &c, 900).unwrap(); // the mid-mission grant (the lab's Dock 13 push)
-        let (_, g) = complete_activity(&mut o, &c, 164, r.0.get(&164), Some(start)).unwrap();
+        let (_, g) = complete_activity(&mut o, &c, 164, r.0.get(&164), Some(start), 0).unwrap();
         assert!(g.is_none(), "900 already given");
         assert_eq!(progressions(&o)[&117].0, 900);
         assert_eq!(activity_record(&o), Some((164, true)));
@@ -947,7 +1010,7 @@ mod tests {
         // Without the mid-mission grant, completion gives the whole 900.
         let mut o = obj();
         start_activity(&mut o, 164).unwrap();
-        let (_, g) = complete_activity(&mut o, &c, 164, r.0.get(&164), Some(0)).unwrap();
+        let (_, g) = complete_activity(&mut o, &c, 164, r.0.get(&164), Some(0), 0).unwrap();
         assert_eq!(g.unwrap().level_after, 2);
         assert!(start_activity(&mut vec![0u8; 10], 1).is_err(), "only a whole profile object is edited");
     }

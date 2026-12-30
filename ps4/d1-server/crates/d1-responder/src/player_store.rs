@@ -7875,9 +7875,9 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
             if reward.is_none() {
                 tracing::warn!("      💾 no rewards-table row for activity {a}: completed with no reward");
             }
-            progression::complete_activity(obj, &store.curves, *a, reward, start).map(|r| r.0)
+            progression::complete_activity(obj, &store.curves, *a, reward, start, store_gear_light(store).unwrap_or(0)).map(|r| r.0)
         }
-        Command::CompleteAside(a) => progression::complete_aside(obj, &store.curves, *a, store.rewards.0.get(a)).map(|r| r.0),
+        Command::CompleteAside(a) => progression::complete_aside(obj, &store.curves, *a, store.rewards.0.get(a), store_gear_light(store).unwrap_or(0)).map(|r| r.0),
         Command::ClearActivity => progression::clear_activity(obj),
         Command::Uncomplete(a) => progression::uncomplete(obj, *a, store.rewards.0.get(a)),
         Command::Recomplete(a) => {
@@ -7889,7 +7889,7 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
                 }
                 None => anyhow::bail!("no rewards-table row for activity {a}: no completion subs to set"),
             };
-            progression::complete_aside(obj, &store.curves, *a, Some(&no_xp)).map(|r| format!("{} (no XP: restored)", r.0))
+            progression::complete_aside(obj, &store.curves, *a, Some(&no_xp), 0).map(|r| format!("{} (no XP: restored)", r.0))
         }
         _ => anyhow::bail!("{cmd:?} does not edit the profile"),
     }
@@ -10920,7 +10920,7 @@ mod tests {
         assert_eq!(e, vec!["activity 164 started at 0 XP"]);
         assert_eq!(s.chr().current, Some(Current { activity: 164, xp_at_start: 0 }));
         let mut done = active.clone();
-        let (_, g) = progression::complete_activity(&mut done, &s.curves, 164, s.rewards.0.get(&164), Some(0)).unwrap();
+        let (_, g) = progression::complete_activity(&mut done, &s.curves, 164, s.rewards.0.get(&164), Some(0), 0).unwrap();
         assert_eq!(g.unwrap().level_xp, 900);
         s.set_profile(b"done", "push");
         let e = s.adopt_object(b"done", done.clone()).unwrap();
@@ -11108,7 +11108,7 @@ mod tests {
         s.chr_mut().current = Some(Current { activity: 164, xp_at_start: 0 });
         apply_kill_xp(&mut s, &mut Vec::new(), 1140, 1140, &[]).unwrap();
         let (mut o, start) = (s.chr().profile_object.clone().unwrap(), s.chr().current.unwrap().xp_at_start);
-        progression::complete_activity(&mut o, &s.curves, 164, s.rewards.0.get(&164), Some(start)).unwrap();
+        progression::complete_activity(&mut o, &s.curves, 164, s.rewards.0.get(&164), Some(start), 0).unwrap();
         assert_eq!(progression::total_xp(&o, &s.curves), 1140 + 900);
         // A Mote of Light or a turned-in bounty: its XP is in the profile investment::store_io::commit keeps.
         let mut mote = s.chr().profile_object.clone().unwrap();
@@ -11227,7 +11227,7 @@ mod tests {
         assert_eq!(s.rewards.0[&164].reputation, vec![("faction_pvp".to_string(), 100)]);
         let mut done = profile_object();
         progression::set_progress(&mut done, vanguard, 7000).unwrap();
-        progression::complete_activity(&mut done, &s.curves, 164, None, Some(0)).unwrap();
+        progression::complete_activity(&mut done, &s.curves, 164, None, Some(0), 0).unwrap();
         s.set_profile(b"p4", "push");
         let e = s.adopt_object(b"p4", done.clone()).unwrap();
         assert!(e.iter().any(|x| x.starts_with("faction_pvp +100 = 100")), "{e:?}");
@@ -13382,7 +13382,7 @@ mod tests {
         s.adopt_object(b"seed", active.clone()).unwrap();
         assert!(s.chr().current.is_some(), "the real adopt path recorded an activity in progress");
         let mut done = active;
-        progression::complete_activity(&mut done, &s.curves, 164, s.rewards.0.get(&164), Some(0)).unwrap();
+        progression::complete_activity(&mut done, &s.curves, 164, s.rewards.0.get(&164), Some(0), 0).unwrap();
         s.set_profile(b"seed2", "seed:D1_PROFILE_FILE");
         s.adopt_object(b"seed2", done).unwrap();
         assert!(!s.chr().completions.is_empty());
