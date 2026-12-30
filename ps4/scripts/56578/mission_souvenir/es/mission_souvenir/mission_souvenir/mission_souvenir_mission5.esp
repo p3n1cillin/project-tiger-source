@@ -8,13 +8,11 @@
 # labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run
 # and is not scripted (open). The Taken effect object, the five blights and the ring controller
 # object (the bundle bundle_7cfedd66) are placed as the phase starts (ours). The Taken squads (the
-# bundle bundle_04c4619a) are placed in the steps that run shows them change, each once the one
-# before is dead (ours: that the steps are sequential is not observed), and the objective is done
-# once the last is dead, or 150 s after the game first reports one of them alive, with some still
-# standing: the game's text for it is to survive the assault "long enough" to flee, and footage of
-# the original has it end in the middle of the fight, about 2 min 27 s in. Whoever is left is gone
-# then (ours; the players are moved away from them). The phase's teleport success volume and
-# monitor are not written.
+# bundle bundle_04c4619a) come on the clock of Project Golden Age's recording of the original,
+# which starts with the first of them seen alive: nobody has to be killed. The objective is done
+# 105 s after the first reinforcements' cue, the Ogre and the Centurion come then, and 26 s later
+# the party is brought back to the first graveyard. Whoever is left is gone then (ours). The
+# phase's teleport success volume and monitor are not written.
 
 mission_souvenir_objective survive_taken_objective
 encounter_handle bundle_04c4619a
@@ -32,10 +30,12 @@ script main():
     bundle_7cfedd66.arm_ring()
     survive_taken_objective.announce()
     bundle_04c4619a.begin_bomb()
-    sleep_until(bundle_04c4619a.bomb_fought())
-    sleep_until_timeout(bundle_04c4619a.bomb_cleared(), 150)  # ours: the length read off one run (2 min 27 s)
-    bundle_04c4619a.end_bomb()
+    sleep_until(bundle_04c4619a.bomb_cleared())
     survive_taken_objective.finish()
+    sleep(26.2)  # Project Golden Age's recording: from the objective's end to the way out
+    bundle_04c4619a.teleport_out()
+    sleep(1.1)
+    bundle_04c4619a.end_bomb()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
