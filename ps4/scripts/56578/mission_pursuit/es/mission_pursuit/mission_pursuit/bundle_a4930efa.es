@@ -4,16 +4,23 @@
 # es\mission_pursuit\mission_pursuit\bundle_a4930efa.es
 #
 # The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs
-# three lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at
+# four lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at
 # the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A
 # round is sent as a group and the next one starts two seconds after the last of it is dead; the
-# dregs and majors that come in more than one round are re-placed.
+# dregs and majors that come in more than one round are re-placed. Skolas is taken away once the
+# den's own flee trigger has fired (a content row; that it sends him off is inferred from its
+# name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's
+# captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end
+# of the mesa objective). Unknown: the cue of the den's flee performance, so it is not driven.
 
 @activity_bundle(0xa4930efa)
+bool skolas_flee_crossed = false
 bool mesa_cleared = false
 bool pit_cleared = false
 trigger_volume intro_spawn_trigger_volume
 player_trigger intro_spawn_player_trigger bind(intro_spawn_trigger_volume)
+trigger_volume skolas_flee_trigger_volume
+player_trigger skolas_flee_player_trigger bind(skolas_flee_trigger_volume)
 objective main_objective
 squad skolas_squad
 squad ledge_skiff_squad
@@ -386,6 +393,7 @@ def begin_den():
     begin_den_0.wake()
     begin_den_1.wake()
     begin_den_2.wake()
+    begin_den_3.wake()
 
 script begin_den_0():
     mesa_captain_spear_squad.set_objective(main_objective)
@@ -410,8 +418,15 @@ script begin_den_1():
     ledge_dreg_squads[0].set_objective(main_objective)
     ledge_dreg_squads[0].set_task("0x44FC63DF")
     ledge_dreg_squads[0].place()
+    sleep_until(skolas_flee_crossed or mesa_cleared)
+    skolas_squad.remove()
 
 script begin_den_2():
+    skolas_flee_player_trigger.reset()
+    sleep_until(skolas_flee_player_trigger.is_triggered())
+    skolas_flee_crossed = true
+
+script begin_den_3():
     sleep_until(squads_dead([mesa_captain_spear_squad], []))
     mesa_cleared = true
     sleep(2)
@@ -520,6 +535,9 @@ script begin_den_2():
     pit_captain_spear_squads[0].place()
     sleep_until(squads_dead([pit_captain_major_squads[0], pit_captain_major_squads[1], pit_captain_spear_squads[0], pit_dreg_squads[0], pit_dreg_squads[1], pit_servitor_major_squads[0], pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1]], []))
     pit_cleared = true
+
+def is_skolas_flee_crossed():
+    return skolas_flee_crossed
 
 def is_mesa_cleared():
     return mesa_cleared

@@ -104,8 +104,8 @@ pub(super) fn mote_xp(s: &mut Snapshot, curves: Option<&crate::progression::Curv
     Ok(done)
 }
 
-/// A turned-in item's rewards, into `s`; what could not be given is noted. False: a reward's bucket is full.
-pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crate::progression::Curves>, template: &[u8], notes: &mut Vec<String>) -> bool {
+/// A turned-in item's rewards, into `s`, an item as `element` makes it; what could not be given is noted. False: a reward's bucket is full.
+pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crate::progression::Curves>, element: &dyn Fn(u16) -> Vec<u8>, notes: &mut Vec<String>) -> bool {
     let t = crate::tables::tables();
     let mut room = true;
     for &(reward, amount) in rewards {
@@ -129,7 +129,7 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
                     continue;
                 }
                 let r = if instanced {
-                    s.give_instance(reward, template.to_vec()).map(|soid| format!("{reward} as {soid:#x}"))
+                    s.give_instance(reward, element(reward)).map(|soid| format!("{reward} as {soid:#x}"))
                 } else {
                     let cap = crate::content::item_hash(reward).map_or(u32::MAX, crate::rewards::currencies::cap);
                     s.give(reward, amount, cap).map(|n| format!("{n} of {reward}"))
@@ -181,7 +181,7 @@ pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::prog
     let mut notes = Vec::new();
     record_completion(s, content, b, &mut notes)?;
     s.remove_instance(item.instance).map_err(|e| Refusal::new(Status::NotFound, e))?;
-    pay(s, &b.rewards, curves, template, &mut notes);
+    pay(s, &b.rewards, curves, &|_| template.to_vec(), &mut notes);
     pay_gear(s, content, item.instance, template, &mut notes)?;
     if let Some(next) = b.next {
         match s.give_instance(next, template.to_vec()) {

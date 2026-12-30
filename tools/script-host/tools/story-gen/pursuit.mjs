@@ -67,7 +67,7 @@ kill_summit_generic_objective.finish()`,
       name: "phase_thieves_den_main",
       region: "dock",
       short: "the ledge, Skolas flees",
-      comment: `the ledge. One objective, ledge_trigger_volume_objective (a goto), active in slice 48 and then 184. The den's bundle (${DEN}, served on the entry to slice 184) holds the ledge squads, in the order that run shows them: Skolas's squad, the ledge skiff and the first ledge Dreg. They are placed once the bundle's intro-spawn trigger has fired (inferred from the row name); the phase waits for the skiff and the Dreg to be dead (ours), then for the bundle's ledge trigger and Skolas's flee trigger (inferred from the row names; trigger firing is never on the wire). Skolas's squad is not waited on: Skolas flees (inferred from the trigger's name). The flee performance and the skiff's entry and exit points are not written.`,
+      comment: `the ledge. One objective, ledge_trigger_volume_objective (a goto), active in slice 48 and then 184. The den's bundle (${DEN}, served on the entry to slice 184) holds the ledge squads, in the order that run shows them: Skolas's squad, the ledge skiff and the first ledge Dreg. They are placed once the bundle's intro-spawn trigger has fired (inferred from the row name); the phase waits only for its own goto. Skolas's squad is not waited on: he flees, and the den's bundle takes him away (see there). The flee performance is not written.`,
       objectives: ["ledge_trigger_volume_objective"],
       encs: [DEN],
       body: `${DEN}.begin_den()
@@ -165,9 +165,9 @@ set_activity_complete()`,
     {
       bundle: DEN,
       id: 0xa4930efa,
-      header: `The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs three lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A round is sent as a group and the next one starts two seconds after the last of it is dead; the dregs and majors that come in more than one round are re-placed.`,
+      header: `The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs four lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A round is sent as a group and the next one starts two seconds after the last of it is dead; the dregs and majors that come in more than one round are re-placed. Skolas is taken away once the den's own flee trigger has fired (a content row; that it sends him off is inferred from its name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end of the mesa objective). Unknown: the cue of the den's flee performance, so it is not driven.`,
       body(e) {
-        e.trig("intro_spawn_player_trigger:intro_spawn_trigger_volume");
+        e.trig("intro_spawn_player_trigger:intro_spawn_trigger_volume", "skolas_flee_player_trigger:skolas_flee_trigger_volume");
         e.decl("objective", MAIN);
         e.sq("skolas_squad", "ledge_skiff_squad", "mesa_captain_spear_squad");
         const A = (b) => arr(e, b);
@@ -182,7 +182,9 @@ set_activity_complete()`,
           objective: MAIN,
           lanes: [
             [{ put: ["mesa_captain_spear_squad"], task: "mesa_captain_spear_task" }, { put: A("mesa_dreg_squads"), task: "mesa_dreg_task" }],
-            [{ on: "intro_spawn_player_trigger" }, { put: ["skolas_squad"], task: "skolas_task" }, { put: ["ledge_skiff_squad"], task: null }, { put: A("ledge_dreg_squads"), task: "ledge_dreg_task" }],
+            [{ on: "intro_spawn_player_trigger" }, { put: ["skolas_squad"], task: "skolas_task" }, { put: ["ledge_skiff_squad"], task: null }, { put: A("ledge_dreg_squads"), task: "ledge_dreg_task" },
+              "sleep_until(skolas_flee_crossed or mesa_cleared)", "skolas_squad.remove()"],
+            [{ on: "skolas_flee_player_trigger" }, { mark: "skolas_flee_crossed" }],
             [{ dead: ["mesa_captain_spear_squad"] }, { mark: "mesa_cleared" }, 2,
               { put: [...sniper, ...dregsP, ...vandal], task: "pit_fodder_task" }, { put: blade, task: "pit_melee_task" }, { put: majors, task: "pit_anchor_task" },
               { dead: [...sniper, ...dregsP, ...vandal, ...blade, ...majors] }, 2,

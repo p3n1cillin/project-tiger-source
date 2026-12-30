@@ -208,6 +208,19 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     }
   });
 
+  it("replay: Ishtar Collective's lines for the way through the Waking Ruins are started on the way, not on arrival", async () => {
+    // the client holds each back until a player is in its volume, and both volumes end before Southern Tides (#2059)
+    const { seen, plays } = await replay("act_venus_m02_southern_tides", { seconds: 120 });
+    const arrival = seen.filter(([name, what]) => name === "seq_vn02_010_s040" && what === "stop").map((s) => s[3]);
+    assert.equal(arrival.length, 1, "stopped once, when the goto is done");
+    for (const row of ["seq_vn02_010_s040", "seq_vn02_020_s010"]) {
+      assert.equal(plays(row).length, 1, row);
+      // the synthetic player takes 10 s to arrive
+      assert.ok(plays(row)[0][3] <= arrival[0] - 9, `${row} at ${plays(row)[0][3]}, arrival at ${arrival[0]}`);
+      assert.deepEqual(seen.filter((s) => s[0] === row && s[1] === "stop").map((s) => s[3]), arrival, `${row} is stopped on arrival`);
+    }
+  });
+
   it("replay: after a wipe a line already said is not said again", async () => {
     // the wipe falls while the cues of the first phase are still coming: this line was said 6 s before it
     const { plays } = await replay("act_moon_m3_lowercitadel", { seconds: 200, wipeAt: 70 });

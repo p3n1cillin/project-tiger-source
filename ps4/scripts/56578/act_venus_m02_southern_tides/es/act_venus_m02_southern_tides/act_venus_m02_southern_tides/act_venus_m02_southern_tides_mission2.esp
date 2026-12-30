@@ -26,7 +26,13 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(southern_tides_objective.seq_is_done())
+    sleep_until(southern_tides_objective.seq_is_up())
     bundle_7e8804eb.seq_vn02_010_s040.cue_start()
     bundle_7e8804eb.seq_vn02_020_s010.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(southern_tides_objective.seq_is_done())
+    bundle_7e8804eb.seq_vn02_010_s040.cue_stop()
+    bundle_7e8804eb.seq_vn02_020_s010.cue_stop()
 # end of recorded sequences

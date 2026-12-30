@@ -759,10 +759,12 @@ act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s010	start	objective_up	phase
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s015	start	objective_done	phase00.ch2m2_enter_bubble._player_objective	0.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s015	stop	order	phase00.ch2m2_collect_loot._loot	0.0	1	ends by itself
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s024	start	objective_done	phase00.ch2m2_collect_loot._player_objective	0.0	1	-
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s040	start	objective_done	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	-
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s040	stop	objective_done	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	ends by itself
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s010	start	objective_done	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	-
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s010	stop	objective_done	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	ends by itself
+# seq_vn02_010_s040 and seq_vn02_020_s010 below: the recording has their start and their stop at the same event, the end of the walk. The start
+# is moved to the walk's beginning (ours): the content has the client hold each back until a player is in its volume, and both volumes are on the way.
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s040	start	objective_up	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	-
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_010_s040	stop	objective_done	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	-
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s010	start	objective_up	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	-
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s010	stop	objective_done	phase_goto_tides.southern_tides_objective._player_objective	0.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s020	start	fallen	sq_fallen03	1.2	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s030	start	objective_up	phase02.pf_po_analyze._player_objective	0.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s040	start	report	phase02.pf_ia_analyze._object	1.2	1	-

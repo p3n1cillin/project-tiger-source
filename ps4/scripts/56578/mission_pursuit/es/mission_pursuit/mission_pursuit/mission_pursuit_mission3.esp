@@ -7,11 +7,9 @@
 # goto), active in slice 48 and then 184. The den's bundle (bundle_a4930efa, served on the entry
 # to slice 184) holds the ledge squads, in the order that run shows them: Skolas's squad, the
 # ledge skiff and the first ledge Dreg. They are placed once the bundle's intro-spawn trigger has
-# fired (inferred from the row name); the phase waits for the skiff and the Dreg to be dead
-# (ours), then for the bundle's ledge trigger and Skolas's flee trigger (inferred from the row
-# names; trigger firing is never on the wire). Skolas's squad is not waited on: Skolas flees
-# (inferred from the trigger's name). The flee performance and the skiff's entry and exit points
-# are not written.
+# fired (inferred from the row name); the phase waits only for its own goto. Skolas's squad is not
+# waited on: he flees, and the den's bundle takes him away (see there). The flee performance is
+# not written.
 
 mission_pursuit_goto_nav ledge_trigger_volume_objective
 encounter_handle bundle_a4930efa

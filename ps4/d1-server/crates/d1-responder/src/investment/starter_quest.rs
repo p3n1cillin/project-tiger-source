@@ -578,9 +578,9 @@ pub(super) fn turn_in_offers(vendor: u8, a: i16, sale: i32) -> bool {
 }
 
 /// A vendor's turn-in of a held step: its conditions checked, the step swapped, its rewards paid with
-/// `gifts` (what the sale taken holds: content, amount) and its completion recorded. A step several
+/// `gifts` (what the sale taken holds: content, amount, level shown) and its completion recorded. A step several
 /// vendors turn in is swapped at the last visit. `Ok(None)`: the interaction turns in nothing held.
-pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32)], template: &[u8]) -> Result<Option<String>, Refusal> {
+pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32, i32)], template: &[u8]) -> Result<Option<String>, Refusal> {
     let Some(&(line, step, conditions, _, objective)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
     let Some((instance, _)) = held_line(s, line).filter(|h| h.1 == step) else { return Ok(None) };
     if let Some(c) = unmet(conditions, s) {
@@ -619,8 +619,9 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32)], templ
     // An instanced reward of the step's own list is given whatever its amount: not twice.
     let own = rewards.clone();
     let instanced = |c: u16| super::talents::item_def(c).is_some_and(|d| d.instanced);
-    rewards.extend(gifts.iter().filter(|g| !own.iter().any(|r| r.0 == g.0 && (r.1 > 0 || instanced(g.0)))));
-    if !super::bounties::pay(&mut after, &rewards, store_io::curves().as_ref(), template, &mut notes) {
+    rewards.extend(gifts.iter().filter(|g| !own.iter().any(|r| r.0 == g.0 && (r.1 > 0 || instanced(g.0)))).map(|g| (g.0, g.1)));
+    let shown = |c: u16| gifts.iter().find(|g| g.0 == c).map_or(0, |g| g.2);
+    if !super::bounties::pay(&mut after, &rewards, store_io::curves().as_ref(), &|c| super::packages::at_level(template, c, shown(c)), &mut notes) {
         return Err(Refusal::new(Status::NoRoom, notes.join("; ")));
     }
     settle(&mut after, template, &mut notes);

@@ -79,6 +79,7 @@ The test also checks that every declared member (86 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 10 s: how long the collect-loot objective waits before it is done (`phase00`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
 - The order of the squads inside the encounter, which objective each belongs to and the number of waves are ours.
+- The Ghost's two lines on the way through the Waking Ruins (`seq_vn02_010_s040`, `seq_vn02_020_s010`) are started when the goto to the tides comes up and stopped when it is done. The stop is recorded; the start is ours: the recording has it at the same event as the stop. In the content each line is held back by the client (its mode is "postpone") until a player is in a volume: `tv_vn02_010_s040`, from the end of the headlands to the far side of the Waking Ruins (`warp_ruins`, slice set 224), and `tv_warp_ruins`. Both volumes end before Southern Tides, so a line started on arrival there has nowhere to be said (read from the content, not heard in game).
 
 ## Not observable (open)
 
@@ -87,7 +88,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The mission's dialogue and music sequences (the audio bundle's `seq_vn02_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.
+- The mission's dialogue and music sequences (the audio bundle's `seq_vn02_*` rows) beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the phase objectives' own incoming and completion lines beyond waiting on them.
 - The loot objective's loot row (type 35) and squad row (type 61), the terminal cage (`o_m02_terminal_cage`), the analyze objective's phase-side object (type 61) and what the interaction does to the world, the elimination volume (`tv_eliminate`), the nav points and action points.
 - The squad groups (the rows list no children), the firing areas, the dynamic and explosive candy objects, the follow task (`obj_southern_tides_m02__follow_vex_task`), the bubble and drop monitors, the dropships' control-point sets and the kill volumes.
 - The dig site's bundle (`38ec3ea6`, slice set 40) and the ambient, loot and materials bundles of the slice sets; the transit slices' own content (160, 224).
