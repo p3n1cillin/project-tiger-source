@@ -10,6 +10,7 @@
 @activity_bundle(0xb41e2f1d)
 bool ultra_placed = false
 bool vandals_in = false
+bool fight_begun = false
 bool sq_amb_fallen_ultra_cleared = false
 bool never_sq_amb_fallen_ultra = false
 bool placed_sq_amb_fallen_ultra = false
@@ -78,6 +79,7 @@ def wait_fall(boss):
 def begin_reinforcements():
     ultra_placed = false
     vandals_in = false
+    fight_begun = true
     returns_left = 4
     vandal_deaths = 0
     sq_amb_fallen_ultra_cleared = false
@@ -109,6 +111,13 @@ def ultra_dead():
 def vandals_cleared():
     return sq_amb_fallen_vandal_1_cleared and sq_amb_fallen_vandal_2_cleared and sq_amb_fallen_vandal_3_cleared
 
+# A wipe after his fall starts this bundle afresh: his Vandals come once more.
+def finish_vandals():
+    if not fight_begun:
+        sq_amb_fallen_ultra_cleared = true
+        sc_vandals.wake()
+    sleep_until(vandals_cleared())
+
 script sc_reinforcements():
     o_ultra_audio.create()
     sleep(2.2)
@@ -123,6 +132,15 @@ script sc_reinforcements():
     ultra_placed = true
     o_ultra_audio.delete_object()
     sleep(5)
+    sc_vandals.wake()
+    # he presses in as his Vandals fall
+    sleep_until(vandal_deaths >= 3 or sq_amb_fallen_ultra_cleared)
+    sq_amb_fallen_ultra.set_task("0x56A597B8")
+    sleep_until(vandal_deaths >= 4 or sq_amb_fallen_ultra_cleared)
+    sleep(1.1)
+    sq_amb_fallen_ultra.set_task("0x357DB49D")
+
+script sc_vandals():
     sq_amb_fallen_vandal_1_cleared = false
     never_sq_amb_fallen_vandal_1 = false
     gen_sq_amb_fallen_vandal_1 = gen_sq_amb_fallen_vandal_1 + 1
@@ -156,12 +174,6 @@ script sc_reinforcements():
     return_sq_amb_fallen_vandal_1.wake()
     return_sq_amb_fallen_vandal_2.wake()
     return_sq_amb_fallen_vandal_3.wake()
-    # he presses in as his Vandals fall
-    sleep_until(vandal_deaths >= 3 or sq_amb_fallen_ultra_cleared)
-    sq_amb_fallen_ultra.set_task("0x56A597B8")
-    sleep_until(vandal_deaths >= 4 or sq_amb_fallen_ultra_cleared)
-    sleep(1.1)
-    sq_amb_fallen_ultra.set_task("0x357DB49D")
 
 script return_sq_amb_fallen_vandal_1():
     while true:
