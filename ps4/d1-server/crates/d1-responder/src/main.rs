@@ -1754,9 +1754,15 @@ impl SelectState {
     /// The client sent 504 (`login_character`, cross on a card): release the profile on the next
     /// echo, if there is something to release.
     fn on_504(&mut self) {
-        if self.pending && self.family4_full_span.is_some() {
+        if self.withholds() {
             self.select_due = true;
         }
+    }
+
+    /// The profile is withheld right now: any push that carries it (a mission's item handed out at sign-on) would end the
+    /// select in front of the player and leave them in orbit with an empty Director. It waits for the release.
+    fn withholds(&self) -> bool {
+        self.pending && self.family4_full_span.is_some()
     }
 
     /// A 501 was answered: creation delivers the full baseline, so there is no select left to pass.
@@ -4560,6 +4566,7 @@ async fn main() -> Result<()> {
                                                     && family4_version.is_some()
                                                     && conv.is_idle()
                                                     && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
+                                                    && !select.withholds()
                                                     && player_store::push_waiting()
                                                 {
                                                     if let Some((key, nonces)) = chan.as_mut() {
@@ -6453,7 +6460,9 @@ async fn main() -> Result<()> {
                                                                 && (inner_type == Some(d1_bap::TYPE_ECHO_REQUEST) || investment_104)
                                                                 && family4_version.is_some()
                                                             {
-                                                                deliver_pushes(&mut sock, key, nonces, &mut conv, &mut server_seq, &mut family4_version).await;
+                                                                if !select.withholds() {
+                                                                    deliver_pushes(&mut sock, key, nonces, &mut conv, &mut server_seq, &mut family4_version).await;
+                                                                }
                                                                 echo_delivered = true;
                                                             }
 
@@ -7765,6 +7774,7 @@ mod character_lifecycle_dispatch_tests {
 
         // 504 -> due -> the next echo's delta is FULL at baseline + 1, with the profile
         assert_eq!(sel.delta(None), None, "nothing before 504");
+        assert!(sel.withholds(), "a push waits");
         sel.on_504();
         let (v, delta) = sel.delta(None).unwrap();
         assert_eq!(v, d1_bap::queuez_span_version(&full).unwrap() + 1);
@@ -7776,7 +7786,7 @@ mod character_lifecycle_dispatch_tests {
         assert_eq!(sel.delta(Some(7)).unwrap().0, 8);
         let kept = sel.finish().unwrap();
         assert_eq!(kept, full, "family4_span is FULL from now on");
-        assert!(!sel.select_due && !sel.pending);
+        assert!(!sel.select_due && !sel.pending && !sel.withholds());
         assert_eq!(sel.delta(None), None);
         // and a later delivery is today's full body
         assert_eq!(build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "", Some(&mut sel)), full);
