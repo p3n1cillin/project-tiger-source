@@ -32,7 +32,7 @@ const LEFT = [
     act_mars_m03_penthouse: "7 pt_penthouse_major_spawn",
     act_mars_m05_warbase: "5 pf_trigger_wall, 7 pf_trigger_ascend",
     act_mars_m07_lowergarden: "2 sp_objective_goto, 5 sp_objective_goto, 5 sp_objective_heart_goto, 8 pt_boss",
-    act_moon_m1_launchtubes: "2 bundle_2495f541.objective_volume_reached(), 2 bundle_2495f541.accelerator_entered(), 8 pf_trigger_ghost",
+    act_moon_m1_launchtubes: "2 bundle_2495f541.accelerator_entered(), 8 pf_trigger_ghost",
     act_moon_m3_lowercitadel: "2 pf_obj_ultra_trigger, 3 pf_objective_goto",
     act_moon_m4_uppercitadel: "2 pf_objective_hellmouth_henge_goto, 4 pf_objective_uppercitadel_trigger",
     act_moon_m6_reactor: "2 sp_objective_goto, 4 sp_objective_goto",

@@ -42,7 +42,7 @@ describe("script text", () => {
   it("Exclusion Zone places the boss's two guards after him and waits only for him", () => {
     const c = text(M01, "enc_checkpoint_m01.es");
     const lane = c.slice(c.indexOf("script lane_boss():"), c.indexOf("def psions_thinned"));
-    const order = ["sq_boss.place()", "sq_boss_legionary_a.place()", "sq_boss_legionary_b.place()", "squads_dead([sq_boss], [])", "boss_done = true"].map((s) => lane.indexOf(s));
+    const order = ["sq_boss.place()", "lane_guards.wake()", "squads_dead([sq_boss], [])", "boss_done = true", "sq_boss_legionary_a.place()", "sq_boss_legionary_b.place()"].map((s) => lane.indexOf(s));
     assert.ok(order.every((i) => i >= 0), `every step is there: ${order}`);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
   });

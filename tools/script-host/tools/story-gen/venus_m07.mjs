@@ -271,9 +271,9 @@ script sc_pocket():
     ${e.P(...g2)}
     sc_refill_gate03.wake()
     sleep_until(pt_gate03.is_triggered())
-    ${e.P(...g3)}
     sc_refill_gate05.wake()
     sc_refill_gate06.wake()
+    ${e.P(...g3)}
     sleep(6)
     ${e.P("sq_gate05_anchor")}
     ${e.P("sq_gate03_goblins_b")}
@@ -339,11 +339,13 @@ def boss_cleared():
 # one recording: the adds come 40 s after him and the hobgoblins 6 s after those; neither once he is dead
 script sc_boss_adds():
     sleep(26)
-    if not boss_done:
-        ${e.P(...adds).replace(/\n/g, "\n    ")}
+    if boss_done:
+        return
+    ${e.P(...adds)}
     sleep(6)
-    if not boss_done:
-        ${e.P(...hobs).replace(/\n/g, "\n    ")}
+    if boss_done:
+        return
+    ${e.P(...hobs)}
 
 # the gate goes two seconds after the Gatelord falls
 script sc_warpgate():

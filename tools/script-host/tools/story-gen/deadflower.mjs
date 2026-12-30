@@ -262,9 +262,9 @@ set_activity_complete()`,
       bundle: SHROUD,
       id: 0x9eb9d975,
       header: `${note} The Trenchway (slice set 128): the prefabs taken_hunt_shroud and taken_hunt_shroud_ultra_group. That the single squad of the second is the champion is ours. Not written: the summoned troopers and wizards, the objectives of the enemies.`,
-      extraDecls: [`${world}_hunt taken_hunt_shroud`, `${world}_ultra taken_hunt_shroud_ultra_group`],
+      extraDecls: [`${world}_hunt taken_hunt_shroud`, `${world}_ultra taken_hunt_shroud_ultra_group`, "int kills = 0", "int standing = 0"],
       body(e) {
-        e.bools.push("first_done = false", "hunt_done = false", "ultra_up = false", "kills = 0", "standing = 0");
+        e.bools.push("first_done = false", "hunt_done = false", "ultra_up = false");
         return `def place_of(n):
     return taken_hunt_shroud._blight_group[n].place_of()
 

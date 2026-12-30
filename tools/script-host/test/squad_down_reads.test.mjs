@@ -47,7 +47,7 @@ describe("the warp gates read their squad's death", { skip }, () => {
       }
       tell("squad_state", gates[4], { state: 2 });
       tell("trigger", "pt_warpgate3and4and5");
-      run(90);
+      run(130); // gate 4's second support comes 42 s after the trigger, and is carried on 60 s after that if never reported
       assert.match(main(), /gates_cleared/, "held while the gates stand");
       for (const g of gates) {
         if (g !== gates[4]) tell("actor_state", `${g}__gate`, { generation: 1, cookie: 0, pc: 0, heartbeat: 0, failed: true });

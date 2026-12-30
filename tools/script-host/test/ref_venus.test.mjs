@@ -20,13 +20,13 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
 const skipFor = (world) => (bundlesPathFor(world, process.env) ? false : "no content export (set D1_BUNDLES_DIR)");
 
-export async function replay(world, seconds, more = []) {
+export async function replay(world, seconds, more = [], assist = 20) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
   const session = await ActivitySession.create({
     activity: world,
-    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", ...more]), seconds: 20 }, // ours
+    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", ...more]), seconds: assist }, // ours
     bs,
     bundles,
     emit: () => undefined,
@@ -91,15 +91,15 @@ describe("Eye of a Gatelord's tides send squads where the reference does", { ski
     assert.equal(task(e, "sq_gate06_harpies"), "0x2B6B76AC");
     assert.match(e, /sq_gate05_goblins\.place\(\)[\s\S]*sq_gate06_harpies\.place\(\)\n {4}sleep\(6\)\n {4}arm_squad\(sq_gate05_anchor\)/);
   });
-  it("the northern tides bring the hills on at the bottom and middle stairs and the Gatelord's adds 14 s after it", async () => {
+  it("the northern tides bring the hills on at the bottom and middle stairs and the Gatelord's adds 40 s after it", async () => {
     const e = esText(M07, "enc_north_tides_m07.es");
     assert.equal(task(e, "sq_mid_hill01"), "0x8B7E8CA0");
     assert.equal(task(e, "sq_boss"), "0xADF8425E");
     assert.ok(e.indexOf("pt_btm_stairs.is_triggered()") < e.indexOf("sq_mid_hill01.place()") && e.indexOf("sq_mid_hill01.place()") < e.indexOf("pt_mid_stairs.is_triggered()") && e.indexOf("pt_mid_stairs.is_triggered()") < e.indexOf("sq_top_hill01.place()"));
-    const logs = await replay(M07, 1800);
+    const logs = await replay(M07, 1800, [], 60);
     const boss = at(logs, /^lua sq_boss t1#\d+ bodies=/);
-    near(at(logs, /^lua sq_boss_goblins01 t1#\d+ bodies=/), boss + 14, "the adds 14 s after the Gatelord");
-    near(at(logs, /^lua sq_boss_hobgoblin_left t1#\d+ bodies=/), boss + 15, "the hobgoblins a second after");
+    near(at(logs, /^lua sq_boss_goblins01 t1#\d+ bodies=/), boss + 40, "the adds 40 s after the Gatelord");
+    near(at(logs, /^lua sq_boss_hobgoblin_left t1#\d+ bodies=/), boss + 46, "the hobgoblins 6 s after them");
     near(at(logs, /warpgate_large_animated t4#\d+ device position 1/), at(logs, obj("pf_kill_gatekeeper", "complete")) + 2, "the gate goes 2 s after the Gatelord falls");
   });
 });

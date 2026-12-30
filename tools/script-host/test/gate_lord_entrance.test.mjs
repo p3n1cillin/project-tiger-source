@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Eye of a Gate Lord: the boss is invincible as he comes, and never longer than until his adds come 14 s later, also after a team wipe
+// Eye of a Gate Lord: the boss is invincible as he comes, never longer than 14 s and never past his adds (40 s), also after a team wipe
 // in the middle of it. Played with a stand-in client from the boss's phase on; the lab assist stands on the altar.
 // Offline: nothing here says how it plays in game.
 
@@ -67,7 +67,7 @@ async function play({ wipeAfter, seconds = 400 } = {}) {
 }
 
 describe("the Gate Lord's entrance", { skip }, () => {
-  it("he is invincible as he comes, until his adds come", async () => {
+  it("he is invincible as he comes, for 14 s, before his adds", async () => {
     const run = await play();
     const [boss] = run.at("boss"), [adds] = run.at("adds"), on = run.at("on"), off = run.at("off").filter((t) => t > on[0]);
     assert.equal(on.length, 1, "once");

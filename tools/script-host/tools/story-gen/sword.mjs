@@ -236,10 +236,10 @@ script carry_clock():
     {
       bundle: UC,
       header: `The Upper Citadel: the encounter of phase_m4_uppercitadel and phase_m4_uppercitadel_darkness, in the bundle ${UC} (slice set 96). The overlook's anchor (with a knight) and supports, the chain room's anchor (with a wizard), melee and support squads and its four waves, and the sword prefab (sp_shared_uppercitadel_simple and the encounter's AI objectives are not written). The overlook's and the chain room's own squads, their tasks and when they are placed are from one run of the live capture (Xbox 360, build 51539); sq_overlook_support4, which that run never places, is not placed. The waves are authored from the row names, and their order is ours (the rows say none). Not written: the doors and gate locks (objects), the relic container (om_relic_container and its volume), the wizard's spawn performance, the kill volumes, the squad groups (the rows list no children), the overlook exit volume and the sword's shatter hop-on.`,
-      extraDecls: [`${W}_relic pf_sword_relic`],
+      extraDecls: [`${W}_relic pf_sword_relic`, "int princes_down = 0"],
       clockAfter: { flag: "clear_announced", squads: CHAINROOM },
       body(e) {
-        e.bools.push("overlook_done = false", "chainroom_done = false", "clear_announced = false", "princes_down = 0");
+        e.bools.push("overlook_done = false", "chainroom_done = false", "clear_announced = false");
         e.trig("pt_chainroom_pool_approach");
         // set here, not on the spec: the first pass of build() calls body() without the spec's fields
         e.orders = (n) => ORDERS[n] && ["obj_uppercitadel_m4", ORDERS[n]];

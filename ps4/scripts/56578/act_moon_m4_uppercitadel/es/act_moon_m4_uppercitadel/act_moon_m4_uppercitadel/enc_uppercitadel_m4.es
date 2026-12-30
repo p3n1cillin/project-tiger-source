@@ -18,7 +18,6 @@
 bool overlook_done = false
 bool chainroom_done = false
 bool clear_announced = false
-bool princes_down = 0
 trigger_volume tv_chainroom_pool_approach
 player_trigger pt_chainroom_pool_approach bind(tv_chainroom_pool_approach)
 squad sq_overlook_support1
@@ -64,6 +63,7 @@ object o_gate_lock01
 object o_gate_lock02
 object o_gate_lock03
 act_moon_m4_uppercitadel_relic pf_sword_relic
+int princes_down = 0
 act_moon_m4_uppercitadel_squadwait cw_0
 act_moon_m4_uppercitadel_squadwait cw_1
 act_moon_m4_uppercitadel_squadwait cw_2

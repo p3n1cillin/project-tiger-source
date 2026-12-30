@@ -22,13 +22,13 @@ const M07 = "act_mars_m07_lowergarden";
 const skip = bundlesPathFor(M07, process.env) ? false : "no content export (set D1_BUNDLES_DIR)";
 if (skip) console.log(`# skipped: ${skip}`);
 
-async function replay(world, seconds) {
+async function replay(world, seconds, assist = 20) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
   const session = await ActivitySession.create({
     activity: world,
-    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: 20 }, // ours
+    assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: assist }, // ours
     bs,
     bundles,
     emit: () => undefined,
@@ -88,12 +88,12 @@ describe("Exclusion Zone follows the reference notes on the content export", { s
     near(t(/sq_backup_legionary_a:set_task\(.*\)/), l + 6, "the backup 3 s after that");
     assert.ok(t(/sq_anchor_centurion:set_task\(.*\)/) < t(/sq_sand_legionary_a:set_task\(.*\)/));
   });
-  it("the checkpoint's boss comes with his two guards", async () => {
-    const logs = await replay(M01, 1500);
+  it("the checkpoint's boss comes, and his two guards 24 s after him", async () => {
+    const logs = await replay(M01, 1500, 40); // the boss stands longer than the guards' 24 s
     const boss = first(logs, /^lua sq_boss t1#\d+ bodies=[1-9]/);
     for (const guard of ["sq_boss_legionary_a", "sq_boss_legionary_b"]) {
       assert.ok(first(logs, new RegExp(`${guard}:set_task\\(0x9DC7DA06\\)`)) >= boss, `${guard} has its task`);
-      near(first(logs, new RegExp(`^lua ${guard} t1#\\d+ bodies=[1-9]`)), boss, `${guard} is placed in the boss's step`);
+      near(first(logs, new RegExp(`^lua ${guard} t1#\\d+ bodies=[1-9]`)), boss + 24, `${guard} is placed 24 s after him`);
     }
   });
 });

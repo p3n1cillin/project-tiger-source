@@ -14,10 +14,10 @@
 bool first_done = false
 bool hunt_done = false
 bool ultra_up = false
-bool kills = 0
-bool standing = 0
 quest_deadflower_hunt taken_hunt_shroud
 quest_deadflower_ultra taken_hunt_shroud_ultra_group
+int kills = 0
+int standing = 0
 
 def place_group(squads):
     for sq in squads:
