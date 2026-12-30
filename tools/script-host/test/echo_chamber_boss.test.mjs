@@ -25,7 +25,7 @@ describe("the Echo Chamber's boss (replay, assist off)", { skip }, () => {
     const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, WORLD)), bundles);
     const s = await ActivitySession.create({ activity: WORLD, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 4, scripts });
     const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 })));
-    const of = (name) => rows.find((r) => r.name === name || r.name.endsWith(`.${name}`));
+    const of = (name) => rows.find((r) => r.name === name) ?? rows.find((r) => r.name.endsWith(`.${name}`));
     const bodies = new Map(), made = new Map(), up = new Set(), logs = [];
     const take = (out) => {
       for (const m of out) {
@@ -65,7 +65,7 @@ describe("the Echo Chamber's boss (replay, assist off)", { skip }, () => {
     tell("actor_health", "sq_boss__ultra_harpy", { fraction: 0 });
     tell("squad_tally", "sq_boss", { tally: [1] });
     tell("squad_alive", "sq_boss", { count: 0 });
-    wait(10);
+    wait(40); // a named boss who never says so himself is taken for dead 30 s after his squad
     assert.ok(said("pf_obj_kill_boss", "complete"), "whoever else still stands");
   });
 });

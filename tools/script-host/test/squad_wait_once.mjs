@@ -32,6 +32,9 @@ const SECONDS = 7200;
 //  - act_moon_m7_selection, quest_deadflower: every wait of theirs is a plain one, no squad is named as the last fight.
 const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "act_mars_m06_subway", "act_moon_m7_selection", "mars_portal_2", "mars_portal_3_com01", "moon_portal_2", "moon_raid_1", "quest_deadflower", "raid_promise", "venus_portal_2", "venus_portal_2_redux"]);
 
+// Worlds whose last phase also ends once somebody is at the way out, which the assist answers.
+const ENDS_AT_THE_EXIT = new Set(["mission_mutt"]);
+
 const walk = (dir) => readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => /\.(es|esu|esp)$/.test(f));
 const worlds = existsSync(SCRIPTS)
   ? readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es", w)) && walk(join(SCRIPTS, w, "es", w)).some((f) => f.endsWith("_squadwait.esu")))
@@ -114,7 +117,7 @@ export function register(part) {
         const bad = r.carried.filter((c) => fin.has(c));
         assert.deepEqual(bad, [], "a squad of the last kill wait was carried on");
         if (process.env.D1_ONCE_PRINT) console.log(`# ${world} complete=${r.complete === undefined ? "-" : Math.round(r.complete)} finals=${fin.size} carried=${r.carried.length}`);
-        else assert.ok(r.complete === undefined || r.gaveUp.length > 0, "activity_complete only by a fight that went idle, never by a squad's own age");
+        else assert.ok(r.complete === undefined || r.gaveUp.length > 0 || ENDS_AT_THE_EXIT.has(world), "activity_complete only by a fight that went idle, never by a squad's own age");
         assert.deepEqual(r.gaveUp.filter((c) => bossName(c)), [], "a boss was given up");
       });
     }
