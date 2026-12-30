@@ -260,11 +260,15 @@ script sc_guards_trigger02():
       0.8, ["bring", ["sq_fallen_guards02d", "0x8F0587DD"]],
     ])}
 
-# the first group charges once the last of the hall is in
+# one recording: the first group charges 26.4 s after the last of the hall is in
+script sc_charge():
+    ${beats(e, [26.4, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]]])}
+
+# the hall's end, once the last of it is in
 script sc_guards():
     sleep_until(sq_fallen_guards02d.alive_count() > 0)
     ${beats(e, [
-      1, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]],
+      ["raw", "sc_charge.wake()"],
       ["down", "sq_fallen_guards02b"], 8.9, ["raw", "seq_fallen_wave_announce.start()"],
     ])}
     pipe_done = true
@@ -283,10 +287,11 @@ def begin_waves():
 
 script run_waves():
     ${beats(e, [
-      ["place", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c", "sq_fallen_wave02a", "sq_fallen_wave02b"],
+      ["place", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c"],
       ["down", "sq_fallen_wave01a"], 0.7,
       ["tasks", ["sq_fallen_wave01a", "0x043EEF51"], ["sq_fallen_wave01b", "0x043EEF51"], ["sq_fallen_wave01c", "0x043EEF51"]], 4.5,
-      ["tasks", ["sq_fallen_wave01a", "0x043EEF52"], ["sq_fallen_wave01b", "0x043EEF52"], ["sq_fallen_wave01c", "0x043EEF52"]], 1.8,
+      ["tasks", ["sq_fallen_wave01a", "0x043EEF52"], ["sq_fallen_wave01b", "0x043EEF52"], ["sq_fallen_wave01c", "0x043EEF52"]],
+      ["down", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c"], 3, ["place", "sq_fallen_wave02a", "sq_fallen_wave02b"],  // one recording: the second wave 3 s after the first is dead
       ["tasks", ["sq_fallen_wave02a", "0x043EEF53"], ["sq_t2_fallen_wave02a", "0x043EEF53"]], 6.1, ["tasks", ["sq_fallen_wave02c", "0xB4CD5448"]], 2.7, ["tasks", ["sq_fallen_wave02a", "0x52670312"], ["sq_t2_fallen_wave02a", "0x52670312"], ["sq_fallen_wave02b", "0x52670312"], ["sq_t2_fallen_wave02b", "0x52670312"]],
       0.2, ["tasks", ["sq_fallen_wave02d", "0xB4CD5448"]], 0.3, ["tasks", ["sq_fallen_wave02a", "0x92058C93"], ["sq_t2_fallen_wave02a", "0x92058C93"]], 2.8, ["tasks", ["sq_fallen_wave02e", "0xB4CD5448"]],
       ["down", "sq_fallen_wave02b"], 0.9, ["bring", ["sq_fallen_wave03a", "0x91058B21"]], 2.7, ["bring", ["sq_fallen_wave03b", "0x2C9B98FD"]], ["tasks", ["sq_fallen_wave03c", "0x2C9B98FD"]],

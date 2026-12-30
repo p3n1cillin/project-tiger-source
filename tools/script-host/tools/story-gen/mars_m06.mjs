@@ -296,12 +296,14 @@ ${lane(e, "lane_plat", [
 ${lane(e, "lane_g1", [
   ["trig", "pt_warpgate1"], 1,
   ["raw", [1, 2, 3, 4, 5].map((n) => `of_warpgate.remove(pf_warp_gate${n}._squad)`).join("\n")],
-  ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7"), "sq_warpgate1_support4"],
+  ["place", T("warpgate1_support1", "0xAC171CF7"), T("warpgate1_support3", "0xAC171CF7")],
+  10, ["place", "sq_warpgate1_support4"],  // one recording
   ["thin", "sq_warpgate1_support1", 3, 1], ["tasks", T("warpgate1_support1", "0x80C9B1F0"), T("warpgate1_support3", "0x80C9B1F0")],
 ])}
 
 ${lane(e, "lane_g2", [
-  ["trig", "pt_warpgate2"], 1, ["place", T("warpgate2_support1", "0x64B8747A"), T("warpgate2_support2", "0x64B8747A"), T("warpgate2_support4", "0xF23A76E1"), "sq_warpgate2_support3"],
+  ["trig", "pt_warpgate2"], 1, ["place", T("warpgate2_support1", "0x64B8747A"), T("warpgate2_support2", "0x64B8747A"), T("warpgate2_support4", "0xF23A76E1")],
+  6.1, ["place", "sq_warpgate2_support3"],  // one recording
   ["thin", "sq_warpgate2_support4", 3, 1],
   ["tasks", T("warpgate2_support1", "0x7FC280D9"), T("warpgate2_support2", "0x7FC280D9"), T("warpgate2_support4", "0x4E9047FD")],
 ])}
@@ -313,7 +315,8 @@ ${lane(e, "lane_resident", [
 
 ${lane(e, "lane_late", [
   ["trig", "pt_warpgate3and4and5"], 2, ["place", T("warpgate3_support2", "0x9D6DEEFC")], 1,
-  ["place", T("warpgate4_support2", "0x9D6DEEFC"), T("warpgate5_support2", "0x9D6DEEFC")],
+  ["place", T("warpgate5_support2", "0x9D6DEEFC")],
+  39, ["place", T("warpgate4_support2", "0x9D6DEEFC")],  // one recording: about 42 s after the trigger
 ])}
 
 # done once every squad the lanes placed is dead and the five gates are down (the objective counts the gates); the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)

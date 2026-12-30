@@ -65,6 +65,8 @@ act_cosmo_m2_dome_c_squadwait cw_3
 act_cosmo_m2_dome_c_squadwait cw_4
 act_cosmo_m2_dome_c_squadwait cw_5
 act_cosmo_m2_dome_c_squadwait cw_6
+act_cosmo_m2_dome_c_squadwait cw_7
+act_cosmo_m2_dome_c_squadwait cw_8
 encounter_handle bundle_82945a01  # recorded sequences
 
 # The wait on a squad (ours, see act_cosmo_m2_dome_c_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -77,12 +79,16 @@ def carry_mark(sq):
         cw_2.mark()
     if sq == sq_fallen_wave01a:
         cw_3.mark()
-    if sq == sq_fallen_wave02b:
+    if sq == sq_fallen_wave01b:
         cw_4.mark()
-    if sq == sq_fallen_wave03a:
+    if sq == sq_fallen_wave01c:
         cw_5.mark()
-    if sq == sq_fallen_wave03b:
+    if sq == sq_fallen_wave02b:
         cw_6.mark()
+    if sq == sq_fallen_wave03a:
+        cw_7.mark()
+    if sq == sq_fallen_wave03b:
+        cw_8.mark()
     pass
 
 def squad_gone(sq):
@@ -94,12 +100,16 @@ def squad_gone(sq):
         return cw_2.gone(sq_fallen_guards02b, "sq_fallen_guards02b", false, "")
     if sq == sq_fallen_wave01a:
         return cw_3.gone(sq_fallen_wave01a, "sq_fallen_wave01a", false, "")
+    if sq == sq_fallen_wave01b:
+        return cw_4.gone(sq_fallen_wave01b, "sq_fallen_wave01b", false, "")
+    if sq == sq_fallen_wave01c:
+        return cw_5.gone(sq_fallen_wave01c, "sq_fallen_wave01c", false, "")
     if sq == sq_fallen_wave02b:
-        return cw_4.gone(sq_fallen_wave02b, "sq_fallen_wave02b", false, "")
+        return cw_6.gone(sq_fallen_wave02b, "sq_fallen_wave02b", false, "")
     if sq == sq_fallen_wave03a:
-        return cw_5.gone(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end")
     if sq == sq_fallen_wave03b:
-        return cw_6.gone(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end")
+        return cw_8.gone(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -112,31 +122,37 @@ script carry_clock():
         held = cw_1.observe(sq_fallen_piperoom02a, "sq_fallen_piperoom02a", false, "") or held
         held = cw_2.observe(sq_fallen_guards02b, "sq_fallen_guards02b", false, "") or held
         held = cw_3.observe(sq_fallen_wave01a, "sq_fallen_wave01a", false, "") or held
-        held = cw_4.observe(sq_fallen_wave02b, "sq_fallen_wave02b", false, "") or held
-        held = cw_5.observe(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end") or held
-        held = cw_6.observe(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end") or held
+        held = cw_4.observe(sq_fallen_wave01b, "sq_fallen_wave01b", false, "") or held
+        held = cw_5.observe(sq_fallen_wave01c, "sq_fallen_wave01c", false, "") or held
+        held = cw_6.observe(sq_fallen_wave02b, "sq_fallen_wave02b", false, "") or held
+        held = cw_7.observe(sq_fallen_wave03a, "sq_fallen_wave03a", true, "in the last fight of this world, before its end") or held
+        held = cw_8.observe(sq_fallen_wave03b, "sq_fallen_wave03b", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_cosmo_m2_dome_c: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending():
-            if idle_after([sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_guards02b, sq_fallen_wave01a, sq_fallen_wave02b, sq_fallen_wave03a, sq_fallen_wave03b], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending():
+            if idle_after([sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_guards02b, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02b, sq_fallen_wave03a, sq_fallen_wave03b], []) > 0:
                 cw_0.give_up("sq_fallen_piperoom01b", sq_fallen_piperoom01b, true)
                 cw_1.give_up("sq_fallen_piperoom02a", sq_fallen_piperoom02a, false)
                 cw_2.give_up("sq_fallen_guards02b", sq_fallen_guards02b, true)
                 cw_3.give_up("sq_fallen_wave01a", sq_fallen_wave01a, false)
-                cw_4.give_up("sq_fallen_wave02b", sq_fallen_wave02b, false)
-                cw_5.give_up("sq_fallen_wave03a", sq_fallen_wave03a, false)
-                cw_6.give_up("sq_fallen_wave03b", sq_fallen_wave03b, false)
-            elif (cw_0.met(sq_fallen_piperoom01b) or cw_1.met(sq_fallen_piperoom02a) or cw_2.met(sq_fallen_guards02b) or cw_3.met(sq_fallen_wave01a) or cw_4.met(sq_fallen_wave02b) or cw_5.met(sq_fallen_wave03a) or cw_6.met(sq_fallen_wave03b)) and fight_quiet([sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_guards02b, sq_fallen_wave01a, sq_fallen_wave02b, sq_fallen_wave03a, sq_fallen_wave03b]):
+                cw_4.give_up("sq_fallen_wave01b", sq_fallen_wave01b, false)
+                cw_5.give_up("sq_fallen_wave01c", sq_fallen_wave01c, false)
+                cw_6.give_up("sq_fallen_wave02b", sq_fallen_wave02b, false)
+                cw_7.give_up("sq_fallen_wave03a", sq_fallen_wave03a, false)
+                cw_8.give_up("sq_fallen_wave03b", sq_fallen_wave03b, false)
+            elif (cw_0.met(sq_fallen_piperoom01b) or cw_1.met(sq_fallen_piperoom02a) or cw_2.met(sq_fallen_guards02b) or cw_3.met(sq_fallen_wave01a) or cw_4.met(sq_fallen_wave01b) or cw_5.met(sq_fallen_wave01c) or cw_6.met(sq_fallen_wave02b) or cw_7.met(sq_fallen_wave03a) or cw_8.met(sq_fallen_wave03b)) and fight_quiet([sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_guards02b, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02b, sq_fallen_wave03a, sq_fallen_wave03b]):
                 cw_0.leave_out("sq_fallen_piperoom01b", sq_fallen_piperoom01b)
                 cw_1.leave_out("sq_fallen_piperoom02a", sq_fallen_piperoom02a)
                 cw_2.leave_out("sq_fallen_guards02b", sq_fallen_guards02b)
                 cw_3.leave_out("sq_fallen_wave01a", sq_fallen_wave01a)
-                cw_4.leave_out("sq_fallen_wave02b", sq_fallen_wave02b)
-                cw_5.leave_out("sq_fallen_wave03a", sq_fallen_wave03a)
-                cw_6.leave_out("sq_fallen_wave03b", sq_fallen_wave03b)
+                cw_4.leave_out("sq_fallen_wave01b", sq_fallen_wave01b)
+                cw_5.leave_out("sq_fallen_wave01c", sq_fallen_wave01c)
+                cw_6.leave_out("sq_fallen_wave02b", sq_fallen_wave02b)
+                cw_7.leave_out("sq_fallen_wave03a", sq_fallen_wave03a)
+                cw_8.leave_out("sq_fallen_wave03b", sq_fallen_wave03b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -167,12 +183,16 @@ def squad_still(sq):
         return cw_2.still_for()
     if sq == sq_fallen_wave01a:
         return cw_3.still_for()
-    if sq == sq_fallen_wave02b:
+    if sq == sq_fallen_wave01b:
         return cw_4.still_for()
-    if sq == sq_fallen_wave03a:
+    if sq == sq_fallen_wave01c:
         return cw_5.still_for()
-    if sq == sq_fallen_wave03b:
+    if sq == sq_fallen_wave02b:
         return cw_6.still_for()
+    if sq == sq_fallen_wave03a:
+        return cw_7.still_for()
+    if sq == sq_fallen_wave03b:
+        return cw_8.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -316,11 +336,15 @@ script sc_guards_trigger02():
     sq_fallen_guards02d.set_task("0x8F0587DD")
     place_squads([sq_fallen_guards02d], [])
 
-# the first group charges once the last of the hall is in
+# one recording: the first group charges 26.4 s after the last of the hall is in
+script sc_charge():
+    sleep(26.4)
+    sq_fallen_guards01.set_task("0x92058C9E")
+
+# the hall's end, once the last of it is in
 script sc_guards():
     sleep_until(sq_fallen_guards02d.alive_count() > 0)
-    sleep(1)
-    sq_fallen_guards01.set_task("0x92058C9E")
+    sc_charge.wake()
     sleep_until(squads_dead([sq_fallen_guards02b], []))
     sleep(8.9)
     seq_fallen_wave_announce.start()
@@ -343,7 +367,7 @@ def begin_waves():
     run_waves.wake()
 
 script run_waves():
-    place_squads([sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_fallen_wave02b], [])
+    place_squads([sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c], [])
     sleep_until(squads_dead([sq_fallen_wave01a], []))
     sleep(0.7)
     sq_fallen_wave01a.set_task("0x043EEF51")
@@ -353,7 +377,9 @@ script run_waves():
     sq_fallen_wave01a.set_task("0x043EEF52")
     sq_fallen_wave01b.set_task("0x043EEF52")
     sq_fallen_wave01c.set_task("0x043EEF52")
-    sleep(1.8)
+    sleep_until(squads_dead([sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c], []))
+    sleep(3)
+    place_squads([sq_fallen_wave02a, sq_fallen_wave02b], [])
     sq_fallen_wave02a.set_task("0x043EEF53")
     sq_t2_fallen_wave02a.set_task("0x043EEF53")
     sleep(6.1)

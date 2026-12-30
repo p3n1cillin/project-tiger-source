@@ -188,11 +188,26 @@ def secured():
 def begin_defend():
     sc_defend.wake()
 
+# one recording: three waves, each squad on these clocks, the next 11 s after the last kill (ours: the groups may be picked at random there)
 script sc_defend():
-    ${e.F(/^sq_wave1_/)}
-    ${e.F(/^sq_wave2_/)}
-    ${e.F(/^sq_wave3_/)}
-    ${e.F(/^sq_wave4_/)}
+    ${e.P("sq_wave1_v1")}
+    sleep(9.8)
+    ${e.P("sq_wave1_v3")}
+    sleep(4.3)
+    ${e.P("sq_wave1_v4")}
+    sleep_until(${e.D(/^sq_wave1_/)})
+    sleep(11)
+    ${e.P("sq_wave2_v1")}
+    sleep(9.7)
+    ${e.P("sq_wave2_v6", "sq_wave2_v7")}
+    sleep(9.4)
+    ${e.P("sq_wave2_v3", "sq_wave2_v4")}
+    sleep_until(${e.D(/^sq_wave2_/)})
+    sleep(11)
+    ${e.P("sq_wave4_v2")}
+    sleep(18)
+    ${e.P(/^sq_wave3_/, "sq_wave4_v5")}
+    sleep_until(${e.D(/^sq_wave[34]_/)})
     defend_done = true
 
 def defended():

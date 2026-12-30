@@ -87,8 +87,7 @@ sleep_until(pf_cine_109_mnr.done())`,
       instances: [[`${W}_interact`, "pf_placement_button_a"]],
       encs: [ACC],
       body: `${ACC}.begin_accel()
-sleep_until(${ACC}.objective_volume_reached())
-sleep(2)
+sleep(1.7)  # one recording: the card comes 1.7 s after the party is in
 pf_gen_obj_explore.announce()
 sleep_until(${ACC}.accelerator_entered())
 sleep(1)

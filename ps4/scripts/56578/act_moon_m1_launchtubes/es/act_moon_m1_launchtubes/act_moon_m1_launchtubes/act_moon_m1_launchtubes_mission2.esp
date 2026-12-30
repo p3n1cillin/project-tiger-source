@@ -35,8 +35,7 @@ script complete(): pass
 
 script main():
     bundle_2495f541.begin_accel()
-    sleep_until(bundle_2495f541.objective_volume_reached())
-    sleep(2)
+    sleep(1.7)  # one recording: the card comes 1.7 s after the party is in
     pf_gen_obj_explore.announce()
     pf_gen_obj_explore._player_objective.nav_point_activate(ap_obj_1)  # waypoint: the live capture's
     sleep_until(bundle_2495f541.accelerator_entered())
