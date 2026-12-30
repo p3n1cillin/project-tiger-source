@@ -173,6 +173,7 @@ enum {
 };
 int d1_mouse_vehicle_ctx(void);
 int d1_mouse_in_vehicle(void);
+int d1_mouse_director(void);               // the Director has the cursor
 int d1_mouse_in_sword(void);
 void d1_mouse_focus_lost(void);
 void d1_flip_submitted(u64 dcb_array, u64 gnm_ns);  // for late extraction

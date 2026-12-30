@@ -171,6 +171,14 @@ int main(void) {
     setenv("D1_FPS", "90", 1);
     d1_settings_load();
     assert(g_set.fps == 90 && g_set.fullscreen == 0);
+    // which activities get bots: none until asked, and a choice stays (matchbots.py reads this line)
+    assert(!g_set.bots);
+    g_set.bots = 3;
+    d1_settings_save();
+    g_set.bots = 0;
+    d1_settings_load();
+    assert(g_set.bots == 3);
+
     // a settings.ini that can't be replaced: the start still works
     assert(!chmod(g_userdir, 0500));
     setenv("D1_FPS", "72", 1);

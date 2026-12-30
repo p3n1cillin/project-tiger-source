@@ -31,7 +31,11 @@ APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.j
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
 CRUCIBLE = os.path.join(APP, 'ps4', 'fixtures', '56578', 'activities', 'crucible.json')
 OUT = os.path.join(HERE, 'matchbots.txt')
+# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots
+SETTINGS = next((a[9:] for a in sys.argv[1:] if a.startswith('settings=')), None)
+BOT_BITS = ('crucible', 'strike', 'raid', 'arena', 'story', 'patrol')
 PEOPLE = ['people'] if 'people' in sys.argv[1:] else []      # every bot is somebody (people.py), with a key of its own
+sys.path.insert(0, HERE)                    # (the release's Python does not look beside the script by itself)
 sys.path.insert(0, os.path.join(MOD, 'lab'))
 sys.path.insert(0, os.path.join(MOD, 'director'))
 import guest  # noqa: E402
@@ -168,6 +172,16 @@ def map_follow(state):
         f.write(f'{h} {m}\n')
     os.replace(tmp, out)
     say(f'map follow: launch {h:#010x} (index {mode}) on map {m} = {t[m][1]} ({t[m][2]}); copies {dict(votes)}')
+
+
+def chosen_kinds(path):
+    """The kinds of activity the player wants bots in, from the game's settings.ini as it is now."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            m = re.search(r'^bots = (\d+)$', f.read(), re.M)
+    except OSError:
+        return set()
+    return {k for i, k in enumerate(BOT_BITS) if m and int(m[1]) >> i & 1}
 
 
 def lobby_watch(state):
@@ -652,6 +666,7 @@ def main():
     team_gap_after = float(cfg.get('team_gap_after_s', 20))     # only if the refusal line is not seen first
     say('matchbots: watching for Crucible matches' + (f' and {", ".join(sorted(pve_kinds))} activities' if pve_on else ''))
     last = None
+    seen = time.time()
     follow = {}
     try:
         import lab
@@ -663,9 +678,13 @@ def main():
             say('matchbots: a newer watcher is running: this one quits')
             return
         if not running():
-            if once:
+            if once or (SETTINGS and time.time() - seen > 60):      # (the game that started this is gone)
                 return
             time.sleep(10); continue
+        seen = time.time()
+        if SETTINGS:
+            pve_kinds = chosen_kinds(SETTINGS)
+            pve_on, team_gap = True, 'crucible' in pve_kinds
         st, world = client()
         came = worlds()
         # a matchmade search with nobody to find. With "solo_matchmaking" (prepare.py) the game starts it by itself
@@ -697,15 +716,16 @@ def main():
         else:
             for k_ in ('mm_since', 'mm_done', 'mm_note'):
                 follow.pop(k_, None)
-        if os.environ.get('CB_MAP_FOLLOW', '1') == '1':
+        if not SETTINGS and os.environ.get('CB_MAP_FOLLOW', '1') == '1':
             map_follow(follow)
             # (not while matchmaking: the lobby scan takes ~10 s, which held up the solo launch; the Private Match
             # lobby it reads is an orbit screen)
             if st and st.startswith('setup:') and st != 'setup:matchmaking':
                 lobby_watch(follow)
         if st == 'activity:in_world' and last != 'activity:in_world' and world and world.startswith('pvp_'):
-            time.sleep(5)               # the spawn settles; bodylab waits for your body too
-            one_match(world)
+            if not SETTINGS or 'crucible' in pve_kinds:
+                time.sleep(5)           # the spawn settles; bodylab waits for your body too
+                one_match(world)
             if once:
                 return
             st, world = client()

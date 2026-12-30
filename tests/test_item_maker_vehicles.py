@@ -215,7 +215,7 @@ class Vehicles(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     signal.getsignal(s)(s, None)
 
-    def test_the_release_zip_has_the_way_in_and_nothing_else_of_the_bots(self):
+    def test_the_release_zip_has_the_way_in_and_the_bots_the_game_starts(self):
         if not (shutil.which('git') and (ROOT / '.git').exists()):
             self.skipTest('no git checkout here')
         with tempfile.TemporaryDirectory() as tmp:
@@ -223,8 +223,10 @@ class Vehicles(unittest.TestCase):
             subprocess.run(['git', '-C', str(ROOT), 'archive', '--worktree-attributes', '--format=zip', '-o', str(zipped), 'HEAD',
                             'lab/item-maker', 'lab/crucible-bots'], check=True)
             with zipfile.ZipFile(zipped) as z:
-                self.assertEqual([n for n in z.namelist() if n.startswith('lab/crucible-bots/') and not n.endswith('/')],
-                                 ['lab/crucible-bots/bodylab/guest.py'])
+                bots = {n.removeprefix('lab/crucible-bots/') for n in z.namelist() if n.startswith('lab/crucible-bots/') and not n.endswith('/')}
+                self.assertLessEqual({'mod.json', 'bodylab/guest.py', 'bodylab/matchbots.py', 'bodylab/bodylab.py', 'bodylab/brainsrun.py', 'lab/lab.py',
+                                      'director/director.py', 'unlock/unlock_crucible.py'}, bots)
+                self.assertFalse([n for n in bots if n.startswith(('raid/', 'perf/'))], 'the lab-only parts stay out')
                 z.extractall(tmp)
             program = ('import sys; sys.path.insert(0, sys.argv[1]); import vehicles; '
                        'assert vehicles.way_in(sys.argv[2]).__file__.startswith(sys.argv[2])')

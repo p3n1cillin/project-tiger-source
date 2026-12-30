@@ -85,6 +85,7 @@ static inline int d1_up_temporal(int kind) { return kind == D1_UP_FSR3 || kind =
 int d1_up_kind(const char* name);  // off, fsr1, fsr3, fsr4, metalfx; -1: none of them
 const char* d1_up_name(int kind);
 typedef struct {
+    int bots;                     // which activities get bots (d1bots.h)
     int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 to 2 (D1_FPS_GUARD, d1rate.c)
     int interp;                   // interpolated rendering (d1interp.c), taken at start
     int vsync;                    // 1: each picture waits for its own screen refresh (D1_PRESENT picks a mode instead, vk.c)

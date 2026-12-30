@@ -17,6 +17,7 @@ void d1_ui_frame_presented(void);
 int d1_ui_showing(void);
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max);
 void d1_ui_text(const char* utf8);         // typed text while the panel is open
+int d1_ui_bots_click(float nx, float ny); // a click in the Director (0 to 1 across the window): 1 when it was the bots strip's
 int d1_ui_typing(void);                    // one of the panel's text boxes has the keyboard
 // What the mods draw (d1mods.c). The drawing thread fills the list between mod_begin and
 // mod_bounds, then paints the pixels it covers as premultiplied RGBA bytes.

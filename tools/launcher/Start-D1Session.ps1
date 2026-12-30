@@ -636,6 +636,12 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             & $pwsh @fullArgs -DryRun
             exit $LASTEXITCODE
         }
+        # The native game offers bots on This PC alone, and starts them itself (native/src/d1bots.c)
+        $env:D1_BOTS_PYTHON = $env:D1_BOTS_SCRIPT = $null
+        if ($nativeRun -and -not $Hosted -and $python) {
+            $env:D1_BOTS_PYTHON = $python
+            $env:D1_BOTS_SCRIPT = Join-Path $Repo 'lab\crucible-bots\bodylab\matchbots.py'
+        }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE
         # A Guardian Rises' post-game screens in an Orbit session on This PC. The store is on, so this is the store-aware

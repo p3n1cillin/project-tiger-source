@@ -63,6 +63,8 @@ void d1_shot_request(void) { shots++; }
 void d1_log(const char *fmt,...) { (void)fmt; }
 int d1_ui_invite_key(int key,int down) { (void)key;(void)down;return 0; }
 void d1_ui_invite_poll(void) {}
+void d1_bots_poll(void) {}
+int d1_ui_bots_click(float nx, float ny) { (void)nx; (void)ny; return 0; }
 void d1_ui_teleport_status(const char *s){(void)s;}
 float d1_ui_teleport_distance(void){return 0;}
 void d1_teleport(float metres,char *status,int n){(void)metres;(void)status;(void)n;teleports++;}

@@ -724,6 +724,7 @@ void d1_settings_load(void) {
     g_set.volume = 100;
     g_set.stats = 0;
     g_set.prompts = 0;
+    g_set.bots = 0;
     d1_settings_default_mouse();
     d1_settings_default_keys();
     memset(g_env, 0, sizeof g_env);
@@ -745,6 +746,7 @@ void d1_settings_load(void) {
                 else if (!strncmp(k, "was.", 4) && !strcmp(k + 4, k_env[i].name)) g_env[i].was = (float)atof(v);
             }
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
+            else if (!strcmp(k, "bots")) g_set.bots = atoi(v);
             else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
             else if (!strcmp(k, "vsync")) g_set.vsync = atoi(v) != 0;
@@ -925,6 +927,7 @@ static void write_ini(void) {
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
             g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
     fprintf(f, "volume = %d\nstats = %d\nprompts = %d\n", g_set.volume, g_set.stats, g_set.prompts);
+    fprintf(f, "bots = %d\n", g_set.bots);
     if (g_keys_newer) fprintf(f, "keys_newer = 1\n");
     // Keep writing key.N lines to settings.ini as a fallback/mirror (protects against read-only
     // or damaged cvars.xml and lets older builds read bindings back).
