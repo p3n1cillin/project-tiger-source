@@ -1,8 +1,8 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Phase 6, phase05: the penthouse. One kill objective: the foyer's psions and Cabal,
-# then the third gate's Cabal, psions and mini-boss.
+# Phase 6, phase05: the penthouse, once its console was used. One kill objective:
+# the third gate's Cabal, psions and mini-boss; then the door opens.
 
 mars_portal_1_com01_objective pf_killsquads_penthouse1
 mars_portal_1_com01_objective pf_kill_taken_penthouse
@@ -19,6 +19,9 @@ script main():
     enc_penthouse_portal1_com01.begin_penthouse()
     sleep_until(enc_penthouse_portal1_com01.penthouse_cleared())
     pf_killsquads_penthouse1.finish()
+    enc_penthouse_portal1_com01.end_scan_door3()  # recorded: the part position holds through the fight, the door opens after it
+    sleep(2)  # ours: the Ghost is called back before the console's object goes
+    enc_penthouse_portal1_com01.open_door3()
     pf_kill_taken_penthouse.announce()
     enc_penthouse_portal1_com01.begin_taken()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
