@@ -17,10 +17,22 @@ script complete():
 script main():
     patrol_taken_hunt_shroud.announce()
     patrol_taken_hunt_shroud._player_objective.nav_point_activate(bundle_9eb9d975.place_of(0))
+    patrol_taken_hunt_shroud._player_objective.progress_activate(0, 20)  # one recording: 0/20, then 0/1 for the champion's blights
     bundle_9eb9d975.begin_hunt()
-    sleep_until(bundle_9eb9d975.first_cleared())
-    patrol_taken_hunt_shroud._player_objective.nav_point_activate(bundle_9eb9d975.place_of(1))
+    shown = 0
+    second = false
+    while not bundle_9eb9d975.champion_up():
+        sleep(1)
+        n = bundle_9eb9d975.count_kills()
+        if n != shown:
+            shown = n
+            patrol_taken_hunt_shroud._player_objective.progress_update(n)
+        if not second and bundle_9eb9d975.first_cleared():
+            second = true
+            patrol_taken_hunt_shroud._player_objective.nav_point_activate(bundle_9eb9d975.place_of(1))
+    patrol_taken_hunt_shroud._player_objective.progress_activate(0, 1)
     sleep_until(bundle_9eb9d975.hunt_cleared())
+    patrol_taken_hunt_shroud._player_objective.progress_update(1)
     patrol_taken_hunt_shroud._player_objective.nav_point_clear()
     patrol_taken_hunt_shroud.finish()
     sleep(3)  # ours, as in other quests
