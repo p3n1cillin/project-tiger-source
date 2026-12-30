@@ -22,6 +22,12 @@ bool fodder_done = false
 bool fallen_done = false
 strike_reliquary_servers destructible_placement_mind_a
 strike_reliquary_carry specops_carry_seraph
+object o_arc_hallway_r_a
+object o_arc_hallway_r_b
+object o_arc_hallway_r_c
+object o_arc_hallway_l_a
+object o_arc_hallway_l_b
+object o_arc_hallway_l_c
 squad sq_mind_a_fodder
 squad sq_mind_a_fodder_anchor
 squad sq_mind_a_fodder_1
@@ -103,8 +109,6 @@ strike_reliquary_squadwait cw_22
 strike_reliquary_squadwait cw_23
 strike_reliquary_squadwait cw_24
 strike_reliquary_squadwait cw_25
-strike_reliquary_squadwait cw_26
-strike_reliquary_squadwait cw_27
 encounter_handle bundle_43d0e587  # recorded sequences
 
 # The wait on a squad (ours, see strike_reliquary_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -131,32 +135,28 @@ def carry_mark(sq):
         cw_9.mark()
     if sq == sq_mind_a_hallway_shanks:
         cw_14.mark()
-    if sq == sq_mind_a_vents:
-        cw_15.mark()
-    if sq == sq_mind_a_vents_1:
-        cw_16.mark()
     if sq == sq_mind_a_fallen:
-        cw_17.mark()
+        cw_15.mark()
     if sq == sq_mind_a_fallen_anchor:
-        cw_18.mark()
+        cw_16.mark()
     if sq == sq_mind_a_fallen_anchor_named:
-        cw_19.mark()
+        cw_17.mark()
     if sq == sq_mind_a_fallen_1:
-        cw_20.mark()
+        cw_18.mark()
     if sq == sq_mind_a_fallen_anchor_1:
-        cw_21.mark()
+        cw_19.mark()
     if sq == sq_mind_a_fallen_2:
-        cw_22.mark()
+        cw_20.mark()
     if sq == sq_mind_a_fallen_2a:
-        cw_23.mark()
+        cw_21.mark()
     if sq == sq_mind_a_fallen_3:
-        cw_24.mark()
+        cw_22.mark()
     if sq == sq_mind_a_fallen_3a:
-        cw_25.mark()
+        cw_23.mark()
     if sq == sq_mind_a_fallen_3b:
-        cw_26.mark()
+        cw_24.mark()
     if sq == sq_mind_a_fallen_3c:
-        cw_27.mark()
+        cw_25.mark()
     pass
 
 def squad_gone(sq):
@@ -182,32 +182,28 @@ def squad_gone(sq):
         return cw_9.gone(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false, "")
     if sq == sq_mind_a_hallway_shanks:
         return cw_14.gone(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false, "")
-    if sq == sq_mind_a_vents:
-        return cw_15.gone(sq_mind_a_vents, "sq_mind_a_vents", false, "")
-    if sq == sq_mind_a_vents_1:
-        return cw_16.gone(sq_mind_a_vents_1, "sq_mind_a_vents_1", false, "")
     if sq == sq_mind_a_fallen:
-        return cw_17.gone(sq_mind_a_fallen, "sq_mind_a_fallen", false, "")
+        return cw_15.gone(sq_mind_a_fallen, "sq_mind_a_fallen", false, "")
     if sq == sq_mind_a_fallen_anchor:
-        return cw_18.gone(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false, "")
+        return cw_16.gone(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false, "")
     if sq == sq_mind_a_fallen_anchor_named:
-        return cw_19.gone(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false, "")
+        return cw_17.gone(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false, "")
     if sq == sq_mind_a_fallen_1:
-        return cw_20.gone(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false, "")
+        return cw_18.gone(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false, "")
     if sq == sq_mind_a_fallen_anchor_1:
-        return cw_21.gone(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false, "")
+        return cw_19.gone(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false, "")
     if sq == sq_mind_a_fallen_2:
-        return cw_22.gone(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false, "")
+        return cw_20.gone(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false, "")
     if sq == sq_mind_a_fallen_2a:
-        return cw_23.gone(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false, "")
+        return cw_21.gone(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false, "")
     if sq == sq_mind_a_fallen_3:
-        return cw_24.gone(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false, "")
+        return cw_22.gone(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false, "")
     if sq == sq_mind_a_fallen_3a:
-        return cw_25.gone(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false, "")
+        return cw_23.gone(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false, "")
     if sq == sq_mind_a_fallen_3b:
-        return cw_26.gone(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false, "")
+        return cw_24.gone(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false, "")
     if sq == sq_mind_a_fallen_3c:
-        return cw_27.gone(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false, "")
+        return cw_25.gone(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -227,26 +223,24 @@ script carry_clock():
         held = cw_8.observe(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false, "") or held
         held = cw_9.observe(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false, "") or held
         held = cw_14.observe(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false, "") or held
-        held = cw_15.observe(sq_mind_a_vents, "sq_mind_a_vents", false, "") or held
-        held = cw_16.observe(sq_mind_a_vents_1, "sq_mind_a_vents_1", false, "") or held
-        held = cw_17.observe(sq_mind_a_fallen, "sq_mind_a_fallen", false, "") or held
-        held = cw_18.observe(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false, "") or held
-        held = cw_19.observe(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false, "") or held
-        held = cw_20.observe(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false, "") or held
-        held = cw_21.observe(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false, "") or held
-        held = cw_22.observe(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false, "") or held
-        held = cw_23.observe(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false, "") or held
-        held = cw_24.observe(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false, "") or held
-        held = cw_25.observe(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false, "") or held
-        held = cw_26.observe(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false, "") or held
-        held = cw_27.observe(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false, "") or held
+        held = cw_15.observe(sq_mind_a_fallen, "sq_mind_a_fallen", false, "") or held
+        held = cw_16.observe(sq_mind_a_fallen_anchor, "sq_mind_a_fallen_anchor", false, "") or held
+        held = cw_17.observe(sq_mind_a_fallen_anchor_named, "sq_mind_a_fallen_anchor_named", false, "") or held
+        held = cw_18.observe(sq_mind_a_fallen_1, "sq_mind_a_fallen_1", false, "") or held
+        held = cw_19.observe(sq_mind_a_fallen_anchor_1, "sq_mind_a_fallen_anchor_1", false, "") or held
+        held = cw_20.observe(sq_mind_a_fallen_2, "sq_mind_a_fallen_2", false, "") or held
+        held = cw_21.observe(sq_mind_a_fallen_2a, "sq_mind_a_fallen_2a", false, "") or held
+        held = cw_22.observe(sq_mind_a_fallen_3, "sq_mind_a_fallen_3", false, "") or held
+        held = cw_23.observe(sq_mind_a_fallen_3a, "sq_mind_a_fallen_3a", false, "") or held
+        held = cw_24.observe(sq_mind_a_fallen_3b, "sq_mind_a_fallen_3b", false, "") or held
+        held = cw_25.observe(sq_mind_a_fallen_3c, "sq_mind_a_fallen_3c", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
-            if idle_after([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
+            if idle_after([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c], []) > 0:
                 cw_0.give_up("sq_mind_a_fodder", sq_mind_a_fodder, true)
                 cw_1.give_up("sq_mind_a_fodder_anchor", sq_mind_a_fodder_anchor, true)
                 cw_2.give_up("sq_mind_a_fodder_1", sq_mind_a_fodder_1, true)
@@ -257,20 +251,18 @@ script carry_clock():
                 cw_8.give_up("sq_mind_a_fodder_2a", sq_mind_a_fodder_2a, true)
                 cw_9.give_up("sq_mind_a_fodder_anchor_2", sq_mind_a_fodder_anchor_2, true)
                 cw_14.give_up("sq_mind_a_hallway_shanks", sq_mind_a_hallway_shanks, true)
-                cw_15.give_up("sq_mind_a_vents", sq_mind_a_vents, true)
-                cw_16.give_up("sq_mind_a_vents_1", sq_mind_a_vents_1, true)
-                cw_17.give_up("sq_mind_a_fallen", sq_mind_a_fallen, false)
-                cw_18.give_up("sq_mind_a_fallen_anchor", sq_mind_a_fallen_anchor, true)
-                cw_19.give_up("sq_mind_a_fallen_anchor_named", sq_mind_a_fallen_anchor_named, true)
-                cw_20.give_up("sq_mind_a_fallen_1", sq_mind_a_fallen_1, false)
-                cw_21.give_up("sq_mind_a_fallen_anchor_1", sq_mind_a_fallen_anchor_1, true)
-                cw_22.give_up("sq_mind_a_fallen_2", sq_mind_a_fallen_2, true)
-                cw_23.give_up("sq_mind_a_fallen_2a", sq_mind_a_fallen_2a, false)
-                cw_24.give_up("sq_mind_a_fallen_3", sq_mind_a_fallen_3, true)
-                cw_25.give_up("sq_mind_a_fallen_3a", sq_mind_a_fallen_3a, true)
-                cw_26.give_up("sq_mind_a_fallen_3b", sq_mind_a_fallen_3b, true)
-                cw_27.give_up("sq_mind_a_fallen_3c", sq_mind_a_fallen_3c, true)
-            elif (cw_0.met(sq_mind_a_fodder) or cw_1.met(sq_mind_a_fodder_anchor) or cw_2.met(sq_mind_a_fodder_1) or cw_3.met(sq_mind_a_fodder_1a) or cw_4.met(sq_mind_a_fodder_1b) or cw_6.met(sq_mind_a_fodder_anchor_1) or cw_7.met(sq_mind_a_fodder_2) or cw_8.met(sq_mind_a_fodder_2a) or cw_9.met(sq_mind_a_fodder_anchor_2) or cw_14.met(sq_mind_a_hallway_shanks) or cw_15.met(sq_mind_a_vents) or cw_16.met(sq_mind_a_vents_1) or cw_17.met(sq_mind_a_fallen) or cw_18.met(sq_mind_a_fallen_anchor) or cw_19.met(sq_mind_a_fallen_anchor_named) or cw_20.met(sq_mind_a_fallen_1) or cw_21.met(sq_mind_a_fallen_anchor_1) or cw_22.met(sq_mind_a_fallen_2) or cw_23.met(sq_mind_a_fallen_2a) or cw_24.met(sq_mind_a_fallen_3) or cw_25.met(sq_mind_a_fallen_3a) or cw_26.met(sq_mind_a_fallen_3b) or cw_27.met(sq_mind_a_fallen_3c)) and fight_quiet([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c]):
+                cw_15.give_up("sq_mind_a_fallen", sq_mind_a_fallen, false)
+                cw_16.give_up("sq_mind_a_fallen_anchor", sq_mind_a_fallen_anchor, true)
+                cw_17.give_up("sq_mind_a_fallen_anchor_named", sq_mind_a_fallen_anchor_named, true)
+                cw_18.give_up("sq_mind_a_fallen_1", sq_mind_a_fallen_1, false)
+                cw_19.give_up("sq_mind_a_fallen_anchor_1", sq_mind_a_fallen_anchor_1, true)
+                cw_20.give_up("sq_mind_a_fallen_2", sq_mind_a_fallen_2, true)
+                cw_21.give_up("sq_mind_a_fallen_2a", sq_mind_a_fallen_2a, false)
+                cw_22.give_up("sq_mind_a_fallen_3", sq_mind_a_fallen_3, true)
+                cw_23.give_up("sq_mind_a_fallen_3a", sq_mind_a_fallen_3a, true)
+                cw_24.give_up("sq_mind_a_fallen_3b", sq_mind_a_fallen_3b, true)
+                cw_25.give_up("sq_mind_a_fallen_3c", sq_mind_a_fallen_3c, true)
+            elif (cw_0.met(sq_mind_a_fodder) or cw_1.met(sq_mind_a_fodder_anchor) or cw_2.met(sq_mind_a_fodder_1) or cw_3.met(sq_mind_a_fodder_1a) or cw_4.met(sq_mind_a_fodder_1b) or cw_6.met(sq_mind_a_fodder_anchor_1) or cw_7.met(sq_mind_a_fodder_2) or cw_8.met(sq_mind_a_fodder_2a) or cw_9.met(sq_mind_a_fodder_anchor_2) or cw_14.met(sq_mind_a_hallway_shanks) or cw_15.met(sq_mind_a_fallen) or cw_16.met(sq_mind_a_fallen_anchor) or cw_17.met(sq_mind_a_fallen_anchor_named) or cw_18.met(sq_mind_a_fallen_1) or cw_19.met(sq_mind_a_fallen_anchor_1) or cw_20.met(sq_mind_a_fallen_2) or cw_21.met(sq_mind_a_fallen_2a) or cw_22.met(sq_mind_a_fallen_3) or cw_23.met(sq_mind_a_fallen_3a) or cw_24.met(sq_mind_a_fallen_3b) or cw_25.met(sq_mind_a_fallen_3c)) and fight_quiet([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c]):
                 cw_0.leave_out("sq_mind_a_fodder", sq_mind_a_fodder)
                 cw_1.leave_out("sq_mind_a_fodder_anchor", sq_mind_a_fodder_anchor)
                 cw_2.leave_out("sq_mind_a_fodder_1", sq_mind_a_fodder_1)
@@ -281,19 +273,17 @@ script carry_clock():
                 cw_8.leave_out("sq_mind_a_fodder_2a", sq_mind_a_fodder_2a)
                 cw_9.leave_out("sq_mind_a_fodder_anchor_2", sq_mind_a_fodder_anchor_2)
                 cw_14.leave_out("sq_mind_a_hallway_shanks", sq_mind_a_hallway_shanks)
-                cw_15.leave_out("sq_mind_a_vents", sq_mind_a_vents)
-                cw_16.leave_out("sq_mind_a_vents_1", sq_mind_a_vents_1)
-                cw_17.leave_out("sq_mind_a_fallen", sq_mind_a_fallen)
-                cw_18.leave_out("sq_mind_a_fallen_anchor", sq_mind_a_fallen_anchor)
-                cw_19.leave_out("sq_mind_a_fallen_anchor_named", sq_mind_a_fallen_anchor_named)
-                cw_20.leave_out("sq_mind_a_fallen_1", sq_mind_a_fallen_1)
-                cw_21.leave_out("sq_mind_a_fallen_anchor_1", sq_mind_a_fallen_anchor_1)
-                cw_22.leave_out("sq_mind_a_fallen_2", sq_mind_a_fallen_2)
-                cw_23.leave_out("sq_mind_a_fallen_2a", sq_mind_a_fallen_2a)
-                cw_24.leave_out("sq_mind_a_fallen_3", sq_mind_a_fallen_3)
-                cw_25.leave_out("sq_mind_a_fallen_3a", sq_mind_a_fallen_3a)
-                cw_26.leave_out("sq_mind_a_fallen_3b", sq_mind_a_fallen_3b)
-                cw_27.leave_out("sq_mind_a_fallen_3c", sq_mind_a_fallen_3c)
+                cw_15.leave_out("sq_mind_a_fallen", sq_mind_a_fallen)
+                cw_16.leave_out("sq_mind_a_fallen_anchor", sq_mind_a_fallen_anchor)
+                cw_17.leave_out("sq_mind_a_fallen_anchor_named", sq_mind_a_fallen_anchor_named)
+                cw_18.leave_out("sq_mind_a_fallen_1", sq_mind_a_fallen_1)
+                cw_19.leave_out("sq_mind_a_fallen_anchor_1", sq_mind_a_fallen_anchor_1)
+                cw_20.leave_out("sq_mind_a_fallen_2", sq_mind_a_fallen_2)
+                cw_21.leave_out("sq_mind_a_fallen_2a", sq_mind_a_fallen_2a)
+                cw_22.leave_out("sq_mind_a_fallen_3", sq_mind_a_fallen_3)
+                cw_23.leave_out("sq_mind_a_fallen_3a", sq_mind_a_fallen_3a)
+                cw_24.leave_out("sq_mind_a_fallen_3b", sq_mind_a_fallen_3b)
+                cw_25.leave_out("sq_mind_a_fallen_3c", sq_mind_a_fallen_3c)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -316,10 +306,6 @@ def lone(sq):
     if sq == sq_mind_a_fodder_anchor_2:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_hallway_shanks:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_vents:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_vents_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_fallen_anchor:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -374,32 +360,28 @@ def squad_still(sq):
         return cw_9.still_for()
     if sq == sq_mind_a_hallway_shanks:
         return cw_14.still_for()
-    if sq == sq_mind_a_vents:
-        return cw_15.still_for()
-    if sq == sq_mind_a_vents_1:
-        return cw_16.still_for()
     if sq == sq_mind_a_fallen:
-        return cw_17.still_for()
+        return cw_15.still_for()
     if sq == sq_mind_a_fallen_anchor:
-        return cw_18.still_for()
+        return cw_16.still_for()
     if sq == sq_mind_a_fallen_anchor_named:
-        return cw_19.still_for()
+        return cw_17.still_for()
     if sq == sq_mind_a_fallen_1:
-        return cw_20.still_for()
+        return cw_18.still_for()
     if sq == sq_mind_a_fallen_anchor_1:
-        return cw_21.still_for()
+        return cw_19.still_for()
     if sq == sq_mind_a_fallen_2:
-        return cw_22.still_for()
+        return cw_20.still_for()
     if sq == sq_mind_a_fallen_2a:
-        return cw_23.still_for()
+        return cw_21.still_for()
     if sq == sq_mind_a_fallen_3:
-        return cw_24.still_for()
+        return cw_22.still_for()
     if sq == sq_mind_a_fallen_3a:
-        return cw_25.still_for()
+        return cw_23.still_for()
     if sq == sq_mind_a_fallen_3b:
-        return cw_26.still_for()
+        return cw_24.still_for()
     if sq == sq_mind_a_fallen_3c:
-        return cw_27.still_for()
+        return cw_25.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -461,7 +443,8 @@ script sc_fodder():
     pt_sq_mind_a_fodder.reset()
     sleep_until(pt_sq_mind_a_fodder.is_triggered())
     fight([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2])
-    fight([sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1])
+    place_group([sq_mind_a_vents, sq_mind_a_vents_1])  # nobody has to kill them: their way out of the vents is not known, and a party stood before the shut grate for good
+    fight([sq_mind_a_hallway_shanks])
     fodder_done = true
 
 def fodder_cleared():
@@ -478,7 +461,33 @@ def servers_destroyed():
 
 def arm_core():
     specops_carry_seraph.arm()
+    sc_arcs.wake()
     place_group([sq_mind_a_arc_hall, sq_mind_a_arc_hall_1, sq_mind_a_arc_hall_2, sq_mind_a_arc_hall_4, sq_mind_a_arc_hall_5])  # nobody has to kill the tunnel's squads: the core opens the way
+
+script sc_arcs():
+    while not core_placed():
+        o_arc_hallway_r_a.destroy()
+        o_arc_hallway_r_c.destroy()
+        o_arc_hallway_r_b.create()
+        sleep(2)
+        o_arc_hallway_l_a.destroy()
+        o_arc_hallway_l_c.destroy()
+        o_arc_hallway_l_b.create()
+        sleep(2)
+        o_arc_hallway_r_b.destroy()
+        o_arc_hallway_r_a.create()
+        o_arc_hallway_r_c.create()
+        sleep(2)
+        o_arc_hallway_l_b.destroy()
+        o_arc_hallway_l_a.create()
+        o_arc_hallway_l_c.create()
+        sleep(2)
+    o_arc_hallway_r_a.destroy()
+    o_arc_hallway_r_c.destroy()
+    o_arc_hallway_r_b.destroy()
+    o_arc_hallway_l_a.destroy()
+    o_arc_hallway_l_c.destroy()
+    o_arc_hallway_l_b.destroy()
 
 def core_taken():
     return specops_carry_seraph.taken()
