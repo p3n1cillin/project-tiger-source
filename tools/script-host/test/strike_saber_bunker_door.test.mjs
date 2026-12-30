@@ -29,6 +29,22 @@ describe("script text", () => {
   });
 });
 
+describe("the bunker's hallway", () => {
+  const mind = text(SAB, "enc_mind_a_reliquary.es");
+  it("places the vents' Shanks and never waits for them", () => {
+    assert.match(mind, /place_group\(\[sq_mind_a_vents/);
+    assert.doesNotMatch(mind, /(fight|group_dead|squads_dead)\([^\n]*sq_mind_a_vents/);
+  });
+  it("switches every arc on and off until the core is placed, and leaves none on", () => {
+    const arcs = /script sc_arcs\(\):\n {4}while not core_placed\(\):\n([^]*?)\n\n/.exec(mind)[1];
+    const after = arcs.split("\n").filter((l) => /^ {4}\S/.test(l)).join("\n");
+    for (const n of ["r_a", "r_b", "r_c", "l_a", "l_b", "l_c"]) {
+      assert.match(arcs, new RegExp(`^ {8}o_arc_hallway_${n}\\.create\\(\\)$`, "m"));
+      assert.match(after, new RegExp(`o_arc_hallway_${n}\\.destroy\\(\\)`));
+    }
+  });
+});
+
 const skip = !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" : !bundlesPathFor(SAB, process.env) ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# saber pod door replay skipped: ${skip}`);
 
