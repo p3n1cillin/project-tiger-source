@@ -40,7 +40,7 @@ async function play(thrown) {
           if (c.state.position === 1 && !full) fills++;
           full = c.state.position === 1;
         }
-        if (c.kind === "squad" && c.item.typeIndex === vosik && c.state.killed) gone = true;
+        if (c.kind === "squad" && c.item.typeIndex === vosik && c.state.placedAt && c.state.bodies === 0) gone = true;
       }
     }
   };

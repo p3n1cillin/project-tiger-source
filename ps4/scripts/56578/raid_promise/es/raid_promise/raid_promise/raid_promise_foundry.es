@@ -158,8 +158,8 @@ def charge():
         fill_foundries()
     charging = false
 
-# Full foundries make SIVA charges by themselves. His shield falls when the game says so, or with the third charge thrown; after 50 s without
-# either it falls all the same, so that nobody waits for ever, but that window does not count unless somebody threw one.
+# Full foundries make SIVA charges by themselves. His shield falls when the game says so, with the third charge thrown, or
+# 8 s after the first (a small team). After 50 s without any it falls all the same, so that nobody waits for ever, but that window does not count.
 def damage_window():
     il_thrown.reset()
     il_shield_down.reset()
@@ -168,7 +168,8 @@ def damage_window():
     for group in beacons():
         for b in group:
             b.delete_object()
-    sleep_until_timeout(il_shield_down.get_count() > 0 or il_thrown.get_count() > 2, 50)
+    sleep_until_timeout(il_shield_down.get_count() > 0 or il_thrown.get_count() > 0, 50)
+    sleep_until_timeout(il_shield_down.get_count() > 0 or il_thrown.get_count() > 2, 8)
     ho_fallen_shield.set_filter(of_clear)
     for i in range(0, 4):
         sleep(10)
@@ -187,8 +188,11 @@ def leave():
         sq_machine.set_task(tasks[i])
         sq_machine__boss.execute(cs_jump(ps_boss_leave, i + 1))
         sleep(4)
-    for sq in [sq_machine, sq_shank_center, sq_shank_right, sq_shank_left]:
+    sq_machine.remove()
+    for sq in eaters():
         sq.kill()
+    for hop in [ho_fallen_shield, ho_invincibility, ho_death_prevention_pre_req]:
+        hop.set_filter(of_clear)
 
 def cleared():
     return boss_gone
