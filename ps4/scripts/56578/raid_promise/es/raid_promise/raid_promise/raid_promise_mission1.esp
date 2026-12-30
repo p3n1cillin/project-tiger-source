@@ -5,11 +5,9 @@
 #
 # Phase 1, foundry_phase: the Foundry. Once the party is ready the activity
 # goes live. The encounter runs; the phase ends at its own complete trigger
-# (pt_complete_phase). Hard wipe armed (ours: retail's flag is unknown; a boss
-# fight).
+# (pt_complete_phase). No darkness zone: the content gives this phase no hard
+# wipe (darkness-zones.tsv), so who dies here comes back.
 
-# our guess: retail's flag is unknown
-@hard_wipe()
 raid_promise_objective po_foundry
 trigger_volume tv_complete_phase
 player_trigger pt_complete_phase bind(tv_complete_phase)
