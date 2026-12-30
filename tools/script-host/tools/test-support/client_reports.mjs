@@ -39,8 +39,8 @@ export function clientReporter(session, bundles, options = {}) {
           const row = rows.get(key);
           if (!row || skip(row) || (options.only && !options.only(row, key))) continue;
           const had = state.get(key);
-          if (had && had.placedAt === c.state.placedAt) continue;
-          state.set(key, { at: now, down: false, placedAt: c.state.placedAt });
+          if (had && had.placedAt === c.state.placedAt && had.wave === c.state.wave) continue;
+          state.set(key, { at: now, down: false, placedAt: c.state.placedAt, wave: c.state.wave });
           reported.push({ at: now, name: row.name });
           send(key, alive);
         }
