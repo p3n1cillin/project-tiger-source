@@ -1223,10 +1223,10 @@ mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue2	start	fallen	sq_hypo_taken_ri
 mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue2	stop	objective_done	phase_boss.pf_objective_kill_a._player_objective	0.0	1	-
 mars_portal_3_com01	9c8b7f92	seq_music_ascent	start	order	mss03_030_070_trigger._player_trigger	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_darksnow	1702136e	lower_alarm_vol	start	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered
-mission_darksnow	1702136e	phm_dks_010_190_dialogue_sequence	start	report	airfield_door_device	0.0	1	a report our scripts do not wait for
-mission_darksnow	1702136e	phm_dks_010_210_dialogue_sequence	start	report	airfield_door_device	0.0	1	a report our scripts do not wait for
+mission_darksnow	1702136e	phm_dks_010_190_dialogue_sequence	start	objective_up	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	1	-
+mission_darksnow	1702136e	phm_dks_010_210_dialogue_sequence	start	objective_up	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_010_210_dialogue_sequence	stop	objective_done	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	1	ends by itself
-mission_darksnow	1702136e	phm_dks_990_020_dialogue_sequence	start	report	takeoff_object	0.4	1	a report our scripts do not wait for
+mission_darksnow	1702136e	phm_dks_990_020_dialogue_sequence	start	at	bundle_b38f4748|lane_anchor|takeoff_object.set_device_position(1)	0.4	1	-
 # phm_dks_990_050: the recording has it start and stop as enter_base_trigger_volume_objective is done. In the content the client holds it back until a player is in
 # phm_dks_990_050_volume (postpone), the end of the stronghold, right before the volume that ends that goto. The start is moved to when the goto comes up (ours). The stop is
 # not written: the two places touch and the line is 10.4 s long, so it could cut the line.
@@ -1242,8 +1242,8 @@ mission_darksnow	1702136e	phm_dks_990_090_dialogue_sequence	start	objective_up	e
 mission_darksnow	1702136e	phm_dks_990_090_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_990_100_dialogue_sequence	start	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_990_100_dialogue_sequence	stop	objective_done	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	3.4	1	-
-mission_darksnow	1702136e	phm_dks_990_105_dialogue_sequence	start	report	taken_door_device	0.0	1	a report our scripts do not wait for
-mission_darksnow	1702136e	phm_dks_990_130_dialogue_sequence	start	report	taken_door_device	0.4	1	a report our scripts do not wait for
+mission_darksnow	1702136e	phm_dks_990_105_dialogue_sequence	start	at	bundle_0e747941|lane_reveal|visage_squad.place()	0.0	1	-
+mission_darksnow	1702136e	phm_dks_990_130_dialogue_sequence	start	at	bundle_0e747941|lane_reveal|visage_squad.place()	0.4	1	-
 mission_darksnow	1702136e	phm_dks_990_140_dialogue_sequence	start	objective_done	taken_reveal_base_phase.kill_taken_objective._player_objective	1.4	1	-
 mission_darksnow	1702136e	phm_dks_990_180_dialogue_sequence	start	objective_done	taken_reveal_base_phase.kill_taken_objective._player_objective	0.2	1	-
 mission_darksnow	1702136e	phm_dks_990_180_dialogue_sequence	stop	report	airfield_door_device	0.0	1	a report our scripts do not wait for

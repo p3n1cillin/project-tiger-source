@@ -61,8 +61,10 @@ trigger_volume hall_anchor_volume
 player_trigger hall_anchor_trigger bind(hall_anchor_volume)
 mission_darksnow_lures specops_base_lures
 mission_darksnow_squadwait cw_0
+encounter_handle bundle_1702136e  # recorded sequences
 
 # The wait on a squad (ours, see mission_darksnow_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_b0b2d527 = false  # recorded sequences
 def carry_mark(sq):
     if sq == taken_knight_squad:
         cw_0.mark()
@@ -162,6 +164,7 @@ def begin_reveal():
 
 script lane_reveal():
     visage_squad.place()
+    seq_at_b0b2d527 = true  # recorded sequences
     placed_visage_squad = true
     sleep(10)
     taken_knight_squad.set_task("0xBE3D4ABB")
@@ -251,3 +254,16 @@ script lane_hall_a():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return init_psion_squad01.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_b0b2d527)
+    bundle_1702136e.phm_dks_990_105_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_b0b2d527)
+    sleep(0.4)
+    bundle_1702136e.phm_dks_990_130_dialogue_sequence.cue_start()
+# end of recorded sequences
