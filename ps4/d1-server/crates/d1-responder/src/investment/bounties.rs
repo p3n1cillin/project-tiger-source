@@ -43,12 +43,18 @@ pub(super) fn live_order(log: &mut [Touch]) {
     });
 }
 
+/// The objectives of a bounty, a quest step or a Field Test weapon: `(objective, completion value)`.
+pub(super) fn objectives(content: u16) -> Option<&'static Vec<(u32, u32)>> {
+    let t = crate::tables::tables();
+    t.bounties.get(&content).map(|b| &b.objectives).or_else(|| t.field_tests.get(&content))
+}
+
 /// The `objective` control command (#1228): objective `slot` of a bounty's or quest step's element set
 /// to `value` (absolute, at most its completion value). A refusal changes nothing.
 pub fn set_objective(content: u16, element: &mut [u8], slot: usize, value: u32) -> Result<(), String> {
-    let def = crate::tables::tables().bounties.get(&content).ok_or_else(|| format!("{content} is not a bounty or quest step"))?;
-    let &(_, need) = def.objectives.get(slot).filter(|_| slot < el::OBJECTIVE_COUNT)
-        .ok_or_else(|| format!("{content} has no objective {slot} ({} objectives)", def.objectives.len()))?;
+    let def = objectives(content).ok_or_else(|| format!("{content} is not a bounty, a quest step or a Field Test weapon"))?;
+    let &(_, need) = def.get(slot).filter(|_| slot < el::OBJECTIVE_COUNT)
+        .ok_or_else(|| format!("{content} has no objective {slot} ({} objectives)", def.len()))?;
     if value > need {
         return Err(format!("{value} is above objective {slot}'s completion value {need}"));
     }

@@ -305,6 +305,12 @@ def main():
            'objectives = objective hash:completionValue; rewards = content index of the reward item (values{}):amount,',
            'where -1 is a reward item the client table lacks; next = the questline\'s next step (setItemHashes).'],
           ['content', 'item_type', 'objectives', 'rewards', 'next', 'questline'], bounties)
+    tests = sorted((content[int(h)], ';'.join(f"{o}:{O[str(o)]['completionValue']}" for o in d['objectiveHashes'] if str(o) in O), IS.get(h, {}).get('itemName') or '')
+                   for h, d in I.items() if d.get('itemType') == 3 and d.get('objectiveHashes') and int(h) in content)
+    write(a.out, 'field-tests.tsv',
+          [f'sources: {src_manifest}: weapons with objectives (itemType 3), the Gunsmith\'s Field Test Weapons;',
+           'objectives = objective hash:completionValue. What each counts: objective-counts.tsv.'],
+          ['content', 'objectives', 'name'], tests)
     rp = []
     for h, n in sorted(rewards_progression.items()):
         ci = content.get(h)

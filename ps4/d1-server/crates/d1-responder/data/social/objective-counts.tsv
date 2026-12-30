@@ -213,3 +213,25 @@ objective	event	where	text
 3587587006	played	Rift	A Game of Rift: Matches Complete
 4099507975	kill:guardian+primary	Rift	A Game of Rift: Primary Kills
 3535573121	kill:guardian+assisted	Rift	A Game of Rift: Assisted Kills
+536304806	kill:guardian+hand_cannon	*	Häkke Test-A: Data Gathered
+50307240	kill:hand_cannon	*	Häkke Test-A: Data Gathered (its text asks for double-kills; every kill counts, ours)
+536304807	kill:precision+hand_cannon	*	Omolon Test HC1: Data Gathered
+2245649823	kill:vex+hand_cannon	*	Omolon Test HC1: Data Gathered
+2601444957	kill:cabal+auto_rifle	*	Häkke Test-A: Data Gathered
+1566257209	kill:fallen+auto_rifle	*	Häkke Test-A: Data Gathered
+2601444956	kill:guardian+auto_rifle	*	SUROS TSA-10: Data Gathered
+2962471954	kill:precision+auto_rifle	*	SUROS TSA-10: Data Gathered
+2469630254	kill:minotaur+fusion_rifle	*	Omolon Test FR1: Data Gathered
+677734480	kill:guardian+fusion_rifle	*	Omolon Test FR1: Data Gathered
+1501850185	kill:guardian+pulse_rifle	*	Häkke Test-A: Data Gathered
+133098253	kill:precision+pulse_rifle	*	Häkke Test-A: Data Gathered
+1501850184	kill:vex+pulse_rifle	*	SUROS TSP-10: Data Gathered
+3985187062	kill:hive+pulse_rifle	*	SUROS TSP-10: Data Gathered
+2717943896	kill:major/ultra+heavy	*	SUROS TSR-10: Data Gathered
+2476342662	kill:guardian+heavy	*	SUROS TSR-10: Data Gathered
+1451118819	kill:hive+shotgun	*	Häkke Test-A: Data Gathered
+2545611811	kill:guardian+shotgun	*	Häkke Test-A: Data Gathered
+718379269	kill:sniper_rifle	*	Häkke Test-A: Data Gathered (its text asks for double-kills; every kill counts, ours)
+2098148065	kill:centurion+sniper_rifle	*	Häkke Test-A: Data Gathered
+718379268	kill:guardian+sniper_rifle	*	Omolon Test RR1: Data Gathered
+2322501562	kill:captain+sniper_rifle	*	Omolon Test RR1: Data Gathered
