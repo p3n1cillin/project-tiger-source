@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {commandReply,verifyDiscord,commands} from '../worker/discord-bot.mjs';
+import {commandReply,verifyDiscord,commands,voiceReply} from '../worker/discord-bot.mjs';
 
 const blogs=[{slug:'preservation-journal-2026-10-26-2011',title:'The Breach lights up',published_at:'2026-10-26T19:11:00Z'}];
 
@@ -21,7 +21,7 @@ test('bot replies only to the asker by default, never pings, and shares only on 
  assert.equal(commandReply('status',[{name:'share',value:true}],blogs).data.flags,0);
  assert.ok(commandReply('faq',[{name:'topic',value:'files'}],blogs).data.content.includes('never distributes game files'));
  assert.ok(commandReply('faq',[{name:'topic',value:'nope'}],blogs).data.content.startsWith('Sorry'));
- assert.deepEqual(commands.map(c=>c.name),['status','tasks','video','links','faq','where','report','setup','known','rules','poll','tester-key','revoke-tester-key','tester-info','mission-status']);
+ assert.deepEqual(commands.map(c=>c.name),['status','tasks','video','links','faq','where','report','setup','known','rules','voice','poll','tester-key','revoke-tester-key','tester-info','mission-status']);
 });
 
 test('tasks lists open starter issues when GitHub answers, and falls back to links when it does not',()=>{
@@ -30,6 +30,10 @@ test('tasks lists open starter issues when GitHub answers, and falls back to lin
  const fallback=commandReply('tasks',[],blogs);
  assert.ok(fallback.data.content.startsWith('Ways to help'));
  assert.ok(fallback.data.components[0].components.some(b=>b.url.includes('good%20first%20issue')));
+});
+
+test('/voice answers in the channel, where the voice bot reads it',()=>{
+ for(const [action,content] of [['join','Coming to your voice channel.'],['leave','Leaving voice.']])assert.deepEqual(voiceReply([{name:'action',value:action}]).data,{content,allowed_mentions:{parse:[]}});
 });
 
 test('video and links answer with buttons; video waits for a video',()=>{
