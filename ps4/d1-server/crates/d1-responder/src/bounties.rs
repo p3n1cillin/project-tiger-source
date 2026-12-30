@@ -37,6 +37,9 @@ pub fn reward_progression(t: &Tables, content: u16) -> Option<u32> {
         "Crucible Reputation" => 1357277120,  // faction_pvp
         "Cryptarch Reputation" => 529303302,  // faction_cryptarch
         "Crota's Bane Reputation" => 174528503, // faction_eris
+        "Queen's Wrath" => 807090922,        // r1_s3_factions_queen, Petra's
+        "House of Judgment" => 3641985238,    // Variks's
+        "Iron Banner Standing" => 2161005788,
         _ => *hash,
     })
 }

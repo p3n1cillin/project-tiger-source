@@ -222,6 +222,10 @@ pub trait ActivityRewards {
     fn discovered(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
         Ok(())
     }
+    /// A strike medal the character earned or an Orb of Light they made (`crate::script_bridge::MEDALS`). The default does nothing.
+    fn medal(&mut self, _character: &CharacterRef, _name: &str) -> Result<(), String> {
+        Ok(())
+    }
     /// Another Guardian the character defeated in a match of `playlist`; `of` as in [`Self::enemy_killed`], with what the match
     /// knows of it (`crate::pvp_driver::kill_facts`). The default does nothing.
     fn guardian_defeated(&mut self, _character: &CharacterRef, _playlist: u32, _of: &[u32]) -> Result<(), String> {

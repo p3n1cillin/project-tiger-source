@@ -179,6 +179,11 @@ pub fn discovered_line(target: &GrantTarget, sub: u16) -> Result<String, String>
     Ok(format!("as {} discovered {sub}", target_word(target)?))
 }
 
+/// `as CHARACTER medal NAME`: a strike medal or an Orb of Light, for the bounties that count them.
+pub fn medal_line(target: &GrantTarget, name: &str) -> Result<String, String> {
+    Ok(format!("as {} medal {name}", target_word(target)?))
+}
+
 /// `kill CHARACTER in=PLAYLIST [of=N,N]`: another Guardian, defeated in a Crucible match.
 pub fn guardian_line(target: &GrantTarget, playlist: u32, of: &[u32]) -> Result<String, String> {
     Ok(format!("kill {} in={playlist:#010x}{}", target_word(target)?, of_word(of)))
@@ -529,6 +534,12 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
     }
     fn discovered(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
         self.send(discovered_line(&target_of(character), sub)?)
+    }
+    fn medal(&mut self, character: &crate::rewards::CharacterRef, name: &str) -> Result<(), String> {
+        if !self.kill_xp {
+            return Ok(());
+        }
+        self.send(medal_line(&target_of(character), name)?)
     }
     fn guardian_defeated(&mut self, character: &crate::rewards::CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
         if !self.kill_xp {

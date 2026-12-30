@@ -7675,6 +7675,8 @@ pub enum Command {
     Uncomplete(u16),
     /// `discovered SUB`: a gold chest the character opened, by its byte in the profile's field [11]; it stays away.
     Discovered(u16),
+    /// A strike medal or an Orb of Light, by the activity host's name for it.
+    Medal(String),
     /// `uncompleted CHARACTER ACTIVITY_HASH`: the activity no longer completed on the character
     /// (its completion subs cleared, its completion record dropped); XP stays. The patrol launch
     /// uses it so the sign-in launches A Guardian Rises (served as the patrol) instead of orbit.
@@ -7833,6 +7835,10 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             anyhow::ensure!((276..=295).contains(&sub), "{line:?}: the gold chests' bytes are 276 to 295");
             Command::Discovered(sub as u16)
         }
+        Some("medal") => match f.as_slice() {
+            [_, name] => Command::Medal(name.to_string()),
+            _ => anyhow::bail!("{line:?}: medal takes NAME"),
+        },
         Some("reputation") => Command::Reputation(f.get(1).ok_or_else(|| anyhow::anyhow!("{line:?}: no progression"))?.to_string(), num(2)?),
         Some("give") => {
             anyhow::ensure!((2..=3).contains(&f.len()), "{line:?}: give takes HASH [QTY]");
@@ -7985,6 +7991,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::As(target, inner) => {
             let (_, who) = target_store_with(target, true)?;
             return crate::players::run_as(who, || run_command((**inner).clone()));
+        }
+        Command::Medal(name) => {
+            let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(name), 0);
+            return Ok(format!("medal {name}") + &counted.unwrap_or_default());
         }
         Command::StartOver => {
             anyhow::ensure!(create_if_new(), "start-over refused: D1_CREATE_IF_NEW is off, nothing changed");
@@ -11062,6 +11072,7 @@ mod tests {
         assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 count=2 of=3056,2414").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 2, of: vec![3056, 2414], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 in=0x3e5612af of=653").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![653], playlist: 0x3E56_12AF }]));
+        assert!(matches!(parse_command("as 0xd100000000000101 medal orb").unwrap(), Command::As(_, c) if *c == Command::Medal("orb".into())));
         assert!(matches!(parse_command("as 0xd100000000000101 discovered 276").unwrap(), Command::As(_, c) if *c == Command::Discovered(276)));
         assert!(parse_command("discovered 296").is_err());
         assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 100, of: vec![], playlist: 0 }]));

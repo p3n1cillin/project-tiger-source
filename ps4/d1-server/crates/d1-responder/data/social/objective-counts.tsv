@@ -10,9 +10,10 @@
 #   place:N, top:N   among the first N of the match, of the own team of four or more       score:N, win:N   N points, and won
 #   assists, rounds   as many as the player's assists and the team's won rounds
 #   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
+#   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
-# A bounty that asks for more than the server sees (an element, a time, no death, a medal, fireteam) is not listed: it would count wrongly.
+# A bounty that asks for more than the server sees (an element, a time, no death, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
 3729355702	win	*	Win a Crucible match in any playlist
@@ -235,3 +236,32 @@ objective	event	where	text
 2098148065	kill:centurion+sniper_rifle	*	Häkke Test-A: Data Gathered
 718379268	kill:guardian+sniper_rifle	*	Omolon Test RR1: Data Gathered
 2322501562	kill:captain+sniper_rifle	*	Omolon Test RR1: Data Gathered
+1951535925	medal:special_spree/special_spree_multi/special_spree_triple	SIVA Crisis|SIVA Crisis Heroic	Secondary Fire: Special Streak, Spree or Rampage
+3256381181	medal:primary_spree/primary_spree_multi/primary_spree_triple	SIVA Crisis|SIVA Crisis Heroic	Primary Master: Primary Streak, Spree or Rampage
+3917005927	medal:heavy_spree/heavy_spree_multi/heavy_spree_triple	SIVA Crisis|SIVA Crisis Heroic	Heavy Gatling: Heavy Streak, Spree or Rampage
+389234159	medal:primary_spree/special_spree/heavy_spree	SIVA Crisis|SIVA Crisis Heroic	Weapons Expert: 3 rapid kills
+3925983685	medal:primary_spree_multi/special_spree_multi/heavy_spree_multi	SIVA Crisis|SIVA Crisis Heroic	Weapons Master: 6 rapid kills
+1791248843	medal:primary_spree_triple	SIVA Crisis|SIVA Crisis Heroic	Merciless: 9 rapid kills, Primary
+346657623	medal:special_spree_triple	SIVA Crisis|SIVA Crisis Heroic	Merciless: Special
+260164764	medal:heavy_spree_triple	SIVA Crisis|SIVA Crisis Heroic	Merciless: Heavy
+3015181845	medal:grenade_multi	SIVA Crisis|SIVA Crisis Heroic	Demolitions Expert: Explosive Streak
+1335182581	medal:rainbow	*	Make a Rainbow: Rainbow Medals
+3922618891	medal:solo_orb	SIVA Crisis|SIVA Crisis Heroic	Perpetual Light: Cycle of Light
+4150530985	medal:team_spree	SIVA Crisis|SIVA Crisis Heroic	Tandem Fire: Fireteam Streak
+700714461	medal:class_melee	SIVA Crisis|SIVA Crisis Heroic	Pugilist: Takedown
+3961472485	medal:assists	SIVA Crisis|SIVA Crisis Heroic	Called Shots: Concentrated Fire
+761530181	medal:arc_blade/arc_lightning/golden_gun/nova_bomb/radiance/void_bow/fist_of_havoc/ward_of_dawn	SIVA Crisis|SIVA Crisis Heroic	Arsenal of Light: the Super Kill Medals (the Sunbreaker's name is not known)
+3113144649	medal:fireteam_deathless	SIVA Crisis|SIVA Crisis Heroic	Simply Perfect: Flawless
+3684212619	medal:gold_tier/silver_tier/bronze_tier	*	Strike Elite: Tier Achieved
+803702063	medal:gold_tier	Vanguard Nightfall|Weekly Nightfall Strike	Sunrise: Gold Tier Achieved in the Nightfall
+3513723016	medal:orb	*	Font of Light: 20 Orbs
+3990394454	medal:orb	*	Font of Light: 20 Orbs
+83834433	medal:orb	Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Queen's Grace: 15 Orbs in a strike playlist
+3726190084	medal:orb	2897855902	Light from Darkness: 10 Orbs on the Dreadnaught
+2347164607	medal:orb	#335|#336|#337|#338	Light Show: 100 Orbs at level 41 (its text counts the fireteam's; ours counts the player's own)
+2799922153	finish	Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Queen's Ambassador: 3 strikes in any strike playlist
+2042938365	kill:fallen	Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Queen's Sovereignty: 50 Fallen in any strike playlist
+1816561258	kill:taken	*	Take Them All: 100 Taken
+1248044757	kill:taken+precision	*	Queen's Eye: 30 Taken with precision
+2487585924	kill	*	Queen's Champion: 50 minions of Darkness
+2487585927	finish	#337|#338	Queen's Champion: the Challenge of the Elders

@@ -52,6 +52,8 @@ pub enum Event<'a> {
     /// A bounty handed in, by its content index.
     TurnIn(u16),
     Public,
+    /// A strike medal or an Orb of Light, by the activity host's name for it (`script_bridge.rs` MEDALS).
+    Medal(&'a str),
 }
 
 struct Rule {
@@ -102,6 +104,7 @@ impl Rule {
                 let t = tables();
                 (faction.is_some() && t.bounties.get(&content).is_some_and(|b| b.rewards.iter().any(|r| crate::bounties::reward_progression(t, r.0) == faction))).into()
             }
+            (Event::Medal(name), rule) => rule.strip_prefix("medal:").is_some_and(|m| m.split('/').any(|m| m == name)).into(),
             (Event::Encounter(id), rule) => (rule.strip_prefix("encounter:") == Some(id)).into(),
             (Event::Match(word), rule) => {
                 let mut words = word.split(':').skip(1);
@@ -144,6 +147,16 @@ mod tests {
         tables().activities.values().find(|a| a.name == name || a.type_name == name).unwrap_or_else(|| panic!("{name}"))
     }
 
+    #[test]
+    fn medals_and_orbs_count_where_their_bounty_says() {
+        // 7778 Strike Elite, 7770 Queen's Grace
+        let of = |name, place| items(Event::Medal(name), place).len();
+        assert!(of("primary_spree", "SIVA Crisis") > 0 && of("primary_spree", "Vanguard Legacy") == 0);
+        let elite = |name| items(Event::Medal(name), "Vanguard Legacy").contains(&7778);
+        assert!(elite("gold_tier") && elite("bronze_tier") && !elite("orb"));
+        assert!(items(Event::Medal("orb"), "SIVA Crisis").contains(&7770) && !items(Event::Medal("orb"), "Clash").contains(&7770));
+    }
+
     fn items(event: Event, place: &str) -> Vec<u16> {
         let mut v: Vec<u16> = tables().bounties.keys().copied().filter(|c| !counts(*c, event, &[at(place)]).is_empty()).collect();
         v.sort_unstable();
@@ -157,7 +170,7 @@ mod tests {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event.starts_with("encounter:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || r.event.strip_prefix("kill:").is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
@@ -180,7 +193,10 @@ mod tests {
     #[test]
     fn kills_and_patrols_count_where_they_were_made() {
         let three = [Kills { count: 3, of: vec![], playlist: 0 }];
-        let (mars, moon) = (items(Event::Kills(&three), "Blood in the Garden"), items(Event::Kills(&three), "Patrol the Moon"));
+        let (mut mars, mut moon) = (items(Event::Kills(&three), "Blood in the Garden"), items(Event::Kills(&three), "Patrol the Moon"));
+        let anywhere = |c: &u16| *c != 7772; // Queen's Champion takes any enemy anywhere
+        mars.retain(anywhere);
+        moon.retain(anywhere);
         assert!(!mars.is_empty() && !moon.is_empty() && !mars.iter().any(|c| moon.contains(c)), "{mars:?} {moon:?}");
         assert_eq!(counts(mars[0], Event::Kills(&three), &[at("Blood in the Garden")]), [(0, 3)]);
         assert!(!items(Event::Patrol, "Patrol the Moon").is_empty());

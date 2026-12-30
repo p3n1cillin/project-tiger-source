@@ -139,6 +139,9 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
     let t = crate::tables::tables();
     let mut room = true;
     for &(reward, amount) in rewards {
+        // "Legendary Marks" and other display items stand for the currency of that name.
+        let real = crate::content::item_hash(reward).and_then(|h| crate::rewards::tables::tables().reward_display.get(&h));
+        let reward = real.and_then(|h| crate::content::item_index(*h)).unwrap_or(reward);
         match reward_progression(t, reward) {
             Some(EXPERIENCE) => {
                 match character_xp(s, amount, curves) {
@@ -235,6 +238,18 @@ mod tests {
         k.sort_by_key(|(c, _)| **c);
         let (c, b) = k[0];
         (*c, b.rewards.iter().find(|r| reward_progression(t, r.0) == Some(EXPERIENCE)).unwrap().1)
+    }
+
+    #[test]
+    fn standings_and_marks_named_otherwise_are_paid_too() {
+        // Queen's Ambassador, one of Variks's, one of the Iron Banner's, and one that pays 25 "Legendary Marks".
+        for (content, standing, marks) in [(7768, Some(("r1_s3_factions_queen", 125)), 0), (7695, Some(("r1_s3_factions_fallen", 250)), 0),
+            (7716, Some(("faction_event_iron_banner", 750)), 25), (7563, None, 25)] {
+            let (mut s, mut notes) = (snapshot(), Vec::new());
+            pay(&mut s, &crate::tables::tables().bounties[&content].rewards, None, &|_| vec![0; el::BYTES], &mut notes);
+            assert_eq!(s.reputation_grants, standing.map(|(p, n)| (p.to_string(), n)).into_iter().collect::<Vec<_>>(), "{content}: {notes:?}");
+            assert_eq!(s.quantity(crate::content::item_index(crate::rewards::currencies::LEGENDARY_MARKS).unwrap()), marks, "{content}: {notes:?}");
+        }
     }
 
     #[test]
