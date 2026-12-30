@@ -182,7 +182,7 @@ else asks it. The addresses are the same in both clients.
 |---|---|---|
 | Windows | played, before `guest.py`; with it only tried against a stand-in for the game | played: a Skirmish on The Anomaly with five bots (27 Dec) |
 | Linux | written; not tried in the game | every hook goes into the real program and it runs on, tried without a level; no match yet |
-| macOS | written; never run. Needs `sudo`, and an emulator that lets itself be opened | (there is no such client) |
+| macOS | written; never run. Needs `sudo`, and an emulator that lets itself be opened | yes, when the game starts them (its settings); not from a terminal |
 
 - **Linux** lets a program look into another one only when it started it. The bots say so and name the command that allows it
   until the next restart: `sudo sysctl kernel.yama.ptrace_scope=0`. They stop the game for about a millisecond at a time to

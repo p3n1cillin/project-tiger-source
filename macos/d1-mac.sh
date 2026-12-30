@@ -262,6 +262,30 @@ cmd_prepare() { # $1 = hosted: only the client patch
     say "ok: client patch $PATCH ($(grep -c "AppVer=\"$APPVER\"" "$PATCH") sections)"
 }
 
+# The voices follow the game language (D1_LAUNCHER_LANGUAGE, a PS4 system language id): the game opens only the packages the local server
+# lists, and `prepare` lists the neutral ones plus English. For another language its own list is built once, beside the English one, and MANIFEST
+# becomes it. No packages of that language in this copy, or a failed build: English voices, as before.
+voice_manifest() {
+    local id out pkg
+    case "${D1_LAUNCHER_LANGUAGE:-}" in
+        0) id=jpn ;; 2) id=fr ;; 3) id=sp ;; 4) id=de ;; 5) id=it ;; 17) id=pt ;;
+        *) return 0 ;;
+    esac
+    out="${MANIFEST%.bin}-$id.bin"; pkg="$(bin_dir)/d1-pkg"
+    if [[ ! -s "$out" || "$MANIFEST" -nt "$out" ]]; then
+        if ! compgen -G "$D1_GAME/packages/*_${id}_[0-9]*.pkg" >/dev/null && ! compgen -G "${D1_UPDATE:-$D1_GAME}/packages/*_${id}_[0-9]*.pkg" >/dev/null; then
+            say "voices: this copy of the game has none in the chosen language; they stay in English"; return 0
+        fi
+        # --allow-overflow: as in prepare (the tool's limit is an older version of the game's)
+        if ! "$pkg" --dir "$D1_GAME/packages" --dir "${D1_UPDATE:-$D1_GAME}/packages" manifest --lang "$id" --allow-overflow -o "$out.tmp" >/dev/null ||
+           ! mv "$out.tmp" "$out"; then
+            rm -f "$out.tmp"; say "voices: the package list could not be built; they stay in English"; return 0
+        fi
+    fi
+    MANIFEST="$out"
+    say "voices: $id"
+}
+
 hosts_names() { awk '/^[[:space:]]*127\.0\.0\.1[[:space:]]/ {print $2}' "$D1_SRC/tools/ps4_setup/d1-hosts.txt" | awk '!seen[$0]++'; }
 
 write_hosts() { # $1 = target address, or empty to remove the block
@@ -507,6 +531,7 @@ cmd_run() {
     local bin; bin="$(bin_dir)"
     local want="${1:-orbit}"      # the session, for export_discord_knobs (the relay loop below reuses $1)
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-mac.sh prepare"; done
+    voice_manifest
     for s in shadnet-server d1-responder; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cargo build --release"; done
     has_lab || die "$LAB_IP is not on lo0: run d1-mac.sh net-up"
     has_hosts || die "hosts redirects missing: run d1-mac.sh net-up"
@@ -689,6 +714,11 @@ EOF
       native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
+      # Bots: the client without the emulator starts them itself (native/src/d1bots.c), on This PC alone
+      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT
+      if emu_has D1_BOTS_SCRIPT; then
+          export D1_BOTS_PYTHON=python3 D1_BOTS_SCRIPT="$D1_SRC/lab/crucible-bots/bodylab/matchbots.py" D1_SHAD_LOG="$out/emulator.log"
+      fi
       env | grep -E '^(D1_|VK_)' | sort > "$out/emulator-environment.txt"
       D1_GUEST_IP="$LAB_IP" exec ./shadps4 --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$out/emulator.log" 2>&1 & local emu=$!; pids+=($emu)
@@ -1094,6 +1124,7 @@ start_emulator_hosted() {
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"   # see run: gamepads as HID devices
       native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
+      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT      # bots are for This PC alone (cmd_run)
       export D1_GUEST_IP="$LAB_IP"
       if [[ "$NET" == contained ]]; then
           # The emulator reads D1_NET_HOSTS as a plain path; it fails closed (refuses everything) on a bad value.

@@ -18,6 +18,9 @@
 #endif
 extern char** environ;
 #endif
+#ifdef __APPLE__
+#include "mac_jit.h"
+#endif
 
 const char* const d1_bots_names[D1_BOTS_N] = {"Crucible", "Strikes", "Raids", "Prison of Elders", "Story", "Patrol"};
 
@@ -43,7 +46,14 @@ static int start(const char* py, const char* script, const char* settings) {
     if (n < 0 || (size_t)n >= sizeof arg) return 0;
     char* argv[] = {(char*)py, (char*)script, arg, NULL};
     pid_t pid;
+#ifdef __APPLE__
+    if (!d1m_bots_lend(1)) return 0;  // it, and what it starts, may read and write this game's memory
+    int failed = posix_spawnp(&pid, py, NULL, NULL, argv, environ);
+    d1m_bots_lend(0);
+    if (failed) return 0;
+#else
     if (posix_spawnp(&pid, py, NULL, NULL, argv, environ)) return 0;
+#endif
 #ifdef PR_SET_PTRACER
     prctl(PR_SET_PTRACER, pid, 0, 0, 0);  // it reads and writes this game's memory; many systems allow that only by name
 #endif

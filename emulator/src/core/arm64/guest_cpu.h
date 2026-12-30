@@ -26,7 +26,7 @@ struct Cpu {
     u32 nzcv;    // 684
     u64 tsc_int; // 688
     u64 tsc_frac;
-    // x87, kept in double precision: only the C library's number formatting uses it.
+    // x87, kept in double precision: only the C library's number formatting and the bots' aim use it.
     double st[8]{};
     u32 st_top = 0;
     u16 fcw = 0x37F;
@@ -66,6 +66,11 @@ void* RunThread(void* arg, void* func, void* stack);
 /// `null_guard`: the hook only runs when this register is null (tested by the translated code).
 using Hook = bool (*)(Cpu&, u64 data); // true: rip was changed, continue there
 void AddHook(u64 addr, Hook fn, u64 data, int null_guard = -1);
+
+/// Writes `n` bytes over the guest's code at `addr` while it may be running, and has it run from then on. Null when done, else why
+/// nothing was changed. Code of ours goes to the pages from HostX86Base on: only there and where this wrote are the flags kept
+/// for code that is jumped to, called or returned to.
+const char* PatchCode(u64 addr, const void* bytes, size_t n);
 
 /// Translates now, on the calling thread, what earlier runs needed (listed in the file at `path`), and adds to that
 /// file what this run needs besides. After every AddHook and patch of the guest's code. Returns how many regions.

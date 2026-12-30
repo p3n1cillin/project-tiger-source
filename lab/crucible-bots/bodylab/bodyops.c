@@ -8,6 +8,7 @@
  * game ended). Here everything is looked up and written in one go on the thread that owns it.
  *
  * Build 56578. gcc -O2 -fPIC -ffreestanding -fno-stack-protector -mno-red-zone -fcf-protection=none -c bodyops.c
+ * (The two instructions that keep `base` were made 64 bits wide by hand afterwards: on macOS the game is not in the low 4 GB.)
  */
 typedef unsigned char u8;
 typedef unsigned int u32;
@@ -167,7 +168,7 @@ static i32 run(u64 base, struct slot *s)
 }
 
 /* (0, the page with the slots, the game's base) -> how many were done */
-int bodyops(int zero, u8 *page, u32 base)
+int bodyops(int zero, u8 *page, u64 base)
 {
     struct slot *s = (struct slot *)(page + FIRST);
     int n, done = 0;

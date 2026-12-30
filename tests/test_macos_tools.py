@@ -660,3 +660,60 @@ class SettingsBeatTheProfileTests(unittest.TestCase):
                     self.assertNotIn(gone, got)
                 got = self._run(script, {})
                 self.assertEqual((got["D1_FPS"], got["D1_PC_LAYOUT"], got["D1_MOUSE_LOOK"]), ("60", "1", "1"))
+
+
+@unittest.skipUnless(find_bash() and os.name != "nt", "needs bash")
+class MacOsVoiceManifestTests(unittest.TestCase):
+    """voice_manifest: the local server's package list follows the game language, and stays English when it cannot."""
+
+    def _run(self, root, language, exit_code=0):
+        text = (REPO / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
+        body = re.search(r"^voice_manifest\(\) \{\n.*?^\}\n", text, re.M | re.S).group(0)
+        packages = root / "game" / "packages"
+        packages.mkdir(parents=True, exist_ok=True)
+        for n in range(400):        # as many names as a real copy has: a pipe closed early must not read as "none"
+            (packages / f"ps4_city_tower_{n:04x}_fr_0.pkg").touch()
+        if not (root / "manifest-56578.bin").exists():
+            (root / "manifest-56578.bin").write_text("english")
+        tool = root / "d1-pkg"
+        tool.write_text('#!/bin/sh\necho "$*" >> "%s/calls"\nwhile [ "$1" != -o ]; do shift; done\necho list > "$2"\nexit %d\n'
+                        % (root, exit_code))
+        tool.chmod(0o755)
+        script = ('set -euo pipefail\nsay() { echo "$*"; }\nbin_dir() { echo "$ROOT"; }\n' + body
+                  + 'MANIFEST="$ROOT/manifest-56578.bin"\nvoice_manifest\necho "MANIFEST=${MANIFEST##*/}"\n')
+        env = {"PATH": os.environ["PATH"], "ROOT": str(root), "D1_GAME": str(root / "game"), "D1_UPDATE": str(root / "game")}
+        if language is not None:
+            env["D1_LAUNCHER_LANGUAGE"] = language
+        r = subprocess.run([find_bash(), "-c", script], env=env, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = root / "calls"
+        return r.stdout.splitlines()[-1], calls.read_text().splitlines() if calls.exists() else []
+
+    def test_the_list_of_the_chosen_language_is_built_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for _ in range(2):
+                got, calls = self._run(Path(tmp), "2")
+                self.assertEqual(got, "MANIFEST=manifest-56578-fr.bin")
+            self.assertEqual(len(calls), 1)
+            self.assertIn("--lang fr --allow-overflow", calls[0])
+
+    def test_a_new_prepare_builds_it_again(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self._run(Path(tmp), "2")
+            os.utime(Path(tmp) / "manifest-56578.bin", (time.time() + 60,) * 2)
+            self.assertEqual(len(self._run(Path(tmp), "2")[1]), 2)
+
+    def test_english_unset_unknown_and_missing_voices_keep_the_english_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for language in (None, "", "1", "9", "4"):      # 4: German, which this copy does not have
+                self.assertEqual(self._run(Path(tmp), language), ("MANIFEST=manifest-56578.bin", []))
+
+    def test_a_failed_build_keeps_the_english_list(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(self._run(Path(tmp), "2", exit_code=1)[0], "MANIFEST=manifest-56578.bin")
+            self.assertEqual([p.name for p in Path(tmp).glob("manifest-*")], ["manifest-56578.bin"])
+
+    def test_run_picks_the_list_before_the_server_gets_it(self):
+        text = (REPO / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
+        run = text[text.index("cmd_run() {"):]
+        self.assertLess(run.index("    voice_manifest\n"), run.index('D1_MANIFEST_FILE="$MANIFEST"'))

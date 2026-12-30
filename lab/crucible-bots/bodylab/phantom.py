@@ -199,10 +199,10 @@ def names(game):
 
 
 def _cave(data, base, target):
-    """Once (state 1 -> 2 -> 3): rax = [data+0x10](edi=[data+4], rsi=[data+0x18], edx=[data+0x20]); [data+8] = eax.
+    """Once (state 1 -> 2 -> 3): rax = [data+0x10](edi=[data+4], rsi=[data+0x18], rdx=[data+0x20]); [data+8] = eax.
     Then jumps on to the hooked call's own target. rdi/rsi are kept for the hooked call; stack stays 16-aligned."""
     q = lambda v: struct.pack('<Q', v)
-    body = (b'\xC6\x00\x02' b'\x57\x56\x50' b'\x8B\x78\x04' b'\x48\x8B\x70\x18' b'\x8B\x50\x20'
+    body = (b'\xC6\x00\x02' b'\x57\x56\x50' b'\x8B\x78\x04' b'\x48\x8B\x70\x18' b'\x48\x8B\x50\x20'
             b'\x48\x8B\x48\x10' b'\xFF\xD1' b'\x59' b'\x89\x41\x08' b'\xC6\x01\x03' b'\x5E\x5F')
     return (b'\x48\xB8' + q(data) + b'\x80\x38\x01' + b'\x75' + bytes([len(body)]) + body
             + b'\x48\xB8' + q(base + target) + b'\xFF\xE0')

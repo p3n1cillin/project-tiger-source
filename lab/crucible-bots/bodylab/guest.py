@@ -12,15 +12,16 @@
                 emulator (shadPS4)          without it (native/, d1native)
   Windows       kernel32                    kernel32
   Linux         /proc/<pid>/mem, ptrace     /proc/<pid>/mem, ptrace
-  macOS         Mach calls                  (there is none)
+  macOS         Mach calls                  Mach calls, and the game's own help
 
 Both clients run the same program of the game in their own process, so its addresses mean the same; only where it starts differs, and that is
 looked for in the memory itself (is_game), not taken from a log.
 
 Linux lets a program look into another one only when it started it (kernel.yama.ptrace_scope = 1, the default of most desktops). What to do then is in
 the message. New memory is made by the game's own process there: one of its threads is stopped, makes the mmap call, and gets its registers back.
-macOS asks for more (root, and an emulator that allows it); that part has never been run against the game."""
-import collections, contextlib, ctypes, os, re, signal, struct, subprocess, sys, time
+macOS asks for more (root, and an emulator that allows it); for the emulator, that part has never been run against the game. The client without it lends its
+memory to the bots it starts itself (native/mac/bots_port.c), so there they only work when the game started them."""
+import collections, contextlib, ctypes, os, re, signal, struct, subprocess, sys, threading, time
 
 WINDOWS, MAC = os.name == 'nt', sys.platform == 'darwin'
 NAMES = re.compile(r'(shadps4[\w.-]*|d1native)(\.exe)?', re.I)     # (the release puts the native client under the emulator's name)
@@ -28,7 +29,7 @@ SITE, TARGETS = 0x74C092, (0x914A80, 0x18D4300, 0x18D4280)          # the call i
 VTABLE, CODE_END = 0x19474B0, 0x18D8000                             # the orbit handler's vtable (d1-winguest.py's own check) and the end of the code
 # Every helper program is started with this: when the one that starts it has no console of its own, Windows opens a window for each, over the game.
 NO_WINDOW = {'creationflags': 0x08000000} if WINDOWS else {}
-NATIVE_BASE = 0x400000                                              # native/src/loader.c
+NATIVE_BASES = (0x400400000, 0x400000) if MAC else (0x400000,)      # native/src/loader.c (macOS keeps the low 4 GB for itself)
 
 Client = collections.namedtuple('Client', 'pid exe native')
 Region = collections.namedtuple('Region', 'start size writable')
@@ -214,8 +215,9 @@ def is_game(p, base):
 
 
 def find_base(p):
-    if is_game(p, NATIVE_BASE):
-        return NATIVE_BASE
+    for base in NATIVE_BASES:
+        if is_game(p, base):
+            return base
     return next((r.start for r in p.regions() if is_game(p, r.start)), None)
 
 
@@ -628,8 +630,8 @@ class MacProc(_Proc):
         s.mach_vm_region.argtypes = [task, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
         t = task()
         if s.task_for_pid(s.mach_task_self(), pid, ctypes.byref(t)):
-            raise GuestError('macOS does not let the bots look into the emulator. Start them with sudo; if that does not help, this build of the emulator '
-                             'does not allow it')
+            raise GuestError('macOS does not let the bots look into the game. Without the emulator, switch them on in its settings, it starts them itself. With '
+                             'it, start them with sudo; if that does not help, this build of the emulator does not allow it')
         self.h = t.value
 
     def _ok(self, kr, what):
@@ -688,4 +690,147 @@ class MacProc(_Proc):
         return True
 
 
-Proc = WinProc if WINDOWS else MacProc if MAC else LinuxProc
+class MacNative(MacProc):
+    """The client without the emulator. It hands two ports to the bots it starts: its own task, and one where its translator is asked for what cannot be done
+    from outside (native/mac/bots_port.c): new pages of code within its reach, and code that is written over, which it has translated already."""
+    GAME, TRANSLATOR = (0x400000000, 0x800000000), (0x410000000, 0x4C0000000)       # emulator/src/core/arm64/guest_cpu.h
+    CAVES, CHUNK = (0x40C000000, 0x40F000000), 4096
+
+    @staticmethod
+    def lent():
+        """(the game's task, its port for the bots), or None when this was not started by the game."""
+        return _LENT
+
+    @staticmethod
+    def _lookup():
+        s = ctypes.CDLL('/usr/lib/libSystem.B.dylib')
+        s.mach_task_self.restype = ctypes.c_uint32
+        s.mach_ports_lookup.argtypes = [ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p]
+        ports, n = ctypes.POINTER(ctypes.c_uint32)(), ctypes.c_uint32()
+        if s.mach_ports_lookup(s.mach_task_self(), ctypes.byref(ports), ctypes.byref(n)) or n.value < 2 or not (ports[0] and ports[1]):
+            return None
+        return ports[0], ports[1]
+
+    def __init__(self, pid, lent):
+        self.pid, self.s = pid, ctypes.CDLL('/usr/lib/libSystem.B.dylib')
+        self.h, self.port = lent
+        self.lock, self.held, self.asked, self.answers = threading.RLock(), None, 0, None
+        s, port, addr = self.s, ctypes.c_uint32, ctypes.c_uint64
+        s.mach_task_self.restype = port
+        s.mach_port_allocate.argtypes = [port, ctypes.c_int, ctypes.c_void_p]
+        s.mach_msg.argtypes = [ctypes.c_void_p, ctypes.c_int, port, port, port, port, port]
+        s.task_suspend2.argtypes, s.task_resume2.argtypes = [port, ctypes.c_void_p], [port]
+        s.mach_vm_read_overwrite.argtypes = [port, addr, addr, ctypes.c_void_p, ctypes.c_void_p]
+        s.mach_vm_write.argtypes = [port, addr, ctypes.c_char_p, port]
+        s.mach_vm_allocate.argtypes = [port, ctypes.c_void_p, addr, ctypes.c_int]
+        s.mach_vm_region.argtypes = [port, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+
+    def _ask(self, what, size, addr=0, data=b''):
+        """What the game's translator answers. A game that stands still would not: it runs on for that moment."""
+        with self.lock:
+            again = self.held is not None
+            if again:
+                self._go()
+            try:
+                if self.answers is None:
+                    got = ctypes.c_uint32()
+                    self._ok(self.s.mach_port_allocate(self.s.mach_task_self(), 1, ctypes.byref(got)), 'mach_port_allocate')
+                    self.answers = got.value
+                self.asked += 1
+                body = struct.pack('<IIIIIiIIQ', 19 | 21 << 8, 40 + self.CHUNK, self.port, self.answers, 0, self.asked, what, size, addr)
+                msg = ctypes.create_string_buffer(body + data.ljust(self.CHUNK, b'\0'), 40 + self.CHUNK + 256)
+                self._ok(self.s.mach_msg(msg, 1 | 0x10, 40 + self.CHUNK, 0, 0, 5000, 0), 'asking the game')     # send, 5 s at most
+                while True:
+                    self._ok(self.s.mach_msg(msg, 2 | 0x100, 0, len(msg), self.answers, 5000, 0), "the game's answer")
+                    if struct.unpack_from('<i', msg, 20)[0] == self.asked:                                      # else: one that came too late
+                        break
+                value, why = struct.unpack_from('<Q120s', msg, 24)
+                if not value:
+                    raise OSError(f'{addr:#x}+{size:#x}: ' + why.split(b'\0')[0].decode(errors='replace'))
+                return value
+            finally:
+                if again:
+                    self._stop()
+
+    def _stop(self):
+        token = ctypes.c_uint32()                                   # (the game runs on when this program ends without giving it back)
+        self._ok(self.s.task_suspend2(self.h, ctypes.byref(token)), 'task_suspend2')
+        self.held = token.value
+
+    def _go(self):
+        token, self.held = self.held, None
+        self.s.task_resume2(token)
+
+    @contextlib.contextmanager
+    def frozen(self):
+        with self.lock:
+            if self.held is not None:                               # it stands still already
+                yield
+                return
+            self._stop()
+            try:
+                yield
+            finally:
+                self._go()
+
+    def write(self, addr, data):
+        if self.CAVES[0] <= addr < self.CAVES[1]:
+            self.patch(addr, data)
+        else:
+            super().write(addr, data)
+
+    def patch(self, addr, data):
+        data = bytes(data)
+        for o in range(0, len(data), self.CHUNK):
+            part = data[o:o + self.CHUNK]
+            self._ask(2, len(part), addr + o, part)
+
+    def alloc(self, n, code=False):
+        if code:
+            return self._ask(1, n)
+        at = ctypes.c_uint64()
+        self._ok(self.s.mach_vm_allocate(self.h, ctypes.byref(at), n, 1), 'mach_vm_allocate')
+        return at.value
+
+    def regions(self, lo=0, hi=0x7FFFFFFF0000, writable=False):
+        """The game's memory only. The rest is the client's; its translator's tables are gigabytes that reading would fill with memory."""
+        for a, b in ((self.GAME[0], self.TRANSLATOR[0]), (self.TRANSLATOR[1], self.GAME[1])):
+            for r in super().regions(max(lo, a), min(hi, b), writable):
+                start, end = max(r.start, a, lo), min(r.start + r.size, b, hi)
+                if start < end:
+                    yield Region(start, end - start, r.writable)
+
+
+class _HandOn(subprocess.Popen):
+    """The Python programs that the bots start get the two ports too. macOS hands them on by itself, but its fork() uses their place; posix_spawn, which
+    Python takes when it need not close files or change the folder, does not. So the folder is changed by a line of Python that then becomes the program."""
+    LOCK, MOVE = threading.Lock(), 'import os, sys; os.chdir(sys.argv[1]); os.execv(sys.argv[2], sys.argv[2:])'
+
+    def __init__(self, args, *a, **k):
+        with self.LOCK:
+            if not a and isinstance(args, (list, tuple)) and args and args[0] == sys.executable:
+                cwd = k.pop('cwd', None)
+                if cwd is not None:
+                    args = [sys.executable, '-c', self.MOVE, os.fspath(cwd), *args]
+                k['close_fds'] = False                              # (Python opens its own so that they are not handed on)
+                s = ctypes.CDLL('/usr/lib/libSystem.B.dylib')
+                s.mach_task_self.restype = ctypes.c_uint32
+                s.mach_ports_register(ctypes.c_uint32(s.mach_task_self()), (ctypes.c_uint32 * 2)(*_LENT), ctypes.c_uint32(2))
+            super().__init__(args, *a, **k)
+
+
+_LENT = MacNative._lookup() if MAC else None                        # now: the first fork() takes them away
+if _LENT:
+    subprocess.Popen = _HandOn
+
+
+def _mac_proc(pid):
+    lent = MacNative.lent()
+    if lent:
+        its = ctypes.c_int()
+        if not ctypes.CDLL('/usr/lib/libSystem.B.dylib').pid_for_task(ctypes.c_uint32(lent[0]), ctypes.byref(its)) and its.value == pid:
+            return MacNative(pid, lent)
+    return MacProc(pid)
+
+
+Proc = WinProc if WINDOWS else _mac_proc if MAC else LinuxProc

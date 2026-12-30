@@ -197,6 +197,10 @@ extern "C" void d1m_jne_off(u64 site, const int* off) {
     }, reinterpret_cast<u64>(off));
 }
 
+// ---- for bots_port.c: code that is changed while the game runs
+extern "C" const char* d1m_patch_code(u64 addr, const void* bytes, u64 n) { return PatchCode(addr, bytes, n); }
+extern "C" void d1m_code_room(u64* at, u64* len) { *at = HostX86Base, *len = BridgeBase - HostX86Base - 0x10000; }
+
 // ---- for hitch.c: who in the game called the function of ours this thread is in (offsets in the eboot), 0 at the end
 extern "C" int d1m_in_jit(u64 pc) { return pc - CodeBase < CodeSize; }
 extern "C" void d1m_guest_callers(u64* out, int n) {
