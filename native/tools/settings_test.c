@@ -14,6 +14,7 @@ int d1_interp_enabled(void) { return 1; }
 int d1_prompts_available(void) { return 1; }
 int d1_teleport_on(void) { return 1; }
 static int g_director;
+void d1_mouse_cursor_norm(float* nx, float* ny) { *nx = *ny = 0.5f; }
 int d1_mouse_director(void) { return g_director; }
 int d1_bots_available(void) { return 1; }
 const char* const d1_bots_names[] = {"Crucible", "Strikes", "Raids", "Prison of Elders", "Story", "Patrol"};

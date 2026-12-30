@@ -1075,7 +1075,10 @@ static int draw_bots(int w, int x0, int y0, int win_w, int win_h) {
     fill(0, 0, w, U(2), COL_ACC);
     text(x, U(8), "Bots (experimental)", COL_DIM);
     x += text_w("Bots (experimental)") + U(12);
-    mx = my = -10000;  // no hover: this canvas isn't the panel's
+    float nx, ny;  // the strip covers the game's cursor: the switch under it lights up instead
+    d1_mouse_cursor_norm(&nx, &ny);
+    mx = (int)(nx * win_w) - x0; my = (int)(ny * win_h) - y0;
+    press0 = 0;
     for (int i = 0; i < D1_BOTS_N; i++) {
         int bw = text_w(d1_bots_names[i]) + U(20);
         button_at(x, U(7), bw, bh, d1_bots_names[i], g_set.bots >> i & 1);
