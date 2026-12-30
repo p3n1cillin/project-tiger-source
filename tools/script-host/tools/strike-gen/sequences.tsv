@@ -1529,22 +1529,22 @@ mission_topknot	a8d24bcb	top0340_dialogue	start	order	taken_fx.taken_area_fx_obj
 mission_topknot	a8d24bcb	top0420_dialogue	start	report	immune_hopon	2.1	1	a report our scripts do not wait for
 mission_touchdown	0c6ea3a4	cabal_alarm_sequence	start	fallen	hive_w1s1_squad	1.2	1	loops, and no stop of it that is sure to come can be ordered
 mission_touchdown	0c6ea3a4	cabal_door_tank_sequence	start	report	door_stern	0.0	1	loops, and no stop of it that is sure to come can be ordered
-mission_touchdown	5476e5b1	tch0010_ghost_dialogue	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
-mission_touchdown	5476e5b1	tch0015_ghost_dialogue	start	report	phase_touchdown_disable_core.wall_conduit_device	0.9	1	a report our scripts do not wait for
-mission_touchdown	5476e5b1	tch0020_ghost_dialogue	start	report	hall_lure_device	1.3	1	a report our scripts do not wait for
-mission_touchdown	5476e5b1	tch0023_ghost_dialogue	start	report	bridge00_device	1.3	1	a report our scripts do not wait for
+mission_touchdown	5476e5b1	tch0010_ghost_dialogue	start	at	mission_touchdown_mission1|main|sleep_until(pf_cinematic_bookend.done())	0.0	1	-
+mission_touchdown	5476e5b1	tch0015_ghost_dialogue	start	objective_up	phase_touchdown_infiltrate_shroud.goto_core_fallback._player_objective	0.0	1	-
+mission_touchdown	5476e5b1	tch0020_ghost_dialogue	start	order	hall_lure_device	0.0	1	-
+mission_touchdown	5476e5b1	tch0023_ghost_dialogue	start	order	chasm_lure_device	0.0	1	-
 mission_touchdown	5476e5b1	tch0025_ghost_dialogue	start	objective_done	phase_touchdown_infiltrate_shroud.goto_core._player_objective	0.0	1	-
-mission_touchdown	5476e5b1	tch0030_ghost_dialogue	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
+mission_touchdown	5476e5b1	tch0030_ghost_dialogue	start	objective_done	phase_touchdown_infiltrate_shroud.goto_core._player_objective	13.0	1	-
 mission_touchdown	5476e5b1	tch0060_ghost_dialogue	start	objective_done	phase_touchdown_disable_core.goto_core_fallback._player_objective	0.0	1	-
-mission_touchdown	5476e5b1	tch0064_ghost_dialogue	start	report	phase_touchdown_disable_core.passage_shell_device	0.0	1	a report our scripts do not wait for
+mission_touchdown	5476e5b1	tch0064_ghost_dialogue	start	order	phase_touchdown_disable_core.passage_shell_device	0.0	1	-
 mission_touchdown	5476e5b1	tch0066_ghost_dialogue	start	fallen	breech_minion3_squad	1.9	1	-
-mission_touchdown	5476e5b1	tch0070_ghost_dialogue	start	report	phase_touchdown_disable_core.passage_conduit_device	2.0	1	a report our scripts do not wait for
-mission_touchdown	5476e5b1	tch0080_ghost_dialogue	start	report	phase_touchdown_disable_core.wall_conduit_device	2.2	1	a report our scripts do not wait for
-mission_touchdown	5476e5b1	tch0100_ghost_dialogue	start	report	phase_touchdown_disable_core.breech_conduit_device	2.9	1	a report our scripts do not wait for
+mission_touchdown	5476e5b1	tch0070_ghost_dialogue	start	at	mission_touchdown_mission3|sc_passage_node|passage_conduit_device.set_device_position(0)	2.0	1	-
+mission_touchdown	5476e5b1	tch0080_ghost_dialogue	start	at	mission_touchdown_mission3|sc_wall_node|wall_shell.delete_object()	0.0	1	-
+mission_touchdown	5476e5b1	tch0100_ghost_dialogue	start	at	mission_touchdown_mission3|sc_breech_node|breech_shell.delete_object()	3.0	1	-
 mission_touchdown	5476e5b1	tch0101_ghost_dialogue	start	objective_done	phase_touchdown_disable_core.disable_shroud._player_objective	1.9	1	-
-mission_touchdown	5476e5b1	tch0120_ghost_dialogue	start	report	stern_door_device	7.6	1	nothing recorded within 3 s before it
-mission_touchdown	5476e5b1	tch0135_ghost_dialogue	start	report	phase_touchdown_goto_breech.interact_zone	1.1	1	a report our scripts do not wait for
-mission_touchdown	5476e5b1	tch0140_ghost_dialogue	start	order	music	0.0	1	the event's row is not in our scripts
+mission_touchdown	5476e5b1	tch0120_ghost_dialogue	start	at	mission_touchdown_mission4|main|bundle_0c6ea3a4.begin_assault()	6.0	1	-
+mission_touchdown	5476e5b1	tch0135_ghost_dialogue	start	at	mission_touchdown_mission4|main|deploy_link.finish()	0.0	1	-
+mission_touchdown	5476e5b1	tch0140_ghost_dialogue	start	at	bundle_0c6ea3a4|lane_counter|goliath_squad.place()	0.0	1	-
 mission_touchdown	5476e5b1	tch0153_ghost_dialogue	start	fallen	cabal_w2s1_squad	2.8	1	-
 mission_touchdown	5476e5b1	tch0155_ghost_dialogue	start	order	music	0.0	1	the event's row is not in our scripts
 mission_touchdown	5476e5b1	tch0170_ghost_dialogue	start	fallen	cabal_w2s3_squad	0.0	1	-

@@ -29,6 +29,7 @@ device chasm_lure_device
 player_trigger shroud_trigger
 player_trigger hall_kickoff_trigger
 player_trigger hall_fallback_trigger
+encounter_handle bundle_5476e5b1  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -110,3 +111,15 @@ script lane_lures():
     chasm_lure_device.set_device_position(1)
     sleep(4)
     chasm_lure.delete_object()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(hall_lure_device.get_device_position() == 1)
+    bundle_5476e5b1.tch0020_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(chasm_lure_device.get_device_position() == 1)
+    bundle_5476e5b1.tch0023_ghost_dialogue.cue_start()
+# end of recorded sequences

@@ -50,6 +50,17 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(goto_core_fallback.seq_is_up())
+    bundle_5476e5b1.tch0015_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(goto_core.seq_is_done())
     bundle_5476e5b1.tch0025_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(goto_core.seq_is_done())
+    sleep(13)
+    bundle_5476e5b1.tch0030_ghost_dialogue.cue_start()
 # end of recorded sequences
