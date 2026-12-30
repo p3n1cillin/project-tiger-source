@@ -1346,7 +1346,7 @@ mission_microwave	0eaa3407	dialog_20_sequence	start	objective_done	track_shade_o
 mission_microwave	0eaa3407	dialog_30_sequence	start	fallen	6bb0c6e1:boss_minion_squads[0]	1.2	1	-
 mission_omen	9368148a	_seq_approach_cabal_ship	start	objcount	goto_hold_phase._pf_obj_weaken_cabal._player_objective	4.6	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_approach_rupture	start	objective_done	contain_rupture_phase.pf_obj_approach_rupture._player_objective	1.0	1	-
-mission_omen	9368148a	_seq_boots_on_ground	start	report	goto_hold_phase.stern_door_device	2.8	1	a report our scripts do not wait for
+mission_omen	9368148a	_seq_boots_on_ground	start	start	lifetime	2.1	1	-
 mission_omen	9368148a	_seq_cabal_doors_open_sfx	start	report	goto_hold_phase.o_door_stern	1.6	1	loops, and no stop of it that is sure to come can be ordered
 mission_omen	9368148a	_seq_cabal_falling_back	start	objective_done	goto_hold_phase._pf_obj_weaken_cabal._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_discover_cabal_terminal	start	fallen	_sq_final_room_lure_psions	5.2	1	nothing recorded within 3 s before it
@@ -1358,15 +1358,15 @@ mission_omen	9368148a	_seq_get_through_reminder	start	fallen	_sq_hive_portal_thr
 mission_omen	9368148a	_seq_get_to_rupture_first_time	start	objective_done	activate_rupture_phase.pf_obj_scout_rupture._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_mission_complete	start	lifetime6	lifetime	0.0	1	-
 mission_omen	9368148a	_seq_rocksteady_pre_taken	start	report	_taken_area_fx	5.7	1	nothing recorded within 3 s before it
-mission_omen	9368148a	_seq_rocksteady_taken	start	report	_taken_area_fx	0.5	1	a report our scripts do not wait for
+mission_omen	9368148a	_seq_rocksteady_taken	start	fallen	_sq_rocksteady	22.0	1	-
 mission_omen	9368148a	_seq_rupture_repels_players	start	objective_done	contain_rupture_phase.pf_obj_enter_rupture._player_objective	0.9	1	-
 # The recorded order does not say whether it lets the terminal be scanned or ends that. Inferred: it ends it. The transcript has one
 # short line before the scan and four after it, and this row is 19 s long.
 mission_omen	9368148a	_seq_scan_cabal_terminal	start	order	gl_cabal_terminal	0.0	1	-
 mission_omen	9368148a	_seq_scan_statue_1	start	objective_done	activate_rupture_phase.pf_obj_scan_first_statue._player_objective	0.0	1	-
-mission_omen	9368148a	_seq_scan_statue_2	start	objcount	activate_rupture_phase.pf_obj_scan_other_statues._player_objective	0.0	1	cued by an objective's count: which count is not recorded
+mission_omen	9368148a	_seq_scan_statue_2	start	at	mission_omen_mission4|main|bundle_14d44d70.show_statue(second)	0.0	1	-
 mission_omen	9368148a	_seq_scan_statue_final_complete	start	objective_done	activate_rupture_phase.pf_obj_scan_other_statues._player_objective	0.0	1	-
-mission_omen	9368148a	_seq_see_rocksteady	start	fallen	_sq_hive_1_time_single_thrall_r	5.3	1	nothing recorded within 3 s before it
+mission_omen	9368148a	_seq_see_rocksteady	start	at	mission_omen_mission4|main|sleep_until_timeout(bundle_14d44d70.wall_entered(), 180)	0.0	1	-
 mission_omen	9368148a	_seq_taken_boss_defeated	start	order	_music_score_omen	4.0	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_taken_boss_spawns	start	report	_o_gateway_extended_push[0]	6.0	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_thrall_spilling_out	start	after	_seq_approach_rupture	2.6	1	-
