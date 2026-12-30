@@ -377,7 +377,7 @@ set_activity_complete()`,
       body(e) {
         e.decl("device", "first_door_device");
         e.decl("device", "second_door_device");
-        e.bools.push("first_done = false", "doors_armed = false");
+        e.bools.push("first_done = false", "doors_armed = false", "second_done = false");
         return `${sections(e, {
           ambient: [{ p: el(e, "ambient_skirmisher_squads", 0) }, { p: el(e, "ambient_hunter_squads", 0) }, { p: ["ambient_wizard_squad"] }],
           ambush: [{ p: [/^ambush_[abc]_.*_squads$/] }],
@@ -390,6 +390,8 @@ def arm_doors():
         doors_armed = true
         sc_first_door.wake()
         sc_second_door.wake()
+        sc_turret_a.wake()
+        sc_turret_b.wake()
 
 script sc_first_door():
     first_door_locks[0].arm()
@@ -406,7 +408,23 @@ script sc_second_door():
     second_door_locks[1].arm()
     sleep_until(second_door_locks[0].opened() and second_door_locks[1].opened())
     sleep(4)
-    second_door_device.set_device_position(1)`;
+    second_door_device.set_device_position(1)
+    second_done = true
+
+# one recording: a turret squad comes back after 10 s empty, up to 2 bodies for A's and 5 for B's; not once the second door is open (ours)
+${[["a", 1], ["b", 4]].map(([x, n]) => `script sc_turret_${x}():
+    left = ${n}
+    empty = 0
+    while left > 0 and not second_done:
+        sleep(1)
+        if ambush_${x}_turret_squads[0].was_reported_alive() and ambush_${x}_turret_squads[0].alive_count() == 0:
+            empty = empty + 1
+        else:
+            empty = 0
+        if empty >= 10:
+            ambush_${x}_turret_squads[0].respawn()
+            left = left - 1
+            empty = 0`).join("\n\n")}`;
       },
     },
     {
