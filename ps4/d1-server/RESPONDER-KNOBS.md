@@ -49,7 +49,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_RESEND_FAMILIES` | `<unset>` | ⛔ re-send family answers as BASELINES - at state 3 that PURGES to the keep-list (0x56B2D0). Use D1_FAMILY4_INVALIDATE for family 4 |
 | `D1_ACK_PROFILE_SETUP` | `1` | answer 0x0015 (UPO) and 0x0020 (user message). ⚠ 0 becomes a 500 under FIFO |
 | `D1_CFG_COOKIE` | `0` | 0x0013 client_config cookie |
-| `D1_INACTIVITY_MS` | `<unset>` | 56578 signon: the PvE idle limit in ms (engine-config key 1020, client default 900000 = 15 min) |
+| `D1_INACTIVITY_MS` | `<unset>` | 56578 signon: the idle limit in ms outside social places (engine-config keys 1020, 1021 and 0x60CF7F, client defaults 900000 = 15 min and twice 300000 = 5 min) |
 | `D1_SOCIAL_INACTIVITY_MS` | `<unset>` | 56578 signon: the social idle limit in ms (engine-config key 1022, client default 3600000 = 60 min) |
 | `D1_CFG_SOCIAL_MM_ID` | `0` | 0x0013 social_matchmaking_id |
 | `D1_AIDT` | `<unset>` | online id for platform_to_investment_response |
@@ -216,6 +216,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_REWARDS` | `0` | 1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md) |
 | `D1_REWARDS_SEED` | `<time>` | fixed seed for every reward roll (decimal or 0x hex), so a grant can be replayed |
 | `D1_RAID_LOOT_DRAWS` | `0` | N = a raid encounter's loot list (an items= grant with source=encounter:) gives a Guardian N pieces of the gear its class can use and one of the other pieces (ship, Sparrow, shader, emblem), by a lot of its own for the week, and every stack; 0 = the whole list. Every other list is given whole |
+| `D1_ITEM_LIGHT_BANDS` | `` | hash:min-max,... = an item granted by name rolls its Light in that range; for items the manifest gives none (the Year 2 Trials Adept weapons) |
 | `D1_MISSION1_SHIP_GRANT` | `0` | 1 = award Arcadia Class Jumpship (2390487994) once per character on A Guardian Rises (0x6e0dae89) completion; skips if already owned or if an existing store item cannot be decoded. Off by default: the grant point is unsourced (notes/guardian-rises-acceptance.md lists it as open), and the This PC post-game watch (d1-agr-postgame-watch.ps1, mission1 route) pushes its own Arcadia, so enable only one of the two |
 
 Per-message escape hatches `D1_INV_BODY_<id>` are open-ended and reported at startup when set.

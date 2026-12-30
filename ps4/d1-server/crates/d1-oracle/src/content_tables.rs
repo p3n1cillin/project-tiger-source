@@ -678,6 +678,62 @@ fn modes(c: &mut Content) -> Result<String> {
     Ok(src.header() + "mode\trespawn_s\tvalue_20\tspawn_policy\tscoreboard\tscoreboard_tag\n" + &tsv)
 }
 
+/// The options each mode record brings with it (`+0x128`): what the client builds an activity's own table from (56578 `0x417B00`), and the
+/// rules its match is played by: `score_to_win`, `time_limit`, `base_kill_score`. One line for each mode, `name hash:type:value`.
+fn mode_options(c: &mut Content) -> Result<String> {
+    let mut src = Sources::default();
+    let b = src.read(c, MODE_TABLE, 0x8080_2951)?;
+    let mut tsv = String::new();
+    for m in block(&b, 8, 0x140, 0x8080_2985)? {
+        let mut options = BTreeMap::new();
+        for at in block(&b, m + 0x128, 8, 0x8080_0408)? {
+            let o = relative(&b, at)?.ok_or_else(|| shape("a mode's option is missing"))?;
+            let class = if u32_at(&b, o - 4)? == 0 { u32_at(&b, o - 8)? } else { u32_at(&b, o - 4)? };
+            let value = match class {
+                0x8080_0347 => format!("i:{}", u32_at(&b, o + 4)? as i32),
+                0x8080_08CC => format!("f:{}", float(&b, o + 4)?),
+                0x8080_07CB => format!("b:{}", b[o + 4]),
+                0x8080_034C => format!("h:{:#010x}", u32_at(&b, o + 4)?),
+                other => format!("{other:#010x}:{:#010x}", u32_at(&b, o + 4)?),
+            };
+            options.insert(u32_at(&b, o)?, value);
+        }
+        let options: Vec<String> = options.iter().map(|(name, v)| format!("{name:#010x}:{v}")).collect();
+        tsv.push_str(&format!("{:#010x}\t{}\n", u32_at(&b, m)?, options.join(",")));
+    }
+    Ok(src.header() + "mode\toptions\n" + &tsv)
+}
+
+/// Each activity's mode (definition `+0xA4`) and how many players it takes: together at most, and in a match.
+fn activity_modes(c: &mut Content) -> Result<String> {
+    let mut src = Sources::default();
+    let root = src.read(c, 0x80A5_8001, 0x8080_1750)?;
+    let b = src.read(c, u32_at(&root, 0x48)?, 0x8080_1915)?;
+    let mut tsv = String::new();
+    for (index, r) in block(&b, 8, 16, 0x8080_18A7)?.into_iter().enumerate() {
+        let def = relative(&b, r + 8)?.ok_or_else(|| shape("activity missing its definition"))?;
+        let (fireteam, players) = match relative(&b, def + 0x20)? {
+            Some(m) => (u32_at(&b, m + 0xC)?, u32_at(&b, m + 0x10)?),
+            None => (0, 0),
+        };
+        tsv.push_str(&format!("{index}\t{:#010x}\t{:#010x}\t{fireteam}\t{players}\n", u32_at(&b, r)?, u32_at(&b, def + 0xA4)?));
+    }
+    Ok(src.header() + "index\thash\tmode\tfireteam\tplayers\n" + &tsv)
+}
+
+/// What the lobby of a Private Match lets a player choose: each option's values, in the order the launch names them by
+/// (the startup request's pairs are `{option, value}`), its caption's string hash and how the lobby writes the numbers.
+fn match_options(c: &mut Content) -> Result<String> {
+    let mut src = Sources::default();
+    let b = src.read(c, 0x80A5_FF9F, 0x8080_12AB)?;
+    let mut tsv = String::new();
+    for (index, o) in block(&b, 8, 0x38, 0x8080_12A7)?.into_iter().enumerate() {
+        let values = block(&b, o + 0x28, 48, 0x8080_12A5)?.into_iter().map(|v| Ok(float(&b, v)?.to_string())).collect::<Result<Vec<_>>>()?;
+        tsv.push_str(&format!("{index}\t{:#010x}\t{}\t{}\n", u32_at(&b, o + 0x1C)?, b[o + 1] as i8, values.join(",")));
+    }
+    Ok(src.header() + "option\tcaption\tunit\tvalues\n" + &tsv)
+}
+
 /// Compute all outputs before writing any file. `root` is a fixture directory, not private storage.
 pub fn export(c: &mut Content) -> Result<BTreeMap<String, String>> {
     let image = d1_eboot::image::Image::open_default().map_err(|e| shape(e.to_string()))?;
@@ -695,6 +751,9 @@ pub fn export(c: &mut Content) -> Result<BTreeMap<String, String>> {
     let mut out = activities(c)?;
     out.extend(playlists(c)?);
     out.insert("activities/mode-records.tsv".into(), modes(c)?);
+    out.insert("activities/mode-options.tsv".into(), mode_options(c)?);
+    out.insert("activities/activity-modes.tsv".into(), activity_modes(c)?);
+    out.insert("activities/match-options.tsv".into(), match_options(c)?);
     out.insert(
         "activities/scoreboard-definitions.json".into(),
         render_json(&scoreboards(c)?),
@@ -800,7 +859,7 @@ mod tests {
         assert!(Path::new(&eboot).is_file());
         let mut c = Content::open_default().unwrap();
         let out = export(&mut c).unwrap();
-        assert_eq!(out.len(), 16);
+        assert_eq!(out.len(), 20);
         for (name, expected) in out {
             let path = Path::new(&repo).join("ps4/fixtures/56578").join(&name);
             assert_eq!(

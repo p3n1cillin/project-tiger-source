@@ -25,7 +25,7 @@ extern void d1_draw_precomp_spirv_lo(int stage, u32* spirv, size_t words) __attr
 
 // ---- Build 56578 guest constants (verified directly against build 56578 eboot.bin) ----
 enum {
-    EB_DEFAULT              = 0x400000,
+    EB_DEFAULT              = D1_EBOOT,
 
     // Verified non-RIP hook sites (no internal branch targets inside any displaced span):
     VA_PKG_VS_DONE          = 0x7d4955, // pop rbx; pop r14; pop rbp; ret (al==1 -> rbx=s_vs_shader_resource*)

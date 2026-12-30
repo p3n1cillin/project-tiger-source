@@ -185,6 +185,7 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle, ba
         if (type === "activity_flag") continue;
         // a listener is the script's own; a scan gives it its ghost link by bundle and name (src/ghost_scans.mjs)
         if (type === "interactable_incident_listener") continue;
+        if (type === "c_command_script") continue; // a ship's flight orders: the script's own
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);

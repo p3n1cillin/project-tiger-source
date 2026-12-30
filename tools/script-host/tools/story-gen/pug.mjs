@@ -3,6 +3,7 @@
 import { bundleKit, slotMode } from "../strike-gen/carry.mjs";
 import { HELPERS, World, withKit } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
+import { flights } from "../strike-gen/ships.mjs";
 import { CUTSCENE_CLASS, NO_CAPTURE, buildBatch10, sections } from "./batch10_common.mjs";
 
 export const W = "mission_pug";
@@ -18,10 +19,19 @@ const G = (...names) => `[${names.join(", ")}]`;
 function waits(phase, ...refs) {
   const rows = new Map(new World(W).bundle(W).rows.map((r) => [r.name, r]));
   const slots = refs.map((ref) => ({ ref, ...slotMode({ ref, row: rows.get(`${phase}.${ref}`) }) }));
-  return { instances: slots.map((_, i) => [`${W}_squadwait`, `cw_${i}`]), defs: withKit(HELPERS, bundleKit(W, slots)) };
+  return { instances: [...slots.map((_, i) => [`${W}_squadwait`, `cw_${i}`]), ...(phase === "phase_mountain_top" ? [["c_command_script", "__cs"]] : [])], defs: withKit(HELPERS, bundleKit(W, slots)) + (phase === "phase_mountain_top" ? `\n\n${topFlights().text}` : "") };
 }
 const CLEAR = ["sq_intro_stealth", "sq_intro_stealth_1", "sq_intro_stealth_2", "sq_intro_stealth_3", "sq_intro_stealth_4", "sq_intro_stealth_5", "sq_mountain_mid_1", "sq_mountain_mid_2", "sq_mountain_mid_3", "sq_mountain_mid_4"];
 const WORSHIP = ["sq_reinforce_intro", "sq_reinforce_intro_2", "sq_dropship_top_1", "sq_dropship_top_2", "sq_dropship_top_3", "sq_dropship_top_4", "sq_mountain_top_1", "sq_mountain_top_2"];
+
+// The top's four skiffs, whose rows and ways are the phase's own (strike-gen/ships.mjs).
+const TOPS = [1, 2, 3, 4].map((n) => `sq_dropship_top_${n}`);
+function topFlights() {
+  const names = new Map(new World(W).bundle(W).rows.filter((r) => r.name.startsWith("phase_mountain_top.")).map((r) => [r.name.slice("phase_mountain_top.".length), r]));
+  const decls = [];
+  const text = flights({ rows: names, member: (n) => decls.push(["squad_member", n]), decl: (type, n) => decls.push([type, n]) }, 0x898e3eb8, TOPS);
+  return { decls, text };
+}
 
 export const spec = {
   world: W,
@@ -124,7 +134,7 @@ obj_ascend_mountain.finish()`,
       decls: sq(
         "sq_intro_stealth", "sq_intro_stealth_1", "sq_intro_stealth_2", "sq_intro_stealth_3", "sq_intro_stealth_4", "sq_intro_stealth_5", "sq_reinforce_intro", "sq_reinforce_intro_2",
         "sq_dropship_top_1", "sq_dropship_top_2", "sq_dropship_top_3", "sq_dropship_top_4", "sq_mountain_top_1", "sq_mountain_top_2", "sq_mountain_mid_1", "sq_mountain_mid_2", "sq_mountain_mid_3", "sq_mountain_mid_4"
-      ),
+      ).concat(topFlights().decls),
       trigs: ["pt_mountain", "pt_ambush", "pt_post_ambush", "pt_top_fallen_start", "pt_mountain_sepiks_intro", "pt_sepiks_event", "pt_mountain_top_cleanup", "pt_top_060_20", "pt_top_070_10"],
       encs: [SET],
       ...waits("phase_mountain_top", ...CLEAR, ...WORSHIP),
@@ -138,7 +148,7 @@ sleep_until(obj_sepiks_investigate.reached())
 obj_sepiks_investigate.finish()
 obj_kill_worshippers.announce()
 place_group(${G("sq_reinforce_intro", "sq_reinforce_intro_2")})
-place_group(${G("sq_dropship_top_1", "sq_dropship_top_2", "sq_dropship_top_3", "sq_dropship_top_4")})
+${TOPS.map((n) => `sc_fly_${n}.wake()`).join("\n")}
 place_group(${G("sq_mountain_top_1", "sq_mountain_top_2")})
 ${SET}.begin_worshippers()
 ${SET}.begin_sepiks()

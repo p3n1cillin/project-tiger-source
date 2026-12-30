@@ -19,6 +19,9 @@ namespace Vulkan {
 class Instance;
 class Scheduler;
 
+/// D1_DEFER_TRANSFERS=1: transfers made while preparing a draw are queued like its commands.
+bool D1DeferTransfers();
+
 class Runtime {
 public:
     explicit Runtime(const Instance& instance, Scheduler& scheduler);
@@ -75,6 +78,13 @@ public:
                     const vk::ClearValue& clear_value);
 
     void SetBackingSamples(VideoCore::Image* image, u32 num_samples, bool copy_backing = true);
+
+    /// D1_LUT_READY: makes unused layers of an image ready to be drawn to.
+    void D1ReadyLayers(vk::Image image, u32 first, u32 count);
+
+    /// D1_COMPRESS: gives the image storage that allows any format view and feedback loops, with
+    /// its contents.
+    void D1Decompress(VideoCore::Image* image, vk::Format view = {});
 
     void AccessBuffer(const VideoCore::Buffer* handle, u64 offset, u64 size,
                       vk::PipelineStageFlags2 src_stage, vk::AccessFlags2 src_access);

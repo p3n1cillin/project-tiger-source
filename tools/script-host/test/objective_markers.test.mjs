@@ -36,7 +36,7 @@ const UNMARKED = {
   mars_portal_3_com01: ["phase_boss/pf_objective_kill_a", "phase_lowergarden/pf_objective_lower", "phase_lowergarden/pf_objective_lower_gate", "phase_lowergarden/pf_objective_lower_taken_boss", "phase_lowergarden/pf_objective_lower_taken_kill", "phase_lowergarden/pf_objective_lower_taken_polyps", "phase_upper_uppergarden/pf_objective_cyclops"],
   mission_beagle: ["phase_rocketyard_boss/obj_kill_hive", "phase_scan_graveyard/obj_scannables", "phase_siva_reveal/obj_clear_out_hostiles"],
   mission_darksnow: ["taken_reveal_base_phase/kill_taken_objective"],
-  mission_deja: ["strength_escape_b_phase/escape_objective"],
+  mission_deja: ["launchtubes_escape_a_phase/explore_ketch_objective", "launchtubes_escape_b_phase/explore_ketch_objective", "strength_escape_b_phase/escape_objective"], // the hidden ketch: no marker gives it away
   mission_elevator: ["gantry_ball_phase/elevator_objective"],
   mission_fireworks: ["phase_defend/pobj_defend", "phase_finale/pobj_finale"],
   mission_hound: ["phase_bunker_takedown/bunker_destroy_generators_generic_obj", "phase_bunker_takedown/bunker_goto_shield_obj", "phase_foundry_arrival/foundry_interior_enter_plaguelands_generic_objective", "phase_foundry_arrival/foundry_interior_kill_ai_generic_objective", "phase_trenches_infiltrate/trenches_destroy_aaguns_generic_obj"],

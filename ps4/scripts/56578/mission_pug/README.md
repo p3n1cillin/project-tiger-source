@@ -87,6 +87,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue and music sequences (`0x67755624` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.
+- What the mountain top's four skiffs bring (`sq_dropship_top_1` to `_4`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the numbers in the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - The gondola's shoot objects, power box and AI objective, the three AI objectives of the mountain top, the swords and vandal-drop sequences, the siva clouds, the boss door and tower gate objects, the stim and signal objects.
 - The boss-fight volumes and monitor.
 - The squad groups (the rows list no children).

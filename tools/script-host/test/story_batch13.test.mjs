@@ -350,7 +350,7 @@ for (const strike of STRIKES) {
           for (const l of cls.split(/\r?\n/)) {
             const m1 = /^(?:squad|object) (\w+)$/.exec(l);
             const m2 = /^static_array<(?:squad|object), (\d+)> (\w+)$/.exec(l);
-            if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`), `${name}: ${inst}.${m1[1]} is placed`); }
+            if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`) || rows.includes(`${inst}.${m1[1]}__pilot`), `${name}: ${inst}.${m1[1]} is placed`); }
             else if (m2) for (let i = 0; i < Number(m2[1]); i++) { members += 1; assert.ok(rows.includes(`${inst}.${m2[2]}[${i}]`), `${name}: ${inst}.${m2[2]}[${i}] is placed`); }
           }
           assert.ok(members > 0, `${name}: the class of ${inst} declares members`);

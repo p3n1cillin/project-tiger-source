@@ -240,6 +240,10 @@ pub trait ActivityRewards {
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
         Ok(())
     }
+    /// Items from a chest the character opened (`D1_AH_LIGHTHOUSE_*`). The default does nothing.
+    fn chest_items(&mut self, _character: &CharacterRef, _items: &[u32]) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// The rewards a host reports with until stream O's forwarder is plugged in: each grant is
@@ -252,6 +256,9 @@ pub type NoRewards = LoggedRewards;
 
 impl ActivityRewards for LoggedRewards {
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
+        Err("no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL): nothing is paid".into())
+    }
+    fn chest_items(&mut self, _character: &CharacterRef, _items: &[u32]) -> Result<(), String> {
         Err("no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL): nothing is paid".into())
     }
     fn grant_activity_rewards(

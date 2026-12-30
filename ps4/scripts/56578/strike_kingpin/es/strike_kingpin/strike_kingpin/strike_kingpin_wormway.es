@@ -8,21 +8,22 @@
 # (the six thralls, the eight floor thralls and eight ceiling thralls), the exploders and the
 # door ogre, the six upper anchors and the four shriekers, the Cabal drop, phalanx and gladiator
 # squads with the upper, floor and psion squads, the goliath tank and the two harvesters, and
-# the knight boss at the boss volume (pt_boss_intro). The objectives of the bundle are
-# obj_wormway, obj_cabal and obj_taken, which are the phases' first three rounds here; which
-# squad answers which objective, and putting the boss in the locked_wormway phase, are ours. Not
-# written: the cheese guards (sq_harvester_cheese, sq_cabal_cheese, sq_cheese_gladiator, which
-# read as protection against skipping the fight), the eight Taken polyp squads and the blight
-# prefabs, the floor and ceiling thrall spawn machines, the cabal turret and doodad prefabs, the
-# locks and keys, the monitors and the kill volume. The doors and the lock devices are ordered
-# at the moments one run of the live capture has them: the outer door and the lock doors as the
-# strike starts, the locks' devices at 0.1 and the last three lock doors open as the scan
-# objective is shown, the inner door shut as the strike starts and open as the beacon and scan
-# phase starts (inferred: the capture opens it during the scan, and the earliest moment shuts
-# nobody out). The capture opens each lock's device to 1 as the party uses that lock; the locks
-# are not written here, so all three go to 1 when our scan is done (inferred). One run of the
-# live capture shuts the inner door again as the party leaves, and opens it two seconds later;
-# the shutting is not written, so that nobody is shut out.
+# the knight boss at the boss volume (pt_boss_intro). The two harvesters fly in, wait and leave
+# (ships.mjs). The objectives of the bundle are obj_wormway, obj_cabal and obj_taken, which are
+# the phases' first three rounds here; which squad answers which objective, and putting the boss
+# in the locked_wormway phase, are ours. Not written: the cheese guards (sq_harvester_cheese,
+# sq_cabal_cheese, sq_cheese_gladiator, which read as protection against skipping the fight),
+# the eight Taken polyp squads and the blight prefabs, the floor and ceiling thrall spawn
+# machines, the cabal turret and doodad prefabs, the locks and keys, the monitors and the kill
+# volume. The doors and the lock devices are ordered at the moments one run of the live capture
+# has them: the outer door and the lock doors as the strike starts, the locks' devices at 0.1
+# and the last three lock doors open as the scan objective is shown, the inner door shut as the
+# strike starts and open as the beacon and scan phase starts (inferred: the capture opens it
+# during the scan, and the earliest moment shuts nobody out). The capture opens each lock's
+# device to 1 as the party uses that lock; the locks are not written here, so all three go to 1
+# when our scan is done (inferred). One run of the live capture shuts the inner door again as
+# the party leaves, and opens it two seconds later; the shutting is not written, so that nobody
+# is shut out.
 
 @activity_bundle("strike_kingpin_wormway")
 bool floor_done = false
@@ -43,7 +44,9 @@ squad sq_shrieker3
 squad sq_goliath
 squad_member sq_goliath__tank
 squad sq_harvester
+squad_member sq_harvester__pilot
 squad sq_harvester_tank
+squad_member sq_harvester_tank__pilot
 squad sq_cabal_init_drop
 squad sq_cabal_phalanx_drop
 squad sq_cabal_phalanx
@@ -58,7 +61,12 @@ device d_outer_door
 static_array<device, 4> d_door_lock
 trigger_volume tv_boss_intro
 player_trigger pt_boss_intro bind(tv_boss_intro)
+control_point_set ps_dropship_exit_path
+control_point_set ps_tank_dropoff
+control_point_set ps_dropship_enter_path_1
+control_point_set ps_tank_exit
 static_array<strike_kingpin_lock, 3> lock
+c_command_script __cs
 strike_kingpin_squadwait cw_0
 strike_kingpin_squadwait cw_1
 strike_kingpin_squadwait cw_2
@@ -703,10 +711,66 @@ def begin_goliath():
 
 script sc_goliath():
     place_group([sq_goliath])
-    place_group([sq_harvester, sq_harvester_tank])
+    sc_fly_sq_harvester.wake()
+    sc_fly_sq_harvester_tank.wake()
     wait_fall(sq_goliath__tank)
     sleep_until(group_dead([sq_harvester, sq_harvester_tank]))
     goliath_done = true
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_harvester():
+    carry_mark(sq_harvester)
+    sq_harvester__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_dropship_enter_path_1, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_dropship_enter_path_1, 1, false)
+    __cs.move_to(ps_dropship_enter_path_1, 2, false)
+    __cs.move_to(ps_dropship_enter_path_1, 3, false)
+    __cs.move_to(ps_dropship_enter_path_1, 4, false)
+    __cs.move_to(ps_dropship_enter_path_1, 5, false)
+    __cs.move_to(ps_dropship_enter_path_1, 6, false)
+    __cs.move_to(ps_dropship_enter_path_1, 7, true)
+    sq_harvester__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_harvester__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(ps_dropship_exit_path, 0, false)
+    __cs.move_to(ps_dropship_exit_path, 1, false)
+    __cs.move_to(ps_dropship_exit_path, 2, false)
+    __cs.move_to(ps_dropship_exit_path, 3, false)
+    __cs.move_to(ps_dropship_exit_path, 4, false)
+    __cs.move_to(ps_dropship_exit_path, 5, false)
+    __cs.move_to(ps_dropship_exit_path, 6, false)
+    __cs.move_to(ps_dropship_exit_path, 7, false)
+    __cs.ability("dropship", "exit_25")
+    sq_harvester__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_harvester__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_harvester__pilot.remove()
+
+script sc_fly_sq_harvester_tank():
+    carry_mark(sq_harvester_tank)
+    sq_harvester_tank__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_tank_dropoff, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_tank_dropoff, 1, false)
+    __cs.move_to(ps_tank_dropoff, 2, false)
+    __cs.move_to(ps_tank_dropoff, 3, true)
+    sq_harvester_tank__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_harvester_tank__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(ps_tank_exit, 0, false)
+    __cs.move_to(ps_tank_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_harvester_tank__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_harvester_tank__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_harvester_tank__pilot.remove()
 
 def goliath_dead():
     return goliath_done

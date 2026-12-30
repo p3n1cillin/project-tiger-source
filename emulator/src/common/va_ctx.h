@@ -17,6 +17,20 @@ typedef __int128 __m128;
         uint64_t overflow_arg_area, __m128 xmm0, __m128 xmm1, __m128 xmm2, __m128 xmm3,            \
         __m128 xmm4, __m128 xmm5, __m128 xmm6, __m128 xmm7
 
+#ifdef ARCH_ARM64
+
+namespace Common {
+struct VaCtx;
+/// Fills the context from the guest registers of the current call.
+void LoadGuestVaCtx(VaCtx& ctx);
+} // namespace Common
+
+#define VA_CTX(ctx)                                                                                \
+    alignas(16)::Common::VaCtx ctx{};                                                              \
+    ::Common::LoadGuestVaCtx(ctx);
+
+#else
+
 #define VA_CTX(ctx)                                                                                \
     alignas(16)::Common::VaCtx ctx{};                                                              \
     (ctx).reg_save_area.gp[0] = rdi;                                                               \
@@ -37,6 +51,8 @@ typedef __int128 __m128;
     (ctx).va_list.gp_offset = offsetof(::Common::VaRegSave, gp);                                   \
     (ctx).va_list.fp_offset = offsetof(::Common::VaRegSave, fp);                                   \
     (ctx).va_list.overflow_arg_area = &overflow_arg_area;
+
+#endif
 
 namespace Common {
 

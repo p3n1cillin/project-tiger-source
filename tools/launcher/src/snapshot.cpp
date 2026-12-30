@@ -159,6 +159,7 @@ d1ui::HomeModel homeModel(bool tester, const d1l_wizard::Summary& s, const std::
     d1ui::HomeModel m;
     m.tester = tester;
     m.releaseLabel = tester ? "Tester release 0.1.2" : "Developer checkout";
+    m.canUpdate = tester;
     m.discordOn = true;
     m.setup = s;
     m.note = note;

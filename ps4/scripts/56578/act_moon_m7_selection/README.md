@@ -82,6 +82,7 @@ The test also checks that every declared member (28 of them) is a row of its bun
 - 3 s: the wait before the activity completes. Ours.
 - The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
 - The selection bundle holds two AI objectives, so its squads are pointed at neither.
+- `seq_dialog_selection_eris_roar_1` is started 4.5 s after the squad `sq_tube_trooper_b` falls in the launch tubes, the recorded moment of the roar it answers: ours. The recording has the line itself 1 s after the goto to the selection is done, but in the content the client holds it back (its mode is "postpone") until a player is in the launch tubes, which are behind the party by then. The roar itself is not played. That a held line waits for its place is inferred, and it was not heard in game.
 
 ## Not observable (open)
 

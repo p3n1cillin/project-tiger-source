@@ -88,6 +88,7 @@ The test also checks that every declared member (119 of them) is a row of its bu
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 10 s: what ends the unleashing; 5 s twice: the pause between the arc waves. Open values, ours.
 - That the meditation monitors are bound to the objective volumes of the same number, which squads belong to which encounter and the order of the encounters are ours.
+- That the second and third meditation site also take a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.
 
 ## Not observable (open)
 

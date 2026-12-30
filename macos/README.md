@@ -8,6 +8,7 @@
 
 - A Mac with an **Apple chip** (M1 or newer) and **macOS 26 or newer**. **Intel Macs do not work.** The emulator is an x86_64 program that
   runs through Rosetta 2 (the starter offers to install it; or `softwareupdate --install-rosetta --agree-to-license`).
+  With an arm64 build of the emulator ([how to build it](../emulator/documents/building-macos-arm64.md)) in `bin/macos/`, Rosetta is not needed and not installed.
 - Your own decrypted PS4 dump of Destiny build **56578** (package `01.33`). No game files ship in the zip.
 - For hosted play: your tester key (`/tester-key` in our Discord).
 

@@ -232,12 +232,12 @@ ${lift}`;
       bundle: TOWER,
       id: 0x8a595800,
       extraDecls: [`${ESCORT_CLASS} awoken_escort_prefab`],
-      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). begin_chasm() puts the servitors on their task and gives each of the three skiff volumes a Vex cloud and a Fallen pack; begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts, the shanks). The boss counts as taken once his health is under a twentieth and, unless D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578 performance starts at that health threshold and the Awoken ship comes with it (the moment is ours, see the class). Not written: the boss's two stages, the stand-down after the capture, the mid platform's cloud, the skiffs' flights, the captain's squads.`,
+      header: `The tower: the bundle 0x8a595800 (slice set 192; no name found for it). begin_chasm() puts the servitors on their task and gives each of the three skiff volumes a Vex cloud and a Fallen pack; begin_boss() runs the boss from one table (boss and cloud, the servitors' new task, the escorts, the shanks). The boss counts as taken once his health is under a twentieth and, unless D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578 performance starts at that health threshold and the Awoken ship comes with it (the moment is ours, see the class). Not written: the boss's two stages, the stand-down after the capture, the flights of the other three skiffs (the boss's two fly in, wait and leave: ships.mjs). The mid platform's cloud comes with the mid shanks; then, 17 s apart, the captain's reinforcement, the captain with his vandals, and the bottom shanks. That they come, and in this order, is from one run of the live capture; the moments are ours, as is that the captain and his vandals have no task of their own. Nothing waits for any of them, and no more come once the boss is taken.`,
       body(e) {
         const O = "obj_tower_m09";
         e.decl("objective", O);
         e.trig("pt_skiff01", "pt_skiff02", "pt_skiff03");
-        e.sq("sq_top_front01", "sq_top_side01", "sq_back_platform", "sq_top_anchor", "sq_servitor01", "sq_servitor02", "sq_boss", "sq_boss_skiff01", "sq_boss_skiff02", "sq_boss_adds01", "sq_boss_adds02", "sq_shanks_top", "cloud_bridge_squad", "cloud_neck_squad", "cloud_bend_squad", "cloud_end_squad");
+        e.sq("sq_top_front01", "sq_top_side01", "sq_back_platform", "sq_top_anchor", "sq_servitor01", "sq_servitor02", "sq_boss", "sq_boss_skiff01", "sq_boss_skiff02", "sq_boss_adds01", "sq_boss_adds02", "sq_shanks_top", "cloud_bridge_squad", "cloud_neck_squad", "cloud_bend_squad", "cloud_mid_squad", "cloud_end_squad", "sq_cap_reinf01", "sq_captain", "sq_cap_vandals", "sq_shanks_btm");
         e.member("sq_boss__ultra_captain");
         e.decl("performance", "boss_capture_performance");
         const chasm = flow(e, {
@@ -252,6 +252,7 @@ ${lift}`;
         });
         const again = (sq) => ["if not boss_captured:", `    ${sq}.respawn()`];
         const shanks = (n) => ["while not boss_captured:", "    sleep(17)", `    if not boss_captured and sq_shanks_${n}.was_reported_alive() and sq_shanks_${n}.alive_count() == 0:`, `        sq_shanks_${n}.respawn()`];
+        const late = (put, task) => [17, "if boss_captured:\n        return", { put, task }];
         const boss = flow(e, {
           entry: "begin_boss",
           objective: O,
@@ -273,7 +274,10 @@ ${lift}`;
             // his crews and the Shanks keep coming: Project Golden Age's recording of the original
             ...[[15, "01"], [14, "02"]].map(([at, n]) => [at, { put: [`sq_boss_adds${n}`], task: "shanks_mid" }, 83, ...again(`sq_boss_adds${n}`), 90, ...again(`sq_boss_adds${n}`)]),
             [14, ...shanks("top")],
-            [32, { put: ["sq_shanks_mid"], task: "shanks_mid" }, ...shanks("mid")],
+            // the cloud stands where the mid Shanks come, as the other clouds do at their packs
+            [32, { put: ["cloud_mid_squad"], task: null }, { put: ["sq_shanks_mid"], task: "shanks_mid" }, ...shanks("mid")],
+            // the last four the capture shows change, in its order; two of them have a task of their own name. The 17 s are ours
+            [32, ...late(["sq_cap_reinf01"], "cap_reinf"), ...late(["sq_captain", "sq_cap_vandals"], null), ...late(["sq_shanks_btm"], "shanks_btm")],
           ],
         });
         return `${chasm}\n\n${boss}\n\ndef uses_capture():\n    return sq_boss.capture_enabled()`;

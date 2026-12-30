@@ -15,6 +15,8 @@
 
 @activity_bundle(0xFE74A4D7)
 bool bosses_done = false
+hop_on ho_ultra_health
+object_filter of_ultra_health
 object o_device_control_1
 object o_device_control_2
 object o_device_control_3
@@ -226,6 +228,10 @@ script sc_bosses():
     place_group([sq_enforcers_heavy01, sq_enforcers_anchor02])
     sleep(53)
     move_controls()
+    # Both come back worn: the bundle's effect takes the part of their health that is gone (Project Golden Age's notes on the original).
+    of_ultra_health.add(sq_boss_melee)
+    of_ultra_health.add(sq_boss_mortar)
+    ho_ultra_health.set_filter(of_ultra_health)
     place_group([sq_boss_melee, sq_boss_mortar])
     sc_wave5.wake()
     sleep_until(group_dead([sq_boss_melee]) or group_dead([sq_boss_mortar]))

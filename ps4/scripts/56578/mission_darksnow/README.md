@@ -68,7 +68,7 @@ Order is `capture` except the two cinematic phases, which are inferred (above). 
 | 4 | `taken_reveal_base_phase` | `base` (8) | kill the Taken | `bundle_0e747941` | the reveal trigger, then the visage of Oryx (first in the capture; that he comes 10 s before the others is ours, nothing waits on him and how he leaves is not written), then the knight and the four psion squads, done once the knight is dead (ours; the knight is a named boss with a health bar, Syrok, Word of Oryx, and the step ends when it dies: footage of the original, order and presence only. It is never carried on) |
 | 5 | `goto_airfield_phase` | `base` (8, then 0) | goto the airfield | `bundle_0e747941` | the hall squads, phalanxes and anchors, then the trigger (the capture crosses the next phase's fly-in trigger about 6 s before this one; the phase arms its trigger as it starts and a fire within the 10 s before that still counts (an older one is forgotten), so either order works) |
 | 6 | `exfil_airfield_phase` | `airfield` (0) | exfil (goto) | `bundle_15823806` | the four airfield groups; the fly-in trigger (the capture crosses it first, before the goto trigger of the previous phase) and the exfil trigger; the party's ship (`ci_159_sep_entry`) flies in at the fly-in trigger; nothing waits on a squad |
-| 7 | `outro_cine_airfield_phase` | `airfield` (0 and 1) | none | none | `set_activity_complete()`, the fade-out sequence, the outro cinematic (inferred), the lifetime's `end_game(30)` |
+| 7 | `outro_cine_airfield_phase` | `airfield` (0 and 1) | none | none | `set_activity_complete()`, the outro cinematic (inferred), the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run (the cinematic phases take the slice they play in).
 
@@ -83,7 +83,7 @@ The test also checks that every declared member (108 of them) is a row of its bu
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.
 - The three lines on the way to the investigate objective (`phm_dks_990_070`, `_090`, `_100`) are stopped as it ends, as in one recording. In the content each is held back (its mode is "postpone") until a player is in the volume of its name, and the client checks no age for such a line (read from the 56578 client's code): left on, one that was missed could be said in the middle of the Taken reveal, which is fought in the same room. Ours: the stop of `_100`, whose place is at the door, waits 3.4 s more, its length, so that it does not cut the line. Not heard in game.
-- 15 s: how long the outro's fade-out sequence may hold the cinematic. Open value, placeholder of ours.
+- `phm_dks_990_050` is started when the goto to the base comes up, not when it is done as in the recording: ours. In the content the client holds it back ("postpone") until a player is in the volume of its name, at the end of the stronghold right before that goto's own. Its recorded stop, as the goto is done, is not written: it could cut the line. That a held line waits for its place is inferred, and it was not heard in game.
 - Which squads each objective counts, and that the knight squad is what the kill objective counts, are ours.
 
 ## Not observable (open)

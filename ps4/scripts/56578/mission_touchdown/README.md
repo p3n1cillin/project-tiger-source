@@ -67,7 +67,7 @@ Order is `capture` except the first and last phases, which are inferred (above).
 | 1 | `phase_touchdown_cinematic_landing` | `shroud` (129, the start) | none | none | ready, then the landing cinematic until it is done (inferred first) |
 | 2 | `phase_touchdown_infiltrate_shroud` | `shroud` | goto_core, find_path, goto_core, goto_core_fallback | `bundle_9405a5b0`, `bundle_9e35e180` | find_path at its trigger, goto_core again, a wait (open value), the fallback at its trigger |
 | 3 | `phase_touchdown_disable_core` | `core` (72) | goto_core, goto_core_fallback, disable_shroud | `bundle_45de78dc` | the view trigger (a wait of 60 s first, open value), the fallback, then a Ghost's scan of each of the three nodes, in any order (300 s after its capture trigger at the latest, ours), each node's shell removed once scanned |
-| 4 | `phase_touchdown_goto_breech` | `breech` (8) | investigate_cabal, deploy_link | `bundle_9e7d3c02` | investigate at its trigger, deploy_link once the deploy link placement is used (inferred) or after 90 s |
+| 4 | `phase_touchdown_goto_breech` | `breech` (8) | investigate_cabal, deploy_link | `bundle_9e7d3c02` | investigate at its trigger, deploy_link once the deploy link placement is used (inferred) or after 180 s |
 | 5 | `phase_touchdown_secure_breech` | `breech` (8) | eliminate_cabal | `bundle_0c6ea3a4` | the ten Cabal squads, done once they are dead (ours) |
 | 6 | `phase_touchdown_outro` | `breech` (8) | none | none | a 3 s wait (ours), then `set_activity_complete()` and the lifetime's `end_game(30)` (inferred last) |
 

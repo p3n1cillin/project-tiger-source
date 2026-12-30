@@ -5,9 +5,9 @@
 #
 # Phase 6, phase_reactor_final: the end of the mission. One objective, destroy (no trigger rows):
 # the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the
-# objective is done once the players have broken the core, or after a minute (ours). The mission
-# then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage,
-# unverified).
+# objective is done once the players have broken the core, or after three minutes (ours). The
+# mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts'
+# usage, unverified).
 
 act_moon_m6_reactor_objective sp_objective_destroy
 nav_point np_destroy
@@ -23,7 +23,7 @@ script main():
     sp_objective_destroy._player_objective.nav_point_activate(np_destroy)  # waypoint: the live capture's
     enc_reactor_m6.arm_reactor()
     sleep(3)
-    sleep_until_timeout(enc_reactor_m6.core_destroyed(), 60)  # ours: the mission ends even if the core never reports its end
+    sleep_until_timeout(enc_reactor_m6.core_destroyed(), 180)  # ours: the mission ends even if the core never reports its end
     enc_reactor_m6.break_core()
     sp_objective_destroy._player_objective.nav_point_clear()  # waypoint: the live capture's
     sp_objective_destroy.finish()

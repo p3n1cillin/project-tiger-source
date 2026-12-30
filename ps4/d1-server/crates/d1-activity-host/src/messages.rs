@@ -936,6 +936,8 @@ impl ReplicateMembership {
     pub const MEMBER_REQUEST_TOKEN: usize = 0x1F9;
     /// The client's own teleport state in its udt 21 (56578 `0x7898C4`): 0 = none, 3 = arrived, waits for the host's 3.
     pub const CLIENT_TELEPORT_STATE: usize = 0x208;
+    /// Before it, how far its own game is with a world restart: {u8 state, u8 epoch, i32 since} (56578 `0x3D5AF0`, written at `0x3D97E0`).
+    pub const CLIENT_RESTART: usize = 0x200;
 
     /// Write the restart, and with `slice` the area it starts in (over [`Self::GROUP_SLICE_REQUEST`]).
     pub fn set_world_restart(&mut self, r: &crate::script_bridge::WorldRestart, slice: bool) -> Result<(), String> {

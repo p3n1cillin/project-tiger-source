@@ -45,10 +45,18 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(goto_boss_trigger_volume_objective.seq_is_done())
+    sleep_until(goto_boss_trigger_volume_objective.seq_is_up())
     bundle_1142d37d.cdm_ele_010_132_dialogue_sequence.cue_start()
     bundle_1142d37d.cdm_ele_010_134_dialogue_sequence.cue_start()
-    bundle_1142d37d.cdm_ele_010_136_dialogue_sequence.cue_start()
     bundle_1142d37d.cdm_ele_020_010_dialogue_sequence.cue_start()
     bundle_1142d37d.cdm_ele_020_015_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(goto_boss_trigger_volume_objective.seq_is_done())
+    bundle_1142d37d.cdm_ele_010_136_dialogue_sequence.cue_start()
+    bundle_1142d37d.cdm_ele_010_132_dialogue_sequence.cue_stop()
+    bundle_1142d37d.cdm_ele_010_134_dialogue_sequence.cue_stop()
+    bundle_1142d37d.cdm_ele_020_010_dialogue_sequence.cue_stop()
+    bundle_1142d37d.cdm_ele_020_015_dialogue_sequence.cue_stop()
 # end of recorded sequences

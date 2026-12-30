@@ -164,6 +164,7 @@ AGPL projects are not used and not read ([licensing](ps4/design/licensing.md)). 
   lifetime phases, the activity-complete message, public instances and much of the server's
   timing. The recordings themselves stay private
   ([notes/d1-live-captures-2026-11-05.md](notes/d1-live-captures-2026-11-05.md)).
+- **ssaelithh**: the way into the Lighthouse and what its chest gives on This PC, with the testing in the game.
 - **Dependabot**: dependency updates.
 - **AI assistance:** much of the code and documentation was written with AI assistants, under the
   maintainer's direction:

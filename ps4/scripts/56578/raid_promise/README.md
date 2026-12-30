@@ -94,8 +94,12 @@ all of it assist waits (a player would be the real wait).
   rig danger volumes, kill volumes); every `d_*` device (doors, lights, grenade dispensers, exhaust
   vents); every `ho_*` hook and `of_*` filter; the object monitors (`om_*`); the squad groups (`sqg_*`),
   firing areas, performances and action points; the audio bundle `raid_promise_audio`; the
-  resurrection prototype; the type-56 skiff flight paths; and the Guard bundle's cannon and exhaust-vent
-  rows.
+  resurrection prototype; the type-56 flight paths of the second stage's skiffs; and the Guard bundle's
+  cannon and exhaust-vent rows.
+- What the first stage's two skiffs bring (`sq_p1_skiff_left`, `sq_p1_skiff_right`): they fly in, wait and
+  leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the names:
+  which way is whose. Ours: the 12 s wait, that they leave from where they stop (there is no way out) and at
+  most 40 s for a flight. The second stage's skiffs are placed as before: they carry what the fight is about.
 - The hard-mode rows (Den hard monitors and blockers, war rig hard squads and carry objects) and the
   phases' `o_normal_chest` / `o_hard_chest`: nothing in the script can read the difficulty.
 - What the war rig's repair and record timers (`at_war_rig_repair_time`, `at_record_time`), the

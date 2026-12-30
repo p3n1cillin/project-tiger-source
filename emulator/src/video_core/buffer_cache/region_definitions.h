@@ -6,12 +6,19 @@
 #include <array>
 #include <utility>
 
+#include "common/arch.h"
 #include "common/types.h"
 
 namespace VideoCore {
 
 constexpr u64 PAGES_PER_WORD = 64;
-constexpr u64 BYTES_PER_PAGE = 4_KB;
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+// Apple Silicon can only protect 16 KB pages.
+constexpr u64 TRACKER_PAGE_BITS = 14;
+#else
+constexpr u64 TRACKER_PAGE_BITS = 12;
+#endif
+constexpr u64 BYTES_PER_PAGE = 1ULL << TRACKER_PAGE_BITS;
 constexpr u64 BYTES_PER_WORD = PAGES_PER_WORD * BYTES_PER_PAGE;
 
 constexpr u64 HIGHER_PAGE_BITS = 24;

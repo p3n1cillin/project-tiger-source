@@ -21,7 +21,9 @@
 # the hard-mode squads and carry objects, the war rig's repair and record
 # timers (no length in the rows, no source), the carry-object monitors and
 # boundaries (no player-readable state), the cinematic teleports, the
-# resurrection prototype, the skiff flight paths (README, open items).
+# resurrection prototype, the flight paths of the second stage's skiffs (README,
+# open items). The first stage's two skiffs fly in on the way named after each,
+# wait and leave (README).
 
 @activity_bundle("raid_promise_horizon")
 objective obj_p1
@@ -32,7 +34,12 @@ static_array<squad, 6> sq_p1_melee
 static_array<squad, 2> sq_p1_vandal_snipers
 squad sq_p1_final_wave
 squad sq_p1_skiff_left
+squad_member sq_p1_skiff_left__pilot
+control_point_set cps_p1_skiff_left
 squad sq_p1_skiff_right
+squad_member sq_p1_skiff_right__pilot
+control_point_set cps_p1_skiff_right
+c_command_script __cs
 squad sq_p2_vandal_snipers
 squad sq_p2_captain_sm
 squad sq_p2_captain_lg
@@ -235,11 +242,59 @@ script sc_first_stage():
         if step == 1:
             place_group([sq_p1_vandal_snipers[0]], obj_p1)
         if step == 3:
-            place_group([sq_p1_vandal_snipers[1], sq_p1_skiff_left, sq_p1_skiff_right], obj_p1)
+            place_group([sq_p1_vandal_snipers[1]], obj_p1)
+            sc_fly_sq_p1_skiff_left.wake()
+            sc_fly_sq_p1_skiff_right.wake()
         if step == 6:
             place_group([sq_p1_final_wave], obj_p1)
     sleep_until(group_dead([sq_p1_final_wave]))
     first_stage_done = true
+
+# The first stage's ships (ours: strike-gen/ships.mjs): in, a wait, off again.
+script sc_fly_sq_p1_skiff_left():
+    sq_p1_skiff_left.set_objective(obj_p1)
+    sq_p1_skiff_left__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_p1_skiff_left, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_p1_skiff_left, 1, false)
+    __cs.move_to(cps_p1_skiff_left, 2, false)
+    __cs.move_to(cps_p1_skiff_left, 3, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_p1_skiff_left__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_p1_skiff_left__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "exit_25")
+    sq_p1_skiff_left__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_p1_skiff_left__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_p1_skiff_left__pilot.remove()
+
+script sc_fly_sq_p1_skiff_right():
+    sq_p1_skiff_right.set_objective(obj_p1)
+    sq_p1_skiff_right__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_p1_skiff_right, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_p1_skiff_right, 1, false)
+    __cs.move_to(cps_p1_skiff_right, 2, false)
+    __cs.move_to(cps_p1_skiff_right, 3, false)
+    __cs.move_to(cps_p1_skiff_right, 4, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_p1_skiff_right__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_p1_skiff_right__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "exit_25")
+    sq_p1_skiff_right__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_p1_skiff_right__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_p1_skiff_right__pilot.remove()
 
 script sc_war_rig():
     sc_first_stage.wake()

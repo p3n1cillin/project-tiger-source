@@ -11,7 +11,8 @@
 #include "d1mods.h"
 #include "d1rules.h"
 #include "guest_time.h"
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
+#define OWN_FORMAT 1  // the host cannot walk a System V argument list
 #include "guest_fmt.h"
 #endif
 
@@ -44,14 +45,14 @@ HLE(libSceLibcInternal, free)
 void li_free(void* p) { free(p); }
 // The guest's va_list and variadic arguments are System V's. The C runtime on Linux reads them as they are; the Windows
 // one cannot, so guest_fmt.h walks them there.
-#ifdef _WIN32
-typedef __builtin_sysv_va_list GuestVaList;
+#ifdef OWN_FORMAT
+typedef D1GuestVa GuestVaList;
 #else
 typedef va_list GuestVaList;
 #endif
 HLE(libSceLibcInternal, vsnprintf)
 int li_vsnprintf(char* b, size_t n, const char* f, GuestVaList ap) {
-#ifdef _WIN32
+#ifdef OWN_FORMAT
     return d1_guest_vsnprintf(b, n, f, ap);
 #else
     return vsnprintf(b, n, f, ap);
@@ -59,7 +60,7 @@ int li_vsnprintf(char* b, size_t n, const char* f, GuestVaList ap) {
 }
 HLE(libSceLibcInternal, vprintf)
 int li_vprintf(const char* f, GuestVaList ap) {
-#ifndef _WIN32
+#ifndef OWN_FORMAT
     if (d1_mods_on()) { // the game's state names go to the mods too
         char seen[1024];
         va_list copy;
@@ -69,7 +70,7 @@ int li_vprintf(const char* f, GuestVaList ap) {
         if (n > 0) d1_mods_game_log(seen, n < (int)sizeof seen ? (size_t)n : sizeof seen - 1);
     }
 #endif
-#ifdef _WIN32
+#ifdef OWN_FORMAT
     char line[4096];  // shortcut: a longer message is cut here, when one matters size it from the return value
     int r = d1_guest_vsnprintf(line, sizeof line, f, ap);
     fputs(line, stderr);
@@ -81,6 +82,9 @@ int li_vprintf(const char* f, GuestVaList ap) {
 }
 HLE(libSceLibcInternal, printf)
 int li_printf(const char* f, ...) {
+#ifdef __APPLE__
+    return li_vprintf(f, d1m_va_list(1));
+#else
     GuestVaList ap;
 #ifdef _WIN32
     __builtin_sysv_va_start(ap, f);
@@ -94,6 +98,7 @@ int li_printf(const char* f, ...) {
     va_end(ap);
 #endif
     return r;
+#endif
 }
 HLE(libSceLibcInternal, fflush)
 int li_fflush(void* f) { (void)f; fflush(stderr); return 0; }

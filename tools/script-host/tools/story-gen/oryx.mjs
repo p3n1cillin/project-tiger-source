@@ -134,13 +134,13 @@ sp_objective_boss.finish()`,
       region: "reactor",
       short: "destroy the reactor, the end",
       outro: true,
-      comment: `the end of the mission. One objective, destroy (no trigger rows): the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the objective is done once the players have broken the core, or after a minute (ours). The mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
+      comment: `the end of the mission. One objective, destroy (no trigger rows): the reactor's core and machine are placed (the encounter's sp_specops_reactor prefab) and the objective is done once the players have broken the core, or after three minutes (ours). The mission then ends: the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: ["sp_objective_destroy"],
       encs: [RE],
       body: `sp_objective_destroy.announce()
 ${RE}.arm_reactor()
 sleep(3)
-sleep_until_timeout(${RE}.core_destroyed(), 60)  # ours: the mission ends even if the core never reports its end
+sleep_until_timeout(${RE}.core_destroyed(), 180)  # ours: the mission ends even if the core never reports its end
 ${RE}.break_core()
 sp_objective_destroy.finish()
 sleep(7)

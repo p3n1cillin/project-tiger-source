@@ -15,8 +15,9 @@ static struct {
     int state;  // 0 not tried, 1 ready, -1 failed
     Pass move, spatial;  // move: the three steps of upscale_motion.comp, with one set for all
     VkDescriptorPool pool;
-    Img motion, mask, means[2], found, big[2];
-    u32 w, h, W, H, frame;
+    Img motion, mask, means[2], found, big[2], fx[2];  // fx: what MetalFX reads and writes
+    u32 w, h, W, H, frame, fx_w, fx_h, fx_W, fx_H;
+    VkFormat fx_fmt;
     int have_last;   // the other means and cam are the last frame's
     D1UpCam cam;
     struct { Img i; u32 at; } old[16];
@@ -38,10 +39,10 @@ static void retire(Img* i) {  // the graphics card may still read it
     S.old[k].at = S.frame;
     *i = (Img){0};
 }
-static int make(Img* i, VkFormat f, u32 w, u32 h) {
+static int make_for(Img* i, VkFormat f, u32 w, u32 h, VkImageUsageFlags usage) {
     VkDevice dev = d1vk_device();
     VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, f, {w, h, 1}, 1, 1, VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
-                            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
+                            usage | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
     if (vkCreateImage(dev, &ii, NULL, &i->img)) return 0;
     VkMemoryRequirements mr;
     vkGetImageMemoryRequirements(dev, i->img, &mr);
@@ -50,6 +51,7 @@ static int make(Img* i, VkFormat f, u32 w, u32 h) {
     VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, i->img, VK_IMAGE_VIEW_TYPE_2D, f, {0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
     return !vkCreateImageView(dev, &vi, NULL, &i->view);
 }
+static int make(Img* i, VkFormat f, u32 w, u32 h) { return make_for(i, f, w, h, VK_IMAGE_USAGE_STORAGE_BIT); }
 static void clear(VkCommandBuffer cb, Img* i) {  // from nothing to the layout it keeps, black
     VkImageMemoryBarrier b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL,
                               VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, i->img, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
@@ -163,6 +165,37 @@ static void dispatch(VkCommandBuffer cb, const Pass* p, int which, VkDescriptorS
     order(cb);
 }
 
+static void full_barrier(VkCommandBuffer cb) {
+    VkMemoryBarrier m = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
+    vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &m, 0, NULL, 0, NULL);
+}
+// Into big[0]. It takes and gives whole images, so the part in use is copied out first
+static int metalfx(VkCommandBuffer cb, const D1UpTarget* color, u32 w, u32 h, u32 W, u32 H) {
+    D1MetalFx run = d1_up_metalfx();
+    if (!run || (color->fmt != VK_FORMAT_R8G8B8A8_UNORM && color->fmt != VK_FORMAT_R8G8B8A8_SRGB)) return 0;
+    if (!S.fx[0].img || S.fx_w != w || S.fx_h != h || S.fx_W != W || S.fx_H != H || S.fx_fmt != color->fmt) {
+        for (int i = 0; i < 2; i++) {
+            retire(&S.fx[i]);
+            if (!make_for(&S.fx[i], color->fmt, i ? W : w, i ? H : h, 0)) { d1_up_metalfx_failed(); return 0; }
+            clear(cb, &S.fx[i]);
+        }
+        S.fx_w = w; S.fx_h = h; S.fx_W = W; S.fx_H = H; S.fx_fmt = color->fmt;
+        full_barrier(cb);
+        d1_log("[up] MetalFX: %ux%u to %ux%u", w, h, W, H);
+    }
+    const VkImageSubresourceLayers l = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+    const VkImageCopy c = {l, {0, 0, 0}, l, {0, 0, 0}, {w, h, 1}};
+    vkCmdCopyImage(cb, color->img, VK_IMAGE_LAYOUT_GENERAL, S.fx[0].img, VK_IMAGE_LAYOUT_GENERAL, 1, &c);
+    full_barrier(cb);
+    if (!run(cb, S.fx[0].img, S.fx[1].img)) { d1_up_metalfx_failed(); return 0; }
+    full_barrier(cb);
+    // (a blit from an sRGB image gives linear light, as FSR 1 writes it)
+    const VkImageBlit b = {l, {{0, 0, 0}, {(s32)W, (s32)H, 1}}, l, {{0, 0, 0}, {(s32)W, (s32)H, 1}}};
+    vkCmdBlitImage(cb, S.fx[1].img, VK_IMAGE_LAYOUT_GENERAL, S.big[0].img, VK_IMAGE_LAYOUT_GENERAL, 1, &b, VK_FILTER_NEAREST);
+    full_barrier(cb);
+    return 1;
+}
+
 void d1_up_picture_missed(void) { S.have_last = 0; }
 
 static int asked(const char* name) {  // on, unless it is 0: for trying
@@ -218,6 +251,10 @@ int d1_up_picture(VkCommandBuffer cb, int kind, const D1UpTarget* color, const D
         }
     }
     S.have_last = 0;
+    if (kind == D1_UP_METALFX && metalfx(cb, color, w, h, W, H)) {
+        *out = (D1UpResult){S.big[0].img, S.big[0].view};
+        return 1;
+    }
     float c[12];
     fsr_easu_consts(c, w, h, W, H);
     VkDescriptorSet* set = S.spatial.set[S.frame % SETS];

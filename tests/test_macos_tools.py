@@ -314,6 +314,46 @@ class MacOsHostedScriptTests(unittest.TestCase):
                     self.assertNotIn("sentinel", stream)
 
 
+@unittest.skipUnless(find_bash(), "no bash to run d1-mac.sh")
+class NativeEmulatorTests(unittest.TestCase):
+    """An arm64 emulator gets its own settings and needs no Rosetta; an x86_64 one is started as before."""
+
+    def settings(self, archs, extra=""):
+        text = MAC_SH.read_text(encoding="utf-8")
+        start = text.index("native_emu_env() {")
+        code = "\n".join(["set -euo pipefail", 'lipo() { [[ -n "$ARCHS" ]] || return 1; echo "$ARCHS"; }', "D1_EMU=/emu",
+                          text[start:text.index("\n}\n", start) + 3], "native_emu_env",
+                          'for kv in ${D1_MAC_EMU_ENV:-}; do export "$kv"; done', "env | grep -E '^D1_(ASYNC|PRESENT|GPU)' | sort || true"])
+        env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
+        env.update(ARCHS=archs, D1_MAC_EMU_ENV=extra)
+        r = subprocess.run([find_bash(), "-c", code], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout.split()
+
+    def test_only_an_arm64_emulator_gets_them_and_the_players_own_win(self):
+        native = ["D1_ASYNC_PIPELINES=1", "D1_ASYNC_PIPELINES_THREADS=4", "D1_GPU_WAIT_YIELD=1", "D1_PRESENT_HOLD=1"]
+        self.assertEqual(self.settings("arm64"), native)
+        self.assertEqual(self.settings("x86_64 arm64"), native)
+        self.assertEqual(self.settings("x86_64"), [])
+        self.assertEqual(self.settings(""), [])
+        self.assertIn("D1_PRESENT_HOLD=0", self.settings("arm64", "D1_PRESENT_HOLD=0"))
+
+    def test_both_starts_ask_for_them_before_the_players_own(self):
+        text = MAC_SH.read_text(encoding="utf-8")
+        self.assertEqual(text.count("      native_emu_env\n      for kv in ${D1_MAC_EMU_ENV:-}"), 2)
+
+    def test_rosetta_is_installed_for_an_x86_64_emulator_only(self):
+        text = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
+        start = text.index('EMU="$ROOT/bin/macos/shadps4"')
+        block = text[start:text.index("\nfi\n", start) + 4]
+        for archs, asked in (("arm64", False), ("x86_64", True), ("", True)):
+            code = "\n".join(['ROOT=/r; say() { :; }; arch() { return 1; }; softwareupdate() { echo rosetta; }',
+                              'lipo() { [[ -n "$ARCHS" ]] || return 1; echo "$ARCHS"; }', block])
+            r = subprocess.run([find_bash(), "-c", code], env=dict(os.environ, ARCHS=archs), capture_output=True, text=True,
+                               stdin=subprocess.DEVNULL, timeout=60)
+            self.assertEqual("rosetta" in r.stdout, asked, archs)
+
+
 @unittest.skipUnless(find_bash() and os.name != "nt", "no bash to run d1-mac.sh")
 class SystemPasswordWindowTests(unittest.TestCase):
     """D1_MAC_SYSTEM_AUTH=1 (the launcher): root work goes through macOS's window, here a stand-in osascript that runs the script as is."""

@@ -6,13 +6,16 @@
 # Phase 1, phase00: the first phase, so once the party is ready the activity goes live here. Two
 # objectives in the capture's order: enter the bubble (a trigger with no volume row, bound to the
 # phase's location row, headlands: active in slice 24 and done when the party enters slice 80) and
-# collect loot (slice 80; the objective's loot row, type 35, and squad row, type 61, are not
-# written). What completes the loot objective is not observed: the 10 s wait is an open value, a
-# placeholder of ours.
+# collect loot (slice 80). The loot row is enabled as the objective starts (the original orders it
+# there too, one run of the live capture) and the Cyclops that carries the core is placed
+# (bundle_b9d50318). It is done when the pickup is counted. Ours, for a pickup nobody reports: 30
+# s after the Cyclops has fallen, as in The World's Grave; 300 s after the start; or once a player
+# is in Southern Tides.
 
 act_venus_m02_southern_tides_goto_area_nav ch2m2_enter_bubble
-act_venus_m02_southern_tides_objective_nav ch2m2_collect_loot
+act_venus_m02_southern_tides_objective_loot_nav ch2m2_collect_loot
 location headlands
+encounter_handle bundle_b9d50318
 encounter_handle enc_southern_tides_m02
 encounter_handle bundle_22859cf8
 encounter_handle bundle_7e8804eb  # recorded sequences
@@ -23,6 +26,7 @@ script complete(): pass
 
 def user_import():
     ch2m2_enter_bubble.bind_area(headlands)
+    ch2m2_collect_loot.bind_loot("0x8C52C41D")
 
 script main():
     bundle_22859cf8.open_recorded_1()
@@ -33,7 +37,11 @@ script main():
     sleep_until(ch2m2_enter_bubble.reached() or enc_southern_tides_m02.entered())
     ch2m2_enter_bubble.finish()
     ch2m2_collect_loot.announce()
-    sleep(10)  # open value: ours, nothing observed says what completes the loot objective
+    ch2m2_collect_loot._loot.enable()  # before the Cyclops comes, so that it cannot die first
+    bundle_b9d50318.begin_mind()
+    sleep_until_timeout(ch2m2_collect_loot._loot.get_count() >= 1 or bundle_b9d50318.mind_down() or enc_southern_tides_m02.entered(), 300)  # the limit is ours: a silent client does not hold the mission
+    if bundle_b9d50318.mind_down():
+        sleep_until_timeout(ch2m2_collect_loot._loot.get_count() >= 1 or enc_southern_tides_m02.entered(), 30)  # ours: the pickup may not be reported
     ch2m2_collect_loot.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

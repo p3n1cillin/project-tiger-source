@@ -573,7 +573,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             "server:D1_PROFILE_FILE=$C/profile-tutorial-t.bin",
             "server:D1_INVENTORY=$C/inventory-tutorial",
             "server:D1_ROSTER_DIR=$C/rosters-f0-tutorial",
-            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,2566'
+            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,2566,3914,2161'
         )
         if (-not $DryRun) {
             New-Item -ItemType Directory -Force $stage | Out-Null
@@ -635,6 +635,12 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             ''
             & $pwsh @fullArgs -DryRun
             exit $LASTEXITCODE
+        }
+        # The native game offers bots on This PC alone, and starts them itself (native/src/d1bots.c)
+        $env:D1_BOTS_PYTHON = $env:D1_BOTS_SCRIPT = $null
+        if ($nativeRun -and -not $Hosted -and $python) {
+            $env:D1_BOTS_PYTHON = $python
+            $env:D1_BOTS_SCRIPT = Join-Path $Repo 'lab\crucible-bots\bodylab\matchbots.py'
         }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE

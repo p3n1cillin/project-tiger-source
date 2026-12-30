@@ -590,11 +590,17 @@ def console_used():
 def disarm_console():
     mutt_tomb_start_destruct_placement.disarm()
 
+# the client says who holds an axe only when it is made as one that can be carried
 def arm_axes():
-    axe_artifact_object.create()
-    axe_artifact2_object.create()
-    axe_artifact3_object.create()
-    axe_artifact4_object.create()
+    for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
+        axe.make_carryable()
+        axe.create()
+
+def axe_taken():
+    for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
+        if axe.is_held():
+            return true
+    return false
 
 def begin_hvac():
     sc_hvac.wake()

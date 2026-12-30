@@ -4,7 +4,10 @@
 // SPDX-FileCopyrightText: 2001 Jason Evans <jasone@freebsd.org>
 // SPDX-License-Identifier: BSD-2-Clause
 
+#include "common/arch.h"
+#ifdef ARCH_X86_64
 #include <xmmintrin.h>
+#endif
 #include "common/assert.h"
 #include "common/sx_lock.h"
 
@@ -62,7 +65,11 @@ void SxLock::xlock_hard(u64 tid) {
                 if (!(x & Shared) || !Sharers()) {
                     break;
                 }
+#ifdef ARCH_X86_64
                 _mm_pause();
+#else
+                asm volatile("isb");
+#endif
             }
             if (i != ASX_LOOPS) {
                 continue;

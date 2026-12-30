@@ -3,16 +3,21 @@
 #
 # es\quest_radium\quest_radium\quest_radium_mission2.esp
 #
-# Phase 2, phase_radium_main: the way to Rasputin through the ball (inferred from its name and its
-# objective's, goto). One objective, sp_objective_goto (an incoming and a completion line, a
-# trigger with its volume and a nav point). The ball bundle (bundle_8cde803a, slice set 8) places
-# the gantry and staging squads and then the ball's anchor and support squads, each group after
-# the one before is dead (ours). The objective is done when its trigger has fired or the squads
-# are dead, whichever is first (ours: so the wait cannot stall on a trigger that never fires).
+# Phase 2, phase_radium_intro: the way to Rasputin's console. One objective,
+# sp_objective_goto_terminal (an incoming and a completion line, a trigger with its volume and a
+# nav point). From the content: its nav point stands at the console (sp_placement_console of
+# bundle_c2348fd9) and its volume is the space around it. The console is there from the start of
+# the phase, and its use ends the objective and brings the fight. Recorded: its object goes from 0
+# to 1. Inferred: that it is used before the fight, as in Siege of the Warmind, whose console and
+# objective have the same places. Ours, so that nothing stops the mission: if the volume is never
+# reported, its wait ends with the console's use or 300 s after the objective comes up (longer
+# than the walk down the hall); the fight then comes without the console 180 s later. The phase's
+# volume tv_hive and nav point np_core are not written.
 
-quest_radium_goto_nav sp_objective_goto
-encounter_handle bundle_8cde803a
+quest_radium_goto_nav sp_objective_goto_terminal
 encounter_handle bundle_bc9a36c7
+encounter_handle bundle_c2348fd9
+encounter_handle bundle_1a6154a3  # recorded sequences
 
 script init(): pass
 
@@ -20,7 +25,17 @@ script complete(): pass
 
 script main():
     bundle_bc9a36c7.open_door()
-    sp_objective_goto.announce()
-    bundle_8cde803a.begin_ball()
-    sleep_until(sp_objective_goto.reached() or bundle_8cde803a.ball_cleared())
-    sp_objective_goto.finish()
+    sp_objective_goto_terminal.announce()
+    bundle_c2348fd9.arm_console()
+    sleep_until_timeout(sp_objective_goto_terminal.reached() or bundle_c2348fd9.console_used(), 300)  # ours: an unreported volume never stops the mission
+    sleep_until_timeout(bundle_c2348fd9.console_used(), 180)  # ours: the mission goes on if nobody uses it
+    bundle_c2348fd9.console_disarm()
+    sp_objective_goto_terminal.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_goto_terminal.seq_is_up())
+    bundle_1a6154a3.seq_music_rasputin.cue_mask(1)
+    bundle_1a6154a3.seq_music_rasputin.cue_start()
+# end of recorded sequences

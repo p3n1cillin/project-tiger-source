@@ -147,7 +147,18 @@ private:
         u32 size;
     };
     std::deque<D1PendingCopy> d1_pending_copies; ///< D1_RECORD_COPIES, oldest first
+    u32 d1_copy_turn = 0;                        ///< copies queued, for D1RetireCopies
     void D1RetireCopies();
+    /// How many queued copies touch each 64 KB of guest memory (hashed): most lookups find none
+    /// and need no walk over the queue.
+    static constexpr u32 D1CopyPageBits = 16;
+    std::array<u16, 4096> d1_copy_pages{};
+    void D1CountCopyPages(const D1PendingCopy& copy, int delta) {
+        const u64 last = (copy.addr + std::max<u32>(copy.size, 1) - 1) >> D1CopyPageBits;
+        for (u64 page = copy.addr >> D1CopyPageBits; page <= last; ++page) {
+            d1_copy_pages[page % d1_copy_pages.size()] += static_cast<u16>(delta);
+        }
+    }
 
     struct ArenaBinds {
         const Buffer* arena;
@@ -170,6 +181,11 @@ private:
 
     bool SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 size, bool is_written,
                            bool is_texel_buffer);
+
+    /// D1_DIRECT_ARENA: writes guest memory into the arena's own memory if no GPU work that may
+    /// still run was given these blocks. False: it has to be copied by the GPU.
+    bool D1WriteDirect(VAddr device_addr, u64 size);
+    void D1NoteUse(u64 first_block, u64 last_block);
 
     bool SynchronizeMemoryFromImage(const Buffer* arena, VAddr device_addr, u32 size);
 
@@ -199,11 +215,12 @@ private:
     struct Backing : public Interval {
         vk::DeviceMemory memory;
         u64 offset;
+        u8* mapped; ///< D1_DIRECT_ARENA: where `memory` is mapped, or null
         constexpr bool CanMergeWith(const Backing& other) const noexcept {
             return memory == other.memory && offset + (end - start) == other.offset;
         }
         constexpr Backing SubRange(u64 a, u64 b) const noexcept {
-            return {{a, b}, memory, offset + (a - start)};
+            return {{a, b}, memory, offset + (a - start), mapped};
         }
     };
     IntervalList<Backing> resident_ranges;
@@ -214,6 +231,11 @@ private:
     tsl::robin_set<u64> d1_arena_pages;
     u64 d1_arena_epoch = 0; ///< D1_GEOMETRY_MEMO: arenas made or merged
     tsl::robin_set<u64> d1_dynamic_pages;
+
+    /// D1_DIRECT_ARENA: the last tick each block was handed out in (null: off), and the last tick
+    /// of shaders that read the arenas by address, which may be any block.
+    std::unique_ptr<u64[], decltype(&std::free)> d1_block_ticks{nullptr, &std::free};
+    u64 d1_dma_tick = 0;
 
     u32 arena_memory_type_index{};
     u32 block_size{};

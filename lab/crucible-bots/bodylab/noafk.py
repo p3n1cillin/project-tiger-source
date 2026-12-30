@@ -5,7 +5,7 @@
 """Switch off the inactivity kick in the running game (see bodylab.no_afk). Safe to run any time; repeats are no-ops."""
 import os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'unlock'))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'unlock'))
 from unlock_crucible import running_emulator, load_winguest  # noqa: E402
 
 emu = running_emulator()

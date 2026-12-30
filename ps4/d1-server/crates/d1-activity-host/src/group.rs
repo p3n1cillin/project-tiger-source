@@ -180,6 +180,8 @@ pub struct InstanceGroup {
     launched: Option<(u16, u16)>,
     /// When that was (unix seconds): another start of the same host plays another map of its playlist.
     launched_at: u64,
+    /// What was chosen in the lobby of a Private Match.
+    options: Vec<(u16, u16)>,
     /// The cinematic activity played here and the last of its scene steps a member finished or
     /// skipped: that scene is over for every member.
     cinematic_over: Option<(u32, usize)>,
@@ -668,6 +670,15 @@ impl GroupLink {
     /// The activity the startup request for `host` launched.
     pub fn launched_activity(&self, host: u64) -> Option<u16> {
         self.lock().get(host)?.launched.map(|l| l.0)
+    }
+
+    /// What the startup request for `host` says was chosen in the lobby ([`crate::native::Startup::options`]).
+    pub fn choose(&self, host: u64, options: Vec<(u16, u16)>) {
+        self.lock().entry(host).options = options;
+    }
+
+    pub fn chosen(&self, host: u64) -> Vec<(u16, u16)> {
+        self.lock().get(host).map(|g| g.options.clone()).unwrap_or_default()
     }
 
     /// When the startup request for `host` came (unix seconds).

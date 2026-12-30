@@ -633,6 +633,14 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
 
 /// [`publish`], marking `mission_items` given in the same save.
 fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Option<u64>, mission_items: Vec<u32>) -> anyhow::Result<()> {
+    let sent = sidecar.as_ref().map(|s| s.0);
+    let bare = crate::player_store::view(|s| {
+        let has = |soid| Some(soid) == sent || s.chr().items.iter().any(|i| i.soid == soid);
+        without_element(st, s.record.account.next_item_soid?..st.next_soid, has)
+    });
+    if let Some(soid) = bare.flatten() {
+        anyhow::bail!("{what}: new item {soid:#x} is listed without its element, which empties the client's Director");
+    }
     let account = account_payload(&st.oracle, &st.account, &st.account_instances, &st.refunds)?;
     // D1_LIGHT_FROM_GEAR: the pushed profile carries no stat override (Light follows the gear).
     let mut object = st.profile.clone();
@@ -660,6 +668,17 @@ fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, remo
         what: what.to_string(),
     });
     Ok(())
+}
+
+/// A listed item whose instance is one of the `new` ones and which `has` no element.
+fn without_element(st: &State, new: std::ops::Range<u64>, has: impl Fn(u64) -> bool) -> Option<u64> {
+    use crate::progression::layout::{ITEM_SLOTS, ITEM_SLOT_COUNT, ITEM_SLOT_STRIDE};
+    let slots = (0..ITEM_SLOT_COUNT).filter_map(|i| {
+        let at = ITEM_SLOTS + ITEM_SLOT_STRIDE * i;
+        let slot = st.profile.get(at..at + 16)?;
+        (slot[..2] != [0xFF, 0xFF]).then(|| u64::from_le_bytes(slot[8..].try_into().unwrap()))
+    });
+    slots.chain(st.account_instances.values().copied()).find(|soid| new.contains(soid) && !has(*soid))
 }
 
 /// An equip changes no account field: a payload equal to the last one written for this account
@@ -2470,6 +2489,20 @@ mod tests {
         assert_eq!(&s.profile[PROFILE_SLOTS + 32 * 210..PROFILE_SLOTS + 32 * 210 + 2], &840u16.to_le_bytes());
         assert!(sidecar.is_some());
         publish(&s, sidecar, "test purchase", None).unwrap();
+    }
+
+    /// A new item without its element is caught, in the inventory and in the vault; an older one is none of this push's business.
+    #[test]
+    fn a_new_item_is_not_listed_without_its_element() {
+        let mut s = st(0);
+        let at = PROFILE_SLOTS + 32 * 7;
+        s.profile[at..at + 2].copy_from_slice(&3529u16.to_le_bytes());
+        s.profile[at + 8..at + 16].copy_from_slice(&0x905u64.to_le_bytes());
+        assert_eq!(without_element(&s, 0x905..0x906, |_| false), Some(0x905));
+        assert_eq!(without_element(&s, 0x905..0x906, |soid| soid == 0x905), None);
+        assert_eq!(without_element(&s, 0x906..0x907, |_| false), None);
+        s.account_instances.insert(3, 0x906);
+        assert_eq!(without_element(&s, 0x906..0x907, |_| false), Some(0x906));
     }
 
     /// A price paid in a character-held material comes out of the profile's slots of its bucket,

@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "common/arch.h"
 #include "common/assert.h"
 #include "common/elf_info.h"
+#include "core/arm64/guest_cpu.h"
 #include "core/libraries/kernel/orbis_error.h"
 #include "core/memory/address_space.h"
 #include "core/memory/blockpool.h"
@@ -86,6 +88,16 @@ MemoryPermission ToHostPerm(MemoryProt guest_prot) {
     return perms;
 }
 
+// Memory the guest asks for without an address must not fill the window kept for its code.
+static VAddr SkipCodeWindow(VAddr start) {
+#ifdef ARCH_ARM64
+    if (start < Arm64::WindowBase) {
+        return Arm64::HeapBase;
+    }
+#endif
+    return start;
+}
+
 void VmMap::Init(const boost::icl::interval_set<VAddr>& usable_regions, u32 sdk_version) {
     const VAddr min_offset = usable_regions.begin()->lower();
     const VAddr max_offset = usable_regions.rbegin()->upper();
@@ -129,6 +141,7 @@ VmMap::Tree::iterator VmMap::Insert(Tree::iterator prev, VAddr start, VAddr end,
 }
 
 VAddr VmMap::FindSpaceAligned(VAddr start, u64 length, u64 alignment) {
+    start = SkipCodeWindow(start);
     const bool heap_limited = start - 0x200000000ULL < 0x500000001ULL;
     for (;;) {
         const VAddr found = m_tree.FindSpace(start, length);
@@ -385,7 +398,7 @@ s32 VmMap::FindAddress(VAddr* addr, u64 size, MemoryMapFlags flags, VmObject* ob
     const bool is_2mb = True(flags & MemoryMapFlags::Align2MB);
     const VmFindSpace find_space = ComputeFindSpace(flags, object);
 
-    VAddr initial_addr = *addr;
+    VAddr initial_addr = SkipCodeWindow(*addr);
     if (is_2mb && find_space == VmFindSpace::Any) {
         initial_addr = Common::AlignUpPow2(initial_addr, 2_MB);
     }

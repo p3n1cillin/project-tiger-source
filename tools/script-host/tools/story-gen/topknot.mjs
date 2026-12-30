@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
+import { PREFAB_DECLS, PREFAB_SHIPS, prefabFlight } from "../strike-gen/ships.mjs";
 import { CUTSCENE_CLASS, buildBatch6 } from "./batch6_common.mjs";
 
 export const W = "mission_topknot";
@@ -20,20 +21,20 @@ const OUTER = "bundle_e617722b";
 
 // The patrol prefabs of the first bundle each keep their squads in rows <name>._squad[i] (and a dropship squad <name>._dropship_squad):
 // a class per shape, the instance named for the prefab. Our names for the classes.
-const PREFAB_NOTE = "The script places the squads; the prefab's objective, monitor and the dropship's pilot are not written. Our name for the class.";
+const PREFAB_NOTE = "The script places the squads; the prefab's objective and monitor are not written. Our name for the class.";
 const patrolClass = (name, count, ship, methods) => `${HDR.trim()}
 #
 # es\\${W}\\${W}_${name}.esu
 #
-${comment(`A patrol prefab as the bundle keeps it (rows <name>._squad[0..${count - 1}]${ship ? " and <name>._dropship_squad" : ""}). ${PREFAB_NOTE}`)}
+${comment(`A patrol prefab as the bundle keeps it (rows <name>._squad[0..${count - 1}]${ship ? " and <name>._dropship_squad" : ""}). ${PREFAB_NOTE}${ship ? " Its ship flies in, waits and leaves (strike-gen/ships.mjs); the squad is placed beside it as before (ours)." : ""}`)}
 
 static_array<squad, ${count}> _squad
-${ship ? "squad _dropship_squad\n" : ""}
+${ship ? `squad _dropship_squad\n${PREFAB_DECLS}` : ""}
 ${methods}
 `;
 const CLASSES = [
   [`${W}_patrol1`, patrolClass("patrol1", 1, false, "def place_squad():\n    _squad[0].place()")],
-  [`${W}_patrol1_ship`, patrolClass("patrol1_ship", 1, true, "def place_squad():\n    _squad[0].place()\n\ndef place_dropship():\n    _dropship_squad.place()")],
+  [`${W}_patrol1_ship`, patrolClass("patrol1_ship", 1, true, "def place_squad():\n    _squad[0].place()\n\ndef place_dropship():\n    sc_fly__dropship_squad.wake()\n\n" + prefabFlight(PREFAB_SHIPS[W].patrol1))],
   [`${W}_patrol3`, patrolClass("patrol3", 3, false, "def place_one(i):\n    _squad[i].place()")],
   [`${W}_patrol4`, patrolClass("patrol4", 4, false, "def place_all():\n    for sq in _squad:\n        sq.place()")],
   [`${W}_gateway`, `${HDR.trim()}

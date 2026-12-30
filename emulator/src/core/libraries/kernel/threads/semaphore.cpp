@@ -7,6 +7,7 @@
 #include <mutex>
 #include <semaphore>
 
+#include "common/d1_lot3_stats.h"
 #include "common/d1_trace.h"
 #include "core/libraries/kernel/sync/semaphore.h"
 
@@ -18,8 +19,32 @@
 #include "core/libraries/kernel/threads/pthread.h"
 #include "core/libraries/kernel/time.h"
 #include "core/libraries/libs.h"
+#include "core/tls.h"
 
 namespace Libraries::Kernel {
+
+// D1_LOT3_STATS: the calling thread's counters.
+static Common::D1Lot3::SemaThread& D1SemaSelf() {
+    return Common::D1Lot3::Sema().Self(g_curthread ? std::string_view{g_curthread->GetName()}
+                                                   : std::string_view{"host"});
+}
+
+// D1_LOT3_STATS: who called the guest function that called us (the game wraps the semaphores), from
+// its frame record. 0 unless that lies in the thread's own stack.
+static u64 D1OuterCaller() {
+#ifdef ARCH_ARM64
+    const auto& cpu = Core::Arm64::Current();
+    const u64 rsp = cpu.gpr[4], rbp = cpu.gpr[5];
+    if (g_curthread && (rbp & 7) == 0 && rbp >= rsp) {
+        const u64 base = reinterpret_cast<u64>(g_curthread->attr.stackaddr_attr);
+        const u64 end = base + g_curthread->attr.stacksize_attr;
+        if (base != 0 && rsp >= base && rbp < end && end - rbp >= 16) {
+            return reinterpret_cast<const u64*>(rbp)[1];
+        }
+    }
+#endif
+    return 0;
+}
 
 constexpr s32 ORBIS_KERNEL_SEM_VALUE_MAX = 0x7FFFFFFF;
 
@@ -159,12 +184,28 @@ public:
 
     s32 Wait(bool can_block, s32 need_count, u32* timeout) {
         D1Trace::Scope d1_trace{"sema_wait"};
+        Common::D1Lot3::SemaThread* d1_stats = nullptr;
+        u64 d1_entered = 0;
+        if (Common::D1Lot3::g_enabled) [[unlikely]] {
+            if (auto& self = D1SemaSelf(); self.watched.load(std::memory_order_relaxed)) {
+                d1_stats = &self;
+                d1_entered = Common::D1Lot3::Now();
+                d1_watched.store(true, std::memory_order_relaxed);
+                self.Add(can_block ? self.waits : self.polls);
+            }
+        }
         std::unique_lock lk{mutex};
         if (token_count >= need_count) {
             token_count -= need_count;
+            if (d1_stats && can_block) {
+                d1_stats->Add(d1_stats->taken);
+            }
             return ORBIS_OK;
         }
         if (!can_block) {
+            if (d1_stats) {
+                d1_stats->Add(d1_stats->poll_misses);
+            }
             return ORBIS_KERNEL_ERROR_EBUSY;
         }
 
@@ -177,14 +218,20 @@ public:
         const auto it = AddWaiter(&waiter);
 
         // Perform the wait.
+        if (d1_stats) {
+            d1_stats->NoteSleep(d1_entered);
+        }
         const s32 result = waiter.Wait(lk, timeout);
+        if (d1_stats) {
+            d1_stats->NoteWake(Common::D1Lot3::Now());
+        }
         if (result == ORBIS_KERNEL_ERROR_ETIMEDOUT) {
             wait_list.erase(it);
         }
         return result;
     }
 
-    bool Signal(s32 signal_count) {
+    bool Signal(s32 signal_count, u32* d1_woken = nullptr) {
         std::scoped_lock lk{mutex};
         if (token_count + signal_count > max_count) {
             return false;
@@ -202,6 +249,9 @@ public:
             token_count -= waiter->need_count;
             waiter->was_signaled = true;
             waiter->sem.release();
+            if (d1_woken) {
+                ++*d1_woken;
+            }
         }
 
         return true;
@@ -310,6 +360,7 @@ public:
     s32 max_count;
     s32 init_count;
     bool is_fifo;
+    std::atomic<bool> d1_watched{false}; ///< D1_LOT3_STATS: an async_job thread waits on it
 };
 
 static constexpr u32 MAX_ORBIS_SEMAPHORES = std::numeric_limits<u16>::max();
@@ -338,6 +389,15 @@ s32 PS4_SYSV_ABI sceKernelWaitSema(OrbisKernelSema sem, s32 needCount, u32* pTim
 s32 PS4_SYSV_ABI sceKernelSignalSema(OrbisKernelSema sem, s32 signalCount) {
     if (!orbis_sems.IsAllocated(sem)) {
         return ORBIS_KERNEL_ERROR_ESRCH;
+    }
+    if (Common::D1Lot3::g_enabled) [[unlikely]] {
+        const bool watched = orbis_sems[sem].d1_watched.load(std::memory_order_relaxed);
+        u32 woken = 0;
+        const bool done = orbis_sems[sem].Signal(signalCount, &woken);
+        D1SemaSelf().NoteSignal(watched, signalCount, woken, Core::g_guest_caller_address,
+                                watched ? D1OuterCaller() : 0);
+        Common::D1Lot3::Sema().LogIfDue(Common::D1Lot3::Now());
+        return done ? ORBIS_OK : ORBIS_KERNEL_ERROR_EINVAL;
     }
     if (!orbis_sems[sem].Signal(signalCount)) {
         return ORBIS_KERNEL_ERROR_EINVAL;

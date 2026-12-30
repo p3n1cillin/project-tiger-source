@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <atomic>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -13,11 +14,13 @@
 #include <thread>
 #include <queue>
 
+#include "common/d1_switch.h"
 #include "common/interval_set.h"
 #include "common/unique_function.h"
 #include "video_core/amdgpu/regs_color.h"
 #include "video_core/amdgpu/regs_primitive.h"
 #include "video_core/renderer_vulkan/d1_draw_perf.h"
+#include "video_core/renderer_vulkan/d1_gpu_time.h"
 #include "video_core/renderer_vulkan/d1_recorder.h"
 #include "video_core/renderer_vulkan/vk_resource_pool.h"
 #include "video_core/renderer_vulkan/vk_semaphore.h"
@@ -61,6 +64,35 @@ struct RenderState {
 };
 static_assert(std::has_unique_object_representations_v<RenderState>);
 
+/// Whether a draw with the state `next` can go on in the pass opened with `open`: the same, or
+/// different only in that `open` cleared targets, which was done when the pass began.
+/// D1_CLEAR_STAY=0: only the same.
+inline bool D1SamePass(const RenderState& open, const RenderState& next) {
+    if (open == next) {
+        return true;
+    }
+    static const bool enabled = Common::D1Switch("D1_CLEAR_STAY");
+    if (!enabled) {
+        return false;
+    }
+    RenderState cleared = open;
+    for (u32 i = 0; i < cleared.color_attachments.size(); ++i) {
+        auto& a = cleared.color_attachments[i];
+        const auto& b = next.color_attachments[i];
+        if (a.is_clear && !b.is_clear) {
+            a.is_clear = 0;
+            a.clear_value = b.clear_value;
+        }
+    }
+    auto& a = cleared.depth_stencil_attachment;
+    const auto& b = next.depth_stencil_attachment;
+    if ((a.depth_clear || a.stencil_clear) && !b.depth_clear && !b.stencil_clear) {
+        a.depth_clear = a.stencil_clear = false;
+        a.clear_value = b.clear_value;
+    }
+    return cleared == next;
+}
+
 struct SubmitInfo {
     std::array<vk::Semaphore, 4> wait_semas;
     std::array<u64, 4> wait_ticks;
@@ -69,6 +101,7 @@ struct SubmitInfo {
     vk::Fence fence;
     u32 num_wait_semas;
     u32 num_signal_semas;
+    bool d1_unlocked; ///< D1_SUBMIT_DEFER: Scheduler::submit_mutex is not held
 
     void AddWait(vk::Semaphore semaphore, u64 tick = 1) {
         wait_semas[num_wait_semas] = semaphore;
@@ -488,7 +521,8 @@ public:
     /// Starts a new session.
     void BeginSession();
 
-    /// Returns the current command buffer used for uploads.
+    /// The command buffer that runs before this session's own, whatever was recorded there
+    /// already. With D1_GPU_THREADS its commands are recorded by D1Cmd::Run like the others'.
     vk::CommandBuffer UploadCommandBuffer();
 
     /// Sets a function to be called on every session finalization.
@@ -596,8 +630,14 @@ public:
 
     static std::mutex submit_mutex;
 
+    /// D1_SUBMIT_DEFER: this scheduler's submissions are made by its recording thread.
+    bool D1DefersSubmits() const;
+
 private:
     void EndSession();
+    void D1SubmitDeferred(SubmitInfo& info);
+    void D1QueueSubmit(SubmitInfo& info, std::span<const vk::CommandBuffer> cmd_buffers,
+                       u64 signal_value);
 
     void SubmitExecution(SubmitInfo& info);
 
@@ -605,12 +645,29 @@ private:
 
     const Instance& instance;
     Semaphore work_semaphore;
-    CommandPool command_pool;
+    /// D1_SUBMIT_DEFER: a session takes the next pools: the recording thread may still be recording
+    /// the ones before, and a Vulkan command pool belongs to one thread at a time.
+    static constexpr std::size_t D1NumPools = 4;
+    std::array<CommandPool, D1NumPools> command_pools;
+    /// D1_UPLOAD_EARLY: recorded while command_pools is in use
+    std::array<CommandPool, D1NumPools> d1_upload_pools;
+    std::array<u64, D1NumPools> d1_pool_ticks{}; ///< the submission each was last recorded for
+    std::size_t d1_pool = 0;
+    std::atomic<u64> d1_submitted{0}; ///< the last tick handed to the queue
     DynamicState dynamic_state;
     DynamicState d1_rec_dynamic_state; ///< D1_DEFER_DYNAMIC_STATE
 
 public:
-    u64 d1_pass_draws = 0; ///< D1_FRAME_TRACE: draws in the current render pass
+    std::unique_ptr<D1GpuTime> d1_gpu_time; ///< D1_GPU_TIME: the rasterizer's scheduler only
+    u64 d1_pass_shader = 0;                 ///< D1_GPU_TIME: the pass's first pixel shader
+    void D1TimeDispatch(u64 shader);
+    u64 d1_pass_draws = 0;   ///< D1_FRAME_TRACE: draws in the current render pass
+    u64 d1_state_serial = 0; ///< D1_DRAW_REPEAT: counts the changes of render_state
+    u64 d1_pass_serial = 0;  ///< D1_DRAW_REPEAT: counts the render passes begun
+    /// The render pass being recorded, 0 outside of one.
+    u64 D1Pass() const {
+        return is_rendering ? d1_pass_serial : 0;
+    }
     SessionFunc on_session{};
     SubmitFunc on_submit{};
     struct Session {

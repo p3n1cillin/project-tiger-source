@@ -35,7 +35,7 @@ void PS4_SYSV_ABI posix_pthread_cleanup_pop(int execute) {
         PthreadCleanup* old = curthread->cleanup;
         curthread->cleanup = old->prev;
         if (execute) {
-            old->routine(old->routine_arg);
+            Core::CallGuest(old->routine, old->routine_arg);
         }
         if (old->onheap) {
             delete old;

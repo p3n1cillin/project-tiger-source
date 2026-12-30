@@ -40,6 +40,7 @@
 #include "core/net/guest_net.h"
 #include "core/net/p2p_codec.h"
 #include "core/net/p2p_tcp.h"
+#include "core/tls.h"
 
 namespace Libraries::Net {
 
@@ -2807,7 +2808,7 @@ struct OrbisNetThreadParam {
 
 void* PS4_SYSV_ABI NetThreadEntry(void* p) {
     const auto* param = static_cast<const OrbisNetThreadParam*>(p);
-    param->entry(param->arg);
+    Core::CallGuest(param->entry, param->arg);
     if ((param->flags & 1) != 0) {
         Kernel::posix_pthread_exit(nullptr);
     }

@@ -3,12 +3,14 @@
 
 #pragma once
 
+#include <memory>
 #include <set>
 #include <span>
 #include <vector>
 #include <boost/container/static_vector.hpp>
 #include "common/assert.h"
 #include "common/types.h"
+#include "core/tls.h"
 #include "shader_recompiler/backend/bindings.h"
 #include "shader_recompiler/frontend/copy_shader.h"
 #include "shader_recompiler/frontend/tessellation.h"
@@ -111,6 +113,9 @@ struct Info : InfoPersistent {
     std::span<const u32> user_data;
     std::vector<u32> flattened_ud_buf;
     PersistentSrtInfo srt_info;
+#ifdef ARCH_ARM64
+    std::shared_ptr<SrtNative> srt_native; ///< not stored: decoded at the first use
+#endif
 
     AttributeFlags loads{};
     AttributeFlags stores{};
@@ -204,7 +209,16 @@ struct Info : InfoPersistent {
         ASSERT(user_data.size() <= NUM_USER_DATA_REGS);
         std::memcpy(flattened_ud_buf.data(), user_data.data(), user_data.size_bytes());
         if (srt_info.walker_func) {
-            srt_info.walker_func(user_data.data(), flattened_ud_buf.data());
+#ifdef ARCH_ARM64
+            if (!srt_native) {
+                srt_native = std::make_shared<SrtNative>(
+                    reinterpret_cast<const u8*>(srt_info.walker_func), srt_info.walker_func_size);
+            }
+            srt_native->Run(srt_info.walker_func, user_data.data(), flattened_ud_buf.data(),
+                            flattened_ud_buf.size());
+#else
+            Core::CallGuest(srt_info.walker_func, user_data.data(), flattened_ud_buf.data());
+#endif
         }
     }
 

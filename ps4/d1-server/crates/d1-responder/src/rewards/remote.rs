@@ -739,7 +739,20 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                         }
                         place_items(&mut a, own, &items, completed, Some(rng.next_u64()))
                     }
-                    _ => place_items(&mut a, own, items, completed, cmd.seed),
+                    _ => {
+                        let mut items = items.clone();
+                        // The Lighthouse's chest names no activity; a raid's chest names its raid and keeps its own rules.
+                        if cmd.source.as_deref() == Some("chest") && cmd.activity_hash == 0 {
+                            items.retain(|&h| {
+                                !super::emblem_already_held(
+                                    h,
+                                    a.overlay.instances.values().map(|inst| inst.item_hash),
+                                    a.store.items().iter().map(|it| it.element.as_slice()),
+                                )
+                            });
+                        }
+                        place_items(&mut a, own, &items, completed, cmd.seed)
+                    }
                 }
             }
             Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
@@ -1393,6 +1406,21 @@ mod tests {
         assert!(g.line.contains("items=") && g.line.ends_with("source=encounter:the-abyss"), "{}", g.line);
         assert!(s.chr().items.iter().any(|i| i.soid == g.delivered[0]), "the element is in the store");
         assert!(s.chr().profile_stale, "the profile is marked for the push the responder sends");
+    }
+
+    /// A chest gives an emblem once; a ship or anything else it names is given each time.
+    #[test]
+    fn a_chest_does_not_give_an_emblem_already_held() {
+        const EYE_OF_OSIRIS: u32 = 3_017_621_399;
+        const DRAUGHT_OF_NECTAR: u32 = 3_043_619_339;
+        let mut s = lab_store_with_profile();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let cmd = loot_command(s.identity().character, 0, "", &[EYE_OF_OSIRIS, DRAUGHT_OF_NECTAR]);
+        let template = fixture("vendor-item-template.obj");
+        let first = execute_with(&mut s, &cmd, &index, 0, false, Some(&template)).unwrap();
+        assert_eq!(first.items, 2);
+        let again = execute_with(&mut s, &cmd, &index, 0, false, Some(&template)).unwrap();
+        assert_eq!(again.items, 1, "the ship only");
     }
 
     /// The loot lists of the activity host's definitions: `(activity hash, encounter id or "" for its chest, items)`.

@@ -139,7 +139,7 @@ const FEAR = {
   regionNote: "Regions: a phase's region is the slice set whose bundle holds its squads (inferred): the airfield's encounters are served in slice set 0 and the base's in slice set 8.",
   replay: "`base_entrance_phase` begins at 170 s, `base_boss_phase` 318, `activity_complete` at about 421 s with 20 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
   members: 103,
-  openValues: "- Which phase announces which objective, the order of the encounters and the grouping of the squads are ours.\n- 15 s: the incoming and completion lines of each objective. Open value, ours.\n",
+  openValues: "- Which phase announces which objective, the order of the encounters and the grouping of the squads are ours.\n- 15 s: the incoming and completion lines of each objective. Open value, ours.\n- `dialog_20_20_sequence` is started when the first objective comes up, not when it is done as in the recording: ours. In the content the client holds it back (its mode is \"postpone\") until a player is in `dialog_20_20_volume`, at the last squad before the base. That a held line waits for its place is inferred, and it was not heard in game.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the three objectives count; the conditions of every trigger; what the door devices gate; the start slice (see above).",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
@@ -181,7 +181,7 @@ const ARC = {
   regionNote: "Regions: every phase is in the one region the world has (both slice sets).",
   replay: "`attune_arc_02_phase` begins at 134 s, `attune_arc_cinematic_02a_phase` 257, `unleash_arc_03_phase` 277, `activity_complete` at about 318 s with 15 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
   members: 119,
-  openValues: "- 10 s: what ends the unleashing; 5 s twice: the pause between the arc waves. Open values, ours.\n- That the meditation monitors are bound to the objective volumes of the same number, which squads belong to which encounter and the order of the encounters are ours.\n",
+  openValues: "- 10 s: what ends the unleashing; 5 s twice: the pause between the arc waves. Open values, ours.\n- That the meditation monitors are bound to the objective volumes of the same number, which squads belong to which encounter and the order of the encounters are ours.\n- That the second and third meditation site also take a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.\n",
   openList: "Open: everything about the order (the way to confirm it is a lab run); what kills the Vex in the unleashing; the conditions of every trigger; the cycle's real end.",
   notWritten: [
     "The dialogue and music sequences (the music score row and the later meditation sequences), the objectives' own incoming and completion lines beyond waiting on them.",

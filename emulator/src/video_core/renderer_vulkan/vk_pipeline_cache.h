@@ -8,6 +8,7 @@
 #include "shader_recompiler/profile.h"
 #include "shader_recompiler/recompiler.h"
 #include "shader_recompiler/specialization.h"
+#include "video_core/amdgpu/cb_db_extent.h"
 #include "video_core/renderer_vulkan/vk_compute_pipeline.h"
 #include "video_core/renderer_vulkan/vk_graphics_pipeline.h"
 #include "video_core/renderer_vulkan/vk_resource_pool.h"
@@ -49,6 +50,7 @@ struct Program {
 
     Shader::Info info;
     ModuleList modules{};
+    size_t last_perm{}; ///< the permutation the last draw used, tried first
 
     Program() = default;
     Program(Shader::HwStage stage, Shader::SwStage l_stage, Shader::ShaderParams params)
@@ -69,6 +71,25 @@ struct DrawIndirectParams {
     u16 vertex_sgpr_offset;
     u32 instance_sgpr_offset;
     bool is_indirect;
+    bool is_auto; ///< a direct draw without an index buffer
+};
+
+/// How a rectangle or quad list is drawn without tessellation. Drivers that emulate tessellation
+/// with compute (Metal) split the render pass for every such draw.
+enum class DirectPrimitive : u8 {
+    None,
+    Rect, ///< six vertices a rectangle, the vertex shader computes the 4th corner
+    Quad, ///< a triangle list through a fixed index pattern
+};
+
+/// D1_KEEP_TARGET: the targets of a draw into one or two colour buffers.
+struct D1KeptTarget {
+    AmdGpu::ColorBuffer first;
+    AmdGpu::ColorBuffer second;
+    bool has_second;
+    AmdGpu::CbDbExtent first_extent;
+    AmdGpu::CbDbExtent second_extent;
+    u64 depth_address;
 };
 
 class PipelineCache {
@@ -88,8 +109,29 @@ public:
 
     /// D1_PIPELINE_AHEAD: the GPU command decoder looks pipelines up on its own registers (the
     /// execution thread's are behind); null restores the execution thread's.
+    /// D1_DRAW_REPEAT: remembers what the programs of the draw just drawn were chosen by.
+    void D1RememberStages(const GraphicsPipeline& pipeline);
+    /// D1_DRAW_REPEAT: reads the next draw's user data for the same programs. False if it may need
+    /// another version of one (the draw must then go the whole way).
+    bool D1RepeatStages(const GraphicsPipeline& pipeline);
+
+    /// D1_KEEP_TARGET: the target the draw last looked up leaves bound at index 1 without writing
+    /// it, or null.
+    const D1KeptTarget* KeptTarget() const noexcept {
+        return d1_keep ? &d1_last_targets : nullptr;
+    }
+    /// D1_KEEP_DEPTH: the draw writes no colour at all, both of KeptTarget()'s stay bound.
+    bool KeptAll() const noexcept {
+        return d1_keep && d1_keep_all;
+    }
+
     void D1SetRegs(const AmdGpu::Regs* regs) {
         d1_regs = regs;
+    }
+
+    /// How the last looked up graphics pipeline expects its primitives.
+    DirectPrimitive GetDirectPrimitive() const {
+        return direct_primitive;
     }
 
     const ComputePipeline* GetComputePipeline();
@@ -110,6 +152,10 @@ public:
 
 private:
     bool RefreshGraphicsKey();
+    void D1FindKeepCandidate(bool skip_cb_binding);
+    void D1KeepTarget(bool skip_cb_binding);
+    bool D1CanKeepAll() const;
+    bool D1Samples(const AmdGpu::ColorBuffer& target) const;
     bool RefreshGraphicsStages();
     bool RefreshComputeKey();
 
@@ -131,6 +177,26 @@ private:
     Scheduler& scheduler;
     AmdGpu::Liverpool* liverpool;
     const AmdGpu::Regs* d1_regs{}; ///< D1_PIPELINE_AHEAD
+    /// D1_DRAW_REPEAT: the descriptors a program of the last draw was chosen by.
+    struct D1RepeatStage {
+        boost::container::static_vector<AmdGpu::Buffer, 96> buffers; ///< no addresses or sizes
+        /// The vertex program's are whole, the fragment program's are without address and size.
+        boost::container::static_vector<AmdGpu::Image, 32> images;
+        boost::container::static_vector<AmdGpu::Sampler, 32> samplers;
+    };
+    static void D1CollectStage(const Shader::Info& info, const GraphicsPipeline& pipeline,
+                               D1RepeatStage& out);
+    std::array<D1RepeatStage, MaxShaderStages> d1_repeat_stages;
+    D1RepeatStage d1_repeat_next;
+    std::array<u32, 64> d1_repeat_fetch{};
+    bool d1_local_read{};           ///< D1_LOCAL_READ
+    bool d1_keep_target{};          ///< D1_KEEP_TARGET
+    D1KeptTarget d1_last_targets{}; ///< D1_KEEP_TARGET: the last colour targets
+    bool d1_last_targets_valid{};
+    bool d1_keep_candidate{}; ///< D1_KEEP_TARGET: this draw has the same colour and depth
+    bool d1_keep{};           ///< D1_KEEP_TARGET: this draw leaves the second target bound
+    bool d1_keep_depth{};     ///< D1_KEEP_DEPTH
+    bool d1_keep_all{};       ///< D1_KEEP_DEPTH: this draw only writes depth or stencil
     const AmdGpu::Regs& D1Regs() const;
     DescriptorHeap desc_heap;
     vk::UniquePipelineCache pipeline_cache;
@@ -138,6 +204,7 @@ private:
     Shader::Profile profile{};
     Shader::Pools pools;
     DrawIndirectParams draw_indirect_params{};
+    DirectPrimitive direct_primitive{};
     tsl::robin_map<size_t, std::unique_ptr<Program>> program_cache;
     tsl::robin_map<ComputePipelineKey, std::unique_ptr<ComputePipeline>> compute_pipelines;
     tsl::robin_map<GraphicsPipelineKey, std::unique_ptr<GraphicsPipeline>> graphics_pipelines;

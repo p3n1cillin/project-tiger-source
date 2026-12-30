@@ -1,0 +1,1078 @@
+diff --git a/src/kosmickrisp/bridge/meson.build b/src/kosmickrisp/bridge/meson.build
+index 03ba43b..2b1e11c 100644
+--- a/src/kosmickrisp/bridge/meson.build
++++ b/src/kosmickrisp/bridge/meson.build
+@@ -19,6 +19,7 @@ if host_machine.system() == 'darwin'
+     'mtl_device.m',
+     'mtl_encoder.m',
+     'mtl_heap.m',
++    'mtl_metalfx.m',
+     'mtl_render_state.m',
+     'mtl_residency_set.m',
+     'mtl_sampler.m',
+@@ -54,7 +55,7 @@ mtl_bridge_dependencies = [
+ if host_machine.system() == 'darwin'
+   mtl_bridge_dependencies += dependency(
+     'appleframeworks',
+-    modules : ['Foundation']
++    modules : ['Foundation', 'Metal', 'MetalFX']
+   )
+ endif
+ 
+diff --git a/src/kosmickrisp/bridge/mtl_argument_table.m b/src/kosmickrisp/bridge/mtl_argument_table.m
+index 5253055..fee2d60 100644
+--- a/src/kosmickrisp/bridge/mtl_argument_table.m
++++ b/src/kosmickrisp/bridge/mtl_argument_table.m
+@@ -39,11 +39,10 @@ mtl_new_argument_table(mtl_device *device,
+    }
+ }
+ 
++/* Called for every draw: no pool of its own, the caller holds one. */
+ void
+ mtl_set_address(mtl_argument_table *table, uint64_t address, uint32_t binding)
+ {
+-   @autoreleasepool {
+-      id<MTL4ArgumentTable> t = (id<MTL4ArgumentTable>)table;
+-      [t setAddress:address atIndex:binding];
+-   }
++   id<MTL4ArgumentTable> t = (id<MTL4ArgumentTable>)table;
++   [t setAddress:address atIndex:binding];
+ }
+diff --git a/src/kosmickrisp/bridge/mtl_bridge.h b/src/kosmickrisp/bridge/mtl_bridge.h
+index 2e5f83e..94f761f 100644
+--- a/src/kosmickrisp/bridge/mtl_bridge.h
++++ b/src/kosmickrisp/bridge/mtl_bridge.h
+@@ -41,4 +41,10 @@ mtl_texture *mtl_drawable_get_texture(void *drawable_ptr);
+ void *mtl_retain(void *handle);
+ void mtl_release(void *handle);
+ 
++/* One autorelease pool around several calls. The per-draw setters have none of
++ * their own, so their callers must hold one. Push and pop must be paired on the
++ * same thread, within one Vulkan call. */
++void *mtl_autorelease_pool_push(void);
++void mtl_autorelease_pool_pop(void *pool);
++
+ #endif /* KK_BRIDGE_H */
+diff --git a/src/kosmickrisp/bridge/mtl_bridge.m b/src/kosmickrisp/bridge/mtl_bridge.m
+index a5ef514..edd722e 100644
+--- a/src/kosmickrisp/bridge/mtl_bridge.m
++++ b/src/kosmickrisp/bridge/mtl_bridge.m
+@@ -20,6 +20,10 @@
+ 
+ #include <QuartzCore/CAMetalLayer.h>
+ 
++/* What @autoreleasepool compiles to */
++extern void *objc_autoreleasePoolPush(void);
++extern void objc_autoreleasePoolPop(void *pool);
++
+ static_assert(sizeof(MTLResourceID) == sizeof(uint64_t), "Must match, otherwise descriptors are broken");
+ 
+ mtl_texture *
+@@ -48,3 +52,15 @@ mtl_release(void *handle)
+       [obj release];
+    }
+ }
++
++void *
++mtl_autorelease_pool_push(void)
++{
++   return objc_autoreleasePoolPush();
++}
++
++void
++mtl_autorelease_pool_pop(void *pool)
++{
++   objc_autoreleasePoolPop(pool);
++}
+diff --git a/src/kosmickrisp/bridge/mtl_encoder.m b/src/kosmickrisp/bridge/mtl_encoder.m
+index 0424743..be30d1f 100644
+--- a/src/kosmickrisp/bridge/mtl_encoder.m
++++ b/src/kosmickrisp/bridge/mtl_encoder.m
+@@ -288,77 +288,65 @@ mtl_new_render_command_encoder_with_descriptor(
+    }
+ }
+ 
++/* The per-draw calls below have no autorelease pool of their own: kk_draw holds
++ * one for the whole draw. */
+ void
+ mtl_set_viewports(mtl_render_encoder *encoder, struct mtl_viewport *viewports,
+                   uint32_t count)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      MTLViewport *vps = (MTLViewport *)viewports;
+-      [enc setViewports:vps count:count];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   MTLViewport *vps = (MTLViewport *)viewports;
++   [enc setViewports:vps count:count];
+ }
+ 
+ void
+ mtl_set_scissor_rects(mtl_render_encoder *encoder,
+                       struct mtl_scissor_rect *scissor_rects, uint32_t count)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      MTLScissorRect *rects = (MTLScissorRect *)scissor_rects;
+-      [enc setScissorRects:rects count:count];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   MTLScissorRect *rects = (MTLScissorRect *)scissor_rects;
++   [enc setScissorRects:rects count:count];
+ }
+ 
+ void
+ mtl_render_set_pipeline_state(mtl_render_encoder *encoder,
+                               mtl_render_pipeline_state *pipeline)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      id<MTLRenderPipelineState> pipe = (id<MTLRenderPipelineState>)pipeline;
+-      [enc setRenderPipelineState:pipe];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   id<MTLRenderPipelineState> pipe = (id<MTLRenderPipelineState>)pipeline;
++   [enc setRenderPipelineState:pipe];
+ }
+ 
+ void
+ mtl_set_depth_stencil_state(mtl_render_encoder *encoder,
+                             mtl_depth_stencil_state *state)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      id<MTLDepthStencilState> s = (id<MTLDepthStencilState>)state;
+-      [enc setDepthStencilState:s];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   id<MTLDepthStencilState> s = (id<MTLDepthStencilState>)state;
++   [enc setDepthStencilState:s];
+ }
+ 
+ void
+ mtl_set_stencil_references(mtl_render_encoder *encoder, uint32_t front,
+                            uint32_t back)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setStencilFrontReferenceValue:front backReferenceValue:back];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setStencilFrontReferenceValue:front backReferenceValue:back];
+ }
+ 
+ void
+ mtl_set_front_face_winding(mtl_render_encoder *encoder,
+                            enum mtl_winding winding)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setFrontFacingWinding:(MTLWinding)winding];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setFrontFacingWinding:(MTLWinding)winding];
+ }
+ 
+ void
+ mtl_set_cull_mode(mtl_render_encoder *encoder, enum mtl_cull_mode mode)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setCullMode:(MTLCullMode)mode];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setCullMode:(MTLCullMode)mode];
+ }
+ 
+ void
+@@ -366,39 +354,31 @@ mtl_set_visibility_result_mode(mtl_render_encoder *encoder,
+                                enum mtl_visibility_result_mode mode,
+                                size_t offset)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setVisibilityResultMode:(MTLVisibilityResultMode)mode offset:offset];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setVisibilityResultMode:(MTLVisibilityResultMode)mode offset:offset];
+ }
+ 
+ void
+ mtl_set_depth_bias(mtl_render_encoder *encoder, float depth_bias,
+                    float slope_scale, float clamp)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setDepthBias:depth_bias slopeScale:slope_scale clamp:clamp];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setDepthBias:depth_bias slopeScale:slope_scale clamp:clamp];
+ }
+ 
+ void
+ mtl_set_depth_clip_mode(mtl_render_encoder *encoder,
+                         enum mtl_depth_clip_mode mode)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setDepthClipMode:(MTLDepthClipMode)mode];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setDepthClipMode:(MTLDepthClipMode)mode];
+ }
+ 
+ void
+ mtl_set_depth_test_bounds(mtl_render_encoder *encoder, float min, float max)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc setDepthTestMinBound:min maxBound:max];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc setDepthTestMinBound:min maxBound:max];
+ }
+ 
+ void
+@@ -434,11 +414,9 @@ mtl_draw_primitives(mtl_render_encoder *encoder,
+                     uint32_t vertexCount, uint32_t instanceCount,
+                     uint32_t baseInstance)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      MTLPrimitiveType type = (MTLPrimitiveType)primitve_type;
+-      [enc drawPrimitives:type vertexStart:vertexStart vertexCount:vertexCount instanceCount:instanceCount baseInstance:baseInstance];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   MTLPrimitiveType type = (MTLPrimitiveType)primitve_type;
++   [enc drawPrimitives:type vertexStart:vertexStart vertexCount:vertexCount instanceCount:instanceCount baseInstance:baseInstance];
+ }
+ 
+ void
+@@ -450,19 +428,17 @@ mtl_draw_indexed_primitives(mtl_render_encoder *encoder,
+                             uint32_t instance_count, int32_t base_vertex,
+                             uint32_t base_instance)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      MTLIndexType ndx_type = (MTLIndexType)index_type;
+-      MTLPrimitiveType primitive = (MTLPrimitiveType)primitve_type;
+-      [enc drawIndexedPrimitives:primitive
+-                      indexCount:index_count
+-                       indexType:ndx_type
+-                     indexBuffer:index_addr
+-               indexBufferLength:index_buffer_length
+-                   instanceCount:instance_count
+-                      baseVertex:base_vertex
+-                    baseInstance:base_instance];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   MTLIndexType ndx_type = (MTLIndexType)index_type;
++   MTLPrimitiveType primitive = (MTLPrimitiveType)primitve_type;
++   [enc drawIndexedPrimitives:primitive
++                   indexCount:index_count
++                    indexType:ndx_type
++                  indexBuffer:index_addr
++            indexBufferLength:index_buffer_length
++                instanceCount:instance_count
++                   baseVertex:base_vertex
++                 baseInstance:base_instance];
+ }
+ 
+ void
+@@ -470,10 +446,8 @@ mtl_draw_primitives_indirect(mtl_render_encoder *encoder,
+                              enum mtl_primitive_type primitve_type,
+                              uint64_t addr)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      [enc drawPrimitives:(MTLPrimitiveType)primitve_type indirectBuffer:addr];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   [enc drawPrimitives:(MTLPrimitiveType)primitve_type indirectBuffer:addr];
+ }
+ 
+ void
+@@ -484,16 +458,14 @@ mtl_draw_indexed_primitives_indirect(mtl_render_encoder *encoder,
+                                      uint64_t index_buffer_length,
+                                      uint64_t addr)
+ {
+-   @autoreleasepool {
+-      id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
+-      MTLPrimitiveType type = (MTLPrimitiveType)primitve_type;
+-      MTLIndexType ndx_type = (MTLIndexType)index_type;
+-      [enc drawIndexedPrimitives:type
+-                       indexType:ndx_type
+-                     indexBuffer:index_addr
+-               indexBufferLength:index_buffer_length
+-                  indirectBuffer:addr];
+-   }
++   id<MTL4RenderCommandEncoder> enc = (id<MTL4RenderCommandEncoder>)encoder;
++   MTLPrimitiveType type = (MTLPrimitiveType)primitve_type;
++   MTLIndexType ndx_type = (MTLIndexType)index_type;
++   [enc drawIndexedPrimitives:type
++                    indexType:ndx_type
++                  indexBuffer:index_addr
++            indexBufferLength:index_buffer_length
++               indirectBuffer:addr];
+ }
+ 
+ void
+diff --git a/src/kosmickrisp/bridge/mtl_metalfx.h b/src/kosmickrisp/bridge/mtl_metalfx.h
+new file mode 100644
+index 0000000..5fb127f
+--- /dev/null
++++ b/src/kosmickrisp/bridge/mtl_metalfx.h
+@@ -0,0 +1,39 @@
++/*
++ * Copyright 2026 Project Tiger contributors
++ * SPDX-License-Identifier: MIT
++ */
++
++#ifndef MTL_METALFX_H
++#define MTL_METALFX_H 1
++
++#include "mtl_types.h"
++
++#include <stdbool.h>
++#include <stdint.h>
++
++/* A MetalFX spatial scaler with its own output texture. */
++struct mtl_metalfx {
++   void *scaler;
++   mtl_texture *output;
++   mtl_fence *fence;
++   uint32_t in_width, in_height, out_width, out_height;
++   uint64_t format;
++};
++
++/* 8 bit RGBA/BGRA textures only: returns a view of `texture` in the channel order of `order`
++ * and without sRGB conversion (the scaler works on perceptual values), owned by the caller, or
++ * NULL for another format. */
++mtl_texture *mtl_metalfx_new_perceptual_view(mtl_texture *texture,
++                                             mtl_texture *order);
++
++/* Makes the scaler for the size and format of two such views. */
++bool mtl_metalfx_init(struct mtl_metalfx *fx, mtl_device *device,
++                      mtl_compiler *compiler, mtl_texture *src,
++                      mtl_texture *dst);
++void mtl_metalfx_finish(struct mtl_metalfx *fx);
++bool mtl_metalfx_matches(const struct mtl_metalfx *fx, mtl_texture *src,
++                         mtl_texture *dst);
++void mtl_metalfx_encode(struct mtl_metalfx *fx, mtl_command_buffer *cmd_buf,
++                        mtl_texture *src);
++
++#endif /* MTL_METALFX_H */
+diff --git a/src/kosmickrisp/bridge/mtl_metalfx.m b/src/kosmickrisp/bridge/mtl_metalfx.m
+new file mode 100644
+index 0000000..d965eeb
+--- /dev/null
++++ b/src/kosmickrisp/bridge/mtl_metalfx.m
+@@ -0,0 +1,133 @@
++/*
++ * Copyright 2026 Project Tiger contributors
++ * SPDX-License-Identifier: MIT
++ */
++
++#include "mtl_metalfx.h"
++
++#include <Metal/Metal.h>
++#include <MetalFX/MetalFX.h>
++
++mtl_texture *
++mtl_metalfx_new_perceptual_view(mtl_texture *texture, mtl_texture *order)
++{
++   @autoreleasepool {
++      id<MTLTexture> tex = (id<MTLTexture>)texture;
++      switch (tex.pixelFormat) {
++      case MTLPixelFormatBGRA8Unorm:
++      case MTLPixelFormatBGRA8Unorm_sRGB:
++      case MTLPixelFormatRGBA8Unorm:
++      case MTLPixelFormatRGBA8Unorm_sRGB:
++         break;
++      default:
++         return NULL;
++      }
++      MTLPixelFormat format;
++      switch (((id<MTLTexture>)order).pixelFormat) {
++      case MTLPixelFormatBGRA8Unorm:
++      case MTLPixelFormatBGRA8Unorm_sRGB:
++         format = MTLPixelFormatBGRA8Unorm;
++         break;
++      case MTLPixelFormatRGBA8Unorm:
++      case MTLPixelFormatRGBA8Unorm_sRGB:
++         format = MTLPixelFormatRGBA8Unorm;
++         break;
++      default:
++         return NULL;
++      }
++      return (mtl_texture *)[tex newTextureViewWithPixelFormat:format
++                                                   textureType:MTLTextureType2D
++                                                        levels:NSMakeRange(0, 1)
++                                                        slices:NSMakeRange(0, 1)];
++   }
++}
++
++bool
++mtl_metalfx_init(struct mtl_metalfx *fx, mtl_device *device,
++                 mtl_compiler *compiler, mtl_texture *src, mtl_texture *dst)
++{
++   @autoreleasepool {
++      id<MTLDevice> dev = (id<MTLDevice>)device;
++      id<MTLTexture> in = (id<MTLTexture>)src;
++      id<MTLTexture> out = (id<MTLTexture>)dst;
++      if (![MTLFXSpatialScalerDescriptor supportsMetal4FX:dev])
++         return false;
++
++      MTLFXSpatialScalerDescriptor *desc =
++         [[MTLFXSpatialScalerDescriptor new] autorelease];
++      desc.colorTextureFormat = in.pixelFormat;
++      desc.outputTextureFormat = out.pixelFormat;
++      desc.inputWidth = in.width;
++      desc.inputHeight = in.height;
++      desc.outputWidth = out.width;
++      desc.outputHeight = out.height;
++      desc.colorProcessingMode = MTLFXSpatialScalerColorProcessingModePerceptual;
++      id<MTL4FXSpatialScaler> scaler =
++         [desc newSpatialScalerWithDevice:dev
++                                 compiler:(id<MTL4Compiler>)compiler];
++      if (scaler == nil)
++         return false;
++
++      /* The scaler wants a private output, and this driver's images are shared. */
++      MTLTextureDescriptor *tex =
++         [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:out.pixelFormat
++                                                            width:out.width
++                                                           height:out.height
++                                                        mipmapped:NO];
++      tex.usage = scaler.outputTextureUsage | MTLTextureUsageShaderRead;
++      tex.storageMode = MTLStorageModePrivate;
++      tex.hazardTrackingMode = MTLHazardTrackingModeUntracked;
++      id<MTLTexture> output = [dev newTextureWithDescriptor:tex];
++      if (output == nil) {
++         [scaler release];
++         return false;
++      }
++
++      id<MTLFence> fence = [dev newFence];
++      scaler.outputTexture = output;
++      scaler.fence = fence;
++
++      fx->scaler = scaler;
++      fx->output = (mtl_texture *)output;
++      fx->fence = (mtl_fence *)fence;
++      fx->in_width = in.width;
++      fx->in_height = in.height;
++      fx->out_width = out.width;
++      fx->out_height = out.height;
++      fx->format = in.pixelFormat | ((uint64_t)out.pixelFormat << 32);
++      return true;
++   }
++}
++
++void
++mtl_metalfx_finish(struct mtl_metalfx *fx)
++{
++   @autoreleasepool {
++      [(id<MTL4FXSpatialScaler>)fx->scaler release];
++      [(id<MTLTexture>)fx->output release];
++      [(id<MTLFence>)fx->fence release];
++      *fx = (struct mtl_metalfx){0};
++   }
++}
++
++bool
++mtl_metalfx_matches(const struct mtl_metalfx *fx, mtl_texture *src,
++                    mtl_texture *dst)
++{
++   id<MTLTexture> in = (id<MTLTexture>)src;
++   id<MTLTexture> out = (id<MTLTexture>)dst;
++   return fx->scaler && fx->in_width == in.width && fx->in_height == in.height &&
++          fx->out_width == out.width && fx->out_height == out.height &&
++          fx->format == (in.pixelFormat | ((uint64_t)out.pixelFormat << 32));
++}
++
++void
++mtl_metalfx_encode(struct mtl_metalfx *fx, mtl_command_buffer *cmd_buf,
++                   mtl_texture *src)
++{
++   @autoreleasepool {
++      id<MTL4FXSpatialScaler> scaler = (id<MTL4FXSpatialScaler>)fx->scaler;
++      scaler.colorTexture = (id<MTLTexture>)src;
++      [scaler encodeToCommandBuffer:(id<MTL4CommandBuffer>)cmd_buf];
++   }
++}
+diff --git a/src/kosmickrisp/bridge/stubs/mtl_bridge.c b/src/kosmickrisp/bridge/stubs/mtl_bridge.c
+index 10628fc..def445c 100644
+--- a/src/kosmickrisp/bridge/stubs/mtl_bridge.c
++++ b/src/kosmickrisp/bridge/stubs/mtl_bridge.c
+@@ -22,3 +22,14 @@ void
+ mtl_release(void *handle)
+ {
+ }
++
++void *
++mtl_autorelease_pool_push(void)
++{
++   return NULL;
++}
++
++void
++mtl_autorelease_pool_pop(void *pool)
++{
++}
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_buffer.c b/src/kosmickrisp/vulkan/kk_cmd_buffer.c
+index 22f4bf7..dce3bbb 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_buffer.c
++++ b/src/kosmickrisp/vulkan/kk_cmd_buffer.c
+@@ -135,7 +135,9 @@ kk_create_cmd_buffer(struct vk_command_pool *vk_pool,
+       /* Root at 0, samplers at 1 and per draw data at 2 */
+       mtl_set_max_buffer_binding_count(desc, 3u);
+       cmd->argument_table = mtl_new_argument_table(dev->mtl_handle, desc);
++      void *autorelease_pool = mtl_autorelease_pool_push();
+       mtl_set_address(cmd->argument_table, dev->samplers.table.bo->gpu, 1u);
++      mtl_autorelease_pool_pop(autorelease_pool);
+       mtl_release(desc);
+    }
+ 
+@@ -270,6 +272,10 @@ cs_start_render(struct kk_cmd_buffer *cmd)
+    cmd->metal.render = mtl_new_render_command_encoder_with_descriptor(
+       cmd->metal.cmd_buf, state->render_pass_descriptor);
+ 
++   /* A new encoder has no scissor nor viewport */
++   state->sent.scissor_count = 0u;
++   state->sent.viewport_count = 0u;
++
+    kk_encoder_update_debug(cmd, cmd->metal.render);
+    /* Starting a new render pass means we already flushed and no barrier is
+     * needed. */
+@@ -387,6 +393,10 @@ cs_end(struct kk_cmd_buffer *cmd)
+ void
+ kk_cmd_bind_root_to_argument_table(struct kk_cmd_buffer *cmd, uint64_t addr)
+ {
++   /* root_addr is always what binding 0 holds, or 0 after a reset */
++   if (cmd->state.root_addr == addr)
++      return;
++
+    mtl_set_address(cmd->argument_table, addr, 0u);
+    cmd->state.root_addr = addr;
+ }
+@@ -533,6 +543,9 @@ kk_bind_descriptor_sets(struct kk_descriptor_state *desc,
+          const struct kk_descriptor_set_layout *set_layout =
+             vk_to_kk_descriptor_set_layout(pipeline_layout->set_layouts[s]);
+ 
++         desc->has_dynamic_buffers |=
++            set_layout->vk.dynamic_descriptor_count > 0;
++
+          if (set != NULL && set_layout->vk.dynamic_descriptor_count > 0) {
+             for (uint32_t j = 0; j < set_layout->vk.dynamic_descriptor_count;
+                  j++) {
+@@ -591,6 +604,9 @@ kk_cmd_push_descriptors(struct kk_cmd_buffer *cmd,
+ 
+    /* Pushing descriptors replaces whatever sets are bound */
+    desc->push[set]->layout = set_layout;
++   desc->push[set]->size =
++      CLAMP(set_layout->non_variable_descriptor_buffer_size, 16,
++            sizeof(desc->push[set]->data));
+    desc->sets[set] = NULL;
+    desc->push_dirty |= BITFIELD_BIT(set);
+ 
+@@ -767,13 +783,21 @@ kk_upload_descriptor_root(struct kk_cmd_buffer *cmd,
+ {
+    struct kk_descriptor_state *desc = kk_get_descriptors_state(cmd, bind_point);
+    struct kk_root_descriptor_table *root = &desc->root;
+-   struct kk_ptr root_ptr = kk_pool_alloc(cmd, sizeof(*root), 8u);
++
++   /* Only descriptors of dynamic buffers make shaders read dynamic_buffers and
++    * set_dynamic_buffer_start, except for the first entry: its zero is read by
++    * kk_nir_add_device_barrier_workaround in any shader. */
++   const uint32_t size =
++      desc->has_dynamic_buffers
++         ? sizeof(*root)
++         : offsetof(struct kk_root_descriptor_table, dynamic_buffers[1]);
++   struct kk_ptr root_ptr = kk_pool_alloc(cmd, size, 8u);
+    if (unlikely(!root_ptr.gpu))
+       return 0u;
+ 
+    root->addr = root_ptr.gpu;
+ 
+-   memcpy(root_ptr.cpu, root, sizeof(*root));
++   memcpy(root_ptr.cpu, root, size);
+    desc->root_dirty = false;
+ 
+    return root_ptr.gpu;
+@@ -786,12 +810,12 @@ kk_cmd_buffer_flush_push_descriptors(struct kk_cmd_buffer *cmd,
+    u_foreach_bit(set_idx, desc->push_dirty) {
+       struct kk_push_descriptor_set *push_set = desc->push[set_idx];
+       struct kk_ptr push_gpu = kk_pool_upload(
+-         cmd, push_set->data, sizeof(push_set->data), KK_MIN_UBO_ALIGNMENT);
++         cmd, push_set->data, push_set->size, KK_MIN_UBO_ALIGNMENT);
+       if (unlikely(!push_gpu.gpu))
+          return;
+ 
+       desc->root.sets[set_idx] = push_gpu.gpu;
+-      desc->set_sizes[set_idx] = sizeof(push_set->data);
++      desc->set_sizes[set_idx] = push_set->size;
+    }
+ 
+    desc->root_dirty = true;
+@@ -814,6 +838,7 @@ kk_dispatch_precomp(struct kk_cmd_buffer *cmd, struct kk_grid grid,
+    if (unlikely(!data_gpu.gpu))
+       return;
+ 
++   void *autorelease_pool = mtl_autorelease_pool_push();
+    mtl_set_address(cmd->argument_table, data_gpu.gpu, 0u);
+    mtl_compute_set_pipeline_state(encoder, prog->pipeline);
+ 
+@@ -833,6 +858,7 @@ kk_dispatch_precomp(struct kk_cmd_buffer *cmd, struct kk_grid grid,
+ 
+    /* Rebind the existing root. */
+    mtl_set_address(cmd->argument_table, cmd->state.root_addr, 0u);
++   mtl_autorelease_pool_pop(autorelease_pool);
+ }
+ 
+ void
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_buffer.h b/src/kosmickrisp/vulkan/kk_cmd_buffer.h
+index 20e5854..23f3c7b 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_buffer.h
++++ b/src/kosmickrisp/vulkan/kk_cmd_buffer.h
+@@ -64,6 +64,9 @@ struct kk_root_descriptor_table {
+ 
+ struct kk_descriptor_state {
+    bool root_dirty;
++   /* A set with dynamic buffers was bound since the last reset. Until then the
++    * end of the root table is not uploaded, see kk_upload_descriptor_root. */
++   bool has_dynamic_buffers;
+    struct kk_root_descriptor_table root;
+ 
+    uint32_t set_sizes[KK_MAX_SETS];
+@@ -157,6 +160,15 @@ struct kk_graphics_state {
+    enum kk_dirty dirty;
+    uint32_t pipeline_sample_count;
+ 
++   /* Scissors and viewports the current render encoder has. A count of 0 means
++    * unknown. */
++   struct {
++      uint32_t scissor_count;
++      uint32_t viewport_count;
++      struct mtl_scissor_rect scissors[KK_MAX_VIEWPORTS];
++      struct mtl_viewport viewports[KK_MAX_VIEWPORTS];
++   } sent;
++
+    struct {
+       enum mtl_visibility_result_mode mode;
+ 
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_dispatch.c b/src/kosmickrisp/vulkan/kk_cmd_dispatch.c
+index 4df22e7..16153fb 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_dispatch.c
++++ b/src/kosmickrisp/vulkan/kk_cmd_dispatch.c
+@@ -30,8 +30,11 @@ kk_flush_compute_state(struct kk_cmd_buffer *cmd)
+    if (desc->root_dirty)
+       kk_upload_descriptor_root(cmd, VK_PIPELINE_BIND_POINT_COMPUTE);
+ 
+-   if (desc->root.addr)
++   if (desc->root.addr) {
++      void *autorelease_pool = mtl_autorelease_pool_push();
+       kk_cmd_bind_root_to_argument_table(cmd, desc->root.addr);
++      mtl_autorelease_pool_pop(autorelease_pool);
++   }
+ 
+    mtl_compute_set_pipeline_state(
+       encoder, cmd->state.shaders[MESA_SHADER_COMPUTE]->pipeline.cs);
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_draw.c b/src/kosmickrisp/vulkan/kk_cmd_draw.c
+index 85a2433..22f2d4d 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_draw.c
++++ b/src/kosmickrisp/vulkan/kk_cmd_draw.c
+@@ -776,7 +776,13 @@ kk_flush_vp_state(struct kk_cmd_buffer *cmd)
+    }
+ 
+    mtl_render_encoder *encoder = cs_get_render(cmd);
+-   mtl_set_scissor_rects(encoder, rects, count);
++   struct kk_graphics_state *gfx = &cmd->state.gfx;
++   if (gfx->sent.scissor_count != count ||
++       memcmp(gfx->sent.scissors, rects, count * sizeof(rects[0])) != 0) {
++      mtl_set_scissor_rects(encoder, rects, count);
++      gfx->sent.scissor_count = count;
++      memcpy(gfx->sent.scissors, rects, count * sizeof(rects[0]));
++   }
+ 
+    count = MAX2(dyn->vp.viewport_count, 1);
+ 
+@@ -805,7 +811,13 @@ kk_flush_vp_state(struct kk_cmd_buffer *cmd)
+       }
+    }
+ 
+-   mtl_set_viewports(encoder, viewports, count);
++   if (gfx->sent.viewport_count != count ||
++       memcmp(gfx->sent.viewports, viewports, count * sizeof(viewports[0])) !=
++          0) {
++      mtl_set_viewports(encoder, viewports, count);
++      gfx->sent.viewport_count = count;
++      memcpy(gfx->sent.viewports, viewports, count * sizeof(viewports[0]));
++   }
+ }
+ 
+ static inline uint32_t
+@@ -846,8 +858,9 @@ kk_rast_prim(struct kk_cmd_buffer *cmd)
+ }
+ 
+ static void
+-set_empty_scissor(mtl_render_encoder *enc)
++set_empty_scissor(struct kk_cmd_buffer *cmd, mtl_render_encoder *enc)
+ {
++   cmd->state.gfx.sent.scissor_count = 0u;
+    struct mtl_scissor_rect rect = {.x = 0u, .y = 0u, .width = 0u, .height = 0u};
+    mtl_set_scissor_rects(enc, &rect, 1);
+ }
+@@ -1354,7 +1367,7 @@ kk_flush_dynamic_state(struct kk_cmd_buffer *cmd)
+ 
+    if (IS_DIRTY(RS_RASTERIZER_DISCARD_ENABLE)) {
+       if (dyn->rs.rasterizer_discard_enable) {
+-         set_empty_scissor(enc);
++         set_empty_scissor(cmd, enc);
+       } else {
+          /* Enforce setting the correct scissors */
+          BITSET_SET(dyn->dirty, MESA_VK_DYNAMIC_VP_VIEWPORT_COUNT);
+@@ -1368,7 +1381,7 @@ kk_flush_dynamic_state(struct kk_cmd_buffer *cmd)
+          dyn->rs.cull_mode == VK_CULL_MODE_FRONT_AND_BACK &&
+          u_reduced_prim(kk_rast_prim(cmd)) == MESA_PRIM_TRIANGLES;
+       if (gfx->is_cull_front_and_back) {
+-         set_empty_scissor(enc);
++         set_empty_scissor(cmd, enc);
+       } else {
+          mtl_set_cull_mode(enc,
+                            vk_front_face_to_mtl_cull_mode(dyn->rs.cull_mode));
+@@ -2330,7 +2343,7 @@ build_draw_data(struct kk_cmd_buffer *cmd, struct kk_draw_command *data,
+ }
+ 
+ static void
+-kk_draw(struct kk_cmd_buffer *cmd, struct kk_draw_command *data)
++kk_draw_in_pool(struct kk_cmd_buffer *cmd, struct kk_draw_command *data)
+ {
+    struct vk_dynamic_graphics_state *dyn = &cmd->vk.dynamic_graphics_state;
+ 
+@@ -2383,6 +2396,15 @@ kk_draw(struct kk_cmd_buffer *cmd, struct kk_draw_command *data)
+    }
+ }
+ 
++static void
++kk_draw(struct kk_cmd_buffer *cmd, struct kk_draw_command *data)
++{
++   /* One pool for all the Metal calls of the draw, which have none */
++   void *autorelease_pool = mtl_autorelease_pool_push();
++   kk_draw_in_pool(cmd, data);
++   mtl_autorelease_pool_pop(autorelease_pool);
++}
++
+ VKAPI_ATTR void VKAPI_CALL
+ kk_CmdDraw(VkCommandBuffer commandBuffer, uint32_t vertexCount,
+            uint32_t instanceCount, uint32_t firstVertex, uint32_t firstInstance)
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_pool.c b/src/kosmickrisp/vulkan/kk_cmd_pool.c
+index e2c2fc8..3c2b4d3 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_pool.c
++++ b/src/kosmickrisp/vulkan/kk_cmd_pool.c
+@@ -51,6 +51,7 @@ kk_cmd_pool_destroy_bos(struct kk_cmd_pool *pool)
+       kk_cmd_bo_destroy(pool, bo);
+ 
+    list_inithead(&pool->free_bos);
++   pool->num_free_bos = 0;
+ }
+ 
+ VkResult
+diff --git a/src/kosmickrisp/vulkan/kk_cmd_pool.h b/src/kosmickrisp/vulkan/kk_cmd_pool.h
+index 479e70e..64f1867 100644
+--- a/src/kosmickrisp/vulkan/kk_cmd_pool.h
++++ b/src/kosmickrisp/vulkan/kk_cmd_pool.h
+@@ -15,7 +15,9 @@
+ #include "util/u_dynarray.h"
+ 
+ #define KK_CMD_BO_SIZE     (1024 * 128)
+-#define KK_CMD_POOL_BO_MAX 32
++/* A heavy frame uses ~250 upload BOs. Keeping only 32 of them created and destroyed the rest
++ * (a Metal heap each, plus a residency set change) every frame. 1024 is at most 128 MiB. */
++#define KK_CMD_POOL_BO_MAX 1024
+ 
+ /* Recyclable command buffer BO, used for both push buffers and upload */
+ struct kk_cmd_bo {
+diff --git a/src/kosmickrisp/vulkan/kk_descriptor_set.h b/src/kosmickrisp/vulkan/kk_descriptor_set.h
+index 97ea137..75dbcf5 100644
+--- a/src/kosmickrisp/vulkan/kk_descriptor_set.h
++++ b/src/kosmickrisp/vulkan/kk_descriptor_set.h
+@@ -66,6 +66,7 @@ kk_descriptor_set_addr(const struct kk_descriptor_set *set)
+ struct kk_push_descriptor_set {
+    uint8_t data[KK_PUSH_DESCRIPTOR_SET_SIZE];
+    struct kk_descriptor_set_layout *layout;
++   uint32_t size; /* bytes of data the layout uses, all a shader can read */
+ };
+ 
+ void kk_push_descriptor_set_update(struct kk_push_descriptor_set *push_set,
+diff --git a/src/kosmickrisp/vulkan/kk_device.c b/src/kosmickrisp/vulkan/kk_device.c
+index 9950b19..a70e008 100644
+--- a/src/kosmickrisp/vulkan/kk_device.c
++++ b/src/kosmickrisp/vulkan/kk_device.c
+@@ -294,6 +294,7 @@ kk_CreateDevice(VkPhysicalDevice physicalDevice,
+    dev->vk.command_buffer_ops = &kk_cmd_buffer_ops;
+    dev->vk.command_dispatch_table = &dev->vk.dispatch_table;
+    dev->vk.get_timestamp = kk_get_timestamp;
++   simple_mtx_init(&dev->ds_cache.lock, mtx_plain);
+ 
+    /* Create a new Metal pipeline compiler for the device */
+    dev->mtl_compiler_handle = kk_acquire_compiler(dev);
+@@ -358,6 +359,7 @@ fail_vab_memory:
+ fail_compiler:
+    kk_release_compiler(dev);
+ fail_init:
++   simple_mtx_destroy(&dev->ds_cache.lock);
+    vk_device_finish(&dev->vk);
+ fail_alloc:
+    vk_free(&dev->vk.alloc, dev);
+@@ -385,6 +387,12 @@ kk_DestroyDevice(VkDevice _device, const VkAllocationCallbacks *pAllocator)
+    kk_query_table_finish(dev, &dev->occlusion_queries);
+    kk_destroy_sampler_heap(dev, &dev->samplers);
+ 
++   for (uint32_t i = 0; i < KK_DS_CACHE_SIZE; i++) {
++      if (dev->ds_cache.entries[i].handle)
++         mtl_release(dev->ds_cache.entries[i].handle);
++   }
++   simple_mtx_destroy(&dev->ds_cache.lock);
++
+    /* Geometry heap */
+    if (dev->heap)
+       kk_destroy_bo(dev, dev->heap);
+diff --git a/src/kosmickrisp/vulkan/kk_device.h b/src/kosmickrisp/vulkan/kk_device.h
+index e3795ba..9aba7d4 100644
+--- a/src/kosmickrisp/vulkan/kk_device.h
++++ b/src/kosmickrisp/vulkan/kk_device.h
+@@ -72,6 +72,36 @@ struct kk_sampler_heap {
+    struct hash_table *ht;
+ };
+ 
++/* Everything a Metal depth/stencil state is built from. All bytes are set, so
++ * keys compare as two integers. */
++union kk_ds_key {
++   struct {
++      uint8_t depth_write;
++      uint8_t depth_compare;
++      uint8_t stencil_test;
++      /* depth_fail, fail, pass, compare, compare_mask, write_mask */
++      uint8_t front[6];
++      uint8_t back[6];
++      uint8_t pad;
++   };
++   uint64_t u64[2];
++};
++static_assert(sizeof(union kk_ds_key) == 16, "Packed key");
++
++#define KK_DS_CACHE_SIZE 256 /* power of two */
++#define KK_DS_CACHE_MAX  192
++
++/* Depth/stencil states of dynamic state, kept until the device is destroyed.
++ * Open addressing, never more than KK_DS_CACHE_MAX entries. */
++struct kk_ds_cache {
++   simple_mtx_t lock;
++   uint32_t count;
++   struct {
++      union kk_ds_key key;
++      mtl_depth_stencil_state *handle;
++   } entries[KK_DS_CACHE_SIZE];
++};
++
+ struct kk_precompiled_cache {
+    struct kk_precompiled_shader shaders[LIBKK_NUM_PROGRAMS];
+ };
+@@ -88,6 +118,7 @@ struct kk_device {
+ 
+    struct kk_sampler_heap samplers;
+    struct kk_query_table occlusion_queries;
++   struct kk_ds_cache ds_cache;
+ 
+    /* Track all heaps the user allocated so we can set them all as resident when
+     * recording as required by Metal. */
+diff --git a/src/kosmickrisp/vulkan/kk_metalfx.c b/src/kosmickrisp/vulkan/kk_metalfx.c
+new file mode 100644
+index 0000000..84f03be
+--- /dev/null
++++ b/src/kosmickrisp/vulkan/kk_metalfx.c
+@@ -0,0 +1,117 @@
++/*
++ * Copyright 2026 Project Tiger contributors
++ * SPDX-License-Identifier: MIT
++ */
++
++/* MetalFX spatial upscaling, for an application that knows this driver: there is no Vulkan
++ * extension for it, so the application looks the symbol up in the library. */
++
++#include "kk_cmd_buffer.h"
++#include "kk_device.h"
++#include "kk_image.h"
++
++#include "kosmickrisp/bridge/mtl_bridge.h"
++#include "kosmickrisp/bridge/mtl_metalfx.h"
++
++#include "util/simple_mtx.h"
++
++#define KK_FX_VIEWS 16
++
++struct kk_fx_view {
++   mtl_texture *texture;
++   mtl_texture *order;
++   mtl_texture *view;
++};
++
++static struct {
++   simple_mtx_t mutex;
++   struct mtl_metalfx current;
++   /* The one before: the GPU may still use it when the size changes. */
++   struct mtl_metalfx previous;
++   struct kk_fx_view views[KK_FX_VIEWS];
++   uint32_t next_view;
++} fx = {.mutex = SIMPLE_MTX_INITIALIZER};
++
++/* A view keeps its texture alive, so a cached pointer cannot be a new texture's. */
++static mtl_texture *
++get_view(mtl_texture *texture, mtl_texture *order)
++{
++   for (uint32_t i = 0; i < KK_FX_VIEWS; i++) {
++      if (fx.views[i].texture == texture && fx.views[i].order == order)
++         return fx.views[i].view;
++   }
++   mtl_texture *view = mtl_metalfx_new_perceptual_view(texture, order);
++   if (view == NULL)
++      return NULL;
++   struct kk_fx_view *slot = &fx.views[fx.next_view++ % KK_FX_VIEWS];
++   if (slot->view)
++      mtl_release(slot->view);
++   *slot = (struct kk_fx_view){
++      .texture = texture, .order = order, .view = view};
++   return view;
++}
++
++/* Scales level 0 of `src` to the whole of `dst`. Both are 8 bit RGBA or BGRA images whose
++ * barriers the application has already recorded; `dst` is written by a copy. `src` is read in the
++ * channel order of `dst`, which may not be the one it was created with. Returns false, with
++ * nothing recorded, when MetalFX cannot do it. */
++__attribute__((visibility("default"))) bool
++kk_metalfx_upscale(VkCommandBuffer commandBuffer, VkImage src, VkImage dst);
++
++bool
++kk_metalfx_upscale(VkCommandBuffer commandBuffer, VkImage src, VkImage dst)
++{
++   VK_FROM_HANDLE(kk_cmd_buffer, cmd, commandBuffer);
++   VK_FROM_HANDLE(kk_image, src_image, src);
++   VK_FROM_HANDLE(kk_image, dst_image, dst);
++   struct kk_device *dev = kk_cmd_buffer_device(cmd);
++
++   simple_mtx_lock(&fx.mutex);
++   mtl_texture *dst_texture =
++      (mtl_texture *)kk_image_to_mtl_resource(dst_image, 0);
++   mtl_texture *in = get_view(
++      (mtl_texture *)kk_image_to_mtl_resource(src_image, 0), dst_texture);
++   mtl_texture *out = get_view(dst_texture, dst_texture);
++   if (in == NULL || out == NULL) {
++      simple_mtx_unlock(&fx.mutex);
++      return false;
++   }
++
++   if (!mtl_metalfx_matches(&fx.current, in, out)) {
++      struct mtl_metalfx made = {0};
++      if (!mtl_metalfx_init(&made, dev->mtl_handle, dev->mtl_compiler_handle,
++                            in, out)) {
++         simple_mtx_unlock(&fx.mutex);
++         return false;
++      }
++      if (fx.previous.scaler) {
++         kk_device_remove_buffer_from_residency_set(dev, fx.previous.output);
++         mtl_metalfx_finish(&fx.previous);
++      }
++      fx.previous = fx.current;
++      fx.current = made;
++      kk_device_add_buffer_to_residency_set(dev, made.output);
++   }
++
++   /* Metal 4 tracks no hazards: the scaler waits for what came before it and what follows waits
++    * for the scaler, through its fence. */
++   mtl_compute_encoder *encoder = cs_get_compute(cmd);
++   mtl_update_fence(encoder, fx.current.fence,
++                    MTL_STAGE_DISPATCH | MTL_STAGE_BLIT);
++   cs_end(cmd);
++
++   mtl_metalfx_encode(&fx.current, cmd->metal.cmd_buf, in);
++
++   encoder = cs_get_compute(cmd);
++   mtl_wait_for_fence(encoder, fx.current.fence,
++                      MTL_STAGE_DISPATCH | MTL_STAGE_BLIT);
++   mtl_barrier_after_queue_stages(encoder, MTL_STAGE_ALL,
++                                  MTL_STAGE_DISPATCH | MTL_STAGE_BLIT);
++   mtl_copy_from_texture_to_texture(
++      encoder, fx.current.output, 0, 0, (struct mtl_origin){0},
++      (struct mtl_size){fx.current.out_width, fx.current.out_height, 1}, out, 0,
++      0, (struct mtl_origin){0});
++   cs_end(cmd);
++   simple_mtx_unlock(&fx.mutex);
++   return true;
++}
+diff --git a/src/kosmickrisp/vulkan/kk_shader.c b/src/kosmickrisp/vulkan/kk_shader.c
+index e9e0c07..de9d1ed 100644
+--- a/src/kosmickrisp/vulkan/kk_shader.c
++++ b/src/kosmickrisp/vulkan/kk_shader.c
+@@ -1389,7 +1389,47 @@ kk_compile_depth_stencil_state(struct kk_device *device,
+ {
+    struct kk_shader_info info = {};
+    kk_gather_ds_info(ds, has_depth, has_stencil, &info);
+-   return kk_compile_ds_state(device, &info);
++
++   union kk_ds_key key = {.u64 = {0, 0}};
++   key.depth_write = info.vs.has_depth_write;
++   key.depth_compare = info.vs.depth_compare_op;
++   key.stencil_test = info.vs.has_stencil_test;
++   static_assert(sizeof(info.vs.stencil_front) == sizeof(key.front) &&
++                    sizeof(info.vs.stencil_back) == sizeof(key.back),
++                 "Stencil faces are copied whole");
++   memcpy(key.front, &info.vs.stencil_front, sizeof(key.front));
++   memcpy(key.back, &info.vs.stencil_back, sizeof(key.back));
++
++   struct kk_ds_cache *cache = &device->ds_cache;
++   uint64_t hash = (key.u64[0] ^ (key.u64[1] * 0x9e3779b97f4a7c15ull)) *
++                   0xff51afd7ed558ccdull;
++   uint32_t slot = (hash >> 32) % KK_DS_CACHE_SIZE;
++
++   simple_mtx_lock(&cache->lock);
++   /* Ends: the table always has free slots */
++   while (cache->entries[slot].handle) {
++      if (cache->entries[slot].key.u64[0] == key.u64[0] &&
++          cache->entries[slot].key.u64[1] == key.u64[1])
++         break;
++      slot = (slot + 1) % KK_DS_CACHE_SIZE;
++   }
++
++   mtl_depth_stencil_state *state = cache->entries[slot].handle;
++   if (!state) {
++      state = kk_compile_ds_state(device, &info);
++      if (!state || cache->count >= KK_DS_CACHE_MAX) {
++         /* Not kept: the caller has the only reference */
++         simple_mtx_unlock(&cache->lock);
++         return state;
++      }
++      cache->entries[slot].key = key;
++      cache->entries[slot].handle = state;
++      cache->count++;
++   }
++   /* One reference for the cache, one for the caller */
++   mtl_retain(state);
++   simple_mtx_unlock(&cache->lock);
++   return state;
+ }
+ 
+ static void
+diff --git a/src/kosmickrisp/vulkan/meson.build b/src/kosmickrisp/vulkan/meson.build
+index f82e80f..8acc4eb 100644
+--- a/src/kosmickrisp/vulkan/meson.build
++++ b/src/kosmickrisp/vulkan/meson.build
+@@ -88,6 +88,7 @@ kk_files = files(
+   'kk_image.c',
+   'kk_instance.h',
+   'kk_instance.c',
++  'kk_metalfx.c',
+   'kk_nir_lower_custom_border.c',
+   'kk_nir_lower_descriptors.c',
+   'kk_nir_lower_image_view_min_lod.c',

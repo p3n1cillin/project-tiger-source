@@ -22,7 +22,8 @@ import struct
 import sys
 import time
 
-import phantom
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import phantom  # noqa: E402
 
 MAKE = 0xB82FB0                                              # (the list, the list + 8, what the other has, the message)
 SITES = (0xB71E29, 0xB71E6A)                                 # the two calls of it (0xB71C70 sends the message)

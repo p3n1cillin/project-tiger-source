@@ -37,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The last phase is inferred.** `phase_southern_tides_outro` carries no objective row and the capture never shows it; it is placed last from its name. The four others are in the capture's order.
 
-**What the capture does not show is open:** what completes the loot objective (a 10 s wait of ours), that the analyze objective is done by its interaction (inferred from the rows), which squads belong to secure, defend and objective01 (ours), what the dome trigger does (we wait on it before the interaction), trigger conditions, counters, failure and retry, checkpoints and rewards, and the transit slices' content.
+**What the capture does not show is open:** whether the game reports the pickup of the mind core, that the analyze objective is done by its interaction (inferred from the rows), which squads belong to secure, defend and objective01 (ours), what the dome trigger does (we wait on it before the interaction), trigger conditions, counters, failure and retry, checkpoints and rewards, and the transit slices' content.
 
 Every flow below is read from row names and is labelled ours or inferred.
 
@@ -48,6 +48,7 @@ Every group id of the export is the FNV-1 of a file name. Candidate names were h
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `act_venus_m02_southern_tides` | `0x6d4a34f4` | the five phase rows (type 60), their objectives, interaction, triggers and volumes (62 rows) |
+| `bundle_b9d50318` | `0xb9d50318` | the headlands (slice set 80): the mind core's Cyclops and its Vex cloud; the area's patrol groups are not written |
 | `enc_southern_tides_m02` | `0x4e2c28e6` | Southern Tides (slice set 168): Fallen and dropships, Vex clouds, four waves, firing areas (258 rows) |
 | `seq_venus_m02_southern_tides` | `0x7e8804eb` | dialogue and music sequences with their volumes (32 rows, not scripted) |
 
@@ -60,7 +61,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
-| 1 | `phase00` | start slice (24) | enter-bubble, collect-loot | none | ready, the goto bound to the phase's location row (`headlands`), then a 10 s wait (open value) |
+| 1 | `phase00` | start slice (24) | enter-bubble, collect-loot | `bundle_b9d50318` | ready, the goto bound to the phase's location row (`headlands`), then the mind core picked up, or 30 s after its Cyclops has fallen, or 300 s (ours) |
 | 2 | `phase_goto_tides` | `southern_tides` (168) | southern-tides goto | none | the goto bound to the phase's location row (`southern_tides`) |
 | 3 | `phase01` | `southern_tides` (168) | objective01, secure | `enc_southern_tides_m02` | the Vex clouds placed and objective01's volume, then the Fallen and their dropships |
 | 4 | `phase02` | `southern_tides` (168) | analyze, defend, return | `enc_southern_tides_m02` | the dome trigger and the analyze interaction, four waves, the return volume |
@@ -77,7 +78,7 @@ The test also checks that every declared member (86 of them) is a row of its bun
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s: how long the collect-loot objective waits before it is done (`phase00`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
+- 50 s, 30 s and 300 s: the longest wait for a player in the Cyclops's volume, for the pickup after it has fallen, and for the whole objective (`phase00`). Ours.
 - The order of the squads inside the encounter, which objective each belongs to and the number of waves are ours.
 - The Ghost's two lines on the way through the Waking Ruins (`seq_vn02_010_s040`, `seq_vn02_020_s010`) are started when the goto to the tides comes up and stopped when it is done. The stop is recorded; the start is ours: the recording has it at the same event as the stop. In the content each line is held back by the client (its mode is "postpone") until a player is in a volume: `tv_vn02_010_s040`, from the end of the headlands to the far side of the Waking Ruins (`warp_ruins`, slice set 224), and `tv_warp_ruins`. Both volumes end before Southern Tides, so a line started on arrival there has nowhere to be said (read from the content, not heard in game).
 
@@ -89,7 +90,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue and music sequences (the audio bundle's `seq_vn02_*` rows) beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the phase objectives' own incoming and completion lines beyond waiting on them.
-- The loot objective's loot row (type 35) and squad row (type 61), the terminal cage (`o_m02_terminal_cage`), the analyze objective's phase-side object (type 61) and what the interaction does to the world, the elimination volume (`tv_eliminate`), the nav points and action points.
+- The loot objective's squad row (type 61; its identifier names the loot), the terminal cage (`o_m02_terminal_cage`), the analyze objective's phase-side object (type 61) and what the interaction does to the world, the elimination volume (`tv_eliminate`), the nav points and action points.
 - The squad groups (the rows list no children), the firing areas, the dynamic and explosive candy objects, the follow task (`obj_southern_tides_m02__follow_vex_task`), the bubble and drop monitors, the dropships' control-point sets and the kill volumes.
 - The dig site's bundle (`38ec3ea6`, slice set 40) and the ambient, loot and materials bundles of the slice sets; the transit slices' own content (160, 224).
 - Checkpoints and rewards: not in the rows.

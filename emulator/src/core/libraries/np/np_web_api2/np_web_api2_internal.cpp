@@ -10,6 +10,7 @@
 #include "core/libraries/np/np_web_api2/np_web_api2_context.h"
 #include "core/libraries/np/np_web_api2/np_web_api2_internal.h"
 #include "core/libraries/system/userservice.h"
+#include "core/tls.h"
 
 #include <cstdio>
 #include <deque>
@@ -564,17 +565,17 @@ void processPushEvents() {
                       "data_type = {}",
                       delivery.user_ctx_id, delivery.callback_id, ev.dataType);
             if (delivery.push_ctx_cb_func) {
-                delivery.push_ctx_cb_func(
-                    delivery.user_ctx_id, delivery.callback_id, &delivery.push_ctx_id,
-                    OrbisNpWebApi2PushEventPushContextCallbackType::Received, np_service_name,
-                    delivery.np_service_label, to_ptr, to_online_id, from_ptr, from_online_id,
-                    &data_type, data, ev.data.size(), extd_data, delivery.extd_data.size(),
-                    delivery.user_arg);
+                Core::CallGuest(delivery.push_ctx_cb_func, delivery.user_ctx_id,
+                                delivery.callback_id, &delivery.push_ctx_id,
+                                OrbisNpWebApi2PushEventPushContextCallbackType::Received,
+                                np_service_name, delivery.np_service_label, to_ptr, to_online_id,
+                                from_ptr, from_online_id, &data_type, data, ev.data.size(),
+                                extd_data, delivery.extd_data.size(), delivery.user_arg);
             } else {
-                delivery.cb_func(delivery.user_ctx_id, delivery.callback_id, np_service_name,
-                                 delivery.np_service_label, to_ptr, to_online_id, from_ptr,
-                                 from_online_id, &data_type, data, ev.data.size(), extd_data,
-                                 delivery.extd_data.size(), delivery.user_arg);
+                Core::CallGuest(delivery.cb_func, delivery.user_ctx_id, delivery.callback_id,
+                                np_service_name, delivery.np_service_label, to_ptr, to_online_id,
+                                from_ptr, from_online_id, &data_type, data, ev.data.size(),
+                                extd_data, delivery.extd_data.size(), delivery.user_arg);
             }
         }
     }

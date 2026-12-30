@@ -19,9 +19,9 @@
 //!
 //! **The rules are data** (`ps4/fixtures/56578/activities/crucible.json`): modes, maps,
 //! playlists, Iron Banner and Trials. The game's own scoring lives in its content (the scoreboard
-//! definition's rules), which is not exported yet; until it is, each mode's scoring and limits are
-//! **stand-ins, labelled so**, written in the content's own rule shape so the export can replace
-//! them value for value.
+//! definition's rules), and what a match is won by and what a kill is worth in its mode records ([`RecordRules`]): a match
+//! plays by the record its playlist names. Each mode's own numbers here are **stand-ins, labelled so**, for what no record
+//! has a known option for (a Relic, a race).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -124,12 +124,20 @@ pub struct ModeDef {
     /// The game's own mode records that play by this mode's rules, by name hash (`mode-records.tsv`).
     #[serde(default)]
     pub records: Vec<u32>,
+    /// How often holding a zone counts, from the record ([`RecordRules::zone_interval_s`]).
+    #[serde(default)]
+    pub zone_interval_s: u32,
     pub evidence: Evidence,
 }
 
 impl ModeDef {
     pub fn is_ffa(&self) -> bool {
         self.teams == 0
+    }
+
+    /// What wins the match, as the client's `score_to_win` has it: the score, or the rounds of a mode played in rounds.
+    pub fn goal(&self) -> Option<i32> {
+        self.rounds.as_ref().map(|r| f64::from(r.wins_needed)).or(self.score_limit).map(|v| v as i32)
     }
 
     /// The mode's scoring as scoreboard rules, in the content's own shape: `var + points`.
@@ -175,7 +183,91 @@ pub struct PlaylistDef {
     pub level_advantages: bool,
     #[serde(default)]
     pub matchmade: bool,
+    /// The game's own mode record it is played by ([`RecordRules`]).
+    #[serde(default)]
+    pub record: Option<u32>,
+    /// How many players its match holds (a Private Match of two sides: twelve in every mode).
+    #[serde(default)]
+    pub max_players: Option<u8>,
     pub evidence: Evidence,
+}
+
+/// Our names for a kill whose side holds one, two or three zones: what it brings on top (Control's records alone have it).
+pub const ZONE_KILLS: [&str; 3] = ["kill_with_1_zone", "kill_with_2_zones", "kill_with_3_zones"];
+
+/// The numbers one of the game's own mode records has in the content (`mode-records.tsv`, `mode-options.tsv`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RecordRules {
+    pub hash: u32,
+    /// The score that wins, or the rounds in a mode played in rounds.
+    pub score_to_win: f64,
+    /// Of the match, or of a round.
+    pub time_limit_s: u32,
+    /// The wait for the next life; below 0 nobody comes back.
+    pub respawn_s: f64,
+    /// How often `zone_held` counts; 0: the mode does not say.
+    #[serde(default)]
+    pub zone_interval_s: u32,
+    /// What each incident of ours is worth.
+    pub points: BTreeMap<String, f64>,
+}
+
+impl RecordRules {
+    /// What counts for the side as well. ⚠ OURS: the options do not say who gets what; a match to 10000 at 100 a kill is a
+    /// hundred kills.
+    const FOR_THE_SIDE: [&'static str; 10] = ["player_kill", "zone_captured", "zone_neutralized", "zone_held", "zones_all", "spark_scored", "crest_collected", ZONE_KILLS[0], ZONE_KILLS[1], ZONE_KILLS[2]];
+
+    /// Put the record's numbers in place of `m`'s own.
+    fn apply(&self, m: &mut ModeDef) {
+        match m.rounds.as_mut() {
+            Some(r) => (r.wins_needed, r.time_limit_s) = (self.score_to_win as u32, Some(self.time_limit_s)),
+            None => (m.score_limit, m.time_limit_s) = (Some(self.score_to_win), Some(self.time_limit_s)),
+        }
+        m.zone_interval_s = self.zone_interval_s;
+        m.scoring.retain(|s| s.stat != default_stat() || !self.points.contains_key(&s.incident));
+        for (incident, &points) in self.points.iter().filter(|(_, p)| **p != 0.0) {
+            // Where rounds are counted, the side's score is its rounds.
+            let side = m.rounds.is_none() && Self::FOR_THE_SIDE.contains(&incident.as_str());
+            m.scoring.push(ScoringDef { incident: incident.clone(), points, stat: default_stat(), credit: if side { Credit::Both } else { Credit::Player } });
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Records {
+    pub rules: Vec<RecordRules>,
+}
+
+/// What an option of a Private Match's lobby sets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LobbySets {
+    Score,
+    Rounds,
+    Time,
+    RoundTime,
+}
+
+/// One option of the lobby and the values it offers, in the content's order: the launch names both by their place.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LobbyOption {
+    pub option: u16,
+    pub sets: LobbySets,
+    pub values: Vec<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Lobby {
+    pub options: Vec<LobbyOption>,
+}
+
+/// What a launch says about its match beside the playlist.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Launched {
+    /// The mode record of the playlist's entry that is played ([`crate::playlist_entries`]).
+    pub record: Option<u32>,
+    /// What was chosen in the lobby of a Private Match: `(option, value)`, each a place in the content's lists.
+    pub options: Vec<(u16, u16)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -233,6 +325,10 @@ pub struct CrucibleData {
     pub iron_banner: IronBannerRules,
     pub trials: TrialsRules,
     pub rewards: RewardRules,
+    #[serde(default)]
+    pub records: Records,
+    #[serde(default)]
+    pub lobby: Lobby,
 }
 
 /// The modes the Crucible must have.
@@ -247,6 +343,31 @@ impl CrucibleData {
     /// The mode that plays the game's own mode record `hash`.
     pub fn mode_of_record(&self, hash: u32) -> Option<&ModeDef> {
         self.modes.iter().find(|m| m.records.contains(&hash))
+    }
+
+    /// The rules a match of `playlist` plays by: its mode record's, or its entry's, for as many players as it holds, with
+    /// what was chosen in the lobby.
+    pub fn rules(&self, playlist: &PlaylistDef, launched: &Launched) -> Option<ModeDef> {
+        let record = launched.record.or(playlist.record);
+        let mut m = launched.record.and_then(|r| self.mode_of_record(r)).or_else(|| self.mode(&playlist.mode))?.clone();
+        if let Some(n) = playlist.max_players.filter(|n| *n > 0 && n % m.teams.max(1) == 0) {
+            (m.max_players, m.team_size) = (n, n / m.teams.max(1));
+        }
+        if let Some(r) = self.records.rules.iter().find(|r| Some(r.hash) == record) {
+            r.apply(&mut m);
+        }
+        for (option, value) in &launched.options {
+            let Some(o) = self.lobby.options.iter().find(|o| o.option == *option) else { continue };
+            let Some(&v) = o.values.get(usize::from(*value)) else { continue };
+            match (o.sets, m.rounds.as_mut()) {
+                (LobbySets::Score, None) => m.score_limit = Some(f64::from(v)),
+                (LobbySets::Time, None) => m.time_limit_s = Some(v),
+                (LobbySets::Rounds, Some(r)) => r.wins_needed = v,
+                (LobbySets::RoundTime, Some(r)) => r.time_limit_s = Some(v),
+                _ => {}
+            }
+        }
+        Some(m)
     }
 
     pub fn playlist(&self, hash: u32) -> Option<&PlaylistDef> {
@@ -838,6 +959,14 @@ impl CrucibleMatch {
         fx
     }
 
+    /// Give `player` alone what `incident` is worth to a player: their team was credited without them.
+    pub fn credit(&mut self, incident: &str, player: CharacterId) {
+        let h = fnv1(incident);
+        for r in self.rules.iter().filter(|r| r.incident_name == h && r.flags & SCOPE_PLAYER != 0) {
+            self.scoreboard.apply_rule(&ScoreRule { flags: SCOPE_PLAYER, ..r.clone() }, &[player], None);
+        }
+    }
+
     /// Apply every rule named `incident`; whether any matched.
     fn score_incident(&mut self, incident: &str, players: &[CharacterId], team: Option<i32>) -> bool {
         let h = fnv1(incident);
@@ -1093,6 +1222,7 @@ mod tests {
             objective: None,
             type_hashes: vec![],
             records: vec![],
+            zone_interval_s: 0,
             evidence: ev(),
         })
     }
@@ -1113,6 +1243,7 @@ mod tests {
             objective: None,
             type_hashes: vec![],
             records: vec![],
+            zone_interval_s: 0,
             evidence: ev(),
         })
     }
@@ -1361,7 +1492,7 @@ mod tests {
             ffa_winning_places: 3,
             evidence: ev(),
         };
-        let mut pl = PlaylistDef { hash: 1, name: "Clash".into(), mode: "clash".into(), flavours: vec![], level_advantages: false, matchmade: true, evidence: ev() };
+        let mut pl = PlaylistDef { hash: 1, name: "Clash".into(), mode: "clash".into(), flavours: vec![], level_advantages: false, matchmade: true, record: None, max_players: None, evidence: ev() };
         assert_eq!(rewards_for(&r, 1, &pl, &rules).reputation.get("Crucible"), Some(&100));
         assert_eq!(rewards_for(&r, 2, &pl, &rules).reputation.get("Crucible"), Some(&75));
         pl.flavours.push("iron_banner".into());

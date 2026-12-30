@@ -65,17 +65,18 @@ static inline u8* tramp_emit_restore(u8* p) {
 
 // Emits host-ABI call to void (*cb)(u64* regs, float* ymm) with rbx=&regs, rsp=&ymm.
 static inline u8* tramp_emit_call_host(u8* p, void (*cb)(u64* regs, float* xmm)) {
+    u64 fn = D1_HOST(cb);
 #ifdef _WIN32
     *p++ = 0x48; *p++ = 0x89; *p++ = 0xD9;                                      // mov rcx, rbx
     *p++ = 0x48; *p++ = 0x89; *p++ = 0xE2;                                      // mov rdx, rsp
     *p++ = 0x48; *p++ = 0x83; *p++ = 0xEC; *p++ = 0x20;                         // sub rsp, 32
-    *p++ = 0x48; *p++ = 0xB8; memcpy(p, &cb, 8); p += 8;                        // mov rax, cb
+    *p++ = 0x48; *p++ = 0xB8; memcpy(p, &fn, 8); p += 8;                        // mov rax, cb
     *p++ = 0xFF; *p++ = 0xD0;                                                   // call rax
     *p++ = 0x48; *p++ = 0x83; *p++ = 0xC4; *p++ = 0x20;                         // add rsp, 32
 #else
     *p++ = 0x48; *p++ = 0x89; *p++ = 0xDF;                                      // mov rdi, rbx
     *p++ = 0x48; *p++ = 0x89; *p++ = 0xE6;                                      // mov rsi, rsp
-    *p++ = 0x48; *p++ = 0xB8; memcpy(p, &cb, 8); p += 8;                        // mov rax, cb
+    *p++ = 0x48; *p++ = 0xB8; memcpy(p, &fn, 8); p += 8;                        // mov rax, cb
     *p++ = 0xFF; *p++ = 0xD0;                                                   // call rax
 #endif
     return p;

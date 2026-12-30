@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <array>
+#include <cstring>
 #include <utility>
 #include "common/assert.h"
 #include "shader_recompiler/frontend/decode.h"
@@ -40,11 +42,7 @@ const u32* GetFetchShaderCode(const Info& info, u32 sgpr_base) {
     return code;
 }
 
-bool ParseFetchShader(const Shader::Info& info, FetchShaderData& out_fetch_data) {
-    if (!info.has_fetch_shader) {
-        return false;
-    }
-
+static void ParseFetchShaderCode(const u32* code, FetchShaderData& out_fetch_data) {
     out_fetch_data.attributes.clear();
 
     struct VsharpLoad {
@@ -53,7 +51,6 @@ bool ParseFetchShader(const Shader::Info& info, FetchShaderData& out_fetch_data)
     };
     std::array<VsharpLoad, 104> loads{};
 
-    const auto* code = GetFetchShaderCode(info, info.fetch_shader_sgpr_base);
     const u32* ptr = code;
     while (true) {
         const u32 word0 = *(ptr++);
@@ -132,6 +129,35 @@ bool ParseFetchShader(const Shader::Info& info, FetchShaderData& out_fetch_data)
     }
 
     out_fetch_data.size = (ptr - code) * sizeof(u32);
+}
+
+bool ParseFetchShader(const Shader::Info& info, FetchShaderData& out_fetch_data) {
+    if (!info.has_fetch_shader) {
+        return false;
+    }
+    const u32* code = GetFetchShaderCode(info, info.fetch_shader_sgpr_base);
+
+    // Every draw comes here, with few different fetch shaders: a parsed one is used again while
+    // its code in guest memory is still the same.
+    struct Parsed {
+        const u32* code{};
+        std::array<u32, 64> words;
+        FetchShaderData data;
+    };
+    static thread_local std::array<Parsed, 256> cache;
+    const u64 address = reinterpret_cast<u64>(code);
+    auto& entry = cache[((address >> 2) ^ (address >> 10)) % cache.size()];
+    if (entry.code == code && std::memcmp(code, entry.words.data(), entry.data.size) == 0) {
+        out_fetch_data = entry.data;
+        return true;
+    }
+    ParseFetchShaderCode(code, out_fetch_data);
+    entry.code = nullptr;
+    if (out_fetch_data.size <= sizeof(entry.words)) {
+        std::memcpy(entry.words.data(), code, out_fetch_data.size);
+        entry.data = out_fetch_data;
+        entry.code = code;
+    }
     return true;
 }
 

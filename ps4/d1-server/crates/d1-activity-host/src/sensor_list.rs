@@ -312,10 +312,12 @@ mod tests {
     fn the_cinematic_lists_carry_the_live_lifetime_phases() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../../../fixtures/56578/mission");
-        for world in ["cine_reveal", "cine_speaker", "cine_awoken"] {
+        for world in ["cine_reveal", "cine_speaker", "cine_awoken", "cine_fall", "cine_peace"] {
             let play: &[&str] = match world {
                 "cine_reveal" => &["cine_reveal-play-0.txt"],
                 "cine_speaker" => &["cine_speaker-play.txt"],
+                "cine_fall" => &["cine_fall-play.txt"],
+                "cine_peace" => &["cine_peace-play.txt"],
                 _ => &["cine_awoken-play-0.txt", "cine_awoken-play-1.txt"],
             };
             let mut lists = vec![

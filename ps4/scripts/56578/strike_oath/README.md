@@ -94,6 +94,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 ## Not written (open items)
 
 - The Hive variants of every fight (the `_b` squads, `sq_oath_h_*`), their objective rows (`pobj_midboss_hive`, `pobj_gotosilo_hive`) and the Hive mid-boss's wizard.
+- What the bridge's skiff brings (`sq_oath_bridge_drop`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle. The way in ends over the place where the reinforcements appear. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.
 - The tripwires, bone traps, nanite colonies, pheromone clouds, the three seraph turrets with their destruction hop-ons, the punisher and the blocker, the ammo drops.
 - The bunker doors and the silo's seventeen doors (devices), the final panel, the chains, the ogre's invulnerability hop-on, the boss's four action points, the quarantine volume.
 - The squad groups (the rows list no children), the AI objectives, the phase's lock triggers (`pt_oath_locked_outer`, `pt_oath_locked_inner`), the getting-hivey trigger, the fake door's action point.

@@ -14,7 +14,7 @@
 act_venus_m05_vault_objective_nav pf_po_vault_core
 act_venus_m05_vault_interact pf_ia_vault_core
 encounter_handle enc_vault_m05
-encounter_handle bundle_a7fdba00  # recorded sequences
+encounter_handle bundle_a7fdba00
 
 script init(): pass
 
@@ -28,6 +28,7 @@ script sc_core_scanned():
     pf_ia_vault_core._object.set_device_position(1)
 
 script main():
+    bundle_a7fdba00.vault_line()
     pf_po_vault_core.announce()
     pf_ia_vault_core.arm()
     pf_ia_vault_core._object.set_device_position(0.5)  # it stands at 0.5 until it is used
@@ -41,18 +42,23 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(pf_po_vault_core.seq_is_up())
+    bundle_a7fdba00.seq_vn05_020_s010.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(pf_ia_vault_core.used())
     sleep(0.4)
     bundle_a7fdba00.seq_vn05_020_s040.cue_start()
 
 @startup()
-script seq_cue_2():
+script seq_cue_3():
     sleep_until(bundle_a7fdba00.seq_vn05_020_s040.is_done())
     sleep(0.5)
     bundle_a7fdba00.seq_vn05_020_s050.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(pf_po_vault_core.seq_is_done())
     sleep(6)
     bundle_a7fdba00.seq_act_venus_m5_cue1_music.cue_stop()

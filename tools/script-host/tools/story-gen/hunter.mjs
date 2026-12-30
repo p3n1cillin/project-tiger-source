@@ -142,11 +142,14 @@ def raise_bow():
 script sc_final():
     ho_infinite_super.keep_all_players()
     ${e.F(...s("tevis_ambush01a", "tevis_ambush01b", "cloud01a", "cloud01b"))}
-    sleep_until(pm_final_anchors01_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_final_anchors01_spawn.was_entered() or pm_final_anchors01_spawn.test_any_inside())
     ${e.F(...s("anchors01", "anchors02", "anchor_cloud01"))}
-    sleep_until(pm_final_ambush02_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_final_ambush02_spawn.was_entered() or pm_final_ambush02_spawn.test_any_inside())
     ${e.F(...s("tevis_ambush02a", "tevis_ambush02b", "cloud02a", "cloud02b"))}
-    sleep_until(pm_final_ambush03_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_final_ambush03_spawn.was_entered() or pm_final_ambush03_spawn.test_any_inside())
     ${e.F(...s("tevis_ambush03", "anchors03_right", "anchors03_mid", "anchors03_left", "anchors04", "cloud03"))}
     ho_infinite_super.clear_filter()
     final_done = true

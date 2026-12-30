@@ -5,23 +5,27 @@
 // (from the seventh batch) and the class of a prefab that keeps its squads in rows <name>._squad[i] (and a <name>._dropship_squad).
 import { OV, className } from "../strike-gen/carry.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
+import { PREFAB_DECLS, PREFAB_SHIPS, prefabFlight } from "../strike-gen/ships.mjs";
 import { buildBatch7, plainObjective, sections } from "./batch7_common.mjs";
 
 export { buildBatch7 as buildBatch9, plainObjective, sections };
 
-// The class of a prefab with `count` squads in an array (and a dropship squad when `ship`): [class name, text]. Our name for the class.
+// The class of a prefab with `count` squads in an array (and a dropship squad when `ship`: true, or the ending of its name where a world has
+// two; ships.mjs flies it): [class name, text]. Our name for the class.
 // place_all() places every squad; dead() is true once none of them has a body left.
 export function prefabClass(world, count, ship) {
-  const name = `${world}_prefab${count}${ship ? "_ship" : ""}`;
+  const kind = `prefab${count}${typeof ship === "string" ? `_${ship}` : ""}`;
+  const name = `${world}_${kind}${ship ? "_ship" : ""}`;
+  const flown = ship && PREFAB_SHIPS[world][kind];
   const slots = [...Array.from({ length: count }, (_, i) => ({ ref: `_squad[${i}]` })), ...(ship ? [{ ref: "_dropship_squad", transport: true }] : [])];
   const text = `${HDR.trim()}
 #
 # es\${world}\${name}.esu
 #
-${comment(`A prefab as the bundle keeps it (rows <name>._squad[0..${count - 1}]${ship ? " and <name>._dropship_squad" : ""}). The script places the squads and waits for them; the prefab's objective, monitor, trigger volume${ship ? ", the dropship's pilot and its entry and exit paths" : ""} are not written. Our name for the class.`)}
+${comment(`A prefab as the bundle keeps it (rows <name>._squad[0..${count - 1}]${ship ? " and <name>._dropship_squad" : ""}). The script places the squads and waits for them; the prefab's objective, monitor${ship ? " and" : ","} trigger volume are not written.${ship ? " Its ship flies in, waits and leaves (strike-gen/ships.mjs); the squads are placed beside it as before (ours)." : ""} Our name for the class.`)}
 
 static_array<squad, ${count}> _squad
-${ship ? "squad _dropship_squad\n" : ""}${slots.map((_, k) => `${className(world)} cw_${k}`).join("\n")}
+${ship ? `squad _dropship_squad\n${PREFAB_DECLS}` : ""}${slots.map((_, k) => `${className(world)} cw_${k}`).join("\n")}
 bool last_fight = false
 
 # The wait on each squad is the world's shared one (${className(world)}.esu, ours: a squad the client reported alive is fallen once its count has held at 0
@@ -32,8 +36,10 @@ def set_final():
     last_fight = true
 
 def place_all():
-${slots.map((m, k) => `    cw_${k}.mark()\n    ${m.ref}.place()`).join("\n")}
-
+${slots.map((m, k) => (m.transport ? "    sc_fly__dropship_squad.wake()" : `    cw_${k}.mark()\n    ${m.ref}.place()`)).join("\n")}
+${flown ? `
+${prefabFlight(flown, `    cw_${count}.mark()\n`)}
+` : ""}
 @startup()
 script carry_clock():
     while true:

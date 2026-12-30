@@ -144,9 +144,19 @@ Id EmitImageSampleRaw(EmitContext& ctx, IR::Inst* inst, u32 handle, Id address1,
     UNREACHABLE_MSG("Unreachable instruction");
 }
 
+// D1_LOCAL_READ: the pixel's own texel of the bound target.
+static Id EmitLocalRead(EmitContext& ctx, const EmitContext::TextureDefinition& texture) {
+    const Id image = ctx.OpLoad(texture.image_type, texture.id);
+    const Id origin = ctx.ConstantComposite(ctx.S32[2], ctx.ConstS32(0), ctx.ConstS32(0));
+    return ctx.OpImageRead(texture.data_types->Get(4), image, origin);
+}
+
 Id EmitImageSampleImplicitLod(EmitContext& ctx, IR::Inst* inst, u32 handle, Id coords, Id bias,
                               const IR::Value& offset) {
     const auto& texture = ctx.images[handle & 0xFFFF];
+    if (texture.is_local_read) {
+        return EmitLocalRead(ctx, texture);
+    }
     const Id image = ctx.OpLoad(texture.image_type, texture.id);
     const Id result_type = texture.data_types->Get(4);
     const Id sampler = ctx.OpLoad(ctx.sampler_type, ctx.samplers[handle >> 16]);
@@ -163,6 +173,9 @@ Id EmitImageSampleImplicitLod(EmitContext& ctx, IR::Inst* inst, u32 handle, Id c
 Id EmitImageSampleExplicitLod(EmitContext& ctx, IR::Inst* inst, u32 handle, Id coords, Id lod,
                               const IR::Value& offset) {
     const auto& texture = ctx.images[handle & 0xFFFF];
+    if (texture.is_local_read) {
+        return EmitLocalRead(ctx, texture);
+    }
     const Id image = ctx.OpLoad(texture.image_type, texture.id);
     const Id result_type = texture.data_types->Get(4);
     const Id sampler = ctx.OpLoad(ctx.sampler_type, ctx.samplers[handle >> 16]);

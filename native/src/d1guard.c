@@ -86,11 +86,11 @@ static int guard_render_object(u64* count) {
         0x0F, 0x8C, 0x7B, 0xFF, 0xFF, 0xFF      // jl 0x8333E0
     };
     const u64 site = 0x833411, reload = 0x833453;
-    return d1_module_by_addr(0x400000 + site) &&
-           !memcmp((void*)(0x400000 + 0x8333E0), compare, 8) &&
-           !memcmp((void*)(0x400000 + site + sizeof load), next, sizeof next) &&
-           !memcmp((void*)(0x400000 + site - sizeof resolve), resolve, sizeof resolve) &&
-           !memcmp((void*)(0x400000 + reload), tail, sizeof tail) &&
+    return d1_module_by_addr(D1_EBOOT + site) &&
+           !memcmp((void*)(D1_EBOOT + 0x8333E0), compare, 8) &&
+           !memcmp((void*)(D1_EBOOT + site + sizeof load), next, sizeof next) &&
+           !memcmp((void*)(D1_EBOOT + site - sizeof resolve), resolve, sizeof resolve) &&
+           !memcmp((void*)(D1_EBOOT + reload), tail, sizeof tail) &&
            d1_pointer_guard(site, load, sizeof load, D1_GUARD_RAX, compare, sizeof compare,
                             load, sizeof load, site + sizeof load, NULL, 0, reload, count);
 }
@@ -119,7 +119,7 @@ static void on_unhook(u64* r, float* x) {
 static int g_walk;
 static const u64 g_end_of_chain[2];
 int d1_guard_fault(u64 rip, u64* rax) {
-    if (!g_walk || rip < 0x400000 + 0x5D2EF || rip >= 0x400000 + 0x6494E || !d1_is_link_read((const u8*)rip)) return 0;
+    if (!g_walk || rip < D1_EBOOT + 0x5D2EF || rip >= D1_EBOOT + 0x6494E || !d1_is_link_read((const u8*)rip)) return 0;
     *rax = (u64)g_end_of_chain;
     count(8);
     return 1;
@@ -131,26 +131,26 @@ static int render_guards(void) {
     {   // stale node: both sites or neither
         static const u8 a[5] = {0x8A, 0x48, 0x28, 0x31, 0xDB}, an[8] = {0x80, 0xF9, 0x01, 0xBF, 0x00, 0x00, 0x00, 0x00};
         static const u8 b[5] = {0x41, 0x80, 0x7F, 0x28, 0x01}, bn[8] = {0x75, 0x08, 0x49, 0x0F, 0xBE, 0x5F, 0x20, 0x4C};
-        if (!memcmp((void*)(0x400000 + 0x935322), a, 5) && !memcmp((void*)(0x400000 + 0x935327), an, 8) &&
-            !memcmp((void*)(0x400000 + 0x935341), b, 5) && !memcmp((void*)(0x400000 + 0x935346), bn, 8) &&
+        if (!memcmp((void*)(D1_EBOOT + 0x935322), a, 5) && !memcmp((void*)(D1_EBOOT + 0x935327), an, 8) &&
+            !memcmp((void*)(D1_EBOOT + 0x935341), b, 5) && !memcmp((void*)(D1_EBOOT + 0x935346), bn, 8) &&
             d1_detour(0x935322, a, 5, on_stale_first) && d1_detour(0x935341, b, 5, on_stale_second))
             ok |= 1;
     }
     {   // handle unhook
         static const u8 span[5] = {0x46, 0x8B, 0x5C, 0xD0, 0x14}, next[6] = {0x44, 0x89, 0xD8, 0xC1, 0xE8, 0x07};
-        if (!memcmp((void*)(0x400000 + 0x7D6AAB), next, 6) && d1_detour(0x7D6AA6, span, 5, on_unhook)) ok |= 2;
+        if (!memcmp((void*)(D1_EBOOT + 0x7D6AAB), next, 6) && d1_detour(0x7D6AA6, span, 5, on_unhook)) ok |= 2;
     }
     {   // slice mask
         static const u8 span[5] = {0x48, 0x23, 0x7C, 0x06, 0x08};
         static const u8 next[16] = {0x48, 0x01, 0xC6, 0x48, 0x29, 0xFE, 0x48, 0x8B, 0x44, 0x31, 0x04, 0x48, 0x8B, 0x54, 0x31, 0x0C};
         static const u8 skip[4] = {0x31, 0xC0, 0x31, 0xD2};  // xor eax,eax; xor edx,edx
-        if (!memcmp((void*)(0x400000 + 0x3458D8), next, 16) &&
+        if (!memcmp((void*)(D1_EBOOT + 0x3458D8), next, 16) &&
             d1_pointer_guard(0x3458D3, span, 5, D1_GUARD_RSI, NULL, 0, span, 5, 0x3458D8, skip, 4, 0x3458E8, &g_counts[7]))
             ok |= 4;
     }
     {   // stack walk: the capture's known fault site says the code is there
         static const u8 code[4] = {0x48, 0x8B, 0x40, 0x08};
-        if (!memcmp((void*)(0x400000 + 0x5D3C0), code, 4)) { g_walk = 1; ok |= 8; }
+        if (!memcmp((void*)(D1_EBOOT + 0x5D3C0), code, 4)) { g_walk = 1; ok |= 8; }
     }
     return ok;
 }
@@ -176,7 +176,7 @@ static int null_guards(void) {
     static const u8 removed[7] = {0x48, 0x83, 0xC3, 0x10, 0x41, 0xFF, 0xCE};        // add rbx,16; dec r14d
     static const u8 added[7] = {0x41, 0xFF, 0xCF, 0x84, 0xC0, 0x74, 0xD0};          // dec r15d; test al,al; je next
     static const u8 filtered[2] = {0x31, 0xC0};                                     // xor eax,eax: "the filter said no"
-    const u8* base = (u8*)0x400000;
+    const u8* base = (u8*)D1_EBOOT;
     int good[2] = {base[0xB5902A] == ret && base[0xB58D5F] == ret && !memcmp(base + 0xB594C8, leave, sizeof leave),
                    !memcmp(base + 0xFF87D5, removed, sizeof removed) && !memcmp(base + 0xFF8759, added, sizeof added)};
     for (int i = 0; i < 6; i++) {  // a group's sites all match or none is touched
@@ -193,7 +193,7 @@ static int session_result(u64* count) {
     static const u8 ask[] = {0x48, 0x8B, 0x07, 0x48, 0x8D, 0xB5, 0x70, 0xFE, 0xFF, 0xFF, 0xFF, 0x50, 0x28};  // the call for the error
     static const u8 span[] = {0xBF, 0x13, 0, 0, 0, 0xBE, 4, 0, 0, 0}, end[] = {0x48, 0x8B, 0x05, 0x01, 0x88, 0x3B, 0x02, 0x48, 0x85, 0xC0};
     const u64 site = 0x2B6294;
-    return !memcmp((void*)(0x400000 + site - sizeof ask), ask, sizeof ask) && !memcmp((void*)(0x400000 + 0x2B6430), end, sizeof end) &&
+    return !memcmp((void*)(D1_EBOOT + site - sizeof ask), ask, sizeof ask) && !memcmp((void*)(D1_EBOOT + 0x2B6430), end, sizeof end) &&
            d1_pointer_guard(site, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, site + sizeof span, NULL, 0, 0x2B6430, count);
 }
 
@@ -201,7 +201,7 @@ static int session_result(u64* count) {
 static int hitch_halt(void) {
     static const u8 test[12] = {0x48, 0x8B, 0x84, 0x24, 0xF0, 0, 0, 0, 0xF6, 0x40, 0x01, 0x01};  // mov rax,[rsp+0xF0]; test byte [rax+1],1
     static const u8 je[6] = {0x0F, 0x84, 0xA0, 0x03, 0, 0}, jmp[6] = {0x90, 0xE9, 0xA0, 0x03, 0, 0};
-    u8* site = (u8*)(0x400000 + 0x92A875);
+    u8* site = (u8*)(D1_EBOOT + 0x92A875);
     if (memcmp(site - sizeof test, test, sizeof test) || memcmp(site, je, sizeof je)) return -1;
     const char* e = getenv("D1_HITCH_HALT");
     if (e && *e == '1') return 1;
@@ -224,12 +224,12 @@ static int device_skip(void) {
     const char* e = getenv("D1_DEVICE_ORDERS_ALL");
     if (e && *e == '0') return 1;
     for (int i = 0; i < N; i++) {
-        const u8* code = (u8*)(u64)(0x400000 + s[i].site);
+        const u8* code = (u8*)(u64)(D1_EBOOT + s[i].site);
         if (memcmp(code - 3, test, 3) || memcmp(code, s[i].jae, s[i].n)) return -1;
     }
     for (int i = 0; i < N; i++) {
-        memset((u8*)(u64)(0x400000 + s[i].site), 0x90, s[i].n);
-        d1_detour_track_code(0x400000 + s[i].site, s[i].n);
+        memset((u8*)(u64)(D1_EBOOT + s[i].site), 0x90, s[i].n);
+        d1_detour_track_code(D1_EBOOT + s[i].site, s[i].n);
     }
     return 0;
 }
@@ -237,14 +237,14 @@ static int device_skip(void) {
 void d1_guards_install(void) {
     const char* e = getenv("D1_CRASH_GUARDS");
     if (e && *e == '0') { d1_log("[guard] D1_CRASH_GUARDS=0: the crash guards are left out"); return; }
-    g_counts = (u64*)d1_near_rw_alloc(0x400000 + 0x4CD7EA, 128);
+    g_counts = (u64*)d1_near_rw_alloc(D1_EBOOT + 0x4CD7EA, 128);
     if (!g_counts) return;
     memset(g_counts, 0, 128);
     int ok = 0;
     {   // entity bucket
         static const u8 span[5] = {0x48, 0x23, 0x5C, 0x07, 0x08};
         static const u8 next[15] = {0x48, 0x01, 0xC7, 0x48, 0x29, 0xDF, 0xE8, 0x66, 0x00, 0x00, 0x00, 0x49, 0x83, 0xC5, 0x04};
-        if (!memcmp((void*)(0x400000 + 0x4CD7EA + 5), next, sizeof next) &&
+        if (!memcmp((void*)(D1_EBOOT + 0x4CD7EA + 5), next, sizeof next) &&
             d1_pointer_guard(0x4CD7EA, span, 5, D1_GUARD_RDI, NULL, 0, span, 5, 0x4CD7EF, NULL, 0, 0x4CD7FA, &g_counts[0]))
             ok |= 1;
     }
@@ -253,7 +253,7 @@ void d1_guards_install(void) {
         static const u8 next[14] = {0x48, 0x01, 0xD7, 0x48, 0x29, 0xCF, 0x48, 0x89, 0xFE, 0xE8, 0x26, 0xA6, 0xE9, 0xFF};
         static const u8 skip[4] = {0x48, 0x8B, 0x5D, 0xB0};  // mov rbx, [rbp-0x50]
         static const u8 inc[4] = {0x49, 0x83, 0xC6, 0x0C};   // at 0x336C60: add r14, 12
-        if (!memcmp((void*)(0x400000 + 0x336B67 + 5), next, sizeof next) && !memcmp((void*)(0x400000 + 0x336C60), inc, 4) &&
+        if (!memcmp((void*)(D1_EBOOT + 0x336B67 + 5), next, sizeof next) && !memcmp((void*)(D1_EBOOT + 0x336C60), inc, 4) &&
             d1_pointer_guard(0x336B67, span, 5, D1_GUARD_RDI, NULL, 0, span, 5, 0x336B6C, skip, 4, 0x336C60, &g_counts[1]))
             ok |= 2;
     }
@@ -261,7 +261,7 @@ void d1_guards_install(void) {
         static const u8 span[5] = {0x8B, 0x51, 0x0C, 0xEB, 0x0C};
         static const u8 next[15] = {0xBA, 0x00, 0x00, 0x00, 0xC0, 0x0B, 0x55, 0xB0, 0x4C, 0x8B, 0x7D, 0xA8, 0x8B, 0x5D, 0xA4};
         static const u8 load[3] = {0x8B, 0x51, 0x0C};  // mov edx, [rcx+12]
-        if (!memcmp((void*)(0x400000 + 0xD2348 + 5), next, sizeof next) &&
+        if (!memcmp((void*)(D1_EBOOT + 0xD2348 + 5), next, sizeof next) &&
             d1_pointer_guard(0xD2348, span, 5, D1_GUARD_RCX, NULL, 0, load, 3, 0xD2359, NULL, 0, 0xD234D, &g_counts[2]))
             ok |= 4;
     }
@@ -270,16 +270,16 @@ void d1_guards_install(void) {
         static const u8 je[2] = {0x74, 0x17}, nops[2] = {0x90, 0x90};
         const char* gi = getenv("D1_GROUND_CAST_INLINE");
         if (gi && *gi == '0') ok |= 16;
-        else if (!memcmp((void*)(0x400000 + 0x4D14FD), cmp, 7) && !memcmp((void*)(0x400000 + 0x4D1504), je, 2)) {
-            memcpy((void*)(0x400000 + 0x4D1504), nops, 2);
-            d1_detour_track_code(0x400000 + 0x4D1504, 2);
+        else if (!memcmp((void*)(D1_EBOOT + 0x4D14FD), cmp, 7) && !memcmp((void*)(D1_EBOOT + 0x4D1504), je, 2)) {
+            memcpy((void*)(D1_EBOOT + 0x4D1504), nops, 2);
+            d1_detour_track_code(D1_EBOOT + 0x4D1504, 2);
             ok |= 8;
         }
     }
     {   // a late probe job's store
         static const u8 span[7] = {0x48, 0x8B, 0x43, 0x08, 0x48, 0x85, 0xC0};  // mov rax,[rbx+8]; test rax,rax
         static const u8 next[6] = {0x74, 0x05, 0x8B, 0x4D, 0xDC, 0x89};        // je +5; mov ecx,[rbp-0x24]; mov [rax],ecx
-        u64 site = 0x400000 + 0x20F34F;
+        u64 site = D1_EBOOT + 0x20F34F;
         u8* t;
         if (!memcmp((void*)site, span, 7) && !memcmp((void*)(site + 7), next, 6) && (t = d1_near_alloc(site, 64))) {
             u8 c[64], *p = c;

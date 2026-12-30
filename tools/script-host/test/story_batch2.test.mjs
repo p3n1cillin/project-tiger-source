@@ -163,6 +163,7 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle) {
         if (type === "activity_flag") continue;
         // a listener is the script's own; a scan gives it its ghost link by bundle and name (src/ghost_scans.mjs)
         if (type === "interactable_incident_listener") continue;
+        if (type === "c_command_script") continue; // a ship's flight orders: the script's own
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);
@@ -413,7 +414,7 @@ describe("The Dreadnaught waits for the nodes and for the link", () => {
   });
 
   it("finishes deploy_link once the placement is used, or after the cap", () => {
-    assert.match(read(4), /deploy_link_placement\.arm\(\)\n {4}sleep_until_timeout\(deploy_link_placement\.used\(\), 90\) {2}# open value: ours[^\n]*\n {4}deploy_link_placement\.disarm\(\)\n {4}if deploy_link_placement\.used\(\):\n {8}deploy_link_placement\._object\.set_device_position\(1\)[^\n]*\n {4}deploy_link\.finish\(\)/);
+    assert.match(read(4), /deploy_link_placement\.arm\(\)\n {4}sleep_until_timeout\(deploy_link_placement\.used\(\), 180\) {2}# open value: ours[^\n]*\n {4}deploy_link_placement\.disarm\(\)\n {4}if deploy_link_placement\.used\(\):\n {8}deploy_link_placement\._object\.set_device_position\(1\)[^\n]*\n {4}deploy_link\.finish\(\)/);
   });
 });
 

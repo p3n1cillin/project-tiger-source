@@ -46,6 +46,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <chrono>
 #include <condition_variable>
 #include <cwchar>
@@ -219,6 +220,8 @@ struct App {
     d1ui::PickerState picker;
     d1ui::PickerAct pickerPending;
     bool retryUpdateAsked = false;
+    std::optional<d1_update::Config> update;  // an installed release: what "Check for updates" starts with
+    bool updateAsked = false;                 // by that button: Home says how it ended
     bool updatingRestart = false;
     bool autoReportSent = false;
     std::wstring reportNote;         // "Report sent (R-...)": shown on Home until reportNoteUntil (GetTickCount64)
@@ -3020,6 +3023,8 @@ void renderFrame() {
             model.firstRun = firstRun;
         }
         model.releaseLabel = app.releaseLabel;
+        model.canUpdate = app.update.has_value();
+        model.updateReady = d1_update::state().ready;
         model.whatWorks = app.whatWorks;
         model.discordOn = app.discordOn;
         model.setup = d1l_wizard::summary();
@@ -3238,6 +3243,13 @@ void runPending() {
     case d1ui::HomeKind::KnownIssues:  // the project's page, in the default browser (a .md file has no reliable program to open it)
         ShellExecuteW(nullptr, L"open", L"https://github.com/p3n1cillin/project-tiger-source/blob/main/docs/KNOWN-ISSUES.md", nullptr, nullptr, SW_SHOWNORMAL);
         break;
+    case d1ui::HomeKind::CheckUpdates:  // the same check as at the start, on the same screen; it comes back here when there is nothing newer
+        if (!app.update || app.phase != Phase::Choose) return;
+        logEvent(L"Check for updates pressed");
+        app.phase = Phase::Updating;
+        app.updateAsked = true;
+        d1_update::start(*app.update);
+        break;
     case d1ui::HomeKind::None: return;
     }
     invalidate();  // something was done: draw its result
@@ -3337,6 +3349,10 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 #endif
         if (st.phase == d1_update::Phase::Done && app.phase == Phase::Updating) {
             enterNormalStart();
+            if (std::exchange(app.updateAsked, false)) {
+                app.reportNote = widen(st.said);
+                app.reportNoteUntil = GetTickCount64() + 15000;
+            }
         } else if (st.phase == d1_update::Phase::Restarting) {
             app.updatingRestart = true;
             PostMessageW(w, WM_CLOSE, 0, 0);
@@ -3739,7 +3755,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     // While the launcher runs, a newer release is downloaded and verified into update-staging (never into the install); the next start applies it.
-    if (hasInstalled) d1_update::startBackground({app.window, installRoot, installedVer, rawArgs, logEvent});
+    if (hasInstalled) {
+        app.update = d1_update::Config{app.window, installRoot, installedVer, {}, logEvent};  // without this run's arguments: they were for its own start
+        d1_update::startBackground({app.window, installRoot, installedVer, rawArgs, logEvent});
+    }
 
     // Render on input, on the timer's changes and once a minute (the clock); about 30 frames a second while something moves.
     bool quit = false;

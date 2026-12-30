@@ -33,7 +33,7 @@ const ORDER = [
   "seq_d_o3_s05", // over the results, from recordings of the original (tools/strike-gen/sequences.tsv)
 ];
 // reference lines that start from point triggers this script does not declare: never started here
-const SKIPPED = ["seq_d_o3_s01", "seq_d_o3_s016", "seq_m_outro"];
+const SKIPPED = ["seq_d_o3_s01", "seq_m_outro"];
 
 describe("The Dark Within's dialogue script text", () => {
   const phase = readFileSync(join(DIR, `${world}_mission1.esp`), "utf8");
@@ -61,7 +61,12 @@ describe("The Dark Within's dialogue script text", () => {
     assert.ok(lines.includes("sleep_until_timeout(seq_d_o2_s02.is_done(), 30)"), "the scan line waits with the reference timeout");
     assert.ok(!phase.includes("sequence "), "the phase file declares no sequence: its members must be rows of its own bundle");
   });
-  it("starts none of the point-trigger lines", () => {
+  it("starts the upper dome's line from its trigger, and stops it as the objective ends", () => {
+    const upper = readFileSync(join(DIR, `${world}_mission2.esp`), "utf8");
+    assert.match(upper, /announce\(\)\n {4}bundle_8bd80dbe\.upper_line\(\)[\s\S]*stop_upper_line\(\).*\n {4}obj_m1_o2\.finish\(\)/);
+    assert.match(lines, /sleep_until\(pt_d_o3_s016_start\.is_triggered\(\) or upper_over\)\n {4}if not upper_over:\n {8}seq_d_o3_s016\.start\(\)/);
+  });
+  it("starts none of the other point-trigger lines", () => {
     for (const n of SKIPPED) assert.ok(!new RegExp(`${n}\.start\(\)`).test(phase + lines), `${n} not started`);
   });
 });
@@ -111,7 +116,8 @@ async function replay(kinds, seconds) {
 describe("The Dark Within's dialogue on the content export", { skip }, () => {
   it("with assisted triggers: each wired line reaches the playing state, in the reference's order", async () => {
     const played = await replay(["squad", "trigger", "interactable", "cinematic", "ready"], 20);
-    const got = played.map((p) => p.name);
+    // seq_d_o3_s016 waits for its own trigger in the upper dome, which the fight there may end first (recorded_sequences.test.mjs)
+    const got = played.map((p) => p.name).filter((n) => n !== "seq_d_o3_s016");
     console.log(`# timeline (script seconds): ${played.map((p) => `${p.name}@${p.t.toFixed(1)}`).join(" ")}`);
     // the five ready lines share a tick, so their relative order is the order of their starts in the script
     assert.deepEqual(got, ORDER);

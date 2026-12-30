@@ -32,7 +32,7 @@ enum {
 #define BOX_READY  0xD6B3CCB0u
 #define BOX_CHARGE 0x4CF26890u
 
-static u64 g_eboot = 0x400000;  // the tests have their own
+static u64 g_eboot = D1_EBOOT;  // the tests have their own
 
 // The subclasses' content indexes (ps4/fixtures/56578/items/subclass-grid.tsv; a test holds the two together)
 enum { ARC = 1, SOLAR, VOID };

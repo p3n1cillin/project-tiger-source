@@ -5,6 +5,9 @@
 #include <chrono>
 #include <ranges>
 
+#include "common/d1_live.h"
+#include "common/d1_switch.h"
+#include "common/d1_trace.h"
 #include "common/hash.h"
 #include "common/io_file.h"
 #include "common/path_util.h"
@@ -20,6 +23,7 @@
 #include "video_core/cache_storage.h"
 #include "video_core/renderer_vulkan/d1_async_pipelines.h"
 #include "video_core/renderer_vulkan/d1_draw_perf.h"
+#include "video_core/renderer_vulkan/d1_native_pass.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include "video_core/renderer_vulkan/vk_graphics_pipeline.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -176,7 +180,7 @@ const Shader::RuntimeInfo& PipelineCache::BuildRuntimeInfo(HwStage stage, SwStag
         info.hw.vs.num_outputs = MapOutputs(info.hw.vs.outputs, regs.vs_output_control);
         info.hw.vs.emulate_depth_negative_one_to_one =
             !instance.IsDepthClipControlSupported() &&
-            regs.clipper_control.clip_space == AmdGpu::ClipSpace::MinusWToW;
+            instance.GetClipSpace(regs) == AmdGpu::ClipSpace::MinusWToW;
         info.hw.vs.clip_disable = regs.IsClipDisabled();
         break;
     }
@@ -326,8 +330,10 @@ const Shader::RuntimeInfo& PipelineCache::BuildRuntimeInfo(HwStage stage, SwStag
         info.sw.vs.instance_sgpr_offset = draw_indirect_params.instance_sgpr_offset;
         info.sw.vs.is_indirect = draw_indirect_params.is_indirect;
         info.sw.vs.tess_emulated_primitive =
-            regs.primitive_type == AmdGpu::PrimitiveType::RectList ||
-            regs.primitive_type == AmdGpu::PrimitiveType::QuadList;
+            direct_primitive == DirectPrimitive::None &&
+            (regs.primitive_type == AmdGpu::PrimitiveType::RectList ||
+             regs.primitive_type == AmdGpu::PrimitiveType::QuadList);
+        info.sw.vs.direct_rect = direct_primitive == DirectPrimitive::Rect;
         break;
     case SwStage::TessellationControl: {
         info.sw.tcs.num_input_control_points = regs.ls_hs_config.hs_input_control_points;
@@ -416,6 +422,15 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
         .fast_shader_math = EmulatorSettings.IsFastShaderMath(),
         .support_bda = instance_.IsBufferDeviceAddressSupported(),
     };
+    const char* local_read = std::getenv("D1_LOCAL_READ");
+    d1_local_read = instance.GetDriverID() == vk::DriverId::eMesaKosmickrisp &&
+                    !(local_read && local_read[0] == '0');
+    LOG_INFO(Lib_VideoOut, "D1_LOCAL_READ: decals {} the render pass",
+             d1_local_read ? "stay in" : "end");
+    const char* keep_target = std::getenv("D1_KEEP_TARGET");
+    d1_keep_target = d1_local_read && !(keep_target && keep_target[0] == '0');
+    const char* keep_depth = std::getenv("D1_KEEP_DEPTH");
+    d1_keep_depth = d1_keep_target && !(keep_depth && keep_depth[0] == '0');
     WarmUp();
 
     auto [cache_result, cache] = instance.GetDevice().createPipelineCacheUnique({});
@@ -447,6 +462,7 @@ const GraphicsPipeline* PipelineCache::GetGraphicsPipeline(const DrawIndirectPar
     if (is_new) {
         const auto pipeline_hash = std::hash<GraphicsPipelineKey>{}(graphics_key);
         LOG_INFO(Render_Vulkan, "Compiling graphics pipeline {:#x}", pipeline_hash);
+        D1Trace::Scope d1_trace{"pipeline_compile"};
 
         const auto d1_compile_start = std::chrono::steady_clock::now();
         GraphicsPipeline::SerializationSupport sdata{};
@@ -513,6 +529,186 @@ const ComputePipeline* PipelineCache::GetComputePipeline() {
     return it->second.get();
 }
 
+static DirectPrimitive SelectDirectPrimitive(const AmdGpu::Regs& regs,
+                                             const DrawIndirectParams& params) {
+    // D1_DIRECT_PRIMITIVES=0/1; on by default where tessellation is emulated by the driver.
+    static const bool enabled = [] {
+        const char* v = std::getenv("D1_DIRECT_PRIMITIVES");
+#ifdef __APPLE__
+        return !v || v[0] != '0';
+#else
+        return v && v[0] == '1';
+#endif
+    }();
+    if (!enabled || !params.is_auto || params.is_indirect ||
+        regs.stage_enable.raw != AmdGpu::ShaderStageEnable::VgtStages::Vs) {
+        return DirectPrimitive::None;
+    }
+    if (regs.primitive_type == AmdGpu::PrimitiveType::RectList && regs.index_offset % 3 == 0) {
+        return DirectPrimitive::Rect;
+    }
+    if (regs.primitive_type == AmdGpu::PrimitiveType::QuadList) {
+        return DirectPrimitive::Quad;
+    }
+    return DirectPrimitive::None;
+}
+
+// D1_KEEP_TARGET: Destiny's decals come in two kinds, drawn in turn: some write the colour and the
+// normals, others the colour only. Each switch was a new render pass over the same colour and depth
+// (~30 a frame), which a tile based GPU pays with a store and a load of every target. A draw into
+// the colour alone that follows one into both, over the same depth, now leaves the normals bound
+// with nothing written to them.
+static u32 LiveTargets(const AmdGpu::Regs& regs) {
+    u32 live = 0;
+    for (u32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS; ++cb) {
+        if (regs.color_buffers[cb] &&
+            (regs.color_target_mask.GetMask(cb) & regs.color_shader_mask.GetMask(cb)) != 0) {
+            live |= 1u << cb;
+        }
+    }
+    return live;
+}
+
+// D1_KEEP_DEPTH=0 turns this off. For every light Destiny marks the pixels it reaches in the
+// stencil, then lights them: ~25 pairs a frame, each half in a render pass of its own because the
+// first writes no colour. It now keeps the colour targets of the draw before it bound, unwritten.
+bool PipelineCache::D1CanKeepAll() const {
+    const auto& regs = D1Regs();
+    const auto& kept = d1_last_targets;
+    const auto& depth_extent = liverpool->RenderDbExtent();
+    const auto same_area = [&](const AmdGpu::ColorBuffer& cb, const AmdGpu::CbDbExtent& extent) {
+        return extent.raw == depth_extent.raw &&
+               (extent.Valid() || (cb.Pitch() == regs.depth_buffer.Pitch() &&
+                                   cb.Height() == regs.depth_buffer.Height())) &&
+               cb.NumSamples() == 1 && cb.view.slice_start == cb.view.slice_max;
+    };
+    return d1_keep_depth && !Common::D1Live::IsOff(Common::D1Live::KeepDepth) &&
+           regs.depth_buffer.DepthValid() &&
+           regs.depth_buffer.DepthAddress() == kept.depth_address &&
+           regs.depth_buffer.NumSamples() == 1 &&
+           regs.depth_view.slice_start == regs.depth_view.slice_max &&
+           same_area(kept.first, kept.first_extent) &&
+           (!kept.has_second || same_area(kept.second, kept.second_extent));
+}
+
+bool PipelineCache::D1Samples(const AmdGpu::ColorBuffer& target) const {
+    for (const auto* info : infos) {
+        if (info && std::ranges::any_of(info->images, [&](const auto& image) {
+                return image.GetSharp(*info).Address() == target.Address();
+            })) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void PipelineCache::D1FindKeepCandidate(bool skip_cb_binding) {
+    d1_keep_candidate = false;
+    d1_keep = false;
+    d1_keep_all = false;
+    if (!d1_keep_target || d1_regs || !d1_last_targets_valid) {
+        return;
+    }
+    const auto& regs = D1Regs();
+    const auto& cb0 = regs.color_buffers[0];
+    const auto& first = d1_last_targets.first;
+    if ((skip_cb_binding || LiveTargets(regs) == 0) && D1CanKeepAll()) {
+        d1_keep_all = true;
+        return;
+    }
+    if (skip_cb_binding || (LiveTargets(regs) & 1) == 0 || cb0.Address() != first.Address() ||
+        cb0.info.format != first.info.format || cb0.info.number_type != first.info.number_type ||
+        cb0.Pitch() != first.Pitch() || cb0.view.slice_start != first.view.slice_start ||
+        !regs.depth_buffer.DepthValid() ||
+        regs.depth_buffer.DepthAddress() != d1_last_targets.depth_address) {
+        d1_last_targets_valid = false; // drawing elsewhere
+        return;
+    }
+    d1_keep_candidate =
+        d1_last_targets.has_second && LiveTargets(regs) == 1 && cb0.NumSamples() == 1;
+}
+
+void PipelineCache::D1KeepTarget(bool skip_cb_binding) {
+    if (!d1_keep_target || d1_regs) {
+        return;
+    }
+    const auto& regs = D1Regs();
+    auto& key = graphics_key;
+    const auto bind = [&](u32 cb, const AmdGpu::ColorBuffer& target) {
+        key.num_color_attachments = cb + 1;
+        key.color_buffers[cb] = ColorBuffer{
+            .data_format = u16(target.GetDataFmt()),
+            .num_format = u16(target.GetNumberFmt()),
+        };
+        key.blend_controls[cb] = {};
+        key.write_masks[cb] = {};
+        key.color_samples[cb] = 1;
+    };
+    if (d1_keep_all) {
+        const auto& kept = d1_last_targets;
+        if (key.num_color_attachments == 0 && key.num_samples == 1 && !D1Samples(kept.first) &&
+            !(kept.has_second && D1Samples(kept.second))) {
+            bind(0, kept.first);
+            if (kept.has_second) {
+                bind(1, kept.second);
+            }
+            d1_keep = true;
+        }
+        return;
+    }
+    if (skip_cb_binding) {
+        return;
+    }
+    if (key.num_color_attachments == 2 && LiveTargets(regs) == 3 && (key.mrt_mask & 3) == 3 &&
+        key.num_samples == 1 && regs.depth_buffer.DepthValid()) {
+        d1_last_targets = {
+            .first = regs.color_buffers[0],
+            .second = regs.color_buffers[1],
+            .has_second = true,
+            .first_extent = liverpool->RenderCbExtent()[0],
+            .second_extent = liverpool->RenderCbExtent()[1],
+            .depth_address = regs.depth_buffer.DepthAddress(),
+        };
+        d1_last_targets_valid = true;
+        return;
+    }
+    if (!d1_keep_candidate && !(d1_last_targets_valid && d1_last_targets.has_second) &&
+        key.num_color_attachments == 1 && LiveTargets(regs) == 1 && (key.mrt_mask & 1) != 0 &&
+        key.num_samples == 1 && regs.depth_buffer.DepthValid()) {
+        d1_last_targets = {
+            .first = regs.color_buffers[0],
+            .has_second = false,
+            .first_extent = liverpool->RenderCbExtent()[0],
+            .depth_address = regs.depth_buffer.DepthAddress(),
+        };
+        d1_last_targets_valid = true;
+        return;
+    }
+    if (!d1_keep_candidate || key.num_color_attachments != 1 || key.num_samples != 1) {
+        return;
+    }
+    const auto& second = d1_last_targets.second;
+    const auto& fs = runtime_infos[u32(SwStage::Fragment)].hw.fs;
+    if (!infos[u32(SwStage::Fragment)] || fs.dual_source_blending) {
+        return;
+    }
+    // A shader that samples the target needs it as a texture, unless it reads it in the pass.
+    for (u32 stage = 0; stage < infos.size(); ++stage) {
+        const auto* info = infos[stage];
+        if (!info) {
+            continue;
+        }
+        for (u32 i = 0; i < info->images.size(); ++i) {
+            const bool in_pass = stage == u32(SwStage::Fragment) && fs.local_read_image == i + 1;
+            if (!in_pass && info->images[i].GetSharp(*info).Address() == second.Address()) {
+                return;
+            }
+        }
+    }
+    bind(1, second);
+    d1_keep = true;
+}
+
 bool PipelineCache::RefreshGraphicsKey() {
     std::memset(&graphics_key, 0, sizeof(GraphicsPipelineKey));
     const auto& regs = D1Regs();
@@ -527,9 +723,11 @@ bool PipelineCache::RefreshGraphicsKey() {
                              : AmdGpu::DepthBuffer::StencilFormat::Invalid;
     key.depth_clamp_enable = !regs.depth_render_override.disable_viewport_clamp;
     key.depth_clip_enable = regs.clipper_control.ZclipEnable();
-    key.clip_space = regs.clipper_control.clip_space;
+    key.clip_space = instance.GetClipSpace(regs);
     key.provoking_vtx_last = regs.polygon_control.provoking_vtx_last;
-    key.prim_type = regs.primitive_type;
+    direct_primitive = SelectDirectPrimitive(regs, draw_indirect_params);
+    key.prim_type = direct_primitive == DirectPrimitive::None ? regs.primitive_type
+                                                              : AmdGpu::PrimitiveType::TriangleList;
     key.polygon_mode = regs.polygon_control.PolyMode();
     key.patch_control_points =
         regs.stage_enable.hs_en ? regs.ls_hs_config.hs_input_control_points : 0;
@@ -563,9 +761,20 @@ bool PipelineCache::RefreshGraphicsKey() {
         };
     }
 
+    D1FindKeepCandidate(skip_cb_binding);
+
     // Compile and bind shader stages
     if (!RefreshGraphicsStages()) {
         return false;
+    }
+    if (direct_primitive == DirectPrimitive::Rect && fetch_shader &&
+        !fetch_shader->attributes.empty()) {
+        // The shader can only compute the other corners when it reads no vertex attributes.
+        direct_primitive = DirectPrimitive::None;
+        key.prim_type = regs.primitive_type;
+        if (!RefreshGraphicsStages()) {
+            return false;
+        }
     }
 
     // Second pass to mask out render targets not written by shader and fill remaining info
@@ -597,6 +806,21 @@ bool PipelineCache::RefreshGraphicsKey() {
         key.color_samples[cb] = color_samples;
         key.num_samples = std::max(key.num_samples, color_samples);
     }
+
+    // Drop the trailing targets nothing is written to. Shadow casters with an alpha-tested pixel
+    // shader declare a target that is not bound, the others none: counting it made every switch
+    // between them a new render pass over the same shadow map (~120 a frame), which a tile based
+    // GPU pays with a load and a store of the whole map.
+    static const bool d1_trim_targets = Common::D1Switch("D1_TRIM_TARGETS");
+    while (d1_trim_targets && key.num_color_attachments > 0) {
+        const u32 cb = key.num_color_attachments - 1;
+        if (!skip_cb_binding && (key.mrt_mask & (1u << cb)) != 0 && regs.color_buffers[cb] &&
+            (regs.color_target_mask.GetMask(cb) & regs.color_shader_mask.GetMask(cb)) != 0) {
+            break;
+        }
+        --key.num_color_attachments;
+    }
+    D1KeepTarget(skip_cb_binding);
 
     // Force all color samples to match depth samples to avoid unsupported MSAA configuration
     if (color_samples != 0) {
@@ -730,6 +954,90 @@ bool PipelineCache::RefreshGraphicsStages() {
     return true;
 }
 
+// The parts of a draw's V#s that choose the version of the program (see StageSpecialization):
+// everything but where the data is and how much of it.
+void PipelineCache::D1CollectStage(const Shader::Info& info, const GraphicsPipeline& pipeline,
+                                   D1RepeatStage& out) {
+    out.buffers.clear();
+    out.images.clear();
+    out.samplers.clear();
+    const auto add = [&](AmdGpu::Buffer sharp) {
+        const bool present{sharp};
+        sharp.base_address = 0;
+        sharp.num_records = present;
+        out.buffers.push_back(sharp);
+    };
+    for (const auto& desc : info.buffers) {
+        add(desc.IsSpecial() ? AmdGpu::Buffer{} : desc.GetSharp(info));
+    }
+    const bool is_vertex = info.sw_stage == SwStage::Vertex;
+    if (is_vertex) {
+        for (const auto& attribute : pipeline.GetFetchShader().attributes) {
+            add(attribute.GetSharp(info));
+        }
+    }
+    for (const auto& desc : info.images) {
+        auto sharp = desc.GetSharp(info);
+        if (!is_vertex) {
+            // Another texture of the same kind takes the same version of the program.
+            const bool present{sharp};
+            sharp.base_address = present;
+            sharp.width = 0;
+            sharp.height = 0;
+            sharp.pitch = 0;
+            sharp.min_lod = 0;
+        }
+        out.images.push_back(sharp);
+    }
+    for (const auto& desc : info.samplers) {
+        out.samplers.push_back(desc.GetSharp(info));
+    }
+}
+
+void PipelineCache::D1RememberStages(const GraphicsPipeline& pipeline) {
+    const auto& stages = pipeline.GetStages();
+    for (u32 i = 0; i < stages.size(); ++i) {
+        if (stages[i]) {
+            D1CollectStage(*stages[i], pipeline, d1_repeat_stages[i]);
+        }
+    }
+    const auto& vs = *stages[u32(SwStage::Vertex)];
+    if (const u32 size = pipeline.GetFetchShader().size; vs.has_fetch_shader && size != 0) {
+        std::memcpy(d1_repeat_fetch.data(),
+                    Shader::Gcn::GetFetchShaderCode(vs, vs.fetch_shader_sgpr_base), size);
+    }
+}
+
+bool PipelineCache::D1RepeatStages(const GraphicsPipeline& pipeline) {
+    const auto same = [](const auto& a, const auto& b) {
+        return a.size() == b.size() &&
+               std::memcmp(a.data(), b.data(), a.size() * sizeof(a[0])) == 0;
+    };
+    const auto& stages = pipeline.GetStages();
+    for (u32 i = 0; i < stages.size(); ++i) {
+        if (!stages[i]) {
+            continue;
+        }
+        const auto& info = *stages[i];
+        // (the pipeline's stages are the programs' own infos, which GetProgram refreshes likewise)
+        const_cast<Shader::Info&>(info).RefreshFlatBuf();
+        if (i == u32(SwStage::Vertex) && info.has_fetch_shader &&
+            std::memcmp(d1_repeat_fetch.data(),
+                        Shader::Gcn::GetFetchShaderCode(info, info.fetch_shader_sgpr_base),
+                        pipeline.GetFetchShader().size) != 0) {
+            return false;
+        }
+        const auto& last = d1_repeat_stages[i];
+        D1CollectStage(info, pipeline, d1_repeat_next);
+        if (!same(d1_repeat_next.buffers, last.buffers) ||
+            !same(d1_repeat_next.images, last.images) ||
+            !same(d1_repeat_next.samplers, last.samplers)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool PipelineCache::RefreshComputeKey() {
     Shader::Backend::Bindings binding{};
     const auto& cs_pgm = liverpool->GetCsRegs();
@@ -759,6 +1067,9 @@ vk::ShaderModule PipelineCache::CompileModule(Shader::Info& info, Shader::Runtim
         module = CompileSPV(*patch, instance.GetDevice());
     } else {
         module = CompileSPV(spv, instance.GetDevice());
+        if (info.sw_stage == Shader::SwStage::Fragment) {
+            D1NativePass::Keep(module, spv);
+        }
     }
 
     RegisterShaderBinary(std::move(spv), info.pgm_hash, perm_idx);
@@ -770,6 +1081,73 @@ vk::ShaderModule PipelineCache::CompileModule(Shader::Info& info, Shader::Runtim
                                  patch ? *patch : std::span<const u32>{}, is_patched);
     }
     return module;
+}
+
+// D1_LOCAL_READ: a draw that samples, at its own pixel, a target it is also bound to reads the
+// target's current value in the shader instead ("framebuffer fetch"). Destiny's decals do so with
+// the normals, and each one ended the render pass: on a tile based GPU, a store and a load of every
+// target. Only on KosmicKrisp, which lowers a colour input attachment to Metal's [[color(n)]]
+// input: that needs neither a barrier (Metal orders overlapping fragments) nor the descriptor, so
+// the binding stays a plain sampled image.
+static void SelectLocalRead(const Shader::Info& info, const AmdGpu::Regs& regs,
+                            const AmdGpu::ColorBuffer* kept, Shader::HwFragmentRuntimeInfo& fs) {
+    if (regs.color_control.mode == AmdGpu::ColorControl::OperationMode::Disable) {
+        return;
+    }
+    for (u32 i = 0; i < info.images.size(); ++i) {
+        const auto& desc = info.images[i];
+        if (!desc.own_pixel) {
+            continue;
+        }
+        const auto image = desc.GetSharp(info);
+        if (image.Address() == 0 || image.GetViewType(false) != AmdGpu::ImageType::Color2D ||
+            image.GetDataFmt() != AmdGpu::DataFormat::Format8_8_8_8 ||
+            image.GetNumberFmt() != AmdGpu::NumberFormat::Unorm || image.base_level != 0 ||
+            image.base_array != 0 || image.dst_sel_x != u64(AmdGpu::CompSwizzle::Red) ||
+            image.dst_sel_y != u64(AmdGpu::CompSwizzle::Green) ||
+            image.dst_sel_z != u64(AmdGpu::CompSwizzle::Blue) ||
+            image.dst_sel_w != u64(AmdGpu::CompSwizzle::Alpha)) {
+            continue;
+        }
+        u32 cb = 0;
+        for (; cb < Shader::MaxColorBuffers; ++cb) {
+            // D1_KEEP_TARGET: the target left bound at index 1 can be read too.
+            const bool is_kept = kept && cb == 1 && info.mrt_mask == 1;
+            const auto& target = is_kept ? *kept : regs.color_buffers[cb];
+            if (target && target.Address() == image.Address() &&
+                (is_kept ||
+                 ((info.mrt_mask & (1u << cb)) && (regs.color_target_mask.GetMask(cb) &
+                                                   regs.color_shader_mask.GetMask(cb)) != 0)) &&
+                target.GetDataFmt() == AmdGpu::DataFormat::Format8_8_8_8 &&
+                target.GetNumberFmt() == AmdGpu::NumberFormat::Unorm &&
+                target.info.comp_swap == AmdGpu::ColorBuffer::SwapMode::Standard &&
+                target.Pitch() == image.pitch + 1 && target.NumSamples() == 1 &&
+                target.BaseSlice() == 0) {
+                break;
+            }
+        }
+        if (cb == Shader::MaxColorBuffers) {
+            continue;
+        }
+        // The two constants must turn a pixel position into that pixel's coordinate.
+        const auto buffer = info.buffers[desc.own_pixel_buffer].GetSharp(info);
+        const auto is_pixel_size = [&](u32 dword, u32 size) {
+            if (buffer.base_address == 0 || (dword + 1) * sizeof(u32) > buffer.GetSize()) {
+                return false;
+            }
+            float scale;
+            std::memcpy(&scale, reinterpret_cast<const u32*>(buffer.base_address) + dword,
+                        sizeof(scale));
+            return std::abs(scale * float(size) - 1.0f) < 1e-4f;
+        };
+        if (!is_pixel_size(desc.own_pixel_dwords[0], u32(image.width) + 1) ||
+            !is_pixel_size(desc.own_pixel_dwords[1], u32(image.height) + 1)) {
+            continue;
+        }
+        fs.local_read_image = i + 1;
+        fs.local_read_cb = cb;
+        return;
+    }
 }
 
 PipelineCache::Result PipelineCache::GetProgram(HwStage hw_stage, SwStage sw_stage,
@@ -801,6 +1179,10 @@ PipelineCache::Result PipelineCache::GetProgram(HwStage hw_stage, SwStage sw_sta
     info.pgm_base = params.Base(); // Needs to be actualized for inline cbuffer address fixup
     info.user_data = params.user_data;
     info.RefreshFlatBuf();
+    if (d1_local_read && hw_stage == HwStage::Fragment) {
+        SelectLocalRead(info, D1Regs(), d1_keep_candidate ? &d1_last_targets.second : nullptr,
+                        runtime_infos[u32(sw_stage)].hw.fs);
+    }
     auto spec = Shader::StageSpecialization(info, stage_runtime_info, profile, binding);
 
     size_t perm_idx = program->modules.size();
@@ -808,7 +1190,11 @@ PipelineCache::Result PipelineCache::GetProgram(HwStage hw_stage, SwStage sw_sta
 
     vk::ShaderModule module{};
 
-    const auto it = std::ranges::find(program->modules, spec, &Program::Module::spec);
+    const auto begin = program->modules.begin();
+    const auto it = program->last_perm < program->modules.size() &&
+                            program->modules[program->last_perm].spec == spec
+                        ? begin + program->last_perm
+                        : std::ranges::find(program->modules, spec, &Program::Module::spec);
     if (it == program->modules.end()) {
         auto new_info = Shader::Info(hw_stage, sw_stage, params);
         auto runtime_info = stage_runtime_info;
@@ -820,6 +1206,7 @@ PipelineCache::Result PipelineCache::GetProgram(HwStage hw_stage, SwStage sw_sta
         info.AddBindings(binding);
         module = it->module;
         perm_idx = std::distance(program->modules.begin(), it);
+        program->last_perm = perm_idx;
         perm_hash = HashCombine(params.hash, perm_idx);
     }
     if (auto& fetch = program->modules[perm_idx].spec.fetch_shader_data; !fetch.Empty()) {

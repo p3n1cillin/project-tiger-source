@@ -51,12 +51,16 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(track_shade_objective.seq_is_done())
+    sleep_until(track_shade_objective.seq_is_up())
     mission_microwave.dialog_20_20_sequence.cue_start()
-    mission_microwave.dialog_20_sequence.cue_start()
 
 @startup()
 script seq_cue_2():
     sleep_until(arena_door_device.get_device_position() == 1)
     mission_microwave.dialog_20_30_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(track_shade_objective.seq_is_done())
+    mission_microwave.dialog_20_sequence.cue_start()
 # end of recorded sequences

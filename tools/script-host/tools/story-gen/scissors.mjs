@@ -141,7 +141,8 @@ def begin_ambush():
 script sc_ambush():
     ${e.F(...a("01", "02", "03", "04"), ...c("01", "02", "03", "04"))}
     ${e.F(...a("05"), ...c("05"))}
-    sleep_until(pm_ambush06_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_ambush06_spawn.was_entered() or pm_ambush06_spawn.test_any_inside())
     ${e.F(...a("06"), ...c("06"))}
     ambush_done = true
 

@@ -254,7 +254,9 @@ describe("a party that left a fight behind is not held by it", { skip }, () => {
       if (!phases.has(world)) phases.set(world, phasesOf(world));
       const phase = phases.get(world).find((p) => p.phase === number);
       for (const wait of waits) {
-        const at = phase.lines.flatMap((l, k) => (l.startsWith("sleep_until(") && l.includes(wait) ? [k] : []));
+        // "<question>, <seconds>" is a wait with a limit: the way on stands between the two
+        const [, asked, limit] = /^(.*), (\d+)$/.exec(wait) ?? [null, wait];
+        const at = phase.lines.flatMap((l, k) => ((limit ? l.startsWith(`sleep_until_timeout(${asked} or `) && l.includes(`, ${limit})`) : l.startsWith("sleep_until(") && l.includes(wait)) ? [k] : []));
         assert.ok(at.length, `${world} phase ${number}: ${wait}`);
         for (const k of at) assert.ok(phase.proofs[k].proof.includes(enc) && phase.lines[k].includes(`${enc}.passed()`), `${world} phase ${number}: ${enc} at ${phase.lines[k]}`);
       }

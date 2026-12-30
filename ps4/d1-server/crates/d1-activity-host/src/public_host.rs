@@ -310,6 +310,27 @@ pub fn add_unrecorded(lists: &mut Vec<PublicRegionList>, worlds: &crate::generat
     lists.len() - had
 }
 
+const LIGHTHOUSE_WORLD: &str = "mercury_social";
+
+/// Add the Lighthouse's public list from the world tables (no capture of it exists): the player records
+/// of its first slice set (set 8, where the client starts, registers the same ones). The rest of that slice set is the mission host's (its lifetime group),
+/// which a public instance never lists. Returns false when the tables lack it or a list is already there.
+pub fn add_lighthouse(lists: &mut Vec<PublicRegionList>, worlds: &crate::generated::GeneratedWorlds) -> bool {
+    let key = InstanceKey::Social(SocialSpace::Lighthouse);
+    if lists.iter().any(|l| l.key == key) {
+        return false;
+    }
+    let mut clients = worlds.sensor_clients(LIGHTHOUSE_WORLD, 0);
+    clients.retain(|(group, _)| *group == PUBLIC_PLAYERS_GROUP);
+    let text = crate::generated::GeneratedWorlds::clients_text("the Lighthouse's players", &clients);
+    let list = PublicRegionList::parse(key, "the world tables", &text);
+    let found = !list.clients.is_empty();
+    if found {
+        lists.push(list);
+    }
+    found
+}
+
 /// Fill every bubble list's [`PublicRegionList::grown`] from the world tables. Returns how many
 /// lists got a grown list longer than their first one.
 pub fn attach_grown(lists: &mut [PublicRegionList], worlds: &crate::generated::GeneratedWorlds) -> usize {
@@ -2070,23 +2091,28 @@ impl PublicHost {
             return None;
         }
         let (current, target) = slice_regions(udt21);
-        let Some(destination) = Destination::from_world_name(world) else {
-            if self.last_report.replace((current, target)) != Some((current, target)) {
-                tracing::warn!("⚠ public instance {host_id:#018x}: world {world:?} names no destination; no list for CURRENT {current:?} / TARGET {target:?}");
-            }
-            return None;
+        let destination = Destination::from_world_name(world);
+        let found = match destination {
+            Some(destination) => [target, current].into_iter().flatten().map(|region| InstanceKey::Bubble { destination, region })
+                .find(|k| self.frames.contains_key(k)),
+            None => (world == LIGHTHOUSE_WORLD && (current.is_some() || target.is_some()))
+                .then_some(InstanceKey::Social(SocialSpace::Lighthouse))
+                .filter(|k| self.frames.contains_key(k)),
         };
-        let found = [target, current].into_iter().flatten().map(|region| InstanceKey::Bubble { destination, region })
-            .find(|k| self.frames.contains_key(k));
         let Some(key) = found else {
             if self.last_report.replace((current, target)) != Some((current, target)) {
-                let word = |o: usize| udt21.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
-                tracing::info!(
-                    "public instance {host_id:#018x}: the client's slice sets are CURRENT {current:?} / TARGET {target:?} \
-                     ({destination:?}); no public list for either yet. Raw records (index word, name hash): \
-                     CURRENT +0xB8 {:x?}/{:x?}, TARGET +0x158 {:x?}/{:x?}, image {} bytes",
-                    word(0xB8), word(0xBC), word(0x158), word(0x15C), udt21.len()
-                );
+                match destination {
+                    Some(destination) => {
+                        let word = |o: usize| udt21.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+                        tracing::info!(
+                            "public instance {host_id:#018x}: the client's slice sets are CURRENT {current:?} / TARGET {target:?} \
+                             ({destination:?}); no public list for either yet. Raw records (index word, name hash): \
+                             CURRENT +0xB8 {:x?}/{:x?}, TARGET +0x158 {:x?}/{:x?}, image {} bytes",
+                            word(0xB8), word(0xBC), word(0x158), word(0x15C), udt21.len()
+                        );
+                    }
+                    None => tracing::warn!("⚠ public instance {host_id:#018x}: world {world:?} names no destination; no list for CURRENT {current:?} / TARGET {target:?}"),
+                }
             }
             return None;
         };
@@ -2354,6 +2380,12 @@ pub(crate) mod test_support {
         let sites = BTreeMap::from([(RowKey { group: 17, kind: 4, index: 0 }, site)]);
         host.loot.lock().unwrap().insert(host.host_id, WorldLoot::new(&sites, |_| true));
         host.tick(now);
+        host
+    }
+
+    pub(crate) fn public_instance_in_the_lighthouse() -> PublicHost {
+        let mut host = tests::made_up_public_host();
+        host.selected = Some(InstanceKey::Social(SocialSpace::Lighthouse));
         host
     }
 }
@@ -3715,6 +3747,26 @@ mod tests {
         }
         p.set_interactable(interactable);
         (p, log, lists)
+    }
+
+    /// The Lighthouse has no destination and no capture: its public instance serves the list built
+    /// from the world tables, player records included.
+    #[test]
+    fn the_lighthouse_public_instance_has_a_list() {
+        let mut lists = Vec::new();
+        let worlds = crate::generated::GeneratedWorlds::load(&worlds_dir()).unwrap();
+        assert!(add_lighthouse(&mut lists, &worlds));
+        assert!(!add_lighthouse(&mut lists, &worlds), "not twice");
+        assert_eq!(lists[0].groups(), [(PUBLIC_PLAYERS_GROUP, PUBLIC_PLAYER_RECORDS)]);
+        let frames: HashMap<_, _> = lists.iter().map(|l| (l.key, Ok(vec![0x11]))).collect();
+        let mut p = PublicHost::new(Arc::new(frames), Arc::new(Mutex::new(PublicRegistry::new(0xD1A0_0000_0000_0100))));
+        p.role = Some(HostRole::PublicInstance { kind: JoinKind::Starts, mission_host: 1 });
+        let mut udt21 = vec![0u8; 544];
+        for at in [0xB8, 0x158] {
+            udt21[at + 4..at + 8].copy_from_slice(&0x811c_9dc5u32.to_le_bytes());
+        }
+        let (key, _) = p.on_slice_report(LIGHTHOUSE_WORLD, &udt21, 2, None, Instant::now()).unwrap().unwrap();
+        assert_eq!(key, InstanceKey::Social(SocialSpace::Lighthouse));
     }
 
     /// A public region without a recorded list gets the world tables' own, its doors with it: the

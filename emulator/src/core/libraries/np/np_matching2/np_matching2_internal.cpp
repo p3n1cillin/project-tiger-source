@@ -16,6 +16,7 @@
 #include "core/libraries/np/np_error.h"
 #include "core/libraries/np/np_handler/np_handler.h"
 #include "core/libraries/np/np_matching2/np_matching2_internal.h"
+#include "core/tls.h"
 #include "shadnet.pb.h"
 
 namespace Libraries::Np::NpMatching2 {
@@ -1608,8 +1609,8 @@ void FireEvent(const PendingEvent& ev) {
             LOG_INFO(Lib_NpMatching2, "callback CONTEXT ctx={} event={:#x} cause={} err={:#x}",
                      ev.ctx_id, static_cast<u16>(ev.ctx_event), static_cast<u8>(ev.ctx_event_cause),
                      ev.error_code);
-            ctx->context_callback(ev.ctx_id, ev.ctx_event, ev.ctx_event_cause, ev.error_code,
-                                  ctx->context_callback_arg);
+            Core::CallGuest(ctx->context_callback, ev.ctx_id, ev.ctx_event, ev.ctx_event_cause,
+                            ev.error_code, ctx->context_callback_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2, "callback CONTEXT ctx={} event={:#x} SKIPPED: no callback",
                         ev.ctx_id, static_cast<u16>(ev.ctx_event));
@@ -1625,8 +1626,8 @@ void FireEvent(const PendingEvent& ev) {
                      ev.req_id, static_cast<u16>(ev.req_event), ev.error_code,
                      fmt::ptr(ev.request_data));
             LogCreateJoinCallbackPayload(ev);
-            ev.request_cb(ev.ctx_id, ev.req_id, ev.req_event, ev.error_code, ev.request_data,
-                          ev.request_cb_arg);
+            Core::CallGuest(ev.request_cb, ev.ctx_id, ev.req_id, ev.req_event, ev.error_code,
+                            ev.request_data, ev.request_cb_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2,
                         "callback REQUEST ctx={} reqId={} event={:#x} SKIPPED: no callback",
@@ -1638,8 +1639,8 @@ void FireEvent(const PendingEvent& ev) {
             LOG_INFO(Lib_NpMatching2,
                      "callback SIGNALING ctx={} room={} member={} event={:#x} err={:#x}", ev.ctx_id,
                      ev.room_id, ev.member_id, static_cast<u16>(ev.sig_event), ev.error_code);
-            ctx->signaling_callback(ev.ctx_id, ev.room_id, ev.member_id, ev.sig_event,
-                                    ev.error_code, ctx->signaling_callback_arg);
+            Core::CallGuest(ctx->signaling_callback, ev.ctx_id, ev.room_id, ev.member_id,
+                            ev.sig_event, ev.error_code, ctx->signaling_callback_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2,
                         "callback SIGNALING ctx={} room={} event={:#x} SKIPPED: no callback",
@@ -1652,8 +1653,8 @@ void FireEvent(const PendingEvent& ev) {
                      ev.ctx_id, ev.room_id, static_cast<u16>(ev.room_event),
                      fmt::ptr(ev.room_event_data));
             LogMemberJoinedCallbackPayload(ev);
-            ctx->room_event_callback(ev.ctx_id, ev.room_id, ev.room_event, ev.room_event_data,
-                                     ctx->room_event_callback_arg);
+            Core::CallGuest(ctx->room_event_callback, ev.ctx_id, ev.room_id, ev.room_event,
+                            ev.room_event_data, ctx->room_event_callback_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2,
                         "callback ROOM_EVENT ctx={} room={} event={:#x} SKIPPED: no callback",
@@ -1665,8 +1666,8 @@ void FireEvent(const PendingEvent& ev) {
             LOG_INFO(Lib_NpMatching2, "callback LOBBY_EVENT ctx={} lobby={} event={:#x} data={}",
                      ev.ctx_id, ev.lobby_id, static_cast<u16>(ev.lobby_event),
                      fmt::ptr(ev.lobby_event_data));
-            ctx->lobby_event_callback(ev.ctx_id, ev.lobby_id, ev.lobby_event, ev.lobby_event_data,
-                                      ctx->lobby_event_callback_arg);
+            Core::CallGuest(ctx->lobby_event_callback, ev.ctx_id, ev.lobby_id, ev.lobby_event,
+                            ev.lobby_event_data, ctx->lobby_event_callback_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2,
                         "callback LOBBY_EVENT ctx={} lobby={} event={:#x} SKIPPED: no callback",
@@ -1677,8 +1678,8 @@ void FireEvent(const PendingEvent& ev) {
         if (ctx->lobby_message_callback) {
             LOG_INFO(Lib_NpMatching2, "callback LOBBY_MESSAGE ctx={} lobby={} src={} event={:#x}",
                      ev.ctx_id, ev.lobby_id, ev.src_member_id, static_cast<u16>(ev.msg_event));
-            ctx->lobby_message_callback(ev.ctx_id, ev.lobby_id, ev.src_member_id, ev.msg_event,
-                                        ev.message_data, ctx->lobby_message_callback_arg);
+            Core::CallGuest(ctx->lobby_message_callback, ev.ctx_id, ev.lobby_id, ev.src_member_id,
+                            ev.msg_event, ev.message_data, ctx->lobby_message_callback_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2,
                         "callback LOBBY_MESSAGE ctx={} lobby={} SKIPPED: no callback", ev.ctx_id,
@@ -1710,8 +1711,8 @@ void FireEvent(const PendingEvent& ev) {
                           info->filtered, info->castType, fmt::ptr(info->dst),
                           fmt::ptr(info->srcMember), fmt::ptr(info->msg), info->msgLen);
             }
-            ctx->room_message_callback(ev.ctx_id, ev.room_id, ev.src_member_id, ev.msg_event,
-                                       ev.message_data, ctx->room_message_callback_arg);
+            Core::CallGuest(ctx->room_message_callback, ev.ctx_id, ev.room_id, ev.src_member_id,
+                            ev.msg_event, ev.message_data, ctx->room_message_callback_arg);
         } else {
             LOG_WARNING(Lib_NpMatching2,
                         "callback ROOM_MESSAGE ctx={} room={} SKIPPED: no callback", ev.ctx_id,

@@ -36,12 +36,6 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(sp_objective_goto.seq_is_done())
-    sleep(1)
-    bundle_995fbd7f.seq_dialog_selection_eris_roar_1.cue_start()
-
-@startup()
-script seq_cue_2():
     sleep_until(sp_objective_goto.seq_is_up())
     bundle_995fbd7f.seq_dialog_strength_selection_transition.cue_start()
 # end of recorded sequences

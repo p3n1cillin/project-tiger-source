@@ -60,7 +60,8 @@ static PS4_SYSV_ABI void* RunMainEntry [[noreturn]](EntryParams* params) {
                  : "rax", "rsi", "rdi");
     UNREACHABLE();
 #else
-    UNREACHABLE_MSG("RunMainEntry unimplemented for current architecture.");
+    Arm64::RunMain(static_cast<u64>(params->entry_addr), reinterpret_cast<u64>(params),
+                   reinterpret_cast<u64>(HOST_CALL(ProgramExitFunc)));
 #endif
 }
 
@@ -164,9 +165,9 @@ void Linker::Execute(const std::vector<std::string>& args) {
 
             if (malloc_init && sceLibcInternalMemoryMutexEnable) {
                 // Call _malloc_init
-                s32 ret = malloc_init();
+                s32 ret = CallGuest(malloc_init);
                 ASSERT_MSG(ret == 0, "malloc_init failed");
-                sceLibcInternalMemoryMutexEnable();
+                CallGuest(sceLibcInternalMemoryMutexEnable);
             }
         }
 
@@ -491,7 +492,7 @@ void* Linker::TlsGetAddr(u64 module_index, u64 offset) {
         const u32 init_image_size = module->tls.init_image_size;
         u8* dest{};
         if (heap_api && heap_api->heap_malloc) {
-            dest = reinterpret_cast<u8*>(heap_api->heap_malloc(module->tls.image_size));
+            dest = reinterpret_cast<u8*>(CallGuest(heap_api->heap_malloc, module->tls.image_size));
         } else {
             dest = reinterpret_cast<u8*>(std::malloc(module->tls.image_size));
         }
@@ -526,7 +527,7 @@ void* Linker::AllocateTlsForThread(bool is_primary) {
         ASSERT_MSG(ret == 0, "Unable to allocate TLS+TCB for the primary thread");
     } else {
         if (heap_api && heap_api->heap_malloc) {
-            addr_out = heap_api->heap_malloc(total_tls_size);
+            addr_out = CallGuest(heap_api->heap_malloc, total_tls_size);
         } else {
             addr_out = std::malloc(total_tls_size);
         }
@@ -536,7 +537,7 @@ void* Linker::AllocateTlsForThread(bool is_primary) {
 
 void Linker::FreeTlsForNonPrimaryThread(void* pointer) {
     if (heap_api && heap_api->heap_free) {
-        heap_api->heap_free(pointer);
+        CallGuest(heap_api->heap_free, pointer);
     } else {
         std::free(pointer);
     }

@@ -2,6 +2,7 @@
 // d1native: temporal upscaling. The renderer gives the small picture, its depth, how it moved and the frame's jitter; what makes the
 // large picture of them can be exchanged. Here it is AMD's FSR SDK: FSR 3.1 for every card, FSR 4 for those AMD supports.
 #pragma once
+#include <stdbool.h>
 #include <stdint.h>
 #if !defined VK_NO_PROTOTYPES && !defined VULKAN_H_
 #define VK_NO_PROTOTYPES  // as vk_int.h
@@ -45,6 +46,10 @@ typedef struct {
     int reset;             // nothing before this frame belongs to it
 } D1UpFrame;
 int d1_up_run(int kind, VkCommandBuffer cb, const D1UpFrame* f);  // 1: recorded. The caller sees to the barriers around it
+// MetalFX, where the driver has it (macOS): the whole of src to the whole of dst, both 8 bits a channel, in VK_IMAGE_LAYOUT_GENERAL, their barriers recorded
+typedef bool (*D1MetalFx)(VkCommandBuffer cb, VkImage src, VkImage dst);
+D1MetalFx d1_up_metalfx(void);
+void d1_up_metalfx_failed(void);
 void d1_up_stop(void);    // the device is idle: gives everything back
 
 // The picture's shift in frame n, in its own pixels, -0.5 to 0.5: Halton 2, 3, as FSR wants it. The projection moves by 2 x / w and -2 y / h.

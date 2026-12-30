@@ -4978,9 +4978,13 @@ fn write_push(encoded: &[u8]) -> anyhow::Result<()> {
 /// Wait (up to 120 s) until the client took the last profile push (`D1_PROFILE_PUSH_FILE` gone). Not for a player who
 /// left: everybody's rewards wait in the same line, and the next sign-on serves what the store has.
 pub fn wait_for_push_taken() {
+    // Two minutes; in the tests nobody may be there to take it, and the others wait for that test.
+    wait_for_push_taken_within(std::time::Duration::from_secs(if cfg!(test) { 2 } else { 120 }));
+}
+
+fn wait_for_push_taken_within(most: std::time::Duration) {
     if let Some(push) = profile_push_file() {
-        // Two minutes; in the tests nobody may be there to take it, and the others wait for that test.
-        for _ in 0..if cfg!(test) { 20 } else { 1200 } {
+        for _ in 0..most.as_millis() / 100 {
             if !push.exists() || crate::players::current_is_gone() {
                 break;
             }
@@ -8043,6 +8047,8 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
                 if shown.map(|s| s.0) != Some(index) {
                     return Ok(format!("activity {index} ended; field [6] names {shown:?}, not it: left"));
                 }
+                // The completion has to be there first: one file holds the next push, and the reset would replace it.
+                wait_for_push_taken_within(std::time::Duration::from_secs(5));
                 hold_push_for_104();
                 run_command(Command::ClearActivity).map(|w| format!("activity {index} ({hash:#010x}) ended: {w}; pushed with the reply to the client's 104"))
             });
@@ -9141,17 +9147,26 @@ fn completed_this_run(m: &Mutex<Store>, index: u16) -> bool {
     m.lock().ok().is_some_and(|s| s.completed_this_run(index))
 }
 
-/// The next profile push goes with the reply to the client's 104 as well as on an echo (the live
-/// host's `ffff` reset came in the push answering 104; `main.rs` reads this).
-static PUSH_ON_104: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Since when the profile push waits for the client's 104: it goes with that reply, as the live host's `ffff` reset did, and not
+/// before (`main.rs` reads this). The client sends 104 once it knows where it goes after an activity, and it looks that up by the
+/// activity the profile shows as the current one. With the reset there first it says "unable to activity-chain" and stays in orbit.
+/// By the player's push file.
+static PUSH_ON_104: Mutex<BTreeMap<Option<PathBuf>, std::time::Instant>> = Mutex::new(BTreeMap::new());
+/// How long it waits at most (ours): then it goes as any other push does.
+const HOLD_FOR_104: std::time::Duration = std::time::Duration::from_secs(10);
 
 fn hold_push_for_104() {
-    PUSH_ON_104.store(true, std::sync::atomic::Ordering::SeqCst);
+    PUSH_ON_104.lock().unwrap_or_else(|e| e.into_inner()).insert(profile_push_file(), std::time::Instant::now());
 }
 
 /// Whether a profile push is waiting for the client's 104 (taken: true once).
 pub fn take_push_on_104() -> bool {
-    PUSH_ON_104.swap(false, std::sync::atomic::Ordering::SeqCst)
+    PUSH_ON_104.lock().unwrap_or_else(|e| e.into_inner()).remove(&profile_push_file()).is_some()
+}
+
+/// Whether the push has to wait for it still.
+pub fn push_held_for_104() -> bool {
+    PUSH_ON_104.lock().unwrap_or_else(|e| e.into_inner()).get(&profile_push_file()).is_some_and(|since| since.elapsed() < HOLD_FOR_104)
 }
 
 /// The file the store writes beside its control file, for the activity host to read back at an
@@ -14107,6 +14122,28 @@ content_index	stats
         assert_eq!(stat_of(&peer, 0x838, 5), Some(95));
         assert_eq!(&char_obj[0x40 + shift..0x194 + shift], &peer[0x40..0x194], "f3 mirrors f0t1 ability rows");
         assert_eq!(&char_obj[0x798 + shift..0x8B8 + shift], &peer[0x798..0x8B8], "f3 mirrors f0t1 perks & stats");
+    }
+
+    /// After a film the profile's reset waits for the client's 104, or for [`HOLD_FOR_104`]. Sent at once after the completion it
+    /// was the one the client looked at: "unable to activity-chain", and it stayed in orbit.
+    #[test]
+    fn the_reset_after_an_activity_waits_for_the_clients_104_and_for_that_player_only() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("d1-hold-104-{}", std::process::id()));
+        std::env::set_var("D1_PROFILE_PUSH_FILE", dir.join("profile-push.bin"));
+        let as_ = |who, f: &dyn Fn() -> bool| crate::players::run_as(Some(who), f);
+        let me = crate::players::primary();
+        let other = Identity { account: 0xD100_0000_0000_EE01, character: 0xD100_0000_0000_EE11, profile: 0xD100_0000_0000_EE21 };
+        assert!(!as_(me, &push_held_for_104) && !as_(me, &take_push_on_104), "nothing waits");
+        crate::players::run_as(Some(me), hold_push_for_104);
+        assert!(as_(me, &push_held_for_104));
+        assert!(!as_(other, &push_held_for_104) && !as_(other, &take_push_on_104), "not the other player's");
+        assert!(as_(me, &take_push_on_104) && !as_(me, &push_held_for_104) && !as_(me, &take_push_on_104), "the 104 takes it, once");
+        // No 104: it goes as any other push does after a while, and with the 104 that comes all the same.
+        let long_ago = std::time::Instant::now().checked_sub(HOLD_FOR_104).expect("the machine runs that long");
+        crate::players::run_as(Some(me), || PUSH_ON_104.lock().unwrap().insert(profile_push_file(), long_ago));
+        assert!(!as_(me, &push_held_for_104) && as_(me, &take_push_on_104));
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
     }
 
     /// The push key is the same whether a thread has a player context or not, for the primary.

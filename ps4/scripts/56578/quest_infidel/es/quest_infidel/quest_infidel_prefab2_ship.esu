@@ -4,11 +4,16 @@
 # es${world}${name}.esu
 #
 # A prefab as the bundle keeps it (rows <name>._squad[0..1] and <name>._dropship_squad). The
-# script places the squads and waits for them; the prefab's objective, monitor, trigger volume,
-# the dropship's pilot and its entry and exit paths are not written. Our name for the class.
+# script places the squads and waits for them; the prefab's objective, monitor and trigger volume
+# are not written. Its ship flies in, waits and leaves (strike-gen/ships.mjs); the squads are
+# placed beside it as before (ours). Our name for the class.
 
 static_array<squad, 2> _squad
 squad _dropship_squad
+squad_member _dropship_squad__pilot
+control_point_set _dropship_entry_path
+control_point_set _dropship_exit_path
+c_command_script __cs
 quest_infidel_squadwait cw_0
 quest_infidel_squadwait cw_1
 quest_infidel_squadwait cw_2
@@ -26,8 +31,29 @@ def place_all():
     _squad[0].place()
     cw_1.mark()
     _squad[1].place()
+    sc_fly__dropship_squad.wake()
+
+script sc_fly__dropship_squad():
     cw_2.mark()
-    _dropship_squad.place()
+    _dropship_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(_dropship_entry_path, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(_dropship_entry_path, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    _dropship_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(_dropship_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(_dropship_exit_path, 0, false)
+    __cs.move_to(_dropship_exit_path, 1, false)
+    __cs.ability("dropship", "exit_25")
+    _dropship_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(_dropship_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    _dropship_squad__pilot.remove()
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):

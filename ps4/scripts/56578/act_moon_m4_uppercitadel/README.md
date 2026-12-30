@@ -37,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **The last phase is inferred.** `phase_m4_uppercitadel_close` carries no objective row and the capture never shows it (no type-60 row is ever seen); it is placed last from its name. The first phase's order is the capture's.
 
-**What the capture does not show is open:** what the henge kill waits on in the original (the capture serves no Hellmouth group: the kill is the Hellmouth bundle's two henge waves, placed and waited on by us, the second wave's major knight standing for the first Blade Prince, ours), what completes the relic objective (also a 10 s wait of ours), which objective the placed squads' fall completes (the overlook's and chain room's squads for clear, the waves for the darkness kill, ours), trigger conditions, counters, failure and retry, checkpoints and rewards.
+**What the capture does not show is open:** what the henge kill waits on in the original (the capture serves no Hellmouth group: the kill is the Hellmouth bundle's two henge waves, placed and waited on by us, the second wave's major knight standing for the first Blade Prince, ours), which objective the placed squads' fall completes (the overlook's and chain room's squads for clear, the waves for the darkness kill, ours), trigger conditions, counters, failure and retry, checkpoints and rewards.
 
 **The Upper Citadel's first squads are `capture`** (one run): the overlook's two supports and the chain room's melee and support squads are placed, with their tasks of `obj_uppercitadel_m4`, at the moment the trigger objective is announced and before its volume is reached; the overlook's anchor 5 s later; the chain room's anchor when the party comes to `pt_chainroom_pool_approach`. `sq_overlook_support4` is never placed in that run and is not placed. Ours: the clear objective ends once all of these have fallen, and a party that never crosses the pool approach gets the anchor once the others are down.
 
@@ -65,7 +65,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | 1 | `phase_m4_hellmouth_goto` | `accelerator` (8) | goto the Hellmouth | none | ready, then the goto bound to the phase's location row (`hellmouth`) |
 | 2 | `phase_m4_hellmouth` | `hellmouth` (16) | henge goto, henge kill | `enc_hellmouth_amb1` | the henge goto (volume), then the henge waves of `enc_hellmouth_amb1`, the kill done when both have fallen (the prince's wave is never carried on) |
 | 3 | `phase_m4_uppercitadel_goto` | `uppercitadel` (96) | goto the Upper Citadel | none | the goto bound to the phase's location row (`uppercitadel`) |
-| 4 | `phase_m4_uppercitadel` | `uppercitadel` (96) | trigger, clear, relic | `enc_uppercitadel_m4` | the overlook and chain room squads placed with the trigger objective, the trigger (volume), clear once they have fallen, the sword placed and a 10 s wait (open value) |
+| 4 | `phase_m4_uppercitadel` | `uppercitadel` (96) | trigger, clear, relic | `enc_uppercitadel_m4` | the overlook and chain room squads placed with the trigger objective, the trigger (volume), clear once they have fallen, the sword placed and taken, or 180 s (ours) |
 | 5 | `phase_m4_uppercitadel_darkness` | `uppercitadel` (96) | kill | `enc_uppercitadel_m4` | the chain room's four waves, behind no volume |
 | 6 | `phase_m4_uppercitadel_close` | `uppercitadel` (96) | none | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
@@ -80,10 +80,11 @@ The test also checks that every declared member (90 of them) is a row of its bun
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s: how long the relic objective waits before it is done (`phase_m4_uppercitadel`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
+- 180 s: how long the relic objective waits for somebody to take the sword (`phase_m4_uppercitadel`), for a pickup the game does not report. Ours.
 - Which squad is the first Blade Prince (the major knight of the second henge wave) and the order of the two henge waves: ours.
 - The order of the four chain room waves is ours (the rows list none).
 - The chain room squads placed with the trigger objective count towards the 60 s never-reported carry-on from the clear objective's announcement, not from their placement (ours).
+- Three lines are started when their objective comes up, not when it is done: `seq_d_hellmouth_travel_s01` (the goto to the henge), `seq_d_hellmouth_henge_s01` (the henge's fight) and `seq_d_hellmouth_to_upperc_s01` (the goto to the Upper Citadel). The starts are ours: the recording has each at the moment it is stopped. In the content the client holds each back (its mode is "postpone") until a player is in a place: the location `hellmouth`, `tv_hellmouth_henge` where that fight is, and `tv_hellmouth_to_upperc`, the passage to the Upper Citadel. The first two are stopped as recorded; the last one's stop is not written, as it could cut the line at the end of the passage. That a held line waits for its place is inferred, and none was heard in game.
 
 ## Not observable (open)
 
@@ -92,7 +93,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The mission's dialogue and music sequences (the audio bundle's `seq_d_*` and `seq_m_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.
+- The mission's dialogue and music sequences (the audio bundle's `seq_d_*` and `seq_m_*` rows) beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the phase objectives' own incoming and completion lines beyond waiting on them.
 - The doors and gate locks (objects), the relic container (`om_relic_container`, `tv_up_relic_container`), the sword prefab's shatter hop-on (`pf_sword_relic.ho_shatter_artifact`) and what picking the sword up does, the chain room wizard's spawn performance, the object filter `of_relic` of the encounter.
 - The squad groups (the rows list no children), the kill volumes and the `sp_shared_uppercitadel_simple` prefab, the nav points and action points of the phases, the phase-side squad of the darkness kill (row type 61), the overlook exit volume (`pt_overlook_exit`), the henge volume (`tv_hive_henge_near_m4`) and the chain room volume of the phase (`tv_up_chainroom_whole`).
 - The Moon's public bundles of slices 8 and 16, which hold public events (the henge's among them, by row names); nothing ties them to a phase here.

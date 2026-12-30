@@ -82,6 +82,9 @@ its pair clear.
 | 3874 | The Crucible (78 rows) | Crucible ban |
 | 2838 | Read every frame by a settings check (0x546F20); when set, sign-in sends the Guardian into A Guardian Rises instead of orbit | |
 
+For local testing only, the launcher's This PC profiles also serve flag 3914, which makes The Lighthouse selectable without a flawless Trials Passage. The hosted-session flag lists do not include it; a flawless Passage still opens the Lighthouse there.
+The same profiles serve flag 2161, which the Heart of the Foundation emblem's own definition asks for (a redemption-code emblem; a This PC run let it be equipped). Hosted sessions do not.
+
 The launcher's new-Guardian route served 305 and 3389 (added in October so the Director's Earth page
 showed its nodes, before the patrol rule was read; see notes/ps4-56578-patrol-worlds-2026-12-07.md),
 so a created Guardian was banned from every patrol. The default list above serves neither.

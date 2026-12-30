@@ -115,6 +115,11 @@ u16 d1_net_moved_port(u32 addr, u16 port) {
 // sockets bound to "any" (shown back as 0.0.0.0)
 static unsigned char bound_any[4096];
 
+// Neither Windows nor macOS gives the game its lab address without an administrator: D1_NET_REDIRECT stands for it.
+#if defined(_WIN32) || defined(__APPLE__)
+#define CONTAINED_NET 1
+#endif
+
 // ==========================================================================================
 // libSceNet errors: functions return 0x80410100 | errno and set the per-thread net errno
 static __thread int net_errno;
@@ -176,7 +181,7 @@ const char* sceNetInetNtop(s32 af, const void* src, char* dst, u32 size) {
     return inet_ntop(af == 28 ? AF_INET6 : AF_INET, src, dst, size);
 }
 
-#ifdef _WIN32
+#ifdef CONTAINED_NET
 // the lab address the game is told it has is not on this PC: with D1_NET_REDIRECT (127.77.0.2, where the relay
 // listens) the game's 10.77.0.2 means that address, and back
 static void lab_swap(struct in_addr* a, int to_guest) {
@@ -195,7 +200,7 @@ static socklen_t to_host_addr(const u8* g, struct sockaddr_in* h) {
     memcpy(&h->sin_port, g + 2, 2);
     memcpy(&h->sin_addr, g + 4, 4);
     // the game's idea of its own address is the lab address; on the host that is a real alias
-#ifdef _WIN32
+#ifdef CONTAINED_NET
     lab_swap(&h->sin_addr, 0);
 #endif
     u32 ip = ntohl(h->sin_addr.s_addr);
@@ -208,7 +213,7 @@ static void to_dest_addr(const u8* g, struct sockaddr_in* h) {
     to_host_addr(g, h);
     h->sin_port = htons(d1_net_moved_port(h->sin_addr.s_addr, ntohs(h->sin_port)));
 }
-#ifdef _WIN32
+#ifdef CONTAINED_NET
 // Contained (D1_NET_REDIRECT set, the launcher's native option): the game reaches the relay on loopback and nothing else, so a numeric
 // address that is not on this PC is refused as the emulator's contained network does (names already all resolve to the relay).
 static int contained_refuses(const struct sockaddr_in* h) {
@@ -228,7 +233,7 @@ static void to_guest_addr(const struct sockaddr_in* h, u8* g, u32* glen) {
     u32 ip = ntohl(h->sin_addr.s_addr);
     if (d1_net_self() && (ip & 0xFFFF0000u) == g_peer_host) ip = PEER_GUEST_NET | (ip & 0xFFFF);
     u32 nip = htonl(ip);
-#ifdef _WIN32
+#ifdef CONTAINED_NET
     lab_swap((struct in_addr*)&nip, 1);
 #endif
     memcpy(tmp + 4, &nip, 4);
@@ -514,11 +519,13 @@ HLE(libSceNet)
 s32 sceNetResolverAbort(s32 id, s32 flags) { return 0; }
 
 static int resolve4(const char* host, struct in_addr* out) {
-#ifdef _WIN32
+#ifdef CONTAINED_NET
     // no hosts-file redirects without admin rights: D1_NET_REDIRECT (the relay's lab address, 127.77.0.2) answers
     // every name but the numeric ones and localhost, so the original servers' names reach our servers only
     const char* rd = getenv("D1_NET_REDIRECT");
+#ifdef _WIN32
     d1n_init();
+#endif
     if (rd && *rd && strcmp(host, "localhost") && inet_pton(AF_INET, host, out) != 1) return inet_pton(AF_INET, rd, out) == 1 ? 0 : -1;
 #endif
     if (inet_pton(AF_INET, host, out) == 1) return 0;
@@ -578,7 +585,7 @@ s32 sceNetCtlCheckCallback(void) {
         if (netctl_cb[i].fn && !netctl_cb[i].fired) {
             netctl_cb[i].fired = 1;
             d1_log("[netctl] telling the game the network is up (%s)", guest_ip());
-            netctl_cb[i].fn(3, netctl_cb[i].arg); // IPOBTAINED
+            D1_GAMEV(netctl_cb[i].fn, 3, netctl_cb[i].arg); // IPOBTAINED
         }
     return 0;
 }
@@ -640,7 +647,7 @@ s32 sceNpCheckCallback(void) {
         u8 npid[36] = {0};
         snprintf((char*)npid, 17, "%s", d1_user_name());
         d1_log("[np] telling the game user 1 is signed in to PSN (Guardian name from %s)", getenv("D1_USER_NAME_FROM") ? getenv("D1_USER_NAME_FROM") : "the default");
-        ((void (PS4_SYSV_ABI *)(s32, s32, void*, void*))np_state_cb.fn)(1, NP_SIGNED_IN, npid, np_state_cb.arg);
+        D1_GAMEV((void (PS4_SYSV_ABI *)(s32, s32, void*, void*))np_state_cb.fn, 1, NP_SIGNED_IN, npid, np_state_cb.arg);
     }
     return 0;
 }
@@ -1770,10 +1777,10 @@ static void drain_pushes(void) {
             if (g_verbose >= 1 || !strcmp(ev->service, "sessionInvitation"))
                 d1_log("[webapi] push %s to callback %d", ev->type, cbs[i].id);
             if (cbs[i].service)
-                ((ServicePushFn)cbs[i].fn)(cbs[i].ctx, cbs[i].id, fl[i].name[0] ? fl[i].name : NULL, fl[i].label, &to, &from, type,
+                D1_GAMEV((ServicePushFn)cbs[i].fn, cbs[i].ctx, cbs[i].id, fl[i].name[0] ? fl[i].name : NULL, fl[i].label, &to, &from, type,
                                            ev->data_len ? ev->data : NULL, ev->data_len, cbs[i].arg);
             else
-                ((BasicPushFn)cbs[i].fn)(cbs[i].ctx, cbs[i].id, &to, &from, type, ev->data_len ? ev->data : NULL, ev->data_len, cbs[i].arg);
+                D1_GAMEV((BasicPushFn)cbs[i].fn, cbs[i].ctx, cbs[i].id, &to, &from, type, ev->data_len ? ev->data : NULL, ev->data_len, cbs[i].arg);
         }
         free(it->data);
         free(it);

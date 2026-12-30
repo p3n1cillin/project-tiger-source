@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The item maker's other vehicles (lab/item-maker/vehicles.py): only what is loaded and can be called goes into the Guardian's record, and his sparrow comes back."""
+import ast
 import ctypes
 import os
 import shutil
@@ -215,7 +216,7 @@ class Vehicles(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     signal.getsignal(s)(s, None)
 
-    def test_the_release_zip_has_the_way_in_and_nothing_else_of_the_bots(self):
+    def test_the_release_zip_has_the_way_in_and_the_bots_the_game_starts(self):
         if not (shutil.which('git') and (ROOT / '.git').exists()):
             self.skipTest('no git checkout here')
         with tempfile.TemporaryDirectory() as tmp:
@@ -223,8 +224,17 @@ class Vehicles(unittest.TestCase):
             subprocess.run(['git', '-C', str(ROOT), 'archive', '--worktree-attributes', '--format=zip', '-o', str(zipped), 'HEAD',
                             'lab/item-maker', 'lab/crucible-bots'], check=True)
             with zipfile.ZipFile(zipped) as z:
-                self.assertEqual([n for n in z.namelist() if n.startswith('lab/crucible-bots/') and not n.endswith('/')],
-                                 ['lab/crucible-bots/bodylab/guest.py'])
+                bots = {n.removeprefix('lab/crucible-bots/') for n in z.namelist() if n.startswith('lab/crucible-bots/') and not n.endswith('/')}
+                self.assertLessEqual({'mod.json', 'bodylab/guest.py', 'bodylab/matchbots.py', 'bodylab/bodylab.py', 'bodylab/brainsrun.py', 'lab/lab.py',
+                                      'director/director.py', 'unlock/unlock_crucible.py'}, bots)
+                self.assertFalse([n for n in bots if n.startswith('raid/')], 'the lab-only parts stay out')
+                # what they import comes along (numpy: only for the Private Match lobby, which matchbots.py does without)
+                have = {Path(n).stem for n in bots if n.endswith('.py')} | set(sys.stdlib_module_names) | {'numpy'}
+                have |= {p.stem for d in ('tools/ps4_setup', 'lab/script-runner/tools') for p in (ROOT / d).glob('*.py')}  # in the zip as well
+                for n in sorted(b for b in bots if b.endswith('.py')):
+                    for node in ast.walk(ast.parse(z.read('lab/crucible-bots/' + n))):
+                        names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ''] if isinstance(node, ast.ImportFrom) else []
+                        self.assertFalse({i.split('.')[0] for i in names} - have, n)
                 z.extractall(tmp)
             program = ('import sys; sys.path.insert(0, sys.argv[1]); import vehicles; '
                        'assert vehicles.way_in(sys.argv[2]).__file__.startswith(sys.argv[2])')

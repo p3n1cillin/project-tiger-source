@@ -6,6 +6,7 @@ import { INTERACT_CLASS, listenerBind } from "./common.mjs";
 export const W = "act_venus_m05_vault";
 const AR = "enc_archive_m05";
 const VA = "enc_vault_m05";
+const LINES = "bundle_a7fdba00"; // the dialogue and music
 const START = "0x8E80D8BE"; // the region hash of slice set 24, a public slice whose name was not found
 
 // Each interaction's placement and the objective listener the export pairs it with (ours: read from the row names, pf_ia_<x> with
@@ -96,12 +97,13 @@ pf_po_open_door.finish()`,
       objectives: ["pf_po_vault_core"],
       instances: [[`${W}_interact`, "pf_ia_vault_core"]],
       userImport: bound("phase_goto_vault"),
-      encs: [VA],
+      encs: [VA, LINES],
       // Both recordings: 0.5 at the arm and at the use, 1 only as the terminal's defence completes.
       defs: `script sc_core_scanned():
     sleep_until(${VA}.defended())
     pf_ia_vault_core._object.set_device_position(1)`,
-      body: `pf_po_vault_core.announce()
+      body: `${LINES}.vault_line()
+pf_po_vault_core.announce()
 pf_ia_vault_core.arm()
 pf_ia_vault_core._object.set_device_position(0.5)  # it stands at 0.5 until it is used
 sleep_until(pf_ia_vault_core.used())
@@ -242,6 +244,22 @@ script sc_kill():
 
 def kill_cleared():
     return kill_done`;
+      },
+    },
+    {
+      bundle: LINES,
+      id: 0xa7fdba00,
+      header: `The dialogue and music (the audio bundle 0xa7fdba00). The rows are started by the recorded cues, but for the computer's greeting in the vault, seq_vn05_020_s020. The recordings have it 2 s after the line before it has ended, which the client holds back until a player is in its place: our host does not know when that is. So it starts from the trigger of its own name, pt_vn05_020_s020, on the way in after that place. The trigger and its volume are content; that it is the line's cue is inferred; the moment it is armed is ours.`,
+      body(e) {
+        e.decl("sequence", "seq_vn05_020_s020");
+        e.trig("pt_vn05_020_s020");
+        return `def vault_line():
+    pt_vn05_020_s020.reset()
+    sc_vault_line.wake()
+
+script sc_vault_line():
+    sleep_until(pt_vn05_020_s020.is_triggered())
+    seq_vn05_020_s020.start()`;
       },
     },
   ],

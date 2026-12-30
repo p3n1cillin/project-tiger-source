@@ -18,11 +18,11 @@ NAMES ?=
 SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_pass.c src/d1upscale.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
-SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1discord.c src/d1travel.c
+SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1discord.c src/d1travel.c src/d1bots.c
 
 # mods (../mods/runtime, C with quickjs-ng): linked into the game; the rules are at the end
 MODS := ../mods/runtime
-QJS := $(MODS)/third_party/quickjs-ng
+QJS ?= $(MODS)/third_party/quickjs-ng
 MOD_OBJS := build/mods/d1mod.o build/mods/d1mod_os.o build/mods/quickjs.o
 CFLAGS += -I$(MODS)
 
@@ -155,10 +155,48 @@ $(OBJS) $(DEV_OBJS): | build/hle_table.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(NATIVE_OPT) -MMD -MP -c -o $@ $<
 
-OBJS += build/obj/hle_table.o build/obj/nid_names.o build/obj/stub.o
-DEV_OBJS += build/dev/hle_table.o build/dev/nid_names.o build/dev/stub.o
+ifeq ($(shell uname -s),Darwin)
+# Apple Silicon: the game's code goes through the emulator's translator, which takes the place of stub.S. Its libraries
+# are the emulator's (EXTERNALS; build ZYDIS_LIBS there first, or point them elsewhere).
+EXTERNALS ?= ../emulator/externals
+ZYDIS_LIBS ?= ../emulator/build-arm64/externals/zydis/libZydis.a ../emulator/build-arm64/externals/zydis/zycore/libZycore.a
+LTO := -flto=thin
+CFLAGS := $(filter-out -mstackrealign -fPIE,$(CFLAGS)) -include mac/mac_compat.h -Imac -Imac/include -isystem $(EXTERNALS)/vulkan-headers/include -Wno-format -Wno-unused-const-variable
+LDFLAGS := -lc++ -framework CoreFoundation -framework Foundation -framework Metal $(ZYDIS_LIBS)
+MAC_CXXFLAGS := -std=c++23 -O2 -g -fno-omit-frame-pointer -Imac/shim -I../emulator/src -isystem $(EXTERNALS)/fmt/include -isystem $(EXTERNALS)/zydis/include \
+	-isystem $(EXTERNALS)/zydis/dependencies/zycore/include -DFMT_HEADER_ONLY -Wall -Wno-bitwise-op-parentheses
+MAC_OBJS := build/mac/jit_glue.o build/mac/guest_cpu.o build/mac/mac_sys.o build/mac/pixel_to_compute.o build/mac/rect_vertex.o build/mac/gpu_awake.o build/mac/hitch.o
+build/mac/guest_cpu.o: ../emulator/src/core/arm64/guest_cpu.cpp $(wildcard ../emulator/src/core/arm64/*)
+build/mac/jit_glue.o: mac/jit_glue.cpp ../emulator/src/core/arm64/guest_cpu.h
+build/mac/guest_cpu.o build/mac/jit_glue.o:
+	@mkdir -p $(@D)
+	$(CXX) $(MAC_CXXFLAGS) -c -o $@ $(filter %.cpp,$^)
+build/mac/rect_vertex.o: mac/rect_vertex.cpp mac/rect_vertex.h
+build/mac/pixel_to_compute.o: mac/pixel_to_compute.cpp mac/pixel_to_compute.h
+build/mac/rect_vertex.o build/mac/pixel_to_compute.o:
+	@mkdir -p $(@D)
+	$(CXX) -std=c++23 -O2 -g -Wall -isystem $(EXTERNALS)/sirit/externals/SPIRV-Headers/include -c -o $@ $(filter %.cpp,$^)
+build/mac/mac_sys.o: mac/mac_sys.c mac/mac_compat.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+build/mac/hitch.o: mac/hitch.c
+	@mkdir -p $(@D)
+	clang -O2 -g -std=gnu11 -Wall -c -o $@ $<
+build/mac/gpu_awake.o: mac/gpu_awake.m
+	@mkdir -p $(@D)
+	clang -fobjc-arc -O2 -g -Wall -c -o $@ $<
+$(OBJS) $(DEV_OBJS): mac/mac_compat.h
+OBJS += $(MAC_OBJS)
+DEV_OBJS += $(MAC_OBJS)
+else
+OBJS += build/obj/stub.o
+DEV_OBJS += build/dev/stub.o
+endif
+
+OBJS += build/obj/hle_table.o build/obj/nid_names.o
+DEV_OBJS += build/dev/hle_table.o build/dev/nid_names.o
 NATIVE_OPT = $(LTO) $(PGOFLAGS)
-$(DEV_OBJS) d1native-dev: private NATIVE_OPT := -Og
+$(DEV_OBJS) d1native-dev: NATIVE_OPT := -Og
 
 build/obj/hle_table.o build/dev/hle_table.o: build/hle_table.c  # no LTO: it only takes addresses (declared loosely)
 	@mkdir -p $(@D)
@@ -194,7 +232,7 @@ check-settings: build/settings_test
 	done
 	bash tools/gamemode_test.sh
 
-build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
+build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/d1bots.h src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c $(MOD_OBJS) $(LDFLAGS)
 

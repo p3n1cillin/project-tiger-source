@@ -85,6 +85,7 @@ The test also checks that every declared member (74 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the end. Open value, ours.
 - The order of the squad groups, which trigger or monitor each waits for, that the interaction follows the push and that the objective waits on it are ours.
+- That the groups of the final also take a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.
 
 ## Not observable (open)
 

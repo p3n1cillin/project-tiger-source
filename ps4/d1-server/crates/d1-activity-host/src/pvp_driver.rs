@@ -44,8 +44,8 @@
 //!   turns shared instances on under `D1_AH_CRUCIBLE`); the driver records who holds it and logs a
 //!   migration.
 //!
-//! **Placeholders.** Every score limit, time limit, mercy lead, round count, point value,
-//! reputation amount, the countdown, the round break, the pairing window and the rematch delay is
+//! **Placeholders.** Score and time limits, round counts and most points are the content's ([`pvp::RecordRules`]). Every
+//! mercy lead, reputation amount, the countdown, the round break, the pairing window and the rematch delay is
 //! a labelled stand-in (`crucible.json`'s evidence, [`DriverConfig`]). The notes say what a captured
 //! match would settle (notes/ps4-56578-crucible-wire-2026-11-06.md).
 
@@ -54,7 +54,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::checkpoints::CharacterId;
 use crate::pvp::{
-    self, Boon, CrucibleData, CrucibleMatch, MatchEffect, MatchEvent, MatchPhase, MatchResult, Millis, ModeDef, PassageOutcome,
+    self, Boon, CrucibleData, CrucibleMatch, Launched, MatchEffect, MatchEvent, MatchPhase, MatchResult, Millis, ModeDef, PassageOutcome,
     PlaylistDef, PlayerStatsEntry, ScoreboardState, StatEntry, TeamStatsEntry, Timings, TrialsPassage,
 };
 use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef};
@@ -445,6 +445,9 @@ pub struct MatchDriver {
     grants: Vec<(CharacterId, CrucibleOutcome)>,
     physics_host: Option<CharacterId>,
     serial: u64,
+    /// Whose each zone is, once its object has said so ([`Self::zone`]), and when holding them last counted.
+    zones: BTreeMap<usize, Option<i32>>,
+    held_at: Millis,
 }
 
 /// Each match gets its own number, so a connection can tell a rematch on the same host.
@@ -459,15 +462,13 @@ impl std::fmt::Debug for MatchDriver {
 impl MatchDriver {
     /// A match of `setup`'s playlist, in its lobby (lifetime 1, pregame).
     pub fn new(setup: MatchSetup, shared: Arc<Shared>, now: Millis) -> Result<Self, String> {
-        Self::with_mode(setup, None, shared, now)
+        Self::launched(setup, &Launched::default(), shared, now)
     }
 
-    /// [`Self::new`] in the mode of the playlist's entry that is played (`record`, [`crate::playlist_entries`]): a playlist
-    /// can hold several. `None`: the playlist's own.
-    pub fn with_mode(setup: MatchSetup, record: Option<u32>, shared: Arc<Shared>, now: Millis) -> Result<Self, String> {
+    /// [`Self::new`] with what the launch says beside the playlist ([`CrucibleData::rules`]).
+    pub fn launched(setup: MatchSetup, launched: &Launched, shared: Arc<Shared>, now: Millis) -> Result<Self, String> {
         let playlist = shared.data.playlist(setup.playlist).cloned().ok_or_else(|| format!("{:#010x} is not a Crucible playlist", setup.playlist))?;
-        let entry = record.and_then(|r| shared.data.mode_of_record(r));
-        let mode = Arc::new(entry.or_else(|| shared.data.mode(&playlist.mode)).cloned().ok_or_else(|| format!("playlist {} plays unknown mode {}", playlist.name, playlist.mode))?);
+        let mode = Arc::new(shared.data.rules(&playlist, launched).ok_or_else(|| format!("playlist {} plays unknown mode {}", playlist.name, playlist.mode))?);
         if !shared.data.maps.iter().any(|m| m.hash == setup.map) {
             tracing::warn!("crucible: {:#010x} is not one of the Crucible maps; the match runs anyway", setup.map);
         }
@@ -475,8 +476,9 @@ impl MatchDriver {
         let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: shared.config.round_break_ms };
         let m = CrucibleMatch::new(Arc::clone(&mode), timings, now);
         tracing::info!(
-            "⭐ crucible: host {:#018x} plays {} ({}) on {:#010x}; waits for {min_players} player(s)",
-            setup.host, playlist.name, mode.name, setup.map
+            "⭐ crucible: host {:#018x} plays {} ({}) on {:#010x}; waits for {min_players} player(s); up to {}, to {:?} in {:?} s",
+            setup.host, playlist.name, mode.name, setup.map, mode.max_players, mode.goal(),
+            mode.rounds.as_ref().map_or(mode.time_limit_s, |r| r.time_limit_s)
         );
         let mut d = Self {
             setup,
@@ -498,6 +500,8 @@ impl MatchDriver {
             grants: Vec::new(),
             physics_host: None,
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            zones: BTreeMap::new(),
+            held_at: 0,
         };
         d.set_lifetime(1);
         Ok(d)
@@ -577,13 +581,7 @@ impl MatchDriver {
 
     fn score_to_win(&self) -> Option<(u32, i32)> {
         let tag = self.shared.config.score_to_win_tag?;
-        // ⚠ STAND-IN values (crucible.json): the mode's score limit, or a round mode's wins.
-        let v = match (&self.mode.rounds, self.mode.score_limit) {
-            (Some(r), _) => f64::from(r.wins_needed),
-            (None, Some(l)) => l,
-            (None, None) => return None,
-        };
-        Some((tag, v as i32))
+        Some((tag, self.mode.goal()?))
     }
 
     fn lifetime_publish(&self, state: i8) -> Publish {
@@ -748,6 +746,11 @@ impl MatchDriver {
                     let fx = self.m.handle(MatchEvent::Revive(reporter));
                     self.apply(fx);
                 }
+                // The zone's own object says whose it is now: the team has its points from that.
+                Report::ZoneCaptured if !self.zones.is_empty() => {
+                    self.m.credit("zone_captured", reporter);
+                    self.publish_board();
+                }
                 Report::ZoneCaptured => {
                     let team = self.members.get(&reporter).and_then(|m| m.team);
                     let fx = self.m.handle(MatchEvent::Incident { name: "zone_captured".into(), player: Some(reporter), team });
@@ -756,6 +759,44 @@ impl MatchDriver {
             }
         }
         self.pair();
+    }
+
+    /// The object of zone `zone`, one of `of`, says whose it is (`None`: nobody's). Taking one is the team's `zone_captured`.
+    pub fn zone(&mut self, zone: usize, of: usize, owner: Option<i32>, now: Millis) {
+        self.advance_clock(now);
+        let was = self.zones.insert(zone, owner).flatten();
+        if owner == was {
+            return;
+        }
+        tracing::info!("⭐ crucible: host {:#018x} zone {zone}: {was:?} -> {owner:?}", self.setup.host);
+        match (owner, was) {
+            (Some(t), _) => {
+                self.zone_incident("zone_captured", t);
+                if self.zones.len() == of && self.zones.values().all(|z| *z == owner) {
+                    self.zone_incident("zones_all", t);
+                }
+            }
+            // Only the other side takes a zone from one.
+            (None, Some(t)) if self.mode.teams == 2 => self.zone_incident("zone_neutralized", 1 - t),
+            _ => {}
+        }
+    }
+
+    fn zone_incident(&mut self, name: &str, team: i32) {
+        let fx = self.m.handle(MatchEvent::Incident { name: name.into(), player: None, team: Some(team) });
+        self.apply(fx);
+    }
+
+    /// `zone_held` for every zone a side has, as often as the mode counts it ([`pvp::RecordRules::zone_interval_s`]).
+    fn hold_zones(&mut self) {
+        let every = Millis::from(self.mode.zone_interval_s) * 1000;
+        let Some(since) = self.playing_since.filter(|_| every > 0) else { return };
+        while self.lifetime == 3 && self.now >= self.held_at.max(since) + every {
+            self.held_at = self.held_at.max(since) + every;
+            for team in self.zones.values().flatten().copied().collect::<Vec<_>>() {
+                self.zone_incident("zone_held", team);
+            }
+        }
     }
 
     /// Pair pending kills with pending deaths.
@@ -795,6 +836,17 @@ impl MatchDriver {
         };
         let fx = self.m.handle(MatchEvent::Kill { killer, victim, assists });
         self.apply(fx);
+        self.zone_kill(killer);
+    }
+
+    /// Control: a kill is worth more with each zone the killer's side holds.
+    fn zone_kill(&mut self, killer: Option<CharacterId>) {
+        let Some((id, team)) = killer.and_then(|k| Some((k, self.members.get(&k)?.team?))) else { return };
+        let held = self.zones.values().filter(|z| **z == Some(team)).count();
+        if let Some(name) = held.checked_sub(1).and_then(|n| crate::pvp::ZONE_KILLS.get(n)) {
+            let fx = self.m.handle(MatchEvent::Incident { name: (*name).into(), player: Some(id), team: None });
+            self.apply(fx);
+        }
     }
 
     /// Unpaired reports past the window: a kill nobody died for still scores the kill; a death
@@ -806,6 +858,7 @@ impl MatchDriver {
             if k.kind == Report::Kill {
                 let fx = self.m.handle(MatchEvent::Incident { name: "player_kill".into(), player: Some(k.killer), team: None });
                 self.apply(fx);
+                self.zone_kill(Some(k.killer));
             }
         }
         while let Some((victim, _)) = self.deaths.front().copied().filter(|d| now.saturating_sub(d.1) >= window) {
@@ -825,6 +878,7 @@ impl MatchDriver {
         self.advance_clock(now);
         let now = self.now;
         self.flush(now);
+        self.hold_zones();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
         if let (Some(at), 6) = (self.results_at, self.lifetime) {
@@ -972,14 +1026,14 @@ impl MatchRegistry {
     /// from the formed match if one names the host, else `playlist` (the launch's). A join after a
     /// finished match (8) starts the next one on the same host (a rematch).
     pub fn join(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, now: Millis) -> Result<(), String> {
-        self.join_as(host, map, playlist, None, member, false, now)
+        self.join_as(host, map, playlist, &Launched::default(), member, false, now)
     }
 
     /// [`Self::join`]; `private` when the launch is a Private Match, which starts with whoever is
     /// in it. Teams are the lobby's own, as each game reports them ([`MatchDriver::set_team`]).
-    /// `record`: the mode of the playlist's entry that is played ([`MatchDriver::with_mode`]).
+    /// `launched`: what the launch says beside the playlist ([`CrucibleData::rules`]).
     #[allow(clippy::too_many_arguments)]
-    pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, record: Option<u32>, member: Member, private: bool, now: Millis) -> Result<(), String> {
+    pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, launched: &Launched, member: Member, private: bool, now: Millis) -> Result<(), String> {
         if self.matches.get(&host).is_some_and(|d| d.over()) {
             self.matches.remove(&host);
         }
@@ -994,7 +1048,7 @@ impl MatchRegistry {
                     fireteams: Vec::new(),
                 },
             };
-            let d = MatchDriver::with_mode(setup, record, Arc::clone(&self.shared), now)?;
+            let d = MatchDriver::launched(setup, launched, Arc::clone(&self.shared), now)?;
             self.matches.insert(host, d);
         }
         self.matches.get_mut(&host).expect("just made").join(member, now);
@@ -1023,6 +1077,13 @@ impl MatchRegistry {
             let friendly = !d.mode.is_ffa() && team(killer) == team(victim);
             d.report(killer, &[if friendly { incidents::BETRAYAL } else { incidents::KILL }], now);
             d.report(victim, &[incidents::PLAYER_DIED], now);
+        }
+    }
+
+    /// See [`MatchDriver::zone`].
+    pub fn zone(&mut self, host: u64, zone: usize, of: usize, owner: Option<i32>, now: Millis) {
+        if let Some(d) = self.matches.get_mut(&host) {
+            d.zone(zone, of, owner, now);
         }
     }
 
@@ -1069,6 +1130,43 @@ pub(crate) mod tests {
     pub(crate) fn data() -> Arc<CrucibleData> {
         let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/activities/crucible.json");
         Arc::new(serde_json::from_str(&std::fs::read_to_string(p).expect("crucible.json")).expect("crucible.json parses"))
+    }
+
+    /// A match plays by the numbers of the game's own mode record, a playlist's entry by its own, and a Private Match by what
+    /// was chosen in its lobby.
+    #[test]
+    fn a_match_plays_by_the_contents_numbers() {
+        let d = data();
+        let rules = |playlist: u32, launched: &Launched| d.rules(d.playlist(playlist).unwrap(), launched).unwrap();
+        let points = |m: &ModeDef, incident: &str| m.scoring.iter().find(|s| s.stat == "score" && s.incident == incident).map(|s| (s.points, s.credit));
+        use crate::pvp::Credit::{Both, Player};
+        // Control and Elimination, the Director's and the Private Match's.
+        for (control, players) in [(0x8431_E527, 12), (0xD94C_9686, 12)] {
+            let m = rules(control, &Launched::default());
+            assert_eq!((m.goal(), m.time_limit_s, m.max_players, m.team_size), (Some(20000), Some(720), players, 6));
+            assert_eq!((points(&m, "player_kill"), points(&m, "zone_captured"), points(&m, "player_assist")), (Some((100.0, Both)), Some((75.0, Both)), Some((50.0, Player))));
+        }
+        let m = rules(0x5459_EC33, &Launched::default());
+        let r = m.rounds.as_ref().unwrap();
+        assert_eq!((r.wins_needed, r.time_limit_s, r.respawn, m.max_players), (5, Some(90), false, 6));
+        assert_eq!(points(&m, "player_kill"), None, "a round is won, not a score");
+        // Crimson Doubles is played in rounds, two a side; Freelance plays the entry's mode, a Salvage here.
+        let crimson = rules(0x5606_93E9, &Launched { record: Some(0xE432_E9B9), ..Default::default() });
+        assert_eq!((crimson.id.as_str(), crimson.max_players, crimson.team_size, crimson.goal()), ("crimson_doubles", 4, 2, Some(5)));
+        let salvage = rules(0x9D97_917F, &Launched { record: Some(0x5ACD_E7CF), ..Default::default() });
+        assert_eq!((salvage.id.as_str(), salvage.goal(), salvage.team_size), ("salvage", Some(7500), 3));
+        // A private Skirmish holds twelve; the lobby asked for 2500 in 300 s (its lists' first values), and a value it has not.
+        let lobby = Launched { options: vec![(4, 0), (17, 0), (4, 99), (999, 0)], ..Default::default() };
+        let m = rules(0xFB5D_13A3, &lobby);
+        assert_eq!((m.max_players, m.team_size, m.goal(), m.time_limit_s), (12, 6, Some(2500), Some(300)));
+        let lobby = Launched { options: vec![(11, 1), (12, 0), (4, 0)], ..Default::default() };
+        let m = rules(0x6D71_4C3A, &lobby);
+        assert_eq!(m.rounds.map(|r| (r.wins_needed, r.time_limit_s)), Some((5, Some(60))));
+        // Every playlist has its record, and each has numbers.
+        for p in &d.playlists {
+            let r = d.records.rules.iter().find(|r| Some(r.hash) == p.record).unwrap_or_else(|| panic!("{}", p.name));
+            assert!(r.score_to_win > 0.0 && r.time_limit_s > 0, "{}", p.name);
+        }
     }
 
     /// A playlist of `mode` with no event flavour (lowest hash, for a stable choice).
@@ -1240,6 +1338,83 @@ pub(crate) mod tests {
         assert_eq!(m.m.scoreboard.player_stat(id(1), pvp::fnv1("kills")), 1.0, "the suicide scores no kill");
         // A report from outside the instance is dropped.
         m.report(id(9), &[ANY_KILL, KILL], 15_500);
+    }
+
+    /// Control's records alone give a kill more for the zones its side holds: 50, 100 and 200 on top of the 100. Player and side both have it.
+    #[test]
+    fn a_kill_in_control_is_worth_more_with_zones_held() {
+        let play = |playlist: u32| {
+            let d = data();
+            let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+            let mut m = MatchDriver::new(MatchSetup { host: 7, map: map(&d), playlist, expected_players: Some(2), fireteams: vec![] }, shared(&rewards), 0).unwrap();
+            m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+            m.join(Member::new(identity(2, 22), Some(1), 22), 0);
+            m.tick(10_000);
+            m
+        };
+        let worth = |m: &mut MatchDriver, killer: u64, victim: u64| {
+            let score = |m: &MatchDriver| (m.m.scoreboard.player_stat(id(killer), pvp::score_hash()), m.m.scoreboard.team_score(killer as i32 - 1));
+            let was = score(m);
+            m.kill(Some(id(killer)), id(victim));
+            let is = score(m);
+            assert_eq!(is.0 - was.0, is.1 - was.1, "the side has what the player has");
+            is.0 - was.0
+        };
+        let mut m = play(0xD94C_9686);
+        assert_eq!(worth(&mut m, 1, 2), 100.0, "no zone");
+        for (z, more) in [(0, 150.0), (1, 200.0), (2, 300.0)] {
+            m.zone(z, 3, Some(0), 11_000 + z as Millis);
+            assert_eq!(worth(&mut m, 1, 2), more, "{} zones", z + 1);
+            assert_eq!(worth(&mut m, 2, 1), 100.0, "the other side holds none");
+        }
+        m.zone(1, 3, None, 12_000);
+        assert_eq!(worth(&mut m, 1, 2), 200.0, "a zone nobody has is nobody's");
+        // Zone Control pays nothing for a kill, with zones or without.
+        let mut m = play(0x5DBE_3FC3);
+        m.zone(0, 3, Some(0), 10_100);
+        assert_eq!(worth(&mut m, 1, 2), 0.0);
+    }
+
+    /// Zones score for the side whose they are, by the numbers of the mode's record.
+    #[test]
+    fn zones_score_for_the_side_that_has_them() {
+        let play = |playlist: u32| {
+            let d = data();
+            let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+            let mut m = MatchDriver::new(MatchSetup { host: 7, map: map(&d), playlist, expected_players: Some(2), fireteams: vec![] }, shared(&rewards), 0).unwrap();
+            m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+            m.join(Member::new(identity(2, 22), Some(1), 22), 0);
+            m.tick(10_000);
+            m
+        };
+        let score = |m: &MatchDriver| (m.m.scoreboard.team_score(0), m.m.scoreboard.team_score(1));
+        // Control: 75 for taking a zone, 25 for taking it from the others; holding them is worth nothing by itself.
+        let mut m = play(0xD94C_9686);
+        for z in 0..3 {
+            m.zone(z, 3, None, 10_000);
+        }
+        m.zone(0, 3, Some(0), 11_000);
+        m.zone(0, 3, Some(0), 11_500);
+        assert_eq!(score(&m), (75.0, 0.0));
+        m.zone(0, 3, None, 20_000);
+        m.zone(0, 3, Some(1), 22_000);
+        m.tick(60_000);
+        assert_eq!(score(&m), (75.0, 100.0));
+        // The console's own word for it is the player's, not the side's a second time.
+        m.report(id(1), &[incidents::ZONE_CAPTURED[0]], 60_100);
+        assert_eq!(score(&m), (75.0, 100.0));
+        assert_eq!(m.m.scoreboard.player_stat(id(1), pvp::score_hash()), 75.0);
+        // Zone Control: 10 for each zone every five seconds, 300 for all three, nothing for taking one.
+        let mut m = play(0x5DBE_3FC3);
+        m.zone(0, 3, Some(1), 10_100);
+        m.zone(1, 3, Some(1), 10_100);
+        m.zone(2, 3, None, 10_100);
+        m.tick(14_900);
+        assert_eq!(score(&m), (0.0, 0.0));
+        m.tick(20_000);
+        assert_eq!(score(&m), (0.0, 40.0), "two zones, twice");
+        m.zone(2, 3, Some(1), 20_100);
+        assert_eq!(score(&m), (0.0, 340.0));
     }
 
     #[test]

@@ -81,13 +81,14 @@ The test also checks that every declared member (46 of them) is a row of its bun
 ## Not observable (open)
 
 Dialogue, music and cinematics (playback and state), trigger conditions and firing, counters, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: the activity table's private start (8, never seen); what completes `obj_m1_o1b` (the placement's use is ours); whether the original's ending stops (three lines and music cues) are needed here (not written); the `phase_end` row's place (inferred last); the sequences.
+Open: the activity table's private start (8, never seen); what completes `obj_m1_o1b` (the placement's use is ours); whether the original's other ending stops (a line that ends by itself; the music cue is stopped) are needed here; the `phase_end` row's place (inferred last); the sequences.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
 - The mission's dialogue and music sequences (the sequence bundle `0x8bd80dbe`) and the objectives' own incoming and completion lines beyond waiting on them.
 - The `ap_o2_fallback` action point, the volume `tv_obj_m1_o2` and the objectives' phase-side objects and nav points.
+- What the tank's skiff brings (`sq_dropship_tank`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle, and the way in begins where the ship appears. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.
 - The first scare squad and the tier-2 squads of the Hive bundle, its spawn triggers and monitors, squad groups and firing areas; the ambient squad prefabs (`amb_smpl_*`) and the skiff passenger of the tank bundle; the fourth sea cave squad, the exploratory squad, the shore door device and the small cave ambient of the road bundle.
 - The other slice bundles (patrols, chests, events, ambient squads of the world).
 - Checkpoints and rewards: not in the rows.

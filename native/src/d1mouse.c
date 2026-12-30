@@ -2,9 +2,8 @@
 // d1native: keyboard-and-mouse play, CUI modal focus/click routing, direct KBM action slots,
 // explicit active-device tracking, and the custom field of view (build 56578).
 //
-// Without interpolation (the default) the mouse's counts are added to the look rates at 0x91C7DC
-// (+0x2CC yaw, +0x2D4 pitch), scaled by the frame's time: 0.00025 s of the stick's full rate per
-// count. With interpolation (D1_NATIVE_INTERP=1) the game's own keyboard-and-mouse look is used instead:
+// The mouse goes through the game's own keyboard-and-mouse look, with interpolation or without: not through
+// the stick's look, whose curve, limit and target assist make it feel like a controller.
 //
 // Engine seams (build 56578, verified against eboot.bin and Project Tiger's d1_native_mouse):
 //   CUI update      0x980635 mov dword [r15+0x8EC],0: runs once per frame on Game:Main right after
@@ -64,8 +63,11 @@
 #include "d1travel.h"
 #include "settings.h"
 #include "ui.h"
+#ifdef __APPLE__
+#include "mac_jit.h"
+#endif
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 
 // Build 56578 player 0, CUI manager, and look addresses/constants
 enum {
@@ -128,6 +130,7 @@ static float g_zoom_yaw = 1.0f, g_zoom_pitch = 1.0f;
 static int g_last_aiming;
 static u64 g_cursor_ms;       // last frame the active menu cursor update ran
 static u64 g_cui_ms;          // last frame c_cui_manager::update ran
+static atomic_int g_cui_top_type = -1;    // the top screen's CUI_SCREEN_TYPE, published with it
 static atomic_int g_cui_ui_mode;          // D1MouseUiMode published on Game:Main
 static atomic_int g_active_input_dev;     // explicit active input device (D1InputDevice)
 static atomic_int g_on_controller_layout; // 1 while Settings -> Button Layout screen is active
@@ -341,7 +344,7 @@ static int cui_window_has_live_screen(u64 head, u64 target) {
 
 static void cui_set_visible_eboot(u64 widget, int visible) {
     if (!widget || !g_cui_vis_ok) return;
-    ((PS4_SYSV_ABI void (*)(u64, u32))(EB + 0x98D150ull))(widget, visible ? 1u : 0u);
+    D1_GAMEV((PS4_SYSV_ABI void (*)(u64, u32))(EB + 0x98D150ull), widget, visible ? 1u : 0u);
 }
 
 int d1_cui_show(u64 widget, int on) {
@@ -564,6 +567,11 @@ D1MouseUiMode d1_mouse_ui_mode(void) {
     }
     u64 t = __atomic_load_n(&g_cursor_ms, __ATOMIC_RELAXED);
     return (g_installed && t && now_ms() - t < 100) ? D1_UI_MODE_CURSOR : D1_UI_MODE_NONE;
+}
+
+int d1_mouse_director(void) {
+    enum { TYPE_DIRECTOR = 0x20 };  // d1travel.c CLASS_DIRECTOR
+    return d1_mouse_ui_mode() == D1_UI_MODE_CURSOR && atomic_load_explicit(&g_cui_top_type, memory_order_relaxed) == TYPE_DIRECTOR;
 }
 
 // Any blocking UI (cursor menu or modal dialog) currently owns input.
@@ -1220,6 +1228,9 @@ static void on_cui_update(u64* r, float* x) {
     }
 
     refresh_ctrl_layout_flag(mgr, top);
+    u32 type = ~0u;
+    if (top && d1_mem_valid(top + CUI_SCREEN_TYPE, 4)) memcpy(&type, (const void*)(top + CUI_SCREEN_TYPE), 4);
+    atomic_store_explicit(&g_cui_top_type, (int)type, memory_order_relaxed);
     atomic_store_explicit(&g_cui_ui_mode, (int)mode, memory_order_relaxed);
     __atomic_store_n(&g_cui_ms, now_ms(), __ATOMIC_RELAXED);
     if (mode == D1_UI_MODE_MODAL || mode == D1_UI_MODE_PROMPT)
@@ -1660,34 +1671,6 @@ static void on_pitch_spring(u64* r, float* x) {
     memcpy((void*)(rbp - 0x260), &zero, 4);
 }
 
-// Without interpolation: the counts are added to the stick's look rates
-static void on_look_rates(u64* r, float* x) {
-    (void)x;
-    u64 r13 = r[3], rbp = r[11];
-    if (r13 != EB + 0x273EFE0) return;
-    if (!g_set.mouse || d1_mouse_menu()) { clear_motion(); return; }
-    float dt;
-    memcpy(&dt, (void*)(rbp - 0x2DC), 4);
-    if (!(dt > 0.0001f && dt <= 0.25f)) return;  // the counts wait for the next frame
-    pthread_mutex_lock(&g_mm);
-    float dx = g_dx, dy = g_dy;
-    g_dx = g_dy = 0.0f;
-    pthread_mutex_unlock(&g_mm);
-    if (dx == 0 && dy == 0) return;  // an idle mouse leaves the stick's look alone
-    const float lim = 16384;
-    if (dx > lim) dx = lim;
-    if (dx < -lim) dx = -lim;
-    if (dy > lim) dy = lim;
-    if (dy < -lim) dy = -lim;
-    int aiming = !d1_mouse_in_vehicle() && !d1_mouse_in_sword() && (((u8*)r13)[2] != 0);
-    float sens = g_set.look_sens * (aiming ? g_set.ads_mult : 1.0f);
-    float gain = 0.00025f * sens / dt;
-    float* yaw = (float*)(r13 + 0x2CC);
-    float* pitch = (float*)(r13 + 0x2D4);
-    float ny = *yaw - dx * gain, np = *pitch + (g_set.invert_y ? -dy : dy) * gain;
-    if (isfinite(ny) && isfinite(np)) { *yaw = ny; *pitch = np; }
-}
-
 // ---- field of view ----
 static int g_fov_ok;
 static float g_last_written = -1, g_last_ratio = 1, g_last_default;
@@ -1722,6 +1705,10 @@ static const u8* camera_settings(void) {
 }
 
 static void fov_jne(int nop) {
+#ifdef __APPLE__
+    __atomic_store_n(&g_jne_nopped, nop, __ATOMIC_RELAXED);  // read at the jump (d1m_jne_off)
+    return;
+#endif
     u8* at = (u8*)(EB + 0x8F0308);
     if (nop && !g_jne_nopped && !memcmp(at, k_jne, 2)) { d1_code_poke((u64)at, k_nops, 2); g_jne_nopped = 1; }
     if (!nop && g_jne_nopped) { d1_code_poke((u64)at, k_jne, 2); g_jne_nopped = 0; }
@@ -1848,14 +1835,9 @@ void d1_mouse_install(void) {
     g_kbm_gp_ok = kg && gpl;
     g_fov_ok = !memcmp((void*)(EB + 0x8F0308), k_jne, 2) && d1_detour(0x8E3290, s_cameras, 11, on_cameras) &&
                d1_detour(0x8F0300, s_fov, 8, on_fov);
-    if (!d1_interp_enabled()) {
-        int rates = d1_detour(0x91C7DC, s_look, 7, on_look_rates);
-        g_installed = c && rates;
-        d1_log("[mouse] menu cursor %s (CUI focus %s, kbm-gp %d/%d/%d), mouse look %s, custom field of view %s",
-               c ? "on" : "NOT FOUND", u ? "on" : "off", ks, kg, gpl, rates ? "on" : "NOT FOUND",
-               g_fov_ok ? "available" : "NOT FOUND");
-        return;
-    }
+#ifdef __APPLE__
+    if (g_fov_ok) d1m_jne_off(EB + 0x8F0308, &g_jne_nopped);
+#endif
     int l = d1_detour(0x91C7DC, s_look, 7, on_look);
     int r = d1_detour(0x91D447, s_restore, 10, on_restore_look);
     int z = d1_detour(0x91D540, s_zoom, 5, on_zoom_scale);

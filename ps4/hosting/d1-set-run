@@ -223,7 +223,7 @@ fi
 # acts only while 164 is the running activity.
 new_guardian_env() {
   local fx=$CUR/repo/ps4/fixtures/56578
-  printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229 D1R_POSTGAME=1 \
+  printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229,382,384 D1R_POSTGAME=1 \
     > "$RUN/new-guardian.env"
   python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
     CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \

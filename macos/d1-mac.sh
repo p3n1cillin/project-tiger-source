@@ -686,6 +686,7 @@ EOF
       # macOS: read gamepads as HID devices (needs Terminal in Input Monitoring); Apple's Game Controller
       # framework registered an Xbox Elite Series 2 but passed none of its input. Override with SDL_JOYSTICK_MFI=1.
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"
+      native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
       env | grep -E '^(D1_|VK_)' | sort > "$out/emulator-environment.txt"
@@ -749,6 +750,13 @@ print(f"render resolution: {gpu.get('internal_screen_width')}x{gpu.get('internal
       f"(window {gpu.get('window_width')}x{gpu.get('window_height')}); present mode {gpu.get('present_mode', 'Mailbox')}")
 print(f"pipeline cache: {cfg.get('Vulkan', {}).get('pipeline_cache_enabled')}")
 PY
+}
+
+# An arm64 emulator (no Rosetta) wants these on top of the profile's settings: effects compiled beside the game instead of in its way,
+# a frame that is ready early held for its turn, and a wait for the GPU that gives the core away. D1_MAC_EMU_ENV comes after and wins.
+native_emu_env() {
+    lipo -archs "$D1_EMU/shadps4" 2>/dev/null | grep -qw arm64 || return 0
+    export D1_ASYNC_PIPELINES=1 D1_ASYNC_PIPELINES_THREADS=4 D1_PRESENT_HOLD=1 D1_GPU_WAIT_YIELD=1
 }
 
 # -- hosted: d1-relay stands in for the servers ------------------------------------------------------
@@ -1084,6 +1092,7 @@ start_emulator_hosted() {
       apply_emu_env "$envfile"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"   # see run: gamepads as HID devices
+      native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       export D1_GUEST_IP="$LAB_IP"
       if [[ "$NET" == contained ]]; then

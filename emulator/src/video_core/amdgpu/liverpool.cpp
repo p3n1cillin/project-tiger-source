@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <bit>
+#include <bitset>
 #include <cstdlib>
 #include <mutex>
 #include <thread>
@@ -10,6 +11,9 @@
 #include <boost/preprocessor/stringize.hpp>
 
 #include "common/assert.h"
+#include "common/d1_live.h"
+#include "common/d1_lot3_stats.h"
+#include "common/d1_switch.h"
 #include "common/d1_trace.h"
 #include "common/debug.h"
 #include "common/polyfill_thread.h"
@@ -235,16 +239,24 @@ void Liverpool::Process(std::stop_token stoken) {
             rasterizer->OcclusionSettle(); // a submission without a label after its dumps
         }
 
+        const auto idle = [] {
+            Platform::IrqC::Instance()->Signal(Platform::InterruptId::GpuIdle);
+        };
+        bool idle_queued = false;
         if (submit_done) {
             VideoCore::EndCapture();
             if (rasterizer) {
                 rasterizer->OnSubmit();
                 rasterizer->Flush();
+                // D1_SUBMIT_DEFER: idle once the recording thread has made its copies and submitted
+                idle_queued = rasterizer->D1DefersFlips() && rasterizer->D1AfterRecorded(idle);
             }
             submit_done = false;
         }
 
-        Platform::IrqC::Instance()->Signal(Platform::InterruptId::GpuIdle);
+        if (!idle_queued) {
+            idle();
+        }
     }
     D1StopExec();
 }
@@ -485,6 +497,14 @@ void Liverpool::D1StartExec() {
     d1_exec_db_extent = last_db_extent;
     d1_pending_regs.reserve(1024);
     auto exec = std::make_unique<Vulkan::D1Rec::Recorder>();
+    // D1_DRAW_HOLD: with no draw left here, the recording thread is given what was held back.
+    if (Vulkan::D1Rec::HoldBytes() != 0) {
+        exec->OnDrained([this] {
+            if (rasterizer) {
+                rasterizer->D1PublishHeld();
+            }
+        });
+    }
     std::atomic<bool> started{false};
     exec->Start([this, &started] {
         Common::SetCurrentThreadName("shadPS4:GpuExecutor");
@@ -500,6 +520,10 @@ void Liverpool::D1StartExec() {
         std::this_thread::yield();
     }
     d1_exec = std::move(exec);
+    // D1_SHADOW_AHEAD: on by default on Apple Silicon only (d1_switch.h)
+    if (Common::D1Switch("D1_SHADOW_AHEAD") && !Vulkan::D1Undo::Enabled()) {
+        d1_writes = std::make_unique<D1PendingWrites>();
+    }
     LOG_INFO(Render, "D1_GPU_SPLIT: draws run on a second thread, the decoder runs ahead");
     if (Vulkan::D1Undo::Enabled()) {
         d1_look_regs = std::make_unique<Regs>(regs);
@@ -529,9 +553,194 @@ void Liverpool::D1StopExec() {
     d1_exec.reset(); // stops the thread
 }
 
+// D1_DRAW_REPEAT: the registers that name a draw's own data and nothing about its state.
+static const std::bitset<Regs::NumRegs>& D1DrawOwnRegs() {
+    static const std::bitset<Regs::NumRegs> own = [] {
+        std::bitset<Regs::NumRegs> bits;
+        const auto regs = std::make_unique<Regs>();
+        const auto add = [&](const auto& reg) {
+            const auto first = reinterpret_cast<const u32*>(&reg) - regs->reg_array.data();
+            for (std::size_t i = 0; i < sizeof(reg) / sizeof(u32); ++i) {
+                bits.set(first + i);
+            }
+        };
+        add(regs->vs_program.user_data);
+        add(regs->ps_program.user_data);
+        add(regs->index_base_address);
+        add(regs->max_index_size);
+        add(regs->index_size);
+        add(regs->index_offset);
+        add(regs->num_indices);
+        add(regs->num_instances);
+        add(regs->draw_initiator);
+        return bits;
+    }();
+    return own;
+}
+
+// D1_LOT3_STATS: the registers that keep draws from being repeats, on the execution thread. The
+// target size hints, which count as state too, come after the registers.
+static auto& D1States() {
+    static Common::D1Lot3::DrawStates<Regs::NumRegs + NUM_COLOR_BUFFERS + 1> states;
+    return states;
+}
+
+static std::string D1RegName(u32 reg) {
+    if (reg >= Regs::NumRegs) {
+        return fmt::format("size_hint[{}]", reg - Regs::NumRegs);
+    }
+    struct Name {
+        u32 first, count;
+        const char* name;
+    };
+#define D1_REG(r)                                                                                  \
+    Name {                                                                                         \
+        offsetof(Regs, r) / 4, (sizeof(Regs::r) + 3) / 4, #r                                       \
+    }
+    static constexpr std::array names{
+        D1_REG(ps_program),
+        D1_REG(vs_program),
+        D1_REG(gs_program),
+        D1_REG(es_program),
+        D1_REG(hs_program),
+        D1_REG(ls_program),
+        D1_REG(cs_program),
+        D1_REG(depth_render_control),
+        D1_REG(depth_view),
+        D1_REG(depth_render_override),
+        D1_REG(depth_htile_data_base),
+        D1_REG(depth_bounds_min),
+        D1_REG(depth_bounds_max),
+        D1_REG(stencil_clear),
+        D1_REG(depth_clear),
+        D1_REG(screen_scissor),
+        D1_REG(depth_buffer),
+        D1_REG(ta_bc_base),
+        D1_REG(window_offset),
+        D1_REG(window_scissor),
+        D1_REG(color_target_mask),
+        D1_REG(color_shader_mask),
+        D1_REG(generic_scissor),
+        D1_REG(viewport_scissors),
+        D1_REG(viewport_depths),
+        D1_REG(primitive_restart_index),
+        D1_REG(blend_constants),
+        D1_REG(stencil_control),
+        D1_REG(stencil_ref_front),
+        D1_REG(stencil_ref_back),
+        D1_REG(viewports),
+        D1_REG(clip_user_data),
+        D1_REG(ps_inputs),
+        D1_REG(vs_output_config),
+        D1_REG(ps_input_ena),
+        D1_REG(ps_input_addr),
+        D1_REG(barycentric_control),
+        D1_REG(shader_pos_format),
+        D1_REG(z_export_format),
+        D1_REG(color_export_format),
+        D1_REG(blend_control),
+        D1_REG(depth_control),
+        D1_REG(depth_eqaa),
+        D1_REG(color_control),
+        D1_REG(depth_shader_control),
+        D1_REG(clipper_control),
+        D1_REG(polygon_control),
+        D1_REG(viewport_control),
+        D1_REG(vs_output_control),
+        D1_REG(line_control),
+        D1_REG(hs_clamp),
+        D1_REG(vgt_gs_mode),
+        D1_REG(mode_control),
+        D1_REG(index_buffer_type),
+        D1_REG(enable_primitive_id),
+        D1_REG(enable_primitive_restart),
+        D1_REG(vgt_instance_step_rate_0),
+        D1_REG(vgt_instance_step_rate_1),
+        D1_REG(stage_enable),
+        D1_REG(ls_hs_config),
+        D1_REG(tess_config),
+        D1_REG(alpha_to_mask),
+        D1_REG(poly_offset),
+        D1_REG(aa_config),
+        D1_REG(aa_mask),
+        D1_REG(color_buffers),
+        D1_REG(primitive_type),
+        D1_REG(vgt_tf_memory_base),
+    };
+#undef D1_REG
+    for (const auto& n : names) {
+        if (reg - n.first < n.count) {
+            return n.count == 1 ? n.name : fmt::format("{}+{}", n.name, reg - n.first);
+        }
+    }
+    return fmt::format("reg {:#x}", reg);
+}
+
+void Liverpool::D1NoteWrite(VAddr addr, const void* bytes, u64 size) {
+    if (!d1_writes) {
+        return;
+    }
+    if (bytes) {
+        d1_writes->Write(addr, bytes, size, d1_exec->Head(), d1_exec->Consumed());
+    } else {
+        d1_writes->WriteUnknown(addr, size, d1_exec->Head(), d1_exec->Consumed());
+    }
+}
+
+bool Liverpool::D1LeaveOutDraw() {
+    if (!d1_writes) {
+        return false;
+    }
+    struct Context {
+        const D1PendingWrites* writes;
+        u64 consumed;
+    };
+    // (the ring position is read before any guest memory: a write run since is laid over it again)
+    Context context{d1_writes.get(), d1_exec->Consumed()};
+    const auto patch = [](void* raw, u64 address, u32* data, u64 dwords) {
+        const auto* c = static_cast<const Context*>(raw);
+        return c->writes->Patch(address, data, dwords, c->consumed);
+    };
+    if (!rasterizer->D1FarShadowAhead(regs, patch, &context)) {
+        return false;
+    }
+    // The first ones, and one in 64 after, are sent on all the same: the execution thread must
+    // come to the same answer, or this is turned off.
+    constexpr u64 Trial = 20000;
+    if (++d1_far_found <= Trial || d1_far_found % 64 == 0) {
+        D1EmitExec([this] { rasterizer->D1ExpectFarShadow(); });
+        return false;
+    }
+    if (d1_far_found == Trial + 1) {
+        LOG_INFO(Render, "D1_SHADOW_AHEAD: {} draws checked, on", Trial);
+    }
+    ++d1_left_out;
+    if (d1_pending_regs.size() > 2048) {
+        D1FlushRegs();
+    }
+    return true;
+}
+
 void Liverpool::D1FlushRegs() {
     if (d1_pending_regs.empty() && !d1_extents_dirty) {
         return;
+    }
+    if (std::exchange(d1_left_out, 0) != 0) {
+        // The draws left out wrote mostly the same registers: send each once, as it is now.
+        std::ranges::sort(d1_pending_regs, {}, &D1RegRange::offset);
+        std::size_t kept = 0;
+        for (const D1RegRange r : d1_pending_regs) {
+            if (kept != 0) {
+                D1RegRange& last = d1_pending_regs[kept - 1];
+                if (r.offset <= last.offset + last.count) {
+                    last.count =
+                        std::max(last.offset + last.count, r.offset + r.count) - last.offset;
+                    continue;
+                }
+            }
+            d1_pending_regs[kept++] = r;
+        }
+        d1_pending_regs.resize(kept);
     }
     u32 words = 0;
     for (const auto& r : d1_pending_regs) {
@@ -553,13 +762,43 @@ void Liverpool::D1FlushRegs() {
         const auto* rr = reinterpret_cast<const D1RegRange*>(h + 1);
         const auto* data = reinterpret_cast<const u32*>(rr + h->ranges);
         auto& exec = h->self->d1_exec_regs->reg_array;
+        const auto& own = D1DrawOwnRegs();
+        bool changed = false;
         for (u32 i = 0; i < h->ranges; ++i) {
-            std::memcpy(&exec[rr[i].offset], data, rr[i].count * sizeof(u32));
-            data += rr[i].count;
+            u32* to = &exec[rr[i].offset];
+            const u32 count = rr[i].count;
+            for (u32 k = 0; k < count; ++k) {
+                if (to[k] != data[k]) {
+                    changed |= !own[rr[i].offset + k];
+                    if (Common::D1Lot3::g_enabled && !own[rr[i].offset + k]) [[unlikely]] {
+                        D1States().Write(rr[i].offset + k, to[k], data[k]);
+                    }
+                    to[k] = data[k];
+                }
+            }
+            data += count;
         }
         if (h->extents) {
+            changed |= std::memcmp(&h->self->d1_exec_cb_extent, &h->cb, sizeof(h->cb)) != 0 ||
+                       std::memcmp(&h->self->d1_exec_db_extent, &h->db, sizeof(h->db)) != 0;
+            if (Common::D1Lot3::g_enabled) [[unlikely]] {
+                for (u32 i = 0; i <= NUM_COLOR_BUFFERS; ++i) {
+                    const bool db = i == NUM_COLOR_BUFFERS;
+                    const u32 from =
+                        db ? h->self->d1_exec_db_extent.raw : h->self->d1_exec_cb_extent[i].raw;
+                    const u32 to = db ? h->db.raw : h->cb[i].raw;
+                    if (from != to) {
+                        D1States().Write(Regs::NumRegs + i, from, to);
+                    }
+                }
+            }
             h->self->d1_exec_cb_extent = h->cb;
             h->self->d1_exec_db_extent = h->db;
+        }
+        h->self->d1_state_epoch += changed;
+        if (Common::D1Lot3::g_enabled) [[unlikely]] {
+            D1States().EndBatch();
+            D1States().LogIfDue(D1RegName);
         }
     };
     // D1_PIPELINE_AHEAD: the lookup thread applies them to its registers and passes the same
@@ -764,14 +1003,25 @@ Liverpool::Task Liverpool::ProcessCeUpdate(std::span<const u32> ccb) {
                 // D1_GPU_SPLIT: the draws that read it run in order on the execution thread;
                 // the CE RAM may change before then, so the bytes go with the command.
                 const auto* src = cblock.constants_heap.data() + dump_const->Offset();
-                std::vector<u8> bytes(src, src + dump_const->Size());
-                D1Exec([this, dst = dump_const->Address<void*>(), bytes = std::move(bytes)] {
-                    if (rasterizer && Vulkan::D1Rec::DeferCopies()) {
+                struct Dump { // the bytes follow it in the ring
+                    Vulkan::Rasterizer* rasterizer;
+                    void* dst;
+                    u64 size;
+                };
+                const u64 size = dump_const->Size();
+                D1FlushRegs();
+                void* raw = d1_exec->Alloc(sizeof(Dump) + size, [](void* p) {
+                    const auto* dump = static_cast<const Dump*>(p);
+                    if (dump->rasterizer && Vulkan::D1Rec::DeferCopies()) {
                         // queued copies may read this memory
-                        rasterizer->D1SyncRecorderFor(VAddr(dst), bytes.size());
+                        dump->rasterizer->D1SyncRecorderFor(VAddr(dump->dst), dump->size);
                     }
-                    std::memcpy(dst, bytes.data(), bytes.size());
+                    std::memcpy(dump->dst, dump + 1, dump->size);
                 });
+                auto* dump = new (raw) Dump{rasterizer, dump_const->Address<void*>(), size};
+                std::memcpy(dump + 1, src, size);
+                d1_exec->Publish();
+                D1NoteWrite(dump_const->Address<VAddr>(), src, size);
                 break;
             }
             memcpy(dump_const->Address<void*>(),
@@ -913,7 +1163,9 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                             };
                             // D1_LABEL_DEFER: the label it checks may be the recording thread's
                             // to write (its handler presents, so it runs here, not there)
-                            if (rasterizer && Vulkan::Rasterizer::D1LabelDefer()) {
+                            // (D1_SUBMIT_DEFER: the flip follows the label there)
+                            if (rasterizer && Vulkan::Rasterizer::D1LabelDefer() &&
+                                !rasterizer->D1DefersFlips()) {
                                 rasterizer->D1SyncRecorder();
                             }
                             {
@@ -963,7 +1215,13 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                 if (d1_exec) {
                     // D1_GPU_SPLIT: the execution thread's copy resets in order, after the writes
                     // queued before it. With D1_PIPELINE_AHEAD this packet was drained first.
-                    D1Exec([this] { d1_exec_regs->SetDefaults(); });
+                    D1Exec([this] {
+                        d1_exec_regs->SetDefaults();
+                        ++d1_state_epoch;
+                        if (Common::D1Lot3::g_enabled) [[unlikely]] {
+                            D1States().Reset();
+                        }
+                    });
                     d1_fwd_regs->SetDefaults();
                     if (d1_look_regs) {
                         d1_look_regs->SetDefaults();
@@ -1111,6 +1369,9 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                     break;
                 }
                 const auto cmd_address = reinterpret_cast<const void*>(header);
+                if (d1_exec && D1LeaveOutDraw()) {
+                    break; // D1_SHADOW_AHEAD
+                }
                 if (d1_exec) {
                     D1ExecDraw([this, cmd_address](const Vulkan::D1AheadDraw* ahead) {
                         rasterizer->ScopeMarker("gfx:{}:DrawIndex2",
@@ -1139,6 +1400,9 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                     break;
                 }
                 const auto cmd_address = reinterpret_cast<const void*>(header);
+                if (d1_exec && D1LeaveOutDraw()) {
+                    break; // D1_SHADOW_AHEAD
+                }
                 if (d1_exec) {
                     const u32 index_offset = draw_index_off->index_offset;
                     D1ExecDraw([this, cmd_address, index_offset](const Vulkan::D1AheadDraw* ahead) {
@@ -1166,6 +1430,9 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                     break;
                 }
                 const auto cmd_address = reinterpret_cast<const void*>(header);
+                if (d1_exec && D1LeaveOutDraw()) {
+                    break; // D1_SHADOW_AHEAD
+                }
                 if (d1_exec) {
                     D1ExecDraw([this, cmd_address](const Vulkan::D1AheadDraw* ahead) {
                         rasterizer->ScopeMarker("gfx:{}:DrawIndexAuto",
@@ -1475,9 +1742,11 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                             rasterizer->OnFence();
                             // D1_LABEL_DEFER: the recording thread writes the label after the
                             // copies queued before it, instead of this thread waiting for them.
-                            // (only a label without an interrupt: interrupt handlers may present,
-                            // which waits for the recording thread)
-                            if (packet.int_sel.Value() == InterruptSelect::None &&
+                            // D1_EOP_IRQ_DEFER=0: only a label without an interrupt. The handlers
+                            // of this interrupt only wake the game's event queues; the one that
+                            // presents, which waits for the recording thread, is the flip's.
+                            static const bool d1_irq_defer = Common::D1Switch("D1_EOP_IRQ_DEFER");
+                            if ((d1_irq_defer || packet.int_sel.Value() == InterruptSelect::None) &&
                                 rasterizer->D1AfterRecorded(signal)) {
                                 return;
                             }
@@ -1531,6 +1800,9 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                         }
                         D1RunDmaData(&packet);
                     });
+                    if (dma_data->dst_sel != DmaDataDst::Gds) {
+                        D1NoteWrite(dma_data->DstAddress<VAddr>(), nullptr, dma_data->NumBytes());
+                    }
                     if (Vulkan::D1Undo::Enabled()) {
                         // D1_PIPELINE_AHEAD: the lookups after it must see what it wrote
                         D1DrainExec();
@@ -1564,6 +1836,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                         }
                         std::memcpy(address, bytes.data(), bytes.size());
                     });
+                    D1NoteWrite(VAddr(address), write_data->data, data_size);
                     break;
                 }
                 if (!write_data->wr_one_addr.Value()) {
@@ -1636,8 +1909,21 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb) {
                 }
                 Vulkan::D1DrawPerf::WaitSpin d1_spin;
                 D1Trace::Scope d1_trace{"wait_reg_mem", u64(uintptr_t(wait_addr))};
-                while (!wait_reg_mem->Test(regs.reg_array)) {
-                    D1WaitSpin(d1_spin, Vulkan::D1DrawPerf::WaitKind::RegMem);
+                // The sleep above is rarely taken: other queues' submits count too. This thread
+                // then went round them until the picture was shown, up to a third of its time. A
+                // queue that can go on does so in one turn: after a few, sleep between turns (live
+                // switch label_sleep).
+                static const bool d1_label_sleep = Common::D1Switch("D1_LABEL_SLEEP");
+                const bool d1_label = d1_label_sleep && vo_port->IsVoLabel(wait_addr) &&
+                                      !Common::D1Live::IsOff(Common::D1Live::LabelSleep);
+                for (u32 turns = 0; !wait_reg_mem->Test(regs.reg_array); ++turns) {
+                    if (d1_label && turns >= 16) {
+                        vo_port->WaitVoLabelFor(std::chrono::microseconds{250}, [&] {
+                            return num_commands != 0 || wait_reg_mem->Test(regs.reg_array);
+                        });
+                    } else {
+                        D1WaitSpin(d1_spin, Vulkan::D1DrawPerf::WaitKind::RegMem);
+                    }
                     YIELD_GFX();
                 }
                 break;

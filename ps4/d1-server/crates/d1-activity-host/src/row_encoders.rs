@@ -798,6 +798,25 @@ fn push_zone_command(image: &mut [u8], zone: &Value) -> bool {
     true
 }
 
+/// A zone's object in a match: there, open to whoever comes, and new at `resets`.
+pub(crate) fn zone_object(resets: u32) -> Vec<u8> {
+    let mut image = object_default();
+    push_zone_command(&mut image, &serde_json::json!({"icon": 0, "locked": false, "lockStamp": 1, "resetStamp": resets}));
+    image
+}
+
+/// A zone's report in its object's B, laid out as a carried object's ([`carried_by`]).
+const TAG_ZONE_STATE: u32 = 0x8080_244D;
+
+/// Whose zone an object says it is (the id of the team it was filled by; below 0: nobody's) and how full it is, 0 to 1.
+pub fn zone_state(image: &[u8]) -> Option<(i8, f32)> {
+    let n = (u32_at(image, COMMAND_COUNT)? as usize).min(3);
+    (0..n).map(|i| COMMAND_FIRST + COMMAND_STRIDE * i).find_map(|at| {
+        let p = image.get(at + 0x10..at + 0x20)?;
+        (u32_at(image, at) == Some(TAG_ZONE_STATE)).then(|| (p[0] as i8, f32::from_le_bytes(p[0xC..0x10].try_into().unwrap())))
+    })
+}
+
 /// What a row's device was last told, and the two counters the client compares: it takes a position only when `a` is above
 /// the one it holds, and is there at once when `b` rises (`0x5d33a0`). A script runner counts from one again when it puts an
 /// object back after a wipe, so the counters sent are the row's own and only ever go up.
@@ -4678,6 +4697,25 @@ mod tests {
         let sends = image(&e.encode(k, "object", &state, Some(&row), CTX, &|_| None)).to_vec();
         assert_eq!((u32le(&sends, 0x20), u32le(&sends, 0x30), u32le(&sends, 0x70)), (2, TAG_DEVICE_COMMAND, TAG_ZONE_COMMAND));
         assert_eq!(words(&sends, 0x70), [0, 2, 0, 1]);
+    }
+
+    #[test]
+    fn a_matchs_zone_is_open_and_says_whose_it_is() {
+        let made = zone_object(1);
+        assert_eq!((u32le(&made, 0), made[8], u32le(&made, 0x20), u32le(&made, 0x30)), (1, 1, 1, TAG_ZONE_COMMAND));
+        assert_eq!([0x44, 0x48, 0x4C].map(|at| u32le(&made, at)), [1, 0, 1], "one lock's word, open, one reset");
+        // Its report: another component first, then the zone's, 60 % full and Bravo's.
+        let mut b = vec![0u8; 0x100];
+        put_u32(&mut b, 0x20, 2);
+        put_u32(&mut b, 0x30, TAG_DEVICE_COMMAND);
+        put_u32(&mut b, 0x70, TAG_ZONE_STATE);
+        b[0x80] = 17;
+        b[0x8C..0x90].copy_from_slice(&0.6f32.to_le_bytes());
+        assert_eq!(zone_state(&b), Some((17, 0.6)));
+        b[0x80] = 0xFF;
+        assert_eq!(zone_state(&b).map(|z| z.0), Some(-1));
+        put_u32(&mut b, 0x20, 1);
+        assert_eq!(zone_state(&b), None);
     }
 
     #[test]

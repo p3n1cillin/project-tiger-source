@@ -141,7 +141,7 @@ pf_objective_uppercitadel_goto.finish()`,
       name: "phase_m4_uppercitadel",
       region: "uppercitadel",
       short: "trigger, clear, the relic",
-      comment: `the Upper Citadel. Three objectives in the capture's order: trigger (a volume with its own trigger), clear and the relic. From one run of the live capture: the overlook's and the chain room's squads are placed with the trigger objective, before its volume is reached, so a party that runs ahead finds them in place; clear is announced when the volume is reached and the chain room's anchor comes at pt_chainroom_pool_approach. Ours: clear ends once all of these squads have fallen, and a party that never crosses the pool approach gets the anchor once the others are down. The relic (the sword prefab is placed; the capture shows its rows change with this objective). What completes the relic objective is not observed: the 10 s wait is an open value, a placeholder of ours.`,
+      comment: `the Upper Citadel. Three objectives in the capture's order: trigger (a volume with its own trigger), clear and the relic. From one run of the live capture: the overlook's and the chain room's squads are placed with the trigger objective, before its volume is reached, so a party that runs ahead finds them in place; clear is announced when the volume is reached and the chain room's anchor comes at pt_chainroom_pool_approach. Ours: clear ends once all of these squads have fallen, and a party that never crosses the pool approach gets the anchor once the others are down. The relic (the sword prefab is placed; the capture shows its rows change with this objective). It is done a second after somebody takes the sword (one run of the live capture), or after 180 s (ours: a pickup nobody reports).`,
       objectives: ["pf_objective_uppercitadel_trigger", "pf_objective_uppercitadel_clear", "pf_objective_uppercitadel_relic"],
       encs: [UC],
       body: `${UC}.begin_overlook()  # the capture places these with the announcement
@@ -154,7 +154,7 @@ sleep_until(${UC}.overlook_cleared())
 pf_objective_uppercitadel_clear.finish()
 pf_objective_uppercitadel_relic.announce()
 ${UC}.arm_relic()
-sleep_until_timeout(${UC}.relic_held(), 10)  # one run of the original ends it about 1 s after the pickup; the 10 s cap is ours (an unreported pickup)
+sleep_until_timeout(${UC}.relic_held(), 180)  # one run of the original ends it about 1 s after the pickup; the 180 s cap is ours (an unreported pickup)
 if ${UC}.relic_held():
     sleep(1)
 pf_objective_uppercitadel_relic.finish()`,

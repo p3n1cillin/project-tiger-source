@@ -205,7 +205,8 @@ const FANG = {
   openList: "Open: the slice of the highway phase's cliff objective; what the captain's own squad does; whether the final wave goes active; the breach trigger; the conditions of every trigger; the cinematics.",
   notWritten: [
     "The dialogue and music sequences, the graveyard exit, traps, escape and highway-enter volumes, the objectives' own incoming and completion lines beyond waiting on them.",
-    "The landing bundle's bridge, corridor, sniper and rear-landing squads, main squad and objective; the highway bundle's other intro squads, captain squad, dreg squads, skiff pilots' paths and placement trigger, the prefabs' objectives, monitors and volumes and the kill volumes.",
+    "The landing bundle's bridge, corridor, sniper and rear-landing squads, main squad and objective; the highway bundle's other intro squads, captain squad, dreg squads and the skiffs' placement trigger, the prefabs' objectives, monitors and volumes and the kill volumes.",
+    "What the highway's ships bring: the four drop prefabs' ships fly in, wait and leave, and the three skiffs of `sq_skiffs` only leave (`strike-gen/ships.mjs`). From the content: the ways, their markers and which prefab each belongs to. Inferred: which skiff's way is whose, from the letters in the names, and that these three only leave (each has one way, which climbs away from where they appear). Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.",
     "The rest of the shared breach bundle (`0x4e11ec55`: the Fallen squad, `pt_bubble` and the kill volumes); its breach control and gating lights are opened (below).",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

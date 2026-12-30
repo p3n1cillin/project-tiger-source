@@ -157,7 +157,7 @@ static int prompts_key_moves(u16 sc) {
     return 0;
 }
 
-// The name for button icon U+E000+ic; "" leaves the icon. lone: the text is this icon alone (L1 and R1: a menu's tab mark).
+// The name for button icon U+E000+ic; "" leaves the icon. lone: L1 or R1 is a menu's own key here (a tab's mark, a hint).
 static void icon_label(u32 ic, int lone, char* out, size_t n) {
     out[0] = 0;
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
@@ -446,6 +446,35 @@ static void note_unmapped(int ic) {
     d1_log("[prompts] button icon U+%04X has nothing to show in its place: left as the game's", 0xE000 + ic);
 }
 
+static int blank_part(const Part* p) {
+    if (!p->chars || !p->bytes) return 1;
+    if ((p->flags & 3) || !p->text || p->shift) return 0;
+    const u8* t = (const u8*)p + 8 + p->text;
+    for (u32 k = 0; k < p->bytes; k++) if (t[k] && t[k] != ' ' && t[k] != '\n') return 0;
+    return 1;
+}
+// A key's name beside a few words, "(L1) Activity report", at the start or the end of a short text: in a menu it is what the
+// key does there. Inside a sentence ("Press (L1) to throw a grenade") it is the key in play.
+static int menu_hint(const Part* p, u32 n, u32 at) {
+    u32 bytes = 0;
+    int before = 0, after = 0;
+    for (u32 i = 0; i < n; i++) {
+        if (i == at || icon_of(&p[i]) >= 0 || blank_part(&p[i])) continue;
+        bytes += p[i].bytes;
+        if (i < at) before = 1;
+        else after = 1;
+    }
+    return bytes <= 40 && !(before && after);
+}
+// What L1 and R1 were shown as, once for each way they came: a wrong key beside the menus' tabs is told by these lines.
+static void note_tab_mark(int ic, u32 n, int others, const char* name) {
+    static atomic_ullong told;
+    int mode = (int)d1_mouse_ui_mode();
+    u32 bit = (u32)(ic == IC_R1) | (n > 1 ? (others == 1 ? 2u : 4u) : 0u) | ((u32)mode & 3) << 3;
+    if (atomic_fetch_or(&told, 1ull << bit) >> bit & 1) return;
+    d1_log("[prompts] %s in a text of %u parts, %d not blank, menu mode %d: shown as %s", ic == IC_R1 ? "R1" : "L1", n, others, mode, name);
+}
+
 // The record to show for rec: itself, or our copy with names for its icons.
 static u64 swap(u64 rec) {
     int by = rec ? shown_by() : BY_GAME;
@@ -459,6 +488,9 @@ static u64 swap(u64 rec) {
     if (i == n) return rec;  // no icons: nearly every string
 
     // built here first (offsets as addresses), then written to a ring entry unless that one is the same already
+    // a tab's mark can come with blank parts around its icon: it is alone all the same
+    int others = 0;
+    for (i = 0; i < n; i++) others += !is_disc(icon_of(&p[i])) && !blank_part(&p[i]);
     struct { Part p[MAX_PARTS]; char label[MAX_PARTS][LABEL]; } b;
     u32 out = 0;
     int named = 0;
@@ -475,7 +507,8 @@ static u64 swap(u64 rec) {
                 // Keep R3/L3 raw in string records so d1mouse.c's Button Layout scan sees them;
                 // on_char() -> loose_icon() substitutes the PC keycap at glyph lookup instead.
             } else {
-                label_by(by, (u32)ic, n == 1, name, sizeof name);
+                label_by(by, (u32)ic, others == 1 || menu_hint(p, n, i), name, sizeof name);
+                if (ic == IC_L1 || ic == IC_R1) note_tab_mark(ic, n, others, name);
                 if (!name[0]) note_unmapped(ic);
             }
         }
@@ -944,7 +977,7 @@ static void on_font_upload(u64* r, float* x) {
 void d1_prompts_install(void) {
     const char* e = getenv("D1_PROMPTS_DEBUG");
     g_debug = e && *e == '1';
-    if (!d1_module_by_addr(0x400000 + 0x8D5212)) return;
+    if (!d1_module_by_addr(D1_EBOOT + 0x8D5212)) return;
     static const u8 up[] = {0x48, 0x83, 0xC4, 0x18, 0x5B};  // add rsp, 0x18; pop rbx: the only way out of 0x8BE050
     if (!d1_detour(0x8BE13B, up, sizeof up, on_font_upload)) d1_log("[text] new glyphs may show late: the font upload isn't what build 56578 has");
     g_copy = calloc(NCOPY, sizeof *g_copy);

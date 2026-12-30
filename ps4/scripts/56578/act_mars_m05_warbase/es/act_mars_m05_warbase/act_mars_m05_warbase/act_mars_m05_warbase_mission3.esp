@@ -26,7 +26,7 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(pf_objective_button.seq_is_done())
+    sleep_until(pf_objective_button.seq_is_up())
     bundle_3d68033c.seq_d_o1_s06.cue_start()
     bundle_3d68033c.seq_d_o1_s07.cue_start()
 # end of recorded sequences

@@ -11,7 +11,7 @@
 # fought in her room (sq_finalboss) with the three waves of adds (with their anchors), the thralls
 # and exploder thralls. Which squads come when is ours. Not written: the five doppelgangers with
 # the Knights and the Hive of their rounds (a recording of the year 1 strike never sent them), the
-# skiff's four commands, the reinforcement timer, the pheromone clouds, the Hive lock and arena
+# skiff's bomb command, the reinforcement timer, the pheromone clouds, the Hive lock and arena
 # door controller objects, the boss's heavy and special ammo drops, the invincibility and
 # debuff-removal hop-ons, the Ghost prefab, the boss room's volume, the teleport, the AI
 # objectives but the rounds' obj_witch_battle (the witch intro and doppelganger objectives, the
@@ -135,7 +135,11 @@ squad sq_boss_expl_thrall_8
 squad sq_boss_expl_thrall_9
 squad sq_boss_expl_thrall_10
 squad sq_bossbattle_wizard2_major
+squad_member sq_hill_fallen_skiff__pilot
+control_point_set cmd_skiff_idle
+control_point_set cmd_skiff_exit
 strike_dolphin_dlc03_interact pf_strike_ghost02
+c_command_script __cs
 strike_dolphin_dlc03_squadwait cw_0
 strike_dolphin_dlc03_squadwait cw_1
 strike_dolphin_dlc03_squadwait cw_2
@@ -699,7 +703,8 @@ script sc_hillside():
     sleep_until(pt_fallen_hill_start_skirmish.is_triggered())
     fight([sq_hill_fallen_ogre, sq_hill_fallen_ogre_1], [sq_hill_fallen_skirmish, sq_hill_fallen_hive])
     sleep_until(pt_fallen_hill_skiff_drop.is_triggered())
-    fight([sq_hill_fallen_skiff], [])
+    sc_fly_sq_hill_fallen_skiff.wake()
+    sleep_until(squads_dead([sq_hill_fallen_skiff], []))
     sleep_until(pt_spawn_boss_attack01.is_triggered())
     fight([sq_hillside_hive01, sq_hillside_hive02], [])
     sleep_until(pt_hill01.is_triggered())
@@ -748,6 +753,27 @@ script sc_waves():
 
 def boss_dead():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_hill_fallen_skiff():
+    carry_mark(sq_hill_fallen_skiff)
+    sq_hill_fallen_skiff__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cmd_skiff_idle, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_hill_fallen_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_hill_fallen_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cmd_skiff_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_hill_fallen_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_hill_fallen_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_hill_fallen_skiff__pilot.remove()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

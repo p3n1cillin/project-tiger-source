@@ -10,7 +10,7 @@
 #include "d1.h"
 #include "d1rules.h"
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 // The steps of 0x62F610, which tops up a Guardian's weapons: the entity's weapon holder (FindComponent), the weapon
 // that takes an ammunition kind (WeaponForAmmo: 0 primary, 1 special, 2 heavy), and AddAmmo(weapon, in rounds, amount,
 // in clips, source: 0 = a brick).
@@ -40,16 +40,16 @@ _Static_assert(offsetof(Holder, flag) == 0x28, "the game's layout");
 static int fill(u32 entity, u32 kind) {
     u64 slot = at64(EB + 0x2692220 + 8) + (u64)(entity & 0x1FFF) * at32(EB + 0x2692220 + 0x10);
     _Alignas(16) Found found = {0};
-    if (!((find_fn)(EB + 0x337FE0))(slot, at32(at64(EB + 0x19B2430)), &found, 0)) return 0;
+    if (!D1_GAME(u8, (find_fn)(EB + 0x337FE0), slot, at32(at64(EB + 0x19B2430)), &found, 0)) return 0;
     _Alignas(16) Holder h = {0};
     h.instance = resolve(found.instance);
     h.data = resolve((u32)found.holder) + found.offset;
     h.holder = found.holder;
     h.offset = found.offset;
     h.extra = found.extra;
-    u32 weapon = ((weapon_fn)(EB + 0x353640))(&h, kind);
+    u32 weapon = D1_GAME(u32, (weapon_fn)(EB + 0x353640), &h, kind);
     if (weapon == 0xFFFFFFFF) return 0;
-    float added = ((add_fn)(EB + 0x630930))(weapon, 1, 9999.0f, 0, 0);  // the weapon's own limit caps it
+    float added = D1_GAME(float, (add_fn)(EB + 0x630930), weapon, 1, 9999.0f, 0, 0);  // the weapon's own limit caps it
     d1_log("[ammo] synthesis: kind %u filled (%g)", kind, added);
     return 1;
 }

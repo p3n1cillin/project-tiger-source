@@ -4045,7 +4045,7 @@ BOT_DOWN = {}         # 02:50: downed bot -> {'pos', 'since', 'reviver', 'held',
 BOT_REVIVES = {'downs': 0, 'assigned': 0, 'done': 0, 'expired': 0, 'placed': 0, 'fallback': 0, 'returned': 0}
 # 16 Dec 07:00 (B7): teammate revives only in modes that have them (matchbots passes CB_MODE, crucible.json's mode id);
 # no CB_MODE (lab rounds: Skirmish playlist) keeps them on
-REVIVE_MODE = os.environ.get('CB_MODE', '') in ('', 'skirmish', 'elimination', 'trials', 'doubles')
+REVIVE_MODE = os.environ.get('CB_MODE', '') in ('', 'skirmish', 'elimination', 'trials', 'doubles', 'crimson_doubles')
 REVIVE_HOLD_S = float(os.environ.get('CB_REVIVE_S', '2.0'))   # interact hold for a revive (not measured on 56578 yet)
 REVIVE_WINDOW = 15.0  # s a downed bot waits for a teammate before the normal respawn
 REVIVE_REACH = 40.0   # m: teammates further than this do not go

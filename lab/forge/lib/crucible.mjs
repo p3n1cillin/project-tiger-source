@@ -83,6 +83,9 @@ export function matchRules(dir, c, { alone = false } = {}) {
     cpSync(join(FIXTURES, "activities"), dir, { recursive: true });
     const path = join(dir, "crucible.json"), all = JSON.parse(text(path)), m = c.match, own = MODES[m.mode], rounds = own.rounds ? m.rounds || own.rounds : 0, base = alone ? "rumble" : own.base, mode = all.modes.find(x => x.id === base), points = { ...own.points, ...m.points };
     if (!mode) throw new Error(`The project's match host does not know the mode ${base}.`);
+    // The creation's own numbers count, not those of the game's mode record.
+    all.records = { rules: [] };
+    for (const p of all.playlists) { delete p.record; delete p.max_players; }
     if (alone) Object.assign(mode, { teams: 0, team_size: 1, max_players: 1, score_limit: null, time_limit_s: null, rounds: null, mercy_lead: null });
     else {
         mode.name = c.title;

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// d1native: counts the texels where a compute pass and the draw it replaces differ (mac/compute_pass.h)
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(set = 0, binding = 0) uniform texture2D drawn;
+layout(set = 0, binding = 1) uniform texture2D computed;
+layout(set = 0, binding = 2, std430) buffer Result { uint compared, different; } result;
+layout(push_constant) uniform Push {
+    uvec2 size;
+    float absolute, relative;  // a step of a normalised format, and of a float format's mantissa
+} push;
+bool same(float a, float b) {
+    return a == b || (isnan(a) && isnan(b)) || abs(a - b) <= push.absolute + push.relative * max(abs(a), abs(b));
+}
+void main() {
+    uvec2 at = gl_GlobalInvocationID.xy;
+    if (at.x >= push.size.x || at.y >= push.size.y) return;
+    vec4 a = texelFetch(drawn, ivec2(at), 0), b = texelFetch(computed, ivec2(at), 0);
+    atomicAdd(result.compared, 1u);
+    if (!(same(a.x, b.x) && same(a.y, b.y) && same(a.z, b.z) && same(a.w, b.w))) atomicAdd(result.different, 1u);
+}

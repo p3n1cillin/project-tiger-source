@@ -114,7 +114,7 @@ export function placeWaits(mission, own) {
     const cond = /^sleep_until\((.*?)(?:, [\d.]+)?\)$/.exec(line)?.[1]; // with or without how often it is asked
     const ways = cond?.split(" or ").filter((c) => !/\.(entered|passed)\(\)$/.test(c));
     const spots = ways?.map((c) => c.split(" and ").find(spot));
-    return spots?.length && spots.every(Boolean) ? { cond, line, key: spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))).join("+") } : undefined;
+    return spots?.length && spots.every(Boolean) ? { cond, line, key: [...new Set(spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))))].join("+") } : undefined;
   };
   const waits = lines.filter((l) => /^(sleep_until|fight|while)\b/.test(l));
   return waits.flatMap((line, k) => {

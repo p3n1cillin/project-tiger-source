@@ -12,6 +12,7 @@ const DECK = "bundle_49082d24"; // slice 40 (lowercitadel)
 
 // A dropship prefab with one squad and its dropship (rows <name>._squad[0] and <name>._dropship_squad).
 const P1S = prefabClass(W, 1, true);
+const P1H = prefabClass(W, 1, "hive"); // the wormway's ship is a Hive ship
 
 const st = (e, list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
 
@@ -20,7 +21,7 @@ export const spec = {
   phaseBundle: W,
   start: ["wormway", "phase_wormway"],
   pad: 24,
-  extraClasses: [P1S],
+  extraClasses: [P1S, P1H],
   encountersComment: `The encounters are the mission's own bundles (one served in slice set 112, two in slice set 40); no name was found for any, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names and the slice sets the bundles are served in; see the README). The bundles of the other slice sets are not written.`,
   rootComment: `The Archon-Slayer (world ${W}; activity 222). The root starts nothing of its own: it declares the three phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phase rows are wormway, lowercitadel and lowercitadel_end, the export lists them in that order, and the bundles of the two regions are served in slice sets of those names")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the name equals the region hash: wormway is slice set 112 and lowercitadel is slice set 40). The world has 13 slice sets: the other eleven (among them hellmouth, strength, uppercitadel and wisdom, whose names also equal their hashes) are served by none of the three phases and are not written. The first phase starts in wormway, the region of the first phase row in the export (inferred); the world table's start (slice set 24, a stand-in) is not changed here, see the README.`,
@@ -81,8 +82,8 @@ set_activity_complete()`,
     {
       bundle: WORM,
       id: 0x94725a35,
-      header: `The wormway: the bundle 0x94725a35 (slice set 112; no name found for it). Written: the ten squads (the left, right and mid squads and the two wizards) and the two dropship prefabs (sp_drop_a and sp_drop_b: each one squad and its dropship). The order is ours (inferred from the names: the left and right squads first, the mid squads and the wizards next, the dropships last). The door object is opened at the start (ours): without an order it stands shut in front of the party. Not written: the prefabs' objectives, monitors, volumes and paths, the enemy objective, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
-      extraDecls: [`${W}_prefab1_ship sp_drop_a`, `${W}_prefab1_ship sp_drop_b`],
+      header: `The wormway: the bundle 0x94725a35 (slice set 112; no name found for it). Written: the ten squads (the left, right and mid squads and the two wizards) and the two dropship prefabs (sp_drop_a and sp_drop_b: each one squad and its dropship). The order is ours (inferred from the names: the left and right squads first, the mid squads and the wizards next, the dropships last). The door object is opened at the start (ours): without an order it stands shut in front of the party. Not written: the prefabs' objectives, monitors and volumes, the enemy objective, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
+      extraDecls: [`${W}_prefab1_hive_ship sp_drop_a`, `${W}_prefab1_hive_ship sp_drop_b`],
       body(e) {
         e.bools.push("front_done = false", "rest_done = false");
         const step = (inst) => `    ${inst}.place_all()\n    sleep_until(${inst}.dead())`;
@@ -160,7 +161,7 @@ def arena_cleared():
     {
       bundle: DECK,
       id: 0x49082d24,
-      header: `The deck and the captain's chamber: the bundle 0x49082d24 (slice set 40; no name found for it). Written: the squads (the captain's, the two dreg squads, the deck squads left, right, high left, high right, high mid and mid, the three captain squads, the chamber squad, the ultra and its add and the skiff), the two dropship prefabs (sp_drop_a and sp_drop_b: each one squad and its dropship) and the skiff's monitor with its volume (the skiff waits on it, inferred from the names). The order, and that the deck comes before the captain's chamber, are ours. Not written: the main objective, the prefabs' objectives, monitors, volumes and paths, the skiff's control point, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The deck and the captain's chamber: the bundle 0x49082d24 (slice set 40; no name found for it). Written: the squads (the captain's, the two dreg squads, the deck squads left, right, high left, high right, high mid and mid, the three captain squads, the chamber squad, the ultra and its add and the skiff), the two dropship prefabs (sp_drop_a and sp_drop_b: each one squad and its dropship) and the skiff's monitor with its volume (the skiff waits on it, inferred from the names). The order, and that the deck comes before the captain's chamber, are ours. Not written: the main objective, the prefabs' objectives, monitors and volumes, the skiff's control point, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
       extraDecls: [`${W}_prefab1_ship sp_drop_a`, `${W}_prefab1_ship sp_drop_b`, "trigger_volume tv_skiff", "player_monitor pm_skiff bind(tv_skiff)"],
       body(e) {
         e.bools.push("deck_done = false", "captain_done = false");
@@ -172,7 +173,8 @@ script sc_deck():
 ${st(e, [["dreg_squads", "sq_left", "sq_right"], ["sq_hi_left", "sq_hi_right", "sq_hi_mid"], ["sq_mid"]])}
 ${step("sp_drop_a")}
 ${step("sp_drop_b")}
-    sleep_until(pm_skiff.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_skiff.was_entered() or pm_skiff.test_any_inside())
 ${st(e, [["sq_skiff_a"]])}
     deck_done = true
 

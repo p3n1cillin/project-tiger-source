@@ -1,0 +1,18 @@
+# Activity 382 (world cinematic_peace, no name of its own): the scene after The Iron Tomb (395, 396, 605), and its completion, as a
+# D1_AH_MISSION_STEPS schedule in the shape of cine-hangar-steps.txt. OFFLINE: not yet run in game.
+# The client launches it by itself: the mission's activity definition names it as what follows (+0x98), as A Guardian
+# Rises names 165 and Eye of a Gate Lord 195.
+# The world has one cinematic (worlds/bundles.tsv), in the slice set whose state is named for its phase (cine_250_pce_phase):
+# 1, where the client starts (worlds/activities.tsv), so no slice-set move.
+# The completion rides the done step: activity_complete 965 and its chain with one 0x80800595 body
+# (cinematic-only, so no 3235), the hashes as scripts/activities.txt names them (activity, type, type2, place).
+# next= is the scene's own follower in the same field: 397, the Iron Temple.
+# STAND-IN timing: the 20 s is the cushion spk3's --start-after used, not a retail wait. The @891,1726|900
+# fallback is a safety bound, not retail.
+# 891 = the cinematic finished, 1726 = the player skipped it: the client plays on until the host stops it.
+# index  when      group       list                                  [region]
+382  0         0x4786c0e0  sensor-clients-cine_peace-live.txt
+382  20        0x4786c0e0  cine_peace-phase-1.txt
+382  +1        0x4786c0e0  cine_peace-play.txt
+382  @891,1726|900  0x4786c0e0  cine_peace-done.txt  complete=0xa938696a:0x648999f4:0x4d78882e:0xdf617463  next=397:0xd1290de0
+382  +1        0x4786c0e0  cine_peace-end.txt

@@ -197,7 +197,7 @@ disable_shroud.finish()`,
       name: `${P}goto_breech`,
       region: "breech",
       short: "investigate the Cabal, deploy the link",
-      comment: `the breech. The breech task's squads of bundle 0x9e7d3c02 (breech_d1_squad, both anchors, the first minion; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Two objectives in the order one run of the live capture shows: investigate_cabal (a volume with its own trigger, active in slice 8) and deploy_link (no trigger of its own). deploy_link is done when a player has used the phase's deploy_link_placement, or after 90 s (open value: ours; its prompt has not been seen in game), bound to the identifier of the objective's listener (ours: read from the row names); the interact zone is placed with it and removed after. That using the placement is what deploys the link is inferred, ours: the placement rows could also be a timed hold on the zone, which the script host cannot read.`,
+      comment: `the breech. The breech task's squads of bundle 0x9e7d3c02 (breech_d1_squad, both anchors, the first minion; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Two objectives in the order one run of the live capture shows: investigate_cabal (a volume with its own trigger, active in slice 8) and deploy_link (no trigger of its own). deploy_link is done when a player has used the phase's deploy_link_placement, or after 180 s (open value: ours; its prompt has not been seen in game), bound to the identifier of the objective's listener (ours: read from the row names); the interact zone is placed with it and removed after. That using the placement is what deploys the link is inferred, ours: the placement rows could also be a timed hold on the zone, which the script host cannot read.`,
       objectives: ["investigate_cabal", "deploy_link"],
       encs: [DEF, ASL],
       handles: [GATE],
@@ -216,7 +216,7 @@ ${ASL}.begin_assault()
 deploy_link.announce()
 interact_zone.create()
 ${LINK}.arm()
-sleep_until_timeout(${LINK}.used(), 90)  # open value: ours, the prompt has not been seen in game, so the mission goes on
+sleep_until_timeout(${LINK}.used(), 180)  # open value: ours, the prompt has not been seen in game, so the mission goes on
 ${LINK}.disarm()
 if ${LINK}.used():
     ${LINK}._object.set_device_position(1)  # the recording has no part position for this one

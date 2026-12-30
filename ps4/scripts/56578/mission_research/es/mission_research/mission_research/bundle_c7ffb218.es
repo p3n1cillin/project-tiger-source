@@ -9,8 +9,8 @@
 # left side and two skiffs; the second bomb: the right side and two skiffs; the boss: the boss,
 # four fodder and the second hawk). The groups, the order and which phase places which are ours
 # (inferred from the names). Not written: the four enemy objectives (ambush, left, right and
-# boss), the squad members (pilots and the boss), the path points of the hawks (cps_hawk_*), the
-# squad group, the firing areas and influencer sets: nothing says what places them.
+# boss), the squad members (pilots and the boss), the squad group, the firing areas and influencer
+# sets: nothing says what places them.
 
 @activity_bundle(0xc7ffb218)
 bool ambush_done = false
@@ -72,6 +72,10 @@ squad sq_boss_fodder2
 squad sq_boss_fodder3
 squad sq_boss_fodder4
 squad sq_boss
+squad_member sq_hawk_1__pilot
+control_point_set cps_hawk_1
+squad_member sq_hawk_2__pilot
+control_point_set cps_hawk_2
 squad_member sq_skiff_front__pilot
 control_point_set cps_skiff_front_entry
 control_point_set cps_skiff_front_exit
@@ -663,8 +667,9 @@ def begin_ambush():
 
 script sc_ambush():
     o_alarm_1.create()
+    sc_fly_sq_hawk_1.wake()
     sc_fly_sq_skiff_front.wake()
-    place_squads([sq_hawk_1, sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back], [])
+    place_squads([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back], [])
     sleep_until(squads_dead([sq_hawk_1, sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_skiff_front], []) or squads_low([sq_hawk_1, sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_skiff_front], [], 2))
     sc_fly_sq_skiff_front2.wake()
     sc_fly_sq_skiff_back.wake()
@@ -715,7 +720,8 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    place_squads([sq_hawk_2, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], [])
+    sc_fly_sq_hawk_2.wake()
+    place_squads([sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], [])
     place_squads([sq_boss], [])
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
@@ -724,6 +730,44 @@ def boss_cleared():
     return boss_done
 
 # The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_hawk_1():
+    carry_mark(sq_hawk_1)
+    sq_hawk_1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_hawk_1, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_hawk_1, 1, false)
+    __cs.move_to(cps_hawk_1, 2, true)
+    sq_hawk_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_hawk_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.ability("dropship", "exit_45")
+    sq_hawk_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_hawk_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_hawk_1__pilot.remove()
+
+script sc_fly_sq_hawk_2():
+    carry_mark(sq_hawk_2)
+    sq_hawk_2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_hawk_2, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_hawk_2, 1, false)
+    __cs.move_to(cps_hawk_2, 2, true)
+    sq_hawk_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_hawk_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.ability("dropship", "exit_45")
+    sq_hawk_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_hawk_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_hawk_2__pilot.remove()
+
 script sc_fly_sq_skiff_front():
     carry_mark(sq_skiff_front)
     sq_skiff_front__pilot.place()

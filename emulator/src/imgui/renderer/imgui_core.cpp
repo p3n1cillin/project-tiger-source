@@ -159,7 +159,9 @@ void Initialize(const ::Vulkan::Instance& instance, const Frontend::WindowSDL& w
     dock_id = ImHashStr(label);
 
     if (const auto dpi = SDL_GetWindowDisplayScale(window.GetSDLWindow()); dpi > 0.0f) {
-        GetIO().FontGlobalScale *= dpi;
+        // The interface is laid out in window units, which already include the pixel density.
+        const float density = SDL_GetWindowPixelDensity(window.GetSDLWindow());
+        GetIO().FontGlobalScale *= density > 0.0f ? dpi / density : dpi;
     }
 
     std::at_quick_exit([] { SaveIniSettingsToDisk(GetIO().IniFilename); });

@@ -395,6 +395,10 @@ impl AhConnection {
                                         tracing::info!("startup request: activity {} map {}, places held for {} peer(s) on host {:#018x}", s.activity, s.map, s.peers.len(), answer.1.ah_id);
                                         link.reserve_startup(answer.1.ah_id, &s.peers);
                                         link.launch(answer.1.ah_id, s.activity, s.map);
+                                        if !s.options.is_empty() {
+                                            tracing::info!("startup request: the lobby's options {:?}", s.options);
+                                        }
+                                        link.choose(answer.1.ah_id, s.options);
                                     }
                                     Err(e) => tracing::warn!("startup request: reservations not read ({e})"),
                                 }

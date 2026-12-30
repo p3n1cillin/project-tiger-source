@@ -316,11 +316,14 @@ def begin_final():
 script sc_final():
     ho_infinite_super.keep_all_players()
     fight([sq_final_tevis_ambush01a, sq_final_tevis_ambush01b, sq_final_cloud01a, sq_final_cloud01b], [])
-    sleep_until(pm_final_anchors01_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_final_anchors01_spawn.was_entered() or pm_final_anchors01_spawn.test_any_inside())
     fight([sq_final_anchors01, sq_final_anchors02, sq_final_anchor_cloud01], [])
-    sleep_until(pm_final_ambush02_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_final_ambush02_spawn.was_entered() or pm_final_ambush02_spawn.test_any_inside())
     fight([sq_final_tevis_ambush02a, sq_final_tevis_ambush02b, sq_final_cloud02a, sq_final_cloud02b], [])
-    sleep_until(pm_final_ambush03_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_final_ambush03_spawn.was_entered() or pm_final_ambush03_spawn.test_any_inside())
     fight([sq_final_tevis_ambush03, sq_final_anchors03_right, sq_final_anchors03_mid, sq_final_anchors03_left, sq_final_anchors04, sq_final_cloud03], [])
     ho_infinite_super.clear_filter()
     final_done = true

@@ -4,6 +4,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import tempfile
 import time
@@ -112,6 +113,18 @@ class PrivateMatchTests(unittest.TestCase):
         self.assertIsNone(clear(Counter({131: 7, 144: 4})), 'content holding the same pair can outvote the lobby')
         self.assertIsNone(clear(Counter()))
 
+    def test_the_games_switches_say_which_activities_get_bots(self):
+        root = BODYLAB.parents[2]
+        names = re.search(r'd1_bots_names\[D1_BOTS_N\] = \{(.*?)\}', (root / 'native/src/d1bots.c').read_text(encoding='utf-8'))[1]
+        self.assertEqual(names.count(',') + 1, len(self.matchbots.BOT_BITS), 'one bit for each switch')
+        with tempfile.TemporaryDirectory() as d:
+            ini = Path(d) / 'settings.ini'
+            self.assertEqual(self.matchbots.chosen_kinds(ini), set(), 'no file: no bots')
+            for text, kinds in (('fps = 60\nbots = 0\n', set()), ('bots = 3\nfps = 60\n', {'crucible', 'strike'}), ('fps = 60\n', set()),
+                                ('bots = 63\n', set(self.matchbots.BOT_BITS))):
+                ini.write_text(text)
+                self.assertEqual(self.matchbots.chosen_kinds(ini), kinds)
+
     def test_limits_read_the_option_lists_by_index(self):
         table = [[0.0]] * 24
         table[1] = [2500.0, 5000.0, 10000.0, 15000.0, 20000.0, 30000.0]
@@ -134,6 +147,8 @@ class PrivateMatchTests(unittest.TestCase):
             self.assertIsNotNone(mode, pl['name'])
             self.assertGreater(int(mode['max_players']), 0)
         self.assertIsNone(self.matchbots.mode_for(0x12345678), 'an unknown hash is not a Crucible playlist')
+        left_out = {pl['name'] for pl in d['playlists'] if not self.matchbots.bots_play(pl['hash'])}
+        self.assertEqual({n.split(' ')[0] for n in left_out}, {'Trials', 'Iron', 'Sparrow'})
 
     def test_every_crucible_launch_gets_its_modes_brain_settings(self):
         env = self.matchbots.mode_env

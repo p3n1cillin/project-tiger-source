@@ -116,8 +116,11 @@ of it assist waits (20 s each) where a player would be the real wait.
 
 ## Not written (open items)
 
-- The Fallen dropships' flight (pilots, enter and exit control-point sets): the drop squads are placed
-  directly. The lasers' and blocking grids' behaviour beyond standing until the ground floor is clear.
+- What the Fallen dropship brings (`sq_dropship_fallen01`): it flies in, waits and leaves (the flight of
+  `tools/script-host/tools/strike-gen/ships.mjs`), and the drop squads are placed directly. From the content: the ways and
+  their markers. Inferred from the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight. The other two
+  dropships are never placed (`never-placed.tsv`).
+- The lasers' and blocking grids' behaviour beyond standing until the ground floor is clear.
 - The squad groups (`sqg_*`: the rows list no children), the AI objectives (`obj_*` rows) but `obj_witch_battle` of the boss rounds, the firing areas,
   the kill volumes and the Ghost prefabs (`pf_strike_ghost01`, `pf_strike_ghost02`).
 - The flame sequences and their nav points, the fog horn and laugh cues, the reinforcement timer, the dialogue
@@ -150,7 +153,7 @@ Glass are loaded; no profile knob names it.
 The objectives of phase01 and phase04 that end at a place have a console each (rows `pf_strike_ghost01` in dome C,
 `pf_strike_ghost02` in the Hive dome) whose object carries the identifier of the objective's own object. The script offers it
 with the objective, and the scan finishes it. A stand-in (ours), so neither step is a
-dead end: once the place is reached, the scan is waited on for 45 s at most. Nothing finishes before the place or the scan.
+dead end: once the place is reached, the scan is waited on for 180 s at most (as at the other consoles), or until every player is in a later area. Nothing finishes before the place or the scan.
 
 ## The wait on a squad (ours)
 

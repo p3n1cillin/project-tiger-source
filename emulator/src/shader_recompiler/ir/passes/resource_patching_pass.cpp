@@ -940,6 +940,81 @@ void PatchImageArgs(IR::Inst& inst, Info& info) {
     }
 }
 
+// D1_LOCAL_READ: returns the constant buffer and dword the coordinate multiplies FragCoord by.
+static std::optional<std::pair<u32, u32>> MatchFragCoordScale(const IR::Value& coord, u32 comp) {
+    const IR::Inst* mul = coord.TryInst();
+    if (!mul || mul->GetOpcode() != IR::Opcode::FPMul32) {
+        return std::nullopt;
+    }
+    for (u32 i = 0; i < 2; ++i) {
+        const IR::Inst* attr = mul->Arg(i).TryInst();
+        const IR::Inst* scale = mul->Arg(1 - i).TryInst();
+        if (!attr || !scale || attr->GetOpcode() != IR::Opcode::GetAttribute ||
+            attr->Arg(0).Attribute() != IR::Attribute::FragCoord || attr->Arg(1).U32() != comp ||
+            scale->GetOpcode() != IR::Opcode::BitCastF32U32) {
+            continue;
+        }
+        const IR::Inst* read = scale->Arg(0).TryInst();
+        if (!read || read->GetOpcode() != IR::Opcode::ReadConstBuffer ||
+            !read->Arg(0).IsImmediate() || !read->Arg(1).IsImmediate()) {
+            continue;
+        }
+        return std::pair{read->Arg(0).U32(), read->Arg(1).U32()};
+    }
+    return std::nullopt;
+}
+
+// D1_LOCAL_READ: Destiny's decals read the normals under them from the target they draw into. The
+// images only ever sampled at the shader's own pixel are marked, so that such a draw can take the
+// texel from the render target instead of ending the render pass to sample it.
+static void MarkOwnPixelImages(Shader::Info& info, const ResourceDiscoveryList& resources) {
+    std::array<bool, NUM_IMAGES> rejected{};
+    for (const auto& usage : resources) {
+        const IR::Inst& inst = *usage.user;
+        if (!IsImageInstruction(inst) || !inst.Arg(0).IsImmediate()) {
+            continue;
+        }
+        const u32 index = inst.Arg(0).U32() & 0xFFFF;
+        auto& image = info.images[index];
+        const bool found = [&] {
+            if (inst.GetOpcode() != IR::Opcode::ImageSampleRaw || image.is_written ||
+                image.is_array || image.is_depth) {
+                return false;
+            }
+            const auto flags = inst.Flags<IR::TextureInstInfo>();
+            if (flags.is_depth || flags.has_bias || flags.has_lod_clamp || flags.has_lod ||
+                flags.has_offset || flags.has_derivatives || flags.is_unnormalized ||
+                flags.is_gather) {
+                return false;
+            }
+            const IR::Inst* address = inst.Arg(2).TryInst();
+            if (!address || address->GetOpcode() != IR::Opcode::CompositeConstructF32x4) {
+                return false;
+            }
+            const auto x = MatchFragCoordScale(address->Arg(0), 0);
+            const auto y = MatchFragCoordScale(address->Arg(1), 1);
+            if (!x || !y || x->first != y->first || x->second > 0xFFFF || y->second > 0xFFFF) {
+                return false;
+            }
+            const std::array dwords{u16(x->second), u16(y->second)};
+            if (image.own_pixel &&
+                (image.own_pixel_buffer != x->first || image.own_pixel_dwords != dwords)) {
+                return false;
+            }
+            image.own_pixel_buffer = u16(x->first);
+            image.own_pixel_dwords = dwords;
+            return true;
+        }();
+        rejected[index] |= !found;
+        image.own_pixel = !rejected[index];
+    }
+    for (u32 i = 0; i < info.images.size(); ++i) {
+        if (info.images[i].own_pixel) {
+            LOG_INFO(Lib_VideoOut, "D1 own pixel image {} in shader {:#x}", i, info.pgm_hash);
+        }
+    }
+}
+
 void ResourcePatchingPass(Shader::Info& info, const ResourceDiscoveryList& resources,
                           const Profile& profile) {
     // Iterate over discovered resources and patch them after finding the sharp.
@@ -952,6 +1027,10 @@ void ResourcePatchingPass(Shader::Info& info, const ResourceDiscoveryList& resou
         } else if (IsImageInstruction(inst)) {
             PatchImageSharp(usage, info, descriptors, profile);
         }
+    }
+
+    if (info.hw_stage == HwStage::Fragment) {
+        MarkOwnPixelImages(info, resources);
     }
 
     // Pass 2: Patch instruction args

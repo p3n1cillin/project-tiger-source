@@ -6,8 +6,9 @@
 # The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads
 # (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and
 # the waiting dropship squads and the entrance sniper), in the order of the names, one after the
-# other, not waited on. Not written: the cable object, the two objectives and the three triggers
-# (the explosion and music triggers): nothing says what places them.
+# other, not waited on. The fleeing ships leave, the waiting one comes, waits and leaves
+# (ships.mjs). Not written: the cable object, the two objectives and the three triggers (the
+# explosion and music triggers): nothing says what places them.
 
 @activity_bundle(0x87934d52)
 bool fortress_done = false
@@ -23,6 +24,16 @@ squad fleeing_dropship02_squad
 squad fleeing_dropship03_squad
 squad waiting_dropship01_squad
 squad entrance_sniper01_squad
+squad_member fleeing_dropship01_squad__dropship
+control_point_set fleeing_dropship01_command
+squad_member fleeing_dropship02_squad__dropship
+control_point_set fleeing_dropship02_command
+squad_member fleeing_dropship03_squad__dropship
+control_point_set fleeing_dropship03_command
+squad_member waiting_dropship01_squad__dropship
+control_point_set waiting_dropship01_enter_command
+control_point_set waiting_dropship01_exit_command
+c_command_script __cs
 
 def arm_squad(sq):
     pass
@@ -75,12 +86,68 @@ def begin_fortress():
 script sc_fortress():
     place_squads([outside_inf01_squad, outside_inf02_squad, outside_inf03_squad, outside_pike01_squad, outside_pike02_squad], [])
     place_squads([thunderdome_entrance_inf01_squad, thunderdome_entrance_inf02_squad], [])
-    place_squads([fleeing_dropship01_squad, fleeing_dropship02_squad, fleeing_dropship03_squad, waiting_dropship01_squad], [])
+    sc_fly_fleeing_dropship01_squad.wake()
+    sc_fly_fleeing_dropship02_squad.wake()
+    sc_fly_fleeing_dropship03_squad.wake()
+    sc_fly_waiting_dropship01_squad.wake()
     place_squads([entrance_sniper01_squad], [])
     fortress_done = true
 
 def fortress_cleared():
     return fortress_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_fleeing_dropship01_squad():
+    fleeing_dropship01_squad__dropship.place()
+    __cs.clear()
+    __cs.snap_to(fleeing_dropship01_command, 0)
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    fleeing_dropship01_squad__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(fleeing_dropship01_squad__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    fleeing_dropship01_squad__dropship.remove()
+
+script sc_fly_fleeing_dropship02_squad():
+    fleeing_dropship02_squad__dropship.place()
+    __cs.clear()
+    __cs.snap_to(fleeing_dropship02_command, 0)
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    fleeing_dropship02_squad__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(fleeing_dropship02_squad__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    fleeing_dropship02_squad__dropship.remove()
+
+script sc_fly_fleeing_dropship03_squad():
+    fleeing_dropship03_squad__dropship.place()
+    __cs.clear()
+    __cs.snap_to(fleeing_dropship03_command, 0)
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    fleeing_dropship03_squad__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(fleeing_dropship03_squad__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    fleeing_dropship03_squad__dropship.remove()
+
+script sc_fly_waiting_dropship01_squad():
+    waiting_dropship01_squad__dropship.place()
+    __cs.clear()
+    __cs.snap_to(waiting_dropship01_enter_command, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    waiting_dropship01_squad__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(waiting_dropship01_squad__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(waiting_dropship01_exit_command, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    waiting_dropship01_squad__dropship.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(waiting_dropship01_squad__dropship.get_command_script_state() != e_command_script_state.executing, 40)
+    waiting_dropship01_squad__dropship.remove()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

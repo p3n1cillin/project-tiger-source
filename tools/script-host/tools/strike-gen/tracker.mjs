@@ -103,7 +103,7 @@ pf_obj_goto_tracker.finish()`,
       name: "boss_tracker_phase",
       region: "tracker",
       short: "enter, disrupt the power, kill the harpy",
-      comment: `the Tracker. Three objectives in the order their names give: enter the Tracker (done when the party reveals the boss, pt_reveal_boss in the encounter's bundle), disrupt the power (the phase's own initial carry prefab, then four of the six relay carries of the encounter, one after the other, with the pickup and delivery adds) and kill the boss (the ultra harpy). The shenanigans monitor and its volume, the filters and the invulnerability hop-on are not written.`,
+      comment: `the Tracker. Three objectives in the order their names give: enter the Tracker (done when the party reveals the boss, pt_reveal_boss in the encounter's bundle), disrupt the power (the phase's own initial carry prefab: it brings the boss out) and kill the boss (the ultra harpy), who can only be hurt for a while after each relay carry; the last two come in turn until he is down. The shenanigans monitor and its volume are not written.`,
       objectives: ["pf_obj_enter_tracker", "pf_obj_disrupt_power", "pf_obj_kill_boss"],
       instances: [["strike_tracker_carry", "pf_carry_initial"]],
       encs: [TR],
@@ -115,14 +115,11 @@ pf_obj_disrupt_power.announce()
 pf_carry_initial.arm()
 ${TR}.begin_pickup()
 sleep_until(pf_carry_initial.used())
-${TR}.begin_relays()
-sleep_until(${TR}.pickup_cleared())
-${TR}.begin_deliver()
-sleep_until(${TR}.relays_used())
-sleep_until(${TR}.deliver_cleared())
 pf_obj_disrupt_power.finish()
-pf_obj_kill_boss.announce()
 ${TR}.begin_boss()
+${TR}.begin_relays()
+${TR}.begin_deliver()
+pf_obj_kill_boss.announce()
 sleep_until(${TR}.boss_cleared())
 pf_obj_kill_boss.finish()`,
     },
@@ -250,12 +247,14 @@ script sc_timotaurs():
     },
     {
       bundle: TR,
-      header: `The Tracker: the encounter of boss_tracker_phase, in the bundle ${TR} (slice set 200). The two initial harpies, the pickup guards and adds, three snipers, the pickup, third-stage and delivery adds, the ultra harpy (squad sq_boss, member __ultra_harpy), the six relay carries (pf_carry_90_270 and its five siblings) and the reveal volume. Authored from the row names; the order is ours. Not written: the pickup, delivery and Vex clouds, the walls and centre avoidance object, the walls and centre pieces that move in the fight (devices: they can block the way), the exit door (no order for it is seen), the boss's invulnerability hop-on, the sweeps of the kill volumes (their resting state is switched as a recording does it), the firing areas and squad groups (the rows list no children), the machine and the sniper influencer.`,
+      header: `The Tracker: the encounter of boss_tracker_phase, in the bundle ${TR} (slice set 200). The two initial harpies, the pickup guards and adds, three snipers, the pickup, third-stage and delivery adds, the ultra harpy (squad sq_boss, member __ultra_harpy), the six relay carries (pf_carry_90_270 and its five siblings) and the reveal volume. Authored from the row names; the order is ours. Not written: the pickup, delivery and Vex clouds, the walls and centre avoidance object, the walls and centre pieces that move in the fight (devices: they can block the way), the exit door (no order for it is seen), the sweeps of the kill volumes (their resting state is switched as a recording does it), the firing areas and squad groups (the rows list no children), the machine and the sniper influencer.`,
       extraDecls: ["strike_tracker_carry pf_carry_90_270", "strike_tracker_carry pf_carry_90_180", "strike_tracker_carry pf_carry_180_90", "strike_tracker_carry pf_carry_180_270", "strike_tracker_carry pf_carry_270_90", "strike_tracker_carry pf_carry_270_180"],
       body(e) {
         e.decl("device", "d_beam");
         e.decl("device", "d_pit_floor");
-        e.bools.push("pickup_done = false", "relays_done = false", "deliver_done = false", "boss_done = false");
+        e.decl("hop_on", "ho_boss_invulnerability");
+        e.decl("object_filter", "of_boss");
+        e.bools.push("pickup_done = false", "boss_done = false");
         e.trig("pt_reveal_boss");
         e.member("sq_boss__ultra_harpy");
         return `# The beam and the pit floor are at position 1 when the original creates them. The floor's drop at the end is not written, so that nobody
@@ -275,48 +274,53 @@ script sc_pickup():
     ${e.F("sq_pickup_adds")}
     pickup_done = true
 
-def pickup_cleared():
-    return pickup_done
-
 def begin_relays():
     sc_relays.wake()
 
-# One relay after the other, in the order of both recordings; the beam goes out with each and is back with the next. The original goes on with the
-# last two in turn until its boss is down; ours comes after them.
+# One relay after the other, in the order of both recordings, the last two in turn until the boss is down (recorded). The beam goes out
+# with each and is back with the next; as long as it is out the boss can be hurt (gamewiki: "will drop its shield and become vulnerable to
+# damage for a short time"; that the time is the beam's is ours).
 script sc_relays():
     beam_out(3, 12.5)
     sleep(15)
-    for c in [pf_carry_180_270, pf_carry_270_90, pf_carry_90_180, pf_carry_180_90]:
-        c.arm()
-        sleep_until(c.used())
+    relay(pf_carry_180_270)
+    relay(pf_carry_270_90)
+    while not boss_done:
+        relay(pf_carry_90_180)
+        relay(pf_carry_180_90)
+
+def relay(c):
+    if boss_done:
+        return
+    c.arm()
+    sleep_until(c.used() or boss_done)
+    if c.used():
         beam_out(0.3, 30)
-    relays_done = true
 
 def beam_out(after, seconds):
     sleep(after)
     d_beam.set_device_position(0)
+    ho_boss_invulnerability.clear_filter()
     sleep(seconds)
+    ho_boss_invulnerability.set_filter(of_boss)
     d_beam.set_device_position(1)
-
-def relays_used():
-    return relays_done
 
 def begin_deliver():
     sc_deliver.wake()
 
+# Not waited on: the strike ends with its boss.
 script sc_deliver():
+    sleep_until(pickup_done)
     ${e.F("sq_deliver_adds")}
     ${e.F("sq_third_stage_adds")}
-    deliver_done = true
-
-def deliver_cleared():
-    return deliver_done
 
 def begin_boss():
+    ${e.P("sq_boss")}
+    of_boss.add(sq_boss)
+    ho_boss_invulnerability.set_filter(of_boss)  # off while the beam is out, see beam_out
     sc_boss.wake()
 
 script sc_boss():
-    ${e.P("sq_boss")}
     wait_fall(sq_boss__ultra_harpy)
     boss_done = true
 

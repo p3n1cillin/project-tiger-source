@@ -125,7 +125,7 @@ mutt_tomb_find_button_objective.finish()`,
       name: "mission_mutt_tomb_boss_phase",
       region: "tomb",
       short: "the button, the axe, the Iron Lords",
-      comment: `the boss. Three objectives in the order of their names (ours): mutt_tomb_press_button_objective (a Ghost scans the replicator, replicator_ghost_link), mutt_tomb_pick_up_axe_objective (the four axe artifact objects are created with it; what completes it is an open value of ours) and mutt_tomb_boss_generic_objective (done once the three Iron Lord squads and the three waves of adds, one wave after the other, each once the one before is dead, are dead; inferred from the names).`,
+      comment: `the boss. Three objectives in the order of their names (ours): mutt_tomb_press_button_objective (a Ghost scans the replicator, replicator_ghost_link), mutt_tomb_pick_up_axe_objective (the four axe artifact objects are created with it; done once somebody holds one, inferred from its name, or after 180 s, ours) and mutt_tomb_boss_generic_objective (done once the three Iron Lord squads and the three waves of adds, one wave after the other, each once the one before is dead, are dead; inferred from the names).`,
       objectives: ["mutt_tomb_press_button_objective", "mutt_tomb_pick_up_axe_objective", "mutt_tomb_boss_generic_objective"],
       instances: [SCANNER("il_scan")],
       encs: [TOMB],
@@ -134,7 +134,7 @@ ${SCAN("il_scan", "0xDE5CC722", "mission_mutt_tomb_boss_phase.replicator_ghost_l
 mutt_tomb_press_button_objective.finish()
 mutt_tomb_pick_up_axe_objective.announce()
 ${TOMB}.arm_axes()
-sleep(10)  # open value: ours, nothing observed says what completes the pick-up of the axe
+sleep_until_timeout(${TOMB}.axe_taken(), 180)  # ours: read from the name; the limit is for a pickup the game does not report
 mutt_tomb_pick_up_axe_objective.finish()
 mutt_tomb_boss_generic_objective.announce()
 ${TOMB}.begin_boss()
@@ -266,7 +266,7 @@ def ship_cleared():
     {
       bundle: FORTRESS,
       id: 0x87934d52,
-      header: `The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and the waiting dropship squads and the entrance sniper), in the order of the names, one after the other, not waited on. Not written: the cable object, the two objectives and the three triggers (the explosion and music triggers): nothing says what places them.`,
+      header: `The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and the waiting dropship squads and the entrance sniper), in the order of the names, one after the other, not waited on. The fleeing ships leave, the waiting one comes, waits and leaves (ships.mjs). Not written: the cable object, the two objectives and the three triggers (the explosion and music triggers): nothing says what places them.`,
       body(e) {
         return sections(e, { fortress: [{ p: [/^outside_/] }, { p: [/^thunderdome_entrance_/] }, { p: [/^fleeing_dropship/, "waiting_dropship01_squad"] }, { p: ["entrance_sniper01_squad"] }] });
       },
@@ -301,11 +301,17 @@ def ship_cleared():
         const st = (list, scenes = []) => list.map((s, i) => `${(scenes[i] ?? []).map((q) => `    ${q}.cue_start()\n`).join("")}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `${consoleDefs("mutt_tomb_start_destruct_placement")}
 
+# the client says who holds an axe only when it is made as one that can be carried
 def arm_axes():
-    axe_artifact_object.create()
-    axe_artifact2_object.create()
-    axe_artifact3_object.create()
-    axe_artifact4_object.create()
+    for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
+        axe.make_carryable()
+        axe.create()
+
+def axe_taken():
+    for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
+        if axe.is_held():
+            return true
+    return false
 
 def begin_hvac():
     sc_hvac.wake()

@@ -35,7 +35,7 @@ const WORLDS = {
   act_moon_m4_uppercitadel: { phase_m4_hellmouth_goto: ["o_gate_exit=1", "o_gate_intro=1", "o_gate_blocker=1"] },
   strike_vampire: { phase_launchtubes_main: ["o_gate_blocker=1"] },
   strike_oyster: { phase_launchtubes_main: ["o_gate_rush=1"] },
-  quest_radium: { phase_radium_intro: ["o_door=1", "o_door_core=1", "o_door_minions01=1", "o_door_minions02=1"] },
+  quest_radium: { phase_radium_main: ["o_door=1", "o_door_core=1", "o_door_minions01=1", "o_door_minions02=1"], phase_radium_boss: ["o_core_lights=0.5", "o_core_lights=1"] },
 };
 
 // the device orders of a replay, lab assist releasing the player-only waits, grouped by the phase they were given in

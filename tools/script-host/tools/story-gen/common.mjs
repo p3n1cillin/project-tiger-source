@@ -48,10 +48,10 @@ sleep_until_timeout(${bundle}.console_used(), ${cap})  # stand-in, ours: an unre
 ${bundle}.disarm_console()`;
 
 // The same for a console at a place the phase used to end on. Nothing finishes while nobody is there: the wait for the place
-// (or an early use) has no limit; once there, the use is waited on 45 s at most.
+// (or an early use) has no limit; once there, the use is waited on 180 s at most, as at the other consoles.
 export const consoleAtPlace = (bundle, place) => `${bundle}.arm_console()
 sleep_until(${bundle}.console_used() or ${place})
-sleep_until_timeout(${bundle}.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
+sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: at most this long when no prompt shows
 ${bundle}.disarm_console()`;
 
 // The members and the methods of the Ghost's scan, for this class and for a world's own interaction class.

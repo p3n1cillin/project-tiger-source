@@ -60,6 +60,10 @@ SLICE_COLUMNS = 'world\tslice_set\tbubble\tvalid\tpublic\tregion_hash\tdescripto
 BUNDLE_COLUMNS = 'bundle_tag\tgroup\tlookup_bubble\tclients'
 DEFAULT_POINT = 0x2EA8FB98  # fnv1('default')
 INSERTION_COLUMNS = 'static_world\tbubble\tinsertion_points'
+# Start slice sets no capture or script names, found by running the game (build 56578): from set 0 the
+# Lighthouse stays on a black screen, from set 8 it loads.
+NATIVE_STARTS = {'mercury_social': 8}
+
 ACTIVITY_COLUMNS = ('index\thash\tname\ttype\tworld\tstart_region\tstart_source\tstart_public\tprivate_start\t'
                     'sensor_group\tstatus\tevidence')
 
@@ -175,18 +179,23 @@ def read_captured(path):
 
 REPO = Path(__file__).resolve().parents[2]
 
+# The one phase row of a scene that plays from a step schedule (ps4/fixtures/56578/mission/cine-*-steps.txt) and that no
+# capture shows: it has no script to name it.
+SCENE_PHASES = {'cinematic_fall': 'cine_240_fal_phase', 'cinematic_peace': 'cine_250_pce_phase'}
+
 
 def script_start(world, repo=REPO):
     """The slice set whose scenario state is named for the first phase of the repository's own script for
-    `world`, or None. Every captured start whose world has such a state is that set (11 activities, 6 worlds),
-    so it is taken before a stand-in. An opening cutscene lives only there: a client started elsewhere waits
-    on it for good (King of the Mountain, 17 Dec)."""
+    `world` (or for its SCENE_PHASES row), or None. Every captured start whose world has such a state is
+    that set (11 activities, 6 worlds), so it is taken before a stand-in. An opening cutscene lives only
+    there: a client started elsewhere waits on it for good (King of the Mountain, 17 Dec)."""
     root = next((repo / 'ps4/scripts/56578' / world / 'es').rglob(f'{world}.es'), None)
     phase = root and re.search(r'^@phase\("([^"]+)"', root.read_text(encoding='utf-8'), re.M)
+    phase = phase[1] if phase else SCENE_PHASES.get(world)
     if not phase:
         return None
     state = 0x811C9DC5
-    for byte in phase[1].encode():
+    for byte in phase.encode():
         state = (state * 0x01000193 & 0xFFFFFFFF) ^ byte
     table = (repo / 'ps4/fixtures/56578/scripts/slice-states.tsv').read_text(encoding='utf-8')
     rows = [x.split('\t') for x in table.splitlines() if x.startswith(world + '\t')]
@@ -482,6 +491,8 @@ def bind(content, activities, manifest, legacy, hosts, captured=None):
         if w:
             if cap_start is not None:
                 row['start_region'], row['start_source'] = cap_start, cap_source
+            elif w in NATIVE_STARTS:
+                row['start_region'], row['start_source'] = NATIVE_STARTS[w], 'native run'
             elif legacy_bubble is not None and any(s // 8 == legacy_bubble for s in content.valid_sets(w)):
                 row['start_region'] = min(s for s in content.valid_sets(w) if s // 8 == legacy_bubble)
                 row['start_source'] = '2014 start bubble'

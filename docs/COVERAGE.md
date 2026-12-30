@@ -158,8 +158,8 @@ exists but stream K's replay did not cover the world.
 | The Dreadnaught | 275, 276, 548, 599 | story | `mission_touchdown` | cross-checked | written | 4/6, no end | none |
 | The Promethean Code | 277, 278, 279, 549, 600 | story | `mission_turing` | cross-checked | none | – | none |
 | Pretender to the Throne | 339 | quest | `mission_rook` | generated | authored (story batch 14) | offline only, with the lab assist | none |
-| - | 382 | cinematic | `cinematic_peace` | generated | none (start-only stub) | – | none |
-| - | 384 | cinematic | `cinematic_fall` | generated | none (start-only stub) | – | none |
+| - (after The Iron Tomb) | 382 | cinematic | `cinematic_peace` | generated | step schedule | – | none |
+| - (after The Plaguelands) | 384 | cinematic | `cinematic_fall` | generated | step schedule | – | none |
 | King of the Mountain | 387, 388, 601 | story | `mission_pug` | generated | start seen in game (run kotm-b, 17 December) | – | none |
 | The Walls Come Down | 389, 390, 602 | story | `mission_beagle` | generated | none (start-only stub) | – | none |
 | The Plaguelands | 391, 392, 603 | story | `mission_hound` | generated | none (start-only stub) | – | none |
@@ -232,13 +232,13 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Match flow (lobby, countdown, rounds, sudden death, mercy, results) | partial | placeholder (every limit); capture (how a client reports kills and deaths, PvE) | `D1_AH_CRUCIBLE` | #313, #326, stream R | unit (every mode plays to an end; whole Control and Elimination matches through fake clients) | Stream R drives the match from the clients' udt 18 and serves lifetime 1, 2, 3, 6, 7, 8 ([Crucible wire](../notes/ps4-56578-crucible-wire-2026-11-06.md)). Kills are credited to the reporting console (stand-in: the selector-1 body `0x80800AAB` does not decode yet). The countdown's 2, the round breaks and the 7 → 8 delay are unverified. Combat is peer to peer on a physics host, elected by `group.rs`. |
-| Modes (Control, Zone Control, Clash, Mayhem, Rumble, Skirmish, Doubles, Salvage, Rift, Supremacy, Rumble Supremacy, Elimination, Trials, Combined Arms, Sparrow Racing, Arsenal) | partial | verified: team and party sizes; placeholder: score limits, time limits, points, mercy, rounds | as above | #313, #326 | unit | The client reads only `score_to_win`; no matchmade playlist sets it in content, and `time_limit` is server-side ([limits](../notes/ps4-56578-strikes-raids-crucible-2026-11-05.md#needs-evidence)). A capture of a Crucible match settles it. |
-| Scoreboard (row 15) | partial | verified: layout, 23 exported scoreboard programs, three columns (kills, precision kills, deaths); placeholder: which program a mode uses, the other columns, the team score column | `D1_AH_CRUCIBLE_COLUMNS` (unset: the defaults) | #313, #322, stream R | unit; native RSAT encode with the eboot | Stream R writes every player, team, global and notification row. `score_to_win` can ride the lifetime's named-value list, but the int type tag is a candidate (`D1_AH_CRUCIBLE_SCORE_TO_WIN`, unset). |
-| Maps (36) | partial | verified (map rows); worlds: 35 of 60 activities bound by the client's table; the 24 Private Match modes and one unnamed row name none | `D1_AH_WORLDS_ACTIVITIES=all` | #314, stream Q | baseline native: `pvp_city_defense` (Twilight Gap) loaded and spawned armed (citydef, [14 Oct](../notes/ps4-56578-blockers-2026-10-14.md)); `pvp_moonbase` is the lab's boot world | The rotation is a stand-in (every map). |
-| Playlists and matchmaking (86) | partial | verified (manifest playlists); placeholder (`min_players`) | `D1_MP=1`, `D1_AH_ACTIVITY_FRAMEWORK` | #312, #313, #327 | unit | Teams are assigned peer-side. A match can form with one team empty (review 22). |
-| Private matches | partial | lab hand rows (First Light) | lab-base | earlier | none | – |
+| Modes (Control, Zone Control, Clash, Mayhem Clash, Mayhem Rumble, Rumble, Skirmish, Doubles, Crimson Doubles, Salvage, Rift, Supremacy, Rumble Supremacy, Elimination, Trials, Combined Arms, Sparrow Racing, Arsenal) | partial | verified: the game's own mode records (score or rounds to win, time, sides, most points, respawns: [the content's Crucible](../notes/ps4-56578-crucible-content-2026-12-28.md)), and [recorded matches](../notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md) end at the same limits; placeholder: who gets which points, a Relic, a race, mercy | `D1_AH_CRUCIBLE` | #313, #326 | unit | Clash, Skirmish and Rumble need nothing more. Salvage, Rift and Supremacy have no Relic, Spark or Crest yet; Elimination counts its rounds but does not bring the dead back for the next one; Sparrow Racing counts no gates. |
+| Scoreboard (row 15) | partial | verified: layout, the 23 scoreboard programs and which one a mode uses (`mode-records.tsv`), three columns (kills, precision kills, deaths); placeholder: the other columns, the team score column | `D1_AH_CRUCIBLE_COLUMNS` (unset: the defaults) | #313, #322, stream R | unit; native RSAT encode with the eboot | Stream R writes every player, team, global and notification row. The client has its mode's own `score_to_win`; one chosen in a lobby goes with the activity's options. |
+| Maps (36) | partial | verified (map rows); worlds: 35 of 60 activities bound by the client's table; the 24 Private Match modes and one unnamed row name none | `D1_AH_WORLDS_ACTIVITIES=all` | #314, stream Q | baseline native: `pvp_city_defense` (Twilight Gap) loaded and spawned armed (citydef, [14 Oct](../notes/ps4-56578-blockers-2026-10-14.md)); `pvp_moonbase` is the lab's boot world | Every map holds the rows of every mode (`scripts/crucible-rows.tsv`). |
+| Playlists and matchmaking (86) | partial | verified: each playlist's own list of maps and modes, with weights and the calendar of Trials (`playlist-entries.tsv`, `playlist-flags.tsv`); placeholder (`min_players`) | `D1_MP=1`, `D1_AH_CRUCIBLE` | #312, #313, #327 | unit | A playlist launched from the Director is served as one entry of its list, not run in the game yet. After October 2017 the calendar is ours: its last year again. Teams are assigned peer-side. A match can form with one team empty (review 22). |
+| Private matches | partial | verified: the lobby's options and what the launch names of them (`match-options.tsv`) | `D1_AH_CRUCIBLE` | #1034, #1198 | baseline native (Skirmish and Clash on The Anomaly) | Score and time come from the lobby; ammunition and the other options are not used yet. |
 | Iron Banner | partial | verified: level 40, level advantages, its progression | as above | #307, #313, stream R | unit (an Iron Banner match's grant: `faction_event_iron_banner`) | The Iron Banner Tower (`city_tower_iron_banner`) has no world. |
-| Trials of Osiris (cards, boons, the Lighthouse) | partial | community (nine wins, three losses, the boons); verified (passage progressions, fireteam of 3) | as above | #307, #313, stream R | unit (a card over nine matches through fake clients) | The Lighthouse (40) has its world (`mercury_social`, public slice sets only, so it starts public). Trials could form from one fireteam (review 22). The cards are kept in the host's memory; a new card replaces a finished one at the next match (stand-in). The Passage a player holds takes the match (wins, losses, the three perks), and a flawless one opens the Lighthouse ([the Passage](../notes/ps4-56578-trials-passage-2026-12-28.md)); not tried in the game yet |
+| Trials of Osiris (cards, boons, the Lighthouse) | partial | community (nine wins, three losses, the boons); verified (passage progressions, fireteam of 3) | as above | #307, #313, stream R | unit (a card over nine matches through fake clients) | The Lighthouse (40) has its world (`mercury_social`, public slice sets only, so it starts public); the This PC launcher also makes activity 162 selectable for local tests without a flawless Passage (flag 3914), while hosted sessions retain the Trials gate. Trials could form from one fireteam (review 22). The cards are kept in the host's memory; a new card replaces a finished one at the next match (stand-in). The Passage a player holds takes the match (wins, losses, the three perks), and a flawless one opens the Lighthouse ([the Passage](../notes/ps4-56578-trials-passage-2026-12-28.md)). Native: a This PC session (tester release 0.1.44, build 56578, emulator `3eebd332`, locally rebuilt Activity Host) loaded into the Lighthouse once it started in slice set 8; from set 0 it stayed on a black screen. Trials itself is not native-tested. This PC only: opening the Lighthouse chest grants a listed weapon, currency stacks, two one-time emblems and sometimes a rare item (`D1_AH_LIGHTHOUSE_*` in the session env files; amounts and rate are stand-ins; a This PC run opened the chest and paid it, build 56578, emulator `3eebd332`; the year switch and Year 2 Adepts are offline only) |
 | Crucible rewards | partial | verified (playlist reward items, faction progressions); placeholder (drop chances, reputation amounts) | `D1_REWARDS=1` | #311, #313, stream R | unit | One grant per player present at the results (`ActivityOutcome::Crucible`), its reputation as `rep=` tokens on the grant line. |
 | Skill matchmaking (BAP 34/35) | no | – | – | #308 (shape only) | none | Field meanings unknown. |
 
@@ -491,27 +491,27 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | patrol / partial | 6 | 93-97, 424 |
 | patrol / offline only | 3 | 9-11 |
 | patrol / stub | 1 | 8 |
-| quest / works in game | 20 | 222, 225-227, 237, 244, 246-249, 252, 256, 258, 261, 263-266, 339, 459 |
-| quest / partial | 4 | 213, 250, 457, 460 |
-| quest / offline only | 2 | 251, 458 |
-| quest / stub | 12 | 228, 243, 245, 253, 257, 262, 267, 535, 539, 541, 543-544 |
-| raid / works in game | 6 | 12-13, 15-16, 620, 624 |
+| quest / works in game | 8 | 222, 225, 244, 247, 249, 258, 261, 265 |
+| quest / partial | 6 | 213, 226, 250, 457, 459-460 |
+| quest / offline only | 5 | 248, 251-252, 264, 458 |
+| quest / stub | 19 | 227-228, 237, 243, 245-246, 253, 256-257, 262-263, 266-267, 339, 535, 539, 541, 543-544 |
+| raid / works in game | 3 | 12, 15, 624 |
 | raid / partial | 2 | 160, 380 |
-| raid / offline only | 9 | 14, 161, 381, 619, 621-623, 625-626 |
-| social / partial | 3 | 0-1, 39 |
-| social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
-| story / works in game | 58 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 238-241, 254, 259-260, 268, 270, 273-275, 277, 387, 389, 391, 593, 599-600 |
-| story / partial | 4 | 164, 393, 395, 606 |
-| story / offline only | 91 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 242, 255, 269, 271-272, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
+| raid / offline only | 12 | 13-14, 16, 161, 381, 619-623, 625-626 |
+| social / partial | 4 | 0-1, 39, 162 |
+| social / offline only | 16 | 2-7, 40, 383, 397-399, 550-554 |
+| story / works in game | 52 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 240-241, 254, 259-260, 270, 273, 275, 277, 387, 593, 599-600 |
+| story / partial | 7 | 164, 268, 389, 391, 393, 395, 606 |
+| story / offline only | 94 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 238-239, 242, 255, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / works in game | 11 | 294, 302-307, 309-310, 473, 476 |
-| strike / partial | 20 | 21, 72, 74, 78-86, 90-92, 288, 291, 297, 555, 561 |
-| strike / offline only | 178 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 308, 340-341, 426-456, 462-472, 474-475, 477-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
+| strike / works in game | 8 | 302-303, 305-307, 309-310, 473 |
+| strike / partial | 21 | 21, 72, 74, 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
+| strike / offline only | 180 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 304, 308, 340-341, 426-456, 462-472, 474-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
 | strike-playlist / works in game | 2 | 314, 318 |
 | strike-playlist / offline only | 31 | 280-287, 298-299, 301, 311-313, 315-317, 319-331, 342 |
 
-Activity counts: works in game 102, partial 41, offline only 383, stub 127, missing 0. Total 653.
+Activity counts: works in game 78, partial 48, offline only 393, stub 134, missing 0. Total 653.
 
 
 ## Summary counts

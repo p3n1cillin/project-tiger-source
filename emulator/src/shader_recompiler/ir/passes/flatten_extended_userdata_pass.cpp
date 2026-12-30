@@ -5,7 +5,6 @@
 #include <boost/container/flat_map.hpp>
 #include <queue>
 #include <xbyak/xbyak.h>
-#include <xbyak/xbyak_util.h>
 #include "common/arch.h"
 #include "common/decoder.h"
 #include "common/io_file.h"
@@ -14,6 +13,7 @@
 #include "common/signal_context.h"
 #include "core/emulator_settings.h"
 #include "core/signals.h"
+#include "core/tls.h"
 #include "shader_recompiler/info.h"
 #include "shader_recompiler/ir/ir_emitter.h"
 #include "shader_recompiler/ir/opcodes.h"
@@ -23,17 +23,28 @@
 #include "shader_recompiler/ir/srt_gvn_table.h"
 #include "shader_recompiler/ir/value.h"
 
-#ifdef ARCH_X86_64
-
 using namespace Xbyak::util;
 
+#ifdef ARCH_X86_64
 static Xbyak::CodeGenerator g_srt_codegen(32_MB);
+#else
+// The walkers stay x86 code, which keeps the shader cache portable, and run through the guest code
+// translator.
+static Xbyak::CodeGenerator g_srt_codegen(32_MB, reinterpret_cast<void*>(Core::Arm64::HostX86Base));
+#endif
 static const u8* g_srt_codegen_start = nullptr;
+namespace {
+static void PrepareSrtFaults();
+}
 
 namespace Shader {
 
 PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size) {
+#ifdef ARCH_ARM64
+    SrtNative::RegisterFaultHandler();
+#endif
     const auto func_addr = (PFN_SrtWalker)g_srt_codegen.getCurr();
+    PrepareSrtFaults(); // D1: walkers from the shader cache may meet unreadable memory too
     g_srt_codegen.db(ptr, size);
     g_srt_codegen.ready();
     return func_addr;
@@ -72,7 +83,12 @@ static bool SrtWalkerSignalHandler(void* context, void* fault_address) {
     // Only handle if the fault address is within the SRT code range
     const u8* code_start = g_srt_codegen_start;
     const u8* code_end = code_start + g_srt_codegen.getSize();
+#ifdef ARCH_X86_64
     const void* code = Common::GetRip(context);
+#else
+    const u64 host_pc = reinterpret_cast<u64>(Common::GetRip(context));
+    const void* code = reinterpret_cast<const void*>(Core::Arm64::GuestAddress(host_pc));
+#endif
     if (code < code_start || code >= code_end) {
         return false; // Not in SRT code range
     }
@@ -114,10 +130,29 @@ static bool SrtWalkerSignalHandler(void* context, void* fault_address) {
     // Fill nops
     memset(code_patch + patch_size, 0x90, len - patch_size);
 
+#ifdef ARCH_ARM64
+    Core::Arm64::ZeroLoad(host_pc);
+#endif
+
     LOG_WARNING(Render_Recompiler, "Patched SRT walker at {}, fault address {}", code,
                 fault_address);
 
     return true;
+}
+
+/// Registers the fault handlers; called before the first walker is placed in g_srt_codegen.
+static void PrepareSrtFaults() {
+    if (g_srt_codegen_start != nullptr) {
+        return;
+    }
+    g_srt_codegen_start = g_srt_codegen.getCurr();
+    auto* signals = Core::Signals::Instance();
+    // Call after the memory invalidation handler
+    constexpr u32 priority = 1;
+    signals->RegisterAccessViolationHandler(SrtWalkerSignalHandler, priority);
+#ifdef ARCH_ARM64
+    Shader::SrtNative::RegisterFaultHandler();
+#endif
 }
 
 using namespace Shader;
@@ -641,13 +676,7 @@ static void GenerateSrtProgram(Info& info, PassInfo& pass_info) {
     }
 
     // Register the signal handler for SRT walker, if not already registered
-    if (g_srt_codegen_start == nullptr) {
-        g_srt_codegen_start = c.getCurr();
-        auto* signals = Core::Signals::Instance();
-        // Call after the memory invalidation handler
-        constexpr u32 priority = 1;
-        signals->RegisterAccessViolationHandler(SrtWalkerSignalHandler, priority);
-    }
+    PrepareSrtFaults();
 
     info.srt_info.walker_func = c.getCurr<PFN_SrtWalker>();
     pass_info.dst_off_dw = NUM_USER_DATA_REGS;
@@ -859,23 +888,3 @@ void FlattenExtendedUserdataPass(IR::Program& program) {
 }
 
 } // namespace Shader::Optimization
-
-#else
-
-namespace Shader {
-
-PFN_SrtWalker RegisterWalkerCode(const u8* ptr, size_t size) {
-    UNREACHABLE_MSG("RegisterWalkerCode unimplemented for target architecture.");
-}
-
-namespace Optimization {
-
-void FlattenExtendedUserdataPass(IR::Program& program) {
-    UNREACHABLE_MSG("FlattenExtendedUserdataPass unimplemented for target architecture.");
-}
-
-} // namespace Optimization
-
-} // namespace Shader
-
-#endif

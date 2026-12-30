@@ -51,7 +51,11 @@ int d1_errno_to_bsd(int e) {
     case ENOTEMPTY: return BSD_ENOTEMPTY;
     case ENOSYS: return BSD_ENOSYS;
     case ECANCELED: return BSD_ECANCELED;
+#ifdef __APPLE__
+    default: return e < 79 ? e : BSD_EINVAL;  // FreeBSD's own numbers
+#else
     default: return e < 35 ? e : BSD_EINVAL; // 1..34 match between Linux and FreeBSD
+#endif
     }
 }
 static s32 kerr_errno(int e) { return KERR(d1_errno_to_bsd(e)); }
@@ -273,6 +277,14 @@ void d1_ws_add(const char* what, u64 ra, u64 t0) {
     pthread_mutex_unlock(&g_ws_m);
 }
 #define WS(what, expr) ({ u64 _t = d1_ws_now(); __typeof__(expr) _r = (expr); d1_ws_add(what, (u64)__builtin_return_address(0), _t); _r; })
+#ifdef __APPLE__  // mac/hitch.c sees which wait a thread is in
+extern int d1m_hitch_on;
+void d1m_wait_begin(const char* what);
+void d1m_wait_end(void);
+#undef WS
+#define WS(what, expr) ({ u64 _t = d1_ws_now(); int _h = d1m_hitch_on; if (_h) d1m_wait_begin(what); __typeof__(expr) _r = (expr); \
+    if (_h) d1m_wait_end(); d1_ws_add(what, (u64)__builtin_return_address(0), _t); _r; })
+#endif
 static void ws_report(void) {
     if (g_ws_on <= 0) return;
     pthread_mutex_lock(&g_ws_m);
@@ -373,9 +385,11 @@ GThread* d1_thread_adopt_main(const char* name) {
 void d1_guest_fp(void) {
     const char* e = getenv("D1_GUEST_FP");
     if (e && !strcmp(e, "0")) return;
+#ifndef __APPLE__  // the translator computes that way
     const u16 x87 = 0x037F;
     __asm__ volatile("fldcw %0" : : "m"(x87));
     _mm_setcsr(0x9FC0);
+#endif
 }
 
 static void* thread_trampoline(void* p) {
@@ -761,7 +775,7 @@ static void run_tls_destructors(void) {
             void* val = pthread_getspecific(k);
             if (!val) continue;
             pthread_setspecific(k, NULL);
-            dtor(val);
+            D1_GAMEV(dtor, val);
             ran = 1;
         }
         if (!ran) break;
@@ -818,7 +832,7 @@ s32 scePthreadOnce(int* once, void (PS4_SYSV_ABI *fn)(void)) {
     if (__atomic_load_n(once, __ATOMIC_ACQUIRE) == 1) return 0;
     int expected = 0;
     if (__atomic_compare_exchange_n(once, &expected, 2, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-        fn();
+        D1_GAMEV(fn);
         int prev = __atomic_exchange_n(once, 1, __ATOMIC_RELEASE);
 #ifdef __linux__
         if (prev == 3)
@@ -1266,7 +1280,11 @@ static u64 dmem_cursor;
 typedef struct { u64 start, len; int type; } DAlloc;
 static DAlloc dallocs[16384];
 static int ndallocs;
+#ifdef __APPLE__
+static u64 va_cursor = 0x4C0000000ull;  // above the translator (guest_cpu.h: HeapBase), below D1_GPU_VA_LIMIT
+#else
 static u64 va_cursor = 0x200000000ull;
+#endif
 
 // The GPU's view of memory. Each direct-memory map is ordinary private memory of this process
 // (what AMD's driver can hand to the GPU in place); the renderer imports every map into Vulkan.
@@ -1839,6 +1857,9 @@ s32 sceKernelGetdents(int fd, u8* buf, u64 nbytes) {
 #ifdef _WIN32
     long long wn = d1w_getdents(fd, buf, nbytes);
     return wn < 0 ? kerr_errno(errno) : (s32)wn;
+#elif defined(__APPLE__)
+    long n = d1m_getdents(fd, buf, nbytes);
+    return n < 0 ? kerr_errno(errno) : (s32)n;
 #else
     u8 tmp[65536];
     long n = syscall(SYS_getdents64, fd, tmp, nbytes < sizeof tmp ? nbytes : sizeof tmp);

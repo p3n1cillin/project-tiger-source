@@ -404,6 +404,13 @@ public:
         return (e.valid && e.gen == gen && e.key == key) ? &e.value : nullptr;
     }
 
+    /// The remembered value for `key` if `still_valid(value, gen)` says so, or null.
+    template <typename Valid>
+    const Value* FindIf(const Key& key, Valid&& still_valid) const {
+        const Entry& e = entries[key.Hash() & (N - 1)];
+        return (e.valid && e.key == key && still_valid(e.value, e.gen)) ? &e.value : nullptr;
+    }
+
     void Store(const Key& key, std::uint64_t gen, const Value& value) {
         Entry& e = entries[key.Hash() & (N - 1)];
         e.key = key;

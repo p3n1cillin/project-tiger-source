@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "common/d1_switch.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
@@ -193,12 +194,8 @@ vk::Pipeline TileManager::GetTilingPipeline(const ImageInfo& info, bool is_tiler
     return handle;
 }
 
-std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer* in_buffer,
-                                                       u64 in_offset, const ImageInfo& info) {
-    if (!info.props.is_tiled) {
-        return {in_buffer, in_offset};
-    }
-
+TileManager::D1Detile TileManager::D1PrepareDetile(const VideoCore::Buffer* in_buffer,
+                                                   u64 in_offset, const ImageInfo& info) {
     TilingInfo params{};
     params.bank_swizzle = info.bank_swizzle;
     params.micro_tiled_mips = info.micro_tiled_mips;
@@ -221,12 +218,6 @@ std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer* 
     const auto staging = runtime.GetStagingPool().Request(info.guest_size, MemoryType::DeviceLocal,
                                                           256, false, true);
 
-    scheduler.EndRendering();
-    runtime.FlushBarriers();
-
-    const auto cmdbuf = scheduler.CommandBuffer();
-    cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, GetTilingPipeline(info, false));
-
     const vk::DescriptorBufferInfo tiled_buffer_info{
         .buffer = in_buffer->Handle(),
         .offset = in_offset,
@@ -239,42 +230,66 @@ std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer* 
         .range = info.guest_size,
     };
 
-    const std::array<vk::WriteDescriptorSet, 3> set_writes = {{
-        {
-            .dstSet = VK_NULL_HANDLE,
-            .dstBinding = 0,
-            .dstArrayElement = 0,
-            .descriptorCount = 1,
-            .descriptorType = vk::DescriptorType::eStorageBuffer,
-            .pBufferInfo = &tiled_buffer_info,
-        },
-        {
-            .dstSet = VK_NULL_HANDLE,
-            .dstBinding = 1,
-            .dstArrayElement = 0,
-            .descriptorCount = 1,
-            .descriptorType = vk::DescriptorType::eStorageBuffer,
-            .pBufferInfo = &linear_buffer_info,
-        },
-        {
-            .dstSet = VK_NULL_HANDLE,
-            .dstBinding = 2,
-            .dstArrayElement = 0,
-            .descriptorCount = 1,
-            .descriptorType = vk::DescriptorType::eUniformBuffer,
-            .pBufferInfo = &params_buffer_info,
-        },
-    }};
-    cmdbuf.pushDescriptorSetKHR(vk::PipelineBindPoint::eCompute, *pl_layout, 0, set_writes);
+    // Self-contained, so that it can be queued to the recording thread (D1_DEFER_TRANSFERS)
+    // instead of waiting for it: a tiled upload in the middle of the draws stalled both threads.
+    const auto dim_x = static_cast<u32>((info.guest_size / (info.num_bits / 8)) / 64);
+    auto record = [pipeline = vk::Pipeline{GetTilingPipeline(info, false)},
+                   layout = vk::PipelineLayout{*pl_layout}, tiled_buffer_info, linear_buffer_info,
+                   params_buffer_info, dim_x](vk::CommandBuffer cmdbuf) {
+        cmdbuf.bindPipeline(vk::PipelineBindPoint::eCompute, pipeline);
+        const std::array<vk::WriteDescriptorSet, 3> set_writes = {{
+            {
+                .dstSet = VK_NULL_HANDLE,
+                .dstBinding = 0,
+                .dstArrayElement = 0,
+                .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eStorageBuffer,
+                .pBufferInfo = &tiled_buffer_info,
+            },
+            {
+                .dstSet = VK_NULL_HANDLE,
+                .dstBinding = 1,
+                .dstArrayElement = 0,
+                .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eStorageBuffer,
+                .pBufferInfo = &linear_buffer_info,
+            },
+            {
+                .dstSet = VK_NULL_HANDLE,
+                .dstBinding = 2,
+                .dstArrayElement = 0,
+                .descriptorCount = 1,
+                .descriptorType = vk::DescriptorType::eUniformBuffer,
+                .pBufferInfo = &params_buffer_info,
+            },
+        }};
+        cmdbuf.pushDescriptorSetKHR(vk::PipelineBindPoint::eCompute, layout, 0, set_writes);
 
-    const auto dim_x = (info.guest_size / (info.num_bits / 8)) / 64;
-    cmdbuf.dispatch(dim_x, 1, 1);
+        cmdbuf.dispatch(dim_x, 1, 1);
+    };
+    return {staging.buffer, staging.offset, std::move(record)};
+}
 
-    runtime.AccessBuffer(staging.buffer, staging.offset, info.guest_size,
+std::pair<const Buffer*, u64> TileManager::DetileImage(const VideoCore::Buffer* in_buffer,
+                                                       u64 in_offset, const ImageInfo& info) {
+    if (!info.props.is_tiled) {
+        return {in_buffer, in_offset};
+    }
+
+    const auto detile = D1PrepareDetile(in_buffer, in_offset, info);
+    scheduler.EndRendering();
+    runtime.FlushBarriers();
+    if (Common::D1AppleSilicon && Vulkan::D1DeferTransfers()) {
+        Vulkan::D1Cmd{scheduler}.Run(detile.record);
+    } else {
+        detile.record(scheduler.CommandBuffer());
+    }
+
+    runtime.AccessBuffer(detile.buffer, detile.offset, info.guest_size,
                          vk::PipelineStageFlagBits2::eComputeShader,
                          vk::AccessFlagBits2::eShaderWrite);
 
-    return {staging.buffer, staging.offset};
+    return {detile.buffer, detile.offset};
 }
 
 void TileManager::TileImage(Image& in_image, std::span<vk::BufferImageCopy> buffer_copies,

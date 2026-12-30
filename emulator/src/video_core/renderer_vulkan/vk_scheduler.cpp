@@ -10,6 +10,9 @@
 #include <string>
 #include <vector>
 #include "common/assert.h"
+#include "common/d1_live.h"
+#include "common/d1_play_stats.h"
+#include "common/d1_switch.h"
 #include "common/d1_trace.h"
 #include "common/debug.h"
 #include "common/logging/log.h"
@@ -85,7 +88,12 @@ static void RecordBeginRendering(vk::CommandBuffer cmdbuf, const RenderState& re
 std::mutex Scheduler::submit_mutex;
 
 Scheduler::Scheduler(const Instance& instance)
-    : instance{instance}, work_semaphore{instance}, command_pool{instance, &work_semaphore} {
+    : instance{instance}, work_semaphore{instance},
+      command_pools{CommandPool{instance, &work_semaphore}, CommandPool{instance, &work_semaphore},
+                    CommandPool{instance, &work_semaphore}, CommandPool{instance, &work_semaphore}},
+      d1_upload_pools{
+          CommandPool{instance, &work_semaphore}, CommandPool{instance, &work_semaphore},
+          CommandPool{instance, &work_semaphore}, CommandPool{instance, &work_semaphore}} {
 #if TRACY_GPU_ENABLED
     profiler_scope = reinterpret_cast<tracy::VkCtxScope*>(std::malloc(sizeof(tracy::VkCtxScope)));
 #endif
@@ -140,14 +148,60 @@ static void D1NotePassChange(const RenderState& a, const RenderState& b) {
 }
 
 void Scheduler::BeginRendering(const RenderState& new_state) {
-    if (is_rendering && render_state == new_state) {
+    if (is_rendering && D1SamePass(render_state, new_state)) {
+        ++d1_state_serial;
+        render_state = new_state; // a later clear differs from it, and opens a pass
         return;
     }
     if (is_rendering) {
         D1NotePassChange(render_state, new_state);
     }
+    const bool d1_was_rendering = is_rendering;
     EndRendering();
+    if (Common::D1PlayStats::g_enabled) {
+        const auto view = [](const RenderAttachment& a) { return a.image_view; };
+        u32 colors = 0;
+        bool feedback = false;
+        for (const auto& cb : new_state.color_attachments) {
+            colors += cb.image_view ? 1 : 0;
+            feedback |= cb.image_layout == vk::ImageLayout::eAttachmentFeedbackLoopOptimalEXT;
+        }
+        const auto& db = new_state.depth_stencil_attachment;
+        Common::D1PlayStats::NotePassBegin(
+            {new_state.width, new_state.height, colors, db.image_view ? 1u : 0u, feedback},
+            std::ranges::equal(new_state.color_attachments, render_state.color_attachments, {},
+                               view, view) &&
+                db.image_view == render_state.depth_stencil_attachment.image_view);
+        if (Common::D1PlayStats::last_resumed) {
+            Common::D1PlayStats::NoteResumed(
+                {new_state.width, new_state.height, colors, db.image_view ? 1u : 0u, feedback});
+        }
+        Common::D1PlayStats::last_break = {};
+        if (d1_was_rendering && Common::D1PlayStats::last_resumed) {
+            const auto& a = render_state;
+            const auto& b = new_state;
+            bool clear = false, layout = false;
+            const auto compare = [&](const RenderAttachment& x, const RenderAttachment& y) {
+                clear |= x.is_clear != y.is_clear || x.clear_value != y.clear_value;
+                layout |= x.image_layout != y.image_layout;
+            };
+            for (u32 i = 0; i < 8; ++i) {
+                compare(a.color_attachments[i], b.color_attachments[i]);
+            }
+            compare(a.depth_stencil_attachment, b.depth_stencil_attachment);
+            auto& why = Common::D1PlayStats::resumed_why;
+            why[0] += a.num_color_attachments != b.num_color_attachments;
+            why[1] += clear;
+            why[2] += layout;
+            why[3] += a.width != b.width || a.height != b.height;
+            why[4] += a.num_layers != b.num_layers;
+        } else {
+            Common::D1PlayStats::resumed_why[5] += Common::D1PlayStats::last_resumed;
+        }
+    }
     is_rendering = true;
+    ++d1_pass_serial;
+    ++d1_state_serial;
     render_state = new_state;
 
     // D1_GPU_THREADS: inside a draw the recording thread records it, from a copy of the state.
@@ -213,8 +267,30 @@ void Scheduler::EndRendering() {
     // D1_FRAME_TRACE: a render pass ends, with the draws recorded in it.
     const u64 d1_draws = std::exchange(d1_pass_draws, 0);
     D1Trace::Mark("pass_end", d1_draws);
+    if (Common::D1PlayStats::g_enabled) {
+#if defined(__GNUC__) || defined(__clang__)
+        Common::D1PlayStats::NotePassEnd(__builtin_return_address(0), d1_draws);
+#else
+        Common::D1PlayStats::NotePassEnd(nullptr, d1_draws);
+#endif
+    }
     if (d1_draws <= 1) {
         D1NoteCaller<1>("render passes of 0-1 draws ended"); // D1_DRAW_STATS=2
+    }
+    if (d1_gpu_time && d1_draws != 0) {
+        const auto& s = render_state;
+        const u32 query = d1_gpu_time->Next({s.width, s.height, s.num_color_attachments,
+                                             s.depth_stencil_attachment.image_view ? 1u : 0u,
+                                             d1_draws <= 4 ? d1_pass_shader : 0},
+                                            d1_draws, CurrentTick());
+        if (query != ~0u) {
+            const auto write = [query, pool = d1_gpu_time->Pool()](vk::CommandBuffer c) {
+                c.writeTimestamp2(vk::PipelineStageFlagBits2::eColorAttachmentOutput, pool, query);
+            };
+            if (!D1Cmd{*this}.Push(write)) {
+                write(CommandBuffer());
+            }
+        }
     }
     is_rendering = false;
     if (D1Cmd{*this}.Push([](vk::CommandBuffer c) { c.endRendering(); })) {
@@ -223,8 +299,18 @@ void Scheduler::EndRendering() {
     CommandBuffer().endRendering();
 }
 
+void Scheduler::D1TimeDispatch(u64 shader) {
+    if (!d1_gpu_time) {
+        return;
+    }
+    const u32 query = d1_gpu_time->Next({.shader = shader, .compute = true}, 1, CurrentTick());
+    if (query != ~0u) {
+        CommandBuffer().writeTimestamp2(vk::PipelineStageFlagBits2::eComputeShader,
+                                        d1_gpu_time->Pool(), query);
+    }
+}
+
 vk::CommandBuffer Scheduler::UploadCommandBuffer() {
-    D1Sync(); // D1_GPU_THREADS: one command pool, so one thread records at a time
     auto& upload_cmdbuf = sessions.back().upload;
     if (upload_cmdbuf) {
         return upload_cmdbuf;
@@ -232,7 +318,9 @@ vk::CommandBuffer Scheduler::UploadCommandBuffer() {
     const vk::CommandBufferBeginInfo begin_info = {
         .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit,
     };
-    upload_cmdbuf = command_pool.Commit();
+    // (a pool of its own: the recording thread may be recording this session's primary now, and
+    // records nothing in this pool before the buffer below is begun)
+    upload_cmdbuf = d1_upload_pools[d1_pool].Commit();
     Check(upload_cmdbuf.begin(begin_info));
     return upload_cmdbuf;
 }
@@ -261,6 +349,10 @@ void Scheduler::Wait(u64 tick) {
         SubmitInfo info{};
         Flush(info);
     }
+    if (tick > d1_submitted.load(std::memory_order_acquire)) {
+        D1Sync(); // D1_SUBMIT_DEFER: the recording thread has yet to submit it
+    }
+    D1Trace::Scope d1_trace{"gpu_wait", tick};
     work_semaphore.Wait(tick);
 }
 
@@ -278,9 +370,12 @@ void Scheduler::PopPendingOperations() {
     } else {
         work_semaphore.Refresh();
     }
-    while (!pending_ops.empty() && work_semaphore.IsFree(pending_ops.front().gpu_tick)) {
-        pending_ops.front().callback();
-        pending_ops.pop();
+    if (!pending_ops.empty() && work_semaphore.IsFree(pending_ops.front().gpu_tick)) {
+        D1Trace::SlowScope d1_trace{"pending_ops", true}; // images and buffers freed, mostly
+        do {
+            pending_ops.front().callback();
+            pending_ops.pop();
+        } while (!pending_ops.empty() && work_semaphore.IsFree(pending_ops.front().gpu_tick));
     }
     pending_ops_empty.store(pending_ops.empty(), std::memory_order_relaxed);
 }
@@ -293,11 +388,32 @@ void Scheduler::BeginSession() {
     const vk::CommandBufferBeginInfo begin_info = {
         .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit,
     };
-    session.primary = command_pool.Commit();
+    d1_pool = (d1_pool + 1) % D1NumPools;
+    if (d1_pool_ticks[d1_pool] > d1_submitted.load(std::memory_order_acquire)) {
+        D1Trace::Scope d1_trace{"pool_wait"};
+        D1Sync(); // D1_SUBMIT_DEFER: still being recorded
+    }
+    d1_pool_ticks[d1_pool] = CurrentTick();
+    session.primary = command_pools[d1_pool].Commit();
     Check(session.primary.begin(begin_info));
 
     // Invalidate dynamic state so it gets applied to the new command buffer.
-    dynamic_state.Invalidate();
+    if (d1_recorder && !d1_recorder->Idle()) {
+        // D1_SUBMIT_DEFER: the recording thread still uses its copy for the last command buffer
+        dynamic_state.d1_also = nullptr;
+        dynamic_state.Invalidate();
+        dynamic_state.d1_also = &d1_rec_dynamic_state;
+        struct Command {
+            DynamicState* state;
+            void operator()() {
+                state->Invalidate();
+            }
+        };
+        d1_recorder->Emit<Command>(&d1_rec_dynamic_state);
+        d1_recorder->Publish();
+    } else {
+        dynamic_state.Invalidate();
+    }
 
 #if TRACY_GPU_ENABLED
     auto* profiler_ctx = instance.GetProfilerContext();
@@ -319,7 +435,10 @@ void Scheduler::EndSession() {
     }
 
     EndRendering();
-    D1Sync(); // D1_GPU_THREADS: everything queued is in the command buffer before it ends
+    {
+        D1Trace::Scope d1_trace{"ring_sync"};
+        D1Sync(); // D1_GPU_THREADS: everything queued is in the command buffer before it ends
+    }
     const auto& session = sessions.back();
     if (session.upload) {
         Check(session.upload.end());
@@ -330,6 +449,7 @@ void Scheduler::EndSession() {
 void Scheduler::SubmitExecution(SubmitInfo& info) {
     D1DrawPerf::SplitScope d1_split{D1DrawPerf::SplitCat::Submit};
     D1DrawPerf::LockTimer d1_lock{D1DrawPerf::LockSite::Submit};
+    D1Trace::Scope d1_trace{"submit"};
     // D1_DRAW_STATS=2: time spent submitting (the recording thread's drain included).
     struct D1SubmitTimer {
         std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
@@ -342,6 +462,11 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
             }
         }
     } d1_submit_timer;
+    if (D1DefersSubmits()) {
+        D1SubmitDeferred(info);
+        return;
+    }
+    D1Sync(); // before the lock: submissions already queued (D1_SUBMIT_DEFER) take it
     if (D1Rec::AsyncUpload()) {
         D1Rec::UploadPool::Instance().Wait(); // D1_ASYNC_UPLOAD: staging data before submit
     }
@@ -374,6 +499,83 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
     }
     sessions.clear();
 
+    D1QueueSubmit(info, cmd_buffers, signal_value);
+    if (d1_gpu_time) {
+        d1_gpu_time->Update([this](u64 tick) { return IsFree(tick); });
+    }
+    BeginSession();
+
+    // Apply pending operations
+    PopPendingOperations();
+}
+
+// D1_SUBMIT_DEFER: on by default on Apple Silicon only (d1_switch.h) (it needs the recording thread
+// and D1_LABEL_DEFER). The thread that prepares the draws waited at every submission until the
+// recording thread had caught up, 9% of its time in a busy scene and always at the end of a frame.
+// The recording thread now ends the command buffers and submits them itself when it gets there; the
+// next frame starts at once.
+bool Scheduler::D1DefersSubmits() const {
+    static const bool enabled = [] {
+        const char* labels = std::getenv("D1_LABEL_DEFER");
+        return Common::D1Switch("D1_SUBMIT_DEFER") && labels && labels[0] == '1' &&
+               D1Rec::DeferCopies() && !D1Fault::Enabled();
+    }();
+#if TRACY_GPU_ENABLED
+    return false;
+#else
+    return enabled && d1_recorder != nullptr && !Common::D1Live::IsOff(Common::D1Live::SubmitDefer);
+#endif
+}
+
+void Scheduler::D1SubmitDeferred(SubmitInfo& info) {
+    // submit_mutex is never held here while waiting for the recording thread, which takes it.
+    const u64 signal_value = work_semaphore.NextTick();
+    info.d1_unlocked = true;
+    if (on_submit) {
+        on_submit(info);
+    }
+    if (on_session) {
+        on_session();
+    }
+    EndRendering();
+
+    struct Command {
+        Scheduler* self;
+        SubmitInfo info;
+        u64 signal_value;
+        std::vector<Session> sessions;
+        void operator()() {
+            D1Trace::Scope d1_trace{"submit"};
+            if (D1Rec::AsyncUpload()) {
+                D1Rec::UploadPool::Instance().Wait(); // D1_ASYNC_UPLOAD: staging data first
+            }
+            std::vector<vk::CommandBuffer> cmd_buffers;
+            cmd_buffers.reserve(sessions.size() * 2);
+            for (const auto& session : sessions) {
+                if (session.upload) {
+                    Check(session.upload.end());
+                    cmd_buffers.push_back(session.upload);
+                }
+                Check(session.primary.end());
+                cmd_buffers.push_back(session.primary);
+            }
+            std::scoped_lock lk{submit_mutex};
+            self->D1QueueSubmit(info, cmd_buffers, signal_value);
+        }
+    };
+    d1_recorder->Emit<Command>(this, info, signal_value, std::move(sessions));
+    d1_recorder->Publish();
+    sessions.clear();
+
+    if (d1_gpu_time) {
+        d1_gpu_time->Update([this](u64 tick) { return IsFree(tick); });
+    }
+    BeginSession();
+    PopPendingOperations();
+}
+
+void Scheduler::D1QueueSubmit(SubmitInfo& info, std::span<const vk::CommandBuffer> cmd_buffers,
+                              u64 signal_value) {
     const vk::Semaphore timeline = work_semaphore.Handle();
     info.AddSignal(timeline, signal_value);
 
@@ -401,15 +603,16 @@ void Scheduler::SubmitExecution(SubmitInfo& info) {
 
     ImGui::Core::TextureManager::Submit();
     D1DrawPerf::Count(D1DrawPerf::Counter::Submits);
-    auto submit_result = instance.GetGraphicsQueue().submit(submit_info, info.fence);
+    D1Trace::Mark("queue_submit", signal_value);
+    auto submit_result = [&] {
+        D1Trace::Scope d1_trace_queue{"vk_submit", signal_value};
+        return instance.GetGraphicsQueue().submit(submit_info, info.fence);
+    }();
     D1Fault::OnResult(submit_result, instance);
     ASSERT_MSG(submit_result != vk::Result::eErrorDeviceLost, "Device lost during submit");
 
+    d1_submitted.store(signal_value, std::memory_order_release);
     work_semaphore.Refresh();
-    BeginSession();
-
-    // Apply pending operations
-    PopPendingOperations();
 }
 
 void Scheduler::PriorityPendingOpsThread(std::stop_token stoken) {
@@ -430,6 +633,7 @@ void Scheduler::PriorityPendingOpsThread(std::stop_token stoken) {
         }
 
         work_semaphore.Wait(op.gpu_tick);
+        D1Trace::Mark("gpu_done", op.gpu_tick);
         if (stoken.stop_requested()) {
             break;
         }

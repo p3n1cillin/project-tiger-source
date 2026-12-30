@@ -677,6 +677,11 @@ void Instance::CreateAllocator() {
                                                   : VmaAllocatorCreateFlags{},
         .physicalDevice = physical_device,
         .device = *device,
+#ifdef __APPLE__
+        // D1: Metal wires a new block during the next queue submit: 10 to 55 ms for the default
+        // 256 MiB block (a visible stutter), 1 to 4 ms for 32 MiB.
+        .preferredLargeHeapBlockSize = 32ull << 20,
+#endif
         .pVulkanFunctions = &functions,
         .instance = *instance,
         .vulkanApiVersion = TargetVulkanApiVersion,
@@ -753,6 +758,15 @@ void Instance::CollectPhysicalMemoryInfo() {
         const s64 available_memory = static_cast<s64>(total_memory_budget - device_initial_usage);
         total_memory_budget =
             static_cast<u64>(std::max<s64>(available_memory - 8_GB, static_cast<s64>(2_GB)));
+#ifdef __APPLE__
+        // D1: that left the 2 GB floor on a 16 GB Mac, less than Destiny uses, so the texture cache
+        // was always out of memory: it kept writing old render targets back, each time waiting
+        // for the whole GPU (25 to 70 ms). D1_GPU_BUDGET_MB=N sets another budget.
+        const char* budget_mb = std::getenv("D1_GPU_BUDGET_MB");
+        const u64 wanted = budget_mb ? std::strtoull(budget_mb, nullptr, 10) * 1_MB : 0;
+        total_memory_budget =
+            wanted != 0 ? wanted : std::max<u64>(total_memory_budget, local_memory * 2 / 5);
+#endif
     }
     LOG_INFO(Render_Vulkan, "GPU memory budget is {} MiB", total_memory_budget / 1_MB);
 }

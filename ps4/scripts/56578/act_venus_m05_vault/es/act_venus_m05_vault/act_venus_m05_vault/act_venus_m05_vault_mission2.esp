@@ -85,21 +85,4 @@ script seq_cue_5():
     sleep_until(bundle_a7fdba00.seq_vn05_010_s070.is_done())
     sleep(2.1)
     bundle_a7fdba00.seq_vn05_010_s080.cue_start()
-
-@startup()
-script seq_cue_6():
-    sleep_until(bundle_a7fdba00.seq_act_venus_m5_cue1_music.is_done())
-    bundle_a7fdba00.seq_vn05_020_s010.cue_start()
-
-@startup()
-script seq_cue_7():
-    sleep_until(bundle_a7fdba00.seq_vn05_020_s010.is_done())
-    sleep(2)
-    bundle_a7fdba00.seq_vn05_020_s020.cue_start()
-
-@startup()
-script seq_cue_8():
-    sleep_until(bundle_a7fdba00.seq_vn05_020_s020.is_done())
-    sleep(1.1)
-    bundle_a7fdba00.seq_vn05_020_s030.cue_start()
 # end of recorded sequences

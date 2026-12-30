@@ -13,7 +13,7 @@
 #include <stdatomic.h>
 #include <string.h>
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 enum { SCENE_W = 0x18DCC58, SCENE_H = 0x18DCC5C };
 
 static int g_ready;

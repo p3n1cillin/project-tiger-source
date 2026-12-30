@@ -9,8 +9,8 @@
 # and drop squads, the last squad, and the Hive and Fallen trash that come at
 # the two trash volumes. Authored from the row names; which squad belongs to
 # which phase, and the order inside a phase, are ours (the rows say neither).
-# Not written: the Fallen dropships' flight (their pilots, enter and exit paths),
-# the lasers' behaviour and blocking grids' behaviour, the squad groups (the
+# The first Fallen dropship flies in, waits and leaves (tools/strike-gen/ships.mjs).
+# Not written: the lasers' behaviour and blocking grids' behaviour, the squad groups (the
 # rows list no children), the AI objectives, the firing areas, the kill volumes
 # and the Ghost prefab.
 
@@ -91,6 +91,10 @@ squad sq_fallen_trash05
 squad sq_fallen_trash06
 squad sq_fallen_trash_boss01
 squad sq_fallen_trash_boss02
+squad_member sq_dropship_fallen01__pilot
+control_point_set cp_dropship_fallen01_enter
+control_point_set cp_dropship_fallen01_exit
+c_command_script __cs
 cosmo_portal_2_squadwait cw_0
 cosmo_portal_2_squadwait cw_1
 cosmo_portal_2_squadwait cw_2
@@ -700,6 +704,27 @@ script sc_majors():
 def majors_cleared():
     return majors_done
 
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_fallen01():
+    carry_mark(sq_dropship_fallen01)
+    sq_dropship_fallen01__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_fallen01_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_fallen01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_fallen01_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_fallen01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_fallen01__pilot.remove()
+
 def begin_array():
     sc_array.wake()
 
@@ -707,7 +732,8 @@ def begin_array():
 script sc_array():
     place_group([sq_objective_groundsquad01, sq_objective_groundsquad02])
     sleep_until(group_dead([sq_objective_groundsquad01, sq_objective_groundsquad02]))
-    place_group([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02])
+    sc_fly_sq_dropship_fallen01.wake()
+    place_group([sq_objective_dropsquad01, sq_objective_dropsquad02])
     sleep_until_timeout(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]), 45)  # read from recordings of the original, one observation
     place_group([sq_objective_dropsquad03])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))

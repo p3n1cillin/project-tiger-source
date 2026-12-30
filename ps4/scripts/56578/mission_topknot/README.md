@@ -108,6 +108,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
+- What the two dropships of the patrols bring (the Cabal ribs patrol a, the power ribs patrol a): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways, which are each prefab's own, and their markers. Ours: the 12 s wait and at most 40 s for a flight; the squad placed beside a ship stays on the ground as before.
 - The patrol bundle's other prefabs (the other patrols, the champion encounters, the Taken blight sets, the beacons and screens, the champion summon terminals).
 - The wall's second Cabal anchor, fifth Hive minion, Taken major, second anchor and summoner, blight spawners, the gateway prefab's push objects and the approach triggers; the rapture hop-on and filter, the wall monitor and the gateway look trigger and point.
 - The courtyard's mezzanine, other sentry, door sentry, champion, shard and blight squads and objects; the tower's other door and arena squads, portal blight, immune hop-ons, performances and triggers; the shroud door's defenders.
