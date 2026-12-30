@@ -15,6 +15,7 @@
 
 @activity_bundle(0x04c4619a)
 bool bomb_done = false
+hop_on teleport_hop_on
 object deathsinger_chants_a
 object deathsinger_chants_b
 object deathsinger_chants_c
@@ -23,6 +24,14 @@ object teleport_point
 object teleport_point_1
 object teleport_point_2
 object teleport_point_3
+squad wizard_squad
+squad left_catwalk_patrol_squad
+squad right_catwalk_patrol_squad
+squad left_tower_patrol_squad
+squad right_tower_patrol_squad
+squad left_pit_patrol_squad
+squad center_pit_patrol_squad
+squad right_pit_patrol_squad
 squad taken_right_sniper_squad
 squad taken_left_sniper_squad
 squad taken_bottom_squad
@@ -38,281 +47,27 @@ squad taken_right_back_squad
 squad taken_left_back_squad
 squad ultra_ogre_squad
 squad ultra_centurion_squad
-squad wizard_squad
-squad left_catwalk_patrol_squad
-squad right_catwalk_patrol_squad
-squad left_tower_patrol_squad
-squad right_tower_patrol_squad
-squad left_pit_patrol_squad
-squad center_pit_patrol_squad
-squad right_pit_patrol_squad
 mission_souvenir_blight left_front_blight
 mission_souvenir_blight right_front_blight
 mission_souvenir_blight left_back_blight
 mission_souvenir_blight right_back_blight
 mission_souvenir_blight center_back_blight
 mission_souvenir_taken_fx taken_fx_controller_lens
-mission_souvenir_squadwait cw_0
-mission_souvenir_squadwait cw_1
-mission_souvenir_squadwait cw_2
-mission_souvenir_squadwait cw_3
-mission_souvenir_squadwait cw_4
-mission_souvenir_squadwait cw_5
-mission_souvenir_squadwait cw_6
-mission_souvenir_squadwait cw_7
-mission_souvenir_squadwait cw_8
-mission_souvenir_squadwait cw_9
-mission_souvenir_squadwait cw_10
-mission_souvenir_squadwait cw_11
-mission_souvenir_squadwait cw_12
-mission_souvenir_squadwait cw_13
-mission_souvenir_squadwait cw_14
 device battleship_device
 encounter_handle bundle_2879c98c  # recorded sequences
 
 def arm_squad(sq):
     pass
 
-# The wait on a squad (ours, see mission_souvenir_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-def carry_mark(sq):
-    if sq == taken_right_sniper_squad:
-        cw_0.mark()
-    if sq == taken_left_sniper_squad:
-        cw_1.mark()
-    if sq == taken_bottom_squad:
-        cw_2.mark()
-    if sq == taken_right_thrall_squad:
-        cw_3.mark()
-    if sq == taken_left_thrall_squad:
-        cw_4.mark()
-    if sq == taken_left_adds_squad:
-        cw_5.mark()
-    if sq == taken_right_adds_squad:
-        cw_6.mark()
-    if sq == taken_right_squad:
-        cw_7.mark()
-    if sq == taken_left_squad:
-        cw_8.mark()
-    if sq == taken_left_tower_squad:
-        cw_9.mark()
-    if sq == taken_right_tower_squad:
-        cw_10.mark()
-    if sq == taken_right_back_squad:
-        cw_11.mark()
-    if sq == taken_left_back_squad:
-        cw_12.mark()
-    if sq == ultra_ogre_squad:
-        cw_13.mark()
-    if sq == ultra_centurion_squad:
-        cw_14.mark()
-    pass
-
-def squad_gone(sq):
-    if sq == taken_right_sniper_squad:
-        return cw_0.gone(taken_right_sniper_squad, "taken_right_sniper_squad", false, "")
-    if sq == taken_left_sniper_squad:
-        return cw_1.gone(taken_left_sniper_squad, "taken_left_sniper_squad", false, "")
-    if sq == taken_bottom_squad:
-        return cw_2.gone(taken_bottom_squad, "taken_bottom_squad", false, "")
-    if sq == taken_right_thrall_squad:
-        return cw_3.gone(taken_right_thrall_squad, "taken_right_thrall_squad", false, "")
-    if sq == taken_left_thrall_squad:
-        return cw_4.gone(taken_left_thrall_squad, "taken_left_thrall_squad", false, "")
-    if sq == taken_left_adds_squad:
-        return cw_5.gone(taken_left_adds_squad, "taken_left_adds_squad", false, "")
-    if sq == taken_right_adds_squad:
-        return cw_6.gone(taken_right_adds_squad, "taken_right_adds_squad", false, "")
-    if sq == taken_right_squad:
-        return cw_7.gone(taken_right_squad, "taken_right_squad", false, "")
-    if sq == taken_left_squad:
-        return cw_8.gone(taken_left_squad, "taken_left_squad", false, "")
-    if sq == taken_left_tower_squad:
-        return cw_9.gone(taken_left_tower_squad, "taken_left_tower_squad", false, "")
-    if sq == taken_right_tower_squad:
-        return cw_10.gone(taken_right_tower_squad, "taken_right_tower_squad", false, "")
-    if sq == taken_right_back_squad:
-        return cw_11.gone(taken_right_back_squad, "taken_right_back_squad", true, "in the last fight of this world, before its end")
-    if sq == taken_left_back_squad:
-        return cw_12.gone(taken_left_back_squad, "taken_left_back_squad", true, "in the last fight of this world, before its end")
-    if sq == ultra_ogre_squad:
-        return cw_13.gone(ultra_ogre_squad, "ultra_ogre_squad", true, "in the last fight of this world, before its end")
-    if sq == ultra_centurion_squad:
-        return cw_14.gone(ultra_centurion_squad, "ultra_centurion_squad", true, "in the last fight of this world, before its end")
-    return sq.alive_count() == 0
-
-@startup()
-script carry_clock():
-    n = 0
-    while true:
-        sleep(1)
-        held = false
-        held = cw_0.observe(taken_right_sniper_squad, "taken_right_sniper_squad", false, "") or held
-        held = cw_1.observe(taken_left_sniper_squad, "taken_left_sniper_squad", false, "") or held
-        held = cw_2.observe(taken_bottom_squad, "taken_bottom_squad", false, "") or held
-        held = cw_3.observe(taken_right_thrall_squad, "taken_right_thrall_squad", false, "") or held
-        held = cw_4.observe(taken_left_thrall_squad, "taken_left_thrall_squad", false, "") or held
-        held = cw_5.observe(taken_left_adds_squad, "taken_left_adds_squad", false, "") or held
-        held = cw_6.observe(taken_right_adds_squad, "taken_right_adds_squad", false, "") or held
-        held = cw_7.observe(taken_right_squad, "taken_right_squad", false, "") or held
-        held = cw_8.observe(taken_left_squad, "taken_left_squad", false, "") or held
-        held = cw_9.observe(taken_left_tower_squad, "taken_left_tower_squad", false, "") or held
-        held = cw_10.observe(taken_right_tower_squad, "taken_right_tower_squad", false, "") or held
-        held = cw_11.observe(taken_right_back_squad, "taken_right_back_squad", true, "in the last fight of this world, before its end") or held
-        held = cw_12.observe(taken_left_back_squad, "taken_left_back_squad", true, "in the last fight of this world, before its end") or held
-        held = cw_13.observe(ultra_ogre_squad, "ultra_ogre_squad", true, "in the last fight of this world, before its end") or held
-        held = cw_14.observe(ultra_centurion_squad, "ultra_centurion_squad", true, "in the last fight of this world, before its end") or held
-        if held:
-            n = n + 1
-            if n >= 60:
-                n = 0
-                print("mission_souvenir: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending():
-            if idle_after([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad], []) > 0:
-                cw_0.give_up("taken_right_sniper_squad", taken_right_sniper_squad, false)
-                cw_1.give_up("taken_left_sniper_squad", taken_left_sniper_squad, false)
-                cw_2.give_up("taken_bottom_squad", taken_bottom_squad, true)
-                cw_3.give_up("taken_right_thrall_squad", taken_right_thrall_squad, true)
-                cw_4.give_up("taken_left_thrall_squad", taken_left_thrall_squad, true)
-                cw_5.give_up("taken_left_adds_squad", taken_left_adds_squad, true)
-                cw_6.give_up("taken_right_adds_squad", taken_right_adds_squad, true)
-                cw_7.give_up("taken_right_squad", taken_right_squad, true)
-                cw_8.give_up("taken_left_squad", taken_left_squad, true)
-                cw_9.give_up("taken_left_tower_squad", taken_left_tower_squad, true)
-                cw_10.give_up("taken_right_tower_squad", taken_right_tower_squad, true)
-                cw_11.give_up("taken_right_back_squad", taken_right_back_squad, false)
-                cw_12.give_up("taken_left_back_squad", taken_left_back_squad, false)
-            elif (cw_0.met(taken_right_sniper_squad) or cw_1.met(taken_left_sniper_squad) or cw_2.met(taken_bottom_squad) or cw_3.met(taken_right_thrall_squad) or cw_4.met(taken_left_thrall_squad) or cw_5.met(taken_left_adds_squad) or cw_6.met(taken_right_adds_squad) or cw_7.met(taken_right_squad) or cw_8.met(taken_left_squad) or cw_9.met(taken_left_tower_squad) or cw_10.met(taken_right_tower_squad) or cw_11.met(taken_right_back_squad) or cw_12.met(taken_left_back_squad)) and fight_quiet([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad]):
-                cw_0.leave_out("taken_right_sniper_squad", taken_right_sniper_squad)
-                cw_1.leave_out("taken_left_sniper_squad", taken_left_sniper_squad)
-                cw_2.leave_out("taken_bottom_squad", taken_bottom_squad)
-                cw_3.leave_out("taken_right_thrall_squad", taken_right_thrall_squad)
-                cw_4.leave_out("taken_left_thrall_squad", taken_left_thrall_squad)
-                cw_5.leave_out("taken_left_adds_squad", taken_left_adds_squad)
-                cw_6.leave_out("taken_right_adds_squad", taken_right_adds_squad)
-                cw_7.leave_out("taken_right_squad", taken_right_squad)
-                cw_8.leave_out("taken_left_squad", taken_left_squad)
-                cw_9.leave_out("taken_left_tower_squad", taken_left_tower_squad)
-                cw_10.leave_out("taken_right_tower_squad", taken_right_tower_squad)
-                cw_11.leave_out("taken_right_back_squad", taken_right_back_squad)
-                cw_12.leave_out("taken_left_back_squad", taken_left_back_squad)
-
-# Ours: a squad of one member, reported alive and still up, is never released by idle time
-def lone(sq):
-    if sq == taken_bottom_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_right_thrall_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_left_thrall_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_left_adds_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_right_adds_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_right_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_left_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_left_tower_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_right_tower_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == ultra_ogre_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == ultra_centurion_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    return false
-
-def lone_up(squads, groups):
-    for sq in squads:
-        if lone(sq):
-            return true
-    for group in groups:
-        for sq in group:
-            if lone(sq):
-                return true
-    return false
-
-# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
-# 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
-def squad_still(sq):
-    if sq == taken_right_sniper_squad:
-        return cw_0.still_for()
-    if sq == taken_left_sniper_squad:
-        return cw_1.still_for()
-    if sq == taken_bottom_squad:
-        return cw_2.still_for()
-    if sq == taken_right_thrall_squad:
-        return cw_3.still_for()
-    if sq == taken_left_thrall_squad:
-        return cw_4.still_for()
-    if sq == taken_left_adds_squad:
-        return cw_5.still_for()
-    if sq == taken_right_adds_squad:
-        return cw_6.still_for()
-    if sq == taken_right_squad:
-        return cw_7.still_for()
-    if sq == taken_left_squad:
-        return cw_8.still_for()
-    if sq == taken_left_tower_squad:
-        return cw_9.still_for()
-    if sq == taken_right_tower_squad:
-        return cw_10.still_for()
-    if sq == taken_right_back_squad:
-        return cw_11.still_for()
-    if sq == taken_left_back_squad:
-        return cw_12.still_for()
-    if sq == ultra_ogre_squad:
-        return cw_13.still_for()
-    if sq == ultra_centurion_squad:
-        return cw_14.still_for()
-    return -1
-
-# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
-def idle_after(squads, groups):
-    least = -1
-    left = 0
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and (least < 0 or v < least):
-            least = v
-        if v >= 0 and v < 180:
-            return 0
-        if v >= 0 and sq.was_reported_alive():
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            v = squad_still(sq)
-            if v >= 0 and (least < 0 or v < least):
-                least = v
-            if v >= 0 and v < 180:
-                return 0
-            if v >= 0 and sq.was_reported_alive():
-                left = left + sq.alive_count()
-    if left != 1 and least >= 180:
-        return 180
-    if least >= 240:
-        return 240
-    return 0
-
-# the same with the shorter time a squad the client never reported gets
-def fight_quiet(squads):
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and v < 60:
-            return false
-    return true
-
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
             arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -320,24 +75,20 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
-    ok = true
     for sq in squads:
-        if not squad_gone(sq):
-            ok = false
-    return ok
+        if sq.alive_count() > 0:
+            return false
+    return true
 
 def arrays_dead(groups):
-    ok = true
     for group in groups:
         for sq in group:
-            if not squad_gone(sq):
-                ok = false
-    return ok
+            if sq.alive_count() > 0:
+                return false
+    return true
 
 def squads_dead(squads, groups):
-    a = group_dead(squads)
-    b = arrays_dead(groups)
-    return a and b
+    return group_dead(squads) and arrays_dead(groups)
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -379,21 +130,35 @@ def arm_bomb():
 def begin_bomb():
     sc_bomb.wake()
 
-# The Taken squads in the steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
+# The Taken on the clock of Project Golden Age's recording of the original, from the first of them seen alive: nobody has to be
+# killed. The two side groups come back as they fall; the Ogre and the Centurion come as the party has survived.
 script sc_bomb():
+    sleep(4)
     place_squads([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], [])
-    sleep_until(squads_dead([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], []))
+    sleep_until(bomb_fought())
+    sleep(20.4)
     place_squads([taken_left_adds_squad, taken_right_adds_squad], [])
-    place_group([taken_right_squad, taken_left_squad])
-    sleep_until(squads_dead([taken_left_adds_squad, taken_right_adds_squad], []))
-    sleep_until(squads_dead([taken_right_squad, taken_left_squad], []))
+    sleep(3)
+    place_squads([taken_right_squad, taken_left_squad], [])
+    sc_sides.wake()
+    sleep(52)
     place_squads([taken_left_tower_squad, taken_right_tower_squad], [])
-    sleep_until(squads_dead([taken_left_tower_squad, taken_right_tower_squad], []))
+    taken_left_sniper_squad.respawn()
+    sleep(3.4)
     place_squads([taken_right_back_squad, taken_left_back_squad], [])
-    sleep_until(squads_dead([taken_right_back_squad, taken_left_back_squad], []))
-    place_squads([ultra_ogre_squad, ultra_centurion_squad], [])
-    sleep_until(squads_dead([ultra_ogre_squad, ultra_centurion_squad], []))
+    sleep(41.7)
     bomb_done = true
+    sleep(1.5)
+    place_squads([ultra_ogre_squad, ultra_centurion_squad], [])
+    taken_right_back_squad.respawn()
+    taken_left_back_squad.respawn()
+
+script sc_sides():
+    while not bomb_done:
+        sleep(8)
+        for sq in [taken_left_squad, taken_right_squad]:
+            if sq.was_reported_alive() and sq.alive_count() == 0 and not bomb_done:
+                sq.respawn()
 
 def bomb_cleared():
     return bomb_done
@@ -405,9 +170,16 @@ def bomb_fought():
             return true
     return bomb_done
 
-# Ours: the Taken still there are gone once the party has survived long enough, and no more of them come.
+# Eris brings the party back to the first graveyard (the original's hop-on on every player, taken off again after 1.1 s).
+def teleport_out():
+    arm_teleports()
+    teleport_hop_on.keep_all_players()
+
+# Ours: the Taken still there are gone once the party is out.
 def end_bomb():
+    teleport_hop_on.clear_filter()
     sc_bomb.kill()
+    sc_sides.kill()
     for sq in [taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad]:
         sq.remove()
 

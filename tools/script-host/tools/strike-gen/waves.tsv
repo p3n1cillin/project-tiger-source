@@ -474,16 +474,6 @@ mission_pursuit	bundle_a4930efa.es	pit_servitor_major_squads[0]	pit_shank_explod
 mission_pursuit	bundle_a4930efa.es	pit_captain_major_squads[0]	pit_captain_major_squads[1]+pit_dreg_squads[0]+pit_dreg_squads[1]+pit_servitor_major_squads[0]+pit_shank_exploder_squads[0]+pit_shank_exploder_squads[1]+pit_vandal_stealth_squads[0]	together	0	placed more than once
 mission_pursuit	bundle_a4930efa.es	pit_captain_major_squads[1]	pit_captain_major_squads[0]+pit_dreg_squads[0]+pit_dreg_squads[1]+pit_servitor_major_squads[0]+pit_shank_exploder_squads[0]+pit_shank_exploder_squads[1]+pit_vandal_stealth_squads[0]	together	0	placed more than once
 mission_pursuit	bundle_a4930efa.es	pit_captain_spear_squads[0]	pit_captain_major_squads[0]+pit_captain_major_squads[1]+pit_dreg_squads[0]+pit_dreg_squads[1]+pit_servitor_major_squads[0]+pit_shank_exploder_squads[0]+pit_shank_exploder_squads[1]+pit_vandal_stealth_squads[0]	time	85	placed more than once
-mission_souvenir	bundle_04c4619a.es	taken_left_adds_squad	taken_right_sniper_squad+taken_left_sniper_squad+taken_bottom_squad+taken_right_thrall_squad+taken_left_thrall_squad	time	20	more at once than any recording shows
-mission_souvenir	bundle_04c4619a.es	taken_right_adds_squad	taken_right_sniper_squad+taken_left_sniper_squad+taken_bottom_squad+taken_right_thrall_squad+taken_left_thrall_squad	time	20	more at once than any recording shows
-mission_souvenir	bundle_04c4619a.es	taken_right_squad	taken_left_adds_squad+taken_right_adds_squad	together	0		5
-mission_souvenir	bundle_04c4619a.es	taken_left_squad	taken_left_adds_squad+taken_right_adds_squad	together	0		5
-mission_souvenir	bundle_04c4619a.es	taken_left_tower_squad	taken_right_squad+taken_left_squad	time	50	a step between the two groups
-mission_souvenir	bundle_04c4619a.es	taken_right_tower_squad	taken_right_squad+taken_left_squad	time	50	a step between the two groups
-mission_souvenir	bundle_04c4619a.es	taken_right_back_squad	taken_left_tower_squad+taken_right_tower_squad	together	0	a boss or the last fight
-mission_souvenir	bundle_04c4619a.es	taken_left_back_squad	taken_left_tower_squad+taken_right_tower_squad	together	0	a boss or the last fight
-mission_souvenir	bundle_04c4619a.es	ultra_ogre_squad	taken_right_back_squad+taken_left_back_squad	time	45	a boss or the last fight
-mission_souvenir	bundle_04c4619a.es	ultra_centurion_squad	taken_right_back_squad+taken_left_back_squad	time	45	a boss or the last fight
 mission_toaster	bundle_14ea3af7.es	guard2_squad	guard1_squad+intruder1_squad	together	1		5
 mission_toaster	bundle_14ea3af7.es	guard7_squad	guard1_squad+intruder1_squad	together	0		5
 mission_toaster	bundle_14ea3af7.es	intruder2_squad	guard1_squad+intruder1_squad	together	1		5
