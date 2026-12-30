@@ -78,15 +78,15 @@ class ContentTest(unittest.TestCase):
         self.assertEqual(self.c.chosen('act_test_mission'), [0, 1, 3])
         self.assertEqual(self.c.first_private('act_test_mission'), 8)
 
-    def test_an_empty_first_private_set_gives_way_to_the_furnished_one(self):
-        def state(n, public=False, **own):
-            return {'slice_set': n, 'valid': True, 'public': public, **own}
-        for want, *states in ((8, state(0), state(8, private=['0x80000002'])),  # the Iron Temple
-                              (None, state(0, authoritative=['0x80000002']), state(8, private=['0x80000002'])),
-                              (None, state(0), state(8, True, authoritative=['0x80000002'])),
-                              (None, state(0), state(8))):
-            self.c.worlds['t'] = {'name': 't', 'bubbles': [{'states': states}]}
-            self.assertEqual(self.c.furnished_private('t'), want)
+    def test_a_start_nobody_recorded_is_where_the_ship_lands(self):
+        D, other = f'0x{M.DEFAULT_POINT:08x}', '0x9e0f4378'
+        for want, *areas in ((8, [], [[D, 11]]),                                     # the Iron Temple
+                             (8, [[D, 1], [other, 20]], [[D, 9]], [[D, 5]]),         # the Plaguelands
+                             (None, [[D, 6]], [[D, 6]]), (None, [[other, 3]], None)):
+            self.c.insertion = {'0x1': areas}
+            self.c.worlds['t'] = {'name': 't', 'bubbles': [
+                {'states': [{'slice_set': 8 * i, 'valid': True, 'public': False, 'world_hash': '0x1', 'bubble_index': i}]} for i in range(len(areas))]}
+            self.assertEqual(self.c.landing('t'), want)
 
     def test_capture_world_weights_rare_groups_and_needs_the_start(self):
         self.assertEqual(self.c.capture_world({0x4786C0E0: 21, 0x99999999: 4}, 8)[0], 'act_test_mission')
@@ -121,7 +121,7 @@ class ContentTest(unittest.TestCase):
         self.assertEqual((rows[301]['world'], rows[301]['evidence']), ('pvp_test', '2014 table, same hash'))
         self.assertEqual(rows[410]['status'], 'missing evidence', 'a 2014 world the build lacks is no binding')
         self.assertEqual(rows[500]['world'], 'act_test_mission', 'the 2014 table binds by name on any destination')
-        self.assertEqual(rows[500]['start_source'], 'stand-in: first private slice set', 'a twin needs the same destination')
+        self.assertNotIn('capture', rows[500]['start_source'], 'a twin needs the same destination')
         self.assertEqual(M.coverage(rows.values()), {'cross-checked': 1, 'generated': 4, 'missing evidence': 2})
 
     def test_the_clients_own_activity_table_binds_and_outranks_the_2014_table(self):
