@@ -103,9 +103,9 @@ describe("the platforms over the chasm in Queen's Ransom", { skip }, () => {
       const { rows, wiped } = await play({ wipeIn: phase });
       assert.ok(wiped !== undefined);
       rows.forEach((changes, row) => {
-        const again = changes.filter(([at, what]) => what === "create" && at > wiped + 0.05); // a create on the wipe tick is the old cycle
+        const again = changes.filter(([at, what]) => what === "up" && at > wiped + 0.05); // a block that stood when the wipe came is kept: it drops and comes up again
         assert.ok(again.length >= 1, `block ${row} cycles again`);
-        near(again[0][0], wiped + 5 * (row % 5), `block ${row} restarts`);
+        near(again[0][0], wiped + 5 * (row % 5) + 0.4, `block ${row} restarts`);
       });
     });
   }

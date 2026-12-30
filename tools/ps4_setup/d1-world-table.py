@@ -58,6 +58,7 @@ CLIENT = "client's activity definition"
 WORLDS_COLUMNS = 'world\tscenario_tag\tfamily\tprivate_checksum\tpublic_checksum\tbubble_count\tchosen\tpublic_slice_sets\tdestination\tstatic_world'
 SLICE_COLUMNS = 'world\tslice_set\tbubble\tvalid\tpublic\tregion_hash\tdescriptor\tstatic_world\tstatic_bubble\tglobal\tauthoritative\tprivate'
 BUNDLE_COLUMNS = 'bundle_tag\tgroup\tlookup_bubble\tclients'
+DEFAULT_POINT = 0x2EA8FB98  # fnv1('default')
 INSERTION_COLUMNS = 'static_world\tbubble\tinsertion_points'
 ACTIVITY_COLUMNS = ('index\thash\tname\ttype\tworld\tstart_region\tstart_source\tstart_public\tprivate_start\t'
                     'sensor_group\tstatus\tevidence')
@@ -315,6 +316,17 @@ class Content:
                 return s['slice_set']
         return None
 
+    def landing(self, world):
+        """The slice set whose area has the most spawn points named `default`, when one has more than every other: where a
+        ship sets the party down. Every recorded patrol and social space starts in an area with them; the first private
+        set has none in the Iron Temple (no people, no doors) and one out of 23 on the Plaguelands."""
+        def points(s):
+            areas = self.insertion.get(s.get('world_hash')) or []
+            area = areas[s['bubble_index']] if s.get('bubble_index', len(areas)) < len(areas) else None
+            return sum(n for h, n in area or [] if h32(h) == DEFAULT_POINT)
+        best = sorted(((points(s), s['slice_set']) for s in self.states(self.worlds[world]) if s['valid']), reverse=True)
+        return best[0][1] if best and best[0][0] > (best[1][0] if best[1:] else 0) else None
+
     def capture_world(self, groups, start):
         """The world a live host served: the one whose bundles explain most of its sensor groups,
         each group weighted by how few worlds have it. None unless one world wins outright and has
@@ -482,6 +494,8 @@ def bind(content, activities, manifest, legacy, hosts, captured=None):
                     row['start_region'], row['start_source'] = first, 'first phase state'
                 elif (first := script_slice(w)) in sets:
                     row['start_region'], row['start_source'] = first, "the script's start slice set"
+                elif not w.startswith('cinematic_') and (first := content.landing(w)) is not None:
+                    row['start_region'], row['start_source'] = first, 'most `default` spawn points'
                 elif private is not None:
                     row['start_region'], row['start_source'] = private, 'stand-in: first private slice set'
                 elif sets:

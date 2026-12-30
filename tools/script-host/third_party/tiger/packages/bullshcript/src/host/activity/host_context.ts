@@ -271,6 +271,10 @@ export interface EncounterScriptHostOptions {
   onThreadStarted?: (thread: string) => void;
   // The phase index lives outside the host, which is rebuilt per bubble.
   phaseProgress?: { read(): number; write(index: number): void };
+  // Project Tiger: a hard wipe puts back the enemies of an earlier phase that
+  // still stood as this one started. Without it they are gone, as after the
+  // original's; a phase that waits for them to fall then never ends.
+  wipeKeepsEarlierEnemies?: boolean;
   placeActors?: boolean;
   // Read on every call, since gear and readiness change. Omitted: one player,
   // ready once spawned, no power level.

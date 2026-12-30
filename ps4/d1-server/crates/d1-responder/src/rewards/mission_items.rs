@@ -43,18 +43,25 @@ pub fn due(completed: impl Fn(u16) -> bool, given: &[u32]) -> Vec<u32> {
 /// Bungie's manifest, and their twins (hash +1, or -1 for Nightstalker) name none.
 const THIRD_SUBCLASS: [(u16, u32); 3] = [(248, 21_395_672), (247, 4_143_670_657), (249, 1_256_644_900)];
 
+/// The Warmind in its three activities, and the Sparrow S-10 its Ghost links at the vehicle grid: a Guardian's first
+/// (Project Golden Age's recording of the original).
+const FIRST_SPARROW: ([u16; 3], u32) = ([170, 171, 608], 1_614_459_137);
+
 /// The character attribute that keeps the quest missions played as far as the film that gives the subclass: `[index, ..]`.
 /// It is given there, before the last fight, also to a Guardian who then leaves.
 pub const ATTR_EARNED: &str = "rewards.subclass_earned";
 
-/// Whether `activity` is one of the quest missions.
-pub fn gives_subclass(activity: u16) -> bool {
-    THIRD_SUBCLASS.iter().any(|(a, _)| *a == activity)
+/// Whether `activity` gives a subclass or the first Sparrow on the way.
+pub fn gives_midway(activity: u16) -> bool {
+    THIRD_SUBCLASS.iter().any(|(a, _)| *a == activity) || FIRST_SPARROW.0.contains(&activity)
 }
 
-/// The third subclasses of the completed missions that were never given, whatever the Guardian's class.
-pub fn subclasses_due(completed: impl Fn(u16) -> bool, given: &[u32]) -> Vec<u32> {
-    THIRD_SUBCLASS.into_iter().filter(|(a, s)| completed(*a) && !given.contains(s)).map(|(_, s)| s).collect()
+/// The third subclasses and the first Sparrow of the completed missions that were never given, whatever the Guardian's class.
+pub fn midway_due(completed: impl Fn(u16) -> bool, given: &[u32]) -> Vec<u32> {
+    let missions = THIRD_SUBCLASS.into_iter().chain(FIRST_SPARROW.0.map(|a| (a, FIRST_SPARROW.1)));
+    let mut owed: Vec<u32> = missions.filter(|(a, s)| completed(*a) && !given.contains(s)).map(|(_, s)| s).collect();
+    owed.dedup();
+    owed
 }
 
 /// Put one `token` into `chr`'s mission items, as `give` does: `Ok(false)` when one is held already, a refusal when
@@ -92,14 +99,24 @@ mod tests {
     #[test]
     fn a_third_subclass_is_due_once_after_its_own_mission() {
         let t = crate::tables::tables();
-        assert!(subclasses_due(|_| false, &[]).is_empty());
+        assert!(midway_due(|_| false, &[]).is_empty());
         for (class, (mission, hash)) in THIRD_SUBCLASS.into_iter().enumerate() {
-            assert_eq!(subclasses_due(|a| a == mission, &[]), [hash]);
-            assert!(subclasses_due(|a| a == mission, &[hash]).is_empty());
+            assert_eq!(midway_due(|a| a == mission, &[]), [hash]);
+            assert!(midway_due(|a| a == mission, &[hash]).is_empty());
             let content = crate::content::item_index(hash).unwrap();
             assert_eq!(crate::player_store::subclass_class(content), Some(class as u8));
             assert_eq!(t.items[&content].bucket, 0x06);
         }
+    }
+
+    #[test]
+    fn the_warmind_gives_the_first_sparrow_once() {
+        assert_eq!(midway_due(|a| a == 170 || a == 171, &[]), [FIRST_SPARROW.1]);
+        assert!(midway_due(|a| a == 608, &[FIRST_SPARROW.1]).is_empty());
+        assert!(FIRST_SPARROW.0.into_iter().all(gives_midway));
+        let (t, mut s) = (crate::tables::tables(), memory());
+        assert!(hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap());
+        assert!(!hand_out(&mut s, t, CHR, FIRST_SPARROW.1).unwrap(), "held already");
     }
 
     #[test]

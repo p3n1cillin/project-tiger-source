@@ -398,8 +398,8 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 395	0x096a9722	The Iron Tomb	ACTIVITY_TYPE_STORY	mission_mutt	40	the script's start slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 396	0x19af39e0	The Iron Tomb	ACTIVITY_TYPE_STORY	mission_mutt	40	the script's start slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 397	0xd1290de0	Iron Temple	ACTIVITY_TYPE_SOCIAL	-	-	-	-	-	-	missing evidence	playlist: launches another activity
-398	0x8a43dba2	Iron Temple	ACTIVITY_TYPE_SOCIAL	social_observatory	0	stand-in: first private slice set	0	0	0x40aebf90	generated	client's activity definition names it
-399	0x9509068e	Iron Temple	ACTIVITY_TYPE_SOCIAL	social_observatory_iron_banner	0	stand-in: first private slice set	0	0	0x40aebf90	generated	client's activity definition names it
+398	0x8a43dba2	Iron Temple	ACTIVITY_TYPE_SOCIAL	social_observatory	8	most `default` spawn points	0	0	0x40aebf90	generated	client's activity definition names it
+399	0x9509068e	Iron Temple	ACTIVITY_TYPE_SOCIAL	social_observatory_iron_banner	8	most `default` spawn points	0	0	0x40aebf90	generated	client's activity definition names it
 400	0x6488b18a	Clash	ACTIVITY_TYPE_PVP_TEAM	-	-	-	-	-	-	missing evidence	client's activity definition names no world
 401	0xd94c9686	Control	ACTIVITY_TYPE_PVP_DOM	-	-	-	-	-	-	missing evidence	client's activity definition names no world
 402	0xc6d0c7cd	Supremacy	PVP_SUPREMACY	-	-	-	-	-	-	missing evidence	client's activity definition names no world
@@ -424,7 +424,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 421	0x9a2c02c8	Mayhem Rumble	PVP_MAYHEM_RUMBLE	-	-	-	-	-	-	missing evidence	client's activity definition names no world
 422	0x5fa344cd	Sparrow Racing	PVP_RACING	-	-	-	-	-	-	missing evidence	client's activity definition names no world
 423	0x52292e6e	Inferno Elimination	Inferno Elimination	-	-	-	-	-	-	missing evidence	client's activity definition names no world
-424	0x15321d54	Patrol the Plaguelands	ACTIVITY_TYPE_EXPLORE	plaguelands_patrol	0	stand-in: first private slice set	0	0	0x3e8f7a4c	generated	client's activity definition names it
+424	0x15321d54	Patrol the Plaguelands	ACTIVITY_TYPE_EXPLORE	plaguelands_patrol	8	most `default` spawn points	1	0	0x3e8f7a4c	generated	client's activity definition names it
 425	0x5a75f57d	SIVA Crisis	Strike	-	-	-	-	-	-	missing evidence	playlist: launches another activity
 426	0xb8e131b2	The Wretched Eye	ACTIVITY_TYPE_STRIKE	strike_oath	24	the script's start slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 427	0x9ecc94c2	The Wretched Eye	Strike	strike_oath	24	the script's start slice set	0	0	0x4786c0e0	generated	client's activity definition names it
@@ -552,7 +552,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 549	0xb1b4ef12	The Promethean Code	ACTIVITY_TYPE_STORY	mission_turing	88	capture of 277	1	8	0x4786c0e0	generated	client's activity definition names it
 550	0x1e124095	Vestian Outpost	ACTIVITY_TYPE_SOCIAL	-	-	-	-	-	-	missing evidence	playlist: launches another activity
 551	0x522592b4	The Lighthouse	ACTIVITY_TYPE_SOCIAL	-	-	-	-	-	-	missing evidence	playlist: launches another activity
-552	0xeb28ee6c	Iron Temple	ACTIVITY_TYPE_SOCIAL	fotl_observatory	0	stand-in: first private slice set	0	0	0x40aebf90	generated	client's activity definition names it
+552	0xeb28ee6c	Iron Temple	ACTIVITY_TYPE_SOCIAL	fotl_observatory	8	most `default` spawn points	0	0	0x40aebf90	generated	client's activity definition names it
 553	0xd0265862	Vestian Outpost	ACTIVITY_TYPE_SOCIAL	social_fotl	0	stand-in: first private slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 554	0x8a12be13	The Lighthouse	ACTIVITY_TYPE_SOCIAL	fotl_mercury_social	0	stand-in: first slice set (all public)	1	-	0x40aebf90	generated	client's activity definition names it
 555	0x1583d946	The Shadow Thief	ACTIVITY_TYPE_STRIKE	strike_oyster	24	the script's start slice set	0	24	0xf29221f5	generated	client's activity definition names it

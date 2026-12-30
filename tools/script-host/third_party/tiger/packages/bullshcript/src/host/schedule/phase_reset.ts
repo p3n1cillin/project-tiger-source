@@ -316,8 +316,9 @@ function restoreRows(
     if (restart && row.current === row.origin) {
       continue;
     }
+    const back = !restart && comesBack(self, row);
     const change =
-      restart && !stood ? restartedChange(row) : restoredChange(row);
+      restart && !stood ? restartedChange(row) : restoredChange(row, back);
     restoreShadow(
       self,
       row,
@@ -337,7 +338,10 @@ function restoreRows(
     }
     // What the client said of the row is of a world that is gone.
     self.world.forget(itemKey(row.item.bundle, row.item.typeIndex));
-    if ((restart || standing(row.before)) && row.kind === "squad") {
+    if (
+      (restart || (standing(row.before) && !back)) &&
+      row.kind === "squad"
+    ) {
       // Project Tiger: the objective an earlier phase gave it still holds.
       const key = itemKey(row.item.bundle, row.item.typeIndex);
       const held =
@@ -363,14 +367,32 @@ function restoreRows(
   }
 }
 
+// Project Tiger: enemies of an earlier phase that were alive as this one
+// started, and that its scripts didn't clear away since.
+function comesBack(
+  self: EncounterHostContext,
+  { item, before, current }: JournalledRow
+): boolean {
+  if (!self.journal.alive.has(rowKey(item))) {
+    return false;
+  }
+  if (before?.kind === "squad" && current.kind === "squad") {
+    return (current.state.killed ?? 0) === (before.state.killed ?? 0);
+  }
+  if (before?.kind === "actor" && current.kind === "actor") {
+    return (current.state.kill?.epoch ?? 0) === (before.state.kill?.epoch ?? 0);
+  }
+  return false;
+}
+
 // The change that puts a row back; none for a row left to its encoder's idle.
 // A row's counters (a squad's wave, an object's incarnation) only go up: the
 // client takes a lower one for a stale write.
-function restoredChange({
-  before,
-  current,
-}: JournalledRow): ItemChange | undefined {
-  return before === undefined || standing(before)
+function restoredChange(
+  { before, current }: JournalledRow,
+  back: boolean
+): ItemChange | undefined {
+  return before === undefined || (standing(before) && !back)
     ? untouched(current)
     : advanced(before, current);
 }

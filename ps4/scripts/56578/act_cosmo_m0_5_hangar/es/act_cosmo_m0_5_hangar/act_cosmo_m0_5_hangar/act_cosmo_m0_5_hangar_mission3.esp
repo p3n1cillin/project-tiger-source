@@ -19,7 +19,7 @@ script complete(): pass
 script main():
     bundle_0de80b0d.stop_hangar_music()
     obj_m0_5_generic.announce()
-    sleep_until(bundle_b41e2f1d.vandals_cleared())
+    bundle_b41e2f1d.finish_vandals()
     obj_m0_5_generic.finish()
     bundle_0de80b0d.before_results()
     set_activity_complete()
