@@ -175,7 +175,6 @@ export const SITES = [
   ["quest_nitrogen", 1, "bundle_1e92ac86", "sq_praetorians", "nitrogen_goto_lower_garden_objective.reached()"],
   ["quest_oxygen", 1, "bundle_5b08155e", "boss", "oxygen_goto_gatehouse_outer_objective.reached()"],
   ["quest_oxygen", 3, "bundle_1bd970ae", "quest_encounter_skirmish00.secondary_squads[0]", "oxygen_goto_gatehouse_objective.reached()"],
-  ["quest_radium", 1, "bundle_8cde803a", "sq_gantry_support1", "sp_objective_goto_terminal.reached()"],
   ["quest_rock", 2, "bundle_ff87b71e", "sq_hallways01", "pt_engineering.is_triggered()"],
   ["quest_safari", 2, "bundle_f300fb1f", "sq_or_1_guard_a", "trough_trigger_volume_objective.reached()"],
 ];

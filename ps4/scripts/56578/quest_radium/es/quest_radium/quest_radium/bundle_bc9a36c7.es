@@ -4,7 +4,8 @@
 # es\quest_radium\quest_radium\bundle_bc9a36c7.es
 #
 # The door bundle of slice set 144 (0xbc9a36c7; no name found for it). Written: o_door. One run of
-# the live capture creates it at position 1 (capture). Not written: the placement console.
+# the live capture creates it at position 1 (capture). Not written: its placement
+# (sp_placement_door).
 
 @activity_bundle(0xbc9a36c7)
 object o_door
@@ -57,3 +58,7 @@ def wait_fall(boss):
 def open_door():
     o_door.create()
     o_door.set_device_position(1)
+
+# the host makes a bundle active only for a slice set the client is in: somebody is in the hall
+def hall_reached():
+    return o_door.area_entered()

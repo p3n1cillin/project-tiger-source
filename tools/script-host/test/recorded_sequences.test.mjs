@@ -179,6 +179,17 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       .map((l) => `${l.world} ${l.row}`), []);
   });
 
+  it("replay: The Dark Beyond's lines on the way to the gate are off before the film (#1991)", async () => {
+    const { seen, plays } = await replay("act_moon_m1_launchtubes", { seconds: 200, phaseIndex: 3 });
+    const wave = plays("phase_door_launchtubes.seq_wave_announce")[0]?.[3]; // four seconds into the phase after the film
+    assert.ok(wave, "the phase after the film is reached");
+    for (const line of ["seq_d_o2_s06", "seq_d_o2_s07", "seq_d_o2_s08"]) {
+      assert.equal(plays(line).length, 1, line);
+      const stop = seen.find((s) => s[0] === line && s[1] === "stop")?.[3];
+      assert.ok(stop > plays(line)[0][3] && stop < wave - 5, `${line} stops at ${stop}, the wave is announced at ${wave}`);
+    }
+  });
+
   it("replay: cues on the start, on an objective, on a fallen squad, a chain", async () => {
     const { seen, rows } = await replay(world, { seconds: 900, wipeAt: 100 });
     const first = (name, what = "play") => seen.find((s) => s[0] === name && s[1] === what);

@@ -520,12 +520,14 @@ act_moon_m1_launchtubes	d66ce681	seq_d_o2_s02	stop	report	pf_placement_m1_termin
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s04	start	objective_up	phase_moonbase.pf_obj_moonbase_m1_terminal._player_objective	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s04	stop	report	pf_placement_m1_terminal._object	1.3	1	ends by itself
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s05	start	report	pf_placement_m1_terminal._object	2.1	1	-
+# seq_d_o2_s06 to s08 below: each line names a volume of its own (tv_seq_d_o2_s06 to s08) and its row stays switched on once said. The recording stops all
+# three right before the film, so the stops are written though the lines end by themselves: our party is on the hill after it, inside the volume of s07.
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s06	start	objective_done	phase_goto_launchtubes.pf_objective_goto._player_objective	0.0	1	-
-act_moon_m1_launchtubes	d66ce681	seq_d_o2_s06	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	ends by itself
+act_moon_m1_launchtubes	d66ce681	seq_d_o2_s06	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s07	start	objective_done	phase_goto_launchtubes.pf_objective_goto._player_objective	0.0	1	-
-act_moon_m1_launchtubes	d66ce681	seq_d_o2_s07	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	ends by itself
+act_moon_m1_launchtubes	d66ce681	seq_d_o2_s07	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	start	objective_up	phase_3_launchtubes.pf_gen_obj_find_guardian._player_objective	0.0	1	-
-act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	ends by itself
+act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s09	start	report	o_gate_intro	0.0	1	a report our scripts do not wait for
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s093	start	report	o_gate_lock01	0.0	1	a report our scripts do not wait for
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s11	start	lifetime6	lifetime	3.3	1	-

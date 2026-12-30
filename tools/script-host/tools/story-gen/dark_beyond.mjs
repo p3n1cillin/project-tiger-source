@@ -145,14 +145,13 @@ pf_objective_goto.finish()`,
       name: "phase_3_launchtubes",
       region: "launchtubes",
       short: "find the Guardian, the button",
-      comment: `the launch tubes. Two objectives in the order the 56578 reference notes have them: pf_gen_obj_find_guardian (done a second after the party reaches the fallen Guardian, pt_guardian_down) and pf_objective_button_false (the button does nothing; the phase ends seven seconds after the press: a second, then the music's switch, then six more; the reference's audio sequences are not written). The great gate and its three rune locks stand shut from the start of the phase; as it ends the locks are deleted and the gate is ordered open, right before the film. One run of the live capture shows the gate opening after the film (1.4 s after a report of its first lock): that run is film, then gate; ours is gate, then film, because the film moves the party to a slice set without the gate's bundle, and the client then ignores orders to what it already has. The encounter bundle ${LT} wakes on entering slice 25 (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours: the reference does not script them).`,
+      comment: `the launch tubes. Two objectives in the order the 56578 reference notes have them: pf_gen_obj_find_guardian (done a second after the party reaches the fallen Guardian, pt_guardian_down) and pf_objective_button_false (the button does nothing; the phase ends seven seconds after the press: a second, then the music's switch, then six more; the reference's audio sequences are not written). The great gate and its three rune locks stand shut from the start of the phase; as it ends the locks are deleted and the gate is ordered open, right before the film. One run of the live capture shows the gate opening after the film (1.4 s after a report of its first lock): that run is film, then gate; ours is gate, then film, because the film moves the party to a slice set without the gate's bundle, and the client then ignores orders to what it already has. The encounter bundle ${LT} wakes on entering slice 25 (capture); its helipad squads (sq_hp_*) stay out: the recorded orders name the gate's and the court's squads of the bundle and none of these, which would stand on both sides of the shut gate.`,
       objectives: ["pf_gen_obj_find_guardian", "pf_objective_button_false"],
       trigs: ["pt_guardian_down"],
       instances: [[`${W}_interact`, "pf_placement_button_false"]],
       userImport: [listenerBind(W, W, "phase_3_launchtubes", "pf_placement_button_false", "pf_objective_button_false")].map((b) => b.line),
       encs: [LT],
       body: `pf_gen_obj_find_guardian.announce()
-${LT}.begin_helipad()
 ${LT}.shut_gate()
 sleep_until(pt_guardian_down.is_triggered())
 sleep(1)
@@ -363,9 +362,8 @@ ${PATROL.map(([n, t]) => `    ${n}.set_task("${t}")\n    ${n}.place()`).join("\n
     {
       bundle: LT,
       id: 0x43f9e8c0,
-      header: `The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in the capture. The gate and the court take their tasks, delays and order from the 56578 reference notes of it, written here from tables. shut_gate() makes the great gate (created without a position, so shut) and its three rune locks; unlock_gate() deletes the locks (the reference deletes them, never creates them) and orders the gate open. begin_gate() is the player back at the gate after the Hive cinematic: two seconds on the gate's Knights and first thrall go in on their tasks, two on the thrall is retasked to the loiter task and the other three thralls come in on the objective a second apart (the reference only sets the objective; placing them there, on the first thrall's task, is ours: the original's gate fight has more thralls). The court: the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn performance started (place_knight(); the reference only sets the court groups' tasks; the original's Acolytes stand in the hall on arrival, so this places them at the same volumes). Written, ours: the helipad, tube and end squads, placed in the capture's order; the reference does not script them. The waits for a volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line and the tubes' ramps.`,
+      header: `The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in the capture. The gate and the court take their tasks, delays and order from the 56578 reference notes of it, written here from tables. shut_gate() makes the great gate (created without a position, so shut) and its three rune locks; unlock_gate() deletes the locks (the reference deletes them, never creates them) and orders the gate open. begin_gate() is the player back at the gate after the Hive cinematic: two seconds on the gate's Knights and first thrall go in on their tasks, two on the thrall is retasked to the loiter task and the other three thralls come in on the objective a second apart (the reference only sets the objective; placing them there, on the first thrall's task, is ours: the original's gate fight has more thralls). The court: the turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when the party reaches the Ghost, its spawn performance started (place_knight(); the reference only sets the court groups' tasks; the original's Acolytes stand in the hall on arrival, so this places them at the same volumes). The helipad, tube and end squads are not placed: the recorded orders of the bundle name the gate's and the court's squads and none of them. The waits for a volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line and the tubes' ramps.`,
       body(e) {
-        e.bools.push("helipad_done = false");
         e.obj("o_gate_intro", "o_gate_lock01", "o_gate_lock02", "o_gate_lock03");
         e.sq("sq_gate_knights", "sq_gate_thrall_intro", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d", "sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_court_high_b");
         e.decl("performance", "sq_court_high_b_major_spawn_performance");
@@ -373,14 +371,7 @@ ${PATROL.map(([n, t]) => `    ${n}.set_task("${t}")\n    ${n}.place()`).join("\n
         const court = COURT.map(([pt, list]) => `script at_${pt.slice(3)}():
     sleep_until(${pt}.is_triggered())
 ${list.map(([n, t]) => `    arm_squad(${n})\n    ${n}.set_task("${t}")\n    ${n}.place()`).join("\n")}`).join("\n\n");
-        return `def begin_helipad():
-    helipad.wake()
-
-script helipad():
-    ${e.F(/^sq_hp_/)}
-    helipad_done = true
-
-def shut_gate():
+        return `def shut_gate():
     o_gate_intro.create()
 ${LOCKS.map((n) => `    ${n}.create()`).join("\n")}
 

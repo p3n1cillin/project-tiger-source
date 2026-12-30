@@ -16,13 +16,12 @@
 # on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its
 # task when the party reaches the Ghost, its spawn performance started (place_knight(); the
 # reference only sets the court groups' tasks; the original's Acolytes stand in the hall on
-# arrival, so this places them at the same volumes). Written, ours: the helipad, tube and end
-# squads, placed in the capture's order; the reference does not script them. The waits for a
-# volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line
-# and the tubes' ramps.
+# arrival, so this places them at the same volumes). The helipad, tube and end squads are not
+# placed: the recorded orders of the bundle name the gate's and the court's squads and none of
+# them. The waits for a volume have no cap, as the reference has none. Not written: the gate's
+# music, the Ghost's line and the tubes' ramps.
 
 @activity_bundle(0x43f9e8c0)
-bool helipad_done = false
 object o_gate_intro
 object o_gate_lock01
 object o_gate_lock02
@@ -41,23 +40,11 @@ trigger_volume tv_spawn_court_turret
 player_trigger pt_spawn_court_turret bind(tv_spawn_court_turret)
 trigger_volume tv_spawn_court_interior
 player_trigger pt_spawn_court_interior bind(tv_spawn_court_interior)
-squad sq_hp_1_troopers_l
-squad sq_hp_1_troopers_r
-squad sq_hp_2_thrall
-squad sq_hp_3_thrall
-squad sq_hp_2_troopers
-squad sq_hp_2_troopers_tower
 objective obj_launchtubes_ch01_m03_friendly
 object o_gate_exit_ketch
 object o_gate_exit
 object o_gate_blocker
 act_moon_m1_launchtubes_squadwait cw_0
-act_moon_m1_launchtubes_squadwait cw_1
-act_moon_m1_launchtubes_squadwait cw_2
-act_moon_m1_launchtubes_squadwait cw_3
-act_moon_m1_launchtubes_squadwait cw_4
-act_moon_m1_launchtubes_squadwait cw_5
-act_moon_m1_launchtubes_squadwait cw_6
 encounter_handle bundle_d66ce681  # recorded sequences
 
 def arm_squad(sq):
@@ -65,37 +52,13 @@ def arm_squad(sq):
 
 # The wait on a squad (ours, see act_moon_m1_launchtubes_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_hp_1_troopers_l:
-        cw_0.mark()
-    if sq == sq_hp_1_troopers_r:
-        cw_1.mark()
-    if sq == sq_hp_2_thrall:
-        cw_2.mark()
-    if sq == sq_hp_3_thrall:
-        cw_3.mark()
-    if sq == sq_hp_2_troopers:
-        cw_4.mark()
-    if sq == sq_hp_2_troopers_tower:
-        cw_5.mark()
     if sq == sq_court_high_b:
-        cw_6.mark()
+        cw_0.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_hp_1_troopers_l:
-        return cw_0.gone(sq_hp_1_troopers_l, "sq_hp_1_troopers_l", false, "")
-    if sq == sq_hp_1_troopers_r:
-        return cw_1.gone(sq_hp_1_troopers_r, "sq_hp_1_troopers_r", false, "")
-    if sq == sq_hp_2_thrall:
-        return cw_2.gone(sq_hp_2_thrall, "sq_hp_2_thrall", false, "")
-    if sq == sq_hp_3_thrall:
-        return cw_3.gone(sq_hp_3_thrall, "sq_hp_3_thrall", false, "")
-    if sq == sq_hp_2_troopers:
-        return cw_4.gone(sq_hp_2_troopers, "sq_hp_2_troopers", false, "")
-    if sq == sq_hp_2_troopers_tower:
-        return cw_5.gone(sq_hp_2_troopers_tower, "sq_hp_2_troopers_tower", false, "")
     if sq == sq_court_high_b:
-        return cw_6.gone(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -104,46 +67,20 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_hp_1_troopers_l, "sq_hp_1_troopers_l", false, "") or held
-        held = cw_1.observe(sq_hp_1_troopers_r, "sq_hp_1_troopers_r", false, "") or held
-        held = cw_2.observe(sq_hp_2_thrall, "sq_hp_2_thrall", false, "") or held
-        held = cw_3.observe(sq_hp_3_thrall, "sq_hp_3_thrall", false, "") or held
-        held = cw_4.observe(sq_hp_2_troopers, "sq_hp_2_troopers", false, "") or held
-        held = cw_5.observe(sq_hp_2_troopers_tower, "sq_hp_2_troopers_tower", false, "") or held
-        held = cw_6.observe(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_court_high_b, "sq_court_high_b", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_moon_m1_launchtubes: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending():
-            if idle_after([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower, sq_court_high_b], []) > 0:
-                cw_0.give_up("sq_hp_1_troopers_l", sq_hp_1_troopers_l, true)
-                cw_1.give_up("sq_hp_1_troopers_r", sq_hp_1_troopers_r, true)
-                cw_2.give_up("sq_hp_2_thrall", sq_hp_2_thrall, false)
-                cw_3.give_up("sq_hp_3_thrall", sq_hp_3_thrall, false)
-                cw_4.give_up("sq_hp_2_troopers", sq_hp_2_troopers, true)
-                cw_5.give_up("sq_hp_2_troopers_tower", sq_hp_2_troopers_tower, true)
-                cw_6.give_up("sq_court_high_b", sq_court_high_b, true)
-            elif (cw_0.met(sq_hp_1_troopers_l) or cw_1.met(sq_hp_1_troopers_r) or cw_2.met(sq_hp_2_thrall) or cw_3.met(sq_hp_3_thrall) or cw_4.met(sq_hp_2_troopers) or cw_5.met(sq_hp_2_troopers_tower) or cw_6.met(sq_court_high_b)) and fight_quiet([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower, sq_court_high_b]):
-                cw_0.leave_out("sq_hp_1_troopers_l", sq_hp_1_troopers_l)
-                cw_1.leave_out("sq_hp_1_troopers_r", sq_hp_1_troopers_r)
-                cw_2.leave_out("sq_hp_2_thrall", sq_hp_2_thrall)
-                cw_3.leave_out("sq_hp_3_thrall", sq_hp_3_thrall)
-                cw_4.leave_out("sq_hp_2_troopers", sq_hp_2_troopers)
-                cw_5.leave_out("sq_hp_2_troopers_tower", sq_hp_2_troopers_tower)
-                cw_6.leave_out("sq_court_high_b", sq_court_high_b)
+        if cw_0.pending():
+            if idle_after([sq_court_high_b], []) > 0:
+                cw_0.give_up("sq_court_high_b", sq_court_high_b, true)
+            elif (cw_0.met(sq_court_high_b)) and fight_quiet([sq_court_high_b]):
+                cw_0.leave_out("sq_court_high_b", sq_court_high_b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_hp_1_troopers_l:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hp_1_troopers_r:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hp_2_troopers:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hp_2_troopers_tower:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_court_high_b:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
@@ -161,20 +98,8 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == sq_hp_1_troopers_l:
-        return cw_0.still_for()
-    if sq == sq_hp_1_troopers_r:
-        return cw_1.still_for()
-    if sq == sq_hp_2_thrall:
-        return cw_2.still_for()
-    if sq == sq_hp_3_thrall:
-        return cw_3.still_for()
-    if sq == sq_hp_2_troopers:
-        return cw_4.still_for()
-    if sq == sq_hp_2_troopers_tower:
-        return cw_5.still_for()
     if sq == sq_court_high_b:
-        return cw_6.still_for()
+        return cw_0.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -265,18 +190,6 @@ def open_doors():
     o_gate_exit_ketch.create()
     o_gate_exit.create()
     o_gate_blocker.create()
-
-def begin_helipad():
-    helipad.wake()
-
-script helipad():
-    place_squads([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers_tower], [])
-    arm_squad(sq_hp_2_troopers)
-    sq_hp_2_troopers.set_task("0xFD01CE49")  # ours (name match)
-    carry_mark(sq_hp_2_troopers)
-    sq_hp_2_troopers.place()
-    sleep_until(squads_dead([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower], []))
-    helipad_done = true
 
 def shut_gate():
     o_gate_intro.create()

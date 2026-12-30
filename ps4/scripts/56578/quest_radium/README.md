@@ -15,7 +15,7 @@ client and no player. Nothing here says the mission works in game.
 
 There is one live capture of this world (Xbox 360, build 51539, batch 2026-11b); it backs only the world's identity and its start slice (slice set 8: `ps4/fixtures/56578/worlds/activities.tsv`, `start=8`, source `capture`). No objective timeline was taken from it (Xbox 360 layouts do not decode with the 56578 schema, and none was tried): the order of the phases and objectives, the squad assignments and every wait below are inferred from the row names, the bundle structure and the slice sets, and the way to confirm them is a lab run.
 
-The world has 22 slice sets; the first phase is played in slice set 88, the capture's start slice (region hash `0xe9d33edc`, no name found, so the script writes the hash; the world table already starts the activity there). The ball phase is played in `ball` (8) and the last in `rasputin` (136).
+The world has 22 slice sets; the first phase is played in slice set 88, the capture's start slice (region hash `0xe9d33edc`, no name found, so the script writes the hash; the world table already starts the activity there), the second in 144 (`0xb909c7b2`, no name found) and the last in `rasputin` (136): the three slice sets the capture has an arrival in.
 
 Joining it: the join rule was not read for this folder.
 
@@ -40,9 +40,9 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 **ours** = an arrangement we chose; **open value** = a number that no row or source gives, a placeholder of ours (each is marked `# open value: ours` in the script).
 The start slice is labelled capture (the world table's, from the live capture); nothing else is.
 
-**The phases** are the three type-60 rows (`phase_radium_intro`, `phase_radium_main`, `phase_radium_boss`); the order is ours, read from the names and the objectives' (the export lists main, boss, intro).
+**The phases** are the three type-60 rows (`phase_radium_intro`, `phase_radium_main`, `phase_radium_boss`); the order is inferred (the export lists main, boss, intro): the place of `phase_radium_main`'s objective is the bunker's entrance and that of `phase_radium_intro`'s is Rasputin's console inside (content), the capture has an arrival in 88 (outside), 144 (the hall) and 136 (his room), and Siege of the Warmind has the same places in this order in its own capture.
 
-**The squads** are the two encounter bundles' (`0x8cde803a`, served in slice set 8: six squads of the ball; `0xc2348fd9`, served in 136: 36 minion squads in five waves a to e, and the doors). The groups and the waves' order are ours. The main phase's wait is its trigger OR the ball's squads dead (ours); the intro phase has no squad or other evidence, so its wait is the trigger alone (it would stall in game if the trigger never fires).
+**The squads** are the two encounter bundles' (`0x8cde803a`, served in slice set 8: six squads of the ball; `0xc2348fd9`, served in 136: 36 minion squads in five waves a to e, and the doors). The groups and the waves' order are ours. The main phase's wait is its trigger OR the ball's squads dead (ours); the intro phase waits for its trigger and then for the console (`sp_placement_console`), which stands at its objective's nav point (content).
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
@@ -50,7 +50,7 @@ The squad and object rows the scripts place are rows of the 56578 export, in bun
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. No name was found for the phase bundle (group `0x869be095`; the root names it by the id) or for the two encounter bundles, so each encounter is a file named for its group id. The regions `ball` and `rasputin` equal the region hashes of slice sets 8 and 136.
+Every group id of the export is the FNV-1 of a file name. No name was found for the phase bundle (group `0x869be095`; the root names it by the id) or for the two encounter bundles, so each encounter is a file named for its group id. The region `rasputin` equals the region hash of slice set 136.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -59,17 +59,17 @@ Every group id of the export is the FNV-1 of a file name. No name was found for 
 | `bundle_8cde803a` | `0x8cde803a` | slice set 8: the ball, 6 squads, a monitor (21 rows) |
 | `bundle_c2348fd9` | `0xc2348fd9` | slice set 136: Rasputin, 36 minion squads, 14 spawner squads, doors, a console, nav points (187 rows) |
 
-The regions `ball` (slice set 8) and `rasputin` (136) equal the region hashes of those slice sets.
+The region `rasputin` (136) equals the region hash of that slice set.
 
 ## Phases and objectives
 
-Order is inferred (above): the phase names and the objectives' names (not the export's row order). The objectives of a phase are listed in the order of the phase files.
+Order is inferred (above): the places of the objectives and the capture's slices (not the export's row order). The objectives of a phase are listed in the order of the phase files.
 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
-| 1 | `phase_radium_intro` | `0xe9d33edc` (88, the start) | `sp_objective_goto_terminal` | none | ready; the objective's trigger and volume (inferred) |
-| 2 | `phase_radium_main` | `ball` (8) | `sp_objective_goto` | `bundle_8cde803a` | the gantry and staging squads, then the ball's; the trigger or the squads dead |
-| 3 | `phase_radium_boss` | `rasputin` (136) | `sp_objective_kill` | `bundle_c2348fd9` | five waves of minions (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 1 | `phase_radium_main` | `0xe9d33edc` (88, the start) | `sp_objective_goto` | `bundle_8cde803a` | ready; the gantry and staging squads, then the ball's; the trigger, the squads dead or somebody in the hall behind the entrance (ours) |
+| 2 | `phase_radium_intro` | `0xb909c7b2` (144) | `sp_objective_goto_terminal` | `bundle_c2348fd9` | Rasputin's console used (inferred), or 180 s (ours) after the objective's trigger, which is waited for 300 s at most (ours) |
+| 3 | `phase_radium_boss` | `rasputin` (136) | `sp_objective_kill` | `bundle_c2348fd9` | the room's light goes to 0.5; five waves of minions (ours); the light goes to 1; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: the world has 22 slice sets; the phases use three of them.
 
@@ -83,18 +83,20 @@ The test also checks that every declared member (62 of them) is a row of its bun
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the end. Open value, ours.
-- The order of the phases and waves, and what the console and Rasputin's core do, are ours.
+- 180 s: how long the console is waited for once its volume is reached, and 300 s: how long the volume itself is waited for from the start of the objective, longer than the walk down the hall. Both ours, so that the mission cannot stop there. Its object is recorded going from 0 to 1; that its use brings the fight is inferred.
+- The room's light (`o_core_lights`) is recorded at 0, 0.5 and 1; that 0.5 comes as the fight starts is ours, and that 1 comes after it is read from Siege of the Warmind.
+- The order of the waves is ours.
 
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (there is no capture), failure and retry, checkpoints and rewards are in the rows only as names.
-Open: everything about the order and the waves (the way to confirm it is a lab run); what the intro trigger does; what ends the real fight (the console is not written).
+Open: the waves (the way to confirm them is a lab run); what ends the real fight.
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger or a monitor whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
 
 - The music and light sequences, the objectives' own incoming and completion lines beyond waiting on them, the nav points beyond announcing them.
-- The squad members, the 14 spawner squads, the 15 spawn objects, the console and its filter, the core lights, the controls, the wizard, boss and ogre spawn objects, the Hive announce sequence, the monitors, triggers and volumes, the AI objectives and squad groups.
+- The squad members, the 14 spawner squads, the 15 spawn objects, the controls, the wizard, boss and ogre spawn objects, the Hive announce sequence, the monitors, triggers and volumes, the AI objectives and squad groups.
 - The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.
 - Checkpoints and rewards: not in the rows.
 
@@ -113,10 +115,6 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
-
-## A party already past the spot (ours)
-
-Ours: phase 1 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
 ## Opening orders taken from a recording of the original
 

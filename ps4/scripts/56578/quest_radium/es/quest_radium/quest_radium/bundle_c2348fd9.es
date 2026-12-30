@@ -3,20 +3,21 @@
 #
 # es\quest_radium\quest_radium\bundle_c2348fd9.es
 #
-# Rasputin: the bundle 0xc2348fd9 (slice set 136; no name found for it). Written: the 36 minion
+# Rasputin: the bundle 0xc2348fd9 (slice set 136; no name found for it). Written: the console of
+# Rasputin's controls (sp_placement_console), the room's light (o_core_lights), the 36 minion
 # squads (waves a to e) and the doors o_door_minions01, o_door_minions02 and o_door_core (opened
 # from the first phase on: one run of the live capture creates them at position 1 in the run's
 # early part, and o_door in the door bundle too (capture); which of our phases that falls in is
 # inferred. The same run later shuts o_door_core again when nobody is in its monitor's volume; not
 # written, so that nobody is shut out). The waves and their order are ours (inferred from the
 # names). Not written: the squad members, the 14 spawner squads (spawner00 to spawner14), the 15
-# spawn objects, the console (sp_placement_console, an object with its filter), the core lights,
-# Rasputin's controls, the wizard and boss spawn objects, the ogre objects, the Hive announce
-# sequence, the control entrance and core door monitors, triggers and volumes, the 14 nav points,
-# the kill volumes, the AI objective and the squad groups.
+# spawn objects, Rasputin's controls, the wizard and boss spawn objects, the ogre objects, the
+# Hive announce sequence, the control entrance and core door monitors, triggers and volumes, the
+# 14 nav points, the kill volumes, the AI objective and the squad groups.
 
 @activity_bundle(0xc2348fd9)
 bool minions_done = false
+object o_core_lights
 squad sq_minions_a0
 squad sq_minions_a1
 squad sq_minions_a2
@@ -57,6 +58,7 @@ objective obj_rasputin_m6
 object o_door_minions02
 object o_door_minions01
 object o_door_core
+quest_radium_interact sp_placement_console
 quest_radium_squadwait cw_0
 quest_radium_squadwait cw_1
 quest_radium_squadwait cw_2
@@ -93,7 +95,6 @@ quest_radium_squadwait cw_32
 quest_radium_squadwait cw_33
 quest_radium_squadwait cw_34
 quest_radium_squadwait cw_35
-object o_core_lights
 encounter_handle bundle_1a6154a3  # recorded sequences
 
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
@@ -572,6 +573,20 @@ def open_doors():
     o_door_minions01.set_device_position(1)
     o_door_core.create()
     o_door_core.set_device_position(1)
+
+# the console the party uses before the fight
+def arm_console():
+    sp_placement_console.arm()
+
+def console_used():
+    return sp_placement_console.used()
+
+def console_disarm():
+    sp_placement_console.disarm()
+
+# 0.5 during the fight (open_recorded_3), 1 after it: both recorded
+def lights_on():
+    o_core_lights.set_device_position(1)
 
 def begin_minions():
     sc_minions.wake()
