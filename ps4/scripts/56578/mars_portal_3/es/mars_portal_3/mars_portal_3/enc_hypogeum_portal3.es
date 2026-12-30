@@ -134,13 +134,13 @@ script carry_clock():
                 cw_0.give_up("sq_entry_probe", sq_entry_probe, false)
                 cw_1.give_up("sq_entry_anchor", sq_entry_anchor, false)
                 cw_2.give_up("sq_entry_upper", sq_entry_upper, true)
-                cw_3.give_up("sq_bouncer360", sq_bouncer360, true)
+                cw_3.give_up("sq_bouncer360", sq_bouncer360, false)
                 cw_4.give_up("sq_initial_sac", sq_initial_sac, true)
                 cw_5.give_up("sq_sac_1", sq_sac_1, false)
                 cw_6.give_up("sq_sac_2", sq_sac_2, false)
                 cw_7.give_up("sq_ammo", sq_ammo, true)
                 cw_8.give_up("sq_ammo_1", sq_ammo_1, true)
-                cw_9.give_up("sq_back_bouncer", sq_back_bouncer, true)
+                cw_9.give_up("sq_back_bouncer", sq_back_bouncer, false)
             elif (cw_0.met(sq_entry_probe) or cw_1.met(sq_entry_anchor) or cw_2.met(sq_entry_upper) or cw_3.met(sq_bouncer360) or cw_4.met(sq_initial_sac) or cw_5.met(sq_sac_1) or cw_6.met(sq_sac_2) or cw_7.met(sq_ammo) or cw_8.met(sq_ammo_1) or cw_9.met(sq_back_bouncer)) and fight_quiet([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_back_bouncer]):
                 cw_0.leave_out("sq_entry_probe", sq_entry_probe)
                 cw_1.leave_out("sq_entry_anchor", sq_entry_anchor)
@@ -157,15 +157,11 @@ script carry_clock():
 def lone(sq):
     if sq == sq_entry_upper:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_bouncer360:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_initial_sac:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_ammo:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_ammo_1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_back_bouncer:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

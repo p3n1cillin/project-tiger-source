@@ -40,9 +40,6 @@ mission_word_squadwait cw_12
 mission_word_squadwait cw_13
 mission_word_squadwait cw_14
 mission_word_squadwait cw_15
-mission_word_squadwait cw_16
-mission_word_squadwait cw_17
-mission_word_squadwait cw_18
 static_array<mission_word_area_o_siva_tendril_cloud, 3> siva_tendril_cloud
 
 def arm_squad(sq):
@@ -66,28 +63,22 @@ def carry_mark(sq):
         cw_6.mark()
     if sq == sq_tanker_hive[2]:
         cw_7.mark()
-    if sq == sq_underdock_hive[0]:
-        cw_8.mark()
-    if sq == sq_underdock_hive[1]:
-        cw_9.mark()
-    if sq == sq_underdock_hive[2]:
-        cw_10.mark()
     if sq == sq_underdock_fallen[0]:
-        cw_11.mark()
+        cw_8.mark()
     if sq == sq_underdock_fallen[1]:
-        cw_12.mark()
+        cw_9.mark()
     if sq == sq_underdock_fallen[2]:
-        cw_13.mark()
+        cw_10.mark()
     if sq == sq_underdock_fallen[3]:
-        cw_14.mark()
+        cw_11.mark()
     if sq == sq_underdock_fallen[4]:
-        cw_15.mark()
+        cw_12.mark()
     if sq == sq_underdock_fallen[5]:
-        cw_16.mark()
+        cw_13.mark()
     if sq == sq_key_boss_posse:
-        cw_17.mark()
+        cw_14.mark()
     if sq == sq_key_miniboss:
-        cw_18.mark()
+        cw_15.mark()
     pass
 
 def squad_gone(sq):
@@ -107,28 +98,22 @@ def squad_gone(sq):
         return cw_6.gone(sq_tanker_hive[1], "sq_tanker_hive[1]", false, "")
     if sq == sq_tanker_hive[2]:
         return cw_7.gone(sq_tanker_hive[2], "sq_tanker_hive[2]", false, "")
-    if sq == sq_underdock_hive[0]:
-        return cw_8.gone(sq_underdock_hive[0], "sq_underdock_hive[0]", false, "")
-    if sq == sq_underdock_hive[1]:
-        return cw_9.gone(sq_underdock_hive[1], "sq_underdock_hive[1]", false, "")
-    if sq == sq_underdock_hive[2]:
-        return cw_10.gone(sq_underdock_hive[2], "sq_underdock_hive[2]", false, "")
     if sq == sq_underdock_fallen[0]:
-        return cw_11.gone(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false, "")
+        return cw_8.gone(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false, "")
     if sq == sq_underdock_fallen[1]:
-        return cw_12.gone(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false, "")
+        return cw_9.gone(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false, "")
     if sq == sq_underdock_fallen[2]:
-        return cw_13.gone(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false, "")
+        return cw_10.gone(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false, "")
     if sq == sq_underdock_fallen[3]:
-        return cw_14.gone(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false, "")
+        return cw_11.gone(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false, "")
     if sq == sq_underdock_fallen[4]:
-        return cw_15.gone(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false, "")
+        return cw_12.gone(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false, "")
     if sq == sq_underdock_fallen[5]:
-        return cw_16.gone(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false, "")
+        return cw_13.gone(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false, "")
     if sq == sq_key_boss_posse:
-        return cw_17.gone(sq_key_boss_posse, "sq_key_boss_posse", false, "")
+        return cw_14.gone(sq_key_boss_posse, "sq_key_boss_posse", false, "")
     if sq == sq_key_miniboss:
-        return cw_18.gone(sq_key_miniboss, "sq_key_miniboss", true, "a boss")
+        return cw_15.gone(sq_key_miniboss, "sq_key_miniboss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
@@ -145,24 +130,21 @@ script carry_clock():
         held = cw_5.observe(sq_tanker_hive[0], "sq_tanker_hive[0]", false, "") or held
         held = cw_6.observe(sq_tanker_hive[1], "sq_tanker_hive[1]", false, "") or held
         held = cw_7.observe(sq_tanker_hive[2], "sq_tanker_hive[2]", false, "") or held
-        held = cw_8.observe(sq_underdock_hive[0], "sq_underdock_hive[0]", false, "") or held
-        held = cw_9.observe(sq_underdock_hive[1], "sq_underdock_hive[1]", false, "") or held
-        held = cw_10.observe(sq_underdock_hive[2], "sq_underdock_hive[2]", false, "") or held
-        held = cw_11.observe(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false, "") or held
-        held = cw_12.observe(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false, "") or held
-        held = cw_13.observe(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false, "") or held
-        held = cw_14.observe(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false, "") or held
-        held = cw_15.observe(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false, "") or held
-        held = cw_16.observe(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false, "") or held
-        held = cw_17.observe(sq_key_boss_posse, "sq_key_boss_posse", false, "") or held
-        held = cw_18.observe(sq_key_miniboss, "sq_key_miniboss", true, "a boss") or held
+        held = cw_8.observe(sq_underdock_fallen[0], "sq_underdock_fallen[0]", false, "") or held
+        held = cw_9.observe(sq_underdock_fallen[1], "sq_underdock_fallen[1]", false, "") or held
+        held = cw_10.observe(sq_underdock_fallen[2], "sq_underdock_fallen[2]", false, "") or held
+        held = cw_11.observe(sq_underdock_fallen[3], "sq_underdock_fallen[3]", false, "") or held
+        held = cw_12.observe(sq_underdock_fallen[4], "sq_underdock_fallen[4]", false, "") or held
+        held = cw_13.observe(sq_underdock_fallen[5], "sq_underdock_fallen[5]", false, "") or held
+        held = cw_14.observe(sq_key_boss_posse, "sq_key_boss_posse", false, "") or held
+        held = cw_15.observe(sq_key_miniboss, "sq_key_miniboss", true, "a boss") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_word: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending():
-            if idle_after([sq_tanker_sniper[0], sq_tanker_sniper[1], sq_tanker_sniper[2], sq_tanker_sniper[3], sq_tanker_sniper[4], sq_tanker_hive[0], sq_tanker_hive[1], sq_tanker_hive[2], sq_underdock_hive[0], sq_underdock_hive[1], sq_underdock_hive[2], sq_underdock_fallen[0], sq_underdock_fallen[1], sq_underdock_fallen[2], sq_underdock_fallen[3], sq_underdock_fallen[4], sq_underdock_fallen[5], sq_key_boss_posse, sq_key_miniboss], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
+            if idle_after([sq_tanker_sniper[0], sq_tanker_sniper[1], sq_tanker_sniper[2], sq_tanker_sniper[3], sq_tanker_sniper[4], sq_tanker_hive[0], sq_tanker_hive[1], sq_tanker_hive[2], sq_underdock_fallen[0], sq_underdock_fallen[1], sq_underdock_fallen[2], sq_underdock_fallen[3], sq_underdock_fallen[4], sq_underdock_fallen[5], sq_key_boss_posse, sq_key_miniboss], []) > 0:
                 cw_0.give_up("sq_tanker_sniper[0]", sq_tanker_sniper[0], false)
                 cw_1.give_up("sq_tanker_sniper[1]", sq_tanker_sniper[1], false)
                 cw_2.give_up("sq_tanker_sniper[2]", sq_tanker_sniper[2], false)
@@ -171,17 +153,14 @@ script carry_clock():
                 cw_5.give_up("sq_tanker_hive[0]", sq_tanker_hive[0], true)
                 cw_6.give_up("sq_tanker_hive[1]", sq_tanker_hive[1], false)
                 cw_7.give_up("sq_tanker_hive[2]", sq_tanker_hive[2], true)
-                cw_8.give_up("sq_underdock_hive[0]", sq_underdock_hive[0], false)
-                cw_9.give_up("sq_underdock_hive[1]", sq_underdock_hive[1], false)
-                cw_10.give_up("sq_underdock_hive[2]", sq_underdock_hive[2], true)
-                cw_11.give_up("sq_underdock_fallen[0]", sq_underdock_fallen[0], false)
-                cw_12.give_up("sq_underdock_fallen[1]", sq_underdock_fallen[1], false)
-                cw_13.give_up("sq_underdock_fallen[2]", sq_underdock_fallen[2], true)
-                cw_14.give_up("sq_underdock_fallen[3]", sq_underdock_fallen[3], true)
-                cw_15.give_up("sq_underdock_fallen[4]", sq_underdock_fallen[4], true)
-                cw_16.give_up("sq_underdock_fallen[5]", sq_underdock_fallen[5], true)
-                cw_17.give_up("sq_key_boss_posse", sq_key_boss_posse, true)
-            elif (cw_0.met(sq_tanker_sniper[0]) or cw_1.met(sq_tanker_sniper[1]) or cw_2.met(sq_tanker_sniper[2]) or cw_3.met(sq_tanker_sniper[3]) or cw_4.met(sq_tanker_sniper[4]) or cw_5.met(sq_tanker_hive[0]) or cw_6.met(sq_tanker_hive[1]) or cw_7.met(sq_tanker_hive[2]) or cw_8.met(sq_underdock_hive[0]) or cw_9.met(sq_underdock_hive[1]) or cw_10.met(sq_underdock_hive[2]) or cw_11.met(sq_underdock_fallen[0]) or cw_12.met(sq_underdock_fallen[1]) or cw_13.met(sq_underdock_fallen[2]) or cw_14.met(sq_underdock_fallen[3]) or cw_15.met(sq_underdock_fallen[4]) or cw_16.met(sq_underdock_fallen[5]) or cw_17.met(sq_key_boss_posse)) and fight_quiet([sq_tanker_sniper[0], sq_tanker_sniper[1], sq_tanker_sniper[2], sq_tanker_sniper[3], sq_tanker_sniper[4], sq_tanker_hive[0], sq_tanker_hive[1], sq_tanker_hive[2], sq_underdock_hive[0], sq_underdock_hive[1], sq_underdock_hive[2], sq_underdock_fallen[0], sq_underdock_fallen[1], sq_underdock_fallen[2], sq_underdock_fallen[3], sq_underdock_fallen[4], sq_underdock_fallen[5], sq_key_boss_posse, sq_key_miniboss]):
+                cw_8.give_up("sq_underdock_fallen[0]", sq_underdock_fallen[0], false)
+                cw_9.give_up("sq_underdock_fallen[1]", sq_underdock_fallen[1], false)
+                cw_10.give_up("sq_underdock_fallen[2]", sq_underdock_fallen[2], true)
+                cw_11.give_up("sq_underdock_fallen[3]", sq_underdock_fallen[3], true)
+                cw_12.give_up("sq_underdock_fallen[4]", sq_underdock_fallen[4], true)
+                cw_13.give_up("sq_underdock_fallen[5]", sq_underdock_fallen[5], true)
+                cw_14.give_up("sq_key_boss_posse", sq_key_boss_posse, true)
+            elif (cw_0.met(sq_tanker_sniper[0]) or cw_1.met(sq_tanker_sniper[1]) or cw_2.met(sq_tanker_sniper[2]) or cw_3.met(sq_tanker_sniper[3]) or cw_4.met(sq_tanker_sniper[4]) or cw_5.met(sq_tanker_hive[0]) or cw_6.met(sq_tanker_hive[1]) or cw_7.met(sq_tanker_hive[2]) or cw_8.met(sq_underdock_fallen[0]) or cw_9.met(sq_underdock_fallen[1]) or cw_10.met(sq_underdock_fallen[2]) or cw_11.met(sq_underdock_fallen[3]) or cw_12.met(sq_underdock_fallen[4]) or cw_13.met(sq_underdock_fallen[5]) or cw_14.met(sq_key_boss_posse)) and fight_quiet([sq_tanker_sniper[0], sq_tanker_sniper[1], sq_tanker_sniper[2], sq_tanker_sniper[3], sq_tanker_sniper[4], sq_tanker_hive[0], sq_tanker_hive[1], sq_tanker_hive[2], sq_underdock_fallen[0], sq_underdock_fallen[1], sq_underdock_fallen[2], sq_underdock_fallen[3], sq_underdock_fallen[4], sq_underdock_fallen[5], sq_key_boss_posse, sq_key_miniboss]):
                 cw_0.leave_out("sq_tanker_sniper[0]", sq_tanker_sniper[0])
                 cw_1.leave_out("sq_tanker_sniper[1]", sq_tanker_sniper[1])
                 cw_2.leave_out("sq_tanker_sniper[2]", sq_tanker_sniper[2])
@@ -190,24 +169,19 @@ script carry_clock():
                 cw_5.leave_out("sq_tanker_hive[0]", sq_tanker_hive[0])
                 cw_6.leave_out("sq_tanker_hive[1]", sq_tanker_hive[1])
                 cw_7.leave_out("sq_tanker_hive[2]", sq_tanker_hive[2])
-                cw_8.leave_out("sq_underdock_hive[0]", sq_underdock_hive[0])
-                cw_9.leave_out("sq_underdock_hive[1]", sq_underdock_hive[1])
-                cw_10.leave_out("sq_underdock_hive[2]", sq_underdock_hive[2])
-                cw_11.leave_out("sq_underdock_fallen[0]", sq_underdock_fallen[0])
-                cw_12.leave_out("sq_underdock_fallen[1]", sq_underdock_fallen[1])
-                cw_13.leave_out("sq_underdock_fallen[2]", sq_underdock_fallen[2])
-                cw_14.leave_out("sq_underdock_fallen[3]", sq_underdock_fallen[3])
-                cw_15.leave_out("sq_underdock_fallen[4]", sq_underdock_fallen[4])
-                cw_16.leave_out("sq_underdock_fallen[5]", sq_underdock_fallen[5])
-                cw_17.leave_out("sq_key_boss_posse", sq_key_boss_posse)
+                cw_8.leave_out("sq_underdock_fallen[0]", sq_underdock_fallen[0])
+                cw_9.leave_out("sq_underdock_fallen[1]", sq_underdock_fallen[1])
+                cw_10.leave_out("sq_underdock_fallen[2]", sq_underdock_fallen[2])
+                cw_11.leave_out("sq_underdock_fallen[3]", sq_underdock_fallen[3])
+                cw_12.leave_out("sq_underdock_fallen[4]", sq_underdock_fallen[4])
+                cw_13.leave_out("sq_underdock_fallen[5]", sq_underdock_fallen[5])
+                cw_14.leave_out("sq_key_boss_posse", sq_key_boss_posse)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
     if sq == sq_tanker_hive[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_tanker_hive[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_underdock_hive[2]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_underdock_fallen[2]:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -252,28 +226,22 @@ def squad_still(sq):
         return cw_6.still_for()
     if sq == sq_tanker_hive[2]:
         return cw_7.still_for()
-    if sq == sq_underdock_hive[0]:
-        return cw_8.still_for()
-    if sq == sq_underdock_hive[1]:
-        return cw_9.still_for()
-    if sq == sq_underdock_hive[2]:
-        return cw_10.still_for()
     if sq == sq_underdock_fallen[0]:
-        return cw_11.still_for()
+        return cw_8.still_for()
     if sq == sq_underdock_fallen[1]:
-        return cw_12.still_for()
+        return cw_9.still_for()
     if sq == sq_underdock_fallen[2]:
-        return cw_13.still_for()
+        return cw_10.still_for()
     if sq == sq_underdock_fallen[3]:
-        return cw_14.still_for()
+        return cw_11.still_for()
     if sq == sq_underdock_fallen[4]:
-        return cw_15.still_for()
+        return cw_12.still_for()
     if sq == sq_underdock_fallen[5]:
-        return cw_16.still_for()
+        return cw_13.still_for()
     if sq == sq_key_boss_posse:
-        return cw_17.still_for()
+        return cw_14.still_for()
     if sq == sq_key_miniboss:
-        return cw_18.still_for()
+        return cw_15.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -378,8 +346,9 @@ def begin_underdock():
 script sc_underdock():
     pt_on_dock.reset()
     sleep_until(pt_on_dock.is_triggered())
-    place_squads([], [sq_underdock_hive, sq_underdock_fallen])
-    sleep_until(squads_dead([], [sq_underdock_hive, sq_underdock_fallen]))
+    place_squads([], [sq_underdock_hive])
+    place_squads([], [sq_underdock_fallen])
+    sleep_until(squads_dead([], [sq_underdock_fallen]))
     underdock_done = true
 
 def underdock_cleared():

@@ -281,10 +281,10 @@ script carry_clock():
                 cw_12.give_up("sq_bossbattle_shrieker_1", sq_bossbattle_shrieker_1, true)
                 cw_13.give_up("sq_bossbattle_shrieker_2", sq_bossbattle_shrieker_2, true)
                 cw_14.give_up("sq_bossbattle_shrieker_3", sq_bossbattle_shrieker_3, true)
-                cw_15.give_up("sq_bossbattle_snipers_reinf01", sq_bossbattle_snipers_reinf01, false)
-                cw_16.give_up("sq_bossbattle_snipers_reinf01_1", sq_bossbattle_snipers_reinf01_1, false)
-                cw_17.give_up("sq_bossbattle_snipers_reinf02", sq_bossbattle_snipers_reinf02, false)
-                cw_18.give_up("sq_bossbattle_snipers_reinf02_1", sq_bossbattle_snipers_reinf02_1, false)
+                cw_15.give_up("sq_bossbattle_snipers_reinf01", sq_bossbattle_snipers_reinf01, true)
+                cw_16.give_up("sq_bossbattle_snipers_reinf01_1", sq_bossbattle_snipers_reinf01_1, true)
+                cw_17.give_up("sq_bossbattle_snipers_reinf02", sq_bossbattle_snipers_reinf02, true)
+                cw_18.give_up("sq_bossbattle_snipers_reinf02_1", sq_bossbattle_snipers_reinf02_1, true)
                 cw_19.give_up("sq_bossbattle_reinf01_3rd", sq_bossbattle_reinf01_3rd, false)
                 cw_20.give_up("sq_bossbattle_reinf01_4th", sq_bossbattle_reinf01_4th, false)
                 cw_21.give_up("sq_bossbattle_reinf01_2nd", sq_bossbattle_reinf01_2nd, false)
@@ -343,6 +343,14 @@ def lone(sq):
     if sq == sq_bossbattle_shrieker_2:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_bossbattle_shrieker_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_snipers_reinf01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_snipers_reinf01_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_snipers_reinf02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_snipers_reinf02_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_bossbattle_reinf03_bounty:
         return sq.was_reported_alive() and sq.alive_count() > 0

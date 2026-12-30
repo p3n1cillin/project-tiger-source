@@ -9,6 +9,7 @@
 
 @activity_bundle(0xb41e2f1d)
 bool ultra_placed = false
+bool vandals_in = false
 bool sq_amb_fallen_ultra_cleared = false
 bool never_sq_amb_fallen_ultra = false
 bool placed_sq_amb_fallen_ultra = false
@@ -31,6 +32,8 @@ int gen_sq_amb_fallen_ultra = 0
 int gen_sq_amb_fallen_vandal_1 = 0
 int gen_sq_amb_fallen_vandal_2 = 0
 int gen_sq_amb_fallen_vandal_3 = 0
+int returns_left = 4
+int vandal_deaths = 0
 
 def place_group(squads):
     for sq in squads:
@@ -74,6 +77,9 @@ def wait_fall(boss):
 
 def begin_reinforcements():
     ultra_placed = false
+    vandals_in = false
+    returns_left = 4
+    vandal_deaths = 0
     sq_amb_fallen_ultra_cleared = false
     sq_amb_fallen_vandal_1_cleared = false
     sq_amb_fallen_vandal_2_cleared = false
@@ -146,10 +152,73 @@ script sc_reinforcements():
     sq_amb_fallen_vandal_3.place()
     watch_never_sq_amb_fallen_vandal_3.wake()
     watch_sq_amb_fallen_vandal_3.wake()
-    sleep(1.8)
+    vandals_in = true
+    return_sq_amb_fallen_vandal_1.wake()
+    return_sq_amb_fallen_vandal_2.wake()
+    return_sq_amb_fallen_vandal_3.wake()
+    # he presses in as his Vandals fall
+    sleep_until(vandal_deaths >= 3 or sq_amb_fallen_ultra_cleared)
     sq_amb_fallen_ultra.set_task("0x56A597B8")
-    sleep(0.1)
+    sleep_until(vandal_deaths >= 4 or sq_amb_fallen_ultra_cleared)
+    sleep(1.1)
     sq_amb_fallen_ultra.set_task("0x357DB49D")
+
+script return_sq_amb_fallen_vandal_1():
+    while true:
+        sleep_until(vandals_in and sq_amb_fallen_vandal_1_cleared)
+        vandal_deaths = vandal_deaths + 1
+        if returns_left > 0 and not sq_amb_fallen_ultra_cleared:
+            returns_left = returns_left - 1
+            sleep(5)
+            if vandals_in and not sq_amb_fallen_ultra_cleared:
+                sq_amb_fallen_vandal_1_cleared = false
+                never_sq_amb_fallen_vandal_1 = false
+                gen_sq_amb_fallen_vandal_1 = gen_sq_amb_fallen_vandal_1 + 1
+                placed_sq_amb_fallen_vandal_1 = true
+                sq_amb_fallen_vandal_1.set_objective(obj_hangar_m0_5_fallen)
+                sq_amb_fallen_vandal_1.set_task("0x1CFA66C9")
+                sq_amb_fallen_vandal_1.place()
+                watch_never_sq_amb_fallen_vandal_1.wake()
+                watch_sq_amb_fallen_vandal_1.wake()
+        sleep_until(not sq_amb_fallen_vandal_1_cleared)
+
+script return_sq_amb_fallen_vandal_2():
+    while true:
+        sleep_until(vandals_in and sq_amb_fallen_vandal_2_cleared)
+        vandal_deaths = vandal_deaths + 1
+        if returns_left > 0 and not sq_amb_fallen_ultra_cleared:
+            returns_left = returns_left - 1
+            sleep(5)
+            if vandals_in and not sq_amb_fallen_ultra_cleared:
+                sq_amb_fallen_vandal_2_cleared = false
+                never_sq_amb_fallen_vandal_2 = false
+                gen_sq_amb_fallen_vandal_2 = gen_sq_amb_fallen_vandal_2 + 1
+                placed_sq_amb_fallen_vandal_2 = true
+                sq_amb_fallen_vandal_2.set_objective(obj_hangar_m0_5_fallen)
+                sq_amb_fallen_vandal_2.set_task("0x1CFA66C9")
+                sq_amb_fallen_vandal_2.place()
+                watch_never_sq_amb_fallen_vandal_2.wake()
+                watch_sq_amb_fallen_vandal_2.wake()
+        sleep_until(not sq_amb_fallen_vandal_2_cleared)
+
+script return_sq_amb_fallen_vandal_3():
+    while true:
+        sleep_until(vandals_in and sq_amb_fallen_vandal_3_cleared)
+        vandal_deaths = vandal_deaths + 1
+        if returns_left > 0 and not sq_amb_fallen_ultra_cleared:
+            returns_left = returns_left - 1
+            sleep(5)
+            if vandals_in and not sq_amb_fallen_ultra_cleared:
+                sq_amb_fallen_vandal_3_cleared = false
+                never_sq_amb_fallen_vandal_3 = false
+                gen_sq_amb_fallen_vandal_3 = gen_sq_amb_fallen_vandal_3 + 1
+                placed_sq_amb_fallen_vandal_3 = true
+                sq_amb_fallen_vandal_3.set_objective(obj_hangar_m0_5_fallen)
+                sq_amb_fallen_vandal_3.set_task("0x1CFA66C9")
+                sq_amb_fallen_vandal_3.place()
+                watch_never_sq_amb_fallen_vandal_3.wake()
+                watch_sq_amb_fallen_vandal_3.wake()
+        sleep_until(not sq_amb_fallen_vandal_3_cleared)
 
 # Stand-ins (ours; which actor/what completes this is not in our data). A squad is gone only after the client reported it alive
 # (was_reported_alive(): a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill).

@@ -86,7 +86,7 @@ script carry_clock():
                 print("act_venus_m05_vault: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02, sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], []) > 0:
-                cw_0.give_up("sq_downstairs_shanks", sq_downstairs_shanks, true)
+                cw_0.give_up("sq_downstairs_shanks", sq_downstairs_shanks, false)
                 cw_1.give_up("sq_downstairs01", sq_downstairs01, false)
                 cw_2.give_up("sq_downstairs02", sq_downstairs02, false)
                 cw_3.give_up("sq_anchor_vault01", sq_anchor_vault01, false)
@@ -102,8 +102,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_downstairs_shanks:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_anchor_vault02:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_back_mc:

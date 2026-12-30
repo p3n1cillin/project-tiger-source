@@ -260,11 +260,14 @@ def open_door3():
 def begin_penthouse():
     sc_penthouse.wake()
 
-script sc_penthouse():
+def begin_foyer():
+    sc_foyer.wake()
+
+script sc_foyer():
     place_group([sq_foyer_psion01, sq_foyer_psion02])
     place_group([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05])
-    sleep_until(group_dead([sq_foyer_psion01, sq_foyer_psion02]))
-    sleep_until(group_dead([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05]))
+
+script sc_penthouse():
     fight([sq_gate03_cabal01, sq_gate03_cabal02, sq_gate03_psion03, sq_gate03_psion04])
     fight([sq_gate03_miniboss, sq_gate03_miniboss_helpers])
     penthouse_done = true

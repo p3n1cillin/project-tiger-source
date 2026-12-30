@@ -14,7 +14,12 @@
 
 @activity_bundle(0x9caeadd0)
 bool door_done = false
+bool backfield_in = false
 bool henchmen_done = false
+trigger_volume midfield_volume
+player_trigger midfield_trigger bind(midfield_volume)
+trigger_volume backfield_volume
+player_trigger backfield_trigger bind(backfield_volume)
 device entrance_lure_device
 device encounter_lure_device
 squad door_minion1_squad
@@ -42,9 +47,6 @@ mission_topknot_squadwait cw_7
 mission_topknot_squadwait cw_8
 mission_topknot_squadwait cw_9
 mission_topknot_squadwait cw_10
-mission_topknot_squadwait cw_11
-mission_topknot_squadwait cw_12
-mission_topknot_squadwait cw_13
 encounter_handle bundle_a8d24bcb  # recorded sequences
 
 def arm_squad(sq):
@@ -58,15 +60,15 @@ def carry_mark(sq):
         cw_1.mark()
     if sq == door_minion3_squad:
         cw_2.mark()
-    if sq == door_minion6_squad:
-        cw_3.mark()
-    if sq == door_minion7_squad:
-        cw_4.mark()
-    if sq == door_anchor1_squad:
-        cw_5.mark()
     if sq == door_minion4_squad:
-        cw_6.mark()
+        cw_3.mark()
     if sq == door_minion5_squad:
+        cw_4.mark()
+    if sq == door_minion6_squad:
+        cw_5.mark()
+    if sq == door_minion7_squad:
+        cw_6.mark()
+    if sq == door_anchor1_squad:
         cw_7.mark()
     if sq == visage_squad:
         cw_8.mark()
@@ -74,12 +76,6 @@ def carry_mark(sq):
         cw_9.mark()
     if sq == ogre_squad:
         cw_10.mark()
-    if sq == arena_anchor1_squad:
-        cw_11.mark()
-    if sq == arena_minion1_squad:
-        cw_12.mark()
-    if sq == arena_anchor4_squad:
-        cw_13.mark()
     pass
 
 def squad_gone(sq):
@@ -89,28 +85,22 @@ def squad_gone(sq):
         return cw_1.gone(door_minion2_squad, "door_minion2_squad", false, "")
     if sq == door_minion3_squad:
         return cw_2.gone(door_minion3_squad, "door_minion3_squad", false, "")
-    if sq == door_minion6_squad:
-        return cw_3.gone(door_minion6_squad, "door_minion6_squad", false, "")
-    if sq == door_minion7_squad:
-        return cw_4.gone(door_minion7_squad, "door_minion7_squad", false, "")
-    if sq == door_anchor1_squad:
-        return cw_5.gone(door_anchor1_squad, "door_anchor1_squad", false, "")
     if sq == door_minion4_squad:
-        return cw_6.gone(door_minion4_squad, "door_minion4_squad", false, "")
+        return cw_3.gone(door_minion4_squad, "door_minion4_squad", false, "")
     if sq == door_minion5_squad:
-        return cw_7.gone(door_minion5_squad, "door_minion5_squad", false, "")
+        return cw_4.gone(door_minion5_squad, "door_minion5_squad", false, "")
+    if sq == door_minion6_squad:
+        return cw_5.gone(door_minion6_squad, "door_minion6_squad", false, "")
+    if sq == door_minion7_squad:
+        return cw_6.gone(door_minion7_squad, "door_minion7_squad", false, "")
+    if sq == door_anchor1_squad:
+        return cw_7.gone(door_anchor1_squad, "door_anchor1_squad", false, "")
     if sq == visage_squad:
         return cw_8.gone(visage_squad, "visage_squad", false, "")
     if sq == gladiator_squad:
-        return cw_9.gone(gladiator_squad, "gladiator_squad", false, "")
+        return cw_9.gone(gladiator_squad, "gladiator_squad", true, "in the last fight of this world, before its end")
     if sq == ogre_squad:
-        return cw_10.gone(ogre_squad, "ogre_squad", false, "")
-    if sq == arena_anchor1_squad:
-        return cw_11.gone(arena_anchor1_squad, "arena_anchor1_squad", false, "")
-    if sq == arena_minion1_squad:
-        return cw_12.gone(arena_minion1_squad, "arena_minion1_squad", false, "")
-    if sq == arena_anchor4_squad:
-        return cw_13.gone(arena_anchor4_squad, "arena_anchor4_squad", false, "")
+        return cw_10.gone(ogre_squad, "ogre_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -122,83 +112,54 @@ script carry_clock():
         held = cw_0.observe(door_minion1_squad, "door_minion1_squad", false, "") or held
         held = cw_1.observe(door_minion2_squad, "door_minion2_squad", false, "") or held
         held = cw_2.observe(door_minion3_squad, "door_minion3_squad", false, "") or held
-        held = cw_3.observe(door_minion6_squad, "door_minion6_squad", false, "") or held
-        held = cw_4.observe(door_minion7_squad, "door_minion7_squad", false, "") or held
-        held = cw_5.observe(door_anchor1_squad, "door_anchor1_squad", false, "") or held
-        held = cw_6.observe(door_minion4_squad, "door_minion4_squad", false, "") or held
-        held = cw_7.observe(door_minion5_squad, "door_minion5_squad", false, "") or held
+        held = cw_3.observe(door_minion4_squad, "door_minion4_squad", false, "") or held
+        held = cw_4.observe(door_minion5_squad, "door_minion5_squad", false, "") or held
+        held = cw_5.observe(door_minion6_squad, "door_minion6_squad", false, "") or held
+        held = cw_6.observe(door_minion7_squad, "door_minion7_squad", false, "") or held
+        held = cw_7.observe(door_anchor1_squad, "door_anchor1_squad", false, "") or held
         held = cw_8.observe(visage_squad, "visage_squad", false, "") or held
-        held = cw_9.observe(gladiator_squad, "gladiator_squad", false, "") or held
-        held = cw_10.observe(ogre_squad, "ogre_squad", false, "") or held
-        held = cw_11.observe(arena_anchor1_squad, "arena_anchor1_squad", false, "") or held
-        held = cw_12.observe(arena_minion1_squad, "arena_minion1_squad", false, "") or held
-        held = cw_13.observe(arena_anchor4_squad, "arena_anchor4_squad", false, "") or held
+        held = cw_9.observe(gladiator_squad, "gladiator_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_10.observe(ogre_squad, "ogre_squad", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_topknot: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending():
-            if idle_after([door_minion1_squad, door_minion2_squad, door_minion3_squad, door_minion6_squad, door_minion7_squad, door_anchor1_squad, door_minion4_squad, door_minion5_squad, visage_squad, gladiator_squad, ogre_squad, arena_anchor1_squad, arena_minion1_squad, arena_anchor4_squad], []) > 0:
-                cw_0.give_up("door_minion1_squad", door_minion1_squad, true)
-                cw_1.give_up("door_minion2_squad", door_minion2_squad, true)
-                cw_2.give_up("door_minion3_squad", door_minion3_squad, true)
-                cw_3.give_up("door_minion6_squad", door_minion6_squad, true)
-                cw_4.give_up("door_minion7_squad", door_minion7_squad, true)
-                cw_5.give_up("door_anchor1_squad", door_anchor1_squad, true)
-                cw_6.give_up("door_minion4_squad", door_minion4_squad, true)
-                cw_7.give_up("door_minion5_squad", door_minion5_squad, true)
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending():
+            if idle_after([door_minion1_squad, door_minion2_squad, door_minion3_squad, door_minion4_squad, door_minion5_squad, door_minion6_squad, door_minion7_squad, door_anchor1_squad, visage_squad, gladiator_squad, ogre_squad], []) > 0:
+                cw_0.give_up("door_minion1_squad", door_minion1_squad, false)
+                cw_1.give_up("door_minion2_squad", door_minion2_squad, false)
+                cw_2.give_up("door_minion3_squad", door_minion3_squad, false)
+                cw_3.give_up("door_minion4_squad", door_minion4_squad, false)
+                cw_4.give_up("door_minion5_squad", door_minion5_squad, false)
+                cw_5.give_up("door_minion6_squad", door_minion6_squad, false)
+                cw_6.give_up("door_minion7_squad", door_minion7_squad, false)
+                cw_7.give_up("door_anchor1_squad", door_anchor1_squad, true)
                 cw_8.give_up("visage_squad", visage_squad, true)
                 cw_9.give_up("gladiator_squad", gladiator_squad, true)
                 cw_10.give_up("ogre_squad", ogre_squad, true)
-                cw_11.give_up("arena_anchor1_squad", arena_anchor1_squad, true)
-                cw_12.give_up("arena_minion1_squad", arena_minion1_squad, true)
-                cw_13.give_up("arena_anchor4_squad", arena_anchor4_squad, true)
-            elif (cw_0.met(door_minion1_squad) or cw_1.met(door_minion2_squad) or cw_2.met(door_minion3_squad) or cw_3.met(door_minion6_squad) or cw_4.met(door_minion7_squad) or cw_5.met(door_anchor1_squad) or cw_6.met(door_minion4_squad) or cw_7.met(door_minion5_squad) or cw_8.met(visage_squad) or cw_9.met(gladiator_squad) or cw_10.met(ogre_squad) or cw_11.met(arena_anchor1_squad) or cw_12.met(arena_minion1_squad) or cw_13.met(arena_anchor4_squad)) and fight_quiet([door_minion1_squad, door_minion2_squad, door_minion3_squad, door_minion6_squad, door_minion7_squad, door_anchor1_squad, door_minion4_squad, door_minion5_squad, visage_squad, gladiator_squad, ogre_squad, arena_anchor1_squad, arena_minion1_squad, arena_anchor4_squad]):
+            elif (cw_0.met(door_minion1_squad) or cw_1.met(door_minion2_squad) or cw_2.met(door_minion3_squad) or cw_3.met(door_minion4_squad) or cw_4.met(door_minion5_squad) or cw_5.met(door_minion6_squad) or cw_6.met(door_minion7_squad) or cw_7.met(door_anchor1_squad) or cw_8.met(visage_squad) or cw_9.met(gladiator_squad) or cw_10.met(ogre_squad)) and fight_quiet([door_minion1_squad, door_minion2_squad, door_minion3_squad, door_minion4_squad, door_minion5_squad, door_minion6_squad, door_minion7_squad, door_anchor1_squad, visage_squad, gladiator_squad, ogre_squad]):
                 cw_0.leave_out("door_minion1_squad", door_minion1_squad)
                 cw_1.leave_out("door_minion2_squad", door_minion2_squad)
                 cw_2.leave_out("door_minion3_squad", door_minion3_squad)
-                cw_3.leave_out("door_minion6_squad", door_minion6_squad)
-                cw_4.leave_out("door_minion7_squad", door_minion7_squad)
-                cw_5.leave_out("door_anchor1_squad", door_anchor1_squad)
-                cw_6.leave_out("door_minion4_squad", door_minion4_squad)
-                cw_7.leave_out("door_minion5_squad", door_minion5_squad)
+                cw_3.leave_out("door_minion4_squad", door_minion4_squad)
+                cw_4.leave_out("door_minion5_squad", door_minion5_squad)
+                cw_5.leave_out("door_minion6_squad", door_minion6_squad)
+                cw_6.leave_out("door_minion7_squad", door_minion7_squad)
+                cw_7.leave_out("door_anchor1_squad", door_anchor1_squad)
                 cw_8.leave_out("visage_squad", visage_squad)
                 cw_9.leave_out("gladiator_squad", gladiator_squad)
                 cw_10.leave_out("ogre_squad", ogre_squad)
-                cw_11.leave_out("arena_anchor1_squad", arena_anchor1_squad)
-                cw_12.leave_out("arena_minion1_squad", arena_minion1_squad)
-                cw_13.leave_out("arena_anchor4_squad", arena_anchor4_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == door_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == door_minion2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == door_minion3_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == door_minion6_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == door_minion7_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == door_anchor1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == door_minion4_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == door_minion5_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == visage_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == gladiator_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == ogre_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == arena_anchor1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == arena_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == arena_anchor4_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -221,15 +182,15 @@ def squad_still(sq):
         return cw_1.still_for()
     if sq == door_minion3_squad:
         return cw_2.still_for()
-    if sq == door_minion6_squad:
-        return cw_3.still_for()
-    if sq == door_minion7_squad:
-        return cw_4.still_for()
-    if sq == door_anchor1_squad:
-        return cw_5.still_for()
     if sq == door_minion4_squad:
-        return cw_6.still_for()
+        return cw_3.still_for()
     if sq == door_minion5_squad:
+        return cw_4.still_for()
+    if sq == door_minion6_squad:
+        return cw_5.still_for()
+    if sq == door_minion7_squad:
+        return cw_6.still_for()
+    if sq == door_anchor1_squad:
         return cw_7.still_for()
     if sq == visage_squad:
         return cw_8.still_for()
@@ -237,12 +198,6 @@ def squad_still(sq):
         return cw_9.still_for()
     if sq == ogre_squad:
         return cw_10.still_for()
-    if sq == arena_anchor1_squad:
-        return cw_11.still_for()
-    if sq == arena_minion1_squad:
-        return cw_12.still_for()
-    if sq == arena_anchor4_squad:
-        return cw_13.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -341,18 +296,35 @@ def open_encounter_lure():
 def begin_door():
     sc_door.wake()
 
-# The door squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original. While the door's champion lives his two groups fill up again.
 script sc_door():
     place_squads([door_minion1_squad, door_minion2_squad, door_minion3_squad], [])
-    sleep_until(squads_dead([door_minion1_squad, door_minion2_squad, door_minion3_squad], []))
+    sc_backfield.wake()
+    midfield_trigger.reset()
+    sleep_until_timeout(midfield_trigger.is_triggered(), 4.3)
     place_squads([door_minion6_squad, door_minion7_squad], [])
-    sleep_until(squads_dead([door_minion6_squad, door_minion7_squad], []))
+    sleep(4)
     place_squads([door_anchor1_squad], [])
-    sleep_until_timeout(group_dead([door_anchor1_squad]), 30)  # read from recordings of the original, one observation
-    place_group([door_minion4_squad, door_minion5_squad])
-    sleep_until(squads_dead([door_anchor1_squad], []))
-    sleep_until(squads_dead([door_minion4_squad, door_minion5_squad], []))
+    sc_refill.wake()
+    sleep_until(backfield_in and squads_dead([door_minion1_squad, door_minion2_squad, door_minion3_squad, door_minion4_squad, door_minion5_squad, door_minion6_squad, door_minion7_squad, door_anchor1_squad], []))
+    sc_refill.kill()
     door_done = true
+
+script sc_backfield():
+    backfield_trigger.reset()
+    sleep_until_timeout(backfield_trigger.is_triggered(), 34)
+    place_squads([door_minion4_squad, door_minion5_squad], [])
+    backfield_in = true
+
+# The recording adds seven to the one and six to the other within 70 s, one at a time; a refill here brings what is missing.
+script sc_refill():
+    for round in [1, 2, 3]:
+        sleep(14)
+        if not squads_dead([door_anchor1_squad], []):
+            door_minion6_squad.respawn()
+        sleep(10)
+        if not squads_dead([door_anchor1_squad], []):
+            door_minion7_squad.respawn()
 
 def door_cleared():
     return door_done
@@ -366,18 +338,30 @@ def visage_gone():
 def begin_henchmen():
     sc_henchmen.wake()
 
-# The henchmen and arena squads in the order that run shows them change; the placement and the wait between steps are ours, the order is capture.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original. The room keeps filling while the Colossus and the Ogre stand; their deaths end it.
 script sc_henchmen():
-    place_squads([gladiator_squad, ogre_squad], [])
-    sleep_until_timeout(group_dead([gladiator_squad, ogre_squad]), 10)  # read from recordings of the original, one observation
-    place_group([arena_anchor1_squad])
+    place_squads([gladiator_squad], [])
+    sc_arena.wake()
+    sleep(12.2)
+    place_squads([ogre_squad], [])
     sleep_until(squads_dead([gladiator_squad, ogre_squad], []))
-    sleep_until(squads_dead([arena_anchor1_squad], []))
-    place_squads([arena_minion1_squad], [])
-    sleep_until(squads_dead([arena_minion1_squad], []))
-    place_squads([arena_anchor4_squad], [])
-    sleep_until(squads_dead([arena_anchor4_squad], []))
+    sc_arena.kill()
     henchmen_done = true
+
+script sc_arena():
+    sleep(7)
+    place_squads([arena_anchor1_squad], [])
+    sleep(20)
+    place_squads([arena_minion1_squad], [])
+    sleep(24.9)
+    arena_anchor1_squad.respawn()
+    sleep(20.1)
+    arena_minion1_squad.respawn()
+    sleep(25.8)
+    arena_anchor1_squad.respawn()
+    place_squads([arena_anchor4_squad], [])
+    sleep(19)
+    arena_minion1_squad.respawn()
 
 def henchmen_cleared():
     return henchmen_done

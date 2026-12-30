@@ -162,6 +162,8 @@ def begin_boss():
     begin_boss_0.wake()
     begin_boss_1.wake()
     begin_boss_2.wake()
+    begin_boss_3.wake()
+    begin_boss_4.wake()
 
 script begin_boss_0():
     cloud_end_squad.set_objective(obj_tower_m09)
@@ -202,12 +204,41 @@ script begin_boss_1():
     sq_boss_adds01.set_objective(obj_tower_m09)
     sq_boss_adds01.set_task("0x832E5E40")
     sq_boss_adds01.place()
+    sleep(83)
+    if not boss_captured:
+        sq_boss_adds01.respawn()
+    sleep(90)
+    if not boss_captured:
+        sq_boss_adds01.respawn()
 
 script begin_boss_2():
     sleep(14)
     sq_boss_adds02.set_objective(obj_tower_m09)
     sq_boss_adds02.set_task("0x832E5E40")
     sq_boss_adds02.place()
+    sleep(83)
+    if not boss_captured:
+        sq_boss_adds02.respawn()
+    sleep(90)
+    if not boss_captured:
+        sq_boss_adds02.respawn()
+
+script begin_boss_3():
+    sleep(14)
+    while not boss_captured:
+        sleep(17)
+        if not boss_captured and sq_shanks_top.was_reported_alive() and sq_shanks_top.alive_count() == 0:
+            sq_shanks_top.respawn()
+
+script begin_boss_4():
+    sleep(32)
+    sq_shanks_mid.set_objective(obj_tower_m09)
+    sq_shanks_mid.set_task("0x832E5E40")
+    sq_shanks_mid.place()
+    while not boss_captured:
+        sleep(17)
+        if not boss_captured and sq_shanks_mid.was_reported_alive() and sq_shanks_mid.alive_count() == 0:
+            sq_shanks_mid.respawn()
 
 def is_boss_captured():
     return boss_captured

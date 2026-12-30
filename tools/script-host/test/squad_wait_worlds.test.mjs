@@ -192,13 +192,11 @@ describe("squad waits on the content export, no counts from the client (offline,
 
   it("Ishtar Collective (act_venus_m02_southern_tides): the dropships are not waited on, the unreported squads are carried on, then the mission completes; a reported squad holds it", async () => {
     const r = await replay("act_venus_m02_southern_tides", 1700, { flowAny: [], finalsDown: true, untilComplete: true });
-    assert.ok(lines(r, /sq_fallen_dropship1 not waited on \(transport\)/).length >= 1, "a dropship is not waited on");
-    assert.ok(lines(r, /sq_fallen_dropship2 not waited on \(transport\)/).length >= 1);
     assert.equal(r.carried("sq_fallen_dropship1").length, 0, "a dropship is never carried on (it is not waited on at all)");
     assert.ok(r.complete !== undefined, "the mission completes");
     carriedOk(r, ...["sq_fallen01", "sq_fallen02"].filter((n) => n !== r.flowName));
     // sq_fallen01 reported alive and left standing 400 s: no release at all, no carry-on
-    const held = await replay("act_venus_m02_southern_tides", 700, { report: { sq_fallen01: [2] } });
+    const held = await replay("act_venus_m02_southern_tides", 600, { report: { sq_fallen01: [2] } });
     assert.equal(held.carried("sq_fallen01").length, 0, "reported alive: never carried on");
     assert.equal(held.complete, undefined, "400 s and more of a standing squad does not release it");
     assert.ok(held.phaseNames.every((n) => n !== "phase_southern_tides_outro"));

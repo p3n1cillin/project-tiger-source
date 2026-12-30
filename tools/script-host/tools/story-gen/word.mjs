@@ -154,7 +154,7 @@ set_activity_complete()`,
         e.trig("pt_on_dock");
         return sections(e, {
           tanker: [{ pw: ["sq_tanker_sniper"] }, { pw: ["sq_tanker_hive"] }],
-          underdock: [{ g: "pt_on_dock" }, { pw: ["sq_underdock_hive", "sq_underdock_fallen"] }],
+          underdock: [{ g: "pt_on_dock" }, { p: ["sq_underdock_hive"] }, { pw: ["sq_underdock_fallen"] }], // footage: the yard is over with the Fallen; a party looked for the Hive for minutes
           miniboss: [{ pw: ["sq_key_boss_posse"] }, { pw: ["sq_key_miniboss"] }],
         });
       },

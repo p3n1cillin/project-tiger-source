@@ -67,24 +67,11 @@ def move(position):
 ];
 
 // The steps (each a list of squad rows) of the encounters, in the order one run of the live capture shows them change.
-const WALL_STEPS = [
-  ["cabal_minion1_squad", "hive_minion2_squad", "hive_anchor1_squad"], ["hive_minion1_squad"], ["hive_minion3_squad"], ["hive_minion4_squad"],
-  ["taken_minion1_squad", "taken_anchor1_squad"], ["taken_turret1_squad", "taken_summon1_squad"], ["taken_minion2_squad"], ["taken_turret2_squad"],
-];
+const WALL_TAKEN = ["taken_anchor1_squad", "taken_minion1_squad", "taken_summon1_squad", "taken_turret1_squad", "taken_minion2_squad", "taken_turret2_squad"];
 const COURT_SQUADS = ["summoner1_squad", "summoner2_squad", "summoner3_squad", "sentry1_squad", "sentry2_squad", "sentry4_squad"];
-const DOOR_STEPS = [
-  ["door_minion1_squad", "door_minion2_squad", "door_minion3_squad"], ["door_minion6_squad", "door_minion7_squad"], ["door_anchor1_squad"],
-  ["door_minion4_squad", "door_minion5_squad"],
-];
-const HENCHMEN_STEPS = [["gladiator_squad", "ogre_squad"], ["arena_anchor1_squad"], ["arena_minion1_squad"], ["arena_anchor4_squad"]];
+const DOOR_SQUADS = [1, 2, 3, 4, 5, 6, 7].map((n) => `door_minion${n}_squad`).concat("door_anchor1_squad");
 const SHROUD_SQUADS = ["door_minion1_squad", "door_minion2_squad", "door_minion3_squad"];
-const OPENING_STEPS = [["stage1_minion1_squad", "stage1_minion2_squad", "stage1_minion1_turret_squad", "stage1_minion2_turret_squad"]];
-const CLOSING_STEPS = [
-  ["stage2_minion1_squad", "stage2_anchor1_squad"], ["stage3_minion1_squad", "stage3_minion2_squad"], ["stage3_anchor1_squad"],
-  ["stage4_minion1_node5_squad"], ["stage4_minion1_node3_squad"], ["stage4_minion1_node2_squad"],
-];
 
-const steps = (e, list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
 
 export const spec = {
   world: W,
@@ -220,9 +207,9 @@ ${ORB}.open_inner_door()
 # again, for a start at this phase (that run opens them during this walk, at the shroud door's minions)
 ${OUTER}.open_outer_door()
 ${SHROUD}.raise_bridge()
+${SHROUD}.place_door()
 sleep_until(goto_volume_orb.reached())
-goto_volume_orb.finish()
-${SHROUD}.place_door()`,
+goto_volume_orb.finish()`,
     },
     {
       name: "phase_topknot_deadking_opening_orb",
@@ -242,7 +229,7 @@ opening_stage.finish()`,
       name: "phase_topknot_deadking_closing_orb",
       region: "orb",
       short: "the Dead King, the closing stage",
-      comment: `the orb, second half. One objective, closing_stage (no trigger of its own), active in slice 104 and then in 105. The orb's second to fourth stage squads (the second stage's minion and anchor, the third stage's two minions and anchor and three fourth-stage nodes, in the order one run of the live capture shows them change) are placed in six steps, each once the one before is dead (ours), and the objective is done once the Dead King's squad is dead (ours: what counts is not observed). The mass state change that run shows on entering slice 105 is not an activation and is not written. The phase's encounter and veil quarantine volumes and orb point are not written.`,
+      comment: `the orb, second half. One objective, closing_stage (no trigger of its own), active in slice 104 and then in 105. The orb's second to fourth stage squads (the second stage's minion and anchor, the third stage's two minions and anchor and three fourth-stage nodes, in the order one run of the live capture shows them change) come on the clocks and at the Dead King's health of Project Golden Age's recording, and the objective is done once the Dead King's squad is dead (ours: what counts is not observed). The mass state change that run shows on entering slice 105 is not an activation and is not written. The phase's encounter and veil quarantine volumes and orb point are not written.`,
       objectives: ["closing_stage"],
       encs: [ORB],
       body: `closing_stage.announce()
@@ -297,6 +284,8 @@ def place_patrols():
       extraDecls: [`${W}_gateway wall_gateway`],
       body(e) {
         e.bools.push("assault_done = false");
+        e.trig("gateway_approach_trigger:gateway_approach_volume");
+        e.trig("bow_approach_trigger:bow_approach_volume");
         return `def begin_assault():
     wall_gateway.place()
     sc_assault.wake()
@@ -304,9 +293,25 @@ def place_patrols():
 def activate_gateway():
     wall_gateway.activate()
 
-# The squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original, which brings the Taken when somebody comes near the gateway.
 script sc_assault():
-${steps(e, WALL_STEPS)}
+    ${e.P("cabal_minion1_squad", "hive_anchor1_squad", "hive_minion2_squad")}
+    sleep(0.9)
+    ${e.P("hive_minion1_squad")}
+    sleep(0.9)
+    ${e.P("hive_minion3_squad")}
+    sleep(1.2)
+    ${e.P("hive_minion4_squad")}
+    sleep_until(gateway_approach_trigger.is_triggered() or bow_approach_trigger.is_triggered() or ${e.D("cabal_minion1_squad", "hive_anchor1_squad", "hive_minion1_squad", "hive_minion2_squad", "hive_minion3_squad", "hive_minion4_squad")})
+    sleep(4.1)
+    ${e.P("taken_anchor1_squad", "taken_minion1_squad")}
+    sleep(1)
+    ${e.P("taken_summon1_squad", "taken_turret1_squad")}
+    sleep(14.9)
+    ${e.P("taken_minion2_squad")}
+    sleep(0.8)
+    ${e.P("taken_turret2_squad")}
+    sleep_until(${e.D(...WALL_TAKEN)})
     assault_done = true
 
 def assault_cleared():
@@ -327,7 +332,9 @@ def assault_cleared():
       id: 0x9caeadd0,
       header: `The tower: the bundle 0x9caeadd0 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 136, in that order (the first three door minions, then the sixth and seventh, the first door anchor, the fourth and fifth door minions; the visage; the gladiator and the ogre; then the first arena anchor, the first arena minion and the fourth arena anchor). The split into the door steps, the visage and the henchmen steps is ours. Not written: the other door and arena squads, the portal blight, the immune hop-ons and filters, the performances, the monitors, the triggers and the objectives: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        e.bools.push("door_done = false", "henchmen_done = false");
+        e.bools.push("door_done = false", "backfield_in = false", "henchmen_done = false");
+        e.trig("midfield_trigger:midfield_volume");
+        e.trig("backfield_trigger:backfield_volume");
         e.decl("device", "entrance_lure_device");
         e.decl("device", "encounter_lure_device");
         return `def rest_lures():
@@ -343,10 +350,33 @@ def open_encounter_lure():
 def begin_door():
     sc_door.wake()
 
-# The door squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original. While the door's champion lives his two groups fill up again.
 script sc_door():
-${steps(e, DOOR_STEPS)}
+    ${e.P("door_minion1_squad", "door_minion2_squad", "door_minion3_squad")}
+    sc_backfield.wake()
+    sleep_until_timeout(midfield_trigger.is_triggered(), 4.3)
+    ${e.P("door_minion6_squad", "door_minion7_squad")}
+    sleep(4)
+    ${e.P("door_anchor1_squad")}
+    sc_refill.wake()
+    sleep_until(backfield_in and ${e.D(...DOOR_SQUADS)})
+    sc_refill.kill()
     door_done = true
+
+script sc_backfield():
+    sleep_until_timeout(backfield_trigger.is_triggered(), 34)
+    ${e.P("door_minion4_squad", "door_minion5_squad")}
+    backfield_in = true
+
+# The recording adds seven to the one and six to the other within 70 s, one at a time; a refill here brings what is missing.
+script sc_refill():
+    for round in [1, 2, 3]:
+        sleep(14)
+        if not ${e.D("door_anchor1_squad")}:
+            door_minion6_squad.respawn()
+        sleep(10)
+        if not ${e.D("door_anchor1_squad")}:
+            door_minion7_squad.respawn()
 
 def door_cleared():
     return door_done
@@ -360,10 +390,30 @@ def visage_gone():
 def begin_henchmen():
     sc_henchmen.wake()
 
-# The henchmen and arena squads in the order that run shows them change; the placement and the wait between steps are ours, the order is capture.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original. The room keeps filling while the Colossus and the Ogre stand; their deaths end it.
 script sc_henchmen():
-${steps(e, HENCHMEN_STEPS)}
+    ${e.P("gladiator_squad")}
+    sc_arena.wake()
+    sleep(12.2)
+    ${e.P("ogre_squad")}
+    sleep_until(${e.D("gladiator_squad", "ogre_squad")})
+    sc_arena.kill()
     henchmen_done = true
+
+script sc_arena():
+    sleep(7)
+    ${e.P("arena_anchor1_squad")}
+    sleep(20)
+    ${e.P("arena_minion1_squad")}
+    sleep(24.9)
+    arena_anchor1_squad.respawn()
+    sleep(20.1)
+    arena_minion1_squad.respawn()
+    sleep(25.8)
+    arena_anchor1_squad.respawn()
+    ${e.P("arena_anchor4_squad")}
+    sleep(19)
+    arena_minion1_squad.respawn()
 
 def henchmen_cleared():
     return henchmen_done`;
@@ -395,19 +445,45 @@ ${bridge.map((i) => `    bridge0${i}.set_device_position(1)`).join("\n    sleep(
       body(e) {
         e.bools.push("opening_done = false", "closing_done = false");
         e.decl("device", "orb_inner_door_device");
+        e.member("deadking_squad__deadking");
+        e.trig("deadking_kickoff_trigger:deadking_kickoff_volume");
         return `def open_inner_door():
     orb_inner_door_device.set_device_position(1)
 
 def begin_opening():
     sc_opening.wake()
 
-# The first stage in the order one run of the live capture shows it change; the placement and the wait between steps are ours, the order is capture.
+def king_down():
+    return ${e.D("deadking_squad")}
+
+# The Dead King stands first and his health brings the stages; their groups and clocks: Project Golden Age's recording of the original.
 script sc_opening():
-${steps(e, OPENING_STEPS)}
     ${e.P("deadking_squad")}
-    ${e.P("stage1_anchor1_squad")}
-    sleep_until(${e.D("stage1_anchor1_squad")})
+    sleep_until_timeout(deadking_kickoff_trigger.is_triggered(), 60)
+    sc_stage1.wake()
+    sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.75)
+    sc_stage1.kill()
+    if not king_down():
+        sc_stage2.wake()
+    sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.5)
+    sc_stage2.kill()
     opening_done = true
+
+script sc_stage1():
+    ${e.P("stage1_minion1_squad", "stage1_minion2_squad", "stage1_minion1_turret_squad", "stage1_minion2_turret_squad")}
+    sleep(20.7)
+    ${e.P("stage1_anchor1_squad")}
+    sleep(9.3)
+    stage1_minion2_turret_squad.respawn()
+    sleep(14.8)
+    stage1_minion2_turret_squad.respawn()
+    sleep(16.1)
+    for sq in [stage1_minion1_squad, stage1_minion1_turret_squad, stage1_minion2_squad, stage1_minion2_turret_squad]:
+        sq.respawn()
+
+script sc_stage2():
+    sleep(14.9)
+    ${e.P("stage2_minion1_squad", "stage2_anchor1_squad")}
 
 def opening_cleared():
     return opening_done
@@ -415,11 +491,33 @@ def opening_cleared():
 def begin_closing():
     sc_closing.wake()
 
-# The later stages in the six steps that run shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_closing():
-${steps(e, CLOSING_STEPS)}
-    sleep_until(${e.D("deadking_squad")})
+    sc_stage3.wake()
+    sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.25)
+    sc_stage3.kill()
+    if not king_down():
+        sc_veil.wake()
+    sleep_until(king_down())
+    sc_veil.kill()
     closing_done = true
+
+script sc_stage3():
+    sleep(4.5)
+    ${e.P("stage3_minion1_squad", "stage3_minion2_squad")}
+    sleep(36.1)
+    ${e.P("stage3_anchor1_squad")}
+    sleep(24.9)
+    stage3_minion1_squad.respawn()
+
+script sc_veil():
+    sleep(29.7)
+    ${e.P("stage4_minion1_node5_squad")}
+    sleep(35.6)
+    stage4_minion1_node5_squad.respawn()
+    sleep(34.4)
+    ${e.P("stage4_minion1_node3_squad")}
+    sleep(40.1)
+    ${e.P("stage4_minion1_node2_squad")}
 
 def closing_cleared():
     return closing_done`;

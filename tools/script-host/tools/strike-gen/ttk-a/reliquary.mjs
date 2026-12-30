@@ -4,6 +4,13 @@ import { loadWorld, Bundle, L, HDR, OUT, write } from "./lib.mjs";
 import { CARRY_CLASS } from "../lib.mjs";
 import { esus, root, mission, encounter, deviceOrders } from "./common.mjs";
 const W = "strike_reliquary";
+// The arcs come and go: in the recording the crypt's two change every 4 s, the second one 2 s after the first, for as long
+// as they are there. The hallway's reports are too few for a cycle of their own; it gets the same, down the tunnel.
+const pulse = (name, over, groups) => `script ${name}():
+    while not ${over}:
+${groups.map(([down, up]) => `${down.map((o) => `        ${o}.destroy()\n`).join("")}${up.map((o) => `        ${o}.create()\n`).join("")}        sleep(2)`).join("\n")}
+${[...new Set(groups.flat(2))].map((o) => `    ${o}.destroy()`).join("\n")}
+`;
 const world = loadWorld(W);
 esus(W);
 write(`${OUT}/${W}/es/${W}/${W}_carry.esu`, CARRY_CLASS(W, "Here it is the cryo-electric core of the bunker's arc tunnel (specops_carry_seraph)."));
@@ -135,7 +142,9 @@ ${deviceOrders({
 { // mind a
   const B = new Bundle(world, 0x31978f1d);
   const fodder = B.sq("sq_mind_a_fodder((?!taken).)*");
-  const halls = B.sq("sq_mind_a_vents(_1)?", "sq_mind_a_hallway_shanks");
+  const shanks = B.sq("sq_mind_a_hallway_shanks");
+  const vents = B.sq("sq_mind_a_vents(_1)?");
+  const [ra, rb, rc, la, lb, lc] = ["r_a", "r_b", "r_c", "l_a", "l_b", "l_c"].map((n) => B.obj(`o_arc_hallway_${n}`)[0]);
   const arcs = B.sq("sq_mind_a_arc_hall(_[12345])?");
   const fallen = B.sq("sq_mind_a_fallen.*");
   B.one("pt_sq_mind_a_fodder");
@@ -159,7 +168,8 @@ def begin_fodder():
 script sc_fodder():
     sleep_until(pt_sq_mind_a_fodder.is_triggered())
     fight(${L(fodder)})
-    fight(${L(halls)})
+    place_group(${L(vents)})  # nobody has to kill them: their way out of the vents is not known, and a party stood before the shut grate for good
+    fight(${L(shanks)})
     fodder_done = true
 
 def fodder_cleared():
@@ -176,8 +186,10 @@ def servers_destroyed():
 
 def arm_core():
     specops_carry_seraph.arm()
+    sc_arcs.wake()
     place_group(${L(arcs)})  # nobody has to kill the tunnel's squads: the core opens the way
 
+${pulse("sc_arcs", "core_placed()", [[[ra, rc], [rb]], [[la, lc], [lb]], [[rb], [ra, rc]], [[lb], [la, lc]]])}
 def core_taken():
     return specops_carry_seraph.taken()
 
@@ -210,6 +222,7 @@ ${deviceOrders({
   const s3 = B.sq("sq_stage3_snipers(_[1-5])?");
   const intro = B.sq("sq_intro_servitor_[12]");
   const anchor = B.sq("test_squad_anchor");
+  const [arcA, arcB] = B.obj("o_arc_hall_[ab]");
   const ultra = B.pick(2, "test_squad_anchor__ultra")[0];
   const variable = B.sq("sq_fallen_variable(_1|_2|_2a)?");
   // one stage of the boss: its squads (the original never placed the last two of the first stages) two by two, 30 s apart, until his health is at the next stage or he is dead
@@ -252,11 +265,13 @@ def begin_boss():
 
 script sc_boss():
     switch_lights()
+    sc_arcs.wake()
     place_group(${L(anchor)})
     sc_calls.wake()
     sleep_until(group_dead(${L(anchor)}))
     boss_done = true
 
+${pulse("sc_arcs", "boss_done", [[[], [arcA]], [[], [arcB]], [[arcA], []], [[arcB], []]])}
 # He calls his Shanks in again and again, one kind for each third of his health (two runs of the original, footage: the first
 # call about 15 s after he comes, then one as each stage starts and one about every 30 s). Two a call, three calls
 # a stage, are ours: the original calls more in the second. Nothing waits on them.

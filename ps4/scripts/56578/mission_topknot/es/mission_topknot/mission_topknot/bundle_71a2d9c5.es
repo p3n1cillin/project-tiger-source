@@ -14,17 +14,21 @@
 
 @activity_bundle(0x71a2d9c5)
 bool assault_done = false
+trigger_volume gateway_approach_volume
+player_trigger gateway_approach_trigger bind(gateway_approach_volume)
+trigger_volume bow_approach_volume
+player_trigger bow_approach_trigger bind(bow_approach_volume)
 squad cabal_minion1_squad
-squad hive_minion2_squad
 squad hive_anchor1_squad
+squad hive_minion2_squad
 objective assault_objective
 squad hive_minion1_squad
 squad hive_minion3_squad
 squad hive_minion4_squad
-squad taken_minion1_squad
 squad taken_anchor1_squad
-squad taken_turret1_squad
+squad taken_minion1_squad
 squad taken_summon1_squad
+squad taken_turret1_squad
 squad taken_minion2_squad
 squad taken_turret2_squad
 mission_topknot_gateway wall_gateway
@@ -48,23 +52,23 @@ def arm_squad(sq):
 def carry_mark(sq):
     if sq == cabal_minion1_squad:
         cw_0.mark()
-    if sq == hive_minion2_squad:
-        cw_1.mark()
     if sq == hive_anchor1_squad:
-        cw_2.mark()
+        cw_1.mark()
     if sq == hive_minion1_squad:
+        cw_2.mark()
+    if sq == hive_minion2_squad:
         cw_3.mark()
     if sq == hive_minion3_squad:
         cw_4.mark()
     if sq == hive_minion4_squad:
         cw_5.mark()
-    if sq == taken_minion1_squad:
-        cw_6.mark()
     if sq == taken_anchor1_squad:
+        cw_6.mark()
+    if sq == taken_minion1_squad:
         cw_7.mark()
-    if sq == taken_turret1_squad:
-        cw_8.mark()
     if sq == taken_summon1_squad:
+        cw_8.mark()
+    if sq == taken_turret1_squad:
         cw_9.mark()
     if sq == taken_minion2_squad:
         cw_10.mark()
@@ -75,24 +79,24 @@ def carry_mark(sq):
 def squad_gone(sq):
     if sq == cabal_minion1_squad:
         return cw_0.gone(cabal_minion1_squad, "cabal_minion1_squad", false, "")
-    if sq == hive_minion2_squad:
-        return cw_1.gone(hive_minion2_squad, "hive_minion2_squad", false, "")
     if sq == hive_anchor1_squad:
-        return cw_2.gone(hive_anchor1_squad, "hive_anchor1_squad", false, "")
+        return cw_1.gone(hive_anchor1_squad, "hive_anchor1_squad", false, "")
     if sq == hive_minion1_squad:
-        return cw_3.gone(hive_minion1_squad, "hive_minion1_squad", false, "")
+        return cw_2.gone(hive_minion1_squad, "hive_minion1_squad", false, "")
+    if sq == hive_minion2_squad:
+        return cw_3.gone(hive_minion2_squad, "hive_minion2_squad", false, "")
     if sq == hive_minion3_squad:
         return cw_4.gone(hive_minion3_squad, "hive_minion3_squad", false, "")
     if sq == hive_minion4_squad:
         return cw_5.gone(hive_minion4_squad, "hive_minion4_squad", false, "")
-    if sq == taken_minion1_squad:
-        return cw_6.gone(taken_minion1_squad, "taken_minion1_squad", false, "")
     if sq == taken_anchor1_squad:
-        return cw_7.gone(taken_anchor1_squad, "taken_anchor1_squad", false, "")
-    if sq == taken_turret1_squad:
-        return cw_8.gone(taken_turret1_squad, "taken_turret1_squad", false, "")
+        return cw_6.gone(taken_anchor1_squad, "taken_anchor1_squad", false, "")
+    if sq == taken_minion1_squad:
+        return cw_7.gone(taken_minion1_squad, "taken_minion1_squad", false, "")
     if sq == taken_summon1_squad:
-        return cw_9.gone(taken_summon1_squad, "taken_summon1_squad", false, "")
+        return cw_8.gone(taken_summon1_squad, "taken_summon1_squad", false, "")
+    if sq == taken_turret1_squad:
+        return cw_9.gone(taken_turret1_squad, "taken_turret1_squad", false, "")
     if sq == taken_minion2_squad:
         return cw_10.gone(taken_minion2_squad, "taken_minion2_squad", false, "")
     if sq == taken_turret2_squad:
@@ -106,15 +110,15 @@ script carry_clock():
         sleep(1)
         held = false
         held = cw_0.observe(cabal_minion1_squad, "cabal_minion1_squad", false, "") or held
-        held = cw_1.observe(hive_minion2_squad, "hive_minion2_squad", false, "") or held
-        held = cw_2.observe(hive_anchor1_squad, "hive_anchor1_squad", false, "") or held
-        held = cw_3.observe(hive_minion1_squad, "hive_minion1_squad", false, "") or held
+        held = cw_1.observe(hive_anchor1_squad, "hive_anchor1_squad", false, "") or held
+        held = cw_2.observe(hive_minion1_squad, "hive_minion1_squad", false, "") or held
+        held = cw_3.observe(hive_minion2_squad, "hive_minion2_squad", false, "") or held
         held = cw_4.observe(hive_minion3_squad, "hive_minion3_squad", false, "") or held
         held = cw_5.observe(hive_minion4_squad, "hive_minion4_squad", false, "") or held
-        held = cw_6.observe(taken_minion1_squad, "taken_minion1_squad", false, "") or held
-        held = cw_7.observe(taken_anchor1_squad, "taken_anchor1_squad", false, "") or held
-        held = cw_8.observe(taken_turret1_squad, "taken_turret1_squad", false, "") or held
-        held = cw_9.observe(taken_summon1_squad, "taken_summon1_squad", false, "") or held
+        held = cw_6.observe(taken_anchor1_squad, "taken_anchor1_squad", false, "") or held
+        held = cw_7.observe(taken_minion1_squad, "taken_minion1_squad", false, "") or held
+        held = cw_8.observe(taken_summon1_squad, "taken_summon1_squad", false, "") or held
+        held = cw_9.observe(taken_turret1_squad, "taken_turret1_squad", false, "") or held
         held = cw_10.observe(taken_minion2_squad, "taken_minion2_squad", false, "") or held
         held = cw_11.observe(taken_turret2_squad, "taken_turret2_squad", false, "") or held
         if held:
@@ -123,56 +127,42 @@ script carry_clock():
                 n = 0
                 print("mission_topknot: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
-            if idle_after([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad, hive_minion1_squad, hive_minion3_squad, hive_minion4_squad, taken_minion1_squad, taken_anchor1_squad, taken_turret1_squad, taken_summon1_squad, taken_minion2_squad, taken_turret2_squad], []) > 0:
-                cw_0.give_up("cabal_minion1_squad", cabal_minion1_squad, true)
-                cw_1.give_up("hive_minion2_squad", hive_minion2_squad, true)
-                cw_2.give_up("hive_anchor1_squad", hive_anchor1_squad, true)
-                cw_3.give_up("hive_minion1_squad", hive_minion1_squad, true)
-                cw_4.give_up("hive_minion3_squad", hive_minion3_squad, true)
-                cw_5.give_up("hive_minion4_squad", hive_minion4_squad, true)
-                cw_6.give_up("taken_minion1_squad", taken_minion1_squad, true)
-                cw_7.give_up("taken_anchor1_squad", taken_anchor1_squad, true)
-                cw_8.give_up("taken_turret1_squad", taken_turret1_squad, true)
-                cw_9.give_up("taken_summon1_squad", taken_summon1_squad, true)
-                cw_10.give_up("taken_minion2_squad", taken_minion2_squad, true)
+            if idle_after([cabal_minion1_squad, hive_anchor1_squad, hive_minion1_squad, hive_minion2_squad, hive_minion3_squad, hive_minion4_squad, taken_anchor1_squad, taken_minion1_squad, taken_summon1_squad, taken_turret1_squad, taken_minion2_squad, taken_turret2_squad], []) > 0:
+                cw_0.give_up("cabal_minion1_squad", cabal_minion1_squad, false)
+                cw_1.give_up("hive_anchor1_squad", hive_anchor1_squad, true)
+                cw_2.give_up("hive_minion1_squad", hive_minion1_squad, false)
+                cw_3.give_up("hive_minion2_squad", hive_minion2_squad, false)
+                cw_4.give_up("hive_minion3_squad", hive_minion3_squad, false)
+                cw_5.give_up("hive_minion4_squad", hive_minion4_squad, false)
+                cw_6.give_up("taken_anchor1_squad", taken_anchor1_squad, true)
+                cw_7.give_up("taken_minion1_squad", taken_minion1_squad, false)
+                cw_8.give_up("taken_summon1_squad", taken_summon1_squad, true)
+                cw_9.give_up("taken_turret1_squad", taken_turret1_squad, true)
+                cw_10.give_up("taken_minion2_squad", taken_minion2_squad, false)
                 cw_11.give_up("taken_turret2_squad", taken_turret2_squad, true)
-            elif (cw_0.met(cabal_minion1_squad) or cw_1.met(hive_minion2_squad) or cw_2.met(hive_anchor1_squad) or cw_3.met(hive_minion1_squad) or cw_4.met(hive_minion3_squad) or cw_5.met(hive_minion4_squad) or cw_6.met(taken_minion1_squad) or cw_7.met(taken_anchor1_squad) or cw_8.met(taken_turret1_squad) or cw_9.met(taken_summon1_squad) or cw_10.met(taken_minion2_squad) or cw_11.met(taken_turret2_squad)) and fight_quiet([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad, hive_minion1_squad, hive_minion3_squad, hive_minion4_squad, taken_minion1_squad, taken_anchor1_squad, taken_turret1_squad, taken_summon1_squad, taken_minion2_squad, taken_turret2_squad]):
+            elif (cw_0.met(cabal_minion1_squad) or cw_1.met(hive_anchor1_squad) or cw_2.met(hive_minion1_squad) or cw_3.met(hive_minion2_squad) or cw_4.met(hive_minion3_squad) or cw_5.met(hive_minion4_squad) or cw_6.met(taken_anchor1_squad) or cw_7.met(taken_minion1_squad) or cw_8.met(taken_summon1_squad) or cw_9.met(taken_turret1_squad) or cw_10.met(taken_minion2_squad) or cw_11.met(taken_turret2_squad)) and fight_quiet([cabal_minion1_squad, hive_anchor1_squad, hive_minion1_squad, hive_minion2_squad, hive_minion3_squad, hive_minion4_squad, taken_anchor1_squad, taken_minion1_squad, taken_summon1_squad, taken_turret1_squad, taken_minion2_squad, taken_turret2_squad]):
                 cw_0.leave_out("cabal_minion1_squad", cabal_minion1_squad)
-                cw_1.leave_out("hive_minion2_squad", hive_minion2_squad)
-                cw_2.leave_out("hive_anchor1_squad", hive_anchor1_squad)
-                cw_3.leave_out("hive_minion1_squad", hive_minion1_squad)
+                cw_1.leave_out("hive_anchor1_squad", hive_anchor1_squad)
+                cw_2.leave_out("hive_minion1_squad", hive_minion1_squad)
+                cw_3.leave_out("hive_minion2_squad", hive_minion2_squad)
                 cw_4.leave_out("hive_minion3_squad", hive_minion3_squad)
                 cw_5.leave_out("hive_minion4_squad", hive_minion4_squad)
-                cw_6.leave_out("taken_minion1_squad", taken_minion1_squad)
-                cw_7.leave_out("taken_anchor1_squad", taken_anchor1_squad)
-                cw_8.leave_out("taken_turret1_squad", taken_turret1_squad)
-                cw_9.leave_out("taken_summon1_squad", taken_summon1_squad)
+                cw_6.leave_out("taken_anchor1_squad", taken_anchor1_squad)
+                cw_7.leave_out("taken_minion1_squad", taken_minion1_squad)
+                cw_8.leave_out("taken_summon1_squad", taken_summon1_squad)
+                cw_9.leave_out("taken_turret1_squad", taken_turret1_squad)
                 cw_10.leave_out("taken_minion2_squad", taken_minion2_squad)
                 cw_11.leave_out("taken_turret2_squad", taken_turret2_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == cabal_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hive_minion2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == hive_anchor1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hive_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hive_minion3_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hive_minion4_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_minion1_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == taken_anchor1_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_turret1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == taken_summon1_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == taken_minion2_squad:
+    if sq == taken_turret1_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == taken_turret2_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -193,23 +183,23 @@ def lone_up(squads, groups):
 def squad_still(sq):
     if sq == cabal_minion1_squad:
         return cw_0.still_for()
-    if sq == hive_minion2_squad:
-        return cw_1.still_for()
     if sq == hive_anchor1_squad:
-        return cw_2.still_for()
+        return cw_1.still_for()
     if sq == hive_minion1_squad:
+        return cw_2.still_for()
+    if sq == hive_minion2_squad:
         return cw_3.still_for()
     if sq == hive_minion3_squad:
         return cw_4.still_for()
     if sq == hive_minion4_squad:
         return cw_5.still_for()
-    if sq == taken_minion1_squad:
-        return cw_6.still_for()
     if sq == taken_anchor1_squad:
+        return cw_6.still_for()
+    if sq == taken_minion1_squad:
         return cw_7.still_for()
-    if sq == taken_turret1_squad:
-        return cw_8.still_for()
     if sq == taken_summon1_squad:
+        return cw_8.still_for()
+    if sq == taken_turret1_squad:
         return cw_9.still_for()
     if sq == taken_minion2_squad:
         return cw_10.still_for()
@@ -307,28 +297,27 @@ def begin_assault():
 def activate_gateway():
     wall_gateway.activate()
 
-# The squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original, which brings the Taken when somebody comes near the gateway.
 script sc_assault():
-    place_squads([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], [])
-    place_group([hive_minion1_squad])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
-    place_group([hive_minion3_squad])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
-    place_group([hive_minion4_squad])
-    sleep_until(squads_dead([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], []))
-    sleep_until(squads_dead([hive_minion1_squad], []))
-    sleep_until(squads_dead([hive_minion3_squad], []))
-    sleep_until(squads_dead([hive_minion4_squad], []))
-    place_squads([taken_minion1_squad, taken_anchor1_squad], [])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
-    place_group([taken_turret1_squad, taken_summon1_squad])
-    sleep_until(squads_dead([taken_minion1_squad, taken_anchor1_squad], []))
-    sleep_until(squads_dead([taken_turret1_squad, taken_summon1_squad], []))
+    place_squads([cabal_minion1_squad, hive_anchor1_squad, hive_minion2_squad], [])
+    sleep(0.9)
+    place_squads([hive_minion1_squad], [])
+    sleep(0.9)
+    place_squads([hive_minion3_squad], [])
+    sleep(1.2)
+    place_squads([hive_minion4_squad], [])
+    gateway_approach_trigger.reset()
+    bow_approach_trigger.reset()
+    sleep_until(gateway_approach_trigger.is_triggered() or bow_approach_trigger.is_triggered() or squads_dead([cabal_minion1_squad, hive_anchor1_squad, hive_minion1_squad, hive_minion2_squad, hive_minion3_squad, hive_minion4_squad], []))
+    sleep(4.1)
+    place_squads([taken_anchor1_squad, taken_minion1_squad], [])
+    sleep(1)
+    place_squads([taken_summon1_squad, taken_turret1_squad], [])
+    sleep(14.9)
     place_squads([taken_minion2_squad], [])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
-    place_group([taken_turret2_squad])
-    sleep_until(squads_dead([taken_minion2_squad], []))
-    sleep_until(squads_dead([taken_turret2_squad], []))
+    sleep(0.8)
+    place_squads([taken_turret2_squad], [])
+    sleep_until(squads_dead([taken_anchor1_squad, taken_minion1_squad, taken_summon1_squad, taken_turret1_squad, taken_minion2_squad, taken_turret2_squad], []))
     assault_done = true
 
 def assault_cleared():

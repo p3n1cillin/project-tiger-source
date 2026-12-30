@@ -250,6 +250,8 @@ ${lift}`;
             [{ on: "pt_skiff03" }, { put: ["cloud_bend_squad"], task: null }, { put: ["sq_back_platform"], task: "top_front" }],
           ],
         });
+        const again = (sq) => ["if not boss_captured:", `    ${sq}.respawn()`];
+        const shanks = (n) => ["while not boss_captured:", "    sleep(17)", `    if not boss_captured and sq_shanks_${n}.was_reported_alive() and sq_shanks_${n}.alive_count() == 0:`, `        sq_shanks_${n}.respawn()`];
         const boss = flow(e, {
           entry: "begin_boss",
           objective: O,
@@ -268,8 +270,10 @@ ${lift}`;
               '    sq_boss.set_task("' + taskHash(e, O, "boss") + '")',
               "    sleep(12)",
               '    boss_capture_performance.cue_performance("0xB6622307")'],
-            [15, { put: ["sq_boss_adds01"], task: "shanks_mid" }],
-            [14, { put: ["sq_boss_adds02"], task: "shanks_mid" }],
+            // his crews and the Shanks keep coming: Project Golden Age's recording of the original
+            ...[[15, "01"], [14, "02"]].map(([at, n]) => [at, { put: [`sq_boss_adds${n}`], task: "shanks_mid" }, 83, ...again(`sq_boss_adds${n}`), 90, ...again(`sq_boss_adds${n}`)]),
+            [14, ...shanks("top")],
+            [32, { put: ["sq_shanks_mid"], task: "shanks_mid" }, ...shanks("mid")],
           ],
         });
         return `${chasm}\n\n${boss}\n\ndef uses_capture():\n    return sq_boss.capture_enabled()`;

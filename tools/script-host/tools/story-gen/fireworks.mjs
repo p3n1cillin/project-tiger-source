@@ -100,7 +100,8 @@ set_activity_complete()`,
         const text = sections(e, {
           approach: [
             { pw: [/^sq_scouts_/, /^sq_airplane_scouts_/, /^sq_depot_scouts_/] },
-            { pw: ["sq_highway_snipers", "sq_pikes_right", "sq_pikes_left", "sq_bridge_guards"] },
+            { p: ["sq_highway_snipers"] }, // he stands far out on the highway, where a party looked for him for 100 s: nobody has to kill him
+            { pw: ["sq_pikes_right", "sq_pikes_left", "sq_bridge_guards"] },
             { pw: ["sq_base_guards_1", "sq_base_guards_2", "sq_tower_ledge", "sq_tower_snipers", "sq_tower_front"] },
           ],
           defend: [

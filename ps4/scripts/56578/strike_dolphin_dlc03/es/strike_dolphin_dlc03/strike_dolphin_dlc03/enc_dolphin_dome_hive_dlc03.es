@@ -401,14 +401,14 @@ script carry_clock():
                 cw_23.give_up("sq_hillside_hive02", sq_hillside_hive02, false)
                 cw_24.give_up("sq_hillside_hive03", sq_hillside_hive03, false)
                 cw_25.give_up("sq_hillside_hive04", sq_hillside_hive04, false)
-                cw_26.give_up("sq_hillside_thrall01", sq_hillside_thrall01, true)
-                cw_27.give_up("sq_hillside_thrall02", sq_hillside_thrall02, true)
-                cw_28.give_up("sq_hillside_thrall03", sq_hillside_thrall03, true)
+                cw_26.give_up("sq_hillside_thrall01", sq_hillside_thrall01, false)
+                cw_27.give_up("sq_hillside_thrall02", sq_hillside_thrall02, false)
+                cw_28.give_up("sq_hillside_thrall03", sq_hillside_thrall03, false)
                 cw_29.give_up("sq_hillside_cleavers", sq_hillside_cleavers, false)
                 cw_30.give_up("sq_hillside_wizards", sq_hillside_wizards, false)
-                cw_31.give_up("sq_hillside_thrall04", sq_hillside_thrall04, true)
-                cw_32.give_up("sq_hillside_thrall05", sq_hillside_thrall05, true)
-                cw_33.give_up("sq_hillside_thrall06", sq_hillside_thrall06, true)
+                cw_31.give_up("sq_hillside_thrall04", sq_hillside_thrall04, false)
+                cw_32.give_up("sq_hillside_thrall05", sq_hillside_thrall05, false)
+                cw_33.give_up("sq_hillside_thrall06", sq_hillside_thrall06, false)
                 cw_34.give_up("sq_hillside_boomer01", sq_hillside_boomer01, true)
                 cw_35.give_up("sq_hillside_reinforce", sq_hillside_reinforce, true)
             elif (cw_0.met(sq_ground_hive01) or cw_1.met(sq_ground_hive02) or cw_2.met(sq_ground_hive03) or cw_3.met(sq_ground_reinforce) or cw_4.met(sq_hill_fallen_ledge) or cw_5.met(sq_hill_fallen_initial[0]) or cw_6.met(sq_hill_fallen_initial[1]) or cw_7.met(sq_hill_fallen_initial[2]) or cw_8.met(sq_hill_fallen_initial[3]) or cw_9.met(sq_hill_fallen_hall_ambush[0]) or cw_10.met(sq_hill_fallen_hall_ambush[1]) or cw_11.met(sq_hill_fallen_hall_ambush[2]) or cw_12.met(sq_hill_fallen_hall_ambush[3]) or cw_13.met(sq_hill_fallen_ogre) or cw_14.met(sq_hill_fallen_ogre_1) or cw_15.met(sq_hill_fallen_skirmish[0]) or cw_16.met(sq_hill_fallen_skirmish[1]) or cw_17.met(sq_hill_fallen_skirmish[2]) or cw_18.met(sq_hill_fallen_skirmish[3]) or cw_19.met(sq_hill_fallen_hive[0]) or cw_20.met(sq_hill_fallen_hive[1]) or cw_22.met(sq_hillside_hive01) or cw_23.met(sq_hillside_hive02) or cw_24.met(sq_hillside_hive03) or cw_25.met(sq_hillside_hive04) or cw_26.met(sq_hillside_thrall01) or cw_27.met(sq_hillside_thrall02) or cw_28.met(sq_hillside_thrall03) or cw_29.met(sq_hillside_cleavers) or cw_30.met(sq_hillside_wizards) or cw_31.met(sq_hillside_thrall04) or cw_32.met(sq_hillside_thrall05) or cw_33.met(sq_hillside_thrall06) or cw_34.met(sq_hillside_boomer01) or cw_35.met(sq_hillside_reinforce)) and fight_quiet([sq_ground_hive01, sq_ground_hive02, sq_ground_hive03, sq_ground_reinforce, sq_hill_fallen_ledge, sq_hill_fallen_initial[0], sq_hill_fallen_initial[1], sq_hill_fallen_initial[2], sq_hill_fallen_initial[3], sq_hill_fallen_hall_ambush[0], sq_hill_fallen_hall_ambush[1], sq_hill_fallen_hall_ambush[2], sq_hill_fallen_hall_ambush[3], sq_hill_fallen_ogre, sq_hill_fallen_ogre_1, sq_hill_fallen_skirmish[0], sq_hill_fallen_skirmish[1], sq_hill_fallen_skirmish[2], sq_hill_fallen_skirmish[3], sq_hill_fallen_hive[0], sq_hill_fallen_hive[1], sq_hillside_hive01, sq_hillside_hive02, sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers, sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce]):
@@ -475,18 +475,6 @@ def lone(sq):
     if sq == sq_hill_fallen_hive[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_hillside_hive01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hillside_thrall01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hillside_thrall02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hillside_thrall03:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hillside_thrall04:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hillside_thrall05:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hillside_thrall06:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_hillside_boomer01:
         return sq.was_reported_alive() and sq.alive_count() > 0

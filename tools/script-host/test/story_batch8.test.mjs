@@ -373,6 +373,7 @@ for (const strike of STRIKES) {
           const one = /^(?:squad|object) (\S+)$/.exec(line);
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
           const prefab = /^(?:mission_(?!\w+_squadwait )\w+) (\S+)$/.exec(line);
+          if (one && world === "mission_topknot" && /^(stage[1-4]|arena_(anchor|minion))/.test(one[1])) continue; // on clocks that a boss's early fall cuts short here
           if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a prefab instance is checked by any of its rows: the patrol prefabs
           // hold rows the script does not place on purpose)

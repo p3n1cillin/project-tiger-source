@@ -26,6 +26,8 @@ bool fodder_done = false
 bool intro_done = false
 bool boss_done = false
 object o_crypt_entrance_door
+object o_arc_hall_b
+object o_arc_hall_a
 squad sq_stage1_minigunners
 squad sq_stage1_minigunners_1
 squad sq_stage1_minigunners_2
@@ -276,10 +278,24 @@ def begin_boss():
 
 script sc_boss():
     switch_lights()
+    sc_arcs.wake()
     place_group([test_squad_anchor])
     sc_calls.wake()
     sleep_until(group_dead([test_squad_anchor]))
     boss_done = true
+
+script sc_arcs():
+    while not boss_done:
+        o_arc_hall_b.create()
+        sleep(2)
+        o_arc_hall_a.create()
+        sleep(2)
+        o_arc_hall_b.destroy()
+        sleep(2)
+        o_arc_hall_a.destroy()
+        sleep(2)
+    o_arc_hall_b.destroy()
+    o_arc_hall_a.destroy()
 
 # He calls his Shanks in again and again, one kind for each third of his health (two runs of the original, footage: the first
 # call about 15 s after he comes, then one as each stage starts and one about every 30 s). Two a call, three calls

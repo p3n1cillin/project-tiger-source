@@ -281,15 +281,29 @@ ${trackers}`;
     {
       bundle: FALLEN,
       id: 0xb41e2f1d,
-      extraDecls: gens([ULTRA, ...VANDALS]),
+      extraDecls: [...gens([ULTRA, ...VANDALS]), "int returns_left = 4", "int vandal_deaths = 0"],
       header: "The Ultra and the first three Vandal squads are the reinforcements seen in the live capture. The 56578 reference supplies the stagger and the task selections. The task hashes belong to this bundle's AI objective in the export.",
       body(e) {
         const objective = e.decl("objective", "obj_hangar_m0_5_fallen");
         e.obj("o_ultra_audio");
-        e.bools.push("ultra_placed = false");
+        e.bools.push("ultra_placed = false", "vandals_in = false");
+        // While the Ultra lives a fallen Vandal comes back 5 s later, four times in all (Project Golden Age's recording: seven Vandals).
+        const returns = VANDALS.map((squad) => `script return_${squad}():
+    while true:
+        sleep_until(vandals_in and ${squad}_cleared)
+        vandal_deaths = vandal_deaths + 1
+        if returns_left > 0 and not ${ULTRA}_cleared:
+            returns_left = returns_left - 1
+            sleep(5)
+            if vandals_in and not ${ULTRA}_cleared:
+${placeTracked(squad, objective, "0x1CFA66C9", true).replace(/^/gm, "            ")}
+        sleep_until(not ${squad}_cleared)`).join("\n\n");
         const trackers = [trackClear(e, [ULTRA], false), trackClear(e, VANDALS, true)].join("\n\n");
         return `def begin_reinforcements():
     ultra_placed = false
+    vandals_in = false
+    returns_left = 4
+    vandal_deaths = 0
     ${[ULTRA, ...VANDALS].map((squad) => `${squad}_cleared = false`).join("\n    ")}
     sc_reinforcements.wake()
 
@@ -316,10 +330,16 @@ ${placeTracked(VANDALS[0], objective, "0x1CFA66C9", true)}
 ${placeTracked(VANDALS[1], objective, "0x1CFA66C9", true)}
     sleep(1.3)
 ${placeTracked(VANDALS[2], objective, "0x1CFA66C9", true)}
-    sleep(1.8)
+    vandals_in = true
+    ${VANDALS.map((squad) => `return_${squad}.wake()`).join("\n    ")}
+    # he presses in as his Vandals fall
+    sleep_until(vandal_deaths >= 3 or ${ULTRA}_cleared)
     ${ULTRA}.set_task("0x56A597B8")
-    sleep(0.1)
+    sleep_until(vandal_deaths >= 4 or ${ULTRA}_cleared)
+    sleep(1.1)
     ${ULTRA}.set_task("0x357DB49D")
+
+${returns}
 
 ${GONE}
 

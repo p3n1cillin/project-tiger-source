@@ -38,18 +38,17 @@ squad _sq_wizards_vs_rocksteady
 squad _sq_hive_portal_thrall_bot
 squad _sq_hive_portal_thrall_mid
 squad _sq_hive_portal_thrall_top
-squad _sq_hive_range_vs_rocksteady_c
-squad _sq_echo
 squad _sq_hive_boss_portal_anchor_left_t1
 squad _sq_hive_boss_portal_anchor_right_t1
+squad _sq_echo
 squad _sq_hive_boss_fodder_low_side
-squad _sq_hive_boss_fodder_high_side
+squad _sq_hive_boss_fodder_taken_thrall_1
 squad _sq_hive_boss_fodder_rear
+squad _sq_hive_boss_fodder_high_side
 squad _sq_hive_boss_fodder_turret_low_side
-squad _sq_hive_boss_fodder_turret_high_side
 squad _sq_hive_boss_fodder_turret_rear
+squad _sq_hive_boss_fodder_turret_high_side
 squad _sq_hive_boss_fodder_taken_thrall_2
-squad _sq_hive_boss_cheese_punish_under_portal
 mission_omen_gate pf_gateway
 object o_hive_statue_static_first
 static_array<object, 9> o_hive_statue
@@ -58,7 +57,6 @@ mission_omen_squadwait cw_0
 mission_omen_squadwait cw_1
 mission_omen_squadwait cw_2
 mission_omen_squadwait cw_3
-mission_omen_squadwait cw_4
 encounter_handle bundle_9368148a  # recorded sequences
 
 def arm_squad(sq):
@@ -66,29 +64,25 @@ def arm_squad(sq):
 
 # The wait on a squad (ours, see mission_omen_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == _sq_hive_portal_thrall_bot:
+    if sq == _sq_hive_boss_fodder_low_side:
         cw_0.mark()
-    if sq == _sq_hive_portal_thrall_mid:
+    if sq == _sq_hive_boss_fodder_rear:
         cw_1.mark()
-    if sq == _sq_hive_portal_thrall_top:
+    if sq == _sq_hive_boss_fodder_high_side:
         cw_2.mark()
-    if sq == _sq_hive_range_vs_rocksteady_c:
-        cw_3.mark()
     if sq == _sq_echo:
-        cw_4.mark()
+        cw_3.mark()
     pass
 
 def squad_gone(sq):
-    if sq == _sq_hive_portal_thrall_bot:
-        return cw_0.gone(_sq_hive_portal_thrall_bot, "_sq_hive_portal_thrall_bot", false, "")
-    if sq == _sq_hive_portal_thrall_mid:
-        return cw_1.gone(_sq_hive_portal_thrall_mid, "_sq_hive_portal_thrall_mid", false, "")
-    if sq == _sq_hive_portal_thrall_top:
-        return cw_2.gone(_sq_hive_portal_thrall_top, "_sq_hive_portal_thrall_top", false, "")
-    if sq == _sq_hive_range_vs_rocksteady_c:
-        return cw_3.gone(_sq_hive_range_vs_rocksteady_c, "_sq_hive_range_vs_rocksteady_c", false, "")
+    if sq == _sq_hive_boss_fodder_low_side:
+        return cw_0.gone(_sq_hive_boss_fodder_low_side, "_sq_hive_boss_fodder_low_side", false, "")
+    if sq == _sq_hive_boss_fodder_rear:
+        return cw_1.gone(_sq_hive_boss_fodder_rear, "_sq_hive_boss_fodder_rear", false, "")
+    if sq == _sq_hive_boss_fodder_high_side:
+        return cw_2.gone(_sq_hive_boss_fodder_high_side, "_sq_hive_boss_fodder_high_side", false, "")
     if sq == _sq_echo:
-        return cw_4.gone(_sq_echo, "_sq_echo", true, "in the last fight of this world, before its end")
+        return cw_3.gone(_sq_echo, "_sq_echo", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -97,37 +91,32 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(_sq_hive_portal_thrall_bot, "_sq_hive_portal_thrall_bot", false, "") or held
-        held = cw_1.observe(_sq_hive_portal_thrall_mid, "_sq_hive_portal_thrall_mid", false, "") or held
-        held = cw_2.observe(_sq_hive_portal_thrall_top, "_sq_hive_portal_thrall_top", false, "") or held
-        held = cw_3.observe(_sq_hive_range_vs_rocksteady_c, "_sq_hive_range_vs_rocksteady_c", false, "") or held
-        held = cw_4.observe(_sq_echo, "_sq_echo", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(_sq_hive_boss_fodder_low_side, "_sq_hive_boss_fodder_low_side", false, "") or held
+        held = cw_1.observe(_sq_hive_boss_fodder_rear, "_sq_hive_boss_fodder_rear", false, "") or held
+        held = cw_2.observe(_sq_hive_boss_fodder_high_side, "_sq_hive_boss_fodder_high_side", false, "") or held
+        held = cw_3.observe(_sq_echo, "_sq_echo", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_omen: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
-            if idle_after([_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top, _sq_hive_range_vs_rocksteady_c, _sq_echo], []) > 0:
-                cw_0.give_up("_sq_hive_portal_thrall_bot", _sq_hive_portal_thrall_bot, true)
-                cw_1.give_up("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid, true)
-                cw_2.give_up("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top, true)
-                cw_3.give_up("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c, true)
-            elif (cw_0.met(_sq_hive_portal_thrall_bot) or cw_1.met(_sq_hive_portal_thrall_mid) or cw_2.met(_sq_hive_portal_thrall_top) or cw_3.met(_sq_hive_range_vs_rocksteady_c)) and fight_quiet([_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top, _sq_hive_range_vs_rocksteady_c, _sq_echo]):
-                cw_0.leave_out("_sq_hive_portal_thrall_bot", _sq_hive_portal_thrall_bot)
-                cw_1.leave_out("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid)
-                cw_2.leave_out("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top)
-                cw_3.leave_out("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c)
+        if cw_0.pending() or cw_1.pending() or cw_2.pending():
+            if idle_after([_sq_hive_boss_fodder_low_side, _sq_hive_boss_fodder_rear, _sq_hive_boss_fodder_high_side, _sq_echo], []) > 0:
+                cw_0.give_up("_sq_hive_boss_fodder_low_side", _sq_hive_boss_fodder_low_side, true)
+                cw_1.give_up("_sq_hive_boss_fodder_rear", _sq_hive_boss_fodder_rear, true)
+                cw_2.give_up("_sq_hive_boss_fodder_high_side", _sq_hive_boss_fodder_high_side, true)
+            elif (cw_0.met(_sq_hive_boss_fodder_low_side) or cw_1.met(_sq_hive_boss_fodder_rear) or cw_2.met(_sq_hive_boss_fodder_high_side)) and fight_quiet([_sq_hive_boss_fodder_low_side, _sq_hive_boss_fodder_rear, _sq_hive_boss_fodder_high_side, _sq_echo]):
+                cw_0.leave_out("_sq_hive_boss_fodder_low_side", _sq_hive_boss_fodder_low_side)
+                cw_1.leave_out("_sq_hive_boss_fodder_rear", _sq_hive_boss_fodder_rear)
+                cw_2.leave_out("_sq_hive_boss_fodder_high_side", _sq_hive_boss_fodder_high_side)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == _sq_hive_portal_thrall_bot:
+    if sq == _sq_hive_boss_fodder_low_side:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_hive_portal_thrall_mid:
+    if sq == _sq_hive_boss_fodder_rear:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_hive_portal_thrall_top:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_hive_range_vs_rocksteady_c:
+    if sq == _sq_hive_boss_fodder_high_side:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == _sq_echo:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -146,16 +135,14 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == _sq_hive_portal_thrall_bot:
+    if sq == _sq_hive_boss_fodder_low_side:
         return cw_0.still_for()
-    if sq == _sq_hive_portal_thrall_mid:
+    if sq == _sq_hive_boss_fodder_rear:
         return cw_1.still_for()
-    if sq == _sq_hive_portal_thrall_top:
+    if sq == _sq_hive_boss_fodder_high_side:
         return cw_2.still_for()
-    if sq == _sq_hive_range_vs_rocksteady_c:
-        return cw_3.still_for()
     if sq == _sq_echo:
-        return cw_4.still_for()
+        return cw_3.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -288,29 +275,62 @@ def hide_statue():
 def begin_contain():
     sc_contain.wake()
 
+# The thrall pour out for 41 s, made up again as they fall (Project Golden Age's recording of the original); range_vs_rocksteady_c is not in it.
 script sc_contain():
     place_squads([_sq_hive_portal_thrall_bot], [])
+    sc_flood.wake()
+    sleep(3.8)
     place_squads([_sq_hive_portal_thrall_mid], [])
+    sleep(2.2)
     place_squads([_sq_hive_portal_thrall_top], [])
-    place_squads([_sq_hive_range_vs_rocksteady_c], [])
-    sleep_until(squads_dead([_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top, _sq_hive_range_vs_rocksteady_c], []))
+    sleep(37.1)
     contain_done = true
+
+script sc_flood():
+    while not contain_done:
+        sleep(3)
+        for sq in [_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top]:
+            if sq.was_reported_alive():
+                sq.respawn()
 
 def contain_cleared():
     return contain_done
 
 def place_boss():
+    sc_boss.wake()
+
+# The groups and their clock: Project Golden Age's recording of the original. Not in it: the group under the portal.
+script sc_boss():
+    place_squads([_sq_hive_boss_portal_anchor_left_t1, _sq_hive_boss_portal_anchor_right_t1], [])
+    sleep(2.7)
     place_squads([_sq_echo], [])
-    place_squads([_sq_hive_boss_portal_anchor_left_t1], [])
-    place_squads([_sq_hive_boss_portal_anchor_right_t1], [])
-    place_squads([_sq_hive_boss_fodder_low_side], [])
-    place_squads([_sq_hive_boss_fodder_high_side], [])
+    sc_turrets.wake()
+    sleep(11.2)
+    place_squads([_sq_hive_boss_fodder_low_side, _sq_hive_boss_fodder_taken_thrall_1], [])
+    sleep(1.8)
     place_squads([_sq_hive_boss_fodder_rear], [])
-    place_squads([_sq_hive_boss_fodder_turret_low_side], [])
-    place_squads([_sq_hive_boss_fodder_turret_high_side], [])
+    sleep(2)
+    place_squads([_sq_hive_boss_fodder_high_side, _sq_hive_boss_fodder_turret_low_side], [])
+    sleep(2.2)
     place_squads([_sq_hive_boss_fodder_turret_rear], [])
+    sleep(2.1)
+    place_squads([_sq_hive_boss_fodder_turret_high_side], [])
+    sleep_until_timeout(echo_dead() or squads_dead([_sq_hive_boss_fodder_low_side, _sq_hive_boss_fodder_rear, _sq_hive_boss_fodder_high_side], []), 81)
+    if echo_dead():
+        return
+    _sq_hive_boss_fodder_rear.respawn()
+    sleep(4.6)
+    _sq_hive_boss_fodder_low_side.respawn()
     place_squads([_sq_hive_boss_fodder_taken_thrall_2], [])
-    place_squads([_sq_hive_boss_cheese_punish_under_portal], [])
+    sleep(4)
+    _sq_hive_boss_fodder_high_side.respawn()
+
+script sc_turrets():
+    while not echo_dead():
+        sleep(27)
+        for sq in [_sq_hive_boss_fodder_turret_low_side, _sq_hive_boss_fodder_turret_high_side, _sq_hive_boss_fodder_turret_rear]:
+            if sq.was_reported_alive():
+                sq.respawn()
 
 def echo_dead():
     return squads_dead([_sq_echo], [])

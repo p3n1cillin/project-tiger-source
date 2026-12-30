@@ -28,7 +28,7 @@ export const el = (e, base, ...i) => {
 };
 
 // A list of squads as the two list arguments of the helpers: the single squads and the arrays (an array given by its base name).
-function lists(e, items) {
+export function lists(e, items) {
   const singles = [];
   const arrays = [];
   for (const it of items) {

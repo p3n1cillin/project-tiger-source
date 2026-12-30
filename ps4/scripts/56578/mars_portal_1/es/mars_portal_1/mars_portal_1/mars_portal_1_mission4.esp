@@ -1,8 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Phase 4, phase03: the second atrium fight and the second door. The dialogue
-# volume (pt_mars_portal1_dialogue07, 228 s in the capture) is the party arriving;
+# Phase 4, phase03: the second atrium fight and the second door, whose console has its marker from the start;
 # the second kill objective is the lower and upper atrium and the second gate's
 # Cabal and mini-boss, then the second door.
 # The order here (ours, inferred): the door's console, then its fight. SEEN in the rows: the console's object carries
@@ -18,11 +17,7 @@ script init(): pass
 
 script complete(): pass
 
-trigger_volume tv_mars_portal1_dialogue07
-player_trigger pt_mars_portal1_dialogue07 bind(tv_mars_portal1_dialogue07)
 script main():
-    pt_mars_portal1_dialogue07.reset()
-    sleep_until(pt_mars_portal1_dialogue07.is_triggered())
     pf_io_door2.announce()
     enc_atrium_portal1.arm_door2()
     sleep_until_timeout(enc_atrium_portal1.door2_used(), 180)  # stand-in, ours: never a dead end

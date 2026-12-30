@@ -172,8 +172,9 @@ pub const KIND_OBJECTIVE: u8 = 3;
 const SQUAD_AREAS: usize = 0x08;
 /// A squad's: the name of the spawn point it comes in at.
 const SQUAD_POINT: usize = 0x4C;
-/// A squad value's body-count cells: u16s from `+0x30` to the generation at `+0x44`.
-pub const SQUAD_CELLS: usize = 10;
+/// A squad value's body-count cells: u16s from `+0x30`. The client's schema (array 0x80805ba9) takes 8, and with one more the
+/// whole update stays unsent.
+pub const SQUAD_CELLS: usize = 8;
 /// A squad value's temperament hashes: u32s from `+0x14` to the cell count at `+0x2C`.
 pub const SQUAD_TEMPERAMENTS: usize = 6;
 pub const TAG_PLAYER_OBJECTIVE: u32 = d1_oracle::sensor_objective::TAG;
@@ -1611,7 +1612,9 @@ impl RowEncoders {
         }
         if let Some(w) = self.squads.get(key).filter(|w| !w.empty) {
             let mut image = squad_default();
-            put_u32(&mut image, 0x2C, 1); // one count, of nobody: without one the client takes the content's own
+            // Nobody in any cell: the client fills one that is not counted with what it was last asked for (56578 0x103792),
+            // and those bodies then stand in the new world, where nobody moves them and nothing kills them.
+            put_u32(&mut image, 0x2C, SQUAD_CELLS as u32);
             put_u32(&mut image, 0x44, w.generation.wrapping_add(1));
             put_u32(&mut image, 0x60, w.binding);
             put_u32(&mut image, 0x68, u32::MAX);
@@ -1908,10 +1911,9 @@ impl RowEncoders {
                 }
                 // The client takes over the cells that are counted here and keeps what it was last asked for in the others
                 // (56578 0x103792), which a new generation fills again: a squad of three cells that was taken away with the
-                // bodies alone came back with two. So the cells it once had are counted too, with no one. In public areas alone until
-                // it was seen in a mission or a strike, whose squads come and go the same way.
+                // bodies alone came back with two. So the cells it once had are counted too, with no one.
                 let counted = u32_at(&image, 0x2C).unwrap_or(0) as usize;
-                if self.public_area && (1..widest.min(SQUAD_CELLS)).contains(&counted) {
+                if (1..widest.min(SQUAD_CELLS)).contains(&counted) {
                     image[0x30 + 2 * counted..0x30 + 2 * SQUAD_CELLS].fill(0);
                     put_u32(&mut image, 0x2C, widest.min(SQUAD_CELLS) as u32);
                 }
@@ -3532,11 +3534,11 @@ mod squad_generation_tests {
             let n = u32_at(&i, 0x2C).unwrap() as usize;
             (u32_at(&i, 0x44).unwrap(), (0..n).map(|c| i16::from_le_bytes([i[0x30 + 2 * c], i[0x31 + 2 * c]])).collect::<Vec<_>>())
         };
-        let mut mission = run_of(7);
-        counts(&mut mission, json!({"wave": 0, "roster": [2, 1, 2], "placedAt": 5}));
-        assert_eq!(counts(&mut mission, json!({"wave": 0, "bodies": 0, "placedAt": 5})), (2, vec![0]), "outside public areas as before");
+        let mut wiped = run_of(7);
+        counts(&mut wiped, json!({"wave": 0, "roster": [2, 1, 2], "placedAt": 5}));
+        let Some((_, i)) = wiped.take_away(&RowKey { group: 7, kind: KIND_SQUAD, index: 3 }).unwrap().a else { panic!() };
+        assert_eq!((u32_at(&i, 0x2C), &i[0x30..0x40]), (Some(8), &[0; 16][..]), "a wipe: nobody in any cell the client takes");
         let mut e = run_of(7);
-        e.set_public_area(true);
         let mut counts = |state: Value| counts(&mut e, state);
         assert_eq!(counts(json!({"wave": 0, "roster": [2, 1, 2], "placedAt": 5})), (1, vec![2, 1, 2]));
         assert_eq!(counts(json!({"wave": 0, "bodies": 0, "placedAt": 5})), (2, vec![0, 0, 0]), "removed");

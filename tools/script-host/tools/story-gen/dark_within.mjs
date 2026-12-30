@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
-import { spent } from "../strike-gen/carry.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
 // The Hive encounter's choreography as one table (ours): what happens, in order, with the squads the party meets. Each beat is a number (seconds
@@ -170,25 +169,24 @@ script lane_force_arrival():
 def begin_upper():
     run_upper.wake()
 
-# the first wave is there when the party arrives and the wizard comes, with the last rush, once it has fallen (the order gameplay videos of the
-# original show)
+# the first wave and the wizard are there when the party arrives; the last rush comes when somebody reaches the far side or she falls
+# (Project Golden Age's recording of the original)
 script run_upper():
     ${beats(e, [
-      ["entry", "pt_thrall_unfreeze"],
-      ["tasks", ["sq_hive_upper_front02", "0xA422EB12"], ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"]],
-      ["place", "sq_hive_upper_front01", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01"],
+      ["tasks", ["sq_hive_upper_front02", "0xA422EB12"], ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"], ["sq_hive_upper_wizard01", "0x8F0587D6"]],
+      ["place", "sq_hive_upper_front01", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01", "sq_hive_upper_wizard01"],
       ["raw", "lane_upper_rush.wake()"],
-      ["raw", `sleep_until(${spent(e.D(/^sq_hive_upper_front0[1-3]$/))})  # ours: the wizard comes once they are down, or idle`],
-      ["bring", ["sq_hive_upper_wizard01", "0x8F0587D6"], ["sq_hive_upper_rush02", "0x8F0587DA"], ["sq_hive_upper_back02", "0x537FECCB"]],
       1.2, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D9"]],
+      ["raw", `sleep_until(pt_upper_rush02_spawn.is_triggered() or ${e.D("sq_hive_upper_wizard01")})`],
+      0.7, ["bring", ["sq_hive_upper_rush02", "0x8F0587DA"], ["sq_hive_upper_back02", "0x537FECCB"]],
     ])}
 
 # a lane of its own: an add, so nothing waits for it
 script lane_upper_rush():
     ${beats(e, [
       ["down", "sq_hive_upper_front01"],
-      1.8, ["tasks", ["sq_hive_upper_front02", "0x8E058669"], ["sq_hive_upper_front03", "0x8E058669"]],
-      3.5, ["tasks", ["sq_hive_upper_front02", "0x8F0587DD"], ["sq_hive_upper_front03", "0x8F0587DD"]],
+      4.1, ["tasks", ["sq_hive_upper_front02", "0x8E058669"], ["sq_hive_upper_front03", "0x8E058669"]],
+      7.9, ["tasks", ["sq_hive_upper_front02", "0x8F0587DD"], ["sq_hive_upper_front03", "0x8F0587DD"]],
       ["bring", ["sq_hive_upper_rush01", "0x185D6C4D"]],
     ])}
 

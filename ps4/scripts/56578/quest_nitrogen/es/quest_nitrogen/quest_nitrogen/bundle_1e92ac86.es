@@ -542,51 +542,51 @@ script carry_clock():
                 cw_2.give_up("sq_praetorians[2]", sq_praetorians[2], true)
                 cw_3.give_up("sq_praetorians[3]", sq_praetorians[3], true)
                 cw_4.give_up("sq_praetorians[4]", sq_praetorians[4], true)
-                cw_10.give_up("sq_goblin0", sq_goblin0, true)
-                cw_11.give_up("sq_goblin1", sq_goblin1, true)
-                cw_12.give_up("sq_goblin2", sq_goblin2, true)
-                cw_13.give_up("sq_goblin3", sq_goblin3, true)
-                cw_14.give_up("sq_goblin4", sq_goblin4, true)
+                cw_10.give_up("sq_goblin0", sq_goblin0, false)
+                cw_11.give_up("sq_goblin1", sq_goblin1, false)
+                cw_12.give_up("sq_goblin2", sq_goblin2, false)
+                cw_13.give_up("sq_goblin3", sq_goblin3, false)
+                cw_14.give_up("sq_goblin4", sq_goblin4, false)
                 cw_15.give_up("sq_praetorians[5]", sq_praetorians[5], true)
                 cw_16.give_up("sq_praetorians[6]", sq_praetorians[6], true)
                 cw_17.give_up("sq_praetorians[7]", sq_praetorians[7], true)
                 cw_18.give_up("sq_praetorians[8]", sq_praetorians[8], true)
                 cw_19.give_up("sq_praetorians[9]", sq_praetorians[9], true)
-                cw_25.give_up("sq_goblin5", sq_goblin5, true)
-                cw_26.give_up("sq_goblin6", sq_goblin6, true)
-                cw_27.give_up("sq_goblin7", sq_goblin7, true)
-                cw_28.give_up("sq_goblin8", sq_goblin8, true)
-                cw_29.give_up("sq_goblin9", sq_goblin9, true)
+                cw_25.give_up("sq_goblin5", sq_goblin5, false)
+                cw_26.give_up("sq_goblin6", sq_goblin6, false)
+                cw_27.give_up("sq_goblin7", sq_goblin7, false)
+                cw_28.give_up("sq_goblin8", sq_goblin8, false)
+                cw_29.give_up("sq_goblin9", sq_goblin9, false)
                 cw_30.give_up("sq_praetorians[10]", sq_praetorians[10], true)
                 cw_31.give_up("sq_praetorians[11]", sq_praetorians[11], true)
                 cw_32.give_up("sq_praetorians[12]", sq_praetorians[12], true)
                 cw_33.give_up("sq_praetorians[13]", sq_praetorians[13], true)
                 cw_34.give_up("sq_praetorians[14]", sq_praetorians[14], true)
-                cw_40.give_up("sq_goblin10", sq_goblin10, true)
-                cw_41.give_up("sq_goblin11", sq_goblin11, true)
-                cw_42.give_up("sq_goblin12", sq_goblin12, true)
-                cw_43.give_up("sq_goblin13", sq_goblin13, true)
-                cw_44.give_up("sq_goblin14", sq_goblin14, true)
+                cw_40.give_up("sq_goblin10", sq_goblin10, false)
+                cw_41.give_up("sq_goblin11", sq_goblin11, false)
+                cw_42.give_up("sq_goblin12", sq_goblin12, false)
+                cw_43.give_up("sq_goblin13", sq_goblin13, false)
+                cw_44.give_up("sq_goblin14", sq_goblin14, false)
                 cw_45.give_up("sq_praetorians[15]", sq_praetorians[15], true)
                 cw_46.give_up("sq_praetorians[16]", sq_praetorians[16], true)
                 cw_47.give_up("sq_praetorians[17]", sq_praetorians[17], true)
                 cw_48.give_up("sq_praetorians[18]", sq_praetorians[18], true)
                 cw_49.give_up("sq_praetorians[19]", sq_praetorians[19], true)
-                cw_55.give_up("sq_goblin15", sq_goblin15, true)
-                cw_56.give_up("sq_goblin16", sq_goblin16, true)
-                cw_57.give_up("sq_goblin17", sq_goblin17, true)
-                cw_58.give_up("sq_goblin18", sq_goblin18, true)
-                cw_59.give_up("sq_goblin19", sq_goblin19, true)
+                cw_55.give_up("sq_goblin15", sq_goblin15, false)
+                cw_56.give_up("sq_goblin16", sq_goblin16, false)
+                cw_57.give_up("sq_goblin17", sq_goblin17, false)
+                cw_58.give_up("sq_goblin18", sq_goblin18, false)
+                cw_59.give_up("sq_goblin19", sq_goblin19, false)
                 cw_60.give_up("sq_praetorians[20]", sq_praetorians[20], true)
                 cw_61.give_up("sq_praetorians[21]", sq_praetorians[21], true)
                 cw_62.give_up("sq_praetorians[22]", sq_praetorians[22], true)
                 cw_63.give_up("sq_praetorians[23]", sq_praetorians[23], true)
                 cw_64.give_up("sq_praetorians[24]", sq_praetorians[24], true)
-                cw_70.give_up("sq_goblin20", sq_goblin20, true)
-                cw_71.give_up("sq_goblin21", sq_goblin21, true)
-                cw_72.give_up("sq_goblin22", sq_goblin22, true)
-                cw_73.give_up("sq_goblin23", sq_goblin23, true)
-                cw_74.give_up("sq_goblin24", sq_goblin24, true)
+                cw_70.give_up("sq_goblin20", sq_goblin20, false)
+                cw_71.give_up("sq_goblin21", sq_goblin21, false)
+                cw_72.give_up("sq_goblin22", sq_goblin22, false)
+                cw_73.give_up("sq_goblin23", sq_goblin23, false)
+                cw_74.give_up("sq_goblin24", sq_goblin24, false)
             elif (cw_0.met(sq_praetorians[0]) or cw_1.met(sq_praetorians[1]) or cw_2.met(sq_praetorians[2]) or cw_3.met(sq_praetorians[3]) or cw_4.met(sq_praetorians[4]) or cw_10.met(sq_goblin0) or cw_11.met(sq_goblin1) or cw_12.met(sq_goblin2) or cw_13.met(sq_goblin3) or cw_14.met(sq_goblin4) or cw_15.met(sq_praetorians[5]) or cw_16.met(sq_praetorians[6]) or cw_17.met(sq_praetorians[7]) or cw_18.met(sq_praetorians[8]) or cw_19.met(sq_praetorians[9]) or cw_25.met(sq_goblin5) or cw_26.met(sq_goblin6) or cw_27.met(sq_goblin7) or cw_28.met(sq_goblin8) or cw_29.met(sq_goblin9) or cw_30.met(sq_praetorians[10]) or cw_31.met(sq_praetorians[11]) or cw_32.met(sq_praetorians[12]) or cw_33.met(sq_praetorians[13]) or cw_34.met(sq_praetorians[14]) or cw_40.met(sq_goblin10) or cw_41.met(sq_goblin11) or cw_42.met(sq_goblin12) or cw_43.met(sq_goblin13) or cw_44.met(sq_goblin14) or cw_45.met(sq_praetorians[15]) or cw_46.met(sq_praetorians[16]) or cw_47.met(sq_praetorians[17]) or cw_48.met(sq_praetorians[18]) or cw_49.met(sq_praetorians[19]) or cw_55.met(sq_goblin15) or cw_56.met(sq_goblin16) or cw_57.met(sq_goblin17) or cw_58.met(sq_goblin18) or cw_59.met(sq_goblin19) or cw_60.met(sq_praetorians[20]) or cw_61.met(sq_praetorians[21]) or cw_62.met(sq_praetorians[22]) or cw_63.met(sq_praetorians[23]) or cw_64.met(sq_praetorians[24]) or cw_70.met(sq_goblin20) or cw_71.met(sq_goblin21) or cw_72.met(sq_goblin22) or cw_73.met(sq_goblin23) or cw_74.met(sq_goblin24)) and fight_quiet([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, sq_final_boss]):
                 cw_0.leave_out("sq_praetorians[0]", sq_praetorians[0])
                 cw_1.leave_out("sq_praetorians[1]", sq_praetorians[1])
@@ -661,16 +661,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_vip[4]:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin0:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[5]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[6]:
@@ -690,16 +680,6 @@ def lone(sq):
     if sq == sq_vip[8]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_vip[9]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin8:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin9:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[10]:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -721,16 +701,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_vip[14]:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin10:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin11:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin12:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin13:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin14:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[15]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[16]:
@@ -751,16 +721,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_vip[19]:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin15:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin16:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin17:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin18:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin19:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[20]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_praetorians[21]:
@@ -780,16 +740,6 @@ def lone(sq):
     if sq == sq_vip[23]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_vip[24]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin20:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin21:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin22:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin23:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_goblin24:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_final_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0

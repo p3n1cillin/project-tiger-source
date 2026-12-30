@@ -15,11 +15,6 @@ const ROOMS = [
   "sq_fallen_lockerroom01", "sq_fallen_lunchroom01", "sq_fallen_lunchroom02", "sq_fallen_lunchroom03", "sq_fallen_2levels_lower01",
   "sq_fallen_2levels_upper01", "sq_fallen_2levels_lower02", "sq_fallen_2levels_upper02", "sq_fallen_2levels_upper03", "sq_fallen_servitor",
 ];
-const BOSS_WAVES = [
-  ["sq_adds_devils01", "sq_adds_kings_left01", "sq_adds_kings_right01", "sq_adds_wolves_center01", "sq_boss_devils"],
-  ["sq_adds_wolves_left01", "sq_adds_wolves_right01", "sq_boss_wolves"],
-  ["sq_boss_kings", "sq_adds_kings_left02", "sq_adds_kings_right02"],
-];
 
 export const spec = {
   world: W,
@@ -82,7 +77,7 @@ obj_m7_o3b.finish()`,
       name: "phase_command_boss",
       region: "command",
       short: "kill the three captains",
-      comment: `the captains. One objective, kill_generic_objective (no trigger of its own), active in slice 32. The three bosses (sq_boss_devils, sq_boss_wolves and sq_boss_kings, each with a captain) are the objective (ours: that they are what it counts is inferred from the row names and the order). The command bundle's adds and bosses, in the order one run of the live capture shows them change (the devils, kings and wolves adds and the devils boss; then the wolves adds and boss; then the kings boss and the kings adds), are placed as the objective starts, and it is done once the three bosses are dead. The flee trigger (captains_flee_player_trigger, with its volume captains_flee_trigger_volume) is declared in the command bundle's file; what it gates and the captains' flee performances are not written.`,
+      comment: `the captains. One objective, kill_generic_objective (no trigger of its own), active in slice 32. The three bosses (sq_boss_devils, sq_boss_wolves and sq_boss_kings, each with a captain) are the objective (ours: that they are what it counts is inferred from the row names and the order). The command bundle's adds and bosses, come on the clock of Project Golden Age's recording, and it is done once the three bosses are dead. The flee trigger (captains_flee_player_trigger, with its volume captains_flee_trigger_volume) brings the first of them; the captains' flee performances are not written.`,
       objectives: ["kill_generic_objective"],
       encs: [COMMAND],
       body: `kill_generic_objective.announce()
@@ -134,25 +129,21 @@ def cave_cleared():
     {
       bundle: REFINERY,
       id: 0x61b048de,
-      header: `The refinery: the bundle 0x61b048de (slice set 152; no name found for it). Written: the eight squads one run of the live capture shows change, in that order (sq_fallen_strike01, sq_hive_strike01 and 02, sq_hive_pod01, sq_hive_runners01, sq_fallen_pod01, sq_hive_guards01, sq_fallen_guards01), and the two spawn triggers it crosses (pt_hive_faction_spawn, pt_servitor_spawn), declared (what each gates is not observed). And the refinery's servitor (sq_fallen_servitor), which that run does not show change: its row, its spawn trigger and the second servitor's lines (servitor_b_*, which the content ties to this area) are content. Not written: the runner monitors, the Hive runners' volumes and the two objective rows.`,
+      header: `The refinery: the bundle 0x61b048de (slice set 152; no name found for it). Written: the Servitor, the eight squads one run of the live capture shows change, in that order (sq_fallen_strike01, sq_hive_strike01 and 02, sq_hive_pod01, sq_hive_runners01, sq_fallen_pod01, sq_hive_guards01, sq_fallen_guards01), and the two spawn triggers it crosses (pt_hive_faction_spawn, pt_servitor_spawn), declared (what each gates is not observed). Not written: the Fallen strike 02, pod 02 and guards 02, the Hive pod 02, the runner monitors, the Hive runners' volumes and the two objective rows: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("fight_done = false");
         e.trig("pt_hive_faction_spawn", "pt_servitor_spawn");
         const all = ["sq_fallen_strike01", "sq_hive_strike01", "sq_hive_strike02", "sq_hive_pod01", "sq_hive_runners01", "sq_fallen_pod01", "sq_hive_guards01", "sq_fallen_guards01"];
         return `def begin_fight():
     sc_fight.wake()
-    sc_servitor.wake()
 
-# The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
+# The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture. The Servitor
+# stands there from the start and its death ends the fight (Project Golden Age's recording of the original).
 script sc_fight():
-${all.map((n) => `    ${e.P(n)}`).join("\n")}
-    sleep_until(${e.D(...all)})
-    fight_done = true
-
-# The servitor: placed by its own spawn trigger (inferred from the row name) or, ours, once the rest of the fight is over. Nothing waits on it.
-script sc_servitor():
-    sleep_until(pt_servitor_spawn.is_triggered() or fight_done)
     ${e.P("sq_fallen_servitor")}
+${all.map((n) => `    ${e.P(n)}`).join("\n")}
+    sleep_until(${e.D("sq_fallen_servitor")})
+    fight_done = true
 
 def fight_cleared():
     return fight_done
@@ -169,15 +160,33 @@ def party_arrived():
         e.bools.push("rooms_done = false", "bosses_done = false");
         e.trig("pt_lunchroom_spawn", "pt_lunchroom_ambush_spawn", "pt_tightroom_spawn", "pt_2levels_lower_spawn", "pt_2levels_upper_spawn", "captains_flee_player_trigger:captains_flee_trigger_volume");
         const bosses = ["sq_boss_devils", "sq_boss_wolves", "sq_boss_kings"];
-        const place = (list) => list.map((n) => `    ${e.P(n)}`).join("\n");
         return `def begin_rooms():
     sc_rooms.wake()
 
-# The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
+# Who comes when: Project Golden Age's recording of the original. Ours: a room also fills when the next one's volume is crossed.
 script sc_rooms():
-${place(ROOMS)}
+    ${e.P("sq_fallen_lockerroom01", "sq_fallen_servitor")}
+    sc_lunchroom.wake()
+    sc_two_levels.wake()
+    sc_upper.wake()
     sleep_until(${e.D(...ROOMS)})
     rooms_done = true
+
+script sc_lunchroom():
+    sleep_until(pt_lunchroom_spawn.is_triggered() or pt_lunchroom_ambush_spawn.is_triggered() or pt_tightroom_spawn.is_triggered() or pt_2levels_lower_spawn.is_triggered())
+    ${e.P("sq_fallen_lunchroom01")}
+    sleep(3.8)
+    ${e.P("sq_fallen_lunchroom02", "sq_fallen_lunchroom03")}
+
+script sc_two_levels():
+    sleep_until(pt_tightroom_spawn.is_triggered() or pt_2levels_lower_spawn.is_triggered() or pt_2levels_upper_spawn.is_triggered())
+    ${e.P("sq_fallen_2levels_lower01", "sq_fallen_2levels_upper01")}
+    sleep(5.1)
+    ${e.P("sq_fallen_2levels_lower02")}
+
+script sc_upper():
+    sleep_until(pt_2levels_upper_spawn.is_triggered() or captains_flee_player_trigger.is_triggered() or ${e.D("sq_fallen_2levels_lower01", "sq_fallen_2levels_lower02")})
+    ${e.P("sq_fallen_2levels_upper02", "sq_fallen_2levels_upper03")}
 
 def rooms_cleared():
     return rooms_done
@@ -185,8 +194,16 @@ def rooms_cleared():
 def begin_bosses():
     sc_bosses.wake()
 
+# The captains, their groups at the flee volume or after 10 s, the Kings' second groups once one captain is down or after 96 s: Project Golden Age's recording of the original.
 script sc_bosses():
-${BOSS_WAVES.map(place).join("\n")}
+    ${e.P(...bosses)}
+    sleep_until_timeout(captains_flee_player_trigger.is_triggered(), 10)
+    sleep(2.8)
+    ${e.P("sq_adds_devils01", "sq_adds_kings_left01", "sq_adds_kings_right01", "sq_adds_wolves_center01")}
+    sleep(1.6)
+    ${e.P("sq_adds_wolves_left01", "sq_adds_wolves_right01")}
+    sleep_until_timeout(${bosses.map((n) => e.D(n)).join(" or ")}, 96)
+    ${e.P("sq_adds_kings_left02", "sq_adds_kings_right02")}
     sleep_until(${e.D(...bosses)})
     bosses_done = true
 

@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::OnceLock;
 
 use crate::player_store::Store;
+use crate::progression::layout;
 
 pub const KNOB: &str = "D1_STORY_FRONTIER";
 /// The 503/205 pair list holds 50 (`d1_bap::unlock_flag_bodies`).
@@ -204,10 +205,49 @@ fn progress(s: &Store) -> Progress {
     }
 }
 
+/// The fixed flags only the Director's cards read (docs/UNLOCK-FLAGS.md): the character's profile carries them
+/// (`D1_PROFILE_UNLOCKS`), so the list of [`LIST_MAX`] has their places for the missions the frontier opens. What an account
+/// owns and what the activities' rules need stays in the list, which is there before a character is.
+const IN_PROFILE: [u16; 20] = [433, 2539, 2549, 2566, 3520, 3527, 3531, 3533, 3534, 3535, 3536, 3544, 3558, 3568, 3587, 3594, 3595, 3912, 5015, 5987];
+const _: () = assert!(IN_PROFILE.len() <= layout::UNLOCKS_MAX);
+
+pub fn in_profile_enabled() -> bool {
+    std::env::var("D1_PROFILE_UNLOCKS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// Writes those of `list` that belong there into the decoded profile; whether that changed it.
+pub fn write_unlocks(object: &mut [u8], list: &[u16]) -> bool {
+    let mut field = [0u8; 4 + 4 * layout::UNLOCKS_MAX];
+    let held: Vec<u16> = IN_PROFILE.into_iter().filter(|f| list.contains(f)).collect();
+    field[0] = held.len() as u8;
+    for (at, f) in field[4..].chunks_exact_mut(4).zip(&held) {
+        at[..2].copy_from_slice(&f.to_le_bytes());
+        at[2] = 2;
+    }
+    match object.get_mut(layout::UNLOCKS..layout::UNLOCKS + field.len()) {
+        Some(at) if *at != field => {
+            at.copy_from_slice(&field);
+            true
+        }
+        _ => false,
+    }
+}
+
+/// The flags the decoded profile carries.
+fn profile_unlocks(object: &[u8]) -> Vec<u16> {
+    let n = usize::from(object.get(layout::UNLOCKS).copied().unwrap_or(0)).min(layout::UNLOCKS_MAX);
+    object.get(layout::UNLOCKS + 4..layout::UNLOCKS + 4 + 4 * n).unwrap_or(&[]).chunks_exact(4).filter(|e| e[2] == 2)
+        .map(|e| u16::from_le_bytes([e[0], e[1]])).collect()
+}
+
 /// The served unlock list of `s`'s character; `list` unchanged with the knob off.
-pub fn serve_flags(s: &Store, list: Vec<u16>) -> Vec<u16> {
+pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if !enabled() {
         return list;
+    }
+    if in_profile_enabled() {
+        let held = s.chr().profile_object.as_deref().map(profile_unlocks).unwrap_or_default();
+        list.retain(|f| !held.contains(f));
     }
     let (out, dropped) = open_flags(list, &progress(s));
     if !dropped.is_empty() {
@@ -375,6 +415,35 @@ mod tests {
             assert!(r.is_done(&p), "{} is never reached", r.name);
         }
         (longest, waited)
+    }
+
+    /// The list Our servers name, a Guardian of level 40 and all missions, one, or all but one done: no open mission is left out.
+    #[test]
+    fn with_the_fixed_missions_in_the_profile_every_open_one_fits() {
+        let env = include_str!("../../../../hosting/sessions/orbit.env");
+        let list = flags(env.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).unwrap(), ',');
+        let mut profile = vec![0u8; layout::OBJECT_BYTES];
+        assert!(write_unlocks(&mut profile, &list) && !write_unlocks(&mut profile, &list), "written once");
+        assert_eq!(profile_unlocks(&profile), IN_PROFILE);
+        let base: Vec<u16> = list.iter().copied().filter(|f| !IN_PROFILE.contains(f)).collect();
+        let all: BTreeSet<u16> = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
+        let mut short = false;
+        for class in 0..3 {
+            for one in std::iter::once(None).chain(all.iter().map(|f| Some(*f))) {
+                for done in [all.iter().copied().filter(|f| Some(*f) != one).collect(), one.into_iter().collect(), BTreeSet::from_iter([3849].into_iter().chain(one))] {
+                    let p = Progress { done, level: Some(40), class: Some(class) };
+                    let (_, dropped) = open_flags(base.clone(), &p);
+                    assert!(dropped.is_empty(), "{dropped:?}");
+                    short |= !open_flags(list.clone(), &p).1.is_empty();
+                }
+            }
+        }
+        assert!(short, "the list alone was too short");
+        // With the game's own schema: the field survives the encoding, and nothing else is touched.
+        if d1_rsat::schemas().is_ok() {
+            let wire = d1_rsat::encode(crate::character_user_data::PROFILE_TAG, &profile).unwrap().payload;
+            assert!(d1_rsat::decode(crate::character_user_data::PROFILE_TAG, &wire).unwrap().object == profile);
+        }
     }
 
     #[test]

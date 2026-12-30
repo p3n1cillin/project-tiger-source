@@ -107,6 +107,9 @@ bundle	squad	counts
 0x420903e4	sq_sand_legionary_a	3
 0x420903e4	sq_sand_legionary_b	3
 0x420903e4	sq_sand_legionary_c	3
+0x43f9e8c0	sq_gate_thrall_a	3
+0x43f9e8c0	sq_gate_thrall_c	3
+0x43f9e8c0	sq_gate_thrall_d	3
 0x478ee338	sq_wave01	4
 0x478ee338	sq_wave02	6
 0x478ee338	sq_wave03	4

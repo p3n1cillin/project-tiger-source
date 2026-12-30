@@ -17,6 +17,7 @@
 act_moon_m7_selection_goto_nav sp_objective_goto
 location selection
 encounter_handle enc_strength_m7
+encounter_handle enc_selection_m7
 player_monitor pm_selection
 encounter_handle bundle_995fbd7f  # recorded sequences
 
@@ -28,6 +29,7 @@ script main():
     sp_objective_goto.announce()
     enc_strength_m7.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_strength_m7.place_exploders()
+    enc_selection_m7.begin_way()
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
 

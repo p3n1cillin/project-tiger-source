@@ -171,8 +171,8 @@ script carry_clock():
                 cw_8.give_up("sq_fallen_mid05", sq_fallen_mid05, true)
                 cw_9.give_up("sq_fallen_rear01", sq_fallen_rear01, false)
                 cw_10.give_up("sq_fallen_door01", sq_fallen_door01, false)
-                cw_11.give_up("sq_fallen_shanks01", sq_fallen_shanks01, true)
-                cw_12.give_up("sq_fallen_shanks02", sq_fallen_shanks02, true)
+                cw_11.give_up("sq_fallen_shanks01", sq_fallen_shanks01, false)
+                cw_12.give_up("sq_fallen_shanks02", sq_fallen_shanks02, false)
                 cw_13.give_up("sq_fallen_anticheese01", sq_fallen_anticheese01, false)
             elif (cw_0.met(sq_fallen_left01) or cw_1.met(sq_fallen_left02) or cw_2.met(sq_fallen_right01) or cw_3.met(sq_fallen_right02) or cw_4.met(sq_fallen_mid01) or cw_5.met(sq_fallen_mid02) or cw_6.met(sq_fallen_mid03) or cw_7.met(sq_fallen_mid04) or cw_8.met(sq_fallen_mid05) or cw_9.met(sq_fallen_rear01) or cw_10.met(sq_fallen_door01) or cw_11.met(sq_fallen_shanks01) or cw_12.met(sq_fallen_shanks02) or cw_13.met(sq_fallen_anticheese01)) and fight_quiet([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01, sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_tank]):
                 cw_0.leave_out("sq_fallen_left01", sq_fallen_left01)
@@ -193,10 +193,6 @@ script carry_clock():
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
     if sq == sq_fallen_mid05:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_shanks01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_shanks02:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_tank:
         return sq.was_reported_alive() and sq.alive_count() > 0

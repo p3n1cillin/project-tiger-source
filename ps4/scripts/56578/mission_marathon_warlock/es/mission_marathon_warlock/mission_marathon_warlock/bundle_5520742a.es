@@ -127,14 +127,14 @@ script carry_clock():
                 print("mission_marathon_warlock: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
             if idle_after([_sq_encounter_0_fodder_a, _sq_encounter_0_fodder_b, _sq_encounter_1_fodder_a, _sq_encounter_1_fodder_b, _sq_encounter_1_fodder_c, _sq_encounter_2_fodder_a, _sq_encounter_2_fodder_b, _sq_encounter_2_fodder_c], []) > 0:
-                cw_0.give_up("_sq_encounter_0_fodder_a", _sq_encounter_0_fodder_a, true)
-                cw_1.give_up("_sq_encounter_0_fodder_b", _sq_encounter_0_fodder_b, true)
-                cw_2.give_up("_sq_encounter_1_fodder_a", _sq_encounter_1_fodder_a, true)
-                cw_3.give_up("_sq_encounter_1_fodder_b", _sq_encounter_1_fodder_b, true)
+                cw_0.give_up("_sq_encounter_0_fodder_a", _sq_encounter_0_fodder_a, false)
+                cw_1.give_up("_sq_encounter_0_fodder_b", _sq_encounter_0_fodder_b, false)
+                cw_2.give_up("_sq_encounter_1_fodder_a", _sq_encounter_1_fodder_a, false)
+                cw_3.give_up("_sq_encounter_1_fodder_b", _sq_encounter_1_fodder_b, false)
                 cw_4.give_up("_sq_encounter_1_fodder_c", _sq_encounter_1_fodder_c, false)
-                cw_5.give_up("_sq_encounter_2_fodder_a", _sq_encounter_2_fodder_a, true)
-                cw_6.give_up("_sq_encounter_2_fodder_b", _sq_encounter_2_fodder_b, true)
-                cw_7.give_up("_sq_encounter_2_fodder_c", _sq_encounter_2_fodder_c, true)
+                cw_5.give_up("_sq_encounter_2_fodder_a", _sq_encounter_2_fodder_a, false)
+                cw_6.give_up("_sq_encounter_2_fodder_b", _sq_encounter_2_fodder_b, false)
+                cw_7.give_up("_sq_encounter_2_fodder_c", _sq_encounter_2_fodder_c, false)
             elif (cw_0.met(_sq_encounter_0_fodder_a) or cw_1.met(_sq_encounter_0_fodder_b) or cw_2.met(_sq_encounter_1_fodder_a) or cw_3.met(_sq_encounter_1_fodder_b) or cw_4.met(_sq_encounter_1_fodder_c) or cw_5.met(_sq_encounter_2_fodder_a) or cw_6.met(_sq_encounter_2_fodder_b) or cw_7.met(_sq_encounter_2_fodder_c)) and fight_quiet([_sq_encounter_0_fodder_a, _sq_encounter_0_fodder_b, _sq_encounter_1_fodder_a, _sq_encounter_1_fodder_b, _sq_encounter_1_fodder_c, _sq_encounter_2_fodder_a, _sq_encounter_2_fodder_b, _sq_encounter_2_fodder_c]):
                 cw_0.leave_out("_sq_encounter_0_fodder_a", _sq_encounter_0_fodder_a)
                 cw_1.leave_out("_sq_encounter_0_fodder_b", _sq_encounter_0_fodder_b)
@@ -147,20 +147,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == _sq_encounter_0_fodder_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_encounter_0_fodder_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_encounter_1_fodder_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_encounter_1_fodder_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_encounter_2_fodder_a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_encounter_2_fodder_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == _sq_encounter_2_fodder_c:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):

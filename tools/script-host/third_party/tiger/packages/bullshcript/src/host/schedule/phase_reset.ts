@@ -27,6 +27,7 @@ import {
   type JournalledRow,
   type PhaseShadow,
   rowKey,
+  standing,
 } from "../state/phase_journal.ts";
 import { itemKey } from "../tags/item_key.ts";
 import * as schedulingThreads from "./scheduling_threads.ts";
@@ -304,7 +305,8 @@ function restoreRows(
   restarted: ReadonlyMap<string, ItemRef>
 ): void {
   const cleared: ItemRef[] = [];
-  for (const row of self.journal.rows(new Set(restarted.keys()))) {
+  const also = new Set([...restarted.keys(), ...self.journal.standing()]);
+  for (const row of self.journal.rows(also)) {
     // Project Tiger: an object an earlier phase made is there again, as it was
     // when this one started: that phase doesn't run again to make it.
     const stood =
@@ -335,7 +337,7 @@ function restoreRows(
     }
     // What the client said of the row is of a world that is gone.
     self.world.forget(itemKey(row.item.bundle, row.item.typeIndex));
-    if (restart && row.kind === "squad") {
+    if ((restart || standing(row.before)) && row.kind === "squad") {
       // Project Tiger: the objective an earlier phase gave it still holds.
       const key = itemKey(row.item.bundle, row.item.typeIndex);
       const held =
@@ -368,22 +370,9 @@ function restoredChange({
   before,
   current,
 }: JournalledRow): ItemChange | undefined {
-  return before === undefined || clearedAway(before, current)
+  return before === undefined || standing(before)
     ? untouched(current)
     : advanced(before, current);
-}
-
-// Project Tiger: what the phase's scripts killed was an earlier phase's, and
-// they cleared it away. Put back it would stand in the next try (Ir Yut's
-// whole room at Crota).
-function clearedAway(before: ItemChange, current: ItemChange): boolean {
-  if (before.kind === "squad" && current.kind === "squad") {
-    return (current.state.killed ?? 0) > (before.state.killed ?? 0);
-  }
-  if (before.kind === "actor" && current.kind === "actor") {
-    return (current.state.kill?.epoch ?? 0) > (before.state.kill?.epoch ?? 0);
-  }
-  return false;
 }
 
 // The change that puts a restarted encounter's row back: to the change the

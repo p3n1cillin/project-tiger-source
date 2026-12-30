@@ -130,8 +130,8 @@ script carry_clock():
                 cw_4.give_up("sq_named_centurion", sq_named_centurion, true)
                 cw_5.give_up("sq_guard01", sq_guard01, true)
                 cw_6.give_up("sq_guard02", sq_guard02, true)
-                cw_7.give_up("sq_fodder01", sq_fodder01, true)
-                cw_8.give_up("sq_fodder02", sq_fodder02, true)
+                cw_7.give_up("sq_fodder01", sq_fodder01, false)
+                cw_8.give_up("sq_fodder02", sq_fodder02, false)
                 cw_9.give_up("sq_rabbit", sq_rabbit, true)
                 cw_10.give_up("sq_named_wizard", sq_named_wizard, true)
                 cw_11.give_up("sq_rush", sq_rush, true)
@@ -158,10 +158,6 @@ def lone(sq):
     if sq == sq_guard01:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_guard02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fodder02:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_rabbit:
         return sq.was_reported_alive() and sq.alive_count() > 0

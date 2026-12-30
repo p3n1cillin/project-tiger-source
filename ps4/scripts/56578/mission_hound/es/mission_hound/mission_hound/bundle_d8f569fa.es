@@ -65,11 +65,11 @@ script carry_clock():
                 print("mission_hound: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([hound_bluff_ext_vandal_2_squad, hound_bluff_ext_shank_1_squad, hound_bluff_ext_shank_3_squad, hound_bluff_ext_shank_3_squad_2, hound_bluff_ext_vandal_3_squad], []) > 0:
-                cw_0.give_up("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad, true)
-                cw_1.give_up("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad, true)
-                cw_2.give_up("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad, true)
-                cw_3.give_up("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2, true)
-                cw_4.give_up("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad, true)
+                cw_0.give_up("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad, false)
+                cw_1.give_up("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad, false)
+                cw_2.give_up("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad, false)
+                cw_3.give_up("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2, false)
+                cw_4.give_up("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad, false)
             elif (cw_0.met(hound_bluff_ext_vandal_2_squad) or cw_1.met(hound_bluff_ext_shank_1_squad) or cw_2.met(hound_bluff_ext_shank_3_squad) or cw_3.met(hound_bluff_ext_shank_3_squad_2) or cw_4.met(hound_bluff_ext_vandal_3_squad)) and fight_quiet([hound_bluff_ext_vandal_2_squad, hound_bluff_ext_shank_1_squad, hound_bluff_ext_shank_3_squad, hound_bluff_ext_shank_3_squad_2, hound_bluff_ext_vandal_3_squad]):
                 cw_0.leave_out("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad)
                 cw_1.leave_out("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad)
@@ -79,16 +79,6 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == hound_bluff_ext_vandal_2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_bluff_ext_shank_1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_bluff_ext_shank_3_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_bluff_ext_shank_3_squad_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == hound_bluff_ext_vandal_3_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):

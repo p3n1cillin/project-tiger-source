@@ -6,17 +6,13 @@
 # Phase 2, phase_touchdown_infiltrate_shroud: the way into the shroud. The cave squads
 # (cave1_h1_squad, cave2_h1_squad of bundle 0x9405a5b0, served from the start until slice 72
 # loads, capture) and the courtyard's door sentries and first summoner (bundle 0x9e35e180, served
-# from the start until slice 8 loads, capture) are placed as the phase starts (ours). Four
-# objective announcements in the order one run of the live capture shows: goto_core, find_path,
-# goto_core again, then goto_core_fallback. What switches between them is not observed. Ours:
-# find_path follows at once and is done at its own trigger; goto_core is announced again; and
-# goto_core_fallback follows after a wait (one run of the live capture shows each fallback
-# objective after its main one; what brings it is not observed, the phase's
-# objective_fallback_trigger or a timer; the 60 s hold is an open value: ours) and is done at its
-# own trigger. The phase's other trigger sets (platforms, caves, exploring, the ghost prompt) and
-# nav points are not written. The caves' six bridges rise as the squads come (capture: as the
-# party enters; ordered as the phase starts, inferred) One run of the live capture retracts them
-# after the second cave squad; not written, so that nobody is shut out.
+# from the start until slice 8 loads, capture) are placed as the phase starts (ours). goto_core
+# first; at the phase's objective_fallback_trigger, unless the core was reached before, find_path
+# and then goto_core again; goto_core_fallback last: the order and the triggers of Project Golden
+# Age's recording of the original. The phase's other trigger sets (platforms, caves, exploring,
+# the ghost prompt) and nav points are not written. The caves' six bridges rise as the squads come
+# (capture: as the party enters; ordered as the phase starts, inferred) One run of the live
+# capture retracts them after the second cave squad; not written, so that nobody is shut out.
 
 mission_touchdown_goto_nav goto_core
 mission_touchdown_goto_nav find_path
@@ -36,12 +32,15 @@ script main():
     goto_core.announce()
     bundle_9405a5b0.place_caves()
     bundle_9e35e180.place_courtyard()
-    find_path.announce()
-    sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
-    find_path.finish()
-    goto_core.announce()
     objective_fallback_trigger.reset()
-    sleep_until(objective_fallback_trigger.is_triggered() or bundle_9e7d3c02.entered())
+    sleep_until(objective_fallback_trigger.is_triggered() or goto_core.reached() or bundle_9e7d3c02.entered())
+    if objective_fallback_trigger.is_triggered():
+        goto_core.finish()
+        find_path.announce()
+        sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
+        find_path.finish()
+        goto_core.announce()
+        sleep_until(goto_core.reached() or bundle_9e7d3c02.entered())
     goto_core.finish()
     goto_core_fallback.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

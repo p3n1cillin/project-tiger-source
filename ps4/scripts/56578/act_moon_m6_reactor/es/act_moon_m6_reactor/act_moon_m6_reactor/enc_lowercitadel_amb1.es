@@ -15,6 +15,9 @@
 
 @activity_bundle(0x651ac41f)
 bool dropped_wisdom = false
+squad sq_wormway
+squad sq_strength_wave1
+squad sq_strength_trans
 squad sq_wisdom_trans
 squad sq_hall_wisdom
 squad sq_wisdom_wave1
@@ -28,8 +31,8 @@ trigger_volume tv_dropship_wisdom
 player_trigger pt_dropship_wisdom bind(tv_dropship_wisdom)
 trigger_volume tv_strike_front
 player_trigger pt_strike_front bind(tv_strike_front)
-trigger_volume tv_wisdom_wave
-player_trigger pt_wisdom_wave bind(tv_wisdom_wave)
+trigger_volume tv_strength_bouncers
+player_trigger pt_strength_bouncers bind(tv_strength_bouncers)
 trigger_volume tv_wisdom_hall
 player_trigger pt_wisdom_hall bind(tv_wisdom_hall)
 objective obj_lowercitadel_amb1
@@ -211,7 +214,7 @@ def drop_from(pilot, sq):
 
 def ferry_wisdom():
     arm_squad(sq_drop_wisdom)
-    sq_drop_wisdom.set_task("0x288BE48A")
+    sq_drop_wisdom.set_task("0xBE170175")
     ship_in(sq_drop_wisdom_cutter__pilot, cps_drop_wisdom_entry_path, "enter_1", 0, false)
     sleep(10)
     drop_from(sq_drop_wisdom_cutter__pilot, sq_drop_wisdom)
@@ -222,8 +225,10 @@ def ferry_wisdom():
 def begin_wisdom_side():
     at_drop.wake()
     at_front.wake()
-    at_wave.wake()
+    at_bouncers.wake()
     at_hall.wake()
+    field(sq_wormway, "0xF25CEA8D")
+    field(sq_strength_wave1, "0x3C18FBCE")
 
 script at_drop():
     pt_dropship_wisdom.reset()
@@ -235,22 +240,22 @@ script at_front():
     pt_strike_front.reset()
     sleep_until(pt_strike_front.is_triggered())
     sleep(1)
-    field(sq_wisdom_trans, "0x3C18FBCE")
+    field(sq_wisdom_trans, "0xDE76F79F")
 
-script at_wave():
-    pt_wisdom_wave.reset()
-    sleep_until(pt_wisdom_wave.is_triggered())
+script at_bouncers():
+    pt_strength_bouncers.reset()
+    sleep_until(pt_strength_bouncers.is_triggered())
     sleep(1)
-    field(sq_wisdom_wave1, "0xDE76F79F")
-    sleep_until(squads_dead([sq_wisdom_wave1], []))
-    sleep(1)
-    field(sq_wisdom_wave2, "0xDE76F79F")
+    field(sq_strength_trans, "0xE60B0F71")
 
 script at_hall():
     pt_wisdom_hall.reset()
     sleep_until(pt_wisdom_hall.is_triggered())
     sleep(1)
-    field(sq_hall_wisdom, "0xDE76F79F")
+    field(sq_hall_wisdom, "0xF071D9A4")
+    field(sq_wisdom_wave1, "0xF071D9A4")
+    sleep_until(squads_dead([sq_wisdom_wave1], []))
+    field(sq_wisdom_wave2, "0xF071D9A4")
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

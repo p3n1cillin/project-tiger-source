@@ -31,13 +31,6 @@ const WALL_ENTRY = [
   "_sq_hive_1_time_single_thrall_l", "_sq_hive_1_time_single_thrall_r",
 ];
 const WALL_RUPTURE = ["_sq_hive_ambient_front_turret", "_sq_hive_ambient_pillar_2", "_sq_wizards_vs_rocksteady"];
-const WALL_CONTAIN = ["_sq_hive_portal_thrall_bot", "_sq_hive_portal_thrall_mid", "_sq_hive_portal_thrall_top", "_sq_hive_range_vs_rocksteady_c"];
-const WALL_BOSS = [
-  "_sq_echo", "_sq_hive_boss_portal_anchor_left_t1", "_sq_hive_boss_portal_anchor_right_t1", "_sq_hive_boss_fodder_low_side",
-  "_sq_hive_boss_fodder_high_side", "_sq_hive_boss_fodder_rear", "_sq_hive_boss_fodder_turret_low_side",
-  "_sq_hive_boss_fodder_turret_high_side", "_sq_hive_boss_fodder_turret_rear", "_sq_hive_boss_fodder_taken_thrall_2",
-  "_sq_hive_boss_cheese_punish_under_portal",
-];
 
 export const spec = {
   world: W,
@@ -195,7 +188,7 @@ pf_obj_enter_rupture.finish()`,
       region: "wall",
       short: "defeat the gatekeeper, the end",
       outro: true,
-      comment: `the end. One objective, pf_obj_defeat_gatekeeper (no trigger of its own), active in slice 152. The wall's last squads in the order one run of the live capture shows them change (the echo, the two portal anchors, the boss fodder, the Taken thrall and the punish squad under the portal) are placed as it starts (ours; that the echo is the gatekeeper is inferred from the row names), and it is done once the echo is dead. The phase waits a short time and completes the activity (one run of the live capture (Xbox 360, build 51539) shows the mission completing after it). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
+      comment: `the end. One objective, pf_obj_defeat_gatekeeper (no trigger of its own), active in slice 152. The wall's last squads (the echo, the two portal anchors, the boss fodder and the Taken thrall) come on the clock of Project Golden Age's recording (ours: that the echo is the gatekeeper is inferred from the row names), and it is done once the echo is dead. The phase waits a short time and completes the activity (one run of the live capture (Xbox 360, build 51539) shows the mission completing after it). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: ["pf_obj_defeat_gatekeeper"],
       encs: [WALL],
       body: `pf_obj_defeat_gatekeeper.announce()
@@ -326,16 +319,62 @@ def hide_statue():
 def begin_contain():
     sc_contain.wake()
 
+# The thrall pour out for 41 s, made up again as they fall (Project Golden Age's recording of the original); range_vs_rocksteady_c is not in it.
 script sc_contain():
-${place(WALL_CONTAIN)}
-    sleep_until(${e.D(...WALL_CONTAIN)})
+    ${e.P("_sq_hive_portal_thrall_bot")}
+    sc_flood.wake()
+    sleep(3.8)
+    ${e.P("_sq_hive_portal_thrall_mid")}
+    sleep(2.2)
+    ${e.P("_sq_hive_portal_thrall_top")}
+    sleep(37.1)
     contain_done = true
+
+script sc_flood():
+    while not contain_done:
+        sleep(3)
+        for sq in [_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top]:
+            if sq.was_reported_alive():
+                sq.respawn()
 
 def contain_cleared():
     return contain_done
 
 def place_boss():
-${place(WALL_BOSS)}
+    sc_boss.wake()
+
+# The groups and their clock: Project Golden Age's recording of the original. Not in it: the group under the portal.
+script sc_boss():
+    ${e.P("_sq_hive_boss_portal_anchor_left_t1", "_sq_hive_boss_portal_anchor_right_t1")}
+    sleep(2.7)
+    ${e.P("_sq_echo")}
+    sc_turrets.wake()
+    sleep(11.2)
+    ${e.P("_sq_hive_boss_fodder_low_side", "_sq_hive_boss_fodder_taken_thrall_1")}
+    sleep(1.8)
+    ${e.P("_sq_hive_boss_fodder_rear")}
+    sleep(2)
+    ${e.P("_sq_hive_boss_fodder_high_side", "_sq_hive_boss_fodder_turret_low_side")}
+    sleep(2.2)
+    ${e.P("_sq_hive_boss_fodder_turret_rear")}
+    sleep(2.1)
+    ${e.P("_sq_hive_boss_fodder_turret_high_side")}
+    sleep_until_timeout(echo_dead() or ${e.D("_sq_hive_boss_fodder_low_side", "_sq_hive_boss_fodder_rear", "_sq_hive_boss_fodder_high_side")}, 81)
+    if echo_dead():
+        return
+    _sq_hive_boss_fodder_rear.respawn()
+    sleep(4.6)
+    _sq_hive_boss_fodder_low_side.respawn()
+    ${e.P("_sq_hive_boss_fodder_taken_thrall_2")}
+    sleep(4)
+    _sq_hive_boss_fodder_high_side.respawn()
+
+script sc_turrets():
+    while not echo_dead():
+        sleep(27)
+        for sq in [_sq_hive_boss_fodder_turret_low_side, _sq_hive_boss_fodder_turret_high_side, _sq_hive_boss_fodder_turret_rear]:
+            if sq.was_reported_alive():
+                sq.respawn()
 
 def echo_dead():
     return ${e.D("_sq_echo")}`;

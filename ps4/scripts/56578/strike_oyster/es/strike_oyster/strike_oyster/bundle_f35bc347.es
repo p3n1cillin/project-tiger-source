@@ -271,13 +271,13 @@ script carry_clock():
                 cw_12.give_up("sq_boss_left_dreg[1]", sq_boss_left_dreg[1], false)
                 cw_13.give_up("sq_boss_left_dreg[2]", sq_boss_left_dreg[2], false)
                 cw_14.give_up("sq_boss_left_dreg[3]", sq_boss_left_dreg[3], false)
-                cw_15.give_up("sq_boss_left_sniper[0]", sq_boss_left_sniper[0], false)
-                cw_16.give_up("sq_boss_left_sniper[1]", sq_boss_left_sniper[1], false)
-                cw_17.give_up("sq_boss_left_sniper[2]", sq_boss_left_sniper[2], false)
-                cw_18.give_up("sq_boss_left_sniper[3]", sq_boss_left_sniper[3], false)
-                cw_19.give_up("sq_boss_left_sniper[4]", sq_boss_left_sniper[4], false)
-                cw_20.give_up("sq_boss_left_sniper[5]", sq_boss_left_sniper[5], false)
-                cw_21.give_up("sq_boss_left_sniper[6]", sq_boss_left_sniper[6], false)
+                cw_15.give_up("sq_boss_left_sniper[0]", sq_boss_left_sniper[0], true)
+                cw_16.give_up("sq_boss_left_sniper[1]", sq_boss_left_sniper[1], true)
+                cw_17.give_up("sq_boss_left_sniper[2]", sq_boss_left_sniper[2], true)
+                cw_18.give_up("sq_boss_left_sniper[3]", sq_boss_left_sniper[3], true)
+                cw_19.give_up("sq_boss_left_sniper[4]", sq_boss_left_sniper[4], true)
+                cw_20.give_up("sq_boss_left_sniper[5]", sq_boss_left_sniper[5], true)
+                cw_21.give_up("sq_boss_left_sniper[6]", sq_boss_left_sniper[6], true)
                 cw_22.give_up("sq_boss_left_maj_shank[0]", sq_boss_left_maj_shank[0], true)
                 cw_23.give_up("sq_boss_left_maj_shank[1]", sq_boss_left_maj_shank[1], true)
             elif (cw_0.met(sq_boss_final) or cw_1.met(sq_boss_right_vandal[0]) or cw_2.met(sq_boss_right_vandal[1]) or cw_3.met(sq_boss_right_shank[0]) or cw_4.met(sq_boss_right_shank[1]) or cw_5.met(sq_boss_right_shank[2]) or cw_6.met(sq_boss_right_shank[3]) or cw_7.met(sq_boss_right_shank[4]) or cw_8.met(sq_boss_right_capt[0]) or cw_9.met(sq_boss_right_capt[1]) or cw_10.met(sq_boss_left_capt) or cw_11.met(sq_boss_left_dreg[0]) or cw_12.met(sq_boss_left_dreg[1]) or cw_13.met(sq_boss_left_dreg[2]) or cw_14.met(sq_boss_left_dreg[3]) or cw_15.met(sq_boss_left_sniper[0]) or cw_16.met(sq_boss_left_sniper[1]) or cw_17.met(sq_boss_left_sniper[2]) or cw_18.met(sq_boss_left_sniper[3]) or cw_19.met(sq_boss_left_sniper[4]) or cw_20.met(sq_boss_left_sniper[5]) or cw_21.met(sq_boss_left_sniper[6]) or cw_22.met(sq_boss_left_maj_shank[0]) or cw_23.met(sq_boss_left_maj_shank[1])) and fight_quiet([sq_boss_final, sq_boss_right_vandal[0], sq_boss_right_vandal[1], sq_boss_right_shank[0], sq_boss_right_shank[1], sq_boss_right_shank[2], sq_boss_right_shank[3], sq_boss_right_shank[4], sq_boss_right_capt[0], sq_boss_right_capt[1], sq_boss_left_capt, sq_boss_left_dreg[0], sq_boss_left_dreg[1], sq_boss_left_dreg[2], sq_boss_left_dreg[3], sq_boss_left_sniper[0], sq_boss_left_sniper[1], sq_boss_left_sniper[2], sq_boss_left_sniper[3], sq_boss_left_sniper[4], sq_boss_left_sniper[5], sq_boss_left_sniper[6], sq_boss_left_maj_shank[0], sq_boss_left_maj_shank[1]]):
@@ -325,6 +325,20 @@ def lone(sq):
     if sq == sq_boss_right_capt[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_boss_left_capt:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[5]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_left_sniper[6]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_boss_left_maj_shank[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
