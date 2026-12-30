@@ -160,16 +160,18 @@ sleep_until(end_trigger.is_triggered())`,
       short: "the funeral, the coffin",
       comment: `the funeral. One objective, coffin_ghost_link_objective (its row carries no phase prefix; placing it here is ours), in the order one run of the live capture shows it. The sarcophagus object is placed as it starts, and so are the four deathsinger chants objects (ours). The funeral's squads (the bundle ${FUNERAL}, served with the sentry group on the entry to slice 32; the wizard, then the catwalk, tower and pit patrols, in the order that run shows them change) are placed as it starts (ours). The objective is done once a Ghost has taken the essence from the coffin (crota_ghost_link; footage: a held prompt, about eight seconds, with none of the funeral killed).`,
       objectives: [],
-      instances: [obj("coffin_ghost_link_objective"), SCANNER("il_essence")],
+      instances: [obj("coffin_ghost_link_objective"), SCANNER("il_essence"), ["interactable", "_use_tomb"]],
       decls: [["object", "sarcophagus_object"]],
       encs: [FUNERAL],
+      userImport: ["_use_tomb.import_only_bind(sarcophagus_object)"],
       body: `coffin_ghost_link_objective.announce()
 sarcophagus_object.create()
+_use_tomb.enable_all_players()  # the original switches the tomb to usable as this step starts
 ${FUNERAL}.arm_chants()
 ${FUNERAL}.begin_funeral()
 il_essence.bind_scan("0x6828D1A7", "lens_funeral_phase.crota_ghost_link")
 il_essence.start_scan()
-sleep_until_timeout(il_essence.is_scanned(), 120)  # ours: the client does not say that this one was scanned
+sleep_until_timeout(il_essence.is_scanned() or _use_tomb.is_active(), 600)
 il_essence.stop_scan()
 coffin_ghost_link_objective.finish()`,
     },
