@@ -309,16 +309,19 @@ set_activity_complete()`,
       body(e) {
         e.decl("device", "first_door_device");
         e.decl("device", "second_door_device");
-        e.bools.push("first_done = false");
+        e.bools.push("first_done = false", "doors_armed = false");
         return `${sections(e, {
           ambient: [{ p: el(e, "ambient_skirmisher_squads", 0) }, { p: el(e, "ambient_hunter_squads", 0) }, { p: ["ambient_wizard_squad"] }],
           ambush: [{ p: [/^ambush_[abc]_.*_squads$/] }],
         })}
 
 # Each door has its relics: one for the first, two for the second. It opens four seconds after its last lock (recorded).
+# Several steps ask for it; only the first counts: a script woken while it waits stops waiting, and the door would open without its relics.
 def arm_doors():
-    sc_first_door.wake()
-    sc_second_door.wake()
+    if not doors_armed:
+        doors_armed = true
+        sc_first_door.wake()
+        sc_second_door.wake()
 
 script sc_first_door():
     first_door_locks[0].arm()
@@ -385,10 +388,13 @@ ${sections(e, {
       body(e) {
         e.decl("device", "third_door_device");
         e.decl("device", "fourth_door_device");
+        e.bools.push("door_armed = false");
         return `# Three relics open it, three seconds after the last lock (recorded). The fourth door stays at 0.5, as recorded.
 def arm_door():
     fourth_door_device.set_device_position(0.5)
-    sc_third_door.wake()
+    if not door_armed:  # once: woken again it would stop waiting for the relics
+        door_armed = true
+        sc_third_door.wake()
 
 script sc_third_door():
     third_door_locks[0].arm()

@@ -15,6 +15,7 @@
 # change and what places them is not in the rows.
 
 @activity_bundle(0xf3b33635)
+bool door_armed = false
 bool d_done = false
 bool e_done = false
 bool f_done = false
@@ -547,7 +548,9 @@ def wait_fall(boss):
 # Three relics open it, three seconds after the last lock (recorded). The fourth door stays at 0.5, as recorded.
 def arm_door():
     fourth_door_device.set_device_position(0.5)
-    sc_third_door.wake()
+    if not door_armed:  # once: woken again it would stop waiting for the relics
+        door_armed = true
+        sc_third_door.wake()
 
 script sc_third_door():
     third_door_locks[0].arm()

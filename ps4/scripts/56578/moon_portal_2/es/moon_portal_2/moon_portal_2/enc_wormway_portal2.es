@@ -225,7 +225,7 @@ def ship_comes():
 def ship_goes():
     sleep(3)
     sq_dropship_hive01__pilot.execute(cs_out())
-    sc_ship_gone.wake()
+    sc_ship_gone.restart()
 
 script sc_ship_gone():
     sleep(20)

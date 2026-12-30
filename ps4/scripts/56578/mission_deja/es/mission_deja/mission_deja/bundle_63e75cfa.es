@@ -14,6 +14,7 @@
 
 @activity_bundle(0x63e75cfa)
 bool first_done = false
+bool doors_armed = false
 bool ambient_done = false
 bool ambush_done = false
 device first_door_device
@@ -106,9 +107,12 @@ def ambush_cleared():
     return ambush_done
 
 # Each door has its relics: one for the first, two for the second. It opens four seconds after its last lock (recorded).
+# Several steps ask for it; only the first counts: a script woken while it waits stops waiting, and the door would open without its relics.
 def arm_doors():
-    sc_first_door.wake()
-    sc_second_door.wake()
+    if not doors_armed:
+        doors_armed = true
+        sc_first_door.wake()
+        sc_second_door.wake()
 
 script sc_first_door():
     first_door_locks[0].arm()
