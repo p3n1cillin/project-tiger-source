@@ -3929,6 +3929,7 @@ impl ActivityInstance {
             }
             if let Some(c) = self.crucible.as_ref() {
                 c.player_rows_sensed(&update.player_rows);
+                c.row_states(&update.rows, Instant::now());
             }
         }
         // D1_AH_SCRIPTS hook (script_bridge.rs): squad senses of the current epoch.
@@ -5614,6 +5615,7 @@ mod tests {
             playlist: None,
             matches_file: None,
             epoch: Instant::now(),
+            zones: Default::default(),
         })
     }
 

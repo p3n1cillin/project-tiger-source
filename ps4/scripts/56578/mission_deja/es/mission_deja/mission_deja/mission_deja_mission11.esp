@@ -20,6 +20,7 @@ encounter_handle bundle_f3b33635
 encounter_handle bundle_96e58c53
 encounter_handle bundle_d502800f
 encounter_handle bundle_d1250fdc
+encounter_handle bundle_28edd4dd  # recorded sequences
 
 script init(): pass
 
@@ -67,3 +68,11 @@ script main():
     escape_objective.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(explore_ketch_objective.seq_is_done())
+    sleep(0.5)
+    bundle_28edd4dd.dialog_170_sequence.cue_start()
+# end of recorded sequences

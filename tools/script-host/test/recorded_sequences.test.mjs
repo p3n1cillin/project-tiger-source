@@ -16,6 +16,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { CLOSE, OPEN, applySequences, lines, sequenceMeta } from "../tools/strike-gen/sequences.mjs";
+import { fnv1 } from "../tools/strike-gen/h.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578", import.meta.url));
 const read = (f) => readFileSync(f, "utf8").replace(/\r/g, "");
@@ -55,6 +56,12 @@ describe("recorded sequences in the scripts", () => {
       .filter((l) => !/^(|@startup\(\)|script seq_cue_\d+\(\):|def seq_is_(up|done)\(\):| {4}return seq_(up|done)| {4}sleep_until\(.+\)| {4}sleep\([\d.]+\)| {4}[\w.[\]]+\.(cue_start\(\)|cue_stop\(\)|cue_mask\(\d+\)))$/.test(l))
       .map((l) => `${world}: ${l}`));
     assert.deepEqual(bad, []);
+  });
+
+  it("an order that names a position is one our scripts give that row", () => {
+    const named = list.filter((l) => l.event === "order" && l.event_row.includes("@"));
+    assert.ok(named.length > 1);
+    for (const l of named) assert.ok(cues.get(l.world).includes(`${l.event_row.replace("@", ".get_device_position() == ")})`), l.event_row);
   });
 
   it("each step has its own delay: a cue waits, then plays, and waits no more", () => {
@@ -378,6 +385,36 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     assert.equal(plays("md_vn01_010_90").length, 1);
   });
 
+  it("replay: Siege of the Warmind's lines come with the light each was recorded with, one before the fight and one after it", async () => {
+    const { plays, completeAt } = await replay("act_cosmo_m6_rasputin", { seconds: 1500, phaseIndex: 2 });
+    const [controls, outro] = ["seq_dialog_rasputin_activate_controls", "seq_dialog_rasputin_outro"].map((n) => plays(n));
+    assert.deepEqual([controls.length, outro.length], [1, 1]);
+    assert.ok(controls[0][3] < 15, `${controls[0][3]} s`);
+    // the light goes to 1 as the kill objective ends, some seconds before the mission does
+    assert.ok(outro[0][3] > controls[0][3] + 7 && Math.abs(outro[0][3] - completeAt) < 30, `${outro[0][3]} s, the end at ${completeAt} s`);
+  });
+
+  it("replay: Lost to Light's line aboard the Ketch is said once the party is aboard", async () => {
+    const ketch = ({ tick, hz, send }) => { if (tick === 20 * hz) send({ type: "active_bundles", bundles: [0x96e58c53] }); };
+    const { plays } = await replay("mission_deja", { seconds: 80, phaseIndex: 9, kinds: ["ready"], script: ketch });
+    assert.equal(plays("dialog_170_sequence").length, 1);
+    assert.ok(plays("dialog_170_sequence")[0][3] > 20);
+    assert.equal((await replay("mission_deja", { seconds: 80, phaseIndex: 9, kinds: ["ready"] })).plays("dialog_170_sequence").length, 0, "nobody aboard");
+  });
+
+  it("replay: The Dark Within's line in the upper dome waits for its own trigger", async () => {
+    const world = "act_cosmo_m1_dome_a";
+    const cross = ({ tick, hz, send, rows }) => {
+      if (tick !== 20 * hz) return;
+      const at = rows.find((r) => r.name === "pt_d_o3_s016_start");
+      send({ type: "trigger", bundle: at.bundle, type_index: at.typeIndex });
+    };
+    const { plays } = await replay(world, { seconds: 30, phaseIndex: 1, kinds: ["ready"], script: cross });
+    assert.equal(plays("seq_d_o3_s016").length, 1);
+    assert.ok(plays("seq_d_o3_s016")[0][3] >= 20);
+    assert.equal((await replay(world, { seconds: 30, phaseIndex: 1, kinds: ["ready"] })).plays("seq_d_o3_s016").length, 0, "nobody crosses it");
+  });
+
   it("replay: music that starts at a part starts there, and is stopped", async () => {
     const { seen, plays } = await replay("act_cosmo_m1_dome_a", { seconds: 200 });
     assert.equal(plays("seq_m_cue1")[0]?.[2], 3);
@@ -506,6 +543,8 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       { msm_oxy_030_010_seq: 1, msm_oxy_040_010_seq: 3, msm_oxy_070_010_seq: 5 }],
     ["quest_catalyst", [["area", 0x588daa41], ["falls", 0xc6348bb7, "mid_squad"]], { dialog_20_30_sequence: 0, dialog_20_40_sequence: 1 }],
     ["quest_peekaboo", [["area", 0xe4ae268a]], { dialog_20_15_sequence: 0 }],
+    ["act_moon_m7_selection", [["area", fnv1("enc_selection_m7")], ["comes", fnv1("enc_selection_m7"), "sq_cave_trooper_a"]],
+      { seq_dialog_selection_kill_progress_a: 0, seq_dialog_selection_kill_progress_b: 1 }],
     // a squad of a class, placed by the class
     ["quest_infidel", [["falls", 0xbd3354e6, "enc_fa_drop_c._squad[1]"], ["falls", 0xbd3354e6, "enc_fa_drop_c._squad[2]"]], { mission_done_dialog: 1 }],
     ["act_moon_m4_uppercitadel", [["falls", 0xbb01bfea, "pf_encounter_simple_henge_wave1_b._squad[0]"]], { seq_d_hellmouth_henge_s02: 0 }],

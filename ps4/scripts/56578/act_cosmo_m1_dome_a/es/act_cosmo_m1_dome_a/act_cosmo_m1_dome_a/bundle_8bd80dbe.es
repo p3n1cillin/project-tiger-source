@@ -8,11 +8,15 @@
 # seq_d_o1_s02, seq_d_o2_s015, seq_d_o2_s04 and the music intro seq_m_intro), in its order. The
 # first phase calls the methods that start and stop the others the reference's mission starts and
 # stops (the first line, the door line and the scan line, the basement line). Not written: the
-# music cue seq_m_cue1 and its switch mask (no duration), and the lines the reference starts from
-# the dome's other point triggers (seq_d_o3_s01, seq_d_o3_s016, seq_m_outro, which the original
-# starts on the trigger the last phase now waits on): not done, the outro is not started.
+# music cue seq_m_cue1 and its switch mask (no duration), and two the reference starts from the
+# dome's other point triggers (seq_d_o3_s01, and seq_m_outro, which the original starts on the
+# trigger the last phase now waits on): not done, the outro is not started. The third of those,
+# seq_d_o3_s016, starts from the point trigger named after it (pt_d_o3_s016_start, content; that
+# this trigger is its cue is inferred), armed as the upper dome's phase starts (ours), and is
+# stopped as that phase's objective ends (two recordings).
 
 @activity_bundle(0x8bd80dbe)
+bool upper_over = false
 sequence seq_d_o1_s015
 sequence seq_d_o1_s018
 sequence seq_d_o1_s02
@@ -23,6 +27,9 @@ sequence seq_d_o2_s04
 sequence seq_d_o3_s01
 sequence seq_d_o3_s012
 sequence seq_m_intro
+sequence seq_d_o3_s016
+trigger_volume tv_d_o3_s016_start
+player_trigger pt_d_o3_s016_start bind(tv_d_o3_s016_start)
 sequence seq_d_o3_s05  # recorded sequences
 sequence seq_m_cue1  # recorded sequences
 
@@ -89,6 +96,20 @@ def door_line():
 script sc_door_followup():
     sleep_until_timeout(seq_d_o2_s02.is_done(), 30)
     seq_d_o2_s03.start()
+
+# the line of the upper dome: from its own trigger, not once the fight it belongs to is over (ours)
+def upper_line():
+    pt_d_o3_s016_start.reset()
+    sc_upper_line.wake()
+
+script sc_upper_line():
+    sleep_until(pt_d_o3_s016_start.is_triggered() or upper_over)
+    if not upper_over:
+        seq_d_o3_s016.start()
+
+def stop_upper_line():
+    upper_over = true
+    seq_d_o3_s016.stop()
 
 def stop_early_lines():
     seq_d_o1_s018.stop()

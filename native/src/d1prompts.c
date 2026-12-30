@@ -157,7 +157,7 @@ static int prompts_key_moves(u16 sc) {
     return 0;
 }
 
-// The name for button icon U+E000+ic; "" leaves the icon. lone: the text is this icon alone (L1 and R1: a menu's tab mark).
+// The name for button icon U+E000+ic; "" leaves the icon. lone: L1 or R1 is a menu's own key here (a tab's mark, a hint).
 static void icon_label(u32 ic, int lone, char* out, size_t n) {
     out[0] = 0;
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
@@ -453,6 +453,19 @@ static int blank_part(const Part* p) {
     for (u32 k = 0; k < p->bytes; k++) if (t[k] && t[k] != ' ' && t[k] != '\n') return 0;
     return 1;
 }
+// A key's name beside a few words, "(L1) Activity report", at the start or the end of a short text: in a menu it is what the
+// key does there. Inside a sentence ("Press (L1) to throw a grenade") it is the key in play.
+static int menu_hint(const Part* p, u32 n, u32 at) {
+    u32 bytes = 0;
+    int before = 0, after = 0;
+    for (u32 i = 0; i < n; i++) {
+        if (i == at || icon_of(&p[i]) >= 0 || blank_part(&p[i])) continue;
+        bytes += p[i].bytes;
+        if (i < at) before = 1;
+        else after = 1;
+    }
+    return bytes <= 40 && !(before && after);
+}
 // What L1 and R1 were shown as, once for each way they came: a wrong key beside the menus' tabs is told by these lines.
 static void note_tab_mark(int ic, u32 n, int others, const char* name) {
     static atomic_ullong told;
@@ -494,7 +507,7 @@ static u64 swap(u64 rec) {
                 // Keep R3/L3 raw in string records so d1mouse.c's Button Layout scan sees them;
                 // on_char() -> loose_icon() substitutes the PC keycap at glyph lookup instead.
             } else {
-                label_by(by, (u32)ic, others == 1, name, sizeof name);
+                label_by(by, (u32)ic, others == 1 || menu_hint(p, n, i), name, sizeof name);
                 if (ic == IC_L1 || ic == IC_R1) note_tab_mark(ic, n, others, name);
                 if (!name[0]) note_unmapped(ic);
             }

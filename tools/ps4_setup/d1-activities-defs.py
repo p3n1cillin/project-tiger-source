@@ -615,6 +615,9 @@ POINTS = {
 }
 # A Crest's worth and Zone Control's 5: only those modes have the options, their names are not known.
 CREST, ZONE_INTERVAL = 0xED33F095, 0x4D934ED3
+# What a kill brings on top with one, two or three zones held: only Control's records have the three. Recorded matches show the first two
+# (notes/crucible-modes/control.md).
+ZONE_KILLS = {'kill_with_1_zone': 0x3D34137D, 'kill_with_2_zones': 0xBF88B7AA, 'kill_with_3_zones': 0x1ED4689F}
 RECORDS_SRC = ("mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit and base_*_score. That kills and "
                "objectives count for the side and the rest for the player alone is ours")
 
@@ -631,7 +634,8 @@ def record_rules(records, options):
         if int(h, 16) not in ours:
             continue
         have = {int(n, 16): float(v) for n, k, v in (i.split(':') for i in items.split(',')) if k in 'ifb'}
-        points = {k: have.get(fnv1(o)) for k, o in POINTS.items()} | {'crest_collected': have.get(CREST)}
+        points = {k: have.get(fnv1(o)) for k, o in POINTS.items()} | {'crest_collected': have.get(CREST)} | {
+            k: have.get(h) for k, h in ZONE_KILLS.items()}
         points = {k: v for k, v in points.items() if v is not None}
         out.append({'hash': int(h, 16), 'score_to_win': have[SCORE_TO_WIN], 'time_limit_s': int(have[TIME_LIMIT]),
                     'respawn_s': wait[int(h, 16)], 'zone_interval_s': int(have.get(ZONE_INTERVAL, 0)), 'points': points})

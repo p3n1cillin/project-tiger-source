@@ -139,7 +139,7 @@ act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s01	start	order	cosmo_m1_phase00_dome_a.ob
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s01	stop	fallen	sq_hive_basement_troopers02	13.6	2	our scripts name it: left to them
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s012	start	after	seq_d_o3_s01	0.0	2	our scripts name it: left to them
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s012	stop	objective_done	cosmo_m1_phase01_dome_a.obj_m1_o2._player_objective	0.0	2	ends by itself
-act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s016	start	fallen	sq_hive_upper_rush01	1.9	2	plays for different reasons (a pool)
+act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s016	start	fallen	sq_hive_upper_rush01	1.9	2	our scripts name it: left to them
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s016	stop	objective_done	cosmo_m1_phase01_dome_a.obj_m1_o2._player_objective	0.0	2	ends by itself
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s05	start	lifetime6	lifetime	1.1	2	-
 act_cosmo_m1_dome_a	8bd80dbe	seq_m_cue1	mask:15	report	o_door01	0.0	2	a report our scripts do not wait for
@@ -245,7 +245,11 @@ act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_activate_controls	start	repor
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_find_controls	start	monitor	vestige.pf_vestige[1].pm_vestige	2.0	1	a report our scripts do not wait for
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_hive	start	report	o_wizard_spawn	2.3	1	a report our scripts do not wait for
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_hive_cleanse	start	order	o_rasputin_controls	8.9	1	nothing recorded within 3 s before it
-act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_outro	start	report	o_core_lights	5.9	1	nothing recorded within 3 s before it
+# seq_dialog_rasputin_activate_controls (its recorded line is above; the one here is what is written) and seq_dialog_rasputin_outro: the recording has each after a report of
+# o_core_lights and does not say of which position. Inferred: the client reports the light our order moved; 0.5, the alarm as the controls are reached, for the first, and 1,
+# once the ogre is dead, for the outro. The moment of the 0.5 is ours. An order's row can name the position, as <row>@<position>.
+act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_activate_controls	start	order	o_core_lights@0.5	1.5	1	-
+act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_rasputin_outro	start	order	o_core_lights@1	5.9	1	-
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_vendor_door_complete	start	slice	slice 00000090	8.7	1	nothing recorded within 3 s before it
 act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_vendor_door_opened	start	objective_done	phase_rasputin_vendor_main.sp_objective_goto._player_objective	0.0	1	-
 act_cosmo_m6_rasputin	ef78ad7a	seq_light_event_sound	start	report	o_core_lights	0.0	1	loops, and no stop of it that is sure to come can be ordered
@@ -734,8 +738,8 @@ act_moon_m7_selection	995fbd7f	seq_dialog_selection_crystal	start	monitor	pm_led
 # seq_dialog_selection_eris_roar_1: the recording has it 1 s after the goto to the selection is done. In the content the client holds it back until a player is in the launch tubes (postpone),
 # which the party has left by then. It is moved to the moment of the roar it answers, seq_dialog_selection_crota_roar_1, held for the same place and recorded there (ours). The roar itself is not played.
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_eris_roar_1	start	fallen	sq_tube_trooper_b	4.5	1	-
-act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_a	start	slice	slice 00000050	2.0	1	cued by entering an area: our host has no question for a slice
-act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_b	start	placed	sq_cave_trooper_a	0.0	1	the event's row is not in our scripts
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_a	start	slice	slice 00000050	2.0	1	-
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_b	start	placed	sq_cave_trooper_a	0.0	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_outro	start	report	hive_crota_thrall_spawn_3.o_fx	2.1	1	a report our scripts do not wait for
 act_moon_m7_selection	995fbd7f	seq_dialog_strength_selection_transition	start	objective_up	moon_m7_phase_selection.sp_objective_goto._player_objective	0.0	1	-
 act_moon_m7_selection	995fbd7f	seq_music_intro	start	start	lifetime	3.0	1	-
@@ -1265,7 +1269,7 @@ mission_deja	28edd4dd	dialog_140_sequence	start	report	third_door_device	0.4	1	a
 mission_deja	28edd4dd	dialog_145_sequence	start	report	taken_fx_object	0.0	1	a report our scripts do not wait for
 mission_deja	28edd4dd	dialog_150_sequence	start	after	dialog_145_sequence	0.2	1	follows a piece nothing here plays
 mission_deja	28edd4dd	dialog_160_sequence	start	slice	slice 00000040	1.0	1	cued by entering an area: our host has no question for a slice
-mission_deja	28edd4dd	dialog_170_sequence	start	objective_done	explore_ketch_objective._player_objective	0.5	1	no objective of ours puts that row up
+mission_deja	28edd4dd	dialog_170_sequence	start	objective_done	explore_ketch_objective._player_objective	0.5	1	-
 mission_deja	28edd4dd	dialog_180_sequence	start	lifetime6	lifetime	0.0	1	not every recording with the cue has it
 mission_deja	28edd4dd	dialog_20_sequence	start	objective_done	goto_selection_objective._player_objective	1.9	2	more than one mission of ours shows and ends that objective
 mission_deja	28edd4dd	dialog_30_sequence	start	start	lifetime	0.0	2	-

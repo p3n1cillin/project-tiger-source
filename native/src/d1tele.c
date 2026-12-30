@@ -54,11 +54,13 @@ static int object(u32 handle, u64* out) {
 }
 
 // The player at this machine in [[eboot+0x273EA80]+8] (16 entries, 0x2AF0 apart): +0x34 is 0 for it and -1 for the
-// others. A lone player's can be -1 too (local servers): then the only Guardian in the table is ours.
+// others. A lone player's can be -1 too (local servers): then the only Guardian in the table is ours, and among several the one the
+// game's own [eboot+0x273EB28]+0x1C0 names.
 static int local_player(u64* out) {
-    u64 pool, data, only = 0;
-    u32 count = 0;
+    u64 pool, data, only = 0, own, named = 0;
+    u32 count = 0, mine = 0;
     if (!RD(EB + 0x273EA80, pool) || !pool || !RD(pool + 8, data) || !data) return 0;
+    if (!RD(EB + 0x273EB28, own) || !own || !RD(own + 0x1C0, mine) || mine == 0xFFFFFFFF) mine = 0;
     for (u64 i = 0; i < 16; i++) {
         u64 player = data + i * 0x2AF0;
         s32 controller;
@@ -66,9 +68,10 @@ static int local_player(u64* out) {
         if (!RD(player + 0x34, controller) || !RD(player + 0x644, unit)) return 0;
         if (!controller && unit) { *out = player; return 1; }
         if (unit && unit != 0xFFFFFFFF) { only = player; count++; }
+        if (mine && unit == mine) named = player;
     }
-    *out = only;
-    return count == 1;
+    *out = count == 1 ? only : named;
+    return *out != 0;
 }
 
 int d1_object(u32 handle, u64* at) { return handle && handle != 0xFFFFFFFF && object(handle, at); }
