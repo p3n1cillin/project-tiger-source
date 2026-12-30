@@ -232,7 +232,7 @@ check-settings: build/settings_test
 	done
 	bash tools/gamemode_test.sh
 
-build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
+build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/d1bots.h src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c $(MOD_OBJS) $(LDFLAGS)
 
