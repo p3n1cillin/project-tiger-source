@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="484" viewBox="0 0 880 484" role="img" aria-label="Activities by kind, split by state" font-family='system-ui, -apple-system, "Segoe UI", sans-serif'>
 <title>Activities by kind, split by state</title>
-<desc>Activities by kind, one stacked bar each: Story missions (50): works in game 37, partial 6, offline only 2, stub 5, missing 0; Strikes (22): works in game 7, partial 10, offline only 2, stub 3, missing 0; Raids (4): works in game 2, partial 2, offline only 0, stub 0, missing 0; Crucible (78): works in game 0, partial 0, offline only 35, stub 43, missing 0; Patrols (7): works in game 0, partial 6, offline only 0, stub 1, missing 0; Social spaces (4): works in game 0, partial 2, offline only 2, stub 0, missing 0; Cinematics (10): works in game 3, partial 2, offline only 2, stub 3, missing 0; Quests (26): works in game 8, partial 6, offline only 3, stub 9, missing 0; Strike playlists (17): works in game 2, partial 0, offline only 15, stub 0, missing 0; Arenas (9): works in game 1, partial 0, offline only 8, stub 0, missing 0; Credits (7): works in game 1, partial 0, offline only 0, stub 6, missing 0.</desc>
+<desc>Activities by kind, one stacked bar each: Story missions (50): works in game 37, partial 6, offline only 2, stub 5, missing 0; Strikes (22): works in game 7, partial 10, offline only 2, stub 3, missing 0; Raids (4): works in game 2, partial 2, offline only 0, stub 0, missing 0; Crucible (78): works in game 0, partial 0, offline only 35, stub 43, missing 0; Patrols (7): works in game 0, partial 6, offline only 0, stub 1, missing 0; Social spaces (4): works in game 0, partial 3, offline only 1, stub 0, missing 0; Cinematics (10): works in game 3, partial 2, offline only 2, stub 3, missing 0; Quests (26): works in game 8, partial 6, offline only 3, stub 9, missing 0; Strike playlists (17): works in game 2, partial 0, offline only 15, stub 0, missing 0; Arenas (9): works in game 1, partial 0, offline only 8, stub 0, missing 0; Credits (7): works in game 1, partial 0, offline only 0, stub 6, missing 0.</desc>
 <style>
 :root{--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--base:#c3c2b7;--grid:#e1e0d9;--stroke:#c3c2b7;--s0:#104281;--t0:#ffffff;--s1:#256abf;--t1:#ffffff;--s2:#5598e7;--t2:#0b0b0b;--s3:#86b6ef;--t3:#0b0b0b;--s4:#e1e0d9;--t4:#0b0b0b}
 @media (prefers-color-scheme: dark){:root{--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--base:#383835;--grid:#2c2c2a;--stroke:#383835;--s0:#cde2fb;--t0:#0b0b0b;--s1:#86b6ef;--t1:#0b0b0b;--s2:#3987e5;--t2:#0b0b0b;--s3:#1c5cab;--t3:#ffffff;--s4:#2c2c2a;--t4:#ffffff}}
@@ -49,10 +49,10 @@
 <path class="f3" d="M768.9,202 H856 A4,4 0 0 1 860,206 V220 A4,4 0 0 1 856,224 H768.9 V202 Z"><title>stub: 1 of 7 activities (14.3%)</title></path>
 <text x="814.4" y="217" class="t3" font-size="12" text-anchor="middle" pointer-events="none">1</text>
 <text x="20" y="252" class="ink" font-size="13">Social spaces (4)</text>
-<path class="f1" d="M224,236 H539 V258 H224 A4,4 0 0 1 220,254 V240 A4,4 0 0 1 224,236 Z"><title>partial: 2 of 4 activities (50%)</title></path>
-<text x="379.5" y="251" class="t1" font-size="12" text-anchor="middle" pointer-events="none">2</text>
-<path class="f2" d="M541,236 H856 A4,4 0 0 1 860,240 V254 A4,4 0 0 1 856,258 H541 V236 Z"><title>offline only: 2 of 4 activities (50%)</title></path>
-<text x="700.5" y="251" class="t2" font-size="12" text-anchor="middle" pointer-events="none">2</text>
+<path class="f1" d="M224,236 H698.5 V258 H224 A4,4 0 0 1 220,254 V240 A4,4 0 0 1 224,236 Z"><title>partial: 3 of 4 activities (75%)</title></path>
+<text x="459.2" y="251" class="t1" font-size="12" text-anchor="middle" pointer-events="none">3</text>
+<path class="f2" d="M700.5,236 H856 A4,4 0 0 1 860,240 V254 A4,4 0 0 1 856,258 H700.5 V236 Z"><title>offline only: 1 of 4 activities (25%)</title></path>
+<text x="780.2" y="251" class="t2" font-size="12" text-anchor="middle" pointer-events="none">1</text>
 <text x="20" y="286" class="ink" font-size="13">Cinematics (10)</text>
 <path class="f0" d="M224,270 H410.2 V292 H224 A4,4 0 0 1 220,288 V274 A4,4 0 0 1 224,270 Z"><title>works in game: 3 of 10 activities (30%)</title></path>
 <text x="315.1" y="285" class="t0" font-size="12" text-anchor="middle" pointer-events="none">3</text>
