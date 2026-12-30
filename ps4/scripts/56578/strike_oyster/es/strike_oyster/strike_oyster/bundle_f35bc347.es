@@ -40,6 +40,16 @@ squad_member sq_boss_final__boss
 action_point ps_eye_teleport
 action_point ps_boss_teleport
 action_point ps_final_boss_teleport
+objective obj_moonbay_eye
+objective obj_moonbay_chase
+objective obj_moonbay_boss
+hop_on ho_boss_damage_spider_tank
+hop_on ho_boss_damage_chase
+hop_on ho_boss_damage_final
+object_filter of_boss_eye
+object_filter of_boss_tank
+object_filter of_boss_final
+object_filter of_clear
 squad sq_eye_boss
 static_array<squad, 2> sq_eye_sword_vandal
 squad sq_eye_capt_bouncer
@@ -501,6 +511,12 @@ def begin_eye():
 command_script cs_jump(points, kind, place):
     point_targeted_ability("teleport", kind, points, place)
 
+# The recording puts one of the bundle's effects on each form he comes in, and takes the one before off: with it part of his health is gone already.
+def goes_on(effect, before, who, squad):
+    before.set_filter(of_clear)
+    who.add(squad)
+    effect.set_filter(who)
+
 def again(squads):
     for sq in squads:
         sq.respawn()
@@ -513,13 +529,16 @@ script sc_eye():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_eye_start.reset()
+    sq_eye_boss.set_objective(obj_moonbay_eye)
     place_squads([sq_eye_boss], [])
+    goes_on(ho_boss_damage_spider_tank, ho_boss_damage_final, of_boss_eye, sq_eye_boss)
     sleep_until_timeout(pt_eye_start.is_triggered(), 60)  # ours: the arrival safety net
     again([sq_eye_sword_vandal[0], sq_eye_capt_bouncer, sq_eye_snipers, sq_eye_shock_vandals])
     sc_eye_opening.wake()
     worn(sq_eye_boss, sq_eye_boss__boss, 0.66, 139)
     sc_eye_opening.kill()
     sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "command_script", 2))
+    sq_eye_boss.set_task("0x5AF39931")
     sleep(2)
     again([sq_eye_dagger_dregs, sq_eye_shanks])
     again([sq_eye_snipers])
@@ -538,8 +557,10 @@ script sc_eye():
 script sc_eye_opening():
     sleep(5.1)
     sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "command_script", 0))
+    sq_eye_boss.set_task("0x5AF39931")
     sleep(7)
     sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "0x364339B3", 1))
+    sq_eye_boss.set_task("0x41511913")
     sleep(5.7)
     again([sq_eye_sword_vandal[1]])
 
@@ -611,9 +632,13 @@ def begin_chase():
 
 # Taniks himself, in the depot (his squad is named for it): he slips away once more, and the way on opens behind him
 script sc_chase():
+    sq_boss_tank.set_objective(obj_moonbay_chase)
+    sq_boss_tank.set_task("0x5681D7FD")
     place_squads([sq_boss_tank], [])
+    goes_on(ho_boss_damage_chase, ho_boss_damage_final, of_boss_tank, sq_boss_tank)
     worn(sq_boss_tank, sq_boss_tank__boss, 0.75, 46)
     sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "0x364339B3", 0))
+    sq_boss_tank.set_task("0x41511913")
     sc_chase_squads.wake()
     worn(sq_boss_tank, sq_boss_tank__boss, 0.25, 46.6)
     sc_chase_squads.kill()
@@ -627,6 +652,7 @@ script sc_chase_squads():
     again([sq_chase_dregs])
     sleep(4.4)
     sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "command_script", 1))
+    sq_boss_tank.set_task("0x5AF39931")
     sleep(2.8)
     again([sq_chase_shanks])
     sleep(4)
@@ -635,6 +661,7 @@ script sc_chase_squads():
     again([sq_chase_shanks])
     sleep(4.6)
     sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "command_script", 2))
+    sq_boss_tank.set_task("0xD8EE3E89")
     sleep(1.7)
     again([sq_chase_vandals])
     sleep(9.1)
@@ -652,7 +679,10 @@ def begin_boss():
 script sc_boss():
     pt_boss_trigger.reset()
     sleep_until_timeout(pt_boss_trigger.is_triggered(), 180)  # ours: the arrival safety net
+    sq_boss_final.set_objective(obj_moonbay_boss)
+    sq_boss_final.set_task("center")
     place_squads([sq_boss_final], [])
+    goes_on(ho_boss_damage_final, ho_boss_damage_spider_tank, of_boss_final, sq_boss_final)
     place_squads([sq_shrieker_left, sq_shrieker_center, sq_shrieker_right], [])
     sc_moves.wake()
     wait_fall(sq_boss_final__boss)
@@ -664,19 +694,25 @@ script sc_boss():
         sq.kill()
     boss_done = true
 
+# He comes with 0.61 of his health (seen in the game with the recording's effect on him), so he leaves at two thirds and at one third of that.
 script sc_moves():
     sleep(2.3)
     sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "0x364339B3", 0))
-    worn(sq_boss_final, sq_boss_final__boss, 0.66, 49)
+    sq_boss_final.set_task("center")
+    worn(sq_boss_final, sq_boss_final__boss, 0.4, 49)
     sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "0x364339B3", 1))
+    sq_boss_final.set_task("right")
     sc_right.wake()
     sleep_until_timeout(right_out and squads_dead([], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt]), 70)
     sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "command_script", 0))
-    worn(sq_boss_final, sq_boss_final__boss, 0.33, 50)
+    sq_boss_final.set_task("center")
+    worn(sq_boss_final, sq_boss_final__boss, 0.2, 50)
     sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "0x364339B3", 2))
+    sq_boss_final.set_task("left")
     sc_left.wake()
     sleep_until_timeout(left_out and squads_dead([sq_boss_left_capt], [sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank]), 67)
     sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "command_script", 0))
+    sq_boss_final.set_task("center")
     place_squads([], [sq_boss_third_exp_shanks, sq_boss_third_dreggs, sq_boss_shanks_rain])
 
 script sc_right():
