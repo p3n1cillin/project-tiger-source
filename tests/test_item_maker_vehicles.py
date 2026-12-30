@@ -228,8 +228,9 @@ class Vehicles(unittest.TestCase):
                 self.assertLessEqual({'mod.json', 'bodylab/guest.py', 'bodylab/matchbots.py', 'bodylab/bodylab.py', 'bodylab/brainsrun.py', 'lab/lab.py',
                                       'director/director.py', 'unlock/unlock_crucible.py'}, bots)
                 self.assertFalse([n for n in bots if n.startswith('raid/')], 'the lab-only parts stay out')
-                # what they import comes along (numpy: only for the Private Match lobby, which matchbots.py does without; the other is in tools/ps4_setup)
-                have = {Path(n).stem for n in bots if n.endswith('.py')} | set(sys.stdlib_module_names) | {'numpy', 'd1_squad_tracking'}
+                # what they import comes along (numpy: only for the Private Match lobby, which matchbots.py does without)
+                have = {Path(n).stem for n in bots if n.endswith('.py')} | set(sys.stdlib_module_names) | {'numpy'}
+                have |= {p.stem for d in ('tools/ps4_setup', 'lab/script-runner/tools') for p in (ROOT / d).glob('*.py')}  # in the zip as well
                 for n in sorted(b for b in bots if b.endswith('.py')):
                     for node in ast.walk(ast.parse(z.read('lab/crucible-bots/' + n))):
                         names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ''] if isinstance(node, ast.ImportFrom) else []
