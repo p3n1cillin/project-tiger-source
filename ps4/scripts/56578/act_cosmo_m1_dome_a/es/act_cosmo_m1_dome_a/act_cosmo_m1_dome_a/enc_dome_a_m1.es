@@ -61,8 +61,6 @@ act_cosmo_m1_dome_a_squadwait cw_4
 act_cosmo_m1_dome_a_squadwait cw_5
 act_cosmo_m1_dome_a_squadwait cw_6
 act_cosmo_m1_dome_a_squadwait cw_7
-act_cosmo_m1_dome_a_squadwait cw_8
-act_cosmo_m1_dome_a_squadwait cw_9
 
 # The wait on a squad (ours, see act_cosmo_m1_dome_a_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -82,10 +80,6 @@ def carry_mark(sq):
         cw_6.mark()
     if sq == sq_hive_upper_front01:
         cw_7.mark()
-    if sq == sq_hive_upper_front02:
-        cw_8.mark()
-    if sq == sq_hive_upper_front03:
-        cw_9.mark()
     pass
 
 def squad_gone(sq):
@@ -105,10 +99,6 @@ def squad_gone(sq):
         return cw_6.gone(sq_hive_scare02d, "sq_hive_scare02d", false, "")
     if sq == sq_hive_upper_front01:
         return cw_7.gone(sq_hive_upper_front01, "sq_hive_upper_front01", false, "")
-    if sq == sq_hive_upper_front02:
-        return cw_8.gone(sq_hive_upper_front02, "sq_hive_upper_front02", false, "")
-    if sq == sq_hive_upper_front03:
-        return cw_9.gone(sq_hive_upper_front03, "sq_hive_upper_front03", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -125,15 +115,13 @@ script carry_clock():
         held = cw_5.observe(sq_hive_scare02c, "sq_hive_scare02c", false, "") or held
         held = cw_6.observe(sq_hive_scare02d, "sq_hive_scare02d", false, "") or held
         held = cw_7.observe(sq_hive_upper_front01, "sq_hive_upper_front01", false, "") or held
-        held = cw_8.observe(sq_hive_upper_front02, "sq_hive_upper_front02", false, "") or held
-        held = cw_9.observe(sq_hive_upper_front03, "sq_hive_upper_front03", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_cosmo_m1_dome_a: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending():
-            if idle_after([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
+            if idle_after([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_front01], []) > 0:
                 cw_0.give_up("sq_hive_basement_thrall01", sq_hive_basement_thrall01, false)
                 cw_1.give_up("sq_hive_basement_troopers01", sq_hive_basement_troopers01, false)
                 cw_2.give_up("sq_hive_basement_troopers02", sq_hive_basement_troopers02, true)
@@ -142,9 +130,7 @@ script carry_clock():
                 cw_5.give_up("sq_hive_scare02c", sq_hive_scare02c, true)
                 cw_6.give_up("sq_hive_scare02d", sq_hive_scare02d, true)
                 cw_7.give_up("sq_hive_upper_front01", sq_hive_upper_front01, false)
-                cw_8.give_up("sq_hive_upper_front02", sq_hive_upper_front02, true)
-                cw_9.give_up("sq_hive_upper_front03", sq_hive_upper_front03, true)
-            elif (cw_0.met(sq_hive_basement_thrall01) or cw_1.met(sq_hive_basement_troopers01) or cw_2.met(sq_hive_basement_troopers02) or cw_3.met(sq_hive_scare02a) or cw_4.met(sq_hive_scare02b) or cw_5.met(sq_hive_scare02c) or cw_6.met(sq_hive_scare02d) or cw_7.met(sq_hive_upper_front01) or cw_8.met(sq_hive_upper_front02) or cw_9.met(sq_hive_upper_front03)) and fight_quiet([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03]):
+            elif (cw_0.met(sq_hive_basement_thrall01) or cw_1.met(sq_hive_basement_troopers01) or cw_2.met(sq_hive_basement_troopers02) or cw_3.met(sq_hive_scare02a) or cw_4.met(sq_hive_scare02b) or cw_5.met(sq_hive_scare02c) or cw_6.met(sq_hive_scare02d) or cw_7.met(sq_hive_upper_front01)) and fight_quiet([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_front01]):
                 cw_0.leave_out("sq_hive_basement_thrall01", sq_hive_basement_thrall01)
                 cw_1.leave_out("sq_hive_basement_troopers01", sq_hive_basement_troopers01)
                 cw_2.leave_out("sq_hive_basement_troopers02", sq_hive_basement_troopers02)
@@ -153,8 +139,6 @@ script carry_clock():
                 cw_5.leave_out("sq_hive_scare02c", sq_hive_scare02c)
                 cw_6.leave_out("sq_hive_scare02d", sq_hive_scare02d)
                 cw_7.leave_out("sq_hive_upper_front01", sq_hive_upper_front01)
-                cw_8.leave_out("sq_hive_upper_front02", sq_hive_upper_front02)
-                cw_9.leave_out("sq_hive_upper_front03", sq_hive_upper_front03)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -167,10 +151,6 @@ def lone(sq):
     if sq == sq_hive_scare02c:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_hive_scare02d:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_upper_front02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_upper_front03:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -203,10 +183,6 @@ def squad_still(sq):
         return cw_6.still_for()
     if sq == sq_hive_upper_front01:
         return cw_7.still_for()
-    if sq == sq_hive_upper_front02:
-        return cw_8.still_for()
-    if sq == sq_hive_upper_front03:
-        return cw_9.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -243,21 +219,6 @@ def fight_quiet(squads):
         if v >= 0 and v < 60:
             return false
     return true
-
-def fight_idle(squads, groups):
-    if lone_up(squads, groups):
-        return false
-    after = idle_after(squads, groups)
-    if after == 180:
-        print("act_cosmo_m1_dome_a: nothing changed in this fight for 180 s, going on")
-    if after == 240:
-        print("act_cosmo_m1_dome_a: nothing changed in this fight for 240 s with one body left, going on")
-    return after > 0
-
-def squads_spent(squads, groups):
-    if squads_dead(squads, groups):
-        return true
-    return fight_idle(squads, groups)
 
 def place_group(squads):
     for sq in squads:
@@ -378,29 +339,31 @@ script lane_force_arrival():
 def begin_upper():
     run_upper.wake()
 
-# the first wave is there when the party arrives and the wizard comes, with the last rush, once it has fallen (the order gameplay videos of the
-# original show)
+# the first wave and the wizard are there when the party arrives; the last rush comes when somebody reaches the far side or she falls
+# (Project Golden Age's recording of the original)
 script run_upper():
     sq_hive_upper_front02.set_task("0xA422EB12")
     sq_hive_upper_front03.set_task("0x355B0386")
     sq_hive_upper_back01.set_task("0x8E05866A")
-    place_squads([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01], [])
-    lane_upper_rush.wake()
-    sleep_until(squads_spent([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []))  # ours: the wizard comes once they are down, or idle
     sq_hive_upper_wizard01.set_task("0x8F0587D6")
-    sq_hive_upper_rush02.set_task("0x8F0587DA")
-    sq_hive_upper_back02.set_task("0x537FECCB")
-    place_squads([sq_hive_upper_wizard01, sq_hive_upper_rush02, sq_hive_upper_back02], [])
+    place_squads([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01, sq_hive_upper_wizard01], [])
+    lane_upper_rush.wake()
     sleep(1.2)
     sq_hive_upper_wizard01.set_task("0x8F0587D9")
+    pt_upper_rush02_spawn.reset()
+    sleep_until(pt_upper_rush02_spawn.is_triggered() or (sq_hive_upper_wizard01.was_reported_alive() and sq_hive_upper_wizard01.alive_count() == 0))
+    sleep(0.7)
+    sq_hive_upper_rush02.set_task("0x8F0587DA")
+    sq_hive_upper_back02.set_task("0x537FECCB")
+    place_squads([sq_hive_upper_rush02, sq_hive_upper_back02], [])
 
 # a lane of its own: an add, so nothing waits for it
 script lane_upper_rush():
     sleep_until(squads_dead([sq_hive_upper_front01], []))
-    sleep(1.8)
+    sleep(4.1)
     sq_hive_upper_front02.set_task("0x8E058669")
     sq_hive_upper_front03.set_task("0x8E058669")
-    sleep(3.5)
+    sleep(7.9)
     sq_hive_upper_front02.set_task("0x8F0587DD")
     sq_hive_upper_front03.set_task("0x8F0587DD")
     sq_hive_upper_rush01.set_task("0x185D6C4D")

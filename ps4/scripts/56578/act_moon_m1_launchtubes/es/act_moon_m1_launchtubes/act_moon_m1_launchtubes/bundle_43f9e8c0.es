@@ -312,15 +312,37 @@ script open_gate():
     arm_squad(sq_gate_thrall_c)
     sq_gate_thrall_c.set_task("0xA422EB12")  # ours: the intro thrall's task
     sq_gate_thrall_c.place()
+    keep_c.wake()
     sq_gate_thrall_intro.set_task("0xA422EB12")
     sleep(1)
     arm_squad(sq_gate_thrall_d)
     sq_gate_thrall_d.set_task("0xA422EB12")  # ours: the intro thrall's task
     sq_gate_thrall_d.place()
+    keep_d.wake()
     sleep(1)
     arm_squad(sq_gate_thrall_a)
     sq_gate_thrall_a.set_task("0xA422EB12")  # ours: the intro thrall's task
     sq_gate_thrall_a.place()
+    keep_a.wake()
+
+# Three stand at a time and the fallen are replaced, nine or ten in all (Project Golden Age's recording).
+def keep_three(sq, total):
+    placed = 3
+    sleep_until_timeout(sq.was_reported_alive(), 10)
+    while placed < total and sq.was_reported_alive():
+        sleep_until(sq.alive_count() < 3)
+        placed = placed + 3 - sq.alive_count()
+        sq.respawn()
+        sleep(2)
+
+script keep_c():
+    keep_three(sq_gate_thrall_c, 9)
+
+script keep_d():
+    keep_three(sq_gate_thrall_d, 9)
+
+script keep_a():
+    keep_three(sq_gate_thrall_a, 10)
 
 def court_interior_reached():
     return pt_spawn_court_interior.is_triggered()
