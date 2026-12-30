@@ -70,6 +70,78 @@ pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
     })
 }
 
+/// What the Lighthouse's chest pays for each opening; all of it saved to the character. All empty: nothing.
+#[derive(Debug, Clone, Default)]
+pub struct LighthouseChest {
+    /// `D1_AH_LIGHTHOUSE_CHEST_Y<year>`, for each year of `D1_AH_LIGHTHOUSE_YEARS`: one of these each time.
+    pub weapons: Vec<u32>,
+    /// `D1_AH_LIGHTHOUSE_FIRST`: all of these each time; an emblem already held is not given again by the responder.
+    pub first: Vec<u32>,
+    /// `D1_AH_LIGHTHOUSE_RARE`: one of these, `D1_AH_LIGHTHOUSE_RARE_PER_CENT` of the times.
+    pub rare: Vec<u32>,
+    pub rare_per_cent: u64,
+    /// `D1_AH_LIGHTHOUSE_STACKS`: `hash:count` or `hash:min-max`, comma-separated.
+    pub stacks: Vec<(u32, u32, u32)>,
+}
+
+impl LighthouseChest {
+    pub fn from_env() -> Self {
+        let var = |name| std::env::var(name).unwrap_or_default();
+        Self {
+            // The names are spelled out: the launcher drops a `?` knob whose name it cannot find in the built host.
+            weapons: year_pool(&var("D1_AH_LIGHTHOUSE_YEARS"), |year| match year {
+                "2" => var("D1_AH_LIGHTHOUSE_CHEST_Y2"),
+                "3" => var("D1_AH_LIGHTHOUSE_CHEST_Y3"),
+                _ => String::new(),
+            }),
+            first: items(&var("D1_AH_LIGHTHOUSE_FIRST")),
+            rare: items(&var("D1_AH_LIGHTHOUSE_RARE")),
+            rare_per_cent: var("D1_AH_LIGHTHOUSE_RARE_PER_CENT").trim().parse().unwrap_or(0),
+            stacks: ranges(&var("D1_AH_LIGHTHOUSE_STACKS")),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.weapons.is_empty() && self.first.is_empty() && self.rare.is_empty() && self.stacks.is_empty()
+    }
+
+    /// The items and the `(item, count)` stacks of one opening.
+    pub fn pays(&self, mut roll: impl FnMut() -> u64) -> (Vec<u32>, Vec<(u32, u32)>) {
+        let mut out = Vec::new();
+        if !self.weapons.is_empty() {
+            out.push(self.weapons[(roll() % self.weapons.len() as u64) as usize]);
+        }
+        out.extend(&self.first);
+        if !self.rare.is_empty() && roll() % 100 < self.rare_per_cent {
+            out.push(self.rare[(roll() % self.rare.len() as u64) as usize]);
+        }
+        let stacks = self.stacks.iter().map(|&(h, min, max)| (h, min + (roll() % (u64::from(max - min) + 1)) as u32)).collect();
+        (out, stacks)
+    }
+}
+
+/// The weapons of the years named (comma-separated); Year 3 when none is.
+fn year_pool(years: &str, list: impl Fn(&str) -> String) -> Vec<u32> {
+    let years = if years.trim().is_empty() { "3" } else { years };
+    years.split(',').flat_map(|year| items(&list(year.trim()))).collect()
+}
+
+fn items(list: &str) -> Vec<u32> {
+    list.split(',').filter_map(|h| h.trim().parse().ok()).collect()
+}
+
+/// Entries that do not parse, or whose range is empty or starts at 0, are left out.
+fn ranges(list: &str) -> Vec<(u32, u32, u32)> {
+    list.split(',')
+        .filter_map(|entry| {
+            let (hash, count) = entry.trim().split_once(':')?;
+            let (min, max) = count.split_once('-').unwrap_or((count, count));
+            let (min, max) = (min.parse().ok()?, max.parse().ok()?);
+            (0 < min && min <= max).then_some((hash.parse().ok()?, min, max))
+        })
+        .collect()
+}
+
 /// The report's length in bytes up to the end of the place.
 const BODY_MIN: u32 = 70;
 /// Places paid for between two joins at most: they come from the player's client, and nobody opens this many in one visit.
@@ -131,6 +203,14 @@ pub fn material_of(destination: Option<Destination>) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_chest_pool_holds_the_named_years_and_year_3_by_default() {
+        let list = |year: &str| match year { "2" => "1,2".to_string(), "3" => "3".to_string(), _ => String::new() };
+        assert_eq!(year_pool("", list), [3]);
+        assert_eq!(year_pool("2", list), [1, 2]);
+        assert_eq!(year_pool("2, 3", list), [1, 2, 3]);
+    }
 
     #[test]
     fn chests_pay_glimmer_and_material_and_nodes_material() {

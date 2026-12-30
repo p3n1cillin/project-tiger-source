@@ -538,6 +538,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
     fn prison_chest(&mut self, character: &crate::rewards::CharacterRef, activity: u32) -> Result<(), String> {
         self.send(prison_chest_line(&target_of(character), activity)?)
     }
+
+    fn chest_items(&mut self, character: &crate::rewards::CharacterRef, items: &[u32]) -> Result<(), String> {
+        self.forward_loot(character, 0, "", items, None)
+    }
 }
 
 /// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=gathered`.

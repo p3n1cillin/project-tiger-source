@@ -122,6 +122,16 @@ pub(crate) fn tutorial_starter_level(item_hash: u32, character_level: u32, knob:
     knob.filter(|_| character_level < 40 && (0..3).any(|class| tutorial_special_weapon(class) == Some(item_hash)))
 }
 
+/// `D1_ITEM_LIGHT_BANDS` (`hash:min-max`, comma-separated): the Light range of an item the manifest gives none.
+fn light_band(list: &str, item_hash: u32) -> Option<(u32, u32)> {
+    list.split(',').find_map(|entry| {
+        let (hash, band) = entry.trim().split_once(':')?;
+        let (min, max) = band.split_once('-')?;
+        let (min, max) = (min.parse().ok()?, max.parse().ok()?);
+        (hash.parse() == Ok(item_hash) && 0 < min && min <= max).then_some((min, max))
+    })
+}
+
 /// F49: one named item, at the item's own lowest Light (`ItemInstance::roll` clamps), as the live
 /// host's push answered the client's `tutorial_weapon_special` (live capture, 685 s).
 pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash: u32, seed: Option<u64>) -> Result<RewardGrant> {
@@ -129,7 +139,10 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
     let id = store.new_instance_id();
     let mut item = ItemInstance::roll(id, item_hash, 0, &mut Rng::new(seed))?;
     let level = store.character_level(character);
-    if let Some(starter) = tutorial_starter_level(item_hash, level, crate::content::starter_item_level()) {
+    let band = std::env::var("D1_ITEM_LIGHT_BANDS").ok().and_then(|list| light_band(&list, item_hash));
+    if let Some((min, max)) = band {
+        item.primary = Rng::new(seed.rotate_left(32) ^ u64::from(item_hash)).range(min, max);
+    } else if let Some(starter) = tutorial_starter_level(item_hash, level, crate::content::starter_item_level()) {
         // The Light whose element level is the starter level.
         item.primary = crate::content::level_primary(starter).unwrap_or(item.primary);
     } else if crate::content::drop_light_enabled() {
@@ -300,6 +313,14 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
 mod tests {
     use super::*;
     use crate::rewards::store::MemoryStore;
+
+    #[test]
+    fn a_listed_light_band_is_read_for_its_item_only() {
+        let list = "7:310-400, 8:5-5,9:0-4,10:9-2";
+        assert_eq!(light_band(list, 7), Some((310, 400)));
+        assert_eq!(light_band(list, 8), Some((5, 5)));
+        assert_eq!([light_band(list, 9), light_band(list, 10), light_band(list, 11)], [None; 3]);
+    }
     use d1_loadout::model::Tier;
 
     const ACCOUNT: u64 = 0xD100_0000_0000_0001;

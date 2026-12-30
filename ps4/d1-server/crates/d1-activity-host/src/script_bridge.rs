@@ -1704,6 +1704,15 @@ pub(crate) fn pay_prison_chest(rewards: &Mutex<dyn ActivityRewards + Send>, who:
     }
 }
 
+/// The items of an opened chest, offered to the rewards (`D1_AH_LIGHTHOUSE_*`).
+pub(crate) fn pay_items(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, items: &[u32]) {
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.chest_items(who, items) {
+            tracing::warn!("chest items for {who:?}: {e}");
+        }
+    }
+}
+
 /// Everything `D1_AH_SCRIPTS` configures. Built once at startup; shared by every instance.
 pub struct ScriptConfig {
     pub sidecar: Vec<String>,

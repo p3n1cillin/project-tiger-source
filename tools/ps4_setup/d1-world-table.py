@@ -60,6 +60,10 @@ SLICE_COLUMNS = 'world\tslice_set\tbubble\tvalid\tpublic\tregion_hash\tdescripto
 BUNDLE_COLUMNS = 'bundle_tag\tgroup\tlookup_bubble\tclients'
 DEFAULT_POINT = 0x2EA8FB98  # fnv1('default')
 INSERTION_COLUMNS = 'static_world\tbubble\tinsertion_points'
+# Start slice sets no capture or script names, found by running the game (build 56578): from set 0 the
+# Lighthouse stays on a black screen, from set 8 it loads.
+NATIVE_STARTS = {'mercury_social': 8}
+
 ACTIVITY_COLUMNS = ('index\thash\tname\ttype\tworld\tstart_region\tstart_source\tstart_public\tprivate_start\t'
                     'sensor_group\tstatus\tevidence')
 
@@ -487,6 +491,8 @@ def bind(content, activities, manifest, legacy, hosts, captured=None):
         if w:
             if cap_start is not None:
                 row['start_region'], row['start_source'] = cap_start, cap_source
+            elif w in NATIVE_STARTS:
+                row['start_region'], row['start_source'] = NATIVE_STARTS[w], 'native run'
             elif legacy_bubble is not None and any(s // 8 == legacy_bubble for s in content.valid_sets(w)):
                 row['start_region'] = min(s for s in content.valid_sets(w) if s // 8 == legacy_bubble)
                 row['start_source'] = '2014 start bubble'

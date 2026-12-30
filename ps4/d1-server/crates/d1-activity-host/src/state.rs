@@ -866,6 +866,7 @@ pub struct ActivityInstance {
     step_special_weapon_granted: bool,
     /// `D1_AH_GATHER_REWARDS=1` (#1321), and the places paid since the player's last join.
     gather_rewards: bool,
+    lighthouse_chest: crate::gather::LighthouseChest,
     gathered: std::collections::HashSet<[u32; 3]>,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     squad_live: crate::sense::SquadObservations,
@@ -1259,6 +1260,7 @@ impl ActivityInstance {
             step_forwarder: None,
             step_special_weapon_granted: false,
             gather_rewards: crate::gather::knob(),
+            lighthouse_chest: crate::gather::LighthouseChest::from_env(),
             gathered: Default::default(),
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             squad_live: crate::sense::SquadObservations::default(),
@@ -1553,6 +1555,9 @@ impl ActivityInstance {
     /// `D1_AH_GATHER_REWARDS`: a chest or a material node the joined player opened. One the host put there itself
     /// (`crate::world_loot`) pays each player once, every time it is back; any other once for each place and join.
     fn pay_gathered(&mut self, image: &[u8], types: &[u32], now: Instant) {
+        if self.pay_lighthouse_chest(image, types) {
+            return;
+        }
         if let Some(says) = self.opened_world_loot(image, types, now) {
             return match says {
                 crate::world_loot::Report::First(o) => {
@@ -1586,6 +1591,39 @@ impl ActivityInstance {
             return tracing::info!("gathered: {opened:?} at {at:?}: paid before (or {} places paid already)", crate::gather::PLACES_MAX);
         }
         self.pay_opened(opened, image);
+    }
+
+    /// `D1_AH_LIGHTHOUSE_*`: whatever the Lighthouse reports opened is its chest, which pays what
+    /// [`crate::gather::LighthouseChest`] lists, once for each join. True when the report was the chest's.
+    fn pay_lighthouse_chest(&mut self, image: &[u8], types: &[u32]) -> bool {
+        use crate::open_world::SocialSpace;
+        use crate::public_registry::InstanceKey;
+        if self.lighthouse_chest.is_empty()
+            || !crate::gather::gathers(types)
+            || self.public.as_ref().and_then(|p| p.selected()) != Some(InstanceKey::Social(SocialSpace::Lighthouse))
+        {
+            return false;
+        }
+        let Some(id) = self.joined_identity().map(<[u8]>::to_vec) else { return true };
+        let Some((opener, place)) = crate::gather::report(image) else { return true };
+        if crate::row_encoders::player_key_of_identity(&id) != Some(opener) || !self.gathered.insert(place) {
+            return true;
+        }
+        let (items, stacks) = self.lighthouse_chest.pays(|| {
+            std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place)
+        });
+        tracing::info!("⭐ gathered: the Lighthouse chest pays items {items:?}, stacks {stacks:?}");
+        let who = crate::rewards::CharacterRef { identity: id };
+        if let Some(cfg) = &self.script_config {
+            crate::script_bridge::pay_items(&cfg.rewards, &who, &items);
+            crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
+        } else if let Some(forwarder) = &self.step_forwarder {
+            crate::script_bridge::pay_items(forwarder, &who, &items);
+            crate::script_bridge::pay_stacks(forwarder, &who, &stacks);
+        } else {
+            tracing::warn!("gathered: no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL); nothing is paid");
+        }
+        true
     }
 
     /// Which of the public instance's own chests and nodes the joined player reports to have opened, if any. Its place says so,
@@ -4991,6 +5029,41 @@ mod tests {
         let (chest, node) = text.trim().split_once('\n').unwrap();
         assert!(chest.contains(" 0x00000000 completed stacks=3159615086:") && chest.contains(",2882093969:"), "{chest}");
         assert!(node.ends_with(" stacks=2882093969:1 source=gathered"), "{node}");
+    }
+
+    #[test]
+    fn the_lighthouse_chest_pays_one_listed_item_once_a_join() {
+        const OWN: u64 = 0x0807_0605_0403_0201;
+        let (mut i, now) = instance();
+        let mut image = vec![0; 0x100];
+        image[0x28..0x30].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        i.on_client_message(&ClientMessage::JoinRequest { struct_image: image }, now);
+        i.gather_rewards = true;
+        i.lighthouse_chest = crate::gather::LighthouseChest { weapons: vec![111], first: vec![222], rare: vec![333], rare_per_cent: 100, stacks: vec![(444, 5, 5)] };
+        i.public = Some(crate::public_host::test_support::public_instance_in_the_lighthouse());
+        let path = std::env::temp_dir().join(format!("d1-lighthouse-{}-{}", std::process::id(), now.elapsed().as_nanos()));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        let mut body = [0u8; 74];
+        for (at, bits, v) in [(225, 64, OWN), (460, 32, 1f32.to_bits().into()), (492, 32, 2f32.to_bits().into()), (524, 32, 3f32.to_bits().into())] {
+            for k in 0..bits {
+                body[(at + k) / 8] |= (((v >> (bits - 1 - k)) & 1) as u8) << (7 - (at + k) % 8);
+            }
+        }
+        let report = crate::completion::envelope(&[1851, 1247], &body, 8 * 74).unwrap();
+        i.pay_gathered(&report, &[1851, 1247], now);
+        i.pay_gathered(&report, &[1851, 1247], now); // again
+        let until = Instant::now() + Duration::from_secs(5);
+        let text = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.ends_with('\n') && text.lines().count() >= 2 { break text; }
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        std::fs::remove_file(path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        assert!(lines[0].ends_with(" completed items=111,222,333 source=chest"), "{text}");
+        assert!(lines[1].ends_with(" stacks=444:5 source=gathered"), "{text}");
     }
 
     #[test]

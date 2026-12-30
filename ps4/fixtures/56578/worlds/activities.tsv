@@ -40,7 +40,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 37	0x55ea7c24	Urrox's Grudge	ARENA_CHALLENGE	arena_champion	8	capture of 27 (same world)	0	8	0x24c67333	generated	client's activity definition names it
 38	0x8aa7cde7	Skolas's Revenge	ARENA_CHALLENGE	arena_champion	8	capture	0	8	0x24c67333	cross-checked	live capture batch 2026-12a (51539); client's activity definition agrees
 39	0x52dc2b59	Vestian Outpost	ACTIVITY_TYPE_SOCIAL	social_landing	0	stand-in: first private slice set	0	0	0x40aebf90	cross-checked	live capture Eye-of-a-Gate-Lord; client's activity definition agrees
-40	0x334b32bc	The Lighthouse	ACTIVITY_TYPE_SOCIAL	mercury_social	0	stand-in: first slice set (all public)	1	-	0x40aebf90	generated	client's activity definition names it
+40	0x334b32bc	The Lighthouse	ACTIVITY_TYPE_SOCIAL	mercury_social	8	native run	1	-	0x40aebf90	generated	client's activity definition names it
 41	0x610c8e85	Weekly Heroic Strike	Strike	venus_portal_2	24	capture of 310 (same world)	0	0	0x4786c0e0	generated	client's activity definition names it
 42	0x610c8e84	Weekly Heroic Strike	Strike	venus_portal_2	24	capture of 310 (same world)	0	0	0x4786c0e0	generated	client's activity definition names it
 43	0x610c8e87	Weekly Heroic Strike	Strike	venus_portal_2	24	capture of 310 (same world)	0	0	0x4786c0e0	generated	client's activity definition names it
@@ -162,7 +162,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 159	0x85b52306	Infinite Descent	ACTIVITY_TYPE_PVP_FFA	pvp_srl_venus01	0	only slice set	0	0	0xc2dacaf7	generated	client's activity definition names it
 160	0x6753fa21	King's Fall	ACTIVITY_TYPE_RAID	raid_epiphany	72	the script's start slice set	0	0	0x4786c0e0	generated	client's activity definition names it
 161	0xd2ad6ded	King's Fall	ACTIVITY_TYPE_RAID	raid_epiphany	72	the script's start slice set	0	0	0x4786c0e0	generated	client's activity definition names it
-162	0xc77330e9	The Lighthouse	ACTIVITY_TYPE_SOCIAL	mercury_social	0	stand-in: first slice set (all public)	1	-	0x40aebf90	generated	client's activity definition names it
+162	0xc77330e9	The Lighthouse	ACTIVITY_TYPE_SOCIAL	mercury_social	8	native run	1	-	0x40aebf90	generated	client's activity definition names it
 163	0xd6375334	Destiny Credits	CREDITS	-	-	-	-	-	-	missing evidence	client's activity definition names no world
 164	0x6e0dae89	A Guardian Rises	ACTIVITY_TYPE_STORY	act_cosmo_m0_highway	113	capture	0	0	0x4786c0e0	cross-checked	live capture A-Guardian-Rises; 2014 table, same name and description; client's activity definition agrees
 165	0x6eaf0959	A Guardian Rises	STORY_CINEMATIC	cine_reveal	25	capture	0	0	0x4786c0e0	cross-checked	live capture A-Guardian-Rises; 2014 table, same name and description; client's activity definition agrees
