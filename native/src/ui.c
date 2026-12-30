@@ -17,6 +17,7 @@
 #include <unistd.h>
 
 #include "d1.h"
+#include "d1bots.h"
 #include "d1mod.h"
 #include "d1mods.h"
 #include "d1scene.h"
@@ -814,6 +815,13 @@ static void tab_overlay(void) {
     static const char* const names[] = {"Off", "FPS", "Full"};
     options(NULL, names, 3, &g_set.stats);
     label("Shown in the top-right corner, also while this panel is closed. Full adds a graph of the frame times.", COL_DIM);
+    if (!d1_bots_available()) return;
+    heading("Bots (experimental)");
+    for (int i = 0; i < D1_BOTS_N; i++) {
+        int on = g_set.bots >> i & 1;
+        if (checkbox(d1_bots_names[i], &on)) g_set.bots ^= 1 << i;
+    }
+    label("They fill your fireteam, or both teams of a match, from the next start of such an activity on. The Director has the same switches.", COL_DIM);
 }
 
 // ---- Mods (../../mods): each with its switch; one unfolded to what it says and its settings ----
@@ -1058,6 +1066,44 @@ static int maint_current(char msg[201], char* when, int n) {
     pthread_mutex_unlock(&g_maint_m);
     return msg[0] && d1_maint_when(start, (long long)time(NULL), when, n);
 }
+// The bots' switches while the Director is open. The game's own cursor points at them.
+static float g_bots_box[D1_BOTS_N][4];  // as drawn last, 0 to 1 across the window
+static int bots_showing(void) { return !d1_ui_open() && d1_bots_available() && d1_mouse_director(); }
+static int draw_bots(int w, int x0, int y0, int win_w, int win_h) {
+    int h = g_line + U(16), x = U(12), bh = g_line + U(4);
+    fill(0, 0, w, h, COL_BG);
+    fill(0, 0, w, U(2), COL_ACC);
+    text(x, U(8), "Bots (experimental)", COL_DIM);
+    x += text_w("Bots (experimental)") + U(12);
+    float nx, ny;  // the strip covers the game's cursor: the switch under it lights up instead
+    d1_mouse_cursor_norm(&nx, &ny);
+    mx = (int)(nx * win_w) - x0; my = (int)(ny * win_h) - y0;
+    press0 = 0;
+    for (int i = 0; i < D1_BOTS_N; i++) {
+        int bw = text_w(d1_bots_names[i]) + U(20);
+        button_at(x, U(7), bw, bh, d1_bots_names[i], g_set.bots >> i & 1);
+        g_bots_box[i][0] = (float)(x0 + x) / win_w;      g_bots_box[i][1] = (float)(y0 + U(7)) / win_h;
+        g_bots_box[i][2] = (float)(x0 + x + bw) / win_w; g_bots_box[i][3] = (float)(y0 + U(7) + bh) / win_h;
+        x += bw + U(6);
+    }
+    return h;
+}
+static int bots_width(void) {
+    int w = U(18) + text_w("Bots (experimental)") + U(12);
+    for (int i = 0; i < D1_BOTS_N; i++) w += text_w(d1_bots_names[i]) + U(26);
+    return w;
+}
+int d1_ui_bots_click(float nx, float ny) {
+    if (!bots_showing()) return 0;
+    for (int i = 0; i < D1_BOTS_N; i++) {
+        const float* b = g_bots_box[i];
+        if (nx < b[0] || nx >= b[2] || ny < b[1] || ny >= b[3]) continue;
+        g_set.bots ^= 1 << i;
+        d1_settings_save();
+        return 1;
+    }
+    return 0;
+}
 static int draw_maint(int w, int h, const char* msg, const char* when) {
     fill(0, 0, w, h, COL_BG);
     fill(0, 0, w, U(3), COL_ACC);
@@ -1160,7 +1206,7 @@ static int draw_stats(int w) {
 int d1_ui_showing(void) {
     D1Invite inv;
     char msg[201], when[32];
-    return d1_ui_open() || g_set.stats || notice_current(&inv) || maint_current(msg, when, sizeof when);
+    return d1_ui_open() || g_set.stats || notice_current(&inv) || maint_current(msg, when, sizeof when) || bots_showing();
 }
 // A tab drawn into its own strip of the panel, height pixels from the layout cursor on: what does not fit is
 // reached with the wheel, and nothing is drawn or clicked outside the strip.
@@ -1196,8 +1242,8 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     D1Invite inv;
     int notice = !open && notice_current(&inv);
     char mmsg[201], mwhen[32];
-    int maint = maint_current(mmsg, mwhen, sizeof mwhen);
-    if ((!open && !g_set.stats && !notice && !maint) || win_w < 320 || win_h < 240 || max < 4) return 0;
+    int maint = maint_current(mmsg, mwhen, sizeof mwhen), bots = bots_showing();
+    if ((!open && !g_set.stats && !notice && !maint && !bots) || win_w < 320 || win_h < 240 || max < 4) return 0;
     S = win_h / 1080.0f;
     if (S < 0.7f) S = 0.7f;
     font_bake((int)(19 * S + 0.5f));
@@ -1222,6 +1268,16 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
             int h = draw_notice(nw, &inv);
             out[nr++] = (UiRect){U(16), U(16), nw, h, off};
             off += ((u64)nw * h * 4 + 255) & ~255ull;
+        }
+    }
+    if (bots) {
+        int bw = bots_width(), bh = g_line + U(16);
+        if (bw <= win_w && off + (u64)bw * bh * 4 <= cap) {
+            C = (u32*)(buf + off); CW = bw; CH = bh;
+            int x = (win_w - bw) / 2, y = win_h - bh - U(64);  // above the Director's row of buttons
+            draw_bots(bw, x, y, win_w, win_h);
+            out[nr++] = (UiRect){x, y, bw, bh, off};
+            off += ((u64)bw * bh * 4 + 255) & ~255ull;
         }
     }
     if (maint && !open) {

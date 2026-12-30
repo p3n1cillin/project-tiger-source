@@ -22,8 +22,8 @@ re-deriving and review before anything here is trusted or wired into the launche
    once crashed the client (0x65B7F2) in two lab runs.
 4. **Teams.** (With a host that names teams, Alpha is 16 and Bravo 17; `brain.game_team` goes by yours.) `firetest.set_body_team` writes the body-team byte (array at `[eboot+0x25D9CC0]`, indexed by
    biped handle & 0x1FFF). You are team 0; bot *i* is `i % 2`. The game then blocks friendly fire itself.
-5. **Localize.** A bot's record +0x620 set to the local identity (`firetest.localize`) is what lets bots
-   damage each other, not only you.
+5. **Localize.** A bot's record +0x620 set to the local identity (`firetest.localize`) makes the game take
+   the bot for you: a grenade or melee needs that for a moment (`ability_swap`). Shooting does not.
 
 ## What drives them
 

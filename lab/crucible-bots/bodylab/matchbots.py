@@ -31,7 +31,13 @@ APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.j
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
 CRUCIBLE = os.path.join(APP, 'ps4', 'fixtures', '56578', 'activities', 'crucible.json')
 OUT = os.path.join(HERE, 'matchbots.txt')
-PEOPLE = ['people'] if 'people' in sys.argv[1:] else []      # every bot is somebody (people.py), with a key of its own
+# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots
+SETTINGS = next((a[9:] for a in sys.argv[1:] if a.startswith('settings=')), None)
+BOT_BITS = ('crucible', 'strike', 'raid', 'arena', 'story', 'patrol')
+# Every bot is somebody (people.py), with a key of its own. Always when the game starts them: a bot with your key dies your death to the
+# game, and 11 of them in a Clash gave you 115 deaths and a respawn countdown that began again with each. (30 Dec, 56578.)
+PEOPLE = ['people'] if 'people' in sys.argv[1:] or SETTINGS else []
+sys.path.insert(0, HERE)                    # (the release's Python does not look beside the script by itself)
 sys.path.insert(0, os.path.join(MOD, 'lab'))
 sys.path.insert(0, os.path.join(MOD, 'director'))
 import guest  # noqa: E402
@@ -170,6 +176,16 @@ def map_follow(state):
     say(f'map follow: launch {h:#010x} (index {mode}) on map {m} = {t[m][1]} ({t[m][2]}); copies {dict(votes)}')
 
 
+def chosen_kinds(path):
+    """The kinds of activity the player wants bots in, from the game's settings.ini as it is now."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            m = re.search(r'^bots = (\d+)$', f.read(), re.M)
+    except OSError:
+        return set()
+    return {k for i, k in enumerate(BOT_BITS) if m and int(m[1]) >> i & 1}
+
+
 def lobby_watch(state):
     """While the client is in orbit (the Private Match lobby is an orbit screen), read the lobby settings every 15 s and
     keep each game type's clear map choice, for map_follow at the launch."""
@@ -280,6 +296,7 @@ def invite(env, n, mode, team_of):
         return
     import people
     who = people.Roster(people.home()).cast(range(1, n + 1), team_of, mode)
+    env['CB_BOT_KEYS'] = '1'
     env['CB_PEOPLE'] = ','.join(who[i].p.name if i in who else '' for i in range(1, n + 1))
     say('people: ' + ', '.join(f'{p.p.name} ({p.p.kind})' for _, p in sorted(who.items())))
 
@@ -296,9 +313,9 @@ def one_match(world):
     key = 'default' if world == 'pvp_factory' else world          # Rusted Lands kept its old key (navmesh-factory.json)
     env = dict(os.environ, CB_MAP_KEY=key, CB_TEAM_MODE='ffa' if ffa else 'two')
     env.update(mode_env(mode))                     # 16 Dec: revives by mode; zone play only in Control
-    if 'keys' in sys.argv[1:] or PEOPLE:
+    if 'keys' in sys.argv[1:]:
         env['CB_BOT_KEYS'] = '1'
-    # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key; off: bots stopped fighting with it (14 Dec 11:20)
+    # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key
     invite(env, n, 'pvp', (lambda i: i) if ffa else (lambda i: i % 2))
     say(f'{mode["name"]} on {world}: {mode["max_players"]} players ({"free-for-all" if ffa else str(mode["teams"]) + " teams of " + str(mode["team_size"])}), '
         f'{n} bots')
@@ -378,7 +395,7 @@ def crucible_join_and_run(world, key, n, ffa, env, mode):
     rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
     say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
     secs = int(mode.get('time_limit_s') or 900) + 600       # the brains stop by themselves when the world goes
-    rc, out = py('brainsrun.py', str(secs), 'localallies', f'map={key}', *PEOPLE, env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
+    rc, out = py('brainsrun.py', str(secs), f'map={key}', *PEOPLE, env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
     say(ended(rc, out))
 
 
@@ -652,6 +669,7 @@ def main():
     team_gap_after = float(cfg.get('team_gap_after_s', 20))     # only if the refusal line is not seen first
     say('matchbots: watching for Crucible matches' + (f' and {", ".join(sorted(pve_kinds))} activities' if pve_on else ''))
     last = None
+    seen = time.time()
     follow = {}
     try:
         import lab
@@ -663,9 +681,13 @@ def main():
             say('matchbots: a newer watcher is running: this one quits')
             return
         if not running():
-            if once:
+            if once or (SETTINGS and time.time() - seen > 60):      # (the game that started this is gone)
                 return
             time.sleep(10); continue
+        seen = time.time()
+        if SETTINGS:
+            pve_kinds = chosen_kinds(SETTINGS)
+            pve_on, team_gap = True, 'crucible' in pve_kinds
         st, world = client()
         came = worlds()
         # a matchmade search with nobody to find. With "solo_matchmaking" (prepare.py) the game starts it by itself
@@ -697,15 +719,16 @@ def main():
         else:
             for k_ in ('mm_since', 'mm_done', 'mm_note'):
                 follow.pop(k_, None)
-        if os.environ.get('CB_MAP_FOLLOW', '1') == '1':
+        if not SETTINGS and os.environ.get('CB_MAP_FOLLOW', '1') == '1':
             map_follow(follow)
             # (not while matchmaking: the lobby scan takes ~10 s, which held up the solo launch; the Private Match
             # lobby it reads is an orbit screen)
             if st and st.startswith('setup:') and st != 'setup:matchmaking':
                 lobby_watch(follow)
         if st == 'activity:in_world' and last != 'activity:in_world' and world and world.startswith('pvp_'):
-            time.sleep(5)               # the spawn settles; bodylab waits for your body too
-            one_match(world)
+            if not SETTINGS or 'crucible' in pve_kinds:
+                time.sleep(5)           # the spawn settles; bodylab waits for your body too
+                one_match(world)
             if once:
                 return
             st, world = client()

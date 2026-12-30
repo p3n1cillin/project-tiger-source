@@ -130,6 +130,7 @@ static float g_zoom_yaw = 1.0f, g_zoom_pitch = 1.0f;
 static int g_last_aiming;
 static u64 g_cursor_ms;       // last frame the active menu cursor update ran
 static u64 g_cui_ms;          // last frame c_cui_manager::update ran
+static atomic_int g_cui_top_type = -1;    // the top screen's CUI_SCREEN_TYPE, published with it
 static atomic_int g_cui_ui_mode;          // D1MouseUiMode published on Game:Main
 static atomic_int g_active_input_dev;     // explicit active input device (D1InputDevice)
 static atomic_int g_on_controller_layout; // 1 while Settings -> Button Layout screen is active
@@ -566,6 +567,11 @@ D1MouseUiMode d1_mouse_ui_mode(void) {
     }
     u64 t = __atomic_load_n(&g_cursor_ms, __ATOMIC_RELAXED);
     return (g_installed && t && now_ms() - t < 100) ? D1_UI_MODE_CURSOR : D1_UI_MODE_NONE;
+}
+
+int d1_mouse_director(void) {
+    enum { TYPE_DIRECTOR = 0x20 };  // d1travel.c CLASS_DIRECTOR
+    return d1_mouse_ui_mode() == D1_UI_MODE_CURSOR && atomic_load_explicit(&g_cui_top_type, memory_order_relaxed) == TYPE_DIRECTOR;
 }
 
 // Any blocking UI (cursor menu or modal dialog) currently owns input.
@@ -1222,6 +1228,9 @@ static void on_cui_update(u64* r, float* x) {
     }
 
     refresh_ctrl_layout_flag(mgr, top);
+    u32 type = ~0u;
+    if (top && d1_mem_valid(top + CUI_SCREEN_TYPE, 4)) memcpy(&type, (const void*)(top + CUI_SCREEN_TYPE), 4);
+    atomic_store_explicit(&g_cui_top_type, (int)type, memory_order_relaxed);
     atomic_store_explicit(&g_cui_ui_mode, (int)mode, memory_order_relaxed);
     __atomic_store_n(&g_cui_ms, now_ms(), __ATOMIC_RELAXED);
     if (mode == D1_UI_MODE_MODAL || mode == D1_UI_MODE_PROMPT)

@@ -19,6 +19,7 @@
 #include <sys/time.h>
 
 #include "d1.h"
+#include "d1bots.h"
 #include "d1mods.h"
 #include "d1rules.h"
 #include "pad_map.h"
@@ -1131,6 +1132,8 @@ static void handle_event(const u8* ev) {
             d1_ui_mouse_button(ub, down);
         } else if (d1_mods_captured()) {
             if (down) break;
+        } else if (b == 1 && down && g_focus && g_rel == 1 && (d1_mouse_cursor_norm(&f0, &f1), d1_ui_bots_click(f0, f1))) {
+            break;  // the strip's click isn't the game's
         } else if (g_modal_ptr_active && b == 1 && down) {
             u32 hit = d1_mouse_modal_hit_button();
             if (hit) {
@@ -1362,6 +1365,7 @@ shown:
             }
             handle_event(ev);
         }
+        d1_bots_poll();
         if (d1_ui_exit_requested()) { d1_log("[input] exit from the F10 panel"); d1_mods_stop(); d1_exit_summary(0); }
         sync_typing();  // a mod can take or give back the keyboard from the drawing thread
         if (d1_ui_take_fullscreen_request()) set_fullscreen(!fullscreen);

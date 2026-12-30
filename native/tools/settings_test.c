@@ -13,6 +13,11 @@ int d1_fov_available(void) { return 1; }
 int d1_interp_enabled(void) { return 1; }
 int d1_prompts_available(void) { return 1; }
 int d1_teleport_on(void) { return 1; }
+static int g_director;
+void d1_mouse_cursor_norm(float* nx, float* ny) { *nx = *ny = 0.5f; }
+int d1_mouse_director(void) { return g_director; }
+int d1_bots_available(void) { return 1; }
+const char* const d1_bots_names[] = {"Crucible", "Strikes", "Raids", "Prison of Elders", "Story", "Patrol"};
 int d1_rate_current(void) { return 60; }
 int d1_rate_sim(void) { return 30; }
 void d1_rate_set(int fps) { (void)fps; }
@@ -181,6 +186,30 @@ int main(void) {
         d1_settings_load();
         assert(g_set.fps_guard == rules[i].rule);
     }
+
+    // the Director's strip: a click on a switch is taken and saved, one beside them is the game's
+    static u8 strip[1 << 22];
+    UiRect box[4];
+    assert(!d1_ui_open() && !d1_ui_bots_click(0.5f, 0.9f));
+    g_director = 1;
+    assert(d1_ui_draw(strip, sizeof strip, 1280, 720, 0, box, 4) == 1 && box[0].x >= 0 && box[0].x + box[0].w <= 1280);
+    for (int i = 0, x = box[0].x; i < 6; i++) {
+        while (x < 1280 && !d1_ui_bots_click((x + 0.5f) / 1280, (box[0].y + box[0].h * 0.5f) / 720)) x++;
+        assert(g_set.bots == 1 << i);
+        g_set.bots = 0;
+        while (d1_ui_bots_click((x + 0.5f) / 1280, (box[0].y + box[0].h * 0.5f) / 720)) x++;
+        g_set.bots = 0;
+    }
+    assert(!d1_ui_bots_click(0.5f, 0.1f) && !g_set.bots);
+    g_director = 0;
+
+    // which activities get bots: none until asked, and a choice stays (matchbots.py reads this line)
+    assert(!g_set.bots);
+    g_set.bots = 3;
+    d1_settings_save();
+    g_set.bots = 0;
+    d1_settings_load();
+    assert(g_set.bots == 3);
 
     // a settings.ini that can't be replaced: the start still works
     assert(!chmod(g_userdir, 0500));

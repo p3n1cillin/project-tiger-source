@@ -629,6 +629,11 @@ start_emulator() {
       apply_emu_env "$envfile"
       # d1native-emu.sh looks for the update itself (<game>-UPDATE) unless it is told: this script may have found <game>-patch.
       if is_native_emu; then export D1_UPDATE; fi
+      # The native game offers bots on This PC alone (cmd_run), and starts them itself (native/src/d1bots.c)
+      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT
+      if is_native_emu && [[ "${THIS_PC:-}" == 1 ]]; then
+          export D1_BOTS_PYTHON=python3 D1_BOTS_SCRIPT="$D1_SRC/lab/crucible-bots/bodylab/matchbots.py"
+      fi
       # Its button prompts have a setting of their own (F10), so the launcher's switch being off must be said: nothing set means that one decides.
       # The render size goes to it by its own name (the emulator's is in config.json); one the tester set by hand wins.
       [[ -z "${native_start:-}" ]] || export D1_KBM_PROMPTS="${D1_KBM_PROMPTS:-0}" D1_RESOLUTION="${D1_RESOLUTION:-${D1_WIDTH:-1920}x${D1_HEIGHT:-1080}}"
@@ -1035,6 +1040,7 @@ EOF
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}; network: $NET). Starting the game; press X at the title."
+    local THIS_PC=1
     start_emulator "$out" "$out/profile/emulator.env"
     if [[ "$NET" == contained ]]; then confirm_contained "$out"; fi
     watch_progress "$out/emulator.log"

@@ -49,6 +49,8 @@ void d1_ui_mod_clip(float x, float y, float w, float h) { (void)x; (void)y; (voi
 float d1_ui_mod_text_width(float size, const char *s) { return size / 2 * (float)strlen(s); }
 int d1_ui_invite_key(int key, int down) { (void)key; (void)down; return 0; }
 void d1_ui_invite_poll(void) {}
+void d1_bots_poll(void) {}
+int d1_ui_bots_click(float nx, float ny) { (void)nx; (void)ny; return 0; }
 void d1_ui_teleport_status(const char *s) { (void)s; }
 float d1_ui_teleport_distance(void) { return 0; }
 void d1_teleport(float m, char *status, int n) { (void)m; (void)status; (void)n; }
