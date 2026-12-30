@@ -392,7 +392,7 @@ def crucible_join_and_run(world, key, n, ffa, env, mode):
     rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
     say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
     secs = int(mode.get('time_limit_s') or 900) + 600       # the brains stop by themselves when the world goes
-    rc, out = py('brainsrun.py', str(secs), 'localallies', f'map={key}', *PEOPLE, env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
+    rc, out = py('brainsrun.py', str(secs), f'map={key}', *PEOPLE, env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
     say(ended(rc, out))
 
 
