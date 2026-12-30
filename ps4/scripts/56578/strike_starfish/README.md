@@ -90,6 +90,7 @@ of it assist waits (20 s each) where a player would be the real wait.
   phase without the decorator is never wiped.
 - Which variant of each fight a run gets: the refinery's and the blast furnace's squads exist twice (`_althive` for the Hive standing in), with no rule picking one. The plain set is placed, ours.
 - The door from the blast furnace to the ship stands shut (0) while its Fallen and the tank stand, then opens (1): by analogy with the recording of The Devils' Lair (`cosmo_portal_1`), which has the same door in the same place. Not seen in game in this version.
+- The servitor's death ends the last fight, no wave comes after it, and those who joined fall with it: by analogy with The Devils' Lair, where testers describe it so. That the cannons and their supports, which only this version has, fall too is ours. Not seen in game in this version.
 
 ## Not written (open items)
 
