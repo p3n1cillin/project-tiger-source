@@ -42,6 +42,11 @@ pub mod layout {
     /// Field [11], one byte per completion flag (tools/ps4_setup/d1-profile-completions.py).
     pub const COMPLETIONS: usize = 0x53C0;
     pub const COMPLETION_BYTES: usize = 2200;
+    /// Field [15]'s unlock list: a count, then `{i16 flag, u8 state}` every 4 bytes. The client lays it over its flags in both of
+    /// its builds, the short one of what the account owns too (56578 `0x28BCB4`, pass 0 of `0x28BC60`); the account's own list
+    /// (its field [12], pass 5) is missing in that one.
+    pub const UNLOCKS: usize = 0x7054;
+    pub const UNLOCKS_MAX: usize = 20;
 }
 
 /// The progressions the client's completion path needs present: it looks up 117 (character_level)

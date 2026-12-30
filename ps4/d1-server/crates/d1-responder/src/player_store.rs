@@ -1613,6 +1613,31 @@ impl Store {
         true
     }
 
+    /// `D1_PROFILE_UNLOCKS`: the character's profile carries the fixed flags only the Director reads
+    /// ([`crate::frontier::write_unlocks`]). Flags a re-encode when that changed it.
+    pub fn carry_unlocks_at_signon(&mut self, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
+        if !crate::frontier::in_profile_enabled() {
+            return false;
+        }
+        let Some(list) = fixed_unlocks(self) else { return false };
+        let object = self.chr().profile_object.clone().map(Ok).or_else(|| self.chr().profile.as_deref().map(decode));
+        let mut object = match object {
+            Some(Ok(o)) => o,
+            Some(Err(e)) => {
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the unlock flags ({e:#})");
+                return false;
+            }
+            None => return false,
+        };
+        if object.len() != layout::OBJECT_BYTES || !crate::frontier::write_unlocks(&mut object, &list) {
+            return false;
+        }
+        let c = self.chr_mut();
+        c.profile_object = Some(object);
+        c.profile_stale = true;
+        true
+    }
+
     /// D1 `D1_UNLOCK_SLOTS` (on; `0` turns it off): the game's own rule, a weapon slot opens the first time
     /// the character holds a weapon for it ([`crate::vendors::purchase::open_weapon_slot`], #776). A
     /// store saved before the pickup rule existed can hold a special or heavy weapon behind a padlock.
@@ -2481,6 +2506,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                 s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass")), regrid_subclass);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
+                s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks")));
                 if s.chr().profile_stale {
                     match reencode(&mut s) {
                         Ok(()) => tracing::warn!("      💾 the stored profile was edited since it was encoded: re-encoded"),
@@ -2674,7 +2700,8 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
             let oracle = crate::vendor::oracle_path();
             let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
             let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
-            if light || slots {
+            let unlocks = s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks-other")));
+            if light || slots || unlocks {
                 if let Err(e) = reencode(&mut s) {
                     tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
                 }
@@ -5211,12 +5238,17 @@ fn with_later_flags(mut flags: Vec<u16>, seeded: Option<&str>, now: Option<&str>
     flags
 }
 
+/// The account's own unlock flags: the store's list with what joined `D1_UNLOCK_FLAGS` since it was seeded.
+fn fixed_unlocks(s: &Store) -> Option<Vec<u16>> {
+    let list = s.record.account.unlock_flags.clone()?;
+    Some(with_later_flags(list, s.record.seeded_from.get("D1_UNLOCK_FLAGS").map(String::as_str), std::env::var("D1_UNLOCK_FLAGS").ok().as_deref()))
+}
+
 /// The served unlock-flag spec: the store's list with what joined `D1_UNLOCK_FLAGS` since it was seeded, or `D1_UNLOCK_FLAGS`.
 /// With `D1_SUBCLASS_LEVELS` the store's list carries the level-15 subclass flag by the Guardian's level.
 pub fn unlock_flag_spec() -> Option<String> {
     let served = |s: &Store| {
-        let list = s.record.account.unlock_flags.clone()?;
-        let list = with_later_flags(list, s.record.seeded_from.get("D1_UNLOCK_FLAGS").map(String::as_str), std::env::var("D1_UNLOCK_FLAGS").ok().as_deref());
+        let list = fixed_unlocks(s)?;
         let list = match store_level(s).filter(|_| subclass_levels()) {
             Some(level) => with_subclass_flag(list, level),
             None => list,
