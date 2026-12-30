@@ -3,7 +3,7 @@
 //! `D1_BOUNTY_COUNTS` (#1228, #1403): what the player does counts on the held bounties and quest steps.
 //!
 //! The definitions do not say what an objective counts, only its text does: `objective-counts.tsv`
-//! lists by hand the ones the server can see. The rest stays at its count.
+//! lists by hand the ones the server can see. A Field Test weapon counts the same way, while it is worn. The rest stays at its count.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -129,8 +129,8 @@ impl Rule {
 
 /// What `event` adds to the objectives of `content`, as (objective slot, amount).
 pub fn counts(content: u16, event: Event, at: &[&ActivityRow]) -> Vec<(usize, u32)> {
-    let Some(b) = tables().bounties.get(&content) else { return Vec::new() };
-    b.objectives.iter().enumerate()
+    let Some(objectives) = super::bounties::objectives(content) else { return Vec::new() };
+    objectives.iter().enumerate()
         .map(|(slot, (o, _))| (slot, rules().iter().filter(|r| r.objective == *o).map(|r| r.adds(event, at)).sum()))
         .filter(|c| c.1 > 0)
         .collect()
@@ -154,7 +154,7 @@ mod tests {
     fn every_listed_objective_is_one_a_bounty_or_quest_step_has_and_every_place_exists() {
         assert!(rules().len() > 40);
         for r in rules() {
-            assert!(tables().bounties.values().any(|b| b.objectives.iter().any(|o| o.0 == r.objective)), "{}", r.objective);
+            assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
                 || r.event.starts_with("encounter:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))

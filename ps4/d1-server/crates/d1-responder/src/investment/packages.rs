@@ -1,13 +1,12 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! 904 `vendor_interact`: claim a rank-up or faction package at its vendor, turn in at the
-//! Gunsmith, and the vendors' other "Rewards" sales.
+//! 904 `vendor_interact`: claim a rank-up or faction package at its vendor, and the vendors' other "Rewards" sales.
 //!
 //! **The request** (`0x808019EE`): `{vendor, a, b, sale}`. The item request handler (`0xA29D30`,
 //! action 10) fills them from its `+0x60` (the vendor row), `+0x70`, `+0x72` and `+0x54` (the sale
 //! index, as for a 901). The live Tower capture (#328) sent `{13, 5, 0, 114}` (Dead Orbit's
-//! package), `{11, 19, 0, 211}` (the Warlock Vanguard's rank-up package), `{25, 2, 0, 242}` (the
-//! Gunsmith's weapon-test turn-in) and `{22, 20, 0, -1}` (a Shipwright freebie). `a` is the
+//! package), `{11, 19, 0, 211}` (the Warlock Vanguard's rank-up package), `{25, 2, 0, 242}` (a
+//! relic of the Sleeper Simulant's quest, at the Gunsmith) and `{22, 20, 0, -1}` (a Shipwright freebie). `a` is the
 //! interaction and `b` the reply picked in it: a quest offer has two, and a decline sent 1 (#1392).
 //!
 //! **The sale** is the vendor's own (`vendor-sales.tsv`): Dead Orbit's 114 and the Warlock
@@ -27,8 +26,11 @@
 //!   `package.motes` stand-in). The capture's "+4 of material slot 6" is not named, so not given.
 //! - the push, as live: account (Glimmer), profile (Motes, the item's slot), the new item.
 //!
-//! **Any other Rewards sale** (the Gunsmith's turn-in) gives its item into its bucket. ⚠ Which
-//! test weapon the turn-in consumes is open (the live push deleted one), so none is taken.
+//! The **Gunsmith's package** names no contents: one of his "Armsday Delivery" weapons, 4 Motes and 4 Strange Coins
+//! (a community guide's list, by way of Project Golden Age).
+//!
+//! **Any other Rewards sale** (the Gunsmith's relics) gives its item into its bucket. ⚠ What the live push deleted
+//! with it is open, so nothing is taken.
 //! **An allegiance** (the factions' badges) is a hidden sale with a price, sold in the vendor's conversation: see [`pledge`].
 //! **`sale = -1`** (the Shipwright's freebie): which item it gives is open; refused.
 
@@ -36,11 +38,12 @@ use serde_json::json;
 
 use super::snapshot::Snapshot;
 use super::{Refusal, Status};
-use crate::rewards::currencies::{GLIMMER, MOTE_OF_LIGHT};
+use crate::rewards::currencies::{GLIMMER, MOTE_OF_LIGHT, STRANGE_COIN};
 
 /// Stand-ins, labelled (see the module note).
 pub const PACKAGE_GLIMMER: u32 = 500;
 pub const FACTION_PACKAGE_MOTES: u32 = 4;
+pub const GUNSMITH_PACKAGE_COINS: u32 = 4;
 /// The package token's client bucket: reward pseudo-items, granted and never kept.
 const TEMPORARY: u8 = 0x13;
 pub(crate) const GEAR_BUCKETS: [u8; 8] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b];
@@ -147,7 +150,14 @@ pub fn package_contents(vendor: u8, rank: u32, character: u64, class: u32) -> Co
     }
     let package_vendors = crate::vendors::reputation::package_vendors(t, v.progression);
     let faction = package_vendors.iter().filter_map(|i| t.vendors.get(i)).all(|p| !p.name.contains("Vanguard") && !p.name.contains("Crucible"));
-    if faction && !package_vendors.is_empty() {
+    let gunsmith = package_vendors.is_empty() && crate::vendors::Market::new(t, sales()).kind(vendor) == crate::vendors::Kind::Gunsmith;
+    if gunsmith {
+        if let Some(coin) = crate::content::item_index(STRANGE_COIN) {
+            c.stacks.push((coin, GUNSMITH_PACKAGE_COINS));
+            c.rules.push("package.coins");
+        }
+    }
+    if faction && (gunsmith || !package_vendors.is_empty()) {
         if let Some(m) = crate::content::item_index(MOTE_OF_LIGHT) {
             c.stacks.push((m, FACTION_PACKAGE_MOTES));
             c.rules.push("package.motes");
@@ -158,6 +168,11 @@ pub fn package_contents(vendor: u8, rank: u32, character: u64, class: u32) -> Co
         k.sort();
         k.into_iter().map(|(_, i, level)| (i, level))
     }).filter(|i| class_fits(i.0, class)).collect();
+    if gunsmith {
+        pool = sales().iter().filter(|((sv, n), s)| *sv == vendor && s.instanced && t.category_title(vendor, *n) == crate::vendors::armsday::ARMSDAY_DELIVERY)
+            .map(|(_, s)| (s.item, s.item_level)).collect();
+        pool.sort();
+    }
     pool.dedup_by_key(|i| i.0);
     if !pool.is_empty() {
         let seed = character ^ (u64::from(v.progression) << 20) ^ u64::from(rank);
@@ -495,6 +510,17 @@ mod tests {
         assert_eq!(s.log, vec![Touch::Account, Touch::Profile, Touch::Item(gear)], "the live order");
         // One package a rank.
         assert_eq!(interact(&mut s, 13, 5, 0, 114, &[0; 0xB8]).unwrap_err().status, Status::NotAvailable);
+    }
+
+    #[test]
+    fn the_gunsmiths_package_has_a_delivery_weapon_motes_and_coins() {
+        let t = crate::tables::tables();
+        let c = package_contents(25, 1, 7, 1);
+        let count = |hash| c.stacks.iter().find(|s| Some(s.0) == crate::content::item_index(hash)).map(|s| s.1);
+        assert_eq!((count(GLIMMER), count(MOTE_OF_LIGHT), count(STRANGE_COIN)), (Some(500), Some(4), Some(4)));
+        assert!(matches!(c.gear[..], [(gun, level)] if sales().iter().any(|((v, n), s)| *v == 25 && (s.item, s.item_level) == (gun, level)
+            && t.category_title(25, *n) == "Armsday Delivery") && t.items[&gun].tier == 5), "{:?}", c.gear);
+        assert!((2..40).any(|rank| package_contents(25, rank, 7, 1).gear != c.gear), "not always the same one");
     }
 
     #[test]

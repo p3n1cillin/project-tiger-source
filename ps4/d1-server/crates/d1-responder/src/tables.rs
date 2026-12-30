@@ -159,6 +159,8 @@ pub struct Tables {
     /// The manifest sourceHashes of an item (absent: none), by content index.
     pub sources: HashMap<u16, Vec<u32>>,
     pub bounties: HashMap<u16, BountyRow>,
+    /// The Gunsmith's Field Test Weapons: `(objective, completion value)` by content index.
+    pub field_tests: HashMap<u16, Vec<(u32, u32)>>,
     /// Bounty content -> the gear the live server chose for it (`bounty-gear.tsv`).
     pub bounty_gear: HashMap<u16, Vec<BountyGear>>,
     /// Reward pseudo-item content -> (its hash, its name).
@@ -265,6 +267,9 @@ impl Tables {
                 next: opt(r[4]),
                 questline: opt(r[5]),
             });
+        }
+        for r in rows(include_str!("../data/social/field-tests.tsv")) {
+            t.field_tests.insert(n(r[0]), pairs(r[1]).into_iter().map(|(a, b)| (a as u32, b as u32)).collect());
         }
         for r in rows(include_str!("../data/social/bounty-gear.tsv")) {
             t.bounty_gear.entry(n(r[0])).or_default().push(BountyGear {
