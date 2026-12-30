@@ -1,0 +1,34 @@
+SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+
+diff --git a/src/video/cocoa/SDL_cocoamouse.m b/src/video/cocoa/SDL_cocoamouse.m
+index 4545e97..4143971 100644
+--- a/src/video/cocoa/SDL_cocoamouse.m
++++ b/src/video/cocoa/SDL_cocoamouse.m
+@@ -603,6 +603,26 @@ void Cocoa_HandleMouseEvent(SDL_VideoDevice *_this, NSEvent *event)
+     deltaX = [event deltaX];
+     deltaY = [event deltaY];
+ 
++    // D1: raw counts unless the system scale was asked for, as on X11 and Wayland. NSEvent's own
++    // deltas include the pointer acceleration. Events that carry no raw counts keep them.
++    if (!mouse->enable_relative_system_scale && [event CGEvent]) {
++        const double rawX = CGEventGetDoubleValueField([event CGEvent], kCGEventUnacceleratedPointerMovementX);
++        const double rawY = CGEventGetDoubleValueField([event CGEvent], kCGEventUnacceleratedPointerMovementY);
++        if (rawX != 0.0 || rawY != 0.0) {
++            static double sum[2];
++            static int events;
++            sum[0] += SDL_fabs(rawX) + SDL_fabs(rawY);
++            sum[1] += SDL_fabs(deltaX) + SDL_fabs(deltaY);
++            if (++events % 2000 == 0 && SDL_getenv("D1_MOUSE_STATS")) {
++                SDL_LogCritical(SDL_LOG_CATEGORY_INPUT, "D1 raw mouse: %.0f raw counts, %.0f accelerated, last (%g, %g) for (%g, %g)", sum[0], sum[1], rawX, rawY, deltaX, deltaY);
++                sum[0] = sum[1] = 0.0;
++            }
++            deltaX = (float)rawX;
++            deltaY = (float)rawY;
++            seenWarp = false;
++        }
++    }
++
+     if (seenWarp) {
+         SDL_CocoaVideoData *videodata = (__bridge SDL_CocoaVideoData *)_this->internal;
+         deltaX += (lastMoveX - data->lastWarpX);

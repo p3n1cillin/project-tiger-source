@@ -7,6 +7,19 @@
 #include <stdio.h>
 #include <stdatomic.h>
 
+// Where the game's executable and its two libraries are mapped. macOS keeps everything under 4 GiB unmapped, so there
+// all of it lies 16 GiB higher, inside the translator's window (../emulator/src/core/arm64/guest_cpu.h).
+#ifdef __APPLE__
+#define D1_IMAGE_SHIFT 0x400000000ull
+#define D1_FIOS (D1_IMAGE_SHIFT + 0x8000000ull)
+#define D1_LIBC (D1_IMAGE_SHIFT + 0x8968000ull)
+#else
+#define D1_IMAGE_SHIFT 0ull
+#define D1_FIOS 0x80000000ull
+#define D1_LIBC 0x80968000ull
+#endif
+#define D1_EBOOT (D1_IMAGE_SHIFT + 0x400000ull)
+
 typedef uint8_t u8;
 typedef uint16_t u16;
 typedef uint32_t u32;
@@ -27,6 +40,20 @@ typedef int64_t s64;
 // Marks a function as an implementation of a PS4 library function. gen_hle.py scans for
 // "HLE(lib)" or "HLE(lib, ps4name)" on the line before a definition.
 #define HLE(...) PS4_SYSV_ABI
+
+// Calls in both directions between the game's code and ours. Where both are x86-64 they are ordinary calls; on Apple Silicon
+// the game's code runs in the translator (mac/jit_glue.cpp).
+//   D1_GAME(type, fn, args...)  calls the game's function and gives its result, D1_GAMEV(fn, args...) one without
+//   D1_HOST(fn)                 the address the game's code calls to reach our function
+#ifdef __APPLE__
+#define D1_GAMEV(fn, ...) ((void)sizeof((fn)(__VA_ARGS__), 0), (void)d1m_call_args((uint64_t)(uintptr_t)(fn), (D1mArg[]){{0}, D1M_ARGS(__VA_ARGS__)} + 1, (int)(sizeof((D1mArg[]){{0}, D1M_ARGS(__VA_ARGS__)}) / sizeof(D1mArg)) - 1, NULL))
+#define D1_GAME(type, fn, ...) ({ double f_ = 0; u64 r_ = d1m_call_args((uint64_t)(uintptr_t)(fn), (D1mArg[]){{0}, D1M_ARGS(__VA_ARGS__)} + 1, (int)(sizeof((D1mArg[]){{0}, D1M_ARGS(__VA_ARGS__)}) / sizeof(D1mArg)) - 1, &f_); (void)f_; (type)_Generic((type)0, float: d1m_f32(f_), double: f_, default: r_); })
+#define D1_HOST(fn) d1m_bridge((const void*)(uintptr_t)(fn), #fn)
+#else
+#define D1_GAMEV(fn, ...) ((fn)(__VA_ARGS__))
+#define D1_GAME(type, fn, ...) ((type)(fn)(__VA_ARGS__))
+#define D1_HOST(fn) ((u64)(uintptr_t)(fn))
+#endif
 
 // ---- logging ----
 extern int g_verbose;
@@ -364,6 +391,7 @@ int* d1_guest_errno(void);
 // Vulkan (vk.c) and the window's Vulkan hooks (input.c)
 int d1_vk_enabled(void);
 int d1_vk_init(void* window);
+void d1_vk_init_hidden(void);
 int d1_vk_ready(void);
 int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing);
 int d1_vk_guest_dev(u64 addr, u64 len, u64* dev);

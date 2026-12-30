@@ -204,6 +204,9 @@ pthread_key_t GetTcbKey() {
 
 void SetTcbBase(void* image_address) {
     ASSERT(pthread_setspecific(GetTcbKey(), image_address) == 0);
+#ifdef ARCH_ARM64
+    Arm64::Current().fs = reinterpret_cast<u64>(image_address);
+#endif
 }
 
 Tcb* GetTcbBase() {

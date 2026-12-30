@@ -8,6 +8,7 @@
 - The Tower: Tower North, the plaza and the hangar, on This PC.
 - Equipping gear changes your Guardian at once, and the item manager runs from the launcher (in sessions started from orbit).
 ## Experimental
+- The Lighthouse on This PC: Orbit and Tower profiles make activity 162 selectable without a flawless Trials Passage, and it loaded in a run (build 56578, emulator 3eebd332, rebuilt Activity Host).
 - Orbit on our servers: you sign in, reach Orbit and can launch patrols from the Director. Some public loads can still hang going A to B and straight back to A.
 - Missions & strikes (our servers): story missions, strikes and raids on the project's own scripts. Enemies appear in private areas; in public areas they and other objects are often missing, and some doors don't open.
 - Vault of Glass (our servers): written through to Atheon. One player got as far as the Gatekeepers; Atheon, fireteams and hard mode are not checked yet. Please send a report.

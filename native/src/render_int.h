@@ -37,6 +37,7 @@ typedef struct ShaderEnt {
     int dead;
     u32 used;  // the frame it was last drawn in
     u64 link;  // PS: hash of its input setup
+    u64 hash;  // the compiler's own, from the "OrbShdr" block after the code; 0: none
     struct ShaderEnt* canon;  // the same code translated before at another address: its module is shared
     void* module;  // VkShaderModule (CS: its VkPipeline), made on first draw (on canon, when there is one). Last: only the recording thread touches it
 } ShaderEnt;

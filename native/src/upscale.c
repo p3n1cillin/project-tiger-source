@@ -195,7 +195,35 @@ void d1_up_start(VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa
     d1_log("[up] FSR for this graphics card: %s", *all ? all : "none");
     if (U.k[D1_UP_FSR4].why) d1_log("[up] FSR 4 is not offered: %s", U.k[D1_UP_FSR4].why);
 }
-int d1_up_can(int kind) { return kind == D1_UP_OFF || kind == D1_UP_FSR1 || (kind > 0 && kind < D1_UP_KINDS && U.k[kind].id); }
+#ifdef __APPLE__
+#include <dlfcn.h>
+#include <mach-o/dyld.h>
+// Vulkan has no extension for MetalFX: our build of the KosmicKrisp driver exports a function for it
+// (../emulator/patches/kosmickrisp-metalfx.patch). The Vulkan loader opened the driver, so it is looked up among the loaded images.
+static D1MetalFx g_metalfx;
+D1MetalFx d1_up_metalfx(void) {
+    static int tried;
+    if (tried) return g_metalfx;
+    const char* e = getenv("D1_METALFX");
+    if (!e || strcmp(e, "0"))
+        for (uint32_t i = 0; i < _dyld_image_count() && !g_metalfx; i++) {
+            const char *p = _dyld_get_image_name(i), *n = p ? strrchr(p, '/') : NULL;
+            void* lib = n && !strcmp(n, "/libvulkan_kosmickrisp.dylib") ? dlopen(p, RTLD_LAZY | RTLD_NOLOAD) : NULL;
+            if (lib) g_metalfx = (D1MetalFx)dlsym(lib, "kk_metalfx_upscale");
+        }
+    tried = 1;
+    d1_log("[up] MetalFX: %s", g_metalfx ? "ready" : "not in this Vulkan driver");
+    return g_metalfx;
+}
+void d1_up_metalfx_failed(void) {
+    if (g_metalfx) d1_log("[up] MetalFX refused the picture: FSR 1 from here on");
+    g_metalfx = NULL;
+}
+#else
+D1MetalFx d1_up_metalfx(void) { return NULL; }
+void d1_up_metalfx_failed(void) {}
+#endif
+int d1_up_can(int kind) { return kind == D1_UP_OFF || kind == D1_UP_FSR1 || (kind == D1_UP_METALFX && d1_up_metalfx()) || (kind > 0 && kind < D1_UP_KINDS && U.k[kind].id); }
 const char* d1_up_why(int kind) { return kind > 0 && kind < D1_UP_KINDS && U.k[kind].why ? U.k[kind].why : ""; }
 const char* d1_up_version(int kind) { return kind > 0 && kind < D1_UP_KINDS ? U.k[kind].version : ""; }
 

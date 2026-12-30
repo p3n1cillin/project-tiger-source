@@ -176,6 +176,39 @@ make
 make clean && make NAMES=../emulator/src/core/aerolib/aerolib.inl
 ```
 
+## Build and run on Apple Silicon
+
+An arm64 program without Rosetta: the game's x86-64 code goes through the emulator's translator
+(`emulator/src/core/arm64`), and the picture through Vulkan on KosmicKrisp. Tried on one Mac only (MacBook Air M5,
+macOS 27.3). The translator uses instructions an M1 may lack (CSSC, FEAT_AFP) and does not check for them yet.
+
+Set up the emulator's native Apple Silicon build first, for its libraries and the KosmicKrisp driver, then:
+
+```sh
+cd native
+make CC=clang d1native    # EXTERNALS= and ZYDIS_LIBS= when the emulator was built elsewhere
+VK_DRIVER_FILES=/path/to/kosmickrisp_mesa_icd.json ./d1native <game-dir> [user-dir]
+```
+
+The first visit to a place is the slowest: the shaders it needs (`~/.cache/d1native/pipelines.bin`) and the game code
+it runs (`code-seen.bin` in the user dir) are listed then, and ready from the next start on.
+
+| Setting | Effect |
+|---|---|
+| `D1_TRANSLATE_AHEAD=0` | don't translate at the start what earlier runs needed; the list is still kept |
+| `D1_THREAD_CLASS=0` | leave the game's and the renderer's threads at the priority of any other |
+| `D1_EARLY_SUBMIT=N` | send a batch recorded for N microseconds when the GPU has nothing left to do (default 2000; 0: never) |
+| `D1_PIPE_PROBE=1` | look for saved pipelines on the recording thread, as on other systems |
+| `D1_COMPUTE_PASSES=0` | draw the small full-screen passes instead of computing them |
+| `D1_RECT_VERTEX=0` | leave rectangles to the driver's geometry stage |
+| `D1_LABEL_BATCH=0` | write each fence label on its own instead of at the batch's end |
+| `D1_SHADOW_MIN_TEXELS=N` | leave objects under N texels out of the far shadows (0: keep all) |
+| `D1_METALFX=0` | no MetalFX upscaling |
+| `D1_JIT_LINK=0\|1\|2` | how translated regions reach each other: through the table, straight (default), or straight later too |
+| `D1_GPU_AWAKE=1` | keep the GPU's clock up with a small endless job (no gain measured) |
+| `D1_HITCH=<folder>` | record what every thread did around late frames |
+| `D1_OFF_FILE=<file>` | words in this file turn savings off while the game runs, to compare |
+
 ## Run
 
 ```
@@ -208,8 +241,9 @@ Useful environment variables:
 | `D1_GEO_CACHE=<MB>` | Windows: how much of the GPU's memory keeps the pages draws read vertices and constants from, instead of fetching them from system memory every draw (default a fifth of it, at most 1024; `0`: off). Index buffers are bound from it too (`D1_GEO_INDEX=0`: from system memory). `[geo]` in the log every 10 s |
 | `D1_GPU_MIRROR=1` / `0` | Keep the game's largest map (the 2 GB the levels stream into) in the GPU's own memory instead of sharing it: the pages draws read are copied there before each batch. By default on Windows PCs with less than 12 GB of RAM and more than 5 GB of GPU memory, where the game's 3.4 GB don't fit in what Windows lets the GPU share. `[mirror]` in the log every 10 s |
 | `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
+| `D1_GPU_PASSES_EVERY=N` | time only one batch of draws in N and scale the figures up to all of them, so that the measure can stay on while playing (default 1: every batch) |
 | `D1_PROF=1` | (Windows) sample what the recording thread runs (`d1 GPU draws`; `d1 GPU` with `D1_DRAW_SPLIT=0`) and log the busiest places (`[prof]`); `2` also writes every sample to `prof.txt` in the data folder: `python tools/prof_report.py prof.txt d1native.exe` sums them per function, `--lines` per source line, `--last N` for the last N windows of 10 s |
-| `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, and the stage that limits the frame interval |
+| `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, the longest frame, and the stage that limits the frame interval; `2` leaves out the clocks inside each draw |
 | `D1_DRAW_SPLIT=0` | one thread instead of two between the game's command buffers and Vulkan. By default `d1 GPU` reads the command buffers, tables and shaders, `d1 GPU draws` records, submits and signals, in the same order. That helps when this work limits the frame rate (`[timeline]` names the GPU thread), not the graphics card. `[split]` in the log every 10 s says how often the first had to wait for the second |
 | `D1_DRAW_SPLIT_AB=1` | turn the second thread on and off every 20 s in one run, to compare: `[split]` logs the frame rate of each stretch, and `[timeline]` lines say `split on`, `split off` or `split changed` |
 | `D1_DRAW_SPLIT_CHECK=1` | with both threads: read every draw a second time the way it is read without the split, and count the ones that differ (`[split] compared ...`). Slow |
@@ -218,7 +252,7 @@ Useful environment variables:
 | `D1_DRAW_RECORD_AB=1` | turn those threads on and off every 20 s in one run, to compare: `[record] last ... s on` / `off` gives the frame rate and the drawing thread's CPU time for each draw |
 | `D1_COMPUTE=1` | run the game's compute shaders (experimental, off by default: none are run, only the SDK image copy). Each dispatch is waited for, so it is slow. A dispatch with anything not supported is not run at all and is named once in the log (`[compute]`) |
 | `D1_FEEDBACK_LOOP=1` | with `VK_EXT_attachment_feedback_loop_layout`: tell the driver when a draw samples a colour or depth buffer it also writes (experimental, off by default) |
-| `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
+| `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode, in place of the V-Sync switch in F10 (on: FIFO; off: mailbox, else immediate) |
 | `D1_PROMPTS_DEBUG=1` | show each button icon in the game's prompts as its code, e.g. `[E002]`, to find out which button it is |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
 | `D1_GAMEMODE=0` | Linux: `d1native-emu.sh` starts the game without `gamemoderun` (by default it asks for [GameMode](https://github.com/FeralInteractive/gamemode) when `gamemoderun` is installed) |

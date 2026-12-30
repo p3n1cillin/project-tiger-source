@@ -115,7 +115,7 @@ static const struct { u32 va, sum; } k_code[] = {
 enum { RELIED_ON = 7 };
 _Static_assert(sizeof(Game) / sizeof(void*) == sizeof k_code / sizeof *k_code - RELIED_ON, "one address for each function");
 
-static u64 g_image = 0x400000;  // the tests have their own
+static u64 g_image = D1_EBOOT;  // the tests have their own
 static Game g_game;
 static int g_bound;             // 1: g_game can be used, -1: this isn't the code it is made for (Game:Main)
 static Packages* g_packages;
@@ -192,28 +192,28 @@ static void take_code(void) {
 
 // A mission, a strike and the like have the same stage of the interface as a patrol
 static int on_patrol(void) {
-    const u8* activity = g_game.activity(g_game.playing());
-    const u32* type = activity ? g_game.type(g_game.content(), activity[ACTIVITY_TYPE]) : NULL;
+    const u8* activity = D1_GAME(void*, g_game.activity, D1_GAME(u16, g_game.playing));
+    const u32* type = activity ? D1_GAME(const u32*, g_game.type, D1_GAME(void*, g_game.content), activity[ACTIVITY_TYPE]) : NULL;
     return type && *type == k_patrol;
 }
 
 // In a social space or on patrol, with nothing under way, and the one the fireteam follows (alone, that is the player)
 static int can_leave(void) {
-    if (!g_game.mode_is(MODE_ONLINE) || g_game.state() != STATE_IN_WORLD || g_game.goal(FIRETEAM) != STATE_IN_WORLD || !g_game.leads(FIRETEAM)) return 0;
-    u32 stage = g_game.stage();
+    if (!D1_GAME(u8, g_game.mode_is, MODE_ONLINE) || D1_GAME(u32, g_game.state) != STATE_IN_WORLD || D1_GAME(u32, g_game.goal, FIRETEAM) != STATE_IN_WORLD || !D1_GAME(u8, g_game.leads, FIRETEAM)) return 0;
+    u32 stage = D1_GAME(u32, g_game.stage);
     return stage == STAGE_SOCIAL || (stage == STAGE_PVE && on_patrol());
 }
 
 // Why the game would turn the player away, or NULL. It asks the same when the destination has loaded; then it's back to orbit.
 static const char* refusal(int activity) {
-    void* player = g_game.player(PLAYER_FULL);
+    void* player = D1_GAME(void*, g_game.player, PLAYER_FULL);
     Start start = {0};
     if (!player) return "the Guardian isn't loaded";
-    if (!g_game.activity((u32)activity)) return "there is no such activity";
-    if (g_game.playing() == activity) return "that is where you are";
-    if (g_game.needs_addon((u32)activity)) return "it belongs to an add-on that isn't there";
-    if (!g_game.let_in(player, (u32)activity)) return "its requirements are not met";
-    g_game.size_fits((u32)activity, &start);
+    if (!D1_GAME(void*, g_game.activity, (u32)activity)) return "there is no such activity";
+    if (D1_GAME(u16, g_game.playing) == activity) return "that is where you are";
+    if (D1_GAME(u8, g_game.needs_addon, (u32)activity)) return "it belongs to an add-on that isn't there";
+    if (!D1_GAME(u8, g_game.let_in, player, (u32)activity)) return "its requirements are not met";
+    D1_GAMEV(g_game.size_fits, (u32)activity, &start);
     return start.status ? "it doesn't fit the fireteam's size" : NULL;
 }
 
@@ -225,10 +225,10 @@ static void launch(const Launch* l) {
         d1_log("[travel] activity %d: not launched, %s", activity, why);
         return;
     }
-    Launch* record = g_game.record();
-    g_game.note(record, l);
-    if (!g_game.set_goal(FIRETEAM, STATE_ORBIT, REASON_NORMAL)) {
-        g_game.clear(record);  // or the next return to orbit would launch it
+    Launch* record = D1_GAME(Launch*, g_game.record);
+    D1_GAMEV(g_game.note, record, l);
+    if (!D1_GAME(u8, g_game.set_goal, FIRETEAM, STATE_ORBIT, REASON_NORMAL)) {
+        D1_GAMEV(g_game.clear, record);  // or the next return to orbit would launch it
         now_is(D1_TRAVEL_FAILED);
         d1_log("[travel] activity %d: not launched, the fireteam's goal can't be changed now", activity);
         return;
@@ -240,12 +240,12 @@ static void launch(const Launch* l) {
 
 // as the Director fills it in when a destination is chosen (0x9DF1DB), and the end of a mission (0x56F7EF)
 static void launch_plain(int activity) {
-    void* player = g_game.player(PLAYER_FULL);
+    void* player = D1_GAME(void*, g_game.player, PLAYER_FULL);
     _Alignas(16) Launch l = {0};
-    g_game.clear(&l);
+    D1_GAMEV(g_game.clear, &l);
     l.type = LAUNCH_AT_ONCE;
     l.activity = (u16)activity;
-    l.tier = player && g_game.has_tiers(player, (u32)activity) ? g_game.tier(player, (u32)activity) : 0xFF;
+    l.tier = player && D1_GAME(u8, g_game.has_tiers, player, (u32)activity) ? D1_GAME(u8, g_game.tier, player, (u32)activity) : 0xFF;
     l.pairs = 0;
     launch(&l);
 }
@@ -263,7 +263,7 @@ static struct {
 static const char* load_pages(void) {
     Packages* p = g_packages;
     const u8* heap = *g_tag_heap;
-    u32 stage = g_game.stage();
+    u32 stage = D1_GAME(u32, g_game.stage);
     if (p->busy == 1 || p->again || p->loaded != p->of_stage[stage] || p->loaded >> PACKAGE_ORBIT & 1 || p->lives >= sizeof p->live / sizeof *p->live)
         return "the interface is still loading";
     s64 size = *(const s64*)(heap + HEAP_SIZE), used = *(const s64*)(heap + HEAP_USED);
@@ -287,7 +287,7 @@ static void leave_pages(int state) {
         p->wants = p->keep;
         p->until = p->step = 0;
     }
-    g_game.director_data(0);
+    D1_GAMEV(g_game.director_data, 0);
     g_dir.step = SHUT;
     now_is(state);
 }
@@ -297,13 +297,13 @@ static void director(int here, u64 now) {
     if (g_dir.step == SHUT) {
         if (asked && !here) now_is(D1_TRAVEL_NOTHING);
         if (!asked || !here) return;
-        const char* why = g_game.menu_is_up(0) ? "another menu is open" : load_pages();
+        const char* why = D1_GAME(u8, g_game.menu_is_up, 0) ? "another menu is open" : load_pages();
         if (why) {
             now_is(D1_TRAVEL_FAILED);
             d1_log("[travel] the Director stays shut: %s", why);
             return;
         }
-        g_game.director_data(1);
+        D1_GAMEV(g_game.director_data, 1);
         g_dir.step = LOADING;
         g_dir.since = now;
         now_is(D1_TRAVEL_LOADING);
@@ -313,7 +313,7 @@ static void director(int here, u64 now) {
         leave_pages(D1_TRAVEL_NOTHING);
         return;
     }
-    u8* screens = g_game.screens();
+    u8* screens = D1_GAME(u8*, g_game.screens);
     if (g_dir.step == LOADING) {
         if (asked) {
             leave_pages(D1_TRAVEL_NOTHING);
@@ -323,8 +323,8 @@ static void director(int here, u64 now) {
             leave_pages(D1_TRAVEL_FAILED);
         } else {
             const u32 screen = SCREEN_DIRECTOR;
-            g_game.choose_nothing();
-            void* shown = g_game.open_screen(&screen, screens, ON_TOP, ANY_PLAYER, screens + LIST_ON_TOP, -1, 0);
+            D1_GAME(u8, g_game.choose_nothing);
+            void* shown = D1_GAME(void*, g_game.open_screen, &screen, screens, ON_TOP, ANY_PLAYER, screens + LIST_ON_TOP, -1, 0);
             d1_log("[travel] the Director's pages are loaded after %d ms%s", (int)(now - g_dir.since), shown ? "" : ", but the Director doesn't open");
             if (!shown) {
                 leave_pages(D1_TRAVEL_FAILED);
@@ -337,17 +337,17 @@ static void director(int here, u64 now) {
         }
         return;
     }
-    const Launch* chosen = g_game.chosen();
+    const Launch* chosen = D1_GAME(const Launch*, g_game.chosen);
     if (chosen && chosen->activity != NO_ACTIVITY) {
         _Alignas(16) Launch l = *chosen;
         l.type = LAUNCH_AT_ONCE;
-        g_game.choose_nothing();
+        D1_GAME(u8, g_game.choose_nothing);
         leave_pages(D1_TRAVEL_NOTHING);
         launch(&l);
         return;
     }
     u64 open = *(u64*)(screens + OPEN_CLASSES), closing = *(u64*)(screens + CLOSING_CLASSES);
-    if (asked || open >> CLASS_CHARACTER & 1) g_game.close_screens(screens, CLASS_DIRECTOR);  // orbit does that too when the character screen opens
+    if (asked || open >> CLASS_CHARACTER & 1) D1_GAMEV(g_game.close_screens, screens, CLASS_DIRECTOR);  // orbit does that too when the character screen opens
     if ((open | closing) >> CLASS_DIRECTOR & 1) {
         g_dir.seen = 1;
         g_dir.since = now;

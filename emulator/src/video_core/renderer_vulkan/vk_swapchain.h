@@ -88,6 +88,10 @@ public:
 
     void SetHDR(bool hdr);
 
+    /// Shows each image for a whole refresh (true) or as soon as it is ready. Applied by the next
+    /// Create; false if nothing changes.
+    bool SetVSync(bool on);
+
     bool GetHDR() const {
         return needs_hdr;
     }

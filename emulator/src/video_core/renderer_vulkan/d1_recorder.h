@@ -17,9 +17,12 @@
 
 #pragma once
 
+#include "common/d1_switch.h"
 #include "common/d1_trace.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstddef>
 #include <cstdint>
@@ -94,12 +97,36 @@ inline bool RingBatch() {
     return on;
 }
 
+/// D1_SYNC_SLEEP (default on for Apple Silicon): a producer that waits for the consumer sleeps
+/// after a short spin. It used to call yield() in a loop: with no other thread ready that returns
+/// at once, and the waiting thread kept a whole core, ~80% of the command processor's time in heavy
+/// scenes.
+inline bool SyncSleep() {
+    static const bool on = Common::D1Switch("D1_SYNC_SLEEP");
+    return on;
+}
+
 inline void CpuRelax() {
 #if defined(_MSC_VER) || defined(__x86_64__)
     _mm_pause();
+#elif defined(__aarch64__)
+    asm volatile("isb"); // a short pause; yield() is a system call here
 #else
     std::this_thread::yield();
 #endif
+}
+
+/// D1_DRAW_HOLD=N (KiB, default 32 on Apple Silicon, 0 = off elsewhere): how much of the draws'
+/// commands waits before the recording thread is given it (Recorder::Batch).
+inline std::uint64_t HoldBytes() {
+    static const std::uint64_t n = [] {
+        const char* v = std::getenv("D1_DRAW_HOLD");
+        return (v && v[0] >= '0' && v[0] <= '9' ? std::strtoull(v, nullptr, 10)
+                : Common::D1AppleSilicon        ? 32
+                                                : 0)
+               << 10;
+    }();
+    return n;
 }
 
 /// A single-producer single-consumer ring of commands with a consumer thread.
@@ -142,7 +169,9 @@ public:
         }
         Sync();
         stop.store(true, std::memory_order_seq_cst);
-        published.fetch_add(0, std::memory_order_seq_cst);
+        // A command that does nothing: a sleeping consumer only wakes when `published` changes.
+        Alloc(0, [](void*) {});
+        PublishNow();
         WakeWorker(true);
         worker.join();
     }
@@ -173,7 +202,7 @@ public:
     /// Producer: makes every command allocated so far visible to the consumer (inside a Batch:
     /// once enough of them wait).
     void Publish() {
-        if (batch_depth != 0 && head - last_published < BatchBytes) {
+        if (batch_depth != 0 && head - last_published < batch_limit) {
             return;
         }
         PublishNow();
@@ -181,15 +210,21 @@ public:
 
     /// Producer: D1_RING_BATCH: while one lives, Publish() holds commands back until 16 KiB wait;
     /// the last one's end publishes them. Sync() and a full ring publish at once as before.
+    /// With `hold` (D1_DRAW_HOLD) the end publishes nothing before HoldBytes() wait: the consumer
+    /// kept up with every single draw, then spun until the next, thousands of times a frame. The
+    /// producer must call PublishHeld() when it has nothing left to add.
     class Batch {
     public:
-        explicit Batch(Recorder* rec_) : rec{RingBatch() ? rec_ : nullptr} {
+        explicit Batch(Recorder* rec_, bool hold_ = false)
+            : rec{RingBatch() ? rec_ : nullptr}, hold{hold_ && HoldBytes() != 0} {
             if (rec) {
                 ++rec->batch_depth;
+                rec->batch_limit = hold ? HoldBytes() : BatchBytes;
             }
         }
         ~Batch() {
-            if (rec && --rec->batch_depth == 0 && rec->head != rec->last_published) {
+            if (rec && --rec->batch_depth == 0 && rec->head != rec->last_published &&
+                (!hold || rec->head - rec->last_published >= HoldBytes())) {
                 rec->PublishNow();
             }
         }
@@ -198,7 +233,21 @@ public:
 
     private:
         Recorder* rec;
+        bool hold;
     };
+
+    /// Producer: publishes what a Batch held back.
+    void PublishHeld() {
+        if (head != last_published) {
+            PublishNow();
+        }
+    }
+
+    /// Before Start(): `fn` runs whenever every published command has run, on the thread that ran
+    /// the last one and before another thread may run any.
+    void OnDrained(std::function<void()> fn) {
+        on_drained = std::move(fn);
+    }
 
     /// Producer: returns once the consumer has run every command allocated so far. Returns
     /// whether it had to wait.
@@ -206,9 +255,16 @@ public:
         if (consumed.load(std::memory_order_acquire) == head) {
             return false;
         }
-        PublishNow();
         // When the consumer is idle (between draws, or asleep), run the rest here rather than
-        // wait for it to wake: the busy flag lets one thread at a time run commands.
+        // wait for it to wake: the busy flag lets one thread at a time run commands. It is not
+        // woken either: it would only spin until this is done. (If it runs commands now, it sees
+        // these before it sleeps.)
+        if (SyncSleep()) {
+            last_published = head;
+            published.store(head, std::memory_order_seq_cst);
+        } else {
+            PublishNow();
+        }
         std::uint32_t spins = 0;
         while (consumed.load(std::memory_order_acquire) < head) {
             if (TryDrain(head)) {
@@ -216,6 +272,8 @@ public:
             }
             if (++spins < 4096) {
                 CpuRelax();
+            } else if (SyncSleep()) {
+                SleepUntilDrained();
             } else {
                 std::this_thread::yield();
             }
@@ -297,8 +355,28 @@ private:
             return false;
         }
         Drain(until);
-        busy.store(false, std::memory_order_release);
+        if (on_drained && published.load(std::memory_order_acquire) <= until) {
+            on_drained();
+        }
+        busy.store(false, std::memory_order_seq_cst);
+        if (producer_waits.load(std::memory_order_seq_cst)) {
+            wakes.fetch_add(1, std::memory_order_seq_cst);
+            wakes.notify_one();
+        }
         return true;
+    }
+
+    /// Producer: D1_SYNC_SLEEP: sleeps until the thread now running commands stops. Nothing is
+    /// published meanwhile (this is the only producer), so that is when they have all run, or
+    /// when the rest can be run here.
+    void SleepUntilDrained() {
+        const std::uint32_t seen = wakes.load(std::memory_order_seq_cst);
+        producer_waits.store(true, std::memory_order_seq_cst);
+        if (busy.load(std::memory_order_seq_cst) &&
+            consumed.load(std::memory_order_seq_cst) < head) {
+            wakes.wait(seen, std::memory_order_seq_cst);
+        }
+        producer_waits.store(false, std::memory_order_seq_cst);
     }
 
     /// Runs commands up to `until`; the caller holds `busy`. Another thread may already have run
@@ -317,6 +395,7 @@ private:
     }
 
     void Run() {
+        std::uint32_t refused = 0;
         while (true) {
             std::uint64_t until = published.load(std::memory_order_acquire);
             if (until <= consumed.load(std::memory_order_acquire)) {
@@ -343,8 +422,13 @@ private:
                 }
                 continue;
             }
-            if (!TryDrain(until)) {
+            if (TryDrain(until)) {
+                refused = 0;
+            } else if (!SyncSleep() || ++refused < 256) {
                 CpuRelax();
+            } else {
+                // The producer runs them itself (Sync): no use watching it from a second core.
+                std::this_thread::sleep_for(std::chrono::microseconds{20});
             }
         }
     }
@@ -352,16 +436,20 @@ private:
     const std::size_t cap;
     std::byte* const ring;
     static constexpr std::uint64_t BatchBytes = 16 << 10;
+    std::function<void()> on_drained;
     // producer only, on a cache line of their own (the consumer reads cap and ring per command)
     alignas(64) std::uint64_t head = 0; ///< end of the last allocated command
     std::uint64_t commands = 0;
     std::uint64_t consumed_seen = 0;  ///< `consumed` when the producer last had to read it
     std::uint64_t last_published = 0; ///< `head` at the last publish
     std::uint32_t batch_depth = 0;    ///< live Batch objects
+    std::uint64_t batch_limit = BatchBytes;
     alignas(64) std::atomic<std::uint64_t> published{0};
     alignas(64) std::atomic<std::uint64_t> consumed{0};
     alignas(64) std::atomic<bool> sleeping{false};
-    alignas(64) std::atomic<bool> busy{false}; ///< a thread is running commands
+    alignas(64) std::atomic<bool> busy{false};           ///< a thread is running commands
+    alignas(64) std::atomic<bool> producer_waits{false}; ///< D1_SYNC_SLEEP
+    std::atomic<std::uint32_t> wakes{0};
     std::atomic<bool> stop{false};
     bool inline_mode = false;
     std::thread worker;
@@ -375,11 +463,13 @@ public:
         return pool;
     }
 
-    void Submit(std::function<void()> job) {
+    /// The job reads guest memory in [addr, addr + size).
+    void Submit(std::uint64_t addr, std::uint64_t size, std::function<void()> job) {
         pending.fetch_add(1, std::memory_order_acq_rel);
         {
             std::scoped_lock lock{mutex};
-            jobs.push_back(std::move(job));
+            jobs.push_back({std::move(job), {addr, addr + size}});
+            reads.push_back({addr, addr + size});
         }
         cv.notify_one();
     }
@@ -389,20 +479,57 @@ public:
         if (pending.load(std::memory_order_acquire) == 0) {
             return false;
         }
+        SpinWhile([this] { return pending.load(std::memory_order_acquire) != 0; });
+        return true;
+    }
+
+    /// Before guest memory in [addr, addr + size) is written: waits only for the jobs reading it.
+    /// Destiny writes a few bytes between draws while textures load, and each write waited for
+    /// every texture.
+    void WaitFor(std::uint64_t addr, std::uint64_t size) {
+        if constexpr (!Common::D1AppleSilicon) {
+            Wait();
+            return;
+        }
+        if (pending.load(std::memory_order_acquire) == 0) {
+            return;
+        }
+        SpinWhile([&] {
+            std::scoped_lock lock{mutex};
+            return std::ranges::any_of(reads, [&](const Range& read) {
+                return read.begin < addr + size && addr < read.end;
+            });
+        });
+    }
+
+private:
+    struct Range {
+        std::uint64_t begin;
+        std::uint64_t end;
+        bool operator==(const Range&) const = default;
+    };
+    struct Job {
+        std::function<void()> run;
+        Range read;
+    };
+
+    template <typename F>
+    static void SpinWhile(F&& busy) {
         std::uint32_t spins = 0;
-        while (pending.load(std::memory_order_acquire) != 0) {
+        while (busy()) {
             if (++spins < 256) {
                 CpuRelax();
             } else {
                 std::this_thread::yield();
             }
         }
-        return true;
     }
 
-private:
     UploadPool() {
-        for (int i = 0; i < 2; ++i) {
+        // (D1_UPLOAD_THREADS=N: four copy twice as much at once as the two there were)
+        const char* v = std::getenv("D1_UPLOAD_THREADS");
+        const int count = v ? std::clamp(std::atoi(v), 1, 8) : Common::D1AppleSilicon ? 4 : 2;
+        for (int i = 0; i < count; ++i) {
             workers.emplace_back([this] { Run(); });
         }
     }
@@ -420,7 +547,7 @@ private:
 
     void Run() {
         while (true) {
-            std::function<void()> job;
+            Job job;
             {
                 std::unique_lock lock{mutex};
                 cv.wait(lock, [this] { return stopping || !jobs.empty(); });
@@ -430,14 +557,21 @@ private:
                 job = std::move(jobs.front());
                 jobs.pop_front();
             }
-            job();
+            job.run();
+            {
+                std::scoped_lock lock{mutex};
+                // (equal ones are alike; ranges::find does not compile here with MSVC's library)
+                const auto same = [&](const Range& read) { return read == job.read; };
+                reads.erase(std::ranges::find_if(reads, same));
+            }
             pending.fetch_sub(1, std::memory_order_acq_rel);
         }
     }
 
     std::mutex mutex;
     std::condition_variable cv;
-    std::deque<std::function<void()>> jobs;
+    std::deque<Job> jobs;
+    std::vector<Range> reads; ///< of the jobs not finished
     std::atomic<std::uint32_t> pending{0};
     bool stopping = false;
     std::vector<std::thread> workers;

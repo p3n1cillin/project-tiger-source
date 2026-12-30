@@ -16,6 +16,10 @@
 //                    test reads a zeroed entry, so the detector takes its report-only branch and
 //                    the game carries on with its own recovery. Logged once per stall.
 //   D1_HITCH_HALT=1  the same detour, logging only (the game still halts).
+//   D1_AUDIO_FILTERS default on for Apple Silicon, off elsewhere: the four sound filters in
+//                    d1_audio_filters.h run natively, with the same bits out. 0/1 to choose.
+//   D1_JOB_FENCES    default on for Apple Silicon, off elsewhere: removes the redundant fences of
+//                    the job queue (see JobPopFences). 0/1 to choose.
 //   D1_SPARROW_NULL_GUARD=0  default on for 56578: at 0x7423DF (`mov byte [r13+0xc],1`) in the
 //                            Sparrow summon path, component lookup 0x3090d0 can return r13 = 0;
 //                            when null, redirect r13 to a scratch sink instead of faulting (r13 is
@@ -122,12 +126,18 @@
 #include <fmt/format.h>
 #include "common/arch.h"
 #include "common/d1_serials.h"
+#include "common/d1_switch.h"
 #include "common/logging/log.h"
 #include "common/memory_patcher.h"
 #include "core/cpu_patches.h"
+#include "core/d1_audio_filters.h"
 #include "core/d1_memory.h"
 #include "core/d1_stability.h"
 #include "core/signals.h"
+
+#ifndef ARCH_ARM64
+#include <xmmintrin.h>
+#endif
 
 #ifdef _WIN32
 #include <windows.h>
@@ -162,6 +172,19 @@ constexpr std::array<u8, 15> EntityBucketNext = {
     0xE8, 0x66, 0x00, 0x00, 0x00, // call 0x4cd860
     0x49, 0x83, 0xC5, 0x04,       // add r13, 4
 };
+
+// The function that loop calls reads the bucket of its object's own handle the same way, before
+// it has done anything else; on a null one it returns through its normal exit.
+constexpr u64 EntityUpdateSite = 0x4CD8E2;
+constexpr u64 EntityUpdateReturn = 0x4CDCBB;
+constexpr std::array<u8, 5> EntityUpdateSpan = {0x48, 0x23, 0x5C, 0x0F,
+                                                0x08}; // and rbx,[rdi+rcx+8]
+constexpr std::array<u8, 10> EntityUpdateNext = {
+    0x48, 0x01, 0xCF,       // add rdi, rcx
+    0x48, 0x29, 0xDF,       // sub rdi, rbx
+    0x49, 0x03, 0x7E, 0x08, // add rdi, [r14+8]
+};
+constexpr std::array<u8, 3> EntityUpdateExit = {0x48, 0x8B, 0x05}; // mov rax,[rip+...]
 
 constexpr u64 HandleSlotLoopSite = 0x336B67;
 constexpr u64 HandleSlotLoopSkip = 0x336C60;
@@ -255,6 +278,7 @@ alignas(16) std::array<u8, EntrySize> g_quiet_entry{}; // e+1 clear: the report-
 alignas(16) std::array<u8, 32> g_sparrow_sink{};       // D1: safe write target when r13 == 0
 std::atomic<int> g_sparrow_logs{0};
 std::atomic<int> g_entity_bucket_logs{0};
+std::atomic<int> g_entity_update_logs{0};
 std::atomic<int> g_handle_slot_loop_logs{0};
 std::atomic<int> g_handle_slot_obj_logs{0};
 std::atomic<int> g_slice_mask_logs{0};
@@ -263,6 +287,7 @@ std::atomic<int> g_stale_node_logs{0};
 alignas(16) u32 g_unhook_sink = 0xFFFFFFFF; // D1: the invalid handle the function rejects on entry
 std::atomic<int> g_handle_unhook_logs{0};
 std::atomic<int> g_cast_out_logs{0};
+std::atomic<bool> g_ground_cast_inline{false};
 
 template <typename T>
 T Read(u64 address) {
@@ -290,6 +315,16 @@ void PS4_SYSV_ABI OnEntityBucketNull(D1DetourRegisters* regs, u64) {
             "D1 entity bucket guard: null bucket pointer at eboot+0x4cd7ea (rcx={:#x}, r12={}); "
             "skipping entry",
             regs->rcx, regs->r12);
+    }
+}
+
+void PS4_SYSV_ABI OnEntityUpdateNull(D1DetourRegisters* regs, u64) {
+    if (g_entity_update_logs.load(std::memory_order_relaxed) < 5 &&
+        g_entity_update_logs.fetch_add(1, std::memory_order_relaxed) < 5) {
+        LOG_WARNING(Core,
+                    "D1 entity bucket guard: null bucket pointer at eboot+0x4cd8e2 (handle "
+                    "{:#x}, object {:#x}); skipping its update",
+                    Read<u32>(regs->r14), regs->r14);
     }
 }
 
@@ -323,6 +358,12 @@ void PS4_SYSV_ABI OnSliceMaskNull(D1DetourRegisters* regs, u64) {
 }
 
 void PS4_SYSV_ABI OnCastOut(D1DetourRegisters* regs, u64) {
+    // Only the background job comes here, and the ground cast patch leaves none to run.
+    if (g_ground_cast_inline.load(std::memory_order_relaxed) &&
+        g_ground_cast_inline.exchange(false)) {
+        LOG_ERROR(Core, "D1 ground cast: a background job ran all the same; the patch does not "
+                        "take effect");
+    }
     if (regs->rax == 0 || regs->rax == regs->rbx + CastOutOffset) {
         return;
     }
@@ -618,6 +659,76 @@ void PS4_SYSV_ABI OnRequirementResult(D1DetourRegisters* regs, u64) {
              (regs->rax & 0xFFFFFFFF) ? "met" : "NOT MET", ret, regs->rbx);
 }
 
+void PS4_SYSV_ABI OnAudioFilter(D1DetourRegisters* regs, u64 site) {
+    const auto* e = std::ranges::find(D1AudioFilters::Entries, site, &D1AudioFilters::Entry::site);
+    // Denormals are zero, as the game sets the processor: what is left of a sound that fades would
+    // otherwise be slow, and not the same bits.
+#ifdef ARCH_ARM64
+    u64 fpcr;
+    asm volatile("mrs %0, fpcr" : "=r"(fpcr));
+    asm volatile("msr fpcr, %0" : : "r"(u64{0x01000003})); // FZ, AH, FIZ: like x86's FTZ and DAZ
+#else
+    const u32 mxcsr = _mm_getcsr();
+    _mm_setcsr(0x9FC0);
+#endif
+    auto* object = reinterpret_cast<u8*>(regs->rdi);
+    e->run(object, reinterpret_cast<const float*>(regs->rsi), reinterpret_cast<float*>(regs->rdx),
+           regs->rcx);
+#ifdef ARCH_ARM64
+    asm volatile("msr fpcr, %0" : : "r"(fpcr));
+#else
+    _mm_setcsr(mxcsr);
+#endif
+    regs->rax = reinterpret_cast<u64>(object + e->size);
+}
+
+/// D1_AUDIO_FILTERS: each function becomes a detour to its rewrite and a `ret`.
+void InstallAudioFilters() {
+#ifdef ARCH_ARM64
+    constexpr bool Default = true;
+#else
+    constexpr bool Default = false; // the game's code runs as it is there: little to gain
+#endif
+    const char* v = std::getenv("D1_AUDIO_FILTERS");
+    if (v ? v[0] == '0' : !Default) {
+        return;
+    }
+    static constexpr std::array<u8, 7> Nop{0x0F, 0x1F, 0x80, 0x00, 0x00, 0x00, 0x00};
+    const auto code = [](const auto& e) {
+        return reinterpret_cast<u8*>(MemoryPatcher::g_eboot_address + e.site);
+    };
+    if (!std::ranges::all_of(D1AudioFilters::Entries, [&](const auto& e) {
+            return std::memcmp(code(e), e.start, sizeof(e.start)) == 0;
+        })) {
+        LOG_ERROR(Core, "D1 audio filters: 0xf3c710 and three more were not found; left alone");
+        return;
+    }
+    u32 installed = 0;
+    for (const auto& e : D1AudioFilters::Entries) {
+        std::memcpy(code(e), Nop.data(), Nop.size());
+        code(e)[Nop.size()] = 0xC3;
+        if (!InstallD1Detour(e.site, Nop, OnAudioFilter)) {
+            std::memcpy(code(e), e.start, sizeof(e.start));
+            continue;
+        }
+        ++installed;
+    }
+    LOG_INFO(Core, "D1 audio filters: {} of {} run natively", installed,
+             std::size(D1AudioFilters::Entries));
+}
+
+// The game's job threads take their next job in 0xFA750(queues, priority order, out): eight linked
+// lists of 0x30 bytes each, taken from with compare-and-swap on index:tag pairs. It was built with
+// a full fence after every load of a shared word (three for each empty list) and before every
+// compare-and-swap. x86 keeps loads in order and a locked instruction is a full fence, so only the
+// first, which orders the caller's own earlier writes, does anything; the other eight are removed.
+constexpr u64 JobPop = 0xFA750;
+constexpr std::array<u8, 13> JobPopStart{0x55, 0x48, 0x89, 0xE5, 0x41, 0x56, 0x53,
+                                         0x48, 0x83, 0xEC, 0x40, 0x48, 0x8B};
+constexpr std::array<u8, 3> Mfence{0x0F, 0xAE, 0xF0};
+constexpr std::array<u64, 8> JobPopFences{0xFA7C6, 0xFA7D2, 0xFA7F5, 0xFA834,
+                                          0xFA85C, 0xFA881, 0xFA8DE, 0xFA912};
+
 void InstallFlagProbe() {
     // D1: diagnostic, off unless D1_FLAG_PROBE=1 (two hooks on every unlock-flag read).
     const char* v = std::getenv("D1_FLAG_PROBE");
@@ -686,6 +797,17 @@ void Install() {
         } else {
             LOG_INFO(Core, "D1 entity bucket guard: null bucket reads at eboot+0x4cd7ea skip to "
                            "eboot+0x4cd7fa");
+        }
+        const auto* base = reinterpret_cast<const u8*>(MemoryPatcher::g_eboot_address);
+        if (std::memcmp(base + EntityUpdateSite + EntityUpdateSpan.size(), EntityUpdateNext.data(),
+                        EntityUpdateNext.size()) != 0 ||
+            std::memcmp(base + EntityUpdateReturn, EntityUpdateExit.data(),
+                        EntityUpdateExit.size()) != 0 ||
+            !InstallD1NullRdiSkip(EntityUpdateSite, EntityUpdateSpan, EntityUpdateReturn,
+                                  OnEntityUpdateNull)) {
+            LOG_ERROR(Core, "D1 entity bucket guard: 56578 update site was not found; left alone");
+        } else {
+            LOG_INFO(Core, "D1 entity bucket guard: null bucket reads at eboot+0x4cd8e2 return");
         }
     }
     const char* ng = std::getenv("D1_STALE_NODE_GUARD");
@@ -769,6 +891,21 @@ void Install() {
                            "eboot+0x20f34f skip the store");
         }
     }
+    if (Common::D1Switch("D1_JOB_FENCES")) {
+        auto* code = reinterpret_cast<u8*>(MemoryPatcher::g_eboot_address);
+        if (std::memcmp(code + JobPop, JobPopStart.data(), JobPopStart.size()) != 0 ||
+            !std::ranges::all_of(JobPopFences, [&](u64 at) {
+                return std::memcmp(code + at, Mfence.data(), Mfence.size()) == 0;
+            })) {
+            LOG_ERROR(Core, "D1 job queue: 0xfa750 was not found; left alone");
+        } else {
+            for (const u64 at : JobPopFences) {
+                std::memset(code + at, 0x90, Mfence.size());
+            }
+            LOG_INFO(Core, "D1 job queue: {} redundant fences removed", JobPopFences.size());
+        }
+    }
+    InstallAudioFilters();
     const char* dv = std::getenv("D1_DEVICE_ORDERS_ALL");
     if (dv == nullptr || std::strcmp(dv, "0") != 0) {
         const auto found = [](const DeviceSkip& s) {
@@ -796,6 +933,7 @@ void Install() {
             !InstallD1Detour(GroundCastSite, GroundCastSpan, OnGroundCast, true)) {
             LOG_ERROR(Core, "D1 ground cast: 56578 site eboot+0x4d14fd was not found; left alone");
         } else {
+            g_ground_cast_inline.store(true);
             LOG_INFO(Core, "D1 ground cast: character ground probes cast at once (eboot+0x4d14fd), "
                            "no background job");
         }

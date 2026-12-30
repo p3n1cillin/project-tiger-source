@@ -118,13 +118,13 @@ void PS4_SYSV_ABI posix_pthread_exit(void* status) {
     while (curthread->cleanup != nullptr) {
         PthreadCleanup* old = curthread->cleanup;
         curthread->cleanup = old->prev;
-        old->routine(old->routine_arg);
+        Core::CallGuest(old->routine, old->routine_arg);
         if (old->onheap) {
             delete old;
         }
     }
     if (ThreadDtors) {
-        (ThreadDtors)();
+        Core::CallGuest(ThreadDtors);
     }
     ExitThread();
 }
@@ -289,11 +289,19 @@ static void* RunThread(void* arg) {
 #ifndef _WIN32
     UnblockPthreadCancelSignal();
 #endif
+#ifdef __APPLE__
+    // The game's own threads make its frames: performance cores first.
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
 
     /* Run the current thread's start routine with argument: */
     auto* const stack =
         (void*)(((size_t)curthread->attr.stackaddr_attr + curthread->attr.stacksize_attr) & (~15));
+#ifdef ARCH_ARM64
+    void* ret = Core::Arm64::RunThread(curthread->arg, (void*)curthread->start_routine, stack);
+#else
     void* ret = _runOnAnotherStack(curthread->arg, (void*)curthread->start_routine, stack);
+#endif
 
     /* Remove thread from tracking */
     DebugState.RemoveCurrentThreadFromGuestList();
@@ -484,7 +492,7 @@ int PS4_SYSV_ABI posix_pthread_once(PthreadOnce* once_control,
     cup.onheap = 0;
     cup.prev = g_curthread->cleanup;
     g_curthread->cleanup = &cup;
-    init_routine();
+    Core::CallGuest(init_routine);
     g_curthread->cleanup = cup.prev;
 
     auto state = PthreadOnceState::InProgress;
@@ -1049,7 +1057,7 @@ void CallGuestWithFrame(void* func, void* a0, void* a1, void* a2) {
         return;
     }
 #endif
-    reinterpret_cast<void(PS4_SYSV_ABI*)(void*, void*, void*)>(func)(a0, a1, a2);
+    Core::CallGuest(reinterpret_cast<void(PS4_SYSV_ABI*)(void*, void*, void*)>(func), a0, a1, a2);
 }
 
 static void PS4_SYSV_ABI CallbackWrapper(void* arg) {
@@ -1420,7 +1428,7 @@ int PS4_SYSV_ABI posix_pthread_get_user_context_np(PthreadT thread, Ucontext* ct
         got_state = true;
 #endif
     } else {
-#ifdef __APPLE__
+#if defined(__APPLE__) && defined(ARCH_X86_64) // TODO(arm64): read the translated state
         if (thread->GetHostContext()->native_thr) {
             pthread_t pthr =
                 reinterpret_cast<pthread_t>(thread->GetHostContext()->native_thr->GetHandle());

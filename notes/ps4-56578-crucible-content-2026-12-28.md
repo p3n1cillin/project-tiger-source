@@ -93,4 +93,5 @@ The scripts that ran them were the server's and are not in the content (the rest
 
 An object with the `Capturable` component runs by itself in the console that simulates the match. The host's order in the object's command
 list is `0x808029FE` (locked, reset, who may fill it: 56578 `0x3E5DE0`); its report in the object's B is `0x8080244D`: `+0` the owner's team id (the Crucible's
-start at 16), `+1` locked, `+4`, `+8` the two counts, `+0xC` how full it is (`0x3E5FD0`).
+start at 16), `+1` locked, `+4`, `+8` the two counts, `+0xC` how full it is (`0x3E5FD0`). With `D1_AH_CRUCIBLE_ZONES` the match host puts the
+three zones out when play starts and scores a zone's owner. Unverified: nobody has seen it yet.

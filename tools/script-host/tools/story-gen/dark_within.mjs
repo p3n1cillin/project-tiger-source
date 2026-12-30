@@ -81,14 +81,16 @@ obj_m1_o1c.finish()`,
       name: P1,
       region: "dome_a",
       short: "the upper dome",
-      comment: `the upper dome. One objective, obj_m1_o2 (no trigger of its own; the phase's volume tv_obj_m1_o2 and its action point ap_o2_fallback are not written): the upper Hive squads of the encounter bundle are placed, in the order gameplay videos of the original show (the first wave as the party arrives, the wizard once it has fallen), and the objective is done shortly after the Hive wizard (sq_hive_upper_wizard01) has appeared and then died, not once every upper squad is dead. That is the original mission script's flow, as order and value: the wait for the wizard to stand and then fall, 0.8 s, then the objective ends. The original's ending also stops three of the mission's lines and music cues; this script does not.`,
+      comment: `the upper dome. One objective, obj_m1_o2 (no trigger of its own; the phase's volume tv_obj_m1_o2 and its action point ap_o2_fallback are not written): the upper Hive squads of the encounter bundle are placed, in the order gameplay videos of the original show (the first wave as the party arrives, the wizard once it has fallen), and the objective is done shortly after the Hive wizard (sq_hive_upper_wizard01) has appeared and then died, not once every upper squad is dead. That is the original mission script's flow, as order and value: the wait for the wizard to stand and then fall, 0.8 s, then the objective ends. The original's ending also stops three of the mission's lines and music cues; of the lines, this script stops the one that belongs to this floor (seq_d_o3_s016).`,
       objectives: ["obj_m1_o2"],
-      encs: [HIVE],
+      encs: [HIVE, LINES],
       body: `obj_m1_o2.announce()
+${LINES}.upper_line()
 ${HIVE}.begin_upper()
 sleep_until(${HIVE}.wizard_seen())
 sleep_until(${HIVE}.wizard_dead())
 sleep(0.8)  # from the original mission script: 0.8 s after the wizard dies
+${LINES}.stop_upper_line()  # recorded: as the objective ends
 obj_m1_o2.finish()`,
     },
     {
@@ -205,9 +207,11 @@ def far_side_reached():
     {
       bundle: LINES,
       id: 0x8bd80dbe,
-      header: `The sequence bundle 0x8bd80dbe (no name found for it): the Ghost's lines and the music. Written: the lines the 56578 reference notes start as soon as the party is ready (seq_d_o1_s018, seq_d_o1_s02, seq_d_o2_s015, seq_d_o2_s04 and the music intro seq_m_intro), in its order. The first phase calls the methods that start and stop the others the reference's mission starts and stops (the first line, the door line and the scan line, the basement line). Not written: the music cue seq_m_cue1 and its switch mask (no duration), and the lines the reference starts from the dome's other point triggers (seq_d_o3_s01, seq_d_o3_s016, seq_m_outro, which the original starts on the trigger the last phase now waits on): not done, the outro is not started.`,
+      header: `The sequence bundle 0x8bd80dbe (no name found for it): the Ghost's lines and the music. Written: the lines the 56578 reference notes start as soon as the party is ready (seq_d_o1_s018, seq_d_o1_s02, seq_d_o2_s015, seq_d_o2_s04 and the music intro seq_m_intro), in its order. The first phase calls the methods that start and stop the others the reference's mission starts and stops (the first line, the door line and the scan line, the basement line). Not written: the music cue seq_m_cue1 and its switch mask (no duration), and two the reference starts from the dome's other point triggers (seq_d_o3_s01, and seq_m_outro, which the original starts on the trigger the last phase now waits on): not done, the outro is not started. The third of those, seq_d_o3_s016, starts from the point trigger named after it (pt_d_o3_s016_start, content; that this trigger is its cue is inferred), armed as the upper dome's phase starts (ours), and is stopped as that phase's objective ends (two recordings).`,
       body(e) {
-        for (const n of ["seq_d_o1_s015", "seq_d_o1_s018", "seq_d_o1_s02", "seq_d_o2_s015", "seq_d_o2_s02", "seq_d_o2_s03", "seq_d_o2_s04", "seq_d_o3_s01", "seq_d_o3_s012", "seq_m_intro"]) e.decl("sequence", n);
+        for (const n of ["seq_d_o1_s015", "seq_d_o1_s018", "seq_d_o1_s02", "seq_d_o2_s015", "seq_d_o2_s02", "seq_d_o2_s03", "seq_d_o2_s04", "seq_d_o3_s01", "seq_d_o3_s012", "seq_m_intro", "seq_d_o3_s016"]) e.decl("sequence", n);
+        e.bools.push("upper_over = false");
+        e.trig("pt_d_o3_s016_start");
         return `def begin_lines():
     seq_d_o1_s018.start()
     seq_d_o1_s02.start()
@@ -231,6 +235,20 @@ def door_line():
 script sc_door_followup():
     sleep_until_timeout(seq_d_o2_s02.is_done(), 30)
     seq_d_o2_s03.start()
+
+# the line of the upper dome: from its own trigger, not once the fight it belongs to is over (ours)
+def upper_line():
+    pt_d_o3_s016_start.reset()
+    sc_upper_line.wake()
+
+script sc_upper_line():
+    sleep_until(pt_d_o3_s016_start.is_triggered() or upper_over)
+    if not upper_over:
+        seq_d_o3_s016.start()
+
+def stop_upper_line():
+    upper_over = true
+    seq_d_o3_s016.stop()
 
 def stop_early_lines():
     seq_d_o1_s018.stop()

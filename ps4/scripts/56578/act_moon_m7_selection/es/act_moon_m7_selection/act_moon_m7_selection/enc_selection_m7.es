@@ -370,3 +370,16 @@ def arena_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_twist_left_trooper.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_twist_trooper_a.area_entered())
+    sleep(2)
+    bundle_995fbd7f.seq_dialog_selection_kill_progress_a.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_cave_trooper_a.was_reported_alive())
+    bundle_995fbd7f.seq_dialog_selection_kill_progress_b.cue_start()
+# end of recorded sequences

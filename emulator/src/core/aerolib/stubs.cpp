@@ -8,9 +8,12 @@
 
 #include <xbyak/xbyak.h>
 
+#include "common/arch.h"
+#include "common/assert.h"
 #include "common/logging/log.h"
 #include "core/aerolib/aerolib.h"
 #include "core/aerolib/stubs.h"
+#include "core/tls.h"
 
 namespace Core::AeroLib {
 
@@ -23,6 +26,7 @@ struct StubEntry {
     const NidEntry* nid = nullptr;
     std::string nid_unknown;
     std::unique_ptr<Xbyak::CodeGenerator> code;
+    u64 address = 0;
 };
 
 static std::vector<StubEntry> g_stub_entries;
@@ -54,21 +58,27 @@ u64 GetStub(const char* nid) {
         if (auto const& it = std::ranges::find_if(
                 g_stub_entries, [entry](StubEntry const& en) { return en.nid && en.nid == entry; });
             it != g_stub_entries.end()) {
-            return reinterpret_cast<u64>(it->code->getCode());
+            return it->address;
         }
         e.nid = entry;
     } else {
         e.nid_unknown = nid;
     }
 
+#ifdef ARCH_X86_64
     e.code = std::make_unique<Xbyak::CodeGenerator>(32, Xbyak::AutoGrow);
     e.code->mov(e.code->rdi, index);
     e.code->mov(e.code->rax, reinterpret_cast<u64>(&CommonStub));
     e.code->jmp(e.code->rax);
     e.code->ready();
+    e.address = reinterpret_cast<u64>(e.code->getCode());
+#else
+    e.address = Arm64::RegisterBridge(
+        [](Arm64::Cpu& cpu, u64 stub) { cpu.gpr[0] = CommonStub(stub); }, index);
+#endif
 
     g_stub_entries.push_back(std::move(e));
-    return reinterpret_cast<u64>(g_stub_entries.back().code->getCode());
+    return g_stub_entries.back().address;
 }
 
 } // namespace Core::AeroLib

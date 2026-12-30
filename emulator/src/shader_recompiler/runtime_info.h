@@ -75,6 +75,7 @@ struct SwVertexRuntimeInfo {
     u16 instance_sgpr_offset{};
     bool is_indirect{};
     bool tess_emulated_primitive{};
+    bool direct_rect{}; ///< two triangles a rectangle, the 4th corner computed by the shader
 
     bool operator==(const SwVertexRuntimeInfo& other) const noexcept = default;
 };
@@ -210,7 +211,9 @@ struct HwFragmentRuntimeInfo {
     u32 dual_source_blending : 1;
     u32 clip_distance_emulation : 1;
     u32 depth_before_shader : 1;
-    u32 : 12;
+    u32 local_read_image : 7; ///< D1_LOCAL_READ: 1 + the image read from the bound target, or 0
+    u32 local_read_cb : 3;    ///< D1_LOCAL_READ: that target
+    u32 : 2;
     u32 alpha_to_mask_enable : 1;
     u32 coverage_to_mask_enable : 1;
     u32 alpha_to_mask_eqaa_disable : 1;
@@ -232,6 +235,7 @@ struct HwFragmentRuntimeInfo {
                dual_source_blending == other.dual_source_blending &&
                clip_distance_emulation == other.clip_distance_emulation &&
                depth_before_shader == other.depth_before_shader &&
+               local_read_image == other.local_read_image && local_read_cb == other.local_read_cb &&
                alpha_to_mask_enable == other.alpha_to_mask_enable &&
                coverage_to_mask_enable == other.coverage_to_mask_enable &&
                alpha_to_mask_eqaa_disable == other.alpha_to_mask_eqaa_disable &&

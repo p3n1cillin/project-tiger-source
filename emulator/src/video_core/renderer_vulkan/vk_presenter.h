@@ -8,6 +8,7 @@
 #include "core/libraries/videoout/buffer.h"
 #include "imgui/imgui_texture.h"
 #include "video_core/renderer_vulkan/host_passes/fsr_pass.h"
+#include "video_core/renderer_vulkan/host_passes/metalfx_pass.h"
 #include "video_core/renderer_vulkan/host_passes/pp_pass.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
@@ -55,6 +56,33 @@ public:
 
     HostPasses::PostProcessingPass::Settings& GetPPSettingsRef() {
         return pp_settings;
+    }
+
+    [[nodiscard]] bool IsMetalFxAvailable() const {
+        return metalfx_pass.IsAvailable();
+    }
+
+    std::atomic<bool>& GetMetalFxEnabledRef() {
+        return metalfx_enabled;
+    }
+
+    /// VSync chosen in the settings panel: 0 off, 1 on, -1 leaves the configured present mode.
+    void SetVSync(int choice) {
+        vsync.store(choice, std::memory_order_relaxed);
+    }
+
+    /// MetalFX's output, in percent of the window's size.
+    std::atomic<u32>& GetMetalFxOutputRef() {
+        return metalfx_output;
+    }
+
+    /// The last frame: the game's image, MetalFX's output (0: not used) and the window.
+    struct D1Scaling {
+        std::atomic<u32> game_width, game_height, output_width, output_height, window_width,
+            window_height;
+    };
+    const D1Scaling& GetScaling() const {
+        return d1_scaling;
     }
 
     HostPasses::FsrPass::Settings& GetFsrSettingsRef() {
@@ -105,7 +133,8 @@ public:
     Frame* PrepareLastFrame();
 
 private:
-    Frame* GetRenderFrame();
+    Frame* GetRenderFrame(bool d1_wait = true);
+    void D1WaitPresented(Frame* frame);
 
     void RecreateFrame(Frame* frame, u32 width, u32 height);
 
@@ -118,6 +147,12 @@ private:
 
     Frontend::WindowSDL& window;
     Instance instance;
+    HostPasses::MetalFxPass metalfx_pass;
+    std::atomic<bool> metalfx_enabled{true};
+    std::atomic<int> vsync{-1};
+    int applied_vsync{-1}; ///< Present's own
+    std::atomic<u32> metalfx_output{100};
+    D1Scaling d1_scaling{};
     HostPasses::FsrPass fsr_pass;
     HostPasses::FsrPass::Settings fsr_settings{};
     HostPasses::PostProcessingPass::Settings pp_settings{};

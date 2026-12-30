@@ -180,6 +180,13 @@ bool AccurateSleep(const std::chrono::nanoseconds duration, std::chrono::nanosec
 #else
 
 void SetCurrentThreadPriority(ThreadPriority new_priority) {
+#ifdef __APPLE__
+    // The scheduler picks performance or efficiency cores by QoS class; setting a pthread priority
+    // would opt the thread out of it.
+    pthread_set_qos_class_self_np(
+        new_priority >= ThreadPriority::High ? QOS_CLASS_USER_INTERACTIVE : QOS_CLASS_DEFAULT, 0);
+    return;
+#endif
     pthread_t this_thread = pthread_self();
 
     const auto scheduling_type = SCHED_OTHER;

@@ -538,6 +538,8 @@ export class ActivitySession {
     // the steps the content makes a darkness zone, whatever the script says
     const zones = process.env.D1_SCRIPTS_DARKNESS_ZONES === "1" ? darknessZones(this.activity.name) : [];
     for (const p of this.runtime.phases) if (zones.includes(this.phaseRowOf.get(p.declName) ?? p.declName)) p.hardWipe = true;
+    // the step that already runs (the first, or the one a raid's checkpoint begins at) was started before it was made one
+    if (this.runtime.hardWipeArmed) this.runtime.setHardWipeArmed(true);
     this.assist?.scan();
     this.collect();
     this.out.unshift({

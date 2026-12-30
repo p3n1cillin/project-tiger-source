@@ -15,6 +15,7 @@
 #include "core/emulator_settings.h"
 #include "core/memory/kernel.h"
 #include "core/signals.h"
+#include "shader_recompiler/ir/passes/srt.h"
 #include "video_core/page_manager.h"
 #include "video_core/renderer_vulkan/vk_rasterizer.h"
 
@@ -460,6 +461,11 @@ struct SignalImpl : public PageManager::Impl {
     }
 
     static bool GuestFaultSignalHandler(void* context, void* fault_address) {
+#ifdef ARCH_ARM64
+        if (Shader::SrtNative::InPatchedRead()) {
+            return false; // D1_SHADOW_AHEAD: the decoder only looks; the read's own handler ends it
+        }
+#endif
         const auto addr = reinterpret_cast<VAddr>(fault_address);
         const auto size = std::min<u64>(8, PageManager::GetNextPageAddr(addr) - addr);
         // D1_GPU_SPLIT: the execution thread runs the rasterizer too.

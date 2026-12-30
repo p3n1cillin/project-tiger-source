@@ -88,6 +88,7 @@ act_cosmo_m6_rasputin_squadwait cw_22
 act_cosmo_m6_rasputin_squadwait cw_23
 act_cosmo_m6_rasputin_squadwait cw_24
 act_cosmo_m6_rasputin_squadwait cw_25
+encounter_handle bundle_ef78ad7a  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -647,3 +648,17 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(o_core_lights.get_device_position() == 0.5)
+    sleep(1.5)
+    bundle_ef78ad7a.seq_dialog_rasputin_activate_controls.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(o_core_lights.get_device_position() == 1)
+    sleep(5.9)
+    bundle_ef78ad7a.seq_dialog_rasputin_outro.cue_start()
+# end of recorded sequences

@@ -121,6 +121,24 @@ pub(crate) fn arcadia_already_held<'a>(
     false
 }
 
+const EMBLEM_BUCKET: u32 = 4_274_335_291;
+
+/// Whether `hash` is an emblem the character already has; a stored element that cannot be read counts as it.
+pub(crate) fn emblem_already_held<'a>(
+    hash: u32,
+    overlay_hashes: impl IntoIterator<Item = u32>,
+    stored: impl IntoIterator<Item = &'a [u8]>,
+) -> bool {
+    if !tables::tables().items.get(&hash).is_some_and(|d| d.bucket == EMBLEM_BUCKET) {
+        return false;
+    }
+    if overlay_hashes.into_iter().any(|h| h == hash) {
+        return true;
+    }
+    let content = crate::content::item_index(hash);
+    content.is_some_and(|ci| stored.into_iter().any(|e| element_content(e).map_or(true, |c| c == ci)))
+}
+
 /// "Sparrow S-10", the first Sparrow a Guardian gets: The Warmind gives it (Destiny Game Wiki, "Sparrow"; its walkthroughs have
 /// the Ghost unlock it in the shed at the Mothyards).
 pub(crate) const FIRST_SPARROW: u32 = 1_614_459_137;
@@ -139,6 +157,7 @@ pub const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_REWARDS", "0", "1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md)"),
     ("D1_REWARDS_SEED", "<time>", "fixed seed for every reward roll (decimal or 0x hex), so a grant can be replayed"),
     ("D1_RAID_LOOT_DRAWS", "0", "N = a raid encounter's loot list (an items= grant with source=encounter:) gives a Guardian N pieces of the gear its class can use and one of the other pieces (ship, Sparrow, shader, emblem), by a lot of its own for the week, and every stack; 0 = the whole list. Every other list is given whole"),
+    ("D1_ITEM_LIGHT_BANDS", "", "hash:min-max,... = an item granted by name rolls its Light in that range; for items the manifest gives none (the Year 2 Trials Adept weapons)"),
     ("D1_MISSION1_SHIP_GRANT", "0", "1 = award Arcadia Class Jumpship (2390487994) once per character on A Guardian Rises (0x6e0dae89) completion; skips if already owned or if an existing store item cannot be decoded. Off by default: the grant point is unsourced (notes/guardian-rises-acceptance.md lists it as open), and the This PC post-game watch (d1-agr-postgame-watch.ps1, mission1 route) pushes its own Arcadia, so enable only one of the two"),
 ];
 

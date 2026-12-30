@@ -21,7 +21,7 @@
 #include "settings.h"
 #include "upscale.h"
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 static int g_hooked;
 int d1_upscale_ready(void) { return g_hooked; }
 enum {
@@ -70,7 +70,7 @@ int d1_upscale_kind(void) {
     if (k == D1_UP_FSR4 && !d1_up_can(k)) k = D1_UP_FSR3;
     return d1_up_can(k) ? k : D1_UP_FSR1;
 }
-static int jittered(void) { return g_hooked && d1_upscale_kind() >= D1_UP_FSR3; }
+static int jittered(void) { return g_hooked && d1_up_temporal(d1_upscale_kind()); }
 static __thread struct { float world[16], held[16]; int on, second[2]; } tl_was;  // the projections as the game made them
 static void put_projection(u64 view, const float m[16], int second) {
     memcpy((void*)(view + VIEW_PROJ), m, 64);
@@ -140,7 +140,7 @@ static void mark(u64 pass, const D1UpMark* m) {
     if (c[2] > c[1] || c[1] - c[2] > 1ull << 32 || (c[2] & 3)) return;
     if ((c[1] - c[2]) / 4 < n) {
         PS4_SYSV_ABI u8 (*room)(u64*, u32, u64) = (void*)c[3];
-        if (!d1_module_by_addr(c[3]) || !room(c, n, c[4]) || (c[1] - c[2]) / 4 < n) return;
+        if (!d1_module_by_addr(c[3]) || !D1_GAME(u8, room, c, n, c[4]) || (c[1] - c[2]) / 4 < n) return;
     }
     u32* p = (u32*)c[2];
     p[0] = 0xC0000000u | (D1_UP_MARK_WORDS - 1) << 16 | 0x10 << 8;

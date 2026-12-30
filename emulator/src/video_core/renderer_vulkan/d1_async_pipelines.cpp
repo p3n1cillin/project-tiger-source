@@ -139,7 +139,7 @@ void NoteLeftOut() {
     s64 last = last_log_ms.load(std::memory_order_relaxed);
     if (now - last >= 10000 &&
         last_log_ms.compare_exchange_strong(last, now, std::memory_order_relaxed)) {
-        LOG_INFO(Render_Vulkan, "D1 async pipelines: {} draws left out so far", total);
+        LOG_INFO(Lib_VideoOut, "D1 async pipelines: {} draws left out so far", total);
     }
 }
 

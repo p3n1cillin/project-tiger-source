@@ -80,6 +80,8 @@ struct State {
     std::uint64_t done = 0, total = 0;  // bytes of the download
     std::string target;                 // "0.1.8"
     std::string failure;                // plain words, when Failed
+    std::string said;                   // when Done: how the check ended, in plain words ("" = nothing to tell)
+    std::string ready;                  // "0.1.9": downloaded in the background, the next check or start installs it
 };
 
 struct Config {

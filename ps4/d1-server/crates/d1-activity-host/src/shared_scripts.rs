@@ -462,6 +462,11 @@ impl ScriptHandle {
         self.with(|s| s.bridge.world_restart())
     }
 
+    /// See [`ScriptBridge::raid_rules`].
+    pub fn raid_rules(&self) -> bool {
+        self.with(|s| s.bridge.raid_rules())
+    }
+
     /// See [`ScriptBridge::restart_arrived`].
     pub fn restart_arrived(&self, epoch: u8, now: Instant) {
         self.with(|s| {

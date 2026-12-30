@@ -171,6 +171,9 @@ pub enum SocialSpace {
     Reef,
     /// Felwinter Peak (Rise of Iron; no capture).
     FelwinterPeak,
+    /// The Lighthouse. Its arrival area is public in the content, so the client joins it as a public
+    /// instance rather than as the mission's host; [`Self::from_world_name`] does not match it.
+    Lighthouse,
 }
 
 impl SocialSpace {
@@ -179,6 +182,7 @@ impl SocialSpace {
             Self::Tower => "tower",
             Self::Reef => "reef",
             Self::FelwinterPeak => "felwinter",
+            Self::Lighthouse => "lighthouse",
         }
     }
 

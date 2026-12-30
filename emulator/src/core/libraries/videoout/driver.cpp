@@ -4,8 +4,12 @@
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 
 #include "common/assert.h"
+#include "common/d1_live.h"
+#include "common/d1_switch.h"
+#include "common/d1_trace.h"
 #include "common/debug.h"
 #include "common/thread.h"
 #include "core/d1_frame_rate.h"
@@ -19,6 +23,7 @@
 #include "imgui/renderer/imgui_core.h"
 #include "video_core/amdgpu/liverpool.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
+#include "video_core/renderer_vulkan/vk_rasterizer.h"
 
 extern std::unique_ptr<Vulkan::Presenter> presenter;
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
@@ -253,6 +258,8 @@ void VideoOutDriver::Flip(const Request& req, bool present) {
     }
     Core::D1FrameRate::NoteFlip();
     Core::D1Qol::NoteFrame(); // D1
+    D1Trace::Mark("flip");
+    D1Trace::NoteFrame();
 
     // Update flip status.
     auto* port = req.port;
@@ -337,17 +344,35 @@ void VideoOutDriver::SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_
         const auto& buffer = port->buffer_slots[index];
         ASSERT_MSG(buffer.group_index >= 0, "Trying to flip an unregistered buffer!");
         const auto& group = port->groups[buffer.group_index];
+        D1Trace::Scope d1_trace{"prepare_frame"};
         frame = presenter->PrepareFrame(group, buffer.address_left);
     }
 
-    std::scoped_lock lock{mutex};
-    requests.push({
+    const Request request{
         .frame = frame,
         .port = port,
         .flip_arg = flip_arg,
         .index = index,
         .eop = is_eop,
-    });
+    };
+    const auto queue = [this, request] {
+        {
+            std::scoped_lock lock{mutex};
+            requests.push(request);
+        }
+        requests_cv.notify_one();
+    };
+    // D1_SUBMIT_DEFER: the recording thread has yet to write the label before the flip and to
+    // submit the frame; the flip is over for the game only after both.
+    auto& rasterizer = presenter->GetRasterizer();
+    const auto after = [queue, port, index, is_eop] {
+        ASSERT_MSG(!is_eop || index == -1 || port->buffer_labels[index] == 1,
+                   "Out of order flip IRQ");
+        queue();
+    };
+    if (!rasterizer.D1DefersFlips() || !rasterizer.D1AfterRecorded(after)) {
+        queue();
+    }
 }
 
 void VideoOutDriver::PresentThread(std::stop_token token) {
@@ -368,6 +393,9 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
     auto next_vblank = std::chrono::steady_clock::now() + vblank_period;
     bool flipped_since_vblank = false;
     auto next_present = std::chrono::steady_clock::now();
+    auto last_present = next_present;
+    auto last_shown = next_present; // the game's last frame, or the last time it was shown again
+    std::chrono::nanoseconds present_mean{}; // recent time between two presents
 
     Common::SetCurrentThreadName("shadPS4:PresentThread");
     Common::SetCurrentThreadRealtime(loop_period);
@@ -384,12 +412,26 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
         return {};
     };
 
+    // D1: with immediate flips this loop looked for a frame every millisecond, 1,000 wake-ups a
+    // second for 60 frames. It now sleeps until a frame comes or something is due (live switch
+    // present_sleep). The timer is left alone meanwhile.
+    static const bool present_sleep = Common::D1Switch("D1_PRESENT_SLEEP");
+    bool slept = false;
     while (!token.stop_requested()) {
-        timer.Start();
+        const bool timed = !slept;
+        slept = false;
+        if (timed) {
+            timer.Start();
+        }
+        const auto end_turn = [&] {
+            if (timed) {
+                timer.End();
+            }
+        };
 
         if (DebugState.IsGuestThreadsPaused()) {
             DrawLastFrame();
-            timer.End();
+            end_turn();
             continue;
         }
 
@@ -402,23 +444,68 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
             // the host present is skipped before the next 1/N deadline (accumulated).
             const auto now = std::chrono::steady_clock::now();
             const u32 cap = interp_active ? Core::D1FrameRate::PresentCap() : 0;
-            if (const auto request = receive_request()) {
+            // D1_PRESENT_HOLD=1: a frame that is early waits for its deadline in place of being
+            // skipped, so the game does not draw frames nobody sees.
+            static const bool hold_early = [] {
+                const char* v = std::getenv("D1_PRESENT_HOLD");
+                return v && std::string_view{v} == "1";
+            }();
+            const bool hold = hold_early && interp_active && now < next_present;
+            if (const auto request = hold ? Request{} : receive_request()) {
                 const bool present = cap == 0 || now >= next_present;
                 Flip(request, present);
                 FRAME_END;
                 flipped_since_vblank = true;
+                last_shown = std::chrono::steady_clock::now();
                 if (cap != 0 && present) {
                     next_present += std::chrono::nanoseconds(1000000000 / cap);
                     if (next_present < now) {
                         next_present = now;
                     }
                 }
+                // D1_PRESENT_SPACING=percent of the frame period (default 75, 0 = off). When the
+                // GPU is behind, a present blocks until the screen gives an image back; the next
+                // frame was then late as well and went out with it. The pairs kept themselves
+                // going: 52 frames a second came as 0 ms, 38 ms, 0 ms, 38 ms. A frame now leaves
+                // some time after the previous one really did. The period is the one the game
+                // really holds (uncapped, or slower than the cap), never under the cap's.
+                static const u32 spacing = [] {
+                    const char* v = std::getenv("D1_PRESENT_SPACING");
+                    return v ? std::min<u32>(std::strtoul(v, nullptr, 10), 95) : 75u;
+                }();
+                if (hold_early && interp_active && present && spacing != 0) {
+                    const auto left = std::chrono::steady_clock::now();
+                    const auto took = std::min<std::chrono::nanoseconds>(
+                        left - last_present, std::chrono::milliseconds(50));
+                    last_present = left;
+                    present_mean += (took - present_mean) / 4;
+                    const std::chrono::nanoseconds cap_period{cap != 0 ? 1000000000 / cap : 0};
+                    next_present = std::max(
+                        next_present, left + std::max(present_mean, cap_period) * spacing / 100);
+                }
             }
+            slept = present_sleep && !Common::D1Live::IsOff(Common::D1Live::PresentSleep);
             if (now < next_vblank) {
-                timer.End();
+                end_turn();
+                if (slept) {
+                    std::unique_lock lk{mutex};
+                    if (requests.empty()) {
+                        requests_cv.wait_until(lk, next_vblank, [&] { return !requests.empty(); });
+                    }
+                    if (!requests.empty() && hold_early && interp_active) {
+                        const auto due = std::min(next_present, next_vblank);
+                        lk.unlock();
+                        std::this_thread::sleep_until(due);
+                    }
+                }
                 continue;
             }
-            if (!flipped_since_vblank) {
+            // The last frame is shown again (for the panels drawn over it) only once the game has
+            // really stopped giving frames. Doing it for every late frame kept the game late: with
+            // VSync each repeat takes a refresh of its own, and 60 frames a second became 17.
+            if (!flipped_since_vblank &&
+                (!present_sleep || now - last_shown >= std::chrono::milliseconds(100))) {
+                last_shown = now;
                 if (!main_port.is_open) {
                     DrawBlankFrame();
                 } else if (ImGui::Core::MustKeepDrawing()) {
@@ -477,7 +564,7 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
             main_port.vblank_cv.notify_all();
         }
 
-        timer.End();
+        end_turn();
     }
 }
 

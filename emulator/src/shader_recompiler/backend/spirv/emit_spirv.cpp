@@ -229,6 +229,120 @@ Id DefineMain(EmitContext& ctx, const IR::Program& program) {
     return main;
 }
 
+/// Entry point of a rectangle list drawn as two triangles a rectangle: runs the guest's vertex
+/// shader for the three corners it knows, then outputs one of them or the 4th corner computed from
+/// them (the same rule as the tessellation control shader in emit_spirv_quad_rect.cpp).
+Id DefineDirectRectMain(EmitContext& ctx, Id guest_main) {
+    const Id u32_id{ctx.U32[1]};
+    const Id f32_id{ctx.F32[1]};
+    const Id bool_id{ctx.U1[1]};
+    const Id void_function{ctx.TypeFunction(ctx.void_id)};
+    const Id main{ctx.OpFunction(ctx.void_id, spv::FunctionControlMask::MaskNone, void_function)};
+    ctx.AddLabel(ctx.OpLabel());
+
+    // Output variables, as (pointer, float components).
+    struct Output {
+        Id pointer;
+        Id type;
+        u32 components;
+        std::array<Id, 3> corner;
+    };
+    std::vector<Output> outputs;
+    outputs.push_back({ctx.output_position, ctx.F32[4], 4, {}});
+    for (const auto& param : ctx.output_params) {
+        if (Sirit::ValidId(param.id)) {
+            outputs.push_back({param.id, ctx.F32[param.num_components], param.num_components, {}});
+        }
+    }
+    const Id distance_ptr{ctx.TypePointer(spv::StorageClass::Output, f32_id)};
+    const auto add_distances = [&](Id array, IR::Attribute attribute) {
+        for (u32 i = 0; Sirit::ValidId(array) && i < 8; ++i) {
+            if (ctx.info.stores.Get(attribute, i)) {
+                outputs.push_back(
+                    {ctx.OpAccessChain(distance_ptr, array, ctx.ConstU32(i)), f32_id, 1, {}});
+            }
+        }
+    };
+    if (!ctx.profile.needs_clip_distance_emulation) {
+        add_distances(ctx.clip_distances, IR::Attribute::ClipDistance);
+    }
+    add_distances(ctx.cull_distances, IR::Attribute::CullDistance);
+
+    const Id host_index{ctx.OpLoad(u32_id, ctx.host_vertex_index)};
+    const Id first{
+        ctx.OpIMul(u32_id, ctx.OpUDiv(u32_id, host_index, ctx.ConstU32(6U)), ctx.ConstU32(3U))};
+    for (u32 i = 0; i < 3; ++i) {
+        ctx.OpStore(ctx.vertex_index, ctx.OpIAdd(u32_id, first, ctx.ConstU32(i)));
+        ctx.OpFunctionCall(ctx.void_id, guest_main);
+        for (auto& output : outputs) {
+            output.corner[i] = ctx.OpLoad(output.type, output.pointer);
+        }
+    }
+
+    // The corner whose two edges are parallel to the axes is opposite the 4th one.
+    std::array<Id, 3> equal_x;
+    std::array<Id, 3> equal_y;
+    for (u32 i = 0; i < 3; ++i) {
+        const Id a{outputs[0].corner[i]};
+        const Id b{outputs[0].corner[(i + 1) % 3]};
+        const auto equal = [&](u32 comp) {
+            return ctx.OpFOrdEqual(bool_id, ctx.OpCompositeExtract(f32_id, a, comp),
+                                   ctx.OpCompositeExtract(f32_id, b, comp));
+        };
+        equal_x[i] = equal(0);
+        equal_y[i] = equal(1);
+    }
+    std::array<Id, 3> is_edge;
+    std::array<Id, 3> weight;
+    for (u32 i = 0; i < 3; ++i) {
+        const u32 prev = (i + 2) % 3;
+        is_edge[i] = ctx.OpLogicalOr(bool_id, ctx.OpLogicalAnd(bool_id, equal_x[i], equal_y[prev]),
+                                     ctx.OpLogicalAnd(bool_id, equal_y[i], equal_x[prev]));
+        weight[i] = ctx.OpSelect(f32_id, is_edge[i], ctx.ConstF32(-1.0f), ctx.ConstF32(1.0f));
+    }
+    Id base{ctx.OpSelect(u32_id, is_edge[2], ctx.ConstU32(2U), ctx.ConstU32(0U))};
+    base = ctx.OpSelect(u32_id, is_edge[1], ctx.ConstU32(1U), base);
+
+    // Triangles (0, 1, 2) and (2, 1, 3), counted from that corner: both keep the guest's winding.
+    const Id host_corner{ctx.OpUMod(u32_id, host_index, ctx.ConstU32(6U))};
+    const auto host_corner_is = [&](u32 value) {
+        return ctx.OpIEqual(bool_id, host_corner, ctx.ConstU32(value));
+    };
+    const Id is_fourth{host_corner_is(5)};
+    Id corner{ctx.OpSelect(u32_id, host_corner_is(3), ctx.ConstU32(2U), host_corner)};
+    corner = ctx.OpSelect(u32_id, host_corner_is(4), ctx.ConstU32(1U), corner);
+    const Id index{ctx.OpUMod(u32_id, ctx.OpIAdd(u32_id, base, corner), ctx.ConstU32(3U))};
+    const Id is_0{ctx.OpIEqual(bool_id, index, ctx.ConstU32(0U))};
+    const Id is_1{ctx.OpIEqual(bool_id, index, ctx.ConstU32(1U))};
+
+    for (const auto& output : outputs) {
+        std::array<Id, 4> values;
+        for (u32 comp = 0; comp < output.components; ++comp) {
+            std::array<Id, 3> v;
+            for (u32 i = 0; i < 3; ++i) {
+                v[i] = output.components == 1
+                           ? output.corner[i]
+                           : ctx.OpCompositeExtract(f32_id, output.corner[i], comp);
+            }
+            Id fourth{ctx.OpFAdd(f32_id, ctx.OpFMul(f32_id, v[1], weight[1]),
+                                 ctx.OpFMul(f32_id, v[2], weight[2]))};
+            fourth = ctx.OpFAdd(f32_id, ctx.OpFMul(f32_id, v[0], weight[0]), fourth);
+            const Id known{
+                ctx.OpSelect(f32_id, is_0, v[0], ctx.OpSelect(f32_id, is_1, v[1], v[2]))};
+            values[comp] = ctx.OpSelect(f32_id, is_fourth, fourth, known);
+        }
+        const Id value{
+            output.components == 1
+                ? values[0]
+                : ctx.OpCompositeConstruct(output.type,
+                                           std::span<const Id>(values.data(), output.components))};
+        ctx.OpStore(output.pointer, value);
+    }
+    ctx.OpReturn();
+    ctx.OpFunctionEnd();
+    return main;
+}
+
 spv::ExecutionMode ExecutionMode(AmdGpu::TessellationType primitive) {
     switch (primitive) {
     case AmdGpu::TessellationType::Isoline:
@@ -673,7 +787,10 @@ void PatchPhiNodes(const IR::Program& program, EmitContext& ctx) {
 std::vector<u32> EmitSPIRV(const Profile& profile, const RuntimeInfo& runtime_info,
                            const IR::Program& program, Bindings& binding) {
     EmitContext ctx{profile, runtime_info, program.info, binding};
-    const Id main{DefineMain(ctx, program)};
+    Id main{DefineMain(ctx, program)};
+    if (Sirit::ValidId(ctx.host_vertex_index)) {
+        main = DefineDirectRectMain(ctx, main);
+    }
     DefineEntryPoint(program.info, runtime_info, ctx, main);
     SetupCapabilities(program.info, profile, runtime_info, ctx);
     SetupFloatMode(ctx, profile, runtime_info, main);

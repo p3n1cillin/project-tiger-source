@@ -6,6 +6,7 @@
 #include "shader_recompiler/frontend/fetch_shader.h"
 #include "shader_recompiler/info.h"
 #include "video_core/cache_storage.h"
+#include "video_core/renderer_vulkan/d1_native_pass.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
 #include "video_core/renderer_vulkan/vk_shader_util.h"
@@ -15,10 +16,10 @@
 namespace Serialization {
 /* You should increment versions below once corresponding serialization scheme is changed. */
 static constexpr u32 ShaderBinaryVersion = 13u;
-static constexpr u32 ShaderMetaVersion = 8u;
-// D1: the same followed by Info::view_matrix, which only FSR 2 needs: older entries stay valid
-// without it, so nobody's cache is rebuilt while FSR 2 is off.
-static constexpr u32 ShaderMetaViewVersion = 9u;
+static constexpr u32 ShaderMetaVersion = 10u;
+// D1: the same followed by Info::view_matrix, which only FSR 2 needs: entries stay valid
+// without it while FSR 2 is off.
+static constexpr u32 ShaderMetaViewVersion = 11u;
 static constexpr u32 PipelineKeyVersion = 5u;
 } // namespace Serialization
 
@@ -107,8 +108,8 @@ bool LoadShaderMeta(Serialization::Archive& ar, Shader::Info& info,
     u32 meta_version{};
     meta.Read(meta_version);
     const bool has_view = meta_version == Serialization::ShaderMetaViewVersion;
-    if (!has_view && (meta_version != Serialization::ShaderMetaVersion ||
-                      EmulatorSettings.IsFsr2Enabled())) {
+    if (!has_view &&
+        (meta_version != Serialization::ShaderMetaVersion || EmulatorSettings.IsFsr2Enabled())) {
         return false;
     }
 
@@ -312,7 +313,15 @@ bool PipelineCache::LoadPipelineStage(Serialization::Archive& ar, size_t stage) 
         }
     }
     it_pgm.value()->InsertPermut(module, std::move(spec), perm_idx);
+    if (stage == u32(Shader::SwStage::Fragment)) {
+        D1NativePass::Keep(module, spv);
+    }
 
+    if (stage == u32(Shader::SwStage::Fragment)) {
+        // D1_LOCAL_READ: the pipeline keeps it
+        runtime_infos[stage].hw.fs.local_read_image =
+            it_pgm.value()->modules[perm_idx].spec.runtime_info.hw.fs.local_read_image;
+    }
     infos[stage] = &it_pgm.value()->info;
     modules[stage] = module;
     if (auto& fetch = it_pgm.value()->modules[perm_idx].spec.fetch_shader_data; !fetch.Empty()) {

@@ -121,6 +121,16 @@ public:
         return key;
     }
 
+    /// D1_LOCAL_READ: 1 + the fragment stage's image read from the bound target, or 0.
+    u32 LocalReadImage() const noexcept {
+        return local_read_image;
+    }
+
+    /// D1_NATIVE_PASSES: the pixel shader's module, or null.
+    vk::ShaderModule D1FragmentModule() const noexcept {
+        return d1_fragment_module;
+    }
+
     /// Gets the attributes and bindings for vertex inputs.
     template <typename Attribute, typename Binding>
     void GetVertexInputs(VertexInputs<Attribute>& attributes, VertexInputs<Binding>& bindings,
@@ -134,6 +144,8 @@ private:
 
 private:
     GraphicsPipelineKey key;
+    u32 local_read_image{};
+    vk::ShaderModule d1_fragment_module{};
     Shader::Gcn::FetchShaderData fetch_shader{};
     std::atomic<bool> ready{true};
     mutable std::mutex ready_mutex;

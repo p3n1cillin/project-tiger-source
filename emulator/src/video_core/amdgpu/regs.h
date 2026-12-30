@@ -213,6 +213,29 @@ union Regs {
         return scissor;
     }
 
+    // Clip space to give a device without VK_EXT_depth_range_unrestricted. A [-w, w] clip space
+    // whose viewport depth range starts below 0 (typically -1..1) cannot be expressed there, and
+    // clamping the range alone would squeeze every depth into its upper half. The same mapping,
+    // depth = z / w * zscale + zoffset, is a [0, w] clip space with range zoffset..zoffset+zscale.
+    ClipSpace RestrictedClipSpace() const {
+        if (clipper_control.clip_space != ClipSpace::MinusWToW) {
+            return clipper_control.clip_space;
+        }
+        for (u32 i = 0; i < NUM_VIEWPORTS; i++) {
+            if (viewports[i].xscale == 0) {
+                continue;
+            }
+            const float zoffset = viewport_control.zoffset_enable ? viewports[i].zoffset : 0.f;
+            const float zscale = viewport_control.zscale_enable ? viewports[i].zscale : 1.f;
+            const bool lower_half_invalid = zoffset - zscale < 0.f || zoffset - zscale > 1.f;
+            const bool upper_half_valid = zoffset >= 0.f && zoffset <= 1.f &&
+                                          zoffset + zscale >= 0.f && zoffset + zscale <= 1.f;
+            return lower_half_invalid && upper_half_valid ? ClipSpace::ZeroToW
+                                                          : ClipSpace::MinusWToW;
+        }
+        return ClipSpace::MinusWToW;
+    }
+
     bool IsClipDisabled() const {
         return clipper_control.clip_disable || primitive_type == PrimitiveType::RectList;
     }

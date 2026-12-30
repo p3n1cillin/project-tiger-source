@@ -9,6 +9,10 @@
 #include <xxhash.h>
 
 #include "common/assert.h"
+#include "common/d1_lot3_stats.h"
+#include "common/d1_play_stats.h"
+#include "common/d1_switch.h"
+#include "common/d1_trace.h"
 #include "common/debug.h"
 #include "common/div_ceil.h"
 #include "common/hash.h"
@@ -27,6 +31,7 @@
 #include "video_core/texture_cache/tile_manager.h"
 
 #include <unordered_set>
+#include <vulkan/vulkan_format_traits.hpp>
 
 namespace VideoCore {
 
@@ -171,7 +176,9 @@ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler&
     trigger_gc_memory = static_cast<u64>((device_local_memory - mem_threshold) / 2);
 }
 
-TextureCache::~TextureCache() = default;
+TextureCache::~TextureCache() {
+    UniqueImage::D1ClosePool(); // before the allocator goes
+}
 
 void TextureCache::ProcessDownloadImages() {
     std::unique_lock lk{download_images_mutex};
@@ -197,6 +204,7 @@ void TextureCache::DownloadImageMemory(ImageId image_id, DownloadMemoryFlags fla
     const auto is_sync = True(flags & DownloadMemoryFlags::Sync);
     const auto is_priority = True(flags & DownloadMemoryFlags::Priority);
     const auto discard_buffer_cache = True(flags & DownloadMemoryFlags::DiscardBufferCache);
+    const auto d1_save = True(flags & DownloadMemoryFlags::D1Save);
     ASSERT(!(is_sync && is_priority));
 
     u32 copy_size = 0;
@@ -234,13 +242,16 @@ void TextureCache::DownloadImageMemory(ImageId image_id, DownloadMemoryFlags fla
     tile_manager.TileImage(image, buffer_copies, download.buffer, download.offset);
 
     const auto write_data = [this, image_id, image_addr, copy_size, download, discard_buffer_cache,
-                             is_sync] {
+                             is_sync, d1_save, d1_writes = image.d1_gpu_writes] {
         download.Invalidate();
         Image& image = slot_images[image_id];
-        {
+        // (a saved image drawn again or freed since: guest memory may already hold other data)
+        if (!d1_save || (image.IsRegistered() && image.d1_gpu_writes == d1_writes &&
+                         image.gpu_hash == 0 && image.head_hash == 0 && image.tail_hash == 0)) {
             std::scoped_lock lk{image.mutex};
             MarkDirtyIfEdgesModified(image);
             if (False(image.flags & ImageFlagBits::Dirty)) {
+                image.d1_saved = d1_save ? d1_writes : image.d1_saved;
                 Core::Memory::Instance()->TryWriteBacking(std::bit_cast<u8*>(image_addr),
                                                           download.mapped, copy_size);
                 if (discard_buffer_cache) {
@@ -261,6 +272,26 @@ void TextureCache::DownloadImageMemory(ImageId image_id, DownloadMemoryFlags fla
     } else {
         scheduler.DeferOperation(std::move(write_data));
     }
+}
+
+bool TextureCache::D1Saved(const Image& image) const {
+    // (gpu_hash: a buffer over the same memory was written by the GPU)
+    return image.d1_saved == image.d1_gpu_writes && image.HasGpuValidData() && image.gpu_hash == 0;
+}
+
+// Writes what the GPU drew in an image back to guest memory once the GPU is done, without waiting.
+// The image stays the reference meanwhile: a cleaning frees it only if nothing was drawn since.
+bool TextureCache::D1SaveForCleaning(Image& image) {
+    // (with an edge hash, writing the page it shares would look like a write of the game's)
+    if (image.gpu_hash != 0 || image.head_hash != 0 || image.tail_hash != 0 ||
+        !image.CanBeDownloaded() || image.d1_saving == image.d1_gpu_writes) {
+        return false;
+    }
+    image.d1_saving = image.d1_gpu_writes;
+    const auto image_id = slot_images.GetSlotId(image);
+    buffer_cache.ReadEdgeImagePages(image);
+    DownloadImageMemory(image_id, DownloadMemoryFlags::D1Save);
+    return true;
 }
 
 void TextureCache::MarkAsMaybeDirty(ImageId image_id, Image& image) {
@@ -684,7 +715,17 @@ static bool D1LutInPlace() {
     return enabled;
 }
 
+// D1_LUT_READY: on by default on Apple Silicon only (d1_switch.h). The layers the colour-grading
+// array has yet to grow into are made ready to be drawn to at once, when it is created. Done one by
+// one, each was a barrier between two of its 32 draws, which are independent: the GPU finished each
+// before it started the next.
+static bool D1LutReady() {
+    static const bool enabled = Common::D1Switch("D1_LUT_READY");
+    return enabled;
+}
+
 ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id, bool d1_from_copy) {
+    D1Trace::SlowScope d1_trace{"image_expand", true};
     if (d1_from_copy && D1LutInPlace()) {
         auto& src = slot_images[image_id];
         const auto& o = src.info;
@@ -703,10 +744,18 @@ ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id, bool 
                 // per-subresource states are indexed mip * layers + layer: re-index; the new
                 // layers start undefined (the draw that grew it writes them whole)
                 std::vector<Image::State> grown(info.resources.levels * info.resources.layers);
+                const Image::State fresh =
+                    D1LutReady() && info.resources.levels == 1
+                        ? Image::State{.pl_stage =
+                                           vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+                                       .access_mask = vk::AccessFlagBits2::eColorAttachmentWrite |
+                                                      vk::AccessFlagBits2::eColorAttachmentRead,
+                                       .layout = vk::ImageLayout::eColorAttachmentOptimal}
+                        : Image::State{};
                 for (u32 mip = 0; mip < info.resources.levels; ++mip) {
                     for (u32 layer = 0; layer < info.resources.layers; ++layer) {
                         grown[mip * info.resources.layers + layer] =
-                            layer < old_layers ? states[mip * old_layers + layer] : Image::State{};
+                            layer < old_layers ? states[mip * old_layers + layer] : fresh;
                     }
                 }
                 states = std::move(grown);
@@ -764,12 +813,17 @@ ImageId TextureCache::ExpandImage(const ImageInfo& info, ImageId image_id, bool 
     if (src_has_gpu_data || d1_from_copy) {
         runtime.CopyImage(&src_image, &new_image);
     }
+    if (d1_capacity > info.resources.layers && info.resources.levels == 1 && D1LutReady()) {
+        runtime.D1ReadyLayers(new_image.GetImage(), info.resources.layers,
+                              d1_capacity - info.resources.layers);
+    }
     FreeImage(image_id);
 
     return new_image_id;
 }
 
 ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt, bool* d1_perfect) {
+    D1Trace::SlowScope d1_slow{"image_find"};
     if (d1_perfect) {
         *d1_perfect = false;
     }
@@ -1064,6 +1118,17 @@ ImageId TextureCache::FindImage(ImageDesc& desc, bool exact_fmt, bool* d1_perfec
     return image_id;
 }
 
+bool TextureCache::D1AnyImageOnPages(VAddr address, size_t size) {
+    const auto pages_start = PageManager::GetPageAddr(address);
+    const auto pages_end = PageManager::GetNextPageAddr(address + size - 1);
+    bool any = false;
+    ForEachImageInRegion(pages_start, pages_end - pages_start, [&](ImageId, Image&) {
+        any = true;
+        return true;
+    });
+    return any;
+}
+
 ImageId TextureCache::FindImageFromRange(VAddr address, size_t size, bool ensure_valid) {
     SmallVector<ImageId, 4> image_ids;
     ForEachImageWithAddress(address, [&](ImageId image_id, Image& image) {
@@ -1094,10 +1159,111 @@ ImageId TextureCache::FindImageFromRange(VAddr address, size_t size, bool ensure
     return {};
 }
 
+static Common::D1Lot3::ImageKey D1KeyOf(const ImageInfo& info) {
+    return {
+        .address = info.guest_address,
+        .width = info.size.width,
+        .height = info.size.height,
+        .depth = info.size.depth,
+        .layers = u32(info.resources.layers),
+        .levels = u32(info.resources.levels),
+        .format = u32(info.pixel_format),
+        .bytes = info.guest_size,
+    };
+}
+
+u64 TextureCache::D1SampleContent(const Image& image) {
+    const VAddr begin = image.info.guest_address;
+    const u64 size = image.info.guest_size;
+    if (size == 0 || buffer_cache.IsRegionGpuModified(begin, size)) {
+        return 0;
+    }
+    // 64 pieces of 64 bytes, spread over the image: 4 KB read however large it is.
+    constexpr u64 Pieces = 64, Piece = 64;
+    std::array<u8, Pieces * Piece> data{};
+    const auto& backing_pages = Core::Memory::Instance()->GetAddressSpace().BackingPages();
+    for (u64 i = 0; i < Pieces; ++i) {
+        const u64 at = (size * i / Pieces) & ~(Piece - 1); // (images start on 256 bytes)
+        const VAddr address = begin + at;
+        if (auto* entry = backing_pages.find(address >> Core::GUEST_PAGE_BITS); entry && *entry) {
+            std::memcpy(&data[i * Piece], *entry + (address & (Core::GUEST_PAGE_SIZE - 1)),
+                        std::min(Piece, size - at));
+        }
+    }
+    return XXH3_64bits(data.data(), data.size()) | 1;
+}
+
+void TextureCache::D1NoteFreed(const Image& image, u32 line) {
+    if (Common::D1Lot3::g_enabled) [[unlikely]] {
+        Common::D1Lot3::Images().NoteFreed(D1KeyOf(image.info), line, Common::D1Lot3::Now());
+    }
+}
+
+void TextureCache::D1NoteCleaned(const Image& image) {
+    if (Common::D1Lot3::g_enabled) [[unlikely]] {
+        const bool dirty = True(image.flags & ImageFlagBits::Dirty);
+        Common::D1Lot3::Images().NoteCleaned(D1KeyOf(image.info),
+                                             dirty ? 0 : D1SampleContent(image), image.SizeBytes(),
+                                             Common::D1Lot3::Now());
+    }
+}
+
+void TextureCache::D1NoteUpload(Image& image, u32 dirty) {
+    const auto origin = std::exchange(image.d1_uploaded, true)
+                            ? Common::D1Lot3::Origin::None
+                            : Common::D1Lot3::Origin(image.d1_origin);
+    Common::D1Lot3::Images().NoteUpload(D1KeyOf(image.info), origin, dirty, D1SampleContent(image),
+                                        Common::D1Lot3::Now());
+    image.d1_unused_upload = true;
+}
+
+void TextureCache::D1NoteFirstUse(Image& image, const ImageDesc& desc) {
+    using Common::D1Lot3::Use;
+    image.d1_unused_upload = false;
+    const auto& info = desc.info;
+    const u32 slice = desc.view_info.range.base.layer;
+    Use use = Use::Sampled;
+    if (desc.type == BindingType::Storage) {
+        use = Use::Storage;
+    } else if (desc.type == BindingType::DepthTarget) {
+        use = info.meta_info.htile_addr && IsMetaCleared(info.meta_info.htile_addr, slice)
+                  ? Use::DepthClear
+                  : Use::Depth;
+    } else if (desc.type == BindingType::RenderTarget) {
+        // (the cache does not see the draw itself: this goes by its registers)
+        const auto& regs = liverpool->RenderRegs();
+        const auto& scissor = regs.GetCombinedScissor();
+        const auto& viewport = regs.viewports[0];
+        const auto covers = [&](u32 cb) {
+            const u32 parts = (1u << vk::componentCount(info.pixel_format)) - 1;
+            const auto same = [](float a, float b) { return std::abs(a - b) <= 1.0f; };
+            return regs.color_buffers[cb].Address() == info.guest_address &&
+                   !regs.blend_control[cb].enable &&
+                   (regs.color_target_mask.GetMask(cb) & parts) == parts && regs.num_indices <= 4 &&
+                   scissor.top_left_x <= 0 && scissor.top_left_y <= 0 &&
+                   scissor.bottom_right_x >= s32(image.info.size.width) &&
+                   scissor.bottom_right_y >= s32(image.info.size.height) &&
+                   same(std::abs(viewport.xscale) * 2, image.info.size.width) &&
+                   same(std::abs(viewport.yscale) * 2, image.info.size.height) &&
+                   image.info.resources.layers == 1 && image.info.resources.levels == 1;
+        };
+        use = Use::Target;
+        if (info.meta_info.cmask_addr && IsMetaCleared(info.meta_info.cmask_addr, slice)) {
+            use = Use::TargetClear;
+        } else {
+            for (u32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS; ++cb) {
+                use = covers(cb) ? Use::TargetCovered : use;
+            }
+        }
+    }
+    Common::D1Lot3::Images().NoteUse(D1KeyOf(image.info), use);
+}
+
 ImageView& TextureCache::FindTexture(ImageId image_id, const ImageDesc& desc) {
     Image& image = slot_images[image_id];
     if (desc.type == BindingType::Storage) {
         image.flags |= ImageFlagBits::GpuModified;
+        ++image.d1_gpu_writes;
         if (readback_linear_images && (!image.info.props.is_tiled || image.info.size.width <= 8) &&
             image.info.guest_address != 0) {
             std::unique_lock lk{download_images_mutex};
@@ -1105,6 +1271,9 @@ ImageView& TextureCache::FindTexture(ImageId image_id, const ImageDesc& desc) {
         }
     }
     UpdateImage(image_id);
+    if (image.d1_unused_upload) [[unlikely]] {
+        D1NoteFirstUse(image, desc);
+    }
     return image.FindView(desc.view_info);
 }
 
@@ -1136,12 +1305,16 @@ void TextureCache::UnregisterMeta(VAddr address, u64 owner_uid) {
 ImageView& TextureCache::FindRenderTarget(ImageId image_id, const ImageDesc& desc) {
     Image& image = slot_images[image_id];
     image.flags |= ImageFlagBits::GpuModified;
+    ++image.d1_gpu_writes;
     if (readback_linear_images && (!image.info.props.is_tiled || image.info.size.width <= 8)) {
         std::unique_lock lk{download_images_mutex};
         download_images.emplace(image_id);
     }
     image.usage.render_target = 1u;
     UpdateImage(image_id);
+    if (image.d1_unused_upload) [[unlikely]] {
+        D1NoteFirstUse(image, desc);
+    }
 
     // Register meta data for this color buffer
     const VAddr cmask_addr = desc.info.meta_info.cmask_addr;
@@ -1178,8 +1351,12 @@ ImageView& TextureCache::FindRenderTarget(ImageId image_id, const ImageDesc& des
 ImageView& TextureCache::FindDepthTarget(ImageId image_id, const ImageDesc& desc) {
     Image& image = slot_images[image_id];
     image.flags |= ImageFlagBits::GpuModified;
+    ++image.d1_gpu_writes;
     image.usage.depth_target = 1u;
     UpdateImage(image_id);
+    if (image.d1_unused_upload) [[unlikely]] {
+        D1NoteFirstUse(image, desc);
+    }
 
     // Register meta data for this depth buffer
     const VAddr htile_addr = desc.info.meta_info.htile_addr;
@@ -1231,13 +1408,162 @@ void TextureCache::AssociateStencil(ImageId depth_id, const ImageInfo& depth_inf
     stencil_image.AssociateDepth(depth_id, slot_images[depth_id].image_uid);
 }
 
+// D1_PLAY_STATS=1: which images are uploaded again and again, and why (1 maybe written by the CPU,
+// 2 written by the CPU, 4 written by the GPU), logged every 5 s.
+static void D1NoteUploaded(const Image& image, u32 dirty) {
+    struct Entry {
+        u32 count;
+        std::string what;
+    };
+    static std::unordered_map<u64, Entry> images;
+    static auto last = std::chrono::steady_clock::now();
+    static u64 total = 0;
+    ++total;
+    auto& entry = images[(image.info.guest_address << 3) | (dirty & 7)];
+    if (++entry.count == 2) {
+        entry.what = fmt::format(
+            "{:x} {}x{}x{} L{} M{} {} {} KB why {}", image.info.guest_address,
+            image.info.size.width, image.info.size.height, image.info.size.depth,
+            u32(image.info.resources.layers), u32(image.info.resources.levels),
+            vk::to_string(image.info.pixel_format), image.info.guest_size / 1024, dirty);
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (now - last < std::chrono::seconds(5)) {
+        return;
+    }
+    last = now;
+    std::vector<const Entry*> top;
+    for (const auto& [key, e] : images) {
+        if (e.count > 1) {
+            top.push_back(&e);
+        }
+    }
+    std::ranges::sort(top, [](const Entry* a, const Entry* b) { return a->count > b->count; });
+    std::string line;
+    for (size_t i = 0; i < top.size() && i < 16; ++i) {
+        line += fmt::format(" | {}x {}", top[i]->count, top[i]->what);
+    }
+    LOG_INFO(Lib_VideoOut, "D1 uploads in 5 s: {}, of {} images, {} more than once:{}", total,
+             images.size(), top.size(), line);
+    images.clear();
+    total = 0;
+}
+
+bool TextureCache::D1UploadEarly(Image& image, std::span<vk::BufferImageCopy> copies) {
+    static const bool enabled = Common::D1Switch("D1_UPLOAD_EARLY");
+    const auto& info = image.info;
+    auto& backing = *image.backing;
+    if (!enabled || info.props.is_depth || info.num_samples != 1 ||
+        image.backing_images.size() != 1 || backing.num_samples != 1 ||
+        backing.state.layout != vk::ImageLayout::eUndefined ||
+        !backing.subresource_states.empty() || Vulkan::D1Fault::Step() ||
+        buffer_cache.IsRegionGpuModified(info.guest_address, info.guest_size)) {
+        return false;
+    }
+    const auto [in_buffer, in_offset] =
+        buffer_cache.ObtainBufferForImage(info.guest_address, info.guest_size);
+    TileManager::D1Detile detile{in_buffer, in_offset, {}};
+    if (info.props.is_tiled) {
+        detile = tile_manager.D1PrepareDetile(in_buffer, in_offset, info);
+    }
+    for (auto& copy : copies) {
+        copy.bufferOffset += detile.offset;
+    }
+
+    constexpr auto final_layout = vk::ImageLayout::eShaderReadOnlyOptimal;
+    const vk::ImageSubresourceRange range{
+        .aspectMask = image.aspect_mask,
+        .levelCount = VK_REMAINING_MIP_LEVELS,
+        .layerCount = VK_REMAINING_ARRAY_LAYERS,
+    };
+    Vulkan::D1Cmd{scheduler}.Run(
+        [early = scheduler.UploadCommandBuffer(), detile = std::move(detile.record),
+         source = detile.buffer->Handle(), dest = image.GetImage(), range,
+         list = std::vector<vk::BufferImageCopy>(copies.begin(), copies.end())](vk::CommandBuffer) {
+            using Stage = vk::PipelineStageFlagBits2;
+            using Access = vk::AccessFlagBits2;
+            // The detiled data goes to scratch memory that is reused freely, by the commands of the
+            // last submit and of this one too: wait for whatever used it before, and hold back
+            // whatever comes after.
+            const vk::MemoryBarrier2 before{
+                .srcStageMask = Stage::eAllCommands,
+                .srcAccessMask = Access::eMemoryRead | Access::eMemoryWrite,
+                .dstStageMask = Stage::eComputeShader | Stage::eCopy,
+                .dstAccessMask = Access::eMemoryRead | Access::eMemoryWrite,
+            };
+            const vk::ImageMemoryBarrier2 to_copy{
+                .srcStageMask = Stage::eAllCommands,
+                .dstStageMask = Stage::eCopy,
+                .dstAccessMask = Access::eTransferWrite,
+                .oldLayout = vk::ImageLayout::eUndefined,
+                .newLayout = vk::ImageLayout::eTransferDstOptimal,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dest,
+                .subresourceRange = range,
+            };
+            early.pipelineBarrier2(vk::DependencyInfo{
+                .memoryBarrierCount = 1,
+                .pMemoryBarriers = &before,
+                .imageMemoryBarrierCount = 1,
+                .pImageMemoryBarriers = &to_copy,
+            });
+            if (detile) {
+                detile(early);
+                const vk::MemoryBarrier2 detiled{
+                    .srcStageMask = Stage::eComputeShader,
+                    .srcAccessMask = Access::eShaderWrite,
+                    .dstStageMask = Stage::eCopy,
+                    .dstAccessMask = Access::eTransferRead,
+                };
+                early.pipelineBarrier2(vk::DependencyInfo{
+                    .memoryBarrierCount = 1,
+                    .pMemoryBarriers = &detiled,
+                });
+            }
+            early.copyBufferToImage(source, dest, vk::ImageLayout::eTransferDstOptimal, list);
+            const vk::MemoryBarrier2 after{
+                .srcStageMask = Stage::eComputeShader | Stage::eCopy,
+                .srcAccessMask = Access::eMemoryRead | Access::eMemoryWrite,
+                .dstStageMask = Stage::eAllCommands,
+                .dstAccessMask = Access::eMemoryRead | Access::eMemoryWrite,
+            };
+            const vk::ImageMemoryBarrier2 to_read{
+                .srcStageMask = Stage::eCopy,
+                .srcAccessMask = Access::eTransferWrite,
+                .dstStageMask = Stage::eAllCommands,
+                .dstAccessMask = Access::eShaderRead,
+                .oldLayout = vk::ImageLayout::eTransferDstOptimal,
+                .newLayout = final_layout,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dest,
+                .subresourceRange = range,
+            };
+            early.pipelineBarrier2(vk::DependencyInfo{
+                .memoryBarrierCount = 1,
+                .pMemoryBarriers = &after,
+                .imageMemoryBarrierCount = 1,
+                .pImageMemoryBarriers = &to_read,
+            });
+        });
+    backing.state = {
+        .pl_stage = vk::PipelineStageFlagBits2::eAllCommands,
+        .access_mask = vk::AccessFlagBits2::eShaderRead,
+        .layout = final_layout,
+    };
+    return true;
+}
+
 void TextureCache::RefreshImage(Image& image) {
     if (False(image.flags & ImageFlagBits::Dirty) || image.info.num_samples > 1) {
         return;
     }
 
+    D1Trace::Scope d1_trace{"image_upload", image.info.guest_size};
     RENDERER_TRACE;
     TRACE_HINT(fmt::format("{:x}:{:x}", image.info.guest_address, image.info.guest_size));
+    const u32 d1_dirty = static_cast<u32>(image.flags & ImageFlagBits::Dirty);
 
     if (True(image.flags & ImageFlagBits::MaybeCpuDirty) &&
         False(image.flags & ImageFlagBits::CpuDirty)) {
@@ -1293,14 +1619,25 @@ void TextureCache::RefreshImage(Image& image) {
         return;
     }
 
-    scheduler.EndRendering();
-
     {
         // D1: cleared before guest memory is read, so a guest write during the upload stays marked.
         // Clearing it after lost that write, and new letters in the text atlas with it.
         std::scoped_lock lk{image.mutex};
         image.flags &= ~ImageFlagBits::Dirty;
     }
+
+    if (D1UploadEarly(image, image_copies)) {
+        if (Common::D1PlayStats::g_enabled) {
+            Common::D1PlayStats::NoteUpload(image.info.guest_size);
+            D1NoteUploaded(image, d1_dirty);
+        }
+        if (Common::D1Lot3::g_enabled) [[unlikely]] {
+            D1NoteUpload(image, d1_dirty);
+        }
+        return;
+    }
+
+    scheduler.EndRendering();
 
     const auto [in_buffer, in_offset] =
         buffer_cache.ObtainBufferForImage(image.info.guest_address, image.info.guest_size);
@@ -1329,6 +1666,13 @@ void TextureCache::RefreshImage(Image& image) {
     }
 
     runtime.UploadImage(&image, buffer, image_copies);
+    if (Common::D1PlayStats::g_enabled) {
+        Common::D1PlayStats::NoteUpload(image.info.guest_size);
+        D1NoteUploaded(image, d1_dirty);
+    }
+    if (Common::D1Lot3::g_enabled) [[unlikely]] {
+        D1NoteUpload(image, d1_dirty);
+    }
     if (Vulkan::D1Fault::Step()) {
         scheduler.Finish();
         Vulkan::D1Fault::upload.clear();
@@ -1364,11 +1708,15 @@ void TextureCache::RegisterImage(ImageId image_id) {
     ASSERT_MSG(False(image.flags & ImageFlagBits::Registered),
                "Trying to register an already registered image");
     image.flags |= ImageFlagBits::Registered;
-    d1_generation.fetch_add(1, std::memory_order_acq_rel); // D1_TEX_MEMO
+    D1ImagesChanged(image.info.guest_address); // D1_TEX_MEMO
     image.memory_usage_counter = &total_used_memory;
     total_used_memory += Common::AlignUp(image.SizeBytes(), 1024);
     image_lru_cache.Insert(image, gc_tick);
     const auto& info = image.info;
+    if (Common::D1Lot3::g_enabled && image.d1_origin == 0) [[unlikely]] {
+        image.d1_origin =
+            u8(Common::D1Lot3::Images().NoteMade(D1KeyOf(info), Common::D1Lot3::Now()));
+    }
     ASSERT_MSG((info.guest_address & 0xff) == 0, "Trying to register an unaligned image");
     ForEachPage(info.guest_address, info.guest_size, [this, image_id, info](u64 page) {
         page_table[page].entries.emplace_back(BucketEntry{
@@ -1389,7 +1737,7 @@ void TextureCache::UnregisterImage(ImageId image_id) {
     ASSERT_MSG(True(image.flags & ImageFlagBits::Registered),
                "Trying to unregister an already unregistered image");
     image.flags &= ~ImageFlagBits::Registered;
-    d1_generation.fetch_add(1, std::memory_order_acq_rel); // D1_TEX_MEMO
+    D1ImagesChanged(image.info.guest_address); // D1_TEX_MEMO
     image.memory_usage_counter = nullptr;
     image_lru_cache.Free(image);
     total_used_memory -= Common::AlignUp(image.SizeBytes(), 1024);
@@ -1414,6 +1762,7 @@ void TextureCache::TrackImage(ImageId image_id) {
     if (image_begin == image.track_addr && image_end == image.track_addr_end) {
         return;
     }
+    D1Trace::SlowScope d1_trace{"image_track"};
 
     std::scoped_lock lk{image.mutex};
     if (image.IsUntracked()) {
@@ -1513,11 +1862,13 @@ void TextureCache::GarbageCollectImages() {
     if (total_used_memory < trigger_gc_memory) {
         return;
     }
+    D1Trace::SlowScope d1_trace{"gc_images", true};
     bool pressured = false;
     bool aggresive = false;
     u64 memory_usage = total_used_memory;
     u64 ticks_to_destroy = 0;
     size_t num_deletions = 0;
+    [[maybe_unused]] u32 num_saves = 4; // a frame: each is a copy on the GPU
     boost::container::small_vector<ImageId, 8> download_queue;
     boost::container::small_vector<ImageId, 8> maybe_download;
 
@@ -1536,8 +1887,23 @@ void TextureCache::GarbageCollectImages() {
             return false;
         }
         MarkDirtyIfEdgesModified(image);
-        const bool download = image.HasGpuValidData();
-        if (download && (!pressured || !image.CanBeDownloaded())) {
+        const bool d1_saved = D1Saved(image);
+        const bool download = image.HasGpuValidData() && !d1_saved;
+        // D1: writing an image back waited for the whole GPU, 13 to 32 ms each time. On a Mac the
+        // image is saved while it stays in use, and freed by a later cleaning; waiting is left for
+        // when memory really runs out.
+#ifdef __APPLE__
+        const bool may_download = aggresive && memory_usage >= critical_gc_memory + 1536_MB;
+        if (download && aggresive && !may_download) {
+            if (num_saves != 0 && D1SaveForCleaning(image)) {
+                --num_saves;
+            }
+            return false;
+        }
+#else
+        const bool may_download = pressured;
+#endif
+        if (download && (!may_download || !image.CanBeDownloaded())) {
             return false;
         }
         --num_deletions;
@@ -1553,6 +1919,11 @@ void TextureCache::GarbageCollectImages() {
                 download_queue.push_back(image_id);
             }
         } else {
+            if (d1_saved) {
+                buffer_cache.UnmarkRegionAsGpuModified(image.info.guest_address,
+                                                       image.info.guest_size, true);
+            }
+            D1NoteCleaned(image);
             FreeImage(image_id);
         }
         if (memory_usage < critical_gc_memory) {
@@ -1590,6 +1961,7 @@ void TextureCache::GarbageCollectImages() {
             if (image.gpu_hash == hash) {
                 download_queue.push_back(image_id);
             } else {
+                D1NoteCleaned(image);
                 FreeImage(image_id);
             }
         }
@@ -1611,7 +1983,22 @@ void TextureCache::GarbageCollectImages() {
     }
 
     for (const auto& image_id : download_queue) {
+        D1NoteCleaned(slot_images[image_id]);
         FreeImage(image_id);
+    }
+
+    if (Common::D1PlayStats::g_enabled) {
+        static u64 waits = 0;
+        static auto last = std::chrono::steady_clock::now();
+        waits += !download_queue.empty() || !maybe_download.empty();
+        if (const auto now = std::chrono::steady_clock::now();
+            now - last > std::chrono::seconds(10)) {
+            LOG_INFO(Lib_VideoOut,
+                     "D1 GPU memory: {} MB used, cleaned hard from {} MB, waited for {} times",
+                     total_used_memory / 1_MB, critical_gc_memory / 1_MB, waits);
+            waits = 0;
+            last = now;
+        }
     }
 
     ASSERT(memory_usage == total_used_memory);
@@ -1661,6 +2048,11 @@ void TextureCache::RunGarbageCollector() {
     GarbageCollectImages();
     GarbageCollectSamplers();
     ++gc_tick;
+    if (Common::D1Lot3::g_enabled) [[unlikely]] {
+        Common::D1Lot3::Images().LogIfDue(
+            Common::D1Lot3::Now(), total_used_memory, critical_gc_memory,
+            [](u32 format) { return vk::to_string(vk::Format(format)); });
+    }
 }
 
 void TextureCache::TouchImage(Image& image) {

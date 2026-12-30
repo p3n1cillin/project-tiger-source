@@ -44,6 +44,8 @@
 //                  60; counted in steps of at most 30 a second (d1ticks.h)
 //   loading spin   0x7E2CB0: both the boot heartbeat (28 ms loop) and main-loop overlay (per-frame
 //                  counter) drive the shader at 30 Hz units; now driven by CLOCK_MONOTONIC * 30
+//   menu model     0xACCD95: the character or item in the menus is drawn if the interface asked for it since the
+//                  last tick; it asks once a frame, so a frame of two ticks hid it (on_menu_model)
 //   menu cursor    0xA7E166: gamepad cursor smoothing applies a per-30Hz-frame alpha each frame;
 //                  now converted to continuous time: 1 - (1 - k)^(min(dt, 0.034) * 30)
 //
@@ -78,7 +80,7 @@
 #include "d1rules.h"
 #include "settings.h"
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 #define CADENCE_PTR 0x26BCD08
 #define CLOCK_PTR 0x26BC880
 
@@ -240,6 +242,76 @@ static void on_cursor_drag(u64* r, float* x) {
     *kp = d1_cursor_alpha(*kp, dt);
 }
 
+// The 3D model of the menus (your Guardian, a Ghost, a weapon). The interface asks for one after a frame's last tick, and
+// each tick's update (0xACCD40) takes the request and clears it. With two ticks in a frame the second found none, and the
+// model was gone for a frame or two: a flicker wherever the frame rate is a little under the engine's. On a tick that isn't
+// the frame's last (the frame record's +0x2B, from 0x59201D) the request now stays for the next one.
+#define FRAME_RECORD 0x26C6FD8  // two of 0x38 bytes, the current one's index at +0x70
+static void on_menu_model(u64* r, float* x) {
+    (void)x;
+    const u8* rec = (const u8*)(EB + FRAME_RECORD);
+    if (rec[(*(const volatile s32*)(rec + 0x70) & 1) * 0x38 + 0x2B]) return;
+    *(s32*)(r[12] + 0x584) = (s32)r[15];  // rbx: the scene; eax: the request it has just cleared
+    static int said;
+    if (!said) said = 1, d1_log("[rate] a frame of two ticks in a menu: its 3D model stays");
+}
+
+// The frame limiter (0x594AA3, r14 = the frame's start in us). The game's next deadline is one period after the time a frame
+// really started, so every small delay is added to the next one: 58 frames a second for a limit of 60, while the engine
+// ticks by that same clock. About twice a second a frame then had two ticks, and what moves fast jumped. A frame that
+// starts a little late now keeps its deadline as its start: each has one tick, and the next one makes up the delay. When
+// frames can't keep up the start stays START_LATE_US behind at most. D1_EVEN_STARTS=0 leaves it.
+#define START_LATE_US 8000
+// D1_SLIDE_LOG=1 (measuring): how long and how far each slide goes, and how far the Guardian still moves after it.
+int d1_player_pos(float pos[3]);
+static int g_slide_log;
+static struct { double began, seen, ended; float len, event, at, from[3], end[3], last[3]; int ticks; } g_slide;
+static float flat(const float* a, const float* b) { return hypotf(a[0] - b[0], a[1] - b[1]); }
+__attribute__((unused)) static void on_slide_tick(u64* r, float* x) {
+    (void)x;
+    const float* anim = (const float*)(r[13] + 0x30);  // rdx: the action; +0x30 its length, +0x34 the time in it
+    double t = now_s();
+    if (t - g_slide.seen > 0.3) {
+        g_slide.began = t, g_slide.ticks = 0;
+        d1_player_pos(g_slide.from);
+    }
+    g_slide.seen = t, g_slide.ended = 0, g_slide.ticks++;
+    g_slide.len = anim[0], g_slide.at = anim[1], g_slide.event = *(const float*)(r[13] + 0x54);
+}
+static void slide_frame(void) {
+    double t = now_s();
+    if (g_slide.seen == 0 || t - g_slide.seen < 0.05) return;
+    float p[3];
+    if (!d1_player_pos(p)) return;
+    if (!g_slide.ended) {
+        g_slide.ended = t;
+        memcpy(g_slide.end, p, sizeof p);
+        d1_log("[slide] %.2f s, %d ticks, %.2f m (animation %.2f of %.2f s, free from %.2f s) at %d a second", g_slide.seen - g_slide.began, g_slide.ticks,
+               flat(p, g_slide.from), g_slide.at, g_slide.len, g_slide.event, g_target);
+    } else if (g_slide.ended > 0 && t - g_slide.ended >= 0.25) {
+        static int n;
+        static double prev;
+        if (prev < g_slide.ended) n = 0, prev = g_slide.ended, memcpy(g_slide.last, g_slide.end, sizeof p);
+        if (t - prev < 0.25) return;
+        d1_log("[slide]   +%.2f s: %.2f m further, %.2f m/s", t - g_slide.ended, flat(p, g_slide.end), flat(p, g_slide.last) / (t - prev));
+        memcpy(g_slide.last, p, sizeof p);
+        prev = t;
+        if (++n == 6) g_slide.seen = 0;
+    }
+}
+
+int d1_even_starts_off;  // for A/B while the game runs
+__attribute__((unused)) static void on_frame_start(u64* r, float* x) {
+    (void)x;
+    if (g_slide_log) slide_frame();
+    u64 obj = r[14], table = gptr(CADENCE_PTR, 0x48), now = r[2];  // rcx, r14
+    if (d1_even_starts_off || !table) return;
+    u64 last = *(volatile u64*)(obj + 0x10), period = *(volatile u64*)(table + 0x08);
+    u64 due = last + period;
+    if (!last || !period || period > 40000 || due >= now || now - due > 100000) return;  // early, or a long stop: as the game does
+    r[2] = now - due > START_LATE_US ? now - START_LATE_US : due;
+}
+
 static const struct { u64 va; u8 width; s32 at30; u8 code[4]; } k_imm[] = {
     {0x4DABCB, 1, 4, {0x83, 0x7F, 0x50, 0x04}},   // cmp dword [rdi+0x50], 4
     {0x4DAC1B, 1, 4, {0x83, 0x7F, 0x50, 0x04}},
@@ -276,6 +348,10 @@ static void install_rules(void) {
         else
             d1_log("[rate] menu cursor smoothing not hooked: unexpected code at eboot+0xa7e166");
     }
+    static const u8 s_model[17] = {0xC7, 0x83, 0x84, 0x05, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF,  // mov dword [rbx+0x584], -1
+                                   0x48, 0x8D, 0x83, 0x80, 0x05, 0, 0};                    // lea rax, [rbx+0x580]
+    if (!code_is(0xACCD8B, s_model, 17) || !d1_detour(0xACCD95, s_model + 10, 7, on_menu_model))
+        d1_log("[rate] the menus' 3D model may flicker: unexpected code at eboot+0xaccd8b");
     // At native console 30 Hz simulation in decoupled mode, leave stock PS4 recoil, jump,
     // ground-window, and weapon rules completely untouched.
     if (g_decoupled && g_sim_rate == 30) {
@@ -540,7 +616,7 @@ static PS4_SYSV_ABI float ticks_since(float n) {
 static PS4_SYSV_ABI s32 ticks_since_round(s32 n) {
     const volatile u8* c = engine_clock();
     if (c) n = (s32)lroundf(d1clock_ticks(&g_clock, c, (float)n));
-    return ((PS4_SYSV_ABI s32 (*)(s32))(uintptr_t)(EB + D1_CLOCK_ROUND))(n);
+    return D1_GAME(s32, (PS4_SYSV_ABI s32 (*)(s32))(uintptr_t)(EB + D1_CLOCK_ROUND), n);
 }
 static void on_inline_since(u64* r, float* x) {
     (void)r;
@@ -673,10 +749,10 @@ static void install_clock_continuity(void) {
         d1_log("[rate] engine clock continuity not installed: unexpected code");
         return;
     }
-    u8* sec = host_stub(EB + 0x5916B0, (u64)(uintptr_t)game_time_seconds);
-    u8* since = host_stub(EB + D1_CLOCK_MUL, (u64)(uintptr_t)ticks_since);
-    u8* round = host_stub(EB + D1_CLOCK_ROUND, (u64)(uintptr_t)ticks_since_round);
-    u8* day = host_stub(EB + D1_CLOCK_MUL, (u64)(uintptr_t)day_phase);
+    u8* sec = host_stub(EB + 0x5916B0, D1_HOST(game_time_seconds));
+    u8* since = host_stub(EB + D1_CLOCK_MUL, D1_HOST(ticks_since));
+    u8* round = host_stub(EB + D1_CLOCK_ROUND, D1_HOST(ticks_since_round));
+    u8* day = host_stub(EB + D1_CLOCK_MUL, D1_HOST(day_phase));
     if (!sec || !since || !round || !day) {
         d1_log("[rate] engine clock continuity not installed: near alloc failed");
         return;
@@ -1204,6 +1280,16 @@ void d1_rate_boot(void) {
     if (!g_decoupled && !(cc && *cc == '0')) install_clock_continuity();
     if (!g_decoupled) install_clock_outputs();
     if (!g_decoupled) d1_cloth_tick_boot();
+#ifdef __APPLE__
+    static const u8 s_slide[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};  // push rbp; mov rbp, rsp; push r15
+    const char* sl = getenv("D1_SLIDE_LOG");
+    if (sl && *sl == '1' && d1_detour(0x384D20, s_slide, 6, on_slide_tick)) g_slide_log = 1, d1_log("[slide] measured");
+    static const u8 s_start[7] = {0x4C, 0x89, 0x71, 0x10, 0x4C, 0x89, 0xF7};  // mov [rcx+0x10], r14; mov rdi, r14
+    const char* even = getenv("D1_EVEN_STARTS");
+    if (!g_decoupled && !(even && *even == '0'))
+        d1_log(d1_detour(0x594AA3, s_start, 7, on_frame_start) ? "[rate] a frame that starts a little late keeps its place in time"
+                                                                : "[rate] the limiter is the game's: unexpected code at eboot+0x594aa3");
+#endif
     install_rules();
     write_immediates((u32)g_target, 0);
     if (g_imm_ok) d1_log("[rate] ground window: %d ticks", ticks_for(4, 30.0f / (float)g_target));

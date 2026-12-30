@@ -421,3 +421,6 @@ cmake-build-*
 
 # Nix Result symlink
 result
+
+# The ARM64 rule above would hide the Apple Silicon translator's sources.
+!/src/core/arm64/

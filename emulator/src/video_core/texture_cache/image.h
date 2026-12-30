@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <mutex>
 #include <optional>
 
@@ -66,6 +67,9 @@ struct UniqueImage {
 
     void Destroy();
 
+    /// D1_IMAGE_POOL: destroys the images kept for reuse, and keeps no more.
+    static void D1ClosePool();
+
     operator vk::Image() const {
         return image;
     }
@@ -82,6 +86,17 @@ public:
     vk::ImageCreateInfo image_ci{};
     vk::DeviceSize size_bytes{};
 };
+
+/// D1_COMPRESS: whether large images may be compressed (set before the first one is created), and
+/// how many are, or turned out not to allow it.
+struct D1Compression {
+    std::atomic<bool> enabled{false};
+    std::atomic<u32> compressed{0}, ordinary{0};
+};
+extern D1Compression d1_compression;
+
+/// D1_COMPRESS: this image is created with ordinary storage from now on.
+void D1NotePlainKind(const ImageInfo& info);
 
 struct Image : public Common::LRUNode<> {
     explicit Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime,
@@ -171,6 +186,15 @@ public:
     BackingImage& AddBacking(const vk::ImageCreateInfo& create_info, u32 num_samples);
     BackingImage& FindBacking(vk::Extent3D extent, u32 num_samples);
     ImageView& FindView(const ImageViewInfo& view_info, BackingImage& view_backing);
+    /// The layout one subresource of the current storage is in.
+    vk::ImageLayout D1LayoutOf(u32 layer, u32 level) const {
+        const auto& states = backing->subresource_states;
+        const size_t i = level * info.resources.layers + layer;
+        return i < states.size() ? states[i].layout : backing->state.layout;
+    }
+
+    /// D1_COMPRESS: whether a view of this format reinterprets the main storage.
+    bool D1Reinterprets(vk::Format view_format) const;
     void GetBarriers(Barriers& out_barriers, BackingImage& image_backing,
                      vk::ImageLayout dst_layout, vk::AccessFlags2 dst_mask,
                      vk::PipelineStageFlags2 dst_stage,
@@ -184,8 +208,20 @@ public:
     SmallVector<BackingImage, 2> backing_images;
     BackingImage* backing{};
     u64* memory_usage_counter{};
+    /// D1_SAMPLE_AHEAD: a render target that a later pass sampled after it had begun.
+    bool d1_sampled_next{};
+    /// D1_COMPRESS: the main storage can be losslessly compressed: no other format, no feedback.
+    bool d1_compressed{};
     /// D1_LUT_INPLACE: array layers the Vulkan image has room for (0: info.resources.layers)
     u32 d1_layer_capacity{};
+    /// GPU writes so far, and how many of them guest memory has (D1SaveForCleaning; ~0: none).
+    u32 d1_gpu_writes{};
+    u32 d1_saving{~0u};
+    u32 d1_saved{~0u};
+    /// D1_LOT3_STATS: Common::D1Lot3::Origin; whether it was uploaded, and used since.
+    u8 d1_origin{};
+    bool d1_uploaded{};
+    bool d1_unused_upload{};
     u64 image_uid{};
     u64 lru_id{};
     u64 tick_accessed_last{};

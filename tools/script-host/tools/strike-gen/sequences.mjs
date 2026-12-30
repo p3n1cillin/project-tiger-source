@@ -140,7 +140,9 @@ export class Variant {
   }
 
   // The file the event is asked in and the conditions, one sleep_until each; a string says why there is none.
-  event(kind, row, bundle) {
+  event(kind, place, bundle) {
+    // "<row>@<position>" in the list: an object our scripts give several positions, and which of them it is
+    const [row, position] = place.split("@");
     if (kind === "start") return { file: this.root, wait: ["c_player_script_utilities.all_players_are_ready()"] };
     if (kind === "lifetime6") return { file: this.root, wait: ["c_lifetime_script_utilities.get_lifetime_sensor().is_over()"] };
     const scan = kind === "report" || kind === "order" ? this.scanned(row) : undefined;
@@ -189,7 +191,8 @@ export class Variant {
     if (kind === "order") {
       for (const { file, expr } of found) {
         const to = new Set([...file.text.matchAll(new RegExp(`(?<![\\w.])${expr.replace(/[.[\]]/g, "\\$&")}\\.(?:set|snap)_device_position\\((-?[\\d.]+)\\)`, "g"))].map((m) => Number(m[1])).filter((v) => v !== 0));
-        if (to.size === 1) return { file, wait: [`${expr}.get_device_position() == ${[...to][0]}`] };
+        if (position !== undefined && to.has(Number(position))) return { file, wait: [`${expr}.get_device_position() == ${position}`] };
+        if (position === undefined && to.size === 1) return { file, wait: [`${expr}.get_device_position() == ${[...to][0]}`] };
       }
       return "an order our scripts give no one position for (nothing to ask)";
     }

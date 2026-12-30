@@ -238,7 +238,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | Playlists and matchmaking (86) | partial | verified: each playlist's own list of maps and modes, with weights and the calendar of Trials (`playlist-entries.tsv`, `playlist-flags.tsv`); placeholder (`min_players`) | `D1_MP=1`, `D1_AH_CRUCIBLE` | #312, #313, #327 | unit | A playlist launched from the Director is served as one entry of its list, not run in the game yet. After October 2017 the calendar is ours: its last year again. Teams are assigned peer-side. A match can form with one team empty (review 22). |
 | Private matches | partial | verified: the lobby's options and what the launch names of them (`match-options.tsv`) | `D1_AH_CRUCIBLE` | #1034, #1198 | baseline native (Skirmish and Clash on The Anomaly) | Score and time come from the lobby; ammunition and the other options are not used yet. |
 | Iron Banner | partial | verified: level 40, level advantages, its progression | as above | #307, #313, stream R | unit (an Iron Banner match's grant: `faction_event_iron_banner`) | The Iron Banner Tower (`city_tower_iron_banner`) has no world. |
-| Trials of Osiris (cards, boons, the Lighthouse) | partial | community (nine wins, three losses, the boons); verified (passage progressions, fireteam of 3) | as above | #307, #313, stream R | unit (a card over nine matches through fake clients) | The Lighthouse (40) has its world (`mercury_social`, public slice sets only, so it starts public). Trials could form from one fireteam (review 22). The cards are kept in the host's memory; a new card replaces a finished one at the next match (stand-in). The Passage a player holds takes the match (wins, losses, the three perks), and a flawless one opens the Lighthouse ([the Passage](../notes/ps4-56578-trials-passage-2026-12-28.md)); not tried in the game yet |
+| Trials of Osiris (cards, boons, the Lighthouse) | partial | community (nine wins, three losses, the boons); verified (passage progressions, fireteam of 3) | as above | #307, #313, stream R | unit (a card over nine matches through fake clients) | The Lighthouse (40) has its world (`mercury_social`, public slice sets only, so it starts public); the This PC launcher also makes activity 162 selectable for local tests without a flawless Passage (flag 3914), while hosted sessions retain the Trials gate. Trials could form from one fireteam (review 22). The cards are kept in the host's memory; a new card replaces a finished one at the next match (stand-in). The Passage a player holds takes the match (wins, losses, the three perks), and a flawless one opens the Lighthouse ([the Passage](../notes/ps4-56578-trials-passage-2026-12-28.md)). Native: a This PC session (tester release 0.1.44, build 56578, emulator `3eebd332`, locally rebuilt Activity Host) loaded into the Lighthouse once it started in slice set 8; from set 0 it stayed on a black screen. Trials itself is not native-tested. This PC only: opening the Lighthouse chest grants a listed weapon, currency stacks, two one-time emblems and sometimes a rare item (`D1_AH_LIGHTHOUSE_*` in the session env files; amounts and rate are stand-ins; a This PC run opened the chest and paid it, build 56578, emulator `3eebd332`; the year switch and Year 2 Adepts are offline only) |
 | Crucible rewards | partial | verified (playlist reward items, faction progressions); placeholder (drop chances, reputation amounts) | `D1_REWARDS=1` | #311, #313, stream R | unit | One grant per player present at the results (`ActivityOutcome::Crucible`), its reputation as `rep=` tokens on the grant line. |
 | Skill matchmaking (BAP 34/35) | no | – | – | #308 (shape only) | none | Field meanings unknown. |
 
@@ -498,8 +498,8 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | raid / works in game | 3 | 12, 15, 624 |
 | raid / partial | 2 | 160, 380 |
 | raid / offline only | 12 | 13-14, 16, 161, 381, 619-623, 625-626 |
-| social / partial | 3 | 0-1, 39 |
-| social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
+| social / partial | 4 | 0-1, 39, 162 |
+| social / offline only | 16 | 2-7, 40, 383, 397-399, 550-554 |
 | story / works in game | 52 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 240-241, 254, 259-260, 270, 273, 275, 277, 387, 593, 599-600 |
 | story / partial | 7 | 164, 268, 389, 391, 393, 395, 606 |
 | story / offline only | 94 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 238-239, 242, 255, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
@@ -511,7 +511,7 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | strike-playlist / works in game | 2 | 314, 318 |
 | strike-playlist / offline only | 31 | 280-287, 298-299, 301, 311-313, 315-317, 319-331, 342 |
 
-Activity counts: works in game 78, partial 47, offline only 394, stub 134, missing 0. Total 653.
+Activity counts: works in game 78, partial 48, offline only 393, stub 134, missing 0. Total 653.
 
 
 ## Summary counts

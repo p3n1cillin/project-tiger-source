@@ -6,12 +6,14 @@
 #include <atomic>
 #include <bitset>
 #include <climits>
+#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
+#include <string_view>
 #include <unordered_set>
 #include <vector>
 #include <Zydis/Zydis.h>
@@ -719,36 +721,106 @@ static void ReplaceMOVNTSD(void* address, const ZydisDecodedInstruction&,
 }
 
 #if defined(__APPLE__)
-// Rosetta 2 mistranslates VCMPSS with NEQ, NLT or NLE: if the destination is then reloaded by a
-// full width VEX load, later scalar reads of it still return the compare mask.
-static bool FilterNegatedScalarCompare(const ZydisDecodedOperand* operands) {
-    // NEQ, NLT and NLE are 4 to 6, and 20 to 22 are the same predicates with bit 4 set.
-    const u64 predicate = operands[3].imm.value.u & ~0x10ULL;
-    return predicate >= 4 && predicate <= 6;
+// D1_ROSETTA_FP=0 leaves out the scalar patches below that were added for the lighting test.
+static bool RosettaScalarPatchesEnabled() {
+    static const bool enabled = [] {
+        const char* v = std::getenv("D1_ROSETTA_FP");
+        return v == nullptr || std::string_view{v} != "0";
+    }();
+    return enabled;
 }
 
-// Compares with the non-negated predicate and flips lane 0, which gives the same bits.
-static void GenerateNegatedScalarCompare(void* address, const ZydisDecodedInstruction& instruction,
-                                         const ZydisDecodedOperand* operands,
-                                         Xbyak::CodeGenerator& c) {
+// Rosetta 2 mistranslates VCMPSS and VCMPSD unless the predicate is EQ, LT or LE: if the
+// destination is then reloaded, later scalar reads of it still return the compare mask.
+static bool FilterScalarCompare(const ZydisDecodedOperand* operands) {
+    const u64 predicate = operands[3].imm.value.u & 0x1F;
+    if (!RosettaScalarPatchesEnabled()) {
+        return operands[0].size == 128 && operands[2].element_size == 32 &&
+               (predicate & 0xF) >= 4 && (predicate & 0xF) <= 6;
+    }
+    return predicate > 2;
+}
+
+// Rewrites the destination with a packed operation, so that the mask is no longer tracked.
+static void GenerateScalarCompare(void* address, const ZydisDecodedInstruction& instruction,
+                                  const ZydisDecodedOperand* operands, Xbyak::CodeGenerator& c) {
     const auto dst = ZydisToXbyakRegisterOperand(operands[0]);
     const auto src1 = ZydisToXbyakRegisterOperand(operands[1]);
     const auto& xmm_dst = *reinterpret_cast<const Xbyak::Xmm*>(&dst);
     const auto& xmm_src1 = *reinterpret_cast<const Xbyak::Xmm*>(&src1);
-    const u8 predicate = operands[3].imm.value.u & 3;
+    const u8 predicate = operands[3].imm.value.u & 0x1F;
+    const auto emit = [&](const Xbyak::Operand& src2) {
+        if (instruction.mnemonic == ZYDIS_MNEMONIC_VCMPSS) {
+            c.vcmpss(xmm_dst, xmm_src1, src2, predicate);
+        } else {
+            c.vcmpsd(xmm_dst, xmm_src1, src2, predicate);
+        }
+    };
     if (operands[2].type == ZYDIS_OPERAND_TYPE_REGISTER) {
-        c.vcmpss(xmm_dst, xmm_src1, ZydisToXbyakRegisterOperand(operands[2]), predicate);
+        emit(ZydisToXbyakRegisterOperand(operands[2]));
     } else {
-        c.vcmpss(xmm_dst, xmm_src1, ZydisToXbyakMemoryOperand(address, instruction, operands[2]),
-                 predicate);
+        emit(ZydisToXbyakMemoryOperand(address, instruction, operands[2]));
     }
-    Xbyak::Label lane0_mask, done;
-    c.vxorps(xmm_dst, xmm_dst, ptr[rip + lane0_mask]);
-    c.jmp(done);
-    c.L(lane0_mask);
-    c.dq(0xFFFFFFFF);
-    c.dq(0);
-    c.L(done);
+    c.vandps(xmm_dst, xmm_dst, xmm_dst);
+}
+
+// Rosetta 2 drops the merge of these scalar operations when it knows that the upper lanes of the
+// first source are zero: the destination keeps its own old upper lanes instead of the source's.
+static bool FilterScalarMerge(const ZydisDecodedOperand* operands) {
+    return RosettaScalarPatchesEnabled() && operands[0].reg.value != operands[1].reg.value;
+}
+
+// Runs the operation, then merges the upper lanes of the first source explicitly.
+static void GenerateScalarMerge(void* address, const ZydisDecodedInstruction& instruction,
+                                const ZydisDecodedOperand* operands, Xbyak::CodeGenerator& c) {
+    const auto dst_reg = ZydisToXbyakRegisterOperand(operands[0]);
+    const auto src1_reg = ZydisToXbyakRegisterOperand(operands[1]);
+    const auto& dst = *reinterpret_cast<const Xbyak::Xmm*>(&dst_reg);
+    const auto& src1 = *reinterpret_cast<const Xbyak::Xmm*>(&src1_reg);
+    bool is_double = false;
+    const auto emit = [&](const Xbyak::Operand& src2) {
+        switch (instruction.mnemonic) {
+        case ZYDIS_MNEMONIC_VSQRTSS:
+            c.vsqrtss(dst, src1, src2);
+            break;
+        case ZYDIS_MNEMONIC_VSQRTSD:
+            c.vsqrtsd(dst, src1, src2);
+            is_double = true;
+            break;
+        case ZYDIS_MNEMONIC_VCVTSS2SD:
+            c.vcvtss2sd(dst, src1, src2);
+            is_double = true;
+            break;
+        case ZYDIS_MNEMONIC_VCVTSD2SS:
+            c.vcvtsd2ss(dst, src1, src2);
+            break;
+        case ZYDIS_MNEMONIC_VROUNDSS:
+            c.vroundss(dst, src1, src2, static_cast<u8>(operands[3].imm.value.u));
+            break;
+        case ZYDIS_MNEMONIC_VROUNDSD:
+            c.vroundsd(dst, src1, src2, static_cast<u8>(operands[3].imm.value.u));
+            is_double = true;
+            break;
+        case ZYDIS_MNEMONIC_VRCPSS:
+            c.vrcpss(dst, src1, src2);
+            break;
+        case ZYDIS_MNEMONIC_VRSQRTSS:
+            c.vrsqrtss(dst, src1, src2);
+            break;
+        default:
+            UNREACHABLE();
+        }
+    };
+    if (operands[2].type == ZYDIS_OPERAND_TYPE_REGISTER) {
+        emit(ZydisToXbyakRegisterOperand(operands[2]));
+    } else {
+        emit(ZydisToXbyakMemoryOperand(address, instruction, operands[2]));
+    }
+    if (is_double) {
+        c.vblendpd(dst, src1, dst, 1);
+    } else {
+        c.vblendps(dst, src1, dst, 1);
+    }
 }
 
 // Rosetta 2 crashes on page faults during VMASKMOVPS/PD execution because
@@ -1036,7 +1108,16 @@ static const std::unordered_map<ZydisMnemonic, std::vector<PatchInfo>> Patches =
 
 #if defined(__APPLE__)
     // Rosetta 2
-    {ZYDIS_MNEMONIC_VCMPSS, {{FilterNegatedScalarCompare, GenerateNegatedScalarCompare, true}}},
+    {ZYDIS_MNEMONIC_VCMPSS, {{FilterScalarCompare, GenerateScalarCompare, true}}},
+    {ZYDIS_MNEMONIC_VCMPSD, {{FilterScalarCompare, GenerateScalarCompare, true}}},
+    {ZYDIS_MNEMONIC_VSQRTSS, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VSQRTSD, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VCVTSS2SD, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VCVTSD2SS, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VROUNDSS, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VROUNDSD, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VRCPSS, {{FilterScalarMerge, GenerateScalarMerge, true}}},
+    {ZYDIS_MNEMONIC_VRSQRTSS, {{FilterScalarMerge, GenerateScalarMerge, true}}},
     {ZYDIS_MNEMONIC_VMASKMOVPS, {{FilterRosetta, GenerateVMASKMOV, true}}},
     {ZYDIS_MNEMONIC_VMASKMOVPD, {{FilterRosetta, GenerateVMASKMOV, true}}},
 #else
@@ -2845,19 +2926,20 @@ static u8* FindSSE4aInstructionStart(u8* opcode, const u8* lower_bound) {
 }
 
 #if defined(__APPLE__)
-/// Returns the start of the VEX encoded VCMPSS whose opcode is at the given address, or null if
-/// the bytes before it are not its VEX prefix.
-static u8* FindScalarCompareInstructionStart(u8* opcode, const u8* lower_bound) {
-    if (opcode[0] != 0xC2) {
-        return nullptr;
-    }
-    // Two byte VEX with L = 0 and the F3 implied prefix.
-    if (opcode - 2 >= lower_bound && opcode[-2] == 0xC5 && (opcode[-1] & 0x7) == 0x2) {
+/// Returns the start of the VEX encoded scalar instruction with a Rosetta 2 patch whose opcode is
+/// at the given address, or null if the bytes before it are not its VEX prefix.
+static u8* FindScalarInstructionStart(u8* opcode, const u8* lower_bound) {
+    // Implied prefix, VEX.pp: 1 is 66, 2 is F3 and 3 is F2.
+    const u8 pp = opcode > lower_bound && (opcode[-1] & 0x4) == 0 ? opcode[-1] & 0x3 : 0;
+    const bool map_0f =
+        (pp == 2 && (opcode[0] == 0x52 || opcode[0] == 0x53)) ||
+        ((pp == 2 || pp == 3) && (opcode[0] == 0x51 || opcode[0] == 0x5A || opcode[0] == 0xC2));
+    const bool map_0f3a = pp == 1 && (opcode[0] == 0x0A || opcode[0] == 0x0B);
+    if (map_0f && opcode - 2 >= lower_bound && opcode[-2] == 0xC5) {
         return opcode - 2;
     }
-    // Three byte VEX in the 0F map with L = 0 and the F3 implied prefix.
-    if (opcode - 3 >= lower_bound && opcode[-3] == 0xC4 && (opcode[-2] & 0x1F) == 0x1 &&
-        (opcode[-1] & 0x7) == 0x2) {
+    if ((map_0f || map_0f3a) && opcode - 3 >= lower_bound && opcode[-3] == 0xC4 &&
+        (opcode[-2] & 0x1F) == (map_0f ? 0x1 : 0x3)) {
         return opcode - 3;
     }
     return nullptr;
@@ -2880,8 +2962,7 @@ static void PatchUncoveredCpuInstructions(u64 segment_addr, const AddressRanges&
             u8* start = FindSSE4aInstructionStart(reinterpret_cast<u8*>(address), lower_bound);
 #if defined(__APPLE__)
             if (start == nullptr) {
-                start =
-                    FindScalarCompareInstructionStart(reinterpret_cast<u8*>(address), lower_bound);
+                start = FindScalarInstructionStart(reinterpret_cast<u8*>(address), lower_bound);
             }
 #endif
             if (start == nullptr) {

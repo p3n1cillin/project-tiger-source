@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <limits>
 #include "common/assert.h"
+#include "common/d1_trace.h"
 #include "common/logging/log.h"
 #include "core/emulator_settings.h"
 #include "imgui/renderer/imgui_core.h"
@@ -85,6 +86,14 @@ void Swapchain::Recreate(u32 width_, u32 height_) {
     Create(width_, height_);
 }
 
+bool Swapchain::SetVSync(bool on) {
+    EmulatorSettings.SetPresentMode(on ? "Fifo" : "Immediate", true);
+    const auto before = present_mode;
+    FindPresentMode();
+    LOG_INFO(Render_Vulkan, "VSync {}: {}", on ? "on" : "off", vk::to_string(present_mode));
+    return present_mode != before;
+}
+
 void Swapchain::SetHDR(bool hdr) {
     if (needs_hdr == hdr) {
         return;
@@ -103,6 +112,7 @@ void Swapchain::SetHDR(bool hdr) {
 }
 
 bool Swapchain::AcquireNextImage() {
+    D1Trace::Scope d1_trace{"acquire"};
     vk::Device device = instance.GetDevice();
     vk::Result result =
         device.acquireNextImageKHR(swapchain, std::numeric_limits<u64>::max(),

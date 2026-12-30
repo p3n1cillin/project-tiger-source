@@ -22,6 +22,7 @@
 #include "common/types.h"
 #include "common/unique_function.h"
 #include "video_core/amdgpu/cb_db_extent.h"
+#include "video_core/amdgpu/d1_pending_writes.h"
 #include "video_core/amdgpu/pm4_cmds.h"
 #include "video_core/amdgpu/regs.h"
 #include "video_core/renderer_vulkan/d1_recorder.h"
@@ -86,6 +87,16 @@ struct Liverpool {
     }
     CbDbExtent& RenderDbExtent() {
         return d1_exec ? d1_exec_db_extent : last_db_extent;
+    }
+    /// D1_GPU_SPLIT: draws run from a queue, whose end is told (Rasterizer::D1PublishHeld).
+    bool D1HasExec() const {
+        return d1_exec != nullptr;
+    }
+    /// D1_DRAW_REPEAT: changes with every register of the execution thread that took a new value,
+    /// save those naming a draw's own data (vertex and pixel user data, indices, counts).
+    /// 0 without the split.
+    u64 D1StateEpoch() const {
+        return d1_exec ? d1_state_epoch : 0;
     }
     /// The decoder or (D1_GPU_SPLIT) the execution thread: the threads that run the rasterizer.
     bool IsGpuThread(std::thread::id id) const {
@@ -350,6 +361,14 @@ private:
         D1EmitExec([fn = std::forward<F>(fn)]() mutable { fn(nullptr); });
     }
     void D1CheckForwarded();
+    /// D1_SHADOW_AHEAD: whether the draw on the decoder's registers is a far shadow too small to
+    /// be drawn, which the execution thread then never sees.
+    bool D1LeaveOutDraw();
+    /// Notes guest memory the last command sent will write (`bytes` null: contents unknown).
+    void D1NoteWrite(VAddr addr, const void* bytes, u64 size);
+    std::unique_ptr<D1PendingWrites> d1_writes; ///< null: off
+    u32 d1_left_out = 0;                        ///< draws left out since the last register flush
+    u64 d1_far_found = 0;
 
     struct D1RegRange {
         u32 offset;
@@ -357,6 +376,7 @@ private:
     };
     std::unique_ptr<Vulkan::D1Rec::Recorder> d1_exec;
     std::unique_ptr<Regs> d1_exec_regs; ///< the execution thread's registers
+    u64 d1_state_epoch = 1;             ///< see D1StateEpoch()
     /// D1_LABEL_PREDICT: label writes of end-of-pipe events sent to the execution thread and not
     /// yet run there (decoder only), and the last one it has run.
     struct D1PendingLabel {

@@ -82,6 +82,10 @@ GraphicsPipeline::GraphicsPipeline(
 
     const vk::Device device = instance.GetDevice();
     std::ranges::copy(infos, stages.begin());
+    if (stages[u32(Shader::SwStage::Fragment)]) {
+        local_read_image = runtime_infos[u32(Shader::SwStage::Fragment)].hw.fs.local_read_image;
+        d1_fragment_module = modules[u32(Shader::SwStage::Fragment)];
+    }
     BuildDescSetLayout(preloading);
     const auto debug_str = GetDebugString();
 

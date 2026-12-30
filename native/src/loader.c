@@ -30,6 +30,9 @@
 #include "settings.h"
 #include "d1upscale.h"
 #include "ui.h"
+#ifdef __APPLE__
+#include "mac_jit.h"
+#endif
 
 Module g_modules[MAX_MODULES];
 int g_num_modules;
@@ -136,6 +139,8 @@ Module* d1_module_by_addr(u64 addr) {
 // dladdr and its lock in the crash handler).
 #ifdef _WIN32
 #define host_where d1w_where
+#elif defined(__APPLE__)
+#define host_where d1m_host_where
 #else
 // shortcut: frames in Linux shared libraries (the driver's) stay unnamed; naming them needs the maps read at start
 extern const char __executable_start[], etext[];
@@ -181,7 +186,11 @@ static int hle_trace_on;
 static u8* hle_thunks;
 void* g_hle_trace_target[4096];
 static _Atomic u64 hle_last[4096], hle_count[4096], hle_caller[4096];
+#ifndef __APPLE__
 extern void d1_hle_trace_entry(void);
+#else
+#define d1_hle_trace_entry abort  // d1m_trace_bridge
+#endif
 PS4_SYSV_ABI void d1_hle_note(u64 idx, u64 ret) {
     hle_last[idx] = __rdtsc();
     hle_count[idx]++;
@@ -190,6 +199,14 @@ PS4_SYSV_ABI void d1_hle_note(u64 idx, u64 ret) {
 static void* find_hle(const char* nid, const char* lib) {
     for (size_t i = 0; i < g_hle_count; i++)
         if (!strcmp(g_hle[i].nid, nid) && !strcmp(g_hle[i].lib, lib)) {
+#ifdef __APPLE__
+            if (g_hle[i].data) return g_hle[i].fn;
+            if (!hle_trace_on || i >= 4096) return (void*)d1m_bridge(g_hle[i].fn, g_hle[i].name);
+            static u64 traced[4096];
+            g_hle_trace_target[i] = g_hle[i].fn;
+            if (!traced[i]) traced[i] = d1m_trace_bridge(g_hle[i].fn, i);
+            return (void*)traced[i];
+#endif
             if (!hle_trace_on || g_hle[i].data || i >= 4096) return g_hle[i].fn;
             if (!hle_thunks) {
                 hle_thunks = mmap(NULL, 4096 * 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -305,7 +322,12 @@ typedef struct {
 static StubInfo stubs[MAX_STUBS];
 static int num_stubs;
 static u8* stub_code;
+#ifdef __APPLE__
+#define d1_common_stub abort  // d1m_stub_bridge
+#define d1_hle_trace_entry abort
+#else
 extern void d1_common_stub(void);
+#endif
 
 PS4_SYSV_ABI u64 d1_unimpl(u64 idx, u64 arg0, u64 ret_addr) {
     StubInfo* s = &stubs[idx];
@@ -318,15 +340,25 @@ PS4_SYSV_ABI u64 d1_unimpl(u64 idx, u64 arg0, u64 ret_addr) {
     return 0;
 }
 
+#ifdef __APPLE__
+static u64 stub_at[MAX_STUBS];
+#endif
 static u64 make_stub(const char* nid, const char* lib) {
     for (int i = 0; i < num_stubs; i++)
         if (!strcmp(stubs[i].nid, nid) && !strcmp(stubs[i].lib, lib))
+#ifdef __APPLE__
+            return stub_at[i];
+#else
             return (u64)(stub_code + i * 32);
+#endif
     if (num_stubs >= MAX_STUBS) die("too many stubs");
     int i = num_stubs++;
     snprintf(stubs[i].nid, sizeof stubs[i].nid, "%s", nid);
     snprintf(stubs[i].lib, sizeof stubs[i].lib, "%s", lib);
     stubs[i].name = d1_nid_name(nid);
+#ifdef __APPLE__
+    return stub_at[i] = d1m_stub_bridge((u64)i);
+#endif
     u8* p = stub_code + i * 32;
     // mov r11d, imm32
     p[0] = 0x41; p[1] = 0xBB; memcpy(p + 2, &i, 4);
@@ -709,7 +741,7 @@ static void apply_patch_file(const char* path) {
             attr(l, le, "Address", addr, sizeof addr);
             attr(l, le, "Value", val, sizeof val);
             if (strcmp(type, "bytes")) { d1_log("[patch] %s: line type %s not supported", name, type); bad++; continue; }
-            u64 a = strtoull(addr, NULL, 16);
+            u64 a = strtoull(addr, NULL, 16) + D1_IMAGE_SHIFT;
             size_t vl = strlen(val);
             Module* mod = d1_module_by_addr(a);
             if (!mod || vl % 2 || !d1_module_by_addr(a + vl / 2 - 1)) { d1_log("[patch] %s: bad line at %s", name, addr); bad++; continue; }
@@ -735,7 +767,7 @@ static void put32(u8* p, s64 v) { s32 x = (s32)v; memcpy(p, &x, 4); }
 static void install_heartbeat_guard(void) {
     const char* e = getenv("D1_HEARTBEAT_GUARD");
     if (e && *e == '0') return;
-    const u64 site = 0x400000 + 0x4FAAE7 - 0x400000, cave = 0x400000 + 0x690992 - 0x400000;
+    const u64 site = D1_IMAGE_SHIFT + 0x4FAAE7, cave = D1_IMAGE_SHIFT + 0x690992;
     static const u8 orig[13] = {0xE8, 0x34, 0x1A, 0x00, 0x00, 0x48, 0xC7, 0x45, 0xB0, 0xFF, 0xFF, 0xFF, 0xFF};
     static const u8 code[29] = {0xE8, 0x89, 0xBB, 0xE6, 0xFF, 0x48, 0x85, 0xC0, 0x74, 0x0D, 0x48, 0xC7, 0x45, 0xB0, 0xFF, 0xFF,
                                 0xFF, 0xFF, 0xE9, 0x4B, 0xA1, 0xE6, 0xFF, 0xBB, 0x02, 0x00, 0x00, 0x00, 0xE9};
@@ -779,7 +811,7 @@ static void install_guards(void) {
     // eboot+0x7423DF `mov byte [r13+0xc],1` after the component lookup at 0x3090D0: summoning a
     // Sparrow can get r13 = 0 there. With a null r13 the byte goes to a scratch sink (r13 is not
     // read again before being overwritten), as the shadPS4 fork does.
-    const u64 site = 0x400000 + 0x7423DF;
+    const u64 site = D1_EBOOT + 0x7423DF;
     static const u8 orig[5] = {0x41, 0xC6, 0x45, 0x0C, 0x01}, next[7] = {0x41, 0x8B, 0x87, 0xBC, 0x04, 0x00, 0x00};
     if (!d1_module_by_addr(site) || memcmp((void*)site, orig, 5) || memcmp((void*)(site + 5), next, 7)) {
         d1_log("[guard] Sparrow guard not installed: the code at eboot+0x7423df is not what build 56578 has");
@@ -811,7 +843,7 @@ static void install_guards(void) {
 // fit. Every place is checked for the shipped 1920x1080 value first; if any differs, nothing is
 // changed. The game allocates these pools at boot, so the setting applies from the start.
 static int res_put(u64 va, u64 want_old, u64 val, int bytes, int dry) {
-    u8* p = (u8*)(0x400000 + va);
+    u8* p = (u8*)(D1_EBOOT + va);
     if (!d1_module_by_addr((u64)p) || !d1_module_by_addr((u64)p + bytes - 1)) return 0;
     u64 cur = 0;
     memcpy(&cur, p, bytes);
@@ -936,7 +968,7 @@ Tcb* d1_tcb_create(void) {
 #ifdef _WIN32
 void d1_tcb_set(Tcb* tcb) { d1w_tcb_set(tcb); }
 Tcb* d1_tcb_get(void) { return d1w_tcb_get(); }
-#else
+#elif !defined(__APPLE__)  // there: mac/jit_glue.cpp
 void d1_tcb_set(Tcb* tcb) {
     if (syscall(SYS_arch_prctl, ARCH_SET_GS, (unsigned long)tcb))
         die("arch_prctl(ARCH_SET_GS) failed: %s", strerror(errno));
@@ -1051,6 +1083,22 @@ void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64
 void d1_install_altstack(void) {}
 static void install_crash_handler(void) { d1w_install_crash_handler(); }
 #else
+#ifdef __APPLE__
+static void crash_handler(int sig, siginfo_t* si, void* uctx) {
+    if (d1m_fault(sig, uctx)) return;
+    u64* r;
+    u64 rip = d1m_fault_regs(uctx, &r), pc = ((ucontext_t*)uctx)->uc_mcontext->__ss.__pc;
+    if (rip && (sig == SIGSEGV || sig == SIGBUS) && d1_guard_fault(rip, &r[0])) return;
+    end_within(30, 128 + sig);
+    wait_for_game_report();
+    char w[96], w2[96];
+    d1_log("\n*** %s in thread \"%s\" at %s, fault address %s", strsignal(sig), d1_thread_name(),
+           where(rip ? rip : pc, w, sizeof w), where((u64)si->si_addr, w2, sizeof w2));
+    d1m_fault_log(uctx);
+    print_stack((const u64*)(rip ? r[4] : ((ucontext_t*)uctx)->uc_mcontext->__ss.__sp));
+    d1_exit_summary(128 + sig);
+}
+#else
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     ucontext_t* uc = uctx;
     u64 rip = uc->uc_mcontext.gregs[REG_RIP];
@@ -1073,6 +1121,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     d1_exit_summary(128 + sig);
 }
 
+#endif
 void d1_install_altstack(void) {
     stack_t ss = {.ss_sp = malloc(1 << 16), .ss_size = 1 << 16, .ss_flags = 0};
     sigaltstack(&ss, NULL);
@@ -1165,7 +1214,11 @@ void d1_exit_summary(int code) {
     show_game_crash_report();                // first: the rest may wait for a lock the fallen thread holds
     if (code < 128) d1_input_rumble_stop();  // not from a crash handler
     if (code < 128) d1_discord_stop();
+#ifdef __APPLE__
+    { void d1m_translate_save(void); d1m_translate_save(); }
+#endif
     d1_render_summary();
+    if (code < 128) { void d1_draw_save_pipelines(void); d1_draw_save_pipelines(); }
     StubInfo* copy = malloc(sizeof(StubInfo) * (num_stubs ? num_stubs : 1));
     memcpy(copy, stubs, sizeof(StubInfo) * num_stubs);
     qsort(copy, num_stubs, sizeof(StubInfo), cmp_stub);
@@ -1220,6 +1273,10 @@ static PS4_SYSV_ABI void program_exit_func(void) { d1_log("[run] game called its
 static u64 root_frame[2]; // {saved rbp 0, return address 0}: where the game's stack walks stop
 
 __attribute__((noreturn)) static void run_main_entry(EntryParams* params) {
+#ifdef __APPLE__
+    (void)root_frame;
+    d1m_run_main(params->entry_addr, params, program_exit_func);
+#else
     __asm__ volatile("movq %3, %%rbp\n"
                      "andq $-16, %%rsp\n"
                      "subq $8, %%rsp\n"
@@ -1232,6 +1289,7 @@ __attribute__((noreturn)) static void run_main_entry(EntryParams* params) {
                      : "r"(params->entry_addr), "r"(params), "r"(program_exit_func), "r"(root_frame)
                      : "rax", "rsi", "rdi", "memory");
     __builtin_unreachable();
+#endif
 }
 
 
@@ -1391,9 +1449,9 @@ int main(int argc, char** argv) {
     d1_log("d1native: game dir %s, user dir %s, TSC %.3f GHz", g_app0, g_userdir, tsc_freq / 1e9);
 
     struct { const char* rel; u64 base; } plan[] = {
-        {"eboot.bin", 0x400000},
-        {"sce_module/libSceFios2.prx", 0x80000000},
-        {"sce_module/libc.prx", 0x80968000},
+        {"eboot.bin", D1_EBOOT},
+        {"sce_module/libSceFios2.prx", D1_FIOS},
+        {"sce_module/libc.prx", D1_LIBC},
     };
     int next_tls = 1;
     for (unsigned i = 0; i < sizeof plan / sizeof *plan; i++) {
@@ -1421,10 +1479,12 @@ int main(int argc, char** argv) {
     }
     d1_log("[link] imports bound: %d to native HLE, %d to game modules, %d to logging stubs (%d unique), %d data blocks",
            resolved_hle, resolved_export, resolved_stub, num_stubs, resolved_obj);
+#ifndef __APPLE__  // there the translator reads fs
     for (int i = 0; i < g_num_modules; i++) {
         int n = patch_tls_reads(&g_modules[i]);
         if (n) d1_log("[link] %s: %d TLS reads rewritten fs -> gs", g_modules[i].name, n);
     }
+#endif
     apply_patches();
     install_heartbeat_guard();
     install_longjmp_guard();
@@ -1436,6 +1496,12 @@ int main(int argc, char** argv) {
     d1_upscale_boot();
     d1_guards_install();
     d1_rate_boot();
+#ifdef __APPLE__
+    extern void d1m_gpu_awake_start(void);
+    d1m_gpu_awake_start();  // mac/gpu_awake.m
+    extern void d1m_hitch_start(void);
+    d1m_hitch_start();  // mac/hitch.c
+#endif
     d1_precomp_boot();
     d1_jobs_boot();
     d1_tele_install();
@@ -1475,6 +1541,9 @@ int main(int argc, char** argv) {
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, stack);
     d1_input_check();
+#ifdef __APPLE__
+    { void d1m_translate_ahead(const char*); d1m_translate_ahead(g_userdir); }
+#endif
     pthread_t t;
     pthread_create(&t, &attr, game_main, NULL);
     pthread_t st;

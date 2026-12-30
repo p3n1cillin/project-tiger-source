@@ -51,7 +51,7 @@ static const struct { u32 va, sum; } k_code[] = {
     {0x615F40, 0x7CA24BDD},  // the sprint's values from its options, the drain last
 };
 
-static u64 g_image = 0x400000;  // the tests have their own
+static u64 g_image = D1_EBOOT;  // the tests have their own
 static Game g_game;
 static int g_bound;             // 1: g_game can be used, -1: this isn't the code it is made for (Game:Main)
 static atomic_int g_cooldown = 1;
@@ -152,13 +152,13 @@ void d1_sprint_frame(void) {
     if (cooldown) {
         given = 0;
         if (has <= worn) return;  // the game filled the record anew since
-        g_game.take(ability, &option);
+        D1_GAME(u8, g_game.take, ability, &option);
         d1_log("[sprint] the game's own cooldown again");
         return;
     }
     if (worn || (has && !drains(&s))) return;  // the artifact itself, or done already
-    if (has) g_game.take(ability, &option);    // in the record, but this ability never heard of it
-    g_game.give(ability, &option);
+    if (has) D1_GAME(u8, g_game.take, ability, &option);    // in the record, but this ability never heard of it
+    D1_GAME(u8, g_game.give, ability, &option);
     given = 1;
     int ok = options(&s, &has, &worn) && has && !drains(&s);
     if (ok) d1_log("[sprint] no cooldown for the player's sprint");

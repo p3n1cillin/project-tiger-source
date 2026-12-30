@@ -47,7 +47,7 @@ static int g_ftl_on = -1;
 static int g_split_ab;
 static pthread_mutex_t g_ftl_m = PTHREAD_MUTEX_INITIALIZER;
 u64 d1_ftl_now(void) {
-    if (g_ftl_on < 0) { const char* e = getenv("D1_FRAME_TIMELINE"); g_ftl_on = e && *e == '1'; }
+    if (g_ftl_on < 0) { const char* e = getenv("D1_FRAME_TIMELINE"); g_ftl_on = e && (*e == '1' || *e == '2'); }
     if (!g_ftl_on) return 0;
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC_RAW, &t);
@@ -100,6 +100,11 @@ void d1_ftl_gpu_time(u64 tv, u64 ns) {  // draw.c: a batch (timeline value tv) t
     pthread_mutex_unlock(&g_ftl_m);
 }
 static void ftl_gpu_done(u64 tv) {  // the interrupt thread saw the timeline reach tv
+#ifdef __APPLE__
+    extern u64 d1m_hitch_now(void);
+    extern void d1m_hitch_gpu(char kind, u64 id, u64 rec, u64 q0, u64 q1, u64 g0, u64 g1, u64 draws);
+    if (tv) d1m_hitch_gpu('S', tv, d1m_hitch_now(), 0, 0, 0, 0, 0);
+#endif
     u64 t = d1_ftl_now();
     if (!t || !tv) return;
     pthread_mutex_lock(&g_ftl_m);
@@ -108,6 +113,10 @@ static void ftl_gpu_done(u64 tv) {  // the interrupt thread saw the timeline rea
     pthread_mutex_unlock(&g_ftl_m);
 }
 static void ftl_guest_flip(void) {  // the game's submit-and-flip call
+#ifdef __APPLE__
+    extern void d1m_hitch_flip(void);
+    d1m_hitch_flip();
+#endif
     u64 t = d1_ftl_now();
     if (!t) return;
     pthread_mutex_lock(&g_ftl_m);
@@ -153,6 +162,14 @@ static void ftl_summary(u64 from, u64 to) {  // frames [from, to), all presented
                       : med[5] >= 0.7 * med[0] ? "GPU execution" : med[7] >= 0.5 * med[0] ? "the present call" : "none clear";
     d1_log("[timeline] %d frames%s, ms median/p95:%s", c[0], split == 2 ? ", split on" : split == 3 ? ", split changed" : g_split_ab ? ", split off" : "", o);
     d1_log("[timeline] limiting stage: %s", why);
+    u64 worst = 0;
+    for (u64 k = from; k < to; k++)
+        if (FTL(k).pe && FTL(k - 1).pe && FTL(k).re && (!worst || FTL(k).pe - FTL(k - 1).pe > FTL(worst).pe - FTL(worst - 1).pe)) worst = k;
+    if (worst) {
+        FtlFrame *a = &FTL(worst), *b = &FTL(worst - 1);
+        d1_log("[timeline] longest frame %.1f ms: game-flips %.1f, gpu-thread-busy %.1f, draw-thread-busy %.1f, gpu-exec %.1f", (a->pe - b->pe) / 1e6,
+               a->sub > b->sub ? (a->sub - b->sub) / 1e6 : 0, a->busy / 1e6, a->draws / 1e6, a->gpu / 1e6);
+    }
 }
 static void ftl_present(u64 ps, u64 k) {  // the vblank thread presented frame k, from ps until now
     if (!ps) return;

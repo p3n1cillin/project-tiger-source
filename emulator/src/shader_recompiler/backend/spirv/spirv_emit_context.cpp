@@ -340,6 +340,10 @@ void EmitContext::DefineInputs() {
     switch (sw_stage) {
     case SwStage::Vertex: {
         vertex_index = DefineVariable(U32[1], spv::BuiltIn::VertexIndex, spv::StorageClass::Input);
+        if (runtime_info.sw.vs.direct_rect) {
+            host_vertex_index = vertex_index;
+            vertex_index = DefineVariable(U32[1], std::nullopt, spv::StorageClass::Private);
+        }
         instance_id = DefineVariable(U32[1], spv::BuiltIn::InstanceIndex, spv::StorageClass::Input);
         if (info.loads.Get(IR::Attribute::BaseVertex)) {
             base_vertex =
@@ -1020,7 +1024,15 @@ void EmitContext::DefineImagesAndSamplers() {
         const auto mip_fallback_mode = image_desc.mip_fallback_mode;
         const auto& data_types = GetAttributeType(*this, AmdGpu::GetNumberClass(nfmt));
         const Id sampled_type = data_types[1];
-        const Id image_type{ImageType(*this, image_desc, sampled_type)};
+        // D1_LOCAL_READ: the texel comes from the bound target.
+        const bool is_local_read = hw_stage == HwStage::Fragment &&
+                                   runtime_info.hw.fs.local_read_image == images.size() + 1;
+        if (is_local_read) {
+            AddCapability(spv::Capability::InputAttachment);
+        }
+        const Id image_type{is_local_read ? TypeImage(sampled_type, spv::Dim::SubpassData, 0, false,
+                                                      false, 2, spv::ImageFormat::Unknown)
+                                          : ImageType(*this, image_desc, sampled_type)};
 
         const u32 num_bindings = image_desc.NumBindings(info);
         Id pointee_type = image_type;
@@ -1034,14 +1046,20 @@ void EmitContext::DefineImagesAndSamplers() {
         binding.unified += num_bindings;
         Decorate(id, spv::Decoration::DescriptorSet, 0U);
         Name(id, fmt::format("{}_{}{}", hw_stage, "img", images.size()));
+        if (is_local_read) {
+            Decorate(id, spv::Decoration::InputAttachmentIndex,
+                     u32(runtime_info.hw.fs.local_read_cb));
+        }
         images.push_back({
             .data_types = &data_types,
             .id = id,
-            .sampled_type = is_storage ? sampled_type : TypeSampledImage(image_type),
+            .sampled_type =
+                is_storage || is_local_read ? sampled_type : TypeSampledImage(image_type),
             .image_type = image_type,
             .view_type = sharp.GetViewType(image_desc.is_array),
             .is_integer = is_integer,
             .is_storage = is_storage,
+            .is_local_read = is_local_read,
             .mip_fallback_mode = mip_fallback_mode,
         });
         interfaces.push_back(id);

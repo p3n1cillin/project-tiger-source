@@ -866,6 +866,7 @@ pub struct ActivityInstance {
     step_special_weapon_granted: bool,
     /// `D1_AH_GATHER_REWARDS=1` (#1321), and the places paid since the player's last join.
     gather_rewards: bool,
+    lighthouse_chest: crate::gather::LighthouseChest,
     gathered: std::collections::HashSet<[u32; 3]>,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     squad_live: crate::sense::SquadObservations,
@@ -922,6 +923,8 @@ pub struct ActivityInstance {
     membership_dirty: bool,
     /// The wipe's world restart the last membership carried.
     restart_sent: Option<crate::script_bridge::WorldRestart>,
+    /// How far the client's own game is with it (udt 21).
+    client_restart: crate::script_bridge::ClientRestart,
     /// The client's last [`ReplicateMembership::CLIENT_TELEPORT_STATE`].
     teleport_state: u8,
     /// The client's answer to the last slice-set request ([`ReplicateMembership::MEMBER_REQUEST_TOKEN`]).
@@ -1261,6 +1264,7 @@ impl ActivityInstance {
             step_forwarder: None,
             step_special_weapon_granted: false,
             gather_rewards: crate::gather::knob(),
+            lighthouse_chest: crate::gather::LighthouseChest::from_env(),
             gathered: Default::default(),
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             squad_live: crate::sense::SquadObservations::default(),
@@ -1287,6 +1291,7 @@ impl ActivityInstance {
             held_step: None,
             membership_dirty: false,
             restart_sent: None,
+            client_restart: Default::default(),
             teleport_state: 0,
             request_token: 0,
             membership_update: 1,
@@ -1556,6 +1561,9 @@ impl ActivityInstance {
     /// `D1_AH_GATHER_REWARDS`: a chest or a material node the joined player opened. One the host put there itself
     /// (`crate::world_loot`) pays each player once, every time it is back; any other once for each place and join.
     fn pay_gathered(&mut self, image: &[u8], types: &[u32], now: Instant) {
+        if self.pay_lighthouse_chest(image, types) {
+            return;
+        }
         if let Some(says) = self.opened_world_loot(image, types, now) {
             return match says {
                 crate::world_loot::Report::First(o) => {
@@ -1589,6 +1597,39 @@ impl ActivityInstance {
             return tracing::info!("gathered: {opened:?} at {at:?}: paid before (or {} places paid already)", crate::gather::PLACES_MAX);
         }
         self.pay_opened(opened, image);
+    }
+
+    /// `D1_AH_LIGHTHOUSE_*`: whatever the Lighthouse reports opened is its chest, which pays what
+    /// [`crate::gather::LighthouseChest`] lists, once for each join. True when the report was the chest's.
+    fn pay_lighthouse_chest(&mut self, image: &[u8], types: &[u32]) -> bool {
+        use crate::open_world::SocialSpace;
+        use crate::public_registry::InstanceKey;
+        if self.lighthouse_chest.is_empty()
+            || !crate::gather::gathers(types)
+            || self.public.as_ref().and_then(|p| p.selected()) != Some(InstanceKey::Social(SocialSpace::Lighthouse))
+        {
+            return false;
+        }
+        let Some(id) = self.joined_identity().map(<[u8]>::to_vec) else { return true };
+        let Some((opener, place)) = crate::gather::report(image) else { return true };
+        if crate::row_encoders::player_key_of_identity(&id) != Some(opener) || !self.gathered.insert(place) {
+            return true;
+        }
+        let (items, stacks) = self.lighthouse_chest.pays(|| {
+            std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place)
+        });
+        tracing::info!("⭐ gathered: the Lighthouse chest pays items {items:?}, stacks {stacks:?}");
+        let who = crate::rewards::CharacterRef { identity: id };
+        if let Some(cfg) = &self.script_config {
+            crate::script_bridge::pay_items(&cfg.rewards, &who, &items);
+            crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
+        } else if let Some(forwarder) = &self.step_forwarder {
+            crate::script_bridge::pay_items(forwarder, &who, &items);
+            crate::script_bridge::pay_stacks(forwarder, &who, &stacks);
+        } else {
+            tracing::warn!("gathered: no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL); nothing is paid");
+        }
+        true
     }
 
     /// Which of the public instance's own chests and nodes the joined player reports to have opened, if any. Its place says so,
@@ -1773,6 +1814,12 @@ impl ActivityInstance {
             if busy != self.teleport_state {
                 tracing::info!("the client's teleport state: {} -> {busy}", self.teleport_state);
                 self.teleport_state = busy;
+            }
+            let at = |k: usize| struct_image.get(ReplicateMembership::CLIENT_RESTART + k).copied().unwrap_or(0);
+            let own = crate::script_bridge::ClientRestart { state: at(0), epoch: at(1) };
+            if own != self.client_restart {
+                tracing::info!("the client's world restart: {:?} -> {own:?}", self.client_restart);
+                self.client_restart = own;
             }
             let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
             if token != self.request_token && self.restart_sent.is_some() {
@@ -3429,7 +3476,10 @@ impl ActivityInstance {
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
             self.membership_dirty = true;
         }
-        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state));
+        // Under a raid's own rules nobody stands up but by the restart's last step: it waits for each player's game. Everywhere
+        // else a wipe goes by the clock, as recorded.
+        let own = if self.script_bridge.as_ref().is_some_and(|b| b.raid_rules()) { self.client_restart } else { Default::default() };
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state, own));
         if restart != self.restart_sent {
             // This one takes the request away: only then does the game leave its black screen.
             let arrived = restart.filter(|r| r.request == 0 && self.restart_sent.is_some_and(|s| s.epoch == r.epoch && s.request != 0));
@@ -3891,6 +3941,7 @@ impl ActivityInstance {
             }
             if let Some(c) = self.crucible.as_ref() {
                 c.player_rows_sensed(&update.player_rows);
+                c.row_states(&update.rows, Instant::now());
             }
         }
         // D1_AH_SCRIPTS hook (script_bridge.rs): squad senses of the current epoch.
@@ -4635,17 +4686,18 @@ fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, am
     }
 }
 
-/// `D1_AH_OWN_RULES=1`: every activity runs under its own rules, see [`name_playlist`].
+/// `D1_AH_OWN_RULES=1` or `raids`: the raids run under their own rules too, see [`name_playlist`].
 pub fn own_rules() -> bool {
-    std::env::var("D1_AH_OWN_RULES").as_deref() == Ok("1")
+    matches!(std::env::var("D1_AH_OWN_RULES").as_deref(), Ok("1" | "raids"))
 }
 
 /// Whether the activity `index` in `world` runs under its own rules: with `D1_AH_OWN_RULES` 1 every one, with `missions`
 /// every one outside the Crucible but those whose darkness zones hold the dead (`holds`, `D1_AH_SCRIPTS_ROWS_ACTIVITIES`;
-/// empty = everywhere). Those are the raids: by their own rules nobody stands up again there, not even after the wipe.
+/// empty = everywhere). Those are the raids: by their own rules nobody stands up again there but after the wipe, or revived.
+/// With `raids` they are among them.
 fn own_rules_for(knob: &str, holds: &str, index: u16, world: &str) -> bool {
     let held = holds.trim().is_empty() || holds.split(',').any(|t| t.trim().parse() == Ok(index));
-    knob == "1" || knob == "missions" && !held && !world.starts_with("pvp_")
+    knob == "1" || !world.starts_with("pvp_") && (knob == "raids" || knob == "missions" && !held)
 }
 
 /// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`, or `ambient` is on and it is a patrol.
@@ -5010,6 +5062,41 @@ mod tests {
     }
 
     #[test]
+    fn the_lighthouse_chest_pays_one_listed_item_once_a_join() {
+        const OWN: u64 = 0x0807_0605_0403_0201;
+        let (mut i, now) = instance();
+        let mut image = vec![0; 0x100];
+        image[0x28..0x30].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        i.on_client_message(&ClientMessage::JoinRequest { struct_image: image }, now);
+        i.gather_rewards = true;
+        i.lighthouse_chest = crate::gather::LighthouseChest { weapons: vec![111], first: vec![222], rare: vec![333], rare_per_cent: 100, stacks: vec![(444, 5, 5)] };
+        i.public = Some(crate::public_host::test_support::public_instance_in_the_lighthouse());
+        let path = std::env::temp_dir().join(format!("d1-lighthouse-{}-{}", std::process::id(), now.elapsed().as_nanos()));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        let mut body = [0u8; 74];
+        for (at, bits, v) in [(225, 64, OWN), (460, 32, 1f32.to_bits().into()), (492, 32, 2f32.to_bits().into()), (524, 32, 3f32.to_bits().into())] {
+            for k in 0..bits {
+                body[(at + k) / 8] |= (((v >> (bits - 1 - k)) & 1) as u8) << (7 - (at + k) % 8);
+            }
+        }
+        let report = crate::completion::envelope(&[1851, 1247], &body, 8 * 74).unwrap();
+        i.pay_gathered(&report, &[1851, 1247], now);
+        i.pay_gathered(&report, &[1851, 1247], now); // again
+        let until = Instant::now() + Duration::from_secs(5);
+        let text = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.ends_with('\n') && text.lines().count() >= 2 { break text; }
+            assert!(Instant::now() < until);
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        std::fs::remove_file(path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 2, "{text}");
+        assert!(lines[0].ends_with(" completed items=111,222,333 source=chest"), "{text}");
+        assert!(lines[1].ends_with(" stacks=444:5 source=gathered"), "{text}");
+    }
+
+    #[test]
     fn one_the_host_put_there_pays_each_time_it_is_back_whatever_incident_says_so() {
         use crate::public_host::test_support::public_instance_with_a_node;
         const OWN: u64 = 0x0807_0605_0403_0201;
@@ -5226,6 +5313,7 @@ mod tests {
         assert!(of("missions", 164, "act_cosmo_m0_highway") && of("missions", 564, "strike_oyster"));
         assert!(!of("missions", 13, "venus_raid_1") && !of("missions", 131, "pvp_anomaly"));
         assert!(!own_rules_for("missions", "", 164, "act_cosmo_m0_highway"), "the zones hold everywhere");
+        assert!(of("raids", 13, "venus_raid_1") && of("raids", 164, "act_cosmo_m0_highway") && !of("raids", 131, "pvp_anomaly"));
         assert!(of("1", 13, "venus_raid_1") && !of("", 164, "act_cosmo_m0_highway"));
         // The strike's instance knows its playlist.
         let (mut i, _) = instance();
@@ -5541,6 +5629,7 @@ mod tests {
             playlist: None,
             matches_file: None,
             epoch: Instant::now(),
+            zones: Default::default(),
         })
     }
 

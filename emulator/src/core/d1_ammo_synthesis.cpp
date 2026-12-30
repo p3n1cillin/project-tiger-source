@@ -17,6 +17,7 @@
 #include "core/cpu_patches.h"
 #include "core/d1_ammo_synthesis.h"
 #include "core/d1_teleport.h"
+#include "core/tls.h"
 
 namespace Core::D1AmmoSynthesis {
 namespace {
@@ -95,7 +96,7 @@ bool Fill(u32 entity, u32 kind) {
     alignas(16) Found found{};
     const auto find =
         reinterpret_cast<bool(PS4_SYSV_ABI*)(u64, u32, Found*, u32)>(Eboot(FindComponent));
-    if (!find(slot, At<u32>(At<u64>(Eboot(HolderType))), &found, 0)) {
+    if (!CallGuest(find, slot, At<u32>(At<u64>(Eboot(HolderType))), &found, 0)) {
         return false;
     }
     alignas(16) Holder holder{};
@@ -104,14 +105,14 @@ bool Fill(u32 entity, u32 kind) {
     holder.holder = found.holder;
     holder.offset = found.offset;
     holder.extra = found.extra;
-    const u32 weapon =
-        reinterpret_cast<u32(PS4_SYSV_ABI*)(Holder*, u32)>(Eboot(WeaponForAmmo))(&holder, kind);
+    const u32 weapon = CallGuest(
+        reinterpret_cast<u32(PS4_SYSV_ABI*)(Holder*, u32)>(Eboot(WeaponForAmmo)), &holder, kind);
     if (weapon == 0xFFFFFFFF) {
         return false;
     }
     const auto add =
         reinterpret_cast<float(PS4_SYSV_ABI*)(u32, u32, float, u32, u32)>(Eboot(AddAmmo));
-    const float added = add(weapon, 1, Full, 0, 0);
+    const float added = CallGuest(add, weapon, 1, Full, 0, 0);
     LOG_INFO(Core, "D1 ammo synthesis: kind {} filled ({})", kind, added);
     return true;
 }

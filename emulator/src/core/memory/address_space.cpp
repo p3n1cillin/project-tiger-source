@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include "core/arm64/guest_cpu.h"
+#if defined(__APPLE__)
+#include <mach/mach.h>
+#include <mach/mach_vm.h>
+#endif
 #include <map>
 #include <span>
 #include <vector>
@@ -33,7 +38,13 @@ asm(".zerofill USER_AREA,USER_AREA,__USER_AREA,0x5F9000000000");
 namespace Core {
 
 // Constants used for mapping address space.
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+// Native processes cannot map the first 4 GB, and the system libraries follow. The guest's code
+// window, with its translation, comes before the managed area.
+constexpr VAddr SYSTEM_MANAGED_MIN = Core::Arm64::HeapBase;
+#else
 constexpr VAddr SYSTEM_MANAGED_MIN = 0x400000ULL;
+#endif
 constexpr VAddr SYSTEM_MANAGED_MAX = 0x7FFFFBFFFULL;
 constexpr VAddr SYSTEM_RESERVED_MIN = 0x7FFFFC000ULL;
 #if defined(__APPLE__) && defined(ARCH_X86_64)
@@ -41,6 +52,10 @@ constexpr VAddr SYSTEM_RESERVED_MIN = 0x7FFFFC000ULL;
 constexpr VAddr SYSTEM_RESERVED_MAX = 0xFBFFFFFFFULL;
 // GPU-reserved memory ranges from 0x1000000000 - 0x6FFFFFFFFF, so increase the user minimum.
 constexpr VAddr USER_MIN = 0x7000000000ULL;
+#elif defined(__APPLE__) && defined(ARCH_ARM64)
+constexpr VAddr SYSTEM_RESERVED_MAX = 0xFBFFFFFFFULL;
+// The native heap starts somewhere after 0x7000000000.
+constexpr VAddr USER_MIN = 0x8000000000ULL;
 #else
 constexpr VAddr SYSTEM_RESERVED_MAX = 0xFFFFFFFFFULL;
 constexpr VAddr USER_MIN = 0x1000000000ULL;
@@ -51,6 +66,8 @@ constexpr VAddr USER_MAX = 0x54FFFFFFFFFFULL;
 #elif defined(__FreeBSD__)
 // FreeBSD address space is extremely volatile, keep this lower for safety.
 constexpr VAddr USER_MAX = 0xFFFFFFFFFFFULL;
+#elif defined(__APPLE__) && defined(ARCH_ARM64)
+constexpr VAddr USER_MAX = 0xFFFFFFFFFFULL;
 #else
 constexpr VAddr USER_MAX = 0x5FFFFFFFFFFFULL;
 #endif
@@ -703,6 +720,25 @@ enum PosixPageProtection {
     return posix_flags;
 }
 
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+// Taken before anything else runs, so that no system allocation can land there.
+[[gnu::constructor(101)]] static void ReserveGuestAddressSpace() {
+    const auto reserve = [](VAddr base, u64 size, int flags) {
+        mach_vm_address_t addr = base;
+        const kern_return_t r = mach_vm_map(
+            mach_task_self(), &addr, size, 0, VM_FLAGS_FIXED | flags, MEMORY_OBJECT_NULL, 0, false,
+            VM_PROT_READ | VM_PROT_WRITE, VM_PROT_ALL, VM_INHERIT_COPY);
+        if (r != KERN_SUCCESS) {
+            fprintf(stderr, "Unable to reserve guest memory at %#llx: %d\n",
+                    static_cast<unsigned long long>(base), r);
+            abort();
+        }
+    };
+    reserve(Arm64::WindowBase, SYSTEM_RESERVED_MAX + 1 - Arm64::WindowBase, VM_FLAGS_OVERWRITE);
+    reserve(USER_MIN, UserSize, 0);
+}
+#endif
+
 struct AddressSpace::Impl {
     Impl() {
         BackingSize += EmulatorSettings.GetExtraDmemInMBytes() * 1_MB +
@@ -718,7 +754,7 @@ struct AddressSpace::Impl {
         map_flags |= MAP_NORESERVE;
 #endif
 
-#if defined(__APPLE__) && defined(ARCH_X86_64)
+#if defined(__APPLE__)
         // On ARM64 Macs, we run into limitations due to the commpage from 0xFC0000000 - 0xFFFFFFFFF
         // and the GPU carveout region from 0x1000000000 - 0x6FFFFFFFFF. Because this creates gaps
         // in the available virtual memory region, we map memory space using three distinct parts.
@@ -958,6 +994,9 @@ boost::icl::interval_set<VAddr> AddressSpace::GetUsableRegions() {
 #else
     // On Linux and Mac, the memory space is fully represented by the three major regions
     boost::icl::interval_set<VAddr> reserved_regions;
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+    reserved_regions.insert({Arm64::WindowBase, Arm64::HostX86Base});
+#endif
     VAddr system_managed_addr = reinterpret_cast<VAddr>(system_managed_base);
     VAddr system_reserved_addr = reinterpret_cast<VAddr>(system_reserved_base);
     VAddr user_addr = reinterpret_cast<VAddr>(user_base);

@@ -1302,7 +1302,10 @@ void d1_input_check(void) {
 // Runs on the main thread until the game exits or the window is closed.
 // Returns 0 if no window could be made (the caller then just waits for the game).
 int d1_input_loop(volatile int* game_running) {
-    if (getenv("D1_NO_WINDOW")) return 0;
+    if (getenv("D1_NO_WINDOW")) {
+        if (getenv("D1_CAPTURE_DIR") && d1_vk_enabled()) d1_vk_init_hidden();
+        return 0;
+    }
     if (!load_sdl()) return 0;
     if (!pSDL_Init(0x20 | 0x2000 | 0x4000)) {
         d1_log("[input] SDL_Init failed: %s; running without input", pSDL_GetError());
@@ -1409,8 +1412,8 @@ shown:
             if (++frames == 1 || frames == 120)
                 d1_log("[input] info screen frame %d presented", frames);
         }
-        // with interpolation, mouse motion is taken as it arrives
-        if (d1_interp_enabled() && pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, 1);
+        // Mouse motion is taken as it arrives: read every 4 ms, a frame got 3 to 5 reads' worth and the view moved unevenly.
+        if (pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, d1_interp_enabled() ? 1 : 4);
         else usleep(4000);
     }
     return 1;

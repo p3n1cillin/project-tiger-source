@@ -669,6 +669,7 @@ static void tab_video(void) {
         static const char* const rules[] = {"Do nothing", "Lower the rate", "Follow the picture"};
         options("When the game can't keep real time", rules, 3, &g_set.fps_guard);
     }
+    checkbox("V-Sync: each picture waits for the screen", &g_set.vsync);
     checkbox("Interpolated rendering: the game simulates at 30 Hz, the picture runs faster", &g_set.interp);
     if (g_set.interp != d1_interp_enabled())
         label(g_set.interp ? "Starts with the next launch (if it still says so then, the log says why)." : "Stops with the next launch.", COL_DIM);
@@ -702,11 +703,11 @@ static void tab_video(void) {
         if (d1_settings_display() != d1_render_height()) label("Starts with the next launch.", COL_DIM);
     }
     // FSR 3.1 and 4 only where they run (upscale.c); FSR 1 also brings the picture to a larger window
-    static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4"};
+    static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4", "MetalFX"};
     const char* name[D1_UP_KINDS];
     int kind[D1_UP_KINDS], nk = 0, at = 0;
     for (int i = 0; i < D1_UP_KINDS; i++) {
-        if (i > D1_UP_FSR1 && (!d1_upscale_ready() || !d1_up_can(i))) continue;
+        if ((d1_up_temporal(i) && !d1_upscale_ready()) || !d1_up_can(i)) continue;
         if (i == d1_upscale_kind()) at = nk;
         name[nk] = ups[i];
         kind[nk++] = i;

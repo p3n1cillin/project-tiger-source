@@ -8,6 +8,9 @@
 
 #include "d1.h"
 #include "trampoline.h"
+#ifdef __APPLE__
+#include "mac_jit.h"
+#endif
 
 static u8* g_guard_page;
 static u32 g_guard_used;
@@ -134,8 +137,12 @@ int d1_detour_seal(void) {
 // xmm: ymm0-15, 32 bytes each (float i*8 is xmm i's low lane). Install before the game runs.
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)) {
     if (atomic_load_explicit(&g_detour_sealed, memory_order_acquire)) return 0;
-    u64 site = 0x400000 + va;
+    u64 site = D1_EBOOT + va;
     if (len < 5 || len > 32 || !d1_module_by_addr(site) || memcmp((void*)site, span, len)) return 0;
+#ifdef __APPLE__
+    d1m_detour(site, cb);  // the translator calls cb before the instruction there, which stays
+    return 1;
+#endif
     u8* t = guard_alloc(site, 448);
     if (!t) return 0;
     u8* p = tramp_emit_save(t);
@@ -166,7 +173,7 @@ int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
     if ((unsigned)reg >= sizeof test_reg || (clen && !compare) || !counter) return 0;
     u64 distance = nlen + 5ull + (clen ? clen + 2ull : 0);
     if (distance > 127) return 0;  // signed rel8
-    u64 site = 0x400000 + va;
+    u64 site = D1_EBOOT + va;
     if (site_len < 5 || site_len > 32 || !d1_module_by_addr(site) || memcmp((void*)site, span, site_len)) return 0;
     u8* t = d1_near_alloc(site, 64 + nlen + slen + clen);
     if (!t) return 0;
@@ -178,12 +185,12 @@ int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
         *p++ = 0x75; *p++ = (u8)(nlen + 5);                  // jne skip
     }
     memcpy(p, normal, nlen); p += nlen;
-    *p++ = 0xE9; p = tramp_put32(p, (s64)(0x400000 + normal_va) - (s64)(u64)(p + 4));
+    *p++ = 0xE9; p = tramp_put32(p, (s64)(D1_EBOOT + normal_va) - (s64)(u64)(p + 4));
     if (!in_rel32_range((u64)counter, (u64)(p + 8))) return 0;
     *p++ = 0xF0; *p++ = 0x48; *p++ = 0xFF; *p++ = 0x05;      // lock inc qword [rip+counter]
     p = tramp_put32(p, (s64)(u64)counter - (s64)(u64)(p + 4));
     if (slen) { memcpy(p, skip_code, slen); p += slen; }
-    *p++ = 0xE9; p = tramp_put32(p, (s64)(0x400000 + skip_va) - (s64)(u64)(p + 4));
+    *p++ = 0xE9; p = tramp_put32(p, (s64)(D1_EBOOT + skip_va) - (s64)(u64)(p + 4));
     u8 j[32];
     memset(j, 0x90, site_len);
     j[0] = 0xE9;

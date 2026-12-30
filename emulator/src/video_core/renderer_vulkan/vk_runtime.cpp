@@ -3,6 +3,8 @@
 
 #include "common/alignment.h"
 #include "common/d1_crash_note.h"
+#include "common/d1_play_stats.h"
+#include "common/d1_switch.h"
 #include "video_core/buffer_cache/buffer.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
@@ -135,7 +137,7 @@ void Runtime::TickFrame() {
 // uploads made while a draw is being prepared (vertex, index and constant data, new textures) are
 // queued to the recording thread like the draw's own commands, instead of waiting for it (or
 // recording everything it has queued on this thread) first.
-static bool D1DeferTransfers() {
+bool D1DeferTransfers() {
     static const bool enabled = [] {
         const char* v = std::getenv("D1_DEFER_TRANSFERS");
         return v && std::string_view{v} == "1";
@@ -234,12 +236,12 @@ bool Runtime::Transit(VideoCore::Image* image, VideoCore::Image::BackingImage* b
     return image_barriers.size() != prev_num_barriers;
 }
 
-// D1_DRAW_STATS=2: the image transitions made, by image and old -> new layout and access,
-// logged every 5 s (most frequent first).
+// D1_DRAW_STATS=2 or D1_PLAY_STATS=1: the image transitions made, by image and old -> new layout
+// and access, logged every 5 s (most frequent first).
 void Runtime::D1NoteTransitions(const VideoCore::Image* image, size_t first) {
     static const bool enabled = [] {
         const char* v = std::getenv("D1_DRAW_STATS");
-        return v && std::string_view{v} == "2";
+        return (v && std::string_view{v} == "2") || Common::D1PlayStats::g_enabled;
     }();
     if (!enabled) {
         return;
@@ -270,13 +272,13 @@ void Runtime::D1NoteTransitions(const VideoCore::Image* image, size_t first) {
     std::sort(top.begin(), top.end(),
               [](const auto& a, const auto& b) { return a.first > b.first; });
     std::string line;
-    for (size_t i = 0; i < top.size() && i < 10; ++i) {
+    for (size_t i = 0; i < top.size() && i < 24; ++i) {
         const auto& k = top[i].second;
         line +=
             fmt::format(" | {}x {:x} {}x{} {}->{} acc {:x}->{:x}", top[i].first, k.addr, k.w, k.h,
                         vk::to_string(k.from), vk::to_string(k.to), k.from_access, k.to_access);
     }
-    LOG_INFO(Render_Vulkan, "D1 image transitions in 5 s:{}", line);
+    LOG_INFO(Lib_VideoOut, "D1 image transitions in 5 s ({} kinds):{}", top.size(), line);
     counts.clear();
 }
 
@@ -705,8 +707,16 @@ void Runtime::RefreshSubrect(VideoCore::Image& image, const VideoCore::ImageInfo
             .dstSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
             .extent = crop.image.image_ci.extent,
         };
-        scheduler.CommandBuffer().copyImage(image.GetImage(), vk::ImageLayout::eTransferSrcOptimal,
-                                            crop.image, vk::ImageLayout::eTransferDstOptimal, copy);
+        const auto record = [src = vk::Image{image.GetImage()}, dst = vk::Image{crop.image},
+                             copy](vk::CommandBuffer c) {
+            c.copyImage(src, vk::ImageLayout::eTransferSrcOptimal, dst,
+                        vk::ImageLayout::eTransferDstOptimal, copy);
+        };
+        if (Common::D1AppleSilicon && D1DeferTransfers()) {
+            D1Cmd{scheduler}.Run(record);
+        } else {
+            record(scheduler.CommandBuffer());
+        }
 
         crop.subrect_valid = true;
     }
@@ -863,6 +873,106 @@ void Runtime::SetBackingSamples(VideoCore::Image* image, u32 num_samples, bool c
     backing = new_backing;
 }
 
+void Runtime::D1ReadyLayers(vk::Image image, u32 first, u32 count) {
+    image_barriers.push_back(vk::ImageMemoryBarrier2{
+        .srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+        .srcAccessMask = vk::AccessFlagBits2::eTransferWrite, // (the copy that made the image)
+        .dstStageMask = vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+        .dstAccessMask =
+            vk::AccessFlagBits2::eColorAttachmentWrite | vk::AccessFlagBits2::eColorAttachmentRead,
+        .oldLayout = vk::ImageLayout::eUndefined,
+        .newLayout = vk::ImageLayout::eColorAttachmentOptimal,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .image = image,
+        .subresourceRange{
+            .aspectMask = vk::ImageAspectFlagBits::eColor,
+            .levelCount = 1,
+            .baseArrayLayer = first,
+            .layerCount = count,
+        },
+    });
+}
+
+void Runtime::D1Decompress(VideoCore::Image* image, vk::Format view) {
+    if (!image->d1_compressed) {
+        return;
+    }
+    scheduler.EndRendering(); // a repeated draw of this pass would keep the old views
+    VideoCore::D1NotePlainKind(image->info);
+    image->d1_compressed = false;
+    --VideoCore::d1_compression.compressed;
+    ++VideoCore::d1_compression.ordinary;
+    image->usage_flags |= vk::ImageUsageFlagBits::eAttachmentFeedbackLoopEXT;
+    auto& backing = image->backing_images[0];
+    auto create_info = backing.image.image_ci;
+    create_info.flags |= vk::ImageCreateFlagBits::eMutableFormat;
+    create_info.usage = image->usage_flags;
+    if (image->info.props.is_depth) {
+        image->usage_flags &= ~vk::ImageUsageFlagBits::eAttachmentFeedbackLoopEXT;
+        create_info.usage = image->usage_flags;
+    }
+    VideoCore::UniqueImage plain{instance.GetDevice(), instance.GetAllocator()};
+    plain.Create(create_info);
+
+    const auto& state = backing.state;
+    if (state.layout != vk::ImageLayout::eUndefined || !backing.subresource_states.empty()) {
+        Transit(image, &backing, vk::ImageLayout::eTransferSrcOptimal,
+                vk::PipelineStageFlagBits2::eCopy, vk::AccessFlagBits2::eTransferRead);
+        const vk::ImageSubresourceRange range = {
+            .aspectMask = image->aspect_mask,
+            .levelCount = create_info.mipLevels,
+            .layerCount = create_info.arrayLayers,
+        };
+        image_barriers.push_back(vk::ImageMemoryBarrier2{
+            .srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .srcAccessMask = vk::AccessFlagBits2::eNone,
+            .dstStageMask = vk::PipelineStageFlagBits2::eCopy,
+            .dstAccessMask = vk::AccessFlagBits2::eTransferWrite,
+            .oldLayout = vk::ImageLayout::eUndefined,
+            .newLayout = vk::ImageLayout::eTransferDstOptimal,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = plain.image,
+            .subresourceRange = range,
+        });
+        FlushBarriers();
+        const vk::ImageSubresourceLayers layers = {
+            .aspectMask = image->aspect_mask,
+            .mipLevel = 0, // (compressed images have one level)
+            .baseArrayLayer = 0,
+            .layerCount = create_info.arrayLayers,
+        };
+        scheduler.CommandBuffer().copyImage(
+            backing.image.image, vk::ImageLayout::eTransferSrcOptimal, plain.image,
+            vk::ImageLayout::eTransferDstOptimal,
+            vk::ImageCopy{
+                .srcSubresource = layers, .dstSubresource = layers, .extent = create_info.extent});
+        backing.subresource_states.clear();
+        backing.state = {
+            .pl_stage = vk::PipelineStageFlagBits2::eCopy,
+            .access_mask = vk::AccessFlagBits2::eTransferWrite,
+            .layout = vk::ImageLayout::eTransferDstOptimal,
+        };
+    }
+    LOG_INFO(Lib_VideoOut, "D1 compression: {:#x} {}x{} {} needs ordinary storage ({})",
+             image->info.guest_address, image->info.size.width, image->info.size.height,
+             vk::to_string(image->info.pixel_format),
+             view == vk::Format{} ? "read while drawn to" : vk::to_string(view));
+
+    // The draw being prepared may already name the old storage and views.
+    std::swap(backing.image, plain);
+    scheduler.DeferOperation([old = std::move(plain), views = std::move(backing.image_view_ids),
+                              slots = image->slot_image_views]() mutable {
+        for (const auto id : views) {
+            slots->Erase(id);
+        }
+        old.Destroy();
+    });
+    backing.image_view_ids.clear();
+    backing.image_view_infos.clear();
+}
+
 bool Runtime::IsBufferAccessed(const VideoCore::Buffer* handle, u64 offset, u64 size,
                                bool check_read_access) {
     MakeCurrent(handle);
@@ -922,6 +1032,21 @@ void Runtime::FlushBarriers() {
         return;
     }
 
+    if (Common::D1PlayStats::g_enabled) {
+        // the first transition since the last pass; image 1: buffers only
+        auto& broke = Common::D1PlayStats::last_break;
+        if (broke.image <= 1) {
+            if (!image_barriers.empty()) {
+                const auto& b = image_barriers.front();
+                broke = {reinterpret_cast<u64>(static_cast<VkImage>(b.image)), u32(b.oldLayout),
+                         u32(b.newLayout), 0};
+            } else {
+                broke.image = 1;
+            }
+        }
+        ++Common::D1PlayStats::flushes[(dep_info.memoryBarrierCount ? 1 : 0) +
+                                       (dep_info.imageMemoryBarrierCount ? 2 : 0)];
+    }
     scheduler.EndRendering();
     // D1_GPU_THREADS: inside a draw the recording thread records the barrier.
     D1Cmd{scheduler}.pipelineBarrier2(dep_info);

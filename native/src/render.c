@@ -148,6 +148,14 @@ static u64 res_sig(const ShaderEnt* e) {
 }
 
 // extra: VS: {PA_CL_VS_OUT_CNTL}; CS: {COMPUTE_NUM_THREAD_X, Y, Z, COMPUTE_PGM_RSRC2}; else NULL
+static u64 orb_hash(u64 addr, u32 dwords) {
+    const u32* c = (const u32*)addr;
+    u64 h = 0, at = dwords ? addr + dwords * 4ull : 0;
+    if (dwords > 1 && c[0] == 0xBEEB03FFu && c[1] < 0x10000) at = addr + (c[1] + 1) * 8ull;  // the code says where
+    for (u64 end = at + 0x100; at && at < end && d1_mem_valid(at, 28); at += 4)
+        if (!memcmp((const void*)at, "OrbShdr", 7)) { memcpy(&h, (const void*)(at + 16), 8); break; }
+    return h;
+}
 static ShaderEnt* translate_one_ex(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 ps_n_interp, u32 colf, int dual, const u32* extra, u64 key);
 __attribute__((unused))  // the offline tests' way in
 static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 ps_n_interp, u32 colf, int dual, u64 key) {
@@ -346,6 +354,8 @@ static ShaderEnt* translate_one_ex(u64 addr, u64 fetch, int stage, const u32* us
     }
     e->dwords = n;
     code_samples(addr, n, e->chk, 16);
+    e->hash = orb_hash(addr, n);
+    if (getenv("D1_SHADER_HASHES")) d1_log("[render] %s 0x%010lx: compiler's hash %016lx", sn, addr, e->hash);
     e->fdwords = fn;
     if (fn) code_samples(fetch, fn, e->fchk, 4);
     e->sig = res_sig(e);
@@ -763,4 +773,7 @@ void d1_render_summary(void) {
     d1_gpu_frame_stats();
     thread_cpu_stats();
     { void d1_vk_stats(void); d1_vk_stats(); }
+#ifdef __APPLE__
+    { void d1m_translate_stats(void); d1m_translate_stats(); }
+#endif
 }

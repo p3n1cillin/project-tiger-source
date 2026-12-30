@@ -242,6 +242,7 @@ public:
     Id output_viewport_index{};
     Id primitive_id{};
     Id vertex_index{};
+    Id host_vertex_index{}; ///< direct_rect: the builtin; vertex_index is then a private variable
     Id instance_id{};
     Id push_data_block{};
     Id base_vertex{};
@@ -291,6 +292,7 @@ public:
         AmdGpu::ImageType view_type;
         bool is_integer = false;
         bool is_storage = false;
+        bool is_local_read = false; ///< D1_LOCAL_READ: an input attachment
         MipStorageFallbackMode mip_fallback_mode{};
     };
 

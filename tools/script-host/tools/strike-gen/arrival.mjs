@@ -194,7 +194,7 @@ export const FIGHTS = [
   ["act_venus_m06_ketch", 1, "bundle_3a9ab084", "sq_den_entrance", "enc_thieves_den_m06.cleared()"],
   ["act_venus_m07_northern_tides", 1, "enc_south_tides_m07", "sq_north_tides_hydra", "bundle_e7880c24.node_used()"],
   ["cosmo_portal_1", 3, "enc_blast_portal1", "sq_tank", "enc_refinery_portal1.scan_started()", "enc_refinery_portal1.wave_count() >= 1", "enc_refinery_portal1.wave_count() >= 2", "enc_refinery_portal1.wave_count() >= 3"],
-  ["cosmo_portal_2", 2, "enc_dome_hive_portal2", "sq_ground_hive01", "enc_dome_c_portal2.ground_cleared()", "enc_dome_c_portal2.console_used() or pt_dome_c_central01.is_triggered()"],
+  ["cosmo_portal_2", 2, "enc_dome_hive_portal2", "sq_ground_hive01", "enc_dome_c_portal2.ground_cleared()", "enc_dome_c_portal2.console_used() or pt_dome_c_central01.is_triggered()", "enc_dome_c_portal2.console_used(), 180"],
   ["cosmo_portal_2", 3, "enc_dome_hive_portal2", "sq_ground_hive01", "enc_dome_c_portal2.majors_cleared()"],
   ["cosmo_portal_2", 4, "enc_dome_hive_portal2", "sq_ground_hive01", "enc_dome_c_portal2.array_cleared()"],
   ["mars_portal_1_com01", 6, "enc_courtyard_portal1_com01", "sq_courtyard_cabal01a", "enc_penthouse_portal1_com01.taken_cleared()", "enc_penthouse_portal1_com01.vex_cleared()"],
@@ -234,7 +234,7 @@ export const FIGHTS = [
   ["quest_paper", 2, "bundle_d1806916", "_sq_enc_1_hydra", "pt_lobby.is_triggered() or bundle_65f8d907.front_cleared()"],
   ["quest_paper", 3, "bundle_d1806916", "_sq_enc_1_hydra", "pt_subway.is_triggered() or bundle_65f8d907.main_cleared()"],
   ["quest_rock", 3, "bundle_ff87b71e", "sq_hallways01", "bundle_7e4ce41d.antenna_cleared()", "bundle_7e4ce41d.antenna_used()"],
-  ["strike_dolphin_dlc03", 2, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.ground_cleared()", "enc_dolphin_dome_c_dlc03.console_used() or pt_dome_c_central01.is_triggered()"],
+  ["strike_dolphin_dlc03", 2, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.ground_cleared()", "enc_dolphin_dome_c_dlc03.console_used() or pt_dome_c_central01.is_triggered()", "enc_dolphin_dome_c_dlc03.console_used(), 180"],
   ["strike_dolphin_dlc03", 3, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.majors_cleared()"],
   ["strike_dolphin_dlc03", 4, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.array_cleared()"],
   ["strike_dolphin_dlc03", 5, "enc_dolphin_dome_hive_dlc03", "sq_ground_hive01", "pt_array.is_triggered() or enc_dolphin_array_dlc03.array_cleared()", "enc_dolphin_array_dlc03.array_cleared()"],
@@ -254,7 +254,7 @@ export const FIGHTS = [
   ["strike_pandora", 4, "enc_cell_pandora", "sq_boss", "enc_tower_pandora.taken_cleared()"],
   ["strike_reliquary", 2, "enc_mind_a_reliquary", "sq_mind_a_fodder", "enc_hive_shore_reliquary.warsat_cleared()"],
   ["strike_starfish", 2, "enc_blast_starfish", "sq_fallen_left01", "obj_s1_phase01_m1.reached() or enc_refinery_starfish.trash_cleared()", "pt_wake_playfight01.is_triggered() or enc_refinery_starfish.trash_cleared()", "enc_refinery_starfish.trash_cleared()", "enc_refinery_starfish.playfight_cleared()"],
-  ["strike_turtle_dlc03", 1, "enc_turtle_lowercitadel_dlc03", "sq_hall_wizard", "enc_turtle_uppercitadel_dlc03.console_used() or pt_objective_door.is_triggered()"],
+  ["strike_turtle_dlc03", 1, "enc_turtle_lowercitadel_dlc03", "sq_hall_wizard", "enc_turtle_uppercitadel_dlc03.console_used() or pt_objective_door.is_triggered()", "enc_turtle_uppercitadel_dlc03.console_used(), 180"],
   ["strike_turtle_dlc03", 2, "enc_turtle_lowercitadel_dlc03", "sq_hall_wizard", "enc_turtle_uppercitadel_dlc03.round1_cleared()", "enc_turtle_uppercitadel_dlc03.round2_cleared()", "enc_turtle_uppercitadel_dlc03.round3_cleared()", "enc_turtle_uppercitadel_dlc03.boss_cleared()"],
   ["strike_vampire", 1, "bundle_b4046ff3", "sq_captain", "bundle_d733da5c.bowl_cleared()"],
   ["strike_vampire", 2, "bundle_9f24395b", "sq_eye_capt_bouncer", "bundle_b4046ff3.guard_cleared()", "bundle_b4046ff3.ships_cleared()", "bundle_b4046ff3.boss_cleared()"],
@@ -300,7 +300,9 @@ export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
       const lines = main.split("\n");
       let first = true;
       for (const wait of waits) {
-        const at = lines.flatMap((l, k) => (/^sleep_until(_timeout)?\(/.test(l.trim()) && l.includes(wait) ? [k] : []));
+        // a wait named with its limit (`…, 180`) reads otherwise once this has run on it: the area comes before the limit
+        const done = wait.replace(/(?=, \d+$)/, ` or ${enc}.${method}()`);
+        const at = lines.flatMap((l, k) => (/^sleep_until(_timeout)?\(/.test(l.trim()) && (l.includes(wait) || l.includes(done)) ? [k] : []));
         if (!at.length) throw new Error(`${world} phase ${phase}: no wait with ${wait}`);
         for (const k of at) {
           const [code, ...note] = lines[k].split("  #");

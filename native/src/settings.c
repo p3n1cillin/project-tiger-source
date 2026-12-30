@@ -672,7 +672,7 @@ static void put_setting(D1Settings* s, int i, float v) {
     char* p = (char*)s + k_env[i].at;
     if (k_env[i].real) *(float*)p = v; else *(int*)p = (int)v;
 }
-static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4"};
+static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4", "metalfx"};
 const char* d1_up_name(int kind) { return kind >= 0 && kind < D1_UP_KINDS ? k_up[kind] : "?"; }
 int d1_up_kind(const char* name) {
     for (int i = 0; name && i < D1_UP_KINDS; i++) if (!strcasecmp(name, k_up[i])) return i;
@@ -704,12 +704,21 @@ void d1_settings_load(void) {
     g_set.fps = 60;
     g_set.fps_guard = 2;
     g_set.pace = g_set.mouse_refresh = 0;
+#ifdef __APPLE__
+    g_set.vsync = 1;  // Metal offers no mailbox: without it pictures are lost and others shown twice
+#else
+    g_set.vsync = 0;
+#endif
     g_set.fullscreen = -1;
     g_set.teleport_distance = 8;
     g_set.resolution = 1080;
     g_set.display = 0;
     g_set.fsr = 1;
+#ifdef __APPLE__
+    g_set.upscale = D1_UP_METALFX;  // FSR 1 where the driver lacks it (d1_upscale_kind)
+#else
     g_set.upscale = D1_UP_FSR1;
+#endif
     g_set.fsr_sharp = 0.25f;
     g_set.fov = 0;
     g_set.volume = 100;
@@ -739,6 +748,7 @@ void d1_settings_load(void) {
             else if (!strcmp(k, "fps_rule")) g_set.fps_guard = atoi(v);
             else if (!strcmp(k, "fps_guard")) { if (atoi(v) != 1) g_set.fps_guard = atoi(v); }  // up to 0.1.44, where 1 was the default
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
+            else if (!strcmp(k, "vsync")) g_set.vsync = atoi(v) != 0;
             else if (!strcmp(k, "pace") && v[0] >= '0' && v[0] <= '3' && v[1] <= ' ') g_set.pace = v[0] - '0';
             else if (!strcmp(k, "mouse_refresh")) g_set.mouse_refresh = atoi(v) != 0;
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
@@ -909,6 +919,7 @@ static void write_ini(void) {
     if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
     if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
     if (g_set.interp) fprintf(f, "interp = 1\n");
+    fprintf(f, "vsync = %d\n", g_set.vsync);
     fprintf(f, "pace = %d\nmouse_refresh = %d\n", g_set.pace, g_set.mouse_refresh);
     fprintf(f, "teleport_distance = %.3f\nresolution = %d\ndisplay = %d\n", g_set.teleport_distance, g_set.resolution, g_set.display);
     fprintf(f, "fps_rule = %d\nfsr = %d\nupscale = %s\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, d1_up_name(g_set.upscale), g_set.fsr_sharp, g_set.fov);

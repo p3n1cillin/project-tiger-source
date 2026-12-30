@@ -82,7 +82,7 @@
 #include "ui.h"
 #include "trampoline.h"
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 
 // Build 56578 guest globals and struct offsets (verified directly against build 56578 eboot.bin)
 enum {
@@ -2482,7 +2482,7 @@ static void on_view_fp(void) {
         memcpy(&fn, (const void*)(EB + VA_VIEW_BUILD_FN), 8);
         if (fn && d1_module_by_addr(fn)) {
             PS4_SYSV_ABI void (*build_view)(u64) = (PS4_SYSV_ABI void (*)(u64))(uintptr_t)fn;
-            build_view(EB + VA_MAIN_VIEW);
+            D1_GAMEV(build_view, EB + VA_MAIN_VIEW);
         }
         return;
     }
@@ -3351,7 +3351,7 @@ static void publish_preview_layers(u64 packet) {
     spin_lock(&g_layer_pub_lock);
     u8 read_idx = *(const u8*)(state + 0x21);
     if (read_idx == 0xFFu || !g_layer_pub_valid || !d1_preview_layers_same(&snap, &g_layer_pub)) {
-        publish(snap.count, snap.positions, snap.tints, snap.textures);
+        D1_GAMEV(publish, snap.count, snap.positions, snap.tints, snap.textures);
         g_layer_pub = snap;
         g_layer_pub_valid = 1;
         read_idx = *(const u8*)(state + 0x21);
@@ -3510,7 +3510,7 @@ static u8* emit_enter(u8* w, u32 id) {
     *w++ = 0x48; *w++ = 0x89; *w++ = 0xDF;                                      // mov rdi, rbx
     *w++ = 0x48; *w++ = 0x89; *w++ = 0xE6;                                      // mov rsi, rsp
     *w++ = 0xBA; w = put32(w, id);                                              // mov edx, id
-    u64 fn = (u64)(uintptr_t)interp_handler;
+    u64 fn = D1_HOST(interp_handler);
     *w++ = 0x48; *w++ = 0xB8; memcpy(w, &fn, 8); w += 8;                        // mov rax, fn
     *w++ = 0xFF; *w++ = 0xD0;                                                   // call rax
     return w;
@@ -3613,7 +3613,7 @@ static int install_gate_sleep(void) {
     u8* stub = d1_near_alloc(site, 16);
     u8 call[5], jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};  // mov rax, imm64; jmp rax
     if (!stub || !emit_rel32(call, (const u8*)site, 0xE8, (u64)(uintptr_t)stub)) return 0;
-    u64 fn = (u64)(uintptr_t)gate_sleep_thunk;
+    u64 fn = D1_HOST(gate_sleep_thunk);
     memcpy(jump + 2, &fn, 8);
     memcpy(stub, jump, sizeof jump);
     memcpy((void*)site, call, sizeof call);

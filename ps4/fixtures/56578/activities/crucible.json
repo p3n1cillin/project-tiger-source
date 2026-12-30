@@ -3397,7 +3397,10 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
-     "zone_neutralized": 25.0
+     "zone_neutralized": 25.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
     }
    },
    {
@@ -3485,7 +3488,10 @@
      "zone_captured": 0.0,
      "zone_neutralized": 0.0,
      "zone_held": 10.0,
-     "zones_all": 300.0
+     "zones_all": 300.0,
+     "kill_with_1_zone": 0.0,
+     "kill_with_2_zones": 0.0,
+     "kill_with_3_zones": 0.0
     }
    },
    {
@@ -3571,7 +3577,10 @@
      "zone_captured": 0.0,
      "zone_neutralized": 0.0,
      "zone_held": 10.0,
-     "zones_all": 300.0
+     "zones_all": 300.0,
+     "kill_with_1_zone": 0.0,
+     "kill_with_2_zones": 0.0,
+     "kill_with_3_zones": 0.0
     }
    },
    {
@@ -3697,7 +3706,10 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
-     "zone_neutralized": 25.0
+     "zone_neutralized": 25.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
     }
    },
    {
@@ -3855,7 +3867,10 @@
      "player_assist": 500.0,
      "player_revive": 500.0,
      "zone_captured": 750.0,
-     "zone_neutralized": 250.0
+     "zone_neutralized": 250.0,
+     "kill_with_1_zone": 500.0,
+     "kill_with_2_zones": 1000.0,
+     "kill_with_3_zones": 2000.0
     }
    },
    {
@@ -3912,7 +3927,10 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
-     "zone_neutralized": 25.0
+     "zone_neutralized": 25.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
     }
    },
    {
@@ -3940,7 +3958,10 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
-     "zone_neutralized": 25.0
+     "zone_neutralized": 25.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
     }
    },
    {

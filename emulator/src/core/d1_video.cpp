@@ -19,9 +19,12 @@
 #include <SDL3/SDL_misc.h>
 #include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_video.h>
+#include <fmt/format.h>
 #include <imgui.h>
 
+#include "common/d1_play_stats.h"
 #include "common/d1_serials.h"
+#include "common/d1_switch.h"
 #include "common/elf_info.h"
 #include "common/logging/log.h"
 #include "common/memory_patcher.h"
@@ -59,7 +62,6 @@ std::atomic<bool> enabled{false}, open{false};
 std::mutex settings_mutex;
 int selected_rate = 30;
 int selected_resolution = 0;
-int running_resolution = 0;
 std::string error;
 // D1: the panel's other settings, saved under D1Video next to fps and resolution.
 float fov_degrees = 0.0f; // 0: the game's own field of view
@@ -70,6 +72,22 @@ bool mouse_saved = false; // the config had mouse settings: applied on the first
 bool mouse_applied = false;
 int stats_mode = 0; // 0 off, 1 FPS, 2 full
 constexpr std::array<const char*, 3> StatsNames = {"Off", "FPS only", "Full"};
+bool metalfx_on = true; // the panel's MetalFX choices, applied to the presenter on the first frame
+u32 metalfx_output = 100;
+bool metalfx_applied = false;
+// VSync: -1 until it is chosen, which leaves D1_PRESENT_MODE or the emulator's own setting.
+#ifdef __APPLE__
+constexpr int DefaultVSync = 1;
+#else
+constexpr int DefaultVSync = -1;
+#endif
+int vsync = DefaultVSync;
+constexpr int DefaultFarShadows = Common::D1AppleSilicon ? 1 : 0;
+int far_shadows = DefaultFarShadows;
+constexpr std::array<const char*, 4> FarShadowNames = {"Every object", "Normal", "Light",
+                                                       "Lightest"};
+constexpr std::array<float, 4> FarShadowTexels = {0.0f, 12.0f, 32.0f, 64.0f};
+bool compression = false, running_compression = false;
 bool fov_touched = false; // only write 0x18DCA70 override when custom FOV is enabled or unticked
 // 0x526FE0 each time the camera director takes the view's field of view (0x8F030A, 0x8F3EF7).
 // Build 56578 camera-director / FOV provenance (cross-referenced from 56578 eboot disassembly):
@@ -86,11 +104,55 @@ struct Resolution {
     const char* label;
     u32 width, height, pool_mb, arena_mb;
 };
-constexpr std::array<Resolution, 3> Resolutions = {{
+// The first entry is the default. The sizes under 1080p are for GPUs that cannot hold 30 fps at it.
+constexpr std::array<Resolution, 5> Resolutions = {{
     {"1920 x 1080", 1920, 1080, 450, 2900},
     {"2560 x 1440", 2560, 1440, 512, 2900},
     {"3840 x 2160 (4K)", 3840, 2160, 1152, 3600},
+    {"1600 x 900", 1600, 900, 450, 2900},
+    {"1280 x 720", 1280, 720, 450, 2900},
 }};
+// The slider's own size, for one that is not in the list: selected_resolution is then CustomSize.
+// 16:9 in steps of 72 lines, so that the game's half and quarter targets stay whole.
+constexpr int CustomSize = static_cast<int>(Resolutions.size());
+constexpr int StepLines = 72, FirstStep = 8, LastStep = 20; // 1024 x 576 to 2560 x 1440
+Resolution custom_size = Resolutions[0];
+Resolution running_size = Resolutions[0];
+
+constexpr Resolution SizeOfStep(int step) {
+    const u32 height = static_cast<u32>(step * StepLines);
+    const auto& memory = Resolutions[height > 1080 ? 1 : 0]; // (never less than its size needs)
+    return {"Custom", height / 9 * 16, height, memory.pool_mb, memory.arena_mb};
+}
+static_assert(SizeOfStep(10).width == 1280 && SizeOfStep(15).width == 1920 &&
+              SizeOfStep(20).width == 2560);
+
+const Resolution& SelectedSize() {
+    return selected_resolution == CustomSize ? custom_size : Resolutions[selected_resolution];
+}
+
+/// Selects a size, by its place in the list if it has one. False if it is not one of ours.
+bool SelectSize(u32 width, u32 height) {
+    for (size_t i = 0; i < Resolutions.size(); ++i) {
+        if (Resolutions[i].width == width && Resolutions[i].height == height) {
+            selected_resolution = static_cast<int>(i);
+            return true;
+        }
+    }
+    const int step = static_cast<int>(height / StepLines);
+    if (step < FirstStep || step > LastStep || SizeOfStep(step).width != width ||
+        SizeOfStep(step).height != height) {
+        return false;
+    }
+    custom_size = SizeOfStep(step);
+    selected_resolution = CustomSize;
+    return true;
+}
+
+bool RestartNeeded() {
+    return SelectedSize().width != running_size.width ||
+           SelectedSize().height != running_size.height;
+}
 
 auto ConfigPath() {
     return Common::FS::GetUserPath(Common::FS::PathType::UserDir) / "config.json";
@@ -106,7 +168,7 @@ std::string ReadConfig() {
 
 bool Save() {
     try {
-        const auto& res = Resolutions[selected_resolution];
+        const auto& res = SelectedSize();
         const std::string original = ReadConfig();
         const std::string changed =
             WithVideoConfig(original, {{"fps", selected_rate},
@@ -117,7 +179,12 @@ bool Save() {
                                        {"ads_sensitivity", ads_sensitivity},
                                        {"invert_y", invert_y},
                                        {"mouse_direct", mouse_direct},
-                                       {"stats", stats_mode}});
+                                       {"far_shadows", far_shadows},
+                                       {"stats", stats_mode},
+                                       {"vsync", vsync},
+                                       {"metalfx", metalfx_on},
+                                       {"metalfx_output", metalfx_output},
+                                       {"image_compression", compression}});
         auto tmp = ConfigPath();
         tmp += ".d1-video.tmp";
         {
@@ -184,7 +251,10 @@ void ApplyResolution(const Resolution& res) {
     Write<u32>(0x7E40E1, res.height);
     // The native surface table uses full, half, quarter, and narrow full-height targets.
     // Shadow slots 9 and 15..18 keep their own sizes.
-    for (u32 slot = 0; slot < 20; ++slot) {
+    // The table only sizes the memory of each slot (0x81AB80); a surface larger than its slot is
+    // not allocated (0x81B920 returns 0), and the game crashes when it releases it. Some surfaces
+    // do not shrink with the render size, so under 1080p the slots keep their 1080p memory.
+    for (u32 slot = 0; slot < 20 && res.height >= 1080; ++slot) {
         if (slot == 9 || (slot >= 15 && slot <= 18)) {
             continue;
         }
@@ -528,8 +598,7 @@ void DrawStats() {
             if (shown_ticks > 0) {
                 ImGui::Text("Game ticks %.0f/s", shown_ticks);
             }
-            ImGui::Text("Render %ux%u", Resolutions[running_resolution].width,
-                        Resolutions[running_resolution].height);
+            ImGui::Text("Render %ux%u", running_size.width, running_size.height);
             std::array<float, History> ordered{};
             for (size_t i = 0; i < frame_count; ++i) {
                 ordered[i] = frame_ms[(frame_next + History - frame_count + i) % History];
@@ -612,6 +681,114 @@ void Help(const char* text) {
     ImGui::Unindent(190.0f);
 }
 
+void ApplyMetalFx() {
+    presenter->GetMetalFxEnabledRef().store(metalfx_on, std::memory_order_relaxed);
+    presenter->GetMetalFxOutputRef().store(metalfx_output, std::memory_order_relaxed);
+}
+
+void DrawMetalFx() {
+    Label("Apple MetalFX");
+    if (ImGui::Checkbox("##metalfx", &metalfx_on)) {
+        ApplyMetalFx();
+        Save();
+    }
+    const auto& now = presenter->GetScaling();
+    const u32 in_w = now.game_width, in_h = now.game_height, out_w = now.output_width,
+              out_h = now.output_height, win_w = now.window_width, win_h = now.window_height;
+    Label("Right now");
+    if (out_w != 0 && in_w != 0) {
+        const float factor = static_cast<float>(out_w) / static_cast<float>(in_w);
+        ImGui::TextColored(PanelStyle::Gold, "%u x %u  >  %u x %u   (x%.2f)", in_w, in_h, out_w,
+                           out_h, factor);
+    } else if (!metalfx_on) {
+        ImGui::TextDisabled("Off: %u x %u shown in %u x %u", in_w, in_h, win_w, win_h);
+    } else {
+        ImGui::TextDisabled("Not needed: the game draws %u x %u, the window is %u x %u", in_w, in_h,
+                            win_w, win_h);
+    }
+
+    ImGui::BeginDisabled(!metalfx_on);
+    Label("Upscale to");
+    int percent = static_cast<int>(metalfx_output);
+    const auto text =
+        fmt::format("%d %% - {} x {}", win_w * metalfx_output / 100, win_h * metalfx_output / 100);
+    if (ImGui::SliderInt("##metalfx_output", &percent, 50, 100, text.c_str(),
+                         ImGuiSliderFlags_AlwaysClamp)) {
+        metalfx_output = static_cast<u32>((percent + 2) / 5 * 5);
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit()) {
+        ApplyMetalFx();
+        Save();
+    }
+    Help("Applies now. The size of the image MetalFX makes, in percent of the window. What the "
+         "game itself draws is Render size, above.");
+    ImGui::EndDisabled();
+}
+
+/// The size the game draws at, on a slider: what the graphics chip's load depends on most.
+void DrawRenderSize() {
+    static int step = 0; // while it is being moved
+    const auto& now = SelectedSize();
+    int value = step != 0 ? step : static_cast<int>(now.height) / StepLines;
+    const Resolution size = step != 0 ? SizeOfStep(step) : now;
+    const auto text = fmt::format("{} x {}", size.width, size.height);
+    Label("Render size");
+    if (ImGui::SliderInt("##render_size", &value, FirstStep, LastStep, text.c_str(),
+                         ImGuiSliderFlags_AlwaysClamp | ImGuiSliderFlags_NoInput)) {
+        step = value;
+    }
+    if (ImGui::IsItemDeactivatedAfterEdit() && step != 0) {
+        const int was = selected_resolution;
+        const Resolution was_custom = custom_size;
+        SelectSize(SizeOfStep(step).width, SizeOfStep(step).height);
+        if (!Save()) {
+            selected_resolution = was;
+            custom_size = was_custom;
+        }
+    }
+    if (!ImGui::IsItemActive()) {
+        step = 0;
+    }
+    Help("The size the game draws at. Smaller is faster and softer; MetalFX or FSR fill the "
+         "window from it.");
+}
+
+void DrawFarShadows() {
+    Label("Far shadows");
+    ImGui::BeginDisabled(EnvSet("D1_SHADOW_MIN_TEXELS"));
+    if (ImGui::Combo("##far_shadows", &far_shadows, FarShadowNames.data(),
+                     static_cast<int>(FarShadowNames.size()))) {
+        Common::d1_shadow_min_texels = FarShadowTexels[far_shadows];
+        Save();
+    }
+    ImGui::EndDisabled();
+    Help("Applies now. Lighter: only large objects cast a shadow far away, so there is less to "
+         "draw. Shadows near you do not change.");
+}
+
+void DrawCompression() {
+    Heading("Performance");
+    DrawFarShadows();
+    Label("Image compression");
+    ImGui::BeginDisabled(EnvSet("D1_COMPRESS"));
+    if (ImGui::Checkbox("##compression", &compression)) {
+        Save();
+    }
+    ImGui::EndDisabled();
+    Label("Right now");
+    const auto& state = VideoCore::d1_compression;
+    if (running_compression) {
+        ImGui::Text("%u large images compressed, %u cannot be", state.compressed.load(),
+                    state.ordinary.load());
+    } else {
+        ImGui::TextDisabled("Off");
+    }
+    Help(compression == running_compression
+             ? "Experimental: it can crash the game. Same picture, less data for the graphics "
+               "chip to move. Changes apply the next time the game starts."
+             : "Saved. Restart the game to apply.");
+}
+
 void DrawVideoTab() {
     Heading("Display");
     int index = 0;
@@ -631,8 +808,17 @@ void DrawVideoTab() {
         }
     }
     Help("Applies now. The game runs as fast as this PC can hold, up to the limit.");
+    Label("VSync");
+    bool vsync_on = vsync >= 0 ? vsync != 0 : EmulatorSettings.GetPresentMode() != "Immediate";
+    if (ImGui::Checkbox("##vsync", &vsync_on) && presenter) {
+        vsync = vsync_on ? 1 : 0;
+        presenter->SetVSync(vsync);
+        Save();
+    }
+    Help("Applies now. On: no tearing, and never more images than the screen can show. Off: a "
+         "little less delay.");
     Label("Resolution");
-    if (ImGui::BeginCombo("##resolution", Resolutions[selected_resolution].label)) {
+    if (ImGui::BeginCombo("##resolution", SelectedSize().label)) {
         for (size_t i = 0; i < Resolutions.size(); ++i) {
             if (ImGui::Selectable(Resolutions[i].label, selected_resolution == i)) {
                 const int was = selected_resolution;
@@ -647,7 +833,8 @@ void DrawVideoTab() {
         }
         ImGui::EndCombo();
     }
-    if (selected_resolution == running_resolution) {
+    DrawRenderSize();
+    if (!RestartNeeded()) {
         Help("Changes apply the next time the game starts.");
     } else {
         ImGui::Indent(190.0f);
@@ -686,6 +873,9 @@ void DrawVideoTab() {
     // Display > FSR), here with the emulator's own saved settings.
     Heading("Upscaling");
     if (presenter) {
+        if (presenter->IsMetalFxAvailable()) {
+            DrawMetalFx();
+        }
         auto& fsr = presenter->GetFsrSettingsRef();
         Label("AMD FSR 1");
         const bool fsr_changed = ImGui::Checkbox("##fsr", &fsr.enable);
@@ -744,6 +934,9 @@ void DrawVideoTab() {
                  "not "
                  "saved to config.json and apply again at next start.");
         }
+#ifdef __APPLE__
+        DrawCompression();
+#endif
     }
 }
 
@@ -1206,15 +1399,16 @@ void Install() {
                 selected_rate = fps;
             }
             const u32 w = video.value("width", 1920u), h = video.value("height", 1080u);
-            for (size_t i = 0; i < Resolutions.size(); ++i) {
-                if (Resolutions[i].width == w && Resolutions[i].height == h) {
-                    selected_resolution = static_cast<int>(i);
-                    saved = true;
-                }
-            }
+            saved = SelectSize(w, h);
             const float fov = video.value("fov", 0.0f);
             fov_degrees = fov >= FovMin && fov <= FovMax ? fov : 0.0f;
             stats_mode = std::clamp(video.value("stats", 0), 0, 2);
+            vsync = std::clamp(video.value("vsync", DefaultVSync), -1, 1);
+            metalfx_on = video.value("metalfx", true);
+            metalfx_output = std::clamp(video.value("metalfx_output", 100u), 50u, 100u);
+            far_shadows = std::clamp(video.value("far_shadows", DefaultFarShadows), 0, 3);
+            mouse_direct = video.value("mouse_direct", false);
+            compression = video.value("image_compression", false);
             if (video.contains("look_sensitivity")) {
                 look_sensitivity = std::clamp(video.value("look_sensitivity", 1.0f), 0.05f, 10.0f);
                 ads_sensitivity = std::clamp(video.value("ads_sensitivity", 1.0f), 0.05f, 10.0f);
@@ -1228,9 +1422,12 @@ void Install() {
     }
     // Preserve explicit client resolution patches until the player saves an in-game choice.
     if (saved) {
-        ApplyResolution(Resolutions[selected_resolution]);
+        ApplyResolution(SelectedSize());
     }
-    running_resolution = selected_resolution;
+    running_size = SelectedSize();
+    running_compression = compression;
+    Common::d1_shadow_min_texels = FarShadowTexels[far_shadows];
+    VideoCore::d1_compression.enabled = compression;
     const char* env = std::getenv("D1_FPS");
     if (env && *env) {
         const int n = std::atoi(env);
@@ -1247,6 +1444,7 @@ void Install() {
     D1FrameRate::SetRate(selected_rate);
     ApplyFov();
     enabled.store(true);
+    open.store(EnvSet("D1_PANEL_OPEN")); // to look at the panel without a keyboard
     LOG_INFO(Lib_VideoOut, "D1 Video: {} opens the settings panel",
              D1Controls::KeyName("hotkey_d1_panel"));
 }
@@ -1267,6 +1465,10 @@ int GetNativeOption(unsigned id) {
     if (id == 21) { // D1 56578's original option ids end at 20
         const auto it = std::find(Rates.begin(), Rates.end(), selected_rate);
         return it == Rates.end() ? -1 : static_cast<int>(it - Rates.begin());
+    }
+    if (id == 22 && selected_resolution > 2) {
+        // the game's own menu has the first three: the nearest above
+        return selected_resolution == CustomSize && custom_size.height > 1080 ? 1 : 0;
     }
     return id == 22 ? selected_resolution : -1;
 }
@@ -1372,6 +1574,11 @@ void Draw() {
         mouse_direct = look.direct;
         mouse_applied = true;
     }
+    if (!metalfx_applied && presenter) {
+        ApplyMetalFx();
+        presenter->SetVSync(vsync);
+        metalfx_applied = true;
+    }
     ApplyFov(); // also puts it back if the game rewrites the override
     DrawStats();
     // The panel draws its own mouse pointer: the Windows one stays hidden while the game holds the
@@ -1384,7 +1591,8 @@ void Draw() {
         return;
     }
     ImGuiIO& io = ImGui::GetIO();
-    ImGui::SetNextWindowSize(ImVec2(560, 540), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(560, std::clamp(io.DisplaySize.y - 80.0f, 540.0f, 800.0f)),
+                             ImGuiCond_Always);
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
                             ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     bool visible = true;
@@ -1400,6 +1608,9 @@ void Draw() {
             if (BeginPanelTab("Video", restore_tab)) {
                 ImGui::BeginChild("video", ImVec2(0, -footer));
                 DrawVideoTab();
+                if (const char* v = std::getenv("D1_PANEL_OPEN"); v && *v == '2') {
+                    ImGui::SetScrollHereY(1.0f); // the end of the tab
+                }
                 ImGui::EndChild();
                 ImGui::EndTabItem();
             }

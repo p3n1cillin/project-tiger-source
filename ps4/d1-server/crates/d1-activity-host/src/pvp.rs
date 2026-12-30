@@ -124,6 +124,9 @@ pub struct ModeDef {
     /// The game's own mode records that play by this mode's rules, by name hash (`mode-records.tsv`).
     #[serde(default)]
     pub records: Vec<u32>,
+    /// How often holding a zone counts, from the record ([`RecordRules::zone_interval_s`]).
+    #[serde(default)]
+    pub zone_interval_s: u32,
     pub evidence: Evidence,
 }
 
@@ -189,6 +192,9 @@ pub struct PlaylistDef {
     pub evidence: Evidence,
 }
 
+/// Our names for a kill whose side holds one, two or three zones: what it brings on top (Control's records alone have it).
+pub const ZONE_KILLS: [&str; 3] = ["kill_with_1_zone", "kill_with_2_zones", "kill_with_3_zones"];
+
 /// The numbers one of the game's own mode records has in the content (`mode-records.tsv`, `mode-options.tsv`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct RecordRules {
@@ -209,7 +215,7 @@ pub struct RecordRules {
 impl RecordRules {
     /// What counts for the side as well. ⚠ OURS: the options do not say who gets what; a match to 10000 at 100 a kill is a
     /// hundred kills.
-    const FOR_THE_SIDE: [&'static str; 7] = ["player_kill", "zone_captured", "zone_neutralized", "zone_held", "zones_all", "spark_scored", "crest_collected"];
+    const FOR_THE_SIDE: [&'static str; 10] = ["player_kill", "zone_captured", "zone_neutralized", "zone_held", "zones_all", "spark_scored", "crest_collected", ZONE_KILLS[0], ZONE_KILLS[1], ZONE_KILLS[2]];
 
     /// Put the record's numbers in place of `m`'s own.
     fn apply(&self, m: &mut ModeDef) {
@@ -217,6 +223,7 @@ impl RecordRules {
             Some(r) => (r.wins_needed, r.time_limit_s) = (self.score_to_win as u32, Some(self.time_limit_s)),
             None => (m.score_limit, m.time_limit_s) = (Some(self.score_to_win), Some(self.time_limit_s)),
         }
+        m.zone_interval_s = self.zone_interval_s;
         m.scoring.retain(|s| s.stat != default_stat() || !self.points.contains_key(&s.incident));
         for (incident, &points) in self.points.iter().filter(|(_, p)| **p != 0.0) {
             // Where rounds are counted, the side's score is its rounds.
@@ -952,6 +959,14 @@ impl CrucibleMatch {
         fx
     }
 
+    /// Give `player` alone what `incident` is worth to a player: their team was credited without them.
+    pub fn credit(&mut self, incident: &str, player: CharacterId) {
+        let h = fnv1(incident);
+        for r in self.rules.iter().filter(|r| r.incident_name == h && r.flags & SCOPE_PLAYER != 0) {
+            self.scoreboard.apply_rule(&ScoreRule { flags: SCOPE_PLAYER, ..r.clone() }, &[player], None);
+        }
+    }
+
     /// Apply every rule named `incident`; whether any matched.
     fn score_incident(&mut self, incident: &str, players: &[CharacterId], team: Option<i32>) -> bool {
         let h = fnv1(incident);
@@ -1207,6 +1222,7 @@ mod tests {
             objective: None,
             type_hashes: vec![],
             records: vec![],
+            zone_interval_s: 0,
             evidence: ev(),
         })
     }
@@ -1227,6 +1243,7 @@ mod tests {
             objective: None,
             type_hashes: vec![],
             records: vec![],
+            zone_interval_s: 0,
             evidence: ev(),
         })
     }

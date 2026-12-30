@@ -1118,6 +1118,21 @@ set(CORE src/core/aerolib/stubs.cpp
 if (ARCHITECTURE STREQUAL "x86_64")
     set(CORE ${CORE}
              src/core/cpu_patches.cpp
+             ${FIBER_LIB})
+elseif (ARCHITECTURE STREQUAL "arm64")
+    set(CORE ${CORE}
+             src/core/cpu_patches_arm64.cpp
+             src/core/arm64/guest_cpu.cpp
+             src/core/arm64/guest_cpu.h)
+    # These two emit x86-64 code whatever the host is.
+    set_source_files_properties(src/core/aerolib/stubs.cpp
+                                src/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp
+                                src/shader_recompiler/ir/passes/srt_native.cpp
+                                PROPERTIES COMPILE_DEFINITIONS XBYAK64)
+endif()
+
+if (ARCHITECTURE STREQUAL "x86_64" OR ARCHITECTURE STREQUAL "arm64")
+    set(CORE ${CORE}
              src/core/d1_ammo_synthesis.cpp
              src/core/d1_ammo_synthesis.h
              src/core/d1_frame_rate.cpp
@@ -1158,8 +1173,7 @@ if (ARCHITECTURE STREQUAL "x86_64")
              src/core/d1_stability.h
              src/core/d1_thread_cpu.cpp
              src/core/d1_thread_cpu.h
-             src/core/cpu_patches.h
-             ${FIBER_LIB})
+             src/core/cpu_patches.h)
 endif()
 
 set(SHADER_RECOMPILER src/shader_recompiler/profile.h
@@ -1179,6 +1193,8 @@ set(SHADER_RECOMPILER src/shader_recompiler/profile.h
                       src/shader_recompiler/backend/spirv/emit_spirv_composite.cpp
                       src/shader_recompiler/backend/spirv/emit_spirv_context_get_set.cpp
                       src/shader_recompiler/backend/spirv/emit_spirv_convert.cpp
+                      src/shader_recompiler/backend/spirv/d1_fragment_to_compute.cpp
+                      src/shader_recompiler/backend/spirv/d1_fragment_to_compute.h
                       src/shader_recompiler/backend/spirv/emit_spirv_discard_frag.cpp
                       src/shader_recompiler/backend/spirv/emit_spirv_discard_frag.h
                       src/shader_recompiler/backend/spirv/emit_spirv_floating_point.cpp
@@ -1224,6 +1240,7 @@ set(SHADER_RECOMPILER src/shader_recompiler/profile.h
                       src/shader_recompiler/ir/passes/dead_code_elimination_pass.cpp
                       src/shader_recompiler/ir/passes/expression_elimination.h
                       src/shader_recompiler/ir/passes/flatten_extended_userdata_pass.cpp
+                      src/shader_recompiler/ir/passes/srt_native.cpp
                       src/shader_recompiler/ir/passes/hull_shader_transform.cpp
                       src/shader_recompiler/ir/passes/inject_clip_distance_attributes.cpp
                       src/shader_recompiler/ir/passes/inverse_ballot_elimination_pass.cpp
@@ -1318,6 +1335,8 @@ set(VIDEO_CORE src/video_core/amdgpu/cb_db_extent.h
                src/video_core/renderer_vulkan/d1_device_fault.h
                src/video_core/renderer_vulkan/d1_draw_perf.cpp
                src/video_core/renderer_vulkan/d1_draw_perf.h
+               src/video_core/renderer_vulkan/d1_native_pass.cpp
+               src/video_core/renderer_vulkan/d1_native_pass.h
                src/video_core/renderer_vulkan/d1_proc_profile.cpp
                src/video_core/renderer_vulkan/d1_proc_profile.h
                src/video_core/renderer_vulkan/liverpool_to_vk.cpp
@@ -1364,6 +1383,8 @@ set(VIDEO_CORE src/video_core/amdgpu/cb_db_extent.h
                src/video_core/renderer_vulkan/host_passes/fsr2_compat.h
                src/video_core/renderer_vulkan/host_passes/fsr2_pass.cpp
                src/video_core/renderer_vulkan/host_passes/fsr2_pass.h
+               src/video_core/renderer_vulkan/host_passes/metalfx_pass.cpp
+               src/video_core/renderer_vulkan/host_passes/metalfx_pass.h
                src/video_core/renderer_vulkan/host_passes/pp_pass.cpp
                src/video_core/renderer_vulkan/host_passes/pp_pass.h
                src/video_core/texture_cache/blit_helper.cpp

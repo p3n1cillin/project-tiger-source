@@ -21,6 +21,9 @@
 #include <magic_enum/magic_enum.hpp>
 
 #include "common/assert.h"
+#include "common/d1_play_stats.h"
+#include "common/d1_switch.h"
+#include "common/d1_trace.h"
 #include "common/error.h"
 #include "common/logging/log.h"
 #include "common/scope_exit.h"
@@ -702,6 +705,37 @@ s64 PS4_SYSV_ABI sceKernelWrite(s32 fd, const void* buf, u64 nbytes) {
 }
 
 static thread_local std::vector<u8> file_buf{};
+
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+/// Reads a host file at an offset without moving its position. The stdio route costs a flush, a
+/// stat by path, three seeks and a buffer refill on every read.
+static s64 ReadFileAt(int host_fd, void* buf, u64 nbytes, s64 offset) {
+    if (file_buf.size() < nbytes) {
+        file_buf.resize(nbytes);
+    }
+    u64 done = 0;
+    while (done < nbytes) {
+        const auto n = ::pread(host_fd, file_buf.data() + done, nbytes - done, offset + done);
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            *__Error() = POSIX_EIO;
+            return -1;
+        }
+        if (n == 0) {
+            break;
+        }
+        done += n;
+    }
+    if (done != 0) {
+        // Through a buffer: a system call cannot write to guest memory that is being tracked.
+        Core::Memory::Instance()->InvalidateMemory(reinterpret_cast<VAddr>(buf), done);
+        std::memcpy(buf, file_buf.data(), done);
+    }
+    return static_cast<s64>(done);
+}
+#endif
 
 s64 ReadFile(Core::FileSys::File* file, void* buf, u64 nbytes) {
     if (nbytes == 0) {
@@ -2105,6 +2139,7 @@ s32 PS4_SYSV_ABI sceKernelRename(const char* from, const char* to) {
 }
 
 s64 PS4_SYSV_ABI posix_preadv(s32 fd, const OrbisKernelIovec* iov, s32 iovcnt, s64 offset) {
+    D1Trace::Scope d1_trace{"file_read", iovcnt > 0 ? iov[0].iov_len : 0};
     if (offset < 0 || iovcnt <= 0 || iovcnt > 1024) {
         *__Error() = POSIX_EINVAL;
         return -1;
@@ -2143,11 +2178,25 @@ s64 PS4_SYSV_ABI posix_preadv(s32 fd, const OrbisKernelIovec* iov, s32 iovcnt, s
         return -1;
     }
 
-    const s64 pos = file->Tell();
+    const auto d1_start = Common::D1PlayStats::g_enabled ? std::chrono::steady_clock::now()
+                                                         : std::chrono::steady_clock::time_point{};
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+    // A file opened for reading only has no unwritten data in stdio's buffer to miss.
+    auto* const host_file = file->GetHostFile();
+    const int host_fd = host_file && host_file->IsOpen() &&
+                                host_file->GetAccessMode() == Common::FS::FileAccessMode::Read
+                            ? static_cast<int>(host_file->GetFileMapping())
+                            : -1;
+#else
+    constexpr int host_fd = -1;
+#endif
+    const s64 pos = host_fd < 0 ? file->Tell() : 0;
     SCOPE_EXIT {
-        file->Seek(pos);
+        if (host_fd < 0) {
+            file->Seek(pos);
+        }
     };
-    if (!file->Seek(offset)) {
+    if (host_fd < 0 && !file->Seek(offset)) {
         *__Error() = POSIX_EIO;
         return -1;
     }
@@ -2160,7 +2209,13 @@ s64 PS4_SYSV_ABI posix_preadv(s32 fd, const OrbisKernelIovec* iov, s32 iovcnt, s
             *__Error() = POSIX_EFAULT;
             return -1;
         }
-        s64 bytes = ReadFile(file, iov[i].iov_base, iov[i].iov_len);
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+        const s64 bytes =
+            host_fd >= 0 ? ReadFileAt(host_fd, iov[i].iov_base, iov[i].iov_len, offset + total_read)
+                         : ReadFile(file, iov[i].iov_base, iov[i].iov_len);
+#else
+        const s64 bytes = ReadFile(file, iov[i].iov_base, iov[i].iov_len);
+#endif
         if (bytes < 0) {
             return total_read > 0 ? total_read : -1;
         }
@@ -2168,6 +2223,9 @@ s64 PS4_SYSV_ABI posix_preadv(s32 fd, const OrbisKernelIovec* iov, s32 iovcnt, s
         if (static_cast<u64>(bytes) < iov[i].iov_len) {
             break;
         }
+    }
+    if (Common::D1PlayStats::g_enabled) {
+        Common::D1PlayStats::NoteRead(static_cast<u64>(total_read), d1_start);
     }
     return total_read;
 }

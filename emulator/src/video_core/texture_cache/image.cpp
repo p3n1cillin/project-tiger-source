@@ -1,11 +1,17 @@
 // SPDX-FileCopyrightText: Copyright 2024 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
 #include <set>
+#include <vector>
 #include "common/alignment.h"
 #include "common/assert.h"
+#include "common/d1_switch.h"
+#include "common/d1_trace.h"
+#include "common/types.h"
 #include "video_core/renderer_vulkan/liverpool_to_vk.h"
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_runtime.h"
@@ -89,10 +95,52 @@ static vk::FormatFeatureFlags2 FormatFeatureFlags(const vk::ImageUsageFlags usag
     return feature_flags;
 }
 
-UniqueImage::~UniqueImage() {
-    if (image) {
-        vmaDestroyImage(allocator, image, allocation);
+// D1_IMAGE_POOL: on by default on Apple Silicon only (d1_switch.h). Destiny draws its small targets
+// (the colour-grading slices, the bloom and shadow masks) one after another in the same memory, so
+// each took the place of the one before and was created again every frame: about five images, each
+// a call into the driver for its memory. A small image nothing uses any more is kept, and given to
+// the next one made just like it. (Its contents are undefined then, as those of a new one are.)
+namespace {
+struct Spare {
+    VmaAllocator allocator;
+    VmaAllocation allocation;
+    vk::Image image;
+    vk::ImageCreateInfo image_ci;
+    vk::DeviceSize size_bytes;
+};
+constexpr size_t MaxSpares = 24;
+constexpr vk::DeviceSize MaxSpareSize = 2_MB;
+std::mutex spares_mutex;
+std::vector<Spare> spares; ///< oldest first
+bool spares_closed = !Common::D1Switch("D1_IMAGE_POOL");
+} // namespace
+
+void UniqueImage::D1ClosePool() {
+    std::scoped_lock lock{spares_mutex};
+    for (const Spare& spare : spares) {
+        vmaDestroyImage(spare.allocator, spare.image, spare.allocation);
     }
+    spares.clear();
+    spares_closed = true;
+}
+
+UniqueImage::~UniqueImage() {
+    if (!image) {
+        return;
+    }
+    if (size_bytes <= MaxSpareSize && image_ci.pNext == nullptr) {
+        std::scoped_lock lock{spares_mutex};
+        if (!spares_closed) {
+            if (spares.size() == MaxSpares) {
+                const Spare& oldest = spares.front();
+                vmaDestroyImage(oldest.allocator, oldest.image, oldest.allocation);
+                spares.erase(spares.begin());
+            }
+            spares.push_back({allocator, allocation, image, image_ci, size_bytes});
+            return;
+        }
+    }
+    vmaDestroyImage(allocator, image, allocation);
 }
 
 void UniqueImage::Destroy() {
@@ -106,6 +154,20 @@ void UniqueImage::Destroy() {
 void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
     this->image_ci = image_ci;
     ASSERT(!image);
+    if (image_ci.pNext == nullptr) {
+        std::scoped_lock lock{spares_mutex};
+        const auto it = std::ranges::find_if(spares, [&](const Spare& spare) {
+            return spare.allocator == allocator && spare.image_ci == image_ci;
+        });
+        if (it != spares.end()) {
+            image = it->image;
+            allocation = it->allocation;
+            size_bytes = it->size_bytes;
+            spares.erase(it);
+            return;
+        }
+    }
+    D1Trace::Scope d1_trace{"image_create"};
     VmaAllocationCreateInfo alloc_ci = {
         .flags = VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT,
         .usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
@@ -133,6 +195,45 @@ void UniqueImage::Create(const vk::ImageCreateInfo& image_ci) {
     size_bytes = alloc_info.size;
 }
 
+// D1_COMPRESS=1 (or the settings panel) turns this on. Off by default: the one mission played with
+// it ended in a GPU error (device lost) of unknown cause, with no clear gain in speed. Metal only
+// compresses a texture (losslessly, which spares memory traffic) when it was created without the
+// right to view it in another format, and KosmicKrisp turns it off for attachment feedback loops.
+// Every image asked for both. Images of a render target's size now start without them; the few that
+// turn out to need either are given ordinary storage at that moment (Runtime::D1Decompress), and
+// later images like them start with it.
+D1Compression d1_compression;
+
+struct D1ImageKind {
+    VAddr address; // (one buffer's needs say nothing of the others of its size)
+    vk::Format format;
+    u32 width, height;
+    auto operator<=>(const D1ImageKind&) const = default;
+};
+static std::mutex d1_plain_kinds_mutex;
+static std::set<D1ImageKind> d1_plain_kinds;
+
+void D1NotePlainKind(const ImageInfo& info) {
+    std::scoped_lock lk{d1_plain_kinds_mutex};
+    d1_plain_kinds.insert(
+        {info.guest_address, info.pixel_format, info.size.width, info.size.height});
+}
+
+static bool D1CanCompress(const Vulkan::Instance& instance, const ImageInfo& info) {
+    static const bool enabled = [] {
+        const char* v = std::getenv("D1_COMPRESS");
+        return v ? v[0] != '0' : d1_compression.enabled.load();
+    }();
+    if (!enabled || instance.GetDriverID() != vk::DriverId::eMesaKosmickrisp ||
+        info.props.is_block || info.props.is_volume || info.num_samples != 1 ||
+        info.resources.levels != 1 || info.size.width < 256 || info.size.height < 128) {
+        return false;
+    }
+    std::scoped_lock lk{d1_plain_kinds_mutex};
+    return !d1_plain_kinds.contains(
+        {info.guest_address, info.pixel_format, info.size.width, info.size.height});
+}
+
 Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
              Common::SlotVector<ImageView>& slot_image_views_, const ImageInfo& info_)
     : runtime{&runtime_}, slot_image_views{&slot_image_views_}, info{info_} {
@@ -154,6 +255,12 @@ Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
     }
 
     usage_flags = ImageUsageFlags(instance, info);
+    d1_compressed = D1CanCompress(instance, info);
+    if (d1_compressed) {
+        ++d1_compression.compressed;
+        flags &= ~vk::ImageCreateFlagBits::eMutableFormat;
+        usage_flags &= ~vk::ImageUsageFlagBits::eAttachmentFeedbackLoopEXT;
+    }
     format_features = FormatFeatureFlags(usage_flags);
     if (info.props.is_depth) {
         aspect_mask = vk::ImageAspectFlagBits::eDepth;
@@ -255,7 +362,11 @@ Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
     backing = &AddBacking(image_ci, info.num_samples);
 }
 
-Image::~Image() = default;
+Image::~Image() {
+    if (d1_compressed) {
+        --d1_compression.compressed;
+    }
+}
 
 Image::BackingImage& Image::AddBacking(const vk::ImageCreateInfo& create_info, u32 num_samples) {
     const auto previous_size = memory_usage_counter ? Common::AlignUp(SizeBytes(), 1024) : 0;
@@ -296,12 +407,38 @@ Image::BackingImage& Image::FindBacking(vk::Extent3D extent, u32 num_samples) {
         return *it;
     }
     auto create_info = backing->image.image_ci;
+    create_info.flags |= vk::ImageCreateFlagBits::eMutableFormat; // (D1_COMPRESS: main one only)
     create_info.extent = extent;
     create_info.samples = LiverpoolToVK::NumSamples(num_samples, supported_samples);
     return AddBacking(create_info, num_samples);
 }
 
+bool Image::D1Reinterprets(vk::Format view_format) const {
+    if ((aspect_mask & vk::ImageAspectFlagBits::eDepth &&
+         LiverpoolToVK::IsFormatDepthCompatible(view_format)) ||
+        (aspect_mask & vk::ImageAspectFlagBits::eStencil &&
+         LiverpoolToVK::IsFormatStencilCompatible(view_format))) {
+        return false; // see ImageView
+    }
+    // Metal reads the other transfer function of the same format without a format view.
+    const auto linear = [](vk::Format format) {
+        switch (format) {
+        case vk::Format::eR8G8B8A8Srgb:
+            return vk::Format::eR8G8B8A8Unorm;
+        case vk::Format::eB8G8R8A8Srgb:
+            return vk::Format::eB8G8R8A8Unorm;
+        default:
+            return format;
+        }
+    };
+    const auto format = runtime->GetInstance().GetSupportedFormat(view_format, format_features);
+    return linear(format) != linear(backing_images[0].image.image_ci.format);
+}
+
 ImageView& Image::FindView(const ImageViewInfo& view_info, BackingImage& view_backing) {
+    if (d1_compressed && &view_backing == &backing_images[0] && D1Reinterprets(view_info.format)) {
+        runtime->D1Decompress(this, view_info.format);
+    }
     const auto& view_infos = view_backing.image_view_infos;
     const auto it = std::ranges::find(view_infos, view_info);
     if (it != view_infos.end()) {
