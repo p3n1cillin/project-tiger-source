@@ -315,6 +315,13 @@ class Content:
                 return s['slice_set']
         return None
 
+    def furnished_private(self, world):
+        """The first private slice set that loads bundles of its own, when the very first one loads none: that is an
+        empty set (the Iron Temple's 0, with no people and no doors; they are all in 8)."""
+        own = [bool(s.get('authoritative') or s.get('private')) for s in self.states(self.worlds[world]) if s['valid'] and not s['public']]
+        sets = [s['slice_set'] for s in self.states(self.worlds[world]) if s['valid'] and not s['public']]
+        return sets[own.index(True)] if True in own[1:] and not own[0] else None
+
     def capture_world(self, groups, start):
         """The world a live host served: the one whose bundles explain most of its sensor groups,
         each group weighted by how few worlds have it. None unless one world wins outright and has
@@ -482,6 +489,8 @@ def bind(content, activities, manifest, legacy, hosts, captured=None):
                     row['start_region'], row['start_source'] = first, 'first phase state'
                 elif (first := script_slice(w)) in sets:
                     row['start_region'], row['start_source'] = first, "the script's start slice set"
+                elif (first := content.furnished_private(w)) is not None:
+                    row['start_region'], row['start_source'] = first, 'first private slice set with bundles of its own'
                 elif private is not None:
                     row['start_region'], row['start_source'] = private, 'stand-in: first private slice set'
                 elif sets:

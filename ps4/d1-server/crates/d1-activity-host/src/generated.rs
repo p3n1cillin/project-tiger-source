@@ -607,15 +607,34 @@ pub(crate) fn reef_squad_image() -> Vec<u8> {
 /// probe at once (`D1_GROUND_CAST_INLINE`, 12 December).
 const REEF_NOT_BOUND: [i16; 3] = [20, 26, 37];
 
-/// A social space's list with its vendors and people placed. The Reef's are its cast bundle's
-/// members ([`REEF_NOT_BOUND`] aside). In the generated list they carry no value, because the
+/// The Iron Temple's cast: Lord Saladin, the two vendors and the wolves (bundle `0x2D745A7A`), and Efrideet, whose bundle only
+/// the Iron Banner's world loads. The bounty and mail people (41, 43) are the festival's. Nobody idles: the names of their
+/// performances are not known.
+const TEMPLE_CAST_GROUP: u32 = 0x2D74_5A7A;
+const TEMPLE_NOT_BOUND: [i16; 2] = [41, 43];
+const EFRIDEET_GROUP: u32 = 0x594F_D19C;
+
+/// A social space's cast groups, each with the members that are not bound.
+fn social_cast(world: &str) -> &'static [(u32, &'static [i16])] {
+    match world {
+        "social_observatory" | "social_observatory_iron_banner" => &[(TEMPLE_CAST_GROUP, &TEMPLE_NOT_BOUND), (EFRIDEET_GROUP, &[])],
+        "fotl_observatory" => &[(TEMPLE_CAST_GROUP, &[])],
+        _ if crate::open_world::SocialSpace::from_world_name(world) == Some(crate::open_world::SocialSpace::Reef) => {
+            &[(REEF_CAST_GROUP, &REEF_NOT_BOUND)]
+        }
+        _ => &[],
+    }
+}
+
+/// A social space's list with its vendors and people placed. The Reef's and the Iron Temple's are their cast bundles'
+/// members ([`social_cast`]). In the generated list they carry no value, because the
 /// bundle's startup script would place them through the mission-script bridge, which public
 /// instances don't have yet, so the Vestian Outpost loaded empty. Here each gets a bound actor's
 /// value, so the people appear when a player joins the space. Other worlds, and records that
 /// already carry a value, are left as they are.
 pub fn place_social_cast(world: &str, list: &str) -> String {
-    use crate::open_world::SocialSpace;
-    if SocialSpace::from_world_name(world) != Some(SocialSpace::Reef) {
+    let cast = social_cast(world);
+    if cast.is_empty() {
         return list.to_string();
     }
     let member: String = crate::row_encoders::actor_default().iter().map(|b| format!("{b:02x}")).collect();
@@ -624,8 +643,9 @@ pub fn place_social_cast(world: &str, list: &str) -> String {
         out.push_str(line);
         let f: Vec<&str> = line.split_whitespace().collect();
         let hex = |t: &str| u32::from_str_radix(t.trim_start_matches("0x"), 16).ok();
-        if !line.starts_with('#') && f.len() == 5 && hex(f[0]) == Some(REEF_CAST_GROUP) && hex(f[1]) == Some(2) {
-            if f[2].parse::<i16>().is_ok_and(|s| !REEF_NOT_BOUND.contains(&s)) {
+        if !line.starts_with('#') && f.len() == 5 && hex(f[1]) == Some(2) {
+            let not_bound = cast.iter().find(|(g, _)| hex(f[0]) == Some(*g)).map(|(_, n)| *n);
+            if not_bound.is_some_and(|n| f[2].parse::<i16>().is_ok_and(|s| !n.contains(&s))) {
                 out.push_str(&format!(" 0x80800868 {member}"));
             }
         }
@@ -639,10 +659,10 @@ pub fn place_social_cast(world: &str, list: &str) -> String {
 /// `D1_AH_SENSOR_AUTHORITY=3,1,0`). The client applies a squad's or member's state only after the authority check
 /// `0x108360` passes (notes/ps4-56578-blockers-2026-10-26.md, "The Breach Fallen spawn"), and the
 /// machine byte is never read (notes/ps4-56578-public-bubble-join-2026-11-06.md). `None` for every
-/// other world (the Reef only), and when `D1_AH_SENSOR_AUTHORITY` already sets one for all frames.
+/// other world, and when `D1_AH_SENSOR_AUTHORITY` already sets one for all frames.
 pub fn social_cast_authority(world: &str, list: &str) -> Option<d1_oracle::sensor::SensorAuthority> {
     let placed = list.lines().any(|l| l.contains(&format!(" 0x{TAG_SQUAD:08X} ")) || l.contains(" 0x80800868 "));
-    (placed && sensor_authority(None).is_none() && crate::open_world::SocialSpace::from_world_name(world) == Some(crate::open_world::SocialSpace::Reef))
+    (placed && sensor_authority(None).is_none() && !social_cast(world).is_empty())
         .then(|| d1_oracle::sensor::SensorAuthority::all_to_with(3, 1, false))
 }
 
@@ -1102,6 +1122,24 @@ mod tests {
         assert!(social_cast_authority("social_landing", &plan.list).is_some());
         assert!(social_cast_authority("city_tower", &plan.list).is_none());
         assert!(social_cast_authority("city_tower", &format!("0xe525f723 0x1 7 1 1 0x{TAG_SQUAD:08X} 00\n")).is_none());
+    }
+
+    #[test]
+    fn the_iron_temple_starts_among_its_people() {
+        let bound = |activity: u16| -> Vec<(u32, i16)> {
+            let plan = committed().plan(activity, false).unwrap();
+            assert_eq!(plan.start_region, 8, "0 is empty");
+            let list = place_social_cast(&plan.world.name, &committed().sensor_list(&plan.world.name, plan.start_region));
+            assert!(social_cast_authority(&plan.world.name, &list).is_some());
+            let params = crate::sensor_list::params_for_list(&launch_base(), plan.group, 0, &list).unwrap();
+            params.clients.iter().filter(|c| c.name_i8 == 2 && c.a_value.is_some()).map(|c| (c.name_hash, c.name_sub)).collect()
+        };
+        let (every_day, banner, festival) = (bound(398), bound(399), bound(552));
+        assert_eq!(every_day.len(), 16);
+        assert!(every_day.contains(&(TEMPLE_CAST_GROUP, 23)), "Lord Saladin: {every_day:?}");
+        assert!(!every_day.iter().any(|(_, s)| TEMPLE_NOT_BOUND.contains(s)));
+        assert!(banner.contains(&(EFRIDEET_GROUP, 1)) && banner.len() == 17, "{banner:?}");
+        assert_eq!(festival.len(), 18);
     }
 
     fn queen_params(team: i32) -> (d1_oracle::sensor::SensorPhaseUpdate, u32) {

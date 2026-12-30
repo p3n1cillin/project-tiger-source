@@ -78,6 +78,16 @@ class ContentTest(unittest.TestCase):
         self.assertEqual(self.c.chosen('act_test_mission'), [0, 1, 3])
         self.assertEqual(self.c.first_private('act_test_mission'), 8)
 
+    def test_an_empty_first_private_set_gives_way_to_the_furnished_one(self):
+        def state(n, public=False, **own):
+            return {'slice_set': n, 'valid': True, 'public': public, **own}
+        for want, *states in ((8, state(0), state(8, private=['0x80000002'])),  # the Iron Temple
+                              (None, state(0, authoritative=['0x80000002']), state(8, private=['0x80000002'])),
+                              (None, state(0), state(8, True, authoritative=['0x80000002'])),
+                              (None, state(0), state(8))):
+            self.c.worlds['t'] = {'name': 't', 'bubbles': [{'states': states}]}
+            self.assertEqual(self.c.furnished_private('t'), want)
+
     def test_capture_world_weights_rare_groups_and_needs_the_start(self):
         self.assertEqual(self.c.capture_world({0x4786C0E0: 21, 0x99999999: 4}, 8)[0], 'act_test_mission')
         self.assertEqual(self.c.capture_world({0x4786C0E0: 21, 0x2FE7DBE6: 1}, 0)[0], 'cine_test')
