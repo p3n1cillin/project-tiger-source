@@ -285,9 +285,13 @@ def begin_boss():
     ${beats(e, [["wake", "lane_boss"]])}
 
 ${lane(e, "lane_boss", [
-  39.7, ["place", "sq_boss_intro"], 5, ["place", "sq_boss", "sq_boss_reinforce"], 10, ["place", "sq_dropship_c2", "sq_boss_wave_a"], 3,
-  ["place", "sq_dropship_c1", "sq_boss_wave_b"], ["down", "sq_boss"], ["flag", "boss_done"],
+  39.7, ["place", "sq_boss_intro"], 5, ["place", "sq_boss"], ["wake", "boss_adds"], ["down", "sq_boss"], ["flag", "boss_done"],
 ])}
+
+# one recording: what comes on these clocks while Primus lives (the reinforcement's two later returns are refills, ours); none of it is waited on
+script boss_adds():
+    ${[[33.7, "sq_boss_reinforce"], [2.9, "sq_dropship_c2"], [6.8, "sq_boss_wave_a"], [31.2, "sq_dropship_c1"], [5.5, "sq_boss_wave_b"], [2.3], [49.2]]
+      .map(([wait, sq]) => `sleep(${wait})\n    if not boss_done:\n        ${sq ? beats(e, [["place", sq]], "        ") : "sq_boss_reinforce.respawn()"}`).join("\n    ")}
 
 def boss_cleared():
     return boss_done`;
