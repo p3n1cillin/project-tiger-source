@@ -220,8 +220,16 @@ int main(void) {
     icon_label(IC_SQUARE, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "E"));
     g_set.mouse = 1;
 
-    // Vehicle (unarmed Sparrow 0x20, armed vehicle 0x10) and Sword (0x80) prompt labels.
+    // The D-pad: its own keys in play; in menus with a cursor the arrows move that.
+    g_set.keys[D1_KEY_EMOTE_UP][0] = 59; g_set.keys[D1_KEY_GHOST][0] = 23;
+    g_set.keys[D1_KEY_EMOTE_LT][0] = 0; g_set.keys[D1_KEY_EMOTE_LT][1] = 58;
+    icon_label(IC_UP, 0, lbl, sizeof lbl); assert(!lbl[0]);
     mock_menu = 0;
+    icon_label(IC_UP, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "F2"));
+    icon_label(IC_LEFT, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "F1"));
+    icon_label(IC_TOUCHPAD, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "T"));
+
+    // Vehicle (unarmed Sparrow 0x20, armed vehicle 0x10) and Sword (0x80) prompt labels.
     mock_veh_ctx = 0x20;
     g_set.keys[D1_KEY_VEH_DODGE_L][0] = 0;
     g_set.keys[D1_KEY_VEH_DODGE_R][0] = 0;

@@ -229,6 +229,12 @@ static void icon_label(u32 ic, int lone, char* out, size_t n) {
         } else action_label(in_sword ? D1_KEY_SWORD_LIGHT : A_MELEE, 0, out, n);
         break;
     case IC_OPTIONS: action_label(A_MENU, 0, out, n); break;
+    case IC_TOUCHPAD: case IC_TOUCHPAD2: action_label(D1_KEY_GHOST, 0, out, n); break;
+    case IC_UP: case IC_RIGHT: case IC_DOWN: case IC_LEFT: {  // not in menus with a cursor: the arrows move it there (input.c)
+        static const int k[4] = {D1_KEY_EMOTE_UP, D1_KEY_EMOTE_RT, D1_KEY_EMOTE_DN, D1_KEY_EMOTE_LT};
+        if (!cursor_menu) action_label(k[ic - IC_UP], 0, out, n);
+        break;
+    }
     case IC_RSTICK: if (g_set.mouse) snprintf(out, n, "Mouse"); break;
     case IC_R3:  // the keys work in menus with a cursor only
         if (d1_mouse_ui_mode() == D1_UI_MODE_CURSOR) snprintf(out, n, "Shift");
