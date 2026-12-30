@@ -51,7 +51,7 @@ pub enum Event<'a> {
     Match(&'a str),
     /// A bounty handed in, by its content index.
     TurnIn(u16),
-    PublicEvent,
+    Public,
 }
 
 struct Rule {
@@ -96,7 +96,7 @@ impl Rule {
                 let asked = rule.strip_prefix("kill:").unwrap_or_default();
                 k.iter().filter(|k| was(k, asked)).fold(0, |n, k| n.saturating_add(k.count))
             }
-            (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::PublicEvent, "event") => 1,
+            (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public, "event") => 1,
             (Event::TurnIn(content), rule) => {
                 let faction = rule.strip_prefix("turnin:").and_then(|p| p.parse::<u32>().ok());
                 let t = tables();

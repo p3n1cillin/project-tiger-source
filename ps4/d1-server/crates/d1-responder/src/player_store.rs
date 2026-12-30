@@ -8894,7 +8894,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             let event = match source.as_str() {
                 "script" => Some(Event::Finished),
                 "patrol" => Some(Event::Patrol),
-                "public-event" => Some(Event::PublicEvent),
+                "public-event" => Some(Event::Public),
                 s if s.starts_with("encounter:") => Some(Event::Encounter(&s["encounter:".len()..])),
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
