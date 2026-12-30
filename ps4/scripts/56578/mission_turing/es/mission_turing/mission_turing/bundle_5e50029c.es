@@ -14,6 +14,7 @@
 # sensor.
 
 @activity_bundle(0x5e50029c)
+bool moved_on = false
 device turing_strikedoor_device
 trigger_volume entry_anchor_spawn_volume
 player_trigger entry_anchor_spawn_trigger bind(entry_anchor_spawn_volume)
@@ -229,7 +230,10 @@ def place_entry():
     place_squads([entry_upper_sniper_squad, entry_lower_sniper_squad], [])
 
 def place_elevator():
+    moved_on = true
     place_squads([elevator_anchor_squad01, elevator_anchor_squad02, elevator_left_squad, elevator_right_squad], [])
+    sc_refill_elevator_left_squad.wake()
+    sc_refill_elevator_right_squad.wake()
 
 def elevator_cleared():
     return squads_dead([elevator_anchor_squad01, elevator_anchor_squad02, elevator_left_squad, elevator_right_squad], [])
@@ -240,6 +244,8 @@ script ss_entry_anchor():
     entry_anchor_spawn_trigger.reset()
     sleep_until(entry_anchor_spawn_trigger.is_triggered())
     place_squads([entry_front_anchor_squad, entry_lower_squad01, entry_lower_squad02, entry_anchor_squad, entry_anchor_adds_squad], [])
+    sc_refill_entry_lower_squad01.wake()
+    sc_refill_entry_lower_squad02.wake()
 
 # ours: the squads named for this trigger come when a player reaches it
 @startup()
@@ -254,6 +260,8 @@ script ss_depths():
     depths_spawn_trigger.reset()
     sleep_until(depths_spawn_trigger.is_triggered())
     place_squads([depths_top_squad, depths_top_right_squad, depths_top_left_squad, depths_sniper_mid_squad, depths_sniper_rear_squad], [])
+    sc_refill_depths_top_right_squad.wake()
+    sc_refill_depths_top_left_squad.wake()
 
 # ours: the squads named for this trigger come when a player reaches it
 @startup()
@@ -261,6 +269,56 @@ script ss_depths_anchor():
     depths_anchor_spawn_trigger.reset()
     sleep_until(depths_anchor_spawn_trigger.is_triggered())
     place_squads([depths_anchor_btm_squad, depths_btm_squad], [])
+
+# one recording: these squads get new bodies as theirs die, the first two groups only until the elevator's squads are out (ours)
+script sc_refill_entry_lower_squad01():
+    left = 3
+    while left > 0 and not moved_on:
+        sleep(1)
+        if entry_lower_squad01.was_reported_alive() and entry_lower_squad01.alive_count() == 0:
+            entry_lower_squad01.respawn()
+            left = left - 1
+
+script sc_refill_entry_lower_squad02():
+    left = 2
+    while left > 0 and not moved_on:
+        sleep(1)
+        if entry_lower_squad02.was_reported_alive() and entry_lower_squad02.alive_count() == 0:
+            entry_lower_squad02.respawn()
+            left = left - 1
+
+script sc_refill_depths_top_right_squad():
+    left = 1
+    while left > 0 and not moved_on:
+        sleep(1)
+        if depths_top_right_squad.was_reported_alive() and depths_top_right_squad.alive_count() == 0:
+            depths_top_right_squad.respawn()
+            left = left - 1
+
+script sc_refill_depths_top_left_squad():
+    left = 1
+    while left > 0 and not moved_on:
+        sleep(1)
+        if depths_top_left_squad.was_reported_alive() and depths_top_left_squad.alive_count() == 0:
+            depths_top_left_squad.respawn()
+            left = left - 1
+
+# the elevator's refills are part of its kill: the wait on a squad needs it empty for 3 s, so a body that comes back holds it
+script sc_refill_elevator_left_squad():
+    left = 3
+    while left > 0:
+        sleep(1)
+        if elevator_left_squad.was_reported_alive() and elevator_left_squad.alive_count() == 0:
+            elevator_left_squad.respawn()
+            left = left - 1
+
+script sc_refill_elevator_right_squad():
+    left = 4
+    while left > 0:
+        sleep(1)
+        if elevator_right_squad.was_reported_alive() and elevator_right_squad.alive_count() == 0:
+            elevator_right_squad.respawn()
+            left = left - 1
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
