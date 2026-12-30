@@ -1619,7 +1619,15 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
 
 /// The subclass quests' missions (A Ranger Found, Bound by Fire, Bottle the Arc) and the phase that follows the film which
 /// gives the subclass: the last fight, as the mission's own phase rows are named (`scripts/56578/mission_marathon_*`).
-const SUBCLASS_PHASES: [(u16, &str); 3] = [(247, "phase_longshot_kill"), (248, "phase_solarforge_kill"), (249, "unleash_arc_03_phase")];
+/// The Warmind (170, its heroic copies 171 and 608) gives the first Sparrow as its Ghost has linked the vehicle grid.
+const SUBCLASS_PHASES: [(u16, &str); 6] = [
+    (247, "phase_longshot_kill"),
+    (248, "phase_solarforge_kill"),
+    (249, "unleash_arc_03_phase"),
+    (170, "cosmo_m2_phase01_dry_sea"),
+    (171, "cosmo_m2_phase01_dry_sea"),
+    (608, "cosmo_m2_phase01_dry_sea"),
+];
 
 /// F49: the loot cache opened: each of `players` gets their class's special weapon and a chest's Glimmer (three recordings of the
 /// original show 48, 51 and 51 with the weapon; how it is rolled is not known, so it is what a chest pays). The callers (a
@@ -14511,10 +14519,14 @@ pub(crate) mod tests {
         assert!(earned(&shared).is_empty(), "the film is still to come");
         b.apply(phase(2, "phase_longshot_kill"), t0);
         assert_eq!(earned(&shared), [hash]);
+        let warmind = include_str!("../../../../scripts/56578/act_cosmo_m2_dome_c/es/act_cosmo_m2_dome_c/act_cosmo_m2_dome_c.es");
         let scripts = [
             include_str!("../../../../scripts/56578/mission_marathon_hunter/es/mission_marathon_hunter/mission_marathon_hunter.es"),
             include_str!("../../../../scripts/56578/mission_marathon_titan/es/mission_marathon_titan/mission_marathon_titan.es"),
             include_str!("../../../../scripts/56578/mission_marathon_warlock/es/mission_marathon_warlock/mission_marathon_warlock.es"),
+            warmind,
+            warmind,
+            warmind,
         ];
         for ((activity, phase), script) in SUBCLASS_PHASES.iter().zip(scripts) {
             assert!(script.contains(&format!("@phase(\"{phase}\"")), "{activity}: its script has no {phase}");

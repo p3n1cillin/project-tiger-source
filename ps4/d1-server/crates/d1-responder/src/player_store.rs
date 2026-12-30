@@ -5367,7 +5367,7 @@ pub fn add_second_subclass(profile: &mut [u8], content: u16, instance: u64) -> O
     dst[8..16].copy_from_slice(&instance.to_le_bytes());
     Some(from)
 }
-/// The element of a subclass given later ([`crate::rewards::mission_items::subclasses_due`]): `held`'s with its own
+/// The element of a subclass given later ([`crate::rewards::mission_items::midway_due`]): `held`'s with its own
 /// content and instance, then its own grid, XP 0 and its first nodes, as creation makes the second one's.
 pub(crate) fn given_subclass_element(oracle: &str, held: &[u8], content: u16, instance: u64, levels: bool) -> anyhow::Result<Vec<u8>> {
     use crate::investment::snapshot::element as el;
@@ -8010,8 +8010,8 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         }
         Command::Subclass(target, hash) => {
             let (m, who) = target_store(target)?;
-            let index = activity_index_of(*hash).filter(|a| crate::rewards::mission_items::gives_subclass(*a))
-                .ok_or_else(|| anyhow::anyhow!("activity {hash:#010x} gives no subclass"))?;
+            let index = activity_index_of(*hash).filter(|a| crate::rewards::mission_items::gives_midway(*a))
+                .ok_or_else(|| anyhow::anyhow!("activity {hash:#010x} gives nothing on the way"))?;
             return crate::players::run_as(who, || note_subclass_earned(m, index));
         }
         Command::Ended(target, hash) => {
@@ -12733,7 +12733,7 @@ mod tests {
     /// It is due from the film on, before the mission ends, once, and is kept for a Guardian who leaves there.
     #[test]
     fn the_third_subclass_is_earned_at_the_film() {
-        use crate::rewards::mission_items::{gives_subclass, ATTR_GIVEN};
+        use crate::rewards::mission_items::{gives_midway, ATTR_GIVEN};
         let d = tempdir("subclass-film");
         let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
         TEST_STORE.with(|t| t.set(Some(m)));
@@ -12749,7 +12749,7 @@ mod tests {
         assert_eq!(due, [vec![4_143_670_657u32], vec![4_143_670_657], vec![]], "Nightstalker, until it was given");
         assert!(m.lock().unwrap().chr().completions.is_empty(), "the mission is not done");
         assert!(open(&d.0, &lab_sources()).character_attribute(crate::rewards::mission_items::ATTR_EARNED).is_some());
-        assert!(gives_subclass(247) && !gives_subclass(164));
+        assert!(gives_midway(247) && !gives_midway(164));
         assert!(matches!(parse_command("subclass 0xd100000000000101 0x6eaf0959").unwrap(), Command::Subclass(_, 0x6EAF_0959)));
     }
 
