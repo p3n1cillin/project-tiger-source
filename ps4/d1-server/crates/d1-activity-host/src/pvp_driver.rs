@@ -659,6 +659,10 @@ pub struct MatchDriver {
     /// When the next Spark is there; and the last runner, their side and when they were last seen to have it.
     spark_at: Millis,
     spark_runner: Option<(CharacterId, i32, Millis)>,
+    /// The game's own mode record it is played by.
+    record: Option<u32>,
+    /// The crates, once a connection has said what its map has ([`crate::pvp_field`]).
+    field: Option<crate::pvp_field::Field>,
 }
 
 /// Each match gets its own number, so a connection can tell a rematch on the same host.
@@ -683,6 +687,7 @@ impl MatchDriver {
 
     fn configured(setup: MatchSetup, launched: &Launched, shared: Arc<Shared>, now: Millis, fill: bool) -> Result<Self, String> {
         let playlist = shared.data.playlist(setup.playlist).cloned().ok_or_else(|| format!("{:#010x} is not a Crucible playlist", setup.playlist))?;
+        let record = launched.record.or(playlist.record);
         let mode = Arc::new(shared.data.rules(&playlist, launched).ok_or_else(|| format!("playlist {} plays unknown mode {}", playlist.name, playlist.mode))?);
         if !shared.data.maps.iter().any(|m| m.hash == setup.map) {
             tracing::warn!("crucible: {:#010x} is not one of the Crucible maps; the match runs anyway", setup.map);
@@ -754,6 +759,8 @@ impl MatchDriver {
             due: None,
             spark_at: 0,
             spark_runner: None,
+            record,
+            field: None,
         };
         d.set_lifetime(1);
         Ok(d)
@@ -800,6 +807,27 @@ impl MatchDriver {
     /// Every grant made at the results: `(character, outcome)`.
     pub fn grants(&self) -> &[(CharacterId, CrucibleOutcome)] {
         &self.grants
+    }
+
+    /// The game's own mode record the match is played by.
+    pub fn record(&self) -> Option<u32> {
+        self.record
+    }
+
+    pub fn field(&self) -> Option<&crate::pvp_field::Field> {
+        self.field.as_ref()
+    }
+
+    pub fn set_field(&mut self, field: crate::pvp_field::Field) {
+        self.field = Some(field);
+    }
+
+    /// An object of the match's stands, or does no more, says the console that simulates it.
+    pub fn object(&mut self, key: &crate::rows::RowKey, incarnation: u32, stands: bool, now: Millis) {
+        self.advance_clock(now);
+        if let Some(f) = self.field.as_mut() {
+            f.heard(key, incarnation, stands);
+        }
     }
 
     /// Everything published so far, in order; a connection keeps its own cursor.
@@ -1923,6 +1951,10 @@ impl MatchDriver {
         self.rift_tick();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
+        let wins = (0..i32::from(self.mode.teams)).map(|t| self.m.round_wins(t)).max().unwrap_or(0);
+        if let Some(f) = self.field.as_mut() {
+            f.tick(now, self.m.phase(), wins);
+        }
         self.ammo_tick();
         self.lines_tick();
         if let (Some(at), 6) = (self.results_at, self.lifetime) {
