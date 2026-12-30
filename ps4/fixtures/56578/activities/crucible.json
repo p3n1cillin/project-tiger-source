@@ -3409,6 +3409,8 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3659,6 +3661,8 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3687,6 +3691,8 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3790,6 +3796,8 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3970,6 +3978,8 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,

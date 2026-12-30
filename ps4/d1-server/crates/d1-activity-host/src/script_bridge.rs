@@ -6292,7 +6292,7 @@ impl ScriptBridge {
     fn restart_due(&mut self, tick: u32) {
         let area = self.restart_area();
         let Some(r) = self.restart.as_mut() else { return };
-        let mut due = RESTART_STEPS.iter().rposition(|(after, _)| tick >= r.tick + after).unwrap_or(0);
+        let mut due = restart_step(tick.saturating_sub(r.tick));
         if self.wipe.is_some_and(|w| w.step <= WIPE_REPEAT) {
             due = due.min(1); // state 3 comes with the repeat, never before it
         }
@@ -7770,13 +7770,18 @@ const WIPE_HOLD: u32 = 50;
 /// The reset list's repeat in [`WIPE_STEPS`]: goes out when everybody arrived, or after this many deciseconds more
 /// (ours; the 56578 client gives a wipe 120 s).
 const WIPE_REPEAT: usize = 2;
-const WIPE_ARRIVAL_DEADLINE: u32 = 600;
+pub const WIPE_ARRIVAL_DEADLINE: u32 = 600;
 /// Deciseconds between the last player's release from the black screen and the repeat (ours). Of 34 wipes on the servers
 /// nobody who had been let out 0.45 s or more before the list stayed behind; of those who got both at once, many did.
-const WIPE_LIST_GAP: u32 = 5;
+pub const WIPE_LIST_GAP: u32 = 5;
 /// `(deciseconds after the restart's tick, state)`. Six recorded raid wipes: state 1 with the wipe's incidents, 2 with
 /// the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at 7.0-7.5 s.
 pub const RESTART_STEPS: [(u32, u8); 5] = [(0, 1), (2, 2), (20, 3), (67, 4), (73, 0)];
+/// Which of [`RESTART_STEPS`] is due `elapsed` deciseconds after the restart began.
+pub fn restart_step(elapsed: u32) -> usize {
+    RESTART_STEPS.iter().rposition(|(after, _)| elapsed >= *after).unwrap_or(0)
+}
+
 /// How much longer a raid's wipe screen stays than the one of the rules those wipes ran under: `hard_wipe_ui_seconds` is 15 there and 5
 /// here. The client takes up state 4 when its screen is over (56578 `0x3D97E0`), one second after them.
 pub const RAID_SCREEN_MORE: u32 = 100;

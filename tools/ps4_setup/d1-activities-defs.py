@@ -637,8 +637,11 @@ def record_rules(records, options):
         points = {k: have.get(fnv1(o)) for k, o in POINTS.items()} | {'crest_collected': have.get(CREST)} | {
             k: have.get(h) for k, h in ZONE_KILLS.items()}
         points = {k: v for k, v in points.items() if v is not None}
-        out.append({'hash': int(h, 16), 'score_to_win': have[SCORE_TO_WIN], 'time_limit_s': int(have[TIME_LIMIT]),
-                    'respawn_s': wait[int(h, 16)], 'zone_interval_s': int(have.get(ZONE_INTERVAL, 0)), 'points': points})
+        rule = {'hash': int(h, 16), 'score_to_win': have[SCORE_TO_WIN], 'time_limit_s': int(have[TIME_LIMIT]),
+                'respawn_s': wait[int(h, 16)], 'zone_interval_s': int(have.get(ZONE_INTERVAL, 0))}
+        if have.get(fnv1('use_round_scoring')):
+            rule |= {'quick_wipe_timer': int(have[fnv1('quick_wipe_timer')]), 'hard_wipe_ui_seconds': have[fnv1('hard_wipe_ui_seconds')]}
+        out.append(rule | {'points': points})
     return sorted(out, key=lambda r: r['hash'])
 
 

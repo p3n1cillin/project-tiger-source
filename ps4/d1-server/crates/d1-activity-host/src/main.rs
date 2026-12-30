@@ -199,6 +199,7 @@ fn hand_row(
         team_minus1,
         personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
         cast,
+        pregame: None,
     };
     Ok(Some((index, world)))
 }
@@ -954,6 +955,10 @@ fn main() -> anyhow::Result<()> {
                             // valued on the world's lowest kind-12 lifetime-group record; the frames
                             // are rebuilt per join (state.rs) with that client's key.
                             let personal = d1_activity_host::generated::personal_frames(player_bundle, &p.world.name, &world_params, p.group, &p.list);
+                            let pregame = p.world.name.starts_with("pvp_").then(|| {
+                                let before = d1_oracle::sensor::SensorPhaseUpdate { phase: 1, ..world_params.clone() };
+                                d1_activity_host::generated::personal_frames(player_bundle, &p.world.name, &before, p.group, &p.list)
+                            }).flatten();
                             world_table.insert(p.index, d1_activity_host::state::ServedWorld {
                                 name: p.world.name.clone(),
                                 checksum: p.world.checksum,
@@ -965,6 +970,7 @@ fn main() -> anyhow::Result<()> {
                                 team_minus1,
                                 personal,
                                 cast,
+                                pregame,
                             });
                             added += 1;
                         }

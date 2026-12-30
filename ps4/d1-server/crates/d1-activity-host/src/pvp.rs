@@ -45,6 +45,11 @@ pub fn score_hash() -> u32 {
     fnv1("score")
 }
 
+/// The round modes' own stats (scoreboard definition `0x80AAEC0C`): a team's 1 while it has won the round that is over, by which
+/// the client tells the winner (56578 `0x4005C0`), and a player's 1 while they stand.
+pub const ROUND_WON: &str = "round_won";
+pub const IS_ALIVE: &str = "is_alive";
+
 // ---------------------------------------------------------------------------------------------
 // Data (crucible.json)
 // ---------------------------------------------------------------------------------------------
@@ -93,6 +98,24 @@ pub struct RoundRules {
     /// Players respawn during a round (false: Elimination, revives only).
     #[serde(default)]
     pub respawn: bool,
+    /// From the record: deciseconds from a round's end until the world starts again (`quick_wipe_timer`), and the seconds
+    /// the client then shows the round's screen before it stands its player up (`hard_wipe_ui_seconds`, 56578 `0x3D5B10`).
+    #[serde(default)]
+    pub quick_wipe_timer: u32,
+    #[serde(default)]
+    pub hard_wipe_ui_seconds: f64,
+}
+
+impl RoundRules {
+    /// From a round's end until the world starts again.
+    pub fn wipe_ms(&self) -> Millis {
+        Millis::from(self.quick_wipe_timer) * 100
+    }
+
+    /// From then until the client stands its player up: its own second for the fade on top.
+    pub fn screen_ms(&self) -> Millis {
+        (self.hard_wipe_ui_seconds.max(0.0) * 1000.0) as Millis + 1_000
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -208,6 +231,11 @@ pub struct RecordRules {
     /// How often `zone_held` counts; 0: the mode does not say.
     #[serde(default)]
     pub zone_interval_s: u32,
+    /// Of a mode played in rounds: see [`RoundRules`].
+    #[serde(default)]
+    pub quick_wipe_timer: u32,
+    #[serde(default)]
+    pub hard_wipe_ui_seconds: f64,
     /// What each incident of ours is worth.
     pub points: BTreeMap<String, f64>,
 }
@@ -220,7 +248,10 @@ impl RecordRules {
     /// Put the record's numbers in place of `m`'s own.
     fn apply(&self, m: &mut ModeDef) {
         match m.rounds.as_mut() {
-            Some(r) => (r.wins_needed, r.time_limit_s) = (self.score_to_win as u32, Some(self.time_limit_s)),
+            Some(r) => {
+                (r.wins_needed, r.time_limit_s) = (self.score_to_win as u32, Some(self.time_limit_s));
+                (r.quick_wipe_timer, r.hard_wipe_ui_seconds) = (self.quick_wipe_timer, self.hard_wipe_ui_seconds);
+            }
             None => (m.score_limit, m.time_limit_s) = (Some(self.score_to_win), Some(self.time_limit_s)),
         }
         m.zone_interval_s = self.zone_interval_s;
@@ -349,7 +380,11 @@ impl CrucibleData {
     /// what was chosen in the lobby.
     pub fn rules(&self, playlist: &PlaylistDef, launched: &Launched) -> Option<ModeDef> {
         let record = launched.record.or(playlist.record);
-        let mut m = launched.record.and_then(|r| self.mode_of_record(r)).or_else(|| self.mode(&playlist.mode))?.clone();
+        // Crimson Doubles is a Doubles by its name and plays rounds by its record.
+        let rounds = |m: &&ModeDef| m.rounds.is_some() && self.mode(&playlist.mode).is_some_and(|own| own.rounds.is_none());
+        let mut m = launched.record.and_then(|r| self.mode_of_record(r))
+            .or_else(|| playlist.record.and_then(|r| self.mode_of_record(r)).filter(rounds))
+            .or_else(|| self.mode(&playlist.mode))?.clone();
         if let Some(n) = playlist.max_players.filter(|n| *n > 0 && n % m.teams.max(1) == 0) {
             (m.max_players, m.team_size) = (n, n / m.teams.max(1));
         }
@@ -604,6 +639,14 @@ impl Scoreboard {
         }
     }
 
+    pub fn set_player_stat(&mut self, player: CharacterId, name_hash: u32, value: f64) {
+        self.players.entry(player).or_default().insert(name_hash, value);
+    }
+
+    pub fn set_team_stat(&mut self, team: i32, name_hash: u32, value: f64) {
+        self.teams.entry(team).or_default().insert(name_hash, value);
+    }
+
     pub fn player_stat(&self, player: CharacterId, name_hash: u32) -> f64 {
         self.players.get(&player).and_then(|s| s.get(&name_hash)).copied().unwrap_or(0.0)
     }
@@ -696,6 +739,8 @@ pub enum MatchEvent {
     /// Any other scoring incident (a zone captured, a relic held, a spark scored, a crest taken).
     Incident { name: String, player: Option<CharacterId>, team: Option<i32> },
     Revive(CharacterId),
+    /// Rounds: every player's world has started again, so the next round begins.
+    WorldBack,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -746,6 +791,7 @@ pub enum MatchEffect {
 pub struct Timings {
     pub min_players: usize,
     pub countdown_ms: Millis,
+    /// The longest a round's end waits for [`MatchEvent::WorldBack`].
     pub round_break_ms: Millis,
 }
 
@@ -772,6 +818,8 @@ pub struct CrucibleMatch {
     round_wins: BTreeMap<i32, u32>,
     now: Millis,
     result: Option<MatchResult>,
+    /// The countdown waits, however many are in the lobby ([`Self::hold`]).
+    held: bool,
 }
 
 impl CrucibleMatch {
@@ -787,6 +835,22 @@ impl CrucibleMatch {
             round_wins: BTreeMap::new(),
             now,
             result: None,
+            held: false,
+        }
+    }
+
+    /// Hold the countdown back, or let it start.
+    pub fn hold(&mut self, on: bool) -> Vec<MatchEffect> {
+        self.held = on;
+        let mut fx = Vec::new();
+        self.count_down(&mut fx);
+        fx
+    }
+
+    fn count_down(&mut self, fx: &mut Vec<MatchEffect>) {
+        if self.phase == MatchPhase::Lobby && !self.held && self.players.len() >= self.timings.min_players {
+            let at = self.now + self.timings.countdown_ms;
+            self.set_phase(MatchPhase::Countdown { starts_at: at }, fx);
         }
     }
 
@@ -828,6 +892,15 @@ impl CrucibleMatch {
     fn start_round(&mut self, round: u32, fx: &mut Vec<MatchEffect>) {
         for s in self.players.values_mut() {
             s.alive = true;
+        }
+        if self.mode.rounds.is_some() {
+            for p in self.players.keys().copied().collect::<Vec<_>>() {
+                self.scoreboard.set_player_stat(p, fnv1(IS_ALIVE), 1.0);
+            }
+            for t in self.teams() {
+                self.scoreboard.set_team_stat(t, fnv1(ROUND_WON), 0.0);
+            }
+            fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
         }
         let limit = match &self.mode.rounds {
             Some(r) => r.time_limit_s,
@@ -873,10 +946,7 @@ impl CrucibleMatch {
                 let alive = self.mode.rounds.is_none() || !matches!(self.phase, MatchPhase::Playing { .. });
                 self.players.insert(player, Slot { team, alive });
                 self.scoreboard.set_team(player, team);
-                if self.phase == MatchPhase::Lobby && self.players.len() >= self.timings.min_players {
-                    let at = self.now + self.timings.countdown_ms;
-                    self.set_phase(MatchPhase::Countdown { starts_at: at }, &mut fx);
-                }
+                self.count_down(&mut fx);
             }
             MatchEvent::Leave(p) => {
                 self.players.remove(&p);
@@ -922,6 +992,7 @@ impl CrucibleMatch {
                 if !respawns {
                     if let Some(s) = self.players.get_mut(&victim) {
                         s.alive = false;
+                        self.scoreboard.set_player_stat(victim, fnv1(IS_ALIVE), 0.0);
                     }
                 }
                 // A suicide or an environment kill scores no kill.
@@ -943,6 +1014,15 @@ impl CrucibleMatch {
                         s.alive = true;
                     }
                     self.score_incident("player_revive", &[p], None);
+                    if self.mode.rounds.is_some() {
+                        self.scoreboard.set_player_stat(p, fnv1(IS_ALIVE), 1.0);
+                        fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
+                    }
+                }
+            }
+            MatchEvent::WorldBack => {
+                if let MatchPhase::RoundOver { round, .. } = self.phase {
+                    self.start_round(round + 1, &mut fx);
                 }
             }
             MatchEvent::Incident { name, player, team } => {
@@ -1062,6 +1142,7 @@ impl CrucibleMatch {
             *w += 1;
             // The team's round count is its score on the board.
             *self.scoreboard.teams.entry(t).or_default().entry(score_hash()).or_default() += 1.0;
+            self.scoreboard.set_team_stat(t, fnv1(ROUND_WON), 1.0);
             fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
             if *w >= rules.wins_needed {
                 self.end(Some(t), false, fx);
@@ -1236,7 +1317,7 @@ mod tests {
             max_players: 4,
             score_limit: None,
             time_limit_s: None,
-            rounds: Some(RoundRules { wins_needed: 2, time_limit_s: Some(120), respawn: false }),
+            rounds: Some(RoundRules { wins_needed: 2, time_limit_s: Some(120), respawn: false, quick_wipe_timer: 20, hard_wipe_ui_seconds: 14.0 }),
             mercy_lead: None,
             tie: TieRule::MostAlive,
             scoring: kills(100.0),
@@ -1383,7 +1464,11 @@ mod tests {
         assert!(fx.contains(&MatchEffect::RoundWon { round: 1, team: Some(a) }));
         assert_eq!(m.round_wins(a), 1);
         assert!(matches!(m.phase(), MatchPhase::RoundOver { round: 1, .. }));
+        let (won, alive) = (fnv1(ROUND_WON), fnv1(IS_ALIVE));
+        assert_eq!((m.scoreboard.team_stat(won, a), m.scoreboard.team_stat(won, 1 - a)), (1.0, 0.0), "who won is on the board");
+        assert_eq!((m.scoreboard.player_stat(1, alive), m.scoreboard.player_stat(foes[0], alive)), (1.0, 0.0));
         m.handle(MatchEvent::Tick(15_000));
+        assert_eq!((m.scoreboard.team_stat(won, a), m.scoreboard.player_stat(foes[0], alive)), (0.0, 1.0), "and gone with the next round");
         assert!(matches!(m.phase(), MatchPhase::Playing { round: 2, .. }));
         // Round 2: a revive keeps team b in it; the clock then runs out with b ahead on players.
         m.handle(MatchEvent::Kill { killer: Some(foes[0]), victim: 1, assists: vec![] });

@@ -136,6 +136,24 @@ pub fn event_body(word: u32, host: u64, player: u64) -> Vec<u8> {
     b
 }
 
+/// The body of an incident about one side (body selector 4, `c_faction_incident_metadata_interface`: 56578 `0x24E1D0`): the head
+/// every body has and the side, an i8.
+pub const SIDE_BODY_TAG: u32 = 0x8080_0DD4;
+/// The body of an incident about nobody (selector 0): the head alone.
+pub const BARE_BODY_TAG: u32 = 0x8080_0C87;
+
+/// Either of the two, said by the activity host `host`: with `side` the first.
+pub fn side_body(word: u32, host: u64, side: Option<i8>) -> (u32, Vec<u8>) {
+    let mut b = vec![0u8; if side.is_some() { 0x20 } else { 0x18 }];
+    b[..4].copy_from_slice(&word.to_le_bytes());
+    b[8] = 2; // id kind 2: an activity host
+    b[0x10..0x18].copy_from_slice(&host.to_le_bytes());
+    if let Some(s) = side {
+        b[0x18] = s as u8;
+    }
+    (if side.is_some() { SIDE_BODY_TAG } else { BARE_BODY_TAG }, b)
+}
+
 /// The udt 18 struct image: the chain and one encoded body (`bits` long).
 pub fn envelope(incidents: &[u32], body: &[u8], bits: u32) -> Result<Vec<u8>, String> {
     let len = (bits as usize).div_ceil(8);
@@ -214,6 +232,25 @@ mod tests {
         assert_eq!((&body[..12], body[12] >> 5), (&head[..12], head[12] >> 5));
         let img = crate::state::incident_image(462, &body);
         assert_eq!(crate::state::incident_sender(&img), Some(0xD1A0_0000_0000_0002u64.to_be_bytes()));
+    }
+
+    /// A round's end names its side behind the head every body has: 99 bits, then the 6 of the side (needs the eboot).
+    #[test]
+    fn a_rounds_end_names_its_side() {
+        if std::env::var("D1_EBOOT").map_or(true, |p| !std::path::Path::new(&p).is_file()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned 56578 executable");
+            return;
+        }
+        let head = crate::script_bridge::host_incident_head(7, 0xD1A0_0000_0000_0002);
+        for (side, want) in [(None, 99), (Some(16), 105), (Some(17), 105)] {
+            let (tag, image) = side_body(7, 0xD1A0_0000_0000_0002, side);
+            let (bits, body) = crate::codec::oracle_object(tag, &image).expect("encode");
+            assert_eq!(bits, want, "{side:?}");
+            assert_eq!((&body[..12], body[12] >> 5), (&head[..12], head[12] >> 5));
+            let native = d1_rsat::encode(tag, &image).expect("native");
+            assert_eq!((native.bits as u32, &native.payload[..]), (bits, &body[..]));
+            assert_eq!(d1_rsat::decode(tag, &body).expect("decode").object[..image.len()], image[..]);
+        }
     }
 
     /// The body round-trips through the client's own codec in 725 bits (needs the eboot).

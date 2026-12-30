@@ -916,6 +916,19 @@ static void apply_resolution(void) {
            pool, arena, nodes ? "" : "; the Director's nodes keep their 1080p places");
 }
 
+// The game's physics (Havok) has 3 MB of its own (56578: eboot+0x211490), and stops the game when they are full: "havok out of memory
+// and there's nothing to delete!" (0x211AC0). An area takes about 1.1 MB, the one next to it 1 MB more, and an area that is built again
+// after a team wipe has been seen at 2.8 MB for a second, and past 3. What a PS4 has to save a PC has.
+#define HAVOK_MB 8u
+static void apply_physics_room(void) {
+    int ok = 1;
+    for (int dry = 1; dry >= 0 && ok; dry--) {
+        ok &= res_put(0x2114A0, 3u << 20, HAVOK_MB << 20, 4, dry);  // what it is told it has
+        ok &= res_put(0x2114BD, 3u << 20, HAVOK_MB << 20, 4, dry);  // what it is given
+    }
+    if (!ok) d1_log("[physics] its memory stays at 3 MB: this eboot is not the one these places were found in (build 56578)");
+}
+
 #ifdef _WIN32
 #define D1_PATH_SEP ";"   // drive letters contain a colon
 #else
@@ -1491,6 +1504,7 @@ int main(int argc, char** argv) {
     install_guards();
     d1_settings_load();
     apply_resolution();
+    apply_physics_room();
     d1_scene_boot();
     { int fixed; d1_scene_want(d1_settings_resolution(&fixed)); }
     d1_upscale_boot();

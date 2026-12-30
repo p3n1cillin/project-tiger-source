@@ -236,6 +236,19 @@ impl Columns {
         Self { player: PLAYER.iter().map(|n| n.map(fnv1)).collect(), ..Self::default() }
     }
 
+    /// The round modes' board (definition `0x80AAEC0C`: Elimination, Trials, Crimson Doubles), from the 56578 definition's own
+    /// lists: the Crucible's players' stats and 17 more, and a side's ten, `round_won` last ([`crate::pvp::ROUND_WON`]).
+    pub fn rounds() -> Self {
+        let mut c = Self::crucible();
+        c.player.resize(47, None);
+        c.player[44] = Some(fnv1("revives"));
+        c.player[45] = Some(fnv1(crate::pvp::IS_ALIVE));
+        c.team = vec![None; 10];
+        c.team[0] = Some(fnv1("score"));
+        c.team[9] = Some(fnv1(crate::pvp::ROUND_WON));
+        c
+    }
+
     /// Parse a column file: three sections `player:`, `team:` and `global:` (a bare list is the
     /// player section), one column per line in order, each a stat name, an FNV-1 hash (`0x…`) or
     /// `-` for an unnamed slot. `#` starts a comment.

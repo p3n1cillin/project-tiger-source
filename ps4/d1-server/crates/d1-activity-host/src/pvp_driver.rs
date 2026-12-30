@@ -49,7 +49,7 @@
 //! a labelled stand-in (`crucible.json`'s evidence, [`DriverConfig`]). The notes say what a captured
 //! match would settle (notes/ps4-56578-crucible-wire-2026-11-06.md).
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use crate::checkpoints::CharacterId;
@@ -87,6 +87,11 @@ pub mod incidents {
     /// Control's captures, selector 6: `pvp_dominion_zone_captured` (774), `capture` (1338),
     /// `pvp_zone_captured_a` / `_b` / `_c` (2378, 2376, 2377).
     pub const ZONE_CAPTURED: [u32; 5] = [0x34FD_8483, 0x5AA6_AA6D, 0x9AB1_702B, 0x9AB1_7028, 0x9AB1_7029];
+    /// What a round's end is told with, by index: `pvp_round_won` and `pvp_round_lost` name a side (body selector 4),
+    /// `pvp_round_tied` nobody (0). The catalogue has no names for them; the hashes are the FNV-1 of these.
+    pub const ROUND_WON: (u32, u32) = (2450, 0x9EDC_1669);
+    pub const ROUND_LOST: (u32, u32) = (1329, 0x5A55_5365);
+    pub const ROUND_TIED: (u32, u32) = (164, 0x09FC_74E1);
 }
 
 /// What one client report says about the match.
@@ -253,8 +258,11 @@ impl TrialsCards {
 pub struct DriverConfig {
     /// The countdown before play (stand-in: the client's pregame timer is content).
     pub countdown_ms: Millis,
-    /// Between two rounds (stand-in).
+    /// How long past the mode's own wipe and screen a round waits for a game that never says its world is back (ours).
     pub round_break_ms: Millis,
+    /// Where nobody comes back: how long the countdown waits for every player's game to be in the world and for a second
+    /// side (ours: a load took about 30 s, the full lists are sent again for 70).
+    pub arrival_ms: Millis,
     /// A kill and a death reported this close together are one kill (stand-in).
     pub pair_window_ms: Millis,
     /// 6 → 7: 30 s, as 36 of the 39 live activities that reached 7.
@@ -274,7 +282,8 @@ impl Default for DriverConfig {
     fn default() -> Self {
         Self {
             countdown_ms: 10_000,
-            round_break_ms: 5_000,
+            round_break_ms: 15_000,
+            arrival_ms: 70_000,
             pair_window_ms: 1_000,
             postgame_ms: 30_000,
             rematch_ms: 30_000,
@@ -401,6 +410,12 @@ pub enum Publish {
     /// The lifetime value, and `score_to_win` when it is sent.
     Lifetime { state: i8, score_to_win: Option<(u32, i32)> },
     Scoreboard(ScoreboardState),
+    /// A round is over: the world starts again, for the `n`th time in this match.
+    Restart { n: u8 },
+    /// The next round begins: everybody stands, its clock runs.
+    Round,
+    /// An incident of the game's by its index, and the side it names.
+    Incident { index: u32, team: Option<i32> },
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -448,6 +463,13 @@ pub struct MatchDriver {
     /// Whose each zone is, once its object has said so ([`Self::zone`]), and when holding them last counted.
     zones: BTreeMap<usize, Option<i32>>,
     held_at: Millis,
+    /// Rounds: whose own game has said it is in the world, and until when the countdown waits for the others.
+    arrived: BTreeSet<CharacterId>,
+    hold_until: Option<Millis>,
+    /// Rounds: when the world starts again, how often it has, and which players' games are still at it.
+    wipe_at: Option<Millis>,
+    restarts: u8,
+    away: BTreeSet<CharacterId>,
 }
 
 /// Each match gets its own number, so a connection can tell a rematch on the same host.
@@ -473,8 +495,12 @@ impl MatchDriver {
             tracing::warn!("crucible: {:#010x} is not one of the Crucible maps; the match runs anyway", setup.map);
         }
         let min_players = setup.expected_players.unwrap_or(2).clamp(1, usize::from(mode.max_players).max(1));
-        let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: shared.config.round_break_ms };
-        let m = CrucibleMatch::new(Arc::clone(&mode), timings, now);
+        let wipe_ms = mode.rounds.as_ref().map_or(0, |r| r.wipe_ms() + r.screen_ms());
+        let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: wipe_ms + shared.config.round_break_ms };
+        let mut m = CrucibleMatch::new(Arc::clone(&mode), timings, now);
+        if mode.rounds.as_ref().is_some_and(|r| !r.respawn) {
+            m.hold(true); // until [`Self::hold`] lets it go
+        }
         tracing::info!(
             "⭐ crucible: host {:#018x} plays {} ({}) on {:#010x}; waits for {min_players} player(s); up to {}, to {:?} in {:?} s",
             setup.host, playlist.name, mode.name, setup.map, mode.max_players, mode.goal(),
@@ -502,6 +528,11 @@ impl MatchDriver {
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             zones: BTreeMap::new(),
             held_at: 0,
+            arrived: BTreeSet::new(),
+            hold_until: None,
+            wipe_at: None,
+            restarts: 0,
+            away: BTreeSet::new(),
         };
         d.set_lifetime(1);
         Ok(d)
@@ -577,6 +608,98 @@ impl MatchDriver {
 
     pub fn physics_host(&self) -> Option<CharacterId> {
         self.physics_host
+    }
+
+    /// Whether the dead come back by themselves.
+    pub fn respawns(&self) -> bool {
+        self.mode.rounds.as_ref().is_none_or(|r| r.respawn)
+    }
+
+    /// Rounds: how often the world has started again.
+    pub fn restarts(&self) -> u8 {
+        self.restarts
+    }
+
+    /// Who is there and has a game of their own.
+    fn people(&self) -> impl Iterator<Item = CharacterId> + '_ {
+        self.members.values().filter(|m| m.present && !m.character.identity.starts_with(BOT)).map(Member::id)
+    }
+
+    /// `id`'s own game says it is in the world and has its team.
+    pub fn arrived(&mut self, id: CharacterId, now: Millis) {
+        self.advance_clock(now);
+        if self.members.contains_key(&id) && self.arrived.insert(id) {
+            tracing::info!("crucible: {id:#x} is in the world of host {:#018x}", self.setup.host);
+            self.hold();
+        }
+    }
+
+    /// Where nobody comes back the countdown waits for everybody: a game that loads into play already begun leaves its player
+    /// down (option `0x62DA8B8A`, 56578 `0x412800`), and a side of nobody is no match.
+    fn hold(&mut self) {
+        if self.respawns() || self.lifetime != 1 || self.people().next().is_none() {
+            return;
+        }
+        let until = *self.hold_until.get_or_insert(self.now + self.shared.config.arrival_ms);
+        let sided = (0..i32::from(self.mode.teams)).all(|t| self.members.values().any(|m| m.present && m.team == Some(t)));
+        let waits = !sided || self.people().any(|p| !self.arrived.contains(&p));
+        if waits && self.now >= until {
+            tracing::warn!("crucible: host {:#018x} starts without everybody in it", self.setup.host);
+        }
+        let fx = self.m.hold(waits && self.now < until);
+        self.apply(fx);
+    }
+
+    /// `id`'s own game has started its world again, for the `n`th time, and stands its player up.
+    pub fn world_back(&mut self, id: CharacterId, n: u8, now: Millis) {
+        self.advance_clock(now);
+        if n == self.restarts && self.away.remove(&id) {
+            tracing::info!("crucible: {id:#x}'s world is back (restart {n})");
+        }
+    }
+
+    /// The round is decided: it is told, and the world starts again once the mode's `quick_wipe_timer` has run.
+    /// What a mode takes away at a round's end belongs here; what it puts out again, in [`Self::round_begins`].
+    fn round_ends(&mut self, round: u32, winner: Option<i32>) {
+        use incidents::{ROUND_LOST, ROUND_TIED, ROUND_WON};
+        let told = |i: (u32, u32), team| Publish::Incident { index: i.0, team };
+        match winner {
+            Some(t) => {
+                self.published.push(told(ROUND_WON, Some(t)));
+                self.published.extend((0..i32::from(self.mode.teams)).filter(|o| *o != t).map(|o| told(ROUND_LOST, Some(o))));
+            }
+            None => self.published.push(told(ROUND_TIED, None)),
+        }
+        tracing::info!("⭐ crucible: host {:#018x} round {round} to {winner:?}", self.setup.host);
+    }
+
+    /// Round `round` begins, the first too: everybody stands at their side's place.
+    fn round_begins(&mut self, round: u32) {
+        tracing::info!("⭐ crucible: host {:#018x} round {round} begins", self.setup.host);
+        (self.wipe_at, self.away) = (None, BTreeSet::new());
+        self.kills.clear();
+        self.deaths.clear();
+        self.assists.clear();
+        if round > 1 {
+            self.published.push(Publish::Round);
+        }
+    }
+
+    /// Rounds: start the world again when its time has come, and the next round when everybody is back in it.
+    fn restart_due(&mut self) {
+        if self.wipe_at.is_some_and(|at| self.now >= at) {
+            self.wipe_at = None;
+            self.restarts = self.restarts.wrapping_add(1);
+            self.away = self.people().collect();
+            tracing::info!("⭐ crucible: host {:#018x} the world starts again ({}), {} player(s) to come back", self.setup.host, self.restarts, self.away.len());
+            self.published.push(Publish::Restart { n: self.restarts });
+        } else if self.wipe_at.is_none() && matches!(self.phase(), MatchPhase::RoundOver { .. }) {
+            let present: BTreeSet<CharacterId> = self.people().collect();
+            if !present.is_empty() && self.away.is_disjoint(&present) {
+                let fx = self.m.handle(MatchEvent::WorldBack);
+                self.apply(fx);
+            }
+        }
     }
 
     fn score_to_win(&self) -> Option<(u32, i32)> {
@@ -879,6 +1002,8 @@ impl MatchDriver {
         let now = self.now;
         self.flush(now);
         self.hold_zones();
+        self.hold();
+        self.restart_due();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
         if let (Some(at), 6) = (self.results_at, self.lifetime) {
@@ -906,14 +1031,19 @@ impl MatchDriver {
                             self.publish_board();
                             board = false;
                         }
+                        match p {
+                            MatchPhase::Playing { round, .. } if self.mode.rounds.is_some() => self.round_begins(round),
+                            MatchPhase::RoundOver { .. } => {
+                                self.wipe_at = self.mode.rounds.as_ref().map(|r| self.now + r.wipe_ms());
+                            }
+                            _ => {}
+                        }
                         self.set_lifetime(3)
                     }
                     MatchPhase::Ended => {}
                 },
                 MatchEffect::Scoreboard(_) => board = true,
-                MatchEffect::RoundWon { round, team } => {
-                    tracing::info!("⭐ crucible: host {:#018x} round {round} to {team:?}", self.setup.host);
-                }
+                MatchEffect::RoundWon { round, team } => self.round_ends(round, team),
                 MatchEffect::Ended(r) => {
                     // The final board goes out before the results: 0xAB9B80 reads the UI store at 6.
                     self.publish_board();
@@ -1084,6 +1214,13 @@ impl MatchRegistry {
     pub fn zone(&mut self, host: u64, zone: usize, of: usize, owner: Option<i32>, now: Millis) {
         if let Some(d) = self.matches.get_mut(&host) {
             d.zone(zone, of, owner, now);
+        }
+    }
+
+    /// See [`MatchDriver::world_back`].
+    pub fn world_back(&mut self, host: u64, who: CharacterId, n: u8, now: Millis) {
+        if let Some(d) = self.get_mut(host) {
+            d.world_back(who, n, now);
         }
     }
 

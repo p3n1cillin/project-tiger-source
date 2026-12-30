@@ -634,6 +634,9 @@ pub struct ServedWorld {
     /// A social space whose frames carry an authority table: the same frames without it, for when
     /// several players share the space (#1306).
     pub cast: Option<CastFrames>,
+    /// A Crucible map: [`Self::personal`]'s frames before play (lifetime 1), for a mode whose players must be in the world when
+    /// it begins ([`crate::pvp_wire::CrucibleConn::waits_for_players`]).
+    pub pregame: Option<PersonalFrames>,
 }
 
 /// See [`ServedWorld::cast`].
@@ -1820,6 +1823,9 @@ impl ActivityInstance {
             if own != self.client_restart {
                 tracing::info!("the client's world restart: {:?} -> {own:?}", self.client_restart);
                 self.client_restart = own;
+                if let Some(c) = self.crucible.as_mut() {
+                    c.client_restart(own, now);
+                }
             }
             let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
             if token != self.request_token && self.restart_sent.is_some() {
@@ -2827,10 +2833,12 @@ impl ActivityInstance {
                         let bare = c.personal.as_ref().and_then(|p| (p.0)(identity)).unwrap_or((c.team0, c.team_minus1));
                         (c.authority, bare)
                     });
-                    let (w_team0, w_team_minus1) = match &w.personal {
-                        Some(p) => (p.0)(identity).unwrap_or((w.team0, w.team_minus1)),
-                        None => (w.team0, w.team_minus1),
-                    };
+                    let waits = followed.is_some_and(|(h, _)| self.crucible.as_ref().is_some_and(|c| c.waits_for_players(host, h, &self.match_launched)));
+                    let pregame = w.pregame.as_ref().filter(|_| waits).and_then(|p| (p.0)(identity));
+                    if waits {
+                        tracing::info!("⭐ crucible: a mode nobody comes back in: the map is served before play (lifetime 1){}", if pregame.is_none() { "; ⚠ it has no such frame" } else { "" });
+                    }
+                    let (w_team0, w_team_minus1) = pregame.or_else(|| w.personal.as_ref().and_then(|p| (p.0)(identity))).unwrap_or((w.team0, w.team_minus1));
                     self.sensor_payload = Some(w_team_minus1.clone());
                     self.frames_installed += 1;
                     let set = self.sensor_team_frames.take().map(|(_, _, set)| set).unwrap_or_default();
@@ -2992,7 +3000,7 @@ impl ActivityInstance {
                     // ⭐⭐ Built by [`Self::build_membership`], which is ALSO what the `udt 17`
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
-                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+                    self.restart_sent = self.world_restart();
                     if self.restart_sent.is_none() {
                         self.request_token = 0; // a new run counts its epochs from the first again
                     }
@@ -3476,10 +3484,11 @@ impl ActivityInstance {
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
             self.membership_dirty = true;
         }
-        // Under a raid's own rules nobody stands up but by the restart's last step: it waits for each player's game. Everywhere
-        // else a wipe goes by the clock, as recorded.
-        let own = if self.script_bridge.as_ref().is_some_and(|b| b.raid_rules()) { self.client_restart } else { Default::default() };
-        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state, own));
+        // A round, and a wipe under a raid's own rules, wait for each player's game with the restart's last step: nobody stands up but by
+        // that. Everywhere else a wipe goes by the clock, as recorded.
+        let clock = self.script_bridge.as_ref().is_some_and(|b| b.world_restart().is_some() && !b.raid_rules());
+        let own = if clock { Default::default() } else { self.client_restart };
+        let restart = self.world_restart().map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state, own));
         if restart != self.restart_sent {
             // This one takes the request away: only then does the game leave its black screen.
             let arrived = restart.filter(|r| r.request == 0 && self.restart_sent.is_some_and(|s| s.epoch == r.epoch && s.request != 0));
@@ -3487,6 +3496,9 @@ impl ActivityInstance {
             self.membership_dirty = true;
             if let (Some(r), Some(b)) = (arrived, self.script_bridge.as_mut()) {
                 b.restart_arrived(r.epoch, now);
+            }
+            if let (Some(r), Some(c)) = (arrived, self.crucible.as_mut()) {
+                c.restart_arrived(r.epoch, now);
             }
         }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
@@ -3568,6 +3580,12 @@ impl ActivityInstance {
                                  |r, c| r.activity_hand_off(c, from_hash, index, hash));
     }
 
+    /// The world's last restart: a raid's wipe, or a round of the Crucible.
+    fn world_restart(&self) -> Option<crate::script_bridge::WorldRestart> {
+        let round = || self.crucible.as_ref().filter(|c| c.active()).and_then(|c| c.world_restart());
+        self.script_bridge.as_ref().and_then(|b| b.world_restart()).or_else(round)
+    }
+
     fn completion_body(&self, c: StepCompletion) -> Result<crate::completion::CompletionBody, String> {
         use d1_oracle::activity_host::replicate_membership::JOIN_REQUEST_IDENTITY;
         let player = self.join_request_image.as_ref()
@@ -3589,6 +3607,9 @@ impl ActivityInstance {
         // (a chain of incidents and one body), once Live.
         if matches!(self.state, InstanceState::Live) {
             if let Some(image) = self.script_bridge.as_mut().and_then(|b| b.take_incident()) {
+                return Some(AhPush::new(self.ah_id, AhMessage::Opaque { user_defined_type: 18, bytes: image }));
+            }
+            if let Some(image) = self.crucible.as_mut().and_then(|c| c.take_incident()) {
                 return Some(AhPush::new(self.ah_id, AhMessage::Opaque { user_defined_type: 18, bytes: image }));
             }
             if !self.pending_envelopes.is_empty() {
@@ -4409,7 +4430,10 @@ impl ActivityInstance {
         let target_hash = image.get(TARGET + 4..TARGET + 8).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
         // The empty-name hash is "unset" only on index 0 when D1_AH_FOLLOW_PRIVATE_TARGET is on
         // (a private slice set's record carries it on its real index); without it, it is always unset.
-        let unset_name = target_hash == Some(0x811C_9DC5) && (!self.follow_private_target || target == 0);
+        // But for the area a restart of the world sends it to: a Crucible map has one, on index 0 and without a name. Left
+        // unanswered, the client waits for it until the wipe times out (120 s) and goes to orbit.
+        let sent_there = self.restart_sent.is_some_and(|r| r.step > 0 && r.area == Some((target, 0x811C_9DC5)));
+        let unset_name = target_hash == Some(0x811C_9DC5) && (!self.follow_private_target || target == 0) && !sent_there;
         if matches!(target_hash, None | Some(0)) || unset_name || target == 0x3FF || client_token == 0 {
             return false;
         }
@@ -5621,6 +5645,7 @@ mod tests {
             registry: crate::pvp_driver::MatchRegistry::shared(crate::pvp_driver::Shared::new(data, Default::default(), None)),
             activities: Default::default(),
             hash_of_index: Default::default(),
+            round_columns: crate::scoreboard_rows::Columns::rounds(),
             columns: Default::default(),
             codec: crate::script_bridge::ScriptConfig::host_codec(),
             catalog: std::sync::Arc::new(crate::incident_catalog::IncidentCatalog::built_in().unwrap()),
@@ -5631,6 +5656,30 @@ mod tests {
             epoch: Instant::now(),
             zones: Default::default(),
         })
+    }
+
+    /// A mode nobody comes back in is served before play (lifetime 1), so that its players are in the world when it begins.
+    #[test]
+    fn an_elimination_is_served_before_play() {
+        let data = crate::pvp_driver::tests::data();
+        let of = |mode| crate::pvp_driver::tests::playlist_of(&data, mode, None);
+        let (elimination, control) = (of("elimination"), of("control"));
+        let file = std::env::temp_dir().join(format!("d1ah-rounds-{}.txt", std::process::id()));
+        let config = crucible_config(data.clone());
+        let world = |pregame: bool| ServedWorld {
+            pregame: pregame.then(|| PersonalFrames(std::sync::Arc::new(|_: &[u8]| Some((vec![0xB0], vec![0xB1]))))),
+            ..served_world(None)
+        };
+        for (hash, pregame, want) in [(elimination, true, 0xB1), (elimination, false, 0xA1), (control, true, 0xA1)] {
+            std::fs::write(&file, hash.to_string()).unwrap();
+            let (mut i, now) = instance();
+            i.set_activity_follow(file.clone(), [(hash, 416u16)].into_iter().collect());
+            i.set_world_table([(416, world(pregame))].into_iter().collect());
+            i.set_crucible(config.clone());
+            i.on_client_message(&join_request([0; 4]), now);
+            assert_eq!(i.sensor_payload.as_deref(), Some(&[want][..]), "{hash:#x}");
+        }
+        let _ = std::fs::remove_file(&file);
     }
 
     /// D1_AH_CRUCIBLE_IS_FFA: the join's udt 1 carries `is_ffa` for a free-for-all launch only.
@@ -5932,6 +5981,26 @@ mod tests {
         img[0x1F8] = 4;
         i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         assert_eq!(i.pah_region(), Some((24, 0, 4)), "a same-target retry follows the client's token");
+    }
+
+    /// A Crucible map's only area is index 0 and has no name, which otherwise means "no target". After a round's restart the client asks
+    /// for it with a new token; without the answer it hung on the round's result until its wipe timed out (30 December 2026).
+    #[test]
+    fn the_unnamed_area_a_restart_sends_the_client_to_is_followed() {
+        let (mut i, now) = instance();
+        i.set_pah_region(0, 0, 1);
+        let mut img = vec![0u8; 0x220];
+        img[0x15C..0x160].copy_from_slice(&0x811C_9DC5u32.to_le_bytes());
+        img[0x1F8] = 2;
+        assert!(!i.follow_slice_target(&img, now), "no restart: that is no target");
+        let restart = crate::script_bridge::WorldRestart { epoch: 1, step: 0, tick: 0, area: Some((0, 0x811C_9DC5)), request: 0 };
+        i.restart_sent = Some(restart);
+        assert!(!i.follow_slice_target(&img, now), "nor before the client was sent there");
+        i.restart_sent = Some(crate::script_bridge::WorldRestart { step: 1, request: 2, ..restart });
+        assert!(i.follow_slice_target(&img, now) && i.pah_region() == Some((0, 0, 2)));
+        i.restart_sent = Some(crate::script_bridge::WorldRestart { step: 1, area: Some((8, 0x811C_9DC5)), ..restart });
+        img[0x1F8] = 3;
+        assert!(!i.follow_slice_target(&img, now), "nor for another area");
     }
 
     #[test]
@@ -7879,6 +7948,7 @@ mod tests {
             team_minus1: vec![0xA1],
             personal,
             cast: None,
+            pregame: None,
         }
     }
 

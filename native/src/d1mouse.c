@@ -135,6 +135,7 @@ static atomic_int g_cui_ui_mode;          // D1MouseUiMode published on Game:Mai
 static atomic_int g_active_input_dev;     // explicit active input device (D1InputDevice)
 static atomic_int g_on_controller_layout; // 1 while Settings -> Button Layout screen is active
 static atomic_int g_vehicle_ctx;          // build 56578 0x746830 context mask (bx: 0x02..0x20 seated vehicle, 0x80 sword/relic)
+static atomic_int g_hammer;               // the sword context is a Sunbreaker's hammer: it is thrown with Fire (R2), not Light attack (R1)
 static _Atomic u64 g_vehicle_ctx_ms;      // timestamp of last 0x746A81 observation
 static u64 g_last_look_ms;    // last time player 0's look pass ran outside menus
 static int g_installed;
@@ -223,7 +224,7 @@ int d1_mouse_in_vehicle(void) {
 
 int d1_mouse_in_sword(void) {
     int ctx = d1_mouse_vehicle_ctx();
-    return (ctx & D1_VEH_CTX_MASK) == 0 && (ctx & D1_SWORD_CTX_MASK) != 0;
+    return (ctx & D1_VEH_CTX_MASK) == 0 && (ctx & D1_SWORD_CTX_MASK) != 0 && !atomic_load_explicit(&g_hammer, memory_order_relaxed);
 }
 
 static int kbm_active(void) {
@@ -1425,6 +1426,16 @@ static void on_kbm_gameplay_update(u64* r, float* x) {
     }
 }
 
+// A Super's own weapon is the fourth of the Guardian's weapon holder (0 to 2: primary, special, heavy, so a sword is the third):
+// 12 bytes each from +0x1F4, the handle and then 1 while it is in hand. The hook's function has the holder's data at [rbp-0x148].
+static int super_weapon_in_hand(u64 rbp) {
+    u64 data = 0;
+    u32 slot[2] = {0xFFFFFFFFu, 0};
+    if (rbp) memcpy(&data, (const void*)(rbp - 0x148), 8);
+    if (data && d1_mem_valid(data + 0x218, sizeof slot)) memcpy(slot, (const void*)(data + 0x218), sizeof slot);
+    return slot[0] != 0xFFFFFFFFu && slot[1] == 1;
+}
+
 // 0x746A81: return value packer of 0x746830 (live gameplay action-binding table selector).
 // Captures the live 16-bit context mask (bx: 0x01 on-foot, 0x02..0x20 seated vehicle, 0x80 sword/relic)
 // so KBM vehicle/Sparrow and sword/relic controls follow Destiny 1's own live mode cleanly. Forces
@@ -1436,6 +1447,8 @@ static void on_gameplay_layout_flags(u64* r, float* x) {
     int ctx = (int)(r[12] & 0xFFFFu);
     int prev = atomic_exchange_explicit(&g_vehicle_ctx, ctx, memory_order_relaxed);
     atomic_store_explicit(&g_vehicle_ctx_ms, now_ms(), memory_order_relaxed);
+    int hammer = (ctx & D1_SWORD_CTX_MASK) && d1_abilities_sunbreaker() && super_weapon_in_hand(r[11]);
+    if (atomic_exchange_explicit(&g_hammer, hammer, memory_order_relaxed) != hammer && hammer) d1_log("[input] the hammer is out: Fire throws it");
     // Log transitions of gameplay control context (masking out 0x0040 social and 0x0100 UI bits).
     int prev_mode = prev & ~0x0140;
     int cur_mode = ctx & ~0x0140;

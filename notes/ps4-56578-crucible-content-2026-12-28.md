@@ -95,3 +95,29 @@ An object with the `Capturable` component runs by itself in the console that sim
 list is `0x808029FE` (locked, reset, who may fill it: 56578 `0x3E5DE0`); its report in the object's B is `0x8080244D`: `+0` the owner's team id (the Crucible's
 start at 16), `+1` locked, `+4`, `+8` the two counts, `+0xC` how full it is (`0x3E5FD0`). With `D1_AH_CRUCIBLE_ZONES` the match host puts the
 three zones out when play starts and scores a zone's owner. Unverified: nobody has seen it yet.
+
+## A round
+
+Elimination, Trials and Crimson Doubles play in rounds, and between two rounds the game's world starts again: the same restart a raid's wipe
+makes ([`WorldRestart`](../ps4/d1-server/crates/d1-activity-host/src/script_bridge.rs)). Addresses are 56578's, read offline.
+
+- **The names say so.** Each map's `elimination` script has a `wipe_fade_sequence`; only the five round records have `quick_wipe_timer` (20),
+  `team_wipe_auto_respawn` (on), `team_wipe_auto_respawn_timer` (0), `team_wipe_respawn_all_players` (on) and `minimum_seconds_to_respawn` (-1);
+  `hard_wipe_ui_seconds` is 14 there, 15 in the raids and 5 elsewhere. The names were found by hashing word combinations and fit their values;
+  that the 20 are tenths of a second, as the raid's countdown (70), is inferred.
+- **The client's side** (`0x3D97E0`): on the restart's state 1 it fades out; `hard_wipe_ui_seconds` and one second later it waits for state 4 with
+  the lifetime at 3 or 4, then asks for a first spawn for its own players without a body (`0x919450`) and fades in. Nobody is stood up before
+  the host is back at state 0 (`0x3D5F30`, `0x415700`). A host that takes the 4 away too early leaves the player down and the screen black: with
+  15 s in a raid's own rules and the 4 gone after 7.3 s, that would explain why nobody stood up under `D1_AH_OWN_RULES=1`. How far the client is
+  stands in its udt 21 at `+0x200`, so the host now waits for it.
+- **Nobody comes back by themselves**: the respawn time is -1 (`0x3DD790`, `0x412800`). A game that loads while the lifetime is 3 already leaves its
+  player down as well (option `0x62DA8B8A`, in the round records alone). The map used to be served with lifetime 3 from its first list on, so by
+  this reading nobody would stand in an Elimination at all (no run of one is on record); it is now served with 1, and the countdown waits until every player's game is in the world.
+- **The sides change by themselves**: a first spawn picks among the landing points, and the policy (`0x80AAEC12`, `+0xC`) takes 900 off the one this
+  player used last (`0x416410`). Unverified: whether that memory outlives the restart.
+- **The board** (`0x80AAEC0C`): a side's `score` is its rounds; `round_won`, its last column, is 1 for who has just won, and by it the HUD names the
+  winner (`0x4005C0`). How many of a side stand the client counts itself, and that somebody is the last one (`0x3D6080`).
+- **What is said**: incidents 2450 `pvp_round_won` and 1329 `pvp_round_lost` name a side (body selector 4 = `0x80800DD4`: the head and an i8),
+  164 `pvp_round_tied` nobody. They have no names in the catalogue; the hashes are these names'.
+- **Open**: `0xD3320C25`, 7 in the round modes, 0 in Skirmish and Doubles, absent where nobody is revived.
+  `minimum_seconds_to_resurrect` is 7; the client takes another number from the player's own record when the host gives one (`0x90A140`).
