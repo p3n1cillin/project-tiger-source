@@ -1634,6 +1634,8 @@ const SUBCLASS_PHASES: [(u16, &str); 6] = [
 /// way, and everybody gets the Black Spindle (`rewards/mission_items.rs`, by these activities).
 const KETCH_SECRET: [u16; 3] = [239, 537, 594];
 const KETCH_DOOR: (u32, u8, i16) = (0xff0b_f112, crate::row_encoders::KIND_DEVICE, 6);
+/// The card "explore the Ketch" and its two sequences: where the door stays shut nothing points at it.
+const KETCH_CARD: std::ops::RangeInclusive<i16> = 23..=25;
 const KETCH_CLEARED: (u32, u8, i16) = (0xff0b_f112, crate::row_encoders::KIND_PLAYER_OBJECTIVE, 26);
 
 /// What the activity `hash` gives on the way is due to `players`.
@@ -7030,7 +7032,8 @@ impl ScriptBridge {
         if let Some(run) = self.run.as_ref() {
             let row = (c.item.bundle, c.item.type_id, c.item.type_index);
             let heroic = KETCH_SECRET.contains(&run.activity.index);
-            if row == KETCH_DOOR && (!heroic || run.wiped) {
+            let card = row.0 == KETCH_DOOR.0 && matches!(row.1, crate::row_encoders::KIND_PLAYER_OBJECTIVE | crate::row_encoders::KIND_SEQUENCE) && KETCH_CARD.contains(&row.2);
+            if (row == KETCH_DOOR || card) && (!heroic || run.wiped) {
                 return;
             }
             if row == KETCH_CLEARED && heroic && c.state.get("state").and_then(Value::as_u64) == Some(3) {
@@ -14577,10 +14580,13 @@ pub(crate) mod tests {
             let group = run.activity.group_of(KETCH_DOOR.0);
             let mut change = |item, kind: &str, state| b.apply_change(ItemChange { item, kind: kind.into(), state, initial: false, wire: None }, t0);
             change(row(KETCH_DOOR), "device", serde_json::json!({"position": 1.0, "revision": 1}));
+            change(ItemRef { type_id: KETCH_CLEARED.1, type_index: *KETCH_CARD.start(), ..row(KETCH_CLEARED) }, "playerObjective", serde_json::json!({"state": 2}));
             change(row(KETCH_CLEARED), "playerObjective", serde_json::json!({"state": 2}));
             change(row(KETCH_CLEARED), "playerObjective", serde_json::json!({"state": 3}));
             let key = RowKey { group, kind: KETCH_DOOR.1, index: KETCH_DOOR.2 };
             assert_eq!(b.rows.get(&key).is_some_and(|r| r.a.is_some()), opens, "{activity}, wiped {wiped}: the door");
+            let card = RowKey { group, kind: KETCH_CLEARED.1, index: *KETCH_CARD.start() };
+            assert_eq!(b.rows.get(&card).is_some_and(|r| r.a.is_some()), opens, "{activity}, wiped {wiped}: the card");
             let paid = shared.lock().unwrap().lifecycle.iter().filter(|l| l.0 == "subclass").count();
             assert_eq!(paid, pays, "{activity}: the rifle");
         }
