@@ -94,6 +94,12 @@ in this repository. The settings generator is project code derived from the nati
   by Shutterstock, Inc. and contributors ([CC BY 4.0](ps4/fixtures/chat/words/LICENSE.txt)): the German, French, Spanish,
   Portuguese, Italian, Polish and Dutch lists in `ps4/fixtures/chat/words/`, built into `d1-responder`.
 
+## Playing on a friend's PC (`ps4/d1-server/crates/d1-link`)
+
+- [iroh](https://github.com/n0-computer/iroh) 1.7 (MIT OR Apache-2.0, n0, inc.): the encrypted connection between two
+  players' PCs, built into `d1-link`. Two PCs find each other through n0's public servers, and what cannot go directly
+  is forwarded by them, encrypted. Nothing contacts them unless somebody hosts or joins.
+
 ## The one-click launcher (`tools/launcher/`)
 
 `Destiny.exe` is adapted from the launcher of **Platinum Banner**, by

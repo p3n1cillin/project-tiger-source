@@ -580,6 +580,7 @@ function Start-D1Server([string]$Exe, [string[]]$Arguments, [string]$Log, [strin
 }
 # Starts d1-link (host or join) and waits until it is ready. Its last word when it fails is a sentence for the player.
 function Start-D1Link([string[]]$Words) {
+    Remove-Item -LiteralPath (Join-Path $friendsDir 'code.txt') -ErrorAction SilentlyContinue   # an earlier hosting's opens nothing
     $log = Join-Path $out 'link.log'
     $release = if ($friendsRelease) { $friendsRelease } else { 'dev' }
     $Words += '--identity', (Join-Path $friendsDir 'identity.txt'), '--name', $npid, '--release', $release
@@ -600,9 +601,6 @@ function Start-D1Link([string[]]$Words) {
         }
         Start-Sleep -Milliseconds 200
     }
-    # The launcher shows it to the host, who passes it on. New with every hosting.
-    $code = @($lines | Where-Object { $_ -match '^d1-link: code (tiger-[0-9a-f]+)$' }) | Select-Object -First 1
-    if ($code) { [IO.File]::WriteAllText((Join-Path $friendsDir 'code.txt'), $code.Substring(14)) }
     [pscustomobject]@{ Process = $p }
 }
 # Hosted servers: starts d1-relay client and waits for its ready line. Returns the relay's process and session id.
@@ -948,7 +946,7 @@ if ($NoServers) {
     if (-not (Test-Path -LiteralPath (Join-Path $out 'tls.key'))) { throw 'Lab certificate generation failed (pwsh 7.3 or newer writes it itself; older needs Git openssl)' }
     # Servers and emulator of one start only: a later emulator-only start would not know where they moved.
     $serverPorts = Get-D1ServerPorts $LowPortOffset ($MovePorts -and -not $NoEmulator) @((Get-D1TcpListen).LocalPort)
-    if ($friends -eq 'host') { $serverPorts = [pscustomobject]@{ Host = @{}; Moved = @() }; foreach ($p in 80, 443, 3075, 4110, 8080, 31313, 31315, 32556) { $serverPorts.Host[$p] = $p + $FriendsPortOffset } }
+    if ($friends -eq 'host') { $serverPorts = Get-D1ServerPorts 0 $false @(); foreach ($p in @($serverPorts.Host.Keys)) { $serverPorts.Host[$p] = $p + $FriendsPortOffset } }
     $port = $serverPorts.Host
     foreach ($m in $serverPorts.Moved) { $from, $to = $m -split '='; Write-Host "port $from is used by another program; Destiny uses $to instead" }
     Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or ($ActivityHost -and $MovePorts -and -not $NoEmulator) } | ForEach-Object { $port[$_] })
@@ -1125,7 +1123,7 @@ if ($friends -eq 'host') {
     $relayPort = 47710
     $friendsKeys = Join-Path $friendsDir 'keys.json'
     $RelayKeyFile = Join-Path $friendsDir 'key.txt'
-    $winServers += (Start-D1Link @('host', '--relay-port', "$relayPort", '--keys', $friendsKeys, '--key-file', $RelayKeyFile)).Process
+    $winServers += (Start-D1Link @('host', '--relay-port', "$relayPort", '--keys', $friendsKeys, '--key-file', $RelayKeyFile, '--code-file', (Join-Path $friendsDir 'code.txt'))).Process
     $winServers += Start-D1Server (Join-Path $bin 'd1-relay.exe') (@('server', '--listen', "127.0.0.1:$relayPort", '--keys', $friendsKeys, '--set', "$target,127.0.0.1",
         '--target-port-offset', "$FriendsPortOffset") | ForEach-Object { ConvertTo-D1ProcessArg $_ }) (Join-Path $out 'relay-server.log') (Join-Path $out 'relay-server.err.log')
     for ($i = 0; $i -lt 50 -and -not @(Get-D1TcpListen | Where-Object { $_.LocalPort -eq $relayPort }).Count; $i++) { Start-Sleep -Milliseconds 200 }

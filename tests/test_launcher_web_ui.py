@@ -96,6 +96,10 @@ class Actions(unittest.TestCase):
         self.assertEqual(self.ok(type="home/play", payload={"mode": "ours"})["mode"], "ours")
         self.assertEqual(self.ok(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 12})["activity"], 12)
         self.bad(type="home/play", payload={"mode": "other"})
+        self.ok(type="home/play", payload={"mode": "friends-host"})
+        self.ok(type="home/play", payload={"mode": "friends-join", "code": "tiger-" + "a" * 96})
+        for code in ("tiger-" + "a" * 95 + ";", "tiger-" + "a" * 97, "", None):
+            self.bad(type="home/play", payload={"mode": "friends-join", "code": code})
         self.bad(type="home/play", payload={"mode": "test", "session": "orbit", "activity": 3})
         self.bad(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 70000})
         self.bad(type="home/play", payload={"mode": "test", "session": "nope"})

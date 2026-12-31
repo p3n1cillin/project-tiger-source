@@ -13,7 +13,7 @@
 #   d1-linux.sh config            emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-linux.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator on This PC, as the launcher's Orbit (default)
 #                                 or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
-#   d1-linux.sh host          this PC's servers with friends on them (d1-link): prints a join code to pass on. Everybody has a Guardian there of their own
+#   d1-linux.sh host          this PC's servers with friends on them (d1-link): writes a join code to pass on to friends/code.txt in the data folder. Everybody has a Guardian there of their own
 #   D1_LINK_CODE=... d1-linux.sh join   the game on a friend's PC, with their code. It only lasts while they host
 #   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
 #                  (together: what the launcher's Play starts, the shared server set where testers invite each other from the game's roster)
@@ -244,7 +244,7 @@ server_ports() {
         PORT[p]=$h
     done
     PORT_8788=8788
-    if [[ "$FRIENDS" == host ]]; then   # beside the relay client's, which this PC's own game uses like everybody else's (Start-D1ContainedBoot.ps1)
+    if [[ "${FRIENDS:-}" == host ]]; then   # beside the relay client's, which this PC's own game uses like everybody else's (Start-D1ContainedBoot.ps1)
         MOVED_PORTS=''; for p in "${!PORT[@]}"; do PORT[p]=$((p + FRIENDS_OFFSET)); done; PORT_8788=$((8788 + FRIENDS_OFFSET))
     fi
 }
@@ -265,7 +265,7 @@ friends_release() { local r; r="$(head -n 1 "$D1_SRC/RELEASE.txt" 2>/dev/null | 
 start_link() { # $1 = the run folder, then d1-link's words
     local dir="$1" t=0 link name=D1Guardian; shift
     [[ "${D1_PLAYER_NAME:-}" =~ ^[A-Za-z0-9_-]{3,16}$ ]] && name="$D1_PLAYER_NAME"
-    mkdir -p "$FRIENDS_DIR"; chmod 700 "$FRIENDS_DIR"
+    mkdir -p "$FRIENDS_DIR"; chmod 700 "$FRIENDS_DIR"; rm -f "$FRIENDS_DIR/code.txt"
     D1_LINK_CODE="$LINK_CODE" "$(bin_dir)/d1-link" "$@" --key-file "$FRIENDS_DIR/key.txt" --identity "$FRIENDS_DIR/identity.txt" --name "$name" --release "$(friends_release)" \
         </dev/null >"$dir/link.log" 2>"$dir/link.err.log" & link=$!; pids+=("$link")
     until grep -qx 'd1-link: ready' "$dir/link.log" 2>/dev/null; do
@@ -277,12 +277,11 @@ start_link() { # $1 = the run folder, then d1-link's words
 }
 friends_open() { # $1 = the run folder. This PC's servers run already: a relay server of our own before them, d1-link before that
     local i
-    start_link "$1" host --relay-port 47710 --keys "$FRIENDS_DIR/keys.json"
+    start_link "$1" host --relay-port 47710 --keys "$FRIENDS_DIR/keys.json" --code-file "$FRIENDS_DIR/code.txt"
     "$(bin_dir)/d1-relay" server --listen 127.0.0.1:47710 --keys "$FRIENDS_DIR/keys.json" --set "$HOST_IP,127.0.0.1" --target-port-offset "$FRIENDS_OFFSET" \
         </dev/null >"$1/relay-server.log" 2>"$1/relay-server.err.log" & pids+=($!)
     for ((i = 0; i < 50; i++)); do ! port_up 127.0.0.1 47710 || break; sleep 0.2; done
-    sed -n 's/^d1-link: code //p' "$1/link.log" > "$FRIENDS_DIR/code.txt"
-    say "Friends can join with this code (Join a friend in the launcher), as long as you play: $(cat "$FRIENDS_DIR/code.txt")"
+    say "The code your friends join with is in $FRIENDS_DIR/code.txt (the launcher shows it). It works as long as you play."
     say "What goes between you is encrypted. A friend's PC and yours see each other's internet address, so only give the code to people you know."
 }
 

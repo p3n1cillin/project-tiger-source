@@ -1585,6 +1585,7 @@ void start(d1l::Session s, int activity = 0) {
     if (app.checking.load()) {  // a cancelled check is still running (a big clean-up can take a while): say so
         d1ui::modalShow("One moment", "Destiny is still finishing the last check (removing old session folders can take a while). Press Play again shortly.",
                         {{"OK", 1, true}});
+        app.friendsAsked.clear();
         invalidate();
         return;
     }
@@ -1598,7 +1599,8 @@ void start(d1l::Session s, int activity = 0) {
         invalidate();
         return;
     }
-    if (d1_hosted::underWine() && d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Local) {
+    if (d1_hosted::underWine() && d1l_wizard::testerMode() && (app.friendsAsked.empty() ? d1_hosted::servers(true) == d1l::Servers::Local : app.friendsAsked == "host")) {
+        app.friendsAsked.clear();
         logEvent(L"Play pressed: not started, This PC servers need Windows (Wine)");  // the saved choice cannot run here: say so instead of starting
         d1ui::modalShow("This PC needs Windows", d1l::kThisPcNeedsWindows, {{"OK", 1, true}});
         invalidate();
@@ -2153,6 +2155,17 @@ std::wstring lastLogLine() {
     return line;
 }
 
+// Hosting for friends: the code d1-link has written, once, in a window it can be copied from. Never logged.
+void showFriendsCode() {
+    if (app.friends != "host" || app.friendsCodeShown) return;
+    const std::string code = readFile(d1l::userFolder(d1lw::envVar(L"LOCALAPPDATA")) + L"\\friends\\code.txt");
+    if (code.empty() || GetTickCount64() - app.startedAt < 3000) return;  // (the start script takes an earlier hosting's away first)
+    app.friendsCodeShown = true;
+    d1ui::modalShow("Your friends can join", "Send them this code. They put it in the box on their own launcher's home screen and press Join. It works as long as you play.\n\n" + code,
+                    {{"OK", 1, true}}, d1ui::ModalKind::Info, true);
+    invalidate();
+}
+
 std::string startOverThisPc(std::string& error) {
     if (app.phase != Phase::Choose || d1items::isUp()) {
         error = "Close the game first. If you opened the item manager, close Destiny and open it again.";
@@ -2243,6 +2256,7 @@ void tick() {
         GetWindowTextW(game, title, static_cast<int>(std::size(title)));
         if (wcscmp(title, kTitle) != 0) SetWindowTextW(game, kTitle);
     } else if (!app.gameSeen) {
+        showFriendsCode();
         const ULONGLONG seconds = (GetTickCount64() - app.startedAt) / 1000;
         const std::wstring head = (emulators.empty() ? (app.hosted ? L"Connecting to our servers\x2026  " : L"Starting the local servers\x2026  ")
                                                      : L"Starting the game\x2026  ") +
@@ -2813,7 +2827,8 @@ void webUiMessage(const std::string& json) {
         break;
     case d1l::ActionType::Play: {
         if (app.phase != Phase::Choose || !webHomeShown()) break;
-        if (const d1l::NextStep step = webPendingStep(); step != d1l::NextStep::None) {  // a pending Setup step runs first, as on the ImGui home
+        const bool friends = action.target == "friends-host" || action.target == "friends-join";  // no key of ours, and the saved choice of servers stays
+        if (const d1l::NextStep step = webPendingStep(); step != d1l::NextStep::None && !(friends && step == d1l::NextStep::EnterKey)) {  // a pending Setup step runs first, as on the ImGui home
             d1ui::HomeAct act;
             act.kind = d1ui::HomeKind::OpenSetup;
             act.step = step;
@@ -2824,7 +2839,6 @@ void webUiMessage(const std::string& json) {
         // Our servers and This PC are one Play button: Orbit (hosted, that is the shared set; the game's own menus route from there). The test
         // server keeps the three sessions and an activity.
         std::string error;
-        const bool friends = action.target == "friends-host" || action.target == "friends-join";  // the saved choice of servers stays
         if (!friends && !d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
             d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
             invalidate();

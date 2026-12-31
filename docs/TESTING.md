@@ -188,6 +188,21 @@ is still open) and show from the next launch. `python tools/item_manager/item_ma
 **Settings** (the gear at the top right, or **Options**) is a screen inside the launcher; besides Servers it has three tabs: Display,
 Controls and Keys. **Save** keeps your changes and **Cancel** leaves without saving.
 
+## Playing with friends without our servers
+
+New, and being tested. One of you hosts: the servers run on that PC, and the others play on them. Our servers can be down or full.
+
+1. The host presses **Host** under "With friends, without our servers". When the servers are up, the launcher shows a code. Send it to your friends.
+2. A friend puts the code in the box beside it and presses **Join**.
+
+- Everybody makes a Guardian on the host's PC, kept there for the next time. Your Guardian on Our servers and the one on This PC are neither used nor changed.
+- It lasts as long as the host plays. The code is a new one each time.
+- Everybody needs the same version of Project Tiger, and the host needs what This PC needs. Friends need no tester key.
+- What goes between you is encrypted. Your PC and your friend's see each other's internet address, so only give the code to people you know. When there is no direct
+  way between you, a public forwarder ([iroh](https://www.iroh.computer/)'s) passes on what it can't read.
+- Windows may ask whether `d1-link.exe` may use the network. It works either way; allowing it more often gives you the direct, faster way.
+- Not on a Mac yet. On Linux without the launcher: `d1-linux.sh host`, and `D1_LINK_CODE=... d1-linux.sh join`.
+
 ## Playing on your own local servers
 
 If you run the project's local servers kit (see `ps4/hosting/README.md`), Play can use your relay instead of Our

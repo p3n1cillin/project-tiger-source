@@ -402,8 +402,8 @@ class Structure(unittest.TestCase):
 
     def test_the_hosted_branch_starts_no_server(self):
         text = BOOT.read_text(encoding='utf-8')
-        start = text.index('} elseif ($Hosted) {')
-        branch = text[start:text.index('} elseif ($LabIp) {', start)]
+        start = text.index("if (-not $NoServers -and ($Hosted -or $friends -eq 'host')) {")
+        branch = text[start:text.index('# -- emulator ---', start)]
         for name in ('shadnet-server', 'd1-responder', 'd1-activity-host', 'd1-oracle', 'node', 'script-host', 'wsl.exe'):
             self.assertNotIn(name, branch.replace('the script host', ''), name)
         self.assertIn('Start-D1Relay', branch)
@@ -766,8 +766,9 @@ class ListenerScope(unittest.TestCase):
 
     def test_both_branches_check_listener_scope_and_only_local_preflights_ports(self):
         text = BOOT.read_text(encoding='utf-8')
-        hosted = text[text.index('} elseif ($Hosted) {'):text.index('} elseif ($LabIp) {')]
-        local = text[text.index('} elseif ($LabIp) {'):text.index('$linuxOut = Linux $out')]
+        start = text.index("if (-not $NoServers -and ($Hosted -or $friends -eq 'host')) {")
+        hosted = text[start:text.index('# -- emulator ---', start)]
+        local = text[text.index('} elseif ($LabIp -and -not $Hosted) {'):text.index('$linuxOut = Linux $out')]
         self.assertIn('Assert-D1ServerPortsFree', local)
         self.assertNotIn('Assert-D1ServerPortsFree', hosted)
         for branch in (hosted, local):
