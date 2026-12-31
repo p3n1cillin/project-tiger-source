@@ -817,7 +817,11 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
         if (!q_down) g_menu_compare_stale = 0;
         else if (!g_menu_compare_stale) { ui_pad->buttons |= B_R2; kbm_used = 1; }
     } else {
-        g_menu_dismantle_stale = k[9] ? 1 : 0;
+        // The ring a held Use fills is a pop-up of its own: an F held as it opens goes on, a new press does nothing there.
+        if (ui_mode == D1_UI_MODE_MODAL && g_set.mouse && k[9] && !d1_key_moves(9) && !g_menu_dismantle_stale) {
+            ui_pad->buttons |= B_SQUARE;
+            kbm_used = 1;
+        } else g_menu_dismantle_stale = (k[9] || ui_mode == D1_UI_MODE_MODAL) ? 1 : 0;
         g_menu_compare_stale = k[20] ? 1 : 0;
     }
     if (ui_mode != D1_UI_MODE_NONE) {
