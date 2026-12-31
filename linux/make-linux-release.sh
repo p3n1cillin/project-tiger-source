@@ -6,7 +6,7 @@
 #   make-linux-release.sh --base <release folder or .zip> --servers <dir> --appimage <file> [--out <zip>]
 #
 #   --base      the normal (Windows) release. Everything in it is kept except the Windows-only parts.
-#   --servers   Linux builds of d1-activity-host, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
+#   --servers   Linux builds of d1-activity-host, d1-link, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
 #   --appimage  the shadPS4 AppImage built from this repository's emulator/
 #   --linux-src folder with d1-linux.sh, d1-folders.sh, d1-launcher.py and d1_ui_bridge.py (default: the folder this script is in)
 #   --ui-dist   the built launcher screen (tools/launcher/ui: npm ci && npm run build, its dist folder): the same React UI the Windows
@@ -44,7 +44,7 @@ die() { echo "make-linux-release: $*" >&2; exit 1; }
 [[ -n "$base" ]] || die "--base is required"
 for f in d1-linux.sh d1-folders.sh d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
 [[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
-need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
+need_bins=(d1-activity-host d1-link d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
 [[ -z "$node" ]] || need_bins+=(d1-world-geometry)
 if [[ $allow -eq 0 ]]; then
     [[ -d "$servers" ]] || die "--servers <dir> is required"

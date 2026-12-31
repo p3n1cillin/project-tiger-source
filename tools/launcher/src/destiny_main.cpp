@@ -180,6 +180,9 @@ struct App {
     bool togetherRequested = false;  // and its "Play together": the next start() is the Test servers' shared set
     bool testTogether = false;       // this start is that set (-Session test-together)
     bool testPlay = false;         // this start plays on the test server (launcher.env D1_TEST_RELAY_URL), its own session choices, no shared set
+    std::string friends;           // this start is with friends on a player's own PC: "host" or "join" (Start-D1Session.ps1, d1-link); "" otherwise
+    std::string friendsAsked, linkCode;  // ... what the button asked for, and the code to join with
+    bool friendsCodeShown = false;
     bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
     std::string relayUrl;          // the address of this Play, kept for the 75 and 76 retries
@@ -1601,7 +1604,12 @@ void start(d1l::Session s, int activity = 0) {
         invalidate();
         return;
     }
-    app.hosted = d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted;
+    app.friends = std::exchange(app.friendsAsked, {});
+    app.friendsCodeShown = false;
+    // for every script of this start, the dry run too (Start-D1Session.ps1 reads them)
+    SetEnvironmentVariableW(L"D1_LAUNCHER_FRIENDS", app.friends.empty() ? nullptr : widen(app.friends).c_str());
+    SetEnvironmentVariableW(L"D1_LAUNCHER_LINK_CODE", app.friends == "join" ? widen(app.linkCode).c_str() : nullptr);
+    app.hosted = app.friends.empty() ? d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted : app.friends == "join";
     app.localPlay = false;
     app.testPlay = app.testRequested;
     app.testRequested = false;
@@ -1648,7 +1656,11 @@ void start(d1l::Session s, int activity = 0) {
     logEvent(std::wstring(L"Play pressed: session ") + widen(d1l::sessionWithActivity(s, app.activity)) + (app.testPlay ? (app.hosted ? L", the Test server" : L", This PC (test)") : app.hosted ? L", our servers" : L", This PC"));
     d1l::LocalRelay local;  // D1_LOCAL_RELAY_URL: Play goes to the tester's own relay, no request to the website for an address
     if (app.hosted) {
-        if (!app.testPlay) local = d1_hosted::localRelay();
+        if (app.friends == "join") {  // d1-link's port on this PC, which the start script opens
+            local.state = d1l::LocalRelay::State::Active;
+            local.url = "ws://127.0.0.1:47711/relay/v1";
+            local.hostPort = "a friend's PC";
+        } else if (!app.testPlay) local = d1_hosted::localRelay();
         if (local.state == d1l::LocalRelay::State::Rejected) {  // never a silent fall back to the hosted relay
             app.hosted = false;
             logEvent(L"Play pressed: not started, D1_LOCAL_RELAY_URL is not a local address: " + widen(local.reason));
@@ -1660,7 +1672,7 @@ void start(d1l::Session s, int activity = 0) {
     if (app.hosted) {
         // The tester key first: with none, the key box opens instead of a request.
         std::string key = d1_hosted::loadKey();
-        if (key.empty()) {
+        if (key.empty() && app.friends.empty()) {  // (a friend's PC needs no key of ours)
             app.hosted = false;
             logEvent(L"no saved credential for our servers: Setup opened at its entry box");
             d1l_wizard::open(app.window, app.root, app.pwsh, false, d1l::NextStep::EnterKey);
@@ -2812,13 +2824,16 @@ void webUiMessage(const std::string& json) {
         // Our servers and This PC are one Play button: Orbit (hosted, that is the shared set; the game's own menus route from there). The test
         // server keeps the three sessions and an activity.
         std::string error;
-        if (!d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
+        const bool friends = action.target == "friends-host" || action.target == "friends-join";  // the saved choice of servers stays
+        if (!friends && !d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
             d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
             invalidate();
             break;
         }
         d1l_wizard::reloadServers();
         d1l::Session session = d1l::Session::Orbit;
+        app.friendsAsked = action.target == "friends-host" ? "host" : action.target == "friends-join" ? "join" : "";
+        app.linkCode = action.key;
         const bool testTarget = action.target == "test" || action.target == "test-this-pc";
         if (testTarget) {
             app.testRequested = true;

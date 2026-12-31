@@ -60,6 +60,8 @@ fn say(s: &str) {
 
 #[tokio::main]
 async fn main() {
+    // nothing without RUST_LOG
+    tracing_subscriber::fmt().with_env_filter(tracing_subscriber::EnvFilter::from_default_env()).with_writer(std::io::stderr).with_ansi(false).init();
     tokio::select! {
         r = run(Cli::parse().mode) => if let Err(e) = r {
             say(&format!("failed {e:#}"));

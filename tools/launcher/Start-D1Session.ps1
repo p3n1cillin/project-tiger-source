@@ -228,6 +228,15 @@ function Resolve-Profile([string]$Wanted) {
 # Where the servers run (see the hosted-servers block below for the rule). Decided here because the Tower on our servers is Mission 1's
 # own start (the hosted set plays Mission 1, then goes on to the Tower): it takes Mission 1's branch and profile, with the relay session 'tower'.
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
+# Playing on a friend's PC, or having friends on this one (d1-link; the launcher sets D1_LAUNCHER_FRIENDS for this script only). A host runs This PC's
+# servers; a friend connects as to Our servers, through d1-link's port on this PC. The boot does the rest.
+$friends = [string]$env:D1_LAUNCHER_FRIENDS
+if ($friends -notin '', 'host', 'join') { throw "D1_LAUNCHER_FRIENDS is 'host' or 'join', not '$friends'" }
+if ($friends) {
+    if ($Session -ne 'orbit' -or $Activity -ne 0) { throw 'Playing with friends starts in orbit.' }
+    $Hosted = $friends -eq 'join'
+    if ($Hosted) { $Session = 'together' }
+}
 # The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
 $noIdleKick = -not $Hosted -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -ne '0'
 $ascendToLight = -not $Hosted -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -ne '0'
@@ -295,7 +304,8 @@ function Get-D1LocalRelayProblem([string]$Url) {
     if ($Matches[2] -and ([int]$Matches[2] -lt 1 -or [int]$Matches[2] -gt 65535)) { return 'the port is not valid' }
     ''
 }
-if ($Hosted -and $hosting['D1_LOCAL_RELAY_URL']) {
+if ($friends -eq 'join') { $relayUrl = 'ws://127.0.0.1:47711/relay/v1' }   # d1-link's port (Start-D1ContainedBoot.ps1)
+elseif ($Hosted -and $hosting['D1_LOCAL_RELAY_URL']) {
     $relayUrl = $hosting['D1_LOCAL_RELAY_URL']
     $why = Get-D1LocalRelayProblem $relayUrl
     if ($why) { throw "D1_LOCAL_RELAY_URL in launcher.env is not a local address: $why" }
@@ -327,14 +337,19 @@ function Get-D1ReleaseVersion([string]$ReleaseFile) {
     $first = @(Get-Content -LiteralPath $ReleaseFile -TotalCount 1)[0]
     if ($first -match 'tester release (\S+)') { $Matches[1] } else { '' }
 }
+if ($friends) {
+    $env:D1_LAUNCHER_FRIENDS_DIR = Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'friends'
+    $env:D1_LAUNCHER_FRIENDS_RELEASE = Get-D1ReleaseVersion (Join-Path $Repo 'RELEASE.txt')
+    if (-not $DryRun) { New-Item -ItemType Directory -Force $env:D1_LAUNCHER_FRIENDS_DIR | Out-Null }
+}
 $relay = $null
 if ($Hosted) {
     if (-not $relayUrl) { throw 'Hosted servers: no relay address set.' }
     $appData = Get-D1UserFolder $env:LOCALAPPDATA
-    $keyFile = Join-Path $appData 'tester-key.txt'
+    $keyFile = if ($friends) { Join-Path $env:D1_LAUNCHER_FRIENDS_DIR 'key.txt' } else { Join-Path $appData 'tester-key.txt' }
     # The key is only checked for being there; it is never printed, logged or copied, and the relay gets the file's path.
     $keyLine = if (Test-Path -LiteralPath $keyFile -PathType Leaf) { @(Get-Content -LiteralPath $keyFile -TotalCount 1)[0] } else { '' }
-    if (-not $keyLine -or -not $keyLine.Trim()) { throw 'Hosted servers: no tester key. Get one with /tester-key in the Discord.' }
+    if (-not $friends -and (-not $keyLine -or -not $keyLine.Trim())) { throw 'Hosted servers: no tester key. Get one with /tester-key in the Discord.' }
     $relay = [ordered]@{
         KeyFile = $keyFile; Session = $Session
         InstallId = (Get-D1InstallId (Join-Path $appData 'install-id.txt') -NoWrite:$DryRun)
@@ -406,7 +421,7 @@ if (-not $DryRun) {
     try { $ownFolders += Get-D1Path ShadPS4 } catch { }
     try { $sb = Get-D1ServerBin; if ($sb) { $ownFolders += $sb } else { $ownFolders += Get-D1Path Workspace 'd1-server\target\release' } } catch { }
     $ownNames = @('shadPS4', 'd1-activity-host', 'd1-responder', 'shadnet-server')
-    if ($Hosted) { $ownNames += 'd1-relay' }
+    if ($Hosted -or $friends) { $ownNames += 'd1-relay', 'd1-link' }
     $running = @(Get-D1OwnRunningProcess $ownNames $ownFolders)
     if ($running.Count) { throw (Get-D1OwnRunningText $running -FoldersUnknown:(-not $ownFolders.Count)) }
 }

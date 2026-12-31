@@ -224,11 +224,11 @@ jobs:
         shell: pwsh
         run: |
           # Only the six shipped servers: a bare build takes the whole workspace, and d1-live is Linux-only.
-          cargo build --locked --release -p d1-responder -p d1-activity-host -p shadnet-server -p d1-oracle -p d1-pkg -p d1-relay
+          cargo build --locked --release -p d1-responder -p d1-activity-host -p shadnet-server -p d1-oracle -p d1-pkg -p d1-relay -p d1-link
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path ../../ci-servers | Out-Null
           # d1-world-geometry is a second program of d1-pkg: the mission sandbox's level.
-          foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay','d1-world-geometry') {
+          foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay','d1-link','d1-world-geometry') {
             Copy-Item -LiteralPath "target/release/$b.exe" -Destination ../../ci-servers/
           }
       # The home screen is the WebView2 UI (tools/launcher/ui, built with npm by build.ps1): without -WebViewUi the
