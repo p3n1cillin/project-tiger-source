@@ -2668,6 +2668,8 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
         VkClearColorValue black = {{0, 0, 0, 1}};
         VkImageSubresourceRange rr = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         vkCmdClearColorImage(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &rr);
+        // the clear ends before the picture is copied over it: unordered, parts of it can land last and stay black
+        barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
         if (drawn && gamma == 1.0f && (dw > w || dh > h) && mfx_run(cb, drawn, dw, dh) == 0) {
             VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(s32)dw, (s32)dh, 1}},
                               {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{x0, y0, 0}, {x0 + (s32)dw, y0 + (s32)dh, 1}}};
