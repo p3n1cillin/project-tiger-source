@@ -3,15 +3,8 @@
 #
 # es\raid_promise\raid_promise\raid_promise_guard.es
 #
-# The Server Farm's approach: the encounter of guard_phase, in bundle 3307148441
-# (fnv1("raid_promise_guard")). Fallen waves in three lanes before the way to
-# Aksis opens. Authored from the row names; community (Destinypedia), unverified,
-# only for the idea of lane waves. Ours, not data: the party's walk-in trigger
-# (pt_intro) wakes the intro squad and a roar; the three lanes then send three
-# infantry squads each, one a round, and the dregs of each lane join in the
-# second round; the four shank squads come last. Not written: the cannons'
-# objectives, the exhaust vents, the servitor plates, the shields and wipe
-# hooks and the squad groups (README, open items).
+# Phase one of the Perfection Complex. The guards and seven vent pairs
+# belong here. The second encounter owns the shared elemental squads.
 
 @activity_bundle("raid_promise_guard")
 objective obj_infantry
@@ -28,7 +21,9 @@ static_array<squad, 4> sq_shanks
 sequence s_roar
 trigger_volume tv_intro
 player_trigger pt_intro bind(tv_intro)
-bool lanes_done = false
+bool ready = false
+static_array<object, 3> o_servitor_plate
+raid_promise_vent_controller exhaust_vent_controller
 raid_promise_squadwait cw_0
 raid_promise_squadwait cw_1
 raid_promise_squadwait cw_2
@@ -181,15 +176,41 @@ script sc_guard():
     s_roar.start()
     place_group([sq_fallen_spawn_points, sq_intro], obj_infantry)
     sleep_until(group_dead([sq_fallen_spawn_points, sq_intro]))
-    for round in range(0, 3):
-        place_group(lane_round(round), obj_infantry)
-        sleep_until(group_dead(lane_round(round)))
-    place_group(shank_squads(), obj_shanks)
-    sleep_until(group_dead(shank_squads()))
-    lanes_done = true
+    for plate in o_servitor_plate:
+        plate.create()
+    ready = true
 
-def cleared():
-    return lanes_done
+def started():
+    return ready
+
+def wave(round):
+    place_group(lane_round(round), obj_infantry)
+
+def wave_down(round):
+    return group_dead(lane_round(round))
+
+def expose(round):
+    exhaust_vent_controller.expose(round)
+
+def breached():
+    return exhaust_vent_controller.breached()
+
+def close():
+    exhaust_vent_controller.close()
+
+def intermission_squads(round):
+    if round == 0:
+        return [sq_shanks[0], sq_shanks[1]]
+    return [sq_shanks[2], sq_shanks[3]]
+
+def intermission(round):
+    place_group(intermission_squads(round), obj_shanks)
+
+def intermission_done(round):
+    return group_dead(intermission_squads(round))
+
+def heroic():
+    return obj_infantry.is_activity_hash("0x52bb19d0") or obj_infantry.is_activity_hash("0x19a3bc56") or obj_infantry.is_activity_hash("0xc80c4bbf")
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

@@ -65,10 +65,16 @@ def staging_dirs():
 
 def run_folder():
     """(folder, control file) of the newest session, or (None, None)."""
-    cands = []
-    for root_ in staging_dirs():
-        cands += glob.glob(os.path.join(root_, '*', '*', 'server.env'))
-    if not cands:
+    if os.environ.get("D1_WRATH_STATE_DIR"):
+        folder = os.environ["D1_WRATH_STATE_DIR"]
+        expected = os.path.join(os.environ.get("D1_RUN_STAGING", ""), "matchmaking", "active")
+        if os.path.abspath(folder) != os.path.abspath(expected):
+            return None, None
+        cands = [os.path.join(folder, "server.env")]
+    else:
+        cands = [path for root_ in staging_dirs()
+                 for path in glob.glob(os.path.join(root_, '*', '*', 'server.env'))]
+    if not cands or not os.path.isfile(cands[0]):
         return None, None
     env_ = max(cands, key=os.path.getmtime)
     ctl_ = None

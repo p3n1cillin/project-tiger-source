@@ -233,7 +233,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 |---|---|---|---|---|---|---|
 | Match flow (lobby, countdown, rounds, sudden death, mercy, results) | partial | placeholder (every limit); capture (how a client reports kills and deaths, PvE) | `D1_AH_CRUCIBLE` | #313, #326, stream R | unit (every mode plays to an end; whole Control and Elimination matches through fake clients) | Stream R drives the match from the clients' udt 18 and serves lifetime 1, 2, 3, 6, 7, 8 ([Crucible wire](../notes/ps4-56578-crucible-wire-2026-11-06.md)). Kills are credited to the reporting console (stand-in: the selector-1 body `0x80800AAB` does not decode yet). The countdown's 2, the round breaks and the 7 → 8 delay are unverified. Combat is peer to peer on a physics host, elected by `group.rs`. Rounds start the world again as a raid's wipe does, with the mode records' own times; where nobody comes back the countdown waits for every player's game ([a round](../notes/ps4-56578-crucible-content-2026-12-28.md#a-round)); seen in the game with our own bots |
 | Modes (Control, Zone Control, Clash, Mayhem Clash, Mayhem Rumble, Rumble, Skirmish, Doubles, Crimson Doubles, Salvage, Rift, Supremacy, Rumble Supremacy, Elimination, Trials, Combined Arms, Sparrow Racing, Arsenal) | partial | verified: the game's own mode records (score or rounds to win, time, sides, most points, respawns: [the content's Crucible](../notes/ps4-56578-crucible-content-2026-12-28.md)), and [recorded matches](../notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md) end at the same limits; placeholder: who gets which points, a Relic, a race, mercy | `D1_AH_CRUCIBLE` | #313, #326 | unit | Clash, Skirmish and Rumble need nothing more. Salvage, Rift and Supremacy have no Relic, Spark or Crest yet; Sparrow Racing counts no gates. |
-| Scoreboard (row 15) | partial | verified: layout, the 23 scoreboard programs and which one a mode uses (`mode-records.tsv`), three columns (kills, precision kills, deaths); placeholder: the other columns, the team score column | `D1_AH_CRUCIBLE_COLUMNS` (unset: the defaults) | #313, #322, stream R | unit; native RSAT encode with the eboot | Stream R writes every player, team, global and notification row. The client has its mode's own `score_to_win`; one chosen in a lobby goes with the activity's options. |
+| Scoreboard (row 15) | partial | verified: layout, the 23 scoreboard programs and which one a mode uses (`mode-records.tsv`), three columns (kills, precision kills, deaths), the columns a mode has of its own and what counts in them (`scoreboard-definitions.json`); placeholder: the other columns, the team score column | `D1_AH_CRUCIBLE_COLUMNS` (unset: the defaults) | #313, #322, stream R | unit; native RSAT encode with the eboot | Stream R writes every player, team, global and notification row. The client has its mode's own `score_to_win`; one chosen in a lobby goes with the activity's options. Nobody has looked at the modes' own columns in the game yet. |
 | Maps (36) | partial | verified (map rows); worlds: 35 of 60 activities bound by the client's table; the 24 Private Match modes and one unnamed row name none | `D1_AH_WORLDS_ACTIVITIES=all` | #314, stream Q | baseline native: `pvp_city_defense` (Twilight Gap) loaded and spawned armed (citydef, [14 Oct](../notes/ps4-56578-blockers-2026-10-14.md)); `pvp_moonbase` is the lab's boot world | Every map holds the rows of every mode (`scripts/crucible-rows.tsv`). |
 | Playlists and matchmaking (86) | partial | verified: each playlist's own list of maps and modes, with weights and the calendar of Trials (`playlist-entries.tsv`, `playlist-flags.tsv`); placeholder (`min_players`) | `D1_MP=1`, `D1_AH_CRUCIBLE` | #312, #313, #327 | unit | A playlist launched from the Director is served as one entry of its list, not run in the game yet. After October 2017 the calendar is ours: its last year again. Teams are assigned peer-side. A match can form with one team empty (review 22). |
 | Private matches | partial | verified: the lobby's options and what the launch names of them (`match-options.tsv`) | `D1_AH_CRUCIBLE` | #1034, #1198 | baseline native (Skirmish and Clash on The Anomaly) | Score and time come from the lobby; ammunition and the other options are not used yet. |
@@ -289,8 +289,8 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Completion rewards (the activity's reward list) | yes | verified (manifest) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #323, #327 | unit | Granted from scripted runs and `ActivityRun` only. Every item has a content index since #327. |
-| End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
-| Engrams from killed enemies | partial | capture (44 Rare and 2 Legendary in 2,046 kills, build 51539) | `D1_REWARDS=1`, `D1_ENEMY_DROPS=1` | #1641 | unit; native on This PC with `all` (drop, pickup, decode; also from patrol enemies) | Every enemy has the same chance; a teammate's kill drops nothing; one picked up with no engram slot free is lost at the next sign-in. Two players not seen. |
+| End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰); community (a strike: 2 to 5 Rare, up to 3 Legendary) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093, #1395 | unit | Rolls come from the time; the drop chances are placeholders. |
+| Engrams and gear from killed enemies | partial | capture (44 Rare and 2 Legendary engrams and 4 finished items in 2,046 kills, build 51539); placeholder (how often a Common item or an Uncommon engram drops up to level 15) | `D1_REWARDS=1`, `D1_ENEMY_DROPS=1`; finished gear also `D1_ENEMY_GEAR_DROPS=1` (off) | #1641, #2043 | unit; native on This PC with `all` (drop, pickup, decode; also from patrol enemies) | Finished gear has not been seen lying in the game. Every enemy has the same chance; a teammate's kill drops nothing; one picked up with no engram slot free is lost at the next sign-in. Two players not seen. |
 | Engram decryption | partial | verified (bucket, what a Common, Uncommon or Rare engram gives at each level, Uncommon → materials at 40); community (pools, class, minimum tier); placeholder (upgrade chance, fallback pool) | `D1_REWARDS=1` | #311 | unit | – |
 | Drop Light | partial | verified (caps 400 and 385, at-or-above rule, Rare 365, Exotic 400); community (Legendary 390, the basis); placeholder (spread, slow zone) | `D1_REWARDS=1` | #311 | unit | – |
 | Character Light | partial | community (DIM's weights) | – | #311 | unit | Read the client's own sum (`0x265EF0`). The lab Guardian is Light 385 throughout. |
@@ -348,6 +348,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 |---|---|---|---|---|---|---|
 | Player store (account, characters, inventory, currencies, completions, flags) | yes | Bungie's GDC 2021 design (save on important events, else every 5 minutes) | `D1_STORE=1`, `D1_STORE_DIR` | #307, #326, #327 | unit (crash safety included) | Character data has not been seen across a restart in game. One process owns the store since #327 (review 2). A refused social op loses the side store (review 12). |
 | Account user data (Settings choices, 701) | yes | verified (the schema layout of build 56578) | `D1_ACCOUNT_USER_DATA=1` (full-game; baseline off) | #387 | native: a Settings choice kept across a server and emulator restart on the same store (runs set2, set3, 12 Nov, emulator 1ac34e4; [notes](../notes/ps4-56578-account-settings-2026-11-12.md)) | Account user data only, and Subtitles is the one setting checked. With the store off it lasts the server process. |
+| One-time messages (the windows on the first arrival in orbit, the vendor banners) | yes | verified (client code and content of 56578) | Come once with `D1_ACCOUNT_USER_DATA=1` and `D1_CHARACTER_USER_DATA=1` (full-game); `D1_MESSAGES_SEEN=auto` (full-game; baseline off) starts the ready-made Guardian with them seen and a long-played one with those of the first day, `=1` every Guardian | #2251 | unit; native: with `=1` the account and the profile went out marked, and the game signed on and started a Nightfall (28 December) | `auto`, and which windows and banners still show, have not been looked at in the game. The messages are in [one-time-messages.tsv](../ps4/fixtures/56578/progression/one-time-messages.tsv). |
 | Reward overlay (instances, grids, Grimoire, objectives, counters) | yes | – | `D1_REWARDS=1`, `D1_STORE=1` | #327 | unit | – |
 | Raid checkpoints and loot lockouts | yes | community | `D1_STORE_CONTROL` | #313, #323 | unit | – |
 | Vault instances, refund records, vendor resets | yes | verified | `D1_STORE=1` | #307, #323 | unit | – |
@@ -477,8 +478,8 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 
 | Group | Count | Indices |
 |---|---:|---|
-| arena / works in game | 1 | 27 |
-| arena / offline only | 15 | 28-38, 335-338 |
+| arena / works in game | 3 | 27, 335, 337 |
+| arena / offline only | 13 | 28-38, 336, 338 |
 | arena / stub | 3 | 332-334 |
 | cinematic / works in game | 3 | 165, 167, 186 |
 | cinematic / partial | 2 | 230, 234 |
@@ -500,18 +501,18 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | raid / offline only | 9 | 14, 161, 381, 619, 621-623, 625-626 |
 | social / partial | 4 | 0-1, 39, 162 |
 | social / offline only | 16 | 2-7, 40, 383, 397-399, 550-554 |
-| story / works in game | 58 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 238-241, 254, 259-260, 268, 270, 273-275, 277, 387, 389, 391, 593, 599-600 |
-| story / partial | 4 | 164, 393, 395, 606 |
-| story / offline only | 91 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 242, 255, 269, 271-272, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
+| story / works in game | 63 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 238-242, 254, 259-260, 268, 270, 273-275, 277, 279, 387, 389-391, 395, 593, 599-601 |
+| story / partial | 3 | 164, 393, 606 |
+| story / offline only | 87 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 255, 269, 271-272, 276, 278, 388, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 602-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / works in game | 11 | 294, 302-307, 309-310, 473, 476 |
+| strike / works in game | 12 | 294, 302-310, 473, 476 |
 | strike / partial | 20 | 21, 72, 74, 78-86, 90-92, 288, 291, 297, 555, 561 |
-| strike / offline only | 178 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 308, 340-341, 426-456, 462-472, 474-475, 477-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
+| strike / offline only | 177 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 340-341, 426-456, 462-472, 474-475, 477-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
-| strike-playlist / works in game | 2 | 314, 318 |
-| strike-playlist / offline only | 31 | 280-287, 298-299, 301, 311-313, 315-317, 319-331, 342 |
+| strike-playlist / works in game | 4 | 282, 299, 314, 318 |
+| strike-playlist / offline only | 29 | 280-281, 283-287, 298, 301, 311-313, 315-317, 319-331, 342 |
 
-Activity counts: works in game 102, partial 42, offline only 382, stub 127, missing 0. Total 653.
+Activity counts: works in game 112, partial 41, offline only 373, stub 127, missing 0. Total 653.
 
 
 ## Summary counts

@@ -16,7 +16,7 @@ MAKE = REPO / "macos" / "make-macos-release.sh"
 PLAY = REPO / "macos" / "Play-macOS.command"
 MAC_SH = REPO / "macos" / "d1-mac.sh"
 WORKFLOW = REPO / ".github" / "workflows" / "macos-release.yml"
-SERVERS = ["d1-activity-host", "d1-oracle", "d1-pkg", "d1-relay", "d1-responder", "shadnet-server"]
+SERVERS = ["d1-activity-host", "d1-oracle", "d1-pkg", "d1-relay", "d1-responder", "shadnet-server", "d1-link"]
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
@@ -98,7 +98,7 @@ class StaticTests(unittest.TestCase):
                 self.assertNotIn("permissions", job)
         text = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("shadps4-d1-macos.zip", text)
-        for b in ("d1-activity-host", "d1-oracle", "d1-pkg", "d1-relay", "d1-responder", "shadnet-server"):
+        for b in ("d1-activity-host", "d1-oracle", "d1-pkg", "d1-relay", "d1-responder", "shadnet-server", "d1-link"):
             self.assertIn(b, text)
         # inputs reach shell code only through env, never pasted into a script
         for m in re.finditer(r"run: \|(.*?)(?=\n      - |\n  \w)", text, re.S):

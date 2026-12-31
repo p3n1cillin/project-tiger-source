@@ -57,6 +57,8 @@ sequence landing_dialog  # recorded sequences
 sequence mission_complete_dialog  # recorded sequences
 sequence music_cue1  # recorded sequences
 sequence music_cue2  # recorded sequences
+sequence music_cue3  # recorded sequences
+sequence music_outro  # recorded sequences
 sequence pit_complete_dialog  # recorded sequences
 sequence skolas_ambush_dialog  # recorded sequences
 sequence skolas_flee_dialog  # recorded sequences
@@ -77,6 +79,7 @@ script seq_cue_1():
     sleep_until(bundle_a4930efa.mesa_captain_spear_squad.alive_count() == 0)
     sleep(0.8)
     cannon_dialog.cue_start()
+    music_cue3.cue_mask(7)
 
 @startup()
 script seq_cue_2():
@@ -90,6 +93,7 @@ script seq_cue_2():
 script seq_cue_3():
     sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
     mission_complete_dialog.cue_start()
+    music_outro.cue_start()
 
 @startup()
 script seq_cue_4():
@@ -97,4 +101,5 @@ script seq_cue_4():
     sleep_until(bundle_a4930efa.pit_vandal_major_squads[1].alive_count() == 0)
     sleep(1.3)
     pit_complete_dialog.cue_start()
+    music_cue3.cue_stop()
 # end of recorded sequences

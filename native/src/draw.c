@@ -5284,6 +5284,7 @@ static struct {
     D1UpMark aa;        // the last mark before the anti-aliasing; what 0: used up
     u64 from;           // reading this surface gets the large picture instead: the draw that scales it
     u64 to, small;      // the display's surface until something was drawn into it, and what is to be scaled
+    u32 w, h;           // the size of that
     int used;           // a draw has read the large picture
     D1UpResult big;
     VkImageView view;   // with a texture's channel selects
@@ -5312,8 +5313,7 @@ static VkImageView up_view(u32 d3, u32 swap) {
 }
 // The anti-aliasing's draw (its first target is where the mark said): a temporal upscaler gets the picture as it was before. 1: copied, and not drawn
 static int up_instead_of_aa(Target* to) {
-    u32 w, h;
-    if (!d1_scene_small(&w, &h)) return 0;
+    const u32 w = g_up.aa.size >> 16, h = g_up.aa.size & 0xFFFF;
     Target* from = up_target(g_up.aa.color, 0, w, h);
     if (!from || from == to || to->w < w || to->h < h) return 0;
     end_rendering();
@@ -5334,9 +5334,9 @@ static int up_instead_of_aa(Target* to) {
 }
 // The first draw into the display's surface was not the game's scaling (its shader is still being built, or isn't there: the console never needed it): done here
 static void up_to_display(Target* to) {
-    u32 w, h;
+    const u32 w = g_up.w, h = g_up.h;
     Target* from = up_target((u32)(g_up.small >> 8), 0, 1, 1);
-    if (!d1_scene_small(&w, &h) || (!g_up.from && !from)) return;
+    if (!w || !h || (!g_up.from && !from)) return;
     static int said;
     if (!said++) d1_log("[up] the game's own scaling pass didn't draw: done here, without its film grain");
     end_rendering();
@@ -5359,7 +5359,7 @@ static int up_bias(u32 w) {  // D1_UPSCALE_MIP: another number than AMD's, 0 for
 }
 void d1_draw_upscale(const D1UpMark* m) {
     if (!D.ok) return;
-    u32 w, h;
+    const u32 w = m->size >> 16, h = m->size & 0xFFFF;
     int kind = d1_upscale_kind();
     pthread_mutex_lock(&D.m);
     __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
@@ -5376,11 +5376,13 @@ void d1_draw_upscale(const D1UpMark* m) {
     D1UpMark aa = g_up.aa;
     g_up.aa.what = 0;
     g_up_bias = 0;
-    if (m->what != D1_UP_SCALE || !d1_scene_small(&w, &h)) goto out;
+    if (m->what != D1_UP_SCALE || !w || !h) goto out;
     // (with nothing drawn where the anti-aliasing should have put it, the scene is still where it was before)
     u32 at = aa.what && aa.to == m->color && !g_up_aa_done ? aa.color : m->color;
     g_up.to = (u64)m->to << 8;
     g_up.small = (u64)at << 8;
+    g_up.w = w;
+    g_up.h = h;
     if (kind == D1_UP_OFF) goto out;
     begin_batch();
     if (!D.recording) goto out;

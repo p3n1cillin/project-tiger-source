@@ -13,6 +13,7 @@
 
 mission_pug_objective obj_kill_sepiks
 encounter_handle bundle_85519f31
+encounter_handle bundle_67755624
 trigger_volume tv_boss_fight
 player_trigger pt_boss_fight bind(tv_boss_fight)
 
@@ -24,4 +25,12 @@ script main():
     obj_kill_sepiks.announce()
     bundle_85519f31.begin_boss()
     sleep_until(bundle_85519f31.boss_cleared())
+    bundle_67755624.reach(16)
     obj_kill_sepiks.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_kill_sepiks.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x67755624", "music", "0x7f")
+# end of recorded sequences

@@ -88,4 +88,14 @@ script seq_cue_3():
     sleep_until(explore_ketch_objective.seq_is_done())
     sleep(0.5)
     bundle_28edd4dd.dialog_170_sequence.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(escape_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0xe7df")
+
+@startup()
+script seq_cue_5():
+    sleep_until(clear_ketch_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x10e7df")
 # end of recorded sequences

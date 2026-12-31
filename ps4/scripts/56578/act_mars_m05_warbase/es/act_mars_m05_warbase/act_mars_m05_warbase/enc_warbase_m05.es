@@ -373,6 +373,8 @@ def bridge_cleared():
 
 # The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
 # squad, the boss and its reinforcement 5 s later, then the two dropships, each with a wave placed beside it (the waves and the reinforcement are the capture's; which squads a ship brings is not known).
+# The boss is placed with its known task (known-orders.tsv: squad 25, task 8, 0xBD61B2C5 in the export). A tester says he runs in through the big door
+# in the original; without the task he stood where he was placed.
 def begin_boss():
     lane_boss.wake()
 
@@ -381,6 +383,7 @@ script lane_boss():
     sq_boss_intro.place()
     placed_sq_boss_intro = true
     sleep(5)
+    sq_boss.set_task("0xBD61B2C5")
     carry_mark(sq_boss)
     sq_boss.place()
     placed_sq_boss = true

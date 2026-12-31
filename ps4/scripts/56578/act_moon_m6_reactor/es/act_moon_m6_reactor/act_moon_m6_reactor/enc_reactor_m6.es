@@ -347,4 +347,17 @@ script seq_cue_3():
     sleep_until(sp_placement_button.used())
     sleep(1.3)
     bundle_917e8c7e.seq_dialog_reactor_button_complete.cue_start()
+    bundle_917e8c7e.seq_music_reactor.cue_mask(1)
+    bundle_917e8c7e.seq_music_reactor.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(sp_placement_button._object.get_device_position() == 1)
+    bundle_917e8c7e.seq_music_reactor.cue_mask(15)
+
+@startup()
+script seq_cue_5():
+    sleep_until(o_door.get_device_position() == 1)
+    sleep(1.6)
+    bundle_917e8c7e.seq_music_reactor.cue_mask(7)
 # end of recorded sequences

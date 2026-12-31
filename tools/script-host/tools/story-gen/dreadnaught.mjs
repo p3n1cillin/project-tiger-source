@@ -118,6 +118,8 @@ goto_core_fallback.finish()`,
         ["trigger_volume", "breech_node_capture_volume"],
         ["trigger_volume", "passage_node_capture_volume"],
         ["trigger_volume", "wall_node_capture_volume"],
+        ["nav_point", "passage_node_navpoint"],
+        ["nav_point", "wall_node_navpoint"],
         ["object", "passage_shell"],
         ["object", "wall_shell"],
         ["object", "breech_shell"],
@@ -186,7 +188,14 @@ breech_node_capture_trigger.reset()
 sc_passage_node.wake()
 sc_wall_node.wake()
 sc_breech_node.wake()
-sleep_until(passage_done and wall_done and breech_done)
+# one waypoint, at a node that still stands; the order of the three is ours (an objective has room for one)
+disable_shroud._player_objective.nav_point_activate(passage_node_navpoint)
+sleep_until(passage_done)
+disable_shroud._player_objective.nav_point_activate(wall_node_navpoint)
+sleep_until(wall_done)
+disable_shroud._player_objective.nav_point_activate(breech_node_navpoint)
+sleep_until(breech_done)
+disable_shroud._player_objective.nav_point_clear()
 sleep(1)
 ${DEF}.core_falls()
 sleep(3)

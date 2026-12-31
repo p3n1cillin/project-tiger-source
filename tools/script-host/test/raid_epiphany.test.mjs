@@ -59,6 +59,28 @@ function sourceFiles(dir) {
   return out;
 }
 
+// A tester, 31 Dec: the Totem's harm killed the party although somebody was back at its foot.
+describe("the Annihilator Totems", { skip: skipReplay }, () => {
+  it("their harm goes as somebody comes back to the foot, and the bar fills anew", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const w = new World({ activity: "raid_epiphany", file: bundlesFile, seed: 1 });
+    await w.start(PHASES.indexOf("control_phase"));
+    const harm = () => [...w.hopOns.values()].some((h) => /crystal_dark\.ho_wipe$/.test(h.row?.name ?? "") && h.state?.players);
+    const at = []; // the harm came, went, came again
+    const party = () => {
+      if (w.now >= 150) w.monitor("control_phase.pm_door_to_control", 6, true);
+      if (w.now >= 220) w.monitor("control_phase.pm_quarantine_control", 6, true);
+      if (harm() !== (at.length % 2 === 1)) at.push(w.now);
+      w.monitor("control_phase.epiphany_control_crystal_light.pm_sentinel", 1);
+      w.monitor("control_phase.epiphany_control_crystal_dark.pm_sentinel", at.length === 1 && w.now >= at[0] + 20 || at.length === 2 && w.now < at[1] + 50 ? 1 : 0);
+    };
+    await w.run(LIMIT_SECONDS, party, (world) => at.length === 3 || world.errors.length > 0 || world.wiped > 0);
+    assert.deepEqual([w.errors, w.wiped, at.length], [[], 0, 3], `at ${w.now / 10} s: ${at}`);
+    assert.ok(at[1] - at[0] >= 20 && at[1] - at[0] <= 25, `off ${(at[1] - at[0]) / 10} s after it came, somebody back after 2 s`);
+    assert.ok(at[2] - at[1] >= 140, `again ${(at[2] - at[1]) / 10} s later, 5 s of it with somebody there`);
+  });
+});
+
 describe("the King's Fall script folder", () => {
   it("carries the licence header in every script", () => {
     const files = sourceFiles(FOLDER);

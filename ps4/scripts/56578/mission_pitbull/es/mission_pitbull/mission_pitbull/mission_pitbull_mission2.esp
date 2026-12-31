@@ -15,20 +15,24 @@
 mission_pitbull_objective_nav pitbull_penthouse_interactable_objective
 mission_pitbull_objective_nav pitbull_penthouse_terminal_objective
 encounter_handle bundle_88fb49f0
+encounter_handle bundle_3c1908b9
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_3c1908b9.reach(2)
     pitbull_penthouse_interactable_objective.announce()
     bundle_88fb49f0.begin_upper()
     sleep_until_timeout(bundle_88fb49f0.interactable_used(), 180)  # stand-in, ours: an unreported use never stops the mission
     bundle_88fb49f0.disarm_interactable()
     pitbull_penthouse_interactable_objective.finish()
+    bundle_3c1908b9.reach(3)
     pitbull_penthouse_terminal_objective.announce()
     bundle_88fb49f0.begin_lower()
     bundle_88fb49f0.arm_console()
     sleep_until_timeout(bundle_88fb49f0.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
     bundle_88fb49f0.disarm_console()
+    bundle_3c1908b9.reach(4)
     pitbull_penthouse_terminal_objective.finish()

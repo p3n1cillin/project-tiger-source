@@ -267,11 +267,35 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
             list.push(f);
         }
     }
-    let (out, dropped) = open_flags(list, &progress(s));
+    let (mut out, dropped) = open_flags(list, &progress(s));
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
+    let prison = s.chr().profile_object.as_deref().map(|p| prison_flags(p, d1_bap::modifier_weeks::now())).unwrap_or_default();
+    if out.len() + prison.len() <= LIST_MAX {
+        out.extend(prison);
+    } else {
+        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", out.len());
+    }
     out
+}
+
+/// The Prison of Elders' challenges, for who has finished its level 28 (completion [`PRISON_DONE`]; the arenas' rules ask for the same
+/// flag, 291). [`PRISON_OPEN`] opens their nodes on the Reef's map, and each has a pair of flags for its week: one its node reads, one
+/// its rule. The client's own schedule (content 0x80a5e24f) turns the pairs on in a round of five weeks, one arena of level 32 and one
+/// of level 34 each, from 19 May 2015 without a gap to September 2016. This goes on with that round. Skolas's Revenge stays on by itself.
+fn prison_flags(profile: &[u8], now: i64) -> Vec<u16> {
+    const PRISON_DONE: usize = 145;
+    const PRISON_OPEN: u16 = 1762;
+    const FIRST: i64 = 1_432_026_000; // Tuesday 19 May 2015, 09:00 UTC
+    // Broken Legion and Urrox's Grudge, Urrox's Grudge and The Forever Eater, The Forever Eater and Machine Wrath,
+    // Machine Wrath and Cult of the Worm, Cult of the Worm and Broken Legion.
+    const WEEKS: [[u16; 2]; 5] = [[2984, 3002], [3000, 2990], [2988, 2994], [2992, 2998], [2996, 2986]];
+    if profile.get(layout::COMPLETIONS + PRISON_DONE) != Some(&2) {
+        return Vec::new();
+    }
+    let week = WEEKS[(now - FIRST).div_euclid(7 * 86_400).rem_euclid(5) as usize];
+    std::iter::once(PRISON_OPEN).chain(week.into_iter().flat_map(|f| [f, f + 1])).collect()
 }
 
 /// Add the frontier's unlock values for the playing character to `values`. Where a held quest already
@@ -298,6 +322,29 @@ fn further(values: &mut Vec<(u16, u32)>, more: Vec<(u16, u32)>) {
 mod tests {
     use super::*;
     use crate::director::{eval, rules, Op, Rule};
+
+    /// Each week opens one arena of level 32 and one of level 34, and in five weeks each of the ten comes once: by the
+    /// content's own launch rules, for who has finished level 28.
+    #[test]
+    fn the_prisons_challenges_come_round_in_five_weeks() {
+        let mut profile = vec![0u8; layout::OBJECT_BYTES];
+        let start = 1_432_026_000;
+        assert!(prison_flags(&profile, start).is_empty(), "level 28 first");
+        profile[layout::COMPLETIONS + 145] = 2;
+        let mut seen = Vec::new();
+        for week in 0..5 {
+            let mut on = prison_flags(&profile, start + week * 7 * 86_400);
+            assert_eq!(on, prison_flags(&profile, start + (week + 71 * 5) * 7 * 86_400), "the round goes on");
+            on.extend([291, 834, 2668, 2670]);
+            let flag = |f: u16| if on.contains(&f) { 2 } else { 0 };
+            let open: Vec<u16> = (28..=37).filter(|i| rules()[i].iter().all(|e| eval(e, &flag, &|_| 0) == Some(true))).collect();
+            assert_eq!(open.len(), 2, "week {week}: {open:?}");
+            assert_eq!(open.iter().filter(|i| [28, 30, 32, 34, 36].contains(*i)).count(), 1, "one of level 32: {open:?}");
+            seen.extend(open);
+        }
+        seen.sort_unstable();
+        assert_eq!(seen, (28..=37).collect::<Vec<u16>>());
+    }
 
     const NODES: &str = include_str!("../../../../fixtures/56578/progression/story-nodes.tsv");
     const PROFILE: &str = include_str!("../../../../profiles/lab-base.env");

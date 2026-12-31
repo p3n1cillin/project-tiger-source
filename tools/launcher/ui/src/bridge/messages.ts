@@ -89,10 +89,12 @@ export interface GameSettings {
   discord: boolean;     // show what I'm playing in Discord
   native: boolean;      // run without the emulator (experimental)
   towerNpcs: boolean;   // the characters of all three Tower areas on This PC
+  noIdleKick: boolean;  // the servers on This PC never send an idle player back to orbit
+  ascendToLight: boolean;  // on This PC "Ascend" takes Year 1 gear to the Guardian's Light
   startItems: boolean;  // the item manager starts with a Test server Play on This PC
 }
-// What this install or system does not have: the page leaves those switches out (native without its files; on macOS also towerNpcs).
-export const GAME_UNSUPPORTED = ["native", "towerNpcs"] as const;
+// What this install or system does not have: the page leaves those switches out (native without its files; noIdleKick and ascendToLight on Linux and macOS, whose start scripts do not read them).
+export const GAME_UNSUPPORTED = ["native", "towerNpcs", "noIdleKick", "ascendToLight"] as const;
 export type GameUnsupported = (typeof GAME_UNSUPPORTED)[number];
 export interface GameState extends GameSettings {
   unsupported?: GameUnsupported[];  // absent: everything is there
@@ -136,6 +138,7 @@ export interface FriendsUpdate {
 }
 
 export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
+export const JOIN_CODE = /^tiger-[0-9a-f]{96}$/;  // what d1-link prints for a host
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
 // The screens the old home's buttons opened. "activities" (Missions & strikes) is for the Test server only.
@@ -157,6 +160,7 @@ export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
+  | { type: "home/play"; payload: { mode: "friends-host" } | { mode: "friends-join"; code: string } }  // servers on a player's own PC
   | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "settings/get-display" }
@@ -233,7 +237,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     return flags && validStrings(payload, ["lookSens", "adsSens", "error"]) ? { type: "state/controls", payload: payload as unknown as ControlsState } : null;
   }
   if (message.type === "state/game") {
-    const flags = (["discord", "native", "towerNpcs", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    const flags = (["discord", "native", "towerNpcs", "noIdleKick", "ascendToLight", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
     const known = payload.unsupported === undefined ||
       (Array.isArray(payload.unsupported) && payload.unsupported.every((u) => (GAME_UNSUPPORTED as readonly unknown[]).includes(u)));
     return flags && known && typeof payload.error === "string" ? { type: "state/game", payload: payload as unknown as GameState } : null;

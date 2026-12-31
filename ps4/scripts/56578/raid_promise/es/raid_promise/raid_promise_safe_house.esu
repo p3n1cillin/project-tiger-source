@@ -3,15 +3,40 @@
 #
 # es\raid_promise\raid_promise_safe_house.esu
 #
-# One of the Splicer's Den safe houses (rows promise_safe_house[n].force_field).
-# The force field is its door: it stands until the room is wanted and falls
-# while the monitors are lit (inferred from the name and from the community's
-# description; the rows do not say). Our name for the class.
-
+# One of the four Den rooms. The force_field object at the doorway is the
+# provisional switch target. The separate device controls access.
+device d_force_field
+device d_room_light
 object force_field
+trigger_volume tv_safe_house
+bool spent = false
+bool offered = false
+
+def reset_room():
+    spent = false
+    seal()
 
 def seal():
+    offered = false
+    d_room_light.set_device_position(0)
+    d_force_field.set_device_position(1)
+    force_field.delete_object()
+
+def offer():
+    offered = true
+    d_room_light.set_device_position(1)
+    d_force_field.set_device_position(0)
     force_field.create()
 
+def check_switch():
+    if offered and not force_field.is_alive():
+        spent = true
+        seal()
+        return true
+    return false
+
 def open_up():
+    offered = false
+    d_room_light.set_device_position(0)
+    d_force_field.set_device_position(0)
     force_field.delete_object()

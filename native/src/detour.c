@@ -129,6 +129,16 @@ int d1_detour_seal(void) {
     return err;
 }
 
+// The registers are saved on the game's stack, under its red zone (trampoline.h). Not on macOS: there they are a copy.
+u8* d1_detour_stack(u64* regs) {
+#ifdef __APPLE__
+    (void)regs;
+    return d1m_stack();
+#else
+    return (u8*)(regs + 16) + 128;
+#endif
+}
+
 // ------------------------------------------------------------------------------------------
 // Detours: at eboot+va, `len` bytes of whole instructions (checked against `span`, none of them
 // RIP-relative) are replaced by a jump to a stub that saves every register (and ymm0-15),
@@ -158,6 +168,21 @@ int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)
     d1_detour_track_code(site, len);
     return 1;
 }
+
+#ifdef D1_LAB
+// d1_detour while the game runs. Only for the lab: the site is written while other threads may be in it.
+int d1_lab_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)) {
+    int rwx = PROT_READ | PROT_WRITE | PROT_EXEC;
+    u64 a = (D1_EBOOT + va) & ~0xfffull, e = (D1_EBOOT + va + len + 0xfff) & ~0xfffull;
+    if (!d1_module_by_addr(D1_EBOOT + va) || mprotect((void*)a, e - a, rwx)) return 0;
+    if (g_guard_page) mprotect(g_guard_page, GUARD_SPACE, rwx);
+    atomic_store_explicit(&g_detour_sealed, 0, memory_order_release);
+    int ok = d1_detour(va, span, len, cb);
+    d1_detour_seal();
+    mprotect((void*)a, e - a, PROT_READ | PROT_EXEC);
+    return ok;
+}
+#endif
 
 // ------------------------------------------------------------------------------------------
 // Pointer guards: at eboot+va, `site_len` bytes (checked against `span`) become a jump to

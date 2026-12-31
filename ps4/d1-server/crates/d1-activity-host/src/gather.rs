@@ -31,12 +31,16 @@ pub fn gold_chest_sub(types: &[u32]) -> Option<u16> {
 /// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
 const PRISON_BIG_CHEST: u32 = 1741;
 const PRISON_CHEST: u32 = 1742;
+/// The chest that opens with a Skeleton Key where a strike's boss fell, seen in a run on 56578 (Shield Brothers). All sixteen strikes
+/// with one place the same object (0x80aae35e).
+const HOARD: u32 = 3755;
 /// The tutorial's weapon cache is paid on its own way (F49).
 const TUTORIAL_CACHE: u32 = 1131;
 /// Paid material and no Glimmer in the captures (Venus, Moon, Mars, Cosmodrome).
 const NODES: [u32; 4] = [433, 1432, 2280, 3418];
 
 pub const GLIMMER: u32 = 3_159_615_086;
+const HADIUM_FLAKE: u32 = 3_164_836_593;
 const STRANGE_COIN: u32 = 0x679a_9d15;
 const MOTE_OF_LIGHT: u32 = 0x37e1_f531;
 
@@ -47,6 +51,8 @@ pub enum Opened {
     PrisonChest,
     /// What it pays is the store's to say (`rewards::prison_chest` in the responder).
     PrisonBigChest,
+    /// A Strike Hoard, for a Skeleton Key (`rewards::strike_hoard` in the responder).
+    Hoard,
 }
 
 pub fn knob() -> bool {
@@ -72,6 +78,8 @@ pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
         Ok(Opened::PrisonChest)
     } else if has(&[PRISON_BIG_CHEST]) {
         Ok(Opened::PrisonBigChest)
+    } else if has(&[HOARD]) {
+        Ok(Opened::Hoard)
     } else {
         Err(types)
     })
@@ -190,7 +198,9 @@ pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<
     if opened == Opened::Chest {
         count += u32::from((roll >> 32) % 4 == 0);
     }
-    out.extend(material.map(|m| (m, count)));
+    // The items' own words: "Obtained from Chests in the Dreadnaught", and Wormspore "from Thrall carcasses" there.
+    let hadium = opened == Opened::Chest && destination == Some(Destination::Dreadnaught);
+    out.extend(if hadium { Some(HADIUM_FLAKE) } else { material }.map(|m| (m, count)));
     out
 }
 
@@ -245,7 +255,8 @@ mod tests {
         assert_eq!(pays(Opened::Node, Some(Destination::Venus), 0), [(2_254_123_540, 1)]);
         // #1321: the Dreadnaught's Hive chest, and every destination has a material.
         assert_eq!(opened(&[1851, 1292]), Some(Ok(Opened::Chest)));
-        assert_eq!(pays(Opened::Chest, Some(Destination::Dreadnaught), 0).last(), Some(&(3_164_836_592, 2)), "Wormspore");
+        assert_eq!(pays(Opened::Chest, Some(Destination::Dreadnaught), 0).last(), Some(&(HADIUM_FLAKE, 2)));
+        assert_eq!(pays(Opened::Node, Some(Destination::Dreadnaught), 0), [(3_164_836_592, 1)], "Wormspore");
         for d in Destination::ALL {
             assert_eq!(pays(Opened::Node, Some(d), 0).len(), 1, "{d:?}");
         }
@@ -258,6 +269,7 @@ mod tests {
             assert_eq!(opened(&[1851, t]), Some(Err(&[1851, t][..])));
         }
         assert_eq!((opened(&[1851, 1742]), opened(&[1851, 1741])), (Some(Ok(Opened::PrisonChest)), Some(Ok(Opened::PrisonBigChest))));
+        assert_eq!(opened(&[1851, 3755]), Some(Ok(Opened::Hoard)));
         assert_eq!(pays(Opened::PrisonChest, None, 0), [(GLIMMER, 37), (STRANGE_COIN, 1), (MOTE_OF_LIGHT, 1), (2_882_093_969, 2)]);
         assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
     }

@@ -8,13 +8,16 @@
 //
 //   <incident_listener>.listen_for(name)     from now on, the client's reports of that name (a name or a "0x…" hash)
 //   <incident_listener>.next_player()        whom the next of them is about; "" once all are read
+//   <incident_listener>.next_source()        object name for the next report, "" when unknown
 //   <incident_listener>.announce(name)       the host says the incident itself: one of the game's lines in everybody's feed
 //   <incident_listener>.announce(name, player)    the same for a line about somebody ("picked up a Relic")
 //   <any row>.round_won(n)                   round n of the Prison of Elders is won: the host pays every present player
 //   <player_trigger>.tripped_by()            who tripped it since it was last set (reset())
 //   <player_monitor>.is_down(player)         he has died and is not back yet, wherever he is
 //   <player_monitor>.standing_player(n)      one of the party who is on his feet, the n-th, counted round; "" when nobody is
+//   <player_monitor>.standing_slot(n, players...)    keep living selections, filling vacancies from the party
 //   <object>.holder()                        who carries it
+//   <object>.released_within(seconds)          changed from held to free recently, still free
 //   <object>.next_user()                     who used it (its interactable): each use once, in their order
 //   <activity_flag>.add_player(player)       the flag is on him as well, whatever it is on the others
 //   <object_filter>.add_player(player)       the filter names him (his player bundle's row, 0x808005F2)
@@ -45,24 +48,41 @@ export class Players {
     this.reports = new Map();
     this.uses = new Map();
     this.held = new Map();
+    this.released = new Map();
+    this.knownCarriers = new Set();
+    this.lostSince = new Map();
+    this.missing = key => runtime.world.at(key)?.objectAlive === false;
+    this.clock = () => runtime.now;
+    // Updates both the client's hard_wipe_globals row and the host's
+    // countdown gate. The next phase restores its own darkness rule.
+    this.endDarkness = phase => {
+      if (this.raidPhase === phase && runtime.hardWipeArmed) runtime.setHardWipeArmed(false);
+    };
     this.tripped = new Map();
     this.fallen = new Set();
     this.cursors = new WeakMap();
     this.asked = new Set();
+    this.actorWindows = new Map();
+    this.farm = undefined;
+    // Session-local, like the root objects. Encounter wipes retain earlier
+    // activations. Starting another activity constructs a new Players.
+    this.raidMonitors = new Set();
+    this.raidCacheUsers = new Set();
     byWriter.set(runtime.writer, this);
   }
 
   // The world begins again: nobody has done anything, and nobody carries a flag of his own.
   wiped() {
+    this.farm?.reset();
     for (const [hash, players] of this.flags) for (const player of players) this.out({ active: false, hash, player, type: "activity_flag" });
-    for (const map of [this.flags, this.reports, this.uses, this.held, this.tripped, this.fallen]) map.clear();
+    for (const map of [this.flags, this.reports, this.uses, this.held, this.released, this.knownCarriers, this.lostSince, this.tripped, this.fallen, this.actorWindows]) map.clear();
     this.cursors = new WeakMap();
   }
 
   // The row went back to what the content gives it.
   forget(row) {
     const key = this.itemKey(row.bundle, row.typeIndex);
-    for (const map of [this.objects, this.filters, this.uses, this.held, this.tripped, this.asked]) map.delete(key);
+    for (const map of [this.objects, this.filters, this.uses, this.held, this.released, this.knownCarriers, this.lostSince, this.tripped, this.asked, this.actorWindows]) map.delete(key);
   }
 
   // A change as it goes out: which objects can be used, and what the filters let through.
@@ -71,7 +91,12 @@ export class Players {
     if (change.kind === "object") {
       const [last, state] = [this.objects.get(key)?.state, change.state ?? {}];
       // Taken away or made anew: nobody has that one in his hands.
-      if (!state.present || state.incarnation !== last?.incarnation) this.held.delete(key);
+      if (!state.present || state.incarnation !== last?.incarnation) {
+        this.held.delete(key);
+        this.released.delete(key);
+        this.knownCarriers.delete(key);
+        this.lostSince.delete(key);
+      }
       this.objects.set(key, { item: change.item, state });
     } else if (change.kind === "objectFilter") this.filters.set(key, change.state?.predicates ?? []);
     else if (change.kind === "playerTrigger") this.tripped.delete(key);
@@ -100,8 +125,17 @@ export class Players {
     return keys.length === 1 ? String(keys[0]) : SOMEBODY;
   }
 
-  incident(hash, key) {
-    this.reports.get(hash)?.push(key === undefined ? SOMEBODY : String(key));
+  // Local bots are guests, not joined clients. Only Aksis selections
+  // and their interaction windows need the additional standing bodies.
+  interruptKeys() {
+    const keys = this.keys();
+    if (this.raidPhase !== "guard_boss_phase" || keys.length !== 1 ||
+        !this.companions || this.clock() - this.companions.at > 1) return keys;
+    return [...new Set([...keys, ...this.companions.keys])];
+  }
+
+  incident(hash, key, source = "") {
+    this.reports.get(hash)?.push({ player: key === undefined ? SOMEBODY : String(key), source });
   }
 
   trips(row, key) {
@@ -109,7 +143,20 @@ export class Players {
   }
 
   holds(msg, row) {
-    this.held.set(this.itemKey(row.bundle, row.typeIndex), msg.held ? this.who(msg.key) : "");
+    const id = this.itemKey(row.bundle, row.typeIndex);
+    const previous = this.held.get(id);
+    // A delayed keyed release must not drop a teammate's newer pickup.
+    // Native object-state releases have no key and remain authoritative.
+    if (this.raidPhase === "horizon_phase" && !msg.held && msg.key != null &&
+        previous && previous !== SOMEBODY && previous !== String(msg.key)) return false;
+    const holder = msg.held ? this.who(msg.key) : "";
+    if (msg.held) this.released.delete(id);
+    else if (previous) this.released.set(id, this.clock());
+    if (previous !== holder) this.lostSince.delete(id);
+    if (holder && this.keys().includes(holder)) this.knownCarriers.add(id);
+    else this.knownCarriers.delete(id);
+    this.held.set(id, holder);
+    return true;
   }
 
   // How far the scripts have opened an object to a player: 0 not at all, 1 to everybody, 2 by a flag that everybody has,
@@ -177,11 +224,18 @@ export function installPlayerVerbs(bs) {
   });
   verb("next_player", (players, self) => {
     const cursor = players.cursors.get(self);
-    const player = cursor && players.reports.get(cursor.hash)?.[cursor.at];
+    const player = cursor && players.reports.get(cursor.hash)?.[cursor.at]?.player;
     if (player === undefined) return "";
     cursor.at += 1;
     self.writer.note(`${self.path}:next_player() -> ${player}`);
     return player;
+  });
+  verb("next_source", (players, self) => {
+    const cursor = players.cursors.get(self);
+    const report = cursor && players.reports.get(cursor.hash)?.[cursor.at];
+    if (!report) return "";
+    cursor.at += 1;
+    return report.source;
   });
   verb("announce", (players, self, args) => {
     const hash = hashOf(bs, args[0]);
@@ -201,12 +255,100 @@ export function installPlayerVerbs(bs) {
   // no player of the party is down (ours: the generated idle release counts only then)
   verb("everyone_standing", (players) => players.keys().every((key) => !players.fallen.has(key)));
   verb("standing_player", (players, self, args) => {
-    const standing = players.keys().filter((key) => !players.fallen.has(key));
+    const standing = players.interruptKeys().filter((key) => !players.fallen.has(key));
     const player = standing[Math.abs(Math.trunc(Number(args[0] ?? 0))) % (standing.length || 1)] ?? "";
     self.writer.note(`${self.path}:standing_player(${args[0]}) -> ${player}`);
     return player;
   });
+  verb("standing_slot", (players, self, [slot, ...selected]) => {
+    const living = players.interruptKeys().filter(key => !players.fallen.has(key));
+    const retained = new Set(selected.filter(key => living.includes(key)));
+    const order = [...retained, ...living.filter(key => !retained.has(key))];
+    return order.length ? order[slot % order.length] : "";
+  });
   verb("holder", (players, self) => players.held.get(objectKey(players, self)) ?? "");
+  // Only an explicit object loss can start recovery. An anonymous carrier
+  // or guest may still have the part even when it isn't standing on the map.
+  verb("lost_carry_for", (players, self, args) => {
+    const id = objectKey(players, self);
+    const holder = players.held.get(id);
+    const carried = holder && !players.fallen.has(holder) &&
+      (!players.knownCarriers.has(id) || players.keys().includes(holder));
+    if (!players.missing(id) || carried) {
+      players.lostSince.delete(id);
+      return false;
+    }
+    if (!players.lostSince.has(id)) players.lostSince.set(id, players.clock());
+    return players.clock() - players.lostSince.get(id) >= Number(args[0]);
+  });
+  verb("released_within", (players, self, args) => {
+    const since = players.released.get(objectKey(players, self));
+    if (since == null) return false;
+    const age = players.clock() - since;
+    return age >= 0 && age <= Number(args[0]);
+  });
+  // A named actor interaction has its own bounded window. Never infer
+  // actor use from an unrelated, nameless object pickup.
+  verb("watch_actor", (players, self, args) => {
+    if (self.row?.typeId !== self.types.Actor) return false;
+    const key = players.itemKey(self.row.bundle, self.row.typeIndex);
+    if (args.length) players.actorWindows.set(key, { allowed: new Set(args.filter(Boolean)), user: "" });
+    else players.actorWindows.delete(key);
+    return true;
+  });
+  // Changing the empowered players never opens a window or erases a plate report.
+  verb("revise_actor_watch", (players, self, args) => {
+    if (self.row?.typeId !== self.types.Actor) return false;
+    const window = players.actorWindows.get(players.itemKey(self.row.bundle, self.row.typeIndex));
+    if (!window || window.user) return false;
+    window.allowed = new Set(args.filter(Boolean));
+    return true;
+  });
+  verb("watch_actor_plate", (players, self, args) => {
+    const row = bs.boundObjectOf(args[0])?.row;
+    if (self.row?.typeId !== self.types.Actor || row?.typeId !== self.types.Object || row.bundle !== self.row.bundle) return false;
+    const window = players.actorWindows.get(players.itemKey(self.row.bundle, self.row.typeIndex));
+    if (!window || window.plate != null || window.user) return false;
+    window.plate = players.itemKey(row.bundle, row.typeIndex);
+    window.plateUser = "";
+    return true;
+  });
+  verb("actor_plate_user", (players, self) => {
+    if (self.row?.typeId !== self.types.Actor) return "";
+    return players.actorWindows.get(players.itemKey(self.row.bundle, self.row.typeIndex))?.plateUser ?? "";
+  });
+  verb("actor_user", (players, self) => {
+    if (self.row?.typeId !== self.types.Actor) return "";
+    return players.actorWindows.get(players.itemKey(self.row.bundle, self.row.typeIndex))?.user ?? "";
+  });
+  verb("raid_encounter_cleared", (players,self,args) => {
+    players.endDarkness(String(args[0]));
+    return true;
+  });
+  verb("raid_cache_finished", players => {
+    const roster = players.keys();
+    return roster.length > 0 && roster.every(key => players.raidCacheUsers.has(key));
+  });
+  verb("monitor_ready", players => {
+    players.clearedScreenPhase = players.raidPhase;
+    return true;
+  });
+  verb("monitor_phase", (players,self,args) => {
+    const phase = String(args[0]);
+    if (phase === "nest_boss_phase" && players.raidPhase === "nest_exit_phase") return true;
+    if (phase === "horizon_phase" && players.raidPhase === "horizon_trench_phase") return true;
+    return players.raidPhase === phase && (phase === "nest_exit_phase" || players.clearedScreenPhase === phase);
+  });
+  verb("monitor_lit", (players,self,args) => players.raidMonitors.has(String(args[0])));
+  verb("farm_solved", players => !!players.farm?.solved);
+  verb("farm_used", players => !!players.farm?.centerUsed);
+  verb("arm_farm", (players,self) => {
+    const monitor = players.farm?.rows.get("guard_caves_phase.o_left_monitor");
+    if (players.farm?.active && monitor &&
+        objectKey(players,self) === players.itemKey(monitor.bundle,monitor.typeIndex))
+      players.farm.armed = true;
+    return true;
+  });
   verb("next_user", (players, self) => {
     const key = objectKey(players, self);
     players.asked.add(key);

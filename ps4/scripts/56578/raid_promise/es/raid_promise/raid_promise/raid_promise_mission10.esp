@@ -8,7 +8,7 @@
 # the lifetime ends the game and the chest rows appear (the "always" chest
 # with the ordinary one: ours, the rows do not say which comes when). Hard wipe
 # armed (ours: retail's flag is unknown). The phase's two chests and its
-# out-of-bounds kill are not written.
+# out-of-bounds kill are not written. The encounter handles the optional laser grid.
 
 # our guess: retail's flag is unknown
 @hard_wipe()
@@ -27,7 +27,12 @@ script main():
     po_guard_boss.announce()
     raid_promise_guard_boss.begin()
     sleep_until(raid_promise_guard_boss.cleared())
+    chest_rewards.o_chest.raid_encounter_cleared("guard_boss_phase")
     chest_rewards_always.reveal()
     chest_rewards.reveal()
+    # Keep the final room available only for a team that can open it.
+    # A missed interaction must never strand the activity.
+    if raid_promise_guard_boss.has_codes():
+        sleep_until_timeout(raid_promise_guard_boss.cache_used(), 90)
     po_guard_boss.finish()
     set_activity_complete()

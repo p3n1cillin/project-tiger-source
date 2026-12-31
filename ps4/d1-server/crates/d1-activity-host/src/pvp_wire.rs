@@ -35,7 +35,8 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`: in a mode that plays for zones, the map's own three (`dominion.zones`) are put out when play starts, and score by what their objects report. Unset: a map has none |
+//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`). Unset: a map has none |
+//! | `D1_AH_CRUCIBLE_ANNOUNCE=1` | The mode's name and its beginning are said to every client ([`crate::pvp_objectives::announcements`]) |
 //! | `D1_AH_CRUCIBLE_IS_FFA=1` | A free-for-all launch's activity state sets the client's `is_ffa` option (off by default) |
 //! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
 //! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
@@ -50,6 +51,7 @@ use std::time::{Duration, Instant};
 use crate::checkpoints::CharacterId;
 use crate::messages::ClientMessage;
 use crate::pvp_driver::{Member, Publish, SharedRegistry};
+use crate::pvp_objectives::{self, Heard, ModeRows};
 use crate::row_encoders::{lifetime_image, CodecDone, CodecJob, CodecWorker, KIND_SCOREBOARD, TAG_LIFETIME};
 use crate::rows::{FramePlan, Row, RowKey, RowTable};
 use crate::script_bridge::{self, ClientRestart, CodecMaker, ScriptedActivity, WorldRestart};
@@ -66,6 +68,8 @@ const CODEC_BACKOFF: Duration = Duration::from_secs(3);
 /// stops a connection whose client never loads from re-sending forever.
 const FULL_RESEND_LIMIT: u64 = 7;
 const FULL_RESEND_EVERY: Duration = Duration::from_secs(10);
+/// Who first asks this long after play began is still told that it begins (ours).
+const JUST_BEGUN_MS: u64 = 10_000;
 
 /// A round's restart in deciseconds after it began: the reset list, its repeat, lifetime 3. The raids' wipe without its countdown.
 const RESTART_LISTS: [u32; 3] = {
@@ -141,30 +145,10 @@ pub struct CrucibleConfig {
     pub matches_file: Option<(PathBuf, Mutex<u64>)>,
     /// The driver's clock starts here.
     pub epoch: Instant,
-    /// `D1_AH_CRUCIBLE_ZONES`: each map's capture zones, in their order.
-    pub zones: HashMap<String, Vec<RowKey>>,
+    /// `D1_AH_CRUCIBLE_ZONES`: each map's rows for what the modes play for.
+    pub objects: HashMap<String, ModeRows>,
     /// The columns of the modes played in rounds; [`Self::columns`] for both when a file names them.
     pub round_columns: Columns,
-}
-
-/// `crucible-rows.tsv` (`world group kind index name`): each world's `dominion.zones[N]`, by N.
-fn zone_rows(text: &str) -> Result<HashMap<String, Vec<RowKey>>, String> {
-    let mut out: HashMap<String, Vec<(String, RowKey)>> = HashMap::new();
-    for line in text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.starts_with('#') && !l.starts_with("world\t")) {
-        let row = |f: &[&str]| -> Option<(String, String, RowKey)> {
-            let [world, group, kind, index, name] = f else { return None };
-            let group = u32::from_str_radix(group.strip_prefix("0x")?, 16).ok()?;
-            Some((world.to_string(), name.to_string(), RowKey { group, kind: kind.parse().ok()?, index: index.parse().ok()? }))
-        };
-        let (world, name, key) = row(&line.split('\t').collect::<Vec<_>>()).ok_or_else(|| format!("{line:?}"))?;
-        if name.starts_with("dominion.zones[") {
-            out.entry(world).or_default().push((name, key));
-        }
-    }
-    Ok(out.into_iter().map(|(w, mut v)| {
-        v.sort_by(|a, b| a.0.cmp(&b.0));
-        (w, v.into_iter().map(|(_, k)| k).collect())
-    }).collect())
 }
 
 impl std::fmt::Debug for CrucibleConfig {
@@ -235,10 +219,10 @@ impl CrucibleConfig {
             playlist: var("D1_AH_CRUCIBLE_PLAYLIST").and_then(num),
             matches_file: var("D1_AH_CRUCIBLE_MATCHES").map(|p| (PathBuf::from(p.trim()), Mutex::new(0))),
             epoch: Instant::now(),
-            zones: match var("D1_AH_CRUCIBLE_ZONES") {
+            objects: match var("D1_AH_CRUCIBLE_ZONES") {
                 Some(p) => {
                     let text = std::fs::read_to_string(p.trim()).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES {p}: {e}"))?;
-                    zone_rows(&text).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES {p}: {e}"))?
+                    pvp_objectives::rows(&text).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES {p}: {e}"))?
                 }
                 None => HashMap::new(),
             },
@@ -266,6 +250,8 @@ pub struct CrucibleConn {
     me: Option<CharacterId>,
     activity: Option<CrucibleActivity>,
     scoreboard: Option<RowKey>,
+    /// The scoreboard's columns: the configured ones, and those the match's mode has of its own.
+    columns: Columns,
     rows: RowTable,
     codec: Option<CodecWorker>,
     in_flight: Option<FramePlan>,
@@ -293,9 +279,16 @@ pub struct CrucibleConn {
     cursor: Option<(u64, usize)>,
     queue: VecDeque<Vec<Publish>>,
     identities: HashMap<String, [u8; 8]>,
+    /// What the match host has to say to this client, and how many of its incidents went out.
+    says: VecDeque<&'static str>,
+    said: u32,
+    /// The client has reported from the world (udt 6): what is said before that it does not hear (state.rs).
+    pub in_world: bool,
     warned_no_board: bool,
     /// Whether the mode is played in rounds.
     rounds: bool,
+    /// How many times the zone that decides a round was put out.
+    tiebreaks: u32,
     /// The match's last lifetime as this connection has it, with `score_to_win`.
     lifetime_now: (i8, Option<(u32, i32)>),
     /// Rounds: the world's last restart for the membership, how many of [`RESTART_LISTS`] have gone out, when this client had
@@ -322,6 +315,7 @@ impl CrucibleConn {
     pub fn new(config: Arc<CrucibleConfig>) -> Self {
         let gen = config.gen;
         Self {
+            columns: config.columns.clone(),
             config,
             host: None,
             me: None,
@@ -344,8 +338,12 @@ impl CrucibleConn {
             cursor: None,
             queue: VecDeque::new(),
             identities: HashMap::new(),
+            says: VecDeque::new(),
+            said: 0,
+            in_world: false,
             warned_no_board: false,
             rounds: false,
+            tiebreaks: 0,
             lifetime_now: (0, None),
             restart: None,
             lists: RESTART_LISTS.len(),
@@ -520,6 +518,8 @@ impl CrucibleConn {
                 self.in_flight = None;
                 self.cursor = None;
                 self.queue.clear();
+                self.says.clear();
+                self.in_world = false;
             }
             // the client's own cues that it (re)built its world: send everything again.
             ClientMessage::RequestStateRefresh { .. } | ClientMessage::ClientAuthoritativeDataUpdate { .. } if self.active() => {
@@ -528,21 +528,17 @@ impl CrucibleConn {
             }
             ClientMessage::Other { user_defined_type: 18, struct_image } => {
                 let (Some(host), Some(me)) = (self.host, self.me) else { return };
-                let n = struct_image.get(0..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()));
-                let names: Vec<u32> = (0..n.min(25) as usize)
-                    .filter_map(|k| struct_image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
-                    .filter_map(|t| self.config.catalog.name_hash(t))
-                    .collect();
+                let heard = Heard::read(struct_image, &self.config.catalog);
                 if let Ok(mut r) = self.config.registry.lock() {
                     // The dying player's game reports the kill, with both players in its body.
-                    let died = names.contains(&crate::pvp_driver::incidents::PLAYER_DIED);
+                    let died = heard.names.contains(&crate::pvp_driver::incidents::PLAYER_DIED);
                     let killer = r.get(host).filter(|_| died).and_then(|d| d.members().map(|m| m.id()).find(|id| *id != me && crate::state::body_names(struct_image, *id)));
                     match killer {
                         Some(killer) => {
                             tracing::info!("crucible: {me:#x} was killed by {killer:#x}");
-                            r.death(host, me, killer, &crate::state::kill_facts(struct_image), ms);
+                            r.death(host, me, killer, &heard, ms);
                         }
-                        None => r.report(host, me, &names, &crate::state::kill_facts(struct_image), ms),
+                        None => r.heard(host, me, &heard, ms),
                     }
                 }
             }
@@ -575,11 +571,6 @@ impl CrucibleConn {
         if row.image.get(9) == Some(&1) {
             d.arrived(me, self.config.ms(Instant::now()));
         }
-    }
-
-    /// The columns this match's board has.
-    fn columns(&self) -> &Columns {
-        if self.rounds { &self.config.round_columns } else { &self.config.columns }
     }
 
     // ── A round's restart of the world: the raids' ([`script_bridge`]), for this connection's client ──
@@ -658,6 +649,9 @@ impl CrucibleConn {
         let changed = self.rows.wipe_reset();
         for key in self.zones().to_vec() {
             self.rows.reset(key);
+            if self.tiebreaks > 0 {
+                self.put_row(key, crate::row_encoders::TAG_OBJECT, crate::row_encoders::tiebreaker_zone(self.tiebreaks, crate::row_encoders::Turn::Gone));
+            }
         }
         self.standing_clock();
         self.set_lifetime_row(0);
@@ -752,6 +746,7 @@ impl CrucibleConn {
                 name_player(&mut self.rows, group, m);
             }
         }
+        self.columns = if self.rounds { self.config.round_columns.clone() } else { self.config.columns.with_own(d.mode().board.as_ref()) };
         self.play_began = d.playing_since().map(|ms| self.config.epoch + Duration::from_millis(ms));
         let serial = d.serial();
         let new: Vec<Publish> = match self.cursor {
@@ -760,6 +755,14 @@ impl CrucibleConn {
             _ => {
                 self.queue.clear();
                 self.play_at = None;
+                // What was said before play began, this client hears once it is in the world. A game that loads longer than the countdown
+                // first asks when play has just begun, always so in a match of one: it hears that it begins.
+                let said = d.published().iter().filter_map(|p| if let Publish::Say(s) = p { Some(*s) } else { None });
+                self.says = match d.playing_since() {
+                    None => said.collect(),
+                    Some(t) if d.lifetime() == 3 && ms < t + JUST_BEGUN_MS => said.last().into_iter().collect(),
+                    Some(_) => VecDeque::new(),
+                };
                 self.queue.push_back(d.current());
                 self.cursor = Some((serial, d.published().len()));
                 Vec::new()
@@ -775,9 +778,23 @@ impl CrucibleConn {
                     Some(g) if g.iter().all(|x| matches!(x, Publish::Scoreboard(_))) => *g = vec![p],
                     _ => self.queue.push_back(vec![p]),
                 },
+                Publish::Say(name) => self.says.push_back(name),
                 _ => self.queue.push_back(vec![p]),
             }
         }
+    }
+
+    /// The next incident this client is to be told of (udt 18), once it is in the world: the type and the body.
+    pub fn take_said(&mut self) -> Option<(u32, Vec<u8>)> {
+        let host = self.host.filter(|_| self.in_world)?;
+        let name = self.says.pop_front()?;
+        let Some(t) = self.config.catalog.index_of(crate::incident_catalog::fnv1(name)) else {
+            tracing::warn!("crucible: no incident of 56578 is named {name}; not said");
+            return None;
+        };
+        self.said += 1;
+        tracing::info!("⭐ crucible: the host says {name} ({t})");
+        Some((t, crate::script_bridge::host_incident_head(self.said, host)))
     }
 
     /// Put one group's rows in the table.
@@ -788,6 +805,7 @@ impl CrucibleConn {
             match p {
                 Publish::Restart { n } => self.start_again(n, now),
                 Publish::Round => self.round_begins(now),
+                Publish::Tiebreaker => self.put_zones(),
                 Publish::Incident { index, team } => self.say(index, team),
                 Publish::Lifetime { state, score_to_win } => {
                     self.lifetime_now = (state, score_to_win);
@@ -795,7 +813,7 @@ impl CrucibleConn {
                         self.play_at = self.play_began.or_else(|| Some(Instant::now()));
                         if let (Some(key), Some(s)) = (self.scoreboard, self.last_board.clone()) {
                             let ids = &self.identities;
-                            let mut image = scoreboard_rows::image(&s, self.columns(), &|k| ids.get(k).copied());
+                            let mut image = scoreboard_rows::image(&s, &self.columns, &|k| ids.get(k).copied());
                             scoreboard_hud(&mut image, match_clock(self.play_at, self.host));
                             let has_b = self.rows.get(&key).is_some_and(|r| r.has_b);
                             let b = self.rows.get(&key).and_then(|r| r.b.clone());
@@ -803,15 +821,18 @@ impl CrucibleConn {
                             tracing::info!("crucible: play started: scoreboard sent again with the match clock (host {:?})", self.host);
                         }
                         self.round_begins(now);
-                        self.put_zones();
+                        if !self.rounds {
+                            self.put_zones();
+                        }
                     }
                     let row = self.lifetime_row(state, score_to_win);
                     self.rows.set(lifetime, row);
                 }
+                Publish::Say(_) => {}
                 Publish::Scoreboard(s) => {
                     let Some(key) = self.scoreboard else { continue };
                     let ids = &self.identities;
-                    let mut image = scoreboard_rows::image(&s, self.columns(), &|k| ids.get(k).copied());
+                    let mut image = scoreboard_rows::image(&s, &self.columns, &|k| ids.get(k).copied());
                     scoreboard_hud(&mut image, match_clock(self.play_at, self.host));
                     self.last_board = Some(s.clone());
                     let has_b = self.rows.get(&key).is_some_and(|r| r.has_b);
@@ -822,34 +843,65 @@ impl CrucibleConn {
         }
     }
 
-    /// The zones this connection's match plays for: the map's own, in a mode with zones.
-    fn zones(&self) -> &[RowKey] {
-        let world = self.activity.as_ref().map(|a| a.world.world.as_str());
-        let zones = world.and_then(|w| self.config.zones.get(w)).map_or(&[][..], Vec::as_slice);
-        let played = || {
-            let r = self.config.registry.lock().ok()?;
-            Some(r.get(self.host?)?.mode().objective.as_deref() == Some("zones"))
-        };
-        if !zones.is_empty() && played() == Some(true) { zones } else { &[] }
+    /// The rows of the map this connection's match is on, if its mode plays for `what` ([`crate::pvp::ModeDef::objective`]).
+    fn plays_for(&self, what: &str) -> Option<&ModeRows> {
+        let map = self.config.objects.get(&self.activity.as_ref()?.world.world)?;
+        let r = self.config.registry.lock().ok()?;
+        (r.get(self.host?)?.mode().objective.as_deref() == Some(what)).then_some(map)
     }
 
-    /// Put the match's zones out, open and nobody's.
+    /// The zones this connection's match plays for: the map's own, in a mode with zones; in rounds, the one that ends them.
+    fn zones(&self) -> &[RowKey] {
+        if self.rounds {
+            let map = self.activity.as_ref().and_then(|a| self.config.objects.get(&a.world.world));
+            return map.map_or(&[], |m| m.tiebreaker.as_slice());
+        }
+        self.plays_for("zones").map_or(&[], |m| &m.zones)
+    }
+
+    /// Give a row of the map's list the value `image` of type `tag`; what the client reports in it stays. False: the list has no such row.
+    fn put_row(&mut self, key: RowKey, tag: u32, image: Vec<u8>) -> bool {
+        let Some(row) = self.rows.get(&key) else {
+            tracing::warn!("crucible: the map's list has no row {key}");
+            return false;
+        };
+        let row = Row { has_a: true, has_b: row.has_b, a: Some((tag, image)), b: row.b.clone() };
+        self.rows.set(key, row)
+    }
+
+    /// Name the HUD what it draws the mode's own panel from ([`crate::row_encoders::hud_image`]).
+    fn put_hud(&mut self, values: &[(u32, f32)], rows: &[(u32, Option<RowKey>)]) {
+        use crate::row_encoders as re;
+        let Some(group) = self.activity.as_ref().map(|a| a.world.lifetime.group) else { return };
+        let Some(key) = self.rows.rows().map(|(k, _)| *k).filter(|k| k.group == group && k.kind == re::KIND_HUD).min_by_key(|k| k.index) else {
+            tracing::warn!("crucible: the frame group {group:#x} has no HUD row (kind 8): the mode's own panel stays empty");
+            return;
+        };
+        let rows: Vec<_> = rows.iter().map(|(name, k)| (*name, k.map(|k| re::MappedRef { group: k.group, kind: k.kind, index: k.index }))).collect();
+        self.put_row(key, re::TAG_HUD, re::hud_image(values, &rows));
+    }
+
+    /// Put the match's zones out, open and nobody's, and on the HUD.
     fn put_zones(&mut self) {
-        for key in self.zones().to_vec() {
-            let row = self.rows.get(&key);
-            let (has_b, b) = (row.is_some_and(|r| r.has_b), row.and_then(|r| r.b.clone()));
-            if row.is_none() {
-                tracing::warn!("crucible: the map's list has no zone row {key}");
-                continue;
+        use crate::row_encoders as re;
+        let zones = self.zones().to_vec();
+        self.tiebreaks += u32::from(self.rounds);
+        for (letter, key) in zones.iter().enumerate() {
+            let zone = if self.rounds { re::tiebreaker_zone(self.tiebreaks, re::Turn::There) } else { re::zone_object(letter as u32, 1) };
+            if self.put_row(*key, re::TAG_OBJECT, zone) {
+                tracing::info!("⭐ crucible: zone {key} is open");
             }
-            self.rows.set(key, Row { has_a: true, has_b, a: Some((crate::row_encoders::TAG_OBJECT, crate::row_encoders::zone_object(1))), b });
-            tracing::info!("⭐ crucible: zone {key} is open");
+        }
+        // The zone that ends a round is no panel's, and is gone with the round.
+        if !zones.is_empty() && !self.rounds {
+            let no_name = crate::incident_catalog::fnv1("");
+            self.put_hud(&[], &zones.iter().map(|z| (no_name, Some(*z))).collect::<Vec<_>>());
         }
     }
 
     /// This member's own game reported rows (udt 6): a zone says whose it is.
     pub fn row_states(&self, rows: &[crate::sense::RowStateSense], now: Instant) {
-        let Some(host) = self.host.filter(|_| !rows.is_empty() && !self.config.zones.is_empty()) else { return };
+        let Some(host) = self.host.filter(|_| !rows.is_empty() && !self.config.objects.is_empty()) else { return };
         let zones = self.zones();
         for r in rows {
             let key = RowKey { group: r.group, kind: r.kind, index: r.index };
@@ -1226,7 +1278,7 @@ mod tests {
         map: u32,
         epoch: Instant,
         line: CrucibleActivity,
-        zones: HashMap<String, Vec<RowKey>>,
+        objects: HashMap<String, ModeRows>,
     }
 
     impl Bench {
@@ -1242,7 +1294,7 @@ mod tests {
             let r: Arc<Mutex<dyn ActivityRewards + Send>> = rewards.clone();
             let registry = MatchRegistry::shared(Shared::new(d, config, Some(r)));
             let line = CrucibleActivity::parse(&format!("470 crucible_map {GROUP:#x} list.txt hash={map:#x} playlist={playlist:#x}"), &base(), &|_| Ok(LIST.to_string()), None).unwrap();
-            Self { registry, rewards, wire: Arc::new(Mutex::new(Wire::default())), map, epoch: Instant::now(), line, zones: HashMap::new() }
+            Self { registry, rewards, wire: Arc::new(Mutex::new(Wire::default())), map, epoch: Instant::now(), line, objects: HashMap::new() }
         }
 
         fn conn(&self, n: usize) -> CrucibleConn {
@@ -1263,7 +1315,7 @@ mod tests {
                 playlist: None,
                 matches_file: None,
                 epoch: self.epoch,
-                zones: self.zones.clone(),
+                objects: self.objects.clone(),
             };
             CrucibleConn::new(Arc::new(config))
         }
@@ -1452,14 +1504,16 @@ mod tests {
     fn a_controls_zones_are_put_out_at_the_start_and_heard() {
         use crate::row_encoders as re;
         let table = "# c\nworld\tgroup\tkind\tindex\tname\nm\t0x5a5a0001\t4\t6\tdominion.zones[1]\nm\t0x5a5a0001\t4\t5\tdominion.zones[0]\nm\t0x5a5a0001\t32\t1\tdominion.player_objective\n";
-        let zones = zone_rows(table).unwrap();
+        let map = pvp_objectives::rows(table).unwrap().remove("m").unwrap();
         let key = RowKey { group: GROUP, kind: re::KIND_OBJECT, index: 5 };
-        assert_eq!(zones["m"], [key, RowKey { index: 6, ..key }]);
-        assert!(zone_rows("m\t5\n").is_err());
+        assert_eq!(map.zones, [key, RowKey { index: 6, ..key }]);
+        let hud = RowKey { group: GROUP, kind: re::KIND_HUD, index: 0 };
         for (mode, put_out) in [("control", true), ("clash", false)] {
-            let mut b = Bench::new(mode, None, DriverConfig { countdown_ms: 1_000, ..DriverConfig::default() });
-            b.line.world.rows.push((key, Row { has_a: true, has_b: true, a: None, b: None }));
-            b.zones = HashMap::from([(b.line.world.world.clone(), vec![key])]);
+            let mut b = Bench::new(mode, None, DriverConfig { countdown_ms: 1_000, announce: true, ..DriverConfig::default() });
+            for k in [key, RowKey { index: 6, ..key }, hud] {
+                b.line.world.rows.push((k, Row { has_a: true, has_b: true, a: None, b: None }));
+            }
+            b.objects = HashMap::from([(b.line.world.world.clone(), map.clone())]);
             let mut conns: Vec<CrucibleConn> = (0..2).map(|n| b.conn(n)).collect();
             b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(2), fireteams: vec![11, 22] });
             for (n, c) in conns.iter_mut().enumerate() {
@@ -1470,6 +1524,23 @@ mod tests {
             run(&b, &mut conns, 900, 2_500);
             for c in &conns {
                 assert_eq!(c.rows().get(&key).unwrap().a.as_ref().map(|a| a.0), put_out.then_some(re::TAG_OBJECT), "{mode}");
+                // The HUD is shown both, A and B.
+                let panel = c.rows().get(&hud).unwrap().a.clone();
+                assert_eq!(panel.as_ref().map(|a| a.0), put_out.then_some(re::TAG_HUD), "{mode}");
+                if let Some((_, i)) = panel {
+                    assert_eq!((i[0x48], i[0x56], i[0x62]), (2, 5, 6));
+                }
+            }
+            // Every client is told what is played and that it begins, once each.
+            let type_of = |name: &str| conns[0].config.catalog.index_of(crate::incident_catalog::fnv1(name)).unwrap();
+            let (played, begins) = pvp_objectives::announcements(mode).unwrap();
+            let want = [type_of(played), type_of(begins)];
+            for c in &mut conns {
+                assert!(c.take_said().is_none(), "nobody is in the world yet");
+                c.in_world = true;
+                let said: Vec<(u32, Vec<u8>)> = std::iter::from_fn(|| c.take_said()).collect();
+                assert_eq!(said.iter().map(|s| s.0).collect::<Vec<_>>(), want, "{mode}");
+                assert_eq!(crate::state::incident_sender(&crate::state::incident_image(said[0].0, &said[0].1)), Some(HOST.to_be_bytes()));
             }
             let mut image = vec![0u8; 0x100];
             image[0x20] = 1;
@@ -1480,6 +1551,24 @@ mod tests {
             let bravo = board.teams.iter().find(|t| t.team == 1).unwrap().stats.iter().find(|s| s.name_hash == crate::pvp::score_hash()).unwrap().value;
             assert_eq!(bravo > 0.0, put_out, "{mode}: {bravo}");
         }
+    }
+
+    /// A match of one begins with its game's first question, after the loading: it is told so. Who comes minutes later is not.
+    #[test]
+    fn a_game_that_was_loading_is_told_that_play_begins() {
+        let b = Bench::new("clash", None, DriverConfig { countdown_ms: 1_000, announce: true, ..DriverConfig::default() });
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(1), fireteams: vec![11] });
+        let told = |n: usize, joins: u64, asks: u64| {
+            let mut c = b.conn(n);
+            c.on_client_message(&join_request(&identity(n as u64 + 1, 11 * (n as u64 + 1)), 11 * (n as u64 + 1)), HOST, 470, Some(n), n == 0, b.at(joins));
+            run(&b, std::slice::from_mut(&mut c), asks, asks + 1_000);
+            c.in_world = true;
+            std::iter::from_fn(|| c.take_said()).map(|s| s.0).collect::<Vec<_>>()
+        };
+        let first = told(0, 0, 33_000);
+        let begins = b.conn(2).config.catalog.index_of(crate::incident_catalog::fnv1("pvp_game_start_deathmatch"));
+        assert_eq!(first, Vec::from_iter(begins));
+        assert!(told(1, 200_000, 230_000).is_empty());
     }
 
     /// ⭐ A whole synthetic Elimination match: three a side, no respawns, rounds from the deaths
@@ -1672,6 +1761,44 @@ mod tests {
         assert!(late.waits_for_players(HOST + 1, b.line.playlist.unwrap(), &Default::default()), "a match of its own would wait");
     }
 
+    /// When a round's time is over the map's own tiebreaker opens, not before, and who takes it takes the round. The reset list puts it away.
+    #[test]
+    fn a_rounds_last_zone_is_put_out_when_its_time_is_over() {
+        use crate::row_encoders as re;
+        let table = "world\tgroup\tkind\tindex\tname\nm\t0x5a5a0001\t4\t6\telimination.tiebreaker_distance\nm\t0x5a5a0001\t4\t5\telimination.tiebreaker\nm\t0x5a5a0001\t4\t1\tdominion.zones[0]\n";
+        let key = RowKey { group: GROUP, kind: re::KIND_OBJECT, index: 5 };
+        let map = pvp_objectives::rows(table).unwrap().remove("m").unwrap();
+        assert_eq!(map.tiebreaker, Some(key));
+        let mut b = Bench::new("elimination", None, DriverConfig { countdown_ms: 1_000, round_break_ms: 2_000, ..DriverConfig::default() });
+        b.line.world.rows.push((key, Row { has_a: true, has_b: true, a: None, b: None }));
+        b.objects = HashMap::from([(b.line.world.world.clone(), map)]);
+        let mut conns: Vec<CrucibleConn> = (0..2).map(|n| b.conn(n)).collect();
+        for (n, c) in conns.iter_mut().enumerate() {
+            c.on_client_message(&join_request(&identity(n as u64 + 1, 11 + n as u64), 11 + n as u64), HOST, 470, Some(n), n == 0, b.at(0));
+        }
+        let mut image = vec![0u8; 0x100];
+        image[0x20] = 1;
+        image[0x30..0x34].copy_from_slice(&0x8080_244Du32.to_le_bytes());
+        image[0x40] = 17;
+        let taken = [crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }];
+        let out = |c: &CrucibleConn| c.rows().get(&key).unwrap().a.as_ref().map(|a| a.0);
+        run(&b, &mut conns, 0, 80_000);
+        conns[0].row_states(&taken, b.at(80_100));
+        assert_eq!((out(&conns[0]), b.registry.lock().unwrap().get(HOST).unwrap().round_wins(1)), (None, 0), "the round still has its time");
+        run(&b, &mut conns, 80_200, 95_000);
+        let there = |c: &CrucibleConn| c.rows().get(&key).unwrap().a.as_ref().map(|(tag, i)| (*tag, i[0], i[8]));
+        assert!(conns.iter().all(|c| there(c) == Some((re::TAG_OBJECT, 2, 1))));
+        conns[0].row_states(&taken, b.at(95_100));
+        assert_eq!(b.registry.lock().unwrap().get(HOST).unwrap().round_wins(1), 1);
+        run(&b, &mut conns, 95_200, 99_000);
+        assert!(conns.iter().all(|c| there(c) == Some((re::TAG_OBJECT, 3, 0)) && c.rows().generation() == 1), "gone with the round, and said so");
+        for turn in 1..4 {
+            let number = |image: Vec<u8>| u32::from_le_bytes(image[..4].try_into().unwrap());
+            assert!(number(re::tiebreaker_zone(turn, re::Turn::There)) < number(re::tiebreaker_zone(turn, re::Turn::Gone)));
+            assert!(number(re::tiebreaker_zone(turn, re::Turn::Gone)) < number(re::tiebreaker_zone(turn + 1, re::Turn::There)));
+        }
+    }
+
     /// The modes nobody comes back in are the ones whose record says so, Crimson Doubles too.
     #[test]
     fn crimson_doubles_plays_rounds_of_two() {
@@ -1680,6 +1807,7 @@ mod tests {
         let m = d.rules(crimson, &Default::default()).unwrap();
         let r = m.rounds.as_ref().expect("rounds");
         assert_eq!((m.team_size, r.wins_needed, r.time_limit_s, r.respawn, r.wipe_ms(), r.screen_ms()), (2, 5, Some(90), false, 2_000, 15_000));
+        assert_eq!(m.tie, crate::pvp::TieRule::Zone, "a zone decides its rounds too");
         assert!(d.playlists.iter().filter(|p| p.name == "Doubles").all(|p| d.rules(p, &Default::default()).unwrap().rounds.is_none()));
         for id in ["elimination", "trials"] {
             let p = d.playlists.iter().find(|p| p.mode == id).unwrap();
@@ -2048,6 +2176,7 @@ mod tests {
         let chain = [KILL_CHAIN[0], KILL_CHAIN[1], DIED[0]];
         conns[1].on_client_message(&incident_naming(&chain, &[two, one, two]), HOST, 470, Some(1), false, b.at(11_000));
         assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 1.0));
+        assert!(b.rewards.lock().unwrap().guardians[0].2.starts_with(&DIED), "what the report says of the kill goes with it");
         conns[1].on_client_message(&incident_naming(&chain, &[two, two]), HOST, 470, Some(1), false, b.at(12_000));
         assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 2.0));
     }

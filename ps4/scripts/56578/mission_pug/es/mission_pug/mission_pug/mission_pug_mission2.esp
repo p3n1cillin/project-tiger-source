@@ -10,12 +10,13 @@
 # trigger only once and pt_gondola never, so a wait on pt_gondola alone stalled every run). The
 # phase's shank squad and four study dreg squads are placed as the objective starts and its
 # gondola defence squad once the approach trigger has fired (ours: inferred from the names). The
-# phase's other triggers (intro, fallback and the two dialogue triggers) are declared and not
-# waited on. The tram (the object o_gondola of the other bundle) is created as the walk starts, so
-# it stands there when the players arrive (ours). After that the objective stays until a player
-# stands in the gondola (pt_gondola, no time limit), then 11 s for the others and the trigger is
-# armed once more, so the tram of the next phase does not leave with nobody aboard (ours). The
-# gondola's AI objective and the gondola power box are not written.
+# phase's other triggers (intro, fallback and the two dialogue triggers, whose lines have no
+# speech in the content) are declared and not waited on. The tram (the object o_gondola of the
+# other bundle) is created as the walk starts, so it stands there when the players arrive (ours).
+# After that the objective stays until a player stands in the gondola (pt_gondola, no time limit),
+# then 11 s for the others and the trigger is armed once more, so the tram of the next phase does
+# not leave with nobody aboard (ours). The gondola's AI objective and the gondola power box are
+# not written.
 
 mission_pug_objective obj_goto_gondola
 nav_point nav_gondola
@@ -27,6 +28,7 @@ squad sq_study_dreg04
 squad sq_gondola_defense
 mission_pug_squadwait cw_0
 encounter_handle bundle_85519f31
+encounter_handle bundle_67755624
 trigger_volume tv_gondola
 player_trigger pt_gondola bind(tv_gondola)
 trigger_volume tv_intro
@@ -180,6 +182,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 script main():
+    bundle_67755624.reach(1)
     obj_goto_gondola.announce()
     obj_goto_gondola._player_objective.nav_point_activate(nav_gondola)  # waypoint: by analogy (ours)
     bundle_85519f31.place_gondola()
@@ -196,3 +199,15 @@ script main():
     sleep_until(pt_gondola.is_triggered())
     obj_goto_gondola._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_goto_gondola.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_goto_gondola.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x67755624", "music", "0x1")
+
+@startup()
+script seq_cue_2():
+    sleep_until(obj_goto_gondola.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x67755624", "music", "0x3")
+# end of recorded sequences

@@ -6,6 +6,7 @@
 # This file is written by tools/strike-gen/sequences.mjs.
 
 @activity_bundle(0xc65adeef)
+sequence cue1  # recorded sequences
 sequence cue3  # recorded sequences
 sequence music_intro01  # recorded sequences
 sequence s01_x100  # recorded sequences
@@ -13,3 +14,4 @@ sequence s01_x120  # recorded sequences
 sequence s01_x125  # recorded sequences
 sequence s01_x130  # recorded sequences
 sequence s01_xx45  # recorded sequences
+sequence seq_music_ascent  # recorded sequences

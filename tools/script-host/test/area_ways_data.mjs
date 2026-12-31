@@ -154,7 +154,6 @@ export const NOT_AT_START = {
     "strike_kingpin": "41a5545b:pf_miasma.o_blight_floor_door 41a5545b:pf_miasma.o_blight_floor_door_fence",
   },
   "pushes players": {
-    "mission_omen": "14d44d70:_o_gateway_extended_push[0] 14d44d70:_o_gateway_extended_push[1] 14d44d70:_o_gateway_extended_push[2] 14d44d70:_o_gateway_extended_push[3] 14d44d70:pf_gateway._o_gateway_push_1 14d44d70:pf_gateway._o_gateway_push_2",
     "mission_topknot": "71a2d9c5:wall_gateway._o_gateway_push_1 71a2d9c5:wall_gateway._o_gateway_push_2 e57d6be6:tower_gateway._o_gateway_push_1 e57d6be6:tower_gateway._o_gateway_push_2",
   },
   "a destination its script uses on its own": {

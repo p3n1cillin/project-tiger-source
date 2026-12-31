@@ -53,4 +53,5 @@ script ss_mars_portal_3():
 script seq_cue_1():
     sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
     bundle_26b38439.mss03_030_070_trigger._dialog_sequence.cue_start()
+    bundle_26b38439.seq_music_ascent.cue_start()
 # end of recorded sequences

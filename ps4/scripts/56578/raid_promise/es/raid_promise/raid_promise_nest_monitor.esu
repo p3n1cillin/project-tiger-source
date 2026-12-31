@@ -6,19 +6,24 @@
 # One of the Splicer's Den countdown monitors (rows
 # promise_nest_boss_monitor[n].countdown_monitor_1 and
 # .countdown_monitor_damageable_1). The monitor lights, and the damageable
-# one stands for the party to shoot out. The two bases and damage devices in
-# the rows are not used. Our name, and our reading of the two objects (inferred
-# from their names).
+# one stands until a client reports its destruction.
 
+device d_monitor_base
+device d_monitor_damage
 object countdown_monitor_1
 object countdown_monitor_damageable_1
 
 def light():
+    d_monitor_damage.set_device_position(0)
+    d_monitor_base.set_device_position(1)
     countdown_monitor_1.create()
-
-def open_to_fire():
     countdown_monitor_damageable_1.create()
 
+def destroyed():
+    return not countdown_monitor_damageable_1.is_alive()
+
 def clear():
+    d_monitor_damage.set_device_position(1)
     countdown_monitor_1.delete_object()
     countdown_monitor_damageable_1.delete_object()
+    d_monitor_base.set_device_position(0)

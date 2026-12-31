@@ -31,6 +31,7 @@
 #define MAX_DRAWS 2000 /* per mod and frame */
 #define TEXT_BYTES 1024
 #define NOTICE_SECONDS 8.0
+#define MAX_SAVES 8 /* per mod and frame */
 
 typedef struct {
     D1ModInfo info;
@@ -49,7 +50,10 @@ typedef struct {
     double overrun[3];
     int overruns, unhandled, draws;
     int no_sprint_cooldown; /* it wants none */
+    int no_sparrow_wait;    /* the same */
     double send_left, send_at, log_left, log_at;
+    struct { char key[33]; char* json; } save[MAX_SAVES]; /* settings it changed itself: taken over with the next frame */
+    int saves;
 } Mod;
 
 typedef struct {
@@ -71,7 +75,11 @@ static struct {
     float w, h, scale;
     char where[16], activity[128], player[64], element[8];
     int in_menu, net_up;
+    Mod* picture; /* who chose the scene's size */
     Mod* icons; /* who chose the button icons */
+    Mod* camera; /* who has the player's view */
+    Mod* behind; /* who has it in third person */
+    Mod* damage; /* who says how hard hits are */
     Mod* capture;
     Mod* abilities; /* whose colour the ability boxes have */
     int drawing;
@@ -450,6 +458,83 @@ static JSValue h_sprint_cooldown(JSContext* c, JSValueConst self, int argc, JSVa
     return JS_UNDEFINED;
 }
 
+/* the same for the second the Sparrow's button is held */
+static int sparrow_wait(void) {
+    for (int i = 0; i < G.count; i++)
+        if (G.mods[i].no_sparrow_wait) return 0;
+    return 1;
+}
+
+static void set_sparrow_wait(Mod* m, int on) {
+    int was = sparrow_wait();
+    m->no_sparrow_wait = !on;
+    if (sparrow_wait() != was && G.host.sparrow_wait) G.host.sparrow_wait(G.host.user, !was);
+}
+
+static JSValue h_sparrow_wait(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    if (!G.interrupted) set_sparrow_wait(mod_of(c), JS_ToBool(c, argv[0]));
+    return JS_UNDEFINED;
+}
+
+/* one mod at a time has a camera of its own */
+static JSValue h_camera(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    Mod* m = mod_of(c);
+    int32_t ask;
+    double a[3];
+    if (JS_ToInt32(c, &ask, argv[0])) return JS_EXCEPTION;
+    for (int i = 0; i < 3; i++) {
+        if (JS_ToFloat64(c, &a[i], argv[i + 1])) return JS_EXCEPTION;
+        if (!(a[i] >= -100 && a[i] <= 100)) return JS_ThrowRangeError(c, "camera.fly needs metres, up to 100");
+    }
+    Mod** has = ask == D1MOD_CAMERA_BEHIND ? &G.behind : &G.camera; /* the free camera goes over third person, which comes back */
+    if (G.interrupted || !G.host.camera || (*has && *has != m)) return JS_NewInt32(c, 0);
+    if (ask == D1MOD_CAMERA_FREE || ask == D1MOD_CAMERA_BEHIND) *has = a[0] != 0 ? m : NULL;
+    return JS_NewInt32(c, G.host.camera(G.host.user, ask, (float)a[0], (float)a[1], (float)a[2]));
+}
+
+/* one mod at a time chooses the scene's size: the last one to ask */
+static JSValue h_picture(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    Mod* m = mod_of(c);
+    int32_t ask, value;
+    if (JS_ToInt32(c, &ask, argv[0]) || JS_ToInt32(c, &value, argv[1])) return JS_EXCEPTION;
+    if (G.interrupted || !G.host.picture) return JS_NewInt32(c, 0);
+    if (ask == D1MOD_PICTURE_DRAW) G.picture = value ? m : NULL;
+    return JS_NewInt32(c, G.host.picture(G.host.user, ask, value));
+}
+
+/* a setting of its own, as if the player had changed it in F10. Not from in here: that would call the mod while it runs */
+static JSValue h_save(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    Mod* m = mod_of(c);
+    const char* key = JS_ToCString(c, argv[0]);
+    const char* json = JS_ToCString(c, argv[1]);
+    int at = 0;
+    while (key && at < m->saves && strcmp(m->save[at].key, key)) at++;
+    int ok = key && json && strlen(key) < sizeof m->save[0].key && at < MAX_SAVES && !G.interrupted;
+    if (ok) {
+        char* copied = malloc(strlen(json) + 1);
+        if (at == m->saves) m->saves++;
+        else free(m->save[at].json);
+        copy(m->save[at].key, sizeof m->save[at].key, key);
+        m->save[at].json = copied ? strcpy(copied, json) : NULL;
+    }
+    JS_FreeCString(c, key);
+    JS_FreeCString(c, json);
+    return JS_NewBool(c, ok);
+}
+
+/* one mod at a time says how hard hits are: the last one to ask */
+static void damage(Mod* m, int dealt, int taken) {
+    G.damage = m;
+    if (G.host.damage) G.host.damage(G.host.user, dealt, taken);
+}
+
+static JSValue h_damage(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    int32_t dealt, taken;
+    if (JS_ToInt32(c, &dealt, argv[0]) || JS_ToInt32(c, &taken, argv[1])) return JS_EXCEPTION;
+    if (!G.interrupted) damage(mod_of(c), dealt, taken);
+    return JS_UNDEFINED;
+}
+
 /* the way out of a social space or a patrol; without one (no such host, a mod that was stopped) there is nowhere to go */
 static JSValue h_travel(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
     Mod* m = mod_of(c);
@@ -548,9 +633,23 @@ static void rejection(JSContext* c, JSValueConst promise, JSValueConst reason, b
 static void unload(Mod* m) {
     if (!m->rt) return;
     release(m);
+    if (G.picture == m) {
+        G.picture = NULL;
+        G.host.picture(G.host.user, D1MOD_PICTURE_DRAW, 0);
+    }
     if (G.icons == m) button_icons(NULL, NULL);
     if (G.abilities == m) ability_colour(NULL, -1);
     set_sprint_cooldown(m, 1);
+    set_sparrow_wait(m, 1);
+    if (G.damage == m) damage(NULL, 100, 100);
+    if (G.camera == m) {
+        G.camera = NULL;
+        G.host.camera(G.host.user, D1MOD_CAMERA_FREE, 0, 0, 0);
+    }
+    if (G.behind == m) {
+        G.behind = NULL;
+        G.host.camera(G.host.user, D1MOD_CAMERA_BEHIND, 0, 0, 0);
+    }
     if (m->ctx) {
         JS_FreeValue(m->ctx, m->emit);
         JS_FreeContext(m->ctx);
@@ -723,7 +822,12 @@ static void load(Mod* m) {
     function(c, host, "log", h_log, 1);
     function(c, host, "abilityColour", h_ability_colour, 1);
     function(c, host, "sprintCooldown", h_sprint_cooldown, 1);
+    function(c, host, "sparrowWait", h_sparrow_wait, 1);
+    function(c, host, "damage", h_damage, 2);
+    function(c, host, "camera", h_camera, 4);
     function(c, host, "travel", h_travel, 2);
+    function(c, host, "picture", h_picture, 2);
+    function(c, host, "save", h_save, 2);
     JSValue make = JS_Eval(c, k_prelude_js, sizeof k_prelude_js - 1, "prelude.js", JS_EVAL_TYPE_GLOBAL);
     JSValue argv[2] = {host, JS_NewString(c, m->info.id)};
     m->emit = JS_Call(c, make, JS_UNDEFINED, 2, argv);
@@ -988,6 +1092,20 @@ static void drain(void) {
     }
 }
 
+static int change(const char* fn, const char* id, const char* a, const char* b, const char* d);
+
+/* what the mods changed of their own settings since the last frame */
+static void take_saves(void) {
+    for (int i = 0; i < G.count; i++) {
+        Mod* m = &G.mods[i];
+        while (m->saves) {
+            char* json = m->save[--m->saves].json;
+            if (json && m->rt && m->defs) change("choose", m->info.id, m->save[m->saves].key, json, m->defs);
+            free(json);
+        }
+    }
+}
+
 /* ---- the public functions ---- */
 
 static void stop_locked(void) {
@@ -1001,6 +1119,7 @@ static void stop_locked(void) {
         free(G.mods[i].defs);
         free(G.mods[i].settings);
         free(G.mods[i].opens);
+        while (G.mods[i].saves) free(G.mods[i].save[--G.mods[i].saves].json);
     }
     if (G.tool) {
         JS_UpdateStackTop(G.tool_rt);
@@ -1084,6 +1203,7 @@ void d1mod_frame(float w, float h, float ui_scale, double now, const D1ModGame* 
         poll_state();
     }
     drain();
+    take_saves();
     for (int i = 0; i < G.count; i++)
         if (G.mods[i].rt) emit(&G.mods[i], "timers", JS_NewFloat64(G.mods[i].ctx, now));
     if (w <= 0 || h <= 0) goto out;

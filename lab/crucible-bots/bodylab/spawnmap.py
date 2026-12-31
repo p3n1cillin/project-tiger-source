@@ -4,6 +4,9 @@
 - Floor points: every player's position, sampled every 0.5 s while the height is steady, kept on a 2 m grid.
 - Native spawns: each time YOU come back after a death, the game put you somewhere it considers a spawn: kept as a
   spawn point (the game's own spawn logic picks them, so they are real spawn rooms).
+- The map's own places (places-<key>.json, modeplaces.py): where its zones, Relics and the Spark's two goals stand. Each side has some, on open
+  floor, and on The Anomaly they lie beside the native spawns. Those in the middle are left out. They count as spawn points where no native one is known within 10 m, so that
+  each team has its side also on a map nobody has played yet.
 - Choosing a spot for a bot of team T (what Destiny does): among the spawn points (or, until there are 3, the floor
   points), the one farthest from living enemies and close to living teammates; never within 12 m of an enemy if
   anything else exists. A zone the enemy has walked into stops being chosen and the team spawns elsewhere: zones
@@ -12,6 +15,31 @@ Saved to bodylab/spawnmap.json (per map key)."""
 import json, math, os, random, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, 'spawnmap.json')
+
+
+PLACES = ('dominion.zones[', 'salvage.relics[', 'singularity.flag_capture_zones[')          # the map's own places that somebody can stand at
+GOALS = [f'singularity.flag_capture_zones[{i}]' for i in (0, 1)]                            # Rift's: one at each team's end
+# Ours. A native spawn so near takes the place of one of them; and what is not nearer to one end than to the other by this part of the way between them is nobody's side.
+NEAR_M, SIDE = 10.0, 0.2
+
+
+def places(key):
+    """[[x, y, z]]: the map's own places, or nothing where they were not read."""
+    try:
+        with open(os.path.join(HERE, f'places-{key}.json'), encoding='utf-8') as f:
+            known = json.load(f)
+    except (OSError, ValueError):
+        return []
+    ends = [known[g][0] for g in GOALS if known.get(g)]
+    between = math.dist(*ends) if len(ends) == 2 else 0.0
+    out = []
+    for name in sorted(known):
+        for p in known[name] if name.startswith(PLACES) else ():
+            if between and abs(math.dist(p, ends[0]) - math.dist(p, ends[1])) < SIDE * between:
+                continue
+            if all(math.dist(p, q) >= NEAR_M for q in out):
+                out.append([float(c) for c in p])
+    return out
 
 
 class SpawnMap:
@@ -25,6 +53,7 @@ class SpawnMap:
         m = allm.get(key, {})
         self.floor = {tuple(k.split(',')): v for k, v in m.get('floor', {}).items()}   # (gx, gy) -> [x, y, z, n]
         self.spawns = m.get('spawns', [])        # [x, y, z, team_seen]
+        self.places = places(key)                # the map's own
         self.log = m.get('spawn_log', [])        # your native spawns with facing and everyone's positions
         self.last = {}                            # player -> (t, xyz)
         self.t = 0.0
@@ -71,9 +100,15 @@ class SpawnMap:
                 return
         self.spawns.append([round(xyz[0], 2), round(xyz[1], 2), round(xyz[2], 2), team])
 
+    def points(self):
+        """The spawn points there are: the native ones that were seen, and the map's own places where none of those is near."""
+        seen = [s[:3] for s in self.spawns]
+        return seen + [p for p in self.places if all(math.dist(p, q) >= NEAR_M for q in seen)]
+
     def candidates(self):
-        if len(self.spawns) >= 3:
-            return [s[:3] for s in self.spawns]
+        pts = self.points()
+        if len(pts) >= 3:
+            return pts
         pts = [v[:3] for v in self.floor.values() if v[3] >= 3]
         # 16 Dec 02:15 (you: a Guardian spawned inside a concrete ledge on Twilight Gap): this floor map keeps one height
         # per 2 m cell (an upper floor, a wall top or a mid-jump point can stand for the cell), so without 3 native spawns
@@ -85,7 +120,7 @@ class SpawnMap:
 
     def zones(self):
         """23:35: the spawn points in two halves (seeded by the two farthest apart), like Crucible's team sides."""
-        pts = [s[:3] for s in self.spawns]
+        pts = self.points()
         a, b = max(((p, q) for p in pts for q in pts), key=lambda pq: math.dist(pq[0][:2], pq[1][:2]))
         za = [p for p in pts if math.dist(p[:2], a[:2]) <= math.dist(p[:2], b[:2])]
         zb = [p for p in pts if p not in za]
@@ -100,14 +135,16 @@ class SpawnMap:
         friends = [xyz for i, xyz in players.items() if team_of(i) == team]
         # team sides: each team owns the half nearer its own people at the first choice; when two or more enemies
         # stand in a team's half (within 15 m of its points), that team's spawns flip to the other half
-        if len(self.spawns) >= 4:
+        if len(self.points()) >= 4:
             za, zb = self.zones()
             if not hasattr(self, 'home'):
                 self.home = {}
-            if team not in self.home and friends:
-                cx = sum(f[0] for f in friends) / len(friends); cy = sum(f[1] for f in friends) / len(friends)
+            # the first of a team to stand up takes the half where the others are not
+            by = friends or (enemies if os.environ.get('CB_TEAM_MODE') != 'ffa' else [])
+            if team not in self.home and by:
+                cx = sum(f[0] for f in by) / len(by); cy = sum(f[1] for f in by) / len(by)
                 da = min(math.dist((cx, cy), p[:2]) for p in za); db = min(math.dist((cx, cy), p[:2]) for p in zb)
-                self.home[team] = 0 if da <= db else 1
+                self.home[team] = 0 if (da <= db) == bool(friends) else 1
                 self.home.setdefault(1 - team if team in (0, 1) else -1, 1 - self.home[team])
             h = self.home.get(team)
             if h is not None:
@@ -124,9 +161,12 @@ class SpawnMap:
             score = min(de, 45.0) - 0.25 * min(df, 40.0) + random.uniform(0, 3)
             if de < 12:
                 score -= 100
+            if df < 3:
+                score -= 20                       # (not in a teammate, while there is another)
             scored.append((score, pt))
         scored.sort(reverse=True)
-        return random.choice(scored[:min(3, len(scored))])[1]
+        clear = [s for s in scored if s[0] > -50] or scored           # (within 12 m of an enemy only when there is nothing else)
+        return random.choice(clear[:3])[1]
 
     def save(self):
         try:

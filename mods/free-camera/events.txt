@@ -1,0 +1,9 @@
+# A short session for modrun:  modrun mods/free-camera mods/free-camera/events.txt
+where orbit
+frame
+where world
+frame
+key f7
+frame
+key w down
+frame

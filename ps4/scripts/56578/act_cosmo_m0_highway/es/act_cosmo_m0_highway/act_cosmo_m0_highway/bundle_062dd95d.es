@@ -38,6 +38,7 @@ act_cosmo_m0_highway_squadwait cw_1
 act_cosmo_m0_highway_squadwait cw_2
 act_cosmo_m0_highway_squadwait cw_3
 act_cosmo_m0_highway_squadwait cw_4
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 # The wait on a squad (ours, see act_cosmo_m0_highway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -260,3 +261,12 @@ def put_ship_away():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_m0_fallen_gating.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_ch1_fallen_on_playership_1.was_reported_alive())
+    sleep_until(sq_ch1_fallen_on_playership_1.alive_count() == 0)
+    sleep(1.5)
+    bundle_3c2f5ed5.seq_m_cue2.cue_stop()
+# end of recorded sequences

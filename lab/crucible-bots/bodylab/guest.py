@@ -81,6 +81,13 @@ def clients():
     out = []
     for pid, exe in (_win_exes if WINDOWS else _mac_exes if MAC else _linux_exes)():
         folder, name = os.path.split(exe)
+        if os.environ.get("D1_WRATH_STATE_DIR"):
+            run = os.environ.get("D1_RUN_STAGING")
+            if not run or str(pid) != os.environ.get("D1_PAD_PID"):
+                continue
+            expected = os.path.join(run, "emulator", "shadPS4.exe")
+            if os.path.normcase(os.path.realpath(exe)) != os.path.normcase(os.path.realpath(expected)):
+                continue
         if NAMES.fullmatch(name):
             out.append(Client(pid, exe, name.lower().startswith('d1native') or os.path.basename(folder).lower() == 'native'))
     return out

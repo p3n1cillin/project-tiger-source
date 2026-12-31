@@ -51,3 +51,10 @@ script main():
     sleep_until(quarantine_trigger.is_triggered() or bundle_f3b33635.entered())
     pick_up_key_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     pick_up_key_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pick_up_key_objective.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x44df")
+# end of recorded sequences

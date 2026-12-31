@@ -1081,7 +1081,9 @@ def signed_in():
         return None
     try:
         with open(state_file, encoding="utf-8") as f:
-            key = json.load(f).get("character")
+            state = json.load(f)
+        # Of an account's Guardians the one who plays; a responder from before there were several names the one it has.
+        key = state.get("guardian") or state.get("character")
     except (OSError, ValueError):
         return None
     return key.lower() if key else None
@@ -1091,7 +1093,7 @@ def character(rec):
     if not rec.get("characters"):
         raise Refused("the store has no character yet")
     keys = {k.lower(): k for k in rec["characters"]}
-    want = SELECTED["key"] or signed_in()
+    want = SELECTED["key"] or signed_in() or rec.get("playing")  # None: the first
     key = keys.get(want.lower()) if want else None
     key = key or sorted(rec["characters"])[0]
     return key, rec["characters"][key]

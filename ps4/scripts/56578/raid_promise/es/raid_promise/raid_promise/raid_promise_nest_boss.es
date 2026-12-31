@@ -8,17 +8,15 @@
 # (Destinypedia, unverified): a trigger on the middle platform starts it, adds
 # come in lanes, monitors light and the party must be in a safe house when they
 # run out, and Vosik is brought down. Authored from the row names and the
-# community description; ours, not data: the fight starts when a player is in
-# the fight volume (pm_start_fight); three rounds of adds (anchors, then the
-# centre, right, left and rush squads), each lighting five of the fifteen
-# monitors (a third each) and opening the four safe houses; the monitors become
-# shootable once the round's adds are down; the "_p2" squads come at half the
-# boss's health (community: below half, unverified; the squad names suggest the
-# second phase, inferred). Not written: the hard-mode monitors and blockers, the
-# grenade dispensers and doors, the shields and the other ho_*/of_* hooks, the
-# alpha strike and the countdown length (README, open items).
+# community description.
+# Timing, shield effects, switch targets and bank rotation are provisional.
+# Heroic editions use the three large monitors and the four blockers.
 
 @activity_bundle("raid_promise_nest_boss")
+device d_door_nest_boss
+static_array<device, 3> d_nest_grenade_center
+static_array<device, 3> d_nest_grenade_left
+static_array<device, 3> d_nest_grenade_right
 objective obj_machine
 objective obj_add_waves
 squad sq_machine
@@ -33,11 +31,24 @@ static_array<squad, 2> sq_right_adds_p2
 static_array<squad, 2> sq_left_adds_p2
 static_array<squad, 4> sq_center_adds_p2
 static_array<raid_promise_nest_monitor, 15> promise_nest_boss_monitor
+static_array<raid_promise_nest_monitor, 3> promise_nest_boss_monitor_hard
+static_array<object, 4> o_hardmode_blocker
 static_array<raid_promise_safe_house, 4> promise_safe_house
 trigger_volume tv_start_fight
 player_monitor pm_start_fight bind(tv_start_fight)
-incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
 bool boss_dead = false
+object_filter of_boss
+object_filter of_area_wipe
+hop_on ho_inner_shield
+hop_on ho_inner_shield_hardmode
+hop_on ho_outer_shield
+hop_on ho_warning
+hop_on ho_wipe
+object room_wipe_light_object
+incident_listener il_thrown
+incident_listener il_shield_down
+int breaks_before = 0
+static_array<bool, 4> shelter
 raid_promise_squadwait cw_0
 raid_promise_squadwait cw_1
 raid_promise_squadwait cw_2
@@ -214,14 +225,21 @@ script carry_clock():
                 n = 0
                 print("raid_promise: no squad report from the game yet in this world: waits hold")
 
+incident_listener feed
+
 def begin():
     sc_nest_boss.wake()
 
 def place_group(squads, objective_row):
     for sq in squads:
-        sq.set_objective(objective_row)
-        carry_mark(sq)
-        sq.place()
+        # Reopen a cleared wave only after a sustained zero. Leave surviving lanes alone.
+        cleared_wave = objective_row != obj_machine and sq.held_down(3)
+        if cleared_wave:
+            sq.remove()
+        if objective_row == obj_machine or cleared_wave or not sq.was_reported_alive():
+            sq.set_objective(objective_row)
+            carry_mark(sq)
+            sq.place()
 
 def group_dead(squads):
     ok = true
@@ -230,20 +248,19 @@ def group_dead(squads):
             ok = false
     return ok
 
-# The monitors a round lights: five a round, round 0 the first five.
-def light_round(round):
-    for i in range(round * 5, round * 5 + 5):
-        promise_nest_boss_monitor[i].light()
+def dispensers(round, position):
+    d_nest_grenade_center[round].set_device_position(position)
+    d_nest_grenade_left[round].set_device_position(position)
+    d_nest_grenade_right[round].set_device_position(position)
+
+def defeated():
+    return sq_machine.was_reported_alive() and sq_machine.held_down(3) and sq_machine.alive_count() == 0
+
+def finish_fight():
     for house in promise_safe_house:
         house.open_up()
-
-def settle_round(round):
-    for i in range(round * 5, round * 5 + 5):
-        promise_nest_boss_monitor[i].open_to_fire()
-    for i in range(round * 5, round * 5 + 5):
-        promise_nest_boss_monitor[i].clear()
-    for house in promise_safe_house:
-        house.seal()
+    d_door_nest_boss.set_device_position(1)
+    boss_dead = true
 
 def round_squads(round):
     if round == 0:
@@ -255,23 +272,122 @@ def round_squads(round):
 def second_phase():
     return [sq_add_anchors_p2[0], sq_add_anchors_p2[1], sq_add_anchors_p2[2], sq_center_adds_p2[0], sq_center_adds_p2[1], sq_center_adds_p2[2], sq_center_adds_p2[3], sq_right_adds_p2[0], sq_right_adds_p2[1], sq_left_adds_p2[0], sq_left_adds_p2[1]]
 
+# Heroic, Age of Triumph and its featured challenge.
+def heroic():
+    return obj_machine.is_activity_hash("0x52bb19d0") or obj_machine.is_activity_hash("0x19a3bc56") or obj_machine.is_activity_hash("0xc80c4bbf")
+
 script sc_nest_boss():
+    il_thrown.bind_incident_name_hash("0x7F697195")
+    il_shield_down.bind_incident_name_hash("0x5A92ABAE")
+    if heroic():
+        for blocker in o_hardmode_blocker:
+            blocker.create()
     for house in promise_safe_house:
-        house.seal()
+        house.reset_room()
     sleep_until(pm_start_fight.test_any_inside())
     place_group([sq_machine], obj_machine)
     feed.announce("0x51D0A849")  # Vosik enters the field
-    for round in range(0, 3):
-        place_group(round_squads(round), obj_add_waves)
-        light_round(round)
-        sleep_until(group_dead(round_squads(round)))
-        settle_round(round)
-    sleep_until(sq_machine__boss.get_health_fraction() < 0.5)  # community, unverified
-    place_group(second_phase(), obj_add_waves)
-    sleep_until(group_dead(second_phase()))
-    sleep_until_timeout(sq_machine__boss.is_alive(), 30)  # open value: a boss killed before it is seen standing must not hang the phase
-    sleep_until(not sq_machine__boss.is_alive())
-    boss_dead = true
+    of_boss.add(sq_machine)
+    round = 0
+    late = false
+    while not defeated():
+        raise_shield()
+        while not defeated() and not broken():
+            if sq_machine__boss.get_health_fraction() < 0.5:
+                if not late:
+                    place_group(second_phase(), obj_add_waves)
+                    late = true
+            elif not late:
+                place_group(round_squads(round), obj_add_waves)
+            il_thrown.reset()
+            dispensers(round, 1)
+            sleep_until(il_thrown.get_count() > 0 or broken() or defeated())
+            if not broken() and not defeated():
+                sleep_until_timeout(broken() or defeated(), 2)
+            dispensers(round, 0)
+            failed = false
+            if not broken() and not defeated():
+                if heroic():
+                    failed = missed(promise_nest_boss_monitor_hard[round])
+                else:
+                    monitor = round * 5 + mathlib.random_int_inclusive(0, 4)
+                    failed = missed(promise_nest_boss_monitor[monitor])
+            round = round + 1
+            if round >= 3:
+                round = 0
+            if failed:
+                break
+            if not broken() and not defeated():
+                sleep_until_timeout(broken() or defeated(), 6)
+        if not defeated() and broken():
+            lower_shield()
+            sleep_until_timeout(defeated(), 15)
+        if not defeated():
+            density()
+    lower_shield()
+    finish_fight()
+
+def raise_shield():
+    breaks_before = sq_machine__boss.get_shield_break_count()
+    il_shield_down.reset()
+    ho_outer_shield.set_filter_once(of_boss)
+    if heroic():
+        ho_inner_shield_hardmode.set_filter_once(of_boss)
+    else:
+        ho_inner_shield.set_filter_once(of_boss)
+
+def lower_shield():
+    ho_outer_shield.clear_filter()
+    ho_inner_shield.clear_filter()
+    ho_inner_shield_hardmode.clear_filter()
+
+def broken():
+    return il_shield_down.get_count() > 0 or sq_machine__boss.get_shield_break_count() > breaks_before
+
+def missed(screen):
+    screen.light()
+    sleep_until_timeout(screen.destroyed() or broken() or defeated(), 10)
+    failed = not screen.destroyed() and not broken() and not defeated()
+    screen.clear()
+    return failed
+
+def density():
+    lower_shield()
+    room_wipe_light_object.create()
+    ho_warning.set_all_players()
+    start = mathlib.random_int_inclusive(0, 3)
+    count = 0
+    for i in range(0, 4):
+        shelter[i] = false
+        index = start + i
+        if index >= 4:
+            index = index - 4
+        if count < 2 and not promise_safe_house[index].spent:
+            promise_safe_house[index].offer()
+            count = count + 1
+    for step in range(0, 20):
+        sleep(0.5)
+        if defeated():
+            break
+        for i in range(0, 4):
+            if promise_safe_house[i].check_switch():
+                shelter[i] = true
+    ho_warning.clear_filter()
+    if not defeated():
+        of_area_wipe.clear()
+        of_area_wipe.add_all_players()
+        for i in range(0, 4):
+            if shelter[i]:
+                of_area_wipe.leave_out(promise_safe_house[i].tv_safe_house)
+        ho_wipe.set_filter_once(of_area_wipe)
+        sleep(1)
+        ho_wipe.clear_filter()
+    room_wipe_light_object.delete_object()
+    for house in promise_safe_house:
+        if house.spent:
+            house.open_up()
+        else:
+            house.seal()
 
 def cleared():
     return boss_dead

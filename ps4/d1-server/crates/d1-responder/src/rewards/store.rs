@@ -106,6 +106,7 @@ pub struct MemoryCharacter {
 #[derive(Debug, Clone, Default)]
 pub struct MemoryStore {
     pub now: u64,
+    pub gear_light: Option<u32>,
     pub characters: BTreeMap<CharacterId, MemoryCharacter>,
     pub stacks: HashMap<(Owner, u32), u32>,
     pub instances: BTreeMap<InstanceId, ItemInstance>,
@@ -146,6 +147,9 @@ impl RewardStore for MemoryStore {
     }
     fn character_level(&self, character: CharacterId) -> u32 {
         self.characters.get(&character).map_or(0, |c| c.level)
+    }
+    fn gear_light(&self) -> Option<u32> {
+        self.gear_light
     }
     fn quantity(&self, owner: Owner, item: u32) -> u32 {
         self.stacks.get(&(owner, item)).copied().unwrap_or(0)

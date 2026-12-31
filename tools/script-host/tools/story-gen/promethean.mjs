@@ -32,6 +32,7 @@ ${VEND}.close_vendor_doors()
 goto_rasputin_vendor.announce()
 sleep(1)
 ${VEND}.open_vendor_doors()
+# this place alone: the mind's area (slice 128) also borders the Hive shore, where a party can stand at a shut door without having been here (a server log)
 sleep_until(goto_rasputin_vendor.reached())
 goto_rasputin_vendor.finish()`,
     },

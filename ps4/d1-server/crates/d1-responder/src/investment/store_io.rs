@@ -29,6 +29,12 @@ fn decoded_element(oracle: &str, element: &[u8]) -> Option<Vec<u8>> {
         .ok().filter(|e| e.len() == el::BYTES)
 }
 
+/// The element of the current player's item `instance`.
+pub fn element_of(instance: u64) -> Option<Vec<u8>> {
+    let e = crate::player_store::view(|s| s.chr().items.iter().find(|i| i.soid == instance).map(|i| i.element.clone())).flatten()?;
+    decoded_element(&crate::vendor::oracle_path(), &e)
+}
+
 /// The current player's state, with the elements of `instances` and of every equipped item, and
 /// `mint` fresh instance SOIDs reserved. None when the store is off or has no decoded profile.
 pub fn load(instances: &[u64], mint: usize) -> anyhow::Result<Snapshot> {

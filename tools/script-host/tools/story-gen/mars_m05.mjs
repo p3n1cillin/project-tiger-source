@@ -281,11 +281,13 @@ def bridge_cleared():
 
 # The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
 # squad, the boss and its reinforcement 5 s later, then the two dropships, each with a wave placed beside it (the waves and the reinforcement are the capture's; which squads a ship brings is not known).
+# The boss is placed with its known task (known-orders.tsv: squad 25, task 8, 0xBD61B2C5 in the export). A tester says he runs in through the big door
+# in the original; without the task he stood where he was placed.
 def begin_boss():
     ${beats(e, [["wake", "lane_boss"]])}
 
 ${lane(e, "lane_boss", [
-  39.7, ["place", "sq_boss_intro"], 5, ["place", "sq_boss"], ["wake", "boss_adds"], ["down", "sq_boss"], ["flag", "boss_done"],
+  39.7, ["place", "sq_boss_intro"], 5, ["place", ["sq_boss", "0xBD61B2C5"]], ["wake", "boss_adds"], ["down", "sq_boss"], ["flag", "boss_done"],
 ])}
 
 # one recording: what comes on these clocks while Primus lives (the reinforcement's two later returns are refills, ours); none of it is waited on

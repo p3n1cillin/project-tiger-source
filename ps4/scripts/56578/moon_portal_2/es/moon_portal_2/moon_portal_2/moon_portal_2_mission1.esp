@@ -41,6 +41,11 @@ script seq_cue_1():
 @startup()
 script seq_cue_2():
     sleep_until(pf_tv_objective_entrance.seq_is_done())
+    bundle_62b032e4.cue1.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_tv_objective_entrance.seq_is_done())
     sleep(2)
     bundle_62b032e4.mns01_020_010_trigger._dialog_sequence.cue_start()
 # end of recorded sequences

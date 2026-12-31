@@ -1330,7 +1330,7 @@ static int dev_init(void) {
         .graphicsPipelineLibrary = VK_TRUE,
     };
 #endif
-    const char* dext[16] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
+    const char* dext[32] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
     u32 ndext = 2;
     {   // GPU memory the driver owns, mapped into the game's address space (see d1vk_dmem_back)
         static VkExtensionProperties dx[512];
@@ -1424,6 +1424,7 @@ static int dev_init(void) {
         e11.pNext = en.pNext;
         en.pNext = &e11;
         ndext += d1_up_features(vk.pd, vkGetPhysicalDeviceFeatures2, dx, ndx, &en, &e11, &e12, &e13, &up, dext + ndext, (u32)(sizeof dext / sizeof *dext) - ndext);
+        ndext += d1_xess_device(vk.inst, vk.pd, dx, ndx, &en, dext, ndext, (u32)(sizeof dext / sizeof *dext));
     }
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, vk.qfam, 1, &prio};
@@ -1447,7 +1448,8 @@ static int dev_init(void) {
         g_eds3 = 0;
     }
 #endif
-    d1_up_start(vk.dev, vk.pd, gdpa);
+    d1_up_start(vk.inst, vk.dev, vk.pd, gdpa);
+    { int fixed; d1_scene_want(d1_settings_resolution(&fixed)); }  // whether the scene goes through an upscaler is known from here
     vk.timeline = f12.timelineSemaphore;
     vkGetDeviceQueue(vk.dev, vk.qfam, 0, &vk.q);
 
@@ -2390,11 +2392,16 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timi
 static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame, every, key; } shot = {.frame = -1};
 // The F12 screenshot: one at a time, from the press until its file is written.
 enum { SHOT_IDLE, SHOT_ASKED, SHOT_BUSY };
-static atomic_int g_shot_key;
+static atomic_int g_shot_key, g_shot_square;
 void d1_shot_request(void) {
     int idle = SHOT_IDLE;
     atomic_compare_exchange_strong(&g_shot_key, &idle, SHOT_ASKED);
 }
+void d1_shot_square(void) {
+    atomic_store(&g_shot_square, 1);
+    d1_shot_request();
+}
+int d1_shot_busy(void) { return atomic_load(&g_shot_key) != SHOT_IDLE; }
 static void shot_unavailable(void) {
     static int told;
     if (!told++) d1_log("[shot] screenshots aren't available with this window's picture format");
@@ -2412,6 +2419,11 @@ typedef struct { u32 w, h; int bgra; u8 px[]; } ShotCopy;
 // <user folder>/screenshots/<date>_<time>[-n].png, written aside first so a half file never has that name
 static void* shot_write(void* arg) {
     ShotCopy* s = arg;
+    if (atomic_exchange(&g_shot_square, 0) && s->w > s->h) {
+        u32 left = (s->w - s->h) / 2;
+        for (u32 y = 0; y < s->h; y++) memmove(s->px + (size_t)y * s->h * 4, s->px + ((size_t)y * s->w + left) * 4, (size_t)s->h * 4);
+        s->w = s->h;
+    }
     shot_rgb(s->px, s->px, (size_t)s->w * s->h, s->bgra);
     char dir[600], stamp[32], path[700], tmp[704];
     snprintf(dir, sizeof dir, "%s/screenshots", g_userdir ? g_userdir : ".");

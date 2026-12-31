@@ -14,7 +14,7 @@
 # and the mission's own bundles are served in one slice set each); the way to confirm it is a lab
 # run. Every start slice, objective order and squad assignment here is ours or inferred.. It is
 # not Bungie's script (see the README beside the scripts). The bundle lists the phases in no
-# order. The mission's dialogue and music sequences and checkpoints are not written.
+# order. The mission's music and checkpoints are not written.
 #
 #   mission_mutt_mission1.esp  mission_mutt_tanker_goto_phase           go to the tanker (the start)
 #   mission_mutt_mission2.esp  mission_mutt_tanker_interact_phase       destroy the tanker

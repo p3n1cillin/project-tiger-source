@@ -10,7 +10,7 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
   don't put files from anyone else there. An update of the game puts its own versions back.
-- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, reads the keys you
+- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint and the wait off your own Sparrow, changes on your own PC how hard hits are, moves the camera, takes pictures, chooses how your own picture is drawn, reads the keys you
   press, talks to the server you play on, and in the Tower or on patrol can ask the game to take you to an activity it would let you
   into. It cannot read or write your files, start programs or reach the internet on its own. Of your Guardian it is told the
   name and the element of your subclass, and nothing about enemies or positions.
@@ -51,6 +51,74 @@ artifact gives it and nothing else of the artifact. Switch it off and the game's
 Seen in the game on This PC (build 56578, native): after eight seconds of sprinting the next sprint began 0.2 seconds after the last one
 with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, after a death or a change of gear, and on
 the Test server.
+
+### Instant Sparrow
+
+Your Sparrow comes as soon as you press its button, as in Destiny 2. Without the mod you hold that button for a second. All else is the game's
+own way: open Nav Mode (the touchpad, or Tab), then press what the game shows for your vehicle: square on the controller, your Interact or Reload
+key on the keyboard. The Sparrow is there, your Guardian gets on, and Nav Mode closes. A quick tap is enough, and keys you have changed work too.
+
+- The perk Fast Enter of some racing helmets does the same in part ("Reduces time needed to summon Sparrow").
+- Where a Sparrow may come, the game decides, as ever.
+- Only in missions, on patrol, in strikes and raids. In the Crucible and in the Tower nothing changes.
+- Only your own calls. Switch the mod off and the second is back.
+- It runs on **This PC** and the **Test server**.
+
+Seen in the game on patrol in the Cosmodrome, with presses of 0.18 seconds and longer. That a quicker tap is enough too hasn't been seen in the game yet.
+
+### Picture quality
+
+Press **F8** (you can change it) and a page opens at the top of the screen. The game goes on below it, so you see at once what a choice does.
+Up and Down choose the line, Left and Right change it, Esc closes the page.
+
+- **Upscaling**: what makes the full picture of a smaller one. Only what your graphics card can do is there: FSR 4, FSR 3.1, or Off. It is the
+  same setting as in F10 > Video.
+- **Quality**: how much of the picture is really drawn. The less, the easier for your graphics card. The interface always keeps its full size.
+
+| Quality | Part of the height | On a 1080p screen | 1440p | 4K |
+|---|---|---|---|---|
+| As the game is set | F10's or the launcher's render size | | | |
+| Native | all of it | 1920 x 1080 | 2560 x 1440 | 3840 x 2160 |
+| Quality | about 2/3 | 1280 x 720 | 1664 x 936 | 2560 x 1440 |
+| Balanced | about 3/5 | 1152 x 648 | 1536 x 864 | 2304 x 1296 |
+| Performance | about 1/2 | 1024 x 576 | 1280 x 720 | 1920 x 1080 |
+| Ultra performance | about 1/3 | 640 x 360 | 896 x 504 | 1280 x 720 |
+
+Your choice stays for the next start. Switch the mod off and the game's own render size is back. If your processor is the limit and not your graphics
+card, a smaller size won't make the game faster.
+
+### Easier enemies
+
+For playing alone. Below the mod's switch you choose how much more your hits do to enemies (up to three times as much) and how much
+less theirs do to you (down to a quarter). Enemies, their numbers and their tricks stay the game's own.
+
+- The Crucible stays as it is: hits between players don't change.
+- What isn't an enemy's hit still hurts as before: a long fall, or a place that kills.
+- It runs on **This PC** only. Everywhere else it would change the game for one player in a world shared with others.
+
+### Free camera
+
+Press **F7** (you can change it) and the camera leaves your Guardian: the mouse looks, W A S D fly, Space goes up, C down, and Shift is
+four times as fast. The HUD is away meanwhile, and your Guardian stands still and hears no key. F7 or Esc brings you back.
+
+- Your Guardian can be hurt while you are away.
+- The game loads what is near your Guardian. Far from there you see less.
+- It runs on **This PC** and the **Test server**. On Our servers it would let one player look behind walls.
+
+Press **F6** (you can change it) and the game takes six square pictures from where the camera is, without the HUD: ahead, right, behind, left,
+up and down. They are in the screenshots folder, in that order, and fit together as a cube: the usual input for a picture you can
+look around in. It works while the camera flies too, so you choose the
+place. It takes about five seconds; stand somewhere quiet. This PC and the Test server.
+
+### Third person
+
+Press **F5** (you can change it) and the camera sits behind and above your Guardian, who still moves, aims and
+shoots: you play the game in third person. The HUD stays, and the mouse and the keys are the game's own. F5 brings
+the first person back.
+
+- How far behind and how far above, below the mod's switch.
+- The free camera and the pictures take the camera while they are on, and third person comes back when they are off.
+- It runs on **This PC** and the **Test server**. On Our servers it would let one player look around corners.
 
 ### Tower travel
 
@@ -142,6 +210,16 @@ as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 | `mod.game` | `{where, activity, player, inMenu, element}`; `where` is `title`, `select`, `orbit`, `loading` or `world`; `element` is your own subclass's, to read only: `arc`, `solar`, `void`, or empty while it isn't known. The event `game` tells of every change |
 | `mod.hud.abilityColour(colour)` | the colour of your own grenade and melee boxes, `0xRRGGBB`; with nothing, the game's own. It is the game's own again when the mod is switched off or stops |
 | `mod.player.sprintCooldown(on)` | `false`: the player's own sprint has no cooldown, as with the artifact Memory of Jolder; `true` or nothing: the game's own rule. That is back once no running mod wants the cooldown away |
+| `mod.player.damage(dealt, taken)` | what the player's hits on enemies and enemies' hits on the player are worth, in percent of the game's own (10 to 1000). The last mod to ask decides; `100, 100` is back once it is off |
+| `mod.player.sparrowWait(on)` | `false`: the player's Sparrow comes as soon as its button is pressed in Nav Mode; `true` or nothing: the button is held for the game's own second. That is back once no running mod wants it away |
+| `mod.picture.state()` | how the picture is made: `{ scene, output, upscaling, upscalings }`, the lines the scene is drawn with, those of the picture made of it, and what can be chosen on this card (`"off"`, `"fsr3"`, `"fsr4"`, `"metalfx"`, and `"fsr1"` where nothing newer runs). Undefined where the game can't draw the scene smaller |
+| `mod.picture.upscaling(name)` | takes one of `upscalings`. It is the game's own setting (F10 > Video) and stays |
+| `mod.picture.scene(lines)` | draws the scene with that many lines at once, 360 to 2160 and never more than the output; without a number, or once the mod is off, the size the game is set to. Steps of 72 fit the graphics chip |
+| `mod.save(key, value)` | changes one of the mod's own settings, as if the player had in F10 > Mods; from the next frame on, and it stays |
+| `mod.camera.free(on)` | a camera of its own, away from the Guardian, from where the game's is now; the mouse turns it while the mod has the keyboard. `false`, or the end of the mod: the game's own again |
+| `mod.camera.fly(ahead, right, up)` | moves it, in metres, as it looks |
+| `mod.camera.panorama()` | six square pictures all the way round from where the camera is; false when some are being taken |
+| `mod.camera.behind(distance, up)` | the camera `distance` metres behind and `up` metres above the player, as it looks, who still moves, aims and shoots and keeps the HUD. `false` or nothing: the game's own again, as at the end of the mod |
 | `mod.travel.here()` | true in a social space or on patrol, while the player is the one who takes the fireteam somewhere |
 | `mod.travel.may(activity)` | whether the game would let them into the activity with that index (56578): true, false, or undefined while it isn't known; ask again |
 | `mod.travel.go(activity)` | the game goes there, through orbit without a stop. True when it was asked; `state()` and the game's log (`[travel]`) say what came of it |

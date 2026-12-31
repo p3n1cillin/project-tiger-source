@@ -112,6 +112,12 @@ have the packages read again.
 
 Known gap: the game's enemies stay in their areas, so its map ends at doorways. The planner steps over a gap of up to 4 m there, and that guess leads into a wall at times.
 
+## The zones of Control (`modeplaces.py`)
+
+In Control and Zone Control the bots go for the map's own three zones. Where they are is read once for each map from your packages (`bodylab/modeplaces.py WORLD`, about
+3 s; `bodylab/places-<map>.json` stays on your PC), and whose they are from the log of the match's host on this PC. Without the first they make three places up, as before;
+without the second, and with the servers' zones switched off (`D1_AH_CRUCIBLE_ZONES`), they reckon whose a zone is by who stands in it.
+
 ## Who they are (`people.py`)
 
 `matchbots.py people` makes every bot somebody, out of a cast of 1,000 made-up players (`names.py`). One brain plays them all; a person is what differs:
@@ -207,6 +213,10 @@ else asks it. The addresses are the same in both clients.
 `matchbots.py` does this by itself for every match you start, for as long as it runs. When a round goes wrong it writes why to `bodylab/matchbots.txt` and starts over; a
 brain run that ended with an error is written down with its last lines. A brain run that a closed game left behind is told to end before the next one begins (and ended
 after twelve seconds), and none of its helper programs opens a window over the game.
+
+**Rounds** (Elimination, Crimson Doubles; `bodylab/rounds.py`). Nobody comes back by themselves there, so the bots don't either: who falls lies there, a teammate sets
+out from however far to get it up, and when the next round begins everybody without a body gets one, 1.5 s apart. When rounds begin and end is read in the log of the
+match's host on this PC; with a host somewhere else nothing is known of them, and the bots come back within a round.
 
 ### In a strike (PvE)
 
@@ -351,6 +361,9 @@ The Crucible, strikes and patrols use the same brains. These are not behind a se
   together; standing where it was told to stand is not taken for being stuck; a reload is held for 0.9 s.
 - What a life against the game's own enemies teaches no longer moves the Crucible's knobs (`_learn_pve` in `brain-memory.json`).
 - Bots are put beside you only where there is floor.
+- **Edges** (`edges.py`). Before each move the bots ask the game for the ground one step and a sprint's length ahead, whichever way they move. With none there they slow down, stop,
+  or push back, and don't hop. A way over the map that leads down is left alone. Whoever falls to their death anyway has shown the others the place: it is kept in
+  `bodylab/falls-<world>.json`, nobody walks toward it again, and ways are found round it. `CB_RAY_CLIFF=0`: off.
 - Looking for a way may cost so much and no more (`PLAN_NODES`, `PLAN_S` in `brain.py`): in The Devils' Lair a search for a way that there is not once took 24 s, and all bots stood
   still. Offline on that map (64,000 polygons, 200 pairs of places up to 120 m apart, a third of them without a way): 7.8 s at worst before, 0.14 s now, with the same ways found.
   Nobody looks again for 20 s, or until the map has a new way; a bot without one goes as near as it gets.
@@ -453,8 +466,10 @@ a row says otherwise.
 | `bodylab/brainsrun.py` | Runs a match on an open game |
 | `bodylab/goto.py`, `bodylab/shot.py`, `bodylab/noafk.py` | Positions, window screenshots, the inactivity kick |
 | `lab/lab.py`, `director/director.py`, `perf/sampler.py`, `unlock/unlock_crucible.py` | Shared helpers: the game attach, entity probes, frame timing, the memory reader loader |
+| `bodylab/edges.py` | Not walking off cliffs, and what everybody learns from somebody's fall |
 | `bodylab/gamelog.py` | Where you are, by the game's log |
 | `bodylab/navmaps.py`, `bodylab/navmesh.py` | The game's own walking maps, from your packages, and routes on them |
+| `bodylab/modeplaces.py`, `bodylab/hostlog.py` | A Crucible map's own zones, from your packages; what the match's host says in its log |
 | `bodylab/navscan.py` | The nav-data memory scan, where the packages give nothing |
 | `bodylab/guard*.py` | Crash guards (code caves) for client crashes seen in bot sessions |
 | `bodylab/godaim.py` | Lab-only aim probe: chains into the action cave, patches no game code itself |

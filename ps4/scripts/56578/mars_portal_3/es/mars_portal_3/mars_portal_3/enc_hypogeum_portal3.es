@@ -403,6 +403,6 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
-    sleep_until(sq_boss__ultra_hydra.was_reported_alive())
+    sleep_until(sq_boss__ultra_hydra.is_alive())
     bundle_26b38439.seq_mars_portal3_cue2.cue_mask(2)
 # end of recorded sequences

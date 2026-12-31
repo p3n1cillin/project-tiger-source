@@ -17,6 +17,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_beagle/mission_beagle.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_beagle/mission_beagle/mission_beagle_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_beagle/mission_beagle/bundle_*.es` | one file per encounter bundle (four), named for its group id (no name found for any) |
+| `es/mission_beagle/mission_beagle/bundle_df5c1ea0.es` | the voice lines, each at its moment |
 | `es/mission_beagle/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the goto-area variant) |
 
 ## The binder is written from the rows
@@ -36,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**Community sources were consulted for the voice lines only** (below). Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -49,6 +50,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `bundle_e5211e7b` | `0xe5211e7b` | slice 16: the breach's squads and two triggers (74 rows) |
 | `bundle_2abcc44b` | `0x2abcc44b` | slice 56: the graveyard's six cutter squads (31 rows) |
 | `bundle_9cf102d4` | `0x9cf102d4` | slice 112: the rocketyard's Hive and Fallen squads (76 rows) |
+| `bundle_df5c1ea0` | `0xdf5c1ea0` | every slice set: the voice lines and the music (22 rows) |
 
 The regions `highway` (slice set 88), `breach` (16), `graveyard` (56) and `rocketyard` (112) each equal the region hash of that slice set.
 
@@ -73,6 +75,18 @@ Regions: a phase's region is the slice set its objective's destination or its bu
 `phase_highway_gameplay` begins at 1 s, `phase_goto_graveyard` 24, `phase_scan_graveyard` 46, `phase_goto_rocketyard` 68, `phase_rocketyard_boss` 92, `phase_siva_reveal` 137, `activity_complete` at about 218 s with 9 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (81 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
+## Voice lines
+
+15 of the 21 lines are said. One thread of `bundle_df5c1ea0.es` says them in their order, each once, the next only after the one before has ended; a line whose moment
+has gone by is left out, and nothing in the mission waits on one. The file lists the moments; the phases and the triggers report them (`reach()`).
+
+- **row**: the lines, their numbers and lengths, and the triggers named for them. What a line says was read from the content's own subtitles, which are not repeated here.
+- **community**: the order and the occasions, from two transcripts of the original: destinypedia and Ishtar Collective, The Walls Come Down.
+- **inferred**: that our step is the occasion the transcripts describe, and that the game says one remark of a row that has several and no length of its own (`say_one()`): they lie in a block of a class of its own (`0x80800850`), are other ways to say the same, and the transcripts have only one: `_060_35` as more Splicers appear.
+- **ours**: the pause of 1 s between two lines, the stop after such a remark, and what is left out. The line on the cut metal is in neither transcript: it is given to the rocketyard by the name of its trigger, `pt_welderarea`.
+
+Left out: `seq_bea_030_10`, `_030_20`, `_040_30` and `_050_30` (no sound in the content), `_040_50` (no speech in it), `_040_40` (no subtitle, in neither transcript).
+
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
@@ -84,15 +98,14 @@ The test also checks that every declared member (81 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (nothing shows any of them), failure and retry, checkpoints and rewards are in neither the rows nor any capture.
-Open: everything about the order and the slices (the way to confirm it is a lab run); what the sensor grid waits for; the conditions of every trigger; the highway's dialogue trigger (no volume row of its own name); the seven sniper and five hall squads of the breach (their names are also rows of public bundles of the world, which the offline host cannot tell apart).
+Open: everything about the order and the slices (the way to confirm it is a lab run); what the sensor grid waits for; the conditions of every trigger; the seven sniper and five hall squads of the breach (their names are also rows of public bundles of the world, which the offline host cannot tell apart).
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
 
-- The dialogue and music sequences (`0xdf5c1ea0` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.
+- The music (`0xdf5c1ea0`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).
 - What the breach's skiff brings (`dropship`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.
 - The breach's seven sniper squads and five hall squads (names shared with public bundles of the world), the bundles' objectives, the rocketyard's laser wall, blocker and Hive attack object.
-- The highway's dialogue trigger.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

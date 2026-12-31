@@ -162,14 +162,14 @@ sleep_until_timeout(${PIT}.boss_seen(), 30)  # open value: ours, a boss nobody r
       name: "pit_boss_phase",
       region: "raid_pit",
       short: "kill the boss (inferred)",
-      comment: `the boss. One objective, kill_boss_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name; it is up while the waves come (this phase calls begin_waves() too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with it), and done once they and the pit's boss squad are dead (ours: that the boss squad is what it counts is inferred from the row names). The boss's performance, look trigger and teleport and chase points are not written.`,
+      comment: `the boss. One objective, kill_boss_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name; it is up while the waves come (this phase calls begin_waves() too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with it), and done once the pit's boss squad is dead (inferred from the row names), also with some of the waves left: the last one waits for somebody to walk on. Then no more of them come (ours). The boss's performance, look trigger and teleport and chase points are not written.`,
       objectives: [],
       instances: [obj("kill_boss_objective")],
       encs: [PIT],
       body: `${PIT}.begin_waves()
 kill_boss_objective.announce()
-sleep_until(${PIT}.waves_cleared())
 sleep_until(${PIT}.boss_dead())
+${PIT}.end_waves()
 kill_boss_objective.finish()`,
     },
     {
@@ -352,6 +352,9 @@ ${step(fourth)}
 
 def waves_cleared():
     return waves_done
+
+def end_waves():
+    sc_waves.kill()
 
 def boss_seen():
     return boss_squad.was_reported_alive()

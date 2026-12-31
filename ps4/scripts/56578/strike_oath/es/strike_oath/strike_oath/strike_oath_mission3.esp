@@ -11,6 +11,8 @@ player_objective pobj_midboss_fallen
 nav_point nav_midboss
 encounter_handle enc_oath_bunker
 
+bool seq_at_bbc81992 = false  # recorded sequences
+bool seq_pobj_midboss_fallen_done = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -27,6 +29,20 @@ script main():
     show(pobj_midboss_fallen)
     pobj_midboss_fallen.nav_point_activate(nav_midboss)  # waypoint: by analogy (ours)
     enc_oath_bunker.begin_midboss()
+    seq_at_bbc81992 = true  # recorded sequences
     sleep_until(enc_oath_bunker.midboss_cleared())
     pobj_midboss_fallen.nav_point_clear()  # waypoint: by analogy (ours)
     done(pobj_midboss_fallen)
+    seq_pobj_midboss_fallen_done = true  # recorded sequences
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_bbc81992)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x17")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_pobj_midboss_fallen_done)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x37")
+# end of recorded sequences

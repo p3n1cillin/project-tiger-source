@@ -78,10 +78,11 @@ ${G("ledge_trigger_volume_objective")}
       name: "phase_thieves_den_boss",
       region: "thieves_den",
       short: "kill the mesa, kill the pit",
-      comment: `the den. Two objectives, kill_mesa_generic_objective and kill_pit_generic_objective. One run of the live capture shows both active together in slice 184 and both staying active until the activity completes, the mesa first; here they run one after the other (sequential, in that order: ours; the overlap is not written). The den's bundle holds their squads. The mesa objective places the mesa captain and the two mesa Dregs and is done once they are dead (ours). The pit objective places the pit's three waves in the order that run shows them (the sniper, Dreg, Vandal and captain squads; then the exploder Shanks, the stealth Vandal and the servitor; then the turret Shanks, the major Vandals and the spear captain), each wave once the one before is dead (ours). In that run the pit's squads change before the mesa's; here the mesa's come first, following the objective order (open: which squads each objective counts is ours). The den trigger volume of the phase is not written.`,
+      comment: `the den. Two objectives, kill_mesa_generic_objective and kill_pit_generic_objective. One run of the live capture shows both active together in slice 184 and both staying active until the activity completes, the mesa first; here they run one after the other (sequential, in that order: ours; the overlap is not written). The den's bundle holds their squads. The mesa objective places the mesa captain and the two mesa Dregs and is done once they are dead (ours). The pit objective places the pit's three waves in the order that run shows them (the sniper, Dreg, Vandal and captain squads; then the exploder Shanks, the stealth Vandal and the servitor; then the turret Shanks, the major Vandals and the spear captain), each wave once the one before is dead (ours). In that run the pit's squads change before the mesa's; here the mesa's come first, following the objective order (open: which squads each objective counts is ours). begin_mesa() does nothing here unless the whole team died in this phase: that starts the den's bundle again, and nothing else would bring the captain back (ours). The den trigger volume of the phase is not written.`,
       objectives: ["kill_mesa_generic_objective", "kill_pit_generic_objective"],
       encs: [DEN],
       body: `kill_mesa_generic_objective.announce()
+${DEN}.begin_mesa()
 sleep_until(${DEN}.is_mesa_cleared())
 kill_mesa_generic_objective.finish()
 kill_pit_generic_objective.announce()
@@ -165,7 +166,7 @@ set_activity_complete()`,
     {
       bundle: DEN,
       id: 0xa4930efa,
-      header: `The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs four lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A round is sent as a group and the next one starts two seconds after the last of it is dead; the dregs and majors that come in more than one round are re-placed. Skolas is taken away once the den's own flee trigger has fired (a content row; that it sends him off is inferred from its name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end of the mesa objective). Unknown: the cue of the den's flee performance, so it is not driven.`,
+      header: `The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs four lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A round is sent as a group and the next one starts two seconds after the last of it is dead; the dregs and majors that come in more than one round are re-placed. Skolas is taken away once the den's own flee trigger has fired (a content row; that it sends him off is inferred from its name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end of the mesa objective). begin_mesa() is for the phase after the ledge: once the whole team has died there, this bundle starts again and only the mesa and the pit are wanted, not Skolas (ours). Unknown: the cue of the den's flee performance, so it is not driven.`,
       body(e) {
         e.trig("intro_spawn_player_trigger:intro_spawn_trigger_volume", "skolas_flee_player_trigger:skolas_flee_trigger_volume");
         e.decl("objective", MAIN);
@@ -177,7 +178,7 @@ set_activity_complete()`,
         const sniper = A("pit_shank_sniper_squads"), vandal = A("pit_vandal_squads"), blade = A("pit_captain_blade_squads");
         const exploder = A("pit_shank_exploder_squads"), stealth = A("pit_vandal_stealth_squads");
         const turret = A("pit_shank_turret_squads"), vmajor = A("pit_vandal_major_squads"), spear = A("pit_captain_spear_squads");
-        return flow(e, {
+        const den = flow(e, {
           entry: "begin_den",
           objective: MAIN,
           lanes: [
@@ -194,6 +195,15 @@ set_activity_complete()`,
               { dead: [...turret, ...dregsP, ...vmajor, ...servitor, ...majors, ...spear] }, { mark: "pit_cleared" }],
           ],
         });
+        e.bools.push("den_begun = false");
+        return `${den.replace("def begin_den():\n", "def begin_den():\n    den_begun = true\n")}
+
+# The mesa and the pit alone, unless they are on already: a wake() of a thread that waits would end its wait.
+def begin_mesa():
+    if not den_begun:
+        den_begun = true
+        begin_den_0.wake()
+        begin_den_3.wake()`;
       },
     },
   ],

@@ -233,6 +233,9 @@ enum VendorSalesCmd {
         /// Also write the flag each item sets when it is acquired (`items/item-acquired-flags.tsv`) here.
         #[arg(long)]
         acquired_out: Option<PathBuf>,
+        /// Also write the character level a sale's own condition asks for (`vendor/vendor-sale-levels.tsv`) here.
+        #[arg(long)]
+        levels_out: Option<PathBuf>,
     },
 }
 
@@ -2144,7 +2147,7 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
 fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
     use d1_oracle::vendor_sales as vs;
     match cmd {
-        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out } => {
+        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out, levels_out } => {
             let out = &resolve_repo_path(out);
             let mut c = d1_oracle::oodle::Content::open_default()?;
             let vendors = vs::read(&mut c)?;
@@ -2174,6 +2177,11 @@ fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
             if let Some(path) = acquired_out {
                 let rows = vs::read_acquired(&mut c, &index)?;
                 std::fs::write(path, vs::render_acquired_tsv(&rows, "d1-oracle vendor-sales write --acquired-out"))?;
+                println!("wrote {} ({} rows)", path.display(), rows.len());
+            }
+            if let Some(path) = levels_out {
+                let rows = vs::read_sale_levels(&mut c)?;
+                std::fs::write(path, vs::render_sale_levels_tsv(&rows, "d1-oracle vendor-sales write --levels-out"))?;
                 println!("wrote {} ({} rows)", path.display(), rows.len());
             }
             Ok(ExitCode::SUCCESS)

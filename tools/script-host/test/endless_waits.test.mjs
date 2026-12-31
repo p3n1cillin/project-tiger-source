@@ -32,6 +32,9 @@ const OWN_WAITS = {
   "quest_paper_mission5:group_dead": "in the last fight of this world, before its end",
   "quest_paper_mission5:arrays_dead": "in the last fight of this world, before its end",
   // the raids: bosses, gate keepers, sword bearers and whatever a mechanic counts
+  "raid_promise_guard_boss:defeated": "Aksis is a boss. Final stand also handles a missing initial squad report.",
+  "raid_promise_nest_boss:defeated": "Vosik is a boss. A missing squad report must not award the Den chest.",
+  "raid_promise_horizon:sc_war_rig": "Meksis guards the rig. The repair fallback starts only after the captain falls.",
   "raid1_lens_bridge:sc_last": "bosses",
   "raid1_lens_council:roused": "gate keepers: either one waking or falling starts the fight, as do the halls",
   "raid1_lens_council:sc_fight": "the boss",

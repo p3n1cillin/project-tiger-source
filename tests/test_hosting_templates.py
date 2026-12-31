@@ -133,6 +133,18 @@ class Render(unittest.TestCase):
 
 
 class Templates(unittest.TestCase):
+    def test_wrath_profile_includes_all_raid_activities(self):
+        table = (FX / "scripts" / "activities.txt").read_text(encoding="utf-8")
+        picks = {row[0] for line in table.splitlines()
+                 if len(row := line.split()) >= 2 and row[1] == "raid_promise"}
+        self.assertTrue(picks)
+        profile = (REPO / "ps4/profiles/full-game.env").read_text(encoding="utf-8")
+        rows = re.search(r"^D1_AH_SCRIPTS_ROWS_ACTIVITIES=(.+)$", profile, re.MULTILINE)
+        self.assertIsNotNone(rows)
+        for index in sorted(picks):
+            with self.subTest(index=index):
+                self.assertIn(index, rows.group(1).split(","))
+
     def test_fixtures_the_templates_name_exist(self):
         missing = []
         for f in sorted(SESSIONS.glob('*.env')):
@@ -418,6 +430,11 @@ class PickGate(unittest.TestCase):
             acc.write_text(json.dumps({'characters': {'0xd100000000000101': {'completions': {'164': 1}}}}), encoding='utf-8')
             r = self.gate(store)
             self.assertEqual((r.returncode, r.stdout.startswith('applied')), (0, True))
+            two = {'0xd100000000000101': {'completions': {'164': 1}}, '0xd100000000000111': {'completions': {}}}
+            acc.write_text(json.dumps({'characters': two, 'playing': '0xd100000000000111'}), encoding='utf-8')
+            self.assertEqual(self.gate(store).returncode, 1, "the second Guardian's prologue counts when that one plays")
+            acc.write_text(json.dumps({'characters': two}), encoding='utf-8')
+            self.assertEqual(self.gate(store).returncode, 0)
 
     def test_a_reset_asked_for_and_not_applied_holds(self):
         with tempfile.TemporaryDirectory() as t:

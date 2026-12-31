@@ -60,4 +60,5 @@ def open_recorded():
 script seq_cue_1():
     sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
     bundle_9c8b7f92.mss03_030_070_trigger._dialog_sequence.cue_start()
+    bundle_9c8b7f92.seq_music_ascent.cue_start()
 # end of recorded sequences

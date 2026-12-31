@@ -467,6 +467,9 @@ static void load_module(Module* m, const char* path, u64 base) {
             if (vaddr + memsz > span) span = vaddr + memsz;
     }
     m->size = align_up(span, 0x4000);
+#ifdef _WIN32
+    if (base == D1_EBOOT) d1w_make_room(base, m->size);
+#endif
     void* p = mmap((void*)base, m->size, PROT_READ | PROT_WRITE,
                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (p != (void*)base) die("cannot map %s at 0x%lx: %s", m->name, base, strerror(errno));
@@ -898,8 +901,15 @@ static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
     ok &= res_put(0xB45A3, 2900ull << 20, (u64)arena_mb << 20, 4, dry);  // GPU memory arena
     return ok;
 }
+#ifdef _WIN32
+int d1_up_present(void);  // upscale.c: AMD's files are there
+#endif
 static void apply_resolution(void) {
     int fixed;
+#ifdef _WIN32
+    int sw, sh;
+    if (d1w_screen(&sw, &sh) && d1_up_present()) d1_settings_screen(sw, sh);
+#endif
     u32 h = (u32)d1_settings_display(), w = h * 16 / 9;
     d1_settings_resolution(&fixed);
     if (h == 1080) return;  // (a scene smaller than the display: d1scene.c)
@@ -912,7 +922,7 @@ static void apply_resolution(void) {
     g_render_h = (int)h;
     static const u8 store[] = {0xC5, 0xFA, 0x11, 0x85, 0x78, 0xFF, 0xFF, 0xFF};  // vmovss [rbp-0x88], xmm0
     int nodes = d1_detour(0x9DEDA3, store, sizeof store, on_node) && d1_detour(0x9DEE01, store, sizeof store, on_node);
-    d1_log("[res] render resolution %ux%u from %s (render-target pool %u MB, GPU arena %u MB)%s", w, h, fixed ? "the launcher (D1_RESOLUTION)" : "the settings",
+    d1_log("[res] render resolution %ux%u from %s (render-target pool %u MB, GPU arena %u MB)%s", w, h, (int)h == d1_settings_resolution(&fixed) ? (fixed ? "the launcher (D1_RESOLUTION)" : "the settings") : "the settings or the screen's size",
            pool, arena, nodes ? "" : "; the Director's nodes keep their 1080p places");
 }
 
@@ -1522,6 +1532,8 @@ int main(int argc, char** argv) {
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
     d1_prompts_install();
     d1_ammo_install();
+    d1_sparrow_install();
+    d1_damage_install();
     d1_shadnet_start();
     d1_discord_start();
     if (stub_code) {

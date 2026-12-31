@@ -7,6 +7,7 @@
 // builder (tools/strike-gen/build.mjs); and of the ambient worlds (ambient.mjs).
 //   D1_BUNDLES_DIR=<export> node tools/story-gen/gen.mjs     (or the export folder as the first argument)
 import { applyArrival } from "../strike-gen/arrival.mjs";
+import { applyHoards } from "../strike-gen/hoard.mjs";
 import { applyPositions, applyRecorded } from "../strike-gen/recorded.mjs";
 import { applyObjects } from "../strike-gen/objects.mjs";
 import { applyWaves } from "../strike-gen/waves.mjs";
@@ -43,6 +44,7 @@ stats[devilsLair.world] = build(devilsLair);
 devilsReadme();
 Object.assign(stats, batch2(), batch3(), batch4(), batch5(), batch6(), batch7(), batch8(), batch9(), batch10(), batch11(), batch12(), batch13(), batch14(), ambient());
 applyArrival();
+applyHoards();
 applyRecorded();
 applyObjects();
 applyWaves();

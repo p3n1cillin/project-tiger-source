@@ -7,4 +7,5 @@ void d1_scene_boot(void);              // before the game runs, once the display
 int d1_scene_ready(void);              // a smaller scene is possible in this game
 void d1_scene_want(int height);        // at any time: 720, 864 ...; the display's size at most
 int d1_scene_small(u32* w, u32* h);    // the scene's size now; 0: it is as large as the display
+int d1_scene_frame(u32* w, u32* h);   // the same for the frame the game is building: after a change it has some of the old size to finish first
 int d1_scene_height(void);

@@ -138,6 +138,7 @@ const LEFT = [
     mission_touchdown: "3 view_trigger+fallback_trigger",
   }],
   ["the tram leaves only with a passenger: arriving elsewhere must not send it off", { mission_pug: "2 pt_gondola" }],
+  ["the later area also borders a way that goes round the spot: a server log has a party there, at a shut door, that never saw the spot", { mission_turing: "1 goto_rasputin_vendor" }],
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
@@ -162,7 +163,6 @@ const HELD = [
     quest_hydrogen: "2 attack_cleared",
     quest_oxygen: "2 attack_cleared",
     quest_sightline: "1 boss_cleared",
-    strike_kingpin: "2 goliath_dead, 2 boss_dead",
     strike_oath: "3 midboss_cleared",
     strike_overlord: "3 tank_dead",
     strike_starfish: "3 objective_cleared, 5 blast_cleared",
@@ -181,7 +181,6 @@ const HELD = [
     mission_topknot: "2 assault_cleared",
     mission_traitor: "2 is_vanguard_cleared, 2 elevator_used, 2 is_lift_up",
     moon_portal_2: "1 door_used",
-    strike_kingpin: "2 used, 2 floor_cleared, 2 scan_cleared",
     strike_pandora: "3 door_cleared",
     strike_tracker: "2 charge_taken, 2 charge_brought, 2 first_delivered, 2 delivered, 3 relic_brought",
     venus_portal_2: "4 terminal_used, 4 defend_cleared",

@@ -319,7 +319,3 @@ script sc_refill_elevator_right_squad():
         if elevator_right_squad.was_reported_alive() and elevator_right_squad.alive_count() == 0:
             elevator_right_squad.respawn()
             left = left - 1
-
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return entry_upper_sniper_squad.area_entered()

@@ -11,6 +11,7 @@ player_objective pobj_gotosilo_fallen
 nav_point nav_silo
 player_monitor pm_silo
 
+bool seq_at_1a02b0b7 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -25,7 +26,15 @@ def done(o):
 
 script main():
     show(pobj_gotosilo_fallen)
+    seq_at_1a02b0b7 = true  # recorded sequences
     pobj_gotosilo_fallen.nav_point_activate(nav_silo)  # waypoint: by analogy (ours)
     sleep_until(pm_silo.test_any_inside())
     pobj_gotosilo_fallen.nav_point_clear()  # waypoint: by analogy (ours)
     done(pobj_gotosilo_fallen)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_1a02b0b7)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x77")
+# end of recorded sequences

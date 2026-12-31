@@ -183,20 +183,33 @@ fn activate_with(s: &mut Snapshot, item: u64, node: i8, content: &dyn GridLoader
     let mut e = t.element;
     let byte = if n.is_random { n.state_byte(step_of(&g, n.index)) } else { state.saturating_add(1) };
     e[at] = byte;
-    ascend(&mut e, t.def, t.grid, content);
+    ascend(&mut e, t.def, t.grid, light_to_ascend_to(s, item), content);
     super::trials::bought(index, n.index, &mut e);
     s.set_element(item, e);
     Ok(format!("node {} of grid {} -> state {byte} (cost {costs:?})", n.index, t.grid.hash))
 }
 
+/// `D1_ASCEND_TO_LIGHT`, on with `1`: the Light of the gear the Guardian wears beside `item`, which "Ascend" then takes it to.
+fn light_to_ascend_to(s: &Snapshot, item: u64) -> Option<u32> {
+    if !std::env::var("D1_ASCEND_TO_LIGHT").is_ok_and(|v| v.trim() == "1") {
+        return None;
+    }
+    crate::player_store::gear_light_beside(&s.profile, item, |soid| s.elements.get(&soid).cloned())
+}
+
 /// "Ascend": the client adds nothing for this node itself, the item's level is the server's to raise. Read for every
 /// active node, so an item that was ascended before this gets it with its next upgrade. Never lowers an item.
-fn ascend(e: &mut [u8], def: &ItemDef, grid: &GridDef, content: &dyn GridLoader) {
+///
+/// `light` ([`light_to_ascend_to`]): what the item reaches instead where that is more, up to 400. Ours: in the original a Year 1
+/// item ends at its Year 1 maximum, and no grid with an "Ascend" node has an "Infuse" one.
+fn ascend(e: &mut [u8], def: &ItemDef, grid: &GridDef, light: Option<u32>, content: &dyn GridLoader) {
     let (Some(row), Some(index)) = (crate::content::grid_index(grid.hash), crate::content::item_index(def.hash)) else { return };
     let active = grid.nodes.iter().filter(|n| !n.is_random && e.get(el::NODE_STATES + n.index as usize).is_some_and(|b| *b > 0));
     let Some(level) = active.filter_map(|n| crate::perks::step_item_level(content, row, n.index.into(), 0).ok().flatten()).max() else { return };
-    let quality = crate::content::curve_offset(index);
     let tenths = |level: i32, quality: i16| level * 10 + i32::from(quality);
+    let own = (level, crate::content::curve_offset(index));
+    let to_light = light.and_then(|l| crate::content::level_for_drop_light(l.min(crate::rewards::light::LIGHT_CAP))).map(|l| (l, 0));
+    let (level, quality) = to_light.filter(|l| tenths(l.0, l.1) > tenths(own.0, own.1)).unwrap_or(own);
     if tenths(level, quality) > tenths(el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET)) {
         el::set_i32(e, el::LEVEL, level);
         e[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&quality.to_le_bytes());
@@ -224,6 +237,10 @@ fn preleveled_switch_ok(e: &[u8], g: &GridDef, n: &crate::rewards::tables::NodeD
 
 /// 802: make `node` the selected one of its exclusive set.
 pub fn change_step(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal> {
+    change_step_with(s, item, node, &ContentCacheLoader)
+}
+
+fn change_step_with(s: &mut Snapshot, item: u64, node: i8, content: &dyn GridLoader) -> Result<String, Refusal> {
     let t = target(s, item)?;
     let n = u16::try_from(node).ok().and_then(|i| t.grid.nodes.iter().find(|d| d.index == i))
         .ok_or_else(|| Refusal::new(Status::Invalid, format!("grid {} has no node {node}", t.grid.hash)))?;
@@ -255,13 +272,17 @@ pub fn change_step(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refu
         e[xa] = 0;
     }
     e[at] = if n.roll.is_some_and(|r| r.option) { 1 } else { byte.clamp(1, 255) as u8 };
+    // Ours: an ascended item with every upgrade bought has nothing left but its perks to switch, so that takes it along too.
+    if let Some(light) = light_to_ascend_to(s, item) {
+        ascend(&mut e, t.def, t.grid, Some(light), content);
+    }
     s.set_element(item, e);
     s.set_attribute(&grid_attr(item), Value::Object(kept));
     Ok(format!("node {} selected in grid {} (free)", n.index, t.grid.hash))
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::investment::snapshot::tests::{snapshot, with_instance};
     use crate::perks::synthetic::{content, Entries};
@@ -359,23 +380,196 @@ mod tests {
         assert_eq!((s.content_of(0x401), s.quantity(crux), s.is_equipped(0x401)), (Some(necrochasm), 0, true));
     }
 
-    /// Murmur's Ascend (content 2865, node 16) with the level its content step names.
+    /// A Year 1 piece of each kind: content index, its Ascend node, the level that step names, its own quality, and the price.
+    /// Level and price as the game's content has them (`perks::cost_tests::the_games_own_ascend_steps`).
+    pub(crate) const YEAR_ONE: [(u16, usize, u32, i16, &[(u16, u32)]); 5] = [
+        (2865, 16, 24, 60, &[(869, 2_500), (4548, 25)]),                // Murmur, Legendary: Glimmer, Legendary Marks
+        (2160, 14, 24, 60, &[(869, 750), (1594, 20), (3123, 1)]),       // The Dreammaker, Legendary: Glimmer, Spinmetal, Etheric Light
+        (1370, 9, 25, 60, &[(869, 750), (1594, 20), (3123, 1)]),        // Eclipse Maw VI, Legendary chest armour
+        (2072, 14, 24, 70, &[(869, 1_500), (1604, 25), (879, 1)]),      // Hard Light, Exotic: Weapon Parts, Exotic Shard
+        (2352, 9, 24, 70, &[(869, 1_500), (4556, 25), (879, 1)]),       // ATS/8 ARACHNID, Exotic helmet: Armor Materials
+    ];
+    const ITEM: u64 = 0x401;
+    const WORN: u64 = 0x501;
+
+    /// Content where the grid of `YEAR_ONE[i]` has its Ascend step, and every step costs what that one does.
+    fn year_one_content(i: usize) -> Entries {
+        let (content, node, level, _, price) = YEAR_ONE[i];
+        let grid = item_def(content).and_then(grid_of).unwrap();
+        let mut game = priced(content, &[0], &[price]);
+        crate::perks::synthetic::set_step_level(&mut game, crate::content::grid_index(grid.hash).unwrap(), node, level);
+        game
+    }
+
+    /// `content` at level `level`, held by a Guardian who wears gear of level `worn` and can pay for it twice.
+    fn holding(content: u16, level: i32, worn: i32, price: &[(u16, u32)]) -> Snapshot {
+        let mut s = snapshot();
+        for &(material, n) in price {
+            s.give(material, 2 * n, 25_000).unwrap();
+        }
+        let mut item = at_level(level);
+        el::set_i32(&mut item, el::XP, 1_000_000); // every node of its grid can be bought
+        with_instance(&mut s, content, ITEM, item);
+        wearing(&mut s, worn);
+        s
+    }
+
+    fn at_level(level: i32) -> Vec<u8> {
+        let mut e = vec![0; el::BYTES];
+        el::set_i32(&mut e, el::LEVEL, level);
+        e
+    }
+
+    fn wearing(s: &mut Snapshot, level: i32) {
+        s.elements.insert(WORN, at_level(level));
+        for i in 0..crate::investment::snapshot::EQUIPPED_COUNT {
+            crate::investment::snapshot::tests::equip(s, i, WORN);
+        }
+    }
+
+    fn level_of(s: &Snapshot) -> (i32, i16) {
+        let e = &s.elements[&ITEM];
+        (el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET))
+    }
+
+    /// `f` with `D1_ASCEND_TO_LIGHT` set; the caller holds the lock on the environment.
+    fn with_the_knob<T>(value: &str, f: impl FnOnce() -> T) -> T {
+        std::env::set_var("D1_ASCEND_TO_LIGHT", value);
+        let out = f();
+        std::env::remove_var("D1_ASCEND_TO_LIGHT");
+        out
+    }
+
     #[test]
     fn ascend_raises_the_item_to_the_steps_level_with_its_own_quality_and_never_lowers_it() {
-        const MURMUR: u16 = 2865;
-        const ASCEND: usize = 16;
-        let grid = item_def(MURMUR).and_then(grid_of).unwrap();
-        let mut game = priced(MURMUR, &[0], &[&[]]);
-        crate::perks::synthetic::set_step_level(&mut game, crate::content::grid_index(grid.hash).unwrap(), ASCEND, 24);
-        for (before, after) in [((20, 0), (24, 60)), ((40, 0), (40, 0))] {
-            let mut element = vec![0; el::BYTES];
-            el::set_i32(&mut element, el::LEVEL, before.0);
-            let mut s = funded(MURMUR, 0x401);
-            s.elements.insert(0x401, element);
-            activate_with(&mut s, 0x401, ASCEND as i8, &game).unwrap();
-            let e = &s.elements[&0x401];
-            assert_eq!((el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET)), after, "from level {}", before.0);
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for (i, (content, node, level, quality, price)) in YEAR_ONE.into_iter().enumerate() {
+            for (before, after) in [(20, (level as i32, quality)), (40, (40, 0))] {
+                let mut s = holding(content, before, 55, price);
+                activate_with(&mut s, ITEM, node as i8, &year_one_content(i)).unwrap();
+                assert_eq!(level_of(&s), after, "{content} from level {before}");
+            }
         }
+    }
+
+    /// Level 55 is 350 Light, 60 is 400, 25 is below every Year 1 maximum.
+    #[test]
+    fn ascend_goes_to_the_guardians_light_only_with_the_knob() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for (i, (content, node, level, quality, price)) in YEAR_ONE.into_iter().enumerate() {
+            let own = (level as i32, quality);
+            let game = year_one_content(i);
+            let ascended = |before, worn| {
+                let mut s = holding(content, before, worn, price);
+                activate_with(&mut s, ITEM, node as i8, &game).unwrap();
+                for &(material, n) in price {
+                    assert_eq!(s.quantity(material), n, "{content}: the price of content {material}, once");
+                }
+                s
+            };
+            for (before, worn, off, on) in [(20, 55, own, (55, 0)), (20, 70, own, (60, 0)), (20, 25, own, own), (58, 55, (58, 0), (58, 0))] {
+                let without = ascended(before, worn);
+                assert_eq!(level_of(&without), off, "{content}: off, level {before}, worn {worn}");
+                for value in ["", "0"] {
+                    assert_eq!(with_the_knob(value, || ascended(before, worn)), without, "{content}: {value:?} is off");
+                }
+                assert_eq!(level_of(&with_the_knob("1", || ascended(before, worn))), on, "{content}: on, level {before}, worn {worn}");
+            }
+        }
+    }
+
+    /// Ascend is bought once; what is bought after it takes the item along again, up or not at all.
+    #[test]
+    fn with_the_knob_a_later_upgrade_follows_the_guardian_and_a_second_ascend_is_refused() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (content, ascend, _, _, price) = YEAR_ONE[0];
+        let game = year_one_content(0);
+        let grid = item_def(content).and_then(grid_of).unwrap();
+        with_the_knob("1", || {
+            let mut s = holding(content, 20, 50, price);
+            // An upgrade alone, before Ascend: the item stays where it is.
+            let mut before = s.clone();
+            let mut others = grid.nodes.iter().filter(|n| usize::from(n.index) != ascend && !n.auto_unlocks && n.exclusive_with.is_empty()).map(|n| n.index as i8);
+            let (first, last) = (others.next().unwrap(), others.next_back().unwrap());
+            activate_with(&mut before, ITEM, first, &game).unwrap();
+            assert_eq!(level_of(&before), (20, 0), "not ascended");
+
+            activate_with(&mut s, ITEM, ascend as i8, &game).unwrap();
+            assert_eq!(level_of(&s), (50, 0));
+            wearing(&mut s, 60);
+            let paid = s.clone();
+            assert_eq!(activate_with(&mut s, ITEM, ascend as i8, &game).unwrap_err().status, Status::NotAvailable);
+            assert_eq!(s, paid, "nothing taken and nothing changed");
+            activate_with(&mut s, ITEM, first, &game).unwrap();
+            assert_eq!(level_of(&s), (60, 0));
+            wearing(&mut s, 45);
+            for &(material, n) in price {
+                s.give(material, n, 25_000).unwrap();
+            }
+            activate_with(&mut s, ITEM, last, &game).unwrap();
+            assert_eq!(level_of(&s), (60, 0), "a weaker Guardian doesn't lower it");
+        });
+    }
+
+    /// An item with everything bought: another perk of a pair (802) takes it along, once it is ascended, and only with the knob.
+    #[test]
+    fn with_the_knob_another_perk_takes_an_ascended_item_along() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (i, (content, ascend, _, _, price)) = (1, YEAR_ONE[1]);
+        let game = year_one_content(i);
+        let grid = item_def(content).and_then(grid_of).unwrap();
+        let (one, other) = grid.nodes.iter().find_map(|n| Some((n.index, *n.exclusive_with.first()?))).expect("The Dreammaker has perks to choose from");
+        let switched = |ascended: bool, level, worn| {
+            let mut s = holding(content, level, worn, price);
+            let e = s.elements.get_mut(&ITEM).unwrap();
+            e[el::NODE_STATES + ascend] = u8::from(ascended);
+            e[el::NODE_STATES + usize::from(one)] = 1;
+            s.set_attribute(&grid_attr(ITEM), json!({ other.to_string(): 1 }));
+            let wallet = s.account.clone();
+            change_step_with(&mut s, ITEM, other as i8, &game).unwrap();
+            assert_eq!((s.elements[&ITEM][el::NODE_STATES + usize::from(one)], s.elements[&ITEM][el::NODE_STATES + usize::from(other)]), (0, 1));
+            assert_eq!(s.account, wallet, "free, as in the game");
+            level_of(&s)
+        };
+        assert_eq!(switched(true, 30, 60), (30, 0), "off: the level stays");
+        with_the_knob("1", || {
+            assert_eq!(switched(true, 30, 60), (60, 0));
+            assert_eq!(switched(false, 30, 60), (30, 0), "not ascended");
+            assert_eq!(switched(true, 60, 45), (60, 0), "never lower");
+        });
+    }
+
+    #[test]
+    fn a_worn_item_ascends_to_the_light_of_the_rest() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (content, node, _, _, price) = YEAR_ONE[0];
+        let mut s = holding(content, 20, 60, price);
+        crate::investment::snapshot::tests::equip(&mut s, 6, ITEM);
+        with_the_knob("1", || activate_with(&mut s, ITEM, node as i8, &year_one_content(0))).unwrap();
+        assert_eq!(level_of(&s), (60, 0));
+    }
+
+    /// Later gear has no such step in content (it is infused): its upgrades leave its level alone. And without the price nothing happens.
+    #[test]
+    fn with_the_knob_nothing_else_is_raised_and_nothing_is_free() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        with_the_knob("1", || {
+            let (content, _, node, _) = weapon().unwrap();
+            let mut s = holding(content, 42, 60, &[(869, 500), (held(WEAPON_PARTS), 10)]);
+            activate(&mut s, ITEM, node as i8).unwrap();
+            assert_eq!(level_of(&s), (42, 0));
+
+            for (i, (content, node, _, _, price)) in YEAR_ONE.into_iter().enumerate() {
+                for &(material, n) in price {
+                    let mut s = holding(content, 20, 60, price);
+                    s.take(material, n + 1).unwrap();
+                    let before = s.clone();
+                    let refused = activate_with(&mut s, ITEM, node as i8, &year_one_content(i)).unwrap_err();
+                    assert_eq!(refused.status, Status::NoFunds, "{content} without content {material}");
+                    assert_eq!(s, before);
+                }
+            }
+        });
     }
 
     #[test]

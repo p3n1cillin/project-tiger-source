@@ -27,18 +27,21 @@
 //!   (`loot.weekly_bonus`), and with it a Treasure of Ages line is paid as the item itself;
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
+//! - the Legendary engram the Challenge of the Elders gives for certain once a week (`loot.elders_engram`);
 //! - on a Guardian's first clear of a campaign mission a weapon and a piece of armour ([`super::mission_gear`]), else,
 //!   with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
 //!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Uncommon (the original also dropped Common, which
-//!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's.
+//!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's;
+//!   a strike leaves more of them (`loot.strike_engrams`).
 //!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
 use d1_loadout::model::{Slot, Tier};
 
 use super::currencies::{self, Granted, Source, LEGENDARY_MARKS};
-use super::engrams::{candidate_pool, engram_for};
+use super::engrams::{band_light, candidate_pool, engram_for};
 use super::item_instance::ItemInstance;
+use super::light::given_light;
 use super::placeholders as ph;
 use super::store::{CharacterId, InstanceId, Owner, Period, RewardStore};
 use super::tables::tables;
@@ -133,12 +136,14 @@ fn light_band(list: &str, item_hash: u32) -> Option<(u32, u32)> {
     })
 }
 
-/// F49: one named item, at the item's own lowest Light (`ItemInstance::roll` clamps), as the live
-/// host's push answered the client's `tutorial_weapon_special` (live capture, 685 s).
+/// F49: one named item, as the live host's push answered the client's `tutorial_weapon_special` (live capture, 685 s). At the
+/// item's own lowest Light (`ItemInstance::roll` clamps); with `D1_DROP_LIGHT` at the Guardian's: below level 40 at what its
+/// level gives, from there at the Light of the equipped gear or a little above ([`given_light`]).
 pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash: u32, seed: Option<u64>) -> Result<RewardGrant> {
     let seed = seed.unwrap_or_else(|| super::seed_from_env(store.now()));
     let id = store.new_instance_id();
-    let mut item = ItemInstance::roll(id, item_hash, 0, &mut Rng::new(seed))?;
+    let mut rng = Rng::new(seed);
+    let mut item = ItemInstance::roll(id, item_hash, 0, &mut rng)?;
     let level = store.character_level(character);
     let band = std::env::var("D1_ITEM_LIGHT_BANDS").ok().and_then(|list| light_band(&list, item_hash));
     if let Some((min, max)) = band {
@@ -148,7 +153,13 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
         item.primary = crate::content::level_primary(starter).unwrap_or(item.primary);
     } else if crate::content::drop_light_enabled() {
         if let Some(content) = crate::content::item_index(item_hash) {
-            item.primary = crate::content::band_drop_light(content, item.primary, level, || store.gear_light());
+            // Below level 40 what drops at the Guardian's level drops with that level's Attack or Defense (`engram.level_band`).
+            let band = if level < 40 { crate::content::level_primary(level as i32).and_then(|l| band_light(item_hash, l, level)) } else { None };
+            item.primary = band.unwrap_or_else(|| crate::content::band_drop_light(content, item.primary, level, || store.gear_light()));
+            let def = tables().items.get(&item_hash).filter(|d| level >= 40 && d.primary_max > 0);
+            if let Some((def, basis)) = def.zip(store.gear_light()) {
+                item.primary = given_light(&mut rng, basis, def);
+            }
         }
     }
     store.put_item(character, item);
@@ -158,6 +169,12 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
 /// The Challenge of the Elders' two playlist entries `(without a reward list, with it)`: name, level and rules are the same, and
 /// which one the client launches depends on the week.
 const CHALLENGE_OF_THE_ELDERS: (u32, u32) = (0xf790_34a8, 0x63c6_2a1a);
+
+/// The two strike playlists of Rise of Iron, SIVA Crisis and its Heroic: a playlist's grant goes under its own hash.
+const SIVA_CRISIS: [u32; 2] = [0x5A75_F57D, 0x33E4_854F];
+const SKELETON_KEY: u32 = 614_056_762;
+/// `loot.strike_key`: the round number nearest to one player's count, see the rule.
+const STRIKE_KEY_PER_MILLE: u32 = 200;
 
 /// Grant one player's rewards for an activity. See the module documentation.
 pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterId, activity_hash: u32, outcome: &ActivityOutcome) -> Result<RewardGrant> {
@@ -289,9 +306,18 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
         let level = store.character_level(character);
         // #1395: the level split (Destinypedia "Engram", see `loot.drop_chance`).
         let low = level <= LOW_LEVEL_MAX;
-        let rolls: &[(Tier, u32)] =
-            if low { &[(Tier::Uncommon, ph::LOW_LEVEL_ENGRAM_PER_MILLE)] } else { ph::ACTIVITY_ENGRAM_PER_MILLE };
-        for (tier, chance) in rolls {
+        let mut rolls = if low { vec![(Tier::Uncommon, ph::LOW_LEVEL_ENGRAM_PER_MILLE)] } else { ph::ACTIVITY_ENGRAM_PER_MILLE.to_vec() };
+        if activity.is_strike() {
+            note(&mut g.rules, "loot.strike_engrams");
+            let certain = rng.range(ph::STRIKE_RARE_ENGRAMS.0, ph::STRIKE_RARE_ENGRAMS.1);
+            let of = |(tier, chance): (Tier, u32)| match tier {
+                Tier::Uncommon | Tier::Rare => vec![(tier, 1000); certain as usize],
+                Tier::Legendary => vec![(tier, chance); ph::STRIKE_LEGENDARY_ENGRAMS],
+                _ => vec![(tier, chance)],
+            };
+            rolls = rolls.into_iter().flat_map(of).collect();
+        }
+        for (tier, chance) in &rolls {
             if !rng.chance(*chance) {
                 continue;
             }
@@ -308,6 +334,23 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             let id = store.new_instance_id();
             store.put_item(character, ItemInstance::roll(id, engram, 0, &mut rng)?);
             g.items.push(id);
+        }
+        // #1887: beside what the roll gave.
+        let week = "elders.engram";
+        if activity_hash == listed && store.counter(account, week, Period::Weekly) == 0 {
+            if let Some(engram) = super::enemy_drops::engram(&mut rng, Tier::Legendary) {
+                note(&mut g.rules, "loot.elders_engram");
+                store.add_counter(account, week, Period::Weekly, 1);
+                let id = store.new_instance_id();
+                store.put_item(character, ItemInstance::roll(id, engram, 0, &mut rng)?);
+                g.items.push(id);
+            }
+        }
+    }
+    if SIVA_CRISIS.contains(&activity_hash) {
+        note(&mut g.rules, "loot.strike_key");
+        if rng.chance(STRIKE_KEY_PER_MILLE) {
+            g.currencies.push(currencies::grant(store, character, SKELETON_KEY, 1, &Source::Activity));
         }
     }
     Ok(g)
@@ -351,6 +394,44 @@ mod tests {
         assert_eq!(tutorial_starter_level(tutorial, 40, Some(1)), None);
         assert_eq!(tutorial_starter_level(tutorial, 3, None), None);
         assert_eq!(tutorial_starter_level(crate::rewards::ARCADIA_CLASS_JUMPSHIP, 3, Some(1)), None);
+    }
+
+    /// What `item` comes with when it is given by name to a Guardian of `level` in gear of `gear_light`, over 50 seeds.
+    fn given(level: u32, item: u32, gear_light: Option<u32>) -> Vec<u32> {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("D1_DROP_LIGHT");
+        std::env::set_var("D1_DROP_LIGHT", "1");
+        let light = |seed| {
+            let mut s = MemoryStore { gear_light, ..MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level) };
+            let g = grant_item(&mut s, CHARACTER, item, Some(seed)).unwrap();
+            s.item(g.items[0]).unwrap().primary
+        };
+        let got: std::collections::BTreeSet<u32> = (0..50).map(light).collect();
+        match saved {
+            Some(v) => std::env::set_var("D1_DROP_LIGHT", v),
+            None => std::env::remove_var("D1_DROP_LIGHT"),
+        }
+        got.into_iter().collect()
+    }
+
+    /// `D1_DROP_LIGHT`: a finished item comes at the Light of a level 40 Guardian's gear or up to 4 above, within its own range.
+    #[test]
+    fn a_named_item_follows_the_guardians_light() {
+        const IMAGO_LOOP: u32 = 3_052_681_344; // 300 to 400
+        const OVERSOUL_EDICT: u32 = 868_574_327; // year 1's: 140
+        assert_eq!(given(40, IMAGO_LOOP, Some(350)), [350, 351, 352, 353, 354]);
+        assert_eq!(given(40, IMAGO_LOOP, Some(290)), [300, 301, 302, 303, 304]);
+        assert_eq!(given(40, IMAGO_LOOP, None), [300]);
+        assert_eq!(given(40, OVERSOUL_EDICT, Some(350)), [140]);
+    }
+
+    /// Below level 40 it has what its level gives, whatever the Guardian wears.
+    #[test]
+    fn a_named_item_below_level_40_has_its_bands_attack() {
+        const RARE_WEAPON: u32 = 12_469_152; // from level 27 on 160 to 270, from 36 on 210 to 360
+        let of_level = |level: i32, min, max| [crate::content::level_primary(level).unwrap().clamp(min, max)];
+        assert_eq!(given(27, RARE_WEAPON, Some(100)), of_level(27, 160, 270));
+        assert_eq!(given(36, RARE_WEAPON, Some(100)), of_level(36, 210, 360));
     }
 
     #[test]
@@ -406,9 +487,26 @@ mod tests {
     }
 
     #[test]
+    fn a_siva_crisis_strike_gives_a_skeleton_key_now_and_then() {
+        let keys = |activity: u32| {
+            (0..1000)
+                .filter(|seed| {
+                    let mut s = store();
+                    grant_activity_rewards(&mut s, CHARACTER, activity, &ActivityOutcome { completed: true, seed: Some(*seed), ..Default::default() }).unwrap();
+                    s.quantity(Owner::Character(CHARACTER), SKELETON_KEY) == 1
+                })
+                .count()
+        };
+        for playlist in SIVA_CRISIS {
+            assert!((150..250).contains(&keys(playlist)), "{playlist:#x}");
+        }
+        assert_eq!(keys(AGR), 0);
+    }
+
+    #[test]
     fn a_full_stack_does_not_use_up_the_week() {
         let mut s = store();
-        let key = 614_056_762; // Skeleton Key
+        let key = SKELETON_KEY;
         let a = activity_with(key);
         let me = Owner::Character(CHARACTER);
         let full = tables().items[&key].max_stack;
@@ -441,6 +539,23 @@ mod tests {
         let done = ActivityOutcome { completed: true, seed: Some(3), ..Default::default() };
         let mut left = |a| grant_activity_rewards(&mut s, CHARACTER, a, &done).unwrap().weekly_bonus_left;
         assert_eq!([left(bare), left(listed), left(bare), left(bare)], [Some(2), Some(1), Some(0), Some(0)]);
+    }
+
+    /// #1887: whichever of its two entries is played, and in the next week again.
+    #[test]
+    fn the_challenge_of_the_elders_gives_a_legendary_engram_once_a_week() {
+        let (mut s, (bare, listed)) = (store(), CHALLENGE_OF_THE_ELDERS);
+        let mut certain = |a, seed, wait| {
+            s.now += wait;
+            let g = grant_activity_rewards(&mut s, CHARACTER, a, &ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() }).unwrap();
+            let legendary = g.items.iter().map(|id| &tables().items[&s.item(*id).unwrap().item_hash]).any(|d| d.is_engram() && d.tier == Tier::Legendary);
+            let named = g.rules.contains(&"loot.elders_engram");
+            assert!(legendary || !named);
+            named
+        };
+        assert_eq!([certain(bare, 1, 0), certain(listed, 2, 0), certain(bare, 3, 0)], [true, false, false]);
+        assert_eq!([certain(listed, 4, 7 * 86_400), certain(bare, 5, 0)], [true, false]);
+        assert!((0..40).all(|seed| !certain(AGR, seed, 7 * 86_400)), "no other activity");
     }
 
     #[test]
@@ -525,6 +640,30 @@ mod tests {
             }
         }
         assert!(any > 0 && differs, "drops never varied between players");
+    }
+
+    /// #1395: what comes at the end depends on the kind of activity too: a strike's boss leaves 2 to 5 Rare engrams.
+    #[test]
+    fn a_strike_leaves_more_engrams_than_a_story_mission() {
+        let tiers = |activity: u32, level: u32, seed: u64| {
+            let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level);
+            crate::rewards::mission_gear::first_clear(&mut s, CHARACTER, activity, &mut Rng::new(0)); // a later clear
+            let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
+            let g = grant_activity_rewards(&mut s, CHARACTER, activity, &o).unwrap();
+            g.items.iter().map(|id| tables().items[&s.item(*id).unwrap().item_hash].tier).collect::<Vec<_>>()
+        };
+        let siva_crisis = 1_517_679_997;
+        let mut numbers = std::collections::BTreeSet::new();
+        for seed in 0..200 {
+            let of = |v: &[Tier], t: Tier| v.iter().filter(|x| **x == t).count();
+            let strike = tiers(siva_crisis, 40, seed);
+            numbers.insert(of(&strike, Tier::Rare));
+            assert!(of(&strike, Tier::Legendary) <= 3 && of(&strike, Tier::Uncommon) == 0, "{strike:?}");
+            let low = tiers(siva_crisis, 10, seed);
+            assert!((2..=5).contains(&low.len()) && low.iter().all(|t| *t == Tier::Uncommon), "{low:?}");
+            assert!(tiers(AGR, 2, seed).len() <= 1, "a story mission");
+        }
+        assert_eq!(numbers.into_iter().collect::<Vec<_>>(), [2, 3, 4, 5]);
     }
 
     #[test]

@@ -62,6 +62,9 @@ moon_portal_2_squadwait cw_14
 encounter_handle bundle_62b032e4  # recorded sequences
 
 # The wait on a squad (ours, see moon_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_67760c8f = false  # recorded sequences
+bool seq_at_66760b3a = false  # recorded sequences
+bool seq_at_68760e10 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_wave_left01:
         cw_0.mark()
@@ -400,6 +403,7 @@ script sc_scan():
     sleep(2)
     sleep_until(squads_dead([sq_wave_left01, sq_wave_left02, sq_wave_left03, sq_wave_left_sustain01, sq_wave_left_sustain02], []))
     open_lock(o_gate_lock01)
+    seq_at_66760b3a = true  # recorded sequences
     waves = 1
     sleep(9)
     sq_wave_right01.set_objective(obj_uppercitadel_objective)
@@ -427,6 +431,7 @@ script sc_scan():
     sleep(2)
     sleep_until(squads_dead([sq_wave_right01, sq_wave_right02, sq_wave_right03, sq_wave_right_sustain01, sq_wave_right_sustain02], []))
     open_lock(o_gate_lock02)
+    seq_at_67760c8f = true  # recorded sequences
     waves = 2
     sleep(9)
     sq_wave_rear01.set_objective(obj_uppercitadel_objective)
@@ -458,6 +463,7 @@ script sc_scan():
     sleep(1)
     o_scan_sphere_1.delete_object()
     open_lock(o_gate_lock03)
+    seq_at_68760e10 = true  # recorded sequences
     o_door_dummy.set_device_position(1)
     waves = 3
 
@@ -485,4 +491,21 @@ script seq_cue_1():
 script seq_cue_2():
     sleep_until(o_scan_sphere_1.get_device_position() == 1)
     bundle_62b032e4.mns01_030_010_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_67760c8f)
+    sleep(0.4)
+    bundle_62b032e4.cue1.cue_mask(14)
+
+@startup()
+script seq_cue_4():
+    sleep_until(seq_at_66760b3a)
+    sleep(0.7)
+    bundle_62b032e4.cue1.cue_mask(6)
+
+@startup()
+script seq_cue_5():
+    sleep_until(seq_at_68760e10)
+    bundle_62b032e4.cue1.cue_stop()
 # end of recorded sequences

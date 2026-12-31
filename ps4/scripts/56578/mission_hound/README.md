@@ -17,6 +17,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_hound/mission_hound.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_hound/mission_hound/mission_hound_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_hound/mission_hound/bundle_*.es` | one file per encounter bundle (five), named for its group id (no name found for any) |
+| `es/mission_hound/mission_hound/bundle_ed59edab.es` | the voice lines, each at its moment |
 | `es/mission_hound/*.esu` | small classes for rows that come in groups (the phase objective and its variants, none beyond the objective classes) |
 
 ## The binder is written from the rows
@@ -36,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**Community sources were consulted for the voice lines only** (below). Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -50,6 +51,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `bundle_d8f569fa` | `0xd8f569fa` | slice 8: the bluff's five squads (81 rows) |
 | `bundle_7aae6008` | `0x7aae6008` | slice 32: the bunker's 27 squads (168 rows) |
 | `bundle_56182075` | `0x56182075` | slice 160: the trenches' 30 squads (321 rows) |
+| `bundle_ed59edab` | `0xed59edab` | every slice set: the voice lines and the music (41 rows) |
 
 The regions `rocketyard` (slice set 112) and `turret` (160) each equal the region hash of that slice set; the slice sets 168, 8 and 32 are named by their hashes (`0x4eeec4db`, `0xd14405b8`, `0x9dc7da06`).
 
@@ -73,6 +75,18 @@ Regions: a phase's region is the slice set the bundle of its objectives is serve
 `phase_foundry_arrival` begins at 23 s, `phase_bluff_plaguelands` 81, `phase_bunker_takedown` 129, `phase_trenches_infiltrate` 223, `phase_trenches_destroy` 611, `activity_complete` at about 857 s with 40 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (132 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
+## Voice lines
+
+19 of the 27 lines are said. One thread of `bundle_ed59edab.es` says them in their order, each once, the next only after the one before has ended; a line whose moment
+has gone by is left out, and nothing in the mission waits on one. The file lists the moments; the phases and the triggers report them (`reach()`).
+
+- **row**: the lines, their numbers and lengths, and the triggers named for them. What a line says was read from the content's own subtitles, which are not repeated here.
+- **community**: the order and the occasions, from two transcripts of the original: destinypedia and Ishtar Collective, The Plaguelands.
+- **inferred**: that our step is the occasion the transcripts describe, and that the game says one remark of a row that has several and no length of its own (`say_one()`): they lie in a block of a class of its own (`0x80800850`), are other ways to say the same, and the transcripts have only one: `_030_025` on the way along the bluff, where its trigger lies.
+- **ours**: the pause of 1 s between two lines, the stop after such a remark, and what is left out. The scan of the dead Vandal is written with them (`hound_rocketyard_splicer_ghost_link`), because a line asks for it; it holds nothing. Two triggers carry the number of a line which both transcripts have elsewhere (`030_020` after the foundry is clear, `040_035` once the shield is open): the transcripts are followed.
+
+Left out: `cdm_hou_010_020`, `_040_010`, `_040_015`, `_040_020`, `_040_030` and `_060_015` (no speech in the content), `_070_020` and `_070_030` (the tank wakes the guns again and that is stopped: our fight has no such step).
+
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
@@ -89,8 +103,8 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
-- The phases' dialogue triggers and the rocketyard's splicer ghost link.
+- The music (`0xed59edab`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).
+- The bunker's dialogue triggers `bunker_dialogue_30_20` and `bunker_dialogue_040_035` and the voice bundle's `dialogue_hound_030_020`.
 - The bundles' triggers (the bluff's three, the bunker's four, the foundry's six; their volumes carry other names), shield barriers, scorch and light-up server objects and enemy objectives.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

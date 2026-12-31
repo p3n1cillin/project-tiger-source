@@ -90,6 +90,10 @@ class ThisPcScripts(unittest.TestCase):
         self.assertEqual(here['D1_AH_SCRIPTS_SIDECAR'].count('"'), 4)
         here['D1_AH_SCRIPTS_SIDECAR'] = hosted['D1_AH_SCRIPTS_SIDECAR']
         keys = {k for k in {*here, *hosted} if SCRIPT_KNOB.fullmatch(k) or k in ('D1_TIGER_DIR', 'D1_BUNDLES_DIR')}
+        # Only This PC: the game's F10 page shows where the player's own mission is.
+        self.assertTrue(here['D1_SCRIPTS_STATE'].endswith('/mission-state'), here['D1_SCRIPTS_STATE'])
+        self.assertEqual(here['D1_SANDBOX'], '1')
+        keys = set(keys) - {'D1_SCRIPTS_STATE', 'D1_SANDBOX'}
         self.assertGreater(len(keys), 60)
         self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
 

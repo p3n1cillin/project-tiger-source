@@ -37,6 +37,7 @@ squad sq_ridgeline_6
 squad sq_ridgeline_7
 squad sq_ridgeline_8
 encounter_handle bundle_85519f31
+encounter_handle bundle_67755624
 trigger_volume tv_gondola_end
 player_trigger pt_gondola_end bind(tv_gondola_end)
 
@@ -84,13 +85,20 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+script sc_still_there():
+    sleep(45)  # ours: how long the Ghost waits before it asks again
+    if not obj_escape_gondola.reached():
+        bundle_67755624.reach(5)
+
 script main():
+    bundle_67755624.reach(2)
     obj_start_gondola.announce()
     obj_start_gondola._player_objective.nav_point_activate(nav_power)  # waypoint: by analogy (ours)
     o_gondola_interactable.create()
     bundle_85519f31.start_gondola()
     obj_start_gondola._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_start_gondola.finish()
+    bundle_67755624.reach(3)
     obj_ride_the_gondola.announce()
     place_group([sq_ridgeline_1])
     place_group([sq_ridgeline_2])
@@ -104,5 +112,19 @@ script main():
     obj_ride_the_gondola.finish()
     obj_escape_gondola.announce()
     bundle_85519f31.begin_gondola()
+    bundle_67755624.reach(4)
+    sc_still_there.wake()
     sleep_until(obj_escape_gondola.reached())
     obj_escape_gondola.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_ride_the_gondola.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x67755624", "music", "0x7")
+
+@startup()
+script seq_cue_2():
+    sleep_until(obj_escape_gondola.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x67755624", "music", "0x1f")
+# end of recorded sequences

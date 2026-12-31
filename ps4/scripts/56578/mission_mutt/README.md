@@ -17,6 +17,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_mutt/mission_mutt.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_mutt/mission_mutt/mission_mutt_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_mutt/mission_mutt/bundle_*.es` | one file per encounter bundle (six), named for its group id (no name found for any) |
+| `es/mission_mutt/mission_mutt/bundle_ebf366f3.es` | the voice lines, each at its moment |
 | `es/mission_mutt/*.esu` | small classes for rows that come in groups (the phase objective and its variants, none beyond the objective classes) |
 
 ## The binder is written from the rows
@@ -36,7 +37,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**Community sources were consulted for the voice lines only** (below). Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -51,6 +52,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `bundle_e1dfab35` | `0xe1dfab35` | slice 64: the pit's four squads (23 rows) |
 | `bundle_d13d9c8f` | `0xd13d9c8f` | slice 144: the thunderdome interior's four squads (26 rows) |
 | `bundle_eff29b22` | `0xeff29b22` | slice 152: the tomb's 46 squads and the axe objects (354 rows) |
+| `bundle_ebf366f3` | `0xebf366f3` | every slice set: the voice lines and the music (53 rows) |
 
 The regions `fortress` (slice set 48) and `tomb` (152) each equal the region hash of that slice set; slice sets 40 and 136 are named by their hashes (`0x93f6c89d`, `0xb1ccc4a0`).
 
@@ -77,6 +79,18 @@ Regions: a phase's region is the slice set the bundle of its objectives is serve
 `mission_mutt_tanker_interact_phase` begins at 23 s, `mission_mutt_fortress_goto_phase` 88, `mission_mutt_tomb_find_elevator_phase` 111, `mission_mutt_tomb_enter_elevator_phase` 148, `mission_mutt_tomb_enter_chamber_phase` 171, `mission_mutt_tomb_boss_phase` 218, `mission_mutt_tomb_escape_phase` 326, `mission_mutt_tomb_end_phase` 382, `activity_complete` at about 382 s with 16 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (138 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
+## Voice lines
+
+23 of the 33 lines are said. One thread of `bundle_ebf366f3.es` says them in their order, each once, the next only after the one before has ended; a line whose moment
+has gone by is left out, and nothing in the mission waits on one. The file lists the moments; the phases and the triggers report them (`reach()`).
+
+- **row**: the lines, their numbers and lengths, and the triggers named for them. What a line says was read from the content's own subtitles, which are not repeated here.
+- **community**: the order and the occasions, from two transcripts of the original: destinypedia and Ishtar Collective, The Iron Tomb.
+- **inferred**: that our step is the occasion the transcripts describe.
+- **ours**: the pause of 1 s between two lines, and what is left out. The tower's four explosions play with the line that asks about them (`tower_explosion_fx_start_trigger`): paired by their names. The bundle has a volume for many lines (`cdm_mut_<number>_filter_volume`), which nothing reports; they agree with the places of our steps.
+
+Left out: `cdm_mut_040_016` and `_040_019` (in neither transcript: other ways to say what `_040_014` says, and a warning), `_040_020` and `_040_021` (no subtitle, in neither transcript), `_070_020`, `_070_100`, `_070_110` and `_070_120` (no speech in the content), `_070_050` and `_070_140` (no speech and no length).
+
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
@@ -94,9 +108,9 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
+- The music (`0xebf366f3`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).
 - The phases' monitors and volumes (the tanker destroy volume, the escape's door-close monitor).
-- The ship's doors and the cable object; the fortress's cable object and three triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, seven triggers and six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.
+- The ship's doors and the cable object; the fortress's cable object, door explosion and music triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, six of its triggers and its six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.
 - What the fortress's waiting ship brings, and what sets the ships off: they fly as the fortress squads are placed (ours, `strike-gen/ships.mjs`). From the content: the ways and their markers; the ships are the same skiff as in Sepiks Perfected. Inferred: which way is whose, from the names, and that the three fleeing ships start on their way's one marker and only leave (each has one way, and all three have the same spawn). Ours: the 12 s wait of the waiting ship and at most 40 s for a flight.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

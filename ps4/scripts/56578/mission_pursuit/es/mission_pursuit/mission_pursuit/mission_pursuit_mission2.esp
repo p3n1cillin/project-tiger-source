@@ -21,6 +21,7 @@ object fallen_door_object
 encounter_handle bundle_53a9d3d7
 encounter_handle mission_pursuit  # recorded sequences
 
+bool seq_at_288da241 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -35,6 +36,7 @@ script main():
     damage_skolas_generic_objective.announce()
     damage_skolas_generic_objective._player_objective.nav_point_activate(skolas_nav_point)  # waypoint: by analogy (ours)
     bundle_53a9d3d7.begin_skolas()
+    seq_at_288da241 = true  # recorded sequences
     sleep_until(bundle_53a9d3d7.is_skolas_fled())
     damage_skolas_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     damage_skolas_generic_objective.finish()
@@ -56,12 +58,24 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(seq_at_288da241)
+    mission_pursuit.music_cue3.cue_mask(1)
+    mission_pursuit.music_cue3.cue_start()
+
+@startup()
+script seq_cue_3():
     sleep_until(damage_skolas_generic_objective.seq_is_done())
     sleep(2.6)
     mission_pursuit.skolas_intro_dialog.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(fallen_door_object.get_device_position() == 1)
     mission_pursuit.music_cue2.cue_stop()
+
+@startup()
+script seq_cue_5():
+    sleep_until(kill_summit_generic_objective.seq_is_done())
+    sleep(0.3)
+    mission_pursuit.music_cue3.cue_mask(3)
 # end of recorded sequences

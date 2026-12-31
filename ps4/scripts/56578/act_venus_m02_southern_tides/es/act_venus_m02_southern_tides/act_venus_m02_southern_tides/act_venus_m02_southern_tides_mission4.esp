@@ -56,29 +56,35 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(pf_po_return.seq_is_done())
+    sleep(0.7)
+    bundle_7e8804eb.seq_act_venus_m2_outro_music.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(pf_po_analyze.seq_is_up())
     bundle_7e8804eb.seq_vn02_020_s030.cue_start()
 
 @startup()
-script seq_cue_2():
+script seq_cue_3():
     sleep_until(pf_ia_analyze.used())
     sleep(1.2)
     bundle_7e8804eb.seq_vn02_020_s040.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(pf_po_defend.seq_is_done())
     sleep(0.4)
     bundle_7e8804eb.seq_vn02_020_s070.cue_start()
 
 @startup()
-script seq_cue_4():
+script seq_cue_5():
     sleep_until(pf_po_return.seq_is_done())
     sleep(2.3)
     bundle_7e8804eb.seq_vn02_020_s080.cue_start()
 
 @startup()
-script seq_cue_5():
+script seq_cue_6():
     sleep_until(pf_po_defend.seq_is_done())
     bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_stop()
 # end of recorded sequences

@@ -15,6 +15,22 @@ squad_member sq_turret__turret
 object turret_power_node_object
 object o_generator
 object o_turret_mount
+int cooldown = 0
+
+def check():
+    if cooldown > 0:
+        cooldown = cooldown - 1
+        if cooldown == 0:
+            raise()
+    else:
+        if is_down():
+            power_off()
+            cooldown = 15
+
+def retire():
+    power_off()
+    o_turret_mount.delete_object()
+    sq_turret.remove()
 
 def raise():
     o_turret_mount.create()
@@ -22,8 +38,11 @@ def raise():
     turret_power_node_object.create()
     sq_turret.place()
 
-def is_up():
-    return sq_turret__turret.is_alive()
-
+# Each turret can fall before the host polls it. Its own spawn and death
+# reports survive that ordering. A zero at initial load is insufficient.
 def is_down():
-    return not sq_turret__turret.is_alive()
+    return sq_turret.was_reported_alive() and sq_turret.held_down(3) and sq_turret.alive_count() == 0
+
+def power_off():
+    turret_power_node_object.delete_object()
+    o_generator.delete_object()

@@ -3,6 +3,9 @@
 # Theirs, not the site's: the 25 % of a shader, the 20 % of a cosmetic item, and the weapon of the Doubles bounties.
 # Every pick of a bounty pays with its chance (percent) one option, drawn by weight; an option gives one of its items (content index),
 # min to max of it. "exotic": one of the Exotic engrams' items for the class.
+# The Trials bounties' are ours: a tester's memory has "Legendary Gear" and "Legendary Weapon" pay the Trials' Year 3 armour (the Vigil
+# sets) and weapons, and the Bronze (7559-7562), Silver (7568) and Gold Tier (7569) Year 2 things. Players' wikis name Passage Coins and
+# Motes of Light in the tiers and one sure Legendary item in the Gold one; how much, and the gear of the other two, is our choice.
 content	pick	chance	weight	min	max	items
 7581	0	100	10	17	20	872
 7581	0	100	30	1	1	exotic
@@ -66,3 +69,24 @@ content	pick	chance	weight	min	max	items
 7713	0	10	1	1	1	6141
 7714	0	10	1	1	1	6141
 7715	0	10	1	1	1	6141
+7559	0	100	1	1	2	3124
+7559	1	100	1	2	4	889
+7559	2	25	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
+7560	0	100	1	1	2	3124
+7560	1	100	1	2	4	889
+7560	2	25	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
+7561	0	100	1	1	2	3124
+7561	1	100	1	2	4	889
+7561	2	25	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
+7562	0	100	1	1	2	3124
+7562	1	100	1	2	4	889
+7562	2	25	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
+7568	0	100	1	2	3	3124
+7568	1	100	1	3	6	889
+7568	2	100	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
+7569	0	100	1	3	5	3124
+7569	1	100	1	5	10	889
+7569	2	100	1	1	1	5121,5130,5124,5127,5132,5133,5123,5129,5126
+7569	2	100	1	1	1	5404,5405,5406,5407,5408,5478,5479,5480,5481,5482,5512,5513,5514,5515,5516
+7794	0	100	1	1	1	5945,5942,5943,5946,5944,5800,5797,5798,5801,5799,6090,6087,6088,6091,6089
+7795	0	100	1	1	1	6356,6351,6349,6354,6359,6358,6353

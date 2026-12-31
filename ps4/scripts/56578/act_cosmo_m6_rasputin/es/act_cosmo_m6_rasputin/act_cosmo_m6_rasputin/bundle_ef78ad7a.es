@@ -13,3 +13,4 @@ sequence seq_dialog_rasputin_outro  # recorded sequences
 sequence seq_dialog_vendor_door_opened  # recorded sequences
 sequence seq_music_delta  # recorded sequences
 sequence seq_music_outro  # recorded sequences
+sequence seq_music_rasputin  # recorded sequences

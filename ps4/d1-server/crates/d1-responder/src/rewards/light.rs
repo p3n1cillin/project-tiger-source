@@ -168,6 +168,13 @@ pub fn roll_drop_light(rng: &mut Rng, basis: u32, source: DropSource, item: &Ite
     LightRoll { value, rules }
 }
 
+/// The Light of a finished item given to a level 40 Guardian (`light.at_or_above`, `light.spread`): `basis` or a little above it,
+/// within the item's own range.
+pub fn given_light(rng: &mut Rng, basis: u32, item: &ItemDef) -> u32 {
+    let base = basis.clamp(item.primary_min.min(item.primary_max), item.primary_max);
+    base + rng.range(0, ph::SPREAD_ABOVE_BASIS.min(item.primary_max - base))
+}
+
 /// `light.infusion`: 56578 0x26F400, in primary instance input + quality curve units.
 /// These are floats before the display curve. Callers need the actual instance's curve offset
 /// and progression rank; displayed integer Attack/Defense alone loses that information.
@@ -180,6 +187,16 @@ pub fn infuse(target: f32, fuel: f32, tier_hash: u32) -> Option<f32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn given_gear_follows_the_guardian_within_its_own_range() {
+        let raid = item(Tier::Legendary, 365, 400);
+        for seed in 0..100 {
+            let at = |basis| given_light(&mut Rng::new(seed), basis, &raid);
+            assert!((365..=369).contains(&at(300)) && (380..=384).contains(&at(380)) && (399..=400).contains(&at(399)) && at(430) == 400);
+        }
+        assert_eq!(given_light(&mut Rng::new(1), 390, &item(Tier::Legendary, 130, 130)), 130, "a year 1 raid item");
+    }
 
     fn item(tier: Tier, min: u32, max: u32) -> ItemDef {
         ItemDef {

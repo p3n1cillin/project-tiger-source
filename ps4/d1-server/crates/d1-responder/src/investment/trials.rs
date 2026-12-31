@@ -11,7 +11,9 @@
 //!   known; they stay at 0.
 //! - **Three perks**, bought on the card for Passage Coins, "only before your first match" (talent grid 4037879877): Mercy
 //!   forgives the first loss, Favor starts with a win, Boldness counts a won first match twice.
-//! - **Nine wins without a loss** open the Lighthouse: its activities ask for flag [`LIGHTHOUSE`].
+//! - **Nine wins without a loss** open the Lighthouse: its activities ask for flag [`LIGHTHOUSE`], set for good. Its chest
+//!   pays once for each such card ([`Chest`]).
+//! - **Vance sells a card** only to who holds none: the greeting that opens that list asks for flag 2815 to be clear.
 //!
 //! What was played and forgiven is not on the card itself; the store keeps it beside the character
 //! (`investment.trials.<instance>`).
@@ -35,6 +37,122 @@ const BOLDNESS: usize = 2;
 /// The Lighthouse's own gate (activities 162, 551 and 554).
 pub const LIGHTHOUSE: u16 = 3914;
 
+/// The character's flawless cards: `{"cards": how many, "items": how many of them the chest has paid its items for,
+/// "stacks": its stacks}`.
+pub const FLAWLESS: &str = "investment.trials.lighthouse";
+/// The source word of a grant from the Lighthouse's chest (`reward_forward::GrantForwarder::lighthouse_chest`).
+pub const CHEST: &str = "lighthouse";
+/// The source word of what a completed Trials match pays beside its own rewards ([`Bonus`]).
+pub const BONUS: &str = "trials-bonus";
+/// The character has had the emblem of its first flawless card.
+pub const FIRST_FLAWLESS: &str = "investment.trials.first_flawless";
+
+fn number(v: Option<&Value>, key: &str) -> u64 {
+    v.and_then(|v| v.get(key)).and_then(Value::as_u64).unwrap_or(0)
+}
+
+/// One more flawless card.
+fn flawless_card(v: Option<&Value>) -> Value {
+    json!({"cards": number(v, "cards") + 1, "items": number(v, "items"), "stacks": number(v, "stacks")})
+}
+
+/// The chest pays in two grants, its items and its stacks; each once for a flawless card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Chest {
+    Items,
+    Stacks,
+}
+
+/// The record with this grant of the chest taken from it; `None`: every flawless card has had it. The caller writes it
+/// only once the grant is paid.
+pub fn claimed(v: Option<&Value>, what: Chest) -> Option<Value> {
+    let key = match what {
+        Chest::Items => "items",
+        Chest::Stacks => "stacks",
+    };
+    let mut out = v.filter(|v| number(Some(v), key) < number(Some(v), "cards"))?.clone();
+    out[key] = json!(number(v, key) + 1);
+    Some(out)
+}
+
+/// `D1_TRIALS_FIRST_FLAWLESS_EMBLEM`, which the chest gives a character once, beside its items, if it has a flawless card
+/// and has not had it. The caller writes [`FIRST_FLAWLESS`] once it is paid.
+pub fn first_flawless(s: &dyn crate::player_store::PlayerStore) -> Option<u32> {
+    let emblem = std::env::var("D1_TRIALS_FIRST_FLAWLESS_EMBLEM").ok()?.trim().parse().ok()?;
+    (number(s.character_attribute(FLAWLESS), "cards") > 0 && s.character_attribute(FIRST_FLAWLESS).is_none()).then_some(emblem)
+}
+
+/// What a completed Trials match may pay: a weapon, a piece of armour for the class, and from nine wins on an emblem not held
+/// yet, each by its own chance. The original's rates are not known, so all of it is a setting (`D1_TRIALS_*`).
+#[derive(Debug, Clone, Default)]
+pub struct Bonus {
+    pub emblems: Vec<u32>,
+    pub emblem_per_cent: u32,
+    pub weapons: Vec<u32>,
+    pub weapon_per_cent: u32,
+    pub armour: Vec<u32>,
+    pub armour_per_cent: u32,
+}
+
+impl Bonus {
+    /// The settings for a match, on a card with nine wins or fewer (`nine`).
+    pub fn from_env(nine: bool) -> Self {
+        let var = |k: &str| std::env::var(k).unwrap_or_default();
+        let items = |v: String| v.split(',').filter_map(|h| h.trim().parse().ok()).collect();
+        let rate = |v: String| v.trim().parse().unwrap_or(0);
+        Self {
+            emblems: items(var("D1_TRIALS_NINE_EMBLEMS")),
+            emblem_per_cent: if nine { rate(var("D1_TRIALS_NINE_EMBLEMS_PER_CENT")) } else { 0 },
+            weapons: items(var("D1_TRIALS_WEAPONS")),
+            weapon_per_cent: rate(var(if nine { "D1_TRIALS_NINE_WEAPONS_PER_CENT" } else { "D1_TRIALS_WEAPONS_PER_CENT" })),
+            armour: items(var("D1_TRIALS_ARMOUR")),
+            armour_per_cent: rate(var(if nine { "D1_TRIALS_NINE_ARMOUR_PER_CENT" } else { "D1_TRIALS_ARMOUR_PER_CENT" })),
+        }
+    }
+}
+
+/// What the Lighthouse's chest adds to its items: a piece of the armour, by `D1_TRIALS_CHEST_ARMOUR_PER_CENT`.
+pub fn chest_bonus() -> Bonus {
+    let armour_per_cent = std::env::var("D1_TRIALS_CHEST_ARMOUR_PER_CENT").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0);
+    Bonus { armour: Bonus::from_env(false).armour, armour_per_cent, ..Bonus::default() }
+}
+
+/// What a match did to the player's Passage.
+#[derive(Debug, Default)]
+pub struct Played {
+    /// For the log, after the grant's own line.
+    pub note: String,
+    /// The card is over with it, by its wins or its losses.
+    pub finished: bool,
+    /// The match may pay a [`Bonus`]; `true`: the better one of nine wins.
+    pub bonus: Option<bool>,
+}
+
+pub(crate) fn weekends_on() -> bool {
+    std::env::var("D1_TRIALS_WEEKENDS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_TRIALS_WEEKENDS=1`: `list` with what opens Trials, on a weekend and at no other time ([`d1_bap::trials_weekends`]).
+pub(crate) fn with_weekend(list: Vec<u16>, named: &[u16]) -> Vec<u16> {
+    if !weekends_on() {
+        return list;
+    }
+    let now = u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0);
+    with_weekend_flags(list, &d1_bap::trials_weekends::flags(now), named)
+}
+
+fn with_weekend_flags(mut list: Vec<u16>, open: &[u16], named: &[u16]) -> Vec<u16> {
+    // A Guardian made while the settings named them keeps them in the store.
+    list.retain(|f| named.contains(f) || !d1_bap::trials_weekends::is_ours(*f));
+    for f in open {
+        if !list.contains(f) && list.len() < crate::frontier::LIST_MAX {
+            list.push(*f);
+        }
+    }
+    list
+}
+
+
 fn key(item: u64) -> String {
     format!("investment.trials.{item:#x}")
 }
@@ -51,11 +169,53 @@ fn set(e: &mut [u8], slot: usize, n: u32) {
     el::set_i32(e, el::OBJECTIVES + 4 * slot, n as i32);
 }
 
+/// Brother Vance's sale: a new card for `costs`. One of his three asks for no card, the others take a finished one; an
+/// unfinished card is never taken.
+pub(super) fn sell(s: &mut Snapshot, costs: &[(u16, u32)], template: &[u8]) -> Result<String, Refusal> {
+    let (cards, price): (Vec<_>, Vec<_>) = costs.iter().copied().partition(|c| c.0 == PASSAGE);
+    let held = s.instances_of(PASSAGE);
+    let no = |why: String| Err(Refusal::new(Status::NotAvailable, why));
+    if cards.is_empty() != held.is_empty() {
+        return no(format!("a Trials Passage for {costs:?}, with {} held", held.len()));
+    }
+    for item in &held {
+        let Some(e) = s.elements.get(item) else { return no(format!("Trials Passage {item:#x} has no element")) };
+        let (wins, losses) = (count(e, WINS_SLOT), count(e, LOSSES_SLOT));
+        if wins < WINS && losses < LOSSES {
+            return no(format!("Trials Passage {item:#x} is not finished ({wins}-{losses})"));
+        }
+    }
+    let mut after = s.clone();
+    super::talents::charge(&mut after, &price)?;
+    for item in &held {
+        after.remove_instance(*item).map_err(|e| Refusal::new(Status::NotFound, e))?;
+    }
+    let mut e = template.to_vec();
+    blank(PASSAGE, &mut e);
+    let new = after.give_instance(PASSAGE, e).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+    *s = after;
+    Ok(format!("Trials Passage {new:#x} for {price:?}, {} handed in", held.len()))
+}
+
 /// `(matches played on it, whether its first loss was forgiven)`.
 fn played(s: &Snapshot, item: u64) -> (u64, bool) {
     let v = s.attributes.get(&key(item));
     let of = |k: &str| v.and_then(|v| v.get(k));
     (of("matches").and_then(Value::as_u64).unwrap_or(0), of("forgiven").and_then(Value::as_bool).unwrap_or(false))
+}
+
+/// A new card's element comes from the gear template: give it the perks' grid and clear the perks, rolls and counters it
+/// brought. Without the grid the client has nothing to inspect.
+pub(crate) fn blank(content: u16, e: &mut [u8]) {
+    if content == PASSAGE && e.len() >= el::BYTES {
+        if let Some(grid) = super::talents::item_def(PASSAGE).and_then(|d| crate::content::grid_index(d.talent_grid)) {
+            e[el::GRID..el::GRID + 2].copy_from_slice(&grid.to_le_bytes());
+        }
+        e[el::XP..el::XP + 4].fill(0);
+        e[el::NODE_STATES..el::NODE_STATES + el::NODE_STATE_COUNT].fill(0);
+        e[el::STEPS..el::STEPS + el::STEP_COUNT].fill(0);
+        e[el::OBJECTIVES..el::OBJECTIVES + 4 * el::OBJECTIVE_COUNT].fill(0);
+    }
 }
 
 /// Whether a perk may still be bought on `item`: only before its first match. Anything but a Passage may.
@@ -101,22 +261,34 @@ fn record(s: &mut Snapshot, item: u64, won: bool) -> Option<(String, bool)> {
 
 /// The current player's match, by the host's outcome word (`crucible:won:place=1:trials=1-0`): written on the Passage they hold
 /// and queued for the client. `None`: it was no Trials match.
-pub fn on_match(word: &str) -> Option<String> {
+pub fn on_match(word: &str) -> Option<Played> {
     let mut words = word.split(':').skip(1);
     let won = words.next() == Some("won");
     if !words.any(|w| w.starts_with("trials=")) {
         return None;
     }
-    let run = || -> anyhow::Result<String> {
+    let run = || -> anyhow::Result<Played> {
         let _turn = crate::vendor::between_ops();
         let _one = super::starter_quest::LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
         let profile = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten();
         let s = Snapshot { profile: profile.unwrap_or_default(), ..Default::default() };
         let held = super::starter_quest::bucket_slots(&s, BUCKET).find(|(c, _)| *c == PASSAGE);
-        let Some((_, item)) = held else { return Ok("a Trials match without a Trials Passage: nothing to write it on".into()) };
+        let Some((_, item)) = held else {
+            return Ok(Played { note: "a Trials match without a Trials Passage: nothing to write it on".into(), ..Default::default() });
+        };
         let before = store_io::load(&[item], 0)?;
         let mut after = before.clone();
-        let Some((note, flawless)) = record(&mut after, item, won) else { return Ok("the Trials Passage is complete already".into()) };
+        let nine = |s: &Snapshot| s.elements.get(&item).is_some_and(|e| e.len() == el::BYTES && count(e, WINS_SLOT) >= WINS);
+        let Some((note, flawless)) = record(&mut after, item, won) else {
+            return Ok(Played { note: "the Trials Passage is complete already".into(), finished: false, bonus: Some(nine(&before)) });
+        };
+        let finished = after.elements.get(&item).is_some_and(|e| count(e, WINS_SLOT) >= WINS || count(e, LOSSES_SLOT) >= LOSSES);
+        if flawless {
+            // Saved with the card.
+            let v = flawless_card(after.attributes.get(FLAWLESS));
+            after.attributes.insert(FLAWLESS.into(), v);
+        }
+        let bonus = Some(nine(&after));
         let c = store_io::commit(&before, &after, &note)?;
         super::starter_quest::queue(crate::players::current(), c);
         // The card is written; what the client is told of its flags it hears with the next sign-on.
@@ -124,15 +296,16 @@ pub fn on_match(word: &str) -> Option<String> {
             s.change_unlock_flags(&[LIGHTHOUSE], &[])?;
             s.save_now("the Lighthouse is open")
         };
-        Ok(match flawless.then(|| crate::player_store::with_store(open)) {
+        let note = match flawless.then(|| crate::player_store::with_store(open)) {
             Some(Some(Err(e))) => format!("{note}; its flag {LIGHTHOUSE} was NOT set: {e:#}"),
             Some(None) => format!("{note}; its flag {LIGHTHOUSE} was NOT set: the player store is off"),
             _ => note,
-        })
+        };
+        Ok(Played { note, finished, bonus })
     };
     Some(match run() {
-        Ok(note) => format!("; {note}"),
-        Err(e) => format!("; the Trials Passage was NOT written: {e:#}"),
+        Ok(p) => Played { note: format!("; {}", p.note), ..p },
+        Err(e) => Played { note: format!("; the Trials Passage was NOT written: {e:#}"), ..Default::default() },
     })
 }
 
@@ -163,6 +336,87 @@ mod tests {
             record(s, CARD, m == 'w');
         });
         says(s)
+    }
+
+    /// What Vance's conversation asks for (904): sale 31 without a card, 32 and 33 with a finished one. Whatever is refused
+    /// changes nothing.
+    #[test]
+    fn vances_answer_sells_a_card() {
+        use super::super::packages::interact;
+        const GLIMMER: u16 = 869;
+        let template = vec![1u8; el::BYTES];
+        let ask = |s: &mut Snapshot, sale: i32| {
+            let before = s.clone();
+            let r = interact(s, 35, 1, 0, sale, &template);
+            assert!(r.is_ok() || *s == before, "{r:?}");
+            r
+        };
+        let mut s = snapshot();
+        s.minted = vec![0x901, 0x902, 0x903];
+        assert_eq!(ask(&mut s, 31).unwrap_err().status, Status::NoFunds);
+        s.give(GLIMMER, 1_200, 25_000).unwrap();
+        assert!(ask(&mut s, 32).is_err(), "no card to hand in");
+        ask(&mut s, 31).unwrap();
+        assert_eq!((s.instances_of(PASSAGE), s.quantity(GLIMMER)), (vec![0x901], 700));
+        let e = &s.elements[&0x901];
+        assert_eq!((count(e, WINS_SLOT), count(e, LOSSES_SLOT), has(e, MERCY)), (0, 0, false), "a blank card");
+        assert!(ask(&mut s, 31).is_err(), "one is held");
+        assert!(ask(&mut s, 32).is_err(), "not finished");
+        for _ in 0..3 {
+            record(&mut s, 0x901, false);
+        }
+        ask(&mut s, 32).unwrap();
+        assert_eq!((s.instances_of(PASSAGE), s.quantity(GLIMMER)), (vec![0x902], 200));
+        assert!(!s.elements.contains_key(&0x901));
+        for _ in 0..9 {
+            record(&mut s, 0x902, true);
+        }
+        assert_eq!(ask(&mut s, 33).unwrap_err().status, Status::NoFunds);
+        s.give(GLIMMER, 300, 25_000).unwrap();
+        ask(&mut s, 33).unwrap();
+        assert_eq!(s.instances_of(PASSAGE), vec![0x903]);
+    }
+
+    /// The chest pays its items and its stacks once for each flawless card, and nothing without one.
+    #[test]
+    fn the_chest_pays_once_for_a_flawless_card() {
+        assert_eq!(claimed(None, Chest::Items), None);
+        let one = flawless_card(None);
+        let items = claimed(Some(&one), Chest::Items).unwrap();
+        assert_eq!(claimed(Some(&items), Chest::Items), None, "its items once");
+        let both = claimed(Some(&items), Chest::Stacks).unwrap();
+        assert_eq!(claimed(Some(&both), Chest::Stacks), None);
+        let two = flawless_card(Some(&both));
+        assert_eq!(two, json!({"cards": 2, "items": 1, "stacks": 1}));
+        assert!(claimed(Some(&two), Chest::Items).is_some_and(|v| claimed(Some(&v), Chest::Items).is_none()));
+    }
+
+    #[test]
+    fn the_weekends_flags_come_and_go_and_the_lighthouse_stays() {
+        let weekend = [6831, 397, 5799];
+        assert_eq!(with_weekend_flags(vec![98, LIGHTHOUSE, 5787, 397], &weekend, &[]), [98, LIGHTHOUSE, 6831, 397, 5799]);
+        assert_eq!(with_weekend_flags(vec![98, LIGHTHOUSE, 6831, 397, 5799], &[], &[98, 397]), [98, LIGHTHOUSE, 397]);
+        let full: Vec<u16> = (0..crate::frontier::LIST_MAX as u16).collect();
+        assert_eq!(with_weekend_flags(full, &weekend, &[]).len(), crate::frontier::LIST_MAX);
+    }
+
+    #[test]
+    fn a_new_card_keeps_nothing_of_the_template() {
+        let mut e = vec![1; el::BYTES];
+        blank(PASSAGE - 1, &mut e);
+        assert_eq!(e, vec![1; el::BYTES]);
+        blank(PASSAGE, &mut e);
+        assert_eq!(Some(el::u16_at(&e, el::GRID)), crate::content::grid_index(4_037_879_877));
+        assert!((0..3).all(|n| !has(&e, n)));
+        assert_eq!((count(&e, WINS_SLOT), count(&e, LOSSES_SLOT)), (0, 0));
+    }
+
+    /// Without `D1_TRIALS_WEEKENDS` (Our servers) the served flags are the list's own.
+    #[test]
+    fn without_the_knob_no_flag_changes() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_TRIALS_WEEKENDS");
+        assert_eq!(with_weekend(vec![98, 397, LIGHTHOUSE], &[]), [98, 397, LIGHTHOUSE]);
     }
 
     /// The wins are the second counter and the losses the third: at 9 and at 3 the card is over, and takes no more.

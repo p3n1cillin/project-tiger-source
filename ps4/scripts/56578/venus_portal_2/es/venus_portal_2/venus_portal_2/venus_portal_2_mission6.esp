@@ -32,5 +32,6 @@ script seq_cue_1():
 @startup()
 script seq_cue_2():
     sleep_until(pf_kill_fallen.seq_is_done())
+    bundle_989f44bc.venus_portal2_music_cue2.cue_start()
     bundle_989f44bc.md_vns02_040_20.cue_stop()
 # end of recorded sequences

@@ -33,6 +33,8 @@ pub struct SaleRule {
     /// Minutes.
     pub refund_limit: u32,
     pub required_level: u32,
+    /// The character level the sale's own condition asks for (vendor-sale-levels.tsv), 0 for none.
+    pub own_level: u32,
     pub failure_mask: u32,
     pub quantity: u32,
 }
@@ -220,9 +222,14 @@ impl Tables {
                 continue;
             }
             t.rules.insert((n(r[0]), n(r[1])), SaleRule {
-                category: n(r[2]), refund_policy: n(r[3]), refund_limit: n(r[4]), required_level: n(r[5]), failure_mask: n(r[6]),
+                category: n(r[2]), refund_policy: n(r[3]), refund_limit: n(r[4]), required_level: n(r[5]), own_level: 0, failure_mask: n(r[6]),
                 quantity: r.get(7).map_or(1, |v| n(v)),
             });
+        }
+        for r in rows(include_str!("../../../../fixtures/56578/vendor/vendor-sale-levels.tsv")) {
+            if let Some(rule) = r.get(2).and_then(|_| t.rules.get_mut(&(n(r[0]), n(r[1])))) {
+                rule.own_level = n(r[2]);
+            }
         }
         for r in rows(include_str!("../data/social/vendor-categories.tsv")) {
             if r.len() < 5 {

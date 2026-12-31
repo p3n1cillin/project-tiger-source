@@ -111,6 +111,13 @@ class CrucibleLimits(unittest.TestCase):
             return (ACTIVITIES / name).read_text(encoding='utf-8')
         self.assertEqual(self.crucible['records']['rules'], self.gen.record_rules(read('mode-records.tsv'), read('mode-options.tsv')))
         self.assertEqual(self.crucible['lobby'], self.gen.lobby_block(read('match-options.tsv')))
+        definitions = json.loads(read('scoreboard-definitions.json'))['data']
+        boards = self.crucible['records']['boards']
+        self.assertEqual(boards, self.gen.scoreboards(read('mode-records.tsv'), definitions))
+        self.assertEqual({r['board'] for r in self.crucible['records']['rules']}, {b['tag'] for b in boards})
+        # The columns the match host has a list of its own for are the same in every definition a mode of a side's or everybody's plays by.
+        used = [d['player_stats'][:self.gen.COMMON_COLUMNS] for d in definitions if d['tag'] in {b['tag'] for b in boards} and len(d['player_stats']) > 30]
+        self.assertEqual(len({tuple(u) for u in used}), 1)
         own = self.gen.activity_modes(read('activity-modes.tsv'))
         self.assertEqual([(p['record'], p['max_players']) for p in self.crucible['playlists']], [own[p['hash']] for p in self.crucible['playlists']])
 

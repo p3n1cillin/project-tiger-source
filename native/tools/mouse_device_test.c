@@ -21,6 +21,14 @@ int d1_interp_enabled(void) { return 1; }
 int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }  // tools/abilities_test.c
 void d1_sprint_frame(void) {}                    // tools/sprint_test.c
+void d1_sparrow_frame(void) {}
+void d1_camera_frame(u64 mgr) { (void)mgr; }
+int d1_camera_away(void) { return 0; }
+void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)stack, (void)fov; }
+u8* d1_detour_stack(u64* regs) { return (u8*)regs; }
+int d1_camera_is_free(void) { return 0; }
+void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
+void d1_camera_behind(int on, float distance, float up) { (void)on; (void)distance; (void)up; }
 void d1_travel_frame(void) {}                    // tools/travel_test.c
 void d1_code_poke(u64 addr, const void* bytes, u32 n) { (void)addr; (void)bytes; (void)n; }
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)) {
@@ -377,6 +385,18 @@ static void test_cui_focus_and_modals(void) {
     assert(d1_mouse_modal_cursor(&mcx, &mcy) == 1);
     d1_mouse_modal_clear_cursor();
     assert(d1_mouse_modal_cursor(&mcx, &mcy) == 0);
+    // the game's own popups name no size: their buttons are in the pixels the interface is drawn with, here 1440p
+    float unnamed = 0;
+    memcpy(&root_props[3], &unnamed, 4); memcpy(&root_props[4], &unnamed, 4);
+    render_h = 1440;
+    on_cui_update(r_cui, xmm);
+    d1_mouse_modal_set_cursor(320.0f / 2560.0f, 578.0f / 1440.0f);
+    assert(d1_mouse_modal_hit_button() == 0x4000u);
+    d1_mouse_modal_set_cursor(500.0f / 2560.0f, 578.0f / 1440.0f);
+    assert(d1_mouse_modal_hit_button() == 0x2000u);
+    render_h = 1080;
+    memcpy(&root_props[3], &f1280, 4); memcpy(&root_props[4], &f720, 4);
+    on_cui_update(r_cui, xmm);
     d1_mouse_modal_set_cursor(500.0f / 1280.0f, 578.0f / 720.0f); // over Cancel
     assert(d1_mouse_modal_hit_button() == 0x2000u);
     d1_mouse_modal_set_cursor(0.10f, 0.10f); // outside buttons

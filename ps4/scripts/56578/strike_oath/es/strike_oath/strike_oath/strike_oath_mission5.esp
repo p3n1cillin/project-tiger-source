@@ -13,6 +13,7 @@ encounter_handle enc_oath_silo
 trigger_volume tv_oath_locked_boss
 player_trigger pt_oath_locked_boss bind(tv_oath_locked_boss)
 
+bool seq_at_3aaad659 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -28,8 +29,16 @@ def done(o):
 script main():
     enc_oath_silo.place_area_5()
     show(pobj_hubsilo)
+    seq_at_3aaad659 = true  # recorded sequences
     enc_oath_silo.begin_silo()
     sleep_until(enc_oath_silo.silo_cleared())
     pt_oath_locked_boss.reset()
     sleep_until(pt_oath_locked_boss.is_triggered())
     done(pobj_hubsilo)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_3aaad659)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x77")
+# end of recorded sequences

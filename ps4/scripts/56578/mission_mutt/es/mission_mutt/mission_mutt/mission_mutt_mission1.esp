@@ -15,15 +15,23 @@ nav_point mutt_tanker_goto_nav_point
 trigger_volume mutt_tanker_goto_volume
 player_trigger mutt_tanker_goto_trigger bind(mutt_tanker_goto_volume)
 encounter_handle bundle_71eb65ee
+encounter_handle bundle_ebf366f3
 encounter_handle bundle_5ea85051
 
 script init(): pass
 
 script complete(): pass
 
+script sc_moments():
+    bundle_ebf366f3.cdm_mut_040_010_start_trigger.reset()
+    sleep_until(bundle_ebf366f3.cdm_mut_040_010_start_trigger.is_triggered())
+    bundle_ebf366f3.reach(2)
+
 script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    bundle_ebf366f3.reach(1)
+    sc_moments.wake()
     mutt_tanker_goto_generic_objective.announce()
     mutt_tanker_goto_generic_objective._player_objective.nav_point_activate(mutt_tanker_goto_nav_point)  # waypoint: by analogy (ours)
     bundle_71eb65ee.begin_coast()

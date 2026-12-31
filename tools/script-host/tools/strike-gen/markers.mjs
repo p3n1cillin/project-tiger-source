@@ -225,9 +225,10 @@ export const ANALOGY = {
     "phase_northern_tides_boss/pf_kill_gatekeeper": "ap_boss",
   },
   mission_beagle: {
-    "phase_scan_graveyard/obj_scannables": "nav_body",
-    "phase_siva_reveal/obj_clear_out_hostiles": "nav_fallen",
+    "phase_scan_graveyard/obj_scannables": "nav_body", // the phase's one point, 2 m from the body to scan
+    "phase_rocketyard_boss/obj_kill_hive": "nav_grid", // the one point of a phase with one objective
     "phase_siva_reveal/obj_sensor_grid": "nav_grid",
+    "phase_siva_reveal/obj_clear_out_hostiles": "nav_fallen", // among the places its Fallen come to
   },
   mission_destroyer: {
     "kraken_block_phase/kill_kraken": "kraken_point",
@@ -238,6 +239,7 @@ export const ANALOGY = {
     "phase_finale/pobj_gjallarhorn": "nav_gjallarhorn",
   },
   mission_hound: {
+    "phase_bunker_takedown/bunker_goto_shield_obj": "hound_bunker_door_nav_point", // at the shield barrier's own place
     "phase_foundry_arrival/foundry_interior_kill_ai_generic_objective": "hound_foundry_killai_nav_point",
     "phase_bluff_plaguelands/bluff_wait_until_guns_generic_objective": "bluff_guns_nav_point",
   },
@@ -267,6 +269,8 @@ export const ANALOGY = {
   },
   mission_pitbull: {
     "pitbull_penthouse_goto_phase/pitbull_penthouse_goto_objective": "pitbull_penthouse_goto_nav_point",
+    "pitbull_atrium_get_data_phase/pitbull_atrium_clear_objective": "clear_cabal_fallback_nav_point",
+    "pitbull_atrium_defend_phase/pitbull_atrium_clear_again_objective": "clear_cabal_fallback_nav_point",
   },
   mission_pug: {
     "phase_gondola/obj_start_gondola": "nav_power",

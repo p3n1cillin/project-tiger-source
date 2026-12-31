@@ -41,6 +41,8 @@ static_array<mission_deja_lock, 1> first_door_locks
 static_array<mission_deja_lock, 2> second_door_locks
 encounter_handle bundle_28edd4dd  # recorded sequences
 
+bool seq_at_b05f7ce3 = false  # recorded sequences
+bool seq_at_8889ec69 = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -123,6 +125,7 @@ script sc_first_door():
     sleep_until(first_door_locks[0].opened())
     sleep(4)
     first_door_device.set_device_position(1)
+    seq_at_b05f7ce3 = true  # recorded sequences
     first_done = true
 
 def first_open():
@@ -134,6 +137,7 @@ script sc_second_door():
     sleep_until(second_door_locks[0].opened() and second_door_locks[1].opened())
     sleep(4)
     second_door_device.set_device_position(1)
+    seq_at_8889ec69 = true  # recorded sequences
     second_done = true
 
 # one recording: a turret squad comes back after 10 s empty, up to 2 bodies for A's and 5 for B's; not once the second door is open (ours)
@@ -170,4 +174,14 @@ script sc_turret_b():
 script seq_cue_1():
     sleep_until(first_door_device.get_device_position() == 1)
     bundle_28edd4dd.dialog_115_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_b05f7ce3)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x45df")
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_8889ec69)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x47df")
 # end of recorded sequences

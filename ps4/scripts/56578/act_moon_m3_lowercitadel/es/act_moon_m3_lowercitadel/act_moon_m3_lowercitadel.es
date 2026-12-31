@@ -62,4 +62,9 @@ script seq_cue_1():
     bundle_e2388efa.seq_d_o1_s031.cue_start()
     bundle_e2388efa.seq_d_o1_s05.cue_start()
     bundle_e2388efa.seq_music_intro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_e2388efa.seq_music_ascent.cue_start()
 # end of recorded sequences

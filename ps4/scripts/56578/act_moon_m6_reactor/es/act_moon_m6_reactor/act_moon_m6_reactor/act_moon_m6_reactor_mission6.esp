@@ -12,6 +12,7 @@
 act_moon_m6_reactor_objective sp_objective_destroy
 nav_point np_destroy
 encounter_handle enc_reactor_m6
+encounter_handle bundle_917e8c7e  # recorded sequences
 
 script init(): pass
 
@@ -29,3 +30,10 @@ script main():
     sp_objective_destroy.finish()
     sleep(7)
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_destroy.seq_is_done())
+    bundle_917e8c7e.seq_music_reactor.cue_stop()
+# end of recorded sequences

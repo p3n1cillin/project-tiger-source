@@ -54,6 +54,9 @@ const SHIP_BUCKET: u32 = 284_967_655;
 /// The manifest's two activity types of a raid: Crota's End has one of its own.
 const RAID_TYPES: [u32; 2] = [2_043_403_989, 837_773_392];
 
+/// Those of a strike: alone, in a playlist, as a Nightfall or as an old weekly heroic.
+const STRIKE_TYPES: [u32; 6] = [4_110_605_575, 2_374_845_592, 2_889_152_536, 344_644_403, 575_572_995, 4_164_571_395];
+
 impl ItemDef {
     pub fn is_engram(&self) -> bool {
         self.item_type == super::ITEM_TYPE_ENGRAM
@@ -153,6 +156,10 @@ pub struct ActivityDef {
 impl ActivityDef {
     pub fn is_raid(&self) -> bool {
         RAID_TYPES.contains(&self.activity_type)
+    }
+
+    pub fn is_strike(&self) -> bool {
+        STRIKE_TYPES.contains(&self.activity_type)
     }
 }
 

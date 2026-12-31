@@ -11,7 +11,7 @@ interface GameScreenProps {
 }
 
 function settingsOf(s: GameSettings): GameSettings {
-  return { discord: s.discord, native: s.native, towerNpcs: s.towerNpcs, startItems: s.startItems };
+  return { discord: s.discord, native: s.native, towerNpcs: s.towerNpcs, noIdleKick: s.noIdleKick, ascendToLight: s.ascendToLight, startItems: s.startItems };
 }
 
 export function GameScreen({ state, onAction, nav }: GameScreenProps) {
@@ -45,6 +45,22 @@ export function GameScreen({ state, onAction, nav }: GameScreenProps) {
           ) : null}
           {can("towerNpcs") ? (
             <Toggle title="Tower characters (This PC)" hint="Places the characters of all three Tower areas" checked={draft.towerNpcs} onChange={(towerNpcs) => change({ towerNpcs })} />
+          ) : null}
+          {can("noIdleKick") ? (
+            <Toggle
+              title="Never kick for inactivity (This PC)"
+              hint="Leaves you where you are however long you do nothing, in activities and social places. It counts from the next Play."
+              checked={draft.noIdleKick}
+              onChange={(noIdleKick) => change({ noIdleKick })}
+            />
+          ) : null}
+          {can("ascendToLight") ? (
+            <Toggle
+              title="Year 1 gear can reach your Light (This PC)"
+              hint="Ascend takes a Year 1 weapon or armour piece to the Light of the gear you wear, at most 400, instead of 170. The original game did not have this. It counts from the next Play."
+              checked={draft.ascendToLight}
+              onChange={(ascendToLight) => change({ ascendToLight })}
+            />
           ) : null}
           <Toggle
             title="Start the item manager by itself (Test server only)"

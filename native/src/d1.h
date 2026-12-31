@@ -113,6 +113,7 @@ void d1_code_poke(u64 addr, const void* bytes, u32 n);
 int d1_render_height(void);      // loader.c: the display's height, which the interface is drawn for: 1080, or the raised height it started with
 int d1_render_width(void);
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));
+u8* d1_detour_stack(u64* regs);  // in a detour: where the game's rsp points
 enum D1GuardReg { D1_GUARD_RDI, D1_GUARD_RCX, D1_GUARD_RAX, D1_GUARD_RSI, D1_GUARD_R9, D1_GUARD_R13 };
 int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
                      const u8* compare, u32 clen, const u8* normal, u32 nlen, u64 normal_va,
@@ -120,7 +121,11 @@ int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
 void d1_error_box(const char* text);   // input.c: an error box on both systems (SDL's on Linux)
 void d1_gpu_gone(const char* what, int vk_result) __attribute__((noreturn));   // vk.c: says so in a box and ends the game
 void d1_guards_install(void);       // d1guard.c
+void d1_shot_square(void);          // vk.c: like the F12 screenshot, the square in the middle only, without what is drawn over the game
+int d1_shot_busy(void);
+void d1_damage_install(void);       // d1damage.c: how hard the player hits enemies and they hit back, for the mods
 void d1_ammo_install(void);         // d1ammo.c: using an Ammo Synthesis fills that ammunition
+void d1_sparrow_install(void);      // d1sparrow.c: a quick press of the button that calls the Sparrow, for the mods
 int d1_local_entity(u32* entity);   // d1tele.c: the local Guardian's entity handle
 int d1_local_unit(u64* player, u64* unit);  // d1tele.c: where the local player's record and Guardian lie
 int d1_object(u32 handle, u64* at);  // d1tele.c: where the object with this handle lies
@@ -288,8 +293,10 @@ u32 d1w_tls_slot(void);           // the Win32 TLS slot holding each thread's PS
 void d1w_tcb_set(Tcb* tcb);
 Tcb* d1w_tcb_get(void);
 void d1w_install_crash_handler(void);
+int d1w_screen(int* w, int* h);
 void d1w_end_process(int code);
 int d1w_where(u64 addr, char* buf, size_t n);  // code in a Windows module: "name+0xoffset" (1), else 0
+void d1w_make_room(u64 base, u64 size);        // the eboot's fixed address, kept in a fresh process when something sits there
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line
 void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, power-throttling opt-out
 // Windows' write watch: fn is called with each written 4 KiB page of [addr, addr+len) since it

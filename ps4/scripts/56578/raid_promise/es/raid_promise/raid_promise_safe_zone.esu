@@ -7,22 +7,29 @@
 # .tv_balcony and .pt_balcony): the pillar's own object, and the volume the
 # party stands in to use it. Community (Destinypedia), unverified: when the
 # SIVA density is critical the party stands on one pillar. The rest of the
-# rows (rumble, lights, doors, no-rez volume) are not used. Our name.
+# rows (rumble, doors, no-rez volume) are not used. Our name.
 
 object o_safe_zone
+object o_lights
 trigger_volume tv_balcony
 player_trigger pt_balcony bind(tv_balcony)
-bool used = false
+
+bool spent = false
 
 def arm():
+    spent = false
     o_safe_zone.create()
 
-# Whoever stood there earlier does not count.
-def look():
-    pt_balcony.reset()
+def prepare():
+    if not spent:
+        pt_balcony.reset_for_new_entry()
+        o_lights.create()
+
+def dim():
+    o_lights.delete_object()
 
 def reached():
-    return not used and pt_balcony.is_triggered()
+    return not spent and pt_balcony.is_triggered()
 
-def use():
-    used = true
+def consume():
+    spent = true

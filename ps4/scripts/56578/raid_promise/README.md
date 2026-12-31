@@ -10,9 +10,61 @@ D1 parts only; the Aksis page's timers are uncited). It is not Bungie's script a
 an objective's incoming, active and complete, or the mission skeleton, the code has that shape in our own
 order). It is the raid's own folder: load it with `D1_SCRIPTS_DIR_FOR=raid_promise=<this folder>`.
 
-Offline results only: the replay below is a unit test on the content export, with no emulator, no
-client and no player, and there is **no live capture of this raid** (it post-dates every capture we
-hold). Nothing here says the raid works in game.
+## Offline verification
+
+Run `node --test tools/script-host/test/raid_promise.test.mjs tools/script-host/test/server_farm.test.mjs` from the repository root.
+The replay needs a built BullShcript checkout and local bundle exports.
+The replay supplies client events and assists some waits. It cannot verify a native clear.
+
+## Encounter assumptions
+
+The Foundry and Siege Engine ship scripts build on Project Tiger source revision 3938a73.
+Voltage deliveries, charge throws and shield breaks use that revision's incident mappings.
+The Foundry credits a named station interaction by the same player within one second.
+An unnamed interaction can identify a single active station within one metre of the
+reported object position. The interaction alone cannot fill a meter. A local adapter can optionally supply a station name with the delivery.
+The three dispenser objects are matched to station volumes by containment. An excess
+delivery at a known full station cannot spill into another. In each polling interval
+the script credits identified stations first. For an unlocated delivery it
+uses the last station occupied by a full-Voltage carrier, as in #2524. That
+hint is consumed once per batch. If the station is full or no zone was
+reported, the first available meter gets the delivery. Death or departure clears the player's
+pending station interaction. The Foundry opens with one group per lane and sends
+reinforcements on the first delivery of each charge cycle. All 40 beacons return with
+the meter reset after a damage window. A shield incident, a positive
+shield reading followed by zero, or health loss after a throw can start a damage window.
+The provisional 15% retreat threshold follows the [Gameranx boss guide](https://gameranx.com/features/id/75569/article/destiny-rise-of-iron-how-to-beat-all-wrath-of-the-machine-bosses/).
+The three station filters track carriers, so they cannot distinguish Voltage
+Eaters for a drain. The Eaters still receive their lane tasks. Individual
+delivery attribution, Voltage expiry and the health threshold need native verification.
+The local helper imports the hosted wipe settings. These also enable the reports
+that the station filters and Siege Engine delivery checks need.
+
+## Missing encounter reports
+
+The following limits are provisional safeguards for build 56578. A report
+can release the wait early. None of these timings has native verification.
+
+| Waiting for | Fallback |
+|---|---|
+| Vosik shield break after charging | After 50 seconds open the damage window. Retreat still depends on health. |
+| Three Siege Engine installations after the captain falls | After 120 seconds stop replacing parts, clear remaining parts and enable the rig. A fresh exit crossing is still required. |
+| Vent destruction after the required Servitors fall | Close the exposed set after 60 seconds and continue the round. |
+| Aksis shield after the Servitors fall | Open the stun window after 60 seconds. |
+| Aksis defeat in final stand | Allow 30 seconds for squad confirmation. A boss never reported alive can be missed by the client. For a previously live boss, accept either confirmed defeat or the named actor's death. |
+
+## Splicer’s Den
+
+The [encounter guide](https://www.destinypedia.com/Wrath_of_the_Machine)
+describes a missed monitor triggering density, a maximum of two lit rooms and a switch
+inside each. The client must report the throw, screen destruction, boss shield change,
+doorway target destruction and boss death. A lit room alone offers no protection.
+The provisional windows are 2 seconds after a throw, 10 seconds to hit the monitor,
+6 seconds between volleys, 15 seconds for damage and 10 seconds to reach shelter.
+The script treats a shield incident or a positive-to-zero shield edge as a break.
+The force_field object and d_force_field device are distinct rows. A native test
+must still establish whether the object actually reports damage and the device seals
+the room. Challenge-specific direct charge hits are not inferred from ordinary shots.
 
 ## Layout
 
@@ -50,15 +102,16 @@ number nothing gives us.
 | Guard caves written in `z_guard` and run until the third air lock's volume | ours: the phase has no complete trigger of its own |
 | Boss of the Foundry and the Den is Vosik, of the war rig the Siege Engine, of the last fight Aksis | community: no row names any of them (`sq_machine`, `boss`) |
 | Voltage charges, SIVA charges, cannon colours, safe rooms, Critical SIVA Density, pillars | community; only the pieces that have rows are written |
-| The Foundry's rules: four deliveries fill a foundry, the first one brings Vosik down, three full ones make the charges, a 40 s window without his shield, he leaves after the third window (or after six fillings) | Project Golden Age's notes on the encounter: their lab runs and the public guides, no recording of the original |
-| Three rounds of add waves in the Den (five of the fifteen monitors each) and the `_p2` squads at half health | ours from the counts and names; the half is community, unverified |
+| Four Foundry waves (arrival and three charging cycles) | inferred from the counts |
+| Rotating Den dispenser banks and monitors until a shield break or missed screen, with the second squad group below half health | bank order and half-health threshold provisional |
 | The first stage of the war rig stepped through the seven progress triggers | ours: the trigger order is the rows' index order |
-| Aksis: three rounds, one pillar after each, the fourth pillar at about five percent health; any pillar not used before counts | ours; the 5 percent is community, uncited |
-| The raid's lines in the feed ("Vosik retreats", "SIVA density critical") | the texts are the build's; which moment each belongs to is Project Golden Age's catalogue |
-| The war rig drives (`d_war_rig` to 1 as the first stage starts) | Project Golden Age's reading of the row; not seen yet |
-| Safe-house force fields stand until the monitors light | inferred from the names |
-| Hard wipe armed in nest boss, horizon, guard and guard boss, not in the Foundry | row: the phases' own flags (`darkness-zones.tsv`) |
-| `end_game(300)` | open value: the time to stay that the other raids give |
+| Aksis cycles three lane sets. Each round waits for Servitor defeats and a fresh shield break or its timeout. Three stuns extend damage before density. Final stand begins at five percent. | Community sequence, provisional timings and row bindings, offline only |
+| Two unused rooms offered per warning when available. A reported destroyed doorway object seals its room and excludes that volume from the wipe | doorway switch identity, device polarity and filter effects unverified in game |
+| Foundry uses normal respawns | Keep the initial yard outside the hard wipe to avoid racing normal respawns. |
+| Respawns after each clear | The Den and Aksis disarm the darkness zone when their encounters clear. The Engine requires the exit crossing after repair. Containment closes the last vent set. The client row and host countdown disarm together, and the next fight restores its own rule. Tested offline with delayed loot and cache collection. |
+| Hard wipe armed in the nest boss, horizon, guard and guard boss phases | Retail flags remain unverified. |
+| Wrath hard wipe | The script session discards player monitor counts, whole-team occupancy and safe-zone counts. The host accepts the next client occupancy even when identical to the previous attempt. The Den waits for fresh entry and the Engine needs new part pickups and checkpoint reports. Offline tests cover all four encounters. |
+| `end_game(30)` | restored: follows the #506 scripts' usage, unverified |
 | the 15 s limit on each objective line (`raid_promise_objective.esu`) | open value: a placeholder of ours |
 
 ## Phase to encounter mapping
@@ -73,7 +126,7 @@ number nothing gives us.
 | 6 | `horizon_phase` | z_horizon | `raid_promise_horizon` | `pt_encounter_complete`, then `pm_spawn_loot` and the chest |
 | 7 | `horizon_trench_phase` | z_horizon | none | `pt_complete_phase` |
 | 8 | `guard_caves_phase` | z_guard | none (maze squads and puzzle in the root) | the third air lock's monitor (ours) |
-| 9 | `guard_phase` | 0x7abd9857 | `raid_promise_guard` (0xc51f1499) | `pt_boss_start` after the turrets and the lanes |
+| 9 | `guard_phase` | 0x7abd9857 | `raid_promise_guard` (0xc51f1499) | fresh `pt_boss_start` after three containment rounds and the reward |
 | 10 | `guard_boss_phase` | 0x7abd9857 | `raid_promise_guard_boss` (0x3b251237) | the boss falls: `set_activity_complete()` |
 
 ## Run it
@@ -84,37 +137,149 @@ node --test test/raid_promise.test.mjs      # in tools/script-host; the replay n
 
 `D1_BUNDLES_DIR` is the content export folder holding `raid_promise.json`. The test compiles the
 folder (no errors), checks the region and bundle hashes against the export's slice sets, then replays
-from phase 0 with the lab assist at 20 s (`squad`, `trigger`, `interactable`, `cinematic`, `ready`; not
+from phase 0 with the lab assist at 20 s (`squad`, `trigger`, `interactable`, `cinematic`, `ready`,
 `destructible`) and expects the ten phases once each, in order, `activity_complete` and `ended`, with
 every member bound to a row, no failed thread and every assist logged. `D1_REPLAY_TIMES=1` prints the
-time each phase began and the assists. The last offline replay completed at about 1100 script seconds,
-all of it assist waits (a player would be the real wait).
+time each phase began and the assists. The replay supplies deliveries, throws, Den shield and defeat reports, and Siege Engine pickup and release reports. Separate tests send client reports with assistance disabled.
 
 ## Not written (open items)
 
-- Rows left unused: the root's phase-less rows (`o_*_monitor`, `d_*`, `ho_*falling`, sidewalk damage,
-  rig danger volumes, kill volumes); every `d_*` device (doors, lights, grenade dispensers, exhaust
-  vents); every `ho_*` hook and `of_*` filter; the object monitors (`om_*`); the squad groups (`sqg_*`),
+- Rows left unused: the root's phase-less rows (some devices, `ho_*falling`, sidewalk damage,
+  rig danger volumes, kill volumes); unwired devices, hooks and filters; the object monitors (`om_*`); the squad groups (`sqg_*`),
   firing areas, performances and action points; the audio bundle `raid_promise_audio`; the
-  resurrection prototype; the type-56 flight paths of the second stage's skiffs; and the Guard bundle's
-  cannon and exhaust-vent rows.
-- What the first stage's two skiffs bring (`sq_p1_skiff_left`, `sq_p1_skiff_right`): they fly in, wait and
-  leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the names:
-  which way is whose. Ours: the 12 s wait, that they leave from where they stop (there is no way out) and at
-  most 40 s for a flight. The second stage's skiffs are placed as before: they carry what the fight is about.
-- The hard-mode rows (Den hard monitors and blockers, war rig hard squads and carry objects) and the
-  phases' `o_normal_chest` / `o_hard_chest`: nothing in the script can read the difficulty.
-- What the war rig's repair and record timers (`at_war_rig_repair_time`, `at_record_time`), the
-  carry-object monitors do: no length or rule in the rows, and the object
-  monitors have no script type here.
-- In the Foundry: the Voltage Eaters' drain, and the kill of a carrier whose time runs out.
+  resurrection prototype, the type-56 skiff flight paths and the Guard bundle's cannon objectives.
+- The [containment walkthrough](https://www.destinypedia.com/Wrath_of_the_Machine)
+  describes two, three and seven cores. The Guard bundle owns seven exhaust vent
+  objects and devices. Their identity as cores and which ones light first are
+  provisional. Both encounters share the elemental squads of the Guard Boss
+  bundle. The host checks observed Servitor defeats and each exposed object's
+  destruction independently. It opens the reward after the last set.
+  A zero count leaves the scripted placement intact. Completed sets are
+  removed before their next use so the host sends new placements. Tests
+  check the repeated sets during the seven-core round, the transition
+  into Aksis and a fourth shield cycle.
+  The Foundry, Den and Aksis lane squads rotate independently. When a
+  lane returns, the script removes and replaces its squad if the client
+  reported it alive and then at zero for three seconds. Offline tests
+  compare placement times for a cleared lane and a surviving lane.
+  The three-second threshold and in-game respawns still need verification.
+  Turrets return on a fifteen-second cooldown in Heroic layouts. The
+  [Heroic guide](https://stevivor.com/guides/destiny-rise-iron-heroic-wrath-machine-raid-guide/)
+  describes recurring turrets. Offline tests cover all four activity hashes.
+  The matchmaking bots infer a cannon's element from the defeated Captain.
+  They look for one new loose item within three metres, confirm its owner
+  after requesting pickup, and aim at a matching live Servitor. A separate
+  carrier can take a fresh Servitor drop to an exposed core or throw it at
+  Aksis. The offline cannon simulation supplies the drops and checks aim.
+  The five-bot containment test also replays simulated defeats and hits
+  through the encounter scripts. The replay waits for each new placement
+  before sending its client reports. See the bot mod's raidbench guide.
+  Native item identity, cannon pickup, elemental damage, charge drops, spawn cadence,
+  plate arrival wipes, charge lockout, and the chest shot to start the
+  mobile boss still need native verification. The current script waits for
+  a fresh start trigger and does not verify the weapon that broke a core.
+- The difficulty chests, cache key use and challenge completion rules still need verification.
+  The active encounter scripts receive the manifest hash with the sidecar hello.
+  The [D1 activity table](https://hypernatrema.com/destiny/endgame/raids-d1) identifies
+  380 as Normal, 381 as Heroic, 622 as Age of Triumph and 626 as the challenge edition.
+  The last three use the large Den monitors and blockers. The Walker replaces the
+  large captain wave at the ramp and can be bypassed, following the
+  [Heroic guide](https://stevivor.com/guides/destiny-rise-iron-heroic-wrath-machine-raid-guide/).
+  A missing hash retains the normal encounter layout. Exact hex strings prevent
+  rounding in the script runtime. These choices have offline coverage only.
+- The Perfection Complex assigns the boost filter to up to three standing players
+  in party order. Each stun accepts a fresh named actor interaction from a selected
+  living player. The import identifier is shared across bosses and is rejected.
+  At teleport and during the five-second window, living members of the
+  selected trio keep their assignments. The next standing players in roster
+  order fill vacancies. Returning players cannot displace a replacement.
+  This is a reconstruction rule. A substitution updates the player filter
+  and eligible actor users together, preserving any prior plate interaction
+  and the original deadline.
+  The 56578 point sets have four interrupt markers and three combat markers.
+  The script sends a point-targeted teleport before each interrupt, avoiding
+  consecutive repeats, and uses the middle combat marker for retreat and final
+  stand. Interpolation samples outnumber the selectable markers. Tests verify
+  the outgoing commands only. Native interaction naming, ability execution,
+  actual landing positions, challenge plates and the final deadline remain open. A missed interaction
+  starts density after five seconds. The first two hits buy five seconds each
+  and the third buys fifteen. The ten-second warning lights unused balconies.
+  Only fresh balcony crossings exclude their volumes from the strike. The host
+  consumes every balcony used. Tests simulate these events for all four hashes
+  and the legacy layout. The assisted lifecycle test sends an explicit boss kill.
+- The Server Farm requires simultaneous occupancy of the four puzzle starts.
+  The two door commands respond to the corresponding crossings. Air lock traversal
+  can continue without the puzzle. With a private 56578 layout in `D1_WRATH_FARM`
+  the script host accepts a monitor interaction and four consecutive landings
+  from distinct runners. A runner who dies or leaves between observations
+  loses their hold. A missing runner must be seen outside again before
+  making a fresh entry. A fresh position feed is required. Ordinary hosted sessions
+  without that feed cannot solve the
+  optional sequence. The display levels, orientation, cylinder height tolerance,
+  15-second window and two-second hold are provisional. Opening the central
+  control reveals a separate interactable monitor.
+- The [monitor route](https://www.destinypedia.com/Channeling_the_Corruption)
+  uses the Den after Vosik, the jumping section, the highway after the
+  Siege Engine, the central Farm monitor and the final passage after Aksis.
+  The first four activations persist within this session. Named reports or a
+  unique placement within a metre identify an active screen. Regenerate old
+  private sandbox maps and export a new layout to include the detached rows.
+  The team needs all four before the last monitor can expose `o_meta_chest`.
+  With all four, normal chests appear first and the script allows up to 90
+  seconds for the current roster to use the additional cache. A departure
+  removes that character from the wait. Without the codes there is no extra
+  wait. The laser assignment and timer are provisional.
+
+  The new activity host negotiates `wrath_cache` in the sidecar hello. Each
+  roster member can report one claim per run. Rejoining the same active
+  instance keeps the team's monitor activations and each character's claim.
+  When a departed character returns with updated connection data, the host
+  refreshes its original slot by character key. Restarting from a weekly
+  checkpoint starts a new monitor sequence. With reward forwarding and a
+  persistent player store running `D1_QUEST_STARTER=1`, the matching responder
+  looks up the first step of Channeling the Corruption in the existing quest
+  table. A held or completed line is left alone. If Quests is full, the
+  responder saves a pending claim on that character without reserving an
+  item ID. Once a slot opens, the connection can deliver the quest through
+  its normal inventory updates, including after a store restart. A player
+  does not need another cache interaction. This requires the original claim
+  to have reached the persistent store.
+  The claim is asynchronous and the room timer does not wait for
+  a store acknowledgement. Older hosts and store-free bot runs can exercise
+  the room without saving a quest. This covers the first quest step only.
+- The Siege Engine intro waits for each listed character to finish or skip. A returning
+  player must report again. Offline tests cover mixed responses, departures, rejoins
+  and older hosts that report a single finish for the fireteam.
+- The Siege Engine creates three carryable parts after the supply wave. The carry check
+  covers the spawn area too. Each part filter therefore also requires the rig checkpoint
+  volume (`tv_war_rig_cp`). The script requires a held-to-free report within 1.5 seconds
+  and two successive positive checks in that volume. Reacquiring a part cancels
+  its release. A keyed release by an earlier carrier cannot cancel a later pickup.
+  When the client reports that an uninstalled part stopped standing and no
+  active carrier remains for three seconds, the script recreates the part at
+  the supply drop. This grace period is a reconstruction choice. A part with
+  no standing reports is left alone. Recovery clears the old release and
+  waits for stale checkpoint occupancy to clear. The host tracks pickups by
+  incarnation so the same character can pick up the replacement.
+  Dropping it in the checkpoint can still look like fitting it to a socket.
+  Native socket positions still need verification. Repairs latch independently in any order and the
+  exit needs a new crossing after repairs or their timeout. Either carry
+  progress volume, a fitted part or clearing the escort can bring in reinforcements.
+  Surviving escorts and the Heroic Walker do not prevent departure. Offline tests for
+  all four activity hashes exercise duplicate deliveries and an early exit. The only named part rows have the hard
+  suffix. Their normal-mode placement, the device travel, and the repair and record timers
+  still need in-game confirmation. Device rows, hop-ons and object states must be enabled.
 - The war rig's seven progress triggers are declared without their volumes (the rows pair them by
   index; an array member cannot be bound), as are the Server Farm's four puzzle monitors.
 - The Guard bundle's slice set 72 name and where the party actually is during the Guard phases: both
   Guard encounter bundles load only there while `z_guard` (176) is the region the state names point at.
   Confirm in the lab which slice set the client reports; the phase regions may need to change.
-- Whether the checkpoints, the start slice and the order between chains are right: there are no checkpoint
-  rows in the export and no capture.
+- With weekly raid checkpoints enabled, finishing the Siege Engine saves the
+  Perfection Complex at the Guard caves. This keeps containment mandatory on
+  rejoin. Reaching the final Aksis phase advances the save to that fight.
+  Previously saved final-boss checkpoints cannot distinguish a skipped fight
+  from a genuine clear and remain valid. Monitor activations are session-local.
+  Exact retail spawn positions and checkpoint placement remain unverified.
 
 ## The wait on a squad (ours)
 

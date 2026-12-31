@@ -13,3 +13,4 @@ sequence cds_rel_020_70  # recorded sequences
 sequence cds_rel_020_81  # recorded sequences
 sequence cds_rel_030_10  # recorded sequences
 sequence cds_rel_030_30  # recorded sequences
+sequence russian_music_2  # recorded sequences

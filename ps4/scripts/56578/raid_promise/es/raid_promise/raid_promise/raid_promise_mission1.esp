@@ -5,8 +5,9 @@
 #
 # Phase 1, foundry_phase: the Foundry. Once the party is ready the activity
 # goes live. The encounter runs; the phase ends at its own complete trigger
-# (pt_complete_phase). No darkness zone: the content gives this phase no hard
-# wipe (darkness-zones.tsv), so who dies here comes back.
+# (pt_complete_phase). Keep normal respawns in the yard. On build 56578
+# the client reported a respawn (566) before the host reset the world,
+# leaving the new Guardian stuck on the checkpoint restart screen.
 
 raid_promise_objective po_foundry
 trigger_volume tv_complete_phase

@@ -11,6 +11,9 @@ player_objective pobj_scanogre
 player_objective pobj_killboss
 encounter_handle enc_oath_silo
 
+bool seq_at_e4413fa7 = false  # recorded sequences
+bool seq_at_b90bbe3c = false  # recorded sequences
+bool seq_pobj_killboss_done = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -25,10 +28,30 @@ def done(o):
 
 script main():
     show(pobj_scanogre)
+    seq_at_e4413fa7 = true  # recorded sequences
     enc_oath_silo.arm_scan()
     sleep_until(enc_oath_silo.scanned())
     done(pobj_scanogre)
     show(pobj_killboss)
     enc_oath_silo.begin_boss()
+    seq_at_b90bbe3c = true  # recorded sequences
     sleep_until(enc_oath_silo.boss_cleared())
     done(pobj_killboss)
+    seq_pobj_killboss_done = true  # recorded sequences
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_e4413fa7)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x177")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_b90bbe3c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x377")
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_pobj_killboss_done)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0xb77")
+# end of recorded sequences

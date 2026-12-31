@@ -159,7 +159,7 @@ pub struct SenseUpdate {
     pub squads: Vec<crate::script_bridge::SquadSense>,
     /// D1_AH_SCRIPTS_READY_ON_SENSE: the player-row (kind 0xC) entries of the frame.
     pub player_rows: Vec<crate::script_bridge::PlayerRowSense>,
-    /// Member (kind 2), passenger seat (kind 0x25), hop-on (kind 0x18), object (kind 4), safe zone (kind 0x1B) and player
+    /// Member (kind 2), passenger seat (kind 0x25), hop-on (kind 0x18), object (kind 4), device (kind 0x16), safe zone (kind 0x1B) and player
     /// monitor (kind 0x1C) B images that changed ([`row_states`]).
     pub rows: Vec<RowStateSense>,
     /// Every squad's own counts ([`squad_tallies`]).
@@ -179,12 +179,12 @@ pub struct RowStateSense {
     pub image: Vec<u8>,
 }
 
-/// The member, passenger, hop-on, object, safe zone and player monitor entries of a decoded frame that are new or changed.
+/// The member, passenger, hop-on, object, device, safe zone and player monitor entries of a decoded frame that are new or changed.
 pub fn row_states(frame: &d1_oracle::sensor_sense::SenseFrame) -> Vec<RowStateSense> {
     frame
         .entries
         .iter()
-        .filter(|e| matches!(e.name.kind, 2 | 4 | 0x18 | 0x1B | 0x1C | 0x25 | 0x3F) && e.name.index >= 0)
+        .filter(|e| matches!(e.name.kind, 2 | 4 | 0x16 | 0x18 | 0x1B | 0x1C | 0x25 | 0x3F) && e.name.index >= 0)
         .filter(|e| !e.reused_observation || !e.changed_offsets.is_empty())
         .map(|e| RowStateSense { group: e.name.group, kind: e.name.kind, index: e.name.index, image: e.image.clone() })
         .collect()

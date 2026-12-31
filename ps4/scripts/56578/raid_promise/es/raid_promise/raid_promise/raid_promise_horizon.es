@@ -18,8 +18,8 @@
 # stage ends when the party reaches the encounter-complete trigger. The seven
 # progress triggers are declared without their volumes (the rows pair them by
 # index, but an array member cannot be bound here). Not written:
-# the hard-mode squads and carry objects, the war rig's repair and record
-# timers (no length in the rows, no source), the carry-object monitors and
+# the remaining hard-mode squads, the war rig's repair and record
+# timers (no length in the rows, no source), the carry-object
 # boundaries (no player-readable state), the cinematic teleports, the
 # resurrection prototype, the flight paths of the second stage's skiffs (README,
 # open items). The first stage's two skiffs fly in on the way named after each,
@@ -28,7 +28,36 @@
 @activity_bundle("raid_promise_horizon")
 objective obj_p1
 objective obj_p2
+objective obj_hardmode
+squad sq_tank_hard
 object o_war_rig
+# The only three named part objects on this build carry the hard suffix.
+# Shared until the normal spawn source is established. The checks share
+# one volume but filter separately, so each delivery can count only once.
+# The carry check spans the entire playable area, including the drop.
+# Restrict each part to the rig checkpoint using its own filter. A fresh
+# held-to-free report and two consecutive samples inside are a provisional
+# installation signal. The export exposes no separate repair sockets.
+object_filter of_carry_object_any
+trigger_volume tv_p2_carry_object_progress_1
+trigger_volume tv_p2_carry_object_progress_2
+safe_zone om_p2_carry_object_progress_1 bind(tv_p2_carry_object_progress_1)
+safe_zone om_p2_carry_object_progress_2 bind(tv_p2_carry_object_progress_2)
+trigger_volume tv_war_rig_cp
+trigger_volume tv_p2_carry_object_check
+device d_war_rig
+object o_carry_object_a_hard
+object_filter of_carry_object_a
+safe_zone om_p2_carry_object_check_a bind(tv_p2_carry_object_check)
+bool installed_a = false
+object o_carry_object_b_hard
+object_filter of_carry_object_b
+safe_zone om_p2_carry_object_check_b bind(tv_p2_carry_object_check)
+bool installed_b = false
+object o_carry_object_c_hard
+object_filter of_carry_object_c
+safe_zone om_p2_carry_object_check_c bind(tv_p2_carry_object_check)
+bool installed_c = false
 static_array<object, 10> o_p1_web_mine
 static_array<squad, 6> sq_p1_melee
 static_array<squad, 2> sq_p1_vandal_snipers
@@ -60,9 +89,8 @@ raid_promise_cutscene war_rig_intro_cinematic
 static_array<player_trigger, 7> pt_p1_player_progress
 trigger_volume tv_encounter_complete
 player_trigger pt_encounter_complete bind(tv_encounter_complete)
-incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
-device d_war_rig
 bool first_stage_done = false
+bool repairs_closed = false
 bool encounter_done = false
 raid_promise_squadwait cw_0
 raid_promise_squadwait cw_1
@@ -207,6 +235,8 @@ def play_intro():
 def intro_done():
     return war_rig_intro_cinematic.done()
 
+incident_listener feed
+
 def begin():
     sc_war_rig.wake()
 
@@ -226,7 +256,12 @@ def group_dead(squads):
 def second_stage_small():
     return [sq_p2_vandal_snipers, sq_p2_captain_sm, sq_p2_dreg_shrapnel_sm, sq_p2_vandal_shock_sm, sq_p2_skiff_carry_object]
 
+def heroic():
+    return obj_p2.is_activity_hash("0x52bb19d0") or obj_p2.is_activity_hash("0x19a3bc56") or obj_p2.is_activity_hash("0xc80c4bbf")
+
 def second_stage_large():
+    if heroic():
+        return [sq_p2_dreg_shrapnel_lg, sq_p2_vandal_shock_lg, sq_p2_exploder_shanks[0], sq_p2_exploder_shanks[1], sq_p2_exploder_shanks[2]]
     return [sq_p2_captain_lg, sq_p2_dreg_shrapnel_lg, sq_p2_vandal_shock_lg, sq_p2_exploder_shanks[0], sq_p2_exploder_shanks[1], sq_p2_exploder_shanks[2]]
 
 def second_stage_last():
@@ -235,9 +270,10 @@ def second_stage_last():
 # The first stage: one progress trigger at a time.
 script sc_first_stage():
     o_war_rig.create()
-    d_war_rig.set_device_position(1)  # it drives on; the value is Project Golden Age's reading
     for mine in o_p1_web_mine:
         mine.create()
+    for checkpoint in pt_p1_player_progress:
+        checkpoint.reset()
     for step in range(0, 7):
         sleep_until(pt_p1_player_progress[step].is_triggered())
         if step < 6:
@@ -252,6 +288,7 @@ script sc_first_stage():
             place_group([sq_p1_final_wave], obj_p1)
     sleep_until(group_dead([sq_p1_final_wave]))
     first_stage_done = true
+    feed.announce("0xBB5E484A")  # The Siege Engine has suffered a hull breach
 
 # The first stage's ships (ours: strike-gen/ships.mjs): in, a wait, off again.
 script sc_fly_sq_p1_skiff_left():
@@ -299,22 +336,111 @@ script sc_fly_sq_p1_skiff_right():
     sleep_until_timeout(sq_p1_skiff_right__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     sq_p1_skiff_right__pilot.remove()
 
+def drop_parts():
+    of_carry_object_any.clear()
+    of_carry_object_any.add(o_carry_object_a_hard)
+    of_carry_object_any.add(o_carry_object_b_hard)
+    of_carry_object_any.add(o_carry_object_c_hard)
+    om_p2_carry_object_progress_1.set_filter(of_carry_object_any)
+    om_p2_carry_object_progress_2.set_filter(of_carry_object_any)
+    installed_a = false
+    of_carry_object_a.clear()
+    of_carry_object_a.add(o_carry_object_a_hard)
+    of_carry_object_a.keep_in(tv_war_rig_cp)
+    om_p2_carry_object_check_a.set_filter(of_carry_object_a)
+    o_carry_object_a_hard.make_carryable()
+    o_carry_object_a_hard.create()
+    installed_b = false
+    of_carry_object_b.clear()
+    of_carry_object_b.add(o_carry_object_b_hard)
+    of_carry_object_b.keep_in(tv_war_rig_cp)
+    om_p2_carry_object_check_b.set_filter(of_carry_object_b)
+    o_carry_object_b_hard.make_carryable()
+    o_carry_object_b_hard.create()
+    installed_c = false
+    of_carry_object_c.clear()
+    of_carry_object_c.add(o_carry_object_c_hard)
+    of_carry_object_c.keep_in(tv_war_rig_cp)
+    om_p2_carry_object_check_c.set_filter(of_carry_object_c)
+    o_carry_object_c_hard.make_carryable()
+    o_carry_object_c_hard.create()
+    repairs_closed = false
+    sc_install_parts.wake()
+
+def released_here(part, zone):
+    # Script polls can be 0.6 s apart on the 10 Hz activity host.
+    return zone.any_objects_are_inside() and part.released_within(1.5)
+
+def recover_part(part, zone, stale):
+    if part.lost_carry_for(3):
+        part.delete_object()
+        part.make_carryable()
+        part.create()
+        # The replacement starts at the skiff. A lingering positive
+        # checkpoint report belongs to the missing part.
+        return zone.any_objects_are_inside()
+    return stale and zone.any_objects_are_inside()
+
+script sc_install_parts():
+    stale_a = false
+    stale_b = false
+    stale_c = false
+    a = false
+    b = false
+    c = false
+    while not repairs_closed and not (installed_a and installed_b and installed_c):
+        sleep(0.1)
+        if repairs_closed:
+            break
+        now_a = not installed_a and not stale_a and released_here(o_carry_object_a_hard, om_p2_carry_object_check_a)
+        if a and now_a:
+            installed_a = true
+            o_carry_object_a_hard.delete_object()
+        a = now_a
+        if not installed_a:
+            stale_a = recover_part(o_carry_object_a_hard, om_p2_carry_object_check_a, stale_a)
+        now_b = not installed_b and not stale_b and released_here(o_carry_object_b_hard, om_p2_carry_object_check_b)
+        if b and now_b:
+            installed_b = true
+            o_carry_object_b_hard.delete_object()
+        b = now_b
+        if not installed_b:
+            stale_b = recover_part(o_carry_object_b_hard, om_p2_carry_object_check_b, stale_b)
+        now_c = not installed_c and not stale_c and released_here(o_carry_object_c_hard, om_p2_carry_object_check_c)
+        if c and now_c:
+            installed_c = true
+            o_carry_object_c_hard.delete_object()
+        c = now_c
+        if not installed_c:
+            stale_c = recover_part(o_carry_object_c_hard, om_p2_carry_object_check_c, stale_c)
+
 script sc_war_rig():
     sc_first_stage.wake()
     sleep_until(first_stage_done)
-    feed.announce("0xBB5E484A")  # The Siege Engine has suffered a hull breach
     place_group(second_stage_small(), obj_p2)
     sleep_until(group_dead(second_stage_small()))
-    place_group([sq_p2_drop_squad_war_rig_cpt, sq_p2_drop_squad_war_rig_vandals], obj_p2)
     feed.announce("0xACEFB569")  # Meksis locked down the Siege Engine
-    sleep_until_timeout(sq_p2_drop_squad_war_rig_cpt__captain.is_alive(), 30)  # open value: a boss killed before it is seen standing must not hang the phase
-    sleep_until(not sq_p2_drop_squad_war_rig_cpt__captain.is_alive())
+    drop_parts()
+    place_group([sq_p2_drop_squad_war_rig_cpt, sq_p2_drop_squad_war_rig_vandals], obj_p2)
+    # The escort fights along the return route. The captain guards the rig,
+    # but the party can carry past the Walker and surviving reinforcements.
+    if heroic():
+        place_group([sq_tank_hard], obj_hardmode)
     place_group(second_stage_large(), obj_p2)
-    sleep_until(group_dead(second_stage_large()))
+    sleep_until(om_p2_carry_object_progress_1.any_objects_are_inside() or om_p2_carry_object_progress_2.any_objects_are_inside() or installed_a or installed_b or installed_c or group_dead(second_stage_large()))
     place_group(second_stage_last(), obj_p2)
-    sleep_until(group_dead(second_stage_last()))
+    sleep_until(sq_p2_drop_squad_war_rig_cpt.was_reported_alive() and sq_p2_drop_squad_war_rig_cpt.held_down(3) and sq_p2_drop_squad_war_rig_cpt.alive_count() == 0)
+    # Leave time for relays after the captain falls. A missing socket
+    # report must not keep the recovery thread replacing parts forever.
+    sleep_until_timeout(installed_a and installed_b and installed_c, 120)
+    repairs_closed = true
+    if not (installed_a and installed_b and installed_c):
+        o_carry_object_a_hard.delete_object()
+        o_carry_object_b_hard.delete_object()
+        o_carry_object_c_hard.delete_object()
     feed.announce("0xB517178B")  # Siege Engine is now fully operational
-    pt_encounter_complete.reset()
+    d_war_rig.set_device_position(1)
+    pt_encounter_complete.reset_for_new_entry()
     sleep_until(pt_encounter_complete.is_triggered())
     encounter_done = true
 

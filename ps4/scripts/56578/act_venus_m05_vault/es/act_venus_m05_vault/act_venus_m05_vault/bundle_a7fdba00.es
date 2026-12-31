@@ -17,6 +17,7 @@ player_trigger pt_vn05_020_s020 bind(tv_vn05_020_s020)
 sequence seq_act_venus_m5_cue1_music  # recorded sequences
 sequence seq_act_venus_m5_cue2_music  # recorded sequences
 sequence seq_act_venus_m5_intro_music  # recorded sequences
+sequence seq_act_venus_m5_outro_music  # recorded sequences
 sequence seq_vn05_010_s010  # recorded sequences
 sequence seq_vn05_010_s030  # recorded sequences
 sequence seq_vn05_010_s050  # recorded sequences

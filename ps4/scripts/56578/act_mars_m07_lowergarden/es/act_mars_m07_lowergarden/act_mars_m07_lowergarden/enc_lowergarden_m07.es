@@ -125,6 +125,7 @@ act_mars_m07_lowergarden_squadwait cw_35
 act_mars_m07_lowergarden_squadwait cw_36
 act_mars_m07_lowergarden_squadwait cw_37
 act_mars_m07_lowergarden_squadwait cw_38
+encounter_handle bundle_e44359c7  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -852,3 +853,13 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(o_device_control_east.get_device_position() == 1)
+    sleep(0.5)
+    bundle_e44359c7.seq_music_lowergarden.cue_mask(1)
+    bundle_e44359c7.seq_music_lowergarden.cue_start()
+    bundle_e44359c7.seq_music_garden_ambience.cue_stop()
+# end of recorded sequences

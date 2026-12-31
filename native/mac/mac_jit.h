@@ -6,6 +6,7 @@ u64 d1m_stub_bridge(u64 index);
 u64 d1m_trace_bridge(const void* fn, u64 index);
 void* d1m_va_list(int named);
 void d1m_run_main(u64 entry, const void* params, const void* exit_func) __attribute__((noreturn));
+u8* d1m_stack(void);  // in a detour: the game's rsp
 void d1m_detour(u64 site, void (*cb)(u64* regs, float* ymm));
 void d1m_jne_off(u64 site, const int* off);
 const char* d1m_patch_code(u64 addr, const void* bytes, u64 n);  // NULL: done

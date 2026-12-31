@@ -42,6 +42,9 @@ pub mod layout {
     /// Field [11], one byte per completion flag (tools/ps4_setup/d1-profile-completions.py).
     pub const COMPLETIONS: usize = 0x53C0;
     pub const COMPLETION_BYTES: usize = 2200;
+    /// Field [13], 64 x u64: when the cooldown of a row of the content's list (tag 0x80A5E22B) ends, by the client's clock
+    /// (`0x26F150` reads it).
+    pub const COOLDOWNS: usize = 0x6DC0;
     /// Field [15]'s unlock list: a count, then `{i16 flag, u8 state}` every 4 bytes. The client lays it over its flags in both of
     /// its builds, the short one of what the account owns too (56578 `0x28BCB4`, pass 0 of `0x28BC60`); the account's own list
     /// (its field [12], pass 5) is missing in that one.

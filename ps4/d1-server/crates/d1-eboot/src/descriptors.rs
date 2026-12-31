@@ -173,6 +173,58 @@ pub fn index(image: &Image) -> Result<Index> {
     Ok(Index { by_tag })
 }
 
+/// Registry-object start `O` for a descriptor anchor. Unique candidate, or `None`.
+pub fn object_start(image: &Image, anchor: u64, span: u64) -> Option<u64> {
+    let mut hits = Vec::new();
+    for o in anchor.saturating_sub(span)..anchor {
+        if let Ok(v) = image.u64(o + 0x48) {
+            if o.wrapping_add(0x48).wrapping_add(v) == anchor + 8 {
+                hits.push(o);
+                if hits.len() > 1 {
+                    return None;
+                }
+            }
+        }
+    }
+    hits.first().copied()
+}
+
+/// The default program's step that copies bytes: `{u64 length, u64 offset, bytes}`.
+const COPY_BYTES: u32 = 0x8080_0073;
+
+/// The object the client starts from when it makes one of this type (56578: `0xE6730` runs the type
+/// record's program at `+0x40`, `0xE6980`): zeros, with the program's bytes over them. A field that is
+/// absent on the wire keeps these values, not zero.
+///
+/// Only the byte-copy step is read. `None` for a program with another one (arrays, strings), so that a
+/// caller never takes half an object for a whole one.
+pub fn default_image(image: &Image, anchor: u64, struct_size: u32) -> Option<Vec<u8>> {
+    let mut out = vec![0u8; struct_size as usize];
+    let at = object_start(image, anchor, 0x300)? + 0x40;
+    let relative = image.u64(at).ok()?;
+    if relative == 0 {
+        return Some(out);
+    }
+    let program = at.wrapping_add(relative);
+    let end = program.checked_add(image.u64(program).ok()?)?;
+    let mut p = program + 8;
+    while p < end {
+        let step = image.u32(p).ok()?;
+        p += 4;
+        match step {
+            0 => {} // padding before a step
+            COPY_BYTES => {
+                let len = usize::try_from(image.u64(p).ok()?).ok()?;
+                let to = usize::try_from(image.u64(p + 8).ok()?).ok()?;
+                out.get_mut(to..to.checked_add(len)?)?.copy_from_slice(image.bytes(p + 16, len).ok()?);
+                p = (p + 16 + len as u64).next_multiple_of(4);
+            }
+            _ => return None,
+        }
+    }
+    Some(out)
+}
+
 /// Read one descriptor's fields. `None` at position `i` means the sentinel was missing there -
 /// the layout broke and the caller must stop walking this struct (the Python does exactly that).
 pub fn fields(image: &Image, anchor: u64, count: u32) -> Vec<(u64, Option<Field>)> {

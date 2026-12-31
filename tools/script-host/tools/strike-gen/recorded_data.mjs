@@ -894,7 +894,9 @@ export const AT_AREA = [
   ["mars_portal_3_com01", 0xd50aa1c1, "vex_warp_gate_portal_a_1", ""],
   ["mission_deja", 0xc1381be8, "teleporter_object", ""],
   ["mission_elevator", 0x9d6d5f70, "specops_ball_elevator_a.o_elevator specops_ball_elevator_b.o_elevator specops_ball_elevator_c.o_elevator", ""],
-  ["mission_omen", 0x14d44d70, "pf_gateway.gateway_object", ""],
+  // The Wall's push volumes: the recording has them standing from the moment the wall's area loads; a tester of 27 December
+  // 2026 reports that touching the rupture throws nobody back and says nothing with ours, which never made them.
+  ["mission_omen", 0x14d44d70, "pf_gateway.gateway_object pf_gateway._o_gateway_push_1 pf_gateway._o_gateway_push_2 _o_gateway_extended_push[0] _o_gateway_extended_push[1] _o_gateway_extended_push[2] _o_gateway_extended_push[3]", ""],
   ["mission_paradox", 0xed748528, "teleporter_destination_objects[0] teleporter_destination_objects[1] teleporter_destination_objects[2] teleporter_source_object", ""],
   ["mission_topknot", 0x71a2d9c5, "wall_gateway.gateway_object", ""],
   ["mission_topknot", 0xe57d6be6, "tower_gateway.gateway_object tower_gateway1_destination tower_gateway2_destination tower_gateway3_destination tower_gateway_source", ""],
@@ -918,6 +920,8 @@ export const AT_REST = {
   // shut the party in (tester's clip, 56578, 27 December 2026).
   "mars_portal_3/enc_lowergarden_portal3": "o_lowergarden_door",
   "mars_portal_3/enc_uppergarden_portal3": "o_door_x1 o_door_x2 o_door_y1 o_door_y2",
+  // the same barrier (tester's report, 56578, 31 December 2026; both states seen in the lab)
+  "quest_nitrogen/bundle_1e92ac86": "o_door_uppergarden_taken",
 };
 
 export const LEFT_OUT = {

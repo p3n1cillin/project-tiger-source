@@ -91,7 +91,8 @@ impl Loadout {
         let mut filter = asked.split('+');
         let element = filter.next();
         if !filter.filter(|word| *word != "guardian").all(&has) { return false; }
-        if has("super/grenade") {
+        // (a melee with a name of its own is a charged one)
+        if has("super/grenade/throwing_knife/scorch/burning_punch/disintegrate/blink_strike/shoulder_charge") {
             return source != "weapon" && self.1 == element;
         }
         if source == "ability" || has("melee") { return false; }
@@ -115,7 +116,8 @@ pub enum Event<'a> {
     Finished,
     /// A raid encounter won, by its id in `activities/definitions/raids.json`.
     Encounter(&'a str),
-    /// A Crucible match's outcome word (`crucible:won:place=1:trials=3-1`).
+    /// A Crucible match's outcome word (`crucible:won:place=1:trials=3-1`), with `:passage` after it when the match
+    /// finished the player's Trials Passage.
     /// shortcut: a Private Match counts too, until the host's outcome says it was one.
     Match(&'a str),
     /// A bounty handed in, by its content index.
@@ -178,8 +180,8 @@ impl Rule {
                 k.iter().filter(|kill| (kill.playlist != 0) == filter.ends_with("+guardian") && gear.matches(&kill.of, source, filter)).fold(0u32, |n, k| n.saturating_add(k.count))
             }
             (Event::Kills(k), rule) if rule == "kill" || rule.starts_with("kill:") => {
-                let asked = rule.strip_prefix("kill:").unwrap_or_default();
-                k.iter().filter(|k| was(k, asked)).fold(0, |n, k| n.saturating_add(k.count))
+                let (asked, each) = each_kill(rule.strip_prefix("kill:").unwrap_or_default());
+                k.iter().filter(|k| was(k, asked)).fold(0, |n, k| n.saturating_add(k.count.saturating_mul(each)))
             }
             (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public, "event") => 1,
             (Event::TurnIn(content), rule) => {
@@ -205,11 +207,40 @@ impl Rule {
                     "win" => won.into(),
                     "match" => if won { 3 } else { 1 },
                     "trials" => words.any(|w| w.starts_with("trials=")).into(),
+                    "trials/ib" => word.split(':').any(|w| w == "ib" || w.starts_with("trials=")).into(),
+                    r if r.starts_with("trials:") => of_trials(word, &r[7..]),
                     _ => 0,
                 }
             }
             _ => 0,
         }
+    }
+}
+
+/// `WHAT=N`: such a kill counts N (1 without it).
+fn each_kill(asked: &str) -> (&str, u32) {
+    asked.split_once('=').and_then(|(what, n)| Some((what, n.parse().ok()?))).unwrap_or((asked, 1))
+}
+
+/// What a Trials match adds to a `trials:WHAT` objective (the activity host's `reward_forward::crucible_source`).
+fn of_trials(word: &str, what: &str) -> u32 {
+    if !word.split(':').any(|w| w.starts_with("trials=")) {
+        return 0;
+    }
+    let said = |name: &str| word.split(':').find_map(|w| w.strip_prefix(name)?.strip_prefix('='));
+    let number = |name: &str| said(name).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let mut rounds = said("wlt").unwrap_or_default().split('-').map(|n| n.parse::<u32>().unwrap_or(0));
+    let [won, lost, tied] = [(); 3].map(|()| rounds.next().unwrap_or(0));
+    match what {
+        "won=5" => if word.split(':').nth(1) == Some("won") { 5 } else { 1 },
+        "fireteam" => number("teamkills"),
+        "revives" => number("revives"),
+        // Two in a row are there at once or not at all.
+        "row=2" => if number("row") >= 2 { 2 } else { 0 },
+        "points" => 3 * won + lost + tied,
+        "streaks" => 3 * number("streaks"),
+        "passage" => word.split(':').any(|w| w == "passage").into(),
+        _ => 0,
     }
 }
 
@@ -234,6 +265,18 @@ mod tests {
         tables().activities.values().find(|a| a.name == name || a.type_name == name).unwrap_or_else(|| panic!("{name}"))
     }
 
+    /// The Trials' words, beside main's `rounds=N` and `fireteam`.
+    #[test]
+    fn a_trials_match_counts_what_its_bounties_ask_for() {
+        let word = "crucible:won:place=1:rounds=5:fireteam:teamkills=15:revives=2:wlt=5-3-1:row=3:streaks=2:trials=9-1:complete:passage";
+        for (what, n) in [("won=5", 5), ("fireteam", 15), ("revives", 2), ("row=2", 2), ("points", 19), ("streaks", 6), ("passage", 1)] {
+            assert_eq!(of_trials(word, what), n, "{what}");
+            assert_eq!(of_trials("crucible:won:rounds=5:teamkills=15:revives=2", what), 0, "{what}: no card");
+        }
+        let trials_rules = rules().iter().filter(|r| r.event.starts_with("trials:"));
+        assert!(trials_rules.into_iter().all(|r| of_trials(word, &r.event[7..]) > 0));
+    }
+
     #[test]
     fn elemental_kills_use_only_the_reported_slot_and_super_counts_once() {
         let weapons = Loadout([Some("solar"), Some("void"), Some("arc")], Some("solar"));
@@ -247,6 +290,7 @@ mod tests {
         }
         assert_eq!(credit(2890863984, &[993]), 2);
         assert_eq!(credit(2890863984, &[3571]), 2);
+        assert_eq!(credit(2890863984, &[428, 1320]), 2, "a throwing knife");
         assert_eq!(credit(2890863984, &[1320]), 0);
         assert_eq!(credit(92665560, &[993]), 0);
         assert_eq!(credit(3656967769, &[3067]), 0);
@@ -303,10 +347,10 @@ mod tests {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event == "trials/ib" || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
-                || r.event.strip_prefix("kill:").is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
+                || r.event.strip_prefix("kill:").map(|k| each_kill(k).0).is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
             }
@@ -335,6 +379,10 @@ mod tests {
         assert!(!mars.is_empty() && !moon.is_empty() && !mars.iter().any(|c| moon.contains(c)), "{mars:?} {moon:?}");
         assert_eq!(counts(mars[0], Event::Kills(&three), &[at("Blood in the Garden")]), [(0, 3)]);
         assert!(!items(Event::Patrol, "Patrol the Moon").is_empty());
+        // Scattered Pack: four Shiplinks from each Vandal on Venus.
+        let vandal = [Kills { count: 2, of: vec![812, 2920], playlist: 0 }];
+        assert_eq!(counts(8240, Event::Kills(&vandal), &[at("Patrol Venus")]), [(0, 8)]);
+        assert!(counts(8240, Event::Kills(&three), &[at("Patrol Venus")]).is_empty() && counts(8240, Event::Kills(&vandal), &[at("Patrol the Moon")]).is_empty());
         assert!(counts(mars[0], Event::Kills(&three), &[]).is_empty(), "nowhere known: not counted");
     }
 

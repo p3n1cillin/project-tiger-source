@@ -34,6 +34,12 @@ pub const ACTIVITY_ENGRAM_PER_MILLE: &[(Tier, u32)] = &[(Tier::Rare, 400), (Tier
 /// Uncommon engram. ⚠ STAND-IN, ours: the Rare chance above reused; the source of the level rule states no rates.
 pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
 
+/// `loot.strike_engrams`: how many Rare engrams the end of a strike leaves, at least and at most, and how many Legendary ones at
+/// most, each of those at the chance above. The numbers are cryptarch-guide's for every strike playlist ("2-5 Rare Items",
+/// "(Possible) 0-3 Legendary Engrams"). ⚠ That the Rare ones come as engrams and that 2 to 5 are equally likely is ours.
+pub const STRIKE_RARE_ENGRAMS: (u32, u32) = (2, 5);
+pub const STRIKE_LEGENDARY_ENGRAMS: usize = 3;
+
 /// `currency.marks_weekly_cap`: Legendary Marks a week from activities.
 pub const MARKS_WEEKLY_CAP: u32 = 100;
 
@@ -56,10 +62,17 @@ pub const KILL_XP: u32 = 20;
 /// Enemy drops (`D1_ENEMY_DROPS`): the engrams one kill leaves, out of [`KILL_DROP_OF`] kills.
 /// Counted: 2,046 credited kills in 34 live sessions (build 51539) gave 44 Rare and 2 Legendary
 /// engrams; slots look even (Rare: chest 11, head 7, heavy 7, special 6, legs 5, primary 4, class 3,
-/// arms 1). Faction items (14) and finished gear (4) were seen too and are not dropped yet.
+/// arms 1). Finished gear came 4 times: it is dropped below level 40, where an Uncommon drop is worth its slot (level 40 turns
+/// it into materials, `engram.uncommon_convert`). Faction items (14) were seen too and are not dropped yet.
 pub const KILL_DROP_OF: u32 = 2046;
 pub const KILL_DROP_RARE: u32 = 44;
 pub const KILL_DROP_LEGENDARY: u32 = 2;
+pub const KILL_DROP_UNCOMMON: u32 = 4;
+
+/// The same up to level [`super::loot::LOW_LEVEL_MAX`]. ⚠ STAND-INS, ours: no capture has a Guardian of these levels. Common: one
+/// kill in 12 (a player remembers one in 10 to 15, #2043). Uncommon: the rate of the engrams above, reused.
+pub const LOW_KILL_DROP_COMMON: u32 = KILL_DROP_OF / 12;
+pub const LOW_KILL_DROP_UNCOMMON: u32 = KILL_DROP_RARE + KILL_DROP_LEGENDARY;
 
 /// `husk.drop`: the per cent of Blades of Crota (year 1) and of Ogres (year 3) that leave a Husk of the Pit, and
 /// `crux.drop`: the per cent of level 33 Crota kills that give the Crux. ⚠ OURS: players' memories, no count.
@@ -86,6 +99,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
+    ("kill.drops_low_level", "Common one kill in 12, Uncommon 46 in 2,046 (the engrams' rate above level 15, reused)"),
     ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; for a kill whose report names no enemy)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),
     ("husk.drop", "HUSK_DROP_PER_CENT = 10"),

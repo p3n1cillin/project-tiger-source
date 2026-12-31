@@ -9,6 +9,7 @@
 
 act_mars_m07_lowergarden_objective sp_objective_kill
 encounter_handle enc_lowergarden_m07
+encounter_handle bundle_e44359c7  # recorded sequences
 
 script init(): pass
 
@@ -21,3 +22,15 @@ script main():
     sleep_until(enc_lowergarden_m07.mino_c_dead())
     enc_lowergarden_m07.light_statue_c()
     sp_objective_kill.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_kill.seq_is_up())
+    bundle_e44359c7.seq_music_lowergarden.cue_mask(8)
+
+@startup()
+script seq_cue_2():
+    sleep_until(sp_objective_kill.seq_is_done())
+    bundle_e44359c7.seq_music_lowergarden.cue_stop()
+# end of recorded sequences

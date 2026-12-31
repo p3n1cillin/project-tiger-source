@@ -35,4 +35,14 @@ script seq_cue_1():
     sleep_until(kill_kraken.seq_is_done())
     sleep(2.3)
     bundle_eb839ccf.dst0310_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_kraken.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xeb839ccf", "music", "0x7")
+
+@startup()
+script seq_cue_3():
+    sleep_until(kill_kraken.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xeb839ccf", "music", "0x17")
 # end of recorded sequences

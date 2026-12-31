@@ -28,10 +28,13 @@ int d1_scene_height(void) { return 720; }
 void d1_scene_want(int height) { (void)height; }
 int d1_upscale_ready(void) { return 1; }
 int d1_upscale_kind(void) { return g_set.upscale; }
-int d1_up_can(int kind) { return kind >= 0; }
+int d1_upscale_offered(int kind) { return kind != D1_UP_FSR1; }
 int d1_player_pos(float pos[3]) { pos[0] = pos[1] = pos[2] = 0; return 1; }
 int d1_tele_status(char* out, int n) { snprintf(out, (size_t)n, "status"); return 1; }
 void d1_teleport(float metres, char* status, int n) { (void)metres; (void)status; (void)n; }
+void d1_damage_testing(int unhurt, int one_hit) { (void)unhurt, (void)one_hit; }
+void d1_teleport_to(const float pos[3]) { (void)pos; }
+void d1_shot_request(void) {}
 u32 d1_net_self(void) { return 0x0100000A; }
 void d1_shadnet_status(char* out, size_t cap) { snprintf(out, cap, "signed in"); }
 int d1_invites(D1Invite* out, int max) { memset(out, 0, sizeof *out * (size_t)max); return 3; }
@@ -257,7 +260,8 @@ int main(void) {
     g_set.display = 0;
 
     // the upscaler is saved by its name; one that isn't known leaves the choice as it was
-    assert(g_set.upscale == D1_UP_FSR1 && d1_up_kind("FSR4") == D1_UP_FSR4 && d1_up_kind("fsr2") == -1 && d1_up_kind(NULL) == -1);
+    const int best = D1_UP_FSR4;
+    assert(g_set.upscale == best && d1_up_kind("FSR4") == D1_UP_FSR4 && d1_up_kind("fsr2") == -1 && d1_up_kind(NULL) == -1);
     g_set.upscale = D1_UP_FSR3;
     d1_settings_save();
     d1_settings_load();
@@ -270,7 +274,29 @@ int main(void) {
     assert(g_set.upscale == D1_UP_FSR4);
     unsetenv("D1_UPSCALE");
     d1_settings_load();
+    // FSR 1, which every file up to 0.1.45 has, becomes the best there is; "off" stays off
     g_set.upscale = D1_UP_FSR1;
+    d1_settings_save();
+    d1_settings_load();
+    assert(g_set.upscale == best && g_set.fsr);
+    g_set.fsr = 0;
+    d1_settings_save();
+    d1_settings_load();
+    assert(!g_set.fsr);
+
+    // the display follows a larger screen, in fullscreen and with FSR 3.1 or 4, unless something else was chosen
+    static const struct { int w, h, fsr, up, full, chosen, height; } screens[] = {
+        {1920, 1080, 1, D1_UP_FSR4, 1, 0, 1080}, {2560, 1440, 1, D1_UP_FSR4, 1, 0, 1440}, {3840, 2160, 1, D1_UP_FSR3, 1, 0, 2160}, {3440, 1440, 1, D1_UP_FSR4, 1, 0, 1440},
+        {3840, 1600, 1, D1_UP_FSR4, 1, 0, 1440}, {1440, 2560, 1, D1_UP_FSR4, 1, 0, 1080}, {2560, 1440, 0, D1_UP_FSR4, 1, 0, 1080}, {2560, 1440, 1, D1_UP_OFF, 1, 0, 1080},
+        {2560, 1440, 1, D1_UP_METALFX, 1, 0, 1080}, {2560, 1440, 1, D1_UP_FSR4, 0, 0, 1080}, {2560, 1440, 1, D1_UP_FSR4, 1, 1080, 1080}, {2560, 1440, 1, D1_UP_FSR4, 1, 2160, 2160}};
+    const int full = g_set.fullscreen;
+    for (unsigned i = 0; i < sizeof screens / sizeof *screens; i++) {
+        g_set.fsr = screens[i].fsr; g_set.upscale = screens[i].up; g_set.fullscreen = screens[i].full; g_set.display = screens[i].chosen;
+        d1_settings_screen(screens[i].w, screens[i].h);
+        assert(d1_settings_display() == screens[i].height);
+    }
+    d1_settings_screen(0, 0);
+    g_set.fsr = 1; g_set.upscale = best; g_set.fullscreen = full; g_set.display = 0;
 
     d1_ui_toggle();
     g_set.fps = 120;
@@ -332,6 +358,16 @@ int main(void) {
         d1_settings_load();
         assert(d1_ui_teleport_distance() == 12 + i && g_set.fps == 120);
     }
+    // F10 > Tester: the mission as the script host writes it (tools/script-host/src/live_state.mjs)
+    {
+        D1Mission m;
+        assert(d1_mission_parse("mission\tstrike_a\t288\t1\ns\tfirst\ns\tsecond\nw\tsq_a.alive_count() == 0\n", &m));
+        assert(!strcmp(m.world, "strike_a") && m.activity == 288 && m.step == 1 && m.steps == 2 && m.waits == 1);
+        assert(!strcmp(m.name[1], "second") && !strcmp(m.wait[0], "sq_a.alive_count() == 0"));
+        assert(!d1_mission_parse("mission\tstrike_a\t288\t2\ns\tfirst\n", &m)); // a step it doesn't have
+        assert(!d1_mission_parse("", &m) && !d1_mission_parse("{\"v\":1}", &m));
+        assert(!d1_mission_now(&m) && !d1_mission_ask("list")); // not this PC's servers
+    }
     // No tab draws outside its own strip: the bottom row (Exit game, Close) looks the same under each, in every
     // window size, with every optional row of the Video tab shown, wherever the tab is scrolled to.
     {
@@ -347,7 +383,7 @@ int main(void) {
         if (!d1_ui_open()) d1_ui_toggle();
         for (int s = 0; s < 4; s++) {
             int w = sizes[s][0], h = sizes[s][1];
-            for (int t = 0; t < 6; t++)
+            for (int t = 0; t < 7; t++)
                 for (int down = 0; down < 2; down++) {
                     g_tab = t;
                     d1_ui_mouse_move(w / 2.0f, h / 2.0f);

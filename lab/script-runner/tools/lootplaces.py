@@ -36,6 +36,19 @@ def places(d):
     return bundle, index, [[round(v, 3) for v in struct.unpack_from('<3f', d, at + SIZE * i + 0x30)] for i in range(n)]
 
 
+def objects(orc, own):
+    """places() of every object row that a bundle's tags (`own`) lead to."""
+    for t in dict.fromkeys(v for d in map(orc.tag, own) if d for v in struct.unpack_from(f'<{len(d) // 4}I', d)):
+        if t >> 24 not in (0x80, 0x81) or t >> 16 == 0x8080 or t == 0x811C9DC5 or t in own:
+            continue
+        w = orc.tag(t)
+        if not w or len(w) != 88 or struct.unpack_from('<I', w, 0x20)[0] != OBJECT_CLASS:
+            continue
+        got = places(orc.tag(struct.unpack_from('<I', w, 0x0C)[0]) or b'')
+        if got:
+            yield got
+
+
 def main():
     exe, pkg, eboot, exd, *worlds = sys.argv[1:]
     orc = Oracle(exe, pkg, eboot, os.path.join(exd, '_tags'))
@@ -43,16 +56,9 @@ def main():
         out, n = {}, 0
         for b in json.load(open(os.path.join(exd, world + '.json'), encoding='utf-8'))['bundles']:
             kinds = {r['typeIndex']: kind_of(r.get('name')) for r in b['rows'] if r['typeId'] == OBJECT and kind_of(r.get('name'))}
-            own = b['tags'] if kinds else []
-            for t in dict.fromkeys(v for d in map(orc.tag, own) if d for v in struct.unpack_from(f'<{len(d) // 4}I', d)):
-                if t >> 24 not in (0x80, 0x81) or t >> 16 == 0x8080 or t == 0x811C9DC5 or t in own:
-                    continue
-                w = orc.tag(t)
-                if not w or len(w) != 88 or struct.unpack_from('<I', w, 0x20)[0] != OBJECT_CLASS:
-                    continue
-                got = places(orc.tag(struct.unpack_from('<I', w, 0x0C)[0]) or b'')
+            for got in objects(orc, b['tags'] if kinds else []):
                 # one place: a leftover of the makers' (chest_temp), not something that moves about
-                if got and got[0] == b['bundle'] and got[1] in kinds and len(got[2]) > 1:
+                if got[0] == b['bundle'] and got[1] in kinds and len(got[2]) > 1:
                     out.setdefault(str(got[0]), {})[str(got[1])] = {'kind': kinds[got[1]], 'places': got[2]}
         with open(os.path.join(exd, world + '.places.json'), 'w', encoding='utf-8') as f:
             json.dump(out, f, indent=1, sort_keys=True)

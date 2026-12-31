@@ -121,7 +121,7 @@ export function bossName(ref) {
   // named bosses and targets whose row names say neither boss nor ultra (ours, read from the names)
   if (/^(sq_sepiks_final|deadking_squad|goliath_squad|kraken_squad|sq_skolas|sq_inconcievable|vip_fallen_major|sq_vip)$/.test(name)) return true;
   if (/(^|_)(mini_?|m|final)?(boss|ultra)(_taken)?(_squads?)?(_?\d+)?$|final_ogre|^sq_tank$/i.test(name)) return !/cloud|trash|minion|(^|_)add(_|$)/i.test(name);
-  return /^(sq_)?ultra_(?!add)|^sq_boss_(devils|kings|qodron|valik|wolves)$|^boss_(shadow|quest)_squad$/i.test(name);
+  return /^(sq_)?ultra_(?!add)|^sq_boss_(devils|gulrot|kings|qodron|truug|urox|valik|wolves)$|^boss_(shadow|quest)_squad$/i.test(name);
 }
 
 // How a slot is held: { mode: "transport" | "never" | "plain", why }. finals: the set of refs in the world's last kill wait; named: the refs of the

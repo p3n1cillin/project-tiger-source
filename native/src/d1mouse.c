@@ -59,6 +59,8 @@
 
 #include "d1.h"
 #include "d1abilities.h"
+#include "d1camera.h"
+#include "d1sparrow.h"
 #include "d1sprint.h"
 #include "d1travel.h"
 #include "settings.h"
@@ -912,9 +914,9 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     }
     float cw = cui_widget_prop(top, 3);
     float ch = cui_widget_prop(top, 4);
-    // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the 1920x1080 PS4 display canvas.
-    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = 1920.0f;
-    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = 1080.0f;
+    // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the display canvas: 1920x1080 on a PS4, here what the interface is drawn at.
+    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_height() * 16.0f / 9.0f;
+    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = (float)d1_render_height();
     float ox = cui_widget_prop(top, 1);
     float oy = cui_widget_prop(top, 2);
 
@@ -937,8 +939,11 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     if (sc.n > 0) memcpy(g_modal_btns, sc.btns, (size_t)sc.n * sizeof *sc.btns);
     pthread_mutex_unlock(&g_modal_mu);
 
-    if (allow_log && g_logged_modal_screen != root) {
+    // once as it comes up, and once more when its buttons have their text
+    static int logged_n;
+    if (allow_log && (g_logged_modal_screen != root || (sc.n && !logged_n))) {
         g_logged_modal_screen = root;
+        logged_n = sc.n;
         char desc[256] = "";
         int pos = 0;
         for (int i = 0; i < sc.n && pos < (int)sizeof desc - 48; i++) {
@@ -1237,7 +1242,9 @@ static void on_cui_update(u64* r, float* x) {
     if (mode == D1_UI_MODE_MODAL || mode == D1_UI_MODE_PROMPT)
         clear_motion();
     d1_abilities_frame(mgr);
+    d1_camera_frame(mgr);
     d1_sprint_frame();
+    d1_sparrow_frame();
     d1_travel_frame();
 }
 
@@ -1762,8 +1769,7 @@ static void on_cameras(u64* r, float* x) {
     if (g_jne_nopped) *(float*)(EB + 0x18DCA70) = -1;
 }
 
-static void on_fov(u64* r, float* x) {
-    (void)x;
+static void on_fov_own(u64* r) {
     float custom = g_set.fov;
     float* slot = (float*)(EB + 0x18DCA70);
     u64 r13 = r[3], view;
@@ -1816,6 +1822,23 @@ static void on_fov(u64* r, float* x) {
     *slot = custom * ratio;
 }
 
+// 0x814BA0(view, ...) sets the frame's views up: view + 0x100 is 0 with the weapon in the player's hands, 2 behind its sights.
+static void on_view(u64* r, float* x) {
+    (void)x;
+    if (d1_camera_away()) *(u32*)(uintptr_t)(r[9] + 0x100) = 1;
+}
+
+static void on_fov(u64* r, float* x) {
+    (void)x;
+    float fov = 0;
+    on_fov_own(r);
+    d1_camera_apply(r[3], d1_detour_stack(r), &fov);
+    if (!(fov > 0)) return;
+    fov_jne(1);
+    *(float*)(EB + 0x18DCA70) = fov;
+    g_last_written = fov * 0.017453292f;  // so that the next frame doesn't take it for the game's
+}
+
 void d1_mouse_install(void) {
     static const u8 s_cui[11]     = {0x41, 0xC7, 0x87, 0xEC, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     static const u8 s_kbm_sv[7]   = {0x31, 0xDB, 0x88, 0xC1, 0x4C, 0x89, 0xE0};
@@ -1846,6 +1869,8 @@ void d1_mouse_install(void) {
                    memcmp((const void*)(EB + 0x98D150ull), s_set_vis, sizeof s_set_vis) == 0;
     g_cui_set_visible_fn = g_cui_vis_ok ? cui_set_visible_eboot : NULL;
     g_kbm_gp_ok = kg && gpl;
+    static const u8 s_view[13] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x53};
+    d1_detour(0x814BA0, s_view, sizeof s_view, on_view);
     g_fov_ok = !memcmp((void*)(EB + 0x8F0308), k_jne, 2) && d1_detour(0x8E3290, s_cameras, 11, on_cameras) &&
                d1_detour(0x8F0300, s_fov, 8, on_fov);
 #ifdef __APPLE__

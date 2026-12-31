@@ -256,7 +256,7 @@ jobs:
           npm run build
 
   # The website and the Discord bot (website/): page build, Worker tests, browser and performance checks. Runs only
-  # when website/ or the CI files change. Not a required check.
+  # when website/, ps4/status/ (which the site shows) or the CI files change. Not a required check.
   website:
     needs: inputs
     if: always() && !cancelled() && needs.inputs.outputs.skip_website != 'true'

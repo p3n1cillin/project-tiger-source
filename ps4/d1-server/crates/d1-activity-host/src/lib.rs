@@ -105,6 +105,7 @@ pub mod public_registry;
 pub mod push;
 pub mod pvp;
 pub mod pvp_driver; // stream R: Crucible matches driven by the clients' reports
+pub mod pvp_objectives;
 pub mod pvp_wire; // stream R: a Crucible match on each client's udt 5
 pub mod registry;
 pub mod reward_forward; // stream O: grants to the responder's store

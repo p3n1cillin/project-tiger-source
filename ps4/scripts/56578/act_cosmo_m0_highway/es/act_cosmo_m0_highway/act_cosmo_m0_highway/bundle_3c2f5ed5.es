@@ -26,6 +26,7 @@ sequence seq_d_o5_10  # recorded sequences
 sequence seq_d_o5_20  # recorded sequences
 sequence seq_m_ascent  # recorded sequences
 sequence seq_m_cue1  # recorded sequences
+sequence seq_m_cue2  # recorded sequences
 
 def place_group(squads):
     for sq in squads:

@@ -40,6 +40,7 @@ const NAMED = [
   ["enc_selection_m7.es", "sp_specops_oversoul.oversoul_dead()", "the oversoul goes berserk; its death is still waited for"],
   ["quest_bonzo_dlc01/bundle_02136f70.es", "fight_done", "brings the next spawn; only the boss's death sets fight_done"],
   ["strike_kingpin_reactor.es", "boss_done", "brings Malok's next call of Taken, whom nobody has to kill; only his death sets boss_done"],
+  ["raid_promise_foundry.es", "eater.alive_count() == 0 or not charging", "how often a living Voltage Eater drinks"],
   // a poll in a loop: the wait is asked again until the answer comes
   ["bundle_7556a7bb.es", "not squad_fell(", "a 3 s poll"],
   ["bundle_b41e2f1d.es", "not squad_fell(", "a 3 s poll"],
@@ -83,6 +84,9 @@ const NAMED = [
   ["arena_champion_destroy.esu", "run_done", "a Prison of Elders twist on objects, not enemies"],
   ["arena_champion_l34_fallen.es", "fallen_destroy_objects.gone()", "the same twist"],
   ["arena_champion_l35_vex.es", "vex_destroy_objects_twist.gone()", "the same twist"],
+  ["arena_champion_legion_vex.es", "vex_destroy_objects_twist.gone()", "the same twist"],
+  ["arena_champion_urrox_cabal.es", "cabal_destroy_objects_twist.gone()", "the same twist"],
+  ["arena_champion_worm_hive.es", "hive_destroy.gone()", "the same twist"],
   ["act_moon_m5_strength_mission1.esp", "bundle_f385d0ca.hellmouth_lines_done()", "dialogue, not a fight"],
   ["mission_marathon_warlock_mission4.esp", "_seq_all_vex_dead.is_done()", "a line, not a fight"],
 ];

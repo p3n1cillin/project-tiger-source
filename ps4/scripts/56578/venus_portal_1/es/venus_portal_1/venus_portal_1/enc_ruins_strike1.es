@@ -20,6 +20,7 @@ objective obj_ruins_strike_entrance
 venus_portal_1_rec_loot_venus_ruins_1 loot_venus_ruins_1
 trigger_volume sv_strike_boss
 trigger_group tg_strike_boss bind(sv_strike_boss)
+encounter_handle bundle_a8608b10  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_ruins_strike_entrance)
@@ -117,3 +118,11 @@ script sc_area():
 # volume switches as a recording of the original does them
 def zones_boss():
     tg_strike_boss.activate()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(o_aperture.get_device_position() == 1)
+    sleep(4)
+    bundle_a8608b10.music01.cue_mask(3)
+# end of recorded sequences

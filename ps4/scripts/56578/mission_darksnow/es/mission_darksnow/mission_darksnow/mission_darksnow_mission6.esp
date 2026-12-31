@@ -48,4 +48,10 @@ script seq_cue_1():
     sleep_until(exfil_trigger_volume_objective.seq_is_up())
     bundle_1702136e.phm_dks_010_190_dialogue_sequence.cue_start()
     bundle_1702136e.phm_dks_010_210_dialogue_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1702136e", "music", "0x1bf")
+
+@startup()
+script seq_cue_2():
+    sleep_until(exfil_trigger_volume_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1702136e", "music", "0x3bf")
 # end of recorded sequences

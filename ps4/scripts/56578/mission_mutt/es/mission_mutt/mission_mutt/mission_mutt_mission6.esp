@@ -16,15 +16,23 @@ mission_mutt_objective mutt_tomb_find_button_objective
 nav_point mutt_tomb_find_button_nav_point
 player_monitor mutt_tomb_find_button_monitor
 encounter_handle bundle_eff29b22
+encounter_handle bundle_ebf366f3
 
 script init(): pass
 
 script complete(): pass
 
+script sc_moments():
+    bundle_eff29b22.seraph_giant_door2_trigger.reset()
+    sleep_until(bundle_eff29b22.seraph_giant_door2_trigger.is_triggered())
+    bundle_ebf366f3.reach(13)
+
 script main():
+    sc_moments.wake()
     mutt_tomb_enter_chamber_trigger_objective.announce()
     bundle_eff29b22.begin_chamber_front()
     sleep_until(mutt_tomb_enter_chamber_trigger_objective.reached())
+    bundle_ebf366f3.reach(14)
     mutt_tomb_enter_chamber_trigger_objective.finish()
     mutt_tomb_find_button_objective.announce()
     mutt_tomb_find_button_objective._player_objective.nav_point_activate(mutt_tomb_find_button_nav_point)  # waypoint: by analogy (ours)

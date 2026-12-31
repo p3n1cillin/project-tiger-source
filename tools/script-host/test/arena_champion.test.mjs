@@ -37,7 +37,7 @@ const TWIST_INSTANCE = {
 };
 const TWIST_SEQ = { destroy: "seq_destroy_twist", defend: "seq_defend_twist", vip: "seq_vip_twist" };
 
-// The four levels, as the contract names them. The rounds are written out here, independent of the generator's spec: f is the faction,
+// The captured levels, as the contract names them, then the three no capture shows (their rounds 1 to 4 are ours). The rounds are written out here, independent of the generator's spec: f is the faction,
 // twist the twist, boss the boss round with its intro cinematic and line, final that the round opens with seq_round_final. A round with
 // a boss and a twist (boss.twist) has the twist late in the fight.
 const LEVELS = [
@@ -80,6 +80,36 @@ const LEVELS = [
       { f: "fallen", twist: "vip" },
       { f: "fallen", final: true, boss: { cin: "fallen_intro", seq: "seq_fallen_boss" } },
       { f: "fallen", bare: true, boss: { cin: "skolas_intro", seq: "seq_skolas", twist: "defend" } },
+    ],
+  },
+  {
+    dest: "arena_champion_legion", title: "Broken Legion", row: 30, level: 32,
+    rounds: [
+      { f: "hive" },
+      { f: "vex", twist: "destroy" },
+      { f: "fallen", twist: "vip" },
+      { f: "cabal", twist: "defend" },
+      { f: "cabal", final: true, boss: { cin: "cabal_intro", seq: "seq_centurion_boss" } },
+    ],
+  },
+  {
+    dest: "arena_champion_worm", title: "Cult of the Worm", row: 34, level: 32,
+    rounds: [
+      { f: "cabal" },
+      { f: "vex", twist: "vip" },
+      { f: "fallen", twist: "defend" },
+      { f: "hive", twist: "destroy" },
+      { f: "hive", final: true, boss: { cin: "gulrot_intro", seq: "seq_ogre_boss" } },
+    ],
+  },
+  {
+    dest: "arena_champion_urrox", title: "Urrox's Grudge", row: 36, level: 32,
+    rounds: [
+      { f: "fallen" },
+      { f: "cabal", twist: "destroy" },
+      { f: "vex", twist: "defend" },
+      { f: "hive", twist: "vip" },
+      { f: "hive", final: true, boss: { cin: "hive_intro", seq: "seq_knight_boss" } },
     ],
   },
 ];
@@ -409,7 +439,7 @@ describe("the boss films of Prison of Elders", { skip: skipReplay }, () => {
           near(adds, Math.max(t0 + (b.addsAt ?? 11), over), `${where}: adds at their time, never before the film is over`, 2.2);
         }
       }
-      assert.equal(count, 7, "all boss films");
+      assert.equal(count, 10, "all boss films");
     });
   }
 
@@ -445,7 +475,7 @@ describe("a hard wipe after a boss film's start", { skip: skipReplay }, () => {
         }
       }
     }
-    assert.equal(runs, 21, "7 films, 3 moments");
+    assert.equal(runs, 30, "10 films, 3 moments");
     assert.deepEqual(stuck, []);
   });
 });

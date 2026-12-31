@@ -47,6 +47,7 @@ script ss_mission_rook():
 script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     bundle_e4fea749.seq_hsm_rok_010_20.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xe4fea749", "music", "0x1")
 
 @startup()
 script seq_cue_2():

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from test_hosted_session import BOOT, EXTRACT, PWSH, run_pwsh
+from test_hosted_session import BOOT, EXTRACT, PWSH, REPO, run_pwsh
 
 
 @unittest.skipUnless(PWSH and os.name != 'nt', 'needs pwsh and a shell script as the stand-in tool')
@@ -37,6 +37,21 @@ foreach ($l in '2', '2', '4', '3', '1', '') {
             calls = (root / 'calls').read_text().splitlines()
             self.assertEqual(len(calls), 2, 'French once, German once; Spanish is not in this copy')
             self.assertIn('manifest --lang fr --allow-overflow', calls[0])
+
+
+class OrbitSessionCarriesTheLanguage(unittest.TestCase):
+    """d1-full-game.ps1 drops an optional [emulator] knob the game's program does not name, and shadPS4 (unlike d1native) does not
+    name D1_LAUNCHER_LANGUAGE: the orbit branch sets it itself, or the boot's Get-D1VoiceManifest keeps the English list."""
+
+    def test_the_orbit_branch_sets_the_language_before_d1_full_game_runs(self):
+        text = (REPO / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8")
+        orbit = text[text.index("# -- orbit and tower"):text.index("# -- mission1:")]
+        lines = orbit.splitlines()
+        sets = [i for i, l in enumerate(lines) if "$env:D1_LAUNCHER_LANGUAGE =" in l]
+        self.assertEqual(len(sets), 1, "the orbit branch sets the launcher's language in the environment once")
+        run = [i for i, l in enumerate(lines) if l.strip() == "& $pwsh @fullArgs"]
+        self.assertEqual(len(run), 1, "the orbit branch's d1-full-game.ps1 call moved")
+        self.assertLess(sets[0], run[0])
 
 
 if __name__ == '__main__':

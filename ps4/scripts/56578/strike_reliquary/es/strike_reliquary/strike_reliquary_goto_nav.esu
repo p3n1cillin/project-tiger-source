@@ -19,6 +19,7 @@ player_trigger _player_trigger bind(_trigger_volume)
 nav_point _nav_point
 
 bool seq_done = false  # recorded sequences
+bool seq_up = false  # recorded sequences
 def announce():
     _player_trigger.reset()
     _incoming_sequence.start()
@@ -26,6 +27,7 @@ def announce():
     sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see strike_reliquary_objective.esu)
     _player_objective.nav_point_activate(_nav_point)
     _player_objective.set_active()
+    seq_up = true  # recorded sequences
 
 def reached():
     return _player_trigger.is_triggered()
@@ -41,4 +43,7 @@ def finish():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 def seq_is_done():
     return seq_done
+
+def seq_is_up():
+    return seq_up
 # end of recorded sequences

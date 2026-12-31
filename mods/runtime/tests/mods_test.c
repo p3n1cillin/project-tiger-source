@@ -88,6 +88,16 @@ static void ability_colour(void* u, int rgb) {
 static void sprint_cooldown(void* u, int on) {
     note("sprint cooldown %d\n", on);
 }
+static void sparrow_wait(void* u, int on) {
+    note("sparrow wait %d\n", on);
+}
+static void damage(void* u, int dealt, int taken) {
+    note("damage %d %d\n", dealt, taken);
+}
+static int camera(void* u, int ask, float a, float b, float c) {
+    note("camera %d %.1f %.1f %.1f\n", ask, a, b, c);
+    return 1;
+}
 static int travel(void* u, int ask, int activity) {
     if (ask == D1MOD_TRAVEL_HERE) return social;
     if (ask == D1MOD_TRAVEL_GO) note("travel to %d\n", activity);
@@ -100,7 +110,20 @@ static int button_icons(void* u, const char* controller) {
     note("icons %s\n", controller ? controller : "the game's own");
     return !controller || strcmp(controller, "Abacus");
 }
-static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons};
+static int scene = 1080, output = 1440, up = D1MOD_UP_FSR4;
+static int picture(void* u, int ask, int value) {
+    switch (ask) {
+    case D1MOD_PICTURE_SCENE: return scene;
+    case D1MOD_PICTURE_OUTPUT: return output;
+    case D1MOD_PICTURE_UPSCALING: return up;
+    case D1MOD_PICTURE_CAN: return value == D1MOD_UP_OFF || value == D1MOD_UP_FSR3 || value == D1MOD_UP_FSR4;
+    case D1MOD_PICTURE_USE: up = value; break;
+    case D1MOD_PICTURE_DRAW: scene = value ? value : 1080; break;
+    }
+    note("picture %d %d\n", ask, value);
+    return 1;
+}
+static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture, sparrow_wait};
 
 static void clear(void) {
     out_n = 0;
@@ -619,6 +642,132 @@ static void no_sprint_cooldown(void) {
     CHECK(!info("no-sprint-cooldown").running && !strcmp(info("no-sprint-cooldown").problem, "It doesn't run on these servers."));
 }
 
+/* how hard hits are: the last mod to ask, the game's own once it is off, and nothing that isn't a sane percentage */
+static void easier_enemies(void) {
+    const char* r = folder("damage");
+    mod(r, "easy", "mod.player.damage(200, 50);");
+    mod(r, "wrong", "mod.player.damage(100, 0);");
+    CHECK(start(r, NULL, "this-pc", "easy") == 1);
+    SAW("damage 200 50\n");
+    CHECK(d1mod_set_on("wrong", 1));
+    CHECK(!info("wrong").running && count("damage 100") == 0);
+    CHECK(d1mod_set_on("easy", 0));
+    SAW("damage 100 100\n");
+    start(mods_dir, NULL, "this-pc", "");
+    CHECK(info("easier-enemies").name[0] && !info("easier-enemies").on); /* off until switched on */
+    NOT_SAW("damage");
+    CHECK(d1mod_set_on("easier-enemies", 1));
+    SAW("damage 150 50\n");
+    CHECK(d1mod_set_setting("easier-enemies", "taken", "\"A quarter\""));
+    SAW("damage 150 25\n");
+    CHECK(d1mod_set_on("easier-enemies", 0));
+    SAW("damage 100 100\n");
+    /* alone on your own PC only */
+    CHECK(start(mods_dir, NULL, "test", "easier-enemies") == 0);
+    CHECK(start(mods_dir, NULL, "our", "easier-enemies") == 0);
+    CHECK(start(mods_dir, NULL, NULL, "easier-enemies") == 0);
+    NOT_SAW("damage");
+}
+
+/* the free camera flies while its keys are down, has the keyboard meanwhile, and ends with the mod */
+static void free_camera(void) {
+    CHECK(start(mods_dir, NULL, "this-pc", "free-camera") == 1);
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    CHECK(press(64)); /* on */
+    SAW("camera 0 1.0 0.0 0.0\n");
+    SAW("capture 1\n");
+    frame(0.1);
+    NOT_SAW("camera 1"); /* no key, no flight */
+    CHECK(d1mod_key(26, 1, 0));
+    frame(0.1);
+    SAW("camera 1 0.8 0.0 0.0\n");
+    clear();
+    CHECK(press(63)); /* the pictures, from there too */
+    SAW("camera 2 ");
+    CHECK(d1mod_set_on("free-camera", 0));
+    SAW("camera 0 0.0 0.0 0.0\n");
+    CHECK(start(mods_dir, NULL, "our", "free-camera") == 0);
+}
+
+/* the second the Sparrow's button is held: away while a mod wants it away, back whichever way that mod ends, and never away on Our servers */
+static void instant_sparrow(void) {
+    const char* r = folder("sparrow");
+    mod(r, "one", "mod.player.sparrowWait(false);");
+    mod(r, "other", "mod.player.sparrowWait(false);");
+    mod(r, "asks", "mod.player.sparrowWait(); mod.player.sparrowWait(true);");
+    mod(r, "wrong", "mod.player.sparrowWait(false); mod.on('draw', () => mod.player.sparrowWait(0));");
+    CHECK(start(r, NULL, "this-pc", "asks") == 1);
+    NOT_SAW("sparrow wait"); /* nobody wants it away */
+    CHECK(d1mod_set_on("one", 1) && d1mod_set_on("other", 1));
+    CHECK(count("sparrow wait 0") == 1 && count("sparrow wait") == 1);
+    CHECK(d1mod_set_on("one", 0));
+    CHECK(count("sparrow wait") == 1); /* the other still does */
+    CHECK(d1mod_set_on("other", 0));
+    CHECK(count("sparrow wait 1") == 1 && count("sparrow wait") == 2);
+    CHECK(d1mod_set_on("wrong", 1));
+    clear();
+    frame(0.1);
+    SAW("sparrowWait needs true or false");
+    SAW("sparrow wait 1\n"); /* it stopped working */
+    start(mods_dir, NULL, "this-pc", "");
+    CHECK(info("instant-sparrow").name[0] && !info("instant-sparrow").on); /* off until switched on */
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    NOT_SAW("sparrow wait");
+    CHECK(d1mod_set_on("instant-sparrow", 1)); /* in the middle of the game */
+    CHECK(count("sparrow wait 0") == 1 && count("sparrow wait") == 1);
+    clear();
+    frame(0.1);
+    CHECK(!press(25) && !press(43)); /* no key of its own: they all stay the game's */
+    NOT_SAW("text");
+    CHECK(d1mod_set_on("instant-sparrow", 0));
+    CHECK(count("sparrow wait 1") == 1);
+    CHECK(start(mods_dir, NULL, "test", "instant-sparrow") == 1);
+    CHECK(start(mods_dir, NULL, "our", "instant-sparrow") == 0);
+    CHECK(start(mods_dir, NULL, NULL, "instant-sparrow") == 0);
+    NOT_SAW("sparrow wait");
+}
+
+/* third person: behind and above the Guardian, off with the key, ended with the mod, and never on Our servers */
+static void third_person(void) {
+    CHECK(start(mods_dir, NULL, "this-pc", "third-person") == 1);
+    NOT_SAW("capture 1\n"); /* the mouse and the keys stay the game's */
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    CHECK(press(62)); /* on, behind and above */
+    SAW("camera 3 1.0 5.0 2.0\n");
+    clear();
+    CHECK(d1mod_set_setting("third-person", "distance", "8")); /* shows at once, without the key */
+    frame(0.1);
+    SAW("camera 3 1.0 8.0 2.0\n");
+    CHECK(d1mod_set_setting("third-person", "distance", "5"));
+    frame(0.1);
+    clear();
+    CHECK(press(62)); /* off again */
+    SAW("camera 3 0.0 0.0 0.0\n");
+    clear();
+    snprintf(where, sizeof where, "orbit");
+    frame(0.1);
+    CHECK(press(62)); /* the key does nothing out of the world */
+    NOT_SAW("camera 3 1.0");
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    CHECK(press(62));
+    clear();
+    CHECK(d1mod_set_on("free-camera", 1)); /* another mod can take the camera over it */
+    CHECK(press(64));
+    SAW("camera 0 1.0 0.0 0.0\n");
+    NOT_SAW("camera 3");
+    CHECK(d1mod_set_on("free-camera", 0));
+    NOT_SAW("camera 3"); /* and third person is still there after it */
+    clear();
+    CHECK(d1mod_set_on("third-person", 0));
+    SAW("camera 3 0.0 0.0 0.0\n"); /* the runtime ends it with the mod */
+    CHECK(start(mods_dir, NULL, "our", "third-person") == 0); /* it sees around corners: not on Our servers */
+    NOT_SAW("camera 3");
+}
+
 /* a mod asks for a destination: every answer of the game's reaches it, and nothing that isn't an activity gets out */
 static void travels(void) {
     const char* r = folder("travels");
@@ -767,6 +916,66 @@ static void tower_travel(void) {
     d1mod_stop();
     snprintf(where, sizeof where, "orbit");
     travelled = 1;
+}
+
+/* the page for the picture: each choice at once, kept for the next start, and the game's own size when the mod goes */
+static void picture_quality(void) {
+    enum { F8 = 65, DOWN = 81, RIGHT = 79, LEFT = 80, ESC = 41 };
+    scene = 1080, output = 1440, up = D1MOD_UP_FSR4;
+    CHECK(start(mods_dir, NULL, "our", "picture-quality") == 1);
+    frame(0.1);
+    CHECK(scene == 1080 && !count("text ")); /* nothing on the screen, and the size the game is set to */
+    CHECK(press(F8));
+    SAW("capture 1");
+    frame(0.1);
+    SAW("FSR 4");
+    SAW("1920 x 1080");
+    SAW("2560 x 1440");
+    press(RIGHT); /* what the card can't do is left out: after FSR 4 comes "off" */
+    CHECK(up == D1MOD_UP_OFF);
+    press(LEFT), press(LEFT);
+    CHECK(up == D1MOD_UP_FSR3);
+    press(DOWN), press(RIGHT);
+    CHECK(scene == 1440);
+    press(RIGHT);
+    CHECK(scene == 936);
+    press(RIGHT);
+    CHECK(scene == 864);
+    press(RIGHT);
+    CHECK(scene == 720);
+    press(RIGHT), press(RIGHT);
+    CHECK(scene == 504); /* the last one stays */
+    press(LEFT);
+    frame(0.1);
+    clear();
+    frame(0.1);
+    SAW("Performance");
+    SAW("1280 x 720");
+    D1ModSetting s[4];
+    CHECK(d1mod_settings("picture-quality", s, 4) == 2 && !strcmp(s[1].key, "quality") && !strcmp(s[1].value, "Performance"));
+    press(ESC);
+    SAW("capture 0");
+    clear();
+    frame(0.1);
+    CHECK(!count("text "));
+    /* F10 changes it too */
+    CHECK(d1mod_set_setting("picture-quality", "quality", "\"Balanced\""));
+    frame(0.1);
+    CHECK(scene == 864);
+    /* off: the game's own size */
+    CHECK(d1mod_set_on("picture-quality", 0));
+    CHECK(scene == 1080);
+    /* where the game has one size only, it says so and changes nothing */
+    output = 0;
+    CHECK(start(mods_dir, NULL, "our", "picture-quality") == 1);
+    frame(0.1);
+    clear();
+    press(F8);
+    frame(0.1);
+    SAW("can't draw the scene smaller");
+    press(RIGHT);
+    CHECK(!count("picture "));
+    press(ESC);
 }
 
 /* the same mod with the game's own Director */
@@ -1381,8 +1590,13 @@ int main(int argc, char** argv) {
     ability_colours();
     sprint();
     no_sprint_cooldown();
+    easier_enemies();
+    free_camera();
+    third_person();
+    instant_sparrow();
     travels();
     tower_travel();
+    picture_quality();
     tower_director();
     buttons();
     the_button_icons();

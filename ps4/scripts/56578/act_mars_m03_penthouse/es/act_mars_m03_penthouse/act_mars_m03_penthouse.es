@@ -72,6 +72,11 @@ script sc_recorded():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_c588d132.seq_m_ascent_s01.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     bundle_c588d132.seq_m_intro_s01.cue_start()
 # end of recorded sequences

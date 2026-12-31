@@ -209,8 +209,9 @@ export class NamedMembers {
       if (!m) continue;
       if (gone && m.up) {
         m.up = false;
-        // A killed squad's client kills the member itself; a member's row of its own would take the body away.
-        if (!killed) add.push(this.actor(c.item.bundle, index, { placed: false, ...(m.n > 1 ? { incarnation: m.n } : {}) }));
+        // The squad's own kill leaves a named member standing (56578, seen in Wrath's Foundry): his row kills him.
+        const own = m.n > 1 ? { incarnation: m.n } : {};
+        add.push(this.actor(c.item.bundle, index, killed ? { placed: true, ...own, kill: { epoch: now.killed } } : { placed: false, ...own }));
       }
       if ((gone || (again && this.dead.has(actorKey))) && this.actorSet.get(actorKey) !== false) this.actorSet.delete(actorKey);
     }

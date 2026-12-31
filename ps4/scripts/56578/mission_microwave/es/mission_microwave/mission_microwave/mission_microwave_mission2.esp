@@ -39,3 +39,10 @@ script main():
     sleep_until(bundle_6bb0c6e1.c_cleared())
     kill_taken_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     kill_taken_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_taken_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0eaa3407", "music", "0x7")
+# end of recorded sequences

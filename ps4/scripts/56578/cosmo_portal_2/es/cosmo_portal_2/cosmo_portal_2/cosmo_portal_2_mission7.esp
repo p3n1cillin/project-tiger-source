@@ -27,5 +27,7 @@ script main():
 @startup()
 script seq_cue_1():
     sleep_until(obj_r1_s2_strike2_phase05_m2.seq_is_done())
+    bundle_63a7c9c8.ascent.cue_start()
     bundle_63a7c9c8.md_020_100.cue_start()
+    bundle_63a7c9c8.music_cue2.cue_stop()
 # end of recorded sequences

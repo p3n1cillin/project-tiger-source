@@ -697,6 +697,8 @@ EOF
       native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
+      # Mods that are not for our servers (mod.json "servers") may run here: these servers are This PC's
+      export D1_MODS_SERVER=this-pc
       # Bots: the client without the emulator starts them itself (native/src/d1bots.c), on This PC alone
       unset D1_BOTS_PYTHON D1_BOTS_SCRIPT
       if emu_has D1_BOTS_SCRIPT; then

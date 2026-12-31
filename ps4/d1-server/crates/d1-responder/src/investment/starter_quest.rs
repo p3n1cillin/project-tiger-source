@@ -751,9 +751,9 @@ fn equipped(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<Option<St
 
 /// Pushes committed to the store and waiting for the player's connection, by player.
 static PENDING: Mutex<Vec<(Option<Identity>, Committed)>> = Mutex::new(Vec::new());
-/// Who the sign-on grant concerns: the player and the class the served Guardian has, so a new
-/// character of another class on the same identity is granted its own.
-type Key = (Option<Identity>, u32);
+/// Who the sign-on grant concerns: the player, the class the served Guardian has and which of the account's
+/// it is, so each Guardian is granted its own.
+type Key = (Option<Identity>, u32, u32);
 /// Keys whose sign-on grant is settled (granted, refused with a reason, or given up).
 static SETTLED: Mutex<Vec<Key>> = Mutex::new(Vec::new());
 /// Tries used so far, by key.
@@ -770,7 +770,8 @@ const MAX_ATTEMPTS: u32 = 240;
 fn key() -> Key {
     // The Guardian's own class, as `store_io::load` reads it: the default made every Guardian a Titan.
     let class = crate::player_store::view(|s| crate::player_store::guardian_class(s.chr().profile_object.as_deref())).flatten();
-    (crate::players::current(), class.unwrap_or(0).into())
+    let made = view(|s| s.chr().made()).unwrap_or(0);
+    (crate::players::current(), class.unwrap_or(0).into(), made)
 }
 
 fn settled(k: Key) -> bool {
@@ -821,6 +822,14 @@ pub fn requeue(c: Committed) {
 fn requeue_for(who: Option<Identity>, c: Committed) {
     if let Ok(mut p) = PENDING.lock() {
         p.insert(0, (who, c));
+    }
+}
+
+/// Another Guardian plays: what waits was made for the one before (the store has it).
+pub fn forget_waiting() {
+    let who = crate::players::current();
+    if let Ok(mut p) = PENDING.lock() {
+        p.retain(|(w, _)| *w != who);
     }
 }
 

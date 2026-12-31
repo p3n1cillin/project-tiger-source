@@ -76,7 +76,7 @@ Replay (script seconds, from the test): `phase_lowergarden` begins at 0, `phase_
   takes it down again is not known here. That they stay down is **ours**; what is lost is the sight of them.
 - Doors other than these and the four of the upper garden (devices `d_*`, objects `o_*door*`, the phase bundle's `lower_garden_door` row), the Vex clouds, warp
   gate, titan spawn-in and hop-ons of the Hypogeum, the blight and polyp prefabs, the turrets' prefabs, the
-  containment wall, the boss chest (`o_boss_chest`), the nightfall controller, the AI objectives, the squad groups
+  containment wall, the nightfall controller, the AI objectives, the squad groups
   (the rows list no children), the kill volumes, the mines and ammo props, the dialogue triggers of the audio bundle.
 - The phase bundle's location `phase_boss.hypogeum` is declared or ignored, not used. The objectives' own nav points are shown (an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done).
 - Whether the rework starts and goes on as the base strike does (see Provenance).

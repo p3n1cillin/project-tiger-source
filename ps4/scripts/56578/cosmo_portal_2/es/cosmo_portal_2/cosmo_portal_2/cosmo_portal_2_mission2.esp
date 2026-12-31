@@ -16,6 +16,7 @@
 cosmo_portal_2_objective_nav obj_r1_s2_strike2_phase01_m1
 encounter_handle enc_dome_c_portal2
 encounter_handle enc_dome_hive_portal2
+encounter_handle bundle_63a7c9c8  # recorded sequences
 
 script init(): pass
 
@@ -46,3 +47,11 @@ script main():
     sleep_until_timeout(enc_dome_c_portal2.console_used() or enc_dome_hive_portal2.passed(), 180)  # stand-in, ours: at most this long when no prompt shows
     enc_dome_c_portal2.disarm_console()
     obj_r1_s2_strike2_phase01_m1.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_r1_s2_strike2_phase01_m1.seq_is_done())
+    bundle_63a7c9c8.music_cue1.cue_mask(1)
+    bundle_63a7c9c8.music_cue1.cue_start()
+# end of recorded sequences

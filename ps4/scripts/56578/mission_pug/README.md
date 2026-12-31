@@ -17,6 +17,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_pug/mission_pug.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_pug/mission_pug/mission_pug_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_pug/mission_pug/bundle_85519f31.es` | the one other bundle that holds squads, named for its group id (no name found) |
+| `es/mission_pug/mission_pug/bundle_67755624.es` | the voice lines, each at its moment |
 | `es/mission_pug/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the cutscene class) |
 
 ## The binder is written from the rows
@@ -36,16 +37,17 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**Community sources were consulted for the voice lines only** (below). Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the other bundle of squads, so it is a file named for its group id. The dialogue and music bundle (`0x67755624`) is not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the other bundle of squads, so it is a file named for its group id.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `mission_pug` | `0x898e3eb8` | the phase rows (type 60), their objectives, triggers, squads and objects (289 rows) |
 | `bundle_85519f31` | `0x85519f31` | 27 squads (dropships, Sepiks, worshippers, boss reinforcements, gondola), objects (the tram and its device row), three triggers (178 rows) |
+| `bundle_67755624` | `0x67755624` | every slice set: the voice lines and the music (39 rows) |
 
 The region `peak` equals the region hash of slice sets 8, 9 and 10 (which share one hash).
 
@@ -70,6 +72,18 @@ Regions: every phase is in `peak`, the one region of the world.
 `phase_intro_to_gondola` begins at 21 s, `phase_gondola` 64, `phase_mountain_climb` 111, `phase_mountain_top` 135, `phase_boss_fight` 271, `phase_post_mountain_clear` 394, `activity_complete` at about 394 s with 20 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (156 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
+## Voice lines
+
+18 of the 35 lines are said. One thread of `bundle_67755624.es` says them in their order, each once, the next only after the one before has ended; a line whose moment
+has gone by is left out, and nothing in the mission waits on one. The file lists the moments; the phases and the triggers report them (`reach()`).
+
+- **row**: the lines, their numbers and lengths, and the triggers named for them. What a line says was read from the content's own subtitles, which are not repeated here.
+- **community**: the order and the occasions, from two transcripts of the original: destinypedia and Ishtar Collective, King of the Mountain.
+- **inferred**: that our step is the occasion the transcripts describe, and that the game says one remark of a row that has several and no length of its own (`say_one()`): they lie in a block of a class of its own (`0x80800850`), are other ways to say the same, and the transcripts have only one: `_040_40` as the ship blows the hole into the tram, `_040_50` if the party stalls (45 s, ours).
+- **ours**: the pause of 1 s between two lines, the stop after such a remark, and what is left out. In the last fight both transcripts have only some of the calls; which of our four waves each goes with is ours, in the order of their numbers. Sepiks's line comes 20 s after he has appeared if nobody crosses its trigger. `seq_pug_040_25` has a trigger of its number out on the mountain, but both transcripts have it in the tram: they are followed.
+
+Left out: `seq_pug_030_10`, `_030_20`, `_040_10`, `_060_15`, `_060_30` and `_060_40` (no speech in the content), `_050_40` (no sound), `_040_20`, `_040_31`, `_040_32`, `_040_33` and `_040_36` (the weather, which side a ship comes from, where the snipers are, how far down it is: in neither transcript, and nothing says when), `_070_25`, `_070_30`, `_070_60`, `_070_70` and `_070_75` (in neither transcript: nothing says when).
+
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
@@ -86,7 +100,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences (`0x67755624` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.
+- The music (`0x67755624`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).
 - What the mountain top's four skiffs bring (`sq_dropship_top_1` to `_4`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the numbers in the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - The gondola's shoot objects, power box and AI objective, the three AI objectives of the mountain top, the swords and vandal-drop sequences, the siva clouds, the boss door and tower gate objects, the stim and signal objects.
 - The boss-fight volumes and monitor.

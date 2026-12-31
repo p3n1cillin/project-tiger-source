@@ -56,7 +56,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "$branch"
-          git add -A ps4/status docs
+          git add -A ps4/status docs README.md
           git commit -qm "$title"
           git push -f origin "$branch"
           printf '%s\n' "## What" \

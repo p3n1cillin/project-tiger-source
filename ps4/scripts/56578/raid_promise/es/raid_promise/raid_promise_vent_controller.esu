@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+static_array<raid_promise_vent, 7> exhaust_vent
+
+# Two symmetric inner vents, then the centre as well, then every vent.
+# The order is inferred from the placement of the seven authored objects.
+def expose(round):
+    for i in range(0, 7):
+        if round == 2 or i == 0 or i == 2 or (round == 1 and i == 1):
+            exhaust_vent[i].expose()
+
+def breached():
+    for vent in exhaust_vent:
+        if not vent.breached():
+            return false
+    return true
+
+def close():
+    for vent in exhaust_vent:
+        vent.close()

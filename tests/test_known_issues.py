@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""docs/KNOWN-ISSUES.md is posted to Discord's #known-issues as it is, so it keeps the shape its own header asks for.
+"""docs/KNOWN-ISSUES.md is opened from the launcher and points at the live list, so it keeps the shape its own header asks for.
 
   * the first line is "# Known issues: current tester build", and no version number is written anywhere in the file (it would go stale;
     the release page names the current build);

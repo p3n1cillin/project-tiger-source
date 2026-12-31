@@ -3,14 +3,12 @@
 #
 # es\raid_promise\raid_promise\raid_promise_mission9.esp
 #
-# Phase 9, guard_phase: the way to Aksis. Three turrets (each with its power
-# node and generator) stand from the start and must come down (community
-# (Destinypedia), unverified: the party takes down the turrets before the boss
-# door); the lane waves of the guard bundle run beside them. When both are done
-# and the party reaches the boss-start trigger (pt_boss_start) the alpha-strike
-# lights and the boss-start object stand. The wipe, out-of-bounds and
-# quarantine hooks and volumes are not written.
+# Containment rounds and the first Aksis reward. The turret squads are
+# Heroic hazards. Killing a turret does not substitute for breaking a core.
 
+@hard_wipe()
+raid_promise_chest chest_rewards
+encounter_handle raid_promise_guard_boss
 raid_promise_objective po_guard
 static_array<raid_promise_turret, 3> turret
 object o_alpha_strike_lights
@@ -19,6 +17,17 @@ trigger_volume tv_boss_start
 player_trigger pt_boss_start bind(tv_boss_start)
 encounter_handle raid_promise_guard
 
+bool defending = false
+
+script sc_turrets():
+    for t in turret:
+        t.raise()
+    while defending:
+        sleep(1)
+        if defending:
+            for t in turret:
+                t.check()
+
 script init(): pass
 
 script complete(): pass
@@ -26,15 +35,46 @@ script complete(): pass
 script main():
     po_guard.announce()
     raid_promise_guard.begin()
-    for t in turret:
-        t.raise()
-    for t in turret:
-        sleep_until(t.is_up())
-    for t in turret:
-        sleep_until(t.is_down())
-    sleep_until(raid_promise_guard.cleared())
-    pt_boss_start.reset()
-    sleep_until(pt_boss_start.is_triggered())
+    sleep_until(raid_promise_guard.started())
+    if raid_promise_guard.heroic():
+        defending = true
+        sc_turrets.wake()
+    for round in range(0, 3):
+        raid_promise_guard.wave(round)
+        sleep_until(raid_promise_guard.wave_down(round))
+        raid_promise_guard_boss.captains(round)
+        sleep_until(raid_promise_guard_boss.captains_down(round))
+        raid_promise_guard.expose(round)
+        raid_promise_guard_boss.servitors(round)
+        if round == 0:
+            sleep_until(raid_promise_guard_boss.servitors_down(round, 2))
+        else:
+            sleep_until(raid_promise_guard_boss.servitors_down(round, 3))
+        if round == 2:
+            raid_promise_guard_boss.servitors(0)
+            sleep_until(raid_promise_guard_boss.servitors_down(0, 3))
+            raid_promise_guard_boss.servitors(1)
+            sleep_until(raid_promise_guard_boss.servitors_down(1, 1))
+        sleep_until_timeout(raid_promise_guard.breached(), 60)
+        # Defeat reports do not reduce the scripted placement count.
+        # Retire each set before another round or Aksis reuses its rows.
+        raid_promise_guard_boss.retire_captains(round)
+        raid_promise_guard_boss.retire(round)
+        if round == 2:
+            raid_promise_guard_boss.retire(0)
+            raid_promise_guard_boss.retire(1)
+        raid_promise_guard.close()
+        if round < 2:
+            raid_promise_guard.intermission(round)
+            sleep_until(raid_promise_guard.intermission_done(round))
+    if defending:
+        defending = false
+        for t in turret:
+            t.retire()
+    pt_boss_start.raid_encounter_cleared("guard_phase")
+    chest_rewards.reveal()
     o_alpha_strike_lights.create()
     o_boss_start.create()
+    pt_boss_start.reset_for_new_entry()
+    sleep_until(pt_boss_start.is_triggered())
     po_guard.finish()

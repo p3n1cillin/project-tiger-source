@@ -2,6 +2,7 @@
 # objective: DestinyObjectiveDefinition hash. event:
 #   kill     each enemy the player defeats          patrol   each finished patrol mission
 #   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
+#            `=N` behind it: such a kill counts N
 #   weapon:E   equipped slot damage     ability:E   subclass Super or grenade     damage:E   either source; `+guardian` last: in the Crucible
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
@@ -13,6 +14,10 @@
 #   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
+#   trials/ib   a match with a Trials card, or an Iron Banner match
+#   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
+#            row=2 (two rounds won in a row), points (3 a round won, 1 lost or tied), streaks (three kills of the team
+#            without a death), passage (the Passage finished)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # A bounty that asks for more than the server sees (a time, no death, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
@@ -21,6 +26,22 @@ objective	event	where	text
 2174491944	win	*	Win a Crucible match in any playlist
 3754062310	win	*	Win 7 matches
 2344906230	trials	*	Complete 3 matches in the Trials of Osiris
+2079662678	trials:passage	*	Complete a single Trials of Osiris Passage
+211453120	trials:passage	*	Complete a single Trials of Osiris Passage
+3582673834	trials:revives	*	Revive 5 teammates in the Trials of Osiris
+1260392864	trials:revives	*	Revive 5 teammates in the Trials of Osiris
+1809921650	kill:guardian	Trials of Osiris	Defeat 10 opposing Guardians in the Trials of Osiris
+741520018	trials:won=5	*	Complete 5 Trials of Osiris matches or win 1 Trials match
+2935422382	trials:row=2	*	Win 2 consecutive rounds in the Trials of Osiris
+3396854776	trials:row=2	*	Win 2 consecutive rounds in the Trials of Osiris
+3429122990	rounds	Trials of Osiris	Win 3 individual rounds in the Trials of Osiris
+2936409435	rounds	Trials of Osiris	Win 20 Rounds (Trials)
+3932659357	rounds	Trials of Osiris	Win Trials rounds (20)
+357818112	trials:fireteam	*	Defeat opposing Guardians, the fireteam together (50)
+647254900	trials:points	*	Earn 75 points in Trials by round wins (+3), losses (+1), and ties (+1)
+730244548	trials:streaks	*	As a Trials Fireteam, defeat 3 opposing Guardians without anyone in your Fireteam dying
+2839695012	trials:streaks	*	As a Trials Fireteam, defeat 3 opposing Guardians without anyone in your Fireteam dying
+843863652	trials/ib	*	Complete any Iron Banner or Trials of Osiris match
 3441298306	win	Clash	Win a match in the Clash playlist
 3299601543	win	Clash	Win a match in the Clash playlist
 3263112034	win	Control	Win a match in the Control playlist
@@ -197,7 +218,7 @@ objective	event	where	text
 3593194561	kill:guardian+scout_rifle	*	Rifles and Cannons: Scout Rifle Kills
 626564726	fireteam	*	As a Team: Matches Complete
 861781492	kill:guardian	Trials of Osiris	Persistence: Kills
-344835828	trials	*	Determined: Matches Completed
+344835828	trials:won=5	*	Determined: Matches Completed
 3471761478	assists	*	Support Network: Assists
 2435392326	kill:guardian+assisted	Rumble	Mine!: Assisted Kill
 1251628718	kill:guardian+assisted	Skirmish	Focus Fire: Assisted Kills
@@ -295,3 +316,15 @@ objective	event	where	text
 1826626003	ability:arc+grenade+guardian	*	Conjuring Thunder: Arc Grenade Kills
 2998077415	ability:arc+grenade+guardian	*	Shock and Awe: Arc Grenade Kills
 643142822	ability:arc+grenade+guardian	*	Striking Light: Arc Grenade Kills
+2309900462	kill:fallen+vandal=4	518553403	Scattered Pack: Fallen Shiplinks from Vandals on Venus, 4 each (cheatcc.com/?p=115744; its 20 of a Fallen chest are not counted)
+921286677	kill:taken	518553403	Gather Taken Chronoshards: Taken on patrol on Venus (how many each gave is not known: 1)
+2419786644	kill:fallen	2468353467	Parts of a Whole: Fallen in the Plaguelands (how many each gave is not known: 1)
+1145734307	kill:guardian+pulse_rifle	*	Burst of Victory: Pulse Rifle Kills
+1189824407	kill:guardian+scout_rifle	*	Eye on Victory: Scout Rifle Kills
+3156073011	kill:guardian+hand_cannon	*	Stopping Power: Hand Cannon Kills
+3102326741	kill:guardian+fusion_rifle	*	Action Reaction: Fusion Rifle Kills
+2369376027	kill:guardian+heavy	*	Choose Your Moment: Heavy Weapon Kills
+3789201374	kill:guardian+throwing_knife	*	End Over End: Throwing Knife Kills
+1768776525	kill:guardian+blink_strike	*	Knifework: Blink Strike Kills
+1761134643	kill:guardian+disintegrate	*	Building a Wall: Disintegrate Kills
+1258830276	kill:guardian+burning_punch	*	On the Fist of a Sunbreaker: Sunstrike Kills

@@ -39,3 +39,10 @@ script main():
     helium_main_ball_objective.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(helium_main_ball_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x683d842a", "music", "0x7")
+# end of recorded sequences

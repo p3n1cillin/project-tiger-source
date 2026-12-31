@@ -59,6 +59,35 @@ static void sprint_cooldown(void* u, int on) {
     printf("sprint cooldown %s\n", on ? "the game's own" : "none");
 }
 
+static void sparrow_wait(void* u, int on) {
+    printf("the Sparrow's button %s\n", on ? "is held for a second" : "is only pressed");
+}
+
+static void damage(void* u, int dealt, int taken) {
+    printf("damage dealt %d%%, taken %d%%\n", dealt, taken);
+}
+
+static int camera(void* u, int ask, float a, float b, float c) {
+    static const char* const k_ask[] = {"free", "fly", "panorama", "behind"};
+    printf("camera %s %.2f %.2f %.2f\n", k_ask[ask], a, b, c);
+    return 1;
+}
+
+/* a card with FSR 3.1 and 4 on a 1440p screen */
+static int picture(void* u, int ask, int value) {
+    static int scene = 1080, up = D1MOD_UP_FSR4;
+    switch (ask) {
+    case D1MOD_PICTURE_SCENE: return scene;
+    case D1MOD_PICTURE_OUTPUT: return 1440;
+    case D1MOD_PICTURE_UPSCALING: return up;
+    case D1MOD_PICTURE_CAN: return value == D1MOD_UP_OFF || value == D1MOD_UP_FSR3 || value == D1MOD_UP_FSR4;
+    case D1MOD_PICTURE_USE: up = value; break;
+    case D1MOD_PICTURE_DRAW: scene = value ? value : 1080; break;
+    }
+    printf("picture %s %d\n", ask == D1MOD_PICTURE_USE ? "upscaling" : "scene", value);
+    return 1;
+}
+
 /* "travel 93 !94": in a social space or on patrol, let into 93 and not into 94; "travel": somewhere else.
  * "travelled loading|director|refused|failed|<activity>": what came of what the mod asked for */
 static int in_social, state, let_in[32], shut_out[32], n_in, n_out;
@@ -105,6 +134,7 @@ static int code_of(const char* name) {
                 {"right", 79}, {"left", 80},    {"down", 81},     {"up", 82}};
     for (size_t i = 0; i < sizeof keys / sizeof *keys; i++)
         if (!strcmp(keys[i].name, name)) return keys[i].code;
+    if (name[0] == 'f' && name[1] >= '1' && name[1] <= '9') return 57 + atoi(name + 1); /* F1 to F12 */
     if (name[0] >= 'a' && name[0] <= 'z' && !name[1]) return 4 + name[0] - 'a';
     return atoi(name);
 }
@@ -138,7 +168,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons};
+    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture, sparrow_wait};
     D1ModGame game = {"orbit", "", "You", 0, ""};
     char where[16] = "orbit", element[8] = "";
     float w = 1920, h = 1080;

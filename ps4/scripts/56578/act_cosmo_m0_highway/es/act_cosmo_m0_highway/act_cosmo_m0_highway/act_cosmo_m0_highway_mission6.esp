@@ -42,4 +42,16 @@ script main():
 script seq_cue_1():
     sleep_until(obj_m0_m04a.seq_is_done())
     bundle_3c2f5ed5.seq_d_o5_20.cue_start()
+    bundle_3c2f5ed5.seq_m_cue2.cue_mask(7)
+
+@startup()
+script seq_cue_2():
+    sleep_until(obj_m0_m04a.seq_is_up())
+    bundle_3c2f5ed5.seq_m_cue2.cue_mask(3)
+    bundle_3c2f5ed5.seq_m_cue2.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(obj_m0_m04b.seq_is_done())
+    bundle_3c2f5ed5.seq_m_cue2.cue_stop()
 # end of recorded sequences

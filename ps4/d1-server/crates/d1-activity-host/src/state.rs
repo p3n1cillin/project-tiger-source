@@ -1037,6 +1037,8 @@ pub struct ActivityInstance {
     /// the responder from the kind-4 matchmaking key) and the build's activity table
     /// (hash -> index). Re-read on every join, so one Activity Host serves whatever was launched.
     activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)>,
+    /// `D1_AH_LAB_START` as this join found it.
+    lab_start: Option<LabStart>,
     /// Activity index -> hash as the game's table has them, before any remap.
     launched_hashes: std::collections::HashMap<u16, u32>,
     /// Strike playlist hash -> the activities it can be served as ([`crate::noworld::strike_playlists`]).
@@ -1383,6 +1385,7 @@ impl ActivityInstance {
             sensor_repeat: None,
             sensor_phase_file: None,
             activity_follow: None,
+            lab_start: None,
             launched_hashes: Default::default(),
             strike_playlists: Default::default(),
             followed: None,
@@ -1750,11 +1753,9 @@ impl ActivityInstance {
         tracing::info!("⭐ gathered: the Lighthouse chest pays items {items:?}, stacks {stacks:?}");
         let who = crate::rewards::CharacterRef { identity: id };
         if let Some(cfg) = &self.script_config {
-            crate::script_bridge::pay_items(&cfg.rewards, &who, &items);
-            crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
+            crate::script_bridge::pay_lighthouse(&cfg.rewards, &who, &items, &stacks);
         } else if let Some(forwarder) = &self.step_forwarder {
-            crate::script_bridge::pay_items(forwarder, &who, &items);
-            crate::script_bridge::pay_stacks(forwarder, &who, &stacks);
+            crate::script_bridge::pay_lighthouse(forwarder, &who, &items, &stacks);
         } else {
             tracing::warn!("gathered: no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL); nothing is paid");
         }
@@ -1788,6 +1789,15 @@ impl ActivityInstance {
                 crate::script_bridge::pay_prison_chest(&cfg.rewards, &who, hash);
             } else if let Some(forwarder) = &self.step_forwarder {
                 crate::script_bridge::pay_prison_chest(forwarder, &who, hash);
+            }
+            return;
+        }
+        if opened == crate::gather::Opened::Hoard {
+            tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}", self.activity_name);
+            if let Some(cfg) = &self.script_config {
+                crate::script_bridge::pay_hoard(&cfg.rewards, &who, &self.activity_name);
+            } else if let Some(forwarder) = &self.step_forwarder {
+                crate::script_bridge::pay_hoard(forwarder, &who, &self.activity_name);
             }
             return;
         }
@@ -1936,9 +1946,6 @@ impl ActivityInstance {
             if let Some(link) = self.group.as_ref().filter(|g| g.hands_over()) {
                 if let (Some(&area), Some(slots)) = (struct_image.first(), crate::slot_handover::slots_of(struct_image)) {
                     link.let_go(usize::from(area), &slots, now);
-                    if slots.count() > 0 {
-                        tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} lets go of {} entities in area {area}: {slots}", self.ah_id, link.slot(), slots.count());
-                    }
                 }
             }
         }
@@ -2123,7 +2130,7 @@ impl ActivityInstance {
         }
         // ⭐⭐ The udt-5 sensor frame rides after the reply, once the instance is Live. It is armed
         // only when the run set `D1_AH_SENSOR_PHASE`, and it goes out exactly once.
-        out.extend(self.slot_orders());
+        out.extend(self.slot_orders(now));
         out.extend(self.sensor_due(now));
         if !out.is_empty() {
             self.last_pushed = now;
@@ -2895,9 +2902,11 @@ impl ActivityInstance {
                     crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
                     _ => None,
                 };
-                let followed = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
+                let launched = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
+                self.lab_start = lab_start().filter(|l| launched.is_some_and(|(_, i)| i == l.from));
+                let followed = launched.map(|(h, i)| (h, self.lab_start.as_ref().map_or(i, |l| l.index)));
                 self.followed = followed;
-                self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.activity_remaps.contains(h));
+                self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.lab_start.is_some() || self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
                     if index != self.activity_index {
                         tracing::info!(
@@ -3380,10 +3389,19 @@ impl ActivityInstance {
             .find(|h| fw.lib.by_hash(*h).is_some())
     }
 
-    /// `D1_AH_RAID_CHECKPOINTS=1`: a weekly activity (a raid) begins at the checkpoint of whoever comes first, and somebody who
+    /// `D1_AH_LAB_START` first, else `D1_AH_RAID_CHECKPOINTS=1`: a weekly activity (a raid) begins at the checkpoint of whoever comes first, and somebody who
     /// comes later is put where the party is.
     fn begin_at_checkpoint(&mut self, struct_image: &[u8]) {
         use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
+        if let (Some(lab), Some(bridge)) = (self.lab_start.as_ref(), self.script_bridge.as_ref()) {
+            tracing::info!("⭐ D1_AH_LAB_START: {lab:?}");
+            let (index, at) = (lab.index, lab.at);
+            bridge.set_start_phase(at.map(|(phase, _)| (index, phase)).into_iter().collect());
+            if let Some((_, region)) = at {
+                self.set_start_region(region);
+            }
+            return;
+        }
         if !std::env::var("D1_AH_RAID_CHECKPOINTS").is_ok_and(|v| v.trim() == "1") {
             return;
         }
@@ -3775,6 +3793,10 @@ impl ActivityInstance {
                 self.pending_incidents.push((t, Vec::new()));
             }
         }
+        // What a Crucible match's host says to its clients itself (pvp_objectives.rs).
+        if let (InstanceState::Live, Some((t, body))) = (&self.state, self.crucible.as_mut().and_then(crate::pvp_wire::CrucibleConn::take_said)) {
+            self.pending_incidents.push((t, body));
+        }
         if !matches!(self.state, InstanceState::Live) || self.pending_incidents.is_empty() {
             return None;
         }
@@ -4114,7 +4136,8 @@ impl ActivityInstance {
                     p.ambient_losses(&update.tallies);
                 }
             }
-            if let Some(c) = self.crucible.as_ref() {
+            if let Some(c) = self.crucible.as_mut() {
+                c.in_world = true;
                 c.player_rows_sensed(&update.player_rows);
                 c.row_states(&update.rows, Instant::now());
             }
@@ -4510,19 +4533,30 @@ impl ActivityInstance {
     /// Two or more players share the enemies of this instance: a mission's or a public area's, not a match (one area that
     /// nobody leaves) and not a social space.
     fn shares_a_fight(&self) -> bool {
-        self.group.as_ref().is_some_and(|g| g.peers().len() > 1)
-            && !self.crucible.as_ref().is_some_and(|c| c.active())
+        self.group.as_ref().is_some_and(|g| g.peers().len() > 1) && self.has_a_fight()
+    }
+
+    /// A public area, or the patrol that its players came with.
+    fn is_patrol_ground(&self) -> bool {
+        self.public.as_ref().is_some_and(|p| p.is_public_instance()) || self.activity_name.contains("patrol")
+    }
+
+    fn has_a_fight(&self) -> bool {
+        !self.crucible.as_ref().is_some_and(|c| c.active())
             && crate::open_world::SocialSpace::from_world_name(&self.activity_name).is_none()
     }
 
     /// The slot handover's steps this connection has to send. Before any grant of authority: a game that is granted an area
     /// makes the enemies it does not have.
-    pub fn slot_orders(&mut self) -> Vec<AhPush> {
+    pub fn slot_orders(&mut self, now: Instant) -> Vec<AhPush> {
         let Some(link) = self.group.as_ref() else { return Vec::new() };
-        // For good: the last one of a fireteam still has what the others left him.
-        if link.peers().len() > 1 {
-            link.set_hands_over(self.shares_a_fight());
+        // For good: the last one of a fireteam still has what the others left him. On patrol also for a lone player, who walks in
+        // and out of the same areas.
+        let patrol = self.is_patrol_ground() && self.has_a_fight();
+        if link.peers().len() > 1 || patrol {
+            link.set_hands_over(patrol || self.shares_a_fight());
         }
+        link.tick(now);
         let orders = link.take_slot_orders();
         orders
             .into_iter()
@@ -4973,6 +5007,35 @@ fn holds_fresh_bots_line(path: &std::path::Path) -> bool {
     fresh && std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(bots))
 }
 
+/// `D1_AH_LAB_START=<file>` (lab; unset: nothing): the file's `FROM INDEX [PHASE REGION]`, read at each join, so another
+/// mission or step needs no new start of the server or the game. Who launches FROM gets INDEX, from PHASE on in REGION.
+#[derive(Clone, Debug, PartialEq)]
+struct LabStart {
+    from: u16,
+    index: u16,
+    at: Option<(u32, u32)>,
+}
+
+fn lab_start() -> Option<LabStart> {
+    let path = std::env::var("D1_AH_LAB_START").ok().filter(|p| !p.trim().is_empty())?;
+    let text = std::fs::read_to_string(path).ok()?;
+    let start = parse_lab_start(&text);
+    if start.is_none() && !text.trim().is_empty() {
+        tracing::warn!("D1_AH_LAB_START: ignored {:?} (want FROM INDEX [PHASE REGION])", text.trim());
+    }
+    start
+}
+
+fn parse_lab_start(text: &str) -> Option<LabStart> {
+    let n = text.split_whitespace().map(|w| w.parse().ok()).collect::<Option<Vec<u32>>>()?;
+    let (from, index, at) = match n[..] {
+        [from, index] => (from, index, None),
+        [from, index, phase, region] => (from, index, Some((phase, region))),
+        _ => return None,
+    };
+    Some(LabStart { from: from.try_into().ok()?, index: index.try_into().ok()?, at })
+}
+
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
 fn only_fresh_sandbox_lines(path: &std::path::Path) -> bool {
     let fresh = std::fs::metadata(path)
@@ -5330,8 +5393,8 @@ mod tests {
         std::fs::remove_file(path).unwrap();
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "{text}");
-        assert!(lines[0].ends_with(" completed items=111,222,333 source=chest"), "{text}");
-        assert!(lines[1].ends_with(" stacks=444:5 source=gathered"), "{text}");
+        assert!(lines[0].ends_with(" completed items=111,222,333 source=lighthouse"), "{text}");
+        assert!(lines[1].ends_with(" stacks=444:5 source=lighthouse"), "{text}");
     }
 
     #[test]
@@ -5868,7 +5931,7 @@ mod tests {
             playlist: None,
             matches_file: None,
             epoch: Instant::now(),
-            zones: Default::default(),
+            objects: Default::default(),
         })
     }
 
@@ -6584,23 +6647,23 @@ mod tests {
         in_area(&mut b, 13);
         assert_eq!(steps(a.on_client_message(&says(25, 13), now)), [(23, 1, 0)]);
         in_area(&mut a, 7);
-        assert_eq!(steps(b.slot_orders()), [(23, 1, 3)], "the one who stayed carries on with them");
+        assert_eq!(steps(b.slot_orders(now)), [(23, 1, 3)], "the one who stayed carries on with them");
         assert_eq!(steps(b.on_client_message(&says(26, 4), now)), [(24, 2, 3)]);
-        assert_eq!(steps(a.slot_orders()), [(24, 2, 3)]);
-        assert!(b.slot_orders().is_empty() && a.slot_orders().is_empty());
+        assert_eq!(steps(a.slot_orders(now)), [(24, 2, 3)]);
+        assert!(b.slot_orders(now).is_empty() && a.slot_orders(now).is_empty());
         // One of them keeps living there; who comes in now starts where the others are, without its slots.
         in_area(&mut a, 13);
         assert_eq!(steps(a.on_client_message(&says(25, 13), now)), [(23, 3, 0)]);
         drop(a);
         let (mut a, epoch, own) = member(2);
         assert_eq!((epoch, own.count(), own.get(0), own.get(3)), (4, 500, false, false), "none of what the first one had");
-        assert!(a.slot_orders().is_empty());
-        assert_eq!(steps(b.slot_orders()), [(23, 3, 3), (23, 4, 497)], "whoever leaves: the other carries on");
+        assert!(a.slot_orders(now).is_empty());
+        assert_eq!(steps(b.slot_orders(now)), [(23, 3, 3), (23, 4, 497)], "whoever leaves: the other carries on");
         // The enemies come with the area (32), before the leaver's game says that its player is out of it.
         in_area(&mut a, 13);
-        assert!(steps(b.on_client_message(&says(32, 13), now)).is_empty() && a.slot_orders().is_empty());
+        assert!(steps(b.on_client_message(&says(32, 13), now)).is_empty() && a.slot_orders(now).is_empty());
         in_area(&mut b, 7);
-        assert_eq!(steps(a.slot_orders()), [(23, 5, 3)]);
+        assert_eq!(steps(a.slot_orders(now)), [(23, 5, 3)]);
     }
 
     /// ⭐ A changed membership carries the next update number, or the client never re-reads the
@@ -7825,6 +7888,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn the_lab_start_file_names_a_mission_and_its_step() {
+        assert_eq!(parse_lab_start("304 180 0 16\n"), Some(LabStart { from: 304, index: 180, at: Some((0, 16)) }));
+        assert_eq!(parse_lab_start("304 180"), Some(LabStart { from: 304, index: 180, at: None }));
+        for bad in ["", "304", "304 180 1", "304 x", "99999 1"] {
+            assert_eq!(parse_lab_start(bad), None, "{bad}");
+        }
+    }
+
     /// `D1_SANDBOX` off (the default): a `sandbox` line is consumed and ignored with one warning; the lines
     /// after it still run, and nothing reaches a script bridge.
     #[test]
@@ -8482,6 +8554,7 @@ mod tests {
             i.set_sensor_stamp();
             i.set_sensor_payload(full.clone());
             let world = ServedWorld {
+                name: "social_landing".into(),
                 team0: full.clone(),
                 team_minus1: full.clone(),
                 cast: shareable.then(|| CastFrames { authority: base.clone(), team0: bare.clone(), team_minus1: bare.clone(), personal: None }),

@@ -6,6 +6,8 @@
 # The device row of the Wall's gateway prefab (row <name>.gateway_device). Our name for the class.
 
 device gateway_device
+object _o_gateway_push_1
+object _o_gateway_push_2
 object gateway_object
 
 def move(position):

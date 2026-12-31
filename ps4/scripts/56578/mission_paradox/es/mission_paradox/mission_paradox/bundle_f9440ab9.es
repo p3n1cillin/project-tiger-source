@@ -411,6 +411,9 @@ script sc_waves():
 def waves_cleared():
     return waves_done
 
+def end_waves():
+    sc_waves.kill()
+
 def boss_seen():
     return boss_squad.was_reported_alive()
 

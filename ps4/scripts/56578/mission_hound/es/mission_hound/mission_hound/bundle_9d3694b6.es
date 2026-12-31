@@ -5,13 +5,16 @@
 #
 # The foundry: the bundle 0x9d3694b6 (slice set 168; no name found for it). Written: its 16 squads
 # (a skiff squad, 14 interior squads and the explosive shank squad). The split into outside and
-# interior is inferred from the names (ours). Not written: the six progress, encounter and shank
-# triggers (their volumes carry other names), the interior enemy objective: nothing says what
-# places them.
+# interior is inferred from the names (ours). Its trigger
+# hound_foundry_start_encounter_player_trigger is a moment of the voice lines. Not written: the
+# other five progress, encounter and shank triggers, the interior enemy objective: nothing says
+# what they place.
 
 @activity_bundle(0x9d3694b6)
 bool outside_done = false
 bool interior_done = false
+trigger_volume hound_foundry_start_encounter_trigger_volume
+player_trigger hound_foundry_start_encounter_player_trigger bind(hound_foundry_start_encounter_trigger_volume)
 squad hound_foundry_skiff_1_squad
 squad hound_foundry_int_dreg_2_vandal_1_squad
 squad hound_foundry_int_vandal_1_squad

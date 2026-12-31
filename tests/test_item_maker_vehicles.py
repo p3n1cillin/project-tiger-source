@@ -230,7 +230,7 @@ class Vehicles(unittest.TestCase):
                 self.assertFalse([n for n in bots if n.startswith('raid/')], 'the lab-only parts stay out')
                 # what they import comes along (numpy: only for the Private Match lobby, which matchbots.py does without)
                 have = {Path(n).stem for n in bots if n.endswith('.py')} | set(sys.stdlib_module_names) | {'numpy'}
-                have |= {p.stem for d in ('tools/ps4_setup', 'lab/script-runner/tools') for p in (ROOT / d).glob('*.py')}  # in the zip as well
+                have |= {p.stem for d in ('tools/ps4_setup', 'lab/script-runner/tools', 'tools/item_manager') for p in (ROOT / d).glob('*.py')}  # in the zip as well
                 for n in sorted(b for b in bots if b.endswith('.py')):
                     for node in ast.walk(ast.parse(z.read('lab/crucible-bots/' + n))):
                         names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ''] if isinstance(node, ast.ImportFrom) else []

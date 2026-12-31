@@ -24,7 +24,7 @@ export function whoAmI() {
 function open(store) {
     let ids, data, hero, image, local;
     try {
-        ids = json(join(store, "identities.json")); local = ids.players.local; data = json(join(store, account(local.account))); hero = data.characters[local.character];
+        ids = json(join(store, "identities.json")); local = ids.players.local; data = json(join(store, account(local.account))); hero = data.characters[data.playing] ?? data.characters[local.character];
         image = Buffer.from(hero.profile_object, "base64");
     } catch { throw new Error("There is no saved Guardian of yours to copy."); }
     const worn = Object.entries(hero.summary.equipped).map(([slot, id]) => [Number(slot), number(id)]), items = new Set(hero.items.filter(i => i.element).map(i => number(i.soid)));
@@ -46,7 +46,7 @@ export function ownGuardian(session) {
     const wire = encode(session, image);
     Object.assign(hero, { profile_object: image.toString("base64"), profile: wire.toString("base64"), profile_stale: false });
     ids.players = { local };
-    Object.assign(data, { characters: { [local.character]: hero }, history: [] });
+    Object.assign(data, { characters: { [local.character]: hero }, playing: undefined, history: [] });
     const store = join(session, "guardian");
     mkdirSync(store, { recursive: true });
     writeFileSync(join(store, "identities.json"), JSON.stringify(ids));

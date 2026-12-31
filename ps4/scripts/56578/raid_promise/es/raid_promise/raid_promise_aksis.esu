@@ -6,25 +6,95 @@
 # The group the final fight keeps its boss in (rows boss.sq_boss,
 # boss.sq_boss__boss and boss.safe_zone[n].*). The row says only "boss"; that
 # it is Aksis is the community's reading of the fight (Destinypedia), unverified.
-# The shields, domes, wipe hooks and intro devices in the group are not used.
+# Shield and density effects are provisional pending native verification.
 # Our name for the class.
 
 squad sq_boss
 squad_member sq_boss__boss
 static_array<raid_promise_safe_zone, 4> safe_zone
 
+action_point ps_interrupt_points
+action_point ps_combat
+hop_on ho_boss_interactable
+object_filter of_boss_interactable
+hop_on ho_boss_shield
+hop_on ho_boss_shield_hardmode
+object_filter of_boss_shield
+hop_on ho_wipe_warning
+hop_on ho_boss_wipe
+object_filter of_boss_wipe
+int breaks_before = 0
+
+def raise_shield(heroic):
+    breaks_before = sq_boss__boss.get_shield_break_count()
+    of_boss_shield.clear()
+    of_boss_shield.add(sq_boss)
+    if heroic:
+        ho_boss_shield_hardmode.set_filter_once(of_boss_shield)
+    else:
+        ho_boss_shield.set_filter_once(of_boss_shield)
+
+def broken():
+    return sq_boss__boss.get_shield_break_count() > breaks_before
+
+def lower_shield():
+    ho_boss_shield.clear_filter()
+    ho_boss_shield_hardmode.clear_filter()
+
+static_array<object, 3> o_boost_object
+static_array<interactable, 3> _boost
+
+def user_import():
+    for i in range(0, 3):
+        _boost[i].import_only_bind(o_boost_object[i])
+
+def open_stun(first, second, third, plate, empowered):
+    of_boss_interactable.clear()
+    of_boss_interactable.add(sq_boss)
+    sq_boss__boss.watch_actor(first, second, third)
+    sq_boss__boss.watch_actor_plate(o_boost_object[plate])
+    _boost[plate].set_enabled_player_filter(empowered)
+    o_boost_object[plate].create()
+    ho_boss_interactable.set_filter_once(of_boss_interactable)
+
+def replace_runners(first, second, third, plate, empowered):
+    sq_boss__boss.revise_actor_watch(first, second, third)
+    _boost[plate].set_enabled_player_filter(empowered)
+
+def stunned():
+    return sq_boss__boss.actor_user() != ""
+
+def paired():
+    player = sq_boss__boss.actor_plate_user()
+    return stunned() and player != "" and player != sq_boss__boss.actor_user()
+
+def close_stun(plate):
+    o_boost_object[plate].delete_object()
+    sq_boss__boss.watch_actor()
+    ho_boss_interactable.clear_filter()
+
 def arm_pillars():
     for pillar in safe_zone:
         pillar.arm()
 
-def look_for_party():
+# Only crossings during this warning can reserve a balcony. The volume
+# exclusion is evaluated at the strike, so departing early gives no cover.
+def prepare_pillars():
     for pillar in safe_zone:
-        pillar.look()
+        pillar.prepare()
+    ho_wipe_warning.set_all_players()
 
-# Each pillar serves once.
-def on_a_pillar():
+def dim_pillars():
+    for pillar in safe_zone:
+        pillar.dim()
+
+def strike():
+    of_boss_wipe.clear()
+    of_boss_wipe.add_all_players()
     for pillar in safe_zone:
         if pillar.reached():
-            pillar.use()
-            return true
-    return false
+            of_boss_wipe.leave_out(pillar.tv_balcony)
+            pillar.consume()
+    ho_boss_wipe.set_filter_once(of_boss_wipe)
+    sleep(1)
+    ho_boss_wipe.clear_filter()

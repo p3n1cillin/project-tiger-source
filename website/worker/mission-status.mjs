@@ -97,6 +97,11 @@ export async function refreshMissionStatus(env,{load=fetch,state,now=Date.now()}
  const {rows,errors}=parseStatus(coverageToTsv(coverage,launcher));
  if(errors.length||!rows.length){console.log(JSON.stringify({event:'mission_status_parse_failed',errors:errors.slice(0,5),rows:rows.length}));return {skipped:'invalid',errors:errors.length};}
  await env.DB.batch([env.DB.prepare('DELETE FROM mission_status'),...rows.map(r=>env.DB.prepare('INSERT INTO mission_status(idx,status,note,updated_at) VALUES(?,?,?,?)').bind(r.idx,r.status,r.note,now))]);
+ const {activityStates}=await import('./live-data.mjs'),groups=activityStates(coverage),text=JSON.stringify(groups);
+ if(groups&&await state.get('ms:board')!==text){
+  const {missionBoard}=await import('./mission-notes.mjs'),board=await missionBoard(env,{load,state,groups});
+  if(board.messages)await state.set('ms:board',text);
+ }
  await state.set('ms:counts',JSON.stringify(registerCounts(coverage)));
  await state.set('ms:sha',sha);
  const cache=globalThis.caches?.default;if(cache)try{await cache.delete(new Request('https://d1reimagined.com/api/mission-status'));}catch{}

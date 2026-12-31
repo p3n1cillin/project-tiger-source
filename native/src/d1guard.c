@@ -48,6 +48,11 @@
 //                  The error the job then asks for (0x2BC970) is 0 only when the request is done well: that goes to the
 //                  function's end, and the next tick finds it done. Left alone, a new session now and then "fails" on a good
 //                  answer, and the player is back at the title (error.platform_session_not_failed).
+//   list count     0x10231AA / 0x1023332 mov [rbp-0x658],rax: before an object's state is used, a pass at 0x1022D00 asks whether
+//                  the resources it names are there. For a list it takes the count from the state without a check: a count
+//                  past the list's room walks off the type's fields and calls through type 0 (0x10231FF, fault address
+//                  0x801D12410; three players of one fireteam within two seconds). [rbp-0x658] holds the room. A count
+//                  past it becomes 0, in the state too: the copies and comparisons that follow trust the same number.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -57,14 +62,14 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 12
+#define NGUARDS 13
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
                                        "render object lookup (eboot+0x833411)", "stale render node (eboot+0x935322)",
                                        "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)",
                                        "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)",
-                                       "session result (eboot+0x2b6294)"};
+                                       "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -113,6 +118,23 @@ static void on_unhook(u64* r, float* x) {
     r[15] = (u64)&g_unhook_sink - r10 * 8 - 0x14;  // the displaced load then reads the sink
     r[8] = (r10 + 1) & 0xFFFFFFFF;                 // and the loop ends after this pass
     count(6);
+}
+
+static void list_count_check(u64* r, s64 offset) {
+    if ((s64)r[15] <= *(s64*)(r[11] - 0x658)) return;
+    r[15] = 0;
+    *(s32*)(r[5] + (u64)offset) = 0;  // where the game has just read it
+    count(12);
+}
+static void on_list_count(u64* r, float* x) { (void)x; list_count_check(r, *(s32*)(r[4] + r[7] * 8 + 0x40)); }
+static void on_nested_list_count(u64* r, float* x) { (void)x; list_count_check(r, *(s64*)(r[11] - 0x688)); }
+static int list_count(void) {  // both sites or neither
+    static const u8 span[7] = {0x48, 0x89, 0x85, 0xA8, 0xF9, 0xFF, 0xFF};
+    static const u8 before[4] = {0x49, 0x63, 0x04, 0x03};  // movsxd rax,[r11+rax]
+    static const u64 site[2] = {0x10231AA, 0x1023332};
+    for (int i = 0; i < 2; i++)
+        if (memcmp((void*)(D1_EBOOT + site[i] - 4), before, 4) || memcmp((void*)(D1_EBOOT + site[i]), span, 7)) return 0;
+    return d1_detour(site[0], span, 7, on_list_count) && d1_detour(site[1], span, 7, on_nested_list_count);
 }
 
 // The stack walk guard: a link read that faulted reads two zero words, and the capture's own end test stops it.
@@ -322,6 +344,7 @@ void d1_guards_install(void) {
            ok & 8 ? "cast at once" : ok & 16 ? "background jobs (D1_GROUND_CAST_INLINE=0)" : "NOT FOUND", ok & 32 ? "on" : "NOT FOUND",
            ok & 64 ? "on" : "NOT FOUND");
     d1_log("[guard] session result: %s", session_result(&g_counts[11]) ? "on" : "NOT FOUND");
+    d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     int r = render_guards();
     d1_log("[guard] render guards: stale node %s, handle unhook %s, slice mask %s, stack walk %s",
            r & 1 ? "on" : "NOT FOUND", r & 2 ? "on" : "NOT FOUND", r & 4 ? "on" : "NOT FOUND", r & 8 ? "on" : "NOT FOUND");

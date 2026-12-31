@@ -4,6 +4,7 @@ import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, SCAN, SCANNER, consoleDefs, consoleWait } from "./common.mjs";
 import { NO_CAPTURE, buildBatch10, sections } from "./batch10_common.mjs";
+import { voice } from "./voice.mjs";
 
 export const W = "mission_pitbull";
 // No name was found for the phase bundle (0xaf720cf5; the world's name is not its group id): the root names it by id (ours). No name was
@@ -12,6 +13,7 @@ const PHASES = 0xaf720cf5;
 const COURTYARD = "bundle_b3107af0"; // slice 40
 const PENTHOUSE = "bundle_88fb49f0"; // slice 136 (penthouse)
 const ATRIUM = "bundle_e45dbdc3"; // slice 0
+const VOICE = "bundle_3c1908b9"; // every slice set: the voice lines and the music
 const COURT_REGION = "0x1fe2db2a"; // 534960938, slice 40 (no name found)
 const ATRIUM_REGION = "0x92a9921f"; // 2460586527, slice 0 (no name found)
 
@@ -36,8 +38,8 @@ export const spec = {
   pad: 34,
   binds: { 0: [["dialog_030_010_start_trigger", "dialog_030_010_start_volume"]] },
   extraClasses: [[`${W}_placement`, PLACEMENT], [`${W}_interact`, INTERACT_CLASS(W, "Used by the penthouse terminal and the atrium door's console.", { disarm: true })]],
-  encountersComment: `The encounters are the mission's own bundles (each served in one slice set only); none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names and the slice sets the bundles are served in; see the README). The other slice bundles are shared with other worlds or public and are not written. The bundle of the mission's dialogue and music sequences (0x3c1908b9) is not written.`,
-  rootComment: `Download Complete (world ${W}; activities 393 and 394 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (0xaf720cf5, no name found for it) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("each phase's name says where it is and what it asks (the penthouse: go there, interact; the atrium: open the door, get the data, defend it; then the end), and the mission's own bundles are served in one slice set each")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
+  encountersComment: `The encounters are the mission's own bundles (each served in one slice set only); none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names and the slice sets the bundles are served in; see the README). The other slice bundles are shared with other worlds or public and are not written. Of the mission's dialogue and music bundle (0x3c1908b9) the voice lines are written, not the music.`,
+  rootComment: `Download Complete (world ${W}; activities 393 and 394 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (0xaf720cf5, no name found for it) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("each phase's name says where it is and what it asks (the penthouse: go there, interact; the atrium: open the door, get the data, defend it; then the end), and the mission's own bundles are served in one slice set each")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's music and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the name equals the region hash: penthouse is slice set 136; the names of slice sets 40 and 0 were not found, so a phase there is in the region's hash: 0x1fe2db2a and 0x92a9921f). The first phase starts at the courtyard (slice 40) because its objective walks to the penthouse and the courtyard bundle is the mission's only other bundle before it (inferred); the atrium phases are in slice 0, where the atrium bundle is served. The world's table has other slice sets whose bundles are public or shared with other worlds; they are not part of the script.`,
   sliceNote: "# slices: inferred from the row names (no capture); test targets, not constants",
   phases: [
@@ -49,7 +51,14 @@ export const spec = {
       objectives: ["pitbull_penthouse_goto_objective"],
       decls: [["player_monitor", "penthouse_monitor"], ["trigger_volume", "dialog_030_010_start_volume"], ["player_trigger", "dialog_030_010_start_trigger"]],
       encs: [COURTYARD],
+      handles: [VOICE],
+      defs: `script sc_moments():
+    dialog_030_010_start_trigger.reset()
+    sleep_until(dialog_030_010_start_trigger.is_triggered())
+    ${VOICE}.reach(2)`,
       body: `${READY}
+${VOICE}.reach(1)
+sc_moments.wake()
 pitbull_penthouse_goto_objective.announce()
 ${COURTYARD}.begin()
 sleep_until(penthouse_monitor.test_any_inside())
@@ -62,14 +71,18 @@ pitbull_penthouse_goto_objective.finish()`,
       comment: `the penthouse. Two objectives in the order of their names (ours): pitbull_penthouse_interactable_objective and pitbull_penthouse_terminal_objective (neither has a trigger of its own). The penthouse bundle (${PENTHOUSE}, slice 136) places the interactable's placement object and the breadcrumb, upper chokepoint, middle and courtyard squads with the first, and the terminal's placement object and the lower squads with the second (ours: inferred from the names). What completes the first is not known (an open value of ours); the second is done once a player has used its console, pitbull_penthouse_terminal_placement, or after 180 s (ours).`,
       objectives: ["pitbull_penthouse_interactable_objective", "pitbull_penthouse_terminal_objective"],
       encs: [PENTHOUSE],
-      body: `pitbull_penthouse_interactable_objective.announce()
+      handles: [VOICE],
+      body: `${VOICE}.reach(2)
+pitbull_penthouse_interactable_objective.announce()
 ${PENTHOUSE}.begin_upper()
 sleep_until_timeout(${PENTHOUSE}.interactable_used(), 180)  # stand-in, ours: an unreported use never stops the mission
 ${PENTHOUSE}.disarm_interactable()
 pitbull_penthouse_interactable_objective.finish()
+${VOICE}.reach(3)
 pitbull_penthouse_terminal_objective.announce()
 ${PENTHOUSE}.begin_lower()
 ${consoleWait(PENTHOUSE)}
+${VOICE}.reach(4)
 pitbull_penthouse_terminal_objective.finish()`,
     },
     {
@@ -79,8 +92,19 @@ pitbull_penthouse_terminal_objective.finish()`,
       comment: `the atrium door. Two objectives in the order of their names (ours): pitbull_atrium_open_door_objective (no trigger of its own; its console, pitbull_atrium_open_door_placement, is offered with it; done once a player has used it, or after 180 s, ours) and pitbull_atrium_drop_down_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires). The atrium bundle (${ATRIUM}, slice 0) places the surprise, top, centre platform and door defence squads with the first (ours).`,
       objectives: ["pitbull_atrium_open_door_objective", "pitbull_atrium_drop_down_objective"],
       encs: [ATRIUM],
+      handles: [VOICE],
       instances: [["bool", "dropped = false"]],
-      body: `pitbull_atrium_open_door_objective.announce()
+      defs: `script sc_moments():
+    sleep_until(${ATRIUM}.surprise_squad.area_entered())
+    ${VOICE}.reach(6)
+
+script sc_still_there():
+    sleep(10)  # ours: how long the Ghost waits before it says so
+    if not dropped and not pitbull_atrium_drop_down_objective.reached():
+        ${VOICE}.reach(7)`,
+      body: `${VOICE}.reach(5)
+sc_moments.wake()
+pitbull_atrium_open_door_objective.announce()
 ${ATRIUM}.begin_door()
 ${ATRIUM}.arm_console()
 sleep_until_timeout(${ATRIUM}.console_used() or pitbull_atrium_drop_down_objective.reached(), 180)  # stand-in, ours: an unreported use never stops the mission; the shaft is open, so somebody who has dropped down needs no console
@@ -88,7 +112,9 @@ ${ATRIUM}.disarm_console()
 pitbull_atrium_open_door_objective.finish()
 dropped = pitbull_atrium_drop_down_objective.reached()  # announce() arms the trigger again
 pitbull_atrium_drop_down_objective.announce()
+sc_still_there.wake()
 sleep_until(dropped or pitbull_atrium_drop_down_objective.reached())
+${VOICE}.reach(8)
 pitbull_atrium_drop_down_objective.finish()`,
     },
     {
@@ -111,13 +137,17 @@ pitbull_atrium_clear_objective.finish()`,
       objectives: ["pitbull_atrium_get_data_objective", "pitbull_atrium_clear_again_objective"],
       instances: [SCANNER("il_scan")],
       encs: [ATRIUM],
-      body: `pitbull_atrium_get_data_objective.announce()
+      handles: [VOICE],
+      body: `${VOICE}.reach(9)
+pitbull_atrium_get_data_objective.announce()
 ${ATRIUM}.arm_data()
 ${SCAN("il_scan", "0xAF720CF5", "pitbull_atrium_defend_phase.archive_ghost_link")}
+${VOICE}.reach(10)
 pitbull_atrium_get_data_objective.finish()
 pitbull_atrium_clear_again_objective.announce()
 ${ATRIUM}.begin_waves()
 sleep_until(${ATRIUM}.waves_cleared())
+${VOICE}.reach(11)
 pitbull_atrium_clear_again_objective.finish()`,
     },
     {
@@ -132,6 +162,42 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    voice({
+      bundle: VOICE,
+      id: 0x3c1908b9,
+      title: "Download Complete",
+      note: "The bundle has a volume for most of its lines (dialog_<number>_filter_volume), which nothing reports: they agree with the places of our steps.",
+      note: "Line _040_011 has its volume at the shaft's door and is in neither transcript: it is given to a party that waits there (ours).",
+      moments: [
+        [0, "the loading screen"],
+        [1, "the party has landed"],
+        [2, "at the way in (dialog_030_010_start_trigger), or already in the penthouse"],
+        [3, "the room of the terminal"],
+        [4, "the terminal is used"],
+        [5, "on the way down"],
+        [6, "the hall above the shaft"],
+        [7, "its door has been open for 10 s, and nobody has jumped"],
+        [8, "at the bottom of the shaft"],
+        [9, "the hall below is clear, the archive stands there"],
+        [10, "a Ghost has scanned it"],
+        [11, "the Cabal are dead"],
+      ],
+      lines: [
+        ["msm_pit_010_010_sequence", 0, 0, "both transcripts have it on the loading screen"],
+        ["msm_pit_020_010_sequence", 1, 1],
+        ["msm_pit_030_010_sequence", 2, 2],
+        ["msm_pit_030_015_sequence", 3, 3],
+        ["msm_pit_030_030_sequence", 4, 5],
+        ["msm_pit_040_010_sequence", 5, 6],
+        ["msm_pit_040_013_sequence", 6, 6],
+        ["msm_pit_040_011_sequence", 7, 7, "one of two ways to say: jump", 3],
+        ["msm_pit_040_012_sequence", 8, 8],
+        ["msm_pit_040_020_sequence", 9, 9],
+        ["msm_pit_040_030_sequence", 10, 10],
+        ["msm_pit_040_040_sequence", 10, 10, "right after: the Cabal are there"],
+        ["msm_pit_040_050_sequence", 11, 11],
+      ],
+    }),
     {
       bundle: COURTYARD,
       id: 0xb3107af0,

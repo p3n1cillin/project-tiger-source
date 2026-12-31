@@ -14,6 +14,8 @@
 //! in 56578 has not been seen yet (901 `vendor_buy_item` and 402 `inventory_perform_item_action`
 //! are the candidates); the result reaches the client as a profile push like any other new item.
 
+use std::collections::BTreeMap;
+
 use anyhow::{bail, Result};
 use d1_loadout::model::{Slot, Tier};
 
@@ -32,6 +34,9 @@ pub struct DecryptOutcome {
     pub tier: Tier,
     pub rules: Vec<&'static str>,
 }
+
+/// The slots an engram can be for.
+pub const SLOTS: [Slot; 8] = [Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem];
 
 fn next_tier(t: Tier) -> Tier {
     match t {
@@ -107,6 +112,35 @@ pub fn band_pool(tier: Tier, bucket: u32, class_type: u32, level: u32) -> Vec<u3
     let mut pool: Vec<u32> = rows.iter().filter(|r| (r.1.required_level, r.1.strike) == band).map(|r| r.0).collect();
     pool.sort_unstable();
     pool
+}
+
+/// A weapon or piece of armour of `tier` that drops finished: any slot Strike has a band for at or below `level`, and an item of
+/// the highest one. A slot without one yet drops nothing (no Common heavy weapon before level 7).
+pub fn dropped_gear(rng: &mut Rng, tier: Tier, class_type: u32, level: u32) -> Option<u32> {
+    let t = tables();
+    let mut slots: BTreeMap<u32, (u32, Vec<u32>)> = BTreeMap::new();
+    for (hash, bands) in &t.drop_bands {
+        let Some(d) = t.items.get(hash).filter(|d| d.tier == tier && d.fits_class(class_type)) else { continue };
+        let Some(band) = bands.iter().filter(|b| b.strike && b.required_level <= level).map(|b| b.required_level).max() else { continue };
+        let slot = slots.entry(d.bucket).or_default();
+        if band > slot.0 {
+            *slot = (band, Vec::new());
+        }
+        if band == slot.0 {
+            slot.1.push(*hash);
+        }
+    }
+    let slots: Vec<Vec<u32>> = slots.into_values().map(|s| s.1).collect();
+    let mut pool = rng.pick(&slots)?.clone();
+    pool.sort_unstable();
+    rng.pick(&pool).copied()
+}
+
+/// Whether an engram of `tier` for `bucket` opens into something that can be worn at `level`: from its current list, or from
+/// the Year 1 list the Cryptarch turns to below it (level 20). Rare engrams state no level: always.
+pub fn wearable_at(tier: Tier, bucket: u32, class_type: u32, level: u32) -> bool {
+    let from = |pool: Vec<u32>| pool.iter().map(|h| tables().items[h].required_level).filter(|n| *n > 0).min();
+    from(candidate_pool(tier, bucket, class_type).0).is_none_or(|n| n <= level) || from(year_one_pool(tier, bucket, class_type)).is_some_and(|n| n <= level)
 }
 
 /// `light` held to what `item` drops with at `level`: its highest band the level reaches, Strike's first; None without one.

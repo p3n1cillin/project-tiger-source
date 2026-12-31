@@ -38,6 +38,8 @@ script seq_cue_1():
     bundle_ef78ad7a.seq_dialog_delta_sea_transition.cue_start()
     bundle_ef78ad7a.seq_music_delta.cue_mask(1)
     bundle_ef78ad7a.seq_music_delta.cue_start()
+    bundle_ef78ad7a.seq_music_rasputin.cue_mask(1)
+    bundle_ef78ad7a.seq_music_rasputin.cue_start()
 
 @startup()
 script seq_cue_2():

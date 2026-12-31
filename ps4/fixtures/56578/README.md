@@ -41,6 +41,8 @@ archived copy is the input, none of its code is used). Regenerate with `python -
 --manifest <d1_manifest dir>`. `progression/activity-rewards.tsv` is filled by `tools/ps4_setup/d1-rewards-table.py`
 from committed inputs (every story mission, quest, strike, Nightfall and Prison of Elders): completion subs sourced from
 the client's flag table, the XP Project Golden Age's (`progression/first-clear-xp.tsv` and the generator's `pay`).
+`progression/one-time-messages.tsv` lists the messages the client shows a Guardian once and the bit that marks each as
+seen (`tools/ps4_setup/d1-message-table.py`, from the owned packages).
 
 A slice set's sensor-client list is every client of its bundles whose `lookup_bubble` is -1 or the
 slice set's bubble, in global, authoritative, private order, each `(group, type, index)` once.

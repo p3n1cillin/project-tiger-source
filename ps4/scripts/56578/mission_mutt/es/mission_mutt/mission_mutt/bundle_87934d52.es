@@ -7,11 +7,18 @@
 # (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and
 # the waiting dropship squads and the entrance sniper), in the order of the names, one after the
 # other, not waited on. The fleeing ships leave, the waiting one comes, waits and leaves
-# (ships.mjs). Not written: the cable object, the two objectives and the three triggers (the
-# explosion and music triggers): nothing says what places them.
+# (ships.mjs). The tower goes up as the party comes near (ours: the four explosions and their
+# trigger are paired by their names). Not written: the cable object, the two objectives and the
+# door explosion and music triggers: nothing says what places them.
 
 @activity_bundle(0x87934d52)
 bool fortress_done = false
+trigger_volume tower_explosion_fx_start_volume
+player_trigger tower_explosion_fx_start_trigger bind(tower_explosion_fx_start_volume)
+sequence tower_explosion1_fx_sequence
+sequence tower_explosion2_fx_sequence
+sequence tower_explosion3_fx_sequence
+sequence tower_explosion4_fx_sequence
 squad outside_inf01_squad
 squad outside_inf02_squad
 squad outside_inf03_squad
@@ -148,6 +155,13 @@ script sc_fly_waiting_dropship01_squad():
     sleep(2)
     sleep_until_timeout(waiting_dropship01_squad__dropship.get_command_script_state() != e_command_script_state.executing, 40)
     waiting_dropship01_squad__dropship.remove()
+
+# the tower's explosions (ours: paired with their trigger by the names)
+def blow_tower():
+    tower_explosion1_fx_sequence.cue_start()
+    tower_explosion2_fx_sequence.cue_start()
+    tower_explosion3_fx_sequence.cue_start()
+    tower_explosion4_fx_sequence.cue_start()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

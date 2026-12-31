@@ -20,6 +20,8 @@ sequence _seq_kill_the_vex
 sequence _seq_all_vex_dead
 sequence _seq_finish_unleash
 
+bool seq_at_4169a27b = false  # recorded sequences
+bool seq_at_c43d6d1d = false  # recorded sequences
 script init(): pass
 
 script complete():
@@ -32,10 +34,12 @@ script main():
     sleep_until_timeout(_seq_start_unleash.is_done(), 15)  # open value: ours (the objective classes' placeholder)
     bundle_5520742a.super_on()
     bundle_89f003d7.begin_waves()
+    seq_at_4169a27b = true  # recorded sequences
     _seq_kill_the_vex.start()
     sleep_until(bundle_89f003d7.waves_cleared())
     sleep(10)  # open value: ours, nothing observed says what ends the unleashing
     bundle_5520742a.super_off()
+    seq_at_c43d6d1d = true  # recorded sequences
     _seq_all_vex_dead.start()
     sleep_until_timeout(_seq_all_vex_dead.is_done(), 15)  # open value: ours
     _seq_finish_unleash.start()
@@ -43,3 +47,15 @@ script main():
     pf_obj_unleash_arc._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_obj_unleash_arc.finish()
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_4169a27b)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x9b7e4984", "_music_score_marathon_warlock", "0x1f")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_c43d6d1d)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x9b7e4984", "_music_score_marathon_warlock", "0x3f")
+# end of recorded sequences

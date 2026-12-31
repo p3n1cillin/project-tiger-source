@@ -49,6 +49,7 @@ mars_portal_2_squadwait cw_14
 mars_portal_2_squadwait cw_15
 mars_portal_2_squadwait cw_16
 mars_portal_2_squadwait cw_17
+encounter_handle bundle_83f52850  # recorded sequences
 
 # The wait on a squad (ours, see mars_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -373,3 +374,11 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_staging_anchor1.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_repair_ultra_gladiator.was_reported_alive())
+    sleep(0.5)
+    bundle_83f52850.cue1.cue_mask(6)
+# end of recorded sequences

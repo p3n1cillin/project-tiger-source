@@ -57,3 +57,10 @@ script ss_mission_elevator():
     player1_activity_flag.import_only_bind("0x785D7FBE")
     player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1142d37d", "music", "0x7f")
+# end of recorded sequences

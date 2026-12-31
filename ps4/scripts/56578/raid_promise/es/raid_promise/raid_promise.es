@@ -4,7 +4,7 @@
 # es\raid_promise\raid_promise.es
 #
 # Wrath of the Machine (world raid_promise; activities 380, 381, 622 and 626).
-# The root starts nothing of its own: it declares the ten phase rows of its
+# The root handles the first four monitors and declares the ten phase rows of its
 # bundle (716893059 is fnv1("raid_promise")) in the order the raid is played,
 # and each phase is the mission file beside it. Authored for this project from
 # the row names of the content export and the community's description of the D1
@@ -63,7 +63,60 @@ raid_promise_mission8 guard_caves_phase
 raid_promise_mission9 guard_phase
 raid_promise_mission10 guard_boss_phase
 
+# The capsule belongs to the root bundle. The optional monitor appears
+# only when the four landings have opened its enclosure.
+object o_boss_room_monitor
+object o_nest_exit_monitor
+object o_horizon_monitor
+device d_boss_room_monitor
+device d_nest_exit_monitor
+device d_horizon_monitor
+interactable _den_screen
+interactable _exit_screen
+interactable _rig_screen
+object o_binary_monitor
+device d_binary_monitor
+interactable _binary
+
+def user_import():
+    _den_screen.import_only_bind(o_boss_room_monitor)
+    _exit_screen.import_only_bind(o_nest_exit_monitor)
+    _rig_screen.import_only_bind(o_horizon_monitor)
+    _binary.import_only_bind(o_binary_monitor)
+
+script sc_den_screen():
+    sleep_until(o_boss_room_monitor.monitor_phase("nest_boss_phase"))
+    _den_screen.enable_all_players()
+    o_boss_room_monitor.create()
+    sleep_until(o_boss_room_monitor.monitor_lit("o_boss_room_monitor"))
+    d_boss_room_monitor.set_device_position(1)
+
+script sc_exit_screen():
+    sleep_until(o_nest_exit_monitor.monitor_phase("nest_exit_phase"))
+    _exit_screen.enable_all_players()
+    o_nest_exit_monitor.create()
+    sleep_until(o_nest_exit_monitor.monitor_lit("o_nest_exit_monitor"))
+    d_nest_exit_monitor.set_device_position(1)
+
+script sc_rig_screen():
+    sleep_until(o_horizon_monitor.monitor_phase("horizon_phase"))
+    _rig_screen.enable_all_players()
+    o_horizon_monitor.create()
+    sleep_until(o_horizon_monitor.monitor_lit("o_horizon_monitor"))
+    d_horizon_monitor.set_device_position(1)
+
+script sc_binary():
+    sleep_until(o_binary_monitor.farm_solved())
+    _binary.enable_all_players()
+    o_binary_monitor.create()
+    sleep_until(o_binary_monitor.farm_used())
+    d_binary_monitor.set_device_position(1)
+
 @startup()
 script ss_raid_promise():
     print("script startup")
+    sc_den_screen.wake()
+    sc_exit_screen.wake()
+    sc_rig_screen.wake()
+    sc_binary.wake()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
