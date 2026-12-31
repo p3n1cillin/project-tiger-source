@@ -300,11 +300,17 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($p in 'poodle','gibbon','bullshcript') { npm run build -w "@blamnetwork/$p"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+      - name: Fetch AMD's FSR files
+        shell: pwsh
+        run: |
+          # New-TesterRelease.ps1 refuses any but the ones it pins
+          New-Item -ItemType Directory -Force -Path ci-fsr | Out-Null
+          foreach ($n in 'amd_fidelityfx_loader_vk.dll','amd_fidelityfx_upscaler_vk.dll') { Invoke-WebRequest "https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/signedbin/$n" -OutFile "ci-fsr/$n" -MaximumRetryCount 3 -RetryIntervalSec 10 }
       - name: Assemble the tester zip
         shell: pwsh
         run: |
           pwsh tools/release/New-TesterRelease.ps1 -Version $env:VERSION -LauncherExe ci-Destiny.exe -EmulatorDir ci-emulator `
-            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -TimPage ci-tim -NodeZip ci-node.zip -TigerDir tools/script-host/third_party/tiger -ForkCommit $env:EMULATOR_COMMIT -Out dist
+            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -FsrDir ci-fsr -TimPage ci-tim -NodeZip ci-node.zip -TigerDir tools/script-host/third_party/tiger -ForkCommit $env:EMULATOR_COMMIT -Out dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check the result
         shell: pwsh
@@ -317,7 +323,7 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           try { $names = $z.Entries.FullName } finally { $z.Dispose() }
-          foreach ($n in 'RELEASE.txt','Destiny.exe','bin/node/node.exe','bin/servers/d1-world-geometry.exe','third-party/Blam-Network_tiger/packages/bullshcript/package.json','tools/item_manager/tim/index.html','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe','bin/native/shadPS4.exe','bin/native/SDL3.dll','bin/native/libssl-3.dll','bin/native/libcrypto-3.dll','bin/native/mods/chat/mod.json','bin/native/mods/chat/main.js','mods/chat/mod.json','mods/chat/main.js') { if ($names -notcontains $n) { throw "zip has no $n" } }
+          foreach ($n in 'RELEASE.txt','Destiny.exe','bin/node/node.exe','bin/servers/d1-world-geometry.exe','third-party/Blam-Network_tiger/packages/bullshcript/package.json','tools/item_manager/tim/index.html','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe','bin/native/shadPS4.exe','bin/native/SDL3.dll','bin/native/amd_fidelityfx_loader_vk.dll','bin/native/amd_fidelityfx_upscaler_vk.dll','bin/native/libssl-3.dll','bin/native/libcrypto-3.dll','bin/native/mods/chat/mod.json','bin/native/mods/chat/main.js','mods/chat/mod.json','mods/chat/main.js') { if ($names -notcontains $n) { throw "zip has no $n" } }
       - uses: actions/upload-artifact@v7
         with:
           name: rolling-tester-zip
