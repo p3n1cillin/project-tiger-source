@@ -200,6 +200,10 @@ it("where a squad only leaves, a member comes and goes with the scripts, not wit
     assert.deepEqual(squad({ bodies: 1, placedAt: 2, wave: 1 }), [], "a wave takes nobody away");
     assert.deepEqual(squad({ bodies: 0, placedAt: 2, wave: 1 }), [[false, undefined]], "removed");
     assert.deepEqual(squad({ bodies: 1, placedAt: 3, wave: 1 }), [[true, 2]], "and back");
+    const changes = [{ item, kind: "squad", state: { bodies: 1, placedAt: 3, wave: 1, killed: 1 } }];
+    named.apply(changes);
+    assert.deepEqual(changes[1]?.state, { carried: false, placed: true, incarnation: 2, kill: { epoch: 1 } }, "the script's kill() is said on his own row");
+    assert.deepEqual(squad({ bodies: 1, placedAt: 4, wave: 1, killed: 1 }), [[true, 3]], "and back again");
   } finally {
     restore();
   }

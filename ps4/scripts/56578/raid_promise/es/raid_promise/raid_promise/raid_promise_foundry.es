@@ -91,9 +91,10 @@ def haunt(i):
         sleep_until(charging and held(i) > 0)
         sleep(6)
         if charging and held(i) > 0:
-            send_eater(i)
             eater = eaters()[i]
-            sleep_until_timeout(eater.was_reported_alive(), 10)
+            if eater.alive_count() == 0:  # one that outlived the last charges is still here
+                send_eater(i)
+                sleep_until_timeout(eater.was_reported_alive(), 10)
             while eater.was_reported_alive() and eater.alive_count() > 0 and charging:
                 sleep_until_timeout(eater.alive_count() == 0 or not charging, 30)
                 if eater.alive_count() > 0 and charging and held(i) > 0:
