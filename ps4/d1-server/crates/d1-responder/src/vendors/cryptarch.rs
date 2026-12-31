@@ -56,7 +56,15 @@ pub fn pool_for_engram(t: &Tables, engram: u16, bucket: u8, tier: u8, class: u8,
     let guide = engrams::guide_pool(hash, rarity, slot, class_type);
     let listed = guide.is_some();
     let items = guide.unwrap_or_else(|| engrams::band_pool(rarity, slot, class_type, level));
-    let mut v: Vec<u16> = items.into_iter().filter_map(crate::content::item_index).collect();
+    let index = |items: Vec<u32>| -> Vec<u16> { items.into_iter().filter_map(crate::content::item_index).collect() };
+    let mut v = index(items);
+    // Ours: a list with nothing the Guardian can wear yet gives way to the slot's Year 1 list, where that has something.
+    if listed && !v.is_empty() && !v.iter().any(|c| crate::content::level_to_wear(*c) <= level) {
+        let old = index(engrams::year_one_pool(rarity, slot, class_type));
+        if old.iter().any(|c| crate::content::level_to_wear(*c) <= level) {
+            v = old;
+        }
+    }
     v.sort_unstable();
     v.dedup();
     if v.is_empty() && !listed { pool(t, bucket, tier, class) } else { v }
@@ -482,6 +490,24 @@ mod tests {
                 assert!(crate::content::band_drop_light(c, 390, level, || None) <= d.primary_max.max(d.primary_min), "{} at level {level}", d.hash);
             }
         }
+    }
+
+    #[test]
+    fn a_legendary_engram_opens_into_what_a_level_20_guardian_can_wear() {
+        let t = crate::tables::tables();
+        let mut old = 0;
+        for (engram, r) in t.items.iter().filter(|(_, r)| r.item_type == ITEM_TYPE_ENGRAM && r.tier == 5) {
+            for class in 0..3 {
+                let now = pool_for_engram(t, *engram, r.bucket, 5, class, 20);
+                let later = pool_for_engram(t, *engram, r.bucket, 5, class, 40);
+                let worn = |v: &[u16], l: u32| v.iter().any(|c| crate::content::level_to_wear(*c) <= l);
+                if worn(&later, 40) && !worn(&later, 20) && now != later {
+                    assert!(worn(&now, 20), "engram {engram}, class {class}");
+                    old += 1;
+                }
+            }
+        }
+        assert!(old >= 8 * 3, "{old}: at least the eight gear slots, each class");
     }
 
     #[test]

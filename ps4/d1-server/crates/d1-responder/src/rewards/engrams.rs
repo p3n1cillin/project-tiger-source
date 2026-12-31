@@ -55,6 +55,14 @@ pub fn guide_pool(engram: u32, tier: Tier, bucket: u32, class_type: u32) -> Opti
     }).collect())
 }
 
+/// The Guide's Year 1 list for the slot, whose gear needs level 20 where the current lists need 30 or 40.
+pub fn year_one_pool(tier: Tier, bucket: u32, class_type: u32) -> Vec<u32> {
+    let t = tables();
+    t.engram_pools.iter().filter(|p| p.tier == tier && p.bucket == bucket && p.legacy).flat_map(|p| p.items.iter().copied())
+        .filter(|h| t.items.get(h).is_some_and(|d| d.bucket == bucket && d.instanced && d.fits_class(class_type)))
+        .collect()
+}
+
 /// The items an engram of `tier` for `bucket` can give a character of `class_type`, and the rule
 /// that chose the pool.
 pub fn candidate_pool(tier: Tier, bucket: u32, class_type: u32) -> (Vec<u32>, &'static str) {
