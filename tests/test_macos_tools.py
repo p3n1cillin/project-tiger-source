@@ -667,7 +667,7 @@ class MacOsVoiceManifestTests(unittest.TestCase):
     """voice_manifest: the local server's package list follows the game language, and stays English when it cannot."""
 
     def _run(self, root, language, exit_code=0):
-        text = (REPO / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
+        text = (REPO / "macos" / "voices.sh").read_text(encoding="utf-8")
         body = re.search(r"^voice_manifest\(\) \{\n.*?^\}\n", text, re.M | re.S).group(0)
         packages = root / "game" / "packages"
         packages.mkdir(parents=True, exist_ok=True)

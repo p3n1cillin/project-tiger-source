@@ -141,6 +141,8 @@ unset _v
 [[ -n "${D1_EMU_BIN:-}" && -z "${D1_EMU:-}" ]] && { D1_EMU="$D1_DATA/emulator"; mkdir -p "$D1_EMU"; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MACOS="$HERE/../macos"      # the Python helpers and mission1.env are shared with the macOS runner, by path
+# shellcheck source=macos/voices.sh
+source "$MACOS/voices.sh"
 ELF="$D1_DATA/eboot-56578.elf"
 MANIFEST="$D1_DATA/manifest-56578.bin"
 PATCH="$D1_DATA/d1-lab-orbit-0133.xml"
@@ -901,6 +903,7 @@ cmd_run() {
     local bin; bin="$(bin_dir)"
     resolve_emu
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-linux.sh prepare"; done
+    voice_manifest
     for s in shadnet-server d1-responder d1-activity-host; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cd $D1_SRC/ps4/d1-server && cargo build --release"; done
     [[ -x "$EMU_EXE" ]] || die "no emulator at $EMU_EXE: build the emulator (linux/README.md)"
     has_cmd openssl || die "openssl is needed (a short-lived certificate for the sign-on names)"

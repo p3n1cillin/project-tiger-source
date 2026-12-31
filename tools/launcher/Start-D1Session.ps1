@@ -179,8 +179,9 @@ if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs[$k] = '' } }
 $knobs['D1_VIDEO'] = '1'
 # d1native's button prompts have a setting of their own (F10), so the switch being off must be said: nothing set means that one decides.
 if ($nativeRun -and -not $knobs['D1_KBM_PROMPTS']) { $knobs['D1_KBM_PROMPTS'] = '0' }
-# Its game language: the Settings one (the emulator reads it from config.json), passed under the launcher's own name as on Linux.
-if ($nativeRun -and $own['D1_LAUNCHER_LANGUAGE']) { $knobs['D1_LAUNCHER_LANGUAGE'] = $own['D1_LAUNCHER_LANGUAGE'] }
+# The Settings' game language, under the launcher's own name as on Linux: for d1native (the emulator reads it from config.json) and for the
+# voices of This PC's servers (Start-D1ContainedBoot.ps1 Get-D1VoiceManifest).
+if ($own['D1_LAUNCHER_LANGUAGE']) { $knobs['D1_LAUNCHER_LANGUAGE'] = $own['D1_LAUNCHER_LANGUAGE'] }
 # Its render size: the Settings one, under d1native's own name (the emulator reads it from config.json).
 if ($nativeRun -and -not $knobs['D1_RESOLUTION']) { $knobs['D1_RESOLUTION'] = if ($own['D1_LAUNCHER_WIDTH'] -and $own['D1_LAUNCHER_HEIGHT']) { "$($own['D1_LAUNCHER_WIDTH'])x$($own['D1_LAUNCHER_HEIGHT'])" } else { '1920x1080' } }
 # Discord rich presence ("Destiny 1 Reimagined", with the session as its state line): on unless the settings say

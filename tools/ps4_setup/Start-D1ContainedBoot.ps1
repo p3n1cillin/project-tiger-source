@@ -635,6 +635,31 @@ function Get-D1PortHolderText($Listener) {
     } else { '' }
     "$($Listener.LocalAddress):$($Listener.LocalPort)$owner"
 }
+# The voices follow the game language (as macos/voices.sh): the game opens only the packages the server lists, and $Manifest, the pinned list, names
+# the neutral ones plus English. For another language its own list is built once, beside it. No packages of that language in this copy, or a
+# failed build: $Manifest.
+function Get-D1VoiceManifest([string]$Manifest, [string]$Language, [string]$Pkg, [string[]]$Packages) {
+    $id = @{ '0' = 'jpn'; '2' = 'fr'; '3' = 'sp'; '4' = 'de'; '5' = 'it'; '17' = 'pt' }[$Language]
+    if (-not $id -or -not $Packages) { return $Manifest }
+    $out = $Manifest -replace '\.bin$', "-$id.bin"
+    if ((Test-Path -LiteralPath $out) -and (Get-Item -LiteralPath $out).LastWriteTimeUtc -ge (Get-Item -LiteralPath $Manifest).LastWriteTimeUtc) { return $out }
+    if (-not (Get-ChildItem -LiteralPath $Packages -Filter "*_${id}_*.pkg" -File | Select-Object -First 1)) {
+        Write-Host 'voices: this copy of the game has none in the chosen language; they stay in English'
+        return $Manifest
+    }
+    $dirs = @($Packages | ForEach-Object { '--dir', $_ })
+    # --allow-overflow: as in d1-tester-setup.ps1 -MakeManifest
+    try { & $Pkg @dirs manifest --lang $id --allow-overflow -o "$out.new" | Out-Null; $ok = $LASTEXITCODE -eq 0 } catch { $ok = $false }
+    if (-not $ok) {
+        Remove-Item -LiteralPath "$out.new" -Force -ErrorAction SilentlyContinue
+        Write-Host 'voices: the package list could not be built; they stay in English'
+        return $Manifest
+    }
+    Move-Item -LiteralPath "$out.new" -Destination $out -Force
+    Write-Host "voices: $id"
+    return $out
+}
+
 function Get-D1ServerPorts([int]$LowPortOffset, [bool]$Move, [int[]]$Busy) {
     # This PC: the host port of each of the game's server ports. With $Move (contained network, a game that reads D1_NET_MOVED_PORTS), one
     # another program holds goes to the first free 20000 + P % 10000 + 100*i, as d1-relay --move-taken-ports does. P is the game's own port,
@@ -954,6 +979,8 @@ if ($NoServers) {
         $pk = @(@($(if ($dumpInfo.Base) { $dumpInfo.Base } else { Get-D1Path Game }), $dumpInfo.Update) | Where-Object { $_ } |
             ForEach-Object { Join-Path $_ 'packages' } | Where-Object { Test-Path -LiteralPath $_ })
         if ($pk) { $serverEnv['D1_PKGDIR'] = if ("$pk" -match ';') { $pk[-1] } else { $pk -join ';' } }  # a ";" in a folder's name: one folder
+        $exe = Join-Path $bin $(if ($IsWindows) { 'd1-pkg.exe' } else { 'd1-pkg' })
+        $serverEnv['D1_MANIFEST_FILE'] = Get-D1VoiceManifest $Manifest $env:D1_LAUNCHER_LANGUAGE $exe $pk
     }
     if ($ActivityHost) {
         $serverEnv['D1_ACTIVITY_HOST'] = '1'
