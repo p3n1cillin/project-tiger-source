@@ -17,6 +17,39 @@
 # change).
 
 @activity_bundle(0xfc0e45a3)
+trigger_volume tv_nux_ghost_light_up_start
+player_trigger pt_nux_ghost_light_up_start bind(tv_nux_ghost_light_up_start)
+squad_member sq_nux_ghost__ghost
+performance nux_ghost
+squad_member sq_fallen_nest1__crawler1
+performance crawler1
+squad_member sq_fallen_nest1__crawler5
+performance crawler5
+squad_member sq_fallen_nest1__crawler2
+performance crawler2
+squad_member sq_fallen_nest1__crawler3
+performance crawler3
+squad_member sq_fallen_nest1__crawler4
+performance crawler4
+squad_member sq_fallen_nest1__dropper1
+performance dropper1
+squad_member sq_fallen_nest1__swinger1
+performance swinger1
+squad_member sq_fallen_nest1__runner1
+performance runner1
+squad_member sq_fallen_nest2__crawler6
+performance crawler6
+squad_member sq_fallen_nest2__crawler7
+performance crawler7
+squad_member sq_fallen_nest2__runner3
+performance runner3
+squad_member sq_fallen_nest2__runner4
+performance runner4
+squad_member sq_fallen_nest2__shank1
+performance shank1
+squad_member sq_fallen_nest2__shank2
+performance shank2
+bool rifle_taken = false
 object o_chest_primary_weapon
 object o_fallen_tripwire_1
 object o_fallen_tripwire_2
@@ -103,6 +136,91 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def watch_lights():
+    pt_nux_ghost_light_up_start.reset()
+    sq_fallen_nest1__crawler1.place()
+    crawler1.start_performance("act_perch_crawl_2")
+    sq_fallen_nest1__crawler5.place()
+    crawler5.start_performance("act_perch_crawl_2")
+    sq_fallen_nest1__crawler2.place()
+    crawler2.start_performance("act_perch_crawl_1")
+    sq_fallen_nest1__crawler3.place()
+    crawler3.start_performance("act_perch_crawl_1")
+    sq_fallen_nest1__crawler4.place()
+    crawler4.start_performance("act_perch_crawl_1")
+    sq_fallen_nest1__dropper1.place()
+    dropper1.start_performance("act_perch_drop_1")
+    sq_fallen_nest1__swinger1.place()
+    swinger1.start_performance("act_perch_swing_1")
+    sq_fallen_nest1__runner1.place()
+    runner1.start_performance("act_bridge_run_1")
+    sq_fallen_nest2__crawler6.place()
+    crawler6.start_performance("act_perch_crawl_2")
+    sq_fallen_nest2__crawler7.place()
+    crawler7.start_performance("act_perch_crawl_2")
+    sq_fallen_nest2__runner3.place()
+    runner3.start_performance("act_bridge_run_1")
+    sq_fallen_nest2__runner4.place()
+    runner4.start_performance("act_bridge_run_1")
+    sq_fallen_nest2__shank1.place()
+    shank1.start_performance("0xF45284BA")
+    sq_fallen_nest2__shank2.place()
+    shank2.start_performance("0xF45284B9")
+    sc_light_up.wake()
+
+script sc_light_up():
+    sleep_until(pt_nux_ghost_light_up_start.is_triggered() or rifle_taken)
+    if not rifle_taken:
+        sq_nux_ghost__ghost.place()
+    sleep(1)
+    if not rifle_taken:
+        nux_ghost.start_performance("0x9B1D6A71")
+    sleep(5)
+    if not rifle_taken:
+        crawler5.cue_performance("begin_action")
+    sleep(5)
+    if not rifle_taken:
+        crawler6.cue_performance("begin_action")
+    sleep(8)
+    if not rifle_taken:
+        crawler3.cue_performance("begin_action")
+    sleep(1)
+    if not rifle_taken:
+        crawler2.cue_performance("begin_action")
+        runner1.cue_performance("begin_action")
+        crawler7.cue_performance("begin_action")
+        runner3.cue_performance("begin_action")
+        runner4.cue_performance("begin_action")
+        shank2.cue_performance("begin_action")
+    sleep(1)
+    if not rifle_taken:
+        dropper1.cue_performance("begin_action")
+        shank1.cue_performance("begin_action")
+        nux_ghost.cue_performance("0x7A3E66D9")
+    sleep(1)
+    if not rifle_taken:
+        crawler1.cue_performance("begin_action")
+        crawler4.cue_performance("begin_action")
+        swinger1.cue_performance("begin_action")
+
+def finish_light():
+    rifle_taken = true
+    sq_nux_ghost__ghost.remove()
+    sq_fallen_nest1__crawler1.remove()
+    sq_fallen_nest1__crawler5.remove()
+    sq_fallen_nest1__crawler2.remove()
+    sq_fallen_nest1__crawler3.remove()
+    sq_fallen_nest1__crawler4.remove()
+    sq_fallen_nest1__dropper1.remove()
+    sq_fallen_nest1__swinger1.remove()
+    sq_fallen_nest1__runner1.remove()
+    sq_fallen_nest2__crawler6.remove()
+    sq_fallen_nest2__crawler7.remove()
+    sq_fallen_nest2__runner3.remove()
+    sq_fallen_nest2__runner4.remove()
+    sq_fallen_nest2__shank1.remove()
+    sq_fallen_nest2__shank2.remove()
 
 def arm_chest():
     o_chest_primary_weapon.create()

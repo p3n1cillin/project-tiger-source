@@ -87,9 +87,4 @@ script seq_cue_1():
     sleep_until(pf_placement_m03_button.used())
     sleep(1.5)
     bundle_c588d132.seq_d_downtown_to_atrium_s01.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(bundle_c588d132.seq_d_downtown_to_atrium_s01.is_done())
-    bundle_c588d132.seq_d_downtown_obj_s02.cue_start()
 # end of recorded sequences

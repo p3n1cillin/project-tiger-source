@@ -40,8 +40,8 @@ def _pass(i0, i1, i2):
 # one limit for the whole twist: without the arena assist no report of a destroyed object comes
 def begin():
     run_done = false
-    sc_run.wake()
-    sleep_until_timeout(run_done, 120)  # open value: ours
+    sc_run.restart()
+    sleep_until_timeout(run_done, 285)  # open value: ours
     sc_run.kill()
     if not run_done:
         for o in _objects:

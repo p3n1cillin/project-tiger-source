@@ -85,6 +85,7 @@ The test also checks that every declared member (103 of them) is a row of its bu
 - 180 s: how long the script waits for the use of the downtown console `pf_placement_m03_button` (bundle `4b13d95c`) before it goes on. Ours, so an unreported use never stops the mission.
 - The order of the squads inside the encounters and the volume each comes at are ours (the rows list neither).
 - Three lines are started when their walk begins and stopped when it is done: `seq_d_downtown_travel_s01` and `_s02` with the downtown trigger objective, `seq_d_atrium_to_penthouse_s01` with the goto to the penthouse. The stop is recorded; the start is ours: the recording has it at the same event as the stop (2.7 s later for the last one). In the content the client holds each back (its mode is "postpone") until a player is in a place: the location `downtown`, `tv_downtown_travel` around the way to that objective, and `tv_atrium_to_penthouse` at the top of the atrium, below the penthouse. That a held line waits for its place is inferred, and none was heard in game.
+- `seq_d_downtown_obj_s02` is started 2.9 s after the atrium objective is done (`seq_d_downtown_to_atrium_s01`'s cue, in the console's bundle `4b13d95c`, waits no more). The recording has its start at the stop of `seq_d_downtown_to_atrium_s01`, whose end the game never shows: that stop is the line's own end, 2.9 s after the objective, so the line starts there, in the atrium phase's script. Not seen in game yet.
 
 ## Not observable (open)
 

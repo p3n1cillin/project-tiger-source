@@ -57,6 +57,10 @@ def tsv_rows(path, skip_hash=True):
             yield line.split('\t')
 
 
+STANDINGS = ("Queen's Wrath", 'House of Judgment', 'Iron Banner Standing')  # reputations not called one
+BOUNTIES = 2197472680  # DestinyInventoryBucketDefinition: Bounties
+
+
 def write(out, name, header_lines, columns, rows):
     path = os.path.join(out, name)
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
@@ -278,16 +282,20 @@ def main():
 
     # --- bounties and quests -------------------------------------------------------------------
     rewards_progression = {}
+    paid = {int(k) for d in I.values() for k in d.get('values', {})}
     for h, d in I.items():
         n = (IS.get(h, {}).get('itemName') or '')
-        if n.endswith(' Reputation') or n == 'Experience':
+        if n.endswith(' Reputation') or n == 'Experience' or n in STANDINGS and int(h) in paid:
             rewards_progression[int(h)] = n
     bounties = []
     for h, d in I.items():
         ci = content.get(int(h))
         if ci is None or not d.get('objectiveHashes'):
             continue
-        if d.get('itemType') not in (4, 12):  # 4 bounty, 12 quest step (DestinyItemType... per the manifest)
+        kind = d.get('itemType')  # 4 bounty, 12 quest step (DestinyItemType... per the manifest)
+        if kind == 0 and d.get('bucketTypeHash') == BOUNTIES:  # the Reef's, the racing league's and the weekly elite bounties name none
+            kind = 4
+        if kind not in (4, 12):
             continue
         objs = ';'.join(f"{o}:{O[str(o)]['completionValue']}" for o in d['objectiveHashes'] if str(o) in O)
         rw = ';'.join(f'{content.get(int(k), -1)}:{v}' for k, v in sorted(d.get('values', {}).items()))
@@ -298,7 +306,7 @@ def main():
             i = steps.index(int(h))
             if i + 1 < len(steps):
                 nxt = content.get(steps[i + 1], -1)
-        bounties.append((ci, d['itemType'], objs or '-', rw or '-', nxt, content.get(ql, -1) if ql else -1))
+        bounties.append((ci, kind, objs or '-', rw or '-', nxt, content.get(ql, -1) if ql else -1))
     bounties.sort()
     write(a.out, 'bounties.tsv',
           [f'sources: {src_manifest}: items with objectives, itemType 4 (bounty) or 12 (quest step);',
@@ -317,7 +325,7 @@ def main():
         if ci is not None:
             rp.append((ci, f'{h}', n))
     write(a.out, 'reward-items.tsv',
-          [f'sources: {src_manifest}: reward pseudo-items named "Experience" or "* Reputation" (item values{{}} keys).'],
+          [f'sources: {src_manifest}: reward pseudo-items named "Experience", "* Reputation" or after their faction (item values{{}} keys).'],
           ['content', 'hash', 'name'], rp)
     prog = []
     want = {V[str(vh)]['summary']['progressionHash'] for vh in joined.values()} - {0}

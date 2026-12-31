@@ -218,7 +218,7 @@ impl SquadObservations {
             if c.kind != 1 || c.index < 0 { continue; }
             let key = (c.group, c.index);
             if c.live < 0 {
-                self.counts.remove(&key);
+                self.counts.insert(key, (c.live, false));
                 continue;
             }
             let e = self.counts.entry(key).or_insert((0, false));
@@ -228,6 +228,20 @@ impl SquadObservations {
             *e = (c.live, e.1 || c.live > 0);
         }
     }
+    /// A late report still counts after a quick kill. Seeded zeros do not.
+    pub fn seen_alive(&self, group: u32, cohort: &[i16]) -> bool {
+        self.ready && !cohort.is_empty() && cohort.iter().all(|i| {
+            self.counts.get(&(group, *i)).is_some_and(|(_, seen)| *seen)
+        })
+    }
+
+    // Absent waves need no kill. A live or invalid count still holds the gate.
+    pub fn no_active_waves(&self, group: u32, waves: &[i16]) -> bool {
+        self.ready && waves.iter().all(|i| {
+            self.counts.get(&(group, *i)).is_none_or(|(live, _)| *live == 0)
+        })
+    }
+
     pub fn cleared(&self, group: u32, cohort: &[i16]) -> bool {
         self.ready && !cohort.is_empty() && cohort.iter().all(|i| {
             self.counts.get(&(group, *i)) == Some(&(0, true))

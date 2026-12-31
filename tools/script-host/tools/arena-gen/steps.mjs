@@ -1,14 +1,10 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The steps applied to a played level's folder (levels.mjs `played`; gen.mjs runs them after build.mjs): the doors, a boss round's end, the
+// The steps applied to a played level's folder (levels.mjs `played`; gen.mjs runs them after build.mjs): a boss round's end, the
 // three twists and the treasure room's floor door. Each works on the generated text, so the levels keep one builder.
 // Order and timing follow the captures' rounds (the README); every other value is ours and says so.
-//   - doors: every faction's field door, door, dome and exit teleports stand (closed) from the start of the rounds. A
-//     round's field door opens with seq_round_N; at the door step the field door's open is sent again and the faction
-//     door opens 2 s later, for 9 s (23 s in a boss round); before seq_round_end the faction door opens again; once
-//     the airlock objective is done the faction door closes, then 1.8 s later the field door. A boss round's dome goes
-//     to 0 at the round's start and to 1 with seq_<faction>_boss.
+//   - rotation.mjs owns the doors, transfers and dome for level 28.
 //   - a boss round ends when its boss falls: its adds are killed then (squad.kill()), 0.8 s before the round goes on.
 //   - defend: one mine at a time (a, b, c), each disarmed before the next comes; the objective counts them.
 //   - destroy: two passes of three objects, one at a time; each pass counts its own objective.
@@ -38,47 +34,6 @@ const edit = (file, fn) => {
   const after = fn(before);
   if (after !== before) fs.writeFileSync(file, after);
 };
-const doorsOf = (src) => {
-  const rounds = new Map();
-  for (const m of src.matchAll(/^def (r\d+)_door\(\):\n    (\w+)\.create\(\)\n    \2\.set_device_position\(1\)\n    (\w+)\.create\(\)\n    \3\.set_device_position\(1\)\n/gm)) {
-    rounds.set(m[1], { field: m[2], door: m[3], text: m[0] });
-  }
-  return rounds;
-};
-
-// One faction bundle's script: the door steps per round, the world's doors and the dome.
-function factionDoors(src) {
-  const rounds = doorsOf(src);
-  if (rounds.size === 0) return src;
-  const { field, door } = [...rounds.values()][0];
-  const dome = `${door.replace(/_door$/, "")}_dome`;
-  const decl = new Set([...src.matchAll(/^object (\w+)/gm)].map((m) => m[1]));
-  if (!decl.has(dome)) {
-    const last = [...src.matchAll(/^object \w+.*\n/gm)].at(-1);
-    src = `${src.slice(0, last.index + last[0].length)}object ${dome}\n${src.slice(last.index + last[0].length)}`;
-  }
-  const teleports = ["teleport_2", "teleport_3", "teleport_4", "teleport_5"].filter((t) => decl.has(t));
-  const bossRounds = new Set([...src.matchAll(/^def (r\d+)_cinematic\(\):/gm)].map((m) => m[1]));
-  for (const [rn, { field: f, door: d, text }] of rounds) {
-    src = src.replace(
-      text,
-      `def ${rn}_door():\n    ${f}.set_device_position(1)\n    ${rn}_door_pulse.wake()\n\n` +
-        `script ${rn}_door_pulse():  # ours: the faction door 2 s after the door step, open ${bossRounds.has(rn) ? 23 : 9} s\n` +
-        `    sleep(2)\n    ${d}.set_device_position(1)\n    sleep(${bossRounds.has(rn) ? 23 : 9})\n    ${d}.set_device_position(0)\n\n` +
-        `def ${rn}_round_start():\n    ${f}.set_device_position(1)\n\n` +
-        `def ${rn}_round_end():\n    ${d}.set_device_position(1)\n\n` +
-        `def ${rn}_airlock_close():  # ours: the 1.8 s between the two\n    ${d}.set_device_position(0)\n    sleep(1.8)\n    ${f}.set_device_position(0)\n`,
-    );
-  }
-  const world = [field, door, dome, ...teleports];
-  return (
-    `${src.trimEnd()}\n\n` +
-    `def world_up():\n${world.map((o) => `    if not ${o}.is_alive():\n        ${o}.create()\n`).join("")}\n` +
-    `def dome_down():\n    ${dome}.set_device_position(0)\n\n` +
-    `def dome_up():\n    ${dome}.set_device_position(1)\n`
-  );
-}
-
 // A boss round's adds, killed as the boss falls.
 function factionBossKill(src) {
   const adds = [...src.matchAll(/^def (r\d+)_adds\(\):\n    place_group\(\[(.*)\]\)\n/gm)];
@@ -101,56 +56,7 @@ function factionVip(src) {
   );
 }
 
-// The rounds' phase: the world's doors at the start, each round's door steps, a boss round's dome and end.
-function missionDoors(src, modules) {
-  const lines = src.split("\n");
-  const out = [];
-  let last;
-  let pending;
-  for (let i = 0; i < lines.length; i++) {
-    const l = lines[i];
-    const boss = l.match(/^(\s+)(\w+)\.start_seq_\w+_boss\(\)\s*$/);
-    if (boss && last) out.push(`${boss[1]}${last.mod}.dome_up()`);
-    const end = l.match(/^(\s+)\w+\.start_seq_round_end\(\)\s*$/);
-    if (end && last) {
-      out.push(`${end[1]}${last.mod}.${last.rn}_round_end()`);
-      pending = last;
-    }
-    const pair = l.match(/^(\s+)sleep_until\((\w+)\.(r\d+)_adds_down\(\)\)$/);
-    const next = lines[i + 1]?.match(/^(\s+)sleep_until\((\w+)\.(r\d+)_boss_down\(\)\)$/);
-    if (pair && next && next[2] === pair[2] && next[3] === pair[3]) {
-      out.push(lines[i + 1], `${pair[1]}${pair[2]}.${pair[3]}_adds_kill()`, `${pair[1]}sleep_until_timeout(${pair[2]}.${pair[3]}_adds_down(), 120)  # open value: ours, for a kill() that does not reach the client`, `${pair[1]}sleep(0.8)  # ours`);
-      i += 1;
-      continue;
-    }
-    out.push(l);
-    if (/set_state\(e_activity_lifetime_state\.active\)/.test(l)) {
-      const ind = l.match(/^(\s*)/)[1];
-      for (const m of modules) out.push(`${ind}${m}.world_up()`);
-    }
-    const start = l.match(/^(\s+)\w+\.start_seq_round_(\d+|final)\(\)\s*$/);
-    if (start) {
-      const block = [];
-      for (const l2 of lines.slice(i + 1, i + 60)) {
-        if (/^\s+\w+\.start_seq_round_end\(\)/.test(l2)) break;
-        block.push(l2);
-      }
-      const d = block.map((x) => x.match(/^\s+(\w+)\.(r\d+)_door\(\)/)).find(Boolean);
-      if (d) {
-        last = { mod: d[1], rn: d[2] };
-        out.push(`${start[1]}${d[1]}.${d[2]}_round_start()`);
-        if (block.some((x) => /start_seq_\w+_boss\(\)/.test(x))) out.push(`${start[1]}${d[1]}.dome_down()`);
-      }
-    }
-    const air = l.match(/^(\s+)airlock_objective\.finish\(\)\s*$/);
-    if (air && pending) {
-      out.push(`${air[1]}${pending.mod}.${pending.rn}_airlock_close()`);
-      pending = undefined;
-    }
-  }
-  return out.join("\n");
-}
-
+// Allow a full 30 seconds per object plus announcements, gaps, cleanup and polling.
 const DEFEND = `
 bool run_done = false
 
@@ -166,8 +72,8 @@ def _disarm(mine, radius):
 # one limit for the whole twist: without the arena assist no report of a disarm comes
 def begin():
     run_done = false
-    sc_run.wake()
-    sleep_until_timeout(run_done, 80)  # open value: ours
+    sc_run.restart()
+    sleep_until_timeout(run_done, 135)  # open value: ours
     sc_run.kill()
     if not run_done:
         o_capture_radius_a.delete_object()
@@ -233,8 +139,8 @@ def _pass(i0, i1, i2):
 # one limit for the whole twist: without the arena assist no report of a destroyed object comes
 def begin():
     run_done = false
-    sc_run.wake()
-    sleep_until_timeout(run_done, 120)  # open value: ours
+    sc_run.restart()
+    sleep_until_timeout(run_done, 285)  # open value: ours
     sc_run.kill()
     if not run_done:
         for o in _objects:
@@ -298,16 +204,9 @@ export function applySteps(root) {
     edit(f, (s) => twistBody(s, VIP, "The vip twist (rows twist_vip_<faction>._player_objective_vip, .o_vip_target_c, .o_capture_radius_c, ._ai_objective_c): after the VIP is placed, the objective and the target come and the VIP is given the twist's AI objective; it ends when the VIP falls.", "\nplayer_objective"));
   }
   for (const dir of [...new Set(files(root, /_mission2\.esp$/).map((f) => path.dirname(f)))]) {
-    const modules = [];
     for (const f of files(dir, /\.es$/)) {
-      edit(f, (s) => {
-        const before = s;
-        s = factionArm(factionVip(factionBossKill(factionDoors(s))));
-        if (/^def world_up\(\):/m.test(s) && s !== before) modules.push(path.basename(f, ".es"));
-        return s;
-      });
+      edit(f, s => factionArm(factionVip(factionBossKill(s))));
     }
-    for (const f of files(dir, /_mission2\.esp$/)) edit(f, (s) => missionDoors(s, modules.sort()));
     for (const f of files(dir, /_mission3\.esp$/)) {
       edit(f, (s) =>
         s

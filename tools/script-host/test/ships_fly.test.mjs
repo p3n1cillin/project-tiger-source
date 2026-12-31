@@ -133,12 +133,15 @@ test("the ships of the prefabs fly on the prefab's own ways, beside its squads",
       n++;
     }
   }
-  assert.equal(n, 7);
-  // the wormway's two are Hive ships, the deck's two are skiffs
+  assert.equal(n, 8);
+  // the wormway's two are Hive ships, the deck's two are skiffs, and Blighted Chalice's lower citadel keeps its two in prefabs of its own
   const wormway = scriptText("quest_nightcrawler", "bundle_94725a35.es");
   assert.equal(wormway.match(/^quest_nightcrawler_prefab1_hive_ship sp_drop_[ab]$/gm)?.length, 2);
   assert.match(scriptText("quest_nightcrawler", "quest_nightcrawler_prefab1_hive_ship.esu"), /"enter_1"/);
   assert.equal(scriptText("quest_nightcrawler", "bundle_49082d24.es").match(/^quest_nightcrawler_prefab1_ship sp_drop_[ab]$/gm).length, 2);
+  const citadel = scriptText("strike_kingpin", "strike_kingpin_lowercitadel.es");
+  assert.match(citadel, /^static_array<strike_kingpin_fallen_dropship_ship, 2> pf_fallen_dropship$/m);
+  assert.match(citadel, /sleep_until\(pt_lc_enter\.is_triggered\(\)\)\n +pf_fallen_dropship\[0\]\.fly\(\)\n +pf_fallen_dropship\[1\]\.fly\(\)/);
 });
 
 test("quest_infidel: the three skiffs of one squad each leave on their own way", () => {

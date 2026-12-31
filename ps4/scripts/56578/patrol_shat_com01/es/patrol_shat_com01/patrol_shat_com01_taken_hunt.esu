@@ -8,7 +8,7 @@
 # Row: the places, one or two private areas with two groups of blights each, and the boss's (the bundles beside ../patrol_shat_com01.es);
 # the objective's second text, the boss's. Capture (one hunt): one of the incidents when taken, its own when done, and at least 430
 # Glimmer. 50 Vanguard reputation as since the update of April 2016 (Game Informer, 3 April 2016). Ours: 75 seconds for each group from
-# the first Taken seen, 450 Glimmer, 500 XP and 25 reputation more with the boss dead, 250 Glimmer and 250 XP without. Not written:
+# the first Taken seen, 450 Glimmer, 500 XP and 25 reputation more with the boss dead, 250 Glimmer and 300 XP (measured by Project Golden Age) without. Not written:
 # ultra_timer, music and its volumes.
 
 player_objective _player_objective
@@ -66,7 +66,7 @@ def run(first, last, areas, boss):
         if quick:
             pay_patrol_mission(75, 450, 500, 0xde1e0531)
         else:
-            pay_patrol_mission(50, 250, 250, 0xde1e0531)
+            pay_patrol_mission(50, 250, 300, 0xde1e0531)
         _player_objective.show_complete()
         sleep(5)  # as long as the game keeps it on the screen
     _player_objective.clear()

@@ -179,6 +179,8 @@ export const PREFAB_SHIPS = {
   quest_infidel: { prefab2: prefab(SKIFF, 1, 1), prefab3: prefab(SKIFF, 2, 2), prefab4: prefab(SKIFF, 1, 2), prefab5: prefab(SKIFF, 2, 2) },
   quest_nightcrawler: { prefab1: prefab(SKIFF, 0, 0), prefab1_hive: prefab(TOMB_SHIP, 0, 0) },
   mission_topknot: { patrol1: prefab(HARVESTER, 1, 4) },
+  // Blighted Chalice: the lower citadel's two Fallen dropship prefabs. Each way is the one marker at the prefab itself, so the ships are ordered the place variant. Their cargo squads are not written.
+  strike_kingpin: { fallen_dropship: prefab(HARVESTER, 0, 0) },
 };
 export const PREFAB_DECLS = "squad_member _dropship_squad__pilot\ncontrol_point_set _dropship_entry_path\ncontrol_point_set _dropship_exit_path\nc_command_script __cs\n";
 // The flight of a prefab's ship; `mark` is the class's own line that marks its wait, if it has one.

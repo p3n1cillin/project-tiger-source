@@ -26,6 +26,7 @@ pub mod identity;
 pub mod matchmaking;
 pub mod platform_session;
 pub mod store_dir;
+pub mod tutorial;
 
 use fireteam::{ActivityParty, ActivityRef, FireteamError, FireteamRules, FireteamService};
 use identity::{AccountSoid, ConnectionId, FireteamId, IdentityError, IdentityRegistry, OnlineId};

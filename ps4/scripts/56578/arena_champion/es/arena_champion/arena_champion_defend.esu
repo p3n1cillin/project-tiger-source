@@ -27,8 +27,8 @@ def _disarm(mine, radius):
 # one limit for the whole twist: without the arena assist no report of a disarm comes
 def begin():
     run_done = false
-    sc_run.wake()
-    sleep_until_timeout(run_done, 80)  # open value: ours
+    sc_run.restart()
+    sleep_until_timeout(run_done, 135)  # open value: ours
     sc_run.kill()
     if not run_done:
         o_capture_radius_a.delete_object()

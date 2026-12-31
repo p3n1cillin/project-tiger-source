@@ -7,12 +7,16 @@
 # Mausoleum to the Founts, the Taken there, then Malok, who gets away. That Malok comes once the
 # first group is dead, and the other groups during his fight, is what footage of the original
 # shows (one run). Which rows those groups are and what calls the second and the third are ours,
-# inferred from the names. The Founts (slice set 0). The first group comes as a player crosses its
-# volume, and Malok once it is dead. The next group comes with him; the second and the third as a
-# player crosses their volume, once the group before is dead, or as his health falls to 0.7 and
-# 0.3 (ours: about where the two marks on his bar are). Nothing waits on these groups: he may be
-# beaten before they come or with them standing. Not written: the turret, the ten polyps with
-# their blights, the triggers pt_final, pt_herewego and pt_nosign, the effect object.
+# inferred from the names. All eight of the dialogue bundle's lines play now: four at their
+# recorded cues (tools/strike-gen/sequences.tsv), four as helpers the block's phase calls (the two
+# nudges of the fight and two on Malok's music). The Founts (slice set 0). The first group comes
+# as a player crosses its volume, and Malok once it is dead. The next group comes with him; the
+# second and the third as a player crosses their volume, once the group before is dead, or as his
+# health falls to 0.7 and 0.3 (ours: about where the two marks on his bar are). Nothing waits on
+# these groups: he may be beaten before they come or with them standing. Written: the effect
+# object (o_block_taken_effect), created and ordered as the fight begins (ours: no recording of
+# the original shows it change), the cue the Ghost's first nudge hangs on. Not written: the
+# turret, the ten polyps with their blights, the triggers pt_final, pt_herewego and pt_nosign.
 
 @activity_bundle(0xbdff5892)
 bool block_done = false
@@ -28,6 +32,7 @@ trigger_volume tv_third
 player_trigger pt_third bind(tv_third)
 static_array<squad, 5> sq_snipers
 static_array<squad, 2> sq_third
+object o_block_taken_effect
 static_array<squad, 2> sq_first
 static_array<squad, 2> sq_second
 squad sq_initial1
@@ -244,6 +249,8 @@ def begin_block():
     sc_block.wake()
 
 script sc_block():
+    o_block_taken_effect.create()
+    o_block_taken_effect.set_device_position(1)  # the Taken take the block: its effect stands (ours, no recording of the original shows it change)
     pt_initial.reset()
     pt_first.reset()
     sleep_until(pt_initial.is_triggered() or pt_first.is_triggered())

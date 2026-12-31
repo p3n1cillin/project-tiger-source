@@ -20,6 +20,7 @@
 
 export const LEVELS = [
   {
+    // Recorded example. rotation.mjs draws the room order, tasks and boss at runtime.
     level: 28,
     title: "Prison of Elders",
     row: 27,

@@ -89,14 +89,19 @@ fn character_xp(s: &mut Snapshot, amount: u32, curves: Option<&crate::progressio
     Ok(format!("+{amount} XP (level {} -> {})", g.level_before, g.level_after))
 }
 
-/// The equipped gear's share of `amount` experience.
-fn gear_xp(s: &mut Snapshot, amount: u32) {
-    let share = (u64::from(amount) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
+/// Per mille of a turned-in bounty's experience each equipped weapon and piece of armour gains; the subclass gains all of it.
+/// Measured in the original by Project Golden Age (2,500 gave 500).
+const BOUNTY_GEAR_PER_MILLE: u32 = 200;
+
+/// `amount` experience for the equipped subclass, `per_mille` of it for each other equipped item.
+fn gear_xp(s: &mut Snapshot, amount: u32, per_mille: u32) {
     for id in s.equipped() {
         let Some(mut e) = s.elements.get(&id).cloned() else { continue };
         if el::u16_at(&e, el::GRID) == 0xFFFF {
             continue;
         }
+        let subclass = crate::player_store::SUBCLASS_GRIDS.iter().any(|g| g.contains(&el::u16_at(&e, el::GRID)));
+        let share = if subclass { amount } else { (u64::from(amount) * u64::from(per_mille) / 1000) as u32 };
         let xp = el::u32_at(&e, el::XP).saturating_add(super::husk::element_gain(&e, share, &[]));
         el::set_i32(&mut e, el::XP, xp as i32);
         s.set_element(id, e);
@@ -130,7 +135,7 @@ pub(super) fn pay_step(s: &mut Snapshot, amount: u32, reputation: &[(u32, u32)],
 /// A Mote of Light's experience, for the character and the equipped gear. Refused (nothing changes) without curves.
 pub(super) fn mote_xp(s: &mut Snapshot, curves: Option<&crate::progression::Curves>) -> Result<String, Refusal> {
     let done = character_xp(s, super::MOTE_XP, curves).map_err(|e| Refusal::new(Status::NotAvailable, format!("no experience for it: {e}")))?;
-    gear_xp(s, super::MOTE_XP);
+    gear_xp(s, super::MOTE_XP, 1000);
     Ok(done)
 }
 
@@ -139,13 +144,16 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
     let t = crate::tables::tables();
     let mut room = true;
     for &(reward, amount) in rewards {
+        // "Legendary Marks" and other display items stand for the currency of that name.
+        let real = crate::content::item_hash(reward).and_then(|h| crate::rewards::tables::tables().reward_display.get(&h));
+        let reward = real.and_then(|h| crate::content::item_index(*h)).unwrap_or(reward);
         match reward_progression(t, reward) {
             Some(EXPERIENCE) => {
                 match character_xp(s, amount, curves) {
                     Ok(done) => notes.push(done),
                     Err(e) => notes.push(format!("+{amount} XP not applied: {e}")),
                 }
-                gear_xp(s, amount);
+                gear_xp(s, amount, BOUNTY_GEAR_PER_MILLE);
             }
             Some(p) if t.progressions.contains_key(&p) => {
                 s.reputation_grants.push((t.progressions[&p].name.clone(), amount));
@@ -238,6 +246,18 @@ mod tests {
     }
 
     #[test]
+    fn standings_and_marks_named_otherwise_are_paid_too() {
+        // Queen's Ambassador, one of Variks's, one of the Iron Banner's, and one that pays 25 "Legendary Marks".
+        for (content, standing, marks) in [(7768, Some(("r1_s3_factions_queen", 125)), 0), (7695, Some(("r1_s3_factions_fallen", 250)), 0),
+            (7716, Some(("faction_event_iron_banner", 750)), 25), (7563, None, 25)] {
+            let (mut s, mut notes) = (snapshot(), Vec::new());
+            pay(&mut s, &crate::tables::tables().bounties[&content].rewards, None, &|_| vec![0; el::BYTES], &mut notes);
+            assert_eq!(s.reputation_grants, standing.map(|(p, n)| (p.to_string(), n)).into_iter().collect::<Vec<_>>(), "{content}: {notes:?}");
+            assert_eq!(s.quantity(crate::content::item_index(crate::rewards::currencies::LEGENDARY_MARKS).unwrap()), marks, "{content}: {notes:?}");
+        }
+    }
+
+    #[test]
     fn a_weekly_bounty_pays_its_gear_and_waits_for_room() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         for (content, options) in &crate::tables::tables().bounty_gear {
@@ -286,7 +306,7 @@ mod tests {
         let what = turn_in(&mut s, ItemSelector { instanced: true, instance: 0x501, index: content as i16 }, None, &[0; el::BYTES]).unwrap();
         assert!(what.contains("client's completion check"), "{what}");
         assert_eq!(s.locate(0x501), None);
-        assert_eq!(el::u32_at(&s.elements[&0x401], el::XP), xp, "the gridded item gains the share");
+        assert_eq!(el::u32_at(&s.elements[&0x401], el::XP), xp / 5, "the gridded item gains the share");
         assert_eq!(el::u32_at(&s.elements[&0x402], el::XP), 0, "an item with no grid does not");
         assert_eq!(s.log.first(), Some(&Touch::Deleted(0x501)));
         assert_eq!(s.log[1], Touch::Item(0x401));
