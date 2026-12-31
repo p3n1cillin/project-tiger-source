@@ -2,7 +2,8 @@
 """Progress charts and block maps generated from the whole-game coverage register.
 
 Usage:
-  python tools/progress/d1-progress.py                  regenerate docs/PROGRESS.md and docs/progress/*.svg
+  python tools/progress/d1-progress.py                  regenerate docs/PROGRESS.md and docs/progress/*.svg, and fill the
+                                                        marked figures in README.md, docs/STATUS.md and ps4/status/ROADMAP.md
   python tools/progress/d1-progress.py --check          write nothing; exit 1 and list stale files if any differ
   python tools/progress/d1-progress.py --record [--date YYYY-MM-DD] [--source TEXT]
                                                         append a row to ps4/status/progress-history.tsv when the
@@ -13,6 +14,7 @@ ordering, at most one decimal in any number, LF line endings. Standard library o
 """
 import argparse
 import csv
+import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -23,6 +25,9 @@ REGISTER = ROOT / "ps4" / "status" / "coverage.tsv"
 HISTORY = ROOT / "ps4" / "status" / "progress-history.tsv"
 DOC = ROOT / "docs" / "PROGRESS.md"
 IMG = ROOT / "docs" / "progress"
+# Hand-written pages with generated figures: <!-- count:KIND -->...<!-- /count --> and <!-- list:activities -->...<!-- /list -->.
+# The website and the Discord server read ROADMAP.md and STATUS.md from main, so a new count reaches both by itself.
+PAGES = [ROOT / "README.md", ROOT / "docs" / "STATUS.md", ROOT / "ps4" / "status" / "ROADMAP.md"]
 
 UNIT = "activities"  # history unit: each activity once; older rows say "rows" (one per register row)
 STATES = ["works in game", "partial", "offline only", "stub", "missing"]
@@ -394,6 +399,42 @@ def build_doc(comments, acts, syss, hist):
     return "\n".join(L)
 
 
+# ---------------------------------------------------------------- figures inside hand-written pages
+
+LISTED = ["story", "quest", "strike", "raid", "arena", "patrol", "social"]
+MONTHS = "January February March April May June July August September October November December".split()
+
+
+def activity_list(acts):
+    L = []
+    for k, lab in KINDS:
+        if k not in LISTED:
+            continue
+        rows = sorted((r for r in acts if r["kind"] == k), key=lambda r: r["name"])
+        L += ["### " + lab, ""]
+        for st in STATES:
+            names = [r["name"] for r in rows if r["state"] == st]
+            if names:
+                L.append("- **%s (%d):** %s" % (st[0].upper() + st[1:], len(names), ", ".join(names)))
+        L.append("")
+    return "\n" + "\n".join(L)
+
+
+def fill_page(text, acts, syss, hist):
+    groups = {k: [r for r in acts if r["kind"] == k] for k, _ in KINDS}
+    groups.update(activities=acts, systems=syss)
+
+    def count(m):
+        rows = groups[m.group(1)]
+        return "<!-- count:%s -->%d of %d<!-- /count -->" % (m.group(1), count_states(rows)[0], len(rows))
+
+    text = re.sub(r"<!-- count:([a-z-]+) -->.*?<!-- /count -->", count, text)
+    text = re.sub(r"<!-- list:activities -->.*?<!-- /list -->",
+                  lambda m: "<!-- list:activities -->\n%s\n<!-- /list -->" % activity_list(acts), text, flags=re.S)
+    y, mo, d = hist[-1]["date"].split("-")
+    return re.sub(r"(?m)^(Updated:? )\d{1,2} [A-Z][a-z]+ \d{4}", r"\g<1>%d %s %s" % (int(d), MONTHS[int(mo) - 1], y), text)
+
+
 # ---------------------------------------------------------------- driver
 
 def generate():
@@ -407,6 +448,8 @@ def generate():
         IMG / "systems.svg": chart_systems(syss),
         IMG / "history.svg": chart_history(hist),
     }
+    for p in PAGES:
+        out[p] = fill_page(p.read_text(encoding="utf8"), acts, syss, hist)
     return {p: t.encode("utf8") for p, t in out.items()}
 
 

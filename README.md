@@ -2,20 +2,15 @@
 
 # Project Tiger
 
-**The original Destiny (2014), running on PC, where it was never released.** An independent, open-source preservation project running Destiny 1's final PS4 version on PC through the shadPS4 emulator, against its own rebuilt services, one mission step at a time, with every step shown in public Dev Blogs and videos.
+**The original Destiny (2014), running on PC, where it was never released.** An independent, open-source preservation project running Destiny 1's final PS4 version on PC, through the shadPS4 emulator or an experimental native version, against its own rebuilt services.
 
-[![A Guardian Rises progress](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Fmission.json)](https://d1reimagined.com/progress?ref=github)
-[![Latest Dev Blog](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Flatest.json)](https://d1reimagined.com/latest?ref=github)
-[![Newest Short](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Fshort.json)](https://d1reimagined.com/latest/short)
-[![From the lab](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Flab.json)](https://d1reimagined.com/progress?ref=github)
+[![Activities that work in game](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Fmission.json)](https://d1reimagined.com/progress?ref=github)
 [![YouTube](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Fyoutube.json)](https://www.youtube.com/@d1reimagined?sub_confirmation=1)
 [![Discord](https://img.shields.io/endpoint?url=https%3A%2F%2Fd1reimagined.com%2Fbadge%2Fdiscord.json)](https://d1reimagined.com/discord?ref=github)
 [![CI](https://github.com/p3n1cillin/project-tiger-source/actions/workflows/ci.yml/badge.svg)](https://github.com/p3n1cillin/project-tiger-source/actions/workflows/ci.yml)
 [![Good first issues](https://img.shields.io/github/issues/p3n1cillin/project-tiger-source/good%20first%20issue?label=good%20first%20issues)](https://github.com/p3n1cillin/project-tiger-source/labels/good%20first%20issue)
 
-[![The latest Dev Blog](https://d1reimagined.com/latest/thumbnail)](https://d1reimagined.com/latest?ref=github)
-
-**Watch** the [newest Short](https://d1reimagined.com/latest/short) and the [Dev Blog videos](https://www.youtube.com/@d1reimagined) · **Read** the [latest Dev Blog](https://d1reimagined.com/latest?ref=github) · **Follow** the [first mission, step by step](https://d1reimagined.com/progress?ref=github) · **Talk** on the [Discord](https://d1reimagined.com/discord?ref=github)
+**See** [what works](https://d1reimagined.com/progress?ref=github) and [what is next](https://d1reimagined.com/roadmap?ref=github) · **Play** the [tester build](https://github.com/p3n1cillin/project-tiger-source/releases/latest) with your own copy · **Watch** the [videos](https://www.youtube.com/@d1reimagined) · **Talk** on the [Discord](https://d1reimagined.com/discord?ref=github)
 
 Experimental, independent Destiny 1 preservation research and original local service implementation. **The complete game is not playable.** This consolidated repository includes local service stand-ins, protocol experiments, mission rules, diagnostic tools, scoped emulator patches and regression tests.
 
@@ -38,7 +33,7 @@ has all of them with their tables, by activity kind, by system and over time.
 - **Everyone is welcome:** anyone who wants to help, including people with their own D1 projects. We'd rather build it together; see [working from a fork or your own project](CONTRIBUTING.md#already-working-in-a-fork-or-your-own-project).
 - **Already changed something in a fork?** Open a pull request, even a rough draft: see [sending work from a fork](CONTRIBUTING.md#already-working-in-a-fork-or-your-own-project). New here? [Getting started](docs/GETTING-STARTED.md) takes about 15 minutes.
 - **Pick up a task:** [good first issues](https://github.com/p3n1cillin/project-tiger-source/labels/good%20first%20issue) and [help wanted](https://github.com/p3n1cillin/project-tiger-source/labels/help%20wanted). Many need no game files at all, including research, documentation, tests and CI.
-- **Follow progress:** [Dev Blogs](https://d1reimagined.com/devblogs), and #dev-updates on the [Discord](https://d1reimagined.com/discord). To hear about each milestone here, choose **Watch → Custom → Releases**: every milestone gets a [release](https://github.com/p3n1cillin/project-tiger-source/releases) with its Dev Blog and video.
+- **Follow progress:** the [progress page](https://d1reimagined.com/progress?ref=github), and #dev-updates on the [Discord](https://d1reimagined.com/discord). To hear about new builds here, choose **Watch → Custom → Releases**.
 - **Ask first:** the Discord help and ideas forums are the place for questions and early ideas. Issues are for confirmed problems and planned work.
 - **Testing:** want to try a tester release with your own game dump? [docs/TESTING.md](docs/TESTING.md) is the guide and the report template. Another region? [docs/REGIONS.md](docs/REGIONS.md) says how to send us your dump's build id.
 - **Emulator:** the project's shadPS4 build is in [emulator/](emulator/).
@@ -53,30 +48,18 @@ libraries, diagnostic tools, canonical harness and generators from aknumbers'
 The retained PlayStation 3 implementation targets version 01.24 with RPCS3.
 See [current results and contribution priorities](docs/STATUS.md), [the roadmap](ps4/status/ROADMAP.md)
 and [the full-game coverage register](docs/COVERAGE.md), which gives every activity a state. Where it
-stands now, from lab runs on build 56578:
+stands now, on build 56578 (the figures are filled in from the register every day):
 
-- **A Guardian Rises:** each part has run in game, from the Cosmodrome through The Breach, the Divide
-  and Dock 13 to its own completion, the rewards screen and △ CONTINUE. The Breach's Fallen come on the
-  mission script's own triggers ([Breach notes](notes/ps4-56578-breach-sequences-2026-10-31.md)). The
-  reveal cinematic then hands over to a populated Tower North
-  ([reveal notes](notes/ps4-56578-reveal-tower-2026-11-08.md)). No single run has yet played it from
-  start to completion: the hangar fight needs a person.
-- **New Guardians:** a Titan, a Hunter or a Warlock can be created and starts the mission in its class's
-  starter gear ([character creation notes](notes/ps4-56578-character-creation-2026-11-07.md)).
-- **Missions, strikes and raids from their scripts:** the server's script host runs each activity's
-  mission scripts. Eighteen story missions, eight strikes and all four raids (Crota's End, Wrath of the
-  Machine, King's Fall, Vault of Glass) have run whole, from their first phase to the rewards screen and
-  CONTINUE
-  ([whole runs](notes/ps4-56578-whole-runs-2026-12-05.md)). In these runs a lab assist stands in for the
-  player in each encounter: nobody has played them by hand.
-- **Vendors and gear:** a purchase is applied end to end and equipping works
-  ([purchase notes](notes/ps4-56578-vendor-purchase-2026-10-30.md),
-  [equip notes](notes/ps4-56578-equip-2026-11-01.md)). Dismantling removes the item in game; its
-  yields, from live captures, are unit-tested only ([dismantle notes](notes/ps4-56578-dismantle-2026-11-02.md)).
-  Selling and marks prices are open.
-- **Still open:** native stability (a few activities still crash in world, among them the strike The
-  Undying Mind), progression (XP and Light), the Crucible and multiplayer. The runs use a high-level
-  lab Guardian and skip some cutscenes.
+- **Story:** <!-- count:story -->41 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game, most of them finished by testers.
+- **Strikes, raids and Prison of Elders:** <!-- count:strike -->9 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->1 of 9<!-- /count --> arena activities work in game.
+- **Guardians:** all three classes can be created and are saved, with levels, Light, reputation, bounties, quests,
+  vendors and loot.
+- **Playing together (beta):** fireteams, the Crucible and shared areas on the project's hosted servers.
+- **Without the emulator (experimental):** [native/](native/README.md) runs the game directly on Windows, Linux and
+  Apple Silicon Macs.
+- **Still open:** King's Fall and Wrath of the Machine from start to finish, the higher Prison of Elders levels, Iron
+  Banner and Trials of Osiris on the hosted servers, and the
+  [known issues](https://github.com/p3n1cillin/project-tiger-source/issues?q=is%3Aissue+is%3Aopen+label%3Atester-visible).
 
 This is a research repository, not a ready-to-play installer. The `data/` directory contains material derived from the historical PS3 research snapshot: schemas, logs, update diffs and a checksum manifest. Game packages, executables, firmware, third-party runtimes, account databases, private keys and current runtime captures are not included; supply your own authorised copies and check them against `data/SHA256SUMS.txt`. Use only inputs you are authorised to use. No public service, console, account or third-party system is a testing target.
 
@@ -87,13 +70,14 @@ This is a research repository, not a ready-to-play installer. The `data/` direct
 | `server/` | Loopback-only local service stand-ins, persistence and protocol tests |
 | `scripts/` | Preparation, owned-run control, diagnostics and scoped audits |
 | `missions/` | Original experimental mission and traversal rules |
+| `mods/` | Optional mods for the native version, all off by default; see `mods/README.md` |
 | `patches/` | Scoped source increments for a separately obtained RPCS3 tree |
 | `tools/content_capture/` | Optional private evidence capture and durable handoff tools |
 | `tools/ps4_setup/` | Original preparation helpers and narrow patches for the PS4 runtime |
 | `tools/launcher/` | `Destiny.exe`: the one-click Windows launcher and its Settings window, over the scripts in `tools/ps4_setup/` |
 | `tests/` | Additional regression cases |
 | `ps4/` | Active Rust preservation services, tools, research docs and canonical harness |
-| `native/` | d1native: runs the game natively on PC without the emulator (Linux and Windows). Work in progress, see `native/README.md` |
+| `native/` | d1native: runs the game natively without the emulator (Linux, Windows and Apple Silicon Macs). Work in progress, see `native/README.md` |
 | `docs/` | Current contributor checkpoint, full-game coverage matrix and publication provenance |
 | `notes/` | Imported PS3/PS4 research journals and historical evidence |
 | `website/` | The website (d1reimagined.com) and the Discord bot: a Cloudflare Worker, its pages and tests; see `website/README.md` |

@@ -65,6 +65,7 @@ export function roadmapState(md){
  return {updated:updated[1],notPlayable:/\*\*The complete game is not playable yet\.\*\*/.test(md),milestones,next:nextSteps(md)};
 }
 
+// The file's own column names; a `unit` column joined them on 21 December (rows of either shape are read).
 const HISTORY_COLUMNS='date\tsource\ta_works\ta_partial\ta_offline\ta_stub\ta_missing\ts_works\ts_partial\ts_offline\ts_stub\ts_missing';
 // The state words, as the file's own header defines them: works (works in game), partial, offline (offline only), stub, missing.
 const SHORT_MAX=90;
@@ -72,16 +73,33 @@ export const STATE_WORDS={works:'works in game',partial:'partial',offline:'offli
 export function progressRow(tsv){
  if(typeof tsv!=='string')return failed('progress.document');
  const lines=tsv.split('\n').map(l=>l.replace(/\r$/,'')).filter(l=>l&&!l.startsWith('#'));
- if(lines[0]!==HISTORY_COLUMNS)return failed('progress.columns');
+ const unit=lines[0]===HISTORY_COLUMNS.replace('source\t','source\tunit\t');
+ if(!unit&&lines[0]!==HISTORY_COLUMNS)return failed('progress.columns');
  if(!/works \(works in game\), partial, offline \(offline only\), stub, missing\./.test(tsv))return failed('progress.state_words');
  const last=lines.at(-1)?.split('\t');
- if(lines.length<2||last.length!==12)return failed('progress.row');
+ if(lines.length<2||last.length!==(unit?13:12))return failed('progress.row');
+ if(unit)last.splice(2,1);
  const [date,source,...counts]=last;
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return failed('progress.date');
- if(!/^#\d{1,6}$/.test(source))return failed('progress.source');
+ if(!/^(#\d{1,6}|Our servers)$/.test(source))return failed('progress.source');
  if(!counts.every(c=>/^\d{1,6}$/.test(c)))return failed('progress.counts');
  const n=counts.map(Number),keys=Object.keys(STATE_WORDS);
  return {date,source,activities:Object.fromEntries(keys.map((k,i)=>[k,n[i]])),systems:Object.fromEntries(keys.map((k,i)=>[k,n[i+5]]))};
+}
+
+// Every activity once with its best state, from ps4/status/coverage.tsv (a row per difficulty or level): the list on the progress
+// page and Discord's #mission-status. Only names and state words, never the evidence text.
+const KINDS={story:'Story missions',quest:'Quests',strike:'Strikes',raid:'Raids',arena:'Prison of Elders',patrol:'Patrols',social:'Social spaces'};
+export function activityStates(tsv){
+ const words=Object.values(STATE_WORDS),best=new Map();
+ for(const l of String(tsv||'').replace(/\r/g,'').split('\n')){
+  const [scope,,name,kind,state]=l.split('\t'),rank=words.indexOf(state);
+  if(scope!=='activity'||!KINDS[kind])continue;
+  if(rank<0||!name)return failed('activities.row');
+  const key=kind+'\t'+name;best.set(key,Math.min(best.get(key)??9,rank));
+ }
+ if(!best.size)return failed('activities.document');
+ return Object.entries(KINDS).map(([kind,label])=>({label,states:words.map((state,i)=>({state,names:[...best].filter(([k,r])=>r===i&&k.startsWith(kind+'\t')).map(([k])=>k.split('\t')[1]).sort((a,b)=>a.localeCompare(b))})).filter(s=>s.names.length)})).filter(g=>g.states.length);
 }
 
 export function releaseInfo(r){
@@ -107,6 +125,7 @@ export function mergedPulls(list){
 const SOURCES={
  roadmap:{load:env=>githubFetch(env,raw('ps4/status/ROADMAP.md'),{text:true,throws:true}),parse:roadmapState},
  progress:{load:env=>githubFetch(env,raw('ps4/status/progress-history.tsv'),{text:true,throws:true}),parse:progressRow},
+ activities:{load:env=>githubFetch(env,raw('ps4/status/coverage.tsv'),{text:true,throws:true}),parse:activityStates},
  release:{load:env=>githubFetch(env,`/repos/${SOURCE_REPO}/releases/latest`,{throws:true}),parse:releaseInfo},
  pulls:{load:env=>githubFetch(env,`/repos/${SOURCE_REPO}/pulls?state=closed&sort=updated&direction=desc&per_page=30`,{throws:true}),parse:mergedPulls},
 };
@@ -131,7 +150,7 @@ export async function refreshLiveData(env,{now=Date.now(),load}={}){
 // One read per page; anything missing or unreadable is simply absent.
 export async function readLiveData(env){
  try{
-  const {results=[]}=await env.DB.prepare("SELECT key,value FROM automation_state WHERE key IN ('live:roadmap','live:progress','live:release','live:pulls')").all();
+  const {results=[]}=await env.DB.prepare("SELECT key,value FROM automation_state WHERE key IN ('live:roadmap','live:progress','live:activities','live:release','live:pulls')").all();
   const data={};
   for(const r of results){if(typeof r?.key==='string'&&r.key.startsWith('live:'))try{data[r.key.slice(5)]=JSON.parse(r.value);}catch{}}
   return data;
@@ -202,7 +221,11 @@ export function registerTable(data){
  const p=data.progress;
  if(!p)return '';
  const keys=Object.keys(STATE_WORDS),row=(label,c)=>`<tr><th scope="row">${label}</th>${keys.map(k=>`<td>${c[k]}</td>`).join('')}</tr>`;
- return `<div class="ledger register" id="register"><table><caption>The status register on ${esc(isoToLong(p.date))} (${esc(p.source)}), from <a href="${HISTORY_URL}" ${ext}>progress-history.tsv</a>. Works in game means seen in a lab run on build 56578; offline only means unit tests, static exports or synthetic responses.</caption><thead><tr><th scope="col">Rows</th>${keys.map(k=>`<th scope="col">${STATE_WORDS[k][0].toUpperCase()+STATE_WORDS[k].slice(1)}</th>`).join('')}</tr></thead><tbody>${row('Activities',p.activities)}${row('Systems',p.systems)}</tbody></table></div>`;
+ return `<div class="ledger register" id="register"><table><caption>The status register on ${esc(isoToLong(p.date))} (${esc(p.source)}), from <a href="${HISTORY_URL}" ${ext}>progress-history.tsv</a>. Works in game means finished by a tester, or seen in a lab run on build 56578; offline only means unit tests, static exports or synthetic responses.</caption><thead><tr><th scope="col">Rows</th>${keys.map(k=>`<th scope="col">${STATE_WORDS[k][0].toUpperCase()+STATE_WORDS[k].slice(1)}</th>`).join('')}</tr></thead><tbody>${row('Activities',p.activities)}${row('Systems',p.systems)}</tbody></table></div>`;
+}
+
+export function activityList(data){
+ return (data.activities||[]).map(g=>`<h3>${esc(g.label)}</h3><ul>${g.states.map(s=>`<li><strong>${esc(s.state[0].toUpperCase()+s.state.slice(1))} (${s.names.length}):</strong> ${esc(s.names.join(', '))}</li>`).join('')}</ul>`).join('');
 }
 
 // Recent work: the newest merged pull requests (a Dev Blog only if one is passed), titles as written, at most five, each dated.
@@ -224,6 +247,7 @@ export function fillLive(html,data,latestBlog){
  html=html.replace(/<div data-live-roadmap>[\s\S]*?<\/div>/,()=>`<div data-live-roadmap>${roadmapLedger(data)||`<p class="caption">The roadmap is on <a href="${ROADMAP_URL}" ${ext}>GitHub</a>.</p>`}</div>`);
  html=html.replace(/<div data-live-plan>[\s\S]*?<\/div>/,()=>{const plan=roadmapPlan(data);return plan?`<div data-live-plan>${plan}</div>`:`<div data-live-plan><p class="caption">The roadmap is on <a href="${ROADMAP_URL}" ${ext}>GitHub</a>.</p></div>`;});
  html=html.replace(/<div data-live-register>[\s\S]*?<\/div>/,()=>`<div data-live-register>${registerTable(data)}</div>`);
+ html=html.replace(/<div data-live-activities>[\s\S]*?<\/div>/,()=>`<div data-live-activities>${activityList(data)||`<p class="caption">The list is in <a href="https://github.com/${SOURCE_REPO}/blob/main/docs/STATUS.md" ${ext}>STATUS.md</a>.</p>`}</div>`);
  html=html.replace(/<div data-live-activity>[\s\S]*?<\/div>/,()=>`<div data-live-activity>${recentActivity(data,latestBlog)||`<p class="caption">Merged changes are listed on <a href="https://github.com/${SOURCE_REPO}/pulls?q=is%3Amerged" ${ext}>GitHub</a>.</p>`}</div>`);
  return html;
 }

@@ -3,7 +3,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {roadmapState,progressRow,releaseInfo,mergedPulls,refreshLiveData,readLiveData,fillLive,homeLine,recentActivity,shortState,milestoneTally,roadmapLedger} from '../worker/live-data.mjs';
+import {roadmapState,progressRow,activityStates,releaseInfo,mergedPulls,refreshLiveData,readLiveData,fillLive,homeLine,recentActivity,shortState,milestoneTally,roadmapLedger} from '../worker/live-data.mjs';
 
 // Pinned copies of the source repository's files as they were on 6 December 2026.
 const roadmapDoc=await readFile(new URL('./fixtures/live/ROADMAP-2026-12-06.md.txt',import.meta.url),'utf8');
@@ -44,6 +44,21 @@ test('progressRow reads the latest register row in the file’s own state words'
  }
 });
 
+test('the files in this repository today can be read: roadmap, history and register',async()=>{
+ const doc=p=>readFile(new URL('../../'+p,import.meta.url),'utf8');
+ const r=roadmapState(await doc('ps4/status/ROADMAP.md'));assert.equal(r.milestones.length,10);assert.ok(r.next.length>3&&r.notPlayable);
+ assert.match(r.milestones[3].state,/^\d+ of \d+ story missions and \d+ of \d+ quests work in game/);
+ const p=progressRow(await doc('ps4/status/progress-history.tsv'));assert.ok(p.activities.works>0);
+ const g=activityStates(await doc('ps4/status/coverage.tsv'));assert.ok(g.find(x=>x.label==='Raids').states.length);
+});
+
+test('activityStates: each activity once with its best state; an unknown state is refused',async()=>{
+ const tsv='scope\tid\tname\tkind\tstate\nactivity\t1\tB\traid\tstub\nactivity\t2\tB\traid\tpartial\nactivity\t3\tA <i>\traid\tpartial\nsystem\tx\tY\traid\tstub';
+ assert.deepEqual(activityStates(tsv),[{label:'Raids',states:[{state:'partial',names:['A <i>','B']}]}]);
+ assert.ok(fillLive('<div data-live-activities></div>',{activities:activityStates(tsv)}).includes('<strong>Partial (2):</strong> A &lt;i&gt;, B'));
+ assert.equal((await logged(()=>activityStates(tsv.replace('stub','odd')))).value,null);
+});
+
 test('releases and pull requests: only checked fields, merged only, at most five, titles escaped when shown',async()=>{
  assert.deepEqual(releaseInfo({tag_name:'v0.1.4',published_at:'2026-12-06T20:00:00Z',html_url:'https://github.com/p3n1cillin/project-tiger-source/releases/tag/v0.1.4',body:'never used'}),{version:'0.1.4',published_at:'2026-12-06T20:00:00Z',url:'https://github.com/p3n1cillin/project-tiger-source/releases/tag/v0.1.4'});
  assert.equal((await logged(()=>releaseInfo({tag_name:'v0.1.4',published_at:'2026-12-06T20:00:00Z',html_url:'https://evil.example/x'}))).value,null);
@@ -74,11 +89,11 @@ function fakeDb(){
 
 test('the cron refreshes at most every 15 minutes; a mismatch clears the section, a failed fetch keeps the last good copy',async()=>{
  const db=fakeDb(),env={DB:db},t0=Date.parse('2026-12-07T09:00:00Z');
- const docs={roadmap:roadmapDoc,progress:historyDoc,release:{tag_name:'v0.1.4',published_at:'2026-12-06T20:00:00Z',html_url:'https://github.com/p3n1cillin/project-tiger-source/releases/tag/v0.1.4'},pulls:[]};
- assert.deepEqual(await refreshLiveData(env,{now:t0,load:async k=>docs[k]}),{roadmap:'ok',progress:'ok',release:'ok',pulls:'ok'});
+ const docs={roadmap:roadmapDoc,progress:historyDoc,activities:'activity\t1\tA\traid\tstub',release:{tag_name:'v0.1.4',published_at:'2026-12-06T20:00:00Z',html_url:'https://github.com/p3n1cillin/project-tiger-source/releases/tag/v0.1.4'},pulls:[]};
+ assert.deepEqual(await refreshLiveData(env,{now:t0,load:async k=>docs[k]}),{roadmap:'ok',progress:'ok',activities:'ok',release:'ok',pulls:'ok'});
  assert.deepEqual(await refreshLiveData(env,{now:t0+5*60000,load:async()=>{throw new Error('should not fetch');}}),{skipped:'fresh'});
  const {value}=await logged(()=>refreshLiveData(env,{now:t0+16*60000,load:async k=>{if(k==='progress')throw new Error('rate limited');return k==='roadmap'?roadmapDoc.replace('## Where we are','## Elsewhere'):docs[k];}}));
- assert.deepEqual(value,{roadmap:'parse_failed',progress:'fetch_failed',release:'ok',pulls:'ok'});
+ assert.deepEqual(value,{roadmap:'parse_failed',progress:'fetch_failed',activities:'ok',release:'ok',pulls:'ok'});
  const data=await readLiveData(env);
  assert.equal(data.roadmap,undefined,'a mismatched document is not shown');
  assert.equal(data.progress.date,'2026-12-06','a failed fetch keeps the last good copy, with its date');
