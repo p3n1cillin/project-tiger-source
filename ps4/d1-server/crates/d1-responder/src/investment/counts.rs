@@ -115,7 +115,8 @@ pub enum Event<'a> {
     Finished,
     /// A raid encounter won, by its id in `activities/definitions/raids.json`.
     Encounter(&'a str),
-    /// A Crucible match's outcome word (`crucible:won:place=1:trials=3-1`).
+    /// A Crucible match's outcome word (`crucible:won:place=1:trials=3-1`), with `:passage` after it when the match
+    /// finished the player's Trials Passage.
     /// shortcut: a Private Match counts too, until the host's outcome says it was one.
     Match(&'a str),
     /// A bounty handed in, by its content index.
@@ -205,11 +206,35 @@ impl Rule {
                     "win" => won.into(),
                     "match" => if won { 3 } else { 1 },
                     "trials" => words.any(|w| w.starts_with("trials=")).into(),
+                    "trials/ib" => word.split(':').any(|w| w == "ib" || w.starts_with("trials=")).into(),
+                    r if r.starts_with("trials:") => of_trials(word, &r[7..]),
                     _ => 0,
                 }
             }
             _ => 0,
         }
+    }
+}
+
+/// What a Trials match adds to a `trials:WHAT` objective (the activity host's `reward_forward::crucible_source`).
+fn of_trials(word: &str, what: &str) -> u32 {
+    if !word.split(':').any(|w| w.starts_with("trials=")) {
+        return 0;
+    }
+    let said = |name: &str| word.split(':').find_map(|w| w.strip_prefix(name)?.strip_prefix('='));
+    let number = |name: &str| said(name).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+    let mut rounds = said("wlt").unwrap_or_default().split('-').map(|n| n.parse::<u32>().unwrap_or(0));
+    let [won, lost, tied] = [(); 3].map(|()| rounds.next().unwrap_or(0));
+    match what {
+        "won=5" => if word.split(':').nth(1) == Some("won") { 5 } else { 1 },
+        "fireteam" => number("teamkills"),
+        "revives" => number("revives"),
+        // Two in a row are there at once or not at all.
+        "row=2" => if number("row") >= 2 { 2 } else { 0 },
+        "points" => 3 * won + lost + tied,
+        "streaks" => 3 * number("streaks"),
+        "passage" => word.split(':').any(|w| w == "passage").into(),
+        _ => 0,
     }
 }
 
@@ -232,6 +257,18 @@ mod tests {
 
     fn at(name: &str) -> &'static ActivityRow {
         tables().activities.values().find(|a| a.name == name || a.type_name == name).unwrap_or_else(|| panic!("{name}"))
+    }
+
+    /// The Trials' words, beside main's `rounds=N` and `fireteam`.
+    #[test]
+    fn a_trials_match_counts_what_its_bounties_ask_for() {
+        let word = "crucible:won:place=1:rounds=5:fireteam:teamkills=15:revives=2:wlt=5-3-1:row=3:streaks=2:trials=9-1:complete:passage";
+        for (what, n) in [("won=5", 5), ("fireteam", 15), ("revives", 2), ("row=2", 2), ("points", 19), ("streaks", 6), ("passage", 1)] {
+            assert_eq!(of_trials(word, what), n, "{what}");
+            assert_eq!(of_trials("crucible:won:rounds=5:teamkills=15:revives=2", what), 0, "{what}: no card");
+        }
+        let trials_rules = rules().iter().filter(|r| r.event.starts_with("trials:"));
+        assert!(trials_rules.into_iter().all(|r| of_trials(word, &r.event[7..]) > 0));
     }
 
     #[test]
@@ -303,7 +340,7 @@ mod tests {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event == "trials/ib" || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || r.event.strip_prefix("kill:").is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);

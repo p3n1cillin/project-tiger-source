@@ -141,6 +141,7 @@ pub mod matchmaking;
 pub mod matchmaking_sessions;
 /// The week's modifiers, which the responder shows and the activity host applies.
 pub mod modifier_weeks;
+pub mod trials_weekends;
 /// Session-parameter payloads. **Reference only - the server can never set one.**
 pub mod session_params;
 

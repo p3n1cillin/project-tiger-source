@@ -871,6 +871,13 @@ impl CrucibleMatch {
         self.players.get(&p).and_then(|s| s.team)
     }
 
+    /// The one teammate alive, in play, of a player who is down.
+    pub fn only_living_mate(&self, p: CharacterId) -> Option<CharacterId> {
+        let down = self.players.get(&p).filter(|s| !s.alive && self.playing().is_some())?;
+        let mut mates = self.players.iter().filter(|(id, s)| **id != p && s.alive && s.team == down.team);
+        mates.next().map(|(id, _)| *id).filter(|_| mates.next().is_none())
+    }
+
     pub fn round_wins(&self, team: i32) -> u32 {
         self.round_wins.get(&team).copied().unwrap_or(0)
     }

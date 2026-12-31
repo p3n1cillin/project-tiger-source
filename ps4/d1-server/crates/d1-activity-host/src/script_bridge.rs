@@ -1750,11 +1750,11 @@ pub(crate) fn pay_prison_chest(rewards: &Mutex<dyn ActivityRewards + Send>, who:
     }
 }
 
-/// The items of an opened chest, offered to the rewards (`D1_AH_LIGHTHOUSE_*`).
-pub(crate) fn pay_items(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, items: &[u32]) {
+/// What the Lighthouse's chest holds, offered to the rewards (`D1_AH_LIGHTHOUSE_*`).
+pub(crate) fn pay_lighthouse(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, items: &[u32], stacks: &[(u32, u32)]) {
     if let Ok(mut rewards) = rewards.lock() {
-        if let Err(e) = rewards.chest_items(who, items) {
-            tracing::warn!("chest items for {who:?}: {e}");
+        if let Err(e) = rewards.lighthouse_chest(who, items, stacks) {
+            tracing::warn!("the Lighthouse's chest for {who:?}: {e}");
         }
     }
 }

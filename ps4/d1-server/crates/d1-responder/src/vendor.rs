@@ -553,6 +553,7 @@ fn apply(st: &mut State, vendor: u8, sale_index: u16) -> anyhow::Result<(String,
             let mut item = st.template.clone();
             item[0..8].copy_from_slice(&soid.to_le_bytes());
             item[0x24..0x26].copy_from_slice(&sale.item.to_le_bytes());
+            crate::investment::trials::blank(sale.item, &mut item);
             sidecar = Some((soid, encode(&st.oracle, "0x80801732", &item, "item")?.0));
         }
         profile[e..e + 2].copy_from_slice(&sale.item.to_le_bytes());
@@ -1440,6 +1441,7 @@ pub(crate) fn item_sidecar_lit(template: &[u8], soid: u64, content: u16, light: 
     anyhow::ensure!(item.len() >= 0x26, "the item template is {} bytes", item.len());
     item[0..8].copy_from_slice(&soid.to_le_bytes());
     item[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+    crate::investment::trials::blank(content, &mut item);
     if drop_light {
         if let Some(level) = crate::content::level_for_drop_light(light) {
             item[0x18..0x1C].copy_from_slice(&level.to_le_bytes());

@@ -262,8 +262,9 @@ pub trait ActivityRewards {
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
         Ok(())
     }
-    /// Items from a chest the character opened (`D1_AH_LIGHTHOUSE_*`). The default does nothing.
-    fn chest_items(&mut self, _character: &CharacterRef, _items: &[u32]) -> Result<(), String> {
+    /// The character opened the Lighthouse's chest (`D1_AH_LIGHTHOUSE_*`): its items and its `(item, count)` stacks. The store
+    /// pays them once for each flawless Trials Passage. The default does nothing.
+    fn lighthouse_chest(&mut self, _character: &CharacterRef, _items: &[u32], _stacks: &[(u32, u32)]) -> Result<(), String> {
         Ok(())
     }
 }
@@ -280,7 +281,7 @@ impl ActivityRewards for LoggedRewards {
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
         Err("no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL): nothing is paid".into())
     }
-    fn chest_items(&mut self, _character: &CharacterRef, _items: &[u32]) -> Result<(), String> {
+    fn lighthouse_chest(&mut self, _character: &CharacterRef, _items: &[u32], _stacks: &[(u32, u32)]) -> Result<(), String> {
         Err("no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL): nothing is paid".into())
     }
     fn grant_activity_rewards(

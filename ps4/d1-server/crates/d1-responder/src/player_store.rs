@@ -2950,6 +2950,53 @@ pub fn push_profile(what: &str) -> anyhow::Result<()> {
     write_push(&encoded)
 }
 
+/// Push the profile though nothing in it changed (what waits in it goes along): the client works its unlock flags out anew
+/// when it takes one. Waits for the push before it, so not on a connection's own thread.
+fn push_profile_anew(what: &str) -> anyhow::Result<()> {
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+    let encoded = {
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        match prepare_profile_push(&mut s, what)? {
+            Some(encoded) => Some(encoded),
+            None => s.chr().profile.clone(),
+        }
+    };
+    encoded.map_or(Ok(()), |e| write_push(&e))
+}
+
+/// The unlock object (`0x80801941`) each account was last served.
+static UNLOCKS_SERVED: Mutex<BTreeMap<u64, Vec<u8>>> = Mutex::new(BTreeMap::new());
+
+/// Whether `account` is served another unlock object than last time; the first is no change.
+fn unlocks_changed(served: &mut BTreeMap<u64, Vec<u8>>, account: u64, tail: &[u8]) -> bool {
+    served.insert(account, tail.to_vec()).is_some_and(|before| before != tail)
+}
+
+/// The current player was served the unlock object `tail`, at the sign-in (503) or on arrival in orbit (205, `later`). One that
+/// changed in between is followed by a profile push. Without one the game went on with the old flags: a flawless Passage's
+/// 3914 went out twice, and neither the Lighthouse nor the game's own word of it (its rule: nine wins and 3914) came up, in a
+/// native run (31 December 2026) where no push followed. By the client's code a family-4 push has it work them out anew
+/// (`ps4/design/grants-and-unlocks.md` 2.7).
+pub fn unlocks_served(tail: &[u8], later: bool) {
+    // Only where the weekends change them: elsewhere the push stays as it was.
+    if !crate::investment::trials::weekends_on() {
+        return;
+    }
+    let account = crate::players::current().unwrap_or_else(crate::players::primary).account;
+    let changed = UNLOCKS_SERVED.lock().is_ok_and(|mut s| unlocks_changed(&mut s, account, tail));
+    if !(changed && later) || profile_push_file().is_none() {
+        return;
+    }
+    crate::vendor::spawn_as_player(|| {
+        // The reply goes out first.
+        std::thread::sleep(std::time::Duration::from_secs(2));
+        match push_profile_anew("the unlock flags changed") {
+            Ok(()) => tracing::info!("      ⭐ the unlock flags changed since they were last served: the profile goes out again"),
+            Err(e) => tracing::warn!("      ⛔ the unlock flags changed, but the profile did not go out again ({e:#})"),
+        }
+    });
+}
+
 /// Created looks being saved and sent, in any connection of this process.
 static LOOKS_SENDING: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
@@ -5278,7 +5325,8 @@ pub fn unlock_flag_spec() -> Option<String> {
             Some(level) => with_subclass_flag(list, level),
             None => list,
         };
-        Some(crate::frontier::serve_flags(s, list))
+        let named = std::env::var("D1_UNLOCK_FLAGS").ok().and_then(|v| parse_unlock_flags(&v)).unwrap_or_default();
+        Some(crate::frontier::serve_flags(s, crate::investment::trials::with_weekend(list, &named)))
     };
     match view(served) {
         Some(list) => list.map(|l| l.iter().map(u16::to_string).collect::<Vec<_>>().join(",")).filter(|s| !s.is_empty()),
@@ -8863,6 +8911,20 @@ fn grant_for_player(g: &crate::rewards::remote::GrantCommand) -> anyhow::Result<
     })
 }
 
+/// What a completed Trials match pays beside its own rewards, as a grant of its own (`D1_TRIALS_*`; all unset: nothing).
+fn pay_trials_bonus(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand, nine: bool) {
+    use crate::rewards::remote::{self, NamedItem};
+    let class = u32::from(m.lock().ok().and_then(|s| guardian_class(s.chr().profile_object.as_deref())).unwrap_or(0));
+    let items = remote::trials_bonus(&crate::investment::trials::Bonus::from_env(nine), class, |_| false, &mut crate::rewards::Rng::new(g.seed.unwrap_or_else(remote::clock_seed)));
+    if items.is_empty() {
+        return;
+    }
+    let cmd = remote::GrantCommand { activity_hash: 0, item: Some(NamedItem::List(items)), source: Some(crate::investment::trials::BONUS.into()), engrams: false, xp: 0, reputation: Vec::new(), page: None, ..g.clone() };
+    if let Err(e) = run_grant(m, &cmd) {
+        tracing::warn!("      ⛔ the Trials match's bonus was not paid: {e:#}");
+    }
+}
+
 fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyhow::Result<String> {
     use crate::rewards::remote;
     anyhow::ensure!(crate::rewards::enabled(), "D1_REWARDS is off: the grant is not applied");
@@ -8950,9 +9012,15 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
             let card = crate::investment::trials::on_match(source).unwrap_or_default();
+            if let Some(nine) = card.bonus {
+                pay_trials_bonus(m, g, nine);
+            }
+            // A bounty asks for a finished Passage: only the store knows of it.
+            let finished = card.finished.then(|| format!("{source}:passage"));
+            let event = finished.as_deref().map(Event::Match).or(event);
             let destination = crate::tables::tables().activities.values().find(|a| a.hash == g.activity_hash).map(|a| a.destination);
             let module = destination.filter(|_| matches!(event, Some(Event::Public))).and_then(crate::investment::sleeper::on_public_event);
-            event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default() + &card
+            event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default() + &card.note
                 + &module.map_or(String::new(), |m| format!("; {m}"))
         }
         _ => String::new(),
@@ -9442,6 +9510,15 @@ mod hex64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_profile_follows_only_an_unlock_object_that_changed() {
+        let mut served = BTreeMap::new();
+        let mut tells = |account, tail: &[u8]| unlocks_changed(&mut served, account, tail);
+        assert!(!tells(1, &[1]), "the sign-in's");
+        assert!(!tells(1, &[1]) && !tells(2, &[2]), "the same, and somebody else's first");
+        assert!(tells(1, &[1, 2]) && !tells(1, &[1, 2]), "once for each change");
+    }
+
     #[test]
     fn a_record_with_another_players_account_payload_is_repaired_when_it_opens() {
         let d = tempdir("reowned-account");

@@ -1750,11 +1750,9 @@ impl ActivityInstance {
         tracing::info!("⭐ gathered: the Lighthouse chest pays items {items:?}, stacks {stacks:?}");
         let who = crate::rewards::CharacterRef { identity: id };
         if let Some(cfg) = &self.script_config {
-            crate::script_bridge::pay_items(&cfg.rewards, &who, &items);
-            crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
+            crate::script_bridge::pay_lighthouse(&cfg.rewards, &who, &items, &stacks);
         } else if let Some(forwarder) = &self.step_forwarder {
-            crate::script_bridge::pay_items(forwarder, &who, &items);
-            crate::script_bridge::pay_stacks(forwarder, &who, &stacks);
+            crate::script_bridge::pay_lighthouse(forwarder, &who, &items, &stacks);
         } else {
             tracing::warn!("gathered: no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL); nothing is paid");
         }

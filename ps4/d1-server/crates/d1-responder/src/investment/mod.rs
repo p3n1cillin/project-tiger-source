@@ -96,9 +96,9 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
         Request::ChangeNodeStep { item, .. } => (vec![item], 1),
         Request::Infuse { target, source, .. } => (vec![target, source], 0),
         // A quest turn-in gives the next step, a line that starts then, and may give instanced rewards.
-        Request::VendorInteract { vendor, a, .. } => {
+        Request::VendorInteract { vendor, a, sale, .. } => {
             let visited = u8::try_from(vendor).ok().and_then(|v| starter_quest::visited_instance(v, a));
-            (visited.into_iter().collect(), if starter_quest::values_enabled() { 6 + starter_quest::STARTS_MAX } else { 1 })
+            (visited.into_iter().chain(packages::handed_in(vendor, sale)).collect(), if starter_quest::values_enabled() { 6 + starter_quest::STARTS_MAX } else { 1 })
         }
         _ => (Vec::new(), 0),
     }
@@ -138,11 +138,11 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
-    /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light or a package, one taken from its stack.
+    /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light, a package or a stack that is dismantled, one taken from it.
     Consume(ops::ItemSelector),
 }
 
-/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis, Mote of Light or package takes one from its stack (see [`stack_use`]).
+/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis, Mote of Light, package or stack that can be dismantled takes one from its stack (see [`stack_use`]).
 fn stack_use_knob() -> bool {
     std::env::var("D1_STACK_ITEM_USE").is_ok_and(|v| v.trim() == "1")
 }
@@ -161,8 +161,18 @@ const MOTE_XP: u32 = 1000;
 /// Ammo Synthesis, or the opening of a package (seen in a 56578 lab run: a Treasure of Ages sent the synthesis form and
 /// its armor piece arrived). `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
 /// answers it through the dismantle path, which needs an instance: OK, and nothing changes. Off: as before.
+///
+/// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
-    on && !item.instanced && item.instance == 0 && (SYNTHESES.contains(&item.index) || item.index == MOTE || packages::is_bag(item.index as u16)) && n > 0
+    let content = item.index as u16;
+    let used = || SYNTHESES.contains(&item.index) || item.index == MOTE || packages::is_bag(content) || dismantles(content);
+    on && !item.instanced && item.instance == 0 && n > 0 && used()
+}
+
+/// Whether `content` is a stack the client offers to dismantle.
+fn dismantles(content: u16) -> bool {
+    use crate::tables::{tables, ItemAction};
+    tables().items.get(&content).is_some_and(|r| r.action == ItemAction::Shard && r.max_stack > 1)
 }
 
 /// One of `item`'s content taken from its stack; refused (nothing changes) when the stack is empty.
@@ -170,7 +180,7 @@ fn use_one(after: &mut snapshot::Snapshot, item: &ops::ItemSelector) -> Result<S
     let content = item.index as u16;
     let had = after.quantity(content);
     after.take(content, 1).map_err(|e| Refusal::new(Status::NoFunds, e))?;
-    Ok(format!("content {content}: one used ({had} -> {})", had.saturating_sub(1)))
+    Ok(format!("content {content}: one {} ({had} -> {})", if dismantles(content) { "dismantled" } else { "used" }, had.saturating_sub(1)))
 }
 
 fn job(service: u16, body: &[u8]) -> Option<Job> {
@@ -179,7 +189,7 @@ fn job(service: u16, body: &[u8]) -> Option<Job> {
         if stack_use(&item, action, stack_use_knob()) {
             return Some(Job::Consume(item));
         }
-        if action != bounties::TURN_IN {
+        if !matches!(action, 0 | bounties::TURN_IN) {
             return None;
         }
         // Only a bounty: gear's 402 stays the dismantle (`vendor::on_item_action`).
@@ -188,7 +198,12 @@ fn job(service: u16, body: &[u8]) -> Option<Job> {
             let snap = snapshot::Snapshot { profile: p, ..Default::default() };
             snap.content_of(item.instance)
         }).flatten()?;
-        return bounties::is_bounty(content).then_some(Job::TurnIn(item));
+        if !bounties::is_bounty(content) {
+            return None;
+        }
+        // Action 0 claims a finished bounty and drops any other (`vendor::on_item_action`).
+        let claimed = action == bounties::TURN_IN || store_io::element_of(item.instance).is_some_and(|e| bounties::is_finished(content, &e));
+        return claimed.then_some(Job::TurnIn(item));
     }
     ops::decode(service, body).map(Job::Request)
 }
@@ -321,6 +336,14 @@ mod tests {
         }
         assert!(stack_use(&ops::ItemSelector { index: 889, ..stack }, 7, true), "a Mote of Light");
         assert!(!stack_use(&ops::ItemSelector { index: 715, ..stack }, 1, true), "another consumable is left alone");
+        // The Flawless Vigil Ornament.
+        let ornament = crate::content::item_index(2_601_212_255).unwrap();
+        let selected = ops::ItemSelector { index: ornament as i16, ..stack };
+        assert!(stack_use(&selected, 10, true), "a stack that can be dismantled");
+        let mut s = snapshot();
+        s.give(ornament, 3, 10).unwrap();
+        assert!(use_one(&mut s, &selected).unwrap().contains("one dismantled (3 -> 2)"));
+        assert_eq!(s.quantity(ornament), 2, "one at a time");
         assert!(stack_use(&ops::ItemSelector { index: 7458, ..stack }, 3, true), "a Treasure of Ages");
         assert!(!stack_use(&gear, 1, true), "an instance stays the dismantle path");
     }

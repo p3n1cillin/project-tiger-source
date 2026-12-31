@@ -13,6 +13,10 @@
 #   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
+#   trials/ib   a match with a Trials card, or an Iron Banner match
+#   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
+#            row=2 (two rounds won in a row), points (3 a round won, 1 lost or tied), streaks (three kills of the team
+#            without a death), passage (the Passage finished)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # A bounty that asks for more than the server sees (a time, no death, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
@@ -21,6 +25,22 @@ objective	event	where	text
 2174491944	win	*	Win a Crucible match in any playlist
 3754062310	win	*	Win 7 matches
 2344906230	trials	*	Complete 3 matches in the Trials of Osiris
+2079662678	trials:passage	*	Complete a single Trials of Osiris Passage
+211453120	trials:passage	*	Complete a single Trials of Osiris Passage
+3582673834	trials:revives	*	Revive 5 teammates in the Trials of Osiris
+1260392864	trials:revives	*	Revive 5 teammates in the Trials of Osiris
+1809921650	kill:guardian	Trials of Osiris	Defeat 10 opposing Guardians in the Trials of Osiris
+741520018	trials:won=5	*	Complete 5 Trials of Osiris matches or win 1 Trials match
+2935422382	trials:row=2	*	Win 2 consecutive rounds in the Trials of Osiris
+3396854776	trials:row=2	*	Win 2 consecutive rounds in the Trials of Osiris
+3429122990	rounds	Trials of Osiris	Win 3 individual rounds in the Trials of Osiris
+2936409435	rounds	Trials of Osiris	Win 20 Rounds (Trials)
+3932659357	rounds	Trials of Osiris	Win Trials rounds (20)
+357818112	trials:fireteam	*	Defeat opposing Guardians, the fireteam together (50)
+647254900	trials:points	*	Earn 75 points in Trials by round wins (+3), losses (+1), and ties (+1)
+730244548	trials:streaks	*	As a Trials Fireteam, defeat 3 opposing Guardians without anyone in your Fireteam dying
+2839695012	trials:streaks	*	As a Trials Fireteam, defeat 3 opposing Guardians without anyone in your Fireteam dying
+843863652	trials/ib	*	Complete any Iron Banner or Trials of Osiris match
 3441298306	win	Clash	Win a match in the Clash playlist
 3299601543	win	Clash	Win a match in the Clash playlist
 3263112034	win	Control	Win a match in the Control playlist
@@ -197,7 +217,7 @@ objective	event	where	text
 3593194561	kill:guardian+scout_rifle	*	Rifles and Cannons: Scout Rifle Kills
 626564726	fireteam	*	As a Team: Matches Complete
 861781492	kill:guardian	Trials of Osiris	Persistence: Kills
-344835828	trials	*	Determined: Matches Completed
+344835828	trials:won=5	*	Determined: Matches Completed
 3471761478	assists	*	Support Network: Assists
 2435392326	kill:guardian+assisted	Rumble	Mine!: Assisted Kill
 1251628718	kill:guardian+assisted	Skirmish	Focus Fire: Assisted Kills

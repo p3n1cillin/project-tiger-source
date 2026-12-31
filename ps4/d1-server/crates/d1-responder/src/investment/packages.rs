@@ -322,6 +322,18 @@ fn pledge(s: &mut Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale) ->
     Ok(format!("vendor {vendor} sale {sale}: allegiance, badge {} for {costs:?}", row.item))
 }
 
+/// The Trials Passages an answer hands in: what is on them decides whether they are taken.
+pub(super) fn handed_in(vendor: i8, sale: i32) -> Vec<u64> {
+    let row = u8::try_from(vendor).ok().zip(u16::try_from(sale).ok()).and_then(|k| sales().get(&k));
+    if row.is_none_or(|r| r.item != super::trials::PASSAGE) {
+        return Vec::new();
+    }
+    let profile = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten().unwrap_or_default();
+    Snapshot { profile, ..Default::default() }.instances_of(super::trials::PASSAGE)
+}
+
+/// A vendor's conversation: the answer `b` to `a`, with the sale it names. Brother Vance sells the Trials Passage this way
+/// (56578, seen in game 30 December 2026: 904 for vendor 35, sale 32), not by a 901.
 pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, template: &[u8]) -> Result<String, Refusal> {
     let t = crate::tables::tables();
     let v = u8::try_from(vendor).ok().and_then(|v| t.vendors.get(&v))
@@ -366,6 +378,10 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     let row = sales().get(&(v.index, sale)).ok_or_else(|| Refusal::new(Status::Invalid, format!("vendor {} has no sale {sale}", v.index)))?;
     if is_allegiance(v.index, sale) {
         return pledge(s, v.index, sale, row);
+    }
+    if row.item == super::trials::PASSAGE {
+        let costs: Vec<(u16, u32)> = row.costs.iter().map(|c| (c.0, c.1)).collect();
+        return super::trials::sell(s, &costs, template).map(|w| format!("vendor {} sale {sale} (interaction {a}/{b}): {w}", v.index));
     }
     if !row.costs.is_empty() {
         return Err(Refusal::new(Status::Invalid, format!("vendor {} sale {sale} has a price: a purchase is a 901", v.index)));
