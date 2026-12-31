@@ -747,14 +747,14 @@ New-Item -ItemType File (Join-Path $b 'd1-relay.exe') | Out-Null
 
     def test_hosted_mode_without_the_relay_exe_says_so(self):
         text = BOOT.read_text(encoding='utf-8')
-        branch = text[text.index('} elseif ($Hosted) {'):text.index('} elseif ($LabIp) {')]
+        branch = text[text.index("if (-not $NoServers -and ($Hosted -or $friends -eq 'host')) {"):]
         gone = branch.index("throw 'Hosted servers: this release has no d1-relay.exe'")
         self.assertLess(gone, branch.index('Get-D1ServerFirewallProblems'))
         self.assertLess(gone, branch.index('$relayRun = Start-D1Relay'))
 
     def test_the_hosted_boot_refuses_without_the_rule_before_it_starts_anything(self):
         text = BOOT.read_text(encoding='utf-8')
-        branch = text[text.index('} elseif ($Hosted) {'):text.index('} elseif ($LabIp) {')]
+        branch = text[text.index("if (-not $NoServers -and ($Hosted -or $friends -eq 'host')) {"):]
         refuse = branch.index("throw 'Hosted servers: re-run setup (the relay has no firewall rule yet).'")
         self.assertIn('Get-D1ServerFirewallProblems', branch[:refuse])
         self.assertIn('Get-D1ServerFirewallRules', branch[:refuse])

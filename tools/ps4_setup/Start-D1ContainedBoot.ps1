@@ -110,7 +110,7 @@ Remove-Item -Path env:D1_LAUNCHER_RELAY_URL -ErrorAction SilentlyContinue
 $friends = [string]$env:D1_LAUNCHER_FRIENDS; $friendsDir = [string]$env:D1_LAUNCHER_FRIENDS_DIR; $friendsRelease = [string]$env:D1_LAUNCHER_FRIENDS_RELEASE
 $linkCode = [string]$env:D1_LAUNCHER_LINK_CODE
 Remove-Item -Path env:D1_LAUNCHER_FRIENDS, env:D1_LAUNCHER_LINK_CODE -ErrorAction SilentlyContinue
-$FriendsPortOffset = 22000   # free of 80 and 443, which moved are 20080 and 20443, and of the other moved ports (20000 to 29999 + 2000)
+$FriendsPortOffset = 22000   # free of 80 and 443, which moved are 20080 and 20443, and of the ports Get-D1ServerPorts hands out
 $statusFile = [string]$env:D1_LAUNCHER_STATUS_FILE
 Remove-Item -Path env:D1_LAUNCHER_STATUS_FILE -ErrorAction SilentlyContinue
 # Exact message -> status word (case-sensitive match through the table's own comparer).
