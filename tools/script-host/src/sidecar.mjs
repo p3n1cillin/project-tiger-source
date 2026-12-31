@@ -261,6 +261,7 @@ export class Sidecar {
     const out = [...rows(old.handle({ type: "hard_wipe" })), ...rows(old.handle({ args: ["clear", "all"], type: "sandbox" }))];
     fresh.takeOver(old);
     out.push(...fresh.handle({ type: "start" }).filter((m) => m.type !== "ready"));
+    fresh.countOnFrom(old);
     for (const type of ["players", "active_bundles"]) if (this.last.has(type)) out.push(...fresh.handle(this.last.get(type)));
     for (const key of old.who.keys()) out.push(...fresh.handle({ key, type: "player_spawned" }));
     this.reloads += 1;

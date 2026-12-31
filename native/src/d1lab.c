@@ -12,6 +12,7 @@
 int d1_local_unit(u64* player, u64* unit);
 int d1_player_pos(float pos[3]);
 void d1_teleport_to(const float pos[3]);
+int d1_lab_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));  // detour.c
 
 // A detour stays in the game's code for good, so it leads to a slot here and the slot to the library that is loaded now.
 typedef void (*Hook)(u64*, float*);
@@ -26,7 +27,7 @@ static const Hook g_stub[HOOKS] = {stub0, stub1, stub2, stub3, stub4, stub5, stu
 static int hook(u64 at, const u8* span, u32 len, Hook cb) {
     for (int i = 0; i < HOOKS; i++) {
         if (g_hook[i].at && g_hook[i].at != at) continue;
-        if (!g_hook[i].at && !d1_detour(at, span, len, g_stub[i])) return 0;
+        if (!g_hook[i].at && !d1_lab_detour(at, span, len, g_stub[i])) return 0;
         g_hook[i].at = at;
         g_hook[i].cb = cb;
         return 1;

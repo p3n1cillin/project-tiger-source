@@ -192,6 +192,7 @@ describe("sidecar process", { skip }, () => {
       out.length = 0;
       await line({ args: ["reload"], type: "sandbox" });
       for (let now = 1; now < 90; now += 1) await line({ now, type: "tick" });
+      assert.deepEqual(out.filter((m) => m.type === "error"), []);
       assert.match(said(), /scripts reloaded, phase 1 \(test_phase_b\) started/);
       assert.equal(out.some((m) => ["loaded", "ready", "error"].includes(m.type)), false, "the host's run goes on");
       assert.equal(out.flatMap((m) => m.changes ?? []).some((c) => c.kind === "lifetime" && c.wire.phase === 1), false);
