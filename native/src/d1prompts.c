@@ -163,7 +163,8 @@ static void icon_label(u32 ic, int lone, char* out, size_t n) {
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
     int menu = d1_mouse_menu();
     int cursor_menu = g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
-    int tabs = lone && cursor_menu;
+    // (a tab's marks are made while the menu still opens: no menu yet)
+    int tabs = lone && g_set.mouse && (cursor_menu || d1_mouse_ui_mode() == D1_UI_MODE_NONE);
     int in_veh = !menu && d1_mouse_in_vehicle && d1_mouse_in_vehicle();
     int in_sword = !menu && !in_veh && d1_mouse_in_sword && d1_mouse_in_sword();
     switch (ic) {
