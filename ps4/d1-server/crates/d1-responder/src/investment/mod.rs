@@ -38,6 +38,7 @@ pub mod item_lock;
 pub mod kill_xp;
 pub mod packages;
 pub mod record_books;
+pub mod sleeper;
 pub mod snapshot;
 pub mod starter_quest;
 pub mod store_io;
@@ -92,7 +93,7 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
         Request::ItemFlags { item, .. } => (vec![item.instance], 0),
         // A weapon's last node can end a quest step ([`husk`]).
         Request::ActivateNode { item, .. } => (vec![item], 1 + starter_quest::STARTS_MAX),
-        Request::ChangeNodeStep { item, .. } => (vec![item], 0),
+        Request::ChangeNodeStep { item, .. } => (vec![item], 1),
         Request::Infuse { target, source, .. } => (vec![target, source], 0),
         // A quest turn-in gives the next step, a line that starts then, and may give instanced rewards.
         Request::VendorInteract { vendor, a, .. } => {
@@ -108,7 +109,7 @@ pub fn handle(s: &mut snapshot::Snapshot, r: &Request, template: &[u8]) -> Resul
     match *r {
         Request::ItemFlags { item, flags } => item_lock::set_flags(s, item, flags),
         Request::ActivateNode { item, node } => talents::activate(s, item, node, template),
-        Request::ChangeNodeStep { item, node } => talents::change_step(s, item, node),
+        Request::ChangeNodeStep { item, node } => sleeper::activate(s, item, node, template).unwrap_or_else(|| talents::change_step(s, item, node)),
         Request::Infuse { target, node, source } => infusion::infuse(s, target, node, source),
         Request::VendorInteract { vendor, a, b, sale } => packages::interact(s, vendor, a, b, sale, template),
         Request::RedeemRecordReward { reward } => record_books::redeem(s, reward),

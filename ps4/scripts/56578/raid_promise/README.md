@@ -107,8 +107,7 @@ all of it assist waits (a player would be the real wait).
 - What the war rig's repair and record timers (`at_war_rig_repair_time`, `at_record_time`), the
   carry-object monitors do: no length or rule in the rows, and the object
   monitors have no script type here.
-- In the Foundry: which foundry a delivery was made at (its monitors need a filter by effect, which the scripts lack; the
-  foundries fill one after the other), the Voltage Eaters' drain, and the kill of a carrier whose time runs out.
+- In the Foundry: the Voltage Eaters' drain, and the kill of a carrier whose time runs out.
 - The war rig's seven progress triggers are declared without their volumes (the rows pair them by
   index; an array member cannot be bound), as are the Server Farm's four puzzle monitors.
 - The Guard bundle's slice set 72 name and where the party actually is during the Guard phases: both

@@ -518,6 +518,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         tracing::info!("rewards: {activity_hash:#010x} ended for {character:?}: the store resets the current activity");
         self.send(lifecycle_line("ended", &target_of(character), activity_hash)?)
     }
+    fn wrath_cache(&mut self, character: &crate::rewards::CharacterRef, activity_hash: u32) -> Result<(), String> {
+        self.send(lifecycle_line("wrath-cache", &target_of(character), activity_hash)?)
+    }
+
     fn subclass_earned(&mut self, character: &crate::rewards::CharacterRef, activity_hash: u32) -> Result<(), String> {
         tracing::info!("rewards: {activity_hash:#010x}: {character:?} has earned the subclass");
         self.send(lifecycle_line("subclass", &target_of(character), activity_hash)?)
@@ -851,9 +855,13 @@ mod tests {
         assert!(f.activity_completed_aside(&c, 0x6E0D_AE89).is_ok());
         assert!(f.activity_started(&c, 0x6EAF_0959).is_ok());
         assert!(f.activity_ended(&c, 0x6EAF_0959).is_ok());
-        let text = wait_for(&path, 8);
+        f.wrath_cache(&c, 0x0F8A_F752).unwrap();
+        f.wrath_cache(&CharacterRef::from_key(0xD100_0000_0000_0101), 0xC80C_4BBF).unwrap();
+        let text = wait_for(&path, 10);
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 8, "{text}");
+        assert_eq!(lines.len(), 10, "{text}");
+        assert_eq!(lines[8], format!("wrath-cache {} 0x0f8af752", target_word(&target_of(&c)).unwrap()));
+        assert_eq!(lines[9], "wrath-cache 0xd100000000000101 0xc80c4bbf");
         assert!(lines[4].starts_with("completed id:0102030405060708") && lines[4].ends_with(" 0x6eaf0959"), "{}", lines[4]);
         assert!(lines[5].starts_with("completed id:") && lines[5].ends_with(" 0x6e0dae89 aside"), "{}", lines[5]);
         assert!(lines[6].starts_with("started id:") && lines[6].ends_with(" 0x6eaf0959"), "{}", lines[6]);

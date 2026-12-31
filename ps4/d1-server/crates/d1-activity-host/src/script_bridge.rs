@@ -177,6 +177,11 @@ pub enum HostMsg {
         proto: u32,
         build: String,
         activity: String,
+        /// Manifest identity for editions that share a script world. Older tables have no hash.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        activity_hash: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        wrath_cache: Option<bool>,
         #[serde(skip_serializing_if = "Option::is_none")]
         bundles_path: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -201,7 +206,12 @@ pub enum HostMsg {
         #[serde(skip_serializing_if = "Option::is_none")]
         key: Option<String>,
     },
-    CinematicFinished { bundle: u32, type_index: i16 },
+    CinematicFinished {
+        bundle: u32,
+        type_index: i16,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+    },
     CinematicSkipped { bundle: u32, type_index: i16, key: String },
     /// `key`: the player the report is about, where its body names one (body selector 3: "picked up a Relic").
     Incident {
@@ -313,8 +323,15 @@ pub enum HostMsg {
     End,
 }
 
-/// Interaction hashes waiting for one mission bridge (see [`interaction_links`]).
-pub type InteractionQueue = Arc<Mutex<VecDeque<u32>>>;
+/// A public instance cannot resolve a mission player label. Keep the
+/// original identity and object coordinates until the mission drains it.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PublicInteraction {
+    pub hash: Option<u32>,
+    pub player: Option<[u8; 8]>,
+    pub at: Option<[f32; 3]>,
+}
+pub type InteractionQueue = Arc<Mutex<VecDeque<PublicInteraction>>>;
 
 /// Whole udt 18 struct images a public instance's connection reported, waiting for the mission
 /// bridge its join named (`D1_AH_SCRIPTS_PUBLIC_INCIDENTS`).
@@ -453,7 +470,7 @@ pub fn interactable_knob() -> bool {
 /// names the mission host. Entries are weak: a bridge that stops is gone from the link.
 #[derive(Default)]
 pub struct InteractionLinks {
-    queues: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<u32>>>>>,
+    queues: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<PublicInteraction>>>>>,
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: the same link for "this player is ready".
     ready: Mutex<HashMap<u64, std::sync::Weak<Mutex<VecDeque<(String, u64)>>>>>,
     /// `D1_AH_SCRIPTS_PUBLIC_INCIDENTS`: the same link for whole incident images.
@@ -577,10 +594,14 @@ impl InteractionLinks {
 
     /// Queue `hash` for `mission_host`'s bridge; false if no live bridge is registered under it.
     pub fn deliver(&self, mission_host: u64, hash: u32) -> bool {
+        self.deliver_use(mission_host, PublicInteraction { hash: Some(hash), ..Default::default() })
+    }
+
+    pub fn deliver_use(&self, mission_host: u64, report: PublicInteraction) -> bool {
         let mut m = self.queues.lock().unwrap_or_else(|e| e.into_inner());
         match m.get(&mission_host).and_then(std::sync::Weak::upgrade) {
             Some(q) => {
-                q.lock().unwrap_or_else(|e| e.into_inner()).push_back(hash);
+                q.lock().unwrap_or_else(|e| e.into_inner()).push_back(report);
                 true
             }
             None => {
@@ -831,6 +852,7 @@ pub enum SidecarMsg {
         #[serde(default)]
         reason: Option<String>,
     },
+    WrathCache { player: String },
     ActivityComplete {},
     Ended {},
     HardWipeArmed {
@@ -2701,6 +2723,8 @@ struct Run {
     /// The phase whose move set `host_moved`, and the phase now running (`cine_arm`).
     moved_in: Option<u32>,
     phase_now: Option<u32>,
+    wrath_final_room: bool,
+    wrath_claims: std::collections::BTreeSet<String>,
     /// Client events before the scripts start, sent after `start` in order.
     before_start: VecDeque<HostMsg>,
     /// A phase moved the client to another slice set: the script clock is held until it arrives
@@ -3127,7 +3151,7 @@ struct RowReports {
     ghost_links: HashMap<RowKey, (bool, i32)>,
     /// The incarnation an object was last reported standing with.
     standing: HashMap<RowKey, u32>,
-    held: HashMap<RowKey, Option<[u8; 8]>>,
+    held: HashMap<RowKey, (u32, Option<[u8; 8]>)>,
     /// What a safe zone or a player monitor last said: the objects inside, or 1 for everybody.
     zones: HashMap<RowKey, i32>,
     /// A named member's incarnation and health as last read. Stays when a phase is started over (`forget`): the decoder keeps
@@ -4329,11 +4353,18 @@ impl ScriptBridge {
                     self.wipe_joined |= self.wipe.is_some();
                     self.restart_party.remove(&key);
                     self.restart_arrivals.remove(&key);
-                    if !self.players.contains(&c) {
-                        self.players.push(c);
-                    }
+                    // A departed character keeps its slot. The rest of its 40-byte join
+                    // identity can change, but rows and targeted rewards use the same
+                    // eight-byte key. Appending another copy makes claims ambiguous.
                     if back {
+                        if let Some(slot) = self.players.iter_mut().find(|p| player_key_bytes(p) == key) {
+                            *slot = c;
+                        } else {
+                            self.players.push(c);
+                        }
                         self.send_players();
+                    } else if !self.players.contains(&c) {
+                        self.players.push(c);
                     }
                 }
                 self.join(activity_index, now);
@@ -4928,7 +4959,11 @@ impl ScriptBridge {
                 run.reports.standing.remove(&key);
                 out.push(HostMsg::ObjectAlive { bundle, type_index: r.index, alive: false });
             }
-            if run.reports.held.insert(key, holder).flatten() != holder {
+            // A recovered part can be picked up by its previous carrier
+            // before we see it standing. Never inherit the old pickup.
+            let previous = run.reports.held.insert(key, (incarnation, holder))
+                .and_then(|(prior, who)| if prior == incarnation { who } else { None });
+            if previous != holder {
                 out.push(HostMsg::ObjectHeld { bundle, type_index: r.index, held: holder.is_some(), key: held_key });
             }
             for m in out {
@@ -5193,6 +5228,8 @@ impl ScriptBridge {
             cine_set: None,
             moved_in: None,
             phase_now: None,
+            wrath_final_room: false,
+            wrath_claims: Default::default(),
             before_start: VecDeque::new(),
             arrival: None,
             arrival_in: Default::default(),
@@ -5309,7 +5346,7 @@ impl ScriptBridge {
                     self.send(m);
                 }
                 Some(m) => {
-                    if let HostMsg::CinematicFinished { bundle, type_index } = &m {
+                    if let HostMsg::CinematicFinished { bundle, type_index, .. } = &m {
                         let held = self.run.as_ref().and_then(|r| r.pending_skip.as_ref()).is_some_and(|(_, row, _)| *row == (*bundle, *type_index));
                         if held {
                             // The scripts see what they see today after a skip: the skip itself.
@@ -5413,12 +5450,19 @@ impl ScriptBridge {
             interaction_links().insert(self.host_id, &queue);
             self.interaction_link = Some((self.host_id, queue));
         }
-        let hashes: Vec<u32> = match self.interaction_link.as_ref() {
+        let reports: Vec<PublicInteraction> = match self.interaction_link.as_ref() {
             Some((_, q)) => q.lock().unwrap_or_else(|e| e.into_inner()).drain(..).collect(),
             None => return,
         };
-        for hash in hashes {
-            self.send(HostMsg::Interaction { names: vec![hash], key: None, at: None, class: None });
+        let wrath = self.run.as_ref().is_some_and(|r| r.activity.activity == "raid_promise");
+        for report in reports {
+            if wrath {
+                let key = report.player.and_then(|id| self.label_of(id));
+                let class = self.class_of(key.as_deref());
+                self.send(HostMsg::Interaction { names: report.hash.into_iter().collect(), key, at: report.at, class });
+            } else if let Some(hash) = report.hash {
+                self.send(HostMsg::Interaction { names: vec![hash], key: None, at: None, class: None });
+            }
         }
     }
 
@@ -5760,10 +5804,21 @@ impl ScriptBridge {
                     },
                 };
                 let (bundle, type_index) = row;
-                if t == known::CINEMATIC_FINISHED.index {
-                    HostMsg::CinematicFinished { bundle, type_index }
+                // Each client in a shared instance can finish naturally or request
+                // a skip. Do not turn another connection's report into the leader's.
+                let viewer = if matches!(run.activity.activity.as_str(), "raid_promise") {
+                    match self.reporter {
+                        Some(id) => Some(player_key(self.present().find(|p| player_key_bytes(p) == Some(id))?)),
+                        None if self.present().count() > 1 => return None,
+                        None => None,
+                    }
                 } else {
-                    HostMsg::CinematicSkipped { bundle, type_index, key }
+                    None
+                };
+                if t == known::CINEMATIC_FINISHED.index {
+                    HostMsg::CinematicFinished { bundle, type_index, key: viewer }
+                } else {
+                    HostMsg::CinematicSkipped { bundle, type_index, key: viewer.unwrap_or(key) }
                 }
             }
             _ if t == known::PLAYER_SPAWNED.index || t == known::PLAYER_SPAWNED_INITIAL.index => {
@@ -5836,6 +5891,8 @@ impl ScriptBridge {
                         proto: PROTO,
                         build: "56578".into(),
                         activity: run.activity.activity.clone(),
+                        activity_hash: (run.activity.hash != 0).then_some(run.activity.hash),
+                        wrath_cache: (run.activity.activity == "raid_promise" && run.activity.hash != 0).then_some(true),
                         bundles_path: run.activity.bundles_path.clone(),
                         incidents_path: self.config.incidents_path.clone(),
                         tick_hz: TICK_HZ,
@@ -6470,6 +6527,12 @@ impl ScriptBridge {
                         run.moved_in = None;
                         run.cine_set = None;
                         run.areas_sent = None;
+                        // The respawn moves the team. Forward the first new
+                        // occupancy even when it matches the previous attempt.
+                        if run.activity.activity == "raid_promise" {
+                            run.monitor_counts.clear();
+                            run.reports.zones.clear();
+                        }
                     }
                     self.set_lifetime();
                     self.queue_wipe_incident(known::RESTART_370.index, |c| Some(restart_body(c, key)));
@@ -6685,6 +6748,8 @@ impl ScriptBridge {
                 // list followed the client's own report (`activate_slice`). Run agr3's teleport
                 // into 24 reloaded the world under the player.
                 run.phase_now = Some(index);
+                run.wrath_final_room = run.activity.activity == "raid_promise"
+                    && name_hash == crate::incident_catalog::fnv1("guard_boss_phase");
                 run.phase_region = region;
                 let here = run.current_slice.or(run.believed_slice);
                 let walked = region.zip(here).filter(|&(r, c)| r != c && r >> 3 != c >> 3);
@@ -6896,6 +6961,19 @@ impl ScriptBridge {
             }
             SidecarMsg::ActivityFlag { hash, active, .. } => {
                 tracing::warn!("script bridge: activity flag {hash:#010x} = {active} has no 56578 encoding yet; not sent");
+            }
+            SidecarMsg::WrathCache { player } => {
+                if run.wrath_final_room && !run.complete && !run.wrath_claims.contains(&player) && !player.is_empty() {
+                    let mut roster = present_of(&self.players, &self.left_players).filter(|c| player_key(c) == player);
+                    if let (Some(c), None) = (roster.next(), roster.next()) {
+                        if let Ok(mut rewards) = self.config.rewards.lock() {
+                            match rewards.wrath_cache(c, run.activity.hash) {
+                                Ok(()) => { run.wrath_claims.insert(player); }
+                                Err(e) => tracing::warn!("Wrath cache for {c:?}: {e}"),
+                            }
+                        }
+                    }
+                }
             }
             SidecarMsg::ActivityComplete {} => {
                 run.complete = true;
@@ -8254,7 +8332,7 @@ pub(crate) mod tests {
         assert_eq!(host_line(&HostMsg::End), r#"{"type":"end"}"#);
         assert_eq!(host_line(&HostMsg::Tick { now: 30 }), r#"{"type":"tick","now":30}"#);
         assert_eq!(
-            host_line(&HostMsg::CinematicFinished { bundle: 0x2FE7_DBE6, type_index: 1 }),
+            host_line(&HostMsg::CinematicFinished { bundle: 0x2FE7_DBE6, type_index: 1, key: None }),
             r#"{"type":"cinematic_finished","bundle":803724262,"type_index":1}"#
         );
         assert_eq!(
@@ -8262,7 +8340,7 @@ pub(crate) mod tests {
             r#"{"type":"incident","id":2899,"name_hash":3172971544}"#
         );
         let hello = host_line(&HostMsg::Hello {
-            proto: 1, build: "56578".into(), activity: "cine_reveal".into(),
+            proto: 1, build: "56578".into(), wrath_cache: None, activity_hash: None, activity: "cine_reveal".into(),
             bundles_path: None, incidents_path: Some("i.tsv".into()), tick_hz: TICK_HZ, phase_index: None, seed: None,
         });
         assert_eq!(hello, r#"{"type":"hello","proto":1,"build":"56578","activity":"cine_reveal","incidents_path":"i.tsv","tick_hz":10}"#);
@@ -8283,7 +8361,7 @@ pub(crate) mod tests {
     #[test]
     fn start_phase_hello_json_and_region() {
         let hello = |p| host_line(&HostMsg::Hello {
-            proto: 1, build: "56578".into(), activity: "a".into(),
+            proto: 1, build: "56578".into(), wrath_cache: None, activity_hash: None, activity: "a".into(),
             bundles_path: None, incidents_path: None, tick_hz: TICK_HZ, phase_index: p, seed: None,
         });
         assert_eq!(hello(None), r#"{"type":"hello","proto":1,"build":"56578","activity":"a","tick_hz":10}"#);
@@ -8548,6 +8626,7 @@ pub(crate) mod tests {
         kills: Vec<(u64, u32)>,
         /// `(character key, reputation, Glimmer, XP)` from `patrol_mission`.
         patrols: Vec<(u64, u32, u32, u32)>,
+        wrath: Vec<(String, u32)>,
         launches: u32,
         /// The fake sidecar sets pregame and the cinematic hold in its answer to `start`.
         combined_start: bool,
@@ -8698,6 +8777,10 @@ pub(crate) mod tests {
             s.lifecycle.push(("ended", hash, at));
             Ok(())
         }
+        fn wrath_cache(&mut self, c: &CharacterRef, hash: u32) -> Result<(), String> {
+            self.0.lock().unwrap().wrath.push((player_key(c), hash));
+            Ok(())
+        }
         fn subclass_earned(&mut self, _: &CharacterRef, hash: u32) -> Result<(), String> {
             let mut s = self.0.lock().unwrap();
             let at = s.frames.len();
@@ -8833,6 +8916,95 @@ pub(crate) mod tests {
 
     fn bridge(shared: &Arc<Mutex<Shared>>, die_after_start: bool) -> ScriptBridge {
         bridge_with(shared, die_after_start, false, CINE_LINE)
+    }
+
+    #[test]
+    fn wrath_cache_only_for_the_named_roster_member_in_the_final_room() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_with(&shared, false, false, &GAMEPLAY_LINE.replace("cine_reveal", "raid_promise"));
+        let t = Instant::now();
+        b.on_client_message(&join(9), 165, HOST, t);
+        let claim = parse_sidecar_line(r#"{"type":"wrath_cache","player":"0909090909090909"}"#).unwrap().unwrap();
+        b.apply(claim.clone(), t);
+        assert!(shared.lock().unwrap().wrath.is_empty());
+        b.apply(SidecarMsg::Phase {
+            index: 9, name: Some("guard_boss_phase".into()), name_hash: None, slice_hash: None, region: Some(26),
+        }, t);
+        b.guest_joins([4; 8]);
+        b.apply(SidecarMsg::WrathCache { player: "0404040404040404".into() }, t);
+        b.apply(SidecarMsg::WrathCache { player: "0303030303030303".into() }, t);
+        b.left_players.insert([9; 8]);
+        b.apply(claim.clone(), t);
+        assert!(shared.lock().unwrap().wrath.is_empty());
+        b.left_players.clear();
+        b.apply(claim.clone(), t);
+        b.apply(claim, t);
+        assert_eq!(shared.lock().unwrap().wrath, vec![("0909090909090909".to_string(), 0x0BBD0E26)]);
+    }
+
+    #[test]
+    fn wrath_rejoin_refreshes_the_same_slot_and_claims_once() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_with(&shared, false, false, &GAMEPLAY_LINE.replace("cine_reveal", "raid_promise"));
+        let t = Instant::now();
+        b.on_client_message(&join(9), 165, HOST, t);
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.apply(SidecarMsg::Phase {
+            index: 9, name: Some("guard_boss_phase".into()), name_hash: None, slice_hash: None, region: Some(26),
+        }, t);
+        let claim = SidecarMsg::WrathCache { player: "0909090909090909".into() };
+        for revision in [10, 11] {
+            b.player_left([9; 8], t);
+            assert_eq!(b.present().count(), 1);
+            b.apply(claim.clone(), t);
+            assert_eq!(shared.lock().unwrap().wrath.len(), usize::from(revision == 11));
+            let mut rejoin = join(9);
+            if let ClientMessage::JoinRequest { struct_image } = &mut rejoin {
+                struct_image[0x37] = revision;
+            }
+            b.on_client_message(&rejoin, 165, HOST, t);
+            assert_eq!(b.present().count(), 2);
+            assert_eq!(b.players[0].identity[39], revision);
+            assert_eq!(player_key_bytes(&b.players[1]), Some([7; 8]));
+            b.apply(claim.clone(), t);
+            assert_eq!(shared.lock().unwrap().wrath.len(), 1);
+        }
+        // A different, still-unclaimed character can rejoin during
+        // results. A delayed cache report must not reach the store.
+        b.player_left([7; 8], t);
+        b.apply(SidecarMsg::ActivityComplete {}, t);
+        b.on_client_message(&join(7), 165, HOST, t);
+        assert_eq!(b.present().count(), 2);
+        b.apply(SidecarMsg::WrathCache { player: "0707070707070707".into() }, t);
+        assert_eq!(shared.lock().unwrap().wrath.len(), 1);
+    }
+
+    #[test]
+    fn shared_raid_cinematics_identify_the_viewer() {
+        for activity in ["raid_promise"] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_with(&shared, false, false, &GAMEPLAY_LINE.replace("cine_reveal", activity));
+            let t = Instant::now();
+            b.on_client_message(&join(7), 165, HOST, t);
+            b.on_client_message(&join(8), 165, HOST, t);
+            let mut t = t;
+            run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+            shared.lock().unwrap().sent.clear();
+            for (viewer, id) in [(None, 891), (Some([8; 8]), 1726), (Some([7; 8]), 891), (Some([5; 8]), 1726)] {
+                b.set_reporter(viewer);
+                b.on_client_message(&incident(id, Some((CINE, 6, 0))), 165, HOST, t);
+            }
+            b.player_left([8; 8], t);
+            b.set_reporter(Some([8; 8]));
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            let log = shared.lock().unwrap();
+            let votes: Vec<_> = log.sent.iter().filter_map(|msg| match msg {
+                HostMsg::CinematicSkipped { key, .. } => Some(("skip", key.as_str())),
+                HostMsg::CinematicFinished { key, .. } => Some(("finished", key.as_deref().unwrap_or("?"))),
+                _ => None,
+            }).collect();
+            assert_eq!(votes, [("skip", "0808080808080808"), ("finished", "0707070707070707")], "{activity}");
+        }
     }
 
     fn join(identity: u8) -> ClientMessage {
@@ -12504,13 +12676,24 @@ pub(crate) mod tests {
             HostMsg::ObjectAlive { bundle, type_index, alive: false },
             HostMsg::ObjectHeld { bundle, type_index, held: false, key: None },
         ]);
+        let replace = |b: &mut ScriptBridge, n: u32| {
+            b.encoders.encode(key, "object", &serde_json::json!({"incarnation": n, "present": true}), None,
+                EncodeContext { stamp_tick: n, machine: 0 }, &|_| None);
+        };
+        let pickup = HostMsg::ObjectHeld { bundle, type_index, held: true, key: None };
+        assert_eq!(report(&mut b, row(3, 0, Some([9; 8]))), vec![pickup.clone()]);
+        replace(&mut b, 4);
+        assert!(report(&mut b, row(3, 0, None)).is_empty());
+        assert_eq!(report(&mut b, row(4, 0, Some([9; 8]))), vec![pickup]);
+        replace(&mut b, 5);
+        assert!(report(&mut b, row(5, 0, None)).is_empty(), "no release for the earlier part");
         // Outside the raids' activities as well: missions have things to carry too.
         b.object_states = false;
-        assert_eq!(report(&mut b, row(3, 1, Some([9; 8]))), vec![
+        assert_eq!(report(&mut b, row(5, 1, Some([9; 8]))), vec![
             HostMsg::ObjectAlive { bundle, type_index, alive: true },
             HostMsg::ObjectHeld { bundle, type_index, held: true, key: None },
         ]);
-        assert_eq!(report(&mut b, row(3, 0, None)), vec![
+        assert_eq!(report(&mut b, row(5, 0, None)), vec![
             HostMsg::ObjectAlive { bundle, type_index, alive: false },
             HostMsg::ObjectHeld { bundle, type_index, held: false, key: None },
         ]);
@@ -12987,6 +13170,19 @@ pub(crate) mod tests {
         assert!(interaction_links().deliver(MISSION, 0x2468_ACE0));
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         assert_eq!(interactions(&shared), vec![vec![0x2468_ACE0]]);
+        let key = player_key(&b.players[0]);
+        let report = PublicInteraction {
+            hash: None, player: Some(player_key_bytes(&b.players[0]).unwrap()), at: Some([3.0, -4.0, 5.0]),
+        };
+        assert!(interaction_links().deliver_use(MISSION, report));
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        assert_eq!(interactions(&shared), vec![vec![0x2468_ACE0]], "other activities ignore nameless public uses");
+        b.run.as_mut().unwrap().activity.activity = "raid_promise".into();
+        assert!(interaction_links().deliver_use(MISSION, report));
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        assert!(shared.lock().unwrap().sent.iter().any(|m| matches!(m,
+            HostMsg::Interaction { names, key: Some(player), at, .. } if names.is_empty() && *at == report.at && player == &key
+        )));
         drop(b);
         assert!(!interaction_links().deliver(MISSION, 0x2468_ACE0), "the bridge stopped");
         assert!(!interaction_links().deliver(0xD1A0_0000_0000_7E58, 1), "an unknown mission host");
@@ -13728,6 +13924,13 @@ pub(crate) mod tests {
     fn a_death_report_runs_the_whole_wipe_in_the_pinned_order() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut rig = WipeRig::new(&shared, true);
+        rig.b.run.as_mut().unwrap().activity.activity = "raid_promise".into();
+        let one = monitor_frame([1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], vec![0, 1, 4]);
+        let first = monitor_sent(&mut rig.b, &shared, &one, true);
+        assert!(matches!(first.as_slice(), [HostMsg::PlayerMonitor { count: 1, .. }]));
+        assert!(monitor_sent(&mut rig.b, &shared, &one, true).is_empty());
+        let zone = RowKey { group: rig.group, kind: crate::row_encoders::KIND_SAFE_ZONE, index: 4 };
+        rig.b.run.as_mut().unwrap().reports.zones.insert(zone, 1);
         let gen0 = rig.b.rows.generation();
         let key_seq = RowKey { group: rig.group, kind: 5, index: 2 };
         let key_tg = RowKey { group: rig.group, kind: 30, index: 3 };
@@ -13795,6 +13998,9 @@ pub(crate) mod tests {
         // The scripts re-place the encounter when the lifetime 3 goes out.
         let sent = shared.lock().unwrap().sent.clone();
         assert_eq!(sent.iter().filter(|m| **m == HostMsg::HardWipe).count(), 1);
+        assert!(!rig.b.run.as_ref().unwrap().reports.zones.contains_key(&zone));
+        rig.b.on_sense_with(&crate::sense::player_monitor_counts(&one), &[], true);
+        assert!(shared.lock().unwrap().sent.ends_with(&first), "the same count is fresh after a wipe");
         // The respawn ends it; another respawn changes nothing.
         assert!(rig.b.wipe.is_some_and(|w| w.step == 4), "waiting for the client's respawn");
         rig.b.on_client_message(&chain(&[566, 3615, 2014]), 165, HOST, rig.t);

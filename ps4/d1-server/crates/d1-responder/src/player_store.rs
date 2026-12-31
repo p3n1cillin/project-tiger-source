@@ -7733,6 +7733,7 @@ pub enum Command {
     /// `subclass CHARACTER ACTIVITY_HASH`: the quest mission is past the film that gives the class's third subclass
     /// ([`crate::rewards::mission_items`]).
     Subclass(crate::rewards::remote::GrantTarget, u32),
+    WrathCache(crate::rewards::remote::GrantTarget, u32),
     /// `start-over`: every character leaves the record and creation is offered again (`D1_CREATE_IF_NEW`).
     StartOver,
     /// D1 `talent SOID NODE`: choose a talent node (a weapon's sight, scope or perk; a subclass's
@@ -7819,7 +7820,7 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
         }
         Some("grant") => Command::Grant(crate::rewards::remote::parse(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
         Some("handoff") => Command::HandOff(crate::rewards::remote::parse_handoff(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
-        Some(word @ ("completed" | "started" | "ended" | "uncompleted" | "recompleted" | "subclass")) => {
+        Some(word @ ("completed" | "started" | "ended" | "uncompleted" | "recompleted" | "subclass" | "wrath-cache")) => {
             let (who, hash, aside) = match (word, f.as_slice()) {
                 (_, [_, who, hash]) => (who, hash, false),
                 ("completed", [_, who, hash, "aside"]) => (who, hash, true),
@@ -7832,6 +7833,7 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
                 "completed" => Command::Completed(target, hash, aside),
                 "started" => Command::Started(target, hash),
                 "subclass" => Command::Subclass(target, hash),
+                "wrath-cache" => Command::WrathCache(target, hash),
                 "uncompleted" => Command::Uncompleted(target, hash),
                 "recompleted" => Command::Recompleted(target, hash),
                 _ => Command::Ended(target, hash),
@@ -7959,6 +7961,7 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
         Command::HandOff(h) => target_store(&h.target).ok().map(|(m, _)| m),
         Command::Kill(t, _) | Command::Drop(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::Completed(t, ..) | Command::Started(t, ..) | Command::Ended(t, ..) | Command::Subclass(t, ..) => target_store(t).ok().map(|(m, _)| m),
+        Command::WrathCache(t, ..) => target_store_with(t, true).ok().map(|(m, _)| m),
         Command::As(..) => None, // the command inside marks its own store
         _ => current_store(),
     }
@@ -8066,6 +8069,17 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
                 run_command(Command::Activity(index)).map(|w| format!("activity {index} ({hash:#010x}) served at the join: {w}"))
             });
         }
+        Command::WrathCache(target, hash) => {
+            // Unlike a lab completion, an individual cache use must never
+            // fall back to another account, even before MP is initialized.
+            let (target_store, who) = target_store_with(target, true)?;
+            let index = activity_index_of(*hash).ok_or_else(|| anyhow::anyhow!("unknown activity {hash:#010x}"))?;
+            return crate::players::run_as(who, || {
+                let _ops = crate::vendor::between_ops();
+                ensure_profile_object(target_store)?;
+                crate::investment::starter_quest::on_wrath_cache(index)
+            });
+        }
         Command::Subclass(target, hash) => {
             let (m, who) = target_store(target)?;
             let index = activity_index_of(*hash).filter(|a| crate::rewards::mission_items::gives_midway(*a))
@@ -8155,6 +8169,12 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     // completion of an activity (`Complete`, `CompleteAside`, `Recomplete`) passes here.
     if let Some(a) = completed_activity(&cmd) {
         let _ops = crate::vendor::between_ops();
+        // After a profile replacement the wire bytes can be ready before
+        // the background decode. Advancing the ship quest needs its slots
+        // before the completion is recorded and duplicate reports are ignored.
+        if a == crate::investment::starter_quest::A_GUARDIAN_RISES && crate::investment::starter_quest::enabled() {
+            ensure_profile_object(m)?;
+        }
         if let Some(w) = crate::investment::starter_quest::on_completed(a) {
             tracing::warn!("      ⭐ {w}");
         }
@@ -8570,6 +8590,9 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
     let level = store_level(&*m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?).unwrap_or(40);
     let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(unix_now()) ^ (u64::from(serial) << 32) ^ id);
     let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map_or("", |a| a.name.as_ref());
+    if let Some(relic) = crate::investment::sleeper::on_kill(&mut crate::rewards::Rng::new(rng.next_u64()), level) {
+        return Ok(relic);
+    }
     let husk = crate::investment::husk::drop(&mut rng, of, place, level, gear_light_now);
     let rolled = if husk.is_some() { husk } else if all { enemy_drops::engram(&mut rng, d1_loadout::model::Tier::Rare) } else { enemy_drops::roll(&mut rng, level) };
     let Some(item) = rolled else { return Ok("no drop".into()) };
@@ -8927,7 +8950,10 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
             let card = crate::investment::trials::on_match(source).unwrap_or_default();
+            let destination = crate::tables::tables().activities.values().find(|a| a.hash == g.activity_hash).map(|a| a.destination);
+            let module = destination.filter(|_| matches!(event, Some(Event::Public))).and_then(crate::investment::sleeper::on_public_event);
             event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default() + &card
+                + &module.map_or(String::new(), |m| format!("; {m}"))
         }
         _ => String::new(),
     };
@@ -12900,6 +12926,129 @@ mod tests {
         assert_eq!(r.chr().profile_object.as_ref(), Some(&w.profile));
     }
 
+    #[test]
+    fn wrath_cache_survives_store_reload() {
+        if std::env::var_os("D1_EBOOT").is_none() {
+            eprintln!("wrath_cache_survives_store_reload skipped: needs D1_EBOOT for the 56578 codec");
+            return;
+        }
+        // The responder caches its primary store for the life of a process.
+        // A new process must see the same quest instance without a second grant.
+        let dir = tempdir("wrath-cache");
+        let test = "player_store::tests::wrath_cache_store_child";
+        let mut instance = String::new();
+        for pass in ["first", "reload"] {
+            let mut child = std::process::Command::new(std::env::current_exe().unwrap());
+            for (k, _) in std::env::vars_os() {
+                if k.to_string_lossy().starts_with("D1_") && k != "D1_EBOOT" && k != "D1_ORACLE" {
+                    child.env_remove(k);
+                }
+            }
+            let result = child.args(["--exact", test, "--ignored", "--nocapture"])
+                .env("D1_WRATH_TEST_PASS", pass)
+                .env("D1_STORE_CONTROL", dir.0.join("claims.txt"))
+                .env("D1_MP", "1")
+                .env("D1_STORE_DIR", &dir.0)
+                .env("D1_STORE", "1")
+                .env("D1_QUEST_STARTER", "1")
+                .env("D1_QUEST_VALUES", "1")
+                .env("D1_RSAT_NATIVE", "1")
+                .env("D1_PROFILE_FILE", lab_sources().profile_file.unwrap())
+                .env("D1_ACCOUNT_FILE", lab_sources().account_file.unwrap())
+                .output().unwrap();
+            let stdout = String::from_utf8_lossy(&result.stdout);
+            assert!(result.status.success(), "{pass}: {stdout}\n{}",String::from_utf8_lossy(&result.stderr));
+            let key = stdout.lines().find_map(|s|s.strip_prefix("saved-quest=")).expect("child ran");
+            if pass == "first" { instance = key.to_owned(); }
+            else { assert_eq!(key, instance); }
+        }
+    }
+
+    #[test]
+    #[ignore = "child of wrath_cache_survives_store_reload, uses only its temporary store"]
+    fn wrath_cache_store_child() {
+        let pass = std::env::var("D1_WRATH_TEST_PASS").unwrap();
+        let dir = Config::from_env().unwrap().dir;
+        assert_eq!(dir.parent(), Some(std::env::temp_dir().as_path()));
+        assert!(dir.file_name().unwrap().to_string_lossy().contains("-wrath-cache-"));
+        let claim = |hash| run_command(parse_command(&format!("wrath-cache 0xd100000000000101 {hash:#010x}")).unwrap());
+        let m = current_store().unwrap();
+        use crate::investment::{starter_quest as q, store_io};
+        use d1_mp::identity::{AccountSoid, CharacterSoid, MemberIdentity};
+        let full = identity_for(&dir, "full-quests", Identity::allocated(2)).unwrap();
+        let recipient = crate::rewards::remote::GrantTarget::Identity(MemberIdentity {
+            machine: [4; 8], player: [5; 8], account: AccountSoid(full.account),
+            character: CharacterSoid(full.profile), fireteam: 1,
+        }.to_bytes().to_vec());
+        let (store, who) = target_store_with(&recipient, true).unwrap();
+        crate::players::run_as(who, || {
+            ensure_profile_object(store).unwrap();
+            q::check_deferred_cache(pass == "first", || {
+                run_command(parse_command(&format!("wrath-cache {} 0x19a3bc56",recipient.word())).unwrap()).unwrap()
+            });
+        });
+        let other = identity_for(&dir, "second", Identity::allocated(1)).unwrap();
+        let target = |account| crate::rewards::remote::GrantTarget::Identity(MemberIdentity {
+            machine: [2; 8], player: [3; 8], account: AccountSoid(account),
+            character: CharacterSoid(other.profile), fireteam: 1,
+        }.to_bytes().to_vec());
+        let other_claim = |account| run_command(parse_command(&format!(
+            "wrath-cache {} 0xc80c4bbf",target(account).word())).unwrap());
+        assert!(other_claim(Identity::allocated(4).account).is_err());
+        let other_store = target_store_with(&target(other.account), true).unwrap().0;
+        if pass == "first" {
+            other_store.lock().unwrap().chr_mut().profile_object = None;
+            assert!(other_claim(other.account).unwrap().contains("step 0"));
+            assert!(held_instance(&m.lock().unwrap(),8448).unwrap().is_none());
+        }
+        assert!(other_claim(other.account).unwrap().contains("already held"));
+        assert!(held_instance(&other_store.lock().unwrap(),8448).unwrap().is_some());
+        if pass == "first" {
+            let before = store_io::load(&[], 1).unwrap();
+            let mut after = before.clone();
+            q::grant_first(&mut after, &store_io::template(), false).unwrap();
+            assert_eq!(q::held(&after, after.class_type).unwrap().1, 0);
+            store_io::commit(&before, &after, "starter step").unwrap();
+            // Model a profile replacement while its background decode is pending.
+            m.lock().unwrap().chr_mut().profile_object = None;
+            run_command(parse_command("completed 0xd100000000000101 0x6e0dae89").unwrap()).unwrap();
+            let after = store_io::load(&[], 0).unwrap();
+            assert_eq!(q::held(&after, after.class_type).unwrap().1, 1, "ship quest must advance");
+            m.lock().unwrap().chr_mut().profile_object = None;
+            assert!(claim(0x00000000u32).is_err());
+            // The host writes one complete line. Let the same watcher that
+            // runs in a local session parse it and persist the new item.
+            let control = dir.join("claims.txt");
+            let staged = dir.join("claims.pending");
+            std::fs::write(&staged, "wrath-cache 0xd100000000000101 0x0f8af752\n").unwrap();
+            std::fs::rename(staged, control).unwrap();
+            let limit = std::time::Instant::now() + std::time::Duration::from_secs(20);
+            loop {
+                if held_instance(&m.lock().unwrap(), 8448).ok().flatten().is_some() {
+                    break;
+                }
+                assert!(std::time::Instant::now() < limit, "no quest arrived through store control");
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+        }
+        let next_item = m.lock().unwrap().record.account.next_item_soid;
+        for hash in [0x0f8af752,0x52bb19d0,0x19a3bc56,0xc80c4bbf] {
+            let note = claim(hash).unwrap();
+            assert!(note.contains("already held"), "{note}");
+        }
+        let after = store_io::load(&[], 0).unwrap();
+        assert_eq!(q::held(&after, after.class_type).unwrap().1, 1);
+        let s = m.lock().unwrap();
+        assert_eq!(s.record.account.next_item_soid, next_item, "duplicate claim reserved an ID");
+        assert!(s.chr().completions.contains_key(&q::A_GUARDIAN_RISES));
+        let soid = held_instance(&s, 8448).unwrap().unwrap();
+        let item = s.chr().items.iter().find(|i| i.soid == soid).unwrap();
+        let element = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801732",
+            &item.element, &crate::vendor::unique_name("wrath-step")).unwrap();
+        assert_eq!(u64::from_le_bytes(element[..8].try_into().unwrap()),soid);
+        println!("saved-quest={soid}");
+    }
+
     /// It is due from the film on, before the mission ends, once, and is kept for a Guardian who leaves there.
     #[test]
     fn the_third_subclass_is_earned_at_the_film() {
@@ -12920,6 +13069,7 @@ mod tests {
         assert!(m.lock().unwrap().chr().completions.is_empty(), "the mission is not done");
         assert!(open(&d.0, &lab_sources()).character_attribute(crate::rewards::mission_items::ATTR_EARNED).is_some());
         assert!(gives_midway(247) && !gives_midway(164));
+        assert!(matches!(parse_command("wrath-cache 0xd100000000000101 0x0f8af752").unwrap(), Command::WrathCache(_, 0x0f8af752)));
         assert!(matches!(parse_command("subclass 0xd100000000000101 0x6eaf0959").unwrap(), Command::Subclass(_, 0x6EAF_0959)));
     }
 

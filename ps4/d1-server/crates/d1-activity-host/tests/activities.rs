@@ -22,6 +22,60 @@ fn lib() -> ActivityLibrary {
 }
 
 #[test]
+fn wrath_checkpoint_cannot_skip_containment_after_the_engine() {
+    let lib = lib();
+    let def = lib.activities.iter().find(|a| a.id == "raid-wrath-of-the-machine").unwrap();
+    let phases = &def.script.as_ref().unwrap().phases;
+    for &hash in &def.activity_hashes {
+        use d1_activity_host::checkpoints::ControlFileCheckpointStore;
+        // Two visiting players. Reload their shared checkpoint file for
+        // each read so an in-memory mirror cannot mask a lost save.
+        let dir = std::env::temp_dir().join(format!("d1ah-wrath-{}-{hash}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let open = || ControlFileCheckpointStore::new(dir.join("control"), 9, Default::default())
+            .with_others(dir.join("visitors.json"));
+        let party = [7, 8];
+        let start = |who: &[u64]| ActivityRun::start(Arc::clone(def), hash, who, Modifiers::default(), Arc::new(open()), NOW).0;
+        let checkpoint = |who| ActivityRun::checkpoint_phase(def, &open(), hash, who, NOW)
+            .map(|(index, _)| phases[index as usize].as_str());
+        let mut run = start(&party);
+        for phase in phases {
+            run.handle(Event::ScriptPhase(phase.clone()));
+            if phase == "guard_caves_phase" {
+                break;
+            }
+        }
+        for who in party {
+            assert_eq!(checkpoint(who), Some("guard_caves_phase"), "{hash} after the Engine");
+        }
+        assert_eq!(checkpoint(9), None);
+        drop(run);
+        let mut resumed = start(&[8, 7]);
+        for phase in ["guard_caves_phase", "guard_phase", "guard_phase"] {
+            let fx = resumed.handle(Event::ScriptPhase(phase.into()));
+            assert!(!fx.iter().any(|f| matches!(f, Effect::Rewards { .. })));
+            assert_eq!(checkpoint(8), Some("guard_caves_phase"));
+        }
+        resumed.handle(Event::ScriptPhase("guard_boss_phase".into()));
+        for who in party {
+            assert_eq!(checkpoint(who), Some("guard_boss_phase"));
+        }
+        resumed.handle(Event::ActivityCompleted);
+        for who in party {
+            assert_eq!(checkpoint(who), None);
+            let key = CheckpointKey { character: who, activity_hash: hash };
+            let week = d1_activity_host::checkpoints::reset_week(NOW);
+            for id in ["siege-engine", "perfection-complex", "aksis"] {
+                assert!(open().is_looted(key, id, week), "{hash} {id} for {who}");
+            }
+        }
+        assert!(!dir.join("control").exists());
+        std::fs::remove_file(dir.join("visitors.json")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
+}
+
+#[test]
 fn the_data_is_valid() {
     let lib = lib();
     let problems = lib.validate();

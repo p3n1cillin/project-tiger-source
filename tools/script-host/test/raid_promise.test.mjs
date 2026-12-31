@@ -65,6 +65,7 @@ const PHASE_BUNDLE = {
   guard_boss_phase: "raid_promise_guard_boss",
 };
 
+process.env.D1_AH_SCRIPTS_SQUAD_GENERATION = "1"; // the row reports a raid always runs with
 const ASSIST_SECONDS = 20;
 const LIMIT_SECONDS = 7200; // ours: a generous replay budget in script seconds, not a game value
 

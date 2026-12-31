@@ -1262,7 +1262,7 @@ pub fn on_item_action(req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
-        let _own = between_ops();
+        let own = between_ops();
         let Ok(mut guard) = state().lock() else { return };
         let Some(st) = guard.as_mut() else { return };
         if let Err(e) = sync_from_store(st) {
@@ -1276,7 +1276,13 @@ pub fn on_item_action(req: Vec<u8>) {
         })();
         match result {
             Ok(what) => tracing::warn!("      ⭐⭐ DISMANTLE APPLIED: {what}; pushes written"),
-            Err(e) => tracing::warn!("      ⛔ dismantle NOT applied: {e}"),
+            Err(e) => return tracing::warn!("      ⛔ dismantle NOT applied: {e}"),
+        }
+        drop(guard);
+        drop(own);
+        let module = decode_item_action(&req).ok().and_then(|(_, _, content, _)| crate::investment::sleeper::on_dismantled(content));
+        if let Some(what) = module {
+            tracing::warn!("      ⭐ {what}");
         }
     });
 }

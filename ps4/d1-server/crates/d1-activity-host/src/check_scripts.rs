@@ -324,6 +324,8 @@ fn check_inner(a: &ScriptedActivity, p: &Params, launch: &Launch, warns: &mut Ve
         proto: PROTO,
         build: "56578".into(),
         activity: a.activity.clone(),
+        activity_hash: (a.hash != 0).then_some(a.hash),
+        wrath_cache: (a.activity == "raid_promise" && a.hash != 0).then_some(true),
         bundles_path: a.bundles_path.clone(),
         incidents_path: p.incidents_path.map(String::from),
         tick_hz: TICK_HZ,

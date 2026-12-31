@@ -19,6 +19,7 @@ import json, math, os, random, re, struct, time
 import actions
 import gamelog
 import guest
+import uses
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEM = os.path.join(HERE, 'brain-memory.json')
@@ -1729,7 +1730,9 @@ class Brain:
         if st:
             y['known'] = True
             if st['prompt']:
-                y.setdefault('prompt_t', now)
+                if 'prompt_t' not in y:
+                    y['prompt_t'] = now
+                    SAY(f"brains: bot {self.i} is at your Ghost, {now - y['since']:.1f} s after you fell, and has the game's prompt")
                 y['held'] = max(y.get('held', 0.0), st['held'])
             y['uses'] = st['count'] - y.setdefault('uses0', st['count'])
         if 'prompt_t' not in y and now - y.get('side_t', t0) > REVIVE_SIDE_S:
@@ -1739,7 +1742,7 @@ class Brain:
             else:
                 y['side'] = y.get('side', 0) + 1                                    # (revive_spot: the next place around it)
             y['side_t'] = now
-        if now - y.get('prompt_t', t0) > REVIVE_ASK_S and not y.get('help'):
+        if now - y.get('prompt_t', t0) > REVIVE_ASK_S and not y.get('help') and not ROUNDS:
             y['help'] = True
             SC['revive_asks'] = SC.get('revive_asks', 0) + 1
             SAY(f"brains: bot {self.i} held the use beside you for {now - t0:.1f} s and you are still down (the game's prompt: "
@@ -2965,7 +2968,7 @@ class Brain:
         # 06:25 revive: next to where you fell, hold interact (and stop shooting, as a person reviving does)
         job_ = self.revive_job()
         # a bot reviving a teammate fights first if an opponent is in sight within 25 m (the revive waits)
-        fight_ = bool(tgt) and not hidden_ and dist < 25
+        fight_ = bool(tgt) and not hidden_ and dist < 25 and now >= getattr(self, '_hands_till', 0.0)      # (its hands are at a Ghost: HANDS_S)
         if job_ and not fight_ and (math.dist(me[:2], job_[1][:2]) < 2.0 and abs(me[2] - job_[1][2]) < 1.5):
             d_ = BOT_DOWN[job_[0]]
             d_['held'] = d_.get('held', 0.0) + dt
@@ -3004,6 +3007,8 @@ class Brain:
             if you_here_:
                 # it looks at your Ghost, stands still and does nothing else (a reload takes the prompt away)
                 yaw_, pitch_, fwd_, str_ = self.revive_you(me, now)
+                if 'prompt_t' in YOU_DOWN and now >= getattr(self, '_hands_rest', 0.0):
+                    self._hands_till, self._hands_rest = now + HANDS_S, now + HANDS_S + HANDS_REST_S
                 self.yaw, self.pitch = yaw_, pitch_
                 flags = (flags & ~(JUMP | JUMP2 | CROUCH | RELOAD | GRENADE)) | INTERACT
                 over += [(0x08, yaw_), (0x0C, pitch_), (0x20, fwd_), (0x24, str_), (ABILITIES, 0), (SPRINT_WORD, 0), (SQUARE, 0)]
@@ -3059,10 +3064,14 @@ class Brain:
         # slot, so +0x90..+0x9C and +0xB0..+0xCC carried YOUR crosshair-target data (+0xB0 = the range to what you aim
         # at) and the game bent each bot's shot with it - shots into the floor a few metres in front of the bot.
         # 12 single shots at 14 m: 4/12 hit with your data, 3/3 (the player died) with it cleared. Cleared for every bot:
+        if (base_flags | flags) & INTERACT and is_local(self.g, self.i):
+            # Who carries your identity gets its button from the game each tick, out of this word (0x6B5550: bit 1), whatever uses.hold has put there. Bit 0 is a reload.
+            mv_[SQUARE] = int(mv_.get(SQUARE, 0)) | 2
         mv_.pop(0x04, None)
         final_ = [(0x04, mv_.get(0x04, base_flags | flags))] + list(AIM_CLEAR) + [(o_, v_) for o_, v_ in mv_.items() if o_ not in AIM_CLEAR_OFF]
         SC['over_max'] = max(SC.get('over_max', 0), len(final_))
         self.act.set(self.i, final_)
+        uses.hold(self.g, self.i, bool(dict(final_)[0x04] & INTERACT))          # (the action alone uses nothing: uses.py)
         return {'t': round(now, 2), 'bot': self.i, 'team': self.team, 'pos': [round(v, 2) for v in me],
                 'yaw': round(self.yaw, 2), 'target': tgt and tgt[0], 'dist': round(dist, 1), 'style': self.style,
                 'fwd': round(fwd, 2), 'strafe': round(strafe, 2), 'fire': firing, 'flags': flags}
@@ -3111,33 +3120,20 @@ REVIVE_LOOK_S = 0.35          # s for each look
 REVIVE_SIDE_S = 2.5           # s without a prompt before it tries from another side
 REVIVE_ASK_S = 5.0            # s of holding without getting you up before it asks for help (raid/sidecar.mjs: respawn_open)
 FLOOR_AGO_S, FLOOR_DROP_M = 8.0, 3.0
+# A use that is let go begins again from nothing, and an opponent is in sight for a moment again and again: with "a fight goes first" every hold was
+# broken off after 0.05 to 0.95 s (Elimination, 30 Dec 2026). So whoever has the prompt keeps at it for so long, and then looks to themselves for a moment.
+HANDS_S, HANDS_REST_S = 3.5, 1.5
 REVIVE_LIGHT_M = 25.0         # m it comes from when you can respawn by yourself
+ROUNDS = os.environ.get('CB_MODE', '') in ('elimination', 'trials', 'crimson_doubles')          # (there you can't, until the round is over)
 DOWN_AFTER_S = 0.6            # s without a body before you count as down
 YOU_AT = {'last': None, 'floor': None, 'floor_t': -99.0, 'look_t': -99.0}
 SAY = print
 
 
 def interaction(game, i):
-    """The game's own interaction component of a player (player record +0x27E0): {'prompt': something usable is in front of its
-    eyes, 'held': s the use is held on it, 'count': uses}; None when it cannot be read."""
-    import goto as _gt
-    try:
-        p, base = game.p, game.base
-        rec = p.u(p.u(base + _gt.PLAYER_POOL, 'Q') + 8, 'Q') + i * 0x2AF0
-        h, unit = p.u(rec + 0x27E0, 'I'), p.u(rec + 0x2708, 'I')
-        if h in (0, 0xFFFFFFFF):
-            return None
-        table = base + _gt.OBJECT_TABLE
-        entry = p.u(table + 8, 'Q') + (h & 0x1FFF) * p.u(table + 0x10, 'I')
-        c = (entry - (p.u(table + 0x28, 'i') & 0xFFFFFFFFFFFFFFFF & p.u(entry + 8, 'Q'))) & 0xFFFFFFFFFFFFFFFF
-        raw = p.read(c + 0x30, 0x8C)
-        if struct.unpack_from('<I', raw, 0)[0] != unit:
-            return None                                                 # not (yet) this body's
-        held = struct.unpack_from('<f', raw, 0x84)[0]
-        return {'prompt': raw[0x89] != 0 and struct.unpack_from('<I', raw, 0x1C)[0] != 0xFFFFFFFF,
-                'held': held if 0.0 <= held < 60.0 else 0.0, 'count': struct.unpack_from('<I', raw, 0x74)[0]}
-    except (OSError, struct.error, AttributeError, TypeError):
-        return None
+    """What the game offers a player to use: {'prompt': something usable is in front of its eyes, 'held': s the use is held on it, 'count': uses}; None
+    when it cannot be read. (uses.py. Until 30 Dec 2026 this read another part, player +0x27E0, which only the player at this console has any use for.)"""
+    return uses.offer(game, i)
 
 
 def carried(game, now):
@@ -3292,7 +3288,7 @@ def you_down_update(now, poses, bots, say):
                 YOU_AT['last'] = tuple(me[:3])
                 return
             # only a bot that stood there and had the game's prompt got you up; any other time it was your own respawn
-            real = by is not None and 'prompt_t' in y and not y.get('help')
+            real = by is not None and y.get('uses', 0) > 0           # (its use has gone through; else a new round began, or you came back by yourself)
             REVIVES['done' if real else 'opened' if y.get('help') else 'own'] = REVIVES.get('done' if real else 'opened' if y.get('help') else 'own', 0) + 1
             say(f"brains: you are up again after {t:.1f} s (" + (
                 f"bot {by} got you up: there after {y['there'] - y['since']:.1f} s, the prompt after {y['prompt_t'] - y['since']:.1f} s" if real else
@@ -3355,7 +3351,7 @@ def you_down_update(now, poses, bots, say):
                 for j in bots if poses.get(j) is not None and (RAID is None or RAID.can_reach(poses[j], y['pos']))]
         # where nobody respawns, whoever is nearest comes, however far; elsewhere you are back by yourself in a few seconds,
         # so only one that is close by and holds no plate
-        if live and not (RAID is not None and RAID.on and RAID.st.get('dark')) and min(live)[0] > REVIVE_LIGHT_M:
+        if live and not (RAID is not None and RAID.on and RAID.st.get('dark')) and not ROUNDS and min(live)[0] > REVIVE_LIGHT_M:
             live = []
         if live:
             d, by = min(live)

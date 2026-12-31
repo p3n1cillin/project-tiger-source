@@ -1842,8 +1842,14 @@ impl ActivityInstance {
     /// host's own connection is the bridge's business (`ScriptBridge::on_incidents`).
     fn forward_interaction(&mut self, image: &[u8]) {
         let Some(mh) = self.public.as_ref().and_then(|p| p.mission_host()) else { return };
-        let Some(hash) = interaction_identifier(image) else { return };
-        if crate::script_bridge::interaction_links().deliver(mh, hash) {
+        let report = crate::script_bridge::PublicInteraction {
+            hash: interaction_identifier(image),
+            player: incident_player(image),
+            at: interaction_place(image),
+        };
+        if report.hash.is_none() && report.at.is_none() { return; }
+        let hash = report.hash.unwrap_or(0);
+        if crate::script_bridge::interaction_links().deliver_use(mh, report) {
             tracing::info!("⭐ public instance {:#x}: interaction {hash:#010x} → mission host {mh:#x}", self.ah_id);
         } else if !self.interaction_drop_logged {
             self.interaction_drop_logged = true;
@@ -8018,7 +8024,11 @@ mod tests {
         let (mut i, now) = public_instance(MISSION);
         i.on_client_message(&report(0x1357_9BDF), now);
         i.on_client_message(&report(0x811C_9DC5), now);
-        assert_eq!(queue.lock().unwrap().drain(..).collect::<Vec<_>>(), vec![0x1357_9BDF]);
+        let reports: Vec<_> = queue.lock().unwrap().drain(..).collect();
+        assert_eq!(reports.len(), 2);
+        assert_eq!(reports[0].hash, Some(0x1357_9BDF));
+        assert_eq!(reports[1].hash, None);
+        assert_eq!(reports[1].at, Some([0.0; 3]));
         // Knob off here: nothing is delivered.
         i.set_interactable(false);
         i.on_client_message(&report(0x2468_ACE0), now);

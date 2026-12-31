@@ -10,9 +10,9 @@
 # charges; thrown at him they take his shield down for a while. After the third
 # such window he leaves, and the way on is free. From Project Golden Age's notes
 # on this encounter (their lab runs and the public guides); the pickups, the
-# charges and their events are the game's own. Not written: which foundry a
-# delivery was made at (they fill one after the other), the Voltage Eaters'
-# drain, and the kill of a carrier whose time runs out.
+# charges and their events are the game's own. A delivery counts for the foundry
+# whose volume the carrier of full Voltage stood in. Not written: the Voltage
+# Eaters' drain, and the kill of a carrier whose time runs out.
 
 @activity_bundle("raid_promise_foundry")
 objective obj_machine
@@ -34,6 +34,12 @@ static_array<object, 10> station_three_beacon
 device d_station0
 device d_station1
 device d_station2
+safe_zone om_station_zero
+safe_zone om_station_one
+safe_zone om_station_two
+object_filter of_station_zero
+object_filter of_station_one
+object_filter of_station_two
 hop_on ho_fallen_shield
 hop_on ho_invincibility
 hop_on ho_death_prevention_pre_req
@@ -45,7 +51,10 @@ incident_listener il_delivery
 incident_listener il_thrown
 incident_listener il_shield_down
 incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
-int delivered = 0
+int filled_zero = 0
+int filled_one = 0
+int filled_two = 0
+int carrier_at = -1
 int spot = 0
 bool charging = false
 bool boss_gone = false
@@ -59,22 +68,58 @@ def beacons():
 def eaters():
     return [sq_shank_center, sq_shank_right, sq_shank_left]
 
+# Tasks of obj_shank by their names' hashes: 0 fallback (where they come in), 1/2 center and center_1, 3/4 right, 5/6 left
+def send_eaters():
+    out = eaters()
+    for i in range(0, 3):
+        out[i].set_objective(obj_shank)
+        out[i].set_task(1 + 2 * i)
+        out[i].respawn()
+
 def begin():
     sc_foundry.wake()
 
 def fill_foundries():
-    d_station0.set_device_position(level(0))
-    d_station1.set_device_position(level(1))
-    d_station2.set_device_position(level(2))
+    d_station0.set_device_position(filled_zero * 0.25)
+    d_station1.set_device_position(filled_one * 0.25)
+    d_station2.set_device_position(filled_two * 0.25)
 
-# How full a foundry is: they fill one after the other, four deliveries each
-def level(n):
-    have = delivered - n * 4
-    if have >= 4:
-        return 1.0
-    if have > 0:
-        return have * 0.25
-    return 0.0
+def all_full():
+    return filled_zero > 3 and filled_one > 3 and filled_two > 3
+
+# Who holds full Voltage inside a foundry's volume
+def watch_carriers(zone, holders):
+    holders.add_status("0x22EA417B")
+    zone.set_filter(holders)
+
+script sc_carriers():
+    watch_carriers(om_station_zero, of_station_zero)
+    watch_carriers(om_station_one, of_station_one)
+    watch_carriers(om_station_two, of_station_two)
+    while true:
+        if om_station_zero.count_inside() > 0:
+            carrier_at = 0
+        if om_station_one.count_inside() > 0:
+            carrier_at = 1
+        if om_station_two.count_inside() > 0:
+            carrier_at = 2
+        sleep(0.1)
+
+# One delivery: for the foundry the last carrier stood at, else (no report, or that one is full) for the first that isn't full
+def credit():
+    if carrier_at == 0 and filled_zero < 4:
+        filled_zero = filled_zero + 1
+    elif carrier_at == 1 and filled_one < 4:
+        filled_one = filled_one + 1
+    elif carrier_at == 2 and filled_two < 4:
+        filled_two = filled_two + 1
+    elif filled_zero < 4:
+        filled_zero = filled_zero + 1
+    elif filled_one < 4:
+        filled_one = filled_one + 1
+    elif filled_two < 4:
+        filled_two = filled_two + 1
+    carrier_at = -1
 
 def shield_on():
     ho_fallen_shield.set_filter(of_clear)
@@ -115,6 +160,7 @@ script sc_foundry():
     for s in station:
         s.create()
     fill_foundries()
+    sc_carriers.wake()
     charging = true
     sc_beacons.wake()
     for i in range(0, 4):
@@ -143,20 +189,20 @@ def side(sq, objective_row, task):
     sq.set_task(task)
     sq.place()
 
-# The foundries are filled: every delivery is a quarter of one
+# The foundries are filled: every delivery is a quarter of the one it was made at
 def charge():
     charging = true
     fill_foundries()
     il_delivery.reset()
-    before = delivered
-    while delivered < 12:
-        sleep_until(before + il_delivery.get_count() > delivered)
-        if delivered == before:
+    counted = 0
+    while not all_full():
+        sleep_until(il_delivery.get_count() > counted)
+        if counted == 0:
             next_spot()
-            for sq in eaters():
-                sq.set_objective(obj_shank)
-                sq.respawn()
-        delivered = before + il_delivery.get_count()
+            send_eaters()
+        while counted < il_delivery.get_count():
+            credit()
+            counted = counted + 1
         fill_foundries()
     charging = false
 
@@ -178,8 +224,10 @@ def damage_window():
         sleep(10)
         next_spot()
     shield_on()
-    # a quarter stays in one of them
-    delivered = 1
+    # empty again
+    filled_zero = 0
+    filled_one = 0
+    filled_two = 0
     fill_foundries()
     return il_shield_down.get_count() > 0 or il_thrown.get_count() > 0
 

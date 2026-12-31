@@ -118,6 +118,9 @@ pub(crate) fn foreign_subclass_grid(content: u16, element: &[u8]) -> Option<Stri
 
 /// 801: activate `node`; the node that ends a weapon ([`super::husk`]) makes it the next one.
 pub fn activate(s: &mut Snapshot, item: u64, node: i8, template: &[u8]) -> Result<String, Refusal> {
+    if let Some(done) = super::sleeper::activate(s, item, node, template) {
+        return done;
+    }
     activate_and_become(s, item, node, template, &ContentCacheLoader)
 }
 

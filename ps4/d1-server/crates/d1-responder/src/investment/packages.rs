@@ -330,6 +330,9 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     // vendor's definition): the live server acknowledged it. shortcut: a gift it may carry (one did,
     // live) is not given, until the item is known.
     use super::starter_quest as q;
+    if let Some(done) = (b == 0 && q::values_enabled()).then(|| super::sleeper::hand_in(s, v.index, a)).flatten() {
+        return done;
+    }
     // A quest step's turn-in; the sale it names is its reward, free whatever its price.
     let turn_in = q::values_enabled() && q::turn_in_offers(v.index, a, sale);
     if b == 0 && turn_in {

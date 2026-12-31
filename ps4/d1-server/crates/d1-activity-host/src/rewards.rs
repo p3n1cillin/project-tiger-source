@@ -202,6 +202,11 @@ pub trait ActivityRewards {
     fn activity_ended(&mut self, _character: &CharacterRef, _activity_hash: u32) -> Result<(), String> {
         Ok(())
     }
+    /// The named player opened the optional Wrath cache after the five screens.
+    fn wrath_cache(&mut self, _character: &CharacterRef, _activity_hash: u32) -> Result<(), String> {
+        Ok(())
+    }
+
     /// F49: the client opened A Guardian Rises' loot cache (`tutorial_weapon_special`): the
     /// character's class's special weapon goes into its inventory, pushed, as the live host's answer
     /// did (live capture, 685 s). The default does nothing.

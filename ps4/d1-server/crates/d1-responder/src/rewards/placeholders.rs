@@ -66,6 +66,9 @@ pub const KILL_DROP_LEGENDARY: u32 = 2;
 pub const HUSK_DROP_PER_CENT: u32 = 10;
 pub const CRUX_DROP_PER_CENT: u32 = 5;
 
+/// `relic.drop`: of 1000 kills, those that leave a relic of the Sleeper Simulant. ⚠ OURS: "pretty common" in a guide.
+pub const RELIC_PER_MILLE: u32 = 10;
+
 /// `records.book_points`: Record Book progression per completed record.
 pub const BOOK_POINTS_PER_RECORD: u32 = 1000;
 
@@ -86,6 +89,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; for a kill whose report names no enemy)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),
     ("husk.drop", "HUSK_DROP_PER_CENT = 10"),
+    ("relic.drop", "RELIC_PER_MILLE = 10"),
     ("crux.drop", "CRUX_DROP_PER_CENT = 5"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),
 ];
