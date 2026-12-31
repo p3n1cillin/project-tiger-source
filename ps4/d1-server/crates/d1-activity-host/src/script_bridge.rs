@@ -3272,7 +3272,7 @@ impl ScriptBridge {
         let assist_env = config.assist.as_ref().map(AssistKnob::sidecar_env);
         Box::new(move |a: &ScriptedActivity| {
             let (command, own) = config.sidecar_for(a);
-            let mut env = vec![("D1_SCRIPT_ACTIVITY".to_string(), a.activity.clone())];
+            let mut env = vec![("D1_SCRIPT_ACTIVITY".to_string(), a.activity.clone()), ("D1_SCRIPT_ACTIVITY_INDEX".to_string(), a.index.to_string())];
             env.extend(own);
             // LAB ONLY: the assist knob, only when it is set.
             env.extend(assist_env.clone().unwrap_or_default());

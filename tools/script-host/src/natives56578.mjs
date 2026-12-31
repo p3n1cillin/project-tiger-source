@@ -375,6 +375,10 @@ export function installNatives56578(bs, log) {
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
     }
+    // is_activity(n): the activity being played is number n of the activity table, for worlds that several share. False when the host says none.
+    if (!bs.nativeRegistry.lookup("is_activity")) {
+      bs.nativeRegistry.verb("is_activity", (_self, [index]) => process.env.D1_SCRIPT_ACTIVITY_INDEX === String(index));
+    }
     // was_away(): more than AWAY_SECONDS passed since this script last asked about this squad. Only the threads of bundles in a slice set
     // some present player is in run (active_bundles), so a pause means nobody was in the squad's area.
     if (!bs.nativeRegistry.lookup("was_away")) {

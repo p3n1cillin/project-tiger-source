@@ -15,6 +15,32 @@ const VAULT = "bundle_795379bc";
 // the phase bundle that carry no phase prefix (open_vault_objective._player_objective, not <phase>.open_vault_objective...).
 const OBJECTIVE = plainObjective(W);
 const obj = (name) => [OBJECTIVE.cls, name];
+const THRONE = "bundle_ed748528";
+
+// One platform of the way to the time gate. Its times are those of the recording of the secret path, which are also the Vault's.
+const BLOCK = [`${W}_timed_block`, `# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\\${W}\\${W}_timed_block.esu
+#
+# One platform on the way to the time gate (rows blocks[n].o_block and fake_blocks[n].o_block): it takes shape, carries for a
+# few seconds and fades. Our name for the class; the seconds are those of one recording of the secret path.
+
+object o_block
+
+def raise():
+    sc_block.restart()
+
+script sc_block():
+    o_block.create()
+    o_block.set_device_position(0)
+    sleep(0.5)
+    o_block.set_device_position(1)
+    sleep(5)
+    o_block.set_device_position(0)
+    sleep(3)
+    o_block.delete_object()
+`];
 
 export const spec = {
   world: W,
@@ -23,9 +49,32 @@ export const spec = {
   pad: 24,
   generic: true, // the doors are not a hand tuning of the squads: the other bundles keep their helpers
   binds: { 1: [["destination_trigger", "destination_volume"]], 2: [["gate_trigger", "gate_volume"]] },
-  extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text]],
+  extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text], BLOCK],
+  rootDecls: ["static_array<object, 3> memory_objects", "sequence memory_a_sequence", "sequence memory_b_sequence", "sequence memory_c_sequence", "bool found_all = false", "bool scanned = false"],
+  rootDefs: `# Praedyth's three Ghosts, in the Daily Heroic (activity 260) only. They have to be found in their order (Kotaku, Gameranx and
+# mein-MMO, October 2015), so each lies out once the one before it is taken: ours.
+@startup()
+script sc_memories():
+    if memory_objects[0].is_activity(260):
+        lines = [memory_a_sequence, memory_b_sequence, memory_c_sequence]
+        for i in range(0, 3):
+            memory_objects[i].create()
+            sleep_until(memory_objects[i].was_taken())
+            sleep(1)
+            lines[i].start()
+        found_all = true
+
+def ghosts_found():
+    return found_all
+
+# Whoever scans the remains first ends the mission there
+def remains_scanned():
+    scanned = true
+
+def secret_open():
+    return memory_objects[0].is_activity(260) and not scanned`,
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The vault's bundle (0x795379bc) is written for its gate trigger alone (its squads never change in that run); the baby ruins' bundle (0xa83a643e) is not written.`,
-  rootComment: `Paradox (world ${W}; activity 259, and its secret variant, activity 260, which shares the world). The root starts nothing of its own: it declares the eight phase rows of the 259 path from its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the chase, boss, scan and buffer phases are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. The two throne phases and the secret objectives belong to the secret variant and are not scripted here (open). It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
+  rootComment: `Paradox (world ${W}; activity 259, and its secret variant, activity 260, which shares the world). The root starts nothing of its own: it declares the ten phase rows from its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the chase, boss, scan and buffer phases are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. The two throne phases and the secret objectives belong to the secret variant and end at once in activity 259. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: baby_ruins is slice set 16, raid_bridge 128 and raid_pit 136; the start slice, 224, is a slice whose name was not found, so the script writes its region hash 0x4623E38F). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 224 and move 224, 16, 128, 136. A phase's region here is the slice the phase is entered in: the first phase in 224, the walk to the bridge in 16, the bridge and the walk to the pit in 128, and the pit phases in 136. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
   sliceNote: "# slices: one run of the live capture (Xbox 360, build 51539); test targets, not constants",
   phases: [
@@ -129,9 +178,49 @@ kill_boss_objective.finish()`,
       body: `scan_remains_objective.announce()
 ${PIT}.open_door()
 il_remains.start_scan()
-sleep_until_timeout(il_remains.is_scanned(), 300)  # open value: ours
+if ${W}.secret_open():
+    sleep_until_timeout(il_remains.is_scanned() or ${W}.ghosts_found(), 1800)  # time to look for the third Ghost: ours
+else:
+    sleep_until_timeout(il_remains.is_scanned(), 300)  # open value: ours
 il_remains.stop_scan()
-scan_remains_objective.finish()`,
+if ${W}.ghosts_found() and not il_remains.is_scanned():
+    scan_remains_objective._player_objective.clear()
+else:
+    ${W}.remains_scanned()
+    scan_remains_objective.finish()`,
+    },
+    {
+      name: "throne_secret_phase",
+      region: "raid_pit",
+      short: "the time gate and the throne (Daily Heroic, all three Ghosts)",
+      comment: `the secret path, played in activity 260 once Praedyth's three Ghosts are found; otherwise the phase ends at once. The platforms to the time gate come and go, the gate leads to the throne, and the Taken there and their Blighted Descendant have to fall. The order gate, platforms, fight, chest is a recording's and the guides' (Kotaku, Gameranx, Destinypedia); that the way starts with the phase and the fight at future_trigger is inferred from the row names. After a wipe the party starts again where that recording did.`,
+      objectives: [],
+      instances: [obj("secret_objective")],
+      encs: [THRONE],
+      body: `if ${W}.secret_open():
+    c_lifetime_script_utilities.get_lifetime_sensor().set_respawn_point(144, "0xE93460E5")
+    ${THRONE}.open_way()
+    secret_objective.announce()
+    sleep_until(${THRONE}.throne_entered())
+    ${THRONE}.begin_fight()
+    sleep_until(${THRONE}.throne_cleared())
+    secret_objective.finish()`,
+    },
+    {
+      name: "throne_chest_phase",
+      region: "raid_pit",
+      short: "the chest (Daily Heroic, all three Ghosts)",
+      comment: `the chest of the secret path: the door (throne_chest_phase.door_device) opens and the chest stands behind it. The mission ends once it is opened, or after 180 s (ours).`,
+      objectives: [],
+      instances: [obj("secret_chest_objective")],
+      decls: [["device", "door_device"]],
+      handles: [THRONE],
+      body: `if ${W}.secret_open():
+    ${THRONE}.place_chest()
+    door_device.set_device_position(1)
+    secret_chest_objective.announce()
+    sleep_until_timeout(${THRONE}.chest_opened(), 180)  # open value: ours
+    secret_chest_objective.finish()`,
     },
     {
       name: "buffer_phase",
@@ -263,6 +352,88 @@ def boss_seen():
 
 def boss_dead():
     return squads_dead([boss_squad], [])`;
+      },
+    },
+    {
+      bundle: THRONE,
+      id: 0xed748528,
+      header: `The secret path: the bundle 0xed748528 (slice set 144; no name found for it). Written: the platforms, the time gate, the three waves of Taken with their boss, the chest. The platforms' rhythm is a recording's: two rounds of four, one after the other every 4 s, the first in 16 s, the second in 18 s, with the three false ones. That recording says nothing of who came in which wave: that is read from the row names.`,
+      body(e) {
+        e.bools.push("way_open = false", "cleared = false");
+        e.trig("future_trigger:future_volume");
+        const A = (arr, n) => {
+          e.sq(arr);
+          return Array.from({ length: n }, (_, i) => `${arr}[${i}]`);
+        };
+        const S = (name) => {
+          e.sq(name);
+          return [name];
+        };
+        const wave = (s) => `${s.map((q) => `    ${q}.place()`).join("\n")}\n    sleep_until(squads_dead([${s.join(", ")}], []))`;
+        const waves = [
+          A("wave_1_goblin_squads", 1),
+          [...A("wave_2_goblin_squads", 5), ...A("wave_2_minotaur_squads", 3), ...A("wave_2_hobgoblin_squads", 3)],
+          [...S("wave_3_boss_squad"), ...A("wave_3_left_squads", 6), ...A("wave_3_right_squads", 6), ...A("wave_3_assault_squads", 2)],
+        ];
+        e.decl(`static_array<${BLOCK[0]}, 8>`, "blocks");
+        e.decl(`static_array<${BLOCK[0]}, 3>`, "fake_blocks");
+        e.decl("device", "timegate_device");
+        e.decl("device", "taken_fx_device");
+        for (const o of ["timegate_object", "taken_fx_object", "chest_object"]) e.decl("object", o);
+        return `def open_way():
+    way_open = true
+    timegate_object.create()
+    timegate_device.set_device_position(0.1)
+    future_trigger.reset()
+    sc_first_round.wake()
+    sc_second_round.wake()
+    sc_false_block.wake()
+
+script sc_first_round():
+    while way_open:
+        for i in range(0, 4):
+            blocks[i].raise()
+            if i == 3:
+                fake_blocks[1].raise()
+            sleep(4)
+
+script sc_second_round():
+    sleep(2)
+    while way_open:
+        for i in range(4, 8):
+            blocks[i].raise()
+            if i == 5:
+                fake_blocks[2].raise()
+            sleep(4)
+        sleep(2)
+
+script sc_false_block():
+    sleep(2)
+    while way_open:
+        fake_blocks[0].raise()
+        sleep(16)
+
+def throne_entered():
+    return future_trigger.is_triggered()
+
+def begin_fight():
+    sc_fight.wake()
+
+script sc_fight():
+    taken_fx_object.create()
+    taken_fx_device.set_device_position(0.9)
+${waves.map(wave).join("\n")}
+    taken_fx_device.set_device_position(0)
+    cleared = true
+
+def throne_cleared():
+    return cleared
+
+def place_chest():
+    chest_object.create()
+
+def chest_opened():
+    return chest_object.was_taken()`;
       },
     },
   ],
