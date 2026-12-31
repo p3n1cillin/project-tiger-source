@@ -560,7 +560,8 @@ bool stageRelease(const d1l::ReleaseInfo& info, const Run& r, std::vector<std::s
         return false;
     }
     out.clear();
-    if (!runTar(L"-xf " + quoteArg(r.zipPath) + L" -C " + quoteArg(r.unpacked), r.dir, 1800000, out, error)) {
+    // -m: exFAT and FAT32 cannot hold the zip's times, and tar then fails with every file in place. Each file is checked below.
+    if (!runTar(L"-m -xf " + quoteArg(r.zipPath) + L" -C " + quoteArg(r.unpacked), r.dir, 1800000, out, error)) {
         why = "The update could not be unpacked: " + error;
         return false;
     }
