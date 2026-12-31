@@ -91,7 +91,8 @@ impl Loadout {
         let mut filter = asked.split('+');
         let element = filter.next();
         if !filter.filter(|word| *word != "guardian").all(&has) { return false; }
-        if has("super/grenade") {
+        // (a melee with a name of its own is a charged one)
+        if has("super/grenade/throwing_knife/scorch/burning_punch/disintegrate/blink_strike/shoulder_charge") {
             return source != "weapon" && self.1 == element;
         }
         if source == "ability" || has("melee") { return false; }
@@ -289,6 +290,7 @@ mod tests {
         }
         assert_eq!(credit(2890863984, &[993]), 2);
         assert_eq!(credit(2890863984, &[3571]), 2);
+        assert_eq!(credit(2890863984, &[428, 1320]), 2, "a throwing knife");
         assert_eq!(credit(2890863984, &[1320]), 0);
         assert_eq!(credit(92665560, &[993]), 0);
         assert_eq!(credit(3656967769, &[3067]), 0);
