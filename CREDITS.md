@@ -31,7 +31,7 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - `ps4/d1-server/crates/d1-responder/src/investment/packages.rs`: what the Gunsmith's package gives, and that his test weapons pay reputation.
 - `ps4/d1-server/crates/d1-responder/data/social/objective-counts.tsv` and `kill-kinds.tsv`: what many bounties count, and how to read a kill.
 - `ps4/d1-server/crates/d1-responder/src/investment/bounties.rs`, `src/rewards/public_event.rs` and the patrol scripts in `ps4/scripts/56578/`:
-  the experience of a bounty on gear, of a gold public event and of a patrol mission.
+  the experience of a bounty on gear, of a gold public event, of a patrol mission and of a round of the Prison of Elders.
 - `native/src/draw.c` (`d1_draw_probe`): how the game's light probes work and are answered, from its native client.
 - `ps4/d1-server/crates/d1-activity-host/src/gather.rs` (`gold_chest_sub`): that a gold chest names a flag which takes it away once opened.
 - `native/src/d1jobs.c`: the number of the game's job threads, from its native client.
