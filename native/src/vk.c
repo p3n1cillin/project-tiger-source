@@ -1116,6 +1116,7 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
+static int g_sample_counts;
 static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_clamp, g_depth_copy, g_dual_src, g_min_lod, g_vs_features, g_storage_write, g_feedback_loop;
 static int g_eds3, g_gpl;
 #ifdef VK_EXT_extended_dynamic_state3
@@ -1132,6 +1133,7 @@ void d1vk_eds3_fns(D1VkEds3Fns* out) {
 }
 #endif
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
+int d1vk_sample_counts(void) { return g_sample_counts; }
 int d1vk_depth_clamp(void) { return g_depth_clamp; }
 int d1vk_cache_control(void) { return g_cache_control; }
 int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
@@ -1278,9 +1280,11 @@ static int dev_init(void) {
     VkPhysicalDeviceVulkan13Features e13 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1,
                                             .pipelineCreationCacheControl = f13.pipelineCreationCacheControl};
     g_cache_control = f13.pipelineCreationCacheControl;
-    VkPhysicalDeviceVulkan12Features e12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13, .bufferDeviceAddress = 1, .timelineSemaphore = f12.timelineSemaphore};
+    VkPhysicalDeviceVulkan12Features e12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13, .bufferDeviceAddress = 1, .timelineSemaphore = f12.timelineSemaphore, .hostQueryReset = f12.hostQueryReset};
     VkPhysicalDeviceFeatures2 en = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &e12};
     en.features.shaderInt64 = 1;
+    en.features.occlusionQueryPrecise = have.features.occlusionQueryPrecise;
+    g_sample_counts = f12.hostQueryReset && have.features.occlusionQueryPrecise;
     en.features.shaderImageGatherExtended = have.features.shaderImageGatherExtended;
     en.features.samplerAnisotropy = have.features.samplerAnisotropy;
     en.features.independentBlend = have.features.independentBlend;

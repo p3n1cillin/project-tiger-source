@@ -17,6 +17,9 @@ const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578", import.meta.
 
 // "world:row position" the recordings do not give, and why it is still ordered
 const LEFT_OUT = {
+  "the Hive reveal shows the dome opening, but only the other three boss fights recorded its open position": [
+    "arena_champion:hive_dome 1",
+  ],
   "Crota's End is being changed on its own branch": [
     "moon_raid_1:dark_lens.o_lens_attack 1", "moon_raid_1:dark_lens.o_lens_skybox 1",
   ],
@@ -95,4 +98,18 @@ test("no script orders a recorded row to a position no recording of the original
 test("the Undying Mind's four walls are recorded at 0 only", () => {
   for (const name of ["o_door_x1", "o_door_x2", "o_door_y1", "o_door_y2"]) assert.deepEqual(values("0x66dc83e1", name), [0]);
   assert.match(readFileSync(join(SCRIPTS, "mars_portal_3/es/mars_portal_3/mars_portal_3/enc_uppergarden_portal3.es"), "utf8"), /o_door_x1\.create\(\)/);
+});
+
+// The level 28 Hive film shows the motion, not a device value. Check the inference
+// against all three recorded openings and keep it confined to the same reveal step.
+test("the Hive dome opens only at the level 28 reveal, like the three recorded domes", () => {
+  const variants = worldOrders(SCRIPTS, "arena_champion");
+  for (const faction of ["cabal", "fallen", "vex", "hive"]) {
+    const name = faction + "_dome";
+    const openings = variants.flatMap(({ variant, orders }) =>
+      orders.filter(o => o.name === name && o.position === 1).map(o => ({ variant, ...o })));
+    assert.deepEqual(openings.map(o => [o.variant, o.method, o.phases]), [["arena_champion", "open_hatch", [2]]], name);
+    const recorded = values(hex(openings[0].bundle), name);
+    assert.deepEqual(recorded, faction === "hive" ? [0] : [0, 1], name);
+  }
 });

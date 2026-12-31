@@ -867,12 +867,20 @@ pub fn on_equipped(instance: u64) {
     }
 }
 
+/// The Gunsmith's reputation for a Field Test weapon whose data is gathered: 250 (destinypedia, Banshee-44).
+const FIELD_TEST: (u32, u32) = (2335631936, 250);
+
+/// The worn weapons that are Field Test weapons. (A kill names the kind of weapon, not the one: with it worn, that is it.)
+fn field_tests_worn(s: &Snapshot) -> Vec<(u16, u64)> {
+    s.equipped().into_iter().filter_map(|i| Some((s.content_of(i)?, i))).filter(|i| crate::tables::tables().field_tests.contains_key(&i.0)).collect()
+}
+
 /// `adds` (instance, content, what each objective gains) counted on the held items, up to each objective's
 /// completion value. A quest step whose objectives are all full then ends, unless a vendor takes it in.
 fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &[u8]) -> Result<Option<String>, String> {
     let mut notes = Vec::new();
     for (instance, content, gains) in adds {
-        let Some(need) = crate::tables::tables().bounties.get(content).map(|b| &b.objectives) else { continue };
+        let Some(need) = super::bounties::objectives(*content) else { continue };
         let Some(mut e) = s.elements.get(instance).cloned() else { continue };
         let now = |e: &[u8], slot: usize| el::u32_at(e, el::OBJECTIVES + 4 * slot);
         let mut changed = false;
@@ -890,6 +898,9 @@ fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &
         }
         let ends = need.iter().enumerate().all(|(slot, o)| now(&e, slot) >= o.1);
         s.set_element(*instance, e);
+        if ends && crate::tables::tables().field_tests.contains_key(content) {
+            notes.push(format!("{content} tested{}", super::bounties::pay_step(s, 0, &[FIELD_TEST], None)));
+        }
         let step = held_step(*content).filter(|(line, step)| ends && values_enabled() && visit_mask(*line, *step) == 0);
         if let Some((line, step)) = step {
             notes.push(swap(s, line, *instance, step, template)?);
@@ -918,7 +929,7 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
     let run = || -> anyhow::Result<Option<String>> {
         let adds = |profile: Vec<u8>| -> Vec<(u64, u16, Vec<(usize, u32)>)> {
             let s = Snapshot { profile, ..Default::default() };
-            [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b))
+            [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b)).chain(field_tests_worn(&s))
                 .map(|(content, instance)| (instance, content, super::counts::counts(content, event, &at)))
                 .filter(|a| !a.2.is_empty()).collect()
         };
@@ -1018,6 +1029,38 @@ mod tests {
                     assert_eq!(counted(&mut s, &one(0, 1), &T).unwrap(), None, "full: nothing changes");
                 }
             }
+        });
+    }
+
+    #[test]
+    fn a_field_test_weapon_counts_while_it_is_worn_and_pays_the_gunsmith_once() {
+        with_knobs(|| {
+            use super::super::counts::{counts, Event};
+            // Häkke Test-A, 25 Cabal with an auto rifle; a kill of a Cabal (Major) with one.
+            const RIFLE: u16 = 4994;
+            let mut s = as_class(0);
+            with_instance(&mut s, RIFLE, 0x501, T.to_vec());
+            assert!(field_tests_worn(&s).is_empty(), "in the bag");
+            let at = crate::investment::snapshot::EQUIPPED + 8 * crate::vendor::equipped_index(0x02).unwrap();
+            s.profile[at..at + 8].copy_from_slice(&0x501u64.to_le_bytes());
+            assert_eq!(field_tests_worn(&s), [(RIFLE, 0x501)]);
+            let incident = |all: &[&str]| {
+                let mut v = Vec::new();
+                for w in all {
+                    v.push((1..2000).find(|i| super::super::counts::words(&[*i]).any(|x| x == *w)).unwrap_or_else(|| panic!("{w}")));
+                }
+                v
+            };
+            let kill = |all: &[&str]| [super::super::husk::Kills { of: incident(all), count: 24, playlist: 0 }];
+            assert!(counts(RIFLE, Event::Kills(&kill(&["hive", "auto_rifle"])), &[]).is_empty());
+            let gains = counts(RIFLE, Event::Kills(&kill(&["cabal", "auto_rifle"])), &[]);
+            assert_eq!(gains, [(0, 24)]);
+            counted(&mut s, &[(0x501, RIFLE, gains.clone())], &T).unwrap().unwrap();
+            assert!(s.reputation_grants.is_empty(), "24 of 25");
+            counted(&mut s, &[(0x501, RIFLE, gains.clone())], &T).unwrap().unwrap();
+            assert_eq!(s.reputation_grants, [("r1_s4_factions_gunsmith".to_string(), 250)]);
+            assert_eq!(counted(&mut s, &[(0x501, RIFLE, gains)], &T).unwrap(), None, "full: nothing more");
+            assert_eq!(s.reputation_grants.len(), 1);
         });
     }
 

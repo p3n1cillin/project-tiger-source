@@ -16,7 +16,9 @@ sequence seq_cabal_boss
 sequence seq_defend_twist
 sequence seq_destroy_twist
 sequence seq_fallen
+sequence seq_fallen_boss
 sequence seq_hive
+sequence seq_hive_boss
 sequence seq_round_1
 sequence seq_round_2
 sequence seq_round_3
@@ -27,6 +29,7 @@ sequence seq_salutation
 sequence seq_success
 sequence seq_treasure_room
 sequence seq_vex
+sequence seq_vex_boss
 sequence seq_victory
 sequence seq_vip_twist
 sequence seq_wave_start_cabal
@@ -44,6 +47,167 @@ def round_at():
 
 def enter(n):
     at = n
+
+int boss = 0
+int room_order = 0
+int room1 = 0
+int room2 = 0
+int room3 = 0
+int room4 = 0
+int task_order = 0
+int task1 = 0
+int task2 = 0
+int task3 = 0
+
+def choose():
+    if boss == 0:
+        room_order = mathlib.random_int_inclusive(1, 24)
+        if room_order == 1:
+            room1 = 1
+            room2 = 2
+            room3 = 3
+            room4 = 4
+        if room_order == 2:
+            room1 = 1
+            room2 = 2
+            room3 = 4
+            room4 = 3
+        if room_order == 3:
+            room1 = 1
+            room2 = 3
+            room3 = 2
+            room4 = 4
+        if room_order == 4:
+            room1 = 1
+            room2 = 3
+            room3 = 4
+            room4 = 2
+        if room_order == 5:
+            room1 = 1
+            room2 = 4
+            room3 = 2
+            room4 = 3
+        if room_order == 6:
+            room1 = 1
+            room2 = 4
+            room3 = 3
+            room4 = 2
+        if room_order == 7:
+            room1 = 2
+            room2 = 1
+            room3 = 3
+            room4 = 4
+        if room_order == 8:
+            room1 = 2
+            room2 = 1
+            room3 = 4
+            room4 = 3
+        if room_order == 9:
+            room1 = 2
+            room2 = 3
+            room3 = 1
+            room4 = 4
+        if room_order == 10:
+            room1 = 2
+            room2 = 3
+            room3 = 4
+            room4 = 1
+        if room_order == 11:
+            room1 = 2
+            room2 = 4
+            room3 = 1
+            room4 = 3
+        if room_order == 12:
+            room1 = 2
+            room2 = 4
+            room3 = 3
+            room4 = 1
+        if room_order == 13:
+            room1 = 3
+            room2 = 1
+            room3 = 2
+            room4 = 4
+        if room_order == 14:
+            room1 = 3
+            room2 = 1
+            room3 = 4
+            room4 = 2
+        if room_order == 15:
+            room1 = 3
+            room2 = 2
+            room3 = 1
+            room4 = 4
+        if room_order == 16:
+            room1 = 3
+            room2 = 2
+            room3 = 4
+            room4 = 1
+        if room_order == 17:
+            room1 = 3
+            room2 = 4
+            room3 = 1
+            room4 = 2
+        if room_order == 18:
+            room1 = 3
+            room2 = 4
+            room3 = 2
+            room4 = 1
+        if room_order == 19:
+            room1 = 4
+            room2 = 1
+            room3 = 2
+            room4 = 3
+        if room_order == 20:
+            room1 = 4
+            room2 = 1
+            room3 = 3
+            room4 = 2
+        if room_order == 21:
+            room1 = 4
+            room2 = 2
+            room3 = 1
+            room4 = 3
+        if room_order == 22:
+            room1 = 4
+            room2 = 2
+            room3 = 3
+            room4 = 1
+        if room_order == 23:
+            room1 = 4
+            room2 = 3
+            room3 = 1
+            room4 = 2
+        if room_order == 24:
+            room1 = 4
+            room2 = 3
+            room3 = 2
+            room4 = 1
+        task_order = mathlib.random_int_inclusive(1, 6)
+        if task_order == 1:
+            task1 = 1
+            task2 = 2
+            task3 = 3
+        if task_order == 2:
+            task1 = 1
+            task2 = 3
+            task3 = 2
+        if task_order == 3:
+            task1 = 2
+            task2 = 1
+            task3 = 3
+        if task_order == 4:
+            task1 = 2
+            task2 = 3
+            task3 = 1
+        if task_order == 5:
+            task1 = 3
+            task2 = 1
+            task3 = 2
+        if task_order == 6:
+            task1 = 3
+            task2 = 2
+            task3 = 1
+        boss = mathlib.random_int_inclusive(1, 4)
 
 def start_music_cue():
     music_cue.start()
@@ -87,11 +251,23 @@ def start_seq_fallen():
 def done_seq_fallen():
     return seq_fallen.is_done()
 
+def start_seq_fallen_boss():
+    seq_fallen_boss.start()
+
+def done_seq_fallen_boss():
+    return seq_fallen_boss.is_done()
+
 def start_seq_hive():
     seq_hive.start()
 
 def done_seq_hive():
     return seq_hive.is_done()
+
+def start_seq_hive_boss():
+    seq_hive_boss.start()
+
+def done_seq_hive_boss():
+    return seq_hive_boss.is_done()
 
 def start_seq_round_1():
     seq_round_1.start()
@@ -152,6 +328,12 @@ def start_seq_vex():
 
 def done_seq_vex():
     return seq_vex.is_done()
+
+def start_seq_vex_boss():
+    seq_vex_boss.start()
+
+def done_seq_vex_boss():
+    return seq_vex_boss.is_done()
 
 def start_seq_victory():
     seq_victory.start()

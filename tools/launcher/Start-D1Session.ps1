@@ -719,6 +719,13 @@ $extra = @(
 # The story and quest knobs of the Orbit session (full-game.env). The responder acts on them only with a player store (D1_STORE).
 $extra += @('D1_QUEST_STARTER=1', 'D1_QUEST_VALUES=1', 'D1_BOUNTY_COUNTS=1', 'D1_STORY_FRONTIER=1', 'D1_PROFILE_UNLOCKS=1')
 if ($statusFilePath) { $extra += "D1_DISCORD_STATUS_FILE=$statusFilePath" }
+# The cache pays through the responder's store control file. Keep a fresh
+# tutorial run independent of the player's Orbit inventory.
+if (!$Hosted -and $Session -eq 'mission1' -and !$Activity) {
+    $tutorialRun = Join-Path $S $Name
+    $tutorialStore = Join-Path $tutorialRun 'tutorial-store'
+    $extra += @('D1_STORE=1', 'D1_REWARDS=1', "D1_STORE_DIR=$tutorialStore", "D1_STORE_CONTROL=$tutorialRun\store-control.txt")
+}
 if ($missionTower) { $extra += 'D1_AH_HOLD_STEPS_IN_SLICE_LOAD=1' }   # as the hosted tower session (#625)
 # #966 D1_LAUNCHER_MISSION_GEAR=1 (off by default): a picked mission's shared Guardian wears a full set (special, heavy, artifact, the
 # Khvostov, armour, class item, Ghost) at the tutorial fixtures' Light (385), with the tutorial's own
@@ -755,6 +762,12 @@ if ($fps60) { $agr += @('-ClientPatch', (Join-Path $Repo 'ps4\patches\CUSA00219-
 if (-not $Hosted) { $agr += '-LocalContained' }   # This PC changes nothing in Windows: the boot's -LocalContained
 if (Test-D1TesterMode) { $agr += '-NoAutoSkip' }   # tester sessions: cutscenes play and the player skips (the lab keeps auto-skipping)
 $watch = @($pwsh, '-NoProfile', '-File', (Join-Path $SetupRun 'd1-agr-postgame-watch.ps1'), '-Name', $Name)
+
+if (!$Hosted -and $Session -eq 'mission1' -and !$Activity) {
+    $watchPython = Join-Path $Repo 'bin\python\python.exe'
+    if (!(Test-Path -LiteralPath $watchPython)) { $watchPython = (Get-Command python -CommandType Application -ErrorAction Stop).Source }
+    $watch += @('-StorePython', $watchPython, '-StoreControl', (Join-Path $tutorialRun 'store-control.txt'))
+}
 
 # The emulator's knobs: the profile's, then the settings' (an empty value unsets).
 $env_ = [ordered]@{}

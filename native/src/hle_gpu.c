@@ -401,6 +401,13 @@ static void exec_packet(u32 op, u32 count, const u32* b, u64 irq_id, const u32**
         else d1_draw_note_sync();
     }
     switch (op) {
+    case 0x46:  // EVENT_WRITE: PIXEL_PIPE_STAT_DUMP
+        if ((b[0] & 0x3f) == 57 && count >= 2) {
+            u64 addr = b[1] | ((u64)(b[2] & 0xffff) << 32);
+            if (d1_split) memcpy(dq_put(d1_split, DM_PROBE, 8), &addr, 8);
+            else d1_draw_probe(addr);
+        }
+        break;
     case OP_EOP: {
         u64 addr = b[1] | ((u64)(b[2] & 0xffff) << 32);
         fence(addr, (b[2] >> 29) & 7, (b[2] >> 24) & 3, b[3] | ((u64)b[4] << 32), irq_id, 1);
@@ -879,6 +886,7 @@ static void recorder_run(u32 kind, void* body) {
     case DM_DRAW: d1_draw_run(g_rctx, body); break;
     case DM_CTX: { const u32* m = body; memcpy(g_rctx + m[0], m + 2, m[1] * 4); break; }
     case DM_SYNC: d1_draw_note_sync(); break;
+    case DM_PROBE: d1_draw_probe(*(u64*)body); break;
     case DM_CORE: recorder_setup(); break;
     case DM_DROP: d1_geo_drop(((u64*)body)[0], ((u64*)body)[1]); break;
     case DM_FENCE: {

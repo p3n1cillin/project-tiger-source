@@ -81,7 +81,6 @@ const NAMED = [
   ["_event_skirmish.esu", "stage == 0", "two factions' next wave, whoever hides: the fight ends with its own five minutes, and nobody has to win it"],
   ["arena_champion_defend.esu", "run_done", "a Prison of Elders twist on objects, not enemies"],
   ["arena_champion_destroy.esu", "run_done", "a Prison of Elders twist on objects, not enemies"],
-  ["arena_champion_cabal.es", "cabal_destroy_objects_twist.gone()", "the same twist"],
   ["arena_champion_l34_fallen.es", "fallen_destroy_objects.gone()", "the same twist"],
   ["arena_champion_l35_vex.es", "vex_destroy_objects_twist.gone()", "the same twist"],
   ["act_moon_m5_strength_mission1.esp", "bundle_f385d0ca.hellmouth_lines_done()", "dialogue, not a fight"],

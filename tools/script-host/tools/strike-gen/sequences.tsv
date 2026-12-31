@@ -333,7 +333,10 @@ act_mars_m03_penthouse	c588d132	seq_d_atrium_to_penthouse_sfx01	stop	objective_d
 act_mars_m03_penthouse	c588d132	seq_d_atrium_vex_s01	start	fallen	sq_atrium_dn_cabal_support1	0.0	1	-
 act_mars_m03_penthouse	c588d132	seq_d_cabal_wave_announce	start	report	o_courtyard_door_dummy	3.2	1	nothing recorded within 3 s before it
 act_mars_m03_penthouse	c588d132	seq_d_downtown_obj_s01	start	objective_done	phase_m03_downtown.pf_objective_downtown_interact._player_objective	0.0	1	-
-act_mars_m03_penthouse	c588d132	seq_d_downtown_obj_s02	start	after	seq_d_downtown_to_atrium_s01	0.0	1	-
+# seq_d_downtown_obj_s02: the recording has its start at the stop of seq_d_downtown_to_atrium_s01, whose end the game never shows
+# (the console bundle's scripts are not the atrium's). That stop is 2.9 s after the atrium objective is done (the line ends by itself), so
+# the line starts there: an event of the walk it belongs to, not the end of another line.
+act_mars_m03_penthouse	c588d132	seq_d_downtown_obj_s02	start	objective_done	phase_m03_atrium_goto.pf_objective_atrium_goto._player_objective	2.9	1	-
 act_mars_m03_penthouse	c588d132	seq_d_downtown_to_atrium_s01	start	report	pf_placement_m03_button._object	1.5	1	-
 act_mars_m03_penthouse	c588d132	seq_d_downtown_to_atrium_s01	stop	objective_done	phase_m03_atrium_goto.pf_objective_atrium_goto._player_objective	2.9	1	ends by itself
 act_mars_m03_penthouse	c588d132	seq_d_downtown_travel_s01	start	objective_up	phase_m03_downtown.pf_objective_downtown_trigger._player_objective	0.0	1	-
@@ -1460,10 +1463,10 @@ mission_pursuit	77151182	tank_done_dialog	start	objective_done	phase_baby_dock_m
 mission_pursuit	a4930efa	pit_fallen_wave_announce_audio	start	fallen	mesa_captain_spear_squad	0.8	1	loops, and no stop of it that is sure to come can be ordered
 mission_rook	e4fea749	seq_hsm_rok_010_20	start	start	lifetime	0.0	1	-
 mission_rook	e4fea749	seq_hsm_rok_010_30	start	slice	slice 00000000	0.5	1	-
-mission_rook	e4fea749	seq_hsm_rok_010_40	start	order	o_block_taken_effect	24.9	1	a nudge after a long wait
+mission_rook	e4fea749	seq_hsm_rok_010_40	start	order	o_block_taken_effect	24.9	1	our scripts name it: left to them
 mission_rook	e4fea749	seq_hsm_rok_010_60	start	fallen	sq_initial1	0.8	1	-
-mission_rook	e4fea749	seq_hsm_rok_010_70	start	order	music	2.6	1	the event's row is not in our scripts
-mission_rook	e4fea749	seq_hsm_rok_010_80	start	order	music	0.0	1	the event's row is not in our scripts
+mission_rook	e4fea749	seq_hsm_rok_010_70	start	order	music	2.6	1	our scripts name it: left to them
+mission_rook	e4fea749	seq_hsm_rok_010_80	start	order	music	0.0	1	our scripts name it: left to them
 mission_rook	e4fea749	seq_hsm_rok_010_90	start	lifetime6	lifetime	0.0	1	-
 mission_souvenir	04c4619a	tomb_fx_sequence	start	report	lens_funeral_phase.sarcophagus_object	0.4	1	loops, and no stop of it that is sure to come can be ordered
 mission_souvenir	04c4619a	tomb_fx_sequence	stop	order	taken_fx_controller_lens.taken_area_fx_object	0.2	1	nothing here starts the piece

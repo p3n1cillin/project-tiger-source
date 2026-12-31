@@ -1,9 +1,38 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { readFileSync } from "node:fs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { taskHash } from "./ref_flow.mjs";
 import { CUTSCENE_CLASS, buildBatch10 } from "./batch10_common.mjs";
+
+// Share the 56578 actor/animation assignments with the hand-played lists.
+function lightSequence(e) {
+  const data = readFileSync(new URL("../../../../ps4/fixtures/56578/mission/agr-nests.tsv", import.meta.url), "utf8");
+  const place = [], remove = [], events = new Map();
+  for (const line of data.split(/\r?\n/)) {
+    if (!line.trim() || line.startsWith("#")) continue;
+    const [id, , name, action, delay] = line.split("\t");
+    const actor = `sq_fallen_nest${Number(id) < 86 ? 1 : 2}__${name}`;
+    e.decl("squad_member", actor);
+    e.decl("performance", name);
+    place.push(`    ${actor}.place()`, `    ${name}.start_performance("${action}")`);
+    remove.push(`    ${actor}.remove()`);
+    const t = Number(delay);
+    if (!events.has(t)) events.set(t, []);
+    events.get(t).push(`        ${name}.cue_performance("begin_action")`);
+  }
+  // Place the actor in a separate update before issuing its first action.
+  events.set(1, ['        nux_ghost.start_performance("0x9B1D6A71")']);
+  events.get(21).push('        nux_ghost.cue_performance("0x7A3E66D9")');
+  const release = [];
+  let previous = 0;
+  for (const t of [...events.keys()].sort((a, b) => a - b)) {
+    release.push(`    sleep(${t - previous})`, "    if not rifle_taken:", ...events.get(t));
+    previous = t;
+  }
+  return { place: place.join("\n"), release: release.join("\n"), remove: remove.join("\n") };
+}
 
 export const W = "act_cosmo_m0_highway";
 // No name was found for the mission's five encounter bundles: each is a file named for its group id (ours).
@@ -70,14 +99,17 @@ obj_m0_phase00_m1.finish()`,
       comment: `the wall and the weapon. Two objectives in the order one run of the live capture (Xbox 360, build 51539) shows them: obj_investigate_wall (a volume with its own trigger; active in slice 112 and still active as the party enters slice 24) and obj_get_weapon (announced in that run and never shown active: scripted as announced and then done, ours; whether it went active is open). The first is done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The weapon object (o_weapon) is created with the second (that run shows it change as the objective is announced). When the first is done the Ghost's lines inside the Wall start (bundle 0x3c2f5ed5), one after the other in their own script, not waited on (ours). The gating trigger group is switched as a recording does it; the phase's weapon-cinematic trigger, its gating trigger and the cinematic itself are not written.`,
       objectives: ["obj_investigate_wall", "obj_get_weapon"],
       decls: [["object", "o_weapon"]],
-      encs: [LINES],
+      encs: [LINES, BREACH],
       body: `obj_investigate_wall.announce()
 sleep_until(obj_investigate_wall.reached())
 obj_investigate_wall.finish()
 ${LINES}.ghost_lines()
+${BREACH}.watch_lights()
 obj_get_weapon.announce()
 o_weapon.create()
-sleep_until_timeout(obj_get_weapon.reached(), 120)  # ours: at the weapon; at most this long
+sleep_until(obj_get_weapon.reached())
+${BREACH}.finish_light()
+o_weapon.delete_object()
 obj_get_weapon.finish()`,
     },
     {
@@ -86,11 +118,11 @@ obj_get_weapon.finish()`,
       short: "through the breach to the graveyard",
       comment: `the breach. One objective, obj_goto_graveyard (a volume with its own trigger), active in slice 24 and in 96 in that run: done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The breach bundle (${BREACH}, served on the entry to slice 24) places its 16 squads that one run of the live capture (Xbox 360, build 51539) shows change while this objective is active, in the order that run shows them (the first Vandal, the bounce-down, wall, drop-down, floor and garage squads, among them), one after the other, not waited on (ours: which objective they belong to is read from when that run shows them change).`,
       objectives: ["obj_goto_graveyard"],
-      encs: [BREACH],
+      encs: [BREACH, GRAVEYARD],
       body: `obj_goto_graveyard.announce()
 ${BREACH}.arm_chest()
 ${BREACH}.begin_breach()
-sleep_until(obj_goto_graveyard.reached())
+sleep_until(obj_goto_graveyard.reached() or ${GRAVEYARD}.entered())
 obj_goto_graveyard.finish()`,
     },
     {
@@ -115,7 +147,7 @@ obj_m0_m04.finish()`,
       encs: [HANGAR],
       body: `obj_m0_m04a.announce()
 ${HANGAR}.begin_gating()
-sleep_until_timeout(obj_m0_m04a.reached(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(obj_m0_m04a.reached() or ${HANGAR}.in_room(), 180)  # ours: the waypoint is outside this volume
 obj_m0_m04a.finish()
 obj_m0_m04b.announce()
 ${HANGAR}.begin_fallen()
@@ -186,13 +218,33 @@ sleep_until(pf_105_cto.done())`,
           ["pt_fallen_vandal_spawn", "sq_fallen_garage_vandals_2", "sq_fallen_garage_vandals_3", "sq_fallen_garage_melee", "sq_fallen_garage_obj"],
           ["pt_garage_fallback", "sq_fallen_garage_exit"],
         ];
-        e.trig(...LANES.map(([t]) => t));
+        e.trig("pt_nux_ghost_light_up_start", ...LANES.map(([t]) => t));
+        e.decl("squad_member", "sq_nux_ghost__ghost");
+        e.decl("performance", "nux_ghost");
+        const lights = lightSequence(e);
+        e.bools.push("rifle_taken = false");
         const name = (t) => t.replace(/^pt_/, "sc_");
         const lanes = LANES.map(([t, ...squads], i) => `script ${name(t)}():
     ${t}.reset()
     sleep_until(${[t, LANES[i + 1]?.[0]].filter(Boolean).map((x) => `${x}.is_triggered()`).join(" or ")})
 ${t === "pt_fallen_arena_spawn" ? `    sq_fallen_first_vandal.set_task("${taskHash(e, O, "first_vandal")}")\n` : ""}    ${e.P(...squads)}${t === "pt_corr_spawn_b_melee" ? `\n    for wire in [${wires.join(", ")}]:\n        wire.set_device_position(1)` : ""}`);
-        return `def arm_chest():
+        return `def watch_lights():
+    pt_nux_ghost_light_up_start.reset()
+${lights.place}
+    sc_light_up.wake()
+
+script sc_light_up():
+    sleep_until(pt_nux_ghost_light_up_start.is_triggered() or rifle_taken)
+    if not rifle_taken:
+        sq_nux_ghost__ghost.place()
+${lights.release}
+
+def finish_light():
+    rifle_taken = true
+    sq_nux_ghost__ghost.remove()
+${lights.remove}
+
+def arm_chest():
     o_chest_primary_weapon.create()
 
 # Which volume brings which group, their tasks and the tripwires: Project Golden Age's recording of the original.
@@ -213,15 +265,22 @@ ${lanes.join("\n\n")}`;
         const O = "obj_fallen_m0";
         const T = { sq_fallen_m0_drop_1: "drop_1", sq_fallen_m0_drop_2: "drop_2", sq_fallen_m0_drop_2_b: "drop_2_b", sq_fallen_m0_sniper: "sniper", sq_fallen_m0_upgrade: "upgrade_dregs", sq_fallen_m0_exit_shanks: "exit_shanks" };
         e.orders = (n) => T[n] && [O, taskHash(e, O, T[n])];
+        e.obj("o_ketch_gantry", "o_signal_flare");
+        e.decl("cinematic", "ci_ketch_arrival_cinematic");
         e.trig("pt_exit_shanks");
         return `# The skiffs, who they bring and the clock: Project Golden Age's recording of the original.
 def begin_graveyard():
+    o_ketch_gantry.create()
+    o_signal_flare.create()
     sc_ships.wake()
     sc_sniper.wake()
     sc_exit_shanks.wake()
 
 script sc_ships():
     sleep(8.4)
+    o_signal_flare.delete_object()
+    o_ketch_gantry.delete_object()
+    ci_ketch_arrival_cinematic.start()
     ${e.P("sq_fallen_dropship_1", "sq_fallen_m0_drop_1")}
     sleep(12)
     ${e.P("sq_fallen_dropship_3")}
@@ -247,7 +306,7 @@ def crossed():
       header: `The hangar: the bundle 0x062dd95d (slice set 104; no name found for it). Written: the eight squads one run of the live capture (Xbox 360, build 51539) shows change, in that order: the gating squad and the three playership squads (slice 104, while the first hangar objective is active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows change as the first hangar objective starts. Not written: the placement's filter, the hangar objective, the gating and exit objects, the four triggers: that run does not show them change or nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are created with the gating squad and put away before the film, which has a ship of its own (ours: that run does not show them change).`,
       extraDecls: [`${W}_placement obj_placement_m0_m05`],
       body(e) {
-        e.bools.push("fallen_done = false", "inside = false");
+        e.bools.push("fallen_done = false", "inside = false", "waves_placed = false");
         e.obj("o_ship", "o_ship_wires");
         const O = "obj_m0_hangar_fallen";
         const ship = [1, 2, 3].map((n) => `sq_ch1_fallen_on_playership_${n}`);
@@ -270,17 +329,21 @@ script sc_ship():
 script sc_main_room():
     sleep_until(pt_main_room.is_triggered() or inside)
     sleep_until_timeout(pt_main_room.is_triggered(), 6)
-    ${e.P("sq_m0_fallen_1")}
+    ${e.P("sq_m0_fallen_1", "sq_m0_fallen_2")}
+    waves_placed = true
     for sq in [${ship.join(", ")}]:
         sq.set_task("${taskHash(e, O, "objective_1")}")
-    sleep(13.1)
-    ${e.P("sq_m0_fallen_2")}
+
+
+def in_room():
+    return pt_main_room.is_triggered() or pt_fallen_ship.is_triggered()
 
 def begin_fallen():
     inside = true
     sc_fallen.wake()
 
 script sc_fallen():
+    sleep_until(waves_placed)
     sleep_until(${e.D(...ship, "sq_m0_fallen_1", "sq_m0_fallen_2")})
     fallen_done = true
 

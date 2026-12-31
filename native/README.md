@@ -625,6 +625,7 @@ Settings (environment variables):
     D1_NO_XLATE=1      skip live shader translation (and drawing)
 - `D1_LOADS_ONE_LOOKUP=0`: shaders read the page table twice and pick an address per word for every load of
   several words, instead of once when the words are on one page (for A/B).
+- `D1_LIGHT_PROBES=0`: the game's light probes stay unanswered: no sun flares and no glow round lamps (as before December 2026).
 - `D1_DROP_IDLE_PS=0`: depth-only draws keep a pixel shader that neither discards nor writes depth (for A/B).
 - `D1_NORM_EXACT=0`: vertex attributes stored as normalized integers are multiplied by a rounded reciprocal, as before
   (for A/B). That is one step off for half of the 8-bit values, and the fronds of some trees spin about the wrong point.

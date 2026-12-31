@@ -3,29 +3,16 @@
 #
 # es\arena_champion\arena_champion\arena_champion_cabal.es
 #
-# The cabal encounter of Prison of Elders (level 28), in the bundle 0xf937d0ec (slice set 8; no
-# name found for it): the rounds that use it are round 3 (destroy twist), round 5 (boss). The
-# squads each wave places, the twist and the boss are the live captures' for this level (order and
-# row identity; the offsets are ours, see the phase). Each squad's wait is the shared rule of
-# carry.mjs (arena_champion_squadwait.esu): a squad counts as fallen once the client reported it
-# alive and its count held at 0 for 3 s; one the client never reports is carried on after 60 s,
-# except a boss and the last fight of the level, which are never carried on. Not written: the
-# hop-ons (ho_teleport_cabal, ho_cabalarea), the performances (the machine cues of the bosses),
-# the mines, the field doors and blocks, the warden's gift, the AI objectives and nav points of
-# the vip twist, the squad groups and the firing areas. Ours: the exit teleports (teleport_2..5)
-# are made when a round is cleared, as the capture shows them touched then; the door is opened a
-# few seconds before the cue.
+# Level 28 cabal. r1 holds the waves, r2 through r4 the VIP, destroy and defend tasks, r5 the
+# standard boss.
 
 @activity_bundle(0xf937d0ec)
+bool r2_twist_flag = false
 bool r3_twist_flag = false
+bool r4_twist_flag = false
 bool r5_adds_due = false
 object cabal_door
 object field_4_door_object
-object teleport_2
-object teleport_3
-object teleport_4
-object teleport_5
-object cabal_dome
 static_array<squad, 1> centurion_sniper_squads
 static_array<squad, 4> legionary_squads
 static_array<squad, 6> psion_squads
@@ -35,10 +22,13 @@ static_array<squad, 3> centurion_squads
 sequence seq_roar
 static_array<squad, 1> psion_major_squads
 static_array<squad, 3> centurion_major_squads
+squad vip_cabal_major
 squad sq_boss
 sequence seq_fade_in
 objective main_objective
+arena_champion_vip twist_vip_cabal
 arena_champion_destroy cabal_destroy_objects_twist
+arena_champion_defend twist_disarm_cabal
 arena_champion_cutscene cabal_intro
 arena_champion_squadwait cw_0
 arena_champion_squadwait cw_1
@@ -57,6 +47,7 @@ arena_champion_squadwait cw_13
 arena_champion_squadwait cw_14
 arena_champion_squadwait cw_15
 arena_champion_squadwait cw_16
+arena_champion_squadwait cw_17
 
 def arm_squad(sq):
     if sq.was_reported_alive() and sq.alive_count() == 0:
@@ -105,12 +96,14 @@ def carry_mark(sq):
         cw_12.mark()
     if sq == centurion_major_squads[0]:
         cw_13.mark()
-    if sq == sq_boss:
+    if sq == vip_cabal_major:
         cw_14.mark()
-    if sq == centurion_squads[2]:
+    if sq == sq_boss:
         cw_15.mark()
-    if sq == centurion_major_squads[1]:
+    if sq == centurion_squads[2]:
         cw_16.mark()
+    if sq == centurion_major_squads[1]:
+        cw_17.mark()
     pass
 
 def squad_gone(sq):
@@ -142,12 +135,14 @@ def squad_gone(sq):
         return cw_12.gone(centurion_squads[1], "centurion_squads[1]", true, "in the last fight of this world, before its end")
     if sq == centurion_major_squads[0]:
         return cw_13.gone(centurion_major_squads[0], "centurion_major_squads[0]", true, "in the last fight of this world, before its end")
+    if sq == vip_cabal_major:
+        return cw_14.gone(vip_cabal_major, "vip_cabal_major", false, "")
     if sq == sq_boss:
-        return cw_14.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
+        return cw_15.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     if sq == centurion_squads[2]:
-        return cw_15.gone(centurion_squads[2], "centurion_squads[2]", true, "in the last fight of this world, before its end")
+        return cw_16.gone(centurion_squads[2], "centurion_squads[2]", true, "in the last fight of this world, before its end")
     if sq == centurion_major_squads[1]:
-        return cw_16.gone(centurion_major_squads[1], "centurion_major_squads[1]", true, "in the last fight of this world, before its end")
+        return cw_17.gone(centurion_major_squads[1], "centurion_major_squads[1]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -170,33 +165,35 @@ script carry_clock():
         held = cw_11.observe(phalanx_major_squads[1], "phalanx_major_squads[1]", false, "") or held
         held = cw_12.observe(centurion_squads[1], "centurion_squads[1]", true, "in the last fight of this world, before its end") or held
         held = cw_13.observe(centurion_major_squads[0], "centurion_major_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_14.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
-        held = cw_15.observe(centurion_squads[2], "centurion_squads[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_16.observe(centurion_major_squads[1], "centurion_major_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(vip_cabal_major, "vip_cabal_major", false, "") or held
+        held = cw_15.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(centurion_squads[2], "centurion_squads[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(centurion_major_squads[1], "centurion_major_squads[1]", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("arena_champion: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_15.pending() or cw_16.pending():
-            if idle_after([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0], phalanx_squads[1], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0], sq_boss, centurion_squads[2], centurion_major_squads[1]], []) > 0:
-                cw_0.give_up("legionary_squads[0]", legionary_squads[0], true)
-                cw_1.give_up("legionary_squads[1]", legionary_squads[1], true)
-                cw_2.give_up("legionary_squads[2]", legionary_squads[2], true)
-                cw_3.give_up("legionary_squads[3]", legionary_squads[3], true)
-                cw_4.give_up("psion_squads[0]", psion_squads[0], true)
-                cw_5.give_up("psion_squads[1]", psion_squads[1], true)
-                cw_6.give_up("phalanx_squads[0]", phalanx_squads[0], true)
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_16.pending() or cw_17.pending():
+            if idle_after([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0], phalanx_squads[1], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0], vip_cabal_major, sq_boss, centurion_squads[2], centurion_major_squads[1]], []) > 0:
+                cw_0.give_up("legionary_squads[0]", legionary_squads[0], false)
+                cw_1.give_up("legionary_squads[1]", legionary_squads[1], false)
+                cw_2.give_up("legionary_squads[2]", legionary_squads[2], false)
+                cw_3.give_up("legionary_squads[3]", legionary_squads[3], false)
+                cw_4.give_up("psion_squads[0]", psion_squads[0], false)
+                cw_5.give_up("psion_squads[1]", psion_squads[1], false)
+                cw_6.give_up("phalanx_squads[0]", phalanx_squads[0], false)
                 cw_7.give_up("phalanx_major_squads[0]", phalanx_major_squads[0], true)
                 cw_8.give_up("centurion_squads[0]", centurion_squads[0], true)
-                cw_9.give_up("phalanx_squads[1]", phalanx_squads[1], true)
+                cw_9.give_up("phalanx_squads[1]", phalanx_squads[1], false)
                 cw_10.give_up("psion_major_squads[0]", psion_major_squads[0], true)
                 cw_11.give_up("phalanx_major_squads[1]", phalanx_major_squads[1], true)
                 cw_12.give_up("centurion_squads[1]", centurion_squads[1], true)
                 cw_13.give_up("centurion_major_squads[0]", centurion_major_squads[0], true)
-                cw_15.give_up("centurion_squads[2]", centurion_squads[2], true)
-                cw_16.give_up("centurion_major_squads[1]", centurion_major_squads[1], true)
-            elif (cw_0.met(legionary_squads[0]) or cw_1.met(legionary_squads[1]) or cw_2.met(legionary_squads[2]) or cw_3.met(legionary_squads[3]) or cw_4.met(psion_squads[0]) or cw_5.met(psion_squads[1]) or cw_6.met(phalanx_squads[0]) or cw_7.met(phalanx_major_squads[0]) or cw_8.met(centurion_squads[0]) or cw_9.met(phalanx_squads[1]) or cw_10.met(psion_major_squads[0]) or cw_11.met(phalanx_major_squads[1]) or cw_12.met(centurion_squads[1]) or cw_13.met(centurion_major_squads[0]) or cw_15.met(centurion_squads[2]) or cw_16.met(centurion_major_squads[1])) and fight_quiet([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0], phalanx_squads[1], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0], sq_boss, centurion_squads[2], centurion_major_squads[1]]):
+                cw_14.give_up("vip_cabal_major", vip_cabal_major, true)
+                cw_16.give_up("centurion_squads[2]", centurion_squads[2], true)
+                cw_17.give_up("centurion_major_squads[1]", centurion_major_squads[1], true)
+            elif (cw_0.met(legionary_squads[0]) or cw_1.met(legionary_squads[1]) or cw_2.met(legionary_squads[2]) or cw_3.met(legionary_squads[3]) or cw_4.met(psion_squads[0]) or cw_5.met(psion_squads[1]) or cw_6.met(phalanx_squads[0]) or cw_7.met(phalanx_major_squads[0]) or cw_8.met(centurion_squads[0]) or cw_9.met(phalanx_squads[1]) or cw_10.met(psion_major_squads[0]) or cw_11.met(phalanx_major_squads[1]) or cw_12.met(centurion_squads[1]) or cw_13.met(centurion_major_squads[0]) or cw_14.met(vip_cabal_major) or cw_16.met(centurion_squads[2]) or cw_17.met(centurion_major_squads[1])) and fight_quiet([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0], phalanx_squads[1], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0], vip_cabal_major, sq_boss, centurion_squads[2], centurion_major_squads[1]]):
                 cw_0.leave_out("legionary_squads[0]", legionary_squads[0])
                 cw_1.leave_out("legionary_squads[1]", legionary_squads[1])
                 cw_2.leave_out("legionary_squads[2]", legionary_squads[2])
@@ -211,30 +208,15 @@ script carry_clock():
                 cw_11.leave_out("phalanx_major_squads[1]", phalanx_major_squads[1])
                 cw_12.leave_out("centurion_squads[1]", centurion_squads[1])
                 cw_13.leave_out("centurion_major_squads[0]", centurion_major_squads[0])
-                cw_15.leave_out("centurion_squads[2]", centurion_squads[2])
-                cw_16.leave_out("centurion_major_squads[1]", centurion_major_squads[1])
+                cw_14.leave_out("vip_cabal_major", vip_cabal_major)
+                cw_16.leave_out("centurion_squads[2]", centurion_squads[2])
+                cw_17.leave_out("centurion_major_squads[1]", centurion_major_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == legionary_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == legionary_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == legionary_squads[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == legionary_squads[3]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == psion_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == psion_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == phalanx_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == phalanx_major_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == centurion_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == phalanx_squads[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == psion_major_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -243,6 +225,8 @@ def lone(sq):
     if sq == centurion_squads[1]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == centurion_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vip_cabal_major:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -293,12 +277,14 @@ def squad_still(sq):
         return cw_12.still_for()
     if sq == centurion_major_squads[0]:
         return cw_13.still_for()
-    if sq == sq_boss:
+    if sq == vip_cabal_major:
         return cw_14.still_for()
-    if sq == centurion_squads[2]:
+    if sq == sq_boss:
         return cw_15.still_for()
-    if sq == centurion_major_squads[1]:
+    if sq == centurion_squads[2]:
         return cw_16.still_for()
+    if sq == centurion_major_squads[1]:
+        return cw_17.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -384,93 +370,114 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def r3_door():
-    field_4_door_object.set_device_position(1)
-    r3_door_pulse.wake()
+trigger_volume tv_cabal
+player_monitor pm_cabal bind(tv_cabal)
+object_filter of_teleport
+hop_on ho_teleport_cabal
+object cabal_dome
 
-script r3_door_pulse():  # ours: the faction door 2 s after the door step, open 9 s
+def world_up():
+    if not field_4_door_object.is_alive():
+        field_4_door_object.create()
+    if not cabal_door.is_alive():
+        cabal_door.create()
+    if cabal_dome.is_alive():
+        cabal_dome.delete_object()
+
+def open_field(final):
+    if final:
+        cabal_dome.create()
+        cabal_dome.set_device_position(0)
+    field_4_door_object.set_device_position(1)
+
+def enter_field():
     sleep(2)
     cabal_door.set_device_position(1)
-    sleep(9)
+    sleep_until_timeout(pm_cabal.test_any_inside() and pm_cabal.test_all_inside(), 30)
+    if not pm_cabal.test_any_inside() or not pm_cabal.test_all_inside():
+        of_teleport.clear()
+        of_teleport.add_all_players()
+        of_teleport.leave_out(tv_cabal)
+        ho_teleport_cabal.set_filter_once(of_teleport)
+        sleep(2)
+        ho_teleport_cabal.clear_filter()
+        sleep_until(pm_cabal.test_any_inside())
     cabal_door.set_device_position(0)
 
-def r3_round_start():
-    field_4_door_object.set_device_position(1)
+def open_hatch():
+    cabal_dome.set_device_position(1)
 
-def r3_round_end():
+def clear_hatch():
+    cabal_dome.delete_object()
+
+def return_door():
     cabal_door.set_device_position(1)
 
-def r3_airlock_close():  # ours: the 1.8 s between the two
+def close_field():
     cabal_door.set_device_position(0)
     sleep(1.8)
     field_4_door_object.set_device_position(0)
 
-def r3_exit():
-    teleport_2.create()
-    teleport_3.create()
-    teleport_4.create()
-    teleport_5.create()
-
-def r3_pre():
+def r1_pre():
     place_group([centurion_sniper_squads[0]])
 
-def r3_wave1():
+def r1_wave1():
     place_group([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0]])
 
-def r3_wave1_down():
+def r1_wave1_down():
     return squads_dead([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0]], [])
 
-def r3_wave2():
+def r1_wave2():
     seq_roar.start()
     place_group([phalanx_squads[1]])
 
-def r3_wave2_down():
+def r1_wave2_down():
     return squads_dead([phalanx_squads[1]], [])
 
-def r3_wave3():
+def r1_wave3():
     place_group([psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]])
 
-def r3_wave3_down():
+def r1_wave3_down():
     return squads_dead([psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]], [])
 
+def r2_twist_begin():
+    r2_twist_flag = false
+    r2_twist.restart()
+
+def r2_twist_done():
+    return r2_twist_flag
+
+script r2_twist():
+    twist_vip_cabal.begin()
+    place_group([vip_cabal_major])
+    twist_vip_cabal.run(vip_cabal_major)
+    sleep_until(squads_dead([vip_cabal_major], []))
+    twist_vip_cabal.finish()
+    r2_twist_flag = true
+
 def r3_twist_begin():
-    r3_twist.wake()
+    r3_twist_flag = false
+    r3_twist.restart()
 
 def r3_twist_done():
     return r3_twist_flag
 
 script r3_twist():
     cabal_destroy_objects_twist.begin()
-    sleep_until_timeout(cabal_destroy_objects_twist.gone(), 120)  # open value: ours
     cabal_destroy_objects_twist.finish()
     r3_twist_flag = true
 
-def r5_door():
-    field_4_door_object.set_device_position(1)
-    r5_door_pulse.wake()
+def r4_twist_begin():
+    r4_twist_flag = false
+    r4_twist.restart()
 
-script r5_door_pulse():  # ours: the faction door 2 s after the door step, open 23 s
-    sleep(2)
-    cabal_door.set_device_position(1)
-    sleep(23)
-    cabal_door.set_device_position(0)
+def r4_twist_done():
+    return r4_twist_flag
 
-def r5_round_start():
-    field_4_door_object.set_device_position(1)
-
-def r5_round_end():
-    cabal_door.set_device_position(1)
-
-def r5_airlock_close():  # ours: the 1.8 s between the two
-    cabal_door.set_device_position(0)
-    sleep(1.8)
-    field_4_door_object.set_device_position(0)
-
-def r5_exit():
-    teleport_2.create()
-    teleport_3.create()
-    teleport_4.create()
-    teleport_5.create()
+script r4_twist():
+    twist_disarm_cabal.begin()
+    twist_disarm_cabal.finish()
+    r4_twist_flag = true
 
 def r5_cinematic():
     r5_adds_due = false
@@ -508,28 +515,6 @@ def r5_adds():
 
 def r5_adds_down():
     return squads_dead([legionary_squads[0], legionary_squads[1], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1], centurion_squads[0], centurion_squads[1], centurion_squads[2], centurion_major_squads[0], centurion_major_squads[1]], [])
-
-def world_up():
-    if not field_4_door_object.is_alive():
-        field_4_door_object.create()
-    if not cabal_door.is_alive():
-        cabal_door.create()
-    if not cabal_dome.is_alive():
-        cabal_dome.create()
-    if not teleport_2.is_alive():
-        teleport_2.create()
-    if not teleport_3.is_alive():
-        teleport_3.create()
-    if not teleport_4.is_alive():
-        teleport_4.create()
-    if not teleport_5.is_alive():
-        teleport_5.create()
-
-def dome_down():
-    cabal_dome.set_device_position(0)
-
-def dome_up():
-    cabal_dome.set_device_position(1)
 
 def r5_adds_kill():
     legionary_squads[0].kill()

@@ -7467,6 +7467,13 @@ pub fn pickup_already_had() -> bool {
     created_fixtures().is_some() && view(|s| s.chr().completions.contains_key(&164)).unwrap_or(false)
 }
 
+/// An echo retry or a second visit must not replace an equipped primary.
+pub fn already_armed() -> bool {
+    view(|s| s.chr().profile_object.as_deref().is_some_and(|obj| {
+        crate::vendor::equipped_index(2).is_some_and(|slot| equipped_at(obj, slot) != 0)
+    })).unwrap_or(false)
+}
+
 /// The tutorial rifle's element at `D1_STARTER_ITEM_LEVEL`, for a Guardian below level 40: its grant
 /// file holds level 40 (#1432). Off, or an element the codec cannot read: as given.
 pub fn pickup_at_starter_level(wire: Vec<u8>) -> Vec<u8> {
@@ -7675,6 +7682,8 @@ pub enum Command {
     Uncomplete(u16),
     /// `discovered SUB`: a gold chest the character opened, by its byte in the profile's field [11]; it stays away.
     Discovered(u16),
+    /// A strike medal or an Orb of Light, by the activity host's name for it.
+    Medal(String),
     /// `uncompleted CHARACTER ACTIVITY_HASH`: the activity no longer completed on the character
     /// (its completion subs cleared, its completion record dropped); XP stays. The patrol launch
     /// uses it so the sign-in launches A Guardian Rises (served as the patrol) instead of orbit.
@@ -7833,6 +7842,10 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             anyhow::ensure!((276..=295).contains(&sub), "{line:?}: the gold chests' bytes are 276 to 295");
             Command::Discovered(sub as u16)
         }
+        Some("medal") => match f.as_slice() {
+            [_, name] => Command::Medal(name.to_string()),
+            _ => anyhow::bail!("{line:?}: medal takes NAME"),
+        },
         Some("reputation") => Command::Reputation(f.get(1).ok_or_else(|| anyhow::anyhow!("{line:?}: no progression"))?.to_string(), num(2)?),
         Some("give") => {
             anyhow::ensure!((2..=3).contains(&f.len()), "{line:?}: give takes HASH [QTY]");
@@ -7985,6 +7998,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::As(target, inner) => {
             let (_, who) = target_store_with(target, true)?;
             return crate::players::run_as(who, || run_command((**inner).clone()));
+        }
+        Command::Medal(name) => {
+            let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(name), 0);
+            return Ok(format!("medal {name}") + &counted.unwrap_or_default());
         }
         Command::StartOver => {
             anyhow::ensure!(create_if_new(), "start-over refused: D1_CREATE_IF_NEW is off, nothing changed");
@@ -11062,6 +11079,7 @@ mod tests {
         assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 count=2 of=3056,2414").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 2, of: vec![3056, 2414], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 in=0x3e5612af of=653").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![653], playlist: 0x3E56_12AF }]));
+        assert!(matches!(parse_command("as 0xd100000000000101 medal orb").unwrap(), Command::As(_, c) if *c == Command::Medal("orb".into())));
         assert!(matches!(parse_command("as 0xd100000000000101 discovered 276").unwrap(), Command::As(_, c) if *c == Command::Discovered(276)));
         assert!(parse_command("discovered 296").is_err());
         assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 100, of: vec![], playlist: 0 }]));
@@ -13023,6 +13041,19 @@ mod tests {
             let chr = w.character.id;
             crate::inventory_ops::equip(&mut w, crate::tables::tables(), chr, instance).unwrap();
             assert_eq!(crate::vendor::equipped_entry(&w.profile, instance), Some((content, 0)));
+
+            // Earned at the film with its mission still on: worn for the last fight.
+            {
+                let mut s = m.lock().unwrap();
+                s.chr_mut().completions.clear();
+                s.chr_mut().profile_object = Some(before.0.clone());
+                s.set_character_attribute(ATTR_GIVEN, serde_json::json!([]));
+                s.set_character_attribute(crate::rewards::mission_items::ATTR_EARNED, serde_json::json!([mission]));
+            }
+            give();
+            let now = state().0;
+            assert_eq!(el::u16_at(&now, third_slot.start), content);
+            assert_eq!(equipped_at(&now, 0), u64::from_le_bytes(now[third_slot.start + 8..third_slot.start + 16].try_into().unwrap()));
             assert_eq!(equipped_at(&w.profile, 0), instance);
             assert_eq!(equipped_subclass_class(&w.profile), Some(class as u8));
         }

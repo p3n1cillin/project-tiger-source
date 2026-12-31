@@ -489,7 +489,7 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     assert.ok(plays("seq_hsm_rok_010_90")[0][3] >= completeAt);
   });
 
-  it("replay: The Buried City's second downtown line comes after the whole of the one before, and is not cut", async () => {
+  it("replay: The Buried City's second downtown line comes once the party is in the atrium, not with the end of the line before", async () => {
     const { seen, rows } = await replay("act_mars_m03_penthouse", {
       seconds: 60, phaseIndex: 1,
       script: ({ tick, hz, send, rows }) => {
@@ -502,7 +502,10 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       assert.equal(own.filter((s) => s[1] === "play").length, 1, name);
       return { at: own[0][3], stop: own.find((s) => s[1] === "stop")?.[3], lasts: [...rows.values()].find((r) => r.name === name).sequenceDurationSeconds };
     });
-    assert.ok(line.at >= before.at + before.lasts && line.at < before.at + before.lasts + 1, `${line.at}, the one before from ${before.at} for ${before.lasts}`);
+    // the line before ends 9.8 s after its start; the second line is no longer chained on its end (the game never shows it):
+    // it waits for the atrium objective, which the synthetic player reaches later, and plays 2.9 s after that, as recorded
+    assert.ok(line.at > before.at + before.lasts + 1, `${line.at}, the one before from ${before.at} for ${before.lasts}`);
+    assert.ok(line.at < before.at + before.lasts + 10, `${line.at}, the atrium reached too late`);
     for (const { at, stop, lasts } of [before, line]) assert.ok(stop === undefined || stop >= at + lasts, `stopped at ${stop}, from ${at} for ${lasts}`);
   });
 

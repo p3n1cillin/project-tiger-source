@@ -475,6 +475,7 @@ impl Shared {
 
 /// ⭐ One instance's match.
 pub struct MatchDriver {
+    fill_at: Option<Millis>,
     pub setup: MatchSetup,
     shared: Arc<Shared>,
     playlist: PlaylistDef,
@@ -525,12 +526,16 @@ impl MatchDriver {
 
     /// [`Self::new`] with what the launch says beside the playlist ([`CrucibleData::rules`]).
     pub fn launched(setup: MatchSetup, launched: &Launched, shared: Arc<Shared>, now: Millis) -> Result<Self, String> {
+        Self::configured(setup, launched, shared, now, false)
+    }
+
+    fn configured(setup: MatchSetup, launched: &Launched, shared: Arc<Shared>, now: Millis, fill: bool) -> Result<Self, String> {
         let playlist = shared.data.playlist(setup.playlist).cloned().ok_or_else(|| format!("{:#010x} is not a Crucible playlist", setup.playlist))?;
         let mode = Arc::new(shared.data.rules(&playlist, launched).ok_or_else(|| format!("playlist {} plays unknown mode {}", playlist.name, playlist.mode))?);
         if !shared.data.maps.iter().any(|m| m.hash == setup.map) {
             tracing::warn!("crucible: {:#010x} is not one of the Crucible maps; the match runs anyway", setup.map);
         }
-        let min_players = setup.expected_players.unwrap_or(2).clamp(1, usize::from(mode.max_players).max(1));
+        let min_players = if fill { usize::from(mode.max_players) } else { setup.expected_players.unwrap_or(2).clamp(1, usize::from(mode.max_players).max(1)) };
         let wipe_ms = mode.rounds.as_ref().map_or(0, |r| r.wipe_ms() + r.screen_ms());
         let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: wipe_ms + shared.config.round_break_ms };
         let mut m = CrucibleMatch::new(Arc::clone(&mode), timings, now);
@@ -543,6 +548,7 @@ impl MatchDriver {
             mode.rounds.as_ref().map_or(mode.time_limit_s, |r| r.time_limit_s)
         );
         let mut d = Self {
+            fill_at: fill.then(|| now.saturating_add(60_000)),
             setup,
             shared,
             playlist,
@@ -813,10 +819,39 @@ impl MatchDriver {
         (0..i32::from(self.mode.teams)).min_by_key(|t| self.members.values().filter(|m| m.present && m.team == Some(*t)).count())
     }
 
+    /// Match the shared instance's bot identities. Never pay a simulated player.
+    fn fill_lobby(&mut self, now: Millis) {
+        if !self.fill_at.is_some_and(|at| now >= at) || self.lifetime >= 6 { return; }
+        let capacity = usize::from(self.mode.max_players);
+        let humans = self.members().filter(|m| m.present && !m.character.identity.starts_with(BOT)).count();
+        if humans == 0 { return; }
+        for n in 0..capacity.saturating_sub(humans) {
+            let ids = d1_mp::identity::bot_ids(n);
+            if self.member(ids[2]).is_some_and(|m| m.present) { continue; }
+            let Some(slot) = (0..capacity).rev().find(|s| !self.members().any(|m| m.present && m.slot == Some(*s))) else { break };
+            let mut identity = vec![0; 40];
+            identity[..8].copy_from_slice(BOT);
+            for (i, id) in ids.into_iter().enumerate() {
+                identity[8 + 8*i..16 + 8*i].copy_from_slice(&id.to_le_bytes());
+            }
+            self.join(Member::new(CharacterRef { identity }, Some(slot), 0), now);
+        }
+    }
+
+    pub fn automatic_seats(&self) -> Option<usize> {
+        self.fill_at.map(|at| if self.now >= at && self.lifetime < 6 { usize::from(self.mode.max_players) } else { 0 })
+    }
+
     /// A player joined the instance (or joined again).
     pub fn join(&mut self, mut member: Member, now: Millis) {
         self.advance_clock(now);
         let id = member.id();
+        if self.fill_at.is_some() && !member.character.identity.starts_with(BOT)
+            && !self.member(id).is_some_and(|m| m.present)
+            && self.members().filter(|m| m.present).count() >= usize::from(self.mode.max_players) {
+            let last = self.members().filter(|m| m.present && m.character.identity.starts_with(BOT)).map(Member::id).max();
+            if let Some(bot) = last { self.leave(bot, now); }
+        }
         if let Some(m) = self.members.get_mut(&id) {
             m.present = true;
             m.slot = member.slot.or(m.slot);
@@ -1083,6 +1118,7 @@ impl MatchDriver {
 
     /// The clock: pairing, the match's own timers, and the end's phases.
     pub fn tick(&mut self, now: Millis) {
+        self.fill_lobby(now);
         self.advance_clock(now);
         let now = self.now;
         self.flush(now);
@@ -1272,7 +1308,9 @@ impl MatchRegistry {
                     fireteams: Vec::new(),
                 },
             };
-            let d = MatchDriver::launched(setup, launched, Arc::clone(&self.shared), now)?;
+            let fill = ["D1_AH_SHARED_INSTANCES", "D1_PVP_BOT_FILL"].iter()
+                .all(|key| std::env::var(key).as_deref() == Ok("1"));
+            let d = MatchDriver::configured(setup, launched, Arc::clone(&self.shared), now, fill)?;
             self.matches.insert(host, d);
         }
         self.matches.get_mut(&host).expect("just made").join(member, now);
@@ -1321,6 +1359,10 @@ impl MatchRegistry {
     pub fn leave(&mut self, host: u64, who: CharacterId, now: Millis) {
         if let Some(d) = self.matches.get_mut(&host) {
             d.leave(who, now);
+            if d.fill_at.is_some() && d.members().all(|m| !m.present || m.character.identity.starts_with(BOT)) {
+                self.matches.remove(&host);
+                return;
+            }
             if d.members().all(|m| !m.present) && (d.over() || d.lifetime() < 3) {
                 tracing::info!("crucible: host {host:#018x} is empty; its match is dropped");
                 self.matches.remove(&host);
@@ -1656,6 +1698,32 @@ pub(crate) mod tests {
         assert_eq!(score(&m), (0.0, 40.0), "two zones, twice");
         m.zone(2, 3, Some(1), 20_100);
         assert_eq!(score(&m), (0.0, 340.0));
+    }
+
+    #[test]
+    fn public_lobby_fills_each_playlist_after_one_minute() {
+        let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+        let d = data();
+        let shared = shared(&rewards);
+        assert!(d.playlists.iter().any(|p| p.mode == "trials"));
+        assert!(d.playlists.iter().any(|p| p.flavours.iter().any(|f| f == "iron_banner")));
+        for p in &d.playlists {
+            let setup = MatchSetup { host: 7, map: map(&d), playlist: p.hash, expected_players: None, fireteams: vec![] };
+            let mut m = MatchDriver::configured(setup, &Launched::default(), shared.clone(), 500, true).unwrap();
+            let capacity = usize::from(m.mode().max_players);
+            assert!((2..=12).contains(&capacity));
+            m.join(Member::new(identity(1, 11), Some(0), 11), 500);
+            m.arrived(id(1), 501);
+            m.tick(60_499);
+            assert_eq!(m.members().count(), 1);
+            m.tick(60_500);
+            assert_eq!(m.members().filter(|m| m.present).count(), capacity, "{}", p.name);
+            assert_eq!(m.lifetime(), 2, "{}", p.name);
+            m.join(Member::new(identity(2, 22), Some(1), 22), 60_501);
+            m.tick(60_502);
+            assert_eq!(m.members().filter(|m| m.present).count(), capacity);
+            assert!(m.member(id(2)).unwrap().present);
+        }
     }
 
     #[test]

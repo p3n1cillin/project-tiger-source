@@ -357,11 +357,18 @@ pub enum StepWhen {
     /// `^G/K/I|N`: when the client reports player trigger `G/K/I` (incident 3403 naming it, see
     /// [`trigger_report`]), or N seconds after the previous step. Each report is used once, so a
     /// trigger that fires before its step is due (two armed at once) still counts.
-    OnTrigger { group: u32, kind: u8, index: u16, timeout: Duration },
+    OnTrigger { group: u32, kind: u8, index: u16, alternatives: Vec<(u32, u8, u16)>, until: Option<u32>, timeout: Duration },
+    /// `&G:I/cookie/atoms/drop,...|N`: wait for the pilot reports and a minimum
+    /// staging interval. A positive drop requires an acknowledged, finished unload.
+    OnMembers { group: u32, members: Vec<(i16, i32, i32, i32)>, minimum: Duration },
+    /// `?G:I,I,...|N`: keep the spawn request until every squad has
+    /// reported at least one live actor and N seconds have elapsed.
+    OnSquadsSeen { group: u32, cohort: Vec<i16>, minimum: Duration },
     /// `!G:I,I,...|N`: every explicitly named kind-1 squad must be observed alive then exactly
     /// zero in the current connection/world/generation. N is a diagnostic deadline, NEVER a
     /// success fallback. Missing/invalid observations and decoder backlog hold the step.
-    OnSquadsCleared { group: u32, cohort: Vec<i16>, timeout: Duration },
+    /// A +I,I suffix names waves that block while active but need not spawn.
+    OnSquadsCleared { group: u32, cohort: Vec<i16>, waves: Vec<i16>, timeout: Duration },
 }
 
 /// Every 64-bit `from` in `body`, at any bit offset, becomes `to`. A step file's incident names the
@@ -561,32 +568,97 @@ pub fn trigger_report(image: &[u8]) -> Option<(u32, u8, u16)> {
     (!matches!(hash, 0 | 0x811C_9DC5)).then_some((hash, kind, index))
 }
 
+// The data in the actor B row is the client's acknowledgement of our orders.
+// See sense::RowStateSense and the script bridge's ActorDropAck.
+#[derive(Debug, Clone, Copy)]
+struct MemberProgress {
+    epoch: u64,
+    cookie: i32,
+    pc: i32,
+    drop: i32,
+    dropping: bool,
+}
+
+impl MemberProgress {
+    fn read(epoch: u64, b: &[u8]) -> Option<Self> {
+        let word = |at: usize| i32::from_le_bytes(b[at..at+4].try_into().unwrap());
+        if b.len() < 0x46 || b[0x44] != 0 || word(0) != 1 { return None; }
+        Some(Self { epoch, cookie: word(0x10), pc: word(12), drop: word(0x30), dropping: b[0x34] != 0 })
+    }
+
+    fn finished(&self, epoch: u64, cookie: i32, atoms: i32, drop: i32) -> bool {
+        self.epoch == epoch && self.cookie == cookie && self.pc == atoms
+            && (drop == 0 || (self.drop == drop && !self.dropping))
+    }
+}
+
 impl StepWhen {
     /// Parse `N`, `+N`, `~N`, `@T|N`, `%S|N` or `~|N` (seconds may be fractional).
     pub fn parse(s: &str) -> Option<Self> {
         let secs = |t: &str| t.parse::<f32>().ok().and_then(|v| Duration::try_from_secs_f32(v).ok());
+        if let Some(rest) = s.strip_prefix('&') {
+            let (list, n) = rest.split_once('|')?;
+            let (group, list) = list.split_once(':')?;
+            let group = u32::from_str_radix(group.strip_prefix("0x")?, 16).ok()?;
+            let mut members = Vec::new();
+            for part in list.split(',') {
+                let mut fields = part.split('/');
+                let index = fields.next()?.parse::<i16>().ok()?;
+                let cookie = fields.next()?.parse::<i32>().ok()?;
+                let atoms = fields.next()?.parse::<i32>().ok()?;
+                let drop = fields.next()?.parse::<i32>().ok()?;
+                if fields.next().is_some() || index < 0 || cookie <= 0 || !(1..=32).contains(&atoms) || drop < 0 { return None; }
+                members.push((index, cookie, atoms, drop));
+            }
+            return Some(Self::OnMembers { group, members, minimum: secs(n)? });
+        }
         if let Some(rest) = s.strip_prefix('^') {
             let (name, n) = rest.split_once('|')?;
-            let mut f = name.split('/');
+            let (name, until) = match name.split_once('>') {
+                Some((name, end)) => (name, Some(end.parse().ok()?)),
+                None => (name, None),
+            };
             let num = |t: &str| {
                 let t = t.trim();
                 t.strip_prefix("0x").map_or_else(|| t.parse::<u32>().ok(), |h| u32::from_str_radix(h, 16).ok())
             };
-            let (group, kind, index) = (num(f.next()?)?, num(f.next()?)?, num(f.next()?)?);
-            return Some(Self::OnTrigger { group, kind: kind.try_into().ok()?, index: index.try_into().ok()?, timeout: secs(n)? });
+            // ^G/K/I,G/K/I|N accepts either the waypoint or a named room volume.
+            let mut names = name.split(',').map(|t| {
+                let mut f = t.split('/');
+                let key = (num(f.next()?)?, u8::try_from(num(f.next()?)?).ok()?, u16::try_from(num(f.next()?)?).ok()?);
+                f.next().is_none().then_some(key)
+            });
+            let (group, kind, index) = names.next()??;
+            let alternatives = names.collect::<Option<Vec<_>>>()?;
+            return Some(Self::OnTrigger { group, until, kind, index, alternatives, timeout: if n == "hold" { Duration::MAX } else { secs(n)? } });
         }
-        if let Some(rest) = s.strip_prefix('!') {
+        if let Some(rest) = s.strip_prefix('!').or_else(|| s.strip_prefix('?')) {
             let (name, n) = rest.split_once('|')?;
             let (group, members) = name.split_once(':')?;
             let group = group.trim();
             let group = group.strip_prefix("0x").map_or_else(|| group.parse().ok(), |h| u32::from_str_radix(h, 16).ok())?;
             if matches!(group, 0 | 0x811C_9DC5) { return None; }
+            let (members, waves) = match members.split_once('+') {
+                Some((core, extra)) if s.starts_with('!') => {
+                    let mut waves = extra.split(',').map(|n| n.trim().parse::<i16>().ok())
+                        .collect::<Option<Vec<_>>>()?;
+                    waves.sort_unstable();
+                    if waves.iter().any(|n| *n < 0) || waves.windows(2).any(|w| w[0] == w[1]) { return None; }
+                    (core, waves)
+                }
+                Some(_) => return None,
+                None => (members, Vec::new()),
+            };
             let mut cohort = members.split(',').map(|s| s.trim().parse::<i16>().ok())
                 .collect::<Option<Vec<_>>>()?;
             if cohort.is_empty() || cohort.iter().any(|n| *n < 0) { return None; }
             cohort.sort_unstable();
             if cohort.windows(2).any(|p| p[0] == p[1]) { return None; }
-            return Some(Self::OnSquadsCleared { group, cohort, timeout: secs(n)? });
+            if s.starts_with('?') {
+                return Some(Self::OnSquadsSeen { group, cohort, minimum: secs(n)? });
+            }
+            if waves.iter().any(|n| cohort.contains(n)) { return None; }
+            return Some(Self::OnSquadsCleared { group, cohort, waves, timeout: secs(n)? });
         }
         if let Some(n) = s.strip_prefix("~|") {
             return Some(Self::OnReport { timeout: secs(n)? });
@@ -872,6 +944,8 @@ pub struct ActivityInstance {
     lighthouse_chest: crate::gather::LighthouseChest,
     gathered: std::collections::HashSet<[u32; 3]>,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
+    member_progress: std::collections::HashMap<(u32, i16), MemberProgress>,
+    rifle_requested: bool,
     squad_live: crate::sense::SquadObservations,
     squad_hold_logged: Option<usize>,
     /// Host incidents waiting to be sent (see [`MissionStep::incident`]).
@@ -1270,6 +1344,8 @@ impl ActivityInstance {
             lighthouse_chest: crate::gather::LighthouseChest::from_env(),
             gathered: Default::default(),
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
+            member_progress: Default::default(),
+            rifle_requested: false,
             squad_live: crate::sense::SquadObservations::default(),
             squad_hold_logged: None,
             pending_incidents: Vec::new(),
@@ -1475,7 +1551,7 @@ impl ActivityInstance {
         if !self.counts_kills() {
             return;
         }
-        let opened = (0..n.min(8) as usize).any(|k| {
+        let opened = (0..n.min((0xD4 - 4) / 4) as usize).any(|k| {
             image.get(4 + 4 * k..8 + 4 * k).is_some_and(|b| b == crate::incident_catalog::known::TUTORIAL_WEAPON_SPECIAL.index.to_le_bytes())
         });
         if opened {
@@ -1519,6 +1595,32 @@ impl ActivityInstance {
         if self.mission_t0.is_some() {
             self.step_score.deaths = self.step_score.deaths.saturating_add(deaths);
             self.step_score.orbs_created = self.step_score.orbs_created.saturating_add(orbs_created);
+        }
+    }
+
+    // obj_get_weapon._player_trigger, not the light switch or the objective timeout.
+    fn request_rifle(&mut self) {
+        if self.rifle_requested { return; }
+        let Some(identity) = self.joined_identity() else { return };
+        let Some(me) = d1_mp::identity::MemberIdentity::parse(identity) else { return };
+        let result = if std::env::var("D1_LOOT_GRANT").is_ok_and(|s| d1_mp::tutorial::configured(&s)) {
+            let Some(run) = std::env::var_os("D1_AH_ACTIVITY_FOLLOW_FILE").filter(|s| !s.is_empty()) else { return };
+            let Some(file) = d1_mp::tutorial::marker(std::path::Path::new(&run), me.account.0, me.character.0) else { return };
+            std::fs::write(file, []).map_err(|e| e.to_string())
+        } else {
+            // A scripted world without the tutorial fixture grants through its own store.
+            let Some(grants) = crate::reward_forward::GrantForwarder::from_env() else { return };
+            let target = crate::reward_forward::GrantTarget::Identity(identity.to_vec());
+            crate::reward_forward::target_word(&target).and_then(|who| {
+                grants.send(format!("grant {who} 0x00000000 completed source=chest item=0x1cba8a98"))
+            })
+        };
+        match result {
+            Ok(()) => {
+                self.rifle_requested = true;
+                tracing::info!("tutorial: rifle requested at the weapon objective");
+            }
+            Err(e) => tracing::warn!("tutorial: rifle request failed: {e}"),
         }
     }
 
@@ -1911,6 +2013,11 @@ impl ActivityInstance {
                         }
                         if t == 3403 {
                             if let Some(name) = trigger_report(struct_image) {
+                                if self.activity_index == 164 && name == (0x992b_b471, 0x1d, 35)
+                                    && self.script_bridge.as_ref().is_some_and(|b| b.scripted())
+                                {
+                                    self.request_rifle();
+                                }
                                 if !self.trigger_reports.iter().any(|(n, used)| *n == name && !used) {
                                     tracing::info!("⭐ player trigger {:#010x}/{:#x}/{} reported", name.0, name.1, name.2);
                                     self.trigger_reports.push((name, false));
@@ -1978,6 +2085,10 @@ impl ActivityInstance {
                     c.launched = self.match_launched.clone();
                 }
                 c.on_client_message(msg, host, index, slot, physics, now);
+                if let (Some(link), Some((seats, fill))) = (&self.group, c.automatic_seats(physics)) {
+                    if physics { link.pvp_seats(seats); }
+                    if let Some(p) = &self.presence { p.pvp_fill(fill); }
+                }
             }
         }
         // ⭐⭐ THE HOST HEARTBEAT. If this turn produced nothing to say, and we have been silent
@@ -2766,6 +2877,9 @@ impl ActivityInstance {
                 self.control_builds.clear();
                 self.step_score = Default::default();
                 self.step_special_weapon_granted = false;
+                self.member_progress.clear();
+                self.rifle_requested = false;
+                self.trigger_reports.clear();
                 self.gathered.clear();
                 (self.in_world, self.list_sends, self.list_answered) = (false, (0, 0), None);
                 let mission = match crate::public_host::role_of_join(struct_image) {
@@ -3970,6 +4084,16 @@ impl ActivityInstance {
 
     pub fn on_sense_update(&mut self, update: crate::sense::SenseUpdate) {
         if update.epoch == self.squad_live.epoch() {
+            if self.mission_steps.contains_key(&self.activity_index) {
+                for row in update.rows.iter().filter(|r| r.kind == 2) {
+                    let key = (row.group, row.index);
+                    if let Some(progress) = MemberProgress::read(update.epoch, &row.image) {
+                        self.member_progress.insert(key, progress);
+                    } else {
+                        self.member_progress.remove(&key);
+                    }
+                }
+            }
             self.player_team_sensed(&update.player_rows);
             self.player_rows_sensed(&update.player_rows);
             if let Some(p) = self.public.as_mut() {
@@ -4067,13 +4191,25 @@ impl ActivityInstance {
     fn past_trigger(&self, steps: &[MissionStep]) -> bool {
         let mut triggers = 0;
         steps.iter().any(|step| match step.when {
-            StepWhen::OnTrigger { group, kind, index, .. } => {
+            StepWhen::OnTrigger { ref alternatives, group, kind, index, .. } => {
                 triggers += 1;
-                self.trigger_reports.iter().any(|(n, used)| *n == (group, kind, index) && !used)
+                self.trigger_reports.iter().any(|(n, used)| !used && (*n == (group, kind, index) || alternatives.contains(n)))
             }
             StepWhen::OnSlice { slice, .. } => triggers < 2 && self.current_slice == Some(slice),
             _ => false,
         })
+    }
+
+    /// A run of encounter triggers may be marked with the area beyond it.
+    /// On confirmed arrival skip the stale waves together, never replay them
+    /// in the new area. The slice step itself still sends its normal payload.
+    fn past_waves(&self, steps: &[MissionStep], first: usize) -> usize {
+        let Some(slice) = self.current_slice else { return first };
+        let n = steps[first..].iter().take_while(|s| matches!(s.when,
+            StepWhen::OnTrigger { until: Some(end), .. } if end == slice)).count();
+        if matches!(steps.get(first + n).map(|s| &s.when), Some(StepWhen::OnSlice { slice: end, .. }) if *end == slice) {
+            first + n
+        } else { first }
     }
 
     /// Move to the latest mission step that is due. Returns true when the step changed, so the
@@ -4085,6 +4221,18 @@ impl ActivityInstance {
         let t0 = *self.mission_t0.get_or_insert(now);
         let elapsed = now.saturating_duration_since(t0);
         let mut i = self.mission_step.map_or(0, |s| s + 1);
+        if i < steps.len() {
+            i = self.past_waves(steps, i);
+        }
+        // A player can leave a non-blocking flight behind. Retire only the
+        // scenic steps preceding the reported exit, never a combat gate.
+        if matches!(steps.get(i).map(|s| &s.when), Some(StepWhen::OnMembers { .. })) {
+            let end = i + steps[i..].iter().take_while(|s| matches!(s.when,
+                StepWhen::OnMembers { .. } | StepWhen::AfterPrevious(_) | StepWhen::IfWaiting(_))).count();
+            if matches!(steps.get(end).map(|s| &s.when), Some(StepWhen::OnTrigger { .. })) && self.past_trigger(&steps[end..]) {
+                i = end;
+            }
+        }
         if matches!(steps.get(i), Some(MissionStep { when: StepWhen::IfWaiting(_), .. })) && self.past_trigger(&steps[i + 1..]) {
             tracing::info!("⭐ mission step {i}: left out, the client is past the next step's trigger");
             i += 1;
@@ -4100,8 +4248,8 @@ impl ActivityInstance {
         let due = self.held_step == Some(i) || match step.when {
             StepWhen::At(d) => elapsed >= d,
             StepWhen::AfterPrevious(d) | StepWhen::IfWaiting(d) => now.saturating_duration_since(prev) >= d,
-            StepWhen::OnTrigger { group, kind, index, timeout } => {
-                let hit = self.trigger_reports.iter_mut().find(|(n, used)| *n == (group, kind, index) && !used);
+            StepWhen::OnTrigger { ref alternatives, group, kind, index, timeout, .. } => {
+                let hit = self.trigger_reports.iter_mut().find(|(n, used)| !used && (*n == (group, kind, index) || alternatives.contains(n)));
                 let reported = hit.is_some();
                 if let Some((_, used)) = hit {
                     *used = true;
@@ -4112,10 +4260,23 @@ impl ActivityInstance {
                 if beyond {
                     tracing::info!("⭐ mission step {i}: the client is past player trigger {group:#010x}/{kind:#x}/{index}");
                 }
-                reported || beyond || now.saturating_duration_since(prev) >= timeout
+                reported || (beyond && (group, kind, index) != (0x992b_b471, 0x1d, 35))
+                    || now.saturating_duration_since(prev) >= timeout
             }
-            StepWhen::OnSquadsCleared { group, ref cohort, timeout } => {
-                let cleared = self.squad_live.cleared(group, cohort);
+            StepWhen::OnMembers { group, ref members, minimum } => {
+                now.saturating_duration_since(prev) >= minimum && members.iter().all(|&(index, cookie, atoms, drop)| {
+                    // The exit ability may dispose the pilot before it can send a final PC.
+                    // Only a previously live, now empty Skiff may satisfy an exit this way.
+                    let departed = group == 0x9243_dffb && matches!(index, 5 | 7 | 9 | 11)
+                        && cookie == 2 && drop == 0 && self.squad_live.cleared(group, &[index - 1]);
+                    departed || self.member_progress.get(&(group, index)).is_some_and(|p| p.finished(self.squad_epoch(), cookie, atoms, drop))
+                })
+            }
+            StepWhen::OnSquadsSeen { group, ref cohort, minimum } => {
+                now.saturating_duration_since(prev) >= minimum && self.squad_live.seen_alive(group, cohort)
+            }
+            StepWhen::OnSquadsCleared { group, ref cohort, ref waves, timeout } => {
+                let cleared = self.squad_live.cleared(group, cohort) && self.squad_live.no_active_waves(group, waves);
                 if cleared {
                     tracing::info!("⭐ mission step {i}: cohort {group:#010x}:{cohort:?} is exactly zero in epoch {}", self.squad_epoch());
                 } else if now.saturating_duration_since(prev) >= timeout && self.squad_hold_logged != Some(i) {
@@ -4184,6 +4345,12 @@ impl ActivityInstance {
         }
         if self.held_step.take() == Some(i) {
             tracing::info!("⭐ released held mission step {i}");
+        }
+        // A buffered report cannot equip the player before the rifle objective.
+        if self.activity_index == 164 && matches!(step.when,
+            StepWhen::OnTrigger { group: 0x992b_b471, kind: 0x1d, index: 35, timeout: Duration::MAX, .. })
+        {
+            self.request_rifle();
         }
         let team0 = matches!(&self.sensor_team_frames, Some((_, _, set)) if set.contains(&self.activity_index));
         if let Some((t, mut body)) = step.incident.clone() {
@@ -6461,10 +6628,10 @@ mod tests {
         assert_eq!(&img[0xD4..0xDA], &[2, 0, 0, 0, 0xAA, 0xBB]);
     }
 
-    /// The starter rifle's drop (agr-steps-hand-played.txt) names the instance's own host.
+    /// An older lab list with a world drop still addresses its own host.
     #[test]
     fn a_steps_drop_names_the_instances_own_host() {
-        let steps = include_str!("../../../../fixtures/56578/mission/agr-steps-hand-played.txt");
+        let steps = include_str!("../../../../fixtures/56578/mission/agr-steps-divide.txt");
         let hex = steps.split("incident=1851:").nth(1).unwrap().split_whitespace().next().unwrap();
         let (first, other) = (crate::registry::FIRST_ACTIVITY_HOST_ID, 0xD1A0_0000_0000_001C);
         let written = hex_bytes(hex);
@@ -6487,7 +6654,7 @@ mod tests {
         assert_eq!(trigger_report(&img), Some((0x992B_B471, 0x1D, 34)));
         assert_eq!(
             StepWhen::parse("^0x992bb471/0x1d/34|900"),
-            Some(StepWhen::OnTrigger { group: 0x992B_B471, kind: 0x1D, index: 34, timeout: Duration::from_secs(900) })
+            Some(StepWhen::OnTrigger { alternatives: vec![], until: None, group: 0x992B_B471, kind: 0x1D, index: 34, timeout: Duration::from_secs(900) })
         );
     }
 
@@ -6544,11 +6711,38 @@ mod tests {
     #[test]
     fn cohort_parser_requires_explicit_unique_nonnegative_members_and_finite_deadline() {
         assert_eq!(StepWhen::parse("!0x062dd95d:6,5|600"), Some(StepWhen::OnSquadsCleared {
-            group: 0x062D_D95D, cohort: vec![5,6], timeout: Duration::from_secs(600),
+            group: 0x062D_D95D, cohort: vec![5,6], waves: vec![], timeout: Duration::from_secs(600),
         }));
-        for bad in ["!0x062dd95d|600", "!0x062dd95d:|600", "!1:5,5|2", "!1:-1|2",
+        for bad in ["!1:1+1|2", "!1:1+|2", "!1:1+2,2|2", "!1:1+-2|2", "!0x062dd95d|600", "!0x062dd95d:|600", "!1:5,5|2", "!1:-1|2",
                     "!1:32768|2", "!1:5,|2", "!1:5|NaN", "!1:5|inf", "!1:5|-1", "!0:5|2"] {
             assert!(StepWhen::parse(bad).is_none(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn dock_clear_handles_either_wave_without_requiring_both() {
+        use crate::sense::{SquadCount, SenseUpdate};
+        for wave in [11, 12] {
+            let step = StepWhen::parse("!0x062dd95d:8,9,10+11,12|600").unwrap();
+            let (mut i, now) = hold_fixture(false, &[step]);
+            let report = |i: &mut ActivityInstance, index, live| {
+                i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1,
+                    counts: vec![SquadCount { group: 0x062d_d95d, kind: 1, index, live }],
+                    squads: vec![], player_rows: vec![], rows: vec![], tallies: vec![] });
+                i.set_sense_ready(true);
+            };
+            let late = now + Duration::from_secs(700);
+            for index in 8..=10 {
+                assert!(!i.advance_mission(late));
+                report(&mut i, index, 1);
+                report(&mut i, index, 0);
+            }
+            report(&mut i, wave, 1);
+            assert!(!i.advance_mission(late));
+            report(&mut i, wave, -1);
+            assert!(!i.advance_mission(late));
+            report(&mut i, wave, 0);
+            assert!(i.advance_mission(late));
         }
     }
 
@@ -6962,7 +7156,19 @@ mod tests {
     }
 
     fn on_trigger(t: (u32, u8, u16)) -> StepWhen {
-        StepWhen::OnTrigger { group: t.0, kind: t.1, index: t.2, timeout: Duration::from_secs(900) }
+        StepWhen::OnTrigger { alternatives: vec![], until: None, group: t.0, kind: t.1, index: t.2, timeout: Duration::from_secs(900) }
+    }
+
+    #[test]
+    fn confirmed_arrival_skips_only_marked_waves_and_serves_the_next_area() {
+        let wave = StepWhen::parse("^0x123/29/1>96|900").unwrap();
+        let there = StepWhen::OnSlice { slice: 96, timeout: Duration::from_secs(900) };
+        let (mut i, now) = hold_fixture(false, &[wave.clone(), wave, there]);
+        i.on_client_message(&slice_image(Some(10), Some((96, 2))), now);
+        assert!(!i.advance_mission(now), "request alone does not count");
+        i.on_client_message(&slice_image(Some(96), None), now);
+        assert!(i.advance_mission(now + Duration::from_secs(1)));
+        assert_eq!(payload(&i), Some(3));
     }
 
     /// Knob off: a trigger due mid-load fires at once, as before.
@@ -7068,7 +7274,7 @@ mod tests {
     fn hand_played_outro_uses_current_slice_and_has_a_fallback() {
         let file = include_str!("../../../../fixtures/56578/mission/agr-steps-hand-played.txt");
         let mut lines = file.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
-        let request = lines.find(|l| l.contains("agr-outro104-clear26-request105.draft.txt")).unwrap();
+        let request = lines.find(|l| l.contains("agr-hangar-outro.txt")).unwrap();
         let slice = request.split_whitespace().last().unwrap().parse::<u32>().unwrap();
         let register = lines.next().unwrap();
         assert!(register.ends_with("agr-outro105-register.draft.txt"));
@@ -7123,6 +7329,133 @@ mod tests {
         assert!(i.advance_mission(at(4)));
         assert!(i.advance_mission(at(4)), "and the later trigger's own step still has its report");
         assert!(!i.advance_mission(at(5)));
+    }
+
+    /// Exercise the hand-played schedule itself, including the alternate garage and
+    /// hangar volumes. Events are synthetic and use the host's actual step evaluator.
+    #[test]
+    fn hand_played_story_reaches_results_without_deadline_fallbacks() {
+        use crate::sense::{SenseUpdate, SquadCount};
+        let file = include_str!("../../../../fixtures/56578/mission/agr-steps-hand-played.txt");
+        let route: Vec<_> = file.lines().filter(|l| l.starts_with("164 ")).map(|l| {
+            let fields: Vec<_> = l.split_whitespace().collect();
+            (StepWhen::parse(fields[1]).unwrap(), fields[3])
+        }).collect();
+        let whens: Vec<_> = route.iter().skip(1).map(|(w, _)| w.clone()).collect();
+        let (mut i, mut now) = hold_fixture(false, &whens);
+        for (pos, (when, name)) in route.iter().enumerate().skip(1) {
+            let sec = Duration::from_secs;
+            match when {
+                StepWhen::At(_) => panic!("unexpected absolute step {name}"),
+                StepWhen::AfterPrevious(d) | StepWhen::IfWaiting(d) => now += *d,
+                StepWhen::OnReport { .. } => {
+                    now += sec(1);
+                    i.on_sense_payload(now);
+                }
+                StepWhen::OnSlice { slice, .. } => {
+                    now += sec(1);
+                    i.on_client_message(&slice_image(Some(*slice), None), now);
+                }
+                StepWhen::OnIncident { incidents, .. } => {
+                    now += sec(3);
+                    i.incidents.push((incidents[0], now));
+                }
+                StepWhen::OnTrigger { group, kind, index, alternatives, .. } => {
+                    now += sec(1);
+                    let trigger = alternatives.first().copied().unwrap_or((*group, *kind, *index));
+                    i.trigger_reports.push((trigger, false));
+                }
+                StepWhen::OnMembers { group, members, minimum } => {
+                    now += *minimum;
+                    assert!(!i.advance_mission(now), "no completion without the pilot");
+                    for &(index, cookie, atoms, drop) in members {
+                        i.member_progress.insert((*group, index), MemberProgress {
+                            epoch: i.squad_epoch(), cookie, pc: atoms, drop, dropping: false,
+                        });
+                    }
+                }
+                StepWhen::OnSquadsSeen { group, cohort, minimum } => {
+                    now += *minimum + sec(60);
+                    for &index in cohort {
+                        assert!(!i.advance_mission(now), "missing reinforcements cannot be withdrawn");
+                        i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1,
+                            counts: vec![SquadCount { group: *group, kind: 1, index, live: 1 }],
+                            squads: vec![], player_rows: vec![], rows: vec![], tallies: vec![] });
+                        i.set_sense_ready(true);
+                    }
+                }
+                StepWhen::OnSquadsCleared { group, cohort, .. } => {
+                    for live in [1, 0] {
+                        let counts = cohort.iter().map(|&index| SquadCount { group: *group, kind: 1, index, live }).collect();
+                        i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1, counts,
+                            squads: vec![], player_rows: vec![], rows: vec![], tallies: vec![] });
+                        i.set_sense_ready(true);
+                        if live > 0 {
+                            assert!(!i.advance_mission(now), "cannot skip the last fight");
+                        }
+                    }
+                }
+            }
+            assert!(i.advance_mission(now), "stalled before {name}");
+            assert_eq!(i.mission_step, Some(pos), "unexpected jump at {name}");
+        }
+        assert_eq!(route.last().unwrap().1, "agr-postgame-phase7.draft.txt");
+        assert!(!i.advance_mission(now + Duration::from_secs(600)));
+    }
+
+    #[test]
+    fn a_despawned_skiff_finishes_only_its_own_departure() {
+        use crate::sense::{SenseUpdate, SquadCount};
+        let group = 0x9243_dffb;
+        for (order, accepted) in [("5/2/3/0", true), ("7/2/3/0", false), ("5/1/4/1", false)] {
+            let step = StepWhen::parse(&format!("&0x9243dffb:{order}|0")).unwrap();
+            let (mut i, now) = hold_fixture(false, &[step]);
+            i.set_sense_ready(true);
+            for live in [0, 1, 0] {
+                i.on_sense_update(SenseUpdate { epoch: i.squad_epoch(), generation: 1,
+                    counts: vec![SquadCount { group, kind: 1, index: 4, live }],
+                    squads: vec![], player_rows: vec![], rows: vec![], tallies: vec![] });
+                if live == 1 { assert!(!i.advance_mission(now)); }
+            }
+            assert_eq!(i.advance_mission(now), accepted);
+        }
+    }
+
+    #[test]
+    fn a_pilot_must_finish_its_current_orders_and_release_the_load() {
+        let step = StepWhen::parse("&0x9243dffb:5/1/4/1|2").unwrap();
+        let (mut i, now) = hold_fixture(false, &[step]);
+        let epoch = i.squad_epoch();
+        for (cookie, pc, drop, busy, failed, done) in [
+            (2,4,1,0,0,false), (1,3,1,0,0,false), (1,4,0,0,0,false),
+            (1,4,1,1,0,false), (1,4,1,0,1,false), (1,4,1,0,0,true),
+        ] {
+            let mut image = vec![0; 72];
+            image[0] = 1;
+            image[12] = pc;
+            image[16] = cookie;
+            image[48] = drop;
+            image[52] = busy;
+            image[68] = failed;
+            let row = crate::sense::RowStateSense { group: 0x9243_dffb, kind: 2, index: 5, image };
+            i.on_sense_update(crate::sense::SenseUpdate { epoch, generation: 1, counts: vec![], squads: vec![],
+                player_rows: vec![], rows: vec![row], tallies: vec![] });
+            assert_eq!(i.advance_mission(now + Duration::from_secs(600)), done);
+        }
+    }
+
+    #[test]
+    fn either_room_volume_can_recover_a_missed_waypoint() {
+        let step = StepWhen::parse("^1/29/40,2/29/16,2/29/17|120").unwrap();
+        assert!(StepWhen::parse("^1/29/40,2/29|120").is_none());
+        for key in [(1, 29, 40), (2, 29, 16), (2, 29, 17)] {
+            let (mut i, now) = hold_fixture(false, &[step.clone(), step.clone()]);
+            i.trigger_reports.push(((2, 29, 15), false));
+            assert!(!i.advance_mission(now));
+            i.trigger_reports.push((key, false));
+            assert!(i.advance_mission(now));
+            assert!(!i.advance_mission(now));
+        }
     }
 
     /// `~N`: words for a player who dawdles are said once, and not to one who has gone on.

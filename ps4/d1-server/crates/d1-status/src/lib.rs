@@ -36,6 +36,17 @@ pub struct Status {
     pub large_text: String,
     pub small_image: String,
     pub small_text: String,
+    /// Optional assignment for the local Crucible companion. Never displayed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pvp_fill: Option<PvpFill>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PvpFill {
+    pub mode: String,
+    pub count: u8,
+    pub leader: bool,
+    pub round_id: u64,
 }
 
 /// The small picture of a player with no fireteam.

@@ -40,7 +40,6 @@ const LEFT = [
     act_venus_m02_southern_tides: "3 southern_tides_objective01, 4 pt_dome",
     act_venus_m06_ketch: "2 pt_goto_dock",
     arena_angelfish: "3 airlock_player_monitor, 4 airlock_player_monitor",
-    arena_champion: "2 airlock_player_monitor",
     cosmo_portal_1: "6 obj_s1_phase05_m1",
     cosmo_portal_2: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 enc_dome_hive_portal2.arrived(), 6 obj_r1_s2_strike2_phase05_m1",
     mars_portal_1: "7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",

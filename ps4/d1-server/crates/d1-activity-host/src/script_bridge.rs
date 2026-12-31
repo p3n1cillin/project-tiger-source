@@ -1617,6 +1617,28 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
     }
 }
 
+/// The strike medals bounties ask for, by the end of their incident's name (`strike_medal_X`; each has a `strike_score_X` beside
+/// it), and `orb`. The rapid kills are 3 (`spree`, the Streak), 6 (`spree_multi`, the Spree) and 9 (`spree_triple`, the Rampage).
+const MEDALS: [&str; 27] = [
+    "primary_spree", "primary_spree_multi", "primary_spree_triple", "special_spree", "special_spree_multi", "special_spree_triple",
+    "heavy_spree", "heavy_spree_multi", "heavy_spree_triple", "team_spree", "rainbow", "grenade_multi", "class_melee", "assists",
+    "solo_orb", "arc_blade", "arc_lightning", "golden_gun", "nova_bomb", "radiance", "void_bow", "fist_of_havoc", "ward_of_dawn",
+    "fireteam_deathless", "bronze_tier", "silver_tier", "gold_tier",
+];
+
+/// The [`MEDALS`] and Orbs of one udt 18 chain, each as often as it lists it.
+fn medal_names(incidents: &IncidentCatalog, image: &[u8], n: u32) -> Vec<&'static str> {
+    use crate::incident_catalog::fnv1;
+    static NAMES: std::sync::OnceLock<HashMap<u32, &'static str>> = std::sync::OnceLock::new();
+    let names = NAMES.get_or_init(|| {
+        MEDALS.iter().map(|m| (fnv1(&format!("strike_medal_{m}")), *m)).chain([(fnv1("player_created_orb"), "orb")]).collect()
+    });
+    (0..n.min(8) as usize)
+        .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
+        .filter_map(|b| names.get(&incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap()))?).copied())
+        .collect()
+}
+
 /// The subclass quests' missions (A Ranger Found, Bound by Fire, Bottle the Arc) and the phase that follows the film which
 /// gives the subclass: the last fight, as the mission's own phase rows are named (`scripts/56578/mission_marathon_*`).
 /// The Warmind (170, its heroic copies 171 and 608) gives the first Sparrow as its Ghost has linked the vehicle grid.
@@ -5213,6 +5235,7 @@ impl ScriptBridge {
             self.count_reports(image, counts);
         }
         self.enemy_kills(image, counts.kills);
+        self.medals(image, n);
         self.patrol_deed(image, n, counts.orbs_created);
         self.mission_dropped(image, n);
         if self.hard_wipe {
@@ -5516,6 +5539,19 @@ impl ScriptBridge {
         // shortcut: only the reporting player's own kills drop, a teammate's client numbers its reports by itself; when a two-player capture shows the rule
         if self.reporter.or_else(|| crate::state::incident_sender(image)) == crate::state::kill_credit(image) {
             drop_for_kill(&self.config.rewards, killer, image);
+        }
+    }
+
+    /// The medals and Orbs in one report, for the player who sent it: each client reports its own player's.
+    fn medals(&self, image: &[u8], n: u32) {
+        let reporter = self.reporter.or_else(|| crate::state::incident_sender(image));
+        let Some(who) = self.players.iter().find(|c| self.players.len() == 1 || reporter.is_some() && crate::scoreboard_rows::native_identity(&c.identity) == reporter) else { return };
+        for name in medal_names(&self.config.incidents, image, n) {
+            if let Ok(mut rewards) = self.config.rewards.lock() {
+                if let Err(e) = rewards.medal(who, name) {
+                    tracing::warn!("medal {name} for {who:?}: {e}");
+                }
+            }
         }
     }
 
@@ -9048,6 +9084,21 @@ pub(crate) mod tests {
         play_reveal(&mut b, &mut t, &mut wire, &[chain_by(&[734, 1825], 0x0707_0707_0707_0707), chain_by(&[734, 1825, 2079], 0x0707_0707_0707_0707), chain(&[2079]), chain_by(&[734, 1825], 0x0707_0707_0707_0707)]);
         let key = u64::from_le_bytes([7; 8]);
         assert_eq!(shared.lock().unwrap().kills, vec![(key, 1), (key, 1)], "two kill chains; the death chains pay nothing");
+    }
+
+    #[test]
+    fn a_report_names_its_medals_and_orbs() {
+        let incidents = IncidentCatalog::built_in().unwrap();
+        let index = |name: &str| (0..4000u32).find(|i| incidents.name_hash(*i) == Some(crate::incident_catalog::fnv1(name))).unwrap_or_else(|| panic!("{name}"));
+        for m in MEDALS {
+            index(&format!("strike_medal_{m}")); // every one is in the client's registry
+        }
+        let mut image = vec![0u8; 0xD8];
+        let ids = [index("strike_medal_primary_spree_triple"), index("player_died"), index("player_created_orb"), index("player_created_orb")];
+        for (k, id) in std::iter::once(4).chain(ids).enumerate() {
+            image[4 * k..4 * k + 4].copy_from_slice(&id.to_le_bytes());
+        }
+        assert_eq!(medal_names(&incidents, &image, 4), ["primary_spree_triple", "orb", "orb"]);
     }
 
     /// The connections pay a patrol's kills (`ActivityInstance::counts_kills`); its scripts are told of each once, for

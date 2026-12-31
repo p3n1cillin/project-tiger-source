@@ -72,10 +72,12 @@ run on your own machine with one command. It is for people who change the server
 2. Run `Destiny.exe`. The home screen shows **Play** when your game and your key are already fine. The first time, the Setup
    window opens by itself ("Let's get your game ready") and shows three steps: **Find your game**, **Your tester key** and
    **Check everything**.
-3. **Find your game.** Destiny looks for your dump by itself the first time (press **Set up everything** to look again; see "Finding your dump" below). One
+3. **Find your game.** The first time, Destiny looks for your dump, checks it and prepares what is missing by itself. It does not rename a
+   folder, ask for administrator rights or open your browser until you press something (press **Set up everything** to look again; see "Finding your dump" below). One
    supported dump is filled in for you. If several are found, pick one from **Games found** (**Use this**). If it finds none,
    press **Browse...** and choose the dump folder yourself.
-4. **Your tester key.** In Discord, type `/tester-key` in our server and copy the key it gives you. In Setup, press **Paste**
+4. **Your tester key.** Press **Sign in with Discord** (**Set up everything** does it for you once your game is fine): your browser
+   opens, and the key saves itself. Or do it by hand: in Discord, type `/tester-key` in our server and copy the key it gives you. In Setup, press **Paste**
    (or click the box and press Ctrl+V). If the key is still on your clipboard when you come back to the launcher, Destiny takes it by itself and says so; a clipboard that is not a key is left alone. Spaces, quotes and capital letters do not matter. A text that is not a key is refused at
    once, and nothing is sent. The key is kept on this PC, for your Windows user only, and shown with all but its last four
    characters hidden; **Change key** replaces it (also in **Settings**, on the **Servers** tab). Never post your key.
@@ -144,7 +146,8 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
 4. If a check fails, the **Checks** panel on the right lists the failing rows first. Each row has one plain sentence,
    one button that fixes it where the launcher can (**Install PowerShell 7**, **Find my game**, **Choose folder**,
    **Prepare**, **Set up**) and **Details**, which shows what the script found and its fix text (**Copy** copies
-   it). Passing rows are listed below, one line each. Press **Check again** after a fix of your own.
+   it). Passing rows are listed below, one line each. Press **Check again** after a fix of your own (with
+   something wrong in the game's files, Setup also checks again when you come back to its window).
 5. The manual route still works. Under the big button are the boxes **Game dump** (the CUSA00219 folder, or the
    folder that holds it) and **Data folder** (where game data and run files are kept), each with **Browse...**, and
    single-step buttons: **Find my game**, **Prepare data**, **Set up network** (older emulator only) and **Check again**. Use them if

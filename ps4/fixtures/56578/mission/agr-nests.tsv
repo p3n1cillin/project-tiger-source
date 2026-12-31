@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# 56578 Breach bundle. Named member, performance, label, action, seconds to release.
+# The wall climber has a separate trigger and is not part of the light-up.
+79	127	crawler1	act_perch_crawl_2	22
+80	131	crawler5	act_perch_crawl_2	6
+81	128	crawler2	act_perch_crawl_1	20
+82	129	crawler3	act_perch_crawl_1	19
+83	130	crawler4	act_perch_crawl_1	22
+78	126	dropper1	act_perch_drop_1	21
+84	132	swinger1	act_perch_swing_1	22
+85	133	runner1	act_bridge_run_1	20
+87	134	crawler6	act_perch_crawl_2	11
+88	135	crawler7	act_perch_crawl_2	20
+89	136	runner3	act_bridge_run_1	20
+90	137	runner4	act_bridge_run_1	20
+92	139	shank1	0xF45284BA	21
+93	140	shank2	0xF45284B9	20

@@ -6,9 +6,4 @@
 # (D1_LOOT_GRANT). The nonce must match the character's pending loot record.
 #
 # activity  row                 key  id          x        y         z       world
-# A Guardian Rises: the starter rifle, o_weapon (cosmo_m0_phase01_breach). The placement is the
-# reference's (notes/checkpoint-2026-10-08-mission.md, JOIN208: o_weapon at (410.644, -794.385,
-# 17.723)); the nonce {1, crc32("starter_rifle") = 0x827dbaf0} is the tutorial profile's pending
-# Khvostov (characters/profile-tutorial-t.bin) and the step schedule's drop
-# (agr-steps-divide.txt step 11). World 3: The Breach's bubble.
-164         0x992bb471/0x4/6    1    0x827dbaf0  410.644  -794.385  17.723  3
+# A Guardian Rises uses the weapon objective, not a gather_material drop.

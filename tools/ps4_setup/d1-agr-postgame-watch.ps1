@@ -19,7 +19,7 @@
   granted first, because the completed profile equips it and the client looks every equipped item
   up in the inventory (a missing one faulted at eboot+0x573be6, reading +0x58 of the null result).
 
-  This script still pushes fixture profiles, which replace a saved Guardian whole: use it for store-off lab runs only.
+  Pass StorePython and StoreControl for a store session. Only the store-off path pushes fixture profiles.
   The hosted twin, d1-postgame-watch.py, shares these cues and adds a store mode (D1_STORE=1: the states go through
   D1_STORE_CONTROL, not fixture profiles); keep the two in step.
 
@@ -34,6 +34,8 @@ param(
     [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9_-]{1,64}$')][string]$Name,
     [string]$Staging = (& "$PSScriptRoot\D1Paths.ps1" Staging),
     [string]$Fixtures = (& "$PSScriptRoot\D1Paths.ps1" Fixtures),
+    [string]$StorePython,
+    [string]$StoreControl,
     [int]$StartTimeoutSeconds = 900
 )
 $ErrorActionPreference = 'Stop'
@@ -43,6 +45,15 @@ $dir = $null
 while (-not $dir) {
     $dir = Get-ChildItem -LiteralPath $bootRoot -Directory -Filter "*-$Name" -ErrorAction SilentlyContinue | Select-Object -Last 1
     if (-not $dir) { if ((Get-Date) -gt $deadline) { exit 2 }; Start-Sleep -Seconds 3 }
+}
+# Store sessions must never push the ready-made profile over earned weapons.
+# Delegate to the same per-character watcher as the hosted and Unix runners.
+if ($StoreControl -or $StorePython) {
+    if (!$StorePython -or !$StoreControl) { throw 'Both StorePython and StoreControl are required.' }
+    $env:D1_STORE = '1'
+    $env:D1_STORE_CONTROL = $StoreControl
+    & $StorePython -I (Join-Path $PSScriptRoot 'd1-postgame-watch.py') $Staging $dir.FullName $Fixtures 0
+    exit $LASTEXITCODE
 }
 $hostLog = Join-Path $dir.FullName 'activity-host.log'
 $log = Join-Path $dir.FullName 'postgame-watch.log'
