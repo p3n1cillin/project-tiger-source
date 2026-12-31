@@ -430,6 +430,11 @@ class PickGate(unittest.TestCase):
             acc.write_text(json.dumps({'characters': {'0xd100000000000101': {'completions': {'164': 1}}}}), encoding='utf-8')
             r = self.gate(store)
             self.assertEqual((r.returncode, r.stdout.startswith('applied')), (0, True))
+            two = {'0xd100000000000101': {'completions': {'164': 1}}, '0xd100000000000111': {'completions': {}}}
+            acc.write_text(json.dumps({'characters': two, 'playing': '0xd100000000000111'}), encoding='utf-8')
+            self.assertEqual(self.gate(store).returncode, 1, "the second Guardian's prologue counts when that one plays")
+            acc.write_text(json.dumps({'characters': two}), encoding='utf-8')
+            self.assertEqual(self.gate(store).returncode, 0)
 
     def test_a_reset_asked_for_and_not_applied_holds(self):
         with tempfile.TemporaryDirectory() as t:

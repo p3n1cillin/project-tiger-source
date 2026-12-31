@@ -12,6 +12,9 @@ static int g_height = 1080;
 int d1_render_height(void) { return g_height; }
 int d1_render_width(void) { return g_height * 16 / 9; }
 void d1_log(const char* f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); puts(""); }
+D1Settings g_set;
+static int g_kind;
+int d1_upscale_kind(void) { return g_kind; }
 static Module g_mod;
 Module* d1_module_by_addr(u64 a) { return a >= EB && a < EB + 0x2000000 ? &g_mod : NULL; }
 static int is(u32 w, u32 h, int small) {
@@ -59,6 +62,18 @@ int main(void) {
     assert(d1_scene_frame(&fw, &fh) && fw == 1280 && fh == 720);
     d1_scene_want(2160);  // more than the display has: its size
     assert(is(1920, 1080, 0));
+    g_set.full_aa = 1;
+    g_kind = D1_UP_FSR1;
+    d1_scene_want(1080);
+    assert(is(1920, 1080, 0));  // nothing here smooths over time
+    g_kind = D1_UP_FSR3;
+    d1_scene_want(1080);
+    assert(is(1920, 1078, 1));
+    const u16 lines[2] = {1920, 1078};
+    memcpy((void*)(EB + FRAME_W), lines, 4);
+    assert(d1_scene_frame(&fw, &fh) && fw == 1920 && fh == 1078);
+    d1_scene_want(720);
+    assert(is(1280, 720, 1));
     puts("scene_test: PASS");
     return 0;
 }

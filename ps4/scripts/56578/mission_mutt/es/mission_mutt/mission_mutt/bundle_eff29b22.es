@@ -9,7 +9,8 @@
 # five escape infantry squads), in the order of the names, and the four axe artifact objects.
 # Which phase each group belongs to and that the groups are waited on are ours. Not written: the
 # doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the
-# escape audio, the seven triggers and the six objectives: nothing says what places them.
+# escape audio, the triggers but for the hallway's (seraph_giant_door2_trigger, a moment of the
+# voice lines) and the six objectives: nothing says what places them.
 
 @activity_bundle(0xeff29b22)
 bool hvac_done = false
@@ -21,6 +22,8 @@ object axe_artifact2_object
 object axe_artifact3_object
 object axe_artifact4_object
 static_array<object, 6> urn_object
+trigger_volume seraph_giant_door2_volume
+player_trigger seraph_giant_door2_trigger bind(seraph_giant_door2_volume)
 sequence iron_lord1_intro_aoe_sequence
 sequence iron_lord2_intro_aoe_sequence
 sequence iron_lord3_intro_aoe_sequence

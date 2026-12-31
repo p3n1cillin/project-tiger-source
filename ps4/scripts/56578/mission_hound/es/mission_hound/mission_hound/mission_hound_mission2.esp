@@ -16,13 +16,23 @@ mission_hound_objective foundry_interior_kill_ai_generic_objective
 nav_point hound_foundry_killai_nav_point
 mission_hound_goto_nav foundry_goto_bluff_obj
 encounter_handle bundle_9d3694b6
+encounter_handle bundle_ed59edab
 encounter_handle bundle_d8f569fa
 
 script init(): pass
 
 script complete(): pass
 
+script sc_moments():
+    bundle_9d3694b6.hound_foundry_start_encounter_player_trigger.reset()
+    # the first is armed in the phase before, which may end short of it
+    sleep_until_timeout(bundle_ed59edab.dialogue_hound_030_010_player_trigger.is_triggered() or bundle_9d3694b6.hound_foundry_start_encounter_player_trigger.is_triggered(), 30)
+    bundle_ed59edab.reach(4)
+    sleep_until_timeout(bundle_9d3694b6.hound_foundry_start_encounter_player_trigger.is_triggered(), 30)
+    bundle_ed59edab.reach(5)
+
 script main():
+    sc_moments.wake()
     foundry_interior_enter_plaguelands_generic_objective.announce()
     bundle_9d3694b6.begin_outside()
     sleep(10)  # open value: ours, nothing observed says what completes the entry
@@ -34,7 +44,20 @@ script main():
     sleep_until(bundle_9d3694b6.interior_cleared() or bundle_d8f569fa.passed())
     foundry_interior_kill_ai_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     foundry_interior_kill_ai_generic_objective.finish()
+    bundle_ed59edab.reach(6)
     foundry_goto_bluff_obj.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(foundry_goto_bluff_obj.reached() or bundle_d8f569fa.entered())
     foundry_goto_bluff_obj.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(foundry_interior_kill_ai_generic_objective.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xed59edab", "score_hound_dlc03", "0x7")
+
+@startup()
+script seq_cue_2():
+    sleep_until(foundry_interior_kill_ai_generic_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xed59edab", "score_hound_dlc03", "0xf")
+# end of recorded sequences

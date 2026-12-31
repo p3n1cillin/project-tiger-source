@@ -117,13 +117,15 @@ class UpdateUsers(unittest.TestCase):
         self.assertNotEqual(run(self.path, 'no way').returncode, 0)
         self.assertEqual(self.path.read_bytes(), before)
 
-    def test_invalid_json_throws_and_changes_nothing(self):
+    def test_a_file_that_cannot_be_read_is_put_aside_and_written_anew(self):
         self.path.parent.mkdir(parents=True)
-        self.path.write_text('{"Users": ', encoding='utf-8')
-        r = run(self.path)
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn('not valid JSON', r.stderr + r.stdout)
-        self.assertEqual(self.path.read_text(encoding='utf-8'), '{"Users": ')
+        for broken in ('{"Users": ', '', '[]', '\0\0\0'):
+            self.path.write_text(broken, encoding='utf-8')
+            r = run(self.path, 'Ana')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('created', r.stdout)
+            self.assertEqual(self.user()['shadnet_npid'], 'Ana')
+            self.assertEqual(Path(f'{self.path}.broken').read_text(encoding='utf-8'), broken)
 
 
 def run_home(user_dir):

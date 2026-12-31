@@ -2961,6 +2961,25 @@ pub fn account_payload_with_zero_field3(payload: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
+/// The same account with `characters` as its list (field 1, what the select screen builds its cards from), every other
+/// field kept bit for bit. `None` if the payload is not that shape, or the list is empty or longer than its ten places.
+pub fn account_payload_with_characters(payload: &[u8], characters: &[u64]) -> Option<Vec<u8>> {
+    let f3 = account_field3_bit(payload)?;
+    if characters.is_empty() || characters.len() > 10 {
+        return None;
+    }
+    let bits: Vec<bool> = payload.iter().flat_map(|b| (0..8).rev().map(move |i| b >> i & 1 == 1)).collect();
+    // Field 3 follows the list and the optional field 2.
+    let count = bits[66..70].iter().fold(0usize, |n, b| n << 1 | usize::from(*b));
+    let after = 70 + 64 * count;
+    debug_assert!(after < f3);
+    let account = bits[1..65].iter().fold(0u64, |v, b| v << 1 | u64::from(*b));
+    let mut out = character_list_bits(account, characters);
+    out.extend(&bits[after..]);
+    // The old padding goes with the bits it padded: a list one longer adds 64 bits, so the bytes stay whole.
+    Some(pack_msb_first(out))
+}
+
 /// Where field 3's presence bit is in an account payload (see [`account_payload_without_field3`]).
 fn account_field3_bit(payload: &[u8]) -> Option<usize> {
     let total = payload.len() * 8;
@@ -3456,22 +3475,27 @@ pub fn queuez_family3_baseline_body_raw_character(
     id: Identity,
     character_payload: Option<&[u8]>,
 ) -> Vec<u8> {
-    let roster = roster_rsat(account_soid, &[character_soid]);
-    let chr = match character_payload {
-        Some(raw) => raw.to_vec(),
-        None => character_rsat(character_soid, id),
-    };
-    let mut b = queuez_family_header_for(QUEUEZ_FAMILY_CHARACTER, account_soid, 2);
+    queuez_family3_baseline_body_characters(account_soid, id, &[(character_soid, character_payload.map(<[u8]>::to_vec))])
+}
+
+/// [`queuez_family3_baseline_body_raw_character`] for every character of the account, in the order its list has them.
+pub fn queuez_family3_baseline_body_characters(account_soid: u64, id: Identity, characters: &[(u64, Option<Vec<u8>>)]) -> Vec<u8> {
+    let list: Vec<u64> = characters.iter().map(|c| c.0).collect();
+    let roster = roster_rsat(account_soid, &list);
+    let mut b = queuez_family_header_for(QUEUEZ_FAMILY_CHARACTER, account_soid, 1 + characters.len() as u32);
     // object 1 - the roster (family root)
     b.extend_from_slice(&ROSTER_INSTANCE_TYPE.to_be_bytes());
     b.extend_from_slice(&account_soid.to_be_bytes());
     b.extend_from_slice(&(roster.len() as u32).to_be_bytes());
     b.extend_from_slice(&roster);
-    // object 2 - the character itself
-    b.extend_from_slice(&CHARACTER_INSTANCE_TYPE.to_be_bytes());
-    b.extend_from_slice(&character_soid.to_be_bytes());
-    b.extend_from_slice(&(chr.len() as u32).to_be_bytes());
-    b.extend_from_slice(&chr);
+    // then the characters themselves
+    for (soid, payload) in characters {
+        let chr = payload.clone().unwrap_or_else(|| character_rsat(*soid, id));
+        b.extend_from_slice(&CHARACTER_INSTANCE_TYPE.to_be_bytes());
+        b.extend_from_slice(&soid.to_be_bytes());
+        b.extend_from_slice(&(chr.len() as u32).to_be_bytes());
+        b.extend_from_slice(&chr);
+    }
     b
 }
 
@@ -3971,6 +3995,32 @@ mod queuez_tests {
         let (s, c, f2, f3w, tail_w) = decode_account_head(&wire);
         assert_eq!((s, c, f2, f3w), (SEL_ACCT, chars.to_vec(), Some(0xDEAD_BEEF), None));
         assert_eq!(tail_w, tail);
+    }
+
+    #[test]
+    fn an_account_payload_takes_another_character_list_and_keeps_the_rest() {
+        let inv = [0xA5u8, 0x3C, 0x81, 0x7E, 0x10];
+        let of = |chars: &[u64]| account_rsat_with_fields(SEL_ACCT, chars, SEL_PROF, &[(6, &inv, 37)]);
+        let three = [SEL_CHR, SEL_CHR + 0x10, SEL_CHR + 0x20];
+        assert_eq!(account_payload_with_characters(&of(&[SEL_CHR]), &three), Some(of(&three)));
+        assert_eq!(account_payload_with_characters(&of(&three), &three[1..2]), Some(of(&three[1..2])));
+        assert_eq!(account_payload_with_characters(&of(&three), &three), Some(of(&three)), "the same list: the same bytes");
+        assert_eq!(account_payload_with_characters(&of(&three), &[]), None);
+        assert_eq!(account_payload_with_characters(b"not an account", &three), None);
+    }
+
+    #[test]
+    fn family_3_carries_every_character_of_the_account() {
+        let cards = [(SEL_CHR, Some(vec![1u8, 2, 3])), (SEL_CHR + 0x10, None)];
+        let body = queuez_family3_baseline_body_characters(SEL_ACCT, Identity::TITAN_HUMAN_FEMALE, &cards);
+        let objs = queuez_span_objects(&body).unwrap();
+        assert_eq!(objs.iter().map(|o| (o.instance_type, o.key)).collect::<Vec<_>>(),
+                   [(ROSTER_INSTANCE_TYPE, SEL_ACCT), (CHARACTER_INSTANCE_TYPE, SEL_CHR), (CHARACTER_INSTANCE_TYPE, SEL_CHR + 0x10)]);
+        assert_eq!(body[objs[0].payload.0..objs[0].payload.1], roster_rsat(SEL_ACCT, &[SEL_CHR, SEL_CHR + 0x10]));
+        assert_eq!(body[objs[1].payload.0..objs[1].payload.1], [1, 2, 3]);
+        assert_eq!(body[objs[2].payload.0..objs[2].payload.1], character_rsat(SEL_CHR + 0x10, Identity::TITAN_HUMAN_FEMALE));
+        let one = |c: u64| queuez_family3_baseline_body_characters(SEL_ACCT, Identity::TITAN_HUMAN_FEMALE, &[(c, None)]);
+        assert_eq!(one(SEL_CHR), queuez_family3_baseline_body(SEL_ACCT, SEL_CHR, Identity::TITAN_HUMAN_FEMALE));
     }
 
     #[test]

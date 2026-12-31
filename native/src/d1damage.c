@@ -14,6 +14,7 @@
 enum { SIDE = 0x22, PLAYER = 1, ENEMY = 2 };
 
 static atomic_int g_dealt = 100, g_taken = 100;
+static atomic_int g_unhurt, g_one_hit;
 static int g_hooked;
 
 void d1_damage(int dealt, int taken) {
@@ -23,9 +24,18 @@ void d1_damage(int dealt, int taken) {
     else d1_log("[damage] the player's hits on enemies: %d%%, enemies' hits on the player: %d%%", dealt, taken);
 }
 
+void d1_damage_testing(int unhurt, int one_hit) {
+    atomic_store_explicit(&g_unhurt, unhurt, memory_order_relaxed);
+    atomic_store_explicit(&g_one_hit, one_hit, memory_order_relaxed);
+    d1_log("[damage] testing: %s, %s%s", unhurt ? "enemies can't hurt us" : "enemies hurt us", one_hit ? "one hit kills" : "our hits as set",
+           g_hooked ? "" : " (no effect: the code isn't what build 56578 has)");
+}
+
 // regs: rflags, r15, r14, r13, r12, r11, r10, r9, r8, rdi, rsi, rbp, rbx, ...
 static void on_factor(u64* regs, float* xmm) {
     int dealt = atomic_load_explicit(&g_dealt, memory_order_relaxed), taken = atomic_load_explicit(&g_taken, memory_order_relaxed);
+    if (atomic_load_explicit(&g_one_hit, memory_order_relaxed)) dealt = 100000;
+    if (atomic_load_explicit(&g_unhurt, memory_order_relaxed)) taken = 0;
     if ((dealt == 100 && taken == 100) || (u32)regs[2]) return;
     s8 by = *(const s8*)(uintptr_t)(regs[12] + SIDE), on = *(const s8*)(uintptr_t)(regs[1] + SIDE);
     if (by == PLAYER && on == ENEMY) xmm[0] *= (float)dealt / 100;

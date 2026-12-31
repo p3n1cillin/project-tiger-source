@@ -45,11 +45,19 @@ export class Sidecar {
     this.trace = callTraceEnv(env) ? new CallTrace() : undefined;
     this.session = undefined;
     this.scriptSets = new Map();
+    this.reloads = 0;
+    this.last = new Map(); // the host's latest `hello`, `players` and `active_bundles`: what a reloaded mission is told again
   }
 
   send(msg) {
     // Older hosts reject unknown messages. They can still run the encounter.
     if (msg.type === "wrath_cache" && !this.wrathCache) return;
+    // After a reload the scripts begin anew, but the client's activity doesn't: its lifetime never goes back to the start.
+    if (this.reloads > 0 && msg.type === "rows") {
+      const changes = msg.changes.filter((c) => c.kind !== "lifetime" || c.wire?.phase !== 1);
+      if (changes.length === 0) return;
+      msg = { ...msg, changes };
+    }
     // Lua notes only when asked; stub calls and unanswered natives always.
     // The assist's lines (lab, synthetic) always go out so the host can count them, and the orders' lines, which say who was sent where,
     // and what a script itself prints: which squad a wait still hangs on.
@@ -218,6 +226,53 @@ export class Sidecar {
     }
   }
 
+  // `sandbox reload [N]` (D1_SANDBOX): reads the mission's scripts again and goes on with them at phase N (without one, at
+  // the phase that runs), in the world as it is: nobody leaves, the server and the game stay. Scripts that can't be read or
+  // don't compile change nothing; the ones that run go on.
+  async reload(args) {
+    const say = (text) => this.send({ text: `sandbox: ${text}`, type: "log" });
+    const { live, session: old } = this;
+    const count = old.activity.phases.length;
+    const index = args.length === 0 ? old.runtime.phaseIndex : /^\d{1,9}$/.test(args[0]) ? Number(args[0]) : NaN;
+    if (args.length > 1 || !(index >= 0)) return say(`reload wants nothing or a phase number, 0 to ${count - 1}`);
+    const said = [];
+    const { write, scriptSets } = this;
+    this.write = (msg) => said.push(msg);
+    this.scriptSets = new Map();
+    let problem;
+    try {
+      await this.hello({ ...this.last.get("hello"), phase_index: index });
+      const broken = said.find((m) => m.type === "loaded")?.compile_errors ?? [];
+      const known = new Set(old.scripts.compileErrors(old.closure).map((e) => JSON.stringify(e)));
+      problem = said.find((m) => m.type === "error")?.text ?? broken.map((e) => JSON.stringify(e)).find((e) => !known.has(e));
+      if (!problem && index >= this.session.activity.phases.length) problem = `the mission has ${this.session.activity.phases.length} phases`;
+    } catch (error) {
+      problem = error.message;
+    } finally {
+      this.write = write;
+    }
+    if (problem) {
+      Object.assign(this, { live, scriptSets, session: old });
+      return say(`reload refused, the scripts that run go on: ${problem}`);
+    }
+    // What the old scripts placed in this phase goes, as at a wipe; then the new ones begin.
+    const fresh = this.session;
+    const rows = (messages) => messages.filter((m) => m.type === "rows");
+    const out = [...rows(old.handle({ type: "hard_wipe" })), ...rows(old.handle({ args: ["clear", "all"], type: "sandbox" }))];
+    fresh.takeOver(old);
+    out.push(...fresh.handle({ type: "start" }).filter((m) => m.type !== "ready"));
+    fresh.countOnFrom(old);
+    for (const type of ["players", "active_bundles"]) if (this.last.has(type)) out.push(...fresh.handle(this.last.get(type)));
+    for (const key of old.who.keys()) out.push(...fresh.handle({ key, type: "player_spawned" }));
+    this.reloads += 1;
+    for (const msg of out) {
+      this.live?.output(msg);
+      this.send(msg);
+    }
+    this.live?.flush();
+    return say(`scripts reloaded, phase ${index} (${fresh.activity.phases[index].name}) started`);
+  }
+
   // One input line. Returns false once the stream should end.
   async line(text) {
     if (text.trim() === "") {
@@ -231,6 +286,7 @@ export class Sidecar {
       return true;
     }
     try {
+      if (["hello", "players", "active_bundles"].includes(msg.type)) this.last.set(msg.type, msg);
       if (msg.type === "hello") {
         await this.hello(msg);
         return true;
@@ -241,6 +297,10 @@ export class Sidecar {
       }
       if (!this.session) {
         this.error(`${msg.type} before hello`);
+        return true;
+      }
+      if (msg.type === "sandbox" && msg.args?.[0] === "reload") {
+        await this.reload(msg.args.slice(1).map(String));
         return true;
       }
       this.live?.input(msg);

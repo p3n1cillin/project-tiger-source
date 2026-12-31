@@ -23,6 +23,7 @@ trigger_volume _tr_objective_volume_3
 player_monitor pm_meditate_volume_3 bind(_tr_objective_volume_3)
 encounter_handle bundle_89f003d7
 
+bool seq_at_184aa04d = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -34,6 +35,7 @@ script main():
     bundle_89f003d7.begin_ambient()
     bundle_89f003d7.begin_site1()
     sleep_until(pm_meditate_volume_1.test_any_inside())
+    seq_at_184aa04d = true  # recorded sequences
     sleep_until(bundle_89f003d7.site1_cleared())
     bundle_89f003d7.begin_site2()
     # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
@@ -44,3 +46,15 @@ script main():
     sleep_until(pm_meditate_volume_3.was_entered() or pm_meditate_volume_3.test_any_inside())
     sleep_until(bundle_89f003d7.site3_cleared())
     pf_obj_cleanse_arc.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_184aa04d)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x9b7e4984", "_music_score_marathon_warlock", "0x3")
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_obj_cleanse_arc.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x9b7e4984", "_music_score_marathon_warlock", "0x7")
+# end of recorded sequences

@@ -138,6 +138,7 @@ export interface FriendsUpdate {
 }
 
 export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
+export const JOIN_CODE = /^tiger-[0-9a-f]{96}$/;  // what d1-link prints for a host
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
 // The screens the old home's buttons opened. "activities" (Missions & strikes) is for the Test server only.
@@ -159,6 +160,7 @@ export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
+  | { type: "home/play"; payload: { mode: "friends-host" } | { mode: "friends-join"; code: string } }  // servers on a player's own PC
   | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "settings/get-display" }

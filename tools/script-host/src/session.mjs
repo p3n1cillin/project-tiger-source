@@ -526,6 +526,37 @@ export class ActivitySession {
   }
 
   // Reply to hello: what will run.
+  // A reloaded mission (sidecar.mjs `reload`) goes on from what the old scripts had asked of the rows: the squads' waves, the
+  // flags and the clock. A squad or an object placed under a number the client has already seen would not appear.
+  takeOver(old) {
+    const [mine, was] = [this.runtime, old.runtime];
+    const { flags, sequences, squads } = was.itemState.snapshot();
+    const item = (key) => {
+      const [bundle, typeIndex] = key.split(":").map(Number);
+      return { bundle, typeIndex };
+    };
+    for (const [key, state] of squads) mine.itemState.setSquad(item(key), state);
+    for (const [key, state] of sequences) Object.assign(mine.itemState.sequence(item(key)), state);
+    for (const flag of flags) mine.itemState.setActivityFlag(flag, true);
+    for (const [key, state] of was.context.objectStates) mine.context.objectStates.set(key, { ...state });
+    mine.now = was.now;
+    mine.ticks = was.ticks;
+    this.now = old.now;
+    this.lifetime = old.lifetime;
+  }
+
+  // The same for what a script's own handle counts, once the new scripts have their handles.
+  countOnFrom(old) {
+    const counters = [["actor", "incarnation"], ["actor", "healthIncarnation"], ["actor", "killEpoch"], ["actor", "scriptCookie"],
+      ["squad", "behaviourIncarnation"], ["loot", "epoch"], ["objective", "generation"]];
+    const id = ({ bundle, typeId, typeIndex }) => `${bundle}:${typeId}:${typeIndex}`;
+    const had = new Map(old.runtime.objects.filter((o) => o.row).map((o) => [id(o.row), o]));
+    for (const o of this.runtime.objects) {
+      const was = o.row && had.get(id(o.row));
+      if (was) for (const [part, name] of counters) o[part][name] = Math.max(o[part][name], was[part][name]);
+    }
+  }
+
   loaded() {
     const a = this.activity;
     return {

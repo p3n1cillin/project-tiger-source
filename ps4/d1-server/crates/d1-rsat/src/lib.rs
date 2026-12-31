@@ -66,6 +66,16 @@ pub fn decode_replicated(tag: u32, wire: &[u8], seed: &[u8]) -> Result<Decoded> 
     Decoder::new(schemas()?).decode_replicated(tag, wire, seed)
 }
 
+/// The object the client starts from when it makes one of this type, before anything is decoded into it: what a
+/// field that is absent on the wire holds ([`d1_eboot::descriptors::default_image`]). Reads the eboot again, so
+/// keep the result.
+pub fn defaults(tag: u32) -> Result<Vec<u8>> {
+    let d = schemas()?.get(tag)?;
+    let image = d1_eboot::image::Image::open_default().map_err(|e| RsatError::Image(e.to_string()))?;
+    d1_eboot::descriptors::default_image(&image, d.anchor, d.struct_size)
+        .ok_or_else(|| RsatError::Image(format!("{tag:#010x}: its default values are not plain bytes")))
+}
+
 /// The static capability check for one schema tag, with the process-wide schemas.
 pub fn check(tag: u32) -> Result<()> {
     schemas()?.check(tag)

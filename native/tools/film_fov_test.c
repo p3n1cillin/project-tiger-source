@@ -30,6 +30,7 @@ int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
 Module* d1_module_by_addr(u64 a) { (void)a; return NULL; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }
 void d1_sprint_frame(void) {}
+void d1_sparrow_frame(void) {}
 void d1_camera_frame(u64 mgr) { (void)mgr; }
 int d1_camera_away(void) { return 0; }
 void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)stack, (void)fov; }

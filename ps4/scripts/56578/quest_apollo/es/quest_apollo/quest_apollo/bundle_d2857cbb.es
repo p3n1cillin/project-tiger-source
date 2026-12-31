@@ -27,6 +27,7 @@ quest_apollo_squadwait cw_7
 quest_apollo_squadwait cw_8
 quest_apollo_squadwait cw_9
 
+bool seq_at_9e720924 = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(encounter_c_objective)
 
@@ -262,6 +263,7 @@ script sc_subway():
     sleep_until(squads_dead([], [encounter_c_primary_squads, encounter_c_anchor_squads]))
     place_squads([], [encounter_c_thrall_squads])
     sleep_until(squads_dead([], [encounter_c_thrall_squads]))
+    seq_at_9e720924 = true  # recorded sequences
     subway_done = true
 
 def subway_cleared():
@@ -270,3 +272,10 @@ def subway_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return first_thrall_squad.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_9e720924)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1364ecdd", "music", "0x3f")
+# end of recorded sequences

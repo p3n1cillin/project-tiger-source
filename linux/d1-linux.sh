@@ -13,6 +13,8 @@
 #   d1-linux.sh config            emulator config.json + users.json: local shadNet on (backs both up first)
 #   d1-linux.sh run [orbit|mission1|PROFILE]  servers + activity host + emulator on This PC, as the launcher's Orbit (default)
 #                                 or Mission 1 (A Guardian Rises) tile; Ctrl-C or closing the game stops all
+#   d1-linux.sh host          this PC's servers with friends on them (d1-link): writes a join code to pass on to friends/code.txt in the data folder. Everybody has a Guardian there of their own
+#   D1_LINK_CODE=... d1-linux.sh join   the game on a friend's PC, with their code. It only lasts while they host
 #   d1-linux.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
 #                  (together: what the launcher's Play starts, the shared server set where testers invite each other from the game's roster)
 #   d1-linux.sh perfcheck         while the game runs (second terminal): where the time goes (needs perf)
@@ -241,6 +243,46 @@ server_ports() {
         fi
         PORT[p]=$h
     done
+    PORT_8788=8788
+    if [[ "${FRIENDS:-}" == host ]]; then   # beside the relay client's, which this PC's own game uses like everybody else's (Start-D1ContainedBoot.ps1)
+        MOVED_PORTS=''; for p in "${!PORT[@]}"; do PORT[p]=$((p + FRIENDS_OFFSET)); done; PORT_8788=$((8788 + FRIENDS_OFFSET))
+    fi
+}
+
+# -- friends on one another's PCs (d1-link; Start-D1ContainedBoot.ps1 does the same) --------------------
+FRIENDS=''            # host | join
+LINK_CODE=''
+FRIENDS_OFFSET=22000
+FRIENDS_DIR="$D1_DATA/friends"
+friends_env() { # as the set of Our servers (ps4/hosting/d1-set-run, together); the Guardians are kept beside This PC's own, never in them
+    mkdir -p "$FRIENDS_DIR/store"
+    export D1_STORE=1 D1_STORE_DIR="$FRIENDS_DIR/store" D1_STORE_PLAYER=together-host D1_STORE_CONTROL="$1/store-control.txt" D1_MP=1 D1_MP_ONE_PLAYER=0 \
+        D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 D1_SOCIAL=1 D1_SOCIAL_STOCK=0 D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_SHADNET_PUSH=127.0.0.1:31316
+    unset D1_STORE_IMPORT D1_MM_MIN_PLAYERS D1_MM_START_WAIT_S
+}
+friends_release() { local r; r="$(head -n 1 "$D1_SRC/RELEASE.txt" 2>/dev/null | sed -n 's/.*tester release \([^[:space:]]*\).*/\1/p')"; printf '%s' "${r:-dev}"; }
+# Starts d1-link and waits until it is ready. Its last word when it fails is a sentence for the player.
+start_link() { # $1 = the run folder, then d1-link's words
+    local dir="$1" t=0 link name=D1Guardian; shift
+    [[ "${D1_PLAYER_NAME:-}" =~ ^[A-Za-z0-9_-]{3,16}$ ]] && name="$D1_PLAYER_NAME"
+    mkdir -p "$FRIENDS_DIR"; chmod 700 "$FRIENDS_DIR"; rm -f "$FRIENDS_DIR/code.txt"
+    D1_LINK_CODE="$LINK_CODE" "$(bin_dir)/d1-link" "$@" --key-file "$FRIENDS_DIR/key.txt" --identity "$FRIENDS_DIR/identity.txt" --name "$name" --release "$(friends_release)" \
+        </dev/null >"$dir/link.log" 2>"$dir/link.err.log" & link=$!; pids+=("$link")
+    until grep -qx 'd1-link: ready' "$dir/link.log" 2>/dev/null; do
+        if ! kill -0 "$link" 2>/dev/null || (( t++ > 300 )); then
+            die "Playing with friends: $(sed -n 's/^d1-link: failed //p' "$dir/link.log" | grep . || echo 'no connection was made')"
+        fi
+        sleep 0.2
+    done
+}
+friends_open() { # $1 = the run folder. This PC's servers run already: a relay server of our own before them, d1-link before that
+    local i
+    start_link "$1" host --relay-port 47710 --keys "$FRIENDS_DIR/keys.json" --code-file "$FRIENDS_DIR/code.txt"
+    "$(bin_dir)/d1-relay" server --listen 127.0.0.1:47710 --keys "$FRIENDS_DIR/keys.json" --set "$HOST_IP,127.0.0.1" --target-port-offset "$FRIENDS_OFFSET" \
+        </dev/null >"$1/relay-server.log" 2>"$1/relay-server.err.log" & pids+=($!)
+    for ((i = 0; i < 50; i++)); do ! port_up 127.0.0.1 47710 || break; sleep 0.2; done
+    say "The code your friends join with is in $FRIENDS_DIR/code.txt (the launcher shows it). It works as long as you play."
+    say "What goes between you is encrypted. A friend's PC and yours see each other's internet address, so only give the code to people you know."
 }
 
 check_net() { # the system-level pieces the chosen network needs
@@ -998,19 +1040,22 @@ EOF
     if [[ "$want" == orbit && "${D1_PATROL_ENEMIES:-}" == 1 ]]; then
         patrol_enemies "$out" "$bin" || say "Patrol enemies: off for this session"
     fi
+    [[ "$FRIENDS" != host ]] || friends_env "$out"
     env | grep -E '^D1_' | sort > "$out/server-environment.txt"
 
     install_traps
 
     # Every server listens on the host side of the network: HOST_IP (the lab address, or the contained 127.77.0.2),
     # with the game's ports 80 and 443 at p80/p443 (moved up by the offset in the contained network: no root).
-    "$bin/shadnet-server" --bind "127.0.0.1:${PORT[31313]}" </dev/null >"$out/shadnet.log" 2>"$out/shadnet.err.log" & pids+=($!)
-    "$bin/d1-responder" --bind "$HOST_IP" --http-ports "${PORT[80]},${PORT[8080]},${PORT[31315]},8788" --tls-ports "${PORT[443]},${PORT[32556]}" --bap-port "${PORT[3075]}" \
+    local mp=() web=()
+    if [[ "$FRIENDS" == host ]]; then mp=(--identity-mode per-client --push-bind 127.0.0.1:31316); web=(--npid together-host --webapi-bind "127.0.0.1:${PORT[31315]}"); fi
+    "$bin/shadnet-server" --bind "127.0.0.1:${PORT[31313]}" "${mp[@]}" </dev/null >"$out/shadnet.log" 2>"$out/shadnet.err.log" & pids+=($!)
+    "$bin/d1-responder" --bind "$HOST_IP" --http-ports "${PORT[80]},${PORT[8080]},${PORT[31315]},$PORT_8788" --tls-ports "${PORT[443]},${PORT[32556]}" --bap-port "${PORT[3075]}" "${web[@]}" \
         --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder.log" 2>"$out/responder.err.log" & pids+=($!)
-    # The loopback responder: the emulator's own WebAPI and anything the game still sends to 127.0.0.1.
-    ( unset D1_STORE D1_STORE_DIR D1_STORE_PLAYER D1_STORE_CONTROL D1_MP D1_REWARDS D1_AH_PUBLIC_INSTANCES_FILE
-      exec "$bin/d1-responder" --bind 127.0.0.1 --http-ports "${PORT[80]},${PORT[8080]},${PORT[31315]},8788" --tls-ports "${PORT[443]},${PORT[32556]}" --bap-port "${PORT[3075]}" \
-        --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!)
+    # The loopback responder: the emulator's own WebAPI and anything the game still sends to 127.0.0.1. With friends the one responder answers there too.
+    if [[ "$FRIENDS" != host ]]; then ( unset D1_STORE D1_STORE_DIR D1_STORE_PLAYER D1_STORE_CONTROL D1_MP D1_REWARDS D1_AH_PUBLIC_INSTANCES_FILE
+      exec "$bin/d1-responder" --bind 127.0.0.1 --http-ports "${PORT[80]},${PORT[8080]},${PORT[31315]},$PORT_8788" --tls-ports "${PORT[443]},${PORT[32556]}" --bap-port "${PORT[3075]}" \
+        --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!); fi
     local ah_args=(serve --bind "$HOST_IP:${PORT[4110]}"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
     local ah_pid=$!
@@ -1042,6 +1087,11 @@ EOF
     fi
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
+    if [[ "$FRIENDS" == host ]]; then
+        friends_open "$out"
+        D1_LAUNCHER_RELAY_URL=ws://127.0.0.1:47710/relay/v1 cmd_hosted together
+        return
+    fi
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}; network: $NET). Starting the game; press X at the title."
     local THIS_PC=1
     start_emulator "$out" "$out/profile/emulator.env"
@@ -1234,7 +1284,9 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
 
     # The tester key is only checked for being there: it is never printed, logged or copied; the relay gets the file's path.
     local keyfile="" f key1
-    for f in "$CONF_DIR/tester-key" "$CONF_DIR/tester-key.txt"; do [[ -f "$f" ]] && { keyfile="$f"; break; }; done
+    if [[ -n "$FRIENDS" ]]; then keyfile="$FRIENDS_DIR/key.txt"; fi   # d1-link's (host: there already)
+    if [[ "$FRIENDS" == join ]]; then out="$D1_DATA/runs/$(date -u +%Y%m%d-%H%M%S)-link"; mkdir -p "$out"; install_traps; start_link "$out" join --port 47711; fi
+    [[ -n "$keyfile" ]] || for f in "$CONF_DIR/tester-key" "$CONF_DIR/tester-key.txt"; do [[ -f "$f" ]] && { keyfile="$f"; break; }; done
     [[ -n "$keyfile" ]] || die "no tester key: put it in $CONF_DIR/tester-key (one line, chmod 600). Get one with /tester-key in our Discord."
     IFS= read -r key1 < "$keyfile" || true
     [[ -n "${key1//[[:space:]]/}" ]] || die "the tester key file is empty: $keyfile"
@@ -1261,7 +1313,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     choose_net hosted || exit 1
     # With the lab network the relay listens on the lab address (its default), as the Windows boot does without a contained emulator.
     check_net
-    if pgrep -x shadps4 >/dev/null || pgrep -x d1-relay >/dev/null; then
+    if pgrep -x shadps4 >/dev/null || { [[ "$FRIENDS" != host ]] && pgrep -x d1-relay >/dev/null; }; then
         die "a game or relay is already running (close the game window and wait a few seconds)"
     fi
 
@@ -1430,6 +1482,8 @@ case "${1:-}" in
     prepare) cmd_prepare "${2:-}" ;; net-up) cmd_net_up "${2:-}" ;; net-down) cmd_net_down ;;
     config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;;
     status) cmd_status ;; pre-start) cmd_pre_start ;; perfcheck) cmd_perfcheck ;; items-env) cmd_items_env ;;
+    host) FRIENDS=host; cmd_run orbit ;;
+    join) FRIENDS=join; LINK_CODE="${D1_LINK_CODE:-}"; unset D1_LINK_CODE; export D1_LAUNCHER_RELAY_URL=ws://127.0.0.1:47711/relay/v1; cmd_hosted together ;;
     store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;;
     *) sed -n '3,20p' "$0"; exit 2 ;;
 esac

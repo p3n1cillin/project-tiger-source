@@ -13,6 +13,9 @@
 #include <stdatomic.h>
 #include <string.h>
 
+#include "d1upscale.h"
+#include "settings.h"
+
 #define EB D1_EBOOT
 enum { SCENE_W = 0x18DCC58, SCENE_H = 0x18DCC5C, FRAME_W = 0x18DEA16, FRAME_H = 0x18DEA18 /* class 1 of the table above */ };
 
@@ -30,7 +33,7 @@ int d1_scene_frame(u32* w, u32* h) {
     if (g_ready) memcpy(v, (const void*)(EB + FRAME_W), sizeof v);
     *w = v[0];
     *h = v[1];
-    return v[0] && v[1] && v[1] < d1_render_height() && v[0] < d1_render_width();
+    return v[0] && v[1] && v[1] < d1_render_height() && v[0] <= d1_render_width();
 }
 int d1_scene_height(void) {
     u32 w, h;
@@ -41,6 +44,9 @@ int d1_scene_height(void) {
 void d1_scene_want(int height) {
     if (!g_ready) return;
     u32 dh = (u32)d1_render_height(), dw = (u32)d1_render_width(), h = (u32)height >= dh ? dh : (u32)height, w = h == dh ? dw : h * 16 / 9;
+    // Two lines less than the display, which nobody sees, and the scene goes to the upscaler in place of the game's anti-aliasing: it smooths the edges
+    // over several frames. The width stays, for the GPU's tiles.
+    if (h == dh && g_set.full_aa && d1_up_temporal(d1_upscale_kind())) h -= 2;
     u32 s = h == dh ? 0 : w << 16 | h;
     if (atomic_exchange(&g_scene, s) == s) return;
     u16 v[2] = {(u16)w, (u16)h};

@@ -270,6 +270,8 @@ pub enum HostMsg {
     ObjectAlive { bundle: u32, type_index: i16, alive: bool },
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: somebody carries the object (`key` the player, when it is one of ours).
     ObjectHeld { bundle: u32, type_index: i16, held: bool, #[serde(skip_serializing_if = "Option::is_none")] key: Option<String> },
+    /// `D1_AH_SCRIPTS_DEVICE_ROWS`: a door, bridge, switch: where the client says it is, and the counter of the last order it took.
+    Device { bundle: u32, type_index: i16, position: f32, position_stamp: i32 },
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: how many objects stand in a safe zone, of those its filter names.
     SafeZone { bundle: u32, type_index: i16, inside: i32 },
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: every player stands in the player monitor's volume, or no longer.
@@ -1893,7 +1895,8 @@ impl AssistKnob {
 /// ⭐ F52: a prop the live host served with a device command (the tripwires of A Guardian Rises'
 /// Breach), and the player trigger whose report arms it, in order. A table line:
 /// `activity group/kind/index trigger_group/kind/index order` (the arming goes out `order` x 0.2 s
-/// after the report, as the live host's did, one tripwire every 0.2 s).
+/// after the report, as the live host's did, one tripwire every 0.2 s). A prop the scripts order is made as
+/// they say; the trigger arms it all the same.
 #[derive(Debug, Clone, PartialEq)]
 pub struct DeviceRule {
     pub activity: u16,
@@ -3161,6 +3164,8 @@ struct RowReports {
     /// The incarnation an object was last reported standing with.
     standing: HashMap<RowKey, u32>,
     held: HashMap<RowKey, (u32, Option<[u8; 8]>)>,
+    /// What a device last said: its counter, and the end it stands at (none on its way).
+    devices: HashMap<RowKey, (i32, Option<bool>)>,
     /// What a safe zone or a player monitor last said: the objects inside, or 1 for everybody.
     zones: HashMap<RowKey, i32>,
     /// A named member's incarnation and health as last read. Stays when a phase is started over (`forget`): the decoder keeps
@@ -4746,6 +4751,7 @@ impl ScriptBridge {
         self.on_hop_ons(rows);
         self.on_ghost_links(rows);
         self.on_objects(rows);
+        self.on_devices(rows);
         self.on_zones(rows);
         if member_states_knob() {
             self.on_member_states(rows);
@@ -4979,6 +4985,56 @@ impl ScriptBridge {
                 tracing::info!("object {key} incarnation {incarnation}: {m:?}");
                 self.send(m);
             }
+        }
+    }
+
+    /// `D1_AH_SCRIPTS_DEVICE_ROWS`: what the client says of its devices. The scripts hear of a new counter and of an end reached;
+    /// an order the client let be, as its own count was past the order's, is said again above it.
+    fn on_devices(&mut self, rows: &[crate::sense::RowStateSense]) {
+        if !self.encoders.device_rows {
+            return;
+        }
+        for r in rows {
+            let Some(sense) = crate::row_encoders::device_sense(r.kind, &r.image) else { continue };
+            let key = RowKey { group: r.group, kind: r.kind, index: r.index };
+            let incarnation = r.image.get(0..4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
+            if r.kind == crate::row_encoders::KIND_OBJECT && self.encoders.object_up(&key) != incarnation {
+                continue; // of an object that is gone
+            }
+            let again = self.encoders.device_reported(&key, sense);
+            let Some(run) = self.run.as_mut() else { return };
+            let end = [(0.0, false), (1.0, true)].into_iter().find(|(at, _)| *at == sense.position).map(|(_, end)| end);
+            if run.reports.devices.insert(key, (sense.counter, end)) != Some((sense.counter, end)) {
+                tracing::info!("device {key} {} {:.2}, counter {}", if sense.target { "goes to" } else { "is at" }, sense.position, sense.counter);
+                let bundle = run.activity.bundle_of(r.group);
+                self.send(HostMsg::Device { bundle, type_index: r.index, position: sense.position, position_stamp: sense.counter });
+            }
+            if let Some(counter) = again {
+                tracing::info!("device {key} had counted past our order: said again with {counter}");
+                self.say_device(key);
+            }
+        }
+    }
+
+    /// Sends what the row's device was last told, to whoever has the row.
+    fn say_device(&mut self, key: RowKey) {
+        let Some(mut row) = self.rows.get(&key).cloned() else { return };
+        if row.a.as_mut().is_some_and(|(_, image)| self.encoders.tell_device(&key, image)) {
+            self.set_device_row(key, row);
+        }
+    }
+
+    /// A row whose device the host itself moved: it goes where a script's change of the row goes.
+    fn set_device_row(&mut self, key: RowKey, row: Row) {
+        let beside = self.encoders.interactable() && (self.routed_consoles.contains(&key) || !self.rows.is_listed(&key));
+        if !self.rows.set(key, row.clone()) {
+            return;
+        }
+        if let Some((mission_host, queue)) = self.interaction_link.as_ref().filter(|_| beside) {
+            public_row_links().route_row(*mission_host, Arc::as_ptr(queue) as usize, key, &row);
+        }
+        if let Some(a) = self.ambient.as_ref() {
+            public_row_links().route_row(a.route, a.owner, key, &row);
         }
     }
 
@@ -5750,7 +5806,7 @@ impl ScriptBridge {
         tracing::info!("⭐ script bridge: scoreboard: the item of {shown} more of {} player(s) is on it", self.players.len());
     }
 
-    /// F52: the armings that are due: channel 2 (the position) goes to 1, animated.
+    /// F52: the armings that are due: the position goes to 1, animated.
     fn devices_due(&mut self, now: Instant) {
         let Some(run) = self.run.as_mut() else { return };
         let due: Vec<RowKey> = run.device_arming.iter().filter(|(t, _)| *t <= now).map(|(_, k)| *k).collect();
@@ -5759,15 +5815,15 @@ impl ScriptBridge {
         }
         run.device_arming.retain(|(t, _)| *t > now);
         for key in due {
-            run.devices_armed.insert(key);
+            self.run.as_mut().expect("checked").devices_armed.insert(key);
             let Some(mut row) = self.rows.get(&key).cloned() else { continue };
             let Some((_, image)) = row.a.as_mut() else {
                 tracing::info!("script bridge: prop {key} armed before the scripts created it; it goes out armed when they do (F52)");
                 continue;
             };
-            if crate::row_encoders::set_device_command(image, crate::row_encoders::DEVICE_ARMED) {
-                self.rows.set(key, row);
-                tracing::info!("⭐ script bridge: prop {key} armed: device channel 2 = (1, 0, 1.0) (F52)");
+            if self.encoders.order_device(&key, image, 1.0) {
+                self.set_device_row(key, row);
+                tracing::info!("⭐ script bridge: prop {key} armed: its position goes to 1 (F52)");
             }
         }
     }
@@ -5783,8 +5839,12 @@ impl ScriptBridge {
             let known = |k: Option<[u8; 8]>| k.filter(|_| self.encoders.rows()).and_then(|k| self.label_of(k));
             known(said).or_else(|| known(self.reporter)).unwrap_or_else(|| key.clone())
         };
+        // A guest's there is nobody's: counted as the first member's, a bot that fell beside a lone player would have the whole party dead.
+        let guests = |said: Option<[u8; 8]>| !self.encoders.rows() && said.is_some_and(|k| self.is_guest(k));
         let named = crate::state::trigger_report(image);
         Some(match t {
+            _ if t == known::PLAYER_DIED.index && guests(crate::state::incident_victim(image)) => return None,
+            _ if (t == known::PLAYER_SPAWNED.index || t == known::PLAYER_SPAWNED_INITIAL.index) && guests(crate::state::incident_spawned(image)) => return None,
             _ if t == known::PLAYER_TRIGGER.index => match named {
                 Some(n) => {
                     let (bundle, type_index) = item(n);
@@ -7382,16 +7442,17 @@ impl ScriptBridge {
         }
         match self.encoders.encode(key, &c.kind, &c.state, base.as_ref(), ctx, &map) {
             Encoded::Row(mut row) => {
-                // F52: a rule's prop carries the live host's device command (at rest until armed).
-                if key.kind == crate::row_encoders::KIND_OBJECT {
+                // F52: a rule's prop carries the live host's device command (at rest until armed), unless the scripts order it.
+                if key.kind == crate::row_encoders::KIND_OBJECT && c.state.get("device").is_none_or(Value::is_null) {
                     let run = self.run.as_ref().expect("checked");
                     if self.config.device_rules.iter().any(|r| r.activity == run.activity.index && r.object == key) {
                         let armed = run.devices_armed.contains(&key);
                         if let Some((_, image)) = row.a.as_mut() {
-                            crate::row_encoders::set_device_command(
-                                image,
-                                if armed { crate::row_encoders::DEVICE_ARMED } else { crate::row_encoders::DEVICE_AT_REST },
-                            );
+                            if armed {
+                                self.encoders.order_device(&key, image, 1.0);
+                            } else {
+                                crate::row_encoders::rest_device(image);
+                            }
                         }
                     }
                 }
@@ -8282,6 +8343,39 @@ pub(crate) mod tests {
         assert!(!crate::row_encoders::set_device_command(&mut [0u8; 16], crate::row_encoders::DEVICE_ARMED));
         let table = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/mission/device-rules.tsv")).unwrap();
         assert_eq!(DeviceRule::parse_table(&table).unwrap().len(), 9, "the committed table: 7 tripwires and 2 grates");
+    }
+
+    /// A rule's trigger moves an object's device, above what the client counted to.
+    #[test]
+    fn a_rules_order_goes_above_what_the_client_counted() {
+        use crate::row_encoders::TAG_OBJECT;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        b.encoders.device_rows = true;
+        let mut t = Instant::now();
+        b.on_client_message(&join(5), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        let (group, trigger) = (0x9243_DFFB, RowKey { group: 0x9243_DFFB, kind: 0x1D, index: 104 });
+        let activity = b.run.as_ref().unwrap().activity.index;
+        let (untouched, used) = (RowKey { group, kind: 4, index: 4 }, RowKey { group, kind: 4, index: 9 });
+        Arc::get_mut(&mut b.config).expect("one owner").device_rules = vec![
+            DeviceRule { activity, object: untouched, trigger, order: 0 },
+            DeviceRule { activity, object: used, trigger, order: 1 },
+        ];
+        let mut standing = vec![0u8; 240];
+        (standing[0], standing[8]) = (1, 1);
+        for key in [untouched, used] {
+            b.rows.set(key, Row { has_a: true, has_b: true, a: Some((TAG_OBJECT, standing.clone())), b: None });
+        }
+        b.encoders.device_reported(&used, crate::row_encoders::DeviceSense { position: 0.0, counter: 2, target: true });
+        b.devices_triggered(trigger);
+        let now = Instant::now();
+        b.devices_due(now);
+        let command = |b: &ScriptBridge, key| b.rows.get(key).unwrap().a.clone().unwrap().1[0x58..0x64].to_vec();
+        assert_eq!(command(&b, &untouched), [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x3F]);
+        assert_eq!(command(&b, &used), [0; 12], "0.2 s later");
+        b.devices_due(now + Duration::from_millis(300));
+        assert_eq!(command(&b, &used), [3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x80, 0x3F]);
     }
 
     /// `players[0]` is the lowest player-bundle row the list names in the lifetime group: 4 in a
@@ -10000,6 +10094,10 @@ pub(crate) mod tests {
         };
         // Where the sidecar takes no death back, a party in which each died once must not be all dead: it stays the first member's.
         assert_eq!(told(&b, died, &body_naming([7; 8], 937, 168)), "died 0909090909090909");
+        for guest in [[4; 8], d1_mp::identity::bot_ids(0)[2].to_be_bytes()] {
+            assert_eq!(told(&b, died, &body_naming(guest, 937, 168)), "?", "and a bot's is nobody's, or a lone player's party would be all dead");
+            assert_eq!(told(&b, known::PLAYER_SPAWNED.index, &body_naming(guest, 102, 76)), "?");
+        }
         b.encoders.set_hop_ons(true);
         assert_eq!(told(&b, INCIDENT_PLAYER_RESURRECTED, &body_naming([7; 8], 102, 76)), "about 0707070707070707", "helped up by a teammate");
         for (key, label) in [([9u8; 8], "0909090909090909"), ([7; 8], "0707070707070707"), ([4; 8], "0404040404040404")] {
@@ -12706,6 +12804,56 @@ pub(crate) mod tests {
             HostMsg::ObjectAlive { bundle, type_index, alive: false },
             HostMsg::ObjectHeld { bundle, type_index, held: false, key: None },
         ]);
+    }
+
+    /// A door says where it is and which order it took; an order the client let be goes out again. An object's device is a
+    /// component of its report, and only of the object that stands.
+    #[test]
+    fn devices_report_and_an_order_they_let_be_is_said_again() {
+        use crate::row_encoders::{KIND_DEVICE, KIND_OBJECT, TAG_DEVICE_ROW, TAG_DEVICE_STATE};
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        b.encoders.device_rows = true;
+        let mut t = Instant::now();
+        b.on_client_message(&join(5), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        let bundle = 0x9243_DFFB;
+        let report = |b: &mut ScriptBridge, kind: u8, type_index: i16, image: Vec<u8>| {
+            shared.lock().unwrap().sent.clear();
+            b.on_row_states(&[crate::sense::RowStateSense { group: bundle, kind, index: type_index, image }]);
+            shared.lock().unwrap().sent.clone()
+        };
+        let says = |type_index: i16, position: f32, position_stamp: i32| vec![HostMsg::Device { bundle, type_index, position, position_stamp }];
+        // A device row: position and counter of its first channel.
+        let door = |position: f32, counter: i32| [position.to_le_bytes(), counter.to_le_bytes()].concat().into_iter().chain([0; 16]).collect::<Vec<u8>>();
+        let key = RowKey { group: bundle, kind: KIND_DEVICE, index: 9 };
+        b.rows.set(key, Row { has_a: true, has_b: true, a: Some((TAG_DEVICE_ROW, vec![0; 24])), b: None });
+        assert_eq!(report(&mut b, KIND_DEVICE, 9, door(0.0, 0)), says(9, 0.0, 0));
+        assert!(report(&mut b, KIND_DEVICE, 9, door(0.0, 0)).is_empty(), "nothing new");
+        let mut image = b.rows.get(&key).unwrap().a.clone().unwrap().1;
+        assert!(b.encoders.order_device(&key, &mut image, 1.0));
+        assert_eq!((&image[0..4], image[4]), (&1f32.to_le_bytes()[..], 1));
+        assert_eq!(report(&mut b, KIND_DEVICE, 9, door(0.1, 2)), says(9, 0.1, 2));
+        assert_eq!(b.rows.get(&key).unwrap().a.as_ref().unwrap().1[4], 3, "above the two it had counted to");
+        assert!(report(&mut b, KIND_DEVICE, 9, door(0.6, 2)).is_empty(), "on its way");
+        assert_eq!(report(&mut b, KIND_DEVICE, 9, door(1.0, 3)), says(9, 1.0, 3));
+        // An object: the component after its carry state.
+        let console = RowKey { group: bundle, kind: KIND_OBJECT, index: 4 };
+        b.encoders.encode(console, "object", &serde_json::json!({"incarnation": 3, "present": true}), None, EncodeContext { stamp_tick: 1, machine: 0 }, &|_| None);
+        let object = |incarnation: u32| {
+            let mut image = vec![0u8; 240];
+            image[0..4].copy_from_slice(&incarnation.to_le_bytes());
+            image[0x20] = 2;
+            image[0x30..0x34].copy_from_slice(&crate::row_encoders::TAG_CARRY_STATE.to_le_bytes());
+            image[0x70..0x74].copy_from_slice(&TAG_DEVICE_STATE.to_le_bytes());
+            image[0x98] = 5;
+            image[0xA0..0xA4].copy_from_slice(&0.4f32.to_le_bytes());
+            image
+        };
+        assert!(report(&mut b, KIND_OBJECT, 4, object(2)).is_empty(), "of an object that is gone");
+        assert_eq!(report(&mut b, KIND_OBJECT, 4, object(3)), says(4, 0.4, 5));
+        b.encoders.device_rows = false;
+        assert!(report(&mut b, KIND_DEVICE, 9, door(0.0, 7)).is_empty(), "off");
     }
 
     /// A safe zone says how many objects are inside, a player monitor whether everybody is; both on a change only.

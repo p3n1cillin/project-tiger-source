@@ -46,11 +46,13 @@ async function core() {
       .filter((c) => c.kind === "playerObjective" && c.item.bundle === row("disable_shroud._player_objective").bundle && c.item.typeIndex === row("disable_shroud._player_objective").typeIndex).at(-1)?.state.navPoints?.[0]?.ref;
     return ["passage", "wall", "breech"].find((n) => ref && row(`${n}_node_navpoint`).typeIndex === ref.typeIndex && row(`${n}_node_navpoint`).bundle === ref.bundle);
   };
+  // the sections of the mission's score so far
+  const music = () => sent.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "music").map((c) => c.state.sections);
   const nextPhase = () => sent.some((m) => m.type === "phase" && m.name === "phase_touchdown_goto_breech");
   advance(2);
   reach("view_trigger");
   advance(15); // the objective changes first
-  return { advance, asked, gone, marked, nextPhase, reach, scan };
+  return { advance, asked, gone, marked, music, nextPhase, reach, scan };
 }
 
 it("takes the Dreadnaught's nodes in any order, each once a Ghost has scanned it", { skip }, async () => {
@@ -69,6 +71,24 @@ it("takes the Dreadnaught's nodes in any order, each once a Ghost has scanned it
   advance(20);
   assert.ok(nextPhase(), "the breech is next");
 });
+
+for (const order of [["breech", "wall", "passage"], ["passage", "breech", "wall"], ["wall", "passage", "breech"]]) {
+  it(`the score follows the conduits as they go, whichever is first (${order.join(", ")})`, { skip }, async () => {
+    const { advance, music, scan } = await core();
+    assert.deepEqual(music(), [0b1]);
+    scan(order[0], true);
+    advance(50);
+    assert.deepEqual(music(), [0b1, 0b11], "first_conduit_destroyed");
+    scan(order[1], true);
+    advance(50);
+    assert.deepEqual(music(), [0b1, 0b11, 0b111], "second_conduit_destroyed");
+    scan(order[2], true);
+    advance(8);
+    assert.deepEqual(music(), [0b1, 0b11, 0b111, 0b1111], "third_conduit_scanned, while its shell still stands");
+    advance(60);
+    assert.deepEqual(music().slice(4), [0b11111, 0b1111111], "third_conduit_destroyed, then the way to the breach");
+  });
+}
 
 it("counts a scan where the capture trigger never fired, and goes on by itself where no scan is ever reported", { skip }, async () => {
   const { advance, gone, nextPhase, reach, scan } = await core();

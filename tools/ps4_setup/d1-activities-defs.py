@@ -612,6 +612,7 @@ POINTS = {
     'player_kill': 'base_kill_score', 'player_assist': 'base_damage_assist_score', 'player_revive': 'base_revive_score',
     'zone_captured': 'base_capture_score', 'zone_neutralized': 'base_neutralize_score', 'zone_held': 'base_zone_control_score',
     'zones_all': 'base_zone_control_domination_score', 'spark_scored': 'base_flag_capture_runner_score',
+    'zone_defense_kill': 'control_defense_score', 'zone_offense_kill': 'control_offense_score',
 }
 # A Crest's worth and Zone Control's 5: only those modes have the options, their names are not known.
 CREST, ZONE_INTERVAL = 0xED33F095, 0x4D934ED3
@@ -622,10 +623,35 @@ RECORDS_SRC = ("mode-options.tsv (d1-oracle content-tables): the mode record's o
                "objectives count for the side and the rest for the player alone is ours")
 
 
-def record_rules(records, options):
-    """The numbers of every Crucible mode record: {hash, score_to_win, time_limit_s, respawn_s, points, ...}."""
+# Whom a rule of a scoreboard definition counts for (its audience, a name's hash), as the client's report names them. The names of the
+# last two were not found: the incidents they stand with say who it is.
+AUDIENCES = {fnv1('player'): 'player', fnv1('interacting_player'): 'player', fnv1('killing_player'): 'killer', fnv1('dead_player'): 'victim',
+             0x4CF2C008: 'player', 0x18CCBF24: 'picker'}
+# A scoreboard definition starts with the same columns in every mode: the match host's own list (`Columns::crucible`) has these.
+COMMON_COLUMNS = 30
+
+
+def scoreboards(records, definitions):
+    """What each scoreboard definition of the Crucible's modes has beyond the common columns: {tag, stats, counts}, `counts` the incidents
+    that count one for a player, by the definition's own rules."""
     ours = {h for v in mode_records(records).values() for h in v}
-    wait = {int(f[0], 16): float(f[1]) for f in (line.split('\t') for line in records.splitlines()) if f[0].startswith('0x')}
+    used = {int(f[5], 16) for f in (line.split('\t') for line in records.splitlines()) if f[0].startswith('0x') and int(f[0], 16) in ours}
+    out = []
+    for d in definitions:
+        if d['tag'] not in used:
+            continue
+        stats = d['player_stats'][COMMON_COLUMNS:]
+        counts = [{'incident': r['incident_name'], 'stat': r['stat_name'], 'of': AUDIENCES[r['audience']]} for r in d['rules']
+                  if r['stat_name'] in stats and r['flags'] & 1 and r['consts'] == [1.0] and len(r['vars']) == 1 and r['audience'] in AUDIENCES]
+        out.append({'tag': d['tag'], 'stats': stats, 'counts': counts})
+    return out
+
+
+def record_rules(records, options):
+    """The numbers of every Crucible mode record: {hash, score_to_win, time_limit_s, respawn_s, board, points, ...}."""
+    ours = {h for v in mode_records(records).values() for h in v}
+    rows = [f for f in (line.split('\t') for line in records.splitlines()) if f[0].startswith('0x')]
+    wait, board = {int(f[0], 16): float(f[1]) for f in rows}, {int(f[0], 16): f[5] for f in rows}
     out = []
     for line in options.splitlines():
         if not line.startswith('0x'):
@@ -638,7 +664,7 @@ def record_rules(records, options):
             k: have.get(h) for k, h in ZONE_KILLS.items()}
         points = {k: v for k, v in points.items() if v is not None}
         rule = {'hash': int(h, 16), 'score_to_win': have[SCORE_TO_WIN], 'time_limit_s': int(have[TIME_LIMIT]),
-                'respawn_s': wait[int(h, 16)], 'zone_interval_s': int(have.get(ZONE_INTERVAL, 0))}
+                'respawn_s': wait[int(h, 16)], 'zone_interval_s': int(have.get(ZONE_INTERVAL, 0)), 'board': int(board[int(h, 16)], 16)}
         if have.get(fnv1('use_round_scoring')):
             rule |= {'quick_wipe_timer': int(have[fnv1('quick_wipe_timer')]), 'hard_wipe_ui_seconds': have[fnv1('hard_wipe_ui_seconds')]}
         out.append(rule | {'points': points})
@@ -763,7 +789,7 @@ PVP_SCRIPTS = {
 }
 
 
-def crucible(catalog, scripts_ok, programs, options, records=None, rules=(), own=None, lobby=None):
+def crucible(catalog, scripts_ok, programs, options, records=None, rules=(), own=None, lobby=None, boards=()):
     rows = catalog['activities']
     by_map = {v: k for k, v in PVP_SCRIPTS.items()}
     maps = []
@@ -829,7 +855,7 @@ def crucible(catalog, scripts_ok, programs, options, records=None, rules=(), own
                     'drop_items': [marks, 2807593482], 'ffa_winning_places': 3,
                     'evidence': ev('stand-in', 'reputation amounts: ' + STAND_IN_SRC + '; drop items: the playlists\' '
                                    'manifest rewards (Legendary Marks, Treasure of Ages); free-for-all top three win: D1 knowledge')},
-        'records': {'rules': list(rules), 'evidence': ev('content', RECORDS_SRC)},
+        'records': {'rules': list(rules), 'boards': list(boards), 'evidence': ev('content', RECORDS_SRC)},
         'lobby': lobby or {'options': []},
         'content_limits': limits,
     }
@@ -871,7 +897,8 @@ def main():
 
     cr = crucible(catalog, scripts_ok, programs, options, mode_records(read('mode-records.tsv')),
                   record_rules(read('mode-records.tsv'), read('mode-options.tsv')), activity_modes(read('activity-modes.tsv')),
-                  lobby_block(read('match-options.tsv')))
+                  lobby_block(read('match-options.tsv')),
+                  scoreboards(read('mode-records.tsv'), json.loads(read('scoreboard-definitions.json'))['data']))
     write(a.dir / 'crucible.json', cr)
     print(f'{len(strikes)} strikes, {len(raids)} raids, {len(arenas)} arenas and events, '
           f"{len(cr['modes'])} Crucible modes, {len(cr['maps'])} maps, {len(cr['playlists'])} playlists -> {a.dir}")

@@ -64,6 +64,10 @@ encounter_handle bundle_5476e5b1  # recorded sequences
 bool seq_at_cfad49b3 = false  # recorded sequences
 bool seq_at_8660c = false  # recorded sequences
 bool seq_at_8a054e2c = false  # recorded sequences
+bool seq_at_4652e486 = false  # recorded sequences
+bool seq_at_cdd64024 = false  # recorded sequences
+bool seq_at_148b87d6 = false  # recorded sequences
+bool seq_at_b744fcf6 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -80,8 +84,10 @@ script sc_passage_node():
     il_passage.stop_scan()
     bundle_9e7d3c02.after_passage()
     passage_shell_device.set_device_position(1)
+    seq_at_cdd64024 = true  # recorded sequences
     sleep(18)
     passage_shell.delete_object()
+    seq_at_4652e486 = true  # recorded sequences
     passage_light_device.set_device_position(1)
     passage_conduit_device.set_device_position(0)
     seq_at_cfad49b3 = true  # recorded sequences
@@ -94,6 +100,7 @@ script sc_wall_node():
     sleep_until_timeout(il_wall.is_scanned(), 300)  # open value: ours
     il_wall.stop_scan()
     wall_shell_device.set_device_position(1)
+    seq_at_148b87d6 = true  # recorded sequences
     sleep(12)  # capture, one run
     wall_shell.delete_object()
     seq_at_8660c = true  # recorded sequences
@@ -109,6 +116,7 @@ script sc_breech_node():
     il_breech.stop_scan()
     bundle_9e7d3c02.after_breech_node()
     breech_shell_device.set_device_position(1)
+    seq_at_b744fcf6 = true  # recorded sequences
     sleep(47)
     breech_shell.delete_object()
     seq_at_8a054e2c = true  # recorded sequences
@@ -186,6 +194,7 @@ script seq_cue_3():
 script seq_cue_4():
     sleep_until(seq_at_8660c)
     bundle_5476e5b1.tch0080_ghost_dialogue.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x3")
 
 @startup()
 script seq_cue_5():
@@ -198,4 +207,51 @@ script seq_cue_6():
     sleep_until(disable_shroud.seq_is_done())
     sleep(1.9)
     bundle_5476e5b1.tch0101_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_7():
+    sleep_until(goto_core.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x1")
+
+@startup()
+script seq_cue_8():
+    sleep_until(seq_at_4652e486)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x3")
+
+@startup()
+script seq_cue_9():
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x3")
+
+@startup()
+script seq_cue_10():
+    sleep_until(seq_at_4652e486)
+    sleep_until(seq_at_8660c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7")
+
+@startup()
+script seq_cue_11():
+    sleep_until(seq_at_4652e486)
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7")
+
+@startup()
+script seq_cue_12():
+    sleep_until(seq_at_8660c)
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7")
+
+@startup()
+script seq_cue_13():
+    sleep_until(seq_at_cdd64024)
+    sleep_until(seq_at_148b87d6)
+    sleep_until(seq_at_b744fcf6)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0xf")
+
+@startup()
+script seq_cue_14():
+    sleep_until(seq_at_4652e486)
+    sleep_until(seq_at_8660c)
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x1f")
 # end of recorded sequences

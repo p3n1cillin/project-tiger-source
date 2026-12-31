@@ -71,6 +71,7 @@ mission_deja_squadwait cw_32
 mission_deja_squadwait cw_33
 encounter_handle bundle_28edd4dd  # recorded sequences
 
+bool seq_at_739aa6fa = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -560,6 +561,7 @@ script sc_third_door():
     sleep_until(third_door_locks[0].opened() and third_door_locks[1].opened() and third_door_locks[2].opened())
     sleep(3)
     third_door_device.set_device_position(1)
+    seq_at_739aa6fa = true  # recorded sequences
 
 def begin_d():
     sc_d.wake()
@@ -622,4 +624,9 @@ def entered():
 script seq_cue_1():
     sleep_until(third_door_device.get_device_position() == 1)
     bundle_28edd4dd.dialog_140_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_739aa6fa)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x67df")
 # end of recorded sequences

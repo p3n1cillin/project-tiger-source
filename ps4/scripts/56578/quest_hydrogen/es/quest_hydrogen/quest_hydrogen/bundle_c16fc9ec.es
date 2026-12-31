@@ -55,6 +55,7 @@ quest_hydrogen_squadwait cw_27
 object teleporter_object
 
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+bool seq_at_6365186d = false  # recorded sequences
 def squads_low(squads, groups, n):
     ok = true
     left = 0
@@ -517,6 +518,7 @@ script sc_attack():
     place_squads([], [wave04_secondary_squads, wave04_primary_squads_b])
     sleep_until(squads_dead([], [wave04_secondary_squads, wave04_primary_squads_b]) or squads_low([], [wave04_secondary_squads, wave04_primary_squads_b], 2))
     place_squads([wave05_boss_squad], [wave05_primary_squads])
+    seq_at_6365186d = true  # recorded sequences
     sleep_until(squads_dead([wave05_boss_squad], [wave05_primary_squads]))
     attack_done = true
 
@@ -534,3 +536,10 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_6365186d)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xc1b68494", "music", "0xf")
+# end of recorded sequences

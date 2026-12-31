@@ -22,6 +22,7 @@
 #include "d1camera.h"
 #include "d1damage.h"
 #include "d1scene.h"
+#include "d1sparrow.h"
 #include "d1sprint.h"
 #include "d1travel.h"
 #include "settings.h"
@@ -48,6 +49,7 @@ static void h_capture(void* u, int on) { __atomic_store_n(&g_capture, on, __ATOM
 static int h_join(void* u, const char* session, const char* invitation) { return d1_invite_join(session, invitation); }
 static void h_abilities(void* u, int rgb) { d1_abilities_colour(rgb); }
 static void h_sprint(void* u, int cooldown) { d1_sprint_cooldown(cooldown); }
+static void h_sparrow(void* u, int wait) { d1_sparrow_wait(wait); }
 static void h_damage(void* u, int dealt, int taken) { d1_damage(dealt, taken); }
 static int h_camera(void* u, int ask, float a, float b, float c) {
     if (ask == D1MOD_CAMERA_PANORAMA) return d1_camera_panorama();
@@ -90,7 +92,7 @@ static int h_picture(void* u, int ask, int value) {
 _Static_assert((int)D1MOD_UP_OFF == D1_UP_OFF && (int)D1MOD_UP_FSR1 == D1_UP_FSR1 && (int)D1MOD_UP_FSR3 == D1_UP_FSR3 && (int)D1MOD_UP_FSR4 == D1_UP_FSR4 &&
                (int)D1MOD_UP_METALFX == D1_UP_METALFX && (int)D1MOD_UP_XESS == D1_UP_XESS && (int)D1MOD_UP_KINDS == D1_UP_KINDS, "the same names");
 static int h_buttons(void* u, const char* controller) { return d1_prompts_pad(controller); }
-static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons, h_damage, h_camera, h_picture};
+static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons, h_damage, h_camera, h_picture, h_sparrow};
 
 static int is_folder(const char* path) {
     int kind = d1os_kind(path);

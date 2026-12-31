@@ -14,16 +14,26 @@ nav_point mutt_tomb_goto_nav_point
 mission_mutt_objective_nav mutt_tomb_find_elev_interact_objective
 interactable_incident_listener il_scan
 encounter_handle bundle_eff29b22
+encounter_handle bundle_e1dfab35
+encounter_handle bundle_ebf366f3
 
 script init(): pass
 
 script complete(): pass
 
+script sc_moments():
+    sleep_until(bundle_e1dfab35.pit_inf01_squad.area_entered() or bundle_eff29b22.entered())
+    bundle_ebf366f3.reach(8)
+    sleep_until(bundle_eff29b22.entered())
+    bundle_ebf366f3.reach(9)
+
 script main():
+    sc_moments.wake()
     mutt_tomb_goto_generic_objective.announce()
     mutt_tomb_goto_generic_objective._player_objective.nav_point_activate(mutt_tomb_goto_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.begin_hvac()
     sleep_until(bundle_eff29b22.hvac_cleared())
+    bundle_ebf366f3.reach(10)
     mutt_tomb_goto_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_goto_generic_objective.finish()
     mutt_tomb_find_elev_interact_objective.announce()
@@ -31,4 +41,5 @@ script main():
     il_scan.start_scan()
     sleep_until_timeout(il_scan.is_scanned(), 300)  # open value: ours
     il_scan.stop_scan()
+    bundle_ebf366f3.reach(11)
     mutt_tomb_find_elev_interact_objective.finish()

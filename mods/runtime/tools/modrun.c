@@ -59,6 +59,10 @@ static void sprint_cooldown(void* u, int on) {
     printf("sprint cooldown %s\n", on ? "the game's own" : "none");
 }
 
+static void sparrow_wait(void* u, int on) {
+    printf("the Sparrow's button %s\n", on ? "is held for a second" : "is only pressed");
+}
+
 static void damage(void* u, int dealt, int taken) {
     printf("damage dealt %d%%, taken %d%%\n", dealt, taken);
 }
@@ -164,7 +168,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture};
+    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture, sparrow_wait};
     D1ModGame game = {"orbit", "", "You", 0, ""};
     char where[16] = "orbit", element[8] = "";
     float w = 1920, h = 1080;

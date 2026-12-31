@@ -5,14 +5,27 @@ import { HELPERS, World, withKit } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { flights } from "../strike-gen/ships.mjs";
 import { CUTSCENE_CLASS, NO_CAPTURE, buildBatch10, sections } from "./batch10_common.mjs";
+import { voice } from "./voice.mjs";
 
 export const W = "mission_pug";
 // The mission's squads are mostly rows of the phase bundle itself (named <phase>.<squad>); the one other bundle that holds squads has no
 // name found, so it is a file named for its group id (ours). Both are served in every slice set of the world (0, 8, 9 and 10).
 const SET = "bundle_85519f31";
+const VOICE = "bundle_67755624"; // every slice set: the voice lines and the music
 
 const sq = (...names) => names.map((n) => ["squad", n]);
 const G = (...names) => `[${names.join(", ")}]`;
+
+// Sepiks is seen at the temple: the phase's trigger for that line, once he stands there. The 20 s are for a party already past it (ours).
+const top = (w) => ({
+  ...w,
+  defs: `${w.defs.trim()}
+
+script sc_moments():
+    pt_top_060_20.reset()
+    sleep_until_timeout(pt_top_060_20.is_triggered(), 20)
+    ${VOICE}.reach(9)`,
+});
 
 // The phase's own squads that it waits on, through the shared wait of the encounters (carry.mjs): a dropship, whose only member is its
 // pilot, is not waited on, and a squad counts as dead only once the client has reported it alive.
@@ -39,8 +52,8 @@ export const spec = {
   start: ["peak", "phase_landing_cinematic"],
   pad: 28,
   extraClasses: [[`${W}_cutscene`, CUTSCENE_CLASS(W)]],
-  encountersComment: `The encounters: the squads of the phases are rows of the phase bundle itself and are declared by the phase files; the one other bundle that holds squads (0x85519f31) has no name found, so it is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The bundle of the mission's dialogue and music sequences (0x67755624) is not written.`,
-  rootComment: `King of the Mountain (world ${W}; activities 387 and 388 and the activities that name the same world). The root starts nothing of its own: it declares the seven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phases' names say what each does (landing, intro to the gondola, the gondola, the mountain climb, the mountain top, the boss fight and the cave after the mountain is clear), and their rows name the one location, peak")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written; its two cinematics are played by the first and the last phase (inferred from their names).`,
+  encountersComment: `The encounters: the squads of the phases are rows of the phase bundle itself and are declared by the phase files; the one other bundle that holds squads (0x85519f31) has no name found, so it is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). Of the mission's dialogue and music bundle (0x67755624) the voice lines are written, not the music.`,
+  rootComment: `King of the Mountain (world ${W}; activities 387 and 388 and the activities that name the same world). The root starts nothing of its own: it declares the seven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phases' names say what each does (landing, intro to the gondola, the gondola, the mountain climb, the mountain top, the boss fight and the cave after the mountain is clear), and their rows name the one location, peak")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's music and checkpoints are not written; its two cinematics are played by the first and the last phase (inferred from their names).`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the name equals the region hash: peak is slice sets 8, 9 and 10, which share one hash). The world's table has four slice sets (0, 8, 9 and 10) and every one serves the same bundles, so there is one region and the start is a reading of ours.`,
   sliceNote: "# slices: inferred from the row names (no capture); test targets, not constants",
   phases: [
@@ -59,13 +72,15 @@ sleep_until(bookened_cine_220_lnd.done())`,
       name: "phase_intro_to_gondola",
       region: "peak",
       short: "go to the gondola",
-      comment: `the walk to the gondola. One objective, obj_goto_gondola (no trigger of its own); done when the phase's gondola trigger (pt_gondola) or its broken-gondola trigger (pt_gondola_broken) has fired, or the gondola defence squad is dead (ours: inferred from the names; hosted runs on 18-20 Dec reported the approach trigger at the gondola, the broken trigger only once and pt_gondola never, so a wait on pt_gondola alone stalled every run). The phase's shank squad and four study dreg squads are placed as the objective starts and its gondola defence squad once the approach trigger has fired (ours: inferred from the names). The phase's other triggers (intro, fallback and the two dialogue triggers) are declared and not waited on. The tram (the object o_gondola of the other bundle) is created as the walk starts, so it stands there when the players arrive (ours). After that the objective stays until a player stands in the gondola (pt_gondola, no time limit), then 11 s for the others and the trigger is armed once more, so the tram of the next phase does not leave with nobody aboard (ours). The gondola's AI objective and the gondola power box are not written.`,
+      comment: `the walk to the gondola. One objective, obj_goto_gondola (no trigger of its own); done when the phase's gondola trigger (pt_gondola) or its broken-gondola trigger (pt_gondola_broken) has fired, or the gondola defence squad is dead (ours: inferred from the names; hosted runs on 18-20 Dec reported the approach trigger at the gondola, the broken trigger only once and pt_gondola never, so a wait on pt_gondola alone stalled every run). The phase's shank squad and four study dreg squads are placed as the objective starts and its gondola defence squad once the approach trigger has fired (ours: inferred from the names). The phase's other triggers (intro, fallback and the two dialogue triggers, whose lines have no speech in the content) are declared and not waited on. The tram (the object o_gondola of the other bundle) is created as the walk starts, so it stands there when the players arrive (ours). After that the objective stays until a player stands in the gondola (pt_gondola, no time limit), then 11 s for the others and the trigger is armed once more, so the tram of the next phase does not leave with nobody aboard (ours). The gondola's AI objective and the gondola power box are not written.`,
       objectives: ["obj_goto_gondola"],
       decls: sq("sq_intro_shanks", "sq_study_dreg01", "sq_study_dreg02", "sq_study_dreg03", "sq_study_dreg04", "sq_gondola_defense"),
       encs: [SET],
       trigs: ["pt_gondola", "pt_intro", "pt_gondola_approach", "pt_gondola_broken", "pt_fallback", "pt_intro_dialog_030_10", "pt_intro_dialog_040_10"],
       ...waits("phase_intro_to_gondola", "sq_gondola_defense"),
-      body: `obj_goto_gondola.announce()
+      handles: [VOICE],
+      body: `${VOICE}.reach(1)
+obj_goto_gondola.announce()
 ${SET}.place_gondola()
 place_group(${G("sq_intro_shanks", "sq_study_dreg01", "sq_study_dreg02", "sq_study_dreg03", "sq_study_dreg04")})
 sleep_until(pt_gondola_approach.is_triggered())
@@ -87,11 +102,19 @@ obj_goto_gondola.finish()`,
       decls: [["object", "o_gondola_interactable"], ...sq("sq_ridgeline_1", "sq_ridgeline_2", "sq_ridgeline_3", "sq_ridgeline_3_a", "sq_ridgeline_3_b", "sq_ridgeline_4", "sq_ridgeline_5", "sq_ridgeline_6", "sq_ridgeline_7", "sq_ridgeline_8")],
       trigs: ["pt_gondola_end"],
       encs: [SET],
-      defs: HELPERS,
-      body: `obj_start_gondola.announce()
+      defs: `${HELPERS.trim()}
+
+script sc_still_there():
+    sleep(45)  # ours: how long the Ghost waits before it asks again
+    if not obj_escape_gondola.reached():
+        ${VOICE}.reach(5)`,
+      handles: [VOICE],
+      body: `${VOICE}.reach(2)
+obj_start_gondola.announce()
 o_gondola_interactable.create()
 ${SET}.start_gondola()
 obj_start_gondola.finish()
+${VOICE}.reach(3)
 obj_ride_the_gondola.announce()
 place_group(${G("sq_ridgeline_1")})
 place_group(${G("sq_ridgeline_2")})
@@ -105,6 +128,8 @@ sleep(10)  # open value: ours, nothing observed says how long the ride takes
 obj_ride_the_gondola.finish()
 obj_escape_gondola.announce()
 ${SET}.begin_gondola()
+${VOICE}.reach(4)
+sc_still_there.wake()
 sleep_until(obj_escape_gondola.reached())
 obj_escape_gondola.finish()`,
     },
@@ -112,13 +137,21 @@ obj_escape_gondola.finish()`,
       name: "phase_mountain_climb",
       region: "peak",
       short: "ascend the mountain",
-      comment: `the climb. One objective, obj_ascend_mountain (a volume with its own trigger): done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The four campfire squads are placed as it starts, one after the other, not waited on, and the climb dropship squad of the other bundle (${SET}) once its trigger (pt_climb_dropship) has fired (ours: inferred from the names). The phase's campsite, climbing and dialogue triggers are declared and not waited on.`,
+      comment: `the climb. One objective, obj_ascend_mountain (a volume with its own trigger): done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The four campfire squads are placed as it starts, one after the other, not waited on, and the climb dropship squad of the other bundle (${SET}) once its trigger (pt_climb_dropship) has fired (ours: inferred from the names). The phase's campsite and climbing triggers and pt_climb_040_25 are declared and not waited on; pt_climb_050_30 is a moment of the voice lines (${VOICE}).`,
       objectives: ["obj_ascend_mountain"],
       decls: sq("sq_campfire_0", "sq_campfire_1", "sq_campfire_2", "sq_campfire_3"),
       trigs: ["pt_campsite", "pt_climbing", "pt_climbing_end", "pt_climb_040_25", "pt_climb_050_30"],
       encs: [SET],
-      defs: HELPERS,
-      body: `obj_ascend_mountain.announce()
+      defs: `${HELPERS.trim()}
+
+script sc_moments():
+    pt_climb_050_30.reset()
+    sleep_until(pt_climb_050_30.is_triggered())
+    ${VOICE}.reach(7)`,
+      handles: [VOICE],
+      body: `${VOICE}.reach(6)
+sc_moments.wake()
+obj_ascend_mountain.announce()
 place_group(${G("sq_campfire_0", "sq_campfire_1")})
 place_group(${G("sq_campfire_2", "sq_campfire_3")})
 ${SET}.begin_climb()
@@ -137,12 +170,14 @@ obj_ascend_mountain.finish()`,
       ).concat(topFlights().decls),
       trigs: ["pt_mountain", "pt_ambush", "pt_post_ambush", "pt_top_fallen_start", "pt_mountain_sepiks_intro", "pt_sepiks_event", "pt_mountain_top_cleanup", "pt_top_060_20", "pt_top_070_10"],
       encs: [SET],
-      ...waits("phase_mountain_top", ...CLEAR, ...WORSHIP),
+      ...top(waits("phase_mountain_top", ...CLEAR, ...WORSHIP)),
+      handles: [VOICE],
       body: `obj_mountain_clear.announce()
 place_group(${G("sq_intro_stealth", "sq_intro_stealth_1", "sq_intro_stealth_2", "sq_intro_stealth_3", "sq_intro_stealth_4", "sq_intro_stealth_5")})
 place_group(${G("sq_mountain_mid_1", "sq_mountain_mid_2", "sq_mountain_mid_3", "sq_mountain_mid_4")})
 sleep_until(group_dead(${G(...CLEAR)}))
 obj_mountain_clear.finish()
+${VOICE}.reach(8)
 obj_sepiks_investigate.announce()
 sleep_until(obj_sepiks_investigate.reached())
 obj_sepiks_investigate.finish()
@@ -152,14 +187,17 @@ ${TOPS.map((n) => `sc_fly_${n}.wake()`).join("\n")}
 place_group(${G("sq_mountain_top_1", "sq_mountain_top_2")})
 ${SET}.begin_worshippers()
 ${SET}.begin_sepiks()
+sc_moments.wake()
 sleep_until(group_dead(${G(...WORSHIP)}))
 sleep_until(${SET}.worshippers_cleared())
 ${SET}.send_sepiks_off()
 sleep_until(${SET}.sepiks_cleared())
+${VOICE}.reach(10)
 obj_kill_worshippers.finish()
 obj_sepiks_kill.announce()
 pt_top_070_10.reset()
 sleep_until_timeout(pt_top_070_10.is_triggered(), 60)  # ours: the walk took about 10 s in footage; he comes to the arena all the same
+${VOICE}.reach(11)
 obj_sepiks_kill.finish()`,
     },
     {
@@ -170,9 +208,11 @@ obj_sepiks_kill.finish()`,
       objectives: ["obj_kill_sepiks"],
       trigs: ["pt_boss_fight"],
       encs: [SET],
+      handles: [VOICE],
       body: `obj_kill_sepiks.announce()
 ${SET}.begin_boss()
 sleep_until(${SET}.boss_cleared())
+${VOICE}.reach(16)
 obj_kill_sepiks.finish()`,
     },
     {
@@ -189,9 +229,55 @@ sleep_until(bookend_cine_230_cav.done())`,
     },
   ],
   encounters: [
+    voice({
+      bundle: VOICE,
+      id: 0x67755624,
+      title: "King of the Mountain",
+      note: "In the last fight both transcripts have only some of the calls; which of our four waves each goes with is ours, in the order of their numbers. Line _040_25 has a trigger of its number out on the mountain, but both transcripts have it in the tram: they are followed.",
+      left: "seq_pug_030_10, _030_20, _040_10, _060_15, _060_30 and _060_40 (no speech in the content), _050_40 (no sound), _040_20, _040_31, _040_32, _040_33 and _040_36 (the weather, which side a ship comes from, where the snipers are, how far down it is: in neither transcript, and nothing says when), _070_25, _070_30, _070_60, _070_70 and _070_75 (in neither transcript: nothing says when)",
+      moments: [
+        [1, "the party has landed"],
+        [2, "the tram is started"],
+        [3, "it is under way"],
+        [4, "the ship attacks it"],
+        [5, "nobody has jumped for 45 s"],
+        [6, "out on the mountain"],
+        [7, "on the ledges (pt_climb_050_30)"],
+        [8, "the top is clear: what is up there?"],
+        [9, "Sepiks (pt_top_060_20)"],
+        [10, "he is off to the arena"],
+        [11, "the party is there too (pt_top_070_10)"],
+        [12, "the first wave of his Fallen"],
+        [13, "the second"],
+        [14, "the third"],
+        [15, "the fourth"],
+        [16, "he is dead"],
+      ],
+      lines: [
+        ["seq_pug_020_10", 1, 1],
+        ["seq_pug_040_15", 2, 3],
+        ["seq_pug_040_25", 3, 4],
+        ["seq_pug_040_30", 4, 4],
+        ["seq_pug_040_34", 4, 4],
+        ["seq_pug_040_35", 4, 4],
+        ["seq_pug_040_40", 4, 5, "one of two ways to say: jump", 5],
+        ["seq_pug_040_50", 5, 5, "one of four, to whoever still stands there", 5],
+        ["seq_pug_050_10", 6, 6],
+        ["seq_pug_050_30", 7, 7],
+        ["seq_pug_060_10", 8, 8],
+        ["seq_pug_060_20", 9, 9],
+        ["seq_pug_060_50", 10, 10],
+        ["seq_pug_070_10", 11, 11],
+        ["seq_pug_070_20", 12, 12],
+        ["seq_pug_070_35", 13, 13],
+        ["seq_pug_070_40", 14, 14],
+        ["seq_pug_070_50", 15, 15],
+      ],
+    }),
     {
       bundle: SET,
       id: 0x85519f31,
+      extraDecls: [`encounter_handle ${VOICE}`],
       header: `The other squads: the bundle 0x85519f31 (served in every slice set of the world; no name found for it). Written: the 27 squads of it (the dropships, the Sepiks and worshipper squads, the boss dropships and reinforcement squads and the two gondola squads) and the climb and the Sepiks intro triggers (pt_climb_dropship, pt_sepiks_intro_front and pt_sepiks_intro_side), declared, the tram (o_gondola) and its device row (d_gondola), and Sepiks's two sets of places (ps_boss_teleport00 and ps_final_boss_teleport00). The first set's places 0 to 2 are around the temple, 3 and 4 in the arena; the second's 0 to 3 are in the arena and 4 is far above it, while sq_sepiks_final's own spawn is about 50 m above the temple: so he leaves the temple for the arena, and the last Sepiks has to be sent there. The order that sends him is the Templar's (venus_raid_1). Which phase each belongs to is inferred from the names (ours). Not written: the siva clouds, the gondola shoot and boss door objects, the stim and signal objects, the iron tower gate and the two objectives: nothing says what places them.`,
       body(e) {
         e.obj("o_gondola");
@@ -286,7 +372,8 @@ script sc_boss_calls():
     sleep_until(boss_done or sq_sepiks_final.was_reported_alive())
 ${calls.map((list, i) => `    sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= ${(0.8 - i * 0.2).toFixed(1)})
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:
-        ${e.P(...list)}`).join("\n")}
+        ${e.P(...list)}
+        ${VOICE}.reach(${12 + i})`).join("\n")}
 
 def boss_cleared():
     return boss_done`;

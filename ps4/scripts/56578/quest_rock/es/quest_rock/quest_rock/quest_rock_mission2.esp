@@ -30,3 +30,10 @@ script main():
     sleep_until(pt_engineering.is_triggered() or bundle_ff87b71e.entered())
     pf_obj_travel_to_st._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_travel_to_st.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_travel_to_st.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xaaaa42df", "ms_mission_music", "0x1")
+# end of recorded sequences

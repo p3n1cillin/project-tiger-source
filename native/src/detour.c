@@ -169,6 +169,21 @@ int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)
     return 1;
 }
 
+#ifdef D1_LAB
+// d1_detour while the game runs. Only for the lab: the site is written while other threads may be in it.
+int d1_lab_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)) {
+    int rwx = PROT_READ | PROT_WRITE | PROT_EXEC;
+    u64 a = (D1_EBOOT + va) & ~0xfffull, e = (D1_EBOOT + va + len + 0xfff) & ~0xfffull;
+    if (!d1_module_by_addr(D1_EBOOT + va) || mprotect((void*)a, e - a, rwx)) return 0;
+    if (g_guard_page) mprotect(g_guard_page, GUARD_SPACE, rwx);
+    atomic_store_explicit(&g_detour_sealed, 0, memory_order_release);
+    int ok = d1_detour(va, span, len, cb);
+    d1_detour_seal();
+    mprotect((void*)a, e - a, PROT_READ | PROT_EXEC);
+    return ok;
+}
+#endif
+
 // ------------------------------------------------------------------------------------------
 // Pointer guards: at eboot+va, `site_len` bytes (checked against `span`) become a jump to
 //   test reg,reg; jz skip; [<compare>; jne skip]; <normal> ; jmp eboot+normal_va

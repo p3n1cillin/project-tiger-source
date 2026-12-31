@@ -3,6 +3,7 @@
 import { READY } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS, SCAN, SCANNER, consoleDefs, consoleWait } from "./common.mjs";
 import { NO_CAPTURE, buildBatch10, sections } from "./batch10_common.mjs";
+import { voice } from "./voice.mjs";
 
 export const W = "mission_mutt";
 // The mission's own bundles (each served in one slice set; the other slice bundles are shared with the other Plaguelands worlds or public
@@ -13,6 +14,7 @@ const FORTRESS = "bundle_87934d52"; // slice 48 (fortress)
 const PIT = "bundle_e1dfab35"; // slice 64
 const DOME = "bundle_d13d9c8f"; // slice 144
 const TOMB = "bundle_eff29b22"; // slice 152 (tomb)
+const VOICE = "bundle_ebf366f3"; // every slice set: the voice lines and the music
 // The slice sets of the coast, the ship, the pit and the thunderdome have no region name found: a phase there is in the region's hash.
 const COAST_REGION = "0x93f6c89d"; // 2482423965, slice 40
 const SHIP_REGION = "0xb1ccc4a0"; // 2982986912, slice 136
@@ -26,7 +28,7 @@ export const spec = {
   pad: 40,
   binds: { 0: [["mutt_tanker_goto_trigger", "mutt_tanker_goto_volume"]] },
   encountersComment: `The encounters are the mission's own bundles (each served in one slice set only); none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names and the slice sets the bundles are served in; see the README). The other slice bundles are shared with the other Plaguelands worlds or public and are not written.`,
-  rootComment: `The Iron Tomb (world ${W}; activities 395 and 396 and the activities that name the same world). The root starts nothing of its own: it declares the nine phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("each phase's name says where it is and what it asks (the tanker, the fortress, then the tomb: find the elevator, enter the elevator, enter the chamber, the boss, the escape, the end), and the mission's own bundles are served in one slice set each")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
+  rootComment: `The Iron Tomb (world ${W}; activities 395 and 396 and the activities that name the same world). The root starts nothing of its own: it declares the nine phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("each phase's name says where it is and what it asks (the tanker, the fortress, then the tomb: find the elevator, enter the elevator, enter the chamber, the boss, the escape, the end), and the mission's own bundles are served in one slice set each")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's music and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: fortress is slice set 48 and tomb 152; the names of slice sets 40 and 136 were not found, so a phase there is in the region's hash: 0x93f6c89d and 0xb1ccc4a0). A phase's region is the slice set the bundle of its objectives is served in (inferred). The world's table has other slice sets whose bundles are shared with other worlds; they are not part of the script.`,
   sliceNote: "# slices: inferred from the row names (no capture); test targets, not constants",
   phases: [
@@ -38,7 +40,14 @@ export const spec = {
       objectives: ["mutt_tanker_goto_generic_objective"],
       decls: [["trigger_volume", "mutt_tanker_goto_volume"], ["player_trigger", "mutt_tanker_goto_trigger"]],
       encs: [COAST],
+      handles: [VOICE],
+      defs: `script sc_moments():
+    ${VOICE}.cdm_mut_040_010_start_trigger.reset()
+    sleep_until(${VOICE}.cdm_mut_040_010_start_trigger.is_triggered())
+    ${VOICE}.reach(2)`,
       body: `${READY}
+${VOICE}.reach(1)
+sc_moments.wake()
 mutt_tanker_goto_generic_objective.announce()
 ${COAST}.begin_coast()
 sleep_until(mutt_tanker_goto_trigger.is_triggered())
@@ -51,13 +60,24 @@ mutt_tanker_goto_generic_objective.finish()`,
       comment: `the tanker's reactor. One objective, mutt_tanker_destroy_generic_objective (no trigger of its own): done once both cells are in their receptacles, counted on it (0 of 2, as a player's recording of the original shows), or 180 s after the ship's squads are dead (ours, so that a cell that cannot be put in never stops the mission). The ship bundle (${SHIP}, slice 136) has the cells, the two tanker objects and the squads. The phase's objective volume, the ship doors and the cable object are not written.`,
       objectives: ["mutt_tanker_destroy_generic_objective"],
       encs: [SHIP],
+      handles: [VOICE],
+      defs: `script sc_moments():
+    # armed in the phase before, which may end short of it
+    sleep_until(${VOICE}.cdm_mut_040_010_start_trigger.is_triggered() or ${SHIP}.engines_fallen_spawn_trigger.is_triggered() or ${SHIP}.cells_in() > 0)
+    ${VOICE}.reach(2)
+    sleep_until(${SHIP}.engines_fallen_spawn_trigger.is_triggered() or ${SHIP}.cells_in() > 0)
+    ${VOICE}.reach(3)
+    sleep_until(${SHIP}.cells_in() > 0)
+    ${VOICE}.reach(4)`,
       body: `mutt_tanker_destroy_generic_objective.announce()
 ${SHIP}.begin_ship()
+sc_moments.wake()
 mutt_tanker_destroy_generic_objective._player_objective.progress_activate(0, 2)
 sleep_until(${SHIP}.cells_in() > 0 or ${SHIP}.ship_cleared())
 mutt_tanker_destroy_generic_objective._player_objective.progress_update(1)
 sleep_until(${SHIP}.ship_cleared())
 mutt_tanker_destroy_generic_objective._player_objective.progress_update(2)
+${VOICE}.reach(5)
 mutt_tanker_destroy_generic_objective.finish()`,
     },
     {
@@ -69,7 +89,18 @@ mutt_tanker_destroy_generic_objective.finish()`,
       decls: [["location", "fortress"], ["player_trigger", "mutt_fortress_goto_trigger"]],
       userImport: ["mutt_fortress_goto_trigger.import_only_bind(fortress)"],
       encs: [FORTRESS, PIT, DOME],
-      body: `mutt_fortress_goto_generic_objective.announce()
+      handles: [VOICE],
+      defs: `script sc_moments():
+    ${FORTRESS}.tower_explosion_fx_start_trigger.reset()
+    sleep_until(${FORTRESS}.tower_explosion_fx_start_trigger.is_triggered())
+    sleep_until_timeout(${VOICE}.quiet(), 60)  # ours: the line that asks about it follows at once
+    ${FORTRESS}.blow_tower()
+    ${VOICE}.reach(7)
+    sleep_until(${PIT}.pit_inf01_squad.area_entered())
+    ${VOICE}.reach(8)`,
+      body: `${VOICE}.reach(6)
+sc_moments.wake()
+mutt_fortress_goto_generic_objective.announce()
 ${FORTRESS}.begin_fortress()
 ${PIT}.begin_pit()
 ${DOME}.begin_dome()
@@ -84,12 +115,21 @@ mutt_fortress_goto_generic_objective.finish()`,
       objectives: ["mutt_tomb_goto_generic_objective", "mutt_tomb_find_elev_interact_objective"],
       instances: [SCANNER("il_scan")],
       encs: [TOMB],
-      body: `mutt_tomb_goto_generic_objective.announce()
+      handles: [PIT, VOICE],
+      defs: `script sc_moments():
+    sleep_until(${PIT}.pit_inf01_squad.area_entered() or ${TOMB}.entered())
+    ${VOICE}.reach(8)
+    sleep_until(${TOMB}.entered())
+    ${VOICE}.reach(9)`,
+      body: `sc_moments.wake()
+mutt_tomb_goto_generic_objective.announce()
 ${TOMB}.begin_hvac()
 sleep_until(${TOMB}.hvac_cleared())
+${VOICE}.reach(10)
 mutt_tomb_goto_generic_objective.finish()
 mutt_tomb_find_elev_interact_objective.announce()
 ${SCAN("il_scan", "0xDE5CC722", "mission_mutt_tomb_find_elevator_phase.monitor_ghost_link")}
+${VOICE}.reach(11)
 mutt_tomb_find_elev_interact_objective.finish()`,
     },
     {
@@ -99,9 +139,11 @@ mutt_tomb_find_elev_interact_objective.finish()`,
       comment: `the elevator. One objective, mutt_tomb_enter_elevator_trigger_objective (a volume with its own trigger): done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The tomb bundle places the elevator squads (the dummies, the left, right and anchor squads and the two back reinforcements) as it starts (ours: not waited on).`,
       objectives: ["mutt_tomb_enter_elevator_trigger_objective"],
       encs: [TOMB],
+      handles: [VOICE],
       body: `mutt_tomb_enter_elevator_trigger_objective.announce()
 ${TOMB}.begin_elevator()
 sleep_until(mutt_tomb_enter_elevator_trigger_objective.reached())
+${VOICE}.reach(12)
 mutt_tomb_enter_elevator_trigger_objective.finish()`,
     },
     {
@@ -112,9 +154,16 @@ mutt_tomb_enter_elevator_trigger_objective.finish()`,
       objectives: ["mutt_tomb_enter_chamber_trigger_objective", "mutt_tomb_find_button_objective"],
       decls: [["player_monitor", "mutt_tomb_find_button_monitor"]],
       encs: [TOMB],
-      body: `mutt_tomb_enter_chamber_trigger_objective.announce()
+      handles: [VOICE],
+      defs: `script sc_moments():
+    ${TOMB}.seraph_giant_door2_trigger.reset()
+    sleep_until(${TOMB}.seraph_giant_door2_trigger.is_triggered())
+    ${VOICE}.reach(13)`,
+      body: `sc_moments.wake()
+mutt_tomb_enter_chamber_trigger_objective.announce()
 ${TOMB}.begin_chamber_front()
 sleep_until(mutt_tomb_enter_chamber_trigger_objective.reached())
+${VOICE}.reach(14)
 mutt_tomb_enter_chamber_trigger_objective.finish()
 mutt_tomb_find_button_objective.announce()
 ${TOMB}.begin_chamber()
@@ -129,8 +178,10 @@ mutt_tomb_find_button_objective.finish()`,
       objectives: ["mutt_tomb_press_button_objective", "mutt_tomb_pick_up_axe_objective", "mutt_tomb_boss_generic_objective"],
       instances: [SCANNER("il_scan")],
       encs: [TOMB],
+      handles: [VOICE],
       body: `mutt_tomb_press_button_objective.announce()
 ${SCAN("il_scan", "0xDE5CC722", "mission_mutt_tomb_boss_phase.replicator_ghost_link")}
+${VOICE}.reach(15)
 mutt_tomb_press_button_objective.finish()
 mutt_tomb_pick_up_axe_objective.announce()
 ${TOMB}.arm_axes()
@@ -138,7 +189,9 @@ sleep_until_timeout(${TOMB}.axe_taken(), 180)  # ours: read from the name; the l
 mutt_tomb_pick_up_axe_objective.finish()
 mutt_tomb_boss_generic_objective.announce()
 ${TOMB}.begin_boss()
+${VOICE}.reach(16)
 sleep_until(${TOMB}.boss_cleared())
+${VOICE}.reach(17)
 mutt_tomb_boss_generic_objective.finish()`,
     },
     {
@@ -149,12 +202,15 @@ mutt_tomb_boss_generic_objective.finish()`,
       objectives: ["mutt_tomb_start_destruct_objective", "mutt_tomb_escape_objective"],
       decls: [["player_monitor", "tomb_escape_monitor"]],
       encs: [TOMB],
+      handles: [VOICE],
       body: `mutt_tomb_start_destruct_objective.announce()
 ${consoleWait(TOMB)}
+${VOICE}.reach(18)
 mutt_tomb_start_destruct_objective.finish()
 mutt_tomb_escape_objective.announce()
 ${TOMB}.begin_escape()
 sleep_until(${TOMB}.escape_cleared() or tomb_escape_monitor.test_any_inside())
+${VOICE}.reach(19)
 mutt_tomb_escape_objective.finish()`,
     },
     {
@@ -171,6 +227,62 @@ sleep_until(black_screen_cinematic.is_done())`,
     },
   ],
   encounters: [
+    voice({
+      bundle: VOICE,
+      id: 0xebf366f3,
+      title: "The Iron Tomb",
+      quiet: true,
+      note: "The bundle has a volume for many of its lines (cdm_mut_<number>_filter_volume), which nothing reports: they agree with the places of our steps.",
+      left: "cdm_mut_040_016 and _040_019 (in neither transcript: other ways to say what _040_014 says, and a warning), _040_020 and _040_021 (no subtitle, in neither transcript), _070_020, _070_100, _070_110 and _070_120 (no speech in the content), _070_050 and _070_140 (no speech and no length)",
+      trigs: ["cdm_mut_040_010_start_trigger:cdm_mut_040_010_start_volume"],
+      moments: [
+        [0, "the loading screen"],
+        [1, "the party has landed"],
+        [2, "at the ship (cdm_mut_040_010_start_trigger)"],
+        [3, "in the engine room (engines_fallen_spawn_trigger)"],
+        [4, "one cell is in"],
+        [5, "both are"],
+        [6, "off to the fortress"],
+        [7, "the tower goes up (tower_explosion_fx_start_trigger)"],
+        [8, "the pit"],
+        [9, "the tomb's ducts"],
+        [10, "they are clear"],
+        [11, "a Ghost has scanned the monitor"],
+        [12, "down the shaft"],
+        [13, "the last hallway (seraph_giant_door2_trigger)"],
+        [14, "the chamber"],
+        [15, "a Ghost has scanned the replicator"],
+        [16, "an axe is taken, the first Iron Lord comes"],
+        [17, "the Iron Lords are dead"],
+        [18, "the destruct is started"],
+        [19, "out"],
+      ],
+      lines: [
+        ["cdm_mut_010_010_sequence", 0, 0, "both transcripts have it on the loading screen"],
+        ["cdm_mut_020_010_sequence", 1, 1],
+        ["cdm_mut_030_010_sequence", 1, 1, "on the way to the ship"],
+        ["cdm_mut_040_010_sequence", 2, 2],
+        ["cdm_mut_040_014_sequence", 3, 3],
+        ["cdm_mut_040_013_sequence", 4, 4],
+        ["cdm_mut_040_030_sequence", 5, 6],
+        ["cdm_mut_050_010_sequence", 6, 6],
+        ["cdm_mut_050_020_sequence", 7, 7],
+        ["cdm_mut_060_010_sequence", 8, 9],
+        ["cdm_mut_060_025_sequence", 9, 9],
+        ["cdm_mut_060_020_sequence", 10, 10],
+        ["cdm_mut_060_030_sequence", 11, 11],
+        ["cdm_mut_060_035_sequence", 12, 12],
+        ["cdm_mut_060_037_sequence", 12, 12],
+        ["cdm_mut_070_010_sequence", 13, 13],
+        ["cdm_mut_070_040_sequence", 14, 14],
+        ["cdm_mut_070_051_sequence", 15, 15],
+        ["cdm_mut_070_070_sequence", 15, 15, "one of the dead is taken from the ceiling"],
+        ["cdm_mut_070_090_sequence", 16, 16],
+        ["cdm_mut_070_135_sequence", 17, 17],
+        ["cdm_mut_070_150_sequence", 18, 18],
+        ["cdm_mut_070_160_sequence", 19, 19],
+      ],
+    }),
     {
       bundle: COAST,
       id: 0x71eb65ee,
@@ -266,8 +378,13 @@ def ship_cleared():
     {
       bundle: FORTRESS,
       id: 0x87934d52,
-      header: `The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and the waiting dropship squads and the entrance sniper), in the order of the names, one after the other, not waited on. The fleeing ships leave, the waiting one comes, waits and leaves (ships.mjs). Not written: the cable object, the two objectives and the three triggers (the explosion and music triggers): nothing says what places them.`,
+      header: `The fortress: the bundle 0x87934d52 (slice set 48; no name found for it). Written: its 12 squads (the outside infantry and pike squads, the thunderdome entrance squads, the three fleeing and the waiting dropship squads and the entrance sniper), in the order of the names, one after the other, not waited on. The fleeing ships leave, the waiting one comes, waits and leaves (ships.mjs). The tower goes up as the party comes near (ours: the four explosions and their trigger are paired by their names). Not written: the cable object, the two objectives and the door explosion and music triggers: nothing says what places them.`,
+      after: `# the tower's explosions (ours: paired with their trigger by the names)
+def blow_tower():
+${[1, 2, 3, 4].map((n) => `    tower_explosion${n}_fx_sequence.cue_start()`).join("\n")}`,
       body(e) {
+        e.trig("tower_explosion_fx_start_trigger:tower_explosion_fx_start_volume");
+        for (const n of [1, 2, 3, 4]) e.decl("sequence", `tower_explosion${n}_fx_sequence`);
         return sections(e, { fortress: [{ p: [/^outside_/] }, { p: [/^thunderdome_entrance_/] }, { p: [/^fleeing_dropship/, "waiting_dropship01_squad"] }, { p: ["entrance_sniper01_squad"] }] });
       },
     },
@@ -291,10 +408,11 @@ def ship_cleared():
       bundle: TOMB,
       id: 0xeff29b22,
       extraDecls: [`${W}_interact mutt_tomb_start_destruct_placement`],
-      header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names, and the four axe artifact objects. Which phase each group belongs to and that the groups are waited on are ours. Not written: the doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the escape audio, the seven triggers and the six objectives: nothing says what places them.`,
+      header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names, and the four axe artifact objects. Which phase each group belongs to and that the groups are waited on are ours. Not written: the doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the escape audio, the triggers but for the hallway's (seraph_giant_door2_trigger, a moment of the voice lines) and the six objectives: nothing says what places them.`,
       body(e) {
         for (const o of ["axe_artifact_object", "axe_artifact2_object", "axe_artifact3_object", "axe_artifact4_object"]) e.obj(o);
         e.obj("urn_object");
+        e.trig("seraph_giant_door2_trigger:seraph_giant_door2_volume");
         e.bools.push("hvac_done = false", "chamber_done = false", "boss_done = false", "escape_done = false");
         const lords = [1, 2, 3].map((n) => `iron_lord${n}_intro_aoe_sequence`);
         const waves = [1, 2, 3].map((n) => `fallen_wave${n}_spawn_sequence`);

@@ -16,6 +16,7 @@ object o_scan_body
 object o_invisible_ghost_hack
 interactable_incident_listener il_scan
 encounter_handle bundle_2abcc44b
+encounter_handle bundle_df5c1ea0
 encounter_handle bundle_9cf102d4
 trigger_volume tv_scan_body
 player_trigger pt_scan_body bind(tv_scan_body)
@@ -25,6 +26,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_df5c1ea0.reach(5)
     obj_scannables.announce()
     obj_scannables._player_objective.nav_point_activate(nav_body)  # waypoint: by analogy (ours)
     o_scan_body.create()
@@ -36,6 +38,8 @@ script main():
     il_scan.start_scan()
     sleep_until_timeout(il_scan.is_scanned(), 300)  # open value: ours
     il_scan.stop_scan()
+    bundle_df5c1ea0.reach(6)
     obj_scannables._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_scannables.finish()
     bundle_2abcc44b.begin_cutters()
+    bundle_df5c1ea0.reach(7)

@@ -13,6 +13,21 @@ const COMMON_NOT_WRITTEN = "Checkpoints and rewards: not in the rows.";
 const VALUES_COMMON = "- 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.\n- 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.\n";
 const NOT_PUBLIC = "The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.";
 
+// The voice lines (voice.mjs): where their moments come from
+const VOICE = (m) => `## Voice lines
+
+${m.voice.said}. One thread of \`${m.voice.bundle}.es\` says them in their order, each once, the next only after the one before has ended; a line whose moment
+has gone by is left out, and nothing in the mission waits on one. The file lists the moments; the phases and the triggers report them (\`reach()\`).
+
+- **row**: the lines, their numbers and lengths, and the triggers named for them. What a line says was read from the content's own subtitles, which are not repeated here.
+- **community**: the order and the occasions, from two transcripts of the original: destinypedia and Ishtar Collective, ${m.title}.
+- **inferred**: that our step is the occasion the transcripts describe${m.voice.one ? `, and that the game says one remark of a row that has several and no length of its own (\`say_one()\`): they lie in a block of a class of its own (\`0x80800850\`), are other ways to say the same, and the transcripts have only one: ${m.voice.one}` : ""}.
+- **ours**: the pause of 1 s between two lines, ${m.voice.one ? "the stop after such a remark, " : ""}and what is left out.${m.voice.ours ? ` ${m.voice.ours}` : ""}
+
+${m.voice.left ? `Left out: ${m.voice.left}.` : "None is left out."}
+
+`;
+
 function readme(m) {
   const { world, title, activity } = m;
   const labels = m.capture
@@ -37,7 +52,7 @@ client and no player. Nothing here says the mission works in game.
 |---|---|
 | \`es/${world}/${world}.es\` | the root: the phases in order, their slice regions, the lifetime start |
 | \`es/${world}/${world}/${world}_missionN.esp\` | one file per phase (objectives, triggers, the flow of the phase) |
-${m.encLayout}| \`es/${world}/*.esu\` | small classes for rows that come in groups (the phase objective and its variants, ${m.extraClass}) |
+${m.encLayout}${m.voice ? `| \`es/${world}/${world}/${m.voice.bundle}.es\` | the voice lines, each at its moment |\n` : ""}| \`es/${world}/*.esu\` | small classes for rows that come in groups (the phase objective and its variants, ${m.extraClass}) |
 
 ## The binder is written from the rows
 
@@ -54,13 +69,13 @@ ${m.provenance}
 
 ${NOT_PUBLIC}
 
-**No community source was consulted.** Every flow below is read from row names${m.capture ? " and one run of the live capture (Xbox 360, build 51539)" : ""} and is labelled ours or inferred.
+${m.voice ? "**Community sources were consulted for the voice lines only** (below)." : "**No community source was consulted.**"} Every flow below is read from row names${m.capture ? " and one run of the live capture (Xbox 360, build 51539)" : ""} and is labelled ours or inferred.
 
 ## Bundle names
 
 Every group id of the export is the FNV-1 of a file name. ${m.names}
 
-${TABLE(["Bundle", "Group id", "What it holds"], m.bundles)}
+${TABLE(["Bundle", "Group id", "What it holds"], m.voice ? [...m.bundles, [`\`${m.voice.bundle}\``, `\`0x${m.voice.bundle.slice(7)}\``, `every slice set: the voice lines and the music (${m.voice.rows} rows)`]] : m.bundles)}
 ${m.regionCheck}
 
 ## Phases and objectives
@@ -75,7 +90,7 @@ ${m.regionNote}
 ${m.replay}. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (${m.members} of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
-## Values that are not content rows
+${m.voice ? VOICE(m) : ""}## Values that are not content rows
 
 ${VALUES_COMMON}${m.openValues}
 ## Not observable (open)
@@ -199,10 +214,18 @@ const MOUNTAIN = {
   spec: "pug.mjs",
   extraClass: "the cutscene class",
   encLayout: "| `es/mission_pug/mission_pug/bundle_85519f31.es` | the one other bundle that holds squads, named for its group id (no name found) |\n",
+  voice: {
+    bundle: "bundle_67755624",
+    rows: 39,
+    said: "18 of the 35 lines are said",
+    one: "`_040_40` as the ship blows the hole into the tram, `_040_50` if the party stalls (45 s, ours)",
+    ours: "In the last fight both transcripts have only some of the calls; which of our four waves each goes with is ours, in the order of their numbers. Sepiks's line comes 20 s after he has appeared if nobody crosses its trigger. `seq_pug_040_25` has a trigger of its number out on the mountain, but both transcripts have it in the tram: they are followed.",
+    left: "`seq_pug_030_10`, `_030_20`, `_040_10`, `_060_15`, `_060_30` and `_060_40` (no speech in the content), `_050_40` (no sound), `_040_20`, `_040_31`, `_040_32`, `_040_33` and `_040_36` (the weather, which side a ship comes from, where the snipers are, how far down it is: in neither transcript, and nothing says when), `_070_25`, `_070_30`, `_070_60`, `_070_70` and `_070_75` (in neither transcript: nothing says when)",
+  },
   provenance: `${NOCAP("each phase's name says what it does (landing, intro to the gondola, the gondola, the mountain climb, the mountain top, the boss fight, the cave after the mountain is clear), the two cinematic phases are first and last by their names, and every phase that names a location names peak")}
 
 **The start slice is inferred:** slice set 8 (\`peak\`; the world's four slice sets, 0, 8, 9 and 10, serve the same bundles). **The squads are mostly rows of the phase bundle itself** (named \`<phase>.<squad>\`), declared by the phase files; the one other bundle of squads is served in every slice set of the world.`,
-  names: "The phase bundle is the world's own name; no name was found for the other bundle of squads, so it is a file named for its group id. The dialogue and music bundle (`0x67755624`) is not written.",
+  names: "The phase bundle is the world's own name; no name was found for the other bundle of squads, so it is a file named for its group id.",
   bundles: [
     ["`mission_pug`", "`0x898e3eb8`", "the phase rows (type 60), their objectives, triggers, squads and objects (289 rows)"],
     ["`bundle_85519f31`", "`0x85519f31`", "27 squads (dropships, Sepiks, worshippers, boss reinforcements, gondola), objects (the tram and its device row), three triggers (178 rows)"],
@@ -224,7 +247,7 @@ const MOUNTAIN = {
   openValues: "- 10 s: what completes the ride. Open value, placeholder of ours.\n- 11 s after the first player stands in the gondola, then a second look, before the tram leaves. Ours; not seen in game.\n- Which phase and objective each squad belongs to and that the steps are sequential are ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the gondola objectives; the conditions of every trigger; what the cinematics show.",
   notWritten: [
-    "The dialogue and music sequences (`0x67755624` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.",
+    "The music (`0x67755624`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).",
     "What the mountain top's four skiffs bring (`sq_dropship_top_1` to `_4`): they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the numbers in the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.",
     "The gondola's shoot objects, power box and AI objective, the three AI objectives of the mountain top, the swords and vandal-drop sequences, the siva clouds, the boss door and tower gate objects, the stim and signal objects.",
     "The boss-fight volumes and monitor.",
@@ -240,6 +263,14 @@ const WALLS = {
   spec: "beagle.mjs",
   extraClass: "the goto-area variant",
   encLayout: ENC("mission_beagle", "four"),
+  voice: {
+    bundle: "bundle_df5c1ea0",
+    rows: 22,
+    said: "15 of the 21 lines are said",
+    one: "`_060_35` as more Splicers appear",
+    ours: "The line on the cut metal is in neither transcript: it is given to the rocketyard by the name of its trigger, `pt_welderarea`.",
+    left: "`seq_bea_030_10`, `_030_20`, `_040_30` and `_050_30` (no sound in the content), `_040_50` (no speech in it), `_040_40` (no subtitle, in neither transcript)",
+  },
   provenance: `${NOCAP("each phase's name says where it goes (highway, breach, graveyard, rocketyard) and its objective rows name that place as the phase's location, the intro and the reveal are first and last by their names, and the mission's own bundles are served in the slice set of the same name")}
 
 **The start slice is inferred:** slice set 88 (\`highway\`). The bundles served in several worlds (the other Plaguelands missions') are not mission content.`,
@@ -266,12 +297,11 @@ const WALLS = {
   replay: "`phase_highway_gameplay` begins at 1 s, `phase_goto_graveyard` 24, `phase_scan_graveyard` 46, `phase_goto_rocketyard` 68, `phase_rocketyard_boss` 92, `phase_siva_reveal` 137, `activity_complete` at about 218 s with 9 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
   members: 81,
   openValues: "- 300 s: the longest wait for the scans of the stalk and the sensor grid. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which phase and objective each squad belongs to and that the steps are sequential are ours.\n",
-  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the sensor grid waits for; the conditions of every trigger; the highway's dialogue trigger (no volume row of its own name); the seven sniper and five hall squads of the breach (their names are also rows of public bundles of the world, which the offline host cannot tell apart).",
+  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the sensor grid waits for; the conditions of every trigger; the seven sniper and five hall squads of the breach (their names are also rows of public bundles of the world, which the offline host cannot tell apart).",
   notWritten: [
-    "The dialogue and music sequences (`0xdf5c1ea0` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.",
+    "The music (`0xdf5c1ea0`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).",
     "What the breach's skiff brings (`dropship`): it flies in, waits and leaves (`strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred: that the ways are its own; they are the only ones of the bundle. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside it stay on the ground as before.",
     "The breach's seven sniper squads and five hall squads (names shared with public bundles of the world), the bundles' objectives, the rocketyard's laser wall, blocker and Hive attack object.",
-    "The highway's dialogue trigger.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],
@@ -284,6 +314,14 @@ const PLAGUE = {
   spec: "hound.mjs",
   extraClass: "none beyond the objective classes",
   encLayout: ENC("mission_hound", "five"),
+  voice: {
+    bundle: "bundle_ed59edab",
+    rows: 41,
+    said: "19 of the 27 lines are said",
+    one: "`_030_025` on the way along the bluff, where its trigger lies",
+    ours: "The scan of the dead Vandal is written with them (`hound_rocketyard_splicer_ghost_link`), because a line asks for it; it holds nothing. Two triggers carry the number of a line which both transcripts have elsewhere (`030_020` after the foundry is clear, `040_035` once the shield is open): the transcripts are followed.",
+    left: "`cdm_hou_010_020`, `_040_010`, `_040_015`, `_040_020`, `_040_030` and `_060_015` (no speech in the content), `_070_020` and `_070_030` (the tank wakes the guns again and that is stopped: our fight has no such step)",
+  },
   provenance: `${NOCAP("each phase's name, and the names of its objectives and squads, say where it is (the rocketyard, the foundry, the bluff, the bunker, the trenches), the foundry, bluff, bunker and trenches bundles are named for those places, and the mission's own bundles are served in one slice set each")}
 
 **The start slice is inferred:** slice set 112 (\`rocketyard\`). The slice sets of the foundry (168), the bluff (8) and the bunker (32) have no region name found: the phases there are in the region's hash. The bundles served in several worlds are not mission content.`,
@@ -312,8 +350,8 @@ const PLAGUE = {
   openValues: "- 10 s: what completes the entry to the foundry. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which phase and objective each squad belongs to, the grouping of the squads and that each step is waited on are ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); the conditions of every trigger; the bundles' own triggers (their volumes carry other names); the region names of three slice sets.",
   notWritten: [
-    "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
-    "The phases' dialogue triggers and the rocketyard's splicer ghost link.",
+    "The music (`0xed59edab`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).",
+    "The bunker's dialogue triggers `bunker_dialogue_30_20` and `bunker_dialogue_040_035` and the voice bundle's `dialogue_hound_030_020`.",
     "The bundles' triggers (the bluff's three, the bunker's four, the foundry's six; their volumes carry other names), shield barriers, scorch and light-up server objects and enemy objectives.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
@@ -327,10 +365,17 @@ const COMPLETE = {
   spec: "pitbull.mjs",
   extraClass: "the placement class",
   encLayout: ENC("mission_pitbull", "three"),
+  voice: {
+    bundle: "bundle_3c1908b9",
+    rows: 23,
+    said: "All 13 lines are said",
+    one: "but none of this mission's `_040_011`. Its volume lies at the shaft's door, so it is given to a party that waits there for 10 s (ours)",
+    ours: "The bundle has a volume for most lines (`dialog_<number>_filter_volume`), which nothing reports; they agree with the places of our steps.",
+  },
   provenance: `${NOCAP("each phase's name says where it is and what it asks (the penthouse: go there, interact; the atrium: open the door, get the data, defend it; then the end), the phase bundle's objectives carry the same names, and the mission's own bundles are served in one slice set each (the courtyard 40, the penthouse 136, the atrium 0)")}
 
 **The start slice is inferred:** slice set 40 (the courtyard, no region name found: \`0x1fe2db2a\`), because the first phase's objective walks to the penthouse and the courtyard bundle is the mission's only other bundle before it. **The phase bundle's name was not found** (the world's name is not its group id): the root names it by its group id, \`0xaf720cf5\`.`,
-  names: "The phase bundle's name was not found (its group id is `0xaf720cf5`; the root names it by id); no name was found for the three encounter bundles either, so each is a file named for its group id. The dialogue and music bundle (`0x3c1908b9`) and the other slice bundles are not written.",
+  names: "The phase bundle's name was not found (its group id is `0xaf720cf5`; the root names it by id); no name was found for the three encounter bundles either, so each is a file named for its group id. The other slice bundles are not written.",
   bundles: [
     ["(no name found)", "`0xaf720cf5`", "the phase rows (type 60), their objectives and objects (65 rows)"],
     ["`bundle_b3107af0`", "`0xb3107af0`", "slice 40: the courtyard's eight squads (40 rows)"],
@@ -353,7 +398,7 @@ const COMPLETE = {
   openValues: "- 10 s: what completes the interaction. 300 s: the longest wait for the scan of the archive. Open values, placeholders of ours.\n- 180 s (twice): how long the terminal's and the door console's use is waited on before the script goes on (ours).\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which phase and objective each squad belongs to, that the penthouse monitor is the first objective's end and that the waves are in steps are ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the interaction and data objectives; the conditions of every trigger; the region names of two slice sets.",
   notWritten: [
-    "The dialogue and music sequences (`0x3c1908b9`), the objectives' own incoming and completion lines beyond waiting on them.",
+    "The music (`0x3c1908b9`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).",
     "The clear volumes and the nav points of the phases.",
     "The courtyard's dummy door and control-panel objects, the penthouse's door objects and fallback volumes, the atrium's elevator and engineering door devices (in the lab the shaft and the way to the archive stand open without them), screens and fallback volumes, and the bundles' objectives.",
     "The squad groups (the rows list no children).",
@@ -368,6 +413,13 @@ const TOMB = {
   spec: "mutt.mjs",
   extraClass: "none beyond the objective classes",
   encLayout: ENC("mission_mutt", "six"),
+  voice: {
+    bundle: "bundle_ebf366f3",
+    rows: 53,
+    said: "23 of the 33 lines are said",
+    ours: "The tower's four explosions play with the line that asks about them (`tower_explosion_fx_start_trigger`): paired by their names. The bundle has a volume for many lines (`cdm_mut_<number>_filter_volume`), which nothing reports; they agree with the places of our steps.",
+    left: "`cdm_mut_040_016` and `_040_019` (in neither transcript: other ways to say what `_040_014` says, and a warning), `_040_020` and `_040_021` (no subtitle, in neither transcript), `_070_020`, `_070_100`, `_070_110` and `_070_120` (no speech in the content), `_070_050` and `_070_140` (no speech and no length)",
+  },
   provenance: `${NOCAP("each phase's name says where it is and what it asks (the tanker, the fortress, then the tomb: find the elevator, enter the elevator, enter the chamber, the boss, the escape, the end), the squads' names say the same (coast, exterior, halls, engines, outside, thunderdome, pit, hvac, elevator, chamber, tomb, escape), and the mission's own bundles are served in one slice set each")}
 
 **The start slice is inferred:** slice set 40 (the coast, no region name found: \`0x93f6c89d\`). The pit (64) and the thunderdome interior (144) have no phase of their own: their squads are placed by the fortress phase (ours). The bundles served in several worlds are not mission content.`,
@@ -400,9 +452,9 @@ const TOMB = {
   openValues: "- 180 s: how long the party has to pick up an axe before the script goes on. 300 s: the longest wait for the scans of the monitor and the replicator. Open values, placeholders of ours.\n- 180 s: how long the destruct console's use is waited on before the script goes on (ours).\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which phase and objective each squad belongs to, that the pit and thunderdome squads belong to the fortress phase and the grouping and the steps are ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the interaction and button objectives; the conditions of every trigger; the bundles' own triggers; the region names of two slice sets.",
   notWritten: [
-    "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
+    "The music (`0xebf366f3`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).",
     "The phases' monitors and volumes (the tanker destroy volume, the escape's door-close monitor).",
-    "The ship's doors and the cable object; the fortress's cable object and three triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, seven triggers and six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.",
+    "The ship's doors and the cable object; the fortress's cable object, door explosion and music triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, six of its triggers and its six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.",
     "What the fortress's waiting ship brings, and what sets the ships off: they fly as the fortress squads are placed (ours, `strike-gen/ships.mjs`). From the content: the ways and their markers; the ships are the same skiff as in Sepiks Perfected. Inferred: which way is whose, from the names, and that the three fleeing ships start on their way's one marker and only leave (each has one way, and all three have the same spawn). Ours: the 12 s wait of the waiting ship and at most 40 s for a flight.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

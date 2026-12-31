@@ -195,11 +195,12 @@ export function creditRowKill(runtime, key, ident) {
 
 export const keyOf = (item) => `${Number(item.bundle) >>> 0}:${Number(item.typeIndex)}`;
 
-// What the kill listeners of BullShcript need from a kill that nothing but a count tells us: no killer, no victim, no assists, and no
-// incident names, bubble, dead combatant or object identifiers. Unscoped listeners with no such filter (any kill by any player
-// audience) and squad-scoped listeners (capped by the number of kill incidents) count it; a listener filtered on a killer, a victim,
-// a bubble or a combatant name does not.
-export const minimalKillDetails = () => ({ assists: [], killer: {}, victim: {} });
+// What the kill listeners of BullShcript need from a kill that nothing but a count tells us: that it was one, so that a listener for
+// something else (Voltage delivered, a shield broken, a chest opened) does not count it; and no killer, victim, assists, bubble, dead
+// combatant or object identifiers. Unscoped listeners with no such filter (any kill by any player audience) and squad-scoped listeners
+// (capped by the number of kill incidents) count it; a listener filtered on a killer, a victim, a bubble or a combatant name does not.
+const KILL = [0x324e9a20, 0x790c2a95]; // any_kill, kill
+export const minimalKillDetails = () => ({ assists: [], incidentNames: KILL, killer: {}, victim: {} });
 
 // D1_SCRIPTS_KILLS_FROM_ALIVE=1 turns the derivation on; anything else (unset, empty, 0) leaves it off.
 export const killsFromAliveEnv = (env = process.env) => (env.D1_SCRIPTS_KILLS_FROM_ALIVE ?? "").trim() === "1";

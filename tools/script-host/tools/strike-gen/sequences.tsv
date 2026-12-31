@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Dialogue, sound and music rows changed in recordings of the original: the operation, the event it follows, the delay in seconds
 # (median) and how many recordings show it; an event row can name its bundle, as <bundle>:<row>; `left_out` says why nothing is written for a line (`-`: tools/strike-gen/sequences.mjs writes it).
-# The event `at` is ours, for a moment none of those rows names: <file>|<def or script>|<line>, once our script has run that line.
+# The event `at` is ours, for a moment none of those rows names: <file>|<def or script>|<line>, once our script has run that line; several of one file with " & " between them: once all of them have run.
+# A `mask` line with 0 recordings enables sections of an activity's own score, a row of type 11 (see mission_elevator's). The sections' names are found by their hashes. What is said of each
+# score: known is a section whose place the content names, inferred is a moment read from the section's name and our script's own order, ours is what neither gives.
 # A looping piece of music needs a stop that is sure to come. Where the recorded stop hangs on a squad, or differs between recordings, a second stop
 # line with 0 recordings follows: it is ours, at the end of that part of the mission. Whichever of the two comes first stops the piece.
 world	bundle	row	op	event	event_row	delay	recordings	left_out
@@ -1225,6 +1227,15 @@ mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue2	mask:2	placed	sq_boss__ultra_
 mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue2	start	fallen	sq_hypo_taken_right	1.0	1	-
 mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue2	stop	objective_done	phase_boss.pf_objective_kill_a._player_objective	0.0	1	-
 mars_portal_3_com01	9c8b7f92	seq_music_ascent	start	order	mss03_030_070_trigger._player_trigger	0.0	1	loops, and no stop of it that is sure to come can be ordered
+# mission_beagle's score: The Walls Come Down. All seven follow the objectives: enter_wall as the breach is reached, exit_wall as it is left, hive_arrive with the Hive's, final_room with the sensor grid's, siva_fallen_attack and
+# siva_fallen_defeated with the last (inferred).
+mission_beagle	df5c1ea0	beagle_music	mask:1	start	lifetime	0.0	0	-
+mission_beagle	df5c1ea0	beagle_music	mask:3	objective_done	phase_highway_gameplay.obj_goto_breach._player_objective	0.0	0	-
+mission_beagle	df5c1ea0	beagle_music	mask:7	objective_done	phase_goto_graveyard.obj_goto_graveyard._player_objective	0.0	0	-
+mission_beagle	df5c1ea0	beagle_music	mask:15	objective_up	phase_rocketyard_boss.obj_kill_hive._player_objective	0.0	0	-
+mission_beagle	df5c1ea0	beagle_music	mask:31	objective_up	phase_siva_reveal.obj_sensor_grid._player_objective	0.0	0	-
+mission_beagle	df5c1ea0	beagle_music	mask:63	objective_up	phase_siva_reveal.obj_clear_out_hostiles._player_objective	0.0	0	-
+mission_beagle	df5c1ea0	beagle_music	mask:127	objective_done	phase_siva_reveal.obj_clear_out_hostiles._player_objective	0.0	0	-
 mission_darksnow	1702136e	lower_alarm_vol	start	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_darksnow	1702136e	phm_dks_010_190_dialogue_sequence	start	objective_up	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	1	-
 mission_darksnow	1702136e	phm_dks_010_210_dialogue_sequence	start	objective_up	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	1	-
@@ -1262,6 +1273,15 @@ mission_darksnow	b38f4748	panel_explosion_fx_sequence02	stop	report	buzzby_objec
 mission_darksnow	b38f4748	roof_explosion_fx_sequence	start	fallen	back_anchor_squad	2.1	1	loops, and no stop of it that is sure to come can be ordered
 mission_darksnow	b38f4748	roof_explosion_fx_sequence	stop	report	buzzby_object	0.8	1	nothing here starts the piece
 mission_darksnow	b38f4748	roof_smoke_fx_sequence	start	report	takeoff_object	0.4	1	loops, and no stop of it that is sure to come can be ordered
+# mission_darksnow's score: The Coming War. The film comes first, so the first objective begins the score. base_reveal, base, taken_close, taken_fight, hallway_to_airfield and escape begin in the volumes named for
+# the music (known from the content); taken_fight_over and escape_cinematic follow the objectives (inferred). The later objectives give the same sections again, for a start at their phase.
+# Left out: more_taken (the room of taken_fight has no second group of Taken in our script).
+mission_darksnow	1702136e	music	mask:415	objective_up	kill_cabal_stronghold_phase.enter_base_trigger_volume_objective._player_objective	0.0	0	-
+mission_darksnow	1702136e	music	mask:415	objective_up	enter_base_phase.investigate_base_trigger_volume_objective._player_objective	0.0	0	-
+mission_darksnow	1702136e	music	mask:447	objective_done	taken_reveal_base_phase.kill_taken_objective._player_objective	0.0	0	-
+mission_darksnow	1702136e	music	mask:447	objective_up	goto_airfield_phase.goto_airfield_trigger_volume_objective._player_objective	0.0	0	-
+mission_darksnow	1702136e	music	mask:447	objective_up	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	0	-
+mission_darksnow	1702136e	music	mask:959	objective_done	exfil_airfield_phase.exfil_trigger_volume_objective._player_objective	0.0	0	-
 mission_deja	28edd4dd	dialog_10_sequence	start	start	lifetime	0.0	2	-
 mission_deja	28edd4dd	dialog_100_sequence	start	after	dialog_90_sequence	2.7	1	not every recording with the cue has it
 mission_deja	28edd4dd	dialog_110_sequence	start	report	first_door_locks[0].receptacle_object	0.0	1	not every recording with the cue has it
@@ -1287,6 +1307,20 @@ mission_deja	28edd4dd	dialog_60_sequence	start	placed	ambush_forward_a_squads[0]
 mission_deja	28edd4dd	dialog_70_sequence	start	placed	ambush_forward_a_squads[0]	0.0	2	-
 mission_deja	28edd4dd	dialog_80_sequence	start	order	music	1.1	2	the event's row is not in our scripts
 mission_deja	28edd4dd	dialog_90_sequence	start	after	dialog_80_sequence	0.6	2	plays for different reasons (a pool)
+# mission_deja's score: Lost to Light. trans_to_selection, approaching_arena, the section of third_door_volume and approaching_surface begin in their volumes (known). The last two lie on
+# the way out and are enabled from the escape on (ours). ogre_boss, ogre_killed, trans_to_strength, reached_surface and bonus_complete follow the objectives, visage the order that brings Oryx,
+# and the three doors their opening (inferred). Left out: fake_out and six whose names are not found.
+mission_deja	ff0bf112	music	mask:7	start	lifetime	0.0	0	-
+mission_deja	ff0bf112	music	mask:15	objective_up	selection_boss_phase.kill_boss_objective._player_objective	0.0	0	-
+mission_deja	ff0bf112	music	mask:31	objective_done	selection_boss_phase.kill_boss_objective._player_objective	0.0	0	-
+mission_deja	ff0bf112	music	mask:95	at	mission_deja_mission4|main|bundle_72133705.begin_oryx()	0.0	0	-
+mission_deja	ff0bf112	music	mask:17631	objective_up	selection_escape_phase.escape_objective._player_objective	0.0	0	-
+mission_deja	ff0bf112	music	mask:17631	objective_up	strength_escape_a_phase.pick_up_key_objective._player_objective	0.0	0	-
+mission_deja	ff0bf112	music	mask:17887	at	bundle_63e75cfa|sc_first_door|first_door_device.set_device_position(1)	0.0	0	-
+mission_deja	ff0bf112	music	mask:18399	at	bundle_63e75cfa|sc_second_door|second_door_device.set_device_position(1)	0.0	0	-
+mission_deja	ff0bf112	music	mask:26591	at	bundle_f3b33635|sc_third_door|third_door_device.set_device_position(1)	0.0	0	-
+mission_deja	ff0bf112	music	mask:59359	objective_done	moonbay_phase.escape_objective._player_objective	0.0	0	-
+mission_deja	ff0bf112	music	mask:1107935	objective_done	moonbay_phase.clear_ketch_objective._player_objective	0.0	0	-
 mission_destroyer	b3cdc348	hive_announce_sequence	start	report	bubbling_tar	33.7	1	a nudge after a long wait
 mission_destroyer	b3cdc348	wave_announce_sequence	start	fallen	shadow2_squad	1.9	1	plays for different reasons (a pool)
 mission_destroyer	eb839ccf	dst0010_dialogue	start	objective_up	goto_block_phase.goto_bubble_block._player_objective	0.0	1	-
@@ -1295,6 +1329,11 @@ mission_destroyer	eb839ccf	dst0030_dialogue	start	objective_up	contain_block_pha
 mission_destroyer	eb839ccf	dst0040_dialogue	start	objective_done	contain_block_phase.get_key._player_objective	0.0	1	-
 mission_destroyer	eb839ccf	dst0050_dialogue	start	placed	swarm_s13_squad	0.0	1	-
 mission_destroyer	eb839ccf	dst0310_dialogue	start	objective_done	kraken_block_phase.kill_kraken._player_objective	2.3	1	-
+# mission_destroyer's score: Summoner's Circle. trans_to_block, boss and boss_defeated follow the objectives (inferred). Left out: boss_almost_dead (a share of his health nothing names).
+mission_destroyer	eb839ccf	music	mask:1	start	lifetime	0.0	0	-
+mission_destroyer	eb839ccf	music	mask:3	objective_up	goto_block_phase.goto_bubble_block._player_objective	0.0	0	-
+mission_destroyer	eb839ccf	music	mask:7	objective_up	kraken_block_phase.kill_kraken._player_objective	0.0	0	-
+mission_destroyer	eb839ccf	music	mask:23	objective_done	kraken_block_phase.kill_kraken._player_objective	0.0	0	-
 # cdm_ele_010_020: recorded as the goto to the ship is done, the moment it is also stopped. In the content the client holds it back until a player is in
 # cdm_ele_010_020_volume (postpone), the field before that goto's own volume. The start is moved to when the goto comes up (ours).
 mission_elevator	1142d37d	cdm_ele_010_020_dialogue_sequence	start	objective_up	goto_ship_phase.goto_ship_trigger_volume_objective._player_objective	0.0	1	-
@@ -1341,6 +1380,36 @@ mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	stop	objective_done	
 mission_elevator	1142d37d	music	mask:127	start	lifetime	0.0	0	-
 mission_elevator	1142d37d	music	mask:255	objective_up	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	0	-
 mission_elevator	1142d37d	music	mask:511	objective_done	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	0	-
+# mission_fireworks's score: Beauty in Delivery. approaching_room, get_gun and victory follow the objectives, defend the fight at the forge, first_tank_killed whichever of the two tanks falls first (inferred).
+mission_fireworks	331a99c2	music	mask:1	start	lifetime	0.0	0	-
+mission_fireworks	331a99c2	music	mask:3	objective_done	phase_approach.pobj_approach._player_objective	0.0	0	-
+mission_fireworks	331a99c2	music	mask:7	at	mission_fireworks_mission2|main|bundle_5a332d63.begin_defend()	0.0	0	-
+mission_fireworks	331a99c2	music	mask:15	objective_up	phase_finale.pobj_gjallarhorn._player_objective	0.0	0	-
+mission_fireworks	331a99c2	music	mask:31	fallen	5a332d63:sq_spidertank_1	0.0	0	-
+mission_fireworks	331a99c2	music	mask:31	fallen	5a332d63:sq_spidertank_2	0.0	0	-
+mission_fireworks	331a99c2	music	mask:63	objective_done	phase_finale.pobj_finale._player_objective	0.0	0	-
+# mission_hound's score: The Plaguelands. All ten follow the objectives (inferred): trans_to_foundry, siva_fight_in_foundry, siva_fallen_defeated (a quiet one), trans_to_bunker, arrive_at_bunker, shield_door_down as its generators are
+# destroyed, at_aa_guns, siva_tank, siva_tank_defeated.
+mission_hound	ed59edab	score_hound_dlc03	mask:1	start	lifetime	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:3	objective_up	phase_rocketyard_intro.rocketyard_goto_foundry_obj._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:7	objective_up	phase_foundry_arrival.foundry_interior_kill_ai_generic_objective._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:15	objective_done	phase_foundry_arrival.foundry_interior_kill_ai_generic_objective._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:31	objective_up	phase_bluff_plaguelands.bluff_goto_bunker_objective._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:63	objective_done	phase_bluff_plaguelands.bluff_goto_bunker_objective._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:127	objective_done	phase_bunker_takedown.bunker_destroy_generators_generic_obj._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:255	objective_up	phase_trenches_infiltrate.trenches_destroy_aaguns_generic_obj._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:511	objective_up	phase_trenches_destroy.trenches_kill_tank_generic_obj._player_objective	0.0	0	-
+mission_hound	ed59edab	score_hound_dlc03	mask:1023	objective_done	phase_trenches_destroy.trenches_kill_tank_generic_obj._player_objective	0.0	0	-
+# mission_marathon_hunter's score: cinematic begins with the film, vex_fight and victory with the objective (inferred). Left out: minotaurs (which of the four groups they are is not known).
+mission_marathon_hunter	f6c84b0c	ms_mission_music	mask:1	start	lifetime	0.0	0	-
+mission_marathon_hunter	f6c84b0c	ms_mission_music	mask:3	at	mission_marathon_hunter_mission2|main|pf_135d_bow.play()	0.0	0	-
+mission_marathon_hunter	f6c84b0c	ms_mission_music	mask:7	objective_up	phase_longshot_kill.pf_obj_kill_vex._player_objective	0.0	0	-
+mission_marathon_hunter	f6c84b0c	ms_mission_music	mask:23	objective_done	phase_longshot_kill.pf_obj_kill_vex._player_objective	0.0	0	-
+# mission_marathon_titan's score: Bound by Fire. cinematic begins with the film, fight and victory with the objective (inferred).
+mission_marathon_titan	c17d6719	ms_mission_music	mask:1	start	lifetime	0.0	0	-
+mission_marathon_titan	c17d6719	ms_mission_music	mask:3	at	mission_marathon_titan_mission3|main|pf_135e_ham.play()	0.0	0	-
+mission_marathon_titan	c17d6719	ms_mission_music	mask:7	objective_up	phase_solarforge_kill.pf_obj_kill_vex._player_objective	0.0	0	-
+mission_marathon_titan	c17d6719	ms_mission_music	mask:15	objective_done	phase_solarforge_kill.pf_obj_kill_vex._player_objective	0.0	0	-
 mission_marathon_warlock	89f003d7	_seq_second_meditation_begin	start	fallen	_sq_meditate_site_1_initial	1.4	1	-
 mission_marathon_warlock	89f003d7	_seq_third_meditation_begin	start	objcount	cleanse_arc_01_phase.pf_obj_cleanse_arc._player_objective	1.0	1	cued by an objective's count: which count is not recorded
 mission_marathon_warlock	9b7e4984	attune_arc_02_phase._seq_start_attune	start	objective_up	attune_arc_02_phase.pf_obj_attune_arc._player_objective	0.0	1	our scripts name it: left to them
@@ -1349,12 +1418,37 @@ mission_marathon_warlock	9b7e4984	unleash_arc_03_phase._seq_all_vex_dead	start	f
 mission_marathon_warlock	9b7e4984	unleash_arc_03_phase._seq_finish_unleash	start	fallen	_sq_seekers[1]	0.5	1	our scripts name it: left to them
 mission_marathon_warlock	9b7e4984	unleash_arc_03_phase._seq_kill_the_vex	start	after	unleash_arc_03_phase._seq_start_unleash	0.7	1	our scripts name it: left to them
 mission_marathon_warlock	9b7e4984	unleash_arc_03_phase._seq_start_unleash	start	objective_done	unleash_arc_03_phase.pf_obj_unleash_arc._player_objective	1.7	1	our scripts name it: left to them
+# mission_marathon_warlock's score: Bottle the Arc. meditation_zone begins as the party is at the first site, meditation_complete with the objective, cinematic with the film, vex_fight with the waves, victory once they are dead (inferred).
+mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:1	start	lifetime	0.0	0	-
+mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:3	at	mission_marathon_warlock_mission1|main|sleep_until(pm_meditate_volume_1.test_any_inside())	0.0	0	-
+mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:7	objective_done	cleanse_arc_01_phase.pf_obj_cleanse_arc._player_objective	0.0	0	-
+mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:15	at	mission_marathon_warlock_mission3|main|pf_135f_lit.play()	0.0	0	-
+mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:31	at	mission_marathon_warlock_mission4|main|bundle_89f003d7.begin_waves()	0.0	0	-
+mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:63	at	mission_marathon_warlock_mission4|main|bundle_5520742a.super_off()	0.0	0	-
+# mission_memory's score: A Khvostov Rising. wall_entrance and in_wall follow the way into the breach, boss and boss_defeated the fight there, highway_fight whichever of the last two objectives comes first and ketch_cleared the Ketch's
+# (inferred). boots_on_ground is a quiet one, so there is no music before the wall. Left out: ghost (after the Ketch, where our script ends).
+mission_memory	f0e87875	music	mask:1	start	lifetime	0.0	0	-
+mission_memory	f0e87875	music	mask:3	objective_up	phase_hintbreach.pobj_goto_breach._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:7	objective_done	phase_hintbreach.pobj_goto_breach._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:15	objective_up	phase_combatbreach.pobj_combatbreach._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:31	objective_done	phase_combatbreach.pobj_combatbreach._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:63	objective_up	phase_hinthighway.pobj_gotorail._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:63	objective_up	phase_hinthighway.pobj_storm_ketch._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:127	objective_done	phase_hinthighway.pobj_storm_ketch._player_objective	0.0	0	-
 # dialog_20_20_sequence: recorded as track_shade_objective is done. In the content the client holds it back until a player is in dialog_20_20_volume (postpone), at the last
 # squad before the base, more than 100 m short of where that objective ends. The start is moved to when the objective comes up (ours).
 mission_microwave	0eaa3407	dialog_20_20_sequence	start	objective_up	track_shade_objective._player_objective	0.0	1	-
 mission_microwave	0eaa3407	dialog_20_30_sequence	start	order	arena_door_device	0.0	1	-
 mission_microwave	0eaa3407	dialog_20_sequence	start	objective_done	track_shade_objective._player_objective	0.0	1	-
 mission_microwave	0eaa3407	dialog_30_sequence	start	fallen	6bb0c6e1:boss_minion_squads[0]	1.2	1	-
+# mission_microwave's score: Fear's Embrace. inside and taken_cleared follow the objectives, shade_wave_1 to 3 the three waves of the last fight as they are placed, shade_defeated its end (inferred).
+mission_microwave	0eaa3407	music	mask:1	start	lifetime	0.0	0	-
+mission_microwave	0eaa3407	music	mask:3	objective_done	airfield_phase.track_shade_objective._player_objective	0.0	0	-
+mission_microwave	0eaa3407	music	mask:7	objective_done	base_entrance_phase.kill_taken_objective._player_objective	0.0	0	-
+mission_microwave	0eaa3407	music	mask:15	at	bundle_6bb0c6e1|sc_boss|place_squads([], [boss_wave_1_squads])	0.0	0	-
+mission_microwave	0eaa3407	music	mask:31	at	bundle_6bb0c6e1|sc_boss|place_squads([], [boss_wave_2_squads])	0.0	0	-
+mission_microwave	0eaa3407	music	mask:63	at	bundle_6bb0c6e1|sc_boss|place_squads([boss_quest_squad], [boss_wave_3_squads])	0.0	0	-
+mission_microwave	0eaa3407	music	mask:127	objective_done	base_boss_phase.kill_shade_objective._player_objective	0.0	0	-
 mission_omen	9368148a	_seq_approach_cabal_ship	start	objcount	goto_hold_phase._pf_obj_weaken_cabal._player_objective	4.6	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_approach_rupture	start	objective_done	contain_rupture_phase.pf_obj_approach_rupture._player_objective	1.0	1	-
 mission_omen	9368148a	_seq_boots_on_ground	start	start	lifetime	2.1	1	-
@@ -1438,6 +1532,20 @@ mission_paradox	36f21793	dialog_80_sequence	stop	order	music	0.0	2	ends by itsel
 mission_paradox	36f21793	memory_a_sequence	start	report	memory_objects[0]	1.3	1	a report our scripts do not wait for
 mission_paradox	36f21793	memory_b_sequence	start	report	memory_objects[1]	0.5	1	a report our scripts do not wait for
 mission_paradox	36f21793	memory_c_sequence	start	report	memory_objects[2]	0.8	1	a report our scripts do not wait for
+# mission_pitbull's score: Download Complete. near_door and door begin in the volumes named for the music (known), enabled as the way to that door starts (ours). lab_fight and fight_over follow the two fights' objectives (inferred).
+mission_pitbull	3c1908b9	mission_pitbull_music	mask:1	start	lifetime	0.0	0	-
+mission_pitbull	3c1908b9	mission_pitbull_music	mask:7	objective_up	pitbull_atrium_open_door_phase.pitbull_atrium_open_door_objective._player_objective	0.0	0	-
+mission_pitbull	3c1908b9	mission_pitbull_music	mask:15	objective_up	pitbull_atrium_get_data_phase.pitbull_atrium_clear_objective._player_objective	0.0	0	-
+mission_pitbull	3c1908b9	mission_pitbull_music	mask:31	objective_done	pitbull_atrium_defend_phase.pitbull_atrium_clear_again_objective._player_objective	0.0	0	-
+# mission_pug's score: King of the Mountain. The film comes first, so the first objective begins the score. gondola_jump and mountain_climb begin in the volumes named for the music (known), enabled as the party has to leave the gondola (ours).
+# at_gondola, gondola_fight, fallen_on_ridge and sepiks follow the objectives (inferred; sepiks is taken for the last fight, not for his first visit). Left out: one whose name is not found.
+mission_pug	67755624	music	mask:1	objective_up	phase_intro_to_gondola.obj_goto_gondola._player_objective	0.0	0	-
+mission_pug	67755624	music	mask:3	objective_done	phase_intro_to_gondola.obj_goto_gondola._player_objective	0.0	0	-
+mission_pug	67755624	music	mask:7	objective_up	phase_gondola.obj_ride_the_gondola._player_objective	0.0	0	-
+mission_pug	67755624	music	mask:31	objective_up	phase_gondola.obj_escape_gondola._player_objective	0.0	0	-
+mission_pug	67755624	music	mask:31	objective_up	phase_mountain_climb.obj_ascend_mountain._player_objective	0.0	0	-
+mission_pug	67755624	music	mask:63	objective_up	phase_mountain_top.obj_mountain_clear._player_objective	0.0	0	-
+mission_pug	67755624	music	mask:127	objective_up	phase_boss_fight.obj_kill_sepiks._player_objective	0.0	0	-
 mission_pursuit	77151182	baby_exit_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	block_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	cannon_dialog	start	fallen	a4930efa:mesa_captain_spear_squad	0.8	1	-
@@ -1469,6 +1577,13 @@ mission_pursuit	77151182	tank_dialog	start	start	lifetime	0.0	1	-
 mission_pursuit	77151182	tank_dialog	stop	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	tank_done_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	a4930efa	pit_fallen_wave_announce_audio	start	fallen	mesa_captain_spear_squad	0.8	1	loops, and no stop of it that is sure to come can be ordered
+# mission_research's score: A Symbol of Honor. turrets_activated and victory follow the objectives, defend_first_bomb, defend_second_bomb and big_attack the fights they name (inferred). Left out: two whose names are not found.
+mission_research	6eddcc47	music	mask:1	start	lifetime	0.0	0	-
+mission_research	6eddcc47	music	mask:5	objective_done	phase_prep.pobj_activate_turrets._player_objective	0.0	0	-
+mission_research	6eddcc47	music	mask:13	at	mission_research_mission2|main|bundle_c7ffb218.begin_bomb1()	0.0	0	-
+mission_research	6eddcc47	music	mask:45	objective_up	phase_fight2.pobj_defuse_bomb2._player_objective	0.0	0	-
+mission_research	6eddcc47	music	mask:109	objective_up	phase_boss.pobj_boss._player_objective	0.0	0	-
+mission_research	6eddcc47	music	mask:237	objective_done	phase_boss.pobj_boss._player_objective	0.0	0	-
 mission_rook	e4fea749	seq_hsm_rok_010_20	start	start	lifetime	0.0	1	-
 mission_rook	e4fea749	seq_hsm_rok_010_30	start	slice	slice 00000000	0.5	1	-
 mission_rook	e4fea749	seq_hsm_rok_010_40	start	order	o_block_taken_effect	24.9	1	our scripts name it: left to them
@@ -1476,6 +1591,11 @@ mission_rook	e4fea749	seq_hsm_rok_010_60	start	fallen	sq_initial1	0.8	1	-
 mission_rook	e4fea749	seq_hsm_rok_010_70	start	order	music	2.6	1	our scripts name it: left to them
 mission_rook	e4fea749	seq_hsm_rok_010_80	start	order	music	0.0	1	our scripts name it: left to them
 mission_rook	e4fea749	seq_hsm_rok_010_90	start	lifetime6	lifetime	0.0	1	-
+# mission_rook's score: Pretender to the Throne. taken_near begins as the Founts are reached, malok_found with his objective, malok_escaped with its end: he gets away (inferred). Left out: taken_cleared (our script ends there).
+mission_rook	e4fea749	music	mask:1	start	lifetime	0.0	0	-
+mission_rook	e4fea749	music	mask:3	objective_done	phase_rook_goto_block.objective_goto_block._player_objective	0.0	0	-
+mission_rook	e4fea749	music	mask:7	objective_up	phase_block_malok.objective_destroy_malok._player_objective	0.0	0	-
+mission_rook	e4fea749	music	mask:15	objective_done	phase_block_malok.objective_destroy_malok._player_objective	0.0	0	-
 mission_souvenir	04c4619a	tomb_fx_sequence	start	report	lens_funeral_phase.sarcophagus_object	0.4	1	loops, and no stop of it that is sure to come can be ordered
 mission_souvenir	04c4619a	tomb_fx_sequence	stop	order	taken_fx_controller_lens.taken_area_fx_object	0.2	1	nothing here starts the piece
 mission_souvenir	2879c98c	mnm_svr_010_020_sequence	start	report	door_device	2.5	1	our scripts name it: left to them
@@ -1561,6 +1681,23 @@ mission_touchdown	5476e5b1	tch0155_ghost_dialogue	start	order	music	0.0	1	the ev
 mission_touchdown	5476e5b1	tch0170_ghost_dialogue	start	fallen	cabal_w2s3_squad	0.0	1	-
 mission_touchdown	5476e5b1	tch0175_ghost_dialogue	start	after	tch0170_ghost_dialogue	0.8	1	-
 mission_touchdown	9e7d3c02	core_destroyed_sequence	start	report	phase_touchdown_disable_core.breech_shell	1.5	1	loops, and no stop of it that is sure to come can be ordered
+# mission_touchdown's score: The Dreadnaught. The film comes first, so the first objective begins the score. The core's three nodes can be done in any order: first_conduit_destroyed begins with whichever shell goes first,
+# second_conduit_destroyed with any two, third_conduit_scanned once all three are scanned, third_conduit_destroyed (a quiet one) once all three shells are gone (inferred). trans_to_breach and
+# breach_reveal begin in the volumes named for the music (known), which lie past the core, so they are enabled once it is done (ours). lz_planted follows the link's objective
+# and tank_destroyed the last fight (inferred). Left out: more_hive (two groups of Hive come after the link, and nothing says which).
+mission_touchdown	5476e5b1	music	mask:1	objective_up	phase_touchdown_infiltrate_shroud.goto_core._player_objective	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:1	objective_up	phase_touchdown_disable_core.goto_core._player_objective	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:3	at	mission_touchdown_mission3|sc_passage_node|passage_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:3	at	mission_touchdown_mission3|sc_wall_node|wall_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:3	at	mission_touchdown_mission3|sc_breech_node|breech_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:7	at	mission_touchdown_mission3|sc_passage_node|passage_shell.delete_object() & mission_touchdown_mission3|sc_wall_node|wall_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:7	at	mission_touchdown_mission3|sc_passage_node|passage_shell.delete_object() & mission_touchdown_mission3|sc_breech_node|breech_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:7	at	mission_touchdown_mission3|sc_wall_node|wall_shell.delete_object() & mission_touchdown_mission3|sc_breech_node|breech_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:15	at	mission_touchdown_mission3|sc_passage_node|passage_shell_device.set_device_position(1) & mission_touchdown_mission3|sc_wall_node|wall_shell_device.set_device_position(1) & mission_touchdown_mission3|sc_breech_node|breech_shell_device.set_device_position(1)	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:31	at	mission_touchdown_mission3|sc_passage_node|passage_shell.delete_object() & mission_touchdown_mission3|sc_wall_node|wall_shell.delete_object() & mission_touchdown_mission3|sc_breech_node|breech_shell.delete_object()	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:127	objective_up	phase_touchdown_goto_breech.investigate_cabal._player_objective	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:255	objective_done	phase_touchdown_goto_breech.deploy_link._player_objective	0.0	0	-
+mission_touchdown	5476e5b1	music	mask:767	objective_done	phase_touchdown_secure_breech.eliminate_cabal._player_objective	0.0	0	-
 mission_traitor	532e5a33	citadel_exit_dialog	start	start	lifetime	0.0	1	-
 mission_traitor	532e5a33	clouds_dialog	start	objective_up	phase_tower_find.pf_find_boss._player_objective	0.0	1	-
 mission_traitor	532e5a33	grav_enter_dialog	start	report	o_gravlift_shield_controller	0.8	1	a report our scripts do not wait for
@@ -2110,6 +2247,17 @@ quest_apollo	73f53631	taken_invasion_party[3].taken_invasion_spawn[1]._sequence	
 quest_apollo	73f53631	taken_invasion_party[3].taken_invasion_spawn[1]._sequence	stop	fallen	encounter_a_primary_squads[3]	7.3	1	nothing recorded within 3 s before it
 quest_apollo	73f53631	taken_invasion_party[3].taken_invasion_spawn[4]._sequence	start	after	taken_invasion_party[2].taken_invasion_spawn[0]._sequence	21.8	1	nothing recorded within 3 s before it
 quest_apollo	73f53631	taken_invasion_party[3].taken_invasion_spawn[4]._sequence	stop	after	taken_invasion_party[2].taken_invasion_spawn[3]._sequence	1.0	1	nothing here starts the piece
+# quest_apollo's score: Tenebrous Tunnels. trans_to_lobby begins in its volume (known). shade and boss_defeated follow the objectives; first_lobby_fight, first_lobby_fight_over, subway_fight, subway_fight_over, final_wave and boss the fights
+# they name (inferred). Left out: final_wave_over (our boss comes at that moment).
+quest_apollo	1364ecdd	music	mask:3	start	lifetime	0.0	0	-
+quest_apollo	1364ecdd	music	mask:7	at	quest_apollo_mission2|main|bundle_c9515940.begin_a()	0.0	0	-
+quest_apollo	1364ecdd	music	mask:15	at	quest_apollo_mission3|main|bundle_c9515940.begin_b()	0.0	0	-
+quest_apollo	1364ecdd	music	mask:31	at	quest_apollo_mission4|main|bundle_d2857cbb.begin_subway()	0.0	0	-
+quest_apollo	1364ecdd	music	mask:63	at	bundle_d2857cbb|sc_subway|sleep_until(squads_dead([], [encounter_c_thrall_squads]))	0.0	0	-
+quest_apollo	1364ecdd	music	mask:127	objective_up	catacombs_phase.chase_shade_objective._player_objective	0.0	0	-
+quest_apollo	1364ecdd	music	mask:255	at	bundle_fa1c069f|sc_garden|place_squads([], [wave_3_primary_squads, wave_3_sniper_squads])	0.0	0	-
+quest_apollo	1364ecdd	music	mask:767	at	bundle_fa1c069f|sc_garden|place_squads([boss_squad], [])	0.0	0	-
+quest_apollo	1364ecdd	music	mask:1791	objective_done	uppergarden_phase.kill_taken_objective._player_objective	0.0	0	-
 quest_bonzo_dlc01	b94fb2d7	hive_crota_thrall_spawn_1.seq	start	order	pt_omnigul_leave	3.7	1	nothing recorded within 3 s before it
 quest_bonzo_dlc01	b94fb2d7	hive_crota_thrall_spawn_2.seq	start	order	pt_omnigul_leave	3.7	1	nothing recorded within 3 s before it
 quest_bonzo_dlc01	b94fb2d7	hive_crota_thrall_spawn_3.seq	start	order	pt_omnigul_leave	3.7	1	nothing recorded within 3 s before it
@@ -2143,11 +2291,21 @@ quest_deadflower	2fe3797f	plant1_wall_phase.plant_beacon1._completion_sequence	s
 quest_deadflower	2fe3797f	plant2_core_phase.plant_beacon2._completion_sequence	start	report	plant2_core_phase._object	2.4	1	our scripts name it: left to them
 quest_deadflower	2fe3797f	race_wall_phase._sequence_race_outro	start	objective_done	race_wall_phase.quest_deadflower_race._player_objective	0.2	1	-
 quest_helium	45b25feb	seq_hive_announce	start	order	o_spawn0	4.1	1	nothing recorded within 3 s before it
+# quest_helium's score: Shadow Call. final_fight begins with the last group, victory with the objective's end (inferred).
+quest_helium	683d842a	music	mask:1	start	lifetime	0.0	0	-
+quest_helium	683d842a	music	mask:3	at	bundle_45b25feb|sc_ball|place_squads([sq_taken_thrall_boss, sq_hive_major_wizard_boss], [])	0.0	0	-
+quest_helium	683d842a	music	mask:7	objective_done	helium_ball_main_phase.helium_main_ball_objective._player_objective	0.0	0	-
 quest_hydrogen	2c728a67	msm_hyd_020_010_seq	start	objective_done	hydrogen_gatehouse_goto_phase.hydrogen_goto_gatehouse_objective._player_objective	0.0	1	-
 quest_hydrogen	2c728a67	msm_hyd_020_020_seq	start	fallen	quest_encounter_boss.secondary_squads[0]	21.7	1	a nudge after a long wait
 quest_hydrogen	2c728a67	msm_hyd_020_030_seq	start	objective_done	hydrogen_warbase_boss_phase.hydrogen_boss_warbase_objective._player_objective	0.0	1	-
 quest_hydrogen	2c728a67	msm_hyd_030_010_seq	start	order	music	0.2	1	the event's row is not in our scripts
 quest_hydrogen	c16fc9ec	teleporter_cue	start	fallen	wave05_primary_squads[1]	1.7	1	plays for different reasons (a pool)
+# quest_hydrogen's score: The Prime's Path. trans_to_gatehouse, fallen_in_warbase and boss_defeated follow the objectives, boss the order that places him (inferred).
+quest_hydrogen	c1b68494	music	mask:1	start	lifetime	0.0	0	-
+quest_hydrogen	c1b68494	music	mask:3	objective_done	hydrogen_gatehouse_goto_phase.hydrogen_goto_gatehouse_objective._player_objective	0.0	0	-
+quest_hydrogen	c1b68494	music	mask:7	objective_up	hydrogen_warbase_boss_phase.hydrogen_boss_warbase_objective._player_objective	0.0	0	-
+quest_hydrogen	c1b68494	music	mask:15	at	bundle_c16fc9ec|sc_attack|place_squads([wave05_boss_squad], [wave05_primary_squads])	0.0	0	-
+quest_hydrogen	c1b68494	music	mask:31	objective_done	hydrogen_warbase_boss_phase.hydrogen_boss_warbase_objective._player_objective	0.0	0	-
 quest_infidel	a1506a45	escape_dialog	start	objective_up	phase_breach.cliff_trigger_volume_objective._player_objective	0.0	1	-
 quest_infidel	a1506a45	fang_dialog	start	objective_done	phase_highway.final_wave._player_objective	0.0	1	-
 quest_infidel	a1506a45	graveyard_exit_dialog	start	start	lifetime	0.0	1	-
@@ -2168,6 +2326,10 @@ quest_lithium	525631ef	msm_lit_020_010_seq	start	objective_done	lithium_rubicon_
 quest_lithium	525631ef	msm_lit_030_010_seq	start	fallen	pf_cloud_pressure_b._squad[0]	36.4	1	a nudge after a long wait
 quest_lithium	525631ef	msm_lit_040_010_seq	start	order	music	0.0	1	the event's row is not in our scripts
 quest_lithium	525631ef	msm_lit_050_010_seq	start	fallen	sq_spider_boss	2.4	1	-
+# quest_lithium's score: Knock Knock. tank begins as the walker is placed, tank_destroyed with the objective's end (inferred).
+quest_lithium	e879375c	music	mask:1	start	lifetime	0.0	0	-
+quest_lithium	e879375c	music	mask:3	at	bundle_75bb76f0|sc_boss|place_squads([sq_spider_boss], [])	0.0	0	-
+quest_lithium	e879375c	music	mask:7	objective_done	lithium_mesa_main_phase.lithium_main_mesa_objective._player_objective	0.0	0	-
 quest_oxygen	38520963	msm_oxy_020_010_seq	start	monitor	pm_strike2_valley	2.6	1	a report our scripts do not wait for
 # quest_oxygen: two bundles have a `boss`; the content's outer objective names 5b08155e's (its _squad row and that squad share one import id).
 # msm_oxy_040 is said only inside tv_dialog, the outer gatehouse's ground: its wave is that bundle's too. msm_oxy_070 is the last line by number, and
@@ -2208,6 +2370,13 @@ quest_radium	1a6154a3	seq_music_rasputin	start	objective_up	phase_radium_intro.s
 quest_radium	1a6154a3	seq_music_rasputin	stop	placed	sq_minions_c10	0.2	1	-
 quest_radium	1a6154a3	seq_music_rasputin	stop	objective_done	phase_radium_boss.sp_objective_kill._player_objective	0.0	0	-
 quest_radium	c2348fd9	seq_hive_announce	start	placed	sq_minions_a1	0.0	1	loops, and no stop of it that is sure to come can be ordered
+# quest_rock's score: The film comes first, so the first objective begins the score. dig_site and dead_guardian follow the objectives, hydra and hydra_dead the order that places it and its end (inferred). Left out: one whose name is not found.
+quest_rock	aaaa42df	ms_mission_music	mask:1	objective_up	phase_engineering_goto.pf_obj_travel_to_st._player_objective	0.0	0	-
+quest_rock	aaaa42df	ms_mission_music	mask:1	objective_up	phase_engineering_get_cache.pf_obj_find_antenna._player_objective	0.0	0	-
+quest_rock	aaaa42df	ms_mission_music	mask:3	objective_up	phase_dig_site_goto.pf_obj_find_sunbreakers._player_objective	0.0	0	-
+quest_rock	aaaa42df	ms_mission_music	mask:7	at	bundle_ff87b71e|sc_pit|place_squads([sq_pit_hydra], [])	0.0	0	-
+quest_rock	aaaa42df	ms_mission_music	mask:15	at	bundle_ff87b71e|sc_pit|sleep_until(squads_dead([sq_pit_hydra], []))	0.0	0	-
+quest_rock	aaaa42df	ms_mission_music	mask:31	objective_up	phase_dig_site_scan.pf_obj_scan_titan._player_objective	0.0	0	-
 quest_safari	278551ae	taken_invasion_party[0].taken_invasion_spawn[1]._sequence	start	placed	vex_dropship_cliff_support._dropship_squad__pilot	0.0	1	loops, and no stop of it that is sure to come can be ordered
 quest_safari	278551ae	taken_invasion_party[0].taken_invasion_spawn[1]._sequence	stop	after	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	2.1	1	nothing here starts the piece
 quest_safari	278551ae	taken_invasion_party[0].taken_invasion_spawn[2]._sequence	start	placed	vex_dropship_cliff_support._dropship_squad__pilot	1.2	1	plays for different reasons (a pool)
@@ -2262,6 +2431,11 @@ quest_safari	f300fb1f	vex_security_so._sound	start	objcount	phase_raid_bridge.ki
 quest_safari	f300fb1f	vex_security_so._sound	stop	after	oracle_last_dialog	0.3	1	ends by itself
 quest_safari	f300fb1f	vex_security_ti._sound	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	3.2	1	nothing recorded within 3 s before it
 quest_safari	f300fb1f	vex_security_ti._sound	stop	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	5.3	1	ends by itself
+# quest_scissors's score: A Ranger Lost. The film comes first, so the first objective begins the score. northern_tides and stairs begin in their volumes (known), fight and victory with the objective (inferred).
+quest_scissors	0c9a43ed	ms_mission_music	mask:7	objective_up	phase_northerntides_goto.pf_obj_northerntides_goto._player_objective	0.0	0	-
+quest_scissors	0c9a43ed	ms_mission_music	mask:7	objective_up	phase_northerntides_track.pf_obj_northerntides_tvo._player_objective	0.0	0	-
+quest_scissors	0c9a43ed	ms_mission_music	mask:15	objective_up	phase_northerntides_kill.pf_obj_northerntides_kill._player_objective	0.0	0	-
+quest_scissors	0c9a43ed	ms_mission_music	mask:31	objective_done	phase_northerntides_kill.pf_obj_northerntides_kill._player_objective	0.0	0	-
 quest_sightline	c5052fd1	dialog_20_10_sequence	start	start	lifetime	2.9	2	-
 # quest_sightline's two lines below: the recordings have dialog_20_15 0.3 s after an effect of the area's Taken invasion, in the Rocketyard, and
 # dialog_30_10 1.8 s after a report of the lookout's Taken effect. Neither is a moment of the mission. Inferred from the rows' order and the
@@ -2300,6 +2474,23 @@ strike_kingpin	0234f6c3	mix_kng_030_080_100	start	objective_done	boss_reactor_ph
 strike_kingpin	0234f6c3	mns_kng_020_010_seq	start	report	d_door_lock[3]	0.0	1	loops, and no stop of it that is sure to come can be ordered
 strike_kingpin	0234f6c3	mns_kng_030_070_seq	start	objective_done	outer_reactor_phase.pf_obj_goto_boss._player_objective	0.0	1	-
 strike_kingpin	41a5545b	seq_wave_announce	start	placed	sq_kingpin_boss__knight	0.2	1	plays for different reasons (a pool)
+# strike_kingpin's score: Blighted Chalice. blights_spawn, boss_battle_begins and boss_defeated follow the last phase's two objectives (inferred). Left out: door_opens (no door of ours is sure to be the one) and one whose name is not found.
+strike_kingpin	0234f6c3	music	mask:1	start	lifetime	0.0	0	-
+strike_kingpin	0234f6c3	music	mask:3	objective_up	boss_reactor_phase.pf_destroy_blight._player_objective	0.0	0	-
+strike_kingpin	0234f6c3	music	mask:11	objective_up	boss_reactor_phase.pf_kill_boss._player_objective	0.0	0	-
+strike_kingpin	0234f6c3	music	mask:43	objective_done	boss_reactor_phase.pf_kill_boss._player_objective	0.0	0	-
+# strike_oath's score: The Wretched Eye. nodes_in_silo begins in music_tv_silo_nodes (known) and is enabled from the way to the silo on (ours). past_bridge follows the end of the fight there, nodes_in_bunker, midboss_defeated,
+# ogre_discovered and boss_defeated the objectives, midboss_attack and boss_fight_begins the orders that place the two (inferred). Left out: three whose names are not found.
+strike_oath	128a5b29	oath_music	mask:1	start	lifetime	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:3	at	enc_oath_bridge|sc_bridge|sleep_until(squads_dead([sq_oath_bridge_drop], [sq_oath_bridgereinf]))	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:7	at	strike_oath_mission2|main|show(pobj_hubbunker)	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:23	at	strike_oath_mission3|main|enc_oath_bunker.begin_midboss()	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:55	objective_done	phase_midboss.pobj_midboss_fallen	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:119	at	strike_oath_mission4|main|show(pobj_gotosilo_fallen)	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:119	at	strike_oath_mission5|main|show(pobj_hubsilo)	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:375	at	strike_oath_mission7|main|show(pobj_scanogre)	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:887	at	strike_oath_mission7|main|enc_oath_silo.begin_boss()	0.0	0	-
+strike_oath	128a5b29	oath_music	mask:2935	objective_done	phase_boss.pobj_killboss	0.0	0	-
 strike_overlord	d1edbe7a	seq_hss_ovr_010_20	start	objective_done	overlord_hold_goto_phase.pf_enter_hold._player_objective	12.8	1	a nudge after a long wait
 strike_overlord	d1edbe7a	seq_hss_ovr_020_40	start	report	wall_door_device	0.0	1	a report our scripts do not wait for
 strike_overlord	d1edbe7a	seq_hss_ovr_020_50	start	report	hanger1_door_device	6.5	1	nothing recorded within 3 s before it

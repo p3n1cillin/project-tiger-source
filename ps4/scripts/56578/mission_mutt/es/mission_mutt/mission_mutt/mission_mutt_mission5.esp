@@ -11,6 +11,7 @@
 
 mission_mutt_goto_nav mutt_tomb_enter_elevator_trigger_objective
 encounter_handle bundle_eff29b22
+encounter_handle bundle_ebf366f3
 
 script init(): pass
 
@@ -20,4 +21,5 @@ script main():
     mutt_tomb_enter_elevator_trigger_objective.announce()
     bundle_eff29b22.begin_elevator()
     sleep_until(mutt_tomb_enter_elevator_trigger_objective.reached())
+    bundle_ebf366f3.reach(12)
     mutt_tomb_enter_elevator_trigger_objective.finish()

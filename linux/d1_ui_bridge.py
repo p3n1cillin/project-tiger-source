@@ -49,6 +49,8 @@ HANDLERS = {
     "open/external": "ui_open_external",
 }
 MODES = ("ours", "this-pc", "test", "test-this-pc")
+FRIENDS_MODES = ("friends-host", "friends-join")      # servers on a player's own PC (d1-link)
+JOIN_CODE = re.compile(r"tiger-[0-9a-f]{96}")
 TEST_MODES = ("test", "test-this-pc")      # every test feature (session picker, activities, teleport, items, lab toggles) is for these only
 LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
@@ -98,7 +100,9 @@ def parse_action(text):
     if kind == "home/open" and p.get("target") not in HOME_TARGETS:
         return None, "unknown home target"
     if kind == "home/play":
-        if p.get("mode") not in MODES:
+        if p.get("mode") == "friends-join" and not (isinstance(p.get("code"), str) and JOIN_CODE.fullmatch(p["code"])):
+            return None, "friends-join requires a whole join code"
+        if p.get("mode") not in MODES + FRIENDS_MODES:
             return None, "home/play requires payload.mode of ours, this-pc, test or test-this-pc"
         if p.get("mode") in TEST_MODES and "session" in p:
             # "test-together" (the Test servers' shared set) is the hosted Test server's own button: never This PC, no activity

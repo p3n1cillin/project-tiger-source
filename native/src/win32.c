@@ -115,6 +115,8 @@ int mprotect(void* addr, size_t len, int prot) {
 }
 int madvise(void* addr, size_t len, int advice) { return 0; }  // no huge-page hints on Windows
 
+#include "win32/room.h"
+
 // The window's icon in the very sizes the taskbar (24 pixels at 100 %) and the title bar (16) draw at this screen's scaling: Windows
 // stretches the one it is given otherwise, and that looks blurred. The program's resource has them all (src/d1native.rc).
 static BOOL CALLBACK icon_of(HWND w, LPARAM unused) {

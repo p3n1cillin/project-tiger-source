@@ -51,6 +51,7 @@ void d1_mods_text(const char *s) { (void)s; }
 int d1_mods_wheel(float y) { (void)y;return 0; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }
 void d1_sprint_frame(void) {}
+void d1_sparrow_frame(void) {}
 void d1_camera_frame(u64 mgr) { (void)mgr; }
 int d1_camera_away(void) { return 0; }
 void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)stack, (void)fov; }

@@ -532,7 +532,12 @@ fn scoreboards(c: &mut Content) -> Result<Value> {
             rule["flags"] = json!(b[r + 4]);
             derived.push(rule);
         }
-        rows.push(json!({"tag":tag,"rules":rules,"derived_stats":derived}));
+        // A player's columns, in their order: the row a match host sends names no stat, only its place here.
+        let stats: Vec<_> = block(&b, 0x40, 20, 0x8080_04E7)?
+            .into_iter()
+            .map(|at| u32_at(&b, at))
+            .collect::<Result<_>>()?;
+        rows.push(json!({"tag":tag,"player_stats":stats,"rules":rules,"derived_stats":derived}));
     }
     Ok(src.json(json!(rows)))
 }

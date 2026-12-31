@@ -237,7 +237,8 @@ export const FIGHTS = [
   ["strike_dolphin_dlc03", 3, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.majors_cleared()"],
   ["strike_dolphin_dlc03", 4, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.array_cleared()"],
   ["strike_dolphin_dlc03", 5, "enc_dolphin_dome_hive_dlc03", "sq_ground_hive01", "pt_array.is_triggered() or enc_dolphin_array_dlc03.array_cleared()", "enc_dolphin_array_dlc03.array_cleared()"],
-  ["strike_kingpin", 2, "strike_kingpin_lowercitadel", "sq_taken", "strike_kingpin_wormway.cabal_cleared()"],
+  // All of the first room, its goliath and knight too: the way out is ordered open as the phase starts, and the knight comes only near the start, with no objective up.
+  ["strike_kingpin", 2, "strike_kingpin_lowercitadel", "sq_taken", "pf_fotc_turret.used()", "strike_kingpin_wormway.floor_cleared()", "strike_kingpin_wormway.scan_cleared()", "strike_kingpin_wormway.cabal_cleared()", "strike_kingpin_wormway.goliath_dead()", "strike_kingpin_wormway.boss_dead()"],
   ["strike_kingpin", 3, "strike_kingpin_reactor", "sq_kingpin_boss", "strike_kingpin_lowercitadel.fight_cleared()"],
   ["strike_kingpin", 4, "strike_kingpin_reactor", "sq_kingpin_boss", "strike_kingpin_wisdom.fight_cleared()"],
   ["strike_lobster", 1, "enc_dig_site_lobster", "sq_strike01", "engineering_bubble_objective.reached() or enc_engineering_lobster.floors_cleared()"],

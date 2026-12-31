@@ -5,7 +5,8 @@
 //! The client sends message 701 about every 30 s. Its request (tag `0x808016dd`, 1,088 bytes) holds
 //! one struct, `0x80801716`, at field 0: the client's account user data. The same type is field [5]
 //! of the account object `0x808018c7` (offset 128, kind 257 = composite with a presence bit), so
-//! serving it back is that field. Nothing here reads the image: it is stored and served opaque.
+//! serving it back is that field. The image is stored and served opaque, but for the bits of the
+//! one-time messages in it ([`crate::messages_seen`]).
 //!
 //! The account is served as client-encoded bytes (`D1_ACCOUNT_FILE`, the player store, a push), and
 //! a full decode and re-encode would send every other field present-and-zero (the HUD opacity
@@ -21,6 +22,7 @@
 
 use d1_rsat::bits::{BitReader, BitWriter};
 use d1_rsat::{Decoder, Encoder, Schemas};
+use crate::messages_seen::{self, newly_seen, Marks, Scope, SEEN_BYTES};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use tracing::{debug, warn};
@@ -42,6 +44,9 @@ pub const ACCOUNT_TAG: u32 = 0x8080_18c7;
 pub const ACCOUNT_FIELD: usize = 5;
 /// Field [5]'s offset in the account image (same row).
 pub const ACCOUNT_FIELD_OFFSET: usize = 128;
+/// The image's one-time messages already seen (fields.tsv `0x8080172c` field 1; the client reads it at
+/// +0x400, `0x54DB0B`): the only bytes the server knows the meaning of, see [`crate::messages_seen`].
+const SEEN_OFFSET: usize = 1024;
 
 /// Latest data that could not be persisted, per account (`players::current`, 0 = the knobs'
 /// player). This lock also orders persistence and reads, so a failed update cannot land after
@@ -106,7 +111,14 @@ pub fn note_701(body: &[u8]) {
         return;
     }
     match extract(body) {
-        Ok(image) => keep(&image),
+        Ok(image) => {
+            let before = stored();
+            let shown = newly_seen(before.as_deref().and_then(seen), seen(&image).unwrap_or(&[]), Scope::Account);
+            if !shown.is_empty() {
+                warn!("      💾 D1_ACCOUNT_USER_DATA: one-time messages seen: {}", shown.join(", "));
+            }
+            keep(&image)
+        }
         Err(e) => warn_once(&format!("701 {e}"), format!("      ⛔ D1_ACCOUNT_USER_DATA: a 701 body ({} B) is not kept: {e:#}", body.len())),
     }
 }
@@ -135,33 +147,58 @@ fn stored_with(read_store: impl FnOnce() -> Option<Vec<u8>>) -> Option<Vec<u8>> 
     pending.get(&memory_key()).cloned().or_else(read_store)
 }
 
-/// The account is being built by a path that cannot carry field [5] (no account payload to splice
-/// into): say so once per path when the knob is on and an image is kept. The path's account is
-/// served as before.
-pub fn note_unserved(path: &str) {
-    if enabled() && stored().is_some() {
-        warn_once(path, format!("      ⚠ D1_ACCOUNT_USER_DATA: kept user data exists but {path} builds the account without field [{ACCOUNT_FIELD}]; it is not served on that path"));
-    }
+fn seen(image: &[u8]) -> Option<&[u8]> {
+    image.get(SEEN_OFFSET..SEEN_OFFSET + SEEN_BYTES)
 }
 
 /// The account bytes to put on the wire: `account` with the kept image as field [5] (knob on and an
-/// image kept), else `account` unchanged. Any failure, or a splice that does not check out, serves
-/// the original (warned once per cause).
-pub fn serve(account: Vec<u8>) -> Vec<u8> {
-    if !enabled() {
+/// image kept) and its one-time messages seen as [`messages_seen::marks`] says; else `account`
+/// unchanged. A kept image that cannot be served (a broken save) counts as none kept. Any other
+/// failure, or a splice that does not check out, serves the original (warned once per cause).
+pub fn serve(account: Vec<u8>, marks: Marks) -> Vec<u8> {
+    let kept = if enabled() { stored() } else { None };
+    if let Some(image) = kept {
+        match with_user_data(&account, image, marks) {
+            Ok(a) => {
+                warn_once("served", format!("      ⭐ D1_ACCOUNT_USER_DATA: the account carries the kept user data ({IMAGE_LEN} B image)"));
+                return a;
+            }
+            Err(e) => warn_once(&format!("serve {e}"), format!("      ⛔ D1_ACCOUNT_USER_DATA: the kept user data is not served: {e:#}")),
+        }
+    }
+    if marks == Marks::None {
         return account;
     }
-    let Some(image) = stored() else { return account };
-    match splice_checked(&account, &image) {
+    match unkept(&account).and_then(|image| with_user_data(&account, image, marks)) {
         Ok(a) => {
-            warn_once("served", format!("      ⭐ D1_ACCOUNT_USER_DATA: the account carries the kept user data ({} B image)", image.len()));
+            warn_once("marked", "      ⭐ D1_MESSAGES_SEEN: the account goes out with its one-time messages seen".into());
             a
         }
         Err(e) => {
-            warn_once(&format!("serve {e}"), format!("      ⛔ D1_ACCOUNT_USER_DATA: the account is served unchanged: {e:#}"));
+            warn_once(&format!("marks {e}"), format!("      ⛔ D1_MESSAGES_SEEN: the account is served unchanged: {e:#}"));
             account
         }
     }
+}
+
+fn with_user_data(account: &[u8], mut image: Vec<u8>, marks: Marks) -> anyhow::Result<Vec<u8>> {
+    anyhow::ensure!(image.len() == IMAGE_LEN, "the user data is {} bytes, not {IMAGE_LEN}", image.len());
+    if marks != Marks::None {
+        messages_seen::mark(&mut image[SEEN_OFFSET..SEEN_OFFSET + SEEN_BYTES], Scope::Account, marks);
+    }
+    splice_checked(account, &image)
+}
+
+/// The image of an account nothing is kept for: its own field [5], else what the client itself starts
+/// from (its Settings are not zeros, so zeros would change them).
+fn unkept(account: &[u8]) -> anyhow::Result<Vec<u8>> {
+    check_schemas()?;
+    let (at, _) = field_bits(account, ACCOUNT_FIELD)?;
+    if BitReader::at(account, at).read_bit() == Some(true) {
+        let object = d1_rsat::decode(ACCOUNT_TAG, account)?.object;
+        return Ok(object[ACCOUNT_FIELD_OFFSET..ACCOUNT_FIELD_OFFSET + IMAGE_LEN].to_vec());
+    }
+    Ok(d1_rsat::defaults(IMAGE_TAG)?)
 }
 
 /// [`splice`], then decode both: the result must decode, field [5] must equal the image, and every
@@ -176,21 +213,14 @@ pub fn splice_checked(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
     Ok(spliced)
 }
 
-/// `account` with field [5] set to `image`, every other bit as it was.
-pub fn splice(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
-    anyhow::ensure!(image.len() == IMAGE_LEN, "the user data is {} bytes, not {IMAGE_LEN}", image.len());
-    check_schemas()?;
-    splice_field(account, ACCOUNT_FIELD, image)
-}
-
-/// `account` with its composite field [`field`] set to `image` (the field's decoded struct), every other bit as it was.
-pub fn splice_field(account: &[u8], field: usize, image: &[u8]) -> anyhow::Result<Vec<u8>> {
+/// Where the composite field [`field`] is in `account`: the position of its presence bit, and the one after the field.
+fn field_bits(account: &[u8], field: usize) -> anyhow::Result<(u64, u64)> {
     let s = d1_rsat::schemas()?;
     let dec = Decoder::new(s);
     let d = s.get(ACCOUNT_TAG)?;
     let mut r = BitReader::new(account);
-    let child = d.fields.get(field).filter(|f| f.kind == d1_rsat::schema::KIND_COMPOSITE && f.optional == 1)
-        .ok_or_else(|| anyhow::anyhow!("account field [{field}] is not a composite with one presence bit"))?.child;
+    anyhow::ensure!(d.fields.get(field).is_some_and(|f| f.kind == d1_rsat::schema::KIND_COMPOSITE && f.optional == 1),
+        "account field [{field}] is not a composite with one presence bit");
     // Walk one field (the leaves and sub-objects fields 0..=`field` are); the stream is read, not kept.
     let skip = |r: &mut BitReader<'_>, i: usize| -> anyhow::Result<()> {
         let f = &d.fields[i];
@@ -212,8 +242,22 @@ pub fn splice_field(account: &[u8], field: usize, image: &[u8]) -> anyhow::Resul
         skip(&mut r, i)?;
     }
     let at = r.bit_pos();
-    skip(&mut r, field)?; // the old one, present or not
-    let after = r.bit_pos();
+    skip(&mut r, field)?; // present or not
+    Ok((at, r.bit_pos()))
+}
+
+/// `account` with field [5] set to `image`, every other bit as it was.
+pub fn splice(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
+    anyhow::ensure!(image.len() == IMAGE_LEN, "the user data is {} bytes, not {IMAGE_LEN}", image.len());
+    check_schemas()?;
+    splice_field(account, ACCOUNT_FIELD, image)
+}
+
+/// `account` with its composite field [`field`] set to `image` (the field's decoded struct), every other bit as it was.
+pub fn splice_field(account: &[u8], field: usize, image: &[u8]) -> anyhow::Result<Vec<u8>> {
+    let (at, after) = field_bits(account, field)?;
+    let s = d1_rsat::schemas()?;
+    let child = s.get(ACCOUNT_TAG)?.fields[field].child;
     let mut w = BitWriter::new();
     w.append(account, at);
     w.write_bit(true);
@@ -334,7 +378,7 @@ mod tests {
         keep_with(&b, |im| crate::player_store::set_account_user_data_in(&mut store, im));
         assert_eq!(store.record.account.account_user_data, Some(a.clone()), "the failed save rolled back");
         assert_eq!(stored_with(|| store.record.account.account_user_data.clone()), Some(b.clone()));
-        assert_eq!(field5(&serve(account.clone())), b, "pending data overrides the store's older image");
+        assert_eq!(field5(&serve(account.clone(), Marks::None)), b, "pending data overrides the store's older image");
 
         std::fs::remove_dir(&blocked).unwrap();
         keep_with(&c, |im| crate::player_store::set_account_user_data_in(&mut store, im));
@@ -440,7 +484,7 @@ mod tests {
         let a = account();
         for cut in [0, 1, 5, a.len() / 2, a.len() - 1] {
             let t = a[..cut].to_vec();
-            assert_eq!(serve(t.clone()), t, "a {cut}-byte account");
+            assert_eq!(serve(t.clone(), Marks::None), t, "a {cut}-byte account");
         }
     }
 
@@ -454,18 +498,90 @@ mod tests {
             let _k = Knob::new(false);
             note_701(&body(&image(0x20)));
             assert_eq!(stored(), None, "off: nothing kept");
-            assert_eq!(serve(a.clone()), a, "off: the account is as before");
+            assert_eq!(serve(a.clone(), Marks::None), a, "off: the account is as before");
         }
         let _k = Knob::new(true);
-        assert_eq!(serve(a.clone()), a, "on, nothing kept yet: unchanged");
+        assert_eq!(serve(a.clone(), Marks::None), a, "on, nothing kept yet: unchanged");
         note_701(&body(&image(0x20)));
         assert_eq!(stored(), Some(image(0x20)));
         note_701(&[0x02, 0xbd, 0xff]);
         assert_eq!(stored(), Some(image(0x20)), "a garbled body stores nothing");
         note_701(&body(&image(0x30)));
         assert_eq!(stored(), Some(image(0x30)), "the second 701 replaces the first");
-        let served = serve(a.clone());
+        let served = serve(a.clone(), Marks::None);
         assert_eq!(field5(&served), image(0x30));
         assert_eq!(others(&served), others(&a));
+    }
+
+    fn account_in(span: &[u8]) -> Vec<u8> {
+        let objects = d1_bap::queuez_span_objects(span).unwrap();
+        assert_eq!(objects.len(), 1, "no profile before a Guardian is made");
+        span[objects[0].payload.0..objects[0].payload.1].to_vec()
+    }
+
+    /// The client takes the account's user data once per sign-in, and a new Guardian is made after that.
+    #[test]
+    fn the_account_carries_its_user_data_before_a_guardian_is_made() {
+        if !schemas() {
+            return;
+        }
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _k = Knob::new(true);
+        let sign_in = || account_in(&crate::build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, 0xD100_0000_0000_0001, 0, ""));
+        let plain = sign_in();
+        assert_eq!(plain, d1_bap::account_rsat_no_profile(0xD100_0000_0000_0001, &[]), "nothing kept: as before");
+        keep(&image(0x50));
+        let served = sign_in();
+        assert_eq!(field5(&served), image(0x50), "the kept Settings and seen messages");
+        assert_eq!(others(&served), others(&plain), "and still no profile named");
+    }
+
+    #[test]
+    fn kept_user_data_keeps_its_settings_and_its_seen_messages_when_marked() {
+        if !schemas() {
+            return;
+        }
+        let _k = Knob::new(true);
+        let mut im = image(0x60);
+        im[SEEN_OFFSET + 1] = 1 << 2; // account bit 10, which is no message
+        keep(&im);
+        assert_eq!(field5(&serve(account(), Marks::None)), im);
+        let marked = field5(&serve(account(), Marks::All));
+        let mut want = im.clone();
+        messages_seen::mark(&mut want[SEEN_OFFSET..SEEN_OFFSET + SEEN_BYTES], Scope::Account, Marks::All);
+        assert_eq!(marked, want);
+        assert_ne!(marked, im);
+        assert_eq!(marked[SEEN_OFFSET + 1] & 1 << 2, 1 << 2, "a bit the client set stays set");
+    }
+
+    /// A save can hold user data of another build's length, or bytes no client wrote. The account then goes out
+    /// as if nothing was kept: the client starts from its defaults, and its next 701 replaces the broken one.
+    #[test]
+    fn broken_user_data_is_not_served_and_the_account_stays_whole() {
+        if !schemas() {
+            return;
+        }
+        let _k = Knob::new(true);
+        let nothing_kept = (serve(account(), Marks::None), serve(account(), Marks::All));
+        assert_eq!(nothing_kept.0, account());
+        assert_ne!(nothing_kept.1, account());
+        for broken in [vec![], vec![7; 1], vec![7; SEEN_OFFSET + 3], vec![0; 1072], vec![0; IMAGE_LEN - 1], vec![0; IMAGE_LEN + 1]] {
+            keep(&broken);
+            assert!(stored().is_some());
+            assert_eq!(serve(account(), Marks::None), nothing_kept.0, "{} bytes", broken.len());
+            assert_eq!(serve(account(), Marks::All), nothing_kept.1, "{} bytes", broken.len());
+        }
+        // The right length and nonsense in it: served whole or not at all, and never at another field's cost.
+        let nonsense = [vec![0xff; IMAGE_LEN], vec![0x80; IMAGE_LEN], (0..IMAGE_LEN).map(|i| (i * 31 + 7) as u8).collect::<Vec<u8>>()];
+        for broken in nonsense {
+            keep(&broken);
+            for marks in [Marks::None, Marks::All] {
+                let served = serve(account(), marks);
+                assert_eq!(others(&served), others(&account()));
+            }
+        }
+        keep(&[7; 3]);
+        note_701(&body(&image(0x44)));
+        assert_eq!(field5(&serve(account(), Marks::None)), image(0x44), "the client's next one replaces it");
     }
 }

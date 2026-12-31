@@ -117,13 +117,13 @@ jobs:
       - name: Build the servers
         working-directory: ps4/d1-server
         run: |
-          cargo build --locked --release -p d1-activity-host -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
+          cargo build --locked --release -p d1-activity-host -p d1-link -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
       - name: Collect server binaries
         env:
           ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p macos-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
+          for b in d1-activity-host d1-link d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             install -m 755 "ps4/d1-server/target/release/$b" macos-servers/
             [ "$(lipo -archs "macos-servers/$b")" = "$ARCH" ] || { echo "::error::$b is not a plain $ARCH Mach-O program"; exit 1; }
           done
@@ -145,7 +145,7 @@ jobs:
       - name: Join with lipo
         run: |
           mkdir -p macos-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
+          for b in d1-activity-host d1-link d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             lipo -create "arm64/$b" "x86_64/$b" -output "macos-servers/$b"
             chmod 755 "macos-servers/$b"
             a="$(lipo -archs "macos-servers/$b")"
@@ -282,7 +282,7 @@ jobs:
           python3 -I -m py_compile "$d/macos/d1-profile.py" "$d/macos/d1-self-to-elf.py" "$d/macos/d1-launcher.py" "$d/macos/d1_ui_bridge.py"
           test -f "$d/macos/ui/index.html"
           # the servers are universal (arm64 + x86_64) programs that run natively here: start each one far enough to print its usage
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
+          for b in d1-activity-host d1-link d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
             a="$(lipo -archs "$d/bin/macos/servers/$b")"
             case " $a " in *" arm64 "*) ;; *) echo "::error::$b has no arm64 code ($a)"; exit 1;; esac
             case " $a " in *" x86_64 "*) ;; *) echo "::error::$b has no x86_64 code ($a)"; exit 1;; esac

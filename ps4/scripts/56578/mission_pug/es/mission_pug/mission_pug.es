@@ -14,8 +14,8 @@
 # clear), and their rows name the one location, peak); the way to confirm it is a lab run. Every
 # start slice, objective order and squad assignment here is ours or inferred.. It is not Bungie's
 # script (see the README beside the scripts). The bundle lists the phases in no order. The
-# mission's dialogue and music sequences and checkpoints are not written; its two cinematics are
-# played by the first and the last phase (inferred from their names).
+# mission's music and checkpoints are not written; its two cinematics are played by the first and
+# the last phase (inferred from their names).
 #
 #   mission_pug_mission1.esp  phase_landing_cinematic      the landing cinematic (the start)
 #   mission_pug_mission2.esp  phase_intro_to_gondola       go to the gondola
@@ -28,8 +28,8 @@
 # The encounters: the squads of the phases are rows of the phase bundle itself and are declared by
 # the phase files; the one other bundle that holds squads (0x85519f31) has no name found, so it is
 # a file named for its group id. Which phase and objective a squad belongs to is ours (inferred
-# from the row names; see the README). The bundle of the mission's dialogue and music sequences
-# (0x67755624) is not written.
+# from the row names; see the README). Of the mission's dialogue and music bundle (0x67755624) the
+# voice lines are written, not the music.
 
 @activity_bundle("mission_pug")
 # The regions are the slice sets' own (FNV-1 of the name equals the region hash: peak is slice

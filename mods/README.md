@@ -10,7 +10,7 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
   don't put files from anyone else there. An update of the game puts its own versions back.
-- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, changes on your own PC how hard hits are, moves the camera, takes pictures, chooses how your own picture is drawn, reads the keys you
+- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint and the wait off your own Sparrow, changes on your own PC how hard hits are, moves the camera, takes pictures, chooses how your own picture is drawn, reads the keys you
   press, talks to the server you play on, and in the Tower or on patrol can ask the game to take you to an activity it would let you
   into. It cannot read or write your files, start programs or reach the internet on its own. Of your Guardian it is told the
   name and the element of your subclass, and nothing about enemies or positions.
@@ -51,6 +51,20 @@ artifact gives it and nothing else of the artifact. Switch it off and the game's
 Seen in the game on This PC (build 56578, native): after eight seconds of sprinting the next sprint began 0.2 seconds after the last one
 with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, after a death or a change of gear, and on
 the Test server.
+
+### Instant Sparrow
+
+Your Sparrow comes as soon as you press its button, as in Destiny 2. Without the mod you hold that button for a second. All else is the game's
+own way: open Nav Mode (the touchpad, or Tab), then press what the game shows for your vehicle: square on the controller, your Interact or Reload
+key on the keyboard. The Sparrow is there, your Guardian gets on, and Nav Mode closes. A quick tap is enough, and keys you have changed work too.
+
+- The perk Fast Enter of some racing helmets does the same in part ("Reduces time needed to summon Sparrow").
+- Where a Sparrow may come, the game decides, as ever.
+- Only in missions, on patrol, in strikes and raids. In the Crucible and in the Tower nothing changes.
+- Only your own calls. Switch the mod off and the second is back.
+- It runs on **This PC** and the **Test server**.
+
+Seen in the game on patrol in the Cosmodrome, with presses of 0.18 seconds and longer. That a quicker tap is enough too hasn't been seen in the game yet.
 
 ### Picture quality
 
@@ -197,6 +211,7 @@ as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 | `mod.hud.abilityColour(colour)` | the colour of your own grenade and melee boxes, `0xRRGGBB`; with nothing, the game's own. It is the game's own again when the mod is switched off or stops |
 | `mod.player.sprintCooldown(on)` | `false`: the player's own sprint has no cooldown, as with the artifact Memory of Jolder; `true` or nothing: the game's own rule. That is back once no running mod wants the cooldown away |
 | `mod.player.damage(dealt, taken)` | what the player's hits on enemies and enemies' hits on the player are worth, in percent of the game's own (10 to 1000). The last mod to ask decides; `100, 100` is back once it is off |
+| `mod.player.sparrowWait(on)` | `false`: the player's Sparrow comes as soon as its button is pressed in Nav Mode; `true` or nothing: the button is held for the game's own second. That is back once no running mod wants it away |
 | `mod.picture.state()` | how the picture is made: `{ scene, output, upscaling, upscalings }`, the lines the scene is drawn with, those of the picture made of it, and what can be chosen on this card (`"off"`, `"fsr3"`, `"fsr4"`, `"metalfx"`, and `"fsr1"` where nothing newer runs). Undefined where the game can't draw the scene smaller |
 | `mod.picture.upscaling(name)` | takes one of `upscalings`. It is the game's own setting (F10 > Video) and stays |
 | `mod.picture.scene(lines)` | draws the scene with that many lines at once, 360 to 2160 and never more than the output; without a number, or once the mod is off, the size the game is set to. Steps of 72 fit the graphics chip |

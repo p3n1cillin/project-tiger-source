@@ -8,6 +8,7 @@ members = [
     "crates/d1-eboot",
     "crates/d1-forge",
     "crates/d1-harness",
+    "crates/d1-link",
     "crates/d1-live",
     "crates/d1-loadout",
     "crates/d1-mp",

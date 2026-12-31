@@ -36,6 +36,7 @@ strike_oath_squadwait cw_8
 strike_oath_squadwait cw_9
 strike_oath_squadwait cw_10
 
+bool seq_at_6c9b6eb2 = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(obj_bridge)
 
@@ -290,6 +291,7 @@ script sc_bridge():
     sc_fly_sq_oath_bridge_drop.wake()
     place_squads([], [sq_oath_bridgereinf])
     sleep_until(squads_dead([sq_oath_bridge_drop], [sq_oath_bridgereinf]))
+    seq_at_6c9b6eb2 = true  # recorded sequences
     bridge_done = true
 
 def bridge_cleared():
@@ -317,3 +319,10 @@ script sc_fly_sq_oath_bridge_drop():
     sleep(2)
     sleep_until_timeout(sq_oath_bridge_drop__skiff.get_command_script_state() != e_command_script_state.executing, 40)
     sq_oath_bridge_drop__skiff.remove()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_6c9b6eb2)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x128a5b29", "oath_music", "0x3")
+# end of recorded sequences

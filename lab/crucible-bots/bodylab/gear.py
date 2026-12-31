@@ -228,6 +228,10 @@ class Bag:
         done = sum(int(c.get('count', 0)) for c in (who.get('completions') or {}).values())
         return int(summary.get('xp') or 0), summary.get('level') or 1, m.guardian_class(profile), locked, done
 
+    def whose(self):
+        """Which of your Guardians that is: the save's own number for them."""
+        return self.m.character(self.m.read_store())[0]
+
     def changed(self):
         """Something that is different once the save has been written again; None when there is none."""
         try:

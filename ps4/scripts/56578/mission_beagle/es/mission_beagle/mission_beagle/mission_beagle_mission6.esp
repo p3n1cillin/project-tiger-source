@@ -11,16 +11,30 @@
 mission_beagle_objective obj_kill_hive
 nav_point nav_grid
 encounter_handle bundle_9cf102d4
+encounter_handle bundle_df5c1ea0
 
 script init(): pass
 
 script complete(): pass
 
+script sc_moments():
+    bundle_9cf102d4.pt_welderarea.reset()
+    sleep_until(bundle_9cf102d4.pt_welderarea.is_triggered())
+    bundle_df5c1ea0.reach(8)
+
 script main():
     bundle_9cf102d4.place_area_6()
+    sc_moments.wake()
     obj_kill_hive.announce()
     obj_kill_hive._player_objective.nav_point_activate(nav_grid)  # waypoint: by analogy (ours)
     bundle_9cf102d4.begin_hive()
     sleep_until(bundle_9cf102d4.hive_cleared())
     obj_kill_hive._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_kill_hive.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_kill_hive.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xdf5c1ea0", "beagle_music", "0xf")
+# end of recorded sequences

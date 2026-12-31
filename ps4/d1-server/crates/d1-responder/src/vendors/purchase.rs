@@ -16,9 +16,9 @@
 //! 1. the sale exists, and the vendor is not a package or preview (`inhibitBuying`): NotAvailable. Nor
 //!    is it a quest's reward without a price, which the quest's turn-in gives (904): NotAvailable;
 //! 2. the vendor offers it now ([`super::rotation`]; Xûr off his weekend): OutsidePurchaseWindow;
-//! 3. the sale's `requiredLevel` (manifest) against the character's level: NoProgression. Not where it is
-//!    only the level to wear the item, nor for a sale that collects something already earned
-//!    ([`short_of_level`], which 904 shares);
+//! 3. the sale's `requiredLevel` (manifest) and the level its own condition asks for against the character's
+//!    level: NoProgression. Not where the first is only the level to wear the item, nor for a sale that
+//!    collects something already earned ([`short_of_level`], which 904 shares);
 //!    A sale of a "Rank N" category against the rank in the vendor's progression: NoProgression too, where the
 //!    rank is known ([`rank_needed`]);
 //! 4. a priced "Collect" sale with no reward to grant (Reforge Weapons is not served): NotAvailable;
@@ -47,7 +47,7 @@ const MISSION: u8 = 0x0f;
 /// The level `sale` asks for, when a character of `level` is short of it. A level the item itself needs is about
 /// wearing it, not about buying it: the client shows it at the top of the item's card and still offers "Acquire"
 /// (56578, the Gunsmith's level 22 rifle, 27 December 2026; the item's own level or the one it is sold at), and a sale's own level by the price (the Shipwright's
-/// "Level 15"). Nothing already earned is held back by a level:
+/// "Level 15"). That one is a condition in the client's data and not in the manifest (`own_level`). Nothing already earned is held back by a level:
 /// - a price in a mission item (the first special and heavy weapons open their slots this way) or in
 ///   a bounty-slot item (exotic bounties);
 /// - an Armsday delivery (orders open at level 30, deliveries say 40);
@@ -64,7 +64,9 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
     // (a free one stays held to its level: nothing is paid for it; and a foundry's order is no gear yet)
     let order = t.category_title(vendor, sale) == armsday::FOUNDRY_ORDERS;
     let to_wear = || crate::content::level_to_wear(sold.item).max(u32::try_from(sold.item_level).unwrap_or(0));
-    (r.required_level > level && !claim && !(pays(&|_| true) && !order && r.required_level <= to_wear())).then_some(r.required_level)
+    let worn = pays(&|_| true) && !order && r.required_level <= to_wear();
+    let need = r.own_level.max(if worn { 0 } else { r.required_level });
+    (need > level && !claim).then_some(need)
 }
 
 /// The `(progression, rank)` a sale asks for: the manifest gives the sale a failure text and lists it under a
@@ -668,6 +670,31 @@ mod tests {
         s.characters[0].level = 1;
         let e = buy(&mut s, &m, CHR, 42, 149, at(WEDNESDAY), ANY_STOCK).unwrap_err();
         assert!(e.why.contains("requires level 40"), "{}", e.why);
+    }
+
+    /// The sales with a level of their own: refused one level below it with nothing taken, and not for the level at it.
+    #[test]
+    fn a_sales_own_level_is_enforced() {
+        let (m, t) = (market(), crate::tables::tables());
+        let mut levels = std::collections::BTreeMap::new();
+        for (&(v, k), r) in t.rules.iter().filter(|(_, r)| r.own_level > 0) {
+            *levels.entry((v, r.own_level)).or_insert(0) += 1;
+            let mut s = rich();
+            s.characters[0].level = r.own_level - 1;
+            let before = format!("{s:?}");
+            let e = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
+            assert!(e.status == Status::NoProgression && e.why.contains(&format!("requires level {}", r.own_level)), "{v}.{k}: {e}");
+            assert_eq!(format!("{s:?}"), before, "{v}.{k}");
+            s.characters[0].level = r.own_level;
+            let again = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK);
+            assert!(!matches!(&again, Err(e) if e.status == Status::NoProgression), "{v}.{k}: {again:?}");
+        }
+        // The Outfitter's shaders, the Crucible Handler, the Shipwright, three shaders of the collection, the Trials Passage and
+        // the Elders' Sigil.
+        assert_eq!(levels, [((6, 20), 15), ((21, 5), 1), ((21, 20), 1), ((22, 5), 18), ((22, 8), 9), ((22, 15), 9), ((22, 18), 9), ((31, 40), 3), ((35, 40), 1), ((38, 40), 1)].into());
+        let mut s = rich();
+        let sigil = buy(&mut s, &m, CHR, 38, 23, at(WEDNESDAY), ANY_STOCK).unwrap();
+        assert_eq!(crate::content::item_hash(sigil.item.content), Some(3_595_264_322), "the Elders' Sigil, at level 40");
     }
 
     /// A quest's reward is given by its turn-in (904), never bought: the manifest hides each of these sales from purchase.

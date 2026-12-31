@@ -293,19 +293,27 @@ function Get-D1EmulatorConfigDiff([string]$ConfigPath, [string]$TemplatePath = (
     }
 }
 
+# One of the native game's or emulator's own settings files as an object. One that cannot be read (empty after a power cut, cut off) is put
+# aside as <name>.broken and $null comes back: the caller then writes a new one, as for a first start, and the game starts.
+function Read-D1OwnJson([string]$Path) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
+    $have = $null
+    try { $have = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -ErrorAction Stop } catch { }
+    if ($null -ne $have -and $have -is [pscustomobject]) { return $have }
+    [IO.File]::Move($Path, "$Path.broken", $true)
+    Write-Host "$(Split-Path $Path -Leaf) could not be read: kept as $(Split-Path $Path -Leaf).broken, a new one is written"
+    $null
+}
+
 # Tester mode only (callers check): set exactly those settings in <ShadPS4>\user\config.json. A missing file or
 # folder is created with just these keys; an existing file keeps every other key and value (the launcher's video
 # size and window choices), except that the five network keys are removed from "General" where an older file
-# kept them (the emulator's own Save() does the same). Returns 'created', 'updated' or 'unchanged'. A file that is
-# not a JSON object is an error and is left alone.
+# kept them (the emulator's own Save() does the same). Returns 'created', 'updated' or 'unchanged'.
 function Update-D1EmulatorConfig([string]$ConfigPath, [string]$TemplatePath = (Join-Path $PSScriptRoot 'shadps4-config.d1.json')) {
     $want = Get-Content -LiteralPath $TemplatePath -Raw | ConvertFrom-Json
-    $exists = Test-Path -LiteralPath $ConfigPath -PathType Leaf
-    if ($exists) {
-        $text = Get-Content -LiteralPath $ConfigPath -Raw
-        try { $have = $text | ConvertFrom-Json -ErrorAction Stop } catch { throw "D1Paths: $ConfigPath is not valid JSON ($($_.Exception.Message)); not changed" }
-        if ($have -isnot [pscustomobject]) { throw "D1Paths: $ConfigPath is not a JSON object; not changed" }
-    } else { $have = [pscustomobject]@{} }
+    $have = Read-D1OwnJson $ConfigPath
+    $exists = $null -ne $have
+    if (-not $exists) { $have = [pscustomobject]@{} }
     $changed = $false
     foreach ($sec in $want.PSObject.Properties) {
         if (-not $have.PSObject.Properties[$sec.Name] -or $have.($sec.Name) -isnot [pscustomobject]) {
@@ -343,11 +351,9 @@ function Update-D1EmulatorConfig([string]$ConfigPath, [string]$TemplatePath = (J
 function Update-D1EmulatorUsers([string]$UsersPath, [string]$Npid = 'D1Guardian') {
     if ($Npid -cnotmatch '^[A-Za-z0-9_-]{3,16}\z') { throw 'D1Paths: the Guardian name must be 3 to 16 letters, digits, _ or -; users.json not changed' }
     $want = [ordered]@{ shadnet_enabled = $true; shadnet_npid = $Npid; shadnet_password = 'd1-local' }
-    $exists = Test-Path -LiteralPath $UsersPath -PathType Leaf
-    if ($exists) {
-        try { $have = (Get-Content -LiteralPath $UsersPath -Raw) | ConvertFrom-Json -ErrorAction Stop } catch { throw "D1Paths: $UsersPath is not valid JSON ($($_.Exception.Message)); not changed" }
-        if ($have -isnot [pscustomobject]) { throw "D1Paths: $UsersPath is not a JSON object; not changed" }
-    } else {
+    $have = Read-D1OwnJson $UsersPath
+    $exists = $null -ne $have
+    if (-not $exists) {
         $users = foreach ($i in 0..3) {
             [ordered]@{
                 user_id = 1000 + $i; user_color = $i + 1; user_name = $(if ($i) { 'shadPS4-' + ($i + 1) } else { 'shadPS4' }); player_index = $i + 1

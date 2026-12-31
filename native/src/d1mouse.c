@@ -60,6 +60,7 @@
 #include "d1.h"
 #include "d1abilities.h"
 #include "d1camera.h"
+#include "d1sparrow.h"
 #include "d1sprint.h"
 #include "d1travel.h"
 #include "settings.h"
@@ -1243,6 +1244,7 @@ static void on_cui_update(u64* r, float* x) {
     d1_abilities_frame(mgr);
     d1_camera_frame(mgr);
     d1_sprint_frame();
+    d1_sparrow_frame();
     d1_travel_frame();
 }
 

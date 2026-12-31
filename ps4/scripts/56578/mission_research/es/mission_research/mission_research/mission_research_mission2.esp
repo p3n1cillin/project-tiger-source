@@ -23,6 +23,7 @@ encounter_handle bundle_c7ffb218
 trigger_volume tv_bomb1
 player_trigger pt_bomb1 bind(tv_bomb1)
 
+bool seq_at_aa60b307 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -40,6 +41,7 @@ script main():
     o_bomb1_interactable.create()
     _use_bomb1.enable_all_players()
     bundle_c7ffb218.begin_bomb1()
+    seq_at_aa60b307 = true  # recorded sequences
     il_scan.bind_scan("0x89C2DAB7", "phase_fight.gl_bomb1")  # the game places a scan point at the bomb
     il_scan.start_scan()
     sleep_until(_use_bomb1.is_active() or il_scan.is_scanned())
@@ -47,3 +49,10 @@ script main():
     sleep_until(bundle_c7ffb218.bomb1_cleared())
     pobj_defuse_bomb1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_defuse_bomb1.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_aa60b307)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x6eddcc47", "music", "0xd")
+# end of recorded sequences

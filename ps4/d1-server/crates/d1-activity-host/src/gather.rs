@@ -40,6 +40,7 @@ const TUTORIAL_CACHE: u32 = 1131;
 const NODES: [u32; 4] = [433, 1432, 2280, 3418];
 
 pub const GLIMMER: u32 = 3_159_615_086;
+const HADIUM_FLAKE: u32 = 3_164_836_593;
 const STRANGE_COIN: u32 = 0x679a_9d15;
 const MOTE_OF_LIGHT: u32 = 0x37e1_f531;
 
@@ -197,7 +198,9 @@ pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<
     if opened == Opened::Chest {
         count += u32::from((roll >> 32) % 4 == 0);
     }
-    out.extend(material.map(|m| (m, count)));
+    // The items' own words: "Obtained from Chests in the Dreadnaught", and Wormspore "from Thrall carcasses" there.
+    let hadium = opened == Opened::Chest && destination == Some(Destination::Dreadnaught);
+    out.extend(if hadium { Some(HADIUM_FLAKE) } else { material }.map(|m| (m, count)));
     out
 }
 
@@ -252,7 +255,8 @@ mod tests {
         assert_eq!(pays(Opened::Node, Some(Destination::Venus), 0), [(2_254_123_540, 1)]);
         // #1321: the Dreadnaught's Hive chest, and every destination has a material.
         assert_eq!(opened(&[1851, 1292]), Some(Ok(Opened::Chest)));
-        assert_eq!(pays(Opened::Chest, Some(Destination::Dreadnaught), 0).last(), Some(&(3_164_836_592, 2)), "Wormspore");
+        assert_eq!(pays(Opened::Chest, Some(Destination::Dreadnaught), 0).last(), Some(&(HADIUM_FLAKE, 2)));
+        assert_eq!(pays(Opened::Node, Some(Destination::Dreadnaught), 0), [(3_164_836_592, 1)], "Wormspore");
         for d in Destination::ALL {
             assert_eq!(pays(Opened::Node, Some(d), 0).len(), 1, "{d:?}");
         }

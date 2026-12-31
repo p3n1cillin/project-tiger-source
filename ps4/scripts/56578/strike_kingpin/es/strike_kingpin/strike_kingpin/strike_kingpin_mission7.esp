@@ -26,3 +26,20 @@ script main():
     sleep_until(strike_kingpin_reactor.boss_dead())
     strike_kingpin_reactor.raise_centerpiece()
     pf_kill_boss.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_destroy_blight.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0x3")
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_kill_boss.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0xb")
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_kill_boss.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0x2b")
+# end of recorded sequences

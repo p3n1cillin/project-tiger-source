@@ -1,0 +1,62 @@
+# PS4 56578: what the Crucible's modes play for (28 December 2026)
+
+Read from the owned 56578 executable and packages. **Seen in the game** (native, 30 December 2026, two private Controls on The Anomaly, our
+Guardian and 11 lab bots): Control's zones and its panel; everything else here is offline. The rows' names and places are in
+[the content's Crucible](ps4-56578-crucible-content-2026-12-28.md); addresses are 56578's.
+
+## The clients play most of it by themselves
+
+A mode's objects have components, and the console that simulates the match runs them. All components that take an order of the match
+host's in their object's command list, or report in its B (handlers of the two events in the component registry `0xBF5670`):
+
+| Component | Order | Report | Handler |
+|---|---|---|---|
+| side | `0x808014E4` `{i8 team, i32 count}` | `0x808014B3` | `0x1DA250` |
+| used by holding a button (`0x80802BB9`), and what is made from it: a Crest, a Spark, a probe | `0x80802140` | – | `0x3C67B0` |
+| marker (`0x8080209B`) | `0x80802BA1` | – | `0x3C89F0` |
+| clock (`0x8080215B`) | `0x808027E9` | – | `0x3CB930` |
+| zone (`0x808026F4`) | `0x808029FE` | `0x8080244D` | `0x3E5DE0` |
+| named effects (`0x808025E2`) | `0x80802665` | `0x808022CA` | `0x3E4490` |
+
+A probe has an order and a report of its own (`0x3EA360`), but their types have no wire schema, so they cannot be sent: it is
+steered by being put out, and heard by its incidents.
+
+**Incidents.** What happens to these objects is said in udt 18, one body for the whole chain, and the body names the players:
+
+| Selector | Body | After the 99 bits of the head |
+|---|---|---|
+| 3 player, 15 use of an object | `0x80800854`, `0x80802F35` | the player's record, 204 bits, the key first |
+| 4 side | `0x80800DD4` | the team, 6 bits, biased by 3 |
+| 6 capture | `0x80802E63` | the side it was, the side it is (6 bits each), 5 bits a count, that many player's records |
+| 25 score | `0x80802E17` | the player's record, i32 the points |
+| 37 Crest | `0x808010A5` | the keys of killer and victim, their sides, the record of who took it |
+
+Selector 25 is how the original's servers put "+100" on a player's screen (`pvp_score_kill`, `pvp_score_capture`,
+`pvp_probe_cancel_score`, ...). Nothing sends it yet.
+
+**Names.** The content and the executable hold hashes. The names below were found by hashing words, and fit their values or places.
+
+## The HUD's row
+
+Kind 8 (`hud`), beside the lifetime. Its A is `0x808023BA`: `+4` up to eight `{name, f32}`, `+0x48` up to four `{name, row}`. The
+mode's option `pvp_objective_hud` (`control`, `salvage`, `rift`) says which panel the client draws (`0x3DB790`), and the panel looks
+at the objects this row names. Without the row a panel is empty. Salvage and Rift want exactly the names and counts below.
+
+## Announcements
+
+`pvp_game_type_*` and `pvp_game_start_*` with the names of the modes' scripts (`deathmatch`, `ffa`, `3v3`, `dominion`, `zone_control`,
+`salvage`, `singularity`, `kill_confirmed`, `elimination`, `combined_arms`) are incidents without a body: a server's to say.
+
+## Control
+
+- A zone takes 10 s to fill, by one player; by two 1.5 times, by three and more twice as fast (`0x3E5CD3`, the speeds at `0x15B6210`). With
+  both sides in it it stands still, with nobody it empties at half the speed. Taken, it says `pvp_dominion_zone_captured`; emptied, incident 1689; both name all who did it.
+- The order's first word is the zone's letter, which the panel shows: A, B, C in the order of `dominion.zones[N]`.
+- The panel `control` draws every row the HUD's row names, whatever their names.
+- `pvp_dominion_zone_defense_kill` and `_offense_kill` come from the zone's own object: 25 each (`control_defense_score`,
+  `control_offense_score`) for who made the kill.
+
+## The scoreboard's own columns
+
+A scoreboard definition lists a player's columns (`player_stats`): the first 30 are the same in every mode, then come 10 more and the
+mode's own, with the incidents that count in them. The match host sends them now (`crucible.json`, `records.boards`).

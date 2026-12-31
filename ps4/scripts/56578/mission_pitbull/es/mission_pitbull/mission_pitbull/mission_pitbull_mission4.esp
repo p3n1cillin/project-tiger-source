@@ -23,3 +23,10 @@ script main():
     sleep_until(bundle_e45dbdc3.clear_cleared())
     pitbull_atrium_clear_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pitbull_atrium_clear_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pitbull_atrium_clear_objective.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x3c1908b9", "mission_pitbull_music", "0xf")
+# end of recorded sequences

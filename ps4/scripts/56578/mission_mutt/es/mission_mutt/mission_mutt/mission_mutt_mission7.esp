@@ -18,6 +18,7 @@ mission_mutt_objective mutt_tomb_boss_generic_objective
 nav_point mutt_tomb_boss_nav_point
 interactable_incident_listener il_scan
 encounter_handle bundle_eff29b22
+encounter_handle bundle_ebf366f3
 
 script init(): pass
 
@@ -29,6 +30,7 @@ script main():
     il_scan.start_scan()
     sleep_until_timeout(il_scan.is_scanned(), 300)  # open value: ours
     il_scan.stop_scan()
+    bundle_ebf366f3.reach(15)
     mutt_tomb_press_button_objective.finish()
     mutt_tomb_pick_up_axe_objective.announce()
     mutt_tomb_pick_up_axe_objective._player_objective.nav_point_activate(mutt_tomb_pick_up_axe_nav_point)  # waypoint: by analogy (ours)
@@ -39,6 +41,8 @@ script main():
     mutt_tomb_boss_generic_objective.announce()
     mutt_tomb_boss_generic_objective._player_objective.nav_point_activate(mutt_tomb_boss_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.begin_boss()
+    bundle_ebf366f3.reach(16)
     sleep_until(bundle_eff29b22.boss_cleared())
+    bundle_ebf366f3.reach(17)
     mutt_tomb_boss_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_boss_generic_objective.finish()

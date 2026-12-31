@@ -467,6 +467,9 @@ static void load_module(Module* m, const char* path, u64 base) {
             if (vaddr + memsz > span) span = vaddr + memsz;
     }
     m->size = align_up(span, 0x4000);
+#ifdef _WIN32
+    if (base == D1_EBOOT) d1w_make_room(base, m->size);
+#endif
     void* p = mmap((void*)base, m->size, PROT_READ | PROT_WRITE,
                    MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
     if (p != (void*)base) die("cannot map %s at 0x%lx: %s", m->name, base, strerror(errno));
@@ -1529,6 +1532,7 @@ int main(int argc, char** argv) {
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
     d1_prompts_install();
     d1_ammo_install();
+    d1_sparrow_install();
     d1_damage_install();
     d1_shadnet_start();
     d1_discord_start();

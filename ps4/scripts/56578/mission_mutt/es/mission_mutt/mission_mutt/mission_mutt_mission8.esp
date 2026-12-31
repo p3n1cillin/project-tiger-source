@@ -15,6 +15,7 @@ mission_mutt_objective mutt_tomb_escape_objective
 nav_point tomb_escape_nav_point
 player_monitor tomb_escape_monitor
 encounter_handle bundle_eff29b22
+encounter_handle bundle_ebf366f3
 
 script init(): pass
 
@@ -25,10 +26,12 @@ script main():
     bundle_eff29b22.arm_console()
     sleep_until_timeout(bundle_eff29b22.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
     bundle_eff29b22.disarm_console()
+    bundle_ebf366f3.reach(18)
     mutt_tomb_start_destruct_objective.finish()
     mutt_tomb_escape_objective.announce()
     mutt_tomb_escape_objective._player_objective.nav_point_activate(tomb_escape_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.begin_escape()
     sleep_until(bundle_eff29b22.escape_cleared() or tomb_escape_monitor.test_any_inside())
+    bundle_ebf366f3.reach(19)
     mutt_tomb_escape_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_escape_objective.finish()

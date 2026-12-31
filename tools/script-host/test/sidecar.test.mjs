@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -167,6 +167,51 @@ describe("sidecar process", { skip }, () => {
     assert.equal(out[0].stub, true);
     assert.equal(out[0].drives_lifetime, false, "a start-only stub leaves the lifetime to the host");
     assert.equal(await sidecar.line(JSON.stringify({ type: "end" })), false);
+  });
+
+  it("`sandbox reload` goes on with the changed scripts, and with the old ones when the change is broken", async () => {
+    const own = writeSyntheticDir();
+    try {
+      const out = [];
+      const sidecar = new Sidecar({ logLua: false, write: (m) => out.push(m) });
+      const line = (msg) => sidecar.line(JSON.stringify(msg));
+      const squads = () => out.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "squad");
+      const said = () => out.filter((m) => m.type === "log").map((m) => m.text).join("\n");
+      await line({ activity: "test_cine", scripts_dir: own.dir, type: "hello" });
+      await line({ type: "start" });
+      await line({ players: [{ key: "7", ready: true, team: 0 }], type: "players" });
+      await line({ key: "7", type: "player_spawned" });
+      await line({ args: ["phase", "1"], type: "sandbox" });
+      await line({ args: ["place", "sq_guard"], type: "sandbox" });
+      const before = squads().at(-1).state;
+      assert.equal(before.bodies, 2);
+
+      const script = join(own.dir, "es/testland/test_cine/test_cine_mission2.esp");
+      const text = readFileSync(script, "utf8");
+      writeFileSync(script, text.replace("grunt: 2", "grunt: 3").replace("    cut_b.play()\n    sleep_until(cut_b.done())\n", ""));
+      out.length = 0;
+      await line({ args: ["reload"], type: "sandbox" });
+      for (let now = 1; now < 90; now += 1) await line({ now, type: "tick" });
+      assert.deepEqual(out.filter((m) => m.type === "error"), []);
+      assert.match(said(), /scripts reloaded, phase 1 \(test_phase_b\) started/);
+      assert.equal(out.some((m) => ["loaded", "ready", "error"].includes(m.type)), false, "the host's run goes on");
+      assert.equal(out.flatMap((m) => m.changes ?? []).some((c) => c.kind === "lifetime" && c.wire.phase === 1), false);
+      assert.equal(squads()[0].state.bodies, 0, "what the old script placed goes");
+      assert.equal(squads().at(-1).state.bodies, 3);
+      assert.notEqual(squads().at(-1).state.wave, before.wave, "the client sees a new group");
+
+      const running = sidecar.session;
+      writeFileSync(script, "script main(:\n");
+      out.length = 0;
+      await line({ args: ["reload"], type: "sandbox" });
+      assert.match(said(), /reload refused/);
+      assert.equal(sidecar.session, running);
+      assert.equal(out.some((m) => m.type === "error"), false, "nothing that stops the host");
+      await line({ args: ["reload", "9"], type: "sandbox" });
+      assert.equal(sidecar.session, running);
+    } finally {
+      own.cleanup();
+    }
   });
 
   it("passes on what a script prints and keeps the other script notes back", () => {

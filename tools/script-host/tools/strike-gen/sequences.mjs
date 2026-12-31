@@ -145,13 +145,16 @@ export class Variant {
     const [row, position] = place.split("@");
     if (kind === "start") return { file: this.root, wait: ["c_player_script_utilities.all_players_are_ready()"] };
     if (kind === "lifetime6") return { file: this.root, wait: ["c_lifetime_script_utilities.get_lifetime_sensor().is_over()"] };
-    // "<file>|<def or script>|<line>": the moment one of our scripts has run that line, where no row of the recording's says it
+    // "<file>|<def or script>|<line>": the moment one of our scripts has run that line, where no row of the recording's says it. Several
+    // of one file with " & " between them: once all of them have run, in any order
     if (kind === "at") {
-      const [stem, block, code] = row.split("|");
-      const file = this.files.get(stem);
-      if (!file?.defs.get(block)?.includes(code) || code.endsWith(":")) return "our scripts have no such line";
-      const name = `seq_at_${fnv1(row).toString(16)}`;
-      return { file, wait: [name], mark: { file, block, line: code, name } };
+      const marks = place.split(" & ").map((one) => {
+        const [stem, block, line] = one.split("|");
+        return { file: this.files.get(stem), block, line, name: `seq_at_${fnv1(one).toString(16)}` };
+      });
+      const [{ file }] = marks;
+      if (marks.some((m) => m.file !== file || !m.file?.defs.get(m.block)?.includes(m.line) || m.line.endsWith(":"))) return "our scripts have no such line";
+      return { file, wait: marks.map((m) => m.name), marks };
     }
     const scan = kind === "report" || kind === "order" ? this.scanned(row) : undefined;
     if (scan) return scan;
@@ -180,7 +183,7 @@ export class Variant {
       const plain = phases.filter((x) => obj.startsWith(`${x.phase}.`) && x.members.get(obj.slice(x.phase.length + 1))?.type === "player_objective" && x.text.includes(`\n    done(${obj.slice(x.phase.length + 1)})\n`));
       if (kind === "objective_done" && plain.length === 1) {
         const ref = obj.slice(plain[0].phase.length + 1);
-        return { file: plain[0], wait: [`seq_${ref}_done`], mark: { file: plain[0], line: `    done(${ref})`, name: `seq_${ref}_done` } };
+        return { file: plain[0], wait: [`seq_${ref}_done`], marks: [{ file: plain[0], line: `    done(${ref})`, name: `seq_${ref}_done` }] };
       }
       return "no objective of ours puts that row up";
     }
@@ -440,7 +443,7 @@ export function plan(variants, list, meta) {
       const { at, seq } = found;
       variant.declare([...(at.edits ?? []), ...seq.edits]);
       if (at.flag) variant.flag(at.flag);
-      if (at.mark) variant.mark(at.mark);
+      for (const m of at.marks ?? []) variant.mark(m);
       const delay = Math.max(0, Number(line.delay) || 0);
       const head = [...at.wait, ...(delay >= 0.3 ? [`sleep(${Math.round(delay * 10) / 10})`] : [])];
       const part = line.op === "start" ? partAtStart.get(key) : undefined;
@@ -477,7 +480,7 @@ export function plan(variants, list, meta) {
     const { variant, at } = hit;
     variant.declare(at.edits ?? []);
     if (at.flag) variant.flag(at.flag);
-    if (at.mark) variant.mark(at.mark);
+    for (const m of at.marks ?? []) variant.mark(m);
     variant.cue(at.file, [...at.wait, ...(Number(l.delay) >= 0.3 ? [`sleep(${Math.round(Number(l.delay) * 10) / 10})`] : [])], [scoreCall(l)]);
   }
   return why;

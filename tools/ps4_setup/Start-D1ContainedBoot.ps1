@@ -106,6 +106,11 @@ $ErrorActionPreference = 'Stop'
 $RelayUrl = ''
 if ($Hosted) { $RelayUrl = [string]$env:D1_LAUNCHER_RELAY_URL }
 Remove-Item -Path env:D1_LAUNCHER_RELAY_URL -ErrorAction SilentlyContinue
+# Friends play on a friend's PC (d1-link): 'host' or 'join', from Start-D1Session.ps1. The code is taken out here too: only d1-link gets it.
+$friends = [string]$env:D1_LAUNCHER_FRIENDS; $friendsDir = [string]$env:D1_LAUNCHER_FRIENDS_DIR; $friendsRelease = [string]$env:D1_LAUNCHER_FRIENDS_RELEASE
+$linkCode = [string]$env:D1_LAUNCHER_LINK_CODE
+Remove-Item -Path env:D1_LAUNCHER_FRIENDS, env:D1_LAUNCHER_LINK_CODE -ErrorAction SilentlyContinue
+$FriendsPortOffset = 22000   # free of 80 and 443, which moved are 20080 and 20443, and of the ports Get-D1ServerPorts hands out
 $statusFile = [string]$env:D1_LAUNCHER_STATUS_FILE
 Remove-Item -Path env:D1_LAUNCHER_STATUS_FILE -ErrorAction SilentlyContinue
 # Exact message -> status word (case-sensitive match through the table's own comparer).
@@ -249,6 +254,7 @@ function Test-D1PlainWsAllowed([string]$Url) {
 if ($Hosted -and $RelayUrl -match '^(?i)ws://' -and -not (Test-D1PlainWsAllowed $RelayUrl)) { throw 'Hosted servers: a plain ws:// relay address must be 127.0.0.1, localhost or [::1].' }
 if ($RelayActivity -gt 0 -and (-not $Hosted -or $RelaySession -ne 'mission1')) { throw '-RelayActivity needs -Hosted and -RelaySession mission1' }
 if ($RelayItemsPort -gt 0 -and -not $Hosted) { throw '-RelayItemsPort needs -Hosted' }
+if ($friends -and (-not $friendsDir -or $NoServers -or $NoEmulator -or ($Hosted -ne ($friends -eq 'join')))) { throw 'Playing with friends needs a start from the launcher.' }
 if ($Hosted -and ($NoServers -or -not $RelayKeyFile -or -not $RelayInstallId -or -not $RelaySession)) { throw '-Hosted needs -RelayKeyFile, -RelayInstallId and -RelaySession, and excludes -NoServers' }
 if (($NoEmulator -or $NoServers -or $ServerBin) -and -not $LabIp) { throw '-NoEmulator, -NoServers and -ServerBin need -LabIp (the Windows servers)' }
 if ($ServerEnvFile) {
@@ -572,6 +578,31 @@ function Start-D1Server([string]$Exe, [string[]]$Arguments, [string]$Log, [strin
         throw (Get-D1BlockedStartHint $name $why "$name could not start: $why" $_.Exception)
     }
 }
+# Starts d1-link (host or join) and waits until it is ready. Its last word when it fails is a sentence for the player.
+function Start-D1Link([string[]]$Words) {
+    Remove-Item -LiteralPath (Join-Path $friendsDir 'code.txt') -ErrorAction SilentlyContinue   # an earlier hosting's opens nothing
+    $log = Join-Path $out 'link.log'
+    $release = if ($friendsRelease) { $friendsRelease } else { 'dev' }
+    $Words += '--identity', (Join-Path $friendsDir 'identity.txt'), '--name', $npid, '--release', $release
+    if ($linkCode) { $env:D1_LINK_CODE = $linkCode }
+    try { $p = Start-D1Server (Join-Path $bin 'd1-link.exe') @($Words | ForEach-Object { ConvertTo-D1ProcessArg $_ }) $log (Join-Path $out 'link.err.log') }
+    finally { Remove-Item -Path env:D1_LINK_CODE -ErrorAction SilentlyContinue }
+    $until = (Get-Date).AddSeconds(60)
+    while ($true) {
+        $lines = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue)
+        $why = @($lines | Where-Object { $_ -match '^d1-link: failed ' }) | Select-Object -First 1
+        if (-not $why -and $lines -contains 'd1-link: ready') { break }
+        if (-not $why -and $p.HasExited) { $why = 'the connection program ended' }
+        if (-not $why -and (Get-Date) -gt $until) { $why = 'no connection was made in 60 seconds' }
+        if ($why) {
+            if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+            Stop-WinServers
+            throw "Playing with friends: $($why -replace '^d1-link: failed ', '')"
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    [pscustomobject]@{ Process = $p }
+}
 # Hosted servers: starts d1-relay client and waits for its ready line. Returns the relay's process and session id.
 # On a refusal, a bind failure, an early exit or the timeout it stops the relay by its exact PID and throws the
 # reason line from the relay's log (the relay never prints the tester key; only its own refusal lines are shown).
@@ -874,6 +905,7 @@ if ($LowPortOffset -gt 0 -and -not (Test-D1ContainedCapable $exe 'D1_NET_LOW_POR
 }
 if ($LowPortOffset -gt 0) { Write-D1BootProgress "${LowPortWhy}: ports 80/443 are moved +$LowPortOffset" }
 # A port another program holds: the relay opens a free one instead, for a game that can be told (D1_NET_MOVED_PORTS in its exe).
+if ($friends -and -not $Contained) { throw 'Playing with friends needs the contained network, which this version of the game does not have.' }
 $MovePorts = [bool]($Contained -and (Test-D1ContainedCapable $exe 'D1_NET_MOVED_PORTS'))
 $relayRun = $null
 $taken = @()
@@ -897,42 +929,7 @@ if ($NoServers) {
     $up = @(Get-D1TcpListen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq (443 + $LowPortOffset) })
     if (-not $up.Count) { throw "Refusing: -NoServers but nothing listens on ${target}:$(443 + $LowPortOffset) (start the servers first)" }
     $receipt.serverPids = @($up.OwningProcess | Where-Object { $null -ne $_ } | Sort-Object -Unique)
-} elseif ($Hosted) {
-    # Hosted servers: no local server starts here; the relay
-    # listens on the lab address and on loopback for the emulator and carries the traffic to the hosted servers.
-    $bin = if ($ServerBin) { (Get-Item -LiteralPath $ServerBin).FullName } elseif ($Repo) { Join-Path $Repo 'd1-server\target\release' } else { throw 'Refusing: tester mode has no relay to start. Set D1_SERVER_BIN (or "server_bin" in paths.json) to the folder of the prebuilt servers, or pass -ServerBin.' }
-    $relayExe = Join-Path $bin 'd1-relay.exe'
-    if (-not (Test-Path -LiteralPath $relayExe -PathType Leaf)) { throw 'Hosted servers: this release has no d1-relay.exe' }
-    # The relay's inbound allow rule for this exact program (made by d1-lab-net.ps1, checked as d1-tester-setup.ps1 checks the
-    # servers'): a setup from before the relay existed has none, and the first connection would wait on a Windows prompt.
-    # The contained network listens on 127.77.0.2, which needs no inbound rule: the check is for the lab adapter's address only.
-    if (-not $Contained) {
-        . (Join-Path $PSScriptRoot 'd1-lab-net.ps1')
-        if (@(Get-D1ServerFirewallProblems @(Get-D1ServerFirewallRules @((Get-Item -LiteralPath $relayExe).FullName)) @((Get-Item -LiteralPath $relayExe).FullName) $LabIp).Count) {
-            throw 'Hosted servers: re-run setup (the relay has no firewall rule yet).'
-        }
-    }
-    $receipt.serverBin = $bin
-    # The relay's address is never written down (it is on d1-relay's own command line only).
-    $receipt.hosted = [ordered]@{ relayUrl = '(hidden)'; release = $RelayRelease; session = $RelaySession }
-    $relayRun = Start-D1Relay $relayExe $RelayUrl $RelayKeyFile $RelayInstallId $RelayRelease $RelaySession $out $D1RelayReadySeconds $(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset $RelayActivity $RelayItemsPort $MovePorts
-    # The launcher told the game where the item manager will be (D1_ITEMS_URL); without items on this server that address goes away before the emulator starts.
-    if ($RelayItemsPort -gt 0 -and (Get-Content -LiteralPath (Join-Path $out 'relay-items.txt') -ErrorAction SilentlyContinue | Select-Object -First 1) -ne "$RelayItemsPort") { Remove-Item Env:D1_ITEMS_URL -ErrorAction SilentlyContinue }
-    $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
-    $winServers += $relayRun.Process
-    $script:TogetherPeer = $relayRun.Peer
-    if ($relayRun.Peer) { $npid = $relayRun.Peer.Player }   # the name this tester has in the shared set
-    $receipt.hosted.relaySession = $relayRun.Session
-    $still = @(Get-D1StillTaken $taken $relayRun.Moved $LowPortOffset)
-    if ($still.Count) { Stop-WinServers; throw (Get-D1TakenRefusal $still) }
-    # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
-    # outside that is stopped by its pid.
-    $scope = Get-D1ListenerScope @($relayRun.Process.Id) $(if ($Contained) { $ContainedHost } else { $LabIp })
-    $scope.Lines | Set-Content -LiteralPath (Join-Path $out 'listeners.txt')
-    if ($scope.Outside.Count) { Stop-WinServers; throw "Refusing: a server listener is outside loopback/lab: $(@($scope.Outside | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }) -join ' ')" }
-    Set-Content -LiteralPath (Join-Path $out 'servers.ready') -Value 'ready'
-    Write-D1BootProgress 'servers ready (hosted)'
-} elseif ($LabIp) {
+} elseif ($LabIp -and -not $Hosted) {
     if (-not $ServerBin -and -not $Repo) { throw 'Refusing: tester mode has no servers to start. Set D1_SERVER_BIN (or "server_bin" in paths.json) to the folder of the prebuilt servers, or pass -ServerBin.' }
     $bin = if ($ServerBin) { (Get-Item -LiteralPath $ServerBin).FullName } else { Join-Path $Repo 'd1-server\target\release' }
     $receipt.serverBin = $bin
@@ -949,12 +946,13 @@ if ($NoServers) {
     if (-not (Test-Path -LiteralPath (Join-Path $out 'tls.key'))) { throw 'Lab certificate generation failed (pwsh 7.3 or newer writes it itself; older needs Git openssl)' }
     # Servers and emulator of one start only: a later emulator-only start would not know where they moved.
     $serverPorts = Get-D1ServerPorts $LowPortOffset ($MovePorts -and -not $NoEmulator) @((Get-D1TcpListen).LocalPort)
+    if ($friends -eq 'host') { $serverPorts = Get-D1ServerPorts 0 $false @(); foreach ($p in @($serverPorts.Host.Keys)) { $serverPorts.Host[$p] = $p + $FriendsPortOffset } }
     $port = $serverPorts.Host
     foreach ($m in $serverPorts.Moved) { $from, $to = $m -split '='; Write-Host "port $from is used by another program; Destiny uses $to instead" }
     Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or ($ActivityHost -and $MovePorts -and -not $NoEmulator) } | ForEach-Object { $port[$_] })
     # The servers listen on $target (the lab address, or the contained network's host side); what they tell the game is $LabIp either way.
     # With ports 80/443 moved (contained network only) both responders are told; the game still dials 80 and 443.
-    $portWords = @(if ($LowPortOffset -gt 0 -or $serverPorts.Moved) { '--http-ports', "$($port[80]),$($port[8080]),$($port[31315]),8788", '--tls-ports', "$($port[443]),$($port[32556])" })
+    $portWords = @(if ($LowPortOffset -gt 0 -or $serverPorts.Moved -or $friends) { '--http-ports', "$($port[80]),$($port[8080]),$($port[31315]),$(if ($friends) { 8788 + $FriendsPortOffset } else { 8788 })", '--tls-ports', "$($port[443]),$($port[32556])" })
     if ($port[3075] -ne 3075) { $portWords += '--bap-port', "$($port[3075])" }
     # The canonical responder knobs (same as wsl-servers-loopback.sh), transport pointed at the lab.
     $serverEnv = [ordered]@{
@@ -993,6 +991,17 @@ if ($NoServers) {
         if ($kv -notmatch '^(D1_[A-Z0-9_]+)=(.*)$') { throw "ExtraServerEnv entry is not D1_KEY=VALUE: $kv" }
         $serverEnv[$Matches[1]] = $Matches[2]
     }
+    if ($friends -eq 'host') {
+        # As the set of Our servers (ps4/hosting/d1-set-run, together): everybody in one world, each under their own name. The Guardians are kept
+        # beside This PC's own, never in them.
+        foreach ($kv in 'D1_STORE=1', "D1_STORE_DIR=$(Join-Path $friendsDir 'store')", 'D1_STORE_PLAYER=together-host', "D1_STORE_CONTROL=$(Join-Path $out 'store-control.txt')", 'D1_STORE_IMPORT=',
+            'D1_MP=1', 'D1_MP_ONE_PLAYER=0', 'D1_AH_SHARED_INSTANCES=1', 'D1_AH_DISTINCT_HOST_IDS=1', 'D1_AH_PUBLIC_GROW=1', 'D1_SOCIAL=1', 'D1_SOCIAL_STOCK=0',
+            'D1_CREATE_IF_NEW=1', 'D1_CHARACTER_SELECT=1', 'D1_MM_MIN_PLAYERS=', 'D1_MM_START_WAIT_S=') {
+            $k, $v = $kv -split '=', 2
+            $serverEnv[$k] = $v
+        }
+        New-Item -ItemType Directory -Force (Join-Path $friendsDir 'store') | Out-Null
+    }
     # An empty value UNSETS the knob. PowerShell 7.6 keeps a variable that Set-Item gives an empty
     # value, and a server reading an empty knob as a path or number fails (run fg1, 6 Nov 2026).
     foreach ($k in $serverEnv.Keys) {
@@ -1012,7 +1021,7 @@ if ($NoServers) {
     # sessions, invitations and presence must be where the games ask for each other's party. Otherwise a second responder does (below).
     $webApi = @(if ($env:D1_MP -eq '1') { '--webapi-bind', "127.0.0.1:$($port[31315])" })
     $winServers += Start-D1Server (Join-Path $bin 'shadnet-server.exe') $shadnetArgs (Join-Path $out 'shadnet.log') (Join-Path $out 'shadnet.err.log')
-    $winServers += Start-D1Server (Join-Path $bin 'd1-responder.exe') (@('--bind', $target, '--npid', $npid) + $portWords + $cert + $webApi) `
+    $winServers += Start-D1Server (Join-Path $bin 'd1-responder.exe') (@('--bind', $target, '--npid', $(if ($friends) { 'together-host' } else { $npid })) + $portWords + $cert + $webApi) `
         (Join-Path $out 'responder.log') (Join-Path $out 'responder.err.log')
     $ahProc = $null
     if ($ActivityHost) {
@@ -1093,7 +1102,7 @@ if ($NoServers) {
     if ($outside.Count) { Stop-WinServers; throw "Refusing: a server listener is outside loopback/lab: $(@($outside | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }) -join ' ')" }
     'ready' | Set-Content -LiteralPath (Join-Path $out 'servers.ready')
     Write-D1BootProgress 'servers ready (local)'
-} else {
+} elseif (-not $Hosted) {
 $linuxOut = Linux $out
 $serverLog = Join-Path $out 'wsl-servers.console.log'
 $server = Start-D1Server 'wsl.exe' @('-d', $Distro, '-u', 'root', '--', 'bash', (Linux $ServerScript), $linuxOut, (Linux $Manifest), $target) `
@@ -1107,6 +1116,55 @@ while (-not (Test-Path -LiteralPath (Join-Path $out 'servers.ready'))) {
     Start-Sleep -Milliseconds 250
 }
 Write-D1BootProgress 'servers ready (wsl)'
+}
+if ($friends -eq 'host') {
+    # This PC's servers run already, at their ports +$FriendsPortOffset. A relay server of our own stands before them, d1-link before that one, and
+    # this PC's game comes in through the relay like everybody else's: only so do the players see each other.
+    $relayPort = 47710
+    $friendsKeys = Join-Path $friendsDir 'keys.json'
+    $RelayKeyFile = Join-Path $friendsDir 'key.txt'
+    $winServers += (Start-D1Link @('host', '--relay-port', "$relayPort", '--keys', $friendsKeys, '--key-file', $RelayKeyFile, '--code-file', (Join-Path $friendsDir 'code.txt'))).Process
+    $winServers += Start-D1Server (Join-Path $bin 'd1-relay.exe') (@('server', '--listen', "127.0.0.1:$relayPort", '--keys', $friendsKeys, '--set', "$target,127.0.0.1",
+        '--target-port-offset', "$FriendsPortOffset") | ForEach-Object { ConvertTo-D1ProcessArg $_ }) (Join-Path $out 'relay-server.log') (Join-Path $out 'relay-server.err.log')
+    for ($i = 0; $i -lt 50 -and -not @(Get-D1TcpListen | Where-Object { $_.LocalPort -eq $relayPort }).Count; $i++) { Start-Sleep -Milliseconds 200 }
+    $RelayUrl = "ws://127.0.0.1:$relayPort/relay/v1"; $RelaySession = 'together'; $RelayRelease = $friendsRelease; $RelayInstallId = 'host'
+}
+if (-not $NoServers -and ($Hosted -or $friends -eq 'host')) {
+    # Hosted servers: no local server starts here; the relay
+    # listens on the lab address and on loopback for the emulator and carries the traffic to the hosted servers.
+    $bin = if ($ServerBin) { (Get-Item -LiteralPath $ServerBin).FullName } elseif ($Repo) { Join-Path $Repo 'd1-server\target\release' } else { throw 'Refusing: tester mode has no relay to start. Set D1_SERVER_BIN (or "server_bin" in paths.json) to the folder of the prebuilt servers, or pass -ServerBin.' }
+    $relayExe = Join-Path $bin 'd1-relay.exe'
+    if (-not (Test-Path -LiteralPath $relayExe -PathType Leaf)) { throw 'Hosted servers: this release has no d1-relay.exe' }
+    # The relay's inbound allow rule for this exact program (made by d1-lab-net.ps1, checked as d1-tester-setup.ps1 checks the
+    # servers'): a setup from before the relay existed has none, and the first connection would wait on a Windows prompt.
+    # The contained network listens on 127.77.0.2, which needs no inbound rule: the check is for the lab adapter's address only.
+    if (-not $Contained) {
+        . (Join-Path $PSScriptRoot 'd1-lab-net.ps1')
+        if (@(Get-D1ServerFirewallProblems @(Get-D1ServerFirewallRules @((Get-Item -LiteralPath $relayExe).FullName)) @((Get-Item -LiteralPath $relayExe).FullName) $LabIp).Count) {
+            throw 'Hosted servers: re-run setup (the relay has no firewall rule yet).'
+        }
+    }
+    $receipt.serverBin = $bin
+    if ($friends -eq 'join') { $winServers += (Start-D1Link @('join', '--port', '47711', '--key-file', $RelayKeyFile)).Process }
+    # The relay's address is never written down (it is on d1-relay's own command line only).
+    $receipt.hosted = [ordered]@{ relayUrl = '(hidden)'; release = $RelayRelease; session = $RelaySession }
+    $relayRun = Start-D1Relay $relayExe $RelayUrl $RelayKeyFile $RelayInstallId $RelayRelease $RelaySession $out $D1RelayReadySeconds $(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset $RelayActivity $RelayItemsPort $MovePorts
+    # The launcher told the game where the item manager will be (D1_ITEMS_URL); without items on this server that address goes away before the emulator starts.
+    if ($RelayItemsPort -gt 0 -and (Get-Content -LiteralPath (Join-Path $out 'relay-items.txt') -ErrorAction SilentlyContinue | Select-Object -First 1) -ne "$RelayItemsPort") { Remove-Item Env:D1_ITEMS_URL -ErrorAction SilentlyContinue }
+    $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
+    $winServers += $relayRun.Process
+    $script:TogetherPeer = $relayRun.Peer
+    if ($relayRun.Peer) { $npid = $relayRun.Peer.Player }   # the name this tester has in the shared set
+    $receipt.hosted.relaySession = $relayRun.Session
+    $still = @(Get-D1StillTaken $taken $relayRun.Moved $LowPortOffset)
+    if ($still.Count) { Stop-WinServers; throw (Get-D1TakenRefusal $still) }
+    # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
+    # outside that is stopped by its pid.
+    $scope = Get-D1ListenerScope @($relayRun.Process.Id) $(if ($Contained) { $ContainedHost } else { $LabIp })
+    $scope.Lines | Set-Content -LiteralPath (Join-Path $out 'listeners.txt')
+    if ($scope.Outside.Count) { Stop-WinServers; throw "Refusing: a server listener is outside loopback/lab: $(@($scope.Outside | ForEach-Object { "$($_.LocalAddress):$($_.LocalPort)" }) -join ' ')" }
+    Set-Content -LiteralPath (Join-Path $out 'servers.ready') -Value 'ready'
+    Write-D1BootProgress 'servers ready (hosted)'
 }
 # Informational only: a bounded connect (5 s at most), never a reason to refuse or fail the start.
 Write-D1BootProgress 'reachability probe start'

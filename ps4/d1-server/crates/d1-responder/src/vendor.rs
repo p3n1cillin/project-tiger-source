@@ -744,12 +744,18 @@ fn account_ids() -> [u64; 3] {
 /// Everything [`account_payload`] encodes. The ids are part of it: new players hold the same wallet, and
 /// a client that is sent another player's account drops the connection at every sign-in.
 fn account_key(slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> String {
-    format!("{:x?}|{slots:?}|{instances:?}|{refunds:?}", account_ids())
+    format!("{:x?}|{:x?}|{slots:?}|{instances:?}|{refunds:?}", account_ids(), listed_guardians())
+}
+
+/// The characters the account lists: with a store, all the player's Guardians.
+fn listed_guardians() -> Vec<u64> {
+    let own = account_ids()[1];
+    crate::player_store::playing(own).map_or_else(|| vec![own], crate::player_store::guardian_list)
 }
 
 fn account_payload_uncached(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> anyhow::Result<Vec<u8>> {
     let (bits, n) = encode(oracle, "0x80800fe6", &account_inventory(slots, instances), &unique_name("account-inventory"))?;
-    let [acct, chr, prof] = account_ids();
+    let [acct, _, prof] = account_ids();
     let refunds = if refunds.is_empty() {
         None
     } else {
@@ -759,7 +765,7 @@ fn account_payload_uncached(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, ins
     if let Some((rb, rn)) = &refunds {
         fields.push((20, rb, *rn));
     }
-    Ok(d1_bap::account_rsat_with_fields(acct, &[chr], prof, &fields))
+    Ok(d1_bap::account_rsat_with_fields(acct, &listed_guardians(), prof, &fields))
 }
 
 /// Whether the vendor state is on (`D1_VENDOR_SALES` and its inputs loaded).

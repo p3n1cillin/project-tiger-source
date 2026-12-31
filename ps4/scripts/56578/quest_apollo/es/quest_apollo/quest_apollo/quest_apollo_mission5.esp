@@ -32,4 +32,5 @@ script main():
 script seq_cue_1():
     sleep_until(chase_shade_objective.seq_is_up())
     quest_apollo.dialog_40_10_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1364ecdd", "music", "0x7f")
 # end of recorded sequences

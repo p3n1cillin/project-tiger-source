@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # `elimination_mangle` Skyshock's Elimination.
 MODES = {'dominion', 'slayer', 'slayer_3v3', 'slayer_ffa', 'slayer_artifact', 'salvage', 'elimination', 'elimination_mangle', 'singularity',
          'kill_confirmed', 'heavy_ammo_manager', 'special_ammo_manager', 'checkpoint_racing', 'race_controller'}
-KINDS = {4, 32}  # objects, player objectives
+KINDS = {4, 24, 28, 32, 33}  # objects, hop-ons, player monitors, player objectives, object filters
 
 
 def rows(world):

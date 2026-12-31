@@ -19,6 +19,7 @@ player_trigger mutt_fortress_goto_trigger
 encounter_handle bundle_87934d52
 encounter_handle bundle_e1dfab35
 encounter_handle bundle_d13d9c8f
+encounter_handle bundle_ebf366f3
 encounter_handle bundle_eff29b22
 
 script init(): pass
@@ -28,7 +29,18 @@ script complete(): pass
 def user_import():
     mutt_fortress_goto_trigger.import_only_bind(fortress)
 
+script sc_moments():
+    bundle_87934d52.tower_explosion_fx_start_trigger.reset()
+    sleep_until(bundle_87934d52.tower_explosion_fx_start_trigger.is_triggered())
+    sleep_until_timeout(bundle_ebf366f3.quiet(), 60)  # ours: the line that asks about it follows at once
+    bundle_87934d52.blow_tower()
+    bundle_ebf366f3.reach(7)
+    sleep_until(bundle_e1dfab35.pit_inf01_squad.area_entered())
+    bundle_ebf366f3.reach(8)
+
 script main():
+    bundle_ebf366f3.reach(6)
+    sc_moments.wake()
     mutt_fortress_goto_generic_objective.announce()
     mutt_fortress_goto_generic_objective._player_objective.nav_point_activate(mutt_fortress_goto_nav_point)  # waypoint: by analogy (ours)
     bundle_87934d52.begin_fortress()

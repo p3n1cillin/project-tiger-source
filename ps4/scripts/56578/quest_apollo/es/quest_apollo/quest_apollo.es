@@ -94,4 +94,9 @@ script seq_cue_3():
     sleep_until(bundle_fa1c069f.shade_squad.was_reported_alive())
     sleep(0.9)
     dialog_40_30_sequence.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1364ecdd", "music", "0x3")
 # end of recorded sequences

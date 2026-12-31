@@ -18,13 +18,12 @@
 #include <string.h>
 #include <time.h>
 
+#include "d1content.h"
 #include "d1sprint.h"
 
 #define NO_DRAIN 0x50382BDEu
-#define NONE     0xFFFFFFFFu
 
 enum {
-    CONTENT = 0x1A238A0,                                    // the table of loaded content and what lives in it
     UNIT_ENTITY = 0x2C, UNIT_MOVER = 0x68, MOVER_SPRINT = 0x840, MOVER_SPRINT_AT = 0x848,
     ABILITY_ENTITY = 0x2C, ABILITY_SLOT = 0x244, ABILITY_DRAIN = 0xE08, ABILITY_SIZE = 0xE10,
     PLAYER_ABILITIES = 0x2328,                              // what counts: a Row for each slot
@@ -81,26 +80,7 @@ static void take_code(void) {
     g_game.take = (void*)(uintptr_t)(g_image + k_code[1].va);
 }
 
-static int read_at(u64 at, void* out, u64 n) {
-    if (!d1_mem_valid(at, n)) return 0;
-    memcpy(out, (const void*)(uintptr_t)at, n);
-    return 1;
-}
-#define READ(at, v) read_at((at), &(v), sizeof(v))
-
-// Where the thing with this handle lies in the table of content
-static int content(u32 handle, u64* out) {
-    u64 table, pages, base, link;
-    u32 stride;
-    s32 mask;
-    if (!handle || handle == NONE || !READ(g_image + CONTENT, table) || !READ(table, pages)) return 0;
-    u64 page = pages + (u64)(handle >> 13 & (handle >> 31 ? 0x3FFF : 0x3FF)) * 0x40;
-    if (!READ(page + 0x10, base) || !base || !READ(page + 0x30, stride) || !READ(page + 0x34, mask)) return 0;
-    u64 at = base + (u64)(handle & 0x1FFF) * stride;
-    if (!READ(at + 8, link)) return 0;
-    *out = at - ((u64)(s64)mask & link);
-    return 1;
-}
+#define READ(at, v) d1_read((at), &(v), sizeof(v))
 
 typedef struct { u64 player, ability; u32 slot; } Sprint;
 
@@ -108,7 +88,7 @@ static int find(Sprint* s) {
     u64 unit, mover, base, at;
     u32 handle, entity, of;
     return d1_local_unit(&s->player, &unit) && READ(unit + UNIT_ENTITY, entity) && READ(unit + UNIT_MOVER, handle) && d1_object(handle, &mover) &&
-           READ(mover + MOVER_SPRINT, handle) && READ(mover + MOVER_SPRINT_AT, at) && content(handle, &base) &&
+           READ(mover + MOVER_SPRINT, handle) && READ(mover + MOVER_SPRINT_AT, at) && d1_content(g_image, handle, &base) &&
            d1_mem_valid(s->ability = base + at, ABILITY_SIZE) && READ(s->ability + ABILITY_ENTITY, of) && of == entity &&
            READ(s->ability + ABILITY_SLOT, s->slot) && s->slot < SLOTS;
 }

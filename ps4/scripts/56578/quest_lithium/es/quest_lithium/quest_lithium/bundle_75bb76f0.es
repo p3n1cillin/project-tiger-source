@@ -22,6 +22,7 @@ quest_lithium_wave_b quest_encounter_wave02
 quest_lithium_squadwait cw_0
 encounter_handle bundle_525631ef  # recorded sequences
 
+bool seq_at_29b065b5 = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -119,6 +120,7 @@ def begin_boss():
 
 script sc_boss():
     place_squads([sq_spider_boss], [])
+    seq_at_29b065b5 = true  # recorded sequences
     sleep_until(squads_dead([sq_spider_boss], []))
     boss_done = true
 
@@ -136,4 +138,9 @@ script seq_cue_1():
     sleep_until(sq_spider_boss.alive_count() == 0)
     sleep(2.4)
     bundle_525631ef.msm_lit_050_010_seq.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_29b065b5)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xe879375c", "music", "0x3")
 # end of recorded sequences

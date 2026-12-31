@@ -249,6 +249,16 @@ impl Columns {
         c
     }
 
+    /// These columns and, after them, those a mode's scoreboard definition has of its own ([`crate::pvp::Board`]). A list that was
+    /// configured with more (or fewer) than the common ones stays as it is.
+    pub fn with_own(&self, board: Option<&crate::pvp::Board>) -> Self {
+        let mut c = self.clone();
+        if let Some(b) = board.filter(|_| *self == Self::crucible()) {
+            c.player.extend(b.stats.iter().map(|s| Some(*s)));
+        }
+        c
+    }
+
     /// Parse a column file: three sections `player:`, `team:` and `global:` (a bare list is the
     /// player section), one column per line in order, each a stat name, an FNV-1 hash (`0x…`) or
     /// `-` for an unnamed slot. `#` starts a comment.

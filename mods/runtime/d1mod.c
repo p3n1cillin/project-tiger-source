@@ -50,6 +50,7 @@ typedef struct {
     double overrun[3];
     int overruns, unhandled, draws;
     int no_sprint_cooldown; /* it wants none */
+    int no_sparrow_wait;    /* the same */
     double send_left, send_at, log_left, log_at;
     struct { char key[33]; char* json; } save[MAX_SAVES]; /* settings it changed itself: taken over with the next frame */
     int saves;
@@ -457,6 +458,24 @@ static JSValue h_sprint_cooldown(JSContext* c, JSValueConst self, int argc, JSVa
     return JS_UNDEFINED;
 }
 
+/* the same for the second the Sparrow's button is held */
+static int sparrow_wait(void) {
+    for (int i = 0; i < G.count; i++)
+        if (G.mods[i].no_sparrow_wait) return 0;
+    return 1;
+}
+
+static void set_sparrow_wait(Mod* m, int on) {
+    int was = sparrow_wait();
+    m->no_sparrow_wait = !on;
+    if (sparrow_wait() != was && G.host.sparrow_wait) G.host.sparrow_wait(G.host.user, !was);
+}
+
+static JSValue h_sparrow_wait(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    if (!G.interrupted) set_sparrow_wait(mod_of(c), JS_ToBool(c, argv[0]));
+    return JS_UNDEFINED;
+}
+
 /* one mod at a time has a camera of its own */
 static JSValue h_camera(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
     Mod* m = mod_of(c);
@@ -621,6 +640,7 @@ static void unload(Mod* m) {
     if (G.icons == m) button_icons(NULL, NULL);
     if (G.abilities == m) ability_colour(NULL, -1);
     set_sprint_cooldown(m, 1);
+    set_sparrow_wait(m, 1);
     if (G.damage == m) damage(NULL, 100, 100);
     if (G.camera == m) {
         G.camera = NULL;
@@ -802,6 +822,7 @@ static void load(Mod* m) {
     function(c, host, "log", h_log, 1);
     function(c, host, "abilityColour", h_ability_colour, 1);
     function(c, host, "sprintCooldown", h_sprint_cooldown, 1);
+    function(c, host, "sparrowWait", h_sparrow_wait, 1);
     function(c, host, "damage", h_damage, 2);
     function(c, host, "camera", h_camera, 4);
     function(c, host, "travel", h_travel, 2);

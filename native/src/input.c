@@ -90,6 +90,7 @@ static bool (*pSDL_SavePNG)(void*, const char*);  // SDL 3.4+
 static bool (*pSDL_SaveBMP)(void*, const char*);
 static int local_url_port(const char* e);
 static bool (*pSDL_OpenURL)(const char*);
+static bool (*pSDL_SetClipboardText)(const char*);
 static bool (*pSDL_StartTextInput)(void*);
 static bool (*pSDL_StopTextInput)(void*);
 static int fullscreen;
@@ -154,6 +155,7 @@ static int load_sdl(void) {
     pSDL_CreateSurfaceFrom = dlsym(sdl, "SDL_CreateSurfaceFrom");
     pSDL_DestroySurface = dlsym(sdl, "SDL_DestroySurface");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
+    pSDL_SetClipboardText = dlsym(sdl, "SDL_SetClipboardText");
     pSDL_StartTextInput = dlsym(sdl, "SDL_StartTextInput"); // SDL 3: typed characters are asked for
     pSDL_StopTextInput = dlsym(sdl, "SDL_StopTextInput");
     pSDL_SavePNG = dlsym(sdl, "SDL_SavePNG");
@@ -1374,6 +1376,8 @@ shown:
         {
             char url[256];
             if (d1_ui_take_url(url, sizeof url)) items_open();
+            char copy[1024];
+            if (d1_ui_take_copy(copy, sizeof copy) && pSDL_SetClipboardText) pSDL_SetClipboardText(copy);
         }
         d1_ui_note_fullscreen(fullscreen);
         update_relative();

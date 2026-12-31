@@ -17,6 +17,7 @@ client and no player. Nothing here says the mission works in game.
 | `es/mission_pitbull/mission_pitbull.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_pitbull/mission_pitbull/mission_pitbull_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/mission_pitbull/mission_pitbull/bundle_*.es` | one file per encounter bundle (three), named for its group id (no name found for any) |
+| `es/mission_pitbull/mission_pitbull/bundle_3c1908b9.es` | the voice lines, each at its moment |
 | `es/mission_pitbull/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the placement class) |
 
 ## The binder is written from the rows
@@ -36,11 +37,11 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in one slice set of the world; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**Community sources were consulted for the voice lines only** (below). Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle's name was not found (its group id is `0xaf720cf5`; the root names it by id); no name was found for the three encounter bundles either, so each is a file named for its group id. The dialogue and music bundle (`0x3c1908b9`) and the other slice bundles are not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle's name was not found (its group id is `0xaf720cf5`; the root names it by id); no name was found for the three encounter bundles either, so each is a file named for its group id. The other slice bundles are not written.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -48,6 +49,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle's nam
 | `bundle_b3107af0` | `0xb3107af0` | slice 40: the courtyard's eight squads (40 rows) |
 | `bundle_88fb49f0` | `0x88fb49f0` | slice 136: the penthouse's 15 squads and two placements (78 rows) |
 | `bundle_e45dbdc3` | `0xe45dbdc3` | slice 0: the atrium's 16 squads and two placements (95 rows) |
+| `bundle_3c1908b9` | `0x3c1908b9` | every slice set: the voice lines and the music (23 rows) |
 
 The region `penthouse` (slice set 136) equals the region hash of that slice set; slice sets 40 and 0 are named by their hashes (`0x1fe2db2a`, `0x92a9921f`).
 
@@ -71,6 +73,18 @@ Regions: a phase's region is the slice set the bundle of its objectives is serve
 `pitbull_penthouse_interact_phase` begins at 23 s, `pitbull_atrium_open_door_phase` 48, `pitbull_atrium_get_data_phase` 82, `pitbull_atrium_defend_phase` 149, `pitbull_end_phase` 227, `activity_complete` at about 230 s with 8 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
 The test also checks that every declared member (72 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
+## Voice lines
+
+All 13 lines are said. One thread of `bundle_3c1908b9.es` says them in their order, each once, the next only after the one before has ended; a line whose moment
+has gone by is left out, and nothing in the mission waits on one. The file lists the moments; the phases and the triggers report them (`reach()`).
+
+- **row**: the lines, their numbers and lengths, and the triggers named for them. What a line says was read from the content's own subtitles, which are not repeated here.
+- **community**: the order and the occasions, from two transcripts of the original: destinypedia and Ishtar Collective, Download Complete.
+- **inferred**: that our step is the occasion the transcripts describe, and that the game says one remark of a row that has several and no length of its own (`say_one()`): they lie in a block of a class of its own (`0x80800850`), are other ways to say the same, and the transcripts have only one: but none of this mission's `_040_011`. Its volume lies at the shaft's door, so it is given to a party that waits there for 10 s (ours).
+- **ours**: the pause of 1 s between two lines, the stop after such a remark, and what is left out. The bundle has a volume for most lines (`dialog_<number>_filter_volume`), which nothing reports; they agree with the places of our steps.
+
+None is left out.
+
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
@@ -88,7 +102,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue and music sequences (`0x3c1908b9`), the objectives' own incoming and completion lines beyond waiting on them.
+- The music (`0x3c1908b9`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).
 - The clear volumes and the nav points of the phases.
 - The courtyard's dummy door and control-panel objects, the penthouse's door objects and fallback volumes, the atrium's elevator and engineering door devices (in the lab the shaft and the way to the archive stand open without them), screens and fallback volumes, and the bundles' objectives.
 - The squad groups (the rows list no children).

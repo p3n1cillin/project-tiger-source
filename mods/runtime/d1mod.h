@@ -54,6 +54,9 @@ typedef struct {
     int (*camera)(void*, int ask, float a, float b, float c);
     /* how the picture is made: what is asked is one of D1MOD_PICTURE_* */
     int (*picture)(void*, int ask, int value);
+    /* how long the player holds the button that calls the Sparrow: 0 = not at all, 1 = the game's own second, which the runtime also
+     * asks for once no running mod wants it away */
+    void (*sparrow_wait)(void*, int on);
 } D1ModHost;
 
 /* SCENE and OUTPUT: how many lines the scene is drawn with, and the picture made of it (0: this game can't tell them apart). UPSCALING: the

@@ -152,6 +152,9 @@ pub struct ModeDef {
     /// How often holding a zone counts, from the record ([`RecordRules::zone_interval_s`]).
     #[serde(default)]
     pub zone_interval_s: u32,
+    /// The columns its scoreboard has beyond the common ones, from the record ([`RecordRules::board`]).
+    #[serde(default)]
+    pub board: Option<Board>,
     pub evidence: Evidence,
 }
 
@@ -238,6 +241,9 @@ pub struct RecordRules {
     pub quick_wipe_timer: u32,
     #[serde(default)]
     pub hard_wipe_ui_seconds: f64,
+    /// The scoreboard definition it plays by ([`Records::boards`]).
+    #[serde(default)]
+    pub board: u32,
     /// What each incident of ours is worth.
     pub points: BTreeMap<String, f64>,
 }
@@ -266,9 +272,39 @@ impl RecordRules {
     }
 }
 
+/// Whom a client's report counts for: the player it is about, or one of those a kill's or a Crest's names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CountsFor {
+    Player,
+    Killer,
+    Victim,
+    Picker,
+}
+
+/// One incident of the clients that counts one in a column of a player's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoardCount {
+    /// Its name's hash.
+    pub incident: u32,
+    pub stat: u32,
+    pub of: CountsFor,
+}
+
+/// What a mode's own scoreboard definition has beyond the columns they all begin with (`scoreboard-definitions.json`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Board {
+    pub tag: u32,
+    /// The stats of the columns after the common ones, by name hash, in their order.
+    pub stats: Vec<u32>,
+    pub counts: Vec<BoardCount>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Records {
     pub rules: Vec<RecordRules>,
+    #[serde(default)]
+    pub boards: Vec<Board>,
 }
 
 /// What an option of a Private Match's lobby sets.
@@ -392,6 +428,7 @@ impl CrucibleData {
         }
         if let Some(r) = self.records.rules.iter().find(|r| Some(r.hash) == record) {
             r.apply(&mut m);
+            m.board = self.records.boards.iter().find(|b| b.tag == r.board).cloned();
         }
         for (option, value) in &launched.options {
             let Some(o) = self.lobby.options.iter().find(|o| o.option == *option) else { continue };
@@ -1067,6 +1104,11 @@ impl CrucibleMatch {
         }
     }
 
+    /// One more in the column `stat` of `player`'s.
+    pub fn count(&mut self, player: CharacterId, stat: u32) {
+        *self.scoreboard.players.entry(player).or_default().entry(stat).or_default() += 1.0;
+    }
+
     /// Apply every rule named `incident`; whether any matched.
     fn score_incident(&mut self, incident: &str, players: &[CharacterId], team: Option<i32>) -> bool {
         let h = fnv1(incident);
@@ -1330,6 +1372,7 @@ mod tests {
             type_hashes: vec![],
             records: vec![],
             zone_interval_s: 0,
+            board: None,
             evidence: ev(),
         })
     }
@@ -1351,6 +1394,7 @@ mod tests {
             type_hashes: vec![],
             records: vec![],
             zone_interval_s: 0,
+            board: None,
             evidence: ev(),
         })
     }

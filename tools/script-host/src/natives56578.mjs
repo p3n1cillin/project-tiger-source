@@ -352,8 +352,9 @@ export function installNatives56578(bs, log) {
         bs.nativeRegistry.lookup("get_device_position")(self, [], "get_device_position");
         const state = self.context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
         state.devicePosition = Number(args[0]) || 0;
-        // shortcut: ignores a client-reported stamp; take the newer of the two once the host sends a device sense.
-        state.deviceRevision += 1;
+        // One past the newer of ours and the client's, as BullShcript does for an object: a device counts on by itself too.
+        const reported = self.context.reports.deviceSense?.(bs.api.itemKey(bundle, typeIndex))?.positionStamp ?? 0;
+        state.deviceRevision = Math.max(state.deviceRevision, reported) + 1;
         const { devicePosition: position, deviceRevision: revision } = state;
         const change = method === "snap_device_position" ? { position, revision, snap: true } : { position, revision };
         self.writer.set(self.row, { kind: "device", state: change }, `device position ${position} stamp ${revision}`);

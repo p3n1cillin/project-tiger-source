@@ -37,6 +37,20 @@ class ItemManagerTests(unittest.TestCase):
                     im.next_soid({}, b"")
                 self.assertEqual(state.read_bytes(), old)
 
+    def test_the_guardian_who_plays_is_the_one_shown(self):
+        """An account has up to three: the state file names who is on, the record who played last; older ones name neither."""
+        im = self.im
+        rec = {"characters": {"0xd100000000000101": {"n": 1}, "0xd100000000000111": {"n": 2}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp, "store-control.state.json")
+            with mock.patch.object(im, "_state_path", lambda: str(state)), mock.patch.dict(im.SELECTED, {"key": None}):
+                self.assertEqual(im.character(rec)[1]["n"], 1, "neither: the first")
+                self.assertEqual(im.character({**rec, "playing": "0xd100000000000111"})[1]["n"], 2)
+                state.write_text('{"character": "0xd100000000000101", "guardian": "0xd100000000000111"}', encoding="utf-8")
+                self.assertEqual((im.signed_in(), im.character(rec)[1]["n"]), ("0xd100000000000111", 2))
+                state.write_text('{"character": "0xd100000000000101"}', encoding="utf-8")
+                self.assertEqual(im.signed_in(), "0xd100000000000101")
+
     def test_bad_post_bodies_are_refused_before_dispatch(self):
         im = self.im
         handler = object.__new__(im.Handler)

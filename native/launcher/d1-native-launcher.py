@@ -3702,7 +3702,7 @@ class Launcher(QMainWindow):
             form.setVerticalSpacing(14)
             form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             self.nf = {}                      # d1native's settings.ini: key -> control
-            self.nf["fps"] = PillChoice([(str(n), str(n)) for n in (30, 60, 72, 120, 144)])
+            self.nf["fps"] = PillChoice([(str(n), str(n)) for n in (30, 40, 60, 72, 120, 144)])
             label_row(form, "Frame rate", self.nf["fps"], "72 is half of a 144 Hz screen: frame generation at 2x fills it evenly.")
             self.nf["fullscreen"] = PillChoice([("Default", ""), ("Windowed", "0"), ("Fullscreen", "1")])
             label_row(form, "Window", self.nf["fullscreen"], "The fullscreen key (F11 unless you changed it) switches for this session. The settings panel saves the window mode.")

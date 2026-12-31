@@ -3392,12 +3392,15 @@
     "time_limit_s": 720,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640879,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
      "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3409,6 +3412,7 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "board": 2158685196,
     "quick_wipe_timer": 20,
     "hard_wipe_ui_seconds": 14.0,
     "points": {
@@ -3425,6 +3429,7 @@
     "time_limit_s": 540,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906925,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3440,6 +3445,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640874,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3454,6 +3460,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906925,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3469,6 +3476,7 @@
     "time_limit_s": 600,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640878,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3483,6 +3491,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 5,
+    "board": 2170906014,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3491,6 +3500,8 @@
      "zone_neutralized": 0.0,
      "zone_held": 10.0,
      "zones_all": 300.0,
+     "zone_defense_kill": 0.0,
+     "zone_offense_kill": 0.0,
      "kill_with_1_zone": 0.0,
      "kill_with_2_zones": 0.0,
      "kill_with_3_zones": 0.0
@@ -3502,6 +3513,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640880,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3516,6 +3528,7 @@
     "time_limit_s": 480,
     "respawn_s": 5.0,
     "zone_interval_s": 0,
+    "board": 2158640876,
     "points": {
      "player_kill": 100.0,
      "player_assist": 25.0,
@@ -3530,6 +3543,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640880,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3544,6 +3558,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640878,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3558,6 +3573,7 @@
     "time_limit_s": 720,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640874,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3572,6 +3588,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 5,
+    "board": 2170906014,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3580,6 +3597,8 @@
      "zone_neutralized": 0.0,
      "zone_held": 10.0,
      "zones_all": 300.0,
+     "zone_defense_kill": 0.0,
+     "zone_offense_kill": 0.0,
      "kill_with_1_zone": 0.0,
      "kill_with_2_zones": 0.0,
      "kill_with_3_zones": 0.0
@@ -3591,6 +3610,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640880,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3605,6 +3625,7 @@
     "time_limit_s": 720,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640874,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3619,6 +3640,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640878,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3633,6 +3655,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640876,
     "points": {
      "player_kill": 100.0,
      "player_assist": 25.0,
@@ -3647,6 +3670,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640880,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3661,6 +3685,7 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "board": 2158685196,
     "quick_wipe_timer": 20,
     "hard_wipe_ui_seconds": 14.0,
     "points": {
@@ -3677,6 +3702,7 @@
     "time_limit_s": 420,
     "respawn_s": 0.0,
     "zone_interval_s": 0,
+    "board": 2170906013,
     "points": {
      "player_kill": 1000.0,
      "player_assist": 500.0,
@@ -3691,6 +3717,7 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "board": 2158685196,
     "quick_wipe_timer": 20,
     "hard_wipe_ui_seconds": 14.0,
     "points": {
@@ -3707,12 +3734,15 @@
     "time_limit_s": 720,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640879,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
      "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3724,6 +3754,7 @@
     "time_limit_s": 900,
     "respawn_s": 1.0,
     "zone_interval_s": 0,
+    "board": 2170906915,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3738,6 +3769,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906925,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3753,6 +3785,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2170906006,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3768,6 +3801,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640878,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3782,6 +3816,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906005,
     "points": {
      "player_kill": 100.0,
      "player_assist": 25.0,
@@ -3796,6 +3831,7 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "board": 2158685196,
     "quick_wipe_timer": 20,
     "hard_wipe_ui_seconds": 14.0,
     "points": {
@@ -3812,6 +3848,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2170906006,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3827,6 +3864,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2170906006,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3842,6 +3880,7 @@
     "time_limit_s": 420,
     "respawn_s": 0.0,
     "zone_interval_s": 0,
+    "board": 2170906013,
     "points": {
      "player_kill": 1000.0,
      "player_assist": 250.0,
@@ -3856,6 +3895,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640876,
     "points": {
      "player_kill": 100.0,
      "player_assist": 25.0,
@@ -3870,12 +3910,15 @@
     "time_limit_s": 420,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906013,
     "points": {
      "player_kill": 1000.0,
      "player_assist": 500.0,
      "player_revive": 500.0,
      "zone_captured": 750.0,
      "zone_neutralized": 250.0,
+     "zone_defense_kill": 250.0,
+     "zone_offense_kill": 250.0,
      "kill_with_1_zone": 500.0,
      "kill_with_2_zones": 1000.0,
      "kill_with_3_zones": 2000.0
@@ -3887,6 +3930,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2158640878,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3901,6 +3945,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906005,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3915,6 +3960,7 @@
     "time_limit_s": 420,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906925,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3930,12 +3976,15 @@
     "time_limit_s": 720,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906914,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
      "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3947,6 +3996,7 @@
     "time_limit_s": 600,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2170906005,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3961,12 +4011,15 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640879,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 75.0,
      "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3978,6 +4031,7 @@
     "time_limit_s": 90,
     "respawn_s": -1.0,
     "zone_interval_s": 0,
+    "board": 2158685196,
     "quick_wipe_timer": 20,
     "hard_wipe_ui_seconds": 14.0,
     "points": {
@@ -3994,6 +4048,7 @@
     "time_limit_s": 600,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2170906925,
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -4009,6 +4064,7 @@
     "time_limit_s": 420,
     "respawn_s": 0.0,
     "zone_interval_s": 0,
+    "board": 2170906013,
     "points": {
      "player_kill": 1000.0,
      "player_assist": 500.0,
@@ -4023,6 +4079,7 @@
     "time_limit_s": 720,
     "respawn_s": 3.5,
     "zone_interval_s": 0,
+    "board": 2158640874,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -4037,6 +4094,7 @@
     "time_limit_s": 720,
     "respawn_s": 7.0,
     "zone_interval_s": 0,
+    "board": 2170906006,
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -4050,7 +4108,799 @@
   "evidence": {
    "kind": "content",
    "source": "mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit and base_*_score. That kills and objectives count for the side and the rest for the player alone is ours"
-  }
+  },
+  "boards": [
+   {
+    "tag": 2158640874,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2158640876,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1627953657
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2158640878,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1693114805
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2158640879,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2158640880,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     3685153447,
+     2753991402,
+     3982735171
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3556184597,
+      "stat": 3685153447,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 4246287118,
+      "stat": 2753991402,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2158685196,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1875336057,
+     2383783143,
+     874307667,
+     2618648001,
+     1693114805,
+     2050698679,
+     255363842
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3406343853,
+      "stat": 1875336057,
+      "of": "killer"
+     },
+     {
+      "incident": 2295196519,
+      "stat": 2383783143,
+      "of": "victim"
+     },
+     {
+      "incident": 660996749,
+      "stat": 255363842,
+      "of": "victim"
+     }
+    ]
+   },
+   {
+    "tag": 2170906005,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     893164272,
+     4043135106,
+     3811453492,
+     4060621740,
+     3424072991,
+     1542806211,
+     912348261,
+     4026744138,
+     3236941185,
+     1943612227,
+     1294066653
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 996562923,
+      "stat": 893164272,
+      "of": "killer"
+     },
+     {
+      "incident": 1597741926,
+      "stat": 4043135106,
+      "of": "player"
+     },
+     {
+      "incident": 942548086,
+      "stat": 4060621740,
+      "of": "killer"
+     },
+     {
+      "incident": 157134611,
+      "stat": 1542806211,
+      "of": "killer"
+     },
+     {
+      "incident": 314813216,
+      "stat": 912348261,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906006,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1674820503,
+     2788501011,
+     858521185,
+     3517478877,
+     3808072105,
+     1108946134,
+     990671167
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3244620438,
+      "stat": 2788501011,
+      "of": "player"
+     },
+     {
+      "incident": 2686189,
+      "stat": 1674820503,
+      "of": "player"
+     },
+     {
+      "incident": 780116549,
+      "stat": 3517478877,
+      "of": "player"
+     },
+     {
+      "incident": 45939386,
+      "stat": 3808072105,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906013,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906014,
+    "stats": [
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906914,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454,
+     4058433572,
+     3458922621
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     },
+     {
+      "incident": 2218470922,
+      "stat": 4058433572,
+      "of": "killer"
+     },
+     {
+      "incident": 2533018030,
+      "stat": 3458922621,
+      "of": "killer"
+     },
+     {
+      "incident": 1227236605,
+      "stat": 3458922621,
+      "of": "killer"
+     },
+     {
+      "incident": 2474257761,
+      "stat": 3458922621,
+      "of": "killer"
+     },
+     {
+      "incident": 2533018030,
+      "stat": 3458922621,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2170906915,
+    "stats": [],
+    "counts": []
+   },
+   {
+    "tag": 2170906925,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1329033955,
+     1191938981,
+     173861285,
+     3709027179,
+     3446165941,
+     4068214272
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3069493750,
+      "stat": 1329033955,
+      "of": "picker"
+     },
+     {
+      "incident": 3217413945,
+      "stat": 1191938981,
+      "of": "picker"
+     },
+     {
+      "incident": 725108382,
+      "stat": 173861285,
+      "of": "killer"
+     },
+     {
+      "incident": 371464682,
+      "stat": 3709027179,
+      "of": "picker"
+     },
+     {
+      "incident": 3069493750,
+      "stat": 3446165941,
+      "of": "victim"
+     }
+    ]
+   }
+  ]
  },
  "lobby": {
   "options": [

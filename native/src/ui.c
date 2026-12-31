@@ -16,6 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "d1damage.h"
 #include "d1.h"
 #include "d1bots.h"
 #include "d1mod.h"
@@ -23,6 +24,7 @@
 #include "d1scene.h"
 #include "settings.h"
 #include "d1upscale.h"
+#include "d1mission.h"
 #include "ui.h"
 
 #pragma GCC diagnostic push
@@ -647,13 +649,13 @@ int d1_rate_current(void);
 void d1_rate_stats(float* ticks, float* speed);
 int d1_fov_available(void);
 
-static const int k_rates[] = {30, 60, 72, 120, 144, 240, 0};
-static const char* const k_rate_names[] = {"30", "60", "72", "120", "144", "240", "Max"};
+static const int k_rates[] = {30, 40, 60, 72, 120, 144, 240, 0};
+static const char* const k_rate_names[] = {"30", "40", "60", "72", "120", "144", "240", "Max"};
 
 static void tab_video(void) {
     heading("Frame rate");
     int cur = d1_rate_current(), idx = -1;
-    int n = d1_interp_enabled() ? 7 : 5;  // 240 and Max come with interpolation
+    int n = d1_interp_enabled() ? 8 : 6;  // 240 and Max come with interpolation
     for (int i = 0; i < n; i++) if (k_rates[i] == cur) idx = i;
     int pick = idx;
     if (options(NULL, k_rate_names, n, &pick) && pick >= 0) { g_set.fps = k_rates[pick]; d1_rate_set(g_set.fps); }
@@ -711,8 +713,13 @@ static void tab_video(void) {
         name[nk] = ups[i];
         kind[nk++] = i;
     }
-    if (options("Upscaling", name, nk, &at)) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
-    if (g_set.fsr && d1_scene_height() == d1_render_height()) label("Upscales when the render size is smaller than the interface and output size.", COL_DIM);
+    int again = options("Upscaling", name, nk, &at);
+    if (again) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
+    if (g_set.fsr && res >= d1_render_height()) {
+        if (d1_scene_ready() && d1_up_temporal(d1_upscale_kind())) again |= checkbox("Anti-aliasing at full size (smoother edges, costs some speed)", &g_set.full_aa);
+        else label("Upscales when the render size is smaller than the interface and output size.", COL_DIM);
+    }
+    if (again) d1_scene_want(d1_settings_resolution(&fixed));
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
     int fs = g_fullscreen;
     if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
@@ -895,9 +902,10 @@ static void tab_mods(void) {
 // ---- Tester: position, teleport, item manager ----
 int d1_player_pos(float pos[3]);
 void d1_teleport(float metres, char* status, int n);
+void d1_teleport_to(const float pos[3]);
 int d1_teleport_on(void);
 static char g_tele_status[160], g_items_status[256];
-static char g_url_request[256];
+static char g_url_request[256], g_copy_request[1024], g_tester_status[200];
 float d1_ui_teleport_distance(void) { return g_set.teleport_distance; }
 void d1_ui_teleport_status(const char* s) {
     pthread_mutex_lock(&g_um);
@@ -917,17 +925,94 @@ int d1_ui_take_url(char* out, int n) {
     pthread_mutex_unlock(&g_um);
     return have;
 }
+int d1_ui_take_copy(char* out, int n) {
+    pthread_mutex_lock(&g_um);
+    int have = g_copy_request[0] != 0;
+    if (have) { snprintf(out, n, "%s", g_copy_request); g_copy_request[0] = 0; }
+    pthread_mutex_unlock(&g_um);
+    return have;
+}
 // the item manager's address: d1native's input thread works it out when the button is pressed
 // (input.c items_open: D1_ITEMS_URL, the hosted run's relay-items.txt, or This PC's 8777)
 static void fireteam_section(void);
+// a row of buttons; the one that was clicked, else -1
+static int buttons(const char* const* names, int n) {
+    int gap = U(6), w = (cw - gap * (n - 1)) / n, h = g_line + U(6), hit = -1;
+    for (int i = 0; i < n; i++)
+        if (button_at(cx + i * (w + gap), cy, w, h, names[i], 0)) hit = i;
+    cy += h + U(12);
+    return hit;
+}
+// the mission of this PC's own servers: where its scripts are, and moving them on
+static void mission_section(const D1Mission* m) {
+    char b[200];
+    heading("Mission (This PC)");
+    snprintf(b, sizeof b, "%s, step %d of %d: %s", m->world, m->step + 1, m->steps, m->name[m->step]);
+    label_wrap(b, COL_TXT);
+    cy += U(4);
+    static const char* const names[] = {"Step back", "Restart step", "Next step", "Clear enemies", "Reload scripts"};
+    int hit = buttons(names, 5), step = m->step + hit - 1, ok = 1;
+    // below the buttons: the list grows and shrinks, and they must not move under the mouse
+    for (int i = 0; i < m->waits; i++) {
+        snprintf(b, sizeof b, "waits for %s", m->wait[i]);
+        label_wrap(b, COL_DIM);
+    }
+    if (hit < 0) return;
+    if (hit < 3 && (step < 0 || step >= m->steps)) {
+        snprintf(g_tester_status, sizeof g_tester_status, "There is no step %s this one.", step < 0 ? "before" : "after");
+        return;
+    }
+    if (hit < 3) {
+        snprintf(b, sizeof b, "phase %d", step);
+        ok = d1_mission_ask(b);
+    } else ok = d1_mission_ask(hit == 3 ? "clear all" : "reload");
+    snprintf(g_tester_status, sizeof g_tester_status, "%s: %s", names[hit], ok ? "asked for. Your Guardian stays where they are." : "the servers couldn't be reached.");
+}
+// what a report needs, in one line of text
+static void where_am_i(const float* p, const D1Mission* m, char* out, size_t n) {
+    char at[96] = "no position";
+    if (p) snprintf(at, sizeof at, "x %.2f y %.2f z %.2f", p[0], p[1], p[2]);
+    if (m) snprintf(out, n, "%s, step %d (%s), %s", m->world, m->step, m->name[m->step], at);
+    else snprintf(out, n, "%s", at);
+}
 static void tab_tester(void) {
-    heading("Position");
+    static D1Mission m;
+    static float saved[3];
+    static int have_saved, marks;
     float p[3];
-    char b[160];
-    if (d1_player_pos(p)) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
+    char b[400];
+    int here = d1_player_pos(p), mission = d1_mission_now(&m);
+    heading("Position");
+    if (here) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
     else snprintf(b, sizeof b, "Not available right now (loading, or not in a world)");
     label(b, COL_TXT);
+    static const char* const names[] = {"Mark problem", "Copy position", "Save place", "Back to it"};
+    int hit = buttons(names, d1_teleport_on() ? 4 : 2);
+    where_am_i(here ? p : NULL, mission ? &m : NULL, b, sizeof b);
+    if (hit == 0) {
+        d1_log("[mark] %d: %s", ++marks, b);
+        d1_shot_request();
+        snprintf(g_tester_status, sizeof g_tester_status, "Problem %d marked. Copy report in the launcher sends the place along; a screenshot is in your screenshots folder.", marks);
+        close_panel();
+    } else if (hit == 1) {
+        snprintf(g_copy_request, sizeof g_copy_request, "%s", b);
+        snprintf(g_tester_status, sizeof g_tester_status, "Copied.");
+    } else if (hit == 2 && here) {
+        memcpy(saved, p, sizeof saved);
+        have_saved = 1;
+        snprintf(g_tester_status, sizeof g_tester_status, "Saved. It is a place of this world only.");
+    } else if (hit == 3) {
+        if (have_saved) d1_teleport_to(saved);
+        snprintf(g_tester_status, sizeof g_tester_status, have_saved ? "Going back." : "No place saved yet.");
+    }
+    if (mission) mission_section(&m);
+    if (g_tester_status[0]) label_wrap(g_tester_status, COL_DIM);
     if (d1_teleport_on()) {
+        static int unhurt, one_hit;
+        heading("Fighting (testing)");
+        int changed = checkbox("Enemies can't hurt me", &unhurt);
+        changed |= checkbox("One hit kills", &one_hit);
+        if (changed) d1_damage_testing(unhurt, one_hit);
         heading("Teleport (testing)");
         slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
         if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);

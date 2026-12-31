@@ -9,22 +9,55 @@
 # trenches_destroy_aaguns_generic_obj (no trigger of its own; done once the trench squads are
 # dead, inferred). The trenches bundle (bundle_56182075, slice 160) places its trench squads (the
 # dreg, captain, Vandal and Servitor squads) as the second objective starts, one group after the
-# other (ours); its tank, skiff, reinforcement and melee squads are placed by the next phase.
+# other (ours); its tank, skiff, reinforcement and melee squads are placed by the next phase. Each
+# gun is a moment of the voice lines (bundle_ed59edab).
 
 mission_hound_goto_nav trenches_go_to_exterior_obj
 mission_hound_objective trenches_destroy_aaguns_generic_obj
 encounter_handle bundle_56182075
+encounter_handle bundle_ed59edab
 
 script init(): pass
 
 script complete(): pass
 
+def guns_down():
+    n = 0
+    if not bundle_56182075.turret_aagun_destruct_1.o_siva_tendril_cloud.is_alive():
+        n = n + 1
+    if not bundle_56182075.turret_aagun_destruct_2.o_siva_tendril_cloud.is_alive():
+        n = n + 1
+    if not bundle_56182075.turret_aagun_destruct_3.o_siva_tendril_cloud.is_alive():
+        n = n + 1
+    return n
+
+script sc_moments():
+    bundle_ed59edab.dialogue_hound_bunker_060_010_player_trigger.reset()
+    sleep_until(bundle_ed59edab.dialogue_hound_bunker_060_010_player_trigger.is_triggered())
+    bundle_ed59edab.reach(12)
+
+script sc_guns():
+    sleep_until(guns_down() >= 1)
+    bundle_ed59edab.reach(13)
+    sleep_until(guns_down() >= 2)
+    bundle_ed59edab.reach(14)
+
 script main():
+    sc_moments.wake()
     trenches_go_to_exterior_obj.announce()
     sleep_until(trenches_go_to_exterior_obj.reached())
     trenches_go_to_exterior_obj.finish()
     trenches_destroy_aaguns_generic_obj.announce()
     bundle_56182075.place_area_5()
     bundle_56182075.begin_trenches()
+    sc_guns.wake()
     sleep_until(bundle_56182075.trenches_cleared() or bundle_56182075.targets_gone_5())
+    bundle_ed59edab.reach(15)
     trenches_destroy_aaguns_generic_obj.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(trenches_destroy_aaguns_generic_obj.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xed59edab", "score_hound_dlc03", "0xff")
+# end of recorded sequences

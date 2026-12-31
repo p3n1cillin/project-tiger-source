@@ -112,6 +112,10 @@
                 if (!percent(dealt) || !percent(taken)) throw new Error('damage needs two percentages from 10 to 1000');
                 host.damage(dealt, taken);
             },
+            sparrowWait(on) {
+                if (on !== undefined && typeof on !== 'boolean') throw new Error('sparrowWait needs true or false');
+                host.sparrowWait(on !== false);
+            },
         },
         camera: {
             free: on => host.camera(0, on === false ? 0 : 1, 0, 0),

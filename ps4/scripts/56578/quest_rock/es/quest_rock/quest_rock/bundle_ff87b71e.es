@@ -45,6 +45,8 @@ quest_rock_squadwait cw_6
 quest_rock_squadwait cw_7
 quest_rock_squadwait cw_8
 
+bool seq_at_b73c6843 = false  # recorded sequences
+bool seq_at_d47a740d = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(obj_dig_site)
 
@@ -305,7 +307,9 @@ script sc_pit():
     place_squads([sq_pit01], [])
     sleep_until(squads_dead([sq_pit01], []))
     place_squads([sq_pit_hydra], [])
+    seq_at_b73c6843 = true  # recorded sequences
     sleep_until(squads_dead([sq_pit_hydra], []))
+    seq_at_d47a740d = true  # recorded sequences
     place_squads([sq_pit_ambush01a, sq_pit_ambush01b], [])
     sleep_until(squads_dead([sq_pit_ambush01a, sq_pit_ambush01b], []))
     place_squads([sq_pit_ambush02], [])
@@ -322,3 +326,15 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_hallways01.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_b73c6843)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xaaaa42df", "ms_mission_music", "0x7")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_d47a740d)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xaaaa42df", "ms_mission_music", "0xf")
+# end of recorded sequences

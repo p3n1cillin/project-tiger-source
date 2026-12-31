@@ -59,4 +59,5 @@ script seq_cue_1():
     bundle_28edd4dd.dialog_122_sequence.cue_start()
     bundle_28edd4dd.dialog_30_sequence.cue_stop()
     bundle_28edd4dd.dialog_33_sequence.cue_stop()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x44df")
 # end of recorded sequences

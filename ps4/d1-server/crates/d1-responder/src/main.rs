@@ -58,6 +58,7 @@ mod discord_status; // D1_DISCORD_STATUS_FILE: sign-on / orbit for the emulator'
 mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character data (seen items), kept and served in the profile
 mod acquired; // the collections: which items the account ever had (#2083)
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
+mod messages_seen; // D1_MESSAGES_SEEN: the game's one-time messages (user data), and the user data put into a sign-in
 mod oracle_proc; // D1_ORACLE_SERVE: one long-running d1-oracle instead of a process per call
 mod perks; // native Rust perk, subclass ability, and derived armor stat derivation
 mod custom_items; // D1_CUSTOM_ITEMS: models, colours and perks a player gave single items
@@ -1262,7 +1263,7 @@ async fn deliver_pushes(
             let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
             // D1_ACCOUNT_USER_DATA: the wire copy carries the kept user data; the store
             // is told the payload as it was (so a later run with the knob off serves it clean).
-            let wire = account_user_data::serve(payload.clone());
+            let wire = account_user_data::serve(payload.clone(), messages_seen::marks(true));
             let b = d1_bap::loot::account_delta(acct, version, &wire);
             match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
                 Ok(push) => {
@@ -1339,6 +1340,20 @@ async fn deliver_pushes(
                 }
                 Err(e) => warn!("      [conv] ⛔ equip loadout family {family} delta REFUSED by the push accept-set: {e}"),
             }
+        }
+    }
+    // Another Guardian of this player signed on: its own roster card, which nothing else pushes to its game.
+    if let (Some((object_key, card)), Some(&(_, instance_type))) = (player_store::take_own_card(), ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (2, 1))) {
+        let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+        let card = mp::with_fireteam_state(acct, card);
+        let version = next_loadout_version(2);
+        let mut b = d1_bap::queuez_family_header_versioned(2, acct, 1, version, d1_bap::QUEUEZ_FLAG_DELTA);
+        b.extend_from_slice(&instance_type.to_be_bytes());
+        b.extend_from_slice(&object_key.to_be_bytes());
+        b.extend_from_slice(&(card.len() as u32).to_be_bytes());
+        b.extend_from_slice(&card);
+        if push_family(sock, key, nonces, conv, server_seq, &b).await {
+            warn!("      ⭐⭐ OWN ROSTER CARD PUSH: family 2 delta version {version} ({}B)", card.len());
         }
     }
     // Another player's gear or activity changed: the games that follow its card get the new one.
@@ -1720,27 +1735,29 @@ struct SelectState {
     signed_out: bool,
     /// `D1_CONTINUE_LEAVES`: the next primary-connection echo ends A Guardian Rises' post-game flag.
     leave_due: bool,
+    /// The Guardian who plays now is not the one whose profile and items the game holds ([`SelectState::pushes`]).
+    another: bool,
 }
 
 impl SelectState {
     fn new() -> Self {
-        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None, signout_due: false, signed_out: false, leave_due: false }
+        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None, signout_due: false, signed_out: false, leave_due: false, another: false }
     }
 
     /// Whether this delivery is the one that withholds: knob on, still pending for this
     /// connection, family 4, not the empty-roster path (the caller has handled it), no 501 answered
-    /// in this process. That latch is the knobs' own player's: in a shared set every player is another one, and
-    /// a new Guardian ends only its own connection's select ([`SelectState::on_501`]).
+    /// in this process. That latch is the knobs' own player's without a store: in a shared set every player is another
+    /// one, and a new Guardian ends only its own connection's select ([`SelectState::on_501`]).
     fn applies(&self, family: u32) -> bool {
         self.pending
             && family == d1_bap::QUEUEZ_FAMILY_ACCOUNT
-            && (self.signed_out || players::current_is_other() || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
+            && (self.signed_out || players::current_is_other() || player_store::enabled() || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
     }
 
     /// "Change Character" (505). The client goes back to character select when its account names no
     /// profile any more (`0x78DDC0` returns 3, cleanup reason 12); the reply alone does nothing. The
     /// client also sends 505 itself after A Guardian Rises, only while completion sub 673 is 2
-    /// (`0x78E2A0`): `by_client` leaves that route as it was.
+    /// (`0x78E2A0`): `by_client` leaves that route as it was. In Orbit it is the player's own, with that flag too.
     fn on_505(&mut self, by_client: bool) {
         if character_select_enabled() && !by_client {
             *self = SelectState { signout_due: true, signed_out: true, ..SelectState::new() };
@@ -1761,17 +1778,14 @@ impl SelectState {
     }
 
     /// The client sent 504 (`login_character`, cross on a card): release the profile on the next
-    /// echo, if there is something to release.
-    fn on_504(&mut self) {
-        if self.withholds() {
+    /// echo, if there is something to release. `full` is the family-4 span as it is now (the screen may have
+    /// been open for long); `another`: the card is another Guardian's than the one served before.
+    fn on_504(&mut self, full: Vec<u8>, another: bool) {
+        if another || self.pending && self.family4_full_span.is_some() {
+            self.family4_full_span = Some(full);
+            self.another |= another;
             self.select_due = true;
         }
-    }
-
-    /// The profile is withheld right now: any push that carries it (a mission's item handed out at sign-on) would end the
-    /// select in front of the player and leave them in orbit with an empty Director. It waits for the release.
-    fn withholds(&self) -> bool {
-        self.pending && self.family4_full_span.is_some()
     }
 
     /// A 501 was answered: creation delivers the full baseline, so there is no select left to pass.
@@ -1779,6 +1793,35 @@ impl SelectState {
         self.pending = false;
         self.select_due = false;
         self.family4_full_span = None;
+        self.another = self.signed_out;
+    }
+
+    /// A 502 was answered: the list is served anew, and the player is still at the select screen.
+    fn on_502(&mut self) {
+        *self = SelectState { signed_out: self.signed_out, ..SelectState::new() };
+    }
+
+    /// The game shows the select screen, or waits for the Guardian picked there: nothing else goes to it. A profile or
+    /// account pushed now (a mission's item handed out at sign-on) would end the select in front of the player and leave
+    /// them in orbit with an empty Director. It waits for the release.
+    fn at_screen(&self) -> bool {
+        self.select_due || self.pending && self.family4_full_span.is_some()
+    }
+
+    /// What a family-4 baseline of a Guardian (`full`) goes out as: when the game holds another one's objects, the same
+    /// without the profile goes first. A baseline takes from the game what it does not name (56578 `0x56C460`), so the
+    /// profile before is gone and the new one is a new object; written over the old one, whatever it has more of would
+    /// be announced as just earned.
+    fn before_baseline(&self, full: &[u8]) -> Option<Vec<u8>> {
+        self.another.then(|| withhold_profile(full)).flatten()
+    }
+
+    /// The pushes a 504 is due, in order, each with its version: [`SelectState::before_baseline`], then
+    /// [`SelectState::delta`].
+    fn pushes(&self, family4_version: Option<u32>) -> Option<Vec<(u32, Vec<u8>)>> {
+        let first = self.before_baseline(self.family4_full_span.as_ref()?).map(|b| (d1_bap::queuez_span_version(&b).unwrap_or(0), b));
+        let delta = self.delta(first.as_ref().map(|f| f.0).or(family4_version))?;
+        Some(first.into_iter().chain([delta]).collect())
     }
 
     /// The release: FULL re-stamped as a DELTA at `family4_version + 1` (else the baseline's own
@@ -1800,6 +1843,7 @@ impl SelectState {
     fn finish(&mut self) -> Option<Vec<u8>> {
         self.select_due = false;
         self.pending = false;
+        self.another = false;
         self.family4_full_span.take()
     }
 }
@@ -1873,6 +1917,10 @@ fn reset_created_state() {
 /// The character SOID to serve: the one the operator pinned, or - once we have answered a **501** -
 /// the one we minted for the Guardian the client just created.
 fn effective_character_soid(chr: u64) -> u64 {
+    // With a store, the Guardian the player chose.
+    if let Some(playing) = player_store::playing(chr).filter(|c| *c != 0) {
+        return playing;
+    }
     // Stream O3: another player's character is its own identity's; the created-character latch
     // is the responder's own player's.
     if players::current_is_other() {
@@ -2034,17 +2082,17 @@ fn character_lifecycle_reply(id: u16, args: &[u8], wire_body: &[u8]) -> Option<V
 
     match id {
         cl::CREATE_CHARACTER => {
-            // One Guardian per account is stored: the screen's "+" beside a saved one must not replace it. The game gets
-            // the saved one back; deleting it at the screen (502) is how a player starts anew.
-            let chr = players::current().unwrap_or_else(players::primary).character;
-            if !serves_no_characters(chr) {
-                warn!("      ⛔ CREATE CHARACTER: this account has its Guardian {chr:#018x}; it stays as it is");
+            // A new Guardian takes a free place of the account's, never a saved one's: with none free the game gets the one
+            // who played last back.
+            let chr = effective_character_soid(players::current().unwrap_or_else(players::primary).character);
+            if !serves_no_characters(chr) && player_store::created_soid().is_none() {
+                warn!("      ⛔ CREATE CHARACTER: no place is free for one more Guardian; {chr:#018x} stays as it is");
                 return Some(cl::create_character_response_body(chr));
             }
             // ⭐⭐ The client is telling us what a Guardian is. Record it BEFORE anything else can
             // fail - the transcript is the deliverable, the reply is only plumbing.
-            // `D1_CREATE_IF_NEW` with a store: the SOID the store keys the character by (D1_CHARACTER_SOID),
-            // so the 501 reply, the served roster and the record agree across restarts.
+            // `D1_CREATE_IF_NEW` with a store: the SOID the store will key the character by, so the 501 reply,
+            // the served roster and the record agree across restarts.
             let soid = player_store::created_soid()
                 .unwrap_or_else(|| env_soid("D1_CREATED_CHARACTER_SOID", 0xD100_0000_0000_0101));
             let decoded = cl::CreateCharacterRequest::decode(args);
@@ -2391,9 +2439,13 @@ fn build_family_body_sel(family: u32, acct: u64, chr: u64, probe: &str, select: 
         warn!("      ⭐⭐ QUEUEZ family 4: account with **0** characters and **NO PROFILE OBJECT** \
                (account+0x08 count = 0, account+0x68 ABSENT) - this is what makes the client run \
                character CREATION *and stay in it*");
-        return d1_bap::queuez_family4_account_only_body(acct);
+        return messages_seen::serve(d1_bap::queuez_family4_account_only_body(acct));
     }
-    let full = build_family_body_inner(family, acct, chr, probe);
+    let mut full = build_family_body_inner(family, acct, chr, probe);
+    // `D1_ACCOUNT_RSAT` is a verbatim payload.
+    if family == d1_bap::QUEUEZ_FAMILY_ACCOUNT && std::env::var("D1_ACCOUNT_RSAT").is_err() {
+        full = messages_seen::serve(full);
+    }
     // ⭐ D1_CHARACTER_SELECT: the sign-in delivery of a returning account withholds the profile
     // (see `SelectState`). Everything sign-in delivers goes through here, so this is the one gate.
     match select {
@@ -2568,7 +2620,8 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // ⚠ Reachable only when `serves_no_characters` said NO,
                                                                         // so this list is non-empty by construction. Kept as a
                                                                         // slice (not `&[chr]` inline) so the shape stays obvious.
-                                                                        let chars: &[u64] = &[chr];
+                                                                        let chars = player_store::guardian_list(chr);
+                                                                        let chars: &[u64] = &chars;
                                                                         let mut extras: Vec<(u32, u64, Vec<u8>)> = Vec::new();
                                                                         if std::env::var("D1_FAMILY42").map(|v| v != "0").unwrap_or(false) {
                                                                             warn!("      ⭐ family 4/type 2: key-only object (instance {:#010x}, key {acct:#018x}, {} B) - the measured NULL at manager +0x28",
@@ -2666,10 +2719,11 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                                 // post-creation shape: before creation the account must
                                                                                 // withhold the profile SOID (see above), which a fixed
                                                                                 // file cannot follow.
-                                                                                let account = player_store::view(|s| s.record.account.payload.clone())
+                                                                                let account = player_store::view(|s| {
+                                                                                    s.record.account.payload.clone().map(|a| d1_bap::account_payload_with_characters(&a, chars).unwrap_or(a))
+                                                                                })
                                                                                     .unwrap_or_else(|| std::env::var("D1_ACCOUNT_FILE").ok().and_then(|p| std::fs::read(&p).ok()))
                                                                                     .filter(|_| prof != 0)
-                                                                                    .map(account_user_data::serve) // D1_ACCOUNT_USER_DATA
                                                                                     .map(player_store::with_acquired);
                                                                                 match account {
                                                                                     Some(a) => {
@@ -2679,14 +2733,12 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                                             acct, prof, &a, &raw, unlocks.as_deref(), &extras)
                                                                                     }
                                                                                     None => {
-                                                                                        account_user_data::note_unserved("the sign-in without a stored or D1_ACCOUNT_FILE account payload");
                                                                                         d1_bap::queuez_family4_baseline_body_raw_profile_with_unlocks(
                                                                                             acct, chars, prof, &raw, unlocks.as_deref(), &extras)
                                                                                     }
                                                                                 }
                                                                             }
                                                                             None => {
-                                                                                account_user_data::note_unserved("the sign-in without a profile payload");
                                                                                 d1_bap::queuez_family4_baseline_body_with_unlocks(
                                                                                     acct, chars, prof, dest, unlocks.as_deref(), &extras)
                                                                             }
@@ -2792,10 +2844,12 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         warn!("      QUEUEZ family 3 baseline: roster (instance {:#010x}) + character (instance {:#010x})",
                                                                               d1_bap::ROSTER_INSTANCE_TYPE,
                                                                               d1_bap::CHARACTER_INSTANCE_TYPE);
-                                                                        d1_bap::queuez_family3_baseline_body_raw_character(
-                                                                            acct, chr,
-                                                                            d1_bap::Identity::TITAN_HUMAN_FEMALE,
-                                                                            raw_char.as_deref())
+                                                                        // The account's other Guardians, in the order its list has them.
+                                                                        let mut characters = player_store::other_guardians(chr);
+                                                                        characters.push((chr, raw_char));
+                                                                        characters.sort_by_key(|c| c.0);
+                                                                        d1_bap::queuez_family3_baseline_body_characters(
+                                                                            acct, d1_bap::Identity::TITAN_HUMAN_FEMALE, &characters)
                                                                     }
                                                                 }
 }
@@ -3549,6 +3603,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_COLLECTIONS", "<unset>", "1 = the account says which items its Guardians ever held, at sign-in and as something new is found, so the collections in the Tower (Exotic blueprints, emblems, shaders, ships, vehicles) show them (#2083; ps4/fixtures/56578/items/item-acquired-flags.tsv). The store remembers them either way. Needs D1_STORE=1 and D1_EBOOT. Unset/0 = off"),
     ("D1_PROFILE_UNLOCKS", "<unset>", "1 = the character's profile carries the 20 fixed unlock flags only the Director's cards read (of D1_UNLOCK_FLAGS, in its own list), so the 50 places of the 503/205 list are left to the missions D1_STORY_FRONTIER opens. Needs the player store. Unset/0 = off: a Guardian of level 34 and up misses up to twelve missions in the Director"),
     ("D1_ACCOUNT_USER_DATA", "<unset>", "1 = keep the account user data the client saves with investment 701 (the Settings choices; player store, else session memory per account) and serve it back in the account's field [5] at sign-in and on account pushes. Needs D1_EBOOT. Unset/0 = off, as before"),
+    ("D1_MESSAGES_SEEN", "<unset>", "auto = a Guardian signs on with those of the game's one-time messages marked as seen that are old news: all of them for one who comes with everything open (the ready-made geared one), those of the first day for one who did a mission after the Tower's arrival. A new Guardian sees each once, and what is earned later or comes with an event still shows once. Needs the player store. 1 = every Guardian, all of them. The messages are the windows on the first arrival in orbit and the banners shown on arriving somewhere (ps4/fixtures/56578/progression/one-time-messages.tsv). Only their \"seen\" bits in the user data of the account and the profile are set, no unlock flag and no progress; the client saves them with its own (701, 702), so they stay seen. Needs D1_EBOOT. Unset/0 = off: each message comes once with D1_ACCOUNT_USER_DATA and D1_CHARACTER_USER_DATA"),
     ("D1_ORBIT_DESTINATION", "2468353467", "last_orbited_destination; 0 = unset"),
     ("D1_PUSH_CHARACTER", "1", "push the character family at the trigger"),
     ("D1_PUSH_AT", "relay", "push trigger: relay | investment | echo"),
@@ -3561,7 +3616,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_FAMILY4_SERIAL", "0", "⚠ objects mode only: account field [2] (+0x60) = N, which makes 0x56B5F0's memcmp differ so the object is announced as an UPDATE. NOT needed for the invalidation; +0x60's inertness is [U]"),
     ("D1_EMPTY_ROSTER", "<unset>", "⭐⭐ roster with 0 characters AND an account-only family 4 (no profile object, +0x68 ABSENT) - client offers CREATION and STAYS in it. ⭐ D1_CHARACTER_SOID=0 does the same"),
     ("D1_CONTINUE_LEAVES", "<unset>", "1 = with no player store, a 505 sets the served profile's completion sub 673 to 1 (a family-4 delta), so holding CONTINUE on a picked mission's rewards screen goes to orbit (#808)"),
-    ("D1_CHARACTER_SELECT", "<unset>", "⭐ 1 = a returning account stops at the character select screen: the sign-in family 4 withholds the profile (account field 3 + the 4/1 object) until the client sends 504, then delivers it as a delta. Empty roster and post-501 unchanged"),
+    ("D1_CHARACTER_SELECT", "<unset>", "⭐ 1 = a returning account stops at the character select screen: the sign-in family 4 withholds the profile (account field 3 + the 4/1 object) until the client sends 504, then delivers it as a delta; a 504 that names another Guardian of the store first takes the one before from the game with a baseline. Empty roster and post-501 unchanged"),
     ("D1_WEAPON_ATTACK", "<unset>", "⭐ 1 = the peer view's and character object's weapon stat tables carry each weapon's own Attack (stat 11: the element's level on the game's Attack curve), at sign-on, on a push and on an equip. Unset: the definition's 0, as before"),
     ("D1_LIGHT_FROM_GEAR", "<unset>", "⭐ 1 = with the player store on, the served profile (0x80801743) carries no stat override (present byte 0, entries {0xFF,0}; 56578 +0x6FDC/+0x6FE0), so the client derives Light from the equipped gear; sign-on, every re-encode and an adopted push are cleared. Unset = the profile keeps its override"),
     ("D1_TALENT_802_PRELEVELED", "<unset>", "1 = an 802 change_step is also accepted for a never-activated exclusive node when the item has XP, its grid level reaches the node, the prerequisites are active and an exclusive peer is active (pre-leveled gear has no 801 history). ⚠ unsourced: no capture shows the live server doing this. Unset = 802 needs an earlier 801 (#328)"),
@@ -3656,7 +3711,8 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_STORE_SEED_COMPLETED", "<unset>", "⚠ LAB ONLY: activity indices (164,…) completed aside in the profile served at sign-on when the record has no completion of them, so the client launches the next story activity itself (run fg2j)"),
     ("D1_STORE_PLAYER", "local", "💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs)"),
     ("D1_STORE_SAVE_SECS", "300", "💾 the periodic save (important events save at once)"),
-    ("D1_CREATE_IF_NEW", "<unset>", "💾 with D1_STORE=1 and a non-zero D1_CHARACTER_SOID: creation is offered only while the record has no created Guardian; the 501 returns D1_CHARACTER_SOID and marks it created (saved at once); later sign-ons serve it and never offer creation or rewrite its creation record. Unset, empty and 0 are off. D1_STORE_CONTROL `start-over` removes the characters so creation is offered again"),
+    ("D1_CREATE_IF_NEW", "<unset>", "💾 with D1_STORE=1 and a non-zero D1_CHARACTER_SOID: creation is offered while the record has no created Guardian, and on the select screen (D1_CHARACTER_SELECT) beside another as far as D1_GUARDIANS goes; the 501 returns the SOID of the account's first free place (D1_CHARACTER_SOID, +0x10, +0x20) and marks the new Guardian created (saved at once); later sign-ons serve whoever played last and never rewrite a creation record. Unset, empty and 0 are off. D1_STORE_CONTROL `start-over` removes the characters so creation is offered again"),
+    ("D1_GUARDIANS", "<unset>", "💾 how many Guardians an account may have, 1 to 3 (#2128); unset = 1. Each has its own level, gear, quests and raid progress, the vault is shared. Those a record already has stay, whatever it says. Needs D1_CREATE_IF_NEW and D1_CHARACTER_SELECT. A server from before it serves the first one, with the vault, and leaves the others in the record; ⚠ deleting that one there clears them all"),
     ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | subclass CHARACTER HASH (its subclass quest mission is past the film that gives the subclass) | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | transfer 0xINSTANCE to-vault|from-vault, or CONTENT and [QTY] for a stack (the same rules as the game's own move; needs D1_VENDOR_SALES) | objective ITEM_HASH SLOT VALUE (a held bounty's or quest step's count, pushed with its item) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
     ("D1_KILL_XP", "<unset>", "The XP a kill pays whose report names no kind of enemy (20: the commonest amount of six live captures); any other kill pays by its enemy (data/social/kill-xp.tsv) and by how far the Guardian is above the activity's level, the armour and weapons always in full, a raid's nothing; pushed at once to the character and its equipped items (grid.xp_share): the activity host writes a `kill CHARACTER [count=N]` line for each kill report of a PvE client (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL), the store pays each. Unset, empty or 0 = off; above 10000 is refused"),
     ("D1_ENEMY_DROPS", "<unset>", "1 = an enemy kill can leave an engram where the enemy died (44 Rare and 2 Legendary in 2,046 kills, counted in live sessions, a Legendary one as a Rare one while its gear is above the Guardian's level; at level 15 or below they are all Uncommon), and walking onto it puts it in the inventory: the activity host writes a `drop CHARACTER SERIAL ID` line for each kill of the player whose client reported it, the responder keeps a pending-loot record in the profile and gives the item on the 601 claim (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL, D1_VENDOR_ITEM_TEMPLATE, D1_PROFILE_PUSH_FILE; step-driven missions and patrol also need D1_AH_STEP_KILLS=1). Unclaimed drops are cleared at sign-on, and so is one picked up with no engram slot free (no Postmaster yet). all = lab only: every such kill drops something, in the same shares. Unset/0 = off. The drop, the pickup and the decode were seen in the game with `all` on 24 Dec 2026 (56578, This PC)"),
@@ -3975,13 +4031,14 @@ fn run_controls() -> usize {
     check("P1a empty-roster family 4: NO family-4/type-1 profile object", !has_profile,
           format!("[{} bytes, 0x{:08x} {}]", f4.len(), d1_bap::profile_instance_type(),
                   if has_profile { "PRESENT" } else { "absent" }));
-    // The account payload's field 3 must be ABSENT, not zero. 93 bits -> 12 bytes; the
-    // present-with-value form is 157 bits -> 20 bytes and is indistinguishable at `+0x68` once
-    // decoded, which is precisely why the length is the thing to assert here and the DECODE is
-    // asserted out of process by `d1-oracle object --tag 0x808018c7 --decode`.
-    let paylen = f4.get(37..41).map(|b| u32::from_be_bytes(b.try_into().unwrap()));
-    check("P1a account payload is the field-3-ABSENT form (12 B, 93 bits)", paylen == Some(12),
-          format!("[payload {paylen:?} B; the present-with-zero form would be 20]"));
+    // The account payload's field 3 must be ABSENT, not zero: the two are indistinguishable at `+0x68`
+    // once decoded, so look at the wire. Its first nine bytes are fields 0 to 3 (the SOID, an empty list,
+    // no field 2), and field 3's presence bit is the last one. Later fields may follow (the user data).
+    // The DECODE is asserted out of process by `d1-oracle object --tag 0x808018c7 --decode`.
+    let head = f4.get(41..50);
+    check("P1a account payload is the field-3-ABSENT form",
+          head == d1_bap::account_rsat_no_profile(acct, &[]).get(..9) && head != d1_bap::account_rsat(acct, &[], 0).get(..9),
+          format!("[{head:02x?}; the present-with-zero form ends in an odd byte]"));
     // ⭐ THE INVERSION, run rather than promised: the builder we replaced is still reachable and
     // still emits the profile, so this control can be SEEN to discriminate.
     let old = d1_bap::queuez_family4_baseline_body_with_unlocks(
@@ -4541,6 +4598,8 @@ async fn main() -> Result<()> {
                                     let mut family4_invalidated = false;
                                     // ⭐ D1_CHARACTER_SELECT: this connection's select state (profile withheld until 504).
                                     let mut select = SelectState::new();
+                                    // An activity was launched and the game has not been in Orbit since.
+                                    let mut launched = false;
                                     // The family-4 version the client last accepted from us (the
                                     // baseline's, then each delta's): a delta must carry it + 1.
                                     let mut family4_version: Option<u32> = None;
@@ -4589,7 +4648,7 @@ async fn main() -> Result<()> {
                                                     && family4_version.is_some()
                                                     && conv.is_idle()
                                                     && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
-                                                    && !select.withholds()
+                                                    && !select.at_screen()
                                                     && player_store::push_waiting()
                                                     && !player_store::push_held_for_104()
                                                 {
@@ -5135,11 +5194,18 @@ async fn main() -> Result<()> {
                                                                             // one-shot invalidation must both re-arm with it.
                                                                             family4_span = None;
                                                                             family4_invalidated = false;
-                                                                            select.on_501();
+                                                                            if id == d1_bap::character_lifecycle::CREATE_CHARACTER {
+                                                                                select.on_501();
+                                                                                if select.another {
+                                                                                    player_store::push_own_cards();
+                                                                                }
+                                                                            } else {
+                                                                                select.on_502();
+                                                                            }
                                                                             warn!("      ⭐ {id} answered - the character list changed; family push re-armed");
                                                                         }
                                                                         if id == d1_bap::character_lifecycle::SIGNOUT_CHARACTER {
-                                                                            select.on_505(player_store::client_signs_out_itself());
+                                                                            select.on_505(player_store::client_signs_out_itself() && (launched || players::activity_now().is_some()));
                                                                             select.leave_due = continue_leaves();
                                                                         }
                                                                         Some(d1_bap::investment_message_response_with_body(
@@ -5231,15 +5297,21 @@ async fn main() -> Result<()> {
                                                                               b.iter().map(|x| format!("{x:02x}")).collect::<String>());
                                                                         // ⭐ D1_CHARACTER_SELECT: the card was chosen. The reply above stays
                                                                         // as it always was; the profile follows on the next echo.
-                                                                        if select.pending {
-                                                                            let served = effective_character_soid(
-                                                                                env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101));
-                                                                            match d1_bap::character_lifecycle::character_soid_argument(plain.get(8..).unwrap_or(&[])) {
-                                                                                Some(s) if s == served => warn!("      ⭐ character select: 504 names character {s:#018x}"),
+                                                                        let named = d1_bap::character_lifecycle::character_soid_argument(plain.get(8..).unwrap_or(&[]));
+                                                                        let own = env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101);
+                                                                        let another = named.is_some_and(|s| tokio::task::block_in_place(|| player_store::choose_guardian(s)));
+                                                                        if select.pending || another {
+                                                                            let served = effective_character_soid(own);
+                                                                            match named {
+                                                                                Some(s) if s == served => warn!("      ⭐ character select: 504 names character {s:#018x}{}", if another { ", another Guardian than before" } else { "" }),
                                                                                 Some(s) => warn!("      ⚠ character select: 504 names character {s:#018x}, but we served {served:#018x}"),
                                                                                 None => warn!("      ⚠ character select: 504 carries no readable character SOID"),
                                                                             }
-                                                                            select.on_504();
+                                                                            if another && select.signed_out {
+                                                                                player_store::push_own_cards();
+                                                                            }
+                                                                            let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
+                                                                            select.on_504(build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, acct, own, ""), another);
                                                                         }
                                                                         Some(b)
                                                                     } else if id == 701 {
@@ -5266,6 +5338,7 @@ async fn main() -> Result<()> {
                                                                     } else if id == 205 {
                                                                         // Asked for on arrival in Orbit, at sign-on and after each activity.
                                                                         players::note_activity(None);
+                                                                        launched = false;
                                                                         // 205 appears only once the
                                                                         // PSN session exists, and it
                                                                         // was the last message before
@@ -5884,6 +5957,7 @@ async fn main() -> Result<()> {
                                                                             if req.request_kind
                                                                                 == Some(d1_bap::matchmaking::MM_KIND_MATCHMAKING_CONFIGURATION)
                                                                             {
+                                                                                launched = true;
                                                                                 if let (Ok(path), Some(key)) = (
                                                                                     std::env::var("D1_ACTIVITY_FOLLOW_FILE"),
                                                                                     req.matchmaking_key,
@@ -6365,24 +6439,21 @@ async fn main() -> Result<()> {
                                                                 && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
                                                                 && inner_type == Some(d1_bap::TYPE_ECHO_REQUEST)
                                                             {
-                                                                if let Some((version, b)) = select.delta(family4_version) {
-                                                                    match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, server_seq, &b) {
-                                                                        Ok(push) => {
-                                                                            let sn = nonces.peek(d1_bap::Direction::ServerToClient);
-                                                                            if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
-                                                                                nonces.advance(d1_bap::Direction::ServerToClient);
-                                                                                if sock.write_all(&f).await.is_ok() {
-                                                                                    warn!("      ⭐ character select: 504 → family-4 delta v{version} with the profile");
-                                                                                    family4_version = Some(version);
-                                                                                    server_seq += 1;
-                                                                                    family4_span = select.finish();
-                                                                                    // The delta carried the full span at a new version: that is what the
-                                                                                    // invalidation would have sent, and a second one at baseline+1 would repeat a version.
-                                                                                    family4_invalidated = true;
-                                                                                }
-                                                                            }
+                                                                if let Some(pushes) = select.pushes(family4_version) {
+                                                                    let mut sent = true;
+                                                                    for (version, b) in pushes {
+                                                                        sent = push_family(&mut sock, key, nonces, &mut conv, &mut server_seq, &b).await;
+                                                                        if !sent {
+                                                                            break; // all of it again on the next echo
                                                                         }
-                                                                        Err(e) => warn!("      [conv] ⛔ character-select delta REFUSED by the push accept-set: {e}"),
+                                                                        warn!("      ⭐ character select: 504 → family-4 v{version} ({} objects)", d1_bap::queuez_span_object_count(&b).unwrap_or(0));
+                                                                        family4_version = Some(version);
+                                                                    }
+                                                                    if sent {
+                                                                        family4_span = select.finish();
+                                                                        // The delta carried the full span at a new version: that is what the
+                                                                        // invalidation would have sent, and a second one at baseline+1 would repeat a version.
+                                                                        family4_invalidated = true;
                                                                     }
                                                                 } else {
                                                                     warn!("      ⛔ character select: 504 seen but the full family-4 span could not be re-stamped as a delta");
@@ -6503,7 +6574,7 @@ async fn main() -> Result<()> {
                                                                 && (inner_type == Some(d1_bap::TYPE_ECHO_REQUEST) && !player_store::push_held_for_104() || investment_104)
                                                                 && family4_version.is_some()
                                                             {
-                                                                if !select.withholds() {
+                                                                if !select.at_screen() {
                                                                     deliver_pushes(&mut sock, key, nonces, &mut conv, &mut server_seq, &mut family4_version).await;
                                                                 }
                                                                 echo_delivered = true;
@@ -6574,6 +6645,12 @@ async fn main() -> Result<()> {
                                                                     .collect();
                                                                 for family in families {
                                                                 let body = build_family_body_sel(family, acct, chr, &probe, Some(&mut select));
+                                                                if family == d1_bap::QUEUEZ_FAMILY_ACCOUNT {
+                                                                    if let Some(first) = select.before_baseline(&body) {
+                                                                        push_family(&mut sock, key, nonces, &mut conv, &mut server_seq, &first).await;
+                                                                        select.another = false;
+                                                                    }
+                                                                }
                                                                 // R5, through the client's own 13-entry accept-set. Frame is
                                                                 // byte-identical to the old hand-written one (class 4, 6-byte
                                                                 // header, no status) - asserted in d1-bap's own tests.
@@ -7597,13 +7674,22 @@ fn loot_grant_for(nonce: u64) -> Option<(u64, Vec<u8>, Option<Vec<u8>>)> {
                 None
             }
         };
-        let element = read(file)?;
+        let soid = num(soid)?;
+        let element = player_store::own_pickup(soid, read(file)?);
         let profile = match profile {
-            Some(p) => Some(read(p)?),
+            Some(p) => Some(player_store::own_pickup(soid, read(p)?)),
             None => None,
         };
-        Some((num(soid)?, element, profile))
+        Some((player_store::own_pickup_soid(soid), element, profile))
     })
+}
+
+/// The instances `D1_LOOT_GRANT` names, as its files have them.
+fn loot_grant_soids() -> Vec<u64> {
+    let spec = std::env::var("D1_LOOT_GRANT").unwrap_or_default();
+    spec.split(';')
+        .filter_map(|entry| u64::from_str_radix(entry.split_once('=')?.1.split_once(':')?.0.trim().strip_prefix("0x")?, 16).ok())
+        .collect()
 }
 
 /// The next delta version for a roster/character family (0, 2 or 3): the sign-on serves each as a
@@ -7693,7 +7779,8 @@ fn roster_grant_deltas(root_soid: u64) -> Vec<(u32, Vec<u8>)> {
         let Some(&(_, instance)) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (fam, ty)) else {
             continue;
         };
-        let Ok(mut payload) = std::fs::read(&f) else { continue };
+        let Ok(payload) = std::fs::read(&f) else { continue };
+        let mut payload = loot_grant_soids().into_iter().fold(payload, |p, soid| player_store::own_pickup(soid, p));
         // With the store on, the pickup's equipment goes onto this character's own peer view (its
         // face kept) and its character object, which follows as a family-3 delta: the character's
         // list is what re-equips the live player.
@@ -7875,8 +7962,8 @@ mod character_lifecycle_dispatch_tests {
 
         // 504 -> due -> the next echo's delta is FULL at baseline + 1, with the profile
         assert_eq!(sel.delta(None), None, "nothing before 504");
-        assert!(sel.withholds(), "a push waits");
-        sel.on_504();
+        assert!(sel.at_screen(), "no other push meanwhile");
+        sel.on_504(full.clone(), false);
         let (v, delta) = sel.delta(None).unwrap();
         assert_eq!(v, d1_bap::queuez_span_version(&full).unwrap() + 1);
         assert_eq!(d1_bap::queuez_span_version(&delta), Some(v));
@@ -7885,9 +7972,10 @@ mod character_lifecycle_dispatch_tests {
         assert_eq!(span_account_payload(&delta), span_account_payload(&full), "with field 3");
         // a family-4 version already advanced on this connection wins over the baseline's
         assert_eq!(sel.delta(Some(7)).unwrap().0, 8);
+        assert_eq!(sel.pushes(Some(7)).unwrap(), [sel.delta(Some(7)).unwrap()], "the one push, as nothing of another Guardian's is there");
         let kept = sel.finish().unwrap();
         assert_eq!(kept, full, "family4_span is FULL from now on");
-        assert!(!sel.select_due && !sel.pending && !sel.withholds());
+        assert!(!sel.select_due && !sel.pending && !sel.at_screen());
         assert_eq!(sel.delta(None), None);
         // and a later delivery is today's full body
         assert_eq!(build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "", Some(&mut sel)), full);
@@ -7939,9 +8027,43 @@ mod character_lifecycle_dispatch_tests {
         let out = sel.signout_delta(SEL_ACCT, SEL_CHR, 5).unwrap();
         assert_eq!((d1_bap::queuez_span_version(&out), span_profile_count(&out)), (Some(5), 0));
         assert_eq!(span_account_payload(&out), d1_bap::account_payload_with_zero_field3(&span_account_payload(&full)).unwrap());
-        sel.on_504();
+        sel.on_504(full.clone(), false);
         let (v, back) = sel.delta(Some(5)).unwrap();
         assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing a Guardian gives it back");
+        select_reset();
+    }
+
+    /// Another Guardian is picked than the one the game holds: a baseline without the profile first, which takes the one
+    /// before from the game, then the new one whole. The same goes for a Guardian made after Change Character.
+    #[test]
+    fn picking_another_guardian_takes_the_one_before_from_the_game() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        select_reset();
+        let full = build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "");
+        std::env::set_var("D1_CHARACTER_SELECT", "1");
+        let mut sel = SelectState { pending: false, ..SelectState::new() };
+        sel.on_505(false);
+        sel.signout_delta(SEL_ACCT, SEL_CHR, 5).unwrap();
+        sel.on_504(full.clone(), true);
+        assert!(sel.at_screen(), "nothing else goes out before it");
+        let pushes = sel.pushes(Some(5)).unwrap();
+        let shape = |(v, b): &(u32, Vec<u8>)| (*v, d1_bap::queuez_span_version(b).unwrap(), d1_bap::queuez_span_flags(b).unwrap(), span_profile_count(b));
+        assert_eq!(pushes.iter().map(shape).collect::<Vec<_>>(), [(0, 0, d1_bap::QUEUEZ_FLAG_BASELINE, 0), (1, 1, d1_bap::QUEUEZ_FLAG_DELTA, 1)]);
+        assert_eq!(pushes[0].1, withhold_profile(&full).unwrap());
+        assert_eq!(sel.pushes(Some(0)).unwrap(), pushes, "one that did not go out is sent again whole");
+        assert_eq!(sel.finish(), Some(full.clone()));
+        assert!(!sel.at_screen() && sel.pushes(Some(1)).is_none());
+        assert_eq!(sel.before_baseline(&full), None);
+        // A new Guardian: only where one was signed in before does another baseline go ahead of its own.
+        let mut sel = SelectState::new();
+        sel.on_501();
+        assert_eq!(sel.before_baseline(&full), None);
+        sel.on_505(false);
+        sel.on_501();
+        assert_eq!(sel.before_baseline(&full), withhold_profile(&full));
+        // After a delete the player is still at the screen.
+        sel.on_502();
+        assert!(sel.pending && sel.signed_out && !sel.another);
         select_reset();
     }
 
@@ -7957,7 +8079,7 @@ mod character_lifecycle_dispatch_tests {
             let body = |sel| build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, other.account, other.character, "", sel);
             let mut sel = SelectState::new();
             assert_eq!(span_profile_count(&body(Some(&mut sel))), 0, "stops at the screen");
-            sel.on_504();
+            sel.on_504(build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, other.account, other.character, ""), false);
             let (v, back) = sel.delta(Some(5)).unwrap();
             assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing the Guardian gives it back");
             sel.finish();
@@ -7992,7 +8114,7 @@ mod character_lifecycle_dispatch_tests {
         std::env::set_var("D1_CHARACTER_SELECT", "1");
         let mut sel = SelectState::new();
         build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "", Some(&mut sel));
-        sel.on_504();
+        sel.on_504(today, false);
         sel.on_501();
         assert!(!sel.pending && !sel.select_due && sel.family4_full_span.is_none());
         select_reset();
@@ -8429,15 +8551,17 @@ mod items_before_profile_tests {
             player_store::write_push_with_item(b"profile", None).unwrap();
             assert_eq!(keys(&delivered(&mut None)), [0x901, 0x902, 0x903, PROFILE_SOID]);
             assert!(store.lock().unwrap().unsent_items().is_empty());
-            // A Guardian made over this one, or a start-over: the reseeded items are owed again.
+            // Another Guardian, or a start-over: the seeded items are owed.
             let dir = player_store::profile_push_file().unwrap().with_file_name("seed");
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("ship.bin"), b"a seed ship").unwrap();
             let src = player_store::Sources { inventory: Some(dir.to_string_lossy().into_owned()), item_soid_base: 0x950, ..Default::default() };
             let mut s = store.lock().unwrap();
             s.begin_created(&src);
-            assert_eq!(s.unsent_items(), [(0x950, b"a seed ship".to_vec())]);
-            s.mark_sent([(0x950, b"a seed ship".as_slice())]);
+            let owed = s.unsent_items();
+            assert_eq!(owed.iter().map(|i| i.1.as_slice()).collect::<Vec<_>>(), [b"a seed ship"], "the new one's own, not the other's");
+            s.mark_sent([(owed[0].0, b"a seed ship".as_slice())]);
+            assert!(s.unsent_items().is_empty());
             s.start_over(&src).unwrap();
             assert_eq!(s.unsent_items(), [(0x950, b"a seed ship".to_vec())]);
         });

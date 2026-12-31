@@ -5,7 +5,7 @@
     python growing.py try 1 40             a trial run without the game: a new Guardian and three others, activity by activity
 
   Growing      one of them: begin(), earn() after an activity, wear() before the next
-  Fireteam     all of them, kept in one file beside people.json
+  Fireteam     all of them, kept beside people.json in a file for each of your Guardians
   set_out      before an activity (matchbots.py, with "growing" in mod.json): who comes along on your side
   carried      what one of them has in their hands and how hard it hits, for whoever dresses them (phantom.py)
   came_home    after it (brainsrun.py): they get what you got
@@ -15,6 +15,7 @@ how strong it is, and the same chances apply, each of them rolled for on their o
 did the same. Slots that are not open for you yet are not open for them either.
 
 Ours are the numbers under "ours" below, and that somebody you meet later begins at your level. Nothing here reads or writes the game."""
+import glob
 import json
 import os
 import random
@@ -313,11 +314,35 @@ class Fireteam:
 
 
 def home():
-    """Beside people.json, which says who they are. CB_GROWING_FILE: another file, for a test or a trial."""
+    """Beside people.json, which says who they are: a file for each of your Guardians (CB_GROWING_OF, from matchbots.py), as who came to level 40 with one begins again with the next.
+    CB_GROWING_FILE: another file, for a test or a trial."""
     if os.environ.get('CB_GROWING_FILE'):
         return os.environ['CB_GROWING_FILE']
     import people
-    return os.path.join(os.path.dirname(people.home()), 'growing.json')
+    whose = os.environ.get('CB_GROWING_OF', '')
+    return os.path.join(os.path.dirname(people.home()), f'growing-{whose}.json' if whose else 'growing.json')
+
+
+def whose():
+    """Which of your Guardians plays; '' when the save does not say."""
+    try:
+        return gear.Bag(names=False).whose()
+    except Exception:                                          # (yours() says why)
+        return ''
+
+
+def who_knows_you(level):
+    """The Fireteam of your Guardian, who is at `level`. Nobody in it is ever above you: where somebody is, they knew another one, made in the same place before, and that file is
+    set aside. growing.json was for the whole PC: it goes to the first of your Guardians it fits."""
+    mine = home()
+    shared = os.path.join(os.path.dirname(mine), 'growing.json')
+    fits = lambda path: all(who.level <= level for who in Fireteam(path).of.values())
+    if os.path.exists(mine):
+        if not fits(mine):
+            os.replace(mine, mine + '.before')
+    elif not os.environ.get('CB_GROWING_FILE') and os.path.exists(shared) and fits(shared):
+        os.replace(shared, mine)
+    return Fireteam(mine)
 
 
 def yours():
@@ -335,7 +360,7 @@ def set_out(names, you=None):
     if you is None:
         return []
     xp, level, cls, locked, done = you
-    team = Fireteam(home())
+    team = who_knows_you(level)
     for name in names:
         team.join(name, gear.CLASSES.index(cls) if cls in gear.CLASSES else 0, level, locked)
     team.you = [xp, done]
@@ -379,12 +404,14 @@ def main(args):
         print(f'after {n} activities, you level {level_of(xp)}:')
         print('\n'.join(map(str, team.of.values())))
         return 0
-    team = Fireteam(home())
-    for who in team.of.values():
-        print(who)
-        for slot, p in who.wearing().items():
-            print(f'    {slot:<10} {p!r}')
-    if not team.of:
+    files = [os.environ['CB_GROWING_FILE']] if os.environ.get('CB_GROWING_FILE') else sorted(glob.glob(os.path.join(os.path.dirname(home()), 'growing*.json')))
+    for path in files:
+        print(os.path.basename(path))
+        for who in Fireteam(path).of.values():
+            print(who)
+            for slot, p in who.wearing().items():
+                print(f'    {slot:<10} {p!r}')
+    if not files:
         print('nobody yet')
     return 0
 

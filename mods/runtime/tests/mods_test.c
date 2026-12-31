@@ -88,6 +88,9 @@ static void ability_colour(void* u, int rgb) {
 static void sprint_cooldown(void* u, int on) {
     note("sprint cooldown %d\n", on);
 }
+static void sparrow_wait(void* u, int on) {
+    note("sparrow wait %d\n", on);
+}
 static void damage(void* u, int dealt, int taken) {
     note("damage %d %d\n", dealt, taken);
 }
@@ -120,7 +123,7 @@ static int picture(void* u, int ask, int value) {
     note("picture %d %d\n", ask, value);
     return 1;
 }
-static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture};
+static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture, sparrow_wait};
 
 static void clear(void) {
     out_n = 0;
@@ -685,6 +688,45 @@ static void free_camera(void) {
     CHECK(d1mod_set_on("free-camera", 0));
     SAW("camera 0 0.0 0.0 0.0\n");
     CHECK(start(mods_dir, NULL, "our", "free-camera") == 0);
+}
+
+/* the second the Sparrow's button is held: away while a mod wants it away, back whichever way that mod ends, and never away on Our servers */
+static void instant_sparrow(void) {
+    const char* r = folder("sparrow");
+    mod(r, "one", "mod.player.sparrowWait(false);");
+    mod(r, "other", "mod.player.sparrowWait(false);");
+    mod(r, "asks", "mod.player.sparrowWait(); mod.player.sparrowWait(true);");
+    mod(r, "wrong", "mod.player.sparrowWait(false); mod.on('draw', () => mod.player.sparrowWait(0));");
+    CHECK(start(r, NULL, "this-pc", "asks") == 1);
+    NOT_SAW("sparrow wait"); /* nobody wants it away */
+    CHECK(d1mod_set_on("one", 1) && d1mod_set_on("other", 1));
+    CHECK(count("sparrow wait 0") == 1 && count("sparrow wait") == 1);
+    CHECK(d1mod_set_on("one", 0));
+    CHECK(count("sparrow wait") == 1); /* the other still does */
+    CHECK(d1mod_set_on("other", 0));
+    CHECK(count("sparrow wait 1") == 1 && count("sparrow wait") == 2);
+    CHECK(d1mod_set_on("wrong", 1));
+    clear();
+    frame(0.1);
+    SAW("sparrowWait needs true or false");
+    SAW("sparrow wait 1\n"); /* it stopped working */
+    start(mods_dir, NULL, "this-pc", "");
+    CHECK(info("instant-sparrow").name[0] && !info("instant-sparrow").on); /* off until switched on */
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    NOT_SAW("sparrow wait");
+    CHECK(d1mod_set_on("instant-sparrow", 1)); /* in the middle of the game */
+    CHECK(count("sparrow wait 0") == 1 && count("sparrow wait") == 1);
+    clear();
+    frame(0.1);
+    CHECK(!press(25) && !press(43)); /* no key of its own: they all stay the game's */
+    NOT_SAW("text");
+    CHECK(d1mod_set_on("instant-sparrow", 0));
+    CHECK(count("sparrow wait 1") == 1);
+    CHECK(start(mods_dir, NULL, "test", "instant-sparrow") == 1);
+    CHECK(start(mods_dir, NULL, "our", "instant-sparrow") == 0);
+    CHECK(start(mods_dir, NULL, NULL, "instant-sparrow") == 0);
+    NOT_SAW("sparrow wait");
 }
 
 /* third person: behind and above the Guardian, off with the key, ended with the mod, and never on Our servers */
@@ -1551,6 +1593,7 @@ int main(int argc, char** argv) {
     easier_enemies();
     free_camera();
     third_person();
+    instant_sparrow();
     travels();
     tower_travel();
     picture_quality();
