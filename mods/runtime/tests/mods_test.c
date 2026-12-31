@@ -655,7 +655,7 @@ static void easier_enemies(void) {
 
 /* the free camera flies while its keys are down, has the keyboard meanwhile, and ends with the mod */
 static void free_camera(void) {
-    CHECK(start(mods_dir, NULL, "this-pc", "free-camera panorama") == 2);
+    CHECK(start(mods_dir, NULL, "this-pc", "free-camera") == 1);
     snprintf(where, sizeof where, "world");
     frame(0.1);
     CHECK(press(64)); /* on */
@@ -666,11 +666,12 @@ static void free_camera(void) {
     CHECK(d1mod_key(26, 1, 0));
     frame(0.1);
     SAW("camera 1 0.8 0.0 0.0\n");
-    CHECK(d1mod_set_on("panorama", 0));
     clear();
+    CHECK(press(63)); /* the pictures, from there too */
+    SAW("camera 2 ");
     CHECK(d1mod_set_on("free-camera", 0));
     SAW("camera 0 0.0 0.0 0.0\n");
-    CHECK(start(mods_dir, NULL, "our", "free-camera panorama") == 0);
+    CHECK(start(mods_dir, NULL, "our", "free-camera") == 0);
 }
 
 /* a mod asks for a destination: every answer of the game's reaches it, and nothing that isn't an activity gets out */

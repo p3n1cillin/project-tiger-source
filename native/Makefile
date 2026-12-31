@@ -451,6 +451,5 @@ run-mods: $(MODS_TEST) $(MODRUN)
 	./$(MODRUN) ../mods/no-sprint-cooldown ../mods/no-sprint-cooldown/events.txt > build/mods/no-sprint-cooldown-session.txt
 	./$(MODRUN) ../mods/easier-enemies ../mods/easier-enemies/events.txt > build/mods/easier-enemies-session.txt
 	./$(MODRUN) ../mods/free-camera ../mods/free-camera/events.txt > build/mods/free-camera-session.txt
-	./$(MODRUN) ../mods/panorama ../mods/panorama/events.txt > build/mods/panorama-session.txt
 	./$(MODRUN) ../mods/tower-travel ../mods/tower-travel/events.txt > build/mods/tower-travel-session.txt
 check: run-mods

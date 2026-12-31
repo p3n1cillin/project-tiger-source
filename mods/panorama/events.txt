@@ -1,7 +1,0 @@
-# A short session for modrun:  modrun mods/panorama mods/panorama/events.txt
-where orbit
-frame
-where world
-frame
-key f6
-frame

@@ -421,7 +421,7 @@ A mod can also change how hard hits are, through `src/d1damage.c` (the Easier en
 the power of both sides; it is multiplied where it comes out, for a player's hit on an enemy and an enemy's on a player only. A `[damage]`
 line says what is set, or that the code there isn't what build 56578 has.
 
-A mod can also move the camera, through `src/d1camera.c` (the Free camera and Panorama pictures mods). Where the game has worked out its
+A mod can also move the camera, through `src/d1camera.c` (the Free camera mod). Where the game has worked out its
 camera and is about to use it, the place and the way it looks are written over. Nothing else in the game knows. `[camera]` lines say
 when.
 

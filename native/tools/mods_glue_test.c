@@ -71,7 +71,8 @@ void d1_camera_free(int on) { (void)on; }
 void d1_camera_fly(float a, float r, float u) { (void)a; (void)r; (void)u; }
 int d1_camera_panorama(void) { return 0; }
 void d1_camera_frame(u64 mgr) { (void)mgr; }
-void d1_camera_apply(u64 camera, float* fov) { (void)camera; (void)fov; }
+int d1_camera_away(void) { return 0; }
+void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)stack, (void)fov; }
 void d1_damage(int dealt, int taken) { (void)dealt; (void)taken; }
 void d1_shot_request(void) {}
 

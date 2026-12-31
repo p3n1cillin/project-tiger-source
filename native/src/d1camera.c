@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // d1native: a camera of its own, away from the Guardian, and pictures all the way round, for the mods (d1mods.c,
-// ../../mods/free-camera, ../../mods/panorama). Build 56578.
+// ../../mods/free-camera). Build 56578.
 //
 // At 0x8F0300 (d1mouse.c, on_fov) the game has worked out where its camera is and which way it looks, and is about to use it:
-// the place, the way ahead and the way up lie in the camera (r13). They are written over there, so nothing else in the game
-// knows: the Guardian stays where it is, and what the servers hear of it doesn't change.
+// the way ahead and the way up lie in the camera (r13), the place on its stack, from where 0x8F0E7B puts it into the camera less
+// the way ahead times BACK. They are written over there, so nothing else in the game knows: the Guardian stays where it is, and
+// what the servers hear of it doesn't change.
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
@@ -13,7 +14,7 @@
 #include "d1abilities.h"
 #include "d1camera.h"
 
-enum { PLACE = 0x47C, AHEAD = 0x494, UP = 0x4A0, CAMERA_SIZE = 0x7A0 };
+enum { PLACE = 0x768, STACK_PLACE = 0xB30, STACK_BACK = 0x50, AHEAD = 0x494, UP = 0x4A0, CAMERA_SIZE = 0x7A0 };
 #define DEGREE 0.017453292f
 #define TURN (0.1f * DEGREE)  // for a pixel
 #define SETTLE 45             // frames before a picture: the game loads what comes into view, and the light adapts
@@ -75,14 +76,15 @@ static void look(float yaw, float pitch, float ahead[3], float up[3]) {
     up[0] = -sp * cy, up[1] = -sp * sy, up[2] = cp;
 }
 
-void d1_camera_apply(u64 camera, float* fov) {
+void d1_camera_apply(u64 camera, u8* stack, float* fov) {
     int face = atomic_load_explicit(&g_face, memory_order_relaxed);
     if ((!face && !d1_camera_is_free()) || !d1_mem_valid(camera, CAMERA_SIZE)) return;
     float ahead[3], up[3];
     u8* c = (u8*)(uintptr_t)camera;
+    if (memcmp(stack + STACK_PLACE, c + PLACE, 8)) return;  // across and along; the game may have raised it off the ground
     pthread_mutex_lock(&g_lock);
     if (!g_taken) {
-        memcpy(g_place, c + PLACE, sizeof g_place);
+        memcpy(g_place, stack + STACK_PLACE, sizeof g_place);
         memcpy(ahead, c + AHEAD, sizeof ahead);
         g_yaw = atan2f(ahead[1], ahead[0]);
         g_pitch = asinf(fminf(fmaxf(ahead[2], -1), 1));
@@ -108,15 +110,18 @@ void d1_camera_apply(u64 camera, float* fov) {
         for (int i = 0; i < 3; i++) g_place[i] += ahead[i] * g_fly[0] + right[i] * g_fly[1] + (i == 2 ? g_fly[2] : 0);
         memset(g_fly, 0, sizeof g_fly);
     }
-    memcpy(c + PLACE, g_place, sizeof g_place);
+    memcpy(stack + STACK_PLACE, g_place, sizeof g_place);
+    memset(stack + STACK_BACK, 0, 4);
     memcpy(c + AHEAD, ahead, sizeof ahead);
     memcpy(c + UP, up, sizeof up);
     pthread_mutex_unlock(&g_lock);
 }
 
+int d1_camera_away(void) { return d1_camera_is_free() || atomic_load_explicit(&g_face, memory_order_relaxed); }
+
 void d1_camera_frame(u64 cui_manager) {
     static int away;
-    int now = d1_camera_is_free() || atomic_load_explicit(&g_face, memory_order_relaxed);
+    int now = d1_camera_away();
     if (now || away) d1_hud_show(cui_manager, !now);  // every frame: the game makes its HUD anew
     away = now;
 }
