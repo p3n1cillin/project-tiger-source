@@ -304,6 +304,7 @@ DumpPick pickImpl(const fs::path& chosen, fs::path* orphanUpdate) {
     }
     // Descend through single known-title children (the folder itself, its parent, or D:\CUSA00219\CUSA00219) until eboot.bin shows.
     fs::path dump = chosen.has_filename() ? chosen : chosen.parent_path();  // "...\CUSA00219\" -> "...\CUSA00219"
+    if (!fs::exists(dump / "eboot.bin", ec) && fs::exists(dump.parent_path() / "eboot.bin", ec)) dump = dump.parent_path();  // its sce_module, packages...
     for (int depth = 0; depth < 3 && !fs::exists(dump / "eboot.bin", ec); ++depth) {
         std::vector<fs::path> hits;
         for (fs::directory_iterator it(dump, ec), end; !ec && it != end; it.increment(ec)) {
@@ -834,6 +835,7 @@ FixAction fixActionFor(std::string_view id) {
     if (id == "eboot_pin" || id == "param_sfo" || id == "packages" || id == "modules" || id == kSkuFileCheckId) return FixAction::ChooseFolder;
     if (id == "manifest" || id == "eboot_elf") return FixAction::PrepareData;
     if (id == "network") return FixAction::SetupNetwork;
+    if (id == kKeyCheckId) return FixAction::SignIn;
     if (id == "old_network") return FixAction::RemoveOldNetwork;
     return FixAction::None;
 }
@@ -845,6 +847,7 @@ std::string fixActionLabel(FixAction a) {
     case FixAction::ChooseFolder: return "Choose folder";
     case FixAction::PrepareData: return "Prepare";
     case FixAction::SetupNetwork: return "Set up";
+    case FixAction::SignIn: return "Sign in with Discord";
     case FixAction::RemoveOldNetwork: return "Remove it";
     case FixAction::RenameUpdate: return "Rename update folder";
     case FixAction::None: break;
@@ -858,7 +861,7 @@ std::string plainProblem(std::string_view id) {
     } kSentences[] = {
         {"pwsh", "PowerShell 7 is missing, and Destiny needs it to run its checks."},
         {"game", "Destiny cannot see your game dump yet."},
-        {"eboot_pin", "This copy of the game is not the supported version (update 01.33)."},
+        {"eboot_pin", "The game's executable (eboot.bin) is not the one of update 01.33, or your copy is not decrypted."},
         {"param_sfo", "The folder you chose does not look like a Destiny dump."},
         {"packages", "The dump has no packages folder with the game files."},
         {kSkuFileCheckId, kSkuConfigDamagedText},
@@ -873,7 +876,7 @@ std::string plainProblem(std::string_view id) {
         {"network", "The private game network is not set up yet."},
         {"old_network", "The old network setup is still on this PC. Destiny no longer needs it: it now uses its own private network and changes nothing in Windows. The old setup can stop other games from signing in. Press Remove it (Windows asks for permission once) to take it away."},
         {"relay", "The program that connects Destiny to our servers is missing from this release."},
-        {kKeyCheckId, "Destiny needs your tester key to connect to our servers."}};
+        {kKeyCheckId, "Sign in with Discord so that our servers know you."}};
     for (const auto& s : kSentences) {
         if (s.id == id) return std::string(s.sentence);
     }

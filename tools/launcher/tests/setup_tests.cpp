@@ -78,6 +78,7 @@ int main() {
     makeDump(tmp / "a" / "CUSA00219");
     DumpPick p = pickDumpFolder(tmp / "a" / "CUSA00219");
     EXPECT(p.ok && p.folder == (tmp / "a" / "CUSA00219").generic_string());
+    EXPECT(pickDumpFolder(tmp / "a" / "CUSA00219" / "sce_sys").folder == p.folder && p.ok);  // a folder inside the game's
     p = pickDumpFolder(tmp / "a");
     EXPECT(p.ok && p.folder == (tmp / "a" / "CUSA00219").generic_string());
     makeDump(tmp / "renamed");  // a folder with eboot.bin, whatever its name

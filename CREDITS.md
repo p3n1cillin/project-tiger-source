@@ -28,6 +28,10 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - `ps4/d1-server/crates/d1-responder/data/social/bounty-gear.tsv`: what the weekly bounties pay.
 - `ps4/fixtures/56578/vendor/quest-xp.tsv`, `ps4/d1-server/crates/d1-responder/data/social/donations.tsv`: what quest steps and
   donations pay. The reputation of strikes, the Prison of Elders and decoded engrams is its as well.
+- `ps4/d1-server/crates/d1-responder/src/investment/packages.rs`: what the Gunsmith's package gives, and that his test weapons pay reputation.
+- `ps4/d1-server/crates/d1-responder/data/social/objective-counts.tsv` and `kill-kinds.tsv`: what many bounties count, and how to read a kill.
+- `native/src/draw.c` (`d1_draw_probe`): how the game's light probes work and are answered, from its native client.
+- `ps4/d1-server/crates/d1-activity-host/src/gather.rs` (`gold_chest_sub`): that a gold chest names a flag which takes it away once opened.
 - `native/src/d1jobs.c`: the number of the game's job threads, from its native client.
 - `native/src/hle_av.c`: the pacing of the sound output by a steady clock, from its native client.
 - `ps4/fixtures/56578/scripts/darkness-zones.tsv`: what the content's phase flags mean, from its notes on the darkness zones.

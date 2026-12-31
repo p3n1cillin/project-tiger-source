@@ -88,7 +88,7 @@ struct Wizard {
     float scroll = 0.0f;
     int pendingBrowse = 0;  // 1 data folder, 2 game dump: opened after the frame
     int pendingAct = 0;     // 1 PowerShell help, 2 bug report, 3 logs folder, 4 data folder: done after the frame
-    bool firstFind = false;    // the search was started by itself on the first run: a single dump is filled in and checked, nothing else starts
+    bool firstRun = false;     // the first start began this run by itself: it changes nothing in your folders or Windows and opens no browser
     bool autoPrepare = false;  // a dump was just picked: when the checks then ask for Prepare game data, run it
     View view = View::Checks;
     d1l::FindResult found;
@@ -114,6 +114,7 @@ struct Wizard {
     // The key from the clipboard: examined when the window gets focus and once when the box first shows (see clipboardKey()).
     bool keyBoxSeen = false;       // the key box was drawn last frame
     bool windowActive = false;     // the launcher window was active last frame
+    bool wasActive = true;         // the same for the whole screen (draw)
     bool wasBusy = false;          // a job was running last frame (a key copied meanwhile is looked at when it ends)
     unsigned long clipSeqSeen = 0; // the clipboard sequence number last examined while the box was open with no key
     bool keyFromClipboard = false; // the saved key came from the clipboard: one line says so
@@ -812,10 +813,10 @@ void startPrepare(const wchar_t* status) {
 }
 
 // A dump was chosen (found, picked from the list or browsed): save it, check, and prepare the game data when the checks ask for it.
-void useGame(const std::wstring& path, bool prepareNext = true) {
+void useGame(const std::wstring& path) {
     setBox(w.game, path);
     w.view = View::Checks;
-    w.autoPrepare = prepareNext;
+    w.autoPrepare = true;
     checkNow();
 }
 
@@ -833,10 +834,16 @@ void stopGuided(int step, const wchar_t* status) {
 // Does the next thing the guided run needs (see d1l::guidedNext), or stops and says what the tester has to do.
 void advanceGuided() {
     if (!w.guided || w.busy) return;
-    switch (d1l::guidedNext(w.checks, !w.pwsh.empty(), dumpUsable(), w.prog, w.hosted && !w.keySaved)) {
+    const d1l::GuidedDo next = d1l::guidedNext(w.checks, !w.pwsh.empty(), dumpUsable(), w.prog, w.hosted && !w.keySaved);
+    if (w.firstRun && (next == d1l::GuidedDo::Network || next == d1l::GuidedDo::RenameUpdate)) {
+        stopGuided(0, L"Your game was found. Press Set up everything to go on.");
+        return;
+    }
+    switch (next) {
     case d1l::GuidedDo::NeedsKey:
         w.keyEditing = true;
-        stopGuided(4, L"Paste your tester key in the box. It is saved as soon as you paste it.");
+        stopGuided(4, w.firstRun ? L"Your game is ready. Press Sign in with Discord to finish." : L"Finish the sign-in in your browser, or paste your tester key in the box.");
+        if (!w.firstRun) startSignIn();
         break;
     case d1l::GuidedDo::Find:
         startFind();
@@ -870,7 +877,8 @@ void advanceGuided() {
         stopGuided(0, L"PowerShell 7 is needed first. Press Install PowerShell 7.");
         break;
     case d1l::GuidedDo::NeedsGame:
-        stopGuided(0, L"Destiny could not find your game by itself. Press Browse and choose your dump folder, or pick one from the list.");
+        stopGuided(0, dumpUsable() ? L"Your game was found, but something in it is not right. The list on the right says what."
+                                   : L"Destiny could not find your game by itself. Press Browse and choose your dump folder, or pick one from the list.");
         break;
     case d1l::GuidedDo::NeedsData:
         stopGuided(1, L"Preparing the game data did not work. Open Details on the rows that failed, or save a bug report.");
@@ -1202,9 +1210,7 @@ void handleFound(const JobState& j) {
     if (supported.size() == 1) {
         const std::wstring path = widen(supported.front().path);
         setStatus(L"Found your game: " + path);
-        const bool byItself = w.firstFind;  // the search the first run started: no Prepare game data until the tester presses something
-        w.firstFind = false;
-        useGame(path, !byItself);  // saves, checks, and prepares the data when needed (replaces the job state: j is not used after this)
+        useGame(path);  // saves, checks, and prepares the data when needed (replaces the job state: j is not used after this)
         return;
     }
     if (!w.found.candidates.empty()) {
@@ -1265,7 +1271,7 @@ void onWorkerDone() {
                              d1l::nextStepFor(j.checks, !w.pwsh.empty()) == d1l::NextStep::PrepareData;
     w.autoPrepare = false;
     if (d1l::allChecksPassed(j.checks, j.exitCode) && j.note.empty() && w.hosted && !w.keySaved) {
-        setStatus(L"Your game is ready. Now paste your tester key in the box.");
+        setStatus(L"Your game is ready. Press Sign in with Discord to finish.");
     } else if (d1l::allChecksPassed(j.checks, j.exitCode) && j.note.empty()) {
         setStatus(d1l::hasWarning(j.checks) ? kWarnStatus : L"Everything is ready.");
     } else if (j.note.empty()) {
@@ -1304,7 +1310,7 @@ void open(HWND notify, const std::wstring& root, const std::wstring& pwsh, bool 
     w.pendingBrowse = 0;
     w.pendingAct = 0;
     w.autoPrepare = false;
-    w.firstFind = false;
+    w.firstRun = false;
     w.keyBoxSeen = false;
     w.keyFromClipboard = false;
     w.guided = false;
@@ -1328,8 +1334,8 @@ void open(HWND notify, const std::wstring& root, const std::wstring& pwsh, bool 
     if (action == d1l::NextStep::EnterKey) {
         setStatus(L"Paste your tester key in the box.");
     } else if (action == d1l::NextStep::FindGame) {
-        w.firstFind = firstRunFindAuto.exchange(false);
-        startFind();
+        w.firstRun = firstRunFindAuto.exchange(false);
+        startGuided();
     } else if (action == d1l::NextStep::PrepareData && usable) {
         startPrepare(L"Preparing the game data: this can take a while. Keep this window open\x2026");
     } else if (action == d1l::NextStep::SetupNetwork && usable) {
@@ -1647,6 +1653,10 @@ void runFix(d1l::FixAction a) {
     case d1l::FixAction::SetupNetwork: run(Job::Network, L"Waiting for the administrator network setup to finish\x2026"); break;
     case d1l::FixAction::RemoveOldNetwork: run(Job::RemoveNetwork, L"Waiting for the administrator step that removes the old network setup\x2026"); break;
     case d1l::FixAction::RenameUpdate: run(Job::RenameUpdate, L"Renaming the update folder\x2026"); break;
+    case d1l::FixAction::SignIn:
+        w.keyEditing = true;
+        startSignIn();
+        break;
     case d1l::FixAction::None: break;
     }
 }
@@ -1708,7 +1718,7 @@ void checksPanel(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     // The rows: the script's checks, and on the hosted servers the tester key as one more, after the game's own checks.
     std::vector<d1l::CheckResult> shown = w.checks;
     if (w.hosted && !shown.empty()) {
-        d1l::CheckResult key{d1l::kKeyCheckId, w.keySaved, w.keySaved ? w.keyMasked : std::string("No key saved yet"), "Paste your tester key in the box on the left."};
+        d1l::CheckResult key{d1l::kKeyCheckId, w.keySaved, w.keySaved ? w.keyMasked : std::string("No key saved yet"), "Sign in with Discord, or paste your tester key in the box on the left."};
         size_t at = shown.size();
         for (size_t i = 0; i < shown.size(); ++i) {
             if (shown[i].id == "packages") at = i + 1;
@@ -1883,6 +1893,12 @@ void checksPanel(ImDrawList* dl, ImVec2 min, ImVec2 max) {
 }  // namespace
 
 bool draw(ImVec2 size) {
+    // Back from another window with something wrong with the game's files: look again, they may have been put right meanwhile.
+    const bool active = GetActiveWindow() != nullptr;
+    const bool cameBack = active && !w.wasActive;
+    w.wasActive = active;
+    if (cameBack && !w.preview && !w.busy && w.message.empty() && !w.pwsh.empty() && d1l::nextStepFor(w.checks, true) == d1l::NextStep::FindGame && dumpUsable()) checkNow();
+
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float x0 = S(ds::margin), gutter = S(44);
     const float leftW = std::min(S(560), size.x * 0.5f - x0 - gutter * 0.5f);
@@ -1899,7 +1915,7 @@ bool draw(ImVec2 size) {
     y += S(30 + 22);
     y += drawText(dl, fonts.sg700, ds::title, ImVec2(x0, y), colour::text, "Let's get your game ready", leftW) + S(6);
     y += drawParagraph(dl, fonts.inter400, 15, ImVec2(x0, y), colour::secondary,
-                       w.hosted ? "Point Destiny at your own dump of the game (update 01.33) and paste your tester key. Nothing from your dump leaves this PC."
+                       w.hosted ? "Point Destiny at your own dump of the game (update 01.33) and sign in with Discord. Nothing from your dump leaves this PC."
                                 : "Point the launcher at your own dump of Destiny (update 01.33; US or a region whose executable matches). Nothing from your dump ever leaves this PC.",
                        leftW, Align::Left, 1.5f) + S(w.hosted ? 14.0f : 20.0f);
 
@@ -1911,11 +1927,14 @@ bool draw(ImVec2 size) {
     if (button("Primary", ImVec2(x0, y), ImVec2(leftW, S(56)), label, ButtonKind::Primary, !w.busy, icon).pressed) {
         if (allPassed) w.playRequest = true;
         else if (needPwsh) runFix(d1l::FixAction::InstallPowerShell);
-        else startGuided();
+        else {
+            w.firstRun = false;
+            startGuided();
+        }
     }
     y += S(56) + S(12);
     y += drawParagraph(dl, fonts.inter400, ds::caption, ImVec2(x0, y), colour::muted,
-                       w.hosted ? "Finds your game and checks that everything is in place. You paste your key once."
+                       w.hosted ? "Finds your game and checks that everything is in place. You sign in with Discord once."
                                 : d1l::extraButtonsFor(w.checks).network
                                       ? "Finds your game, prepares its data and sets up the network. Windows asks for your permission once, for the network."
                                       : "Finds your game and prepares its data. Nothing in Windows is changed.",

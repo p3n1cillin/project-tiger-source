@@ -59,6 +59,9 @@ encounter_handle bundle_9e7d3c02
 encounter_handle bundle_4612a11e
 encounter_handle bundle_5476e5b1  # recorded sequences
 
+bool seq_at_cfad49b3 = false  # recorded sequences
+bool seq_at_8660c = false  # recorded sequences
+bool seq_at_8a054e2c = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -79,6 +82,7 @@ script sc_passage_node():
     passage_shell.delete_object()
     passage_light_device.set_device_position(1)
     passage_conduit_device.set_device_position(0)
+    seq_at_cfad49b3 = true  # recorded sequences
     passage_done = true
 
 script sc_wall_node():
@@ -90,6 +94,7 @@ script sc_wall_node():
     wall_shell_device.set_device_position(1)
     sleep(12)  # capture, one run
     wall_shell.delete_object()
+    seq_at_8660c = true  # recorded sequences
     wall_light_device.set_device_position(1)
     wall_conduit_device.set_device_position(0)
     wall_done = true
@@ -104,6 +109,7 @@ script sc_breech_node():
     breech_shell_device.set_device_position(1)
     sleep(47)
     breech_shell.delete_object()
+    seq_at_8a054e2c = true  # recorded sequences
     breech_light_device.set_device_position(1)
     breech_conduit_device.set_device_position(0)
     breech_done = true
@@ -158,6 +164,28 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(passage_shell_device.get_device_position() == 1)
+    bundle_5476e5b1.tch0064_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_cfad49b3)
+    sleep(2)
+    bundle_5476e5b1.tch0070_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(seq_at_8660c)
+    bundle_5476e5b1.tch0080_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(seq_at_8a054e2c)
+    sleep(3)
+    bundle_5476e5b1.tch0100_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_6():
     sleep_until(disable_shroud.seq_is_done())
     sleep(1.9)
     bundle_5476e5b1.tch0101_ghost_dialogue.cue_start()

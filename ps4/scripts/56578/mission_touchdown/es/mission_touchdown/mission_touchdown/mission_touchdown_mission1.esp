@@ -13,7 +13,9 @@
 
 mission_touchdown_cutscene pf_cinematic_bookend
 encounter_handle bundle_02a9932b
+encounter_handle bundle_5476e5b1  # recorded sequences
 
+bool seq_at_fd3583b5 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -24,3 +26,11 @@ script main():
     bundle_02a9932b.open_deck_doors()
     pf_cinematic_bookend.play()
     sleep_until(pf_cinematic_bookend.done())
+    seq_at_fd3583b5 = true  # recorded sequences
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_fd3583b5)
+    bundle_5476e5b1.tch0010_ghost_dialogue.cue_start()
+# end of recorded sequences

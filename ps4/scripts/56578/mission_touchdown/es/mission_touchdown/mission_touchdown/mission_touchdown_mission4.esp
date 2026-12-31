@@ -22,7 +22,10 @@ mission_touchdown_interact deploy_link_placement
 encounter_handle bundle_9e7d3c02
 encounter_handle bundle_0c6ea3a4
 encounter_handle bundle_4612a11e
+encounter_handle bundle_5476e5b1  # recorded sequences
 
+bool seq_at_e1d52019 = false  # recorded sequences
+bool seq_at_5602585 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -40,6 +43,7 @@ script main():
     sleep(3)
     investigate_cabal.finish()
     bundle_0c6ea3a4.begin_assault()
+    seq_at_e1d52019 = true  # recorded sequences
     deploy_link.announce()
     interact_zone.create()
     deploy_link_placement.arm()
@@ -48,5 +52,19 @@ script main():
     if deploy_link_placement.used():
         deploy_link_placement._object.set_device_position(1)  # the recording has no part position for this one
     deploy_link.finish()
+    seq_at_5602585 = true  # recorded sequences
     interact_zone.delete_object()
     bundle_0c6ea3a4.link_deployed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_e1d52019)
+    sleep(6)
+    bundle_5476e5b1.tch0120_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_5602585)
+    bundle_5476e5b1.tch0135_ghost_dialogue.cue_start()
+# end of recorded sequences

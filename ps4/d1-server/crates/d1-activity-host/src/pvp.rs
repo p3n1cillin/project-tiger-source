@@ -923,7 +923,7 @@ impl CrucibleMatch {
         }
     }
 
-    fn playing(&self) -> Option<u32> {
+    pub(crate) fn playing(&self) -> Option<u32> {
         match self.phase {
             MatchPhase::Playing { round, .. } | MatchPhase::SuddenDeath { round } => Some(round),
             _ => None,

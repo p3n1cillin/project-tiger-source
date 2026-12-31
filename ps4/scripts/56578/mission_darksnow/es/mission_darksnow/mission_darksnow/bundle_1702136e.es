@@ -6,9 +6,14 @@
 # This file is written by tools/strike-gen/sequences.mjs.
 
 @activity_bundle(0x1702136e)
+sequence phm_dks_010_190_dialogue_sequence  # recorded sequences
+sequence phm_dks_010_210_dialogue_sequence  # recorded sequences
+sequence phm_dks_990_020_dialogue_sequence  # recorded sequences
 sequence phm_dks_990_050_dialogue_sequence  # recorded sequences
 sequence phm_dks_990_070_dialogue_sequence  # recorded sequences
 sequence phm_dks_990_090_dialogue_sequence  # recorded sequences
 sequence phm_dks_990_100_dialogue_sequence  # recorded sequences
+sequence phm_dks_990_105_dialogue_sequence  # recorded sequences
+sequence phm_dks_990_130_dialogue_sequence  # recorded sequences
 sequence phm_dks_990_140_dialogue_sequence  # recorded sequences
 sequence phm_dks_990_180_dialogue_sequence  # recorded sequences

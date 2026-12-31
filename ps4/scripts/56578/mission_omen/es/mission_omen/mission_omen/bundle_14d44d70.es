@@ -357,4 +357,11 @@ script seq_cue_2():
     sleep_until(_sq_hive_portal_thrall_bot.alive_count() == 0)
     sleep(1)
     bundle_9368148a._seq_get_through_reminder.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(_sq_rocksteady.was_reported_alive())
+    sleep_until(_sq_rocksteady.alive_count() == 0)
+    sleep(22)
+    bundle_9368148a._seq_rocksteady_taken.cue_start()
 # end of recorded sequences

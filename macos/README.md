@@ -53,7 +53,7 @@ A start also stops, and says what to copy again, when package or module files th
 encrypted: the same check as the Windows Setup. The packages are read once per copy (`package-check.json` in the data folder).
 
 Run order:
-1. `./macos/d1-mac.sh prepare` — unwraps `eboot.bin` (`d1-self-to-elf.py`), builds `manifest-56578.bin`, and writes the Orbit patch XML.
+1. `./macos/d1-mac.sh prepare` — unwraps `eboot.bin` (`d1-self-to-elf.py`), builds `manifest-56578.bin`, and writes the Orbit patch XML. That list names the English voices; with another language chosen in Settings, `run` builds that language's list beside it once (`manifest-56578-fr.bin`).
 2. `./macos/d1-mac.sh net-up` — adds `10.77.0.2` loopback alias and hosts redirects (`sudo`, once per boot).
 3. `./macos/d1-mac.sh config` — backs up and configures `config.json` and `users.json` for local `shadNet`.
 4. `./macos/d1-mac.sh run [orbit|mission1|PROFILE]` — resolves the profile (`d1-profile.py`), starts servers/relays, and launches `shadps4`. (`mission1.env` mirrors `tools/launcher/Start-D1Session.ps1` + `tools/ps4_setup/d1-agr-run.ps1`.)

@@ -52,10 +52,13 @@ sequence block_dialog  # recorded sequences
 encounter_handle bundle_a4930efa  # recorded sequences
 sequence cannon_dialog  # recorded sequences
 sequence cove_dialog  # recorded sequences
+sequence dock_exit_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
+sequence mission_complete_dialog  # recorded sequences
 sequence music_cue1  # recorded sequences
 sequence music_cue2  # recorded sequences
 sequence pit_complete_dialog  # recorded sequences
+sequence skolas_ambush_dialog  # recorded sequences
 sequence skolas_flee_dialog  # recorded sequences
 sequence skolas_intro_dialog  # recorded sequences
 sequence tank_dialog  # recorded sequences
@@ -85,6 +88,11 @@ script seq_cue_2():
 
 @startup()
 script seq_cue_3():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    mission_complete_dialog.cue_start()
+
+@startup()
+script seq_cue_4():
     sleep_until(bundle_a4930efa.pit_vandal_major_squads[1].was_reported_alive())
     sleep_until(bundle_a4930efa.pit_vandal_major_squads[1].alive_count() == 0)
     sleep(1.3)

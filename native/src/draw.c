@@ -1458,7 +1458,9 @@ static void flush_locked_mode(int wait) {
     D.fl_ns += now_ns() - t0;  // includes waiting for the GPU when asked to
 }
 static void par_finish(void);
+static void probes_collect(void);
 static void flush_locked_mode_(int wait) {
+    probes_collect();
     if (D.recording) {
         writeback_flush();
         end_rendering();
@@ -5762,7 +5764,82 @@ typedef struct {
     int clear;  // not a draw: cl over cr
     VkClearAttachment cl;
     VkClearRect cr;
+    u32 probe;  // 1 + the query that counts its samples, 0: none
 } QueuedDraw;
+
+// Light probes. Before the game draws the flare of the sun or a lamp it draws a small disc at the light, asks for the number of
+// samples drawn before and after it, and some frames later grades the flare by the difference. Unanswered, there is no flare.
+// The counts are one u64 for each of the 8 render backends, 16 bytes apart, bit 63 = valid; "before" at a block, "after" at +8.
+// Here the first backend carries the whole count (method: Project Golden Age's occlusion queries).
+enum { PROBES = 256 };
+#define PROBE_VALID (1ull << 63)
+static struct {
+    VkQueryPool pool;
+    int tried;
+    u32 next;                 // the query to use next
+    u64 at[PROBES];           // where its count goes, 0: free, 1: nowhere any more
+    u64 block;                // the open probe
+    u32 used;                 // 1 + its query, once something was drawn
+    u64 asked, counted, seen, dropped;
+} g_probe;
+static void probes_collect(void) {
+    if (!g_probe.pool) return;
+    for (u32 q = 0; q < PROBES; q++) {
+        u64 n, a = g_probe.at[q];
+        if (!a) continue;
+        if (vkGetQueryPoolResults(D.dev, g_probe.pool, q, 1, 8, &n, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) continue;
+        g_probe.at[q] = 0;
+        vkResetQueryPool(D.dev, g_probe.pool, q, 1);
+        // The game clears the block once more after it has sent the commands, so the whole answer is written here. Not if the
+        // memory was given to something else meanwhile: then it holds more than cleared counts.
+        volatile u64* v = (volatile u64*)(a & ~15ull);
+        int ours = a != 1 && d1_mem_valid(a & ~15ull, 128);
+        for (int i = 0; ours && i < 16; i++) ours = !v[i] || v[i] == PROBE_VALID;
+        if (!ours) { g_probe.dropped++; continue; }
+        for (int i = 15; i >= 0; i--) v[i] = PROBE_VALID | (i == 1 ? n : 0);
+        g_probe.counted++;
+        g_probe.seen += n != 0;
+    }
+}
+void d1_draw_probe(u64 addr) {
+    pthread_mutex_lock(&D.m);
+    if (!g_probe.tried && D.ok) {
+        g_probe.tried = 1;
+        const char* e = getenv("D1_LIGHT_PROBES");
+        VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_OCCLUSION, PROBES};
+        if ((e && !strcmp(e, "0")) || !d1vk_sample_counts() || vkCreateQueryPool(D.dev, &qi, NULL, &g_probe.pool)) g_probe.pool = VK_NULL_HANDLE;
+        else vkResetQueryPool(D.dev, g_probe.pool, 0, PROBES);
+        d1_log("[draw] light probes: %s", g_probe.pool ? "counted" : "off (no flares)");
+    }
+    u64 block = addr & ~15ull;
+    if (!g_probe.pool || !d1_mem_valid(block, 128)) goto out;
+    volatile u64* v = (volatile u64*)block;
+    if (!(addr & 8)) {
+        for (u32 q = 0; q < PROBES; q++) if (g_probe.at[q] == block + 8) g_probe.at[q] = 1;  // asked again before the answer: not wanted
+        if (g_probe.block && g_probe.used) g_probe.at[g_probe.used - 1] = 1;  // the one before was never closed
+        for (int i = 0; i < 16; i += 2) v[i] = PROBE_VALID;
+        g_probe.block = block;
+        g_probe.used = 0;
+        g_probe.asked++;
+        probes_collect();
+    } else {
+        int open = g_probe.block == block;
+        for (int i = 3; i < 16; i += 2) v[i] = PROBE_VALID;
+        v[1] = open && g_probe.used ? 0 : PROBE_VALID;
+        if (open && g_probe.used) g_probe.at[g_probe.used - 1] = block + 8;
+        g_probe.block = 0;
+    }
+out:
+    pthread_mutex_unlock(&D.m);
+}
+// The query for the draw being recorded, 0 for most.
+static u32 probe_take(void) {
+    if (!g_probe.block || g_probe.used) return 0;
+    u32 q = g_probe.next;
+    if (g_probe.at[q]) return 0;  // the GPU is 256 probes behind: this one counts as hidden
+    g_probe.next = (q + 1) % PROBES;
+    return g_probe.used = q + 1;
+}
 typedef struct DrawRun {
     QueuedDraw q[DRAW_QUEUE_STEP];
     unsigned n;
@@ -5806,8 +5883,12 @@ static void record_run(Rec* r, const DrawRun* run) {
     for (unsigned i = 0; i < run->n; i++) {
         const QueuedDraw* q = &run->q[i];
         if (q->clear) vkCmdClearAttachments(r->cb, 1, &q->cl, 1, &q->cr);
-        else record_draw(r, q->pipe, q->set, q->push, q->push_size, &q->state,
-                         q->indexed, q->ibuf, q->ioff, q->itype, q->count, q->inst);
+        else {
+            if (q->probe) vkCmdBeginQuery(r->cb, g_probe.pool, q->probe - 1, VK_QUERY_CONTROL_PRECISE_BIT);
+            record_draw(r, q->pipe, q->set, q->push, q->push_size, &q->state,
+                        q->indexed, q->ibuf, q->ioff, q->itype, q->count, q->inst);
+            if (q->probe) vkCmdEndQuery(r->cb, g_probe.pool, q->probe - 1);
+        }
     }
 }
 static void drain_draws(void) {
@@ -5980,6 +6061,7 @@ static void queue_draw(VkPipeline pipe, VkDescriptorSet set, const void* push, u
                        VkIndexType itype, u32 count, u32 inst) {
     QueuedDraw* q = &g_run->q[queued_draws++];
     q->clear = 0;
+    q->probe = probe_take();
     q->pipe = pipe;
     q->set = set;
     q->push_size = push_size;
@@ -6903,7 +6985,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         g_gp.k[k].idx += (u64)count * inst;
         gp_mark(k);
     } else if (g_gp.mode) { g_gp.k[g_gp_pass].draws++; g_gp.k[g_gp_pass].idx += (u64)count * inst; }
-    if (pass_start.held || __builtin_expect(pass_start.pending || queued_draws, 0))
+    if (pass_start.held || __builtin_expect(pass_start.pending || queued_draws || g_probe.block, 0))
         queue_draw(pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
     else
         record_draw(&g_rec, pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
@@ -7439,6 +7521,8 @@ void d1_draw_stats(void) {
         d1_log("[ab] %s: %s%s; GPU busy %.1f ms/s", ab_what(), g_turn != 1 ? "on" : "off", g_turn == 2 ? ", passes timed (slower)" : "", D.gpu_ns / 1e6 / (span / 1e9));
         g_turn = (g_turn + 1) % (g_turn_gp > 0 ? 3 : 2);
     }
+    if (g_probe.asked) d1_log("[draw] light probes: %lu asked, %lu counted, %lu of them saw the light, %lu too late", g_probe.asked, g_probe.counted, g_probe.seen, g_probe.dropped);
+    g_probe.asked = g_probe.counted = g_probe.seen = g_probe.dropped = 0;
     gp_report(span / 1e9);
     d1vk_geo_stats(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;

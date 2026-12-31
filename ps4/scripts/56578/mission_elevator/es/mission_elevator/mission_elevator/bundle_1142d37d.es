@@ -18,5 +18,7 @@ sequence cdm_ele_010_134_dialogue_sequence  # recorded sequences
 sequence cdm_ele_010_136_dialogue_sequence  # recorded sequences
 sequence cdm_ele_010_150_dialogue_sequence  # recorded sequences
 sequence cdm_ele_010_160_dialogue_sequence  # recorded sequences
+sequence cdm_ele_010_170_dialogue_sequence  # recorded sequences
+sequence cdm_ele_010_180_dialogue_sequence  # recorded sequences
 sequence cdm_ele_020_010_dialogue_sequence  # recorded sequences
 sequence cdm_ele_020_015_dialogue_sequence  # recorded sequences

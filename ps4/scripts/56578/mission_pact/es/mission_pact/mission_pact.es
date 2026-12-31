@@ -61,6 +61,7 @@ sequence rocketyard_exit_dialog  # recorded sequences
 sequence seq_m_cue1  # recorded sequences
 sequence seq_m_cue2  # recorded sequences
 sequence seq_m_cue3  # recorded sequences
+sequence seq_m_outro  # recorded sequences
 sequence servitor_a_done_dialog  # recorded sequences
 sequence servitor_b_approach_dialog  # recorded sequences
 sequence servitor_b_done_dialog  # recorded sequences
@@ -117,6 +118,11 @@ script seq_cue_4():
 
 @startup()
 script seq_cue_5():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    seq_m_outro.cue_start()
+
+@startup()
+script seq_cue_6():
     sleep_until(bundle_66c01eb9.sq_adds_kings_left02.was_reported_alive())
     seq_m_cue3.cue_mask(7)
 # end of recorded sequences

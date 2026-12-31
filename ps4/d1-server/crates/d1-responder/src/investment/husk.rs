@@ -58,6 +58,8 @@ const BECOMES: [(u32, u16, u32); 8] = [
 pub struct Kills {
     pub count: u32,
     pub of: Vec<u32>,
+    /// Other Guardians, defeated in a Crucible match of this playlist; 0: enemies.
+    pub playlist: u32,
 }
 
 /// What a grid of `progression` gains: `xp`, or for a weapon that eats, one for each of `kills` it made of its kind.
@@ -118,7 +120,7 @@ mod tests {
     use super::*;
 
     fn kills(count: u32, of: &[u32]) -> Kills {
-        Kills { count, of: of.to_vec() }
+        Kills { count, of: of.to_vec(), playlist: 0 }
     }
 
     #[test]
