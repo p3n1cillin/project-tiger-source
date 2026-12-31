@@ -210,7 +210,7 @@ export async function syncBoard(env,{load=fetch,state,channel,stateKey,want,reas
  let ids=[];try{ids=JSON.parse(await state.get(stateKey)||'[]');}catch{ids=[];}
  const kept=[];
  for(let i=0;i<want.length;i++){
-  const body={content:want[i],allowed_mentions:{parse:[]}};
+  const body={content:want[i],allowed_mentions:{parse:[]},flags:4};// 4: no link previews
   if(ids[i]){const r=await discordApi(nenv,'PATCH',`/channels/${ch.id}/messages/${ids[i]}`,{body,reason},load);if(r.ok){kept.push(ids[i]);await state.set(stateKey,JSON.stringify([...kept,...ids.slice(i+1)]));continue;}}
   const r=await discordApi(nenv,'POST',`/channels/${ch.id}/messages`,{body,reason},load);
   if(!r.ok)break;kept.push(r.data?.id||'dry');await state.set(stateKey,JSON.stringify([...kept,...ids.slice(i+1)]));
