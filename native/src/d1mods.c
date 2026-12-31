@@ -19,6 +19,7 @@
 #include "d1mod_os.h"
 #include "d1mods.h"
 #include "d1rules.h"
+#include "d1damage.h"
 #include "d1sprint.h"
 #include "d1travel.h"
 #include "ui.h"
@@ -43,6 +44,7 @@ static void h_capture(void* u, int on) { __atomic_store_n(&g_capture, on, __ATOM
 static int h_join(void* u, const char* session, const char* invitation) { return d1_invite_join(session, invitation); }
 static void h_abilities(void* u, int rgb) { d1_abilities_colour(rgb); }
 static void h_sprint(void* u, int cooldown) { d1_sprint_cooldown(cooldown); }
+static void h_damage(void* u, int dealt, int taken) { d1_damage(dealt, taken); }
 static int h_travel(void* u, int ask, int activity) {
     switch (ask) {
     case D1MOD_TRAVEL_HERE: return d1_travel_here();
@@ -56,7 +58,7 @@ static int h_travel(void* u, int ask, int activity) {
 _Static_assert((int)D1MOD_TRAVEL_NOTHING == D1_TRAVEL_NOTHING && (int)D1MOD_TRAVEL_LOADING == D1_TRAVEL_LOADING && (int)D1MOD_TRAVEL_UP == D1_TRAVEL_DIRECTOR &&
                (int)D1MOD_TRAVEL_REFUSED == D1_TRAVEL_REFUSED && (int)D1MOD_TRAVEL_FAILED == D1_TRAVEL_FAILED && (int)D1MOD_TRAVEL_TO == D1_TRAVEL_TO, "the same answers");
 static int h_buttons(void* u, const char* controller) { return d1_prompts_pad(controller); }
-static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons};
+static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons, h_damage};
 
 static int is_folder(const char* path) {
     int kind = d1os_kind(path);

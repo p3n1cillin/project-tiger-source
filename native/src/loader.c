@@ -1522,6 +1522,7 @@ int main(int argc, char** argv) {
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
     d1_prompts_install();
     d1_ammo_install();
+    d1_damage_install();
     d1_shadnet_start();
     d1_discord_start();
     if (stub_code) {

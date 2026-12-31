@@ -59,6 +59,10 @@ static void sprint_cooldown(void* u, int on) {
     printf("sprint cooldown %s\n", on ? "the game's own" : "none");
 }
 
+static void damage(void* u, int dealt, int taken) {
+    printf("damage dealt %d%%, taken %d%%\n", dealt, taken);
+}
+
 /* "travel 93 !94": in a social space or on patrol, let into 93 and not into 94; "travel": somewhere else.
  * "travelled loading|director|refused|failed|<activity>": what came of what the mod asked for */
 static int in_social, state, let_in[32], shut_out[32], n_in, n_out;
@@ -138,7 +142,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons};
+    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage};
     D1ModGame game = {"orbit", "", "You", 0, ""};
     char where[16] = "orbit", element[8] = "";
     float w = 1920, h = 1080;

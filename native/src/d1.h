@@ -120,6 +120,7 @@ int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
 void d1_error_box(const char* text);   // input.c: an error box on both systems (SDL's on Linux)
 void d1_gpu_gone(const char* what, int vk_result) __attribute__((noreturn));   // vk.c: says so in a box and ends the game
 void d1_guards_install(void);       // d1guard.c
+void d1_damage_install(void);       // d1damage.c: how hard the player hits enemies and they hit back, for the mods
 void d1_ammo_install(void);         // d1ammo.c: using an Ammo Synthesis fills that ammunition
 int d1_local_entity(u32* entity);   // d1tele.c: the local Guardian's entity handle
 int d1_local_unit(u64* player, u64* unit);  // d1tele.c: where the local player's record and Guardian lie

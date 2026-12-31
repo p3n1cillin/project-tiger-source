@@ -45,6 +45,9 @@ typedef struct {
     /* the controller whose buttons the game's prompts show in place of the DualShock 4's, by its name ("Xbox 360"),
      * or NULL for the game's own, which the runtime also asks for once the mod that chose one is off. 0: no such */
     int (*button_icons)(void*, const char* controller);
+    /* what the player's hits on enemies do, and what enemies' hits do to the player, in percent of the game's own.
+     * 100, 100 = the game's own, which the runtime also asks for once the mod that set them is off */
+    void (*damage)(void*, int dealt, int taken);
 } D1ModHost;
 
 /* HERE: 1 while a destination can be taken. MAY: 1 when the game would let the player in, 0 when not, -1 when that

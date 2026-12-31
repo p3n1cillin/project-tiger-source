@@ -65,6 +65,7 @@ void d1_capture_request(void) {}
 static int cooldown = 1;  // of the sprint (tools/sprint_test.c)
 void d1_sprint_cooldown(int on) { cooldown = on; }
 void d1_sprint_frame(void) {}
+void d1_damage(int dealt, int taken) { (void)dealt; (void)taken; }
 void d1_shot_request(void) {}
 
 static void key(u32 type, u32 sc, int repeat) {

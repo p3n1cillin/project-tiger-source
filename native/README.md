@@ -417,6 +417,10 @@ option with which nothing is used up. The player's sprint gets that same option,
 the mod is off. No code of the game is changed; if one of those functions isn't the expected one, the log says
 `[sprint] unexpected code` and the cooldown stays. `[sprint]` lines say when it goes and when it is back.
 
+A mod can also change how hard hits are, through `src/d1damage.c` (the Easier enemies mod). The game works out a factor for each hit from
+the power of both sides; it is multiplied where it comes out, for a player's hit on an enemy and an enemy's on a player only. A `[damage]`
+line says what is set, or that the code there isn't what build 56578 has.
+
 A mod can also take the player from a social space or a patrol to an activity, through `src/d1travel.c` (the Tower travel mod). The game has no
 launch from there, but it does go from a mission to the next one by itself: the activity to come stands in a record, the fireteam's goal
 becomes orbit, and orbit launches what the record names at once. The same is done with the player's pick, with the game's own functions and only
