@@ -330,6 +330,14 @@ impl Snapshot {
             .filter(|e| e.0 == content && e.1 != 0).map(|e| e.1).collect()
     }
 
+    /// The completion byte `sub` of the profile, set as a finished activity's is.
+    pub fn set_completion(&mut self, sub: usize) {
+        if let Some(b) = self.profile.get_mut(crate::progression::layout::COMPLETIONS + sub) {
+            *b = 2;
+            self.touch(Touch::Profile);
+        }
+    }
+
     pub fn set_element(&mut self, instance: u64, element: Vec<u8>) {
         self.elements.insert(instance, element);
         self.touch(Touch::Item(instance));

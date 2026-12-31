@@ -594,6 +594,9 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
             notes.push("no room for the reward: the step stays".into());
         }
     }
+    if missions {
+        super::sleeper::finished(s, activity, template, &mut notes);
+    }
     settle(s, template, &mut notes);
     Ok((!notes.is_empty()).then(|| notes.join("; ")))
 }
@@ -659,6 +662,7 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32, i32)], 
     let content = s.content_of(instance).unwrap_or_default();
     let row = crate::tables::tables().bounties.get(&content);
     let mut after = s.clone();
+    super::sleeper::pay_frame(&mut after, line, step)?;
     let mut notes = Vec::new();
     let mask = visit_mask(line, step);
     let seen = visits(s, line, step) | 1 << objective.min(63);
@@ -701,7 +705,7 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32, i32)], 
 
 /// The held step is deleted and the next one given; after the line's last step there is none and the
 /// line is recorded as finished.
-fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
+pub(super) fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
     let step_after = if values_enabled() { next_open(s, line, step + 1) } else { step + 1 };
     let next = has_next(line, step_after - 1).then(|| line_step(line, step_after)).transpose()
         .map_err(|e| format!("quest {line:#010x}: step {step} is held, step {step_after} is unresolved ({e}); not advanced"))?;
@@ -1021,7 +1025,8 @@ pub fn on_completed(activity: u16) -> Option<String> {
     // One new item for each quest this completion can move on.
     let by_text = if missions { ended_by(activity) } else { 0 };
     let starts = missions && STARTS.iter().any(|(_, a)| matches!(a, After::Done(any) if any.contains(&activity)));
-    if !enabled() || by_text == 0 && !starts && !STEP_ENDS.iter().any(|e| e.2 == activity) {
+    let sleeper = missions && super::sleeper::follows(activity);
+    if !enabled() || by_text == 0 && !starts && !sleeper && !STEP_ENDS.iter().any(|e| e.2 == activity) {
         return None;
     }
     let run = || -> anyhow::Result<Option<String>> {
@@ -1033,7 +1038,7 @@ pub fn on_completed(activity: u16) -> Option<String> {
                 }
             }
         }
-        let before = store_io::load(&[], by_text.max(1) + STARTS_MAX)?;
+        let before = store_io::load(&[], by_text.max(1) + usize::from(sleeper) + STARTS_MAX)?;
         let mut after = before.clone();
         after.completions.insert(activity);
         let Some(note) = advance(&mut after, activity, missions, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };

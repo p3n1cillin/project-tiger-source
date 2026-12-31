@@ -262,6 +262,11 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if s.chr().profile_object.as_deref().is_some_and(holds_purpose) && !list.contains(&THORN_OFFER) && list.len() < LIST_MAX {
         list.push(THORN_OFFER);
     }
+    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default() {
+        if !list.contains(&f) && list.len() < LIST_MAX {
+            list.push(f);
+        }
+    }
     let (out, dropped) = open_flags(list, &progress(s));
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));

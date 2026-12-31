@@ -8570,6 +8570,9 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
     let level = store_level(&*m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?).unwrap_or(40);
     let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(unix_now()) ^ (u64::from(serial) << 32) ^ id);
     let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map_or("", |a| a.name.as_ref());
+    if let Some(relic) = crate::investment::sleeper::on_kill(&mut crate::rewards::Rng::new(rng.next_u64()), level) {
+        return Ok(relic);
+    }
     let husk = crate::investment::husk::drop(&mut rng, of, place, level, gear_light_now);
     let rolled = if husk.is_some() { husk } else if all { enemy_drops::engram(&mut rng, d1_loadout::model::Tier::Rare) } else { enemy_drops::roll(&mut rng, level) };
     let Some(item) = rolled else { return Ok("no drop".into()) };
@@ -8927,7 +8930,10 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
             let card = crate::investment::trials::on_match(source).unwrap_or_default();
+            let destination = crate::tables::tables().activities.values().find(|a| a.hash == g.activity_hash).map(|a| a.destination);
+            let module = destination.filter(|_| matches!(event, Some(Event::Public))).and_then(crate::investment::sleeper::on_public_event);
             event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default() + &card
+                + &module.map_or(String::new(), |m| format!("; {m}"))
         }
         _ => String::new(),
     };
