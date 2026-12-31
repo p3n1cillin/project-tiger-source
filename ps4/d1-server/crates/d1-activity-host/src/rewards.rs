@@ -254,6 +254,10 @@ pub trait ActivityRewards {
     fn prison_chest(&mut self, _character: &CharacterRef, _activity: u32) -> Result<(), String> {
         Ok(())
     }
+    /// The character opened the Strike Hoard of this world. The default does nothing.
+    fn hoard(&mut self, _character: &CharacterRef, _world: &str) -> Result<(), String> {
+        Ok(())
+    }
     /// The character's fireteam won this round of the Prison of Elders. The default does nothing.
     fn prison_round(&mut self, _character: &CharacterRef, _round: u32) -> Result<(), String> {
         Ok(())

@@ -580,6 +580,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         self.send(prison_chest_line(&target_of(character), activity)?)
     }
 
+    fn hoard(&mut self, character: &crate::rewards::CharacterRef, world: &str) -> Result<(), String> {
+        self.send(hoard_line(&target_of(character), world)?)
+    }
+
     fn prison_round(&mut self, character: &crate::rewards::CharacterRef, round: u32) -> Result<(), String> {
         self.send(prison_round_line(&target_of(character), round)?)
     }
@@ -606,6 +610,11 @@ pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)], source: &str) ->
 /// The control line for the Prison's large chest: `grant CHARACTER ACTIVITY completed source=prison-chest chest=prison`.
 pub fn prison_chest_line(target: &GrantTarget, activity: u32) -> Result<String, String> {
     Ok(format!("grant {} {activity:#010x} completed source=prison-chest chest=prison", target_word(target)?))
+}
+
+/// The control line for a Strike Hoard: `grant CHARACTER 0x00000000 completed source=strike-hoard chest=hoard:WORLD`.
+pub fn hoard_line(target: &GrantTarget, world: &str) -> Result<String, String> {
+    Ok(format!("grant {} 0x00000000 completed source=strike-hoard chest=hoard:{world}", target_word(target)?))
 }
 
 /// The control line for a public event: `grant CHARACTER 0x00000000 completed source=public-event event=TIER:MATERIAL`. What a
@@ -659,6 +668,7 @@ mod tests {
         assert_eq!(event_line(&who, Gold, Some(2_882_093_969)).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=gold:2882093969");
         assert_eq!(event_line(&who, Bronze, None).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=bronze");
         assert_eq!(prison_chest_line(&who, 0x8aa7_cde7).unwrap(), "grant 0xd100000000000101 0x8aa7cde7 completed source=prison-chest chest=prison");
+        assert_eq!(hoard_line(&who, "strike_overlord").unwrap(), "grant 0xd100000000000101 0x00000000 completed source=strike-hoard chest=hoard:strike_overlord");
     }
 
     #[test]
