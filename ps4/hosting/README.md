@@ -272,10 +272,10 @@ a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
 
-### Public events on the Test servers (`public-events-test.on`)
+### Public events (`public-events.on`, or `public-events-test.on` for the Test servers' set alone)
 
-Their patrols then run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1`). It counts from the
-set's next start. The shared set everybody plays in has no such flag: it follows the release's own settings.
+Patrols then run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1`). It counts from the
+set's next start.
 
 Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
 `<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
