@@ -1829,12 +1829,31 @@ pub(crate) mod tests {
             }
             m.join(Member::new(identity(1, 11), Some(0), 11), 0);
             m.join(Member::new(other, Some(1), 22), 0);
-            m.tick(10_000);
-            m.leave(id(2), 11_000);
+            m.finish(&pvp::MatchResult { winning_team: Some(0), team_scores: Default::default(), round_wins: Default::default(), standings: Vec::new(), mercy: false });
             let grants = &rewards.lock().unwrap().grants;
             let ActivityOutcome::Crucible(o) = &grants[0].2 else { panic!("{grants:?}") };
             assert_eq!((o.trials.is_some(), o.tally.is_some()), (!bot, !bot), "bot: {bot}");
         }
+    }
+
+    /// The team's rounds and its kills without a death, as the Trials bounties count them.
+    #[test]
+    fn a_trials_tally_follows_rounds_and_streaks() {
+        let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+        let d = data();
+        let setup = MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, "trials", Some("trials")), expected_players: Some(2), fireteams: vec![] };
+        let mut m = MatchDriver::new(setup, shared(&rewards), 0).unwrap();
+        for (round, winner) in [Some(0), Some(0), None, Some(1)].into_iter().enumerate() {
+            m.round_ends(round as u32 + 1, winner);
+        }
+        let of = |t| m.runs[&t].all;
+        assert_eq!((of(0).won, of(0).lost, of(0).tied, of(0).row), (2, 1, 1, 2));
+        assert_eq!((of(1).won, of(1).lost, of(1).tied, of(1).row), (1, 2, 1, 1));
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        let team = m.members[&id(1)].team.unwrap();
+        m.runs.get_mut(&team).unwrap().kills = 2;
+        m.streak_ends(id(1));
+        assert_eq!(m.runs[&team].kills, 0);
     }
 
     #[test]

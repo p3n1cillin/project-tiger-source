@@ -41,6 +41,11 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - `native/src/hle_av.c`: the pacing of the sound output by a steady clock, from its native client.
 - `ps4/fixtures/56578/scripts/darkness-zones.tsv`: what the content's phase flags mean, from its notes on the darkness zones.
 
+## T
+
+**T** contributed the Trials of Osiris weekends, Brother Vance's card sales, the Lighthouse chest and match rewards, the Trials bounties, extra
+local Guardians on This PC and the no-idle-kick setting, with in-game testing of the version the port comes from.
+
 ## Emulators
 
 - **[shadPS4](https://github.com/shadps4-emu/shadPS4)**, by the shadPS4 Emulator Project and its

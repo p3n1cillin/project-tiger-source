@@ -5328,8 +5328,8 @@ mod tests {
         std::fs::remove_file(path).unwrap();
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "{text}");
-        assert!(lines[0].ends_with(" completed items=111,222,333 source=chest"), "{text}");
-        assert!(lines[1].ends_with(" stacks=444:5 source=gathered"), "{text}");
+        assert!(lines[0].ends_with(" completed items=111,222,333 source=lighthouse"), "{text}");
+        assert!(lines[1].ends_with(" stacks=444:5 source=lighthouse"), "{text}");
     }
 
     #[test]

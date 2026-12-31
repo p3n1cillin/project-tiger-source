@@ -1541,7 +1541,8 @@ mod tests {
     fn the_profiles_trials_rewards_can_be_given() {
         use d1_loadout::model::Tier;
         let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../tools/launcher");
-        for file in ["session-base.env"] {
+        {
+            let file = "session-base.env";
             let text = std::fs::read_to_string(folder.join(file)).unwrap();
             let list = |knob: &str| -> Vec<u32> {
                 let value = text.lines().find_map(|l| l.strip_prefix('?')?.strip_prefix(knob)?.strip_prefix('=')).unwrap_or_else(|| panic!("{file}: {knob}"));
