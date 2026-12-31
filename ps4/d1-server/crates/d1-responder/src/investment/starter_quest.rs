@@ -722,9 +722,15 @@ fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) 
 /// The starter quest's two equip steps, `(step, whether a weapon ends it)`.
 const EQUIP_STEPS: [(u32, bool); 2] = [(3, false), (5, true)];
 
-/// `content` was equipped: the starter quest's step that asks for a new weapon or piece of armour ends.
+/// `content` was equipped: the starter quest's step that asks for a new weapon or piece of armour ends, and a
+/// year 3 Husk's quest starts (a Husk drops in a mission, where no quest changes).
 /// shortcut: any weapon or armour does, the step does not remember which one it gave.
 fn equipped(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<Option<String>, String> {
+    if crate::content::item_hash(content).is_some_and(|h| super::husk::HUSKS_3.contains(&h)) && held_line(s, HUSK_LINE).is_none() && !is_done(s, HUSK_LINE) {
+        let mut notes = Vec::new();
+        settle(s, template, &mut notes);
+        return Ok((!notes.is_empty()).then(|| notes.join("; ")));
+    }
     let weapon = match crate::content::bucket_of(content) {
         Some(0x02..=0x04) => true,
         Some(0x07..=0x0b) => false,
@@ -1126,8 +1132,9 @@ mod tests {
             settle(&mut s, &T, &mut Vec::new());
             assert!(held_line(&s, HUSK_LINE).is_none(), "no Husk, no quest");
             with_instance(&mut s, crate::content::item_index(husk).unwrap(), 0x401, T.to_vec());
-            settle(&mut s, &T, &mut Vec::new());
+            assert!(equipped(&mut s, crate::content::item_index(husk).unwrap(), &T).unwrap().is_some());
             assert_eq!(held_line(&s, HUSK_LINE).map(|h| h.1), Some(0));
+            assert_eq!(equipped(&mut s, crate::content::item_index(husk).unwrap(), &T), Ok(None), "once");
             upgraded(&mut s, husk, &T);
             assert_eq!(held_line(&s, HUSK_LINE).map(|h| h.1), Some(1), "to the Speaker");
 
