@@ -10,6 +10,7 @@
 //   <incident_listener>.next_player()        whom the next of them is about; "" once all are read
 //   <incident_listener>.announce(name)       the host says the incident itself: one of the game's lines in everybody's feed
 //   <incident_listener>.announce(name, player)    the same for a line about somebody ("picked up a Relic")
+//   <any row>.round_won(n)                   round n of the Prison of Elders is won: the host pays every present player
 //   <player_trigger>.tripped_by()            who tripped it since it was last set (reset())
 //   <player_monitor>.is_down(player)         he has died and is not back yet, wherever he is
 //   <player_monitor>.standing_player(n)      one of the party who is on his feet, the n-th, counted round; "" when nobody is
@@ -188,6 +189,11 @@ export function installPlayerVerbs(bs) {
     if (player === "" || player === SOMEBODY) return true;
     players.out({ name_hash: hash, ...(player === undefined ? {} : { player }), type: "announce" });
     self.writer.note(`${self.path}:announce(${args.join(", ")})`);
+    return true;
+  });
+  verb("round_won", (players, self, args) => {
+    players.out({ round: Number(args[0]) || 0, type: "prison_round" });
+    self.writer.note(`${self.path}:round_won(${args[0]})`);
     return true;
   });
   verb("tripped_by", (players, self) => (self.row?.typeId === self.types.PlayerTrigger ? players.tripped.get(players.itemKey(self.row.bundle, self.row.typeIndex)) : undefined) ?? "");

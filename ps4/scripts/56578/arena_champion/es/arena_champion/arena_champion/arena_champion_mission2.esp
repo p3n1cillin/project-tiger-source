@@ -220,6 +220,7 @@ script main():
         if arena_champion_sequences.room1 == 4:
             arena_champion_fallen.return_door()
         arena_champion_sequences.start_seq_round_end()
+        arena_champion_sequences.pay_round()
         sleep_until(arena_champion_sequences.done_seq_round_end())
         airlock()
         if arena_champion_sequences.room1 == 1:
@@ -262,6 +263,7 @@ script main():
         if arena_champion_sequences.room2 == 4:
             arena_champion_fallen.return_door()
         arena_champion_sequences.start_seq_round_end()
+        arena_champion_sequences.pay_round()
         sleep_until(arena_champion_sequences.done_seq_round_end())
         airlock()
         if arena_champion_sequences.room2 == 1:
@@ -304,6 +306,7 @@ script main():
         if arena_champion_sequences.room3 == 4:
             arena_champion_fallen.return_door()
         arena_champion_sequences.start_seq_round_end()
+        arena_champion_sequences.pay_round()
         sleep_until(arena_champion_sequences.done_seq_round_end())
         airlock()
         if arena_champion_sequences.room3 == 1:
@@ -346,6 +349,7 @@ script main():
         if arena_champion_sequences.room4 == 4:
             arena_champion_fallen.return_door()
         arena_champion_sequences.start_seq_round_end()
+        arena_champion_sequences.pay_round()
         sleep_until(arena_champion_sequences.done_seq_round_end())
         airlock()
         if arena_champion_sequences.room4 == 1:
@@ -456,6 +460,7 @@ script main():
         if arena_champion_sequences.boss == 4:
             arena_champion_fallen.return_door()
         arena_champion_sequences.start_seq_round_end()
+        arena_champion_sequences.pay_round()
         sleep_until(arena_champion_sequences.done_seq_round_end())
         airlock()
         if arena_champion_sequences.boss == 1:

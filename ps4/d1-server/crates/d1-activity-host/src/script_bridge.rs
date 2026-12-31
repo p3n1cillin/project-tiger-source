@@ -820,6 +820,8 @@ pub enum SidecarMsg {
         #[serde(default)]
         incident: Option<u32>,
     },
+    /// A round of the Prison of Elders is won: every present member is paid for it.
+    PrisonRound { round: u32 },
     /// The answer to `event_start` / `event_stop`: `started`, `stopped` or `refused`.
     Event {
         bundle: u32,
@@ -6882,6 +6884,16 @@ impl ScriptBridge {
                     self.say_patrol_done(name);
                 }
             }
+            SidecarMsg::PrisonRound { round } => {
+                if let Ok(mut rewards) = self.config.rewards.lock() {
+                    for c in present_of(&self.players, &self.left_players) {
+                        if let Err(e) = rewards.prison_round(c, round) {
+                            tracing::warn!("the Prison's round {round} for {c:?}: {e}");
+                        }
+                    }
+                }
+                tracing::info!("⭐ script bridge: round {round} of the Prison is won: paid to each player");
+            }
             SidecarMsg::ActivityFlag { hash, active, .. } => {
                 tracing::warn!("script bridge: activity flag {hash:#010x} = {active} has no 56578 encoding yet; not sent");
             }
@@ -8696,6 +8708,10 @@ pub(crate) mod tests {
             self.0.lock().unwrap().patrols.push((c.key(), reputation, glimmer, xp));
             Ok(())
         }
+        fn prison_round(&mut self, c: &CharacterRef, round: u32) -> Result<(), String> {
+            self.0.lock().unwrap().patrols.push((c.key(), round, 0, 0));
+            Ok(())
+        }
         fn enemy_killed(&mut self, c: &CharacterRef, count: u32, _: &[u32]) -> Result<(), String> {
             self.0.lock().unwrap().kills.push((c.key(), count));
             Ok(())
@@ -9140,6 +9156,9 @@ pub(crate) mod tests {
         let done = parse_sidecar_line(r#"{"type":"patrol_mission","reputation":40,"glimmer":50,"xp":250}"#).unwrap().unwrap();
         b.apply(done, t);
         assert_eq!(shared.lock().unwrap().patrols, [(u64::from_le_bytes([7; 8]), 40, 50, 250)]);
+        shared.lock().unwrap().patrols.clear();
+        b.apply(parse_sidecar_line(r#"{"round":3,"type":"prison_round"}"#).unwrap().unwrap(), t);
+        assert_eq!(shared.lock().unwrap().patrols, [(u64::from_le_bytes([7; 8]), 3, 0, 0)], "a round of the Prison");
         while b.take_incident().is_some() {}
         shared.lock().unwrap().bodies.clear();
         // With the incident of its kind (the test catalogue's name for 2840) he is told as well; another incident is not sent.

@@ -304,6 +304,7 @@ for (const level of LEVELS) {
       assert.ok(completeAt !== undefined, "activity_complete");
       assert.ok(completeAt <= LIMIT_SECONDS, `activity_complete within ${LIMIT_SECONDS} script seconds (at ${completeAt})`);
       assert.ok(messages.some((m) => m.type === "ended"), "the lifetime ends the game");
+      assert.deepEqual(messages.filter((m) => m.type === "prison_round").map((m) => m.round), level.rounds.map((_, i) => i + 1), "each round is paid once, in order");
       const got = seen.map((s) => s.token);
       assert.deepEqual(got, tokens, "the rounds, their lines, twists and bosses, in the captured order");
       const starts = seen.filter((s) => /^obj:round_\d+_objective$/.test(s.token)).map((s) => Math.round(s.at));

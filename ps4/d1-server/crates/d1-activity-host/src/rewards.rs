@@ -249,6 +249,10 @@ pub trait ActivityRewards {
     fn prison_chest(&mut self, _character: &CharacterRef, _activity: u32) -> Result<(), String> {
         Ok(())
     }
+    /// The character's fireteam won this round of the Prison of Elders. The default does nothing.
+    fn prison_round(&mut self, _character: &CharacterRef, _round: u32) -> Result<(), String> {
+        Ok(())
+    }
     /// `(item, count)` stacks from a chest or a node the character opened. The default does nothing.
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
         Ok(())

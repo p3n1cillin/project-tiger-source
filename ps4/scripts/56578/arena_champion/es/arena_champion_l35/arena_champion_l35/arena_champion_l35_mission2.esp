@@ -81,6 +81,7 @@ script main():
         arena_champion_l35_hive.r1_exit()
         round_1_objective.finish()
         arena_champion_l35_sequences.start_seq_round_end()
+        arena_champion_l35_sequences.pay_round()
         sleep_until(arena_champion_l35_sequences.done_seq_round_end())
     # ---- round 2: vex with the destroy twist
     if arena_champion_l35_sequences.round_at() <= 2:
@@ -120,6 +121,7 @@ script main():
         arena_champion_l35_vex.r2_exit()
         round_2_objective.finish()
         arena_champion_l35_sequences.start_seq_round_end()
+        arena_champion_l35_sequences.pay_round()
         sleep_until(arena_champion_l35_sequences.done_seq_round_end())
     # ---- round 3: cabal with the defend twist
     if arena_champion_l35_sequences.round_at() <= 3:
@@ -159,6 +161,7 @@ script main():
         arena_champion_l35_cabal.r3_exit()
         round_3_objective.finish()
         arena_champion_l35_sequences.start_seq_round_end()
+        arena_champion_l35_sequences.pay_round()
         sleep_until(arena_champion_l35_sequences.done_seq_round_end())
     # ---- round 4: fallen with the vip twist
     if arena_champion_l35_sequences.round_at() <= 4:
@@ -196,6 +199,7 @@ script main():
         arena_champion_l35_fallen.r4_exit()
         round_4_objective.finish()
         arena_champion_l35_sequences.start_seq_round_end()
+        arena_champion_l35_sequences.pay_round()
         sleep_until(arena_champion_l35_sequences.done_seq_round_end())
     # ---- round 5: fallen boss (sq_boss)
     if arena_champion_l35_sequences.round_at() <= 5:
@@ -227,6 +231,7 @@ script main():
         arena_champion_l35_fallen.r5_exit()
         round_5_objective.finish()
         arena_champion_l35_sequences.start_seq_round_end()
+        arena_champion_l35_sequences.pay_round()
         sleep_until(arena_champion_l35_sequences.done_seq_round_end())
     # ---- round 6: fallen boss (sq_skolas), the last round
     if arena_champion_l35_sequences.round_at() <= 6:
@@ -263,6 +268,7 @@ script main():
         arena_champion_l35_fallen.r6_exit()
         round_6_objective.finish()
         arena_champion_l35_sequences.start_seq_round_end()
+        arena_champion_l35_sequences.pay_round()
         sleep_until(arena_champion_l35_sequences.done_seq_round_end())
     # ---- the last airlock and the victory line
     airlock_objective.announce()

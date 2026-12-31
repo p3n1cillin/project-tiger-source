@@ -572,6 +572,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         self.send(prison_chest_line(&target_of(character), activity)?)
     }
 
+    fn prison_round(&mut self, character: &crate::rewards::CharacterRef, round: u32) -> Result<(), String> {
+        self.send(prison_round_line(&target_of(character), round)?)
+    }
+
     fn chest_items(&mut self, character: &crate::rewards::CharacterRef, items: &[u32]) -> Result<(), String> {
         self.forward_loot(character, 0, "", items, None)
     }
@@ -599,6 +603,16 @@ pub fn event_line(target: &GrantTarget, tier: crate::open_world::EventTier, mate
     };
     let material = material.map_or(String::new(), |m| format!(":{m}"));
     Ok(format!("grant {} 0x00000000 completed source=public-event event={tier}{material}", target_word(target)?))
+}
+
+/// The control line for a won round of the Prison of Elders. The experience and Variks' reputation are Project Golden Age's
+/// readings of the original (rounds 2 to 5; the first is its own guess), flat for every level. Skolas' level has a sixth
+/// round, paid as the fifth: ours.
+pub fn prison_round_line(target: &GrantTarget, round: u32) -> Result<String, String> {
+    const XP: [u32; 5] = [100, 200, 400, 700, 1200];
+    let xp = XP[(round.max(1) as usize - 1).min(4)];
+    let reputation = if round >= 5 { 25 } else { 10 };
+    Ok(format!("grant {} 0x00000000 completed rep=r1_s3_factions_fallen:{reputation} xp={xp} source=prison-round", target_word(target)?))
 }
 
 /// The control line for a finished patrol mission: `grant CHARACTER 0x00000000 completed rep=faction_fotc_vanguard:N
@@ -629,6 +643,13 @@ mod tests {
         assert_eq!(event_line(&who, Gold, Some(2_882_093_969)).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=gold:2882093969");
         assert_eq!(event_line(&who, Bronze, None).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=bronze");
         assert_eq!(prison_chest_line(&who, 0x8aa7_cde7).unwrap(), "grant 0xd100000000000101 0x8aa7cde7 completed source=prison-chest chest=prison");
+    }
+
+    #[test]
+    fn a_prison_round_pays_by_its_number() {
+        let line = |round| prison_round_line(&GrantTarget::Key(0xD100_0000_0000_0101), round).unwrap();
+        assert_eq!(line(2), "grant 0xd100000000000101 0x00000000 completed rep=r1_s3_factions_fallen:10 xp=200 source=prison-round");
+        assert!(line(5).contains("fallen:25 xp=1200 ") && line(6) == line(5) && line(0) == line(1));
     }
 
     #[test]

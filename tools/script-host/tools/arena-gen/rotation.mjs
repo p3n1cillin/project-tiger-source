@@ -136,7 +136,7 @@ export function rotation(rounds, timing, twistSeq) {
         `sleep_until(${h}.r5_boss_down())`, `${h}.r5_adds_kill()`, "sleep(0.8)",
       ] : [`fight_${f}(${n === 1 ? "0" : seq + ".task" + (n - 1)})`]),
       `round_${n}_objective.finish()`, ...dispatch(key, h => [`${h}.return_door()`]),
-      ...play("seq_round_end"), "airlock()", ...dispatch(key, h => [`${h}.close_field()`]),
+      start("seq_round_end"), `${seq}.pay_round()`, `sleep_until(${seq}.done_seq_round_end())`, "airlock()", ...dispatch(key, h => [`${h}.close_field()`]),
     ]));
   });
   return { main: [...main, ...play("seq_victory")], extra: defs.join("\n") };

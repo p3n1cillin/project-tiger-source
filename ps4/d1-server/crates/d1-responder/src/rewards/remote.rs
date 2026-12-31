@@ -771,6 +771,8 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                     .ok_or_else(|| anyhow!("class {class_type} has no tutorial special weapon"))?;
                 super::loot::grant_item(&mut a, own, h, cmd.seed)?
             }
+            // Experience and reputation alone, of no activity's list (a round of the Prison).
+            None if cmd.activity_hash == 0 && xp > 0 => super::loot::RewardGrant { character: own, ..Default::default() },
             None => super::grant_activity_rewards(&mut a, own, cmd.activity_hash, &outcome)?,
         };
         // Opt-in (`D1_MISSION1_SHIP_GRANT=1`, default off): award Arcadia Class Jumpship
@@ -916,6 +918,12 @@ mod tests {
         execute(&mut s, &c, &index, 0, true).unwrap();
         assert_eq!((s.currency(869), s.chr().progress["faction_fotc_vanguard"]), (before + 93, had + 40));
         assert_eq!(c.xp, 250, "the store pays it (`grant_for_player`)");
+        // A won round of the Prison (`prison_round_line` there).
+        let line = format!("grant {:#018x} 0x00000000 completed rep=r1_s3_factions_fallen:10 xp=200 source=prison-round", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        let had = s.chr().progress.get("r1_s3_factions_fallen").copied().unwrap_or(0);
+        execute(&mut s, &c, &index, 0, true).unwrap();
+        assert_eq!((s.chr().progress["r1_s3_factions_fallen"], c.xp), (had + 10, 200));
         // A public event's (`event_line` there), twice in a day.
         let line = format!("grant {:#018x} 0x00000000 completed source=public-event event=gold:2882093969", s.identity().character);
         let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();

@@ -77,6 +77,7 @@ script main():
         arena_champion_l34_cabal.r1_exit()
         round_1_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
+        arena_champion_l34_sequences.pay_round()
         sleep_until(arena_champion_l34_sequences.done_seq_round_end())
     # ---- round 2: fallen with the destroy twist
     if arena_champion_l34_sequences.round_at() <= 2:
@@ -114,6 +115,7 @@ script main():
         arena_champion_l34_fallen.r2_exit()
         round_2_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
+        arena_champion_l34_sequences.pay_round()
         sleep_until(arena_champion_l34_sequences.done_seq_round_end())
     # ---- round 3: fallen
     if arena_champion_l34_sequences.round_at() <= 3:
@@ -147,6 +149,7 @@ script main():
         arena_champion_l34_fallen.r3_exit()
         round_3_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
+        arena_champion_l34_sequences.pay_round()
         sleep_until(arena_champion_l34_sequences.done_seq_round_end())
     # ---- round 4: fallen with the defend twist
     if arena_champion_l34_sequences.round_at() <= 4:
@@ -184,6 +187,7 @@ script main():
         arena_champion_l34_fallen.r4_exit()
         round_4_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
+        arena_champion_l34_sequences.pay_round()
         sleep_until(arena_champion_l34_sequences.done_seq_round_end())
     # ---- round 5: fallen boss (sq_boss_valik), the last round
     if arena_champion_l34_sequences.round_at() <= 5:
@@ -220,6 +224,7 @@ script main():
         arena_champion_l34_fallen.r5_exit()
         round_5_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
+        arena_champion_l34_sequences.pay_round()
         sleep_until(arena_champion_l34_sequences.done_seq_round_end())
     # ---- the last airlock and the victory line
     airlock_objective.announce()

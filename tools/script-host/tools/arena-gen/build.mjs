@@ -310,6 +310,7 @@ def finish():
     const defs = [];
     for (const n of [...seqNames].sort()) {
       e.decl("sequence", n);
+      if (n === "seq_round_end") defs.push(`# every player's experience and reputation for the round that ends\ndef pay_round():\n    ${n}.round_won(at)`);
       defs.push(`def start_${n}():\n    ${n}.start()\n\ndef done_${n}():\n    return ${n}.is_done()`);
     }
     const header = `${HDR.trim()}\n#\n# es\\${dest}\\${dest}\\${SEQ}.es\n#\n${comment(`The sequences of ${spec.title}, in the bundle ${hex(BUNDLE.seq)} (no name found for it): the round, airlock, wave, faction, boss, twist, victory and treasure-room lines the phases start. Each has a start and a done call. The sequences carry their own durations (the rows hold them); the phases decide when each plays.`)}\n`;
@@ -377,7 +378,7 @@ def enter(n):
       L.push(`sleep_until(${H}.${p}_adds_down())`, `sleep_until(${H}.${p}_boss_down())`);
       if (b.first) L.push(`sleep_until(${H}.${p}_first_down())`);
     }
-    L.push(`${H}.${p}_exit()`, `round_${r.n}_objective.finish()`, ...play("seq_round_end"));
+    L.push(`${H}.${p}_exit()`, `round_${r.n}_objective.finish()`, S("seq_round_end"), `${SEQ}.pay_round()`, D("seq_round_end"));
     // a hard wipe starts this phase again from its first line; the rounds before the one the party was in are skipped (ours: where the
     // party was is remembered in the sequences script, which the reset does not rebuild)
     main.push(`# ---- round ${r.n}: ${r.faction}${r.boss ? ` boss (${r.boss.squad})` : r.twist ? ` with the ${r.twist} twist` : ""}${r.last ? ", the last round" : ""}`, `if ${SEQ}.round_at() <= ${r.n}:`, ...L.map((l) => `    ${l}`));
