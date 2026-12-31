@@ -27,7 +27,7 @@ uint32_t d1_up_features(VkPhysicalDevice pd, PFN_vkGetPhysicalDeviceFeatures2 ge
                         VkPhysicalDeviceVulkan13Features* e13, D1UpFeatures* f, const char** ext, uint32_t room);
 
 // With the device: loads them and asks which versions run on this card.
-void d1_up_start(VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa);
+void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa);
 int d1_up_can(int kind);           // 0: not on this card, or not here at all
 const char* d1_up_why(int kind);   // in a few words, for the log
 const char* d1_up_version(int kind);
@@ -51,6 +51,18 @@ typedef bool (*D1MetalFx)(VkCommandBuffer cb, VkImage src, VkImage dst);
 D1MetalFx d1_up_metalfx(void);
 void d1_up_metalfx_failed(void);
 void d1_up_stop(void);    // the device is idle: gives everything back
+
+// Intel's XeSS (upscale_xess.c), behind the same calls
+int d1_xess_present(void);
+// Adds what it wants of the device to en's chain and to ext, which has next of room already. How many were added
+uint32_t d1_xess_device(VkInstance inst, VkPhysicalDevice pd, const VkExtensionProperties* have, uint32_t nhave, VkPhysicalDeviceFeatures2* en,
+                        const char** ext, uint32_t next, uint32_t room);
+void d1_xess_start(VkInstance inst, VkPhysicalDevice pd, VkDevice dev, PFN_vkGetDeviceProcAddr gdpa);
+int d1_xess_can(void);
+const char* d1_xess_why(void);
+const char* d1_xess_version(void);
+int d1_xess_run(VkCommandBuffer cb, const D1UpFrame* f);
+void d1_xess_stop(void);
 
 // The picture's shift in frame n, in its own pixels, -0.5 to 0.5: Halton 2, 3, as FSR wants it. The projection moves by 2 x / w and -2 y / h.
 void d1_up_jitter(uint32_t n, uint32_t w, uint32_t W, float out[2]);

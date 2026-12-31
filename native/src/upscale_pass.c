@@ -106,7 +106,7 @@ static int init(void) {
     S.spatial.pipe[1] = compute(S.spatial.pl, code, n * 4, -1);
     free(code);
     // (it writes two- and one-channel images: only with the features d1_up_features asks for)
-    if (d1_up_can(D1_UP_FSR3) || d1_up_can(D1_UP_FSR4)) {
+    if (d1_up_can(D1_UP_FSR3) || d1_up_can(D1_UP_FSR4) || d1_up_can(D1_UP_XESS)) {
         for (int i = 0; i < 3; i++) if (!(S.move.pipe[i] = compute(S.move.pl, upscale_motion_spv, sizeof upscale_motion_spv, i))) goto fail;
     }
     if (!S.spatial.pipe[0] || !S.spatial.pipe[1]) goto fail;
@@ -203,7 +203,7 @@ static int asked(const char* name) {  // on, unless it is 0: for trying
     return !e || strcmp(e, "0");
 }
 int d1_up_picture(VkCommandBuffer cb, int kind, const D1UpTarget* color, const D1UpTarget* depth, u32 w, u32 h, u32 W, u32 H, u32 id, D1UpResult* out) {
-    int temporal = kind == D1_UP_FSR3 || kind == D1_UP_FSR4;
+    int temporal = d1_up_temporal(kind);
     if (!init()) return 0;
     S.frame++;
     for (int i = 0; i < 16; i++) if (S.old[i].i.img && S.frame - S.old[i].at >= SETS) unmake(&S.old[i].i);
@@ -220,11 +220,11 @@ int d1_up_picture(VkCommandBuffer cb, int kind, const D1UpTarget* color, const D
             struct { float world[4][4], held[4], size[4], look[4]; } u;
             memcpy(u.world, m.world, sizeof u.world);
             memcpy(u.held, m.held, sizeof u.held);
-            // FSR 4 finds its own way where a motion is missing, takes no mask, and gets worse with motion that was only found
+            // FSR 4 (and XeSS, which was learned as well) finds its own way where a motion is missing, takes no mask, and gets worse with motion that was only found
             static int want_mask = -1, want_search;
             if (want_mask < 0) want_mask = asked("D1_UPSCALE_MASK"), want_search = asked("D1_UPSCALE_SEARCH");
             int mask = want_mask && kind == D1_UP_FSR3, search = want_search && kind == D1_UP_FSR3;
-            const float size[4] = {(float)w, (float)h, depth->stencil ? 1.0f : 0.0f, last ? 1.0f : 0.0f}, look[4] = {cam.jitter[0], cam.jitter[1], search ? 1.0f : 0.0f, kind == D1_UP_FSR4 ? 1.0f : 0.0f};
+            const float size[4] = {(float)w, (float)h, depth->stencil ? 1.0f : 0.0f, last ? 1.0f : 0.0f}, look[4] = {cam.jitter[0], cam.jitter[1], search ? 1.0f : 0.0f, kind != D1_UP_FSR3 ? 1.0f : 0.0f};
             memcpy(u.size, size, sizeof size);
             memcpy(u.look, look, sizeof look);
             const Img *now = &S.means[S.frame & 1], *before = &S.means[~S.frame & 1];

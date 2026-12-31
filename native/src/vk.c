@@ -1330,7 +1330,7 @@ static int dev_init(void) {
         .graphicsPipelineLibrary = VK_TRUE,
     };
 #endif
-    const char* dext[16] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
+    const char* dext[32] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
     u32 ndext = 2;
     {   // GPU memory the driver owns, mapped into the game's address space (see d1vk_dmem_back)
         static VkExtensionProperties dx[512];
@@ -1424,6 +1424,7 @@ static int dev_init(void) {
         e11.pNext = en.pNext;
         en.pNext = &e11;
         ndext += d1_up_features(vk.pd, vkGetPhysicalDeviceFeatures2, dx, ndx, &en, &e11, &e12, &e13, &up, dext + ndext, (u32)(sizeof dext / sizeof *dext) - ndext);
+        ndext += d1_xess_device(vk.inst, vk.pd, dx, ndx, &en, dext, ndext, (u32)(sizeof dext / sizeof *dext));
     }
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, vk.qfam, 1, &prio};
@@ -1447,7 +1448,7 @@ static int dev_init(void) {
         g_eds3 = 0;
     }
 #endif
-    d1_up_start(vk.dev, vk.pd, gdpa);
+    d1_up_start(vk.inst, vk.dev, vk.pd, gdpa);
     vk.timeline = f12.timelineSemaphore;
     vkGetDeviceQueue(vk.dev, vk.qfam, 0, &vk.q);
 

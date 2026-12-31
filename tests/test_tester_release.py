@@ -322,6 +322,26 @@ class TesterRelease(unittest.TestCase):
                 self.assertEqual(z.read(f"bin/native/{name}"), data)
                 self.assertIn(f"  bin/native/{name}", z.read("SHA256SUMS.txt").decode())
             self.assertIn("AMD FSR SDK 2.4.0", z.read("RELEASE.txt").decode())
+            self.assertNotIn("bin/native/libxess.dll", z.namelist())
+
+        # and Intel's XeSS, with its licence beside it
+        xess = self.tmp / "xess"
+        xess.mkdir()
+        files = {"libxess.dll": b"xess", "XESS-LICENSE.txt": b"terms"}
+        native = native[:-2] + ("-XessDir", str(xess))
+        pins = ("-TestXessSha256", ",".join(hashlib.sha256(b).hexdigest() for b in files.values()))
+        (xess / "libxess.dll").write_bytes(b"xess")
+        r = self.run_script(*native, *pins, "-DryRun")
+        self.assertIn("has no XESS-LICENSE.txt", said(r))
+        (xess / "XESS-LICENSE.txt").write_bytes(b"terms")
+        r = self.run_script(*native, "-DryRun")
+        self.assertIn("refusing libxess.dll", said(r))
+        r = self.run_script(*native, *pins)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            for name, data in files.items():
+                self.assertEqual(z.read(f"bin/native/{name}"), data)
+            self.assertIn("Intel XeSS SDK 3.0.2", z.read("RELEASE.txt").decode())
 
     def test_tim_is_bundled_with_its_licences_and_under_the_same_rules(self):
         tim = self.out.parent / "tim"
