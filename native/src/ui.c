@@ -979,7 +979,7 @@ static void tab_tester(void) {
     if (here) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
     else snprintf(b, sizeof b, "Not available right now (loading, or not in a world)");
     label(b, COL_TXT);
-    static const char* const names[] = {"Mark a problem here", "Copy position", "Save this place", "Back to saved place"};
+    static const char* const names[] = {"Mark problem", "Copy position", "Save place", "Back to it"};
     int hit = buttons(names, d1_teleport_on() ? 4 : 2);
     where_am_i(here ? p : NULL, mission ? &m : NULL, b, sizeof b);
     if (hit == 0) {

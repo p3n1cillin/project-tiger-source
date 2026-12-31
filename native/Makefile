@@ -19,6 +19,11 @@ SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_xess.c sr
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
 SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1damage.c src/d1camera.c src/d1discord.c src/d1travel.c src/d1bots.c
+# A lab build loads a library of your own again while the game runs (src/d1lab.h). `make clean` when you switch.
+ifdef LAB
+SRCS += src/d1lab.c
+CFLAGS += -DD1_LAB
+endif
 
 # mods (../mods/runtime, C with quickjs-ng): linked into the game; the rules are at the end
 MODS := ../mods/runtime

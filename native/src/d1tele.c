@@ -24,6 +24,9 @@
 
 #include "d1.h"
 #include "d1rules.h"
+#ifdef D1_LAB
+#include "d1lab.h"
+#endif
 
 #define EB D1_EBOOT
 
@@ -236,6 +239,9 @@ void d1_teleport(float metres, char* status, int n) {
 
 // Called on Game:Main at a tick/hook boundary; applies any queued teleport safely.
 int d1_tele_tick(void) {
+#ifdef D1_LAB
+    d1_lab_tick();
+#endif
     if (!atomic_load_explicit(&g_tele_pending, memory_order_acquire)) return 0;
     int what = atomic_exchange_explicit(&g_tele_pending, 0, memory_order_acq_rel);
     if (!what) return 0;
