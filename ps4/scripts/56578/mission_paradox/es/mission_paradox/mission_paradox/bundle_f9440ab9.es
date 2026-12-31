@@ -125,7 +125,7 @@ def squad_gone(sq):
     if sq == wave_4_minotaur_squads[1]:
         return cw_15.gone(wave_4_minotaur_squads[1], "wave_4_minotaur_squads[1]", false, "")
     if sq == boss_squad:
-        return cw_16.gone(boss_squad, "boss_squad", true, "in the last fight of this world, before its end")
+        return cw_16.gone(boss_squad, "boss_squad", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
@@ -150,7 +150,7 @@ script carry_clock():
         held = cw_13.observe(wave_4_hobgoblin_squads[1], "wave_4_hobgoblin_squads[1]", false, "") or held
         held = cw_14.observe(wave_4_minotaur_squads[0], "wave_4_minotaur_squads[0]", false, "") or held
         held = cw_15.observe(wave_4_minotaur_squads[1], "wave_4_minotaur_squads[1]", false, "") or held
-        held = cw_16.observe(boss_squad, "boss_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(boss_squad, "boss_squad", true, "a boss") or held
         if held:
             n = n + 1
             if n >= 60:

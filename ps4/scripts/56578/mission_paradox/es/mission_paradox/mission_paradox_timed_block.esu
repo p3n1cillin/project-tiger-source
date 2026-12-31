@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mission_paradox\mission_paradox_timed_block.esu
+#
+# One platform on the way to the time gate (rows blocks[n].o_block and fake_blocks[n].o_block): it takes shape, carries for a
+# few seconds and fades. Our name for the class; the seconds are those of one recording of the secret path.
+
+object o_block
+
+def raise():
+    sc_block.restart()
+
+script sc_block():
+    o_block.create()
+    o_block.set_device_position(0)
+    sleep(0.5)
+    o_block.set_device_position(1)
+    sleep(5)
+    o_block.set_device_position(0)
+    sleep(3)
+    o_block.delete_object()

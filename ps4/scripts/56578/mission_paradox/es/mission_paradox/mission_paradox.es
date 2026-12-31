@@ -4,17 +4,16 @@
 # es\mission_paradox\mission_paradox.es
 #
 # Paradox (world mission_paradox; activity 259, and its secret variant, activity 260, which shares
-# the world). The root starts nothing of its own: it declares the eight phase rows of the 259 path
-# from its bundle (named mission_paradox: the FNV-1 of that name is the bundle's group id) in the
-# order they are played, and each phase is the mission file beside it. Authored for this project
-# from the rows of the content export; the start slice, the objective order and the slice sequence
-# come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance
-# label capture); the places of the chase, boss, scan and buffer phases are inferred; the flow
-# inside a phase is read from row names and is ours or inferred wherever it says so. The two
-# throne phases and the secret objectives belong to the secret variant and are not scripted here
-# (open). It is not Bungie's script (see the README beside the scripts). The bundle lists the
-# phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints
-# are not written.
+# the world). The root starts nothing of its own: it declares the ten phase rows from its bundle
+# (named mission_paradox: the FNV-1 of that name is the bundle's group id) in the order they are
+# played, and each phase is the mission file beside it. Authored for this project from the rows of
+# the content export; the start slice, the objective order and the slice sequence come from one
+# run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture);
+# the places of the chase, boss, scan and buffer phases are inferred; the flow inside a phase is
+# read from row names and is ours or inferred wherever it says so. The two throne phases and the
+# secret objectives belong to the secret variant and end at once in activity 259. It is not
+# Bungie's script (see the README beside the scripts). The bundle lists the phases in no order.
+# The mission's dialogue and music sequences, its cinematics and checkpoints are not written.
 #
 #   mission_paradox_mission1.esp  goto_baby_ruins_phase    open the vault, explore (the start)
 #   mission_paradox_mission2.esp  goto_bridge_phase        go to the bridge
@@ -23,7 +22,9 @@
 #   mission_paradox_mission5.esp  pit_chase_phase          the pit waves, the chase (inferred)
 #   mission_paradox_mission6.esp  pit_boss_phase           kill the boss (inferred)
 #   mission_paradox_mission7.esp  pit_scan_phase           scan the remains (inferred)
-#   mission_paradox_mission8.esp  buffer_phase             the end (inferred last)
+#   mission_paradox_mission8.esp  throne_secret_phase      the time gate and the throne (Daily Heroic, all three Ghosts)
+#   mission_paradox_mission9.esp  throne_chest_phase       the chest (Daily Heroic, all three Ghosts)
+#   mission_paradox_mission10.esp  buffer_phase             the end (inferred last)
 #
 # The encounters are the mission's own bundles; none has a name found, so each is a file named for
 # its group id. Which phase and objective a squad belongs to is ours; that one run of the live
@@ -50,6 +51,8 @@
 @phase("pit_chase_phase", "raid_pit")
 @phase("pit_boss_phase", "raid_pit")
 @phase("pit_scan_phase", "raid_pit")
+@phase("throne_secret_phase", "raid_pit")
+@phase("throne_chest_phase", "raid_pit")
 @phase("buffer_phase", "raid_pit")
 
 mission_paradox_mission1 goto_baby_ruins_phase
@@ -59,7 +62,16 @@ mission_paradox_mission4 goto_pit_phase
 mission_paradox_mission5 pit_chase_phase
 mission_paradox_mission6 pit_boss_phase
 mission_paradox_mission7 pit_scan_phase
-mission_paradox_mission8 buffer_phase
+mission_paradox_mission8 throne_secret_phase
+mission_paradox_mission9 throne_chest_phase
+mission_paradox_mission10 buffer_phase
+
+static_array<object, 3> memory_objects
+sequence memory_a_sequence
+sequence memory_b_sequence
+sequence memory_c_sequence
+bool found_all = false
+bool scanned = false
 sequence dialog_11_sequence  # recorded sequences
 sequence dialog_110_sequence  # recorded sequences
 sequence dialog_130_sequence  # recorded sequences
@@ -71,6 +83,35 @@ sequence dialog_00_sequence  # recorded sequences
 script ss_mission_paradox():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# Praedyth's three Ghosts, in the Daily Heroic (activity 260) only. They have to be found in their order (Kotaku, Gameranx and
+# mein-MMO, October 2015), so each lies out once the one before it is taken: ours.
+@startup()
+script sc_memories():
+    if memory_objects[0].is_activity(260):
+        for i in range(0, 3):
+            memory_objects[i].create()
+            memory_objects[i].enable_all_players()
+            sleep_until(memory_objects[i].is_active())
+            memory_objects[i].delete_object()
+            sleep(1)
+            if i == 0:
+                memory_a_sequence.cue_start()
+            if i == 1:
+                memory_b_sequence.cue_start()
+            if i == 2:
+                memory_c_sequence.cue_start()
+        found_all = true
+
+def ghosts_found():
+    return found_all
+
+# Whoever scans the remains first ends the mission there
+def remains_scanned():
+    scanned = true
+
+def secret_open():
+    return memory_objects[0].is_activity(260) and not scanned
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

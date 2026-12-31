@@ -50,18 +50,24 @@ export const spec = {
   generic: true, // the doors are not a hand tuning of the squads: the other bundles keep their helpers
   binds: { 1: [["destination_trigger", "destination_volume"]], 2: [["gate_trigger", "gate_volume"]] },
   extraClasses: [[OBJECTIVE.cls, OBJECTIVE.text], BLOCK],
-  rootDecls: ["static_array<object, 3> memory_objects", "sequence memory_a_sequence", "sequence memory_b_sequence", "sequence memory_c_sequence", "bool found_all = false", "bool scanned = false"],
+  rootDecls: ["static_array<object, 3> memory_objects", "sequence memory_a_sequence", "sequence memory_b_sequence", "sequence memory_c_sequence", "bool found_all = false", "bool scanned = false"].join("\n"),
   rootDefs: `# Praedyth's three Ghosts, in the Daily Heroic (activity 260) only. They have to be found in their order (Kotaku, Gameranx and
 # mein-MMO, October 2015), so each lies out once the one before it is taken: ours.
 @startup()
 script sc_memories():
     if memory_objects[0].is_activity(260):
-        lines = [memory_a_sequence, memory_b_sequence, memory_c_sequence]
         for i in range(0, 3):
             memory_objects[i].create()
-            sleep_until(memory_objects[i].was_taken())
+            memory_objects[i].enable_all_players()
+            sleep_until(memory_objects[i].is_active())
+            memory_objects[i].delete_object()
             sleep(1)
-            lines[i].start()
+            if i == 0:
+                memory_a_sequence.cue_start()
+            if i == 1:
+                memory_b_sequence.cue_start()
+            if i == 2:
+                memory_c_sequence.cue_start()
         found_all = true
 
 def ghosts_found():
@@ -375,8 +381,8 @@ def boss_dead():
           [...A("wave_2_goblin_squads", 5), ...A("wave_2_minotaur_squads", 3), ...A("wave_2_hobgoblin_squads", 3)],
           [...S("wave_3_boss_squad"), ...A("wave_3_left_squads", 6), ...A("wave_3_right_squads", 6), ...A("wave_3_assault_squads", 2)],
         ];
-        e.decl(`static_array<${BLOCK[0]}, 8>`, "blocks");
-        e.decl(`static_array<${BLOCK[0]}, 3>`, "fake_blocks");
+        e.decl(BLOCK[0], "blocks");
+        e.decl(BLOCK[0], "fake_blocks");
         e.decl("device", "timegate_device");
         e.decl("device", "taken_fx_device");
         for (const o of ["timegate_object", "taken_fx_object", "chest_object"]) e.decl("object", o);
@@ -431,9 +437,10 @@ def throne_cleared():
 
 def place_chest():
     chest_object.create()
+    chest_object.enable_all_players()
 
 def chest_opened():
-    return chest_object.was_taken()`;
+    return chest_object.is_active()`;
       },
     },
   ],
