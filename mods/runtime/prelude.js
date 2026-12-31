@@ -71,7 +71,7 @@
         };
     }
 
-    const UPSCALING = ['off', 'fsr1', 'fsr3', 'fsr4', 'metalfx'];
+    const UPSCALING = ['off', 'fsr1', 'fsr3', 'fsr4', 'metalfx', 'xess'];
     const mod = {
         id,
         settings: {},

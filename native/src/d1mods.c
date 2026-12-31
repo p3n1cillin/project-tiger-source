@@ -88,7 +88,7 @@ static int h_picture(void* u, int ask, int value) {
     return 0;
 }
 _Static_assert((int)D1MOD_UP_OFF == D1_UP_OFF && (int)D1MOD_UP_FSR1 == D1_UP_FSR1 && (int)D1MOD_UP_FSR3 == D1_UP_FSR3 && (int)D1MOD_UP_FSR4 == D1_UP_FSR4 &&
-               (int)D1MOD_UP_METALFX == D1_UP_METALFX && (int)D1MOD_UP_KINDS == D1_UP_KINDS, "the same names");
+               (int)D1MOD_UP_METALFX == D1_UP_METALFX && (int)D1MOD_UP_XESS == D1_UP_XESS && (int)D1MOD_UP_KINDS == D1_UP_KINDS, "the same names");
 static int h_buttons(void* u, const char* controller) { return d1_prompts_pad(controller); }
 static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons, h_damage, h_camera, h_picture};
 
