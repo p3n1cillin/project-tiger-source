@@ -18,7 +18,7 @@ UNREAD = {
 
 
 # The other way round, for a job that reads one folder: it runs only when that folder or the CI files change.
-ONLY = {"website": ("website/", ".github/", "ps4/status/")}  # the site and the Discord bot read ps4/status/
+ONLY = {"website": ("website/", ".github/", "ps4/status/", "docs/HELP-WANTED.md")}  # the site and the Discord bot read these
 
 
 def skips(paths):
