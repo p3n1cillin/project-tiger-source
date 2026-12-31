@@ -116,6 +116,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.weekly_bonus` | The weekly-bonus marker limits the list to N a week, per account | Manifest marker; account scope from cryptarch-guide | community |
 | `loot.weekly_items` | An item a reward list names as itself (Armor Core, Etheric Light) is paid once a week per character and activity; the `House of Judgment` line adds to that reputation on every clear | Items from the manifest list; the weekly limit needs evidence | placeholder |
 | `loot.mark_limits` | Per-activity Mark grants and daily/weekly limits | cryptarch-guide `activityPageData` | community |
+| `loot.mission_gear` | The first clear of a mission of the first campaign gives a weapon and a piece of armour (Common below level 15, Uncommon from there on), no engram roll | Project Golden Age's recordings of eleven of the missions (`progression/mission-gear.tsv`); which piece is drawn is not known | community |
 | `loot.drop_chance` | End-of-activity engrams: Rare 400‰, Legendary 100‰, Exotic 10‰ | Needs evidence | placeholder |
 | `husk.drop` | A Blade of Crota (a Knight with a yellow bar) in Fist of Crota leaves the year 1 Husk of the Pit, an Ogre one of the three year 3 ones (level 40, 350 Light), one time in ten | Where from: community; how often: needs evidence | placeholder |
 | `crux.drop` | Crota at level 33 gives a Crux of Crota one time in twenty | Where from: manifest; how often: needs evidence | placeholder |
@@ -151,7 +152,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 
 Count:
 - 24 verified;
-- 16 community;
+- 17 community;
 - 20 placeholder.
 
 ## Evidence needed, by rule

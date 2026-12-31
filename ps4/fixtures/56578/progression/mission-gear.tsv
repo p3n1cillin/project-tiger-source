@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The gear a mission of the first campaign gives on its first clear: a weapon and a piece of armour (rewards/mission_gear.rs). Hand-made.
+# From Project Golden Age's recordings of the original (its server/config/story-rewards.yaml): both reward slots fill with one piece each,
+# and no Glimmer or material changes.
+# items: `roll`, or the weapon and the Titan's, Hunter's and Warlock's armour. The Titan's piece was seen; the other two are the same
+# slot and tier of the same pool (inferred).
+# evidence: `recorded` = a clear of this mission was; `inferred` = as all eleven recorded missions.
+# activities	items	evidence	name
+166,606	0xCAD5A1BC 0x2AB5B3CA 0x98E46BCC 0xB303ED87	recorded	Restoration
+168,169,607	0x54816861 0x7A3716C1 0xE2C9DC77 0x1DAB2D1C	recorded	The Dark Within
+170,171,608	0x255910B5 0xAC28B9D8 0xAB8F3BFE 0x6E6CF695	recorded	The Warmind
+172,173,520,578	0xBF0913AB 0x2702EF4E 0xD90D09C8 0x0C43E52B	recorded	The Last Array
+174,175,609	roll	recorded	The Dark Beyond
+176,177,610	roll	recorded	The World's Grave
+178,179,521,579	roll	recorded	The Sword of Crota
+180,181,522,580	roll	recorded	Chamber of Night
+182,183,523,581	roll	recorded	Shrine of Oryx
+184,185,616	roll	recorded	A Stranger's Call
+187,188,617	roll	inferred	Ishtar Collective
+189,190,524,582	roll	inferred	The Archive
+191,192,525,583	roll	inferred	Scourge of Winter
+193,194,526,584	roll	inferred	Eye of a Gate Lord
+196,197,618	roll	inferred	Exclusion Zone
+198,199,527,585	roll	inferred	The Buried City
+200,201,528,586	roll	inferred	The Garden's Spire
+202,203,529,587	roll	inferred	A Rising Tide
+204,205,530,588	roll	inferred	The Black Garden
+209,210,531,589	roll	inferred	Siege of the Warmind
+211,212,532,590	roll	recorded	The Wakening

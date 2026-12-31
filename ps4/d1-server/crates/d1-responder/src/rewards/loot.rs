@@ -27,7 +27,8 @@
 //!   (`loot.weekly_bonus`), and with it a Treasure of Ages line is paid as the item itself;
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
-//! - with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
+//! - on a Guardian's first clear of a campaign mission a weapon and a piece of armour ([`super::mission_gear`]), else,
+//!   with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
 //!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Uncommon (the original also dropped Common, which
 //!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's.
 //!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
@@ -279,7 +280,10 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
         g.currencies.push(r);
     }
 
-    if outcome.roll_engrams {
+    g.items = super::mission_gear::first_clear(store, character, activity_hash, &mut rng);
+    if !g.items.is_empty() {
+        note(&mut g.rules, "loot.mission_gear");
+    } else if outcome.roll_engrams {
         note(&mut g.rules, "loot.drop_chance");
         let slots = [Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem];
         let level = store.character_level(character);
@@ -504,6 +508,7 @@ mod tests {
         let a = activity_with(3_510_203_897);
         let roll = |seed: u64, character: u64| {
             let mut s = MemoryStore::with_character(ACCOUNT, character, 1, 40);
+            crate::rewards::mission_gear::first_clear(&mut s, character, a, &mut Rng::new(0)); // a later clear
             let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
             let g = grant_activity_rewards(&mut s, character, a, &o).unwrap();
             g.items.iter().map(|id| s.item(*id).unwrap().item_hash).collect::<Vec<_>>()
@@ -531,6 +536,7 @@ mod tests {
         for seed in 0..512 {
             let drops = |level: u32| {
                 let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level);
+                crate::rewards::mission_gear::first_clear(&mut s, CHARACTER, a, &mut Rng::new(0)); // a later clear
                 let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
                 let g = grant_activity_rewards(&mut s, CHARACTER, a, &o).unwrap();
                 g.items.iter().map(|id| s.item(*id).unwrap().item_hash).collect::<Vec<_>>()

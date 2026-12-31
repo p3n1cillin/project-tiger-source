@@ -1649,8 +1649,8 @@ mod tests {
         };
         let warmind = crate::rewards::THE_WARMIND[0];
         assert_eq!(run(warmind, GrantOutcome::Incomplete), 0, "not finished");
-        assert_eq!(run(0xb9fc_cac5, GrantOutcome::Completed), 0, "Siege of the Warmind");
-        assert_eq!(run(warmind, GrantOutcome::Completed), 1);
+        assert_eq!(run(0xb9fc_cac5, GrantOutcome::Completed), 2, "Siege of the Warmind: its gear only");
+        assert_eq!(run(warmind, GrantOutcome::Completed), 3, "its gear and the Sparrow");
         assert_eq!(run(warmind, GrantOutcome::Completed), 0, "one is held");
         let sparrow = crate::content::item_index(crate::rewards::FIRST_SPARROW).unwrap();
         assert_eq!(crate::tables::tables().items[&sparrow].bucket, 0x0D);

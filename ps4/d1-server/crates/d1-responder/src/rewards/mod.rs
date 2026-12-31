@@ -25,6 +25,7 @@ pub mod grimoire;
 pub mod item_instance;
 pub mod light;
 pub mod loot;
+pub mod mission_gear;
 pub mod mission_items;
 pub mod placeholders;
 pub mod player_store_adapter;
@@ -221,6 +222,7 @@ pub const RULES: &[Rule] = &[
     rule("loot.weekly_items", "An item a reward list names as itself (Armor Core, Etheric Light) is paid once a week per character and activity", "Manifest: DestinyActivityDefinition.rewards; the weekly limit is a placeholder, needs evidence", Placeholder),
     rule("loot.mark_limits", "Per-activity Legendary Mark grants and their daily/weekly limits", "cryptarch-guide activityPageData (mark_limits.tsv)", Community),
     rule("loot.drop_chance", "End-of-activity engram chances by tier: up to level 15 only Uncommon (Common dropped too in the original, but no Cryptarch sale we have opens one), above it only Rare and higher", "Level split: community, Destinypedia 'Engram', Destiny table (https://www.destinypedia.com/Engram). Chances: placeholder, needs evidence (not public)", Placeholder),
+    rule("loot.mission_gear", "The first clear of a mission of the first campaign gives a weapon and a piece of armour, Common below level 15, Uncommon from there on, instead of an engram roll", "Project Golden Age's recordings of eleven of the missions (progression/mission-gear.tsv); the level limit from recordings too; which piece is drawn: as likely as any other, not known", Community),
     rule("event.tier", "A public event pays Glimmer, XP, materials and, at gold, reputation, an engram and Motes by its tier", "Players' figures for the last version (public_event.rs); how often a 'chance of' comes is a placeholder", Community),
     rule("event.first_gold", "A character's first gold event since the daily reset pays the day's bundle instead", "Players' figures for the last version (public_event.rs); the Exotic Shard's chance is a placeholder", Community),
     rule("loot.per_player", "Each fireteam member's rewards are rolled separately", "Community (D1 personal loot); notes/loot-and-rewards.md design", Community),
