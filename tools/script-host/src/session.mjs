@@ -396,6 +396,7 @@ export class ActivitySession {
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     this.doors = this.standIn || process.env.D1_AH_SCRIPTS_DEVICE_ROWS !== "1" ? undefined
       : new DoorOpens(bs, this.runtime, this.bundles, this.types, this.activity.name, (line) => this.log(line));
+    this.runtime.bundles = this.bundles; // bindCues finds an activity's own score in them
     this.spawnFrom = spawnPlaces(this.api.itemKey, this.types.Squad); // squad key -> the squad whose spawn places it uses
     this.objectPlaces = new Map(); // object key -> which of its places in content it stands at (set_object_place)
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {

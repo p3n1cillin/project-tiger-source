@@ -452,4 +452,5 @@ run-mods: $(MODS_TEST) $(MODRUN)
 	./$(MODRUN) ../mods/easier-enemies ../mods/easier-enemies/events.txt > build/mods/easier-enemies-session.txt
 	./$(MODRUN) ../mods/free-camera ../mods/free-camera/events.txt > build/mods/free-camera-session.txt
 	./$(MODRUN) ../mods/tower-travel ../mods/tower-travel/events.txt > build/mods/tower-travel-session.txt
+	./$(MODRUN) ../mods/picture-quality ../mods/picture-quality/events.txt > build/mods/picture-quality-session.txt
 check: run-mods

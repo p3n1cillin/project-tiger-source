@@ -52,7 +52,15 @@ typedef struct {
      * asked. FLY: metres ahead, to the right and up. PANORAMA: 1 when it was begun. BEHIND: a (0 or 1), b metres behind and
      * c metres above the player, which the runtime also ends with the mod that asked */
     int (*camera)(void*, int ask, float a, float b, float c);
+    /* how the picture is made: what is asked is one of D1MOD_PICTURE_* */
+    int (*picture)(void*, int ask, int value);
 } D1ModHost;
+
+/* SCENE and OUTPUT: how many lines the scene is drawn with, and the picture made of it (0: this game can't tell them apart). UPSCALING: the
+ * D1MOD_UP_* in use. CAN: 1 when this card has that one. USE: takes it, and it stays the game's own setting. DRAW: the scene with that many
+ * lines, at once, or 0 for the size the game is set to, which the runtime also asks for once the mod that chose one is off. 1: done */
+enum { D1MOD_PICTURE_SCENE, D1MOD_PICTURE_OUTPUT, D1MOD_PICTURE_UPSCALING, D1MOD_PICTURE_CAN, D1MOD_PICTURE_USE, D1MOD_PICTURE_DRAW };
+enum { D1MOD_UP_OFF, D1MOD_UP_FSR1, D1MOD_UP_FSR3, D1MOD_UP_FSR4, D1MOD_UP_METALFX, D1MOD_UP_KINDS };
 
 /* HERE: 1 while a destination can be taken. MAY: 1 when the game would let the player in, 0 when not, -1 when that
  * isn't known yet. GO: 1 when it was passed on. DIRECTOR: the same, for the game's own Director (when it is up, to close it).

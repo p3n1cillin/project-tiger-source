@@ -107,7 +107,20 @@ static int button_icons(void* u, const char* controller) {
     note("icons %s\n", controller ? controller : "the game's own");
     return !controller || strcmp(controller, "Abacus");
 }
-static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera};
+static int scene = 1080, output = 1440, up = D1MOD_UP_FSR4;
+static int picture(void* u, int ask, int value) {
+    switch (ask) {
+    case D1MOD_PICTURE_SCENE: return scene;
+    case D1MOD_PICTURE_OUTPUT: return output;
+    case D1MOD_PICTURE_UPSCALING: return up;
+    case D1MOD_PICTURE_CAN: return value == D1MOD_UP_OFF || value == D1MOD_UP_FSR3 || value == D1MOD_UP_FSR4;
+    case D1MOD_PICTURE_USE: up = value; break;
+    case D1MOD_PICTURE_DRAW: scene = value ? value : 1080; break;
+    }
+    note("picture %d %d\n", ask, value);
+    return 1;
+}
+static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera, picture};
 
 static void clear(void) {
     out_n = 0;
@@ -863,6 +876,66 @@ static void tower_travel(void) {
     travelled = 1;
 }
 
+/* the page for the picture: each choice at once, kept for the next start, and the game's own size when the mod goes */
+static void picture_quality(void) {
+    enum { F8 = 65, DOWN = 81, RIGHT = 79, LEFT = 80, ESC = 41 };
+    scene = 1080, output = 1440, up = D1MOD_UP_FSR4;
+    CHECK(start(mods_dir, NULL, "our", "picture-quality") == 1);
+    frame(0.1);
+    CHECK(scene == 1080 && !count("text ")); /* nothing on the screen, and the size the game is set to */
+    CHECK(press(F8));
+    SAW("capture 1");
+    frame(0.1);
+    SAW("FSR 4");
+    SAW("1920 x 1080");
+    SAW("2560 x 1440");
+    press(RIGHT); /* what the card can't do is left out: after FSR 4 comes "off" */
+    CHECK(up == D1MOD_UP_OFF);
+    press(LEFT), press(LEFT);
+    CHECK(up == D1MOD_UP_FSR3);
+    press(DOWN), press(RIGHT);
+    CHECK(scene == 1440);
+    press(RIGHT);
+    CHECK(scene == 936);
+    press(RIGHT);
+    CHECK(scene == 864);
+    press(RIGHT);
+    CHECK(scene == 720);
+    press(RIGHT), press(RIGHT);
+    CHECK(scene == 504); /* the last one stays */
+    press(LEFT);
+    frame(0.1);
+    clear();
+    frame(0.1);
+    SAW("Performance");
+    SAW("1280 x 720");
+    D1ModSetting s[4];
+    CHECK(d1mod_settings("picture-quality", s, 4) == 2 && !strcmp(s[1].key, "quality") && !strcmp(s[1].value, "Performance"));
+    press(ESC);
+    SAW("capture 0");
+    clear();
+    frame(0.1);
+    CHECK(!count("text "));
+    /* F10 changes it too */
+    CHECK(d1mod_set_setting("picture-quality", "quality", "\"Balanced\""));
+    frame(0.1);
+    CHECK(scene == 864);
+    /* off: the game's own size */
+    CHECK(d1mod_set_on("picture-quality", 0));
+    CHECK(scene == 1080);
+    /* where the game has one size only, it says so and changes nothing */
+    output = 0;
+    CHECK(start(mods_dir, NULL, "our", "picture-quality") == 1);
+    frame(0.1);
+    clear();
+    press(F8);
+    frame(0.1);
+    SAW("can't draw the scene smaller");
+    press(RIGHT);
+    CHECK(!count("picture "));
+    press(ESC);
+}
+
 /* the same mod with the game's own Director */
 static void tower_director(void) {
     enum { M = 16 };
@@ -1480,6 +1553,7 @@ int main(int argc, char** argv) {
     third_person();
     travels();
     tower_travel();
+    picture_quality();
     tower_director();
     buttons();
     the_button_icons();
