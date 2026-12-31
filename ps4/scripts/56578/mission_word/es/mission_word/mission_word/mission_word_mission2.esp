@@ -14,6 +14,7 @@
 # third. The key loot, the seraph turret and the siva tendrils are not written.
 
 player_objective po_start
+nav_point ap_skirmish_tanker
 player_objective po_key
 player_objective po_key_miniboss
 player_objective po_key_gather
@@ -37,9 +38,11 @@ def done(o):
 script main():
     bundle_d1b72768.place_area_2()
     show(po_start)
+    po_start.nav_point_activate(ap_skirmish_tanker)  # waypoint: by analogy (ours)
     bundle_d1b72768.begin_tanker()
     pt_tanker_skrimish.reset()
     sleep_until(pt_tanker_skrimish.is_triggered())
+    po_start.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_start)
     show(po_key)
     bundle_d1b72768.begin_underdock()

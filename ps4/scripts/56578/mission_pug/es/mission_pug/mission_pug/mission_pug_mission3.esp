@@ -22,6 +22,7 @@
 # written.
 
 mission_pug_objective obj_start_gondola
+nav_point nav_power
 mission_pug_objective obj_ride_the_gondola
 mission_pug_goto_nav obj_escape_gondola
 object o_gondola_interactable
@@ -85,8 +86,10 @@ def wait_fall(boss):
 
 script main():
     obj_start_gondola.announce()
+    obj_start_gondola._player_objective.nav_point_activate(nav_power)  # waypoint: by analogy (ours)
     o_gondola_interactable.create()
     bundle_85519f31.start_gondola()
+    obj_start_gondola._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_start_gondola.finish()
     obj_ride_the_gondola.announce()
     place_group([sq_ridgeline_1])
