@@ -91,6 +91,10 @@ static void sprint_cooldown(void* u, int on) {
 static void damage(void* u, int dealt, int taken) {
     note("damage %d %d\n", dealt, taken);
 }
+static int camera(void* u, int ask, float a, float b, float c) {
+    note("camera %d %.1f %.1f %.1f\n", ask, a, b, c);
+    return 1;
+}
 static int travel(void* u, int ask, int activity) {
     if (ask == D1MOD_TRAVEL_HERE) return social;
     if (ask == D1MOD_TRAVEL_GO) note("travel to %d\n", activity);
@@ -103,7 +107,7 @@ static int button_icons(void* u, const char* controller) {
     note("icons %s\n", controller ? controller : "the game's own");
     return !controller || strcmp(controller, "Abacus");
 }
-static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage};
+static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera};
 
 static void clear(void) {
     out_n = 0;
@@ -647,6 +651,26 @@ static void easier_enemies(void) {
     CHECK(start(mods_dir, NULL, "our", "easier-enemies") == 0);
     CHECK(start(mods_dir, NULL, NULL, "easier-enemies") == 0);
     NOT_SAW("damage");
+}
+
+/* the free camera flies while its keys are down, has the keyboard meanwhile, and ends with the mod */
+static void free_camera(void) {
+    CHECK(start(mods_dir, NULL, "this-pc", "free-camera panorama") == 2);
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    CHECK(press(64)); /* on */
+    SAW("camera 0 1.0 0.0 0.0\n");
+    SAW("capture 1\n");
+    frame(0.1);
+    NOT_SAW("camera 1"); /* no key, no flight */
+    CHECK(d1mod_key(26, 1, 0));
+    frame(0.1);
+    SAW("camera 1 0.8 0.0 0.0\n");
+    CHECK(d1mod_set_on("panorama", 0));
+    clear();
+    CHECK(d1mod_set_on("free-camera", 0));
+    SAW("camera 0 0.0 0.0 0.0\n");
+    CHECK(start(mods_dir, NULL, "our", "free-camera panorama") == 0);
 }
 
 /* a mod asks for a destination: every answer of the game's reaches it, and nothing that isn't an activity gets out */
@@ -1412,6 +1436,7 @@ int main(int argc, char** argv) {
     sprint();
     no_sprint_cooldown();
     easier_enemies();
+    free_camera();
     travels();
     tower_travel();
     tower_director();

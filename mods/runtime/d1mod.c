@@ -72,6 +72,7 @@ static struct {
     char where[16], activity[128], player[64], element[8];
     int in_menu, net_up;
     Mod* icons; /* who chose the button icons */
+    Mod* camera; /* who has the player's view */
     Mod* damage; /* who says how hard hits are */
     Mod* capture;
     Mod* abilities; /* whose colour the ability boxes have */
@@ -451,6 +452,21 @@ static JSValue h_sprint_cooldown(JSContext* c, JSValueConst self, int argc, JSVa
     return JS_UNDEFINED;
 }
 
+/* one mod at a time has a camera of its own */
+static JSValue h_camera(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    Mod* m = mod_of(c);
+    int32_t ask;
+    double a[3];
+    if (JS_ToInt32(c, &ask, argv[0])) return JS_EXCEPTION;
+    for (int i = 0; i < 3; i++) {
+        if (JS_ToFloat64(c, &a[i], argv[i + 1])) return JS_EXCEPTION;
+        if (!(a[i] >= -100 && a[i] <= 100)) return JS_ThrowRangeError(c, "camera.fly needs metres, up to 100");
+    }
+    if (G.interrupted || !G.host.camera || (G.camera && G.camera != m)) return JS_NewInt32(c, 0);
+    if (ask == D1MOD_CAMERA_FREE) G.camera = a[0] != 0 ? m : NULL;
+    return JS_NewInt32(c, G.host.camera(G.host.user, ask, (float)a[0], (float)a[1], (float)a[2]));
+}
+
 /* one mod at a time says how hard hits are: the last one to ask */
 static void damage(Mod* m, int dealt, int taken) {
     G.damage = m;
@@ -566,6 +582,10 @@ static void unload(Mod* m) {
     if (G.abilities == m) ability_colour(NULL, -1);
     set_sprint_cooldown(m, 1);
     if (G.damage == m) damage(NULL, 100, 100);
+    if (G.camera == m) {
+        G.camera = NULL;
+        G.host.camera(G.host.user, D1MOD_CAMERA_FREE, 0, 0, 0);
+    }
     if (m->ctx) {
         JS_FreeValue(m->ctx, m->emit);
         JS_FreeContext(m->ctx);
@@ -739,6 +759,7 @@ static void load(Mod* m) {
     function(c, host, "abilityColour", h_ability_colour, 1);
     function(c, host, "sprintCooldown", h_sprint_cooldown, 1);
     function(c, host, "damage", h_damage, 2);
+    function(c, host, "camera", h_camera, 4);
     function(c, host, "travel", h_travel, 2);
     JSValue make = JS_Eval(c, k_prelude_js, sizeof k_prelude_js - 1, "prelude.js", JS_EVAL_TYPE_GLOBAL);
     JSValue argv[2] = {host, JS_NewString(c, m->info.id)};

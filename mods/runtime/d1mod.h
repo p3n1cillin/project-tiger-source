@@ -48,12 +48,16 @@ typedef struct {
     /* what the player's hits on enemies do, and what enemies' hits do to the player, in percent of the game's own.
      * 100, 100 = the game's own, which the runtime also asks for once the mod that set them is off */
     void (*damage)(void*, int dealt, int taken);
+    /* the player's view: what is asked is one of D1MOD_CAMERA_*. FREE: a (0 or 1), which the runtime also ends with the mod that
+     * asked. FLY: metres ahead, to the right and up. PANORAMA: 1 when it was begun */
+    int (*camera)(void*, int ask, float a, float b, float c);
 } D1ModHost;
 
 /* HERE: 1 while a destination can be taken. MAY: 1 when the game would let the player in, 0 when not, -1 when that
  * isn't known yet. GO: 1 when it was passed on. DIRECTOR: the same, for the game's own Director (when it is up, to close it).
  * STATE: what came of the last of these two: one of the next line, or D1MOD_TRAVEL_TO + the activity they are on the way to */
 enum { D1MOD_TRAVEL_HERE, D1MOD_TRAVEL_MAY, D1MOD_TRAVEL_GO, D1MOD_TRAVEL_DIRECTOR, D1MOD_TRAVEL_STATE };
+enum { D1MOD_CAMERA_FREE, D1MOD_CAMERA_FLY, D1MOD_CAMERA_PANORAMA };
 enum { D1MOD_TRAVEL_NOTHING, D1MOD_TRAVEL_LOADING, D1MOD_TRAVEL_UP, D1MOD_TRAVEL_REFUSED, D1MOD_TRAVEL_FAILED, D1MOD_TRAVEL_TO = 16 };
 
 typedef struct {

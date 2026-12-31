@@ -59,6 +59,7 @@
 
 #include "d1.h"
 #include "d1abilities.h"
+#include "d1camera.h"
 #include "d1sprint.h"
 #include "d1travel.h"
 #include "settings.h"
@@ -1237,6 +1238,7 @@ static void on_cui_update(u64* r, float* x) {
     if (mode == D1_UI_MODE_MODAL || mode == D1_UI_MODE_PROMPT)
         clear_motion();
     d1_abilities_frame(mgr);
+    d1_camera_frame(mgr);
     d1_sprint_frame();
     d1_travel_frame();
 }
@@ -1762,8 +1764,7 @@ static void on_cameras(u64* r, float* x) {
     if (g_jne_nopped) *(float*)(EB + 0x18DCA70) = -1;
 }
 
-static void on_fov(u64* r, float* x) {
-    (void)x;
+static void on_fov_own(u64* r) {
     float custom = g_set.fov;
     float* slot = (float*)(EB + 0x18DCA70);
     u64 r13 = r[3], view;
@@ -1814,6 +1815,17 @@ static void on_fov(u64* r, float* x) {
     g_last_ratio = ratio;
     g_last_written = custom * ratio * 0.017453292f;
     *slot = custom * ratio;
+}
+
+static void on_fov(u64* r, float* x) {
+    (void)x;
+    float fov = 0;
+    on_fov_own(r);
+    d1_camera_apply(r[3], &fov);
+    if (!(fov > 0)) return;
+    fov_jne(1);
+    *(float*)(EB + 0x18DCA70) = fov;
+    g_last_written = fov * 0.017453292f;  // so that the next frame doesn't take it for the game's
 }
 
 void d1_mouse_install(void) {

@@ -10,7 +10,7 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
   don't put files from anyone else there. An update of the game puts its own versions back.
-- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, changes on your own PC how hard hits are, reads the keys you
+- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, changes on your own PC how hard hits are, moves the camera, takes pictures, reads the keys you
   press, talks to the server you play on, and in the Tower or on patrol can ask the game to take you to an activity it would let you
   into. It cannot read or write your files, start programs or reach the internet on its own. Of your Guardian it is told the
   name and the element of your subclass, and nothing about enemies or positions.
@@ -60,6 +60,21 @@ less theirs do to you (down to a quarter). Enemies, their numbers and their tric
 - The Crucible stays as it is: hits between players don't change.
 - What isn't an enemy's hit still hurts as before: a long fall, or a place that kills.
 - It runs on **This PC** only. Everywhere else it would change the game for one player in a world shared with others.
+
+### Free camera
+
+Press **F7** (you can change it) and the camera leaves your Guardian: the mouse looks, W A S D fly, Space goes up, C down, and Shift is
+four times as fast. The HUD is away meanwhile, and your Guardian stands still and hears no key. F7 or Esc brings you back.
+
+- Your Guardian can be hurt while you are away.
+- The game loads what is near your Guardian. Far from there you see less.
+- It runs on **This PC** and the **Test server**. On Our servers it would let one player look behind walls.
+
+### Panorama pictures
+
+Press **F6** (you can change it) and the game takes six square pictures from where the camera is, without the HUD: ahead, right, behind, left,
+up and down. They are in the screenshots folder, in that order, and fit together as a cube: the usual input for a picture you can
+look around in. With the free camera you choose the place. It takes about five seconds; stand somewhere quiet. This PC and the Test server.
 
 ### Tower travel
 
@@ -152,6 +167,9 @@ as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 | `mod.hud.abilityColour(colour)` | the colour of your own grenade and melee boxes, `0xRRGGBB`; with nothing, the game's own. It is the game's own again when the mod is switched off or stops |
 | `mod.player.sprintCooldown(on)` | `false`: the player's own sprint has no cooldown, as with the artifact Memory of Jolder; `true` or nothing: the game's own rule. That is back once no running mod wants the cooldown away |
 | `mod.player.damage(dealt, taken)` | what the player's hits on enemies and enemies' hits on the player are worth, in percent of the game's own (10 to 1000). The last mod to ask decides; `100, 100` is back once it is off |
+| `mod.camera.free(on)` | a camera of its own, away from the Guardian, from where the game's is now; the mouse turns it while the mod has the keyboard. `false`, or the end of the mod: the game's own again |
+| `mod.camera.fly(ahead, right, up)` | moves it, in metres, as it looks |
+| `mod.camera.panorama()` | six square pictures all the way round from where the camera is; false when some are being taken |
 | `mod.travel.here()` | true in a social space or on patrol, while the player is the one who takes the fireteam somewhere |
 | `mod.travel.may(activity)` | whether the game would let them into the activity with that index (56578): true, false, or undefined while it isn't known; ask again |
 | `mod.travel.go(activity)` | the game goes there, through orbit without a stop. True when it was asked; `state()` and the game's log (`[travel]`) say what came of it |

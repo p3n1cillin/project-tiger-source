@@ -143,17 +143,26 @@ static void paint(u64 widget, int depth, Paint* p) {
     }
 }
 
-static void each_box(u64 manager, Paint* p) {
+static void each_hud(u64 manager, void (*with)(u64 screen, void* arg), void* arg) {
     u64 node, head = manager + WINDOW_SCREENS;
     if (!read_at(head, &node, 8)) return;
     for (int i = 0; i < 64 && node > SCREEN_NODE && node != head; i++) {
         u64 next;
         u32 name;
-        if (read_at(node - SCREEN_NODE + WIDGET_NAME, &name, 4) && name == HUD_SCREEN) paint(node - SCREEN_NODE, 0, p);
+        if (read_at(node - SCREEN_NODE + WIDGET_NAME, &name, 4) && name == HUD_SCREEN) with(node - SCREEN_NODE, arg);
         if (!read_at(node, &next, 8) || next == node) break;
         node = next;
     }
 }
+
+static void paint_screen(u64 screen, void* p) { paint(screen, 0, p); }
+static void each_box(u64 manager, Paint* p) { each_hud(manager, paint_screen, p); }
+
+static void show_screen(u64 screen, void* on) {
+    u32 flags;
+    if (read_at(screen + WIDGET_FLAGS, &flags, 4) && ((flags & 3) != 0) != *(int*)on) d1_cui_show(screen, *(int*)on);
+}
+void d1_hud_show(u64 manager, int on) { each_hud(manager, show_screen, &on); }
 
 static void paint_boxes(u64 manager, int rgb) {
     Paint p = {.show = 0};

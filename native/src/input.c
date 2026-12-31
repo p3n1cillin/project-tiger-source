@@ -20,6 +20,7 @@
 
 #include "d1.h"
 #include "d1bots.h"
+#include "d1camera.h"
 #include "d1mods.h"
 #include "d1rules.h"
 #include "pad_map.h"
@@ -1107,6 +1108,7 @@ static void handle_event(const u8* ev) {
             float k = point_scale();
             d1_ui_mouse_move(f0 * k, f1 * k);
         } else if (d1_mods_captured()) {
+            if (g_focus && d1_camera_is_free()) d1_camera_turn(f2, f3);
             break;
         } else if (g_modal_ptr_active) {
             if (g_focus && (f2 != 0.0f || f3 != 0.0f))

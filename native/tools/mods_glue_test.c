@@ -65,6 +65,13 @@ void d1_capture_request(void) {}
 static int cooldown = 1;  // of the sprint (tools/sprint_test.c)
 void d1_sprint_cooldown(int on) { cooldown = on; }
 void d1_sprint_frame(void) {}
+int d1_camera_is_free(void) { return 0; }
+void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
+void d1_camera_free(int on) { (void)on; }
+void d1_camera_fly(float a, float r, float u) { (void)a; (void)r; (void)u; }
+int d1_camera_panorama(void) { return 0; }
+void d1_camera_frame(u64 mgr) { (void)mgr; }
+void d1_camera_apply(u64 camera, float* fov) { (void)camera; (void)fov; }
 void d1_damage(int dealt, int taken) { (void)dealt; (void)taken; }
 void d1_shot_request(void) {}
 

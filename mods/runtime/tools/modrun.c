@@ -63,6 +63,12 @@ static void damage(void* u, int dealt, int taken) {
     printf("damage dealt %d%%, taken %d%%\n", dealt, taken);
 }
 
+static int camera(void* u, int ask, float a, float b, float c) {
+    static const char* const k_ask[] = {"free", "fly", "panorama"};
+    printf("camera %s %.2f %.2f %.2f\n", k_ask[ask], a, b, c);
+    return 1;
+}
+
 /* "travel 93 !94": in a social space or on patrol, let into 93 and not into 94; "travel": somewhere else.
  * "travelled loading|director|refused|failed|<activity>": what came of what the mod asked for */
 static int in_social, state, let_in[32], shut_out[32], n_in, n_out;
@@ -142,7 +148,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage};
+    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons, damage, camera};
     D1ModGame game = {"orbit", "", "You", 0, ""};
     char where[16] = "orbit", element[8] = "";
     float w = 1920, h = 1080;

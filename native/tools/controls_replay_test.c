@@ -51,6 +51,10 @@ void d1_mods_text(const char *s) { (void)s; }
 int d1_mods_wheel(float y) { (void)y;return 0; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }
 void d1_sprint_frame(void) {}
+void d1_camera_frame(u64 mgr) { (void)mgr; }
+void d1_camera_apply(u64 camera, float* fov) { (void)camera; (void)fov; }
+int d1_camera_is_free(void) { return 0; }
+void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
 void d1_travel_frame(void) {}
 int d1_ui_typing(void) { return 0; }
 void d1_ui_text(const char *s) { (void)s; }

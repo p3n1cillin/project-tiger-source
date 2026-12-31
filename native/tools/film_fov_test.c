@@ -30,6 +30,10 @@ int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
 Module* d1_module_by_addr(u64 a) { (void)a; return NULL; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }
 void d1_sprint_frame(void) {}
+void d1_camera_frame(u64 mgr) { (void)mgr; }
+void d1_camera_apply(u64 camera, float* fov) { (void)camera; (void)fov; }
+int d1_camera_is_free(void) { return 0; }
+void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
 void d1_travel_frame(void) {}
 void d1_code_poke(u64 addr, const void* bytes, u32 n) { memcpy((void*)addr, bytes, n); g_pokes++; }
 static void (*g_before_cameras)(u64*, float*), (*g_at_the_view)(u64*, float*);

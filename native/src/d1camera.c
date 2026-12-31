@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// d1native: a camera of its own, away from the Guardian, and pictures all the way round, for the mods (d1mods.c,
+// ../../mods/free-camera, ../../mods/panorama). Build 56578.
+//
+// At 0x8F0300 (d1mouse.c, on_fov) the game has worked out where its camera is and which way it looks, and is about to use it:
+// the place, the way ahead and the way up lie in the camera (r13). They are written over there, so nothing else in the game
+// knows: the Guardian stays where it is, and what the servers hear of it doesn't change.
+#include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <string.h>
+
+#include "d1abilities.h"
+#include "d1camera.h"
+
+enum { PLACE = 0x47C, AHEAD = 0x494, UP = 0x4A0, CAMERA_SIZE = 0x7A0 };
+#define DEGREE 0.017453292f
+#define TURN (0.1f * DEGREE)  // for a pixel
+#define SETTLE 45             // frames before a picture: the game loads what comes into view, and the light adapts
+
+static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
+static float g_place[3], g_yaw, g_pitch;
+static float g_fly[3];        // asked for, not flown yet
+static int g_taken;           // the place is the game's camera's, as it was when this began
+static atomic_int g_free;
+static atomic_int g_face;     // 0: no panorama; 1 to 6: that picture
+static int g_wait, g_asked;
+
+static void reset(void) {
+    g_taken = 0;
+    memset(g_fly, 0, sizeof g_fly);
+}
+
+void d1_camera_free(int on) {
+    pthread_mutex_lock(&g_lock);
+    if (!!on != atomic_load(&g_free)) {
+        if (on && !atomic_load(&g_face)) reset();
+        atomic_store(&g_free, !!on);
+        d1_log("[camera] %s", on ? "free" : "the game's own");
+    }
+    pthread_mutex_unlock(&g_lock);
+}
+
+int d1_camera_is_free(void) { return atomic_load_explicit(&g_free, memory_order_relaxed); }
+
+void d1_camera_fly(float ahead, float right, float up) {
+    pthread_mutex_lock(&g_lock);
+    g_fly[0] += ahead, g_fly[1] += right, g_fly[2] += up;
+    pthread_mutex_unlock(&g_lock);
+}
+
+void d1_camera_turn(float dx, float dy) {
+    pthread_mutex_lock(&g_lock);
+    g_yaw = remainderf(g_yaw - dx * TURN, 360 * DEGREE);
+    g_pitch = fminf(fmaxf(g_pitch - dy * TURN, -89 * DEGREE), 89 * DEGREE);
+    pthread_mutex_unlock(&g_lock);
+}
+
+int d1_camera_panorama(void) {
+    pthread_mutex_lock(&g_lock);
+    int start = !atomic_load(&g_face) && !d1_shot_busy();
+    if (start) {
+        if (!atomic_load(&g_free)) reset();
+        g_wait = SETTLE, g_asked = 0;
+        atomic_store(&g_face, 1);
+        d1_log("[camera] pictures all the way round");
+    }
+    pthread_mutex_unlock(&g_lock);
+    return start;
+}
+
+static void look(float yaw, float pitch, float ahead[3], float up[3]) {
+    float cy = cosf(yaw), sy = sinf(yaw), cp = cosf(pitch), sp = sinf(pitch);
+    ahead[0] = cp * cy, ahead[1] = cp * sy, ahead[2] = sp;
+    up[0] = -sp * cy, up[1] = -sp * sy, up[2] = cp;
+}
+
+void d1_camera_apply(u64 camera, float* fov) {
+    int face = atomic_load_explicit(&g_face, memory_order_relaxed);
+    if ((!face && !d1_camera_is_free()) || !d1_mem_valid(camera, CAMERA_SIZE)) return;
+    float ahead[3], up[3];
+    u8* c = (u8*)(uintptr_t)camera;
+    pthread_mutex_lock(&g_lock);
+    if (!g_taken) {
+        memcpy(g_place, c + PLACE, sizeof g_place);
+        memcpy(ahead, c + AHEAD, sizeof ahead);
+        g_yaw = atan2f(ahead[1], ahead[0]);
+        g_pitch = asinf(fminf(fmaxf(ahead[2], -1), 1));
+        g_taken = 1;
+    }
+    if (face) {
+        // ahead, right, behind, left, up, down; level, however the camera is tilted. Upright pictures join at the edges.
+        static const float k_yaw[6] = {0, -90, 180, 90, 0, 0}, k_pitch[6] = {0, 0, 0, 0, 90, -90};
+        look(g_yaw + k_yaw[face - 1] * DEGREE, k_pitch[face - 1] * DEGREE, ahead, up);
+        *fov = 2 * atanf((float)d1_render_width() / (float)d1_render_height()) / DEGREE;  // across; a square from the middle has 90 degrees
+        if (g_wait) g_wait--;
+        else if (!g_asked) {
+            d1_shot_square();
+            g_asked = 1;
+        } else if (!d1_shot_busy()) {
+            g_wait = SETTLE, g_asked = 0;
+            atomic_store(&g_face, face == 6 ? 0 : face + 1);
+            if (face == 6) d1_log("[camera] six pictures: ahead, right, behind, left, up, down");
+        }
+    } else {
+        look(g_yaw, g_pitch, ahead, up);
+        float right[3] = {ahead[1] * up[2] - ahead[2] * up[1], ahead[2] * up[0] - ahead[0] * up[2], ahead[0] * up[1] - ahead[1] * up[0]};
+        for (int i = 0; i < 3; i++) g_place[i] += ahead[i] * g_fly[0] + right[i] * g_fly[1] + (i == 2 ? g_fly[2] : 0);
+        memset(g_fly, 0, sizeof g_fly);
+    }
+    memcpy(c + PLACE, g_place, sizeof g_place);
+    memcpy(c + AHEAD, ahead, sizeof ahead);
+    memcpy(c + UP, up, sizeof up);
+    pthread_mutex_unlock(&g_lock);
+}
+
+void d1_camera_frame(u64 cui_manager) {
+    static int away;
+    int now = d1_camera_is_free() || atomic_load_explicit(&g_face, memory_order_relaxed);
+    if (now || away) d1_hud_show(cui_manager, !now);  // every frame: the game makes its HUD anew
+    away = now;
+}

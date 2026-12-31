@@ -112,6 +112,11 @@
                 host.damage(dealt, taken);
             },
         },
+        camera: {
+            free: on => host.camera(0, on === false ? 0 : 1, 0, 0),
+            fly: (ahead, right, up) => host.camera(1, ahead || 0, right || 0, up || 0),
+            panorama: () => host.camera(2, 0, 0, 0) === 1,
+        },
         travel: {
             here: () => host.travel(0, 0),
             may(activity) {
