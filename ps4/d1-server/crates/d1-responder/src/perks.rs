@@ -78,6 +78,8 @@ pub struct DerivedPerks {
     pub primary: Option<Vec<u16>>,
     pub special: Option<Vec<u16>>,
     pub heavy: Option<Vec<u16>>,
+    /// What the active nodes of the primary, special and heavy weapon add to its stats. None: no such weapon.
+    pub weapon_stats: [Option<BTreeMap<u8, i32>>; 3],
     pub stats: Vec<(u8, u32)>,
     pub derived: Vec<usize>,
 }
@@ -632,9 +634,9 @@ fn curve_points(stat_idx: u8) -> Option<&'static [[i32; 2]]> {
         .map(|c| c.points.as_slice())
 }
 
-/// A node's stat lists `(stat, roll slot, min, max)`, as rebuild_perks.py reads them: a list may run
+/// A node's stat lists `(stat, roll slot, min, max, value)`, as rebuild_perks.py reads them: a list may run
 /// past the node's end, never past the blob's.
-fn stat_lists(d: &[u8], s0: usize, s1: usize) -> anyhow::Result<Vec<Vec<(u8, u8, f32, f32)>>> {
+fn stat_lists(d: &[u8], s0: usize, s1: usize) -> anyhow::Result<Vec<Vec<(u8, u8, f32, f32, i32)>>> {
     let mut lists = Vec::new();
     let mut p = s0;
     while p + 8 < s1 {
@@ -652,7 +654,7 @@ fn stat_lists(d: &[u8], s0: usize, s1: usize) -> anyhow::Result<Vec<Vec<(u8, u8,
                     .map(|e| {
                         let packed = u32_le(e, 12).unwrap_or(0);
                         let (fmin, fmax) = (f32_le(e, 4).unwrap_or(0.0), f32_le(e, 8).unwrap_or(0.0));
-                        ((packed & 0xFF) as u8, ((packed >> 8) & 0xFF) as u8, fmin, fmax)
+                        ((packed & 0xFF) as u8, ((packed >> 8) & 0xFF) as u8, fmin, fmax, u32_le(e, 0).unwrap_or(0) as i32)
                     })
                     .collect(),
             );
@@ -694,7 +696,7 @@ fn derive_item_stats(
         }
         let step_idx = roll_step(n, &item.grid.roll, states.get(&n.index).copied());
         let chosen = if step_idx < stat_lists.len() { &stat_lists[step_idx] } else { &stat_lists[0] };
-        for &(stat_idx, roll_slot, fmin, fmax) in chosen {
+        for &(stat_idx, roll_slot, fmin, fmax, _) in chosen {
             if !matches!(stat_idx, 5..=7) {
                 continue;
             }
@@ -719,6 +721,29 @@ fn derive_item_stats(
     Ok(Some(totals))
 }
 
+/// What an item's active nodes add to each stat, as the client's own sum does (56578: 0x2874e0, 0x281a20): the entry's value
+/// times its weight, cut to a whole number.
+fn node_stats(d: &[u8], nodes: &[GridNode], input: &ItemGridInput) -> anyhow::Result<BTreeMap<u8, i32>> {
+    let states: HashMap<usize, u8> = input.active.iter().copied().collect();
+    let mut totals = BTreeMap::new();
+    for n in nodes {
+        if !states.contains_key(&n.index) {
+            continue;
+        }
+        let lists = stat_lists(d, n.steps, n.end.min(d.len()))?;
+        let step_idx = roll_step(n, &input.roll, states.get(&n.index).copied());
+        let Some(chosen) = lists.get(step_idx).or_else(|| lists.first()) else { continue };
+        for &(key, roll_slot, fmin, fmax, value) in chosen {
+            let weight = match input.roll.get(usize::from(roll_slot)) {
+                Some(r) => fmin + (fmax - fmin) * (f32::from(*r) / 255.0),
+                None => fmin,
+            };
+            *totals.entry(key).or_insert(0) += (value as f32 * weight) as i32;
+        }
+    }
+    Ok(totals)
+}
+
 fn subclass_stats_from_parsed(
     d: &[u8],
     nodes: &[GridNode],
@@ -728,29 +753,9 @@ fn subclass_stats_from_parsed(
     if input.grid == 0xFFFF || input.active.is_empty() {
         return Ok(totals);
     }
-    let states: HashMap<usize, u8> = input.active.iter().copied().collect();
-    for n in nodes {
-        if !states.contains_key(&n.index) {
-            continue;
-        }
-        let s0 = n.steps;
-        let s1 = n.end.min(d.len());
-        let stat_lists = stat_lists(d, s0, s1)?;
-        if stat_lists.is_empty() {
-            continue;
-        }
-        let step_idx = roll_step(n, &input.roll, states.get(&n.index).copied());
-        let chosen = if step_idx < stat_lists.len() { &stat_lists[step_idx] } else { &stat_lists[0] };
-        for &(key, roll_slot, fmin, fmax) in chosen {
-            if let Some(slot) = totals.get_mut(&key) {
-                let weight = if usize::from(roll_slot) < 8 {
-                    f64::from(fmin) + (f64::from(fmax) - f64::from(fmin)) * (f64::from(input.roll[usize::from(roll_slot)]) / 255.0)
-                } else {
-                    f64::from(fmin)
-                };
-                *slot += weight.round_ties_even().max(0.0) as u32;
-            }
-        }
+    let nodes = node_stats(d, nodes, input)?;
+    for (key, total) in totals.iter_mut() {
+        *total = nodes.get(key).copied().unwrap_or(0).max(0) as u32;
     }
     Ok(totals)
 }
@@ -869,6 +874,17 @@ pub fn derive_native(
     let special = weapon_perks(&specs.special)?;
     let heavy = weapon_perks(&specs.heavy)?;
 
+    let mut weapon_stats = [None, None, None];
+    for (out, slot) in weapon_stats.iter_mut().zip([&specs.primary, &specs.special, &specs.heavy]) {
+        let SlotInput::Ready(w) = slot else { continue };
+        *out = Some(if w.grid == 0xFFFF || w.active.is_empty() {
+            BTreeMap::new()
+        } else {
+            let (d, nodes) = cache.get(w.grid)?;
+            node_stats(d, nodes, w)?
+        });
+    }
+
     let rows = slots.map(|v| {
         v.into_iter()
             .map(|(idx, row, opts)| {
@@ -895,6 +911,7 @@ pub fn derive_native(
         primary,
         special,
         heavy,
+        weapon_stats,
         stats,
         derived: derived_items,
     })
@@ -997,12 +1014,32 @@ mod tests {
         buf.extend_from_slice(&TAG_STAT_LIST.to_le_bytes());
         buf.extend_from_slice(&0u32.to_le_bytes());
         for &(stat_key, roll_slot, fmin, fmax) in entries {
-            buf.extend_from_slice(&0u32.to_le_bytes());
+            buf.extend_from_slice(&1u32.to_le_bytes()); // the value: the weights below are the amounts
             buf.extend_from_slice(&fmin.to_le_bytes());
             buf.extend_from_slice(&fmax.to_le_bytes());
             let packed = u32::from(stat_key) | (u32::from(roll_slot) << 8);
             buf.extend_from_slice(&packed.to_le_bytes());
         }
+    }
+
+    #[test]
+    fn only_the_active_nodes_of_a_weapon_add_their_stats() {
+        let step = |value: u32, weight: f32| {
+            let mut s = vec![0u8; 0x18];
+            append_stat_list(&mut s, &[(29, 255, weight, weight), (18, 0, 0.0, 1.0)]);
+            let n = s.len();
+            s[n - 32..n - 28].copy_from_slice(&value.to_le_bytes());
+            s[n - 16..n - 12].copy_from_slice(&10u32.to_le_bytes());
+            s
+        };
+        let (a, b) = (step(7, 1.0), step(6, 1.0));
+        let def = make_grid_def(&[(&a, 1, None), (&b, 1, None)]);
+        let nodes = parse_grid_nodes(&def).unwrap();
+        let mut input = ItemGridInput { grid: 1, active: vec![(1, 1)], roll: [0; 8] };
+        input.roll[0] = 255;
+        assert_eq!(node_stats(&def, &nodes, &input).unwrap(), BTreeMap::from([(18, 10), (29, 6)]));
+        input.active = vec![];
+        assert!(node_stats(&def, &nodes, &input).unwrap().is_empty());
     }
 
     #[test]
