@@ -72,8 +72,8 @@ four times as fast. The HUD is away meanwhile, and your Guardian stands still an
 
 Press **F6** (you can change it) and the game takes six square pictures from where the camera is, without the HUD: ahead, right, behind, left,
 up and down. They are in the screenshots folder, in that order, and fit together as a cube: the usual input for a picture you can
-look around in. It works while the camera flies too, so
-you choose the place. It takes about five seconds; stand somewhere quiet. This PC and the Test server.
+look around in. It works while the camera flies too, so you choose the
+place. It takes about five seconds; stand somewhere quiet. This PC and the Test server.
 
 ### Tower travel
 
