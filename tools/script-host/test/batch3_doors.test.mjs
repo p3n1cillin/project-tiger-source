@@ -165,7 +165,7 @@ describe("The Warmind's doors on the content export", { skip }, () => {
     const tap = `${dome.bundle}:${dome.rows.find((r) => r.name === "obj_placement_m2_o4b._object").typeIndex}`;
     const taps = all.filter((w) => w.key === tap);
     assert.deepEqual(taps.map((w) => w.position), [1]);
-    assert.ok(Math.abs(taps[0].t - when(logs, /obj_m2_o4b\._player_objective .*player objective incoming/)) < 2, "with its objective");
+    assert.ok(Math.abs(taps[0].t - when(logs, /obj_m2_o4b\._player_objective .*player objective incoming/)) < 3.5, "with its objective, whose card stays 2 s");
     // The rest of the dome: the basement door and the console, and nothing else.
     const writes = all.filter((w) => w.key !== tap && !w.key.startsWith(`${dry.bundle}:`));
     const door = logged(messages, /o_basement_door01 .*device position/);
