@@ -80,8 +80,8 @@ extern const D1Action d1_actions[D1_NACT];
 enum { SPARE_L2, SPARE_R2, SPARE_TRIANGLE };
 u16 d1_spare_key(int button);  // a key for a pad button that may have none (L2 and R2: in menus only); 0 when it is taken
 
-enum { D1_UP_OFF, D1_UP_FSR1, D1_UP_FSR3, D1_UP_FSR4, D1_UP_METALFX, D1_UP_KINDS };
-static inline int d1_up_temporal(int kind) { return kind == D1_UP_FSR3 || kind == D1_UP_FSR4; }
+enum { D1_UP_OFF, D1_UP_FSR1, D1_UP_FSR3, D1_UP_FSR4, D1_UP_METALFX, D1_UP_XESS, D1_UP_KINDS };
+static inline int d1_up_temporal(int kind) { return kind == D1_UP_FSR3 || kind == D1_UP_FSR4 || kind == D1_UP_XESS; }
 int d1_up_kind(const char* name);  // off, fsr1, fsr3, fsr4, metalfx; -1: none of them
 const char* d1_up_name(int kind);
 typedef struct {

@@ -115,6 +115,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.display_map` | A display item stands for the same-named stackable | Manifest names | verified |
 | `loot.weekly_bonus` | The weekly-bonus marker limits the list to N a week, per account | Manifest marker; account scope from cryptarch-guide | community |
 | `loot.weekly_items` | An item a reward list names as itself (Armor Core, Etheric Light) is paid once a week per character and activity; the `House of Judgment` line adds to that reputation on every clear | Items from the manifest list; the weekly limit needs evidence | placeholder |
+| `loot.elders_engram` | The first Challenge of the Elders of an account's week gives a Legendary engram for certain | cryptarch-guide ("(Guaranteed) Legendary Engram (Account Weekly Limit: 1)"); the activity's reward list in the manifest names one | community |
 | `loot.mark_limits` | Per-activity Mark grants and daily/weekly limits | cryptarch-guide `activityPageData` | community |
 | `loot.mission_gear` | The first clear of a mission of the first campaign gives a weapon and a piece of armour (Common below level 15, Uncommon from there on), no engram roll | Project Golden Age's recordings of eleven of the missions (`progression/mission-gear.tsv`); which piece is drawn is not known | community |
 | `loot.drop_chance` | End-of-activity engrams: Rare 400‰, Legendary 100‰, Exotic 10‰ | Needs evidence | placeholder |
@@ -154,7 +155,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 
 Count:
 - 24 verified;
-- 18 community;
+- 19 community;
 - 21 placeholder.
 
 ## Evidence needed, by rule

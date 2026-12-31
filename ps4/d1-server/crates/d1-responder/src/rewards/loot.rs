@@ -27,6 +27,7 @@
 //!   (`loot.weekly_bonus`), and with it a Treasure of Ages line is paid as the item itself;
 //! - with [`ActivityOutcome::community_page`], the community guide's Legendary Mark grants and
 //!   limits for that activity instead of the list's marks (`loot.mark_limits`);
+//! - the Legendary engram the Challenge of the Elders gives for certain once a week (`loot.elders_engram`);
 //! - on a Guardian's first clear of a campaign mission a weapon and a piece of armour ([`super::mission_gear`]), else,
 //!   with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
 //!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Uncommon (the original also dropped Common, which
@@ -324,6 +325,17 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             store.put_item(character, ItemInstance::roll(id, engram, 0, &mut rng)?);
             g.items.push(id);
         }
+        // #1887: beside what the roll gave.
+        let week = "elders.engram";
+        if activity_hash == listed && store.counter(account, week, Period::Weekly) == 0 {
+            if let Some(engram) = super::enemy_drops::engram(&mut rng, Tier::Legendary) {
+                note(&mut g.rules, "loot.elders_engram");
+                store.add_counter(account, week, Period::Weekly, 1);
+                let id = store.new_instance_id();
+                store.put_item(character, ItemInstance::roll(id, engram, 0, &mut rng)?);
+                g.items.push(id);
+            }
+        }
     }
     if SIVA_CRISIS.contains(&activity_hash) {
         note(&mut g.rules, "loot.strike_key");
@@ -517,6 +529,23 @@ mod tests {
         let done = ActivityOutcome { completed: true, seed: Some(3), ..Default::default() };
         let mut left = |a| grant_activity_rewards(&mut s, CHARACTER, a, &done).unwrap().weekly_bonus_left;
         assert_eq!([left(bare), left(listed), left(bare), left(bare)], [Some(2), Some(1), Some(0), Some(0)]);
+    }
+
+    /// #1887: whichever of its two entries is played, and in the next week again.
+    #[test]
+    fn the_challenge_of_the_elders_gives_a_legendary_engram_once_a_week() {
+        let (mut s, (bare, listed)) = (store(), CHALLENGE_OF_THE_ELDERS);
+        let mut certain = |a, seed, wait| {
+            s.now += wait;
+            let g = grant_activity_rewards(&mut s, CHARACTER, a, &ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() }).unwrap();
+            let legendary = g.items.iter().map(|id| &tables().items[&s.item(*id).unwrap().item_hash]).any(|d| d.is_engram() && d.tier == Tier::Legendary);
+            let named = g.rules.contains(&"loot.elders_engram");
+            assert!(legendary || !named);
+            named
+        };
+        assert_eq!([certain(bare, 1, 0), certain(listed, 2, 0), certain(bare, 3, 0)], [true, false, false]);
+        assert_eq!([certain(listed, 4, 7 * 86_400), certain(bare, 5, 0)], [true, false]);
+        assert!((0..40).all(|seed| !certain(AGR, seed, 7 * 86_400)), "no other activity");
     }
 
     #[test]

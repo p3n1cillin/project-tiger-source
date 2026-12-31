@@ -678,7 +678,7 @@ enum { UP_BEST = D1_UP_METALFX };
 #else
 enum { UP_BEST = D1_UP_FSR4 };
 #endif
-static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4", "metalfx"};
+static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4", "metalfx", "xess"};
 const char* d1_up_name(int kind) { return kind >= 0 && kind < D1_UP_KINDS ? k_up[kind] : "?"; }
 int d1_up_kind(const char* name) {
     for (int i = 0; name && i < D1_UP_KINDS; i++) if (!strcasecmp(name, k_up[i])) return i;

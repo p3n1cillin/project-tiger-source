@@ -19,6 +19,7 @@ const UPSCALING = {
     fsr3: ['FSR 3.1', 'AMD, for every graphics card. A little faster than FSR 4.'],
     fsr4: ['FSR 4', "AMD's newest and the best picture of these. It costs the card a little more."],
     metalfx: ['MetalFX', "Apple's own."],
+    xess: ['XeSS', "Intel's, for every maker's cards."],
 };
 // the parts AMD names so; "own" is what F10 or the launcher says
 const OWN = 'As the game is set', NATIVE = 'Native';

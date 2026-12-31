@@ -1,6 +1,6 @@
 # Contributor checkpoint
 
-Updated: 30 December 2026
+Updated: 31 December 2026
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -23,8 +23,8 @@ release.
 
 For testers, in plain words. The figures come from the [register](../ps4/status/coverage.tsv), which follows what testers finish on Our servers.
 
-- **Story:** <!-- count:story -->41 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game. Some still have places where you can get stuck.
-- **Strikes, raids and Prison of Elders:** <!-- count:strike -->9 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->1 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
+- **Story:** <!-- count:story -->42 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game. Some still have places where you can get stuck.
+- **Strikes, raids and Prison of Elders:** <!-- count:strike -->10 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
 - **Your Guardian:** all three classes can be created and are saved. Levels, Light, reputation, bounties, quests, vendors and engrams count. Deleting a Guardian does not work yet.
 - **Playing together (beta):** on Our servers you see each other, invite each other from the game's own menu, and play missions, strikes, raids and Crucible as a fireteam.
 - **Crucible (beta):** matches run with score, time limit and rewards. Trials of Osiris and Iron Banner are not open on Our servers yet.
@@ -42,15 +42,15 @@ An activity with several levels counts once, with its best state; the evidence i
 
 ### Story missions
 
-- **Works in game (41):** A Kell Rising, A Rising Tide, A Stranger's Call, Cayde's Stash, Chamber of Night, Enemy of My Enemy, Exclusion Zone, Eye of a Gate Lord, Fist of Crota, Ishtar Collective, King of the Mountain, Last Rites, Lost to Light, Outbound Signal, Paradox, Queen's Ransom, Regicide, Restoration, Scourge of Winter, Shrine of Oryx, Siege of the Warmind, Summoner's Circle, The Archive, The Black Garden, The Buried City, The Coming War, The Dark Beyond, The Dark Within, The Dreadnaught, The Garden's Spire, The Last Array, The Plaguelands, The Promethean Code, The Ruling House, The Silent Fang, The Sword of Crota, The Wakening, The Walls Come Down, The Warmind, The World's Grave, Wolves' Gambit
-- **Partial (3):** A Guardian Rises, Download Complete, The Iron Tomb
+- **Works in game (42):** A Kell Rising, A Rising Tide, A Stranger's Call, Cayde's Stash, Chamber of Night, Enemy of My Enemy, Exclusion Zone, Eye of a Gate Lord, Fist of Crota, Ishtar Collective, King of the Mountain, Last Rites, Lost to Light, Outbound Signal, Paradox, Queen's Ransom, Regicide, Restoration, Scourge of Winter, Shrine of Oryx, Siege of the Warmind, Summoner's Circle, The Archive, The Black Garden, The Buried City, The Coming War, The Dark Beyond, The Dark Within, The Dreadnaught, The Garden's Spire, The Iron Tomb, The Last Array, The Plaguelands, The Promethean Code, The Ruling House, The Silent Fang, The Sword of Crota, The Wakening, The Walls Come Down, The Warmind, The World's Grave, Wolves' Gambit
+- **Partial (2):** A Guardian Rises, Download Complete
 - **Offline only (1):** Ritual of Sacrifice
 - **Stub (5):** Dark Champions, Earth and Moon, Mars and Venus, The Iron Lords, The Taken War
 
 ### Strikes
 
-- **Works in game (9):** Cerberus Vae III, Dust Palace, Shield Brothers, The Devils' Lair, The Nexus, The Summoning Pits, The Undying Mind, The Will of Crota, Winter's Run
-- **Partial (8):** Echo Chamber, Fallen S.A.B.E.R., Sepiks Perfected, The Abomination Heist, The Shadow Thief, The Sunless Cell, The Wretched Eye, Weekly Nightfall Strike
+- **Works in game (10):** Cerberus Vae III, Dust Palace, Shield Brothers, The Devils' Lair, The Nexus, The Shadow Thief, The Summoning Pits, The Undying Mind, The Will of Crota, Winter's Run
+- **Partial (7):** Echo Chamber, Fallen S.A.B.E.R., Sepiks Perfected, The Abomination Heist, The Sunless Cell, The Wretched Eye, Weekly Nightfall Strike
 - **Offline only (2):** Blighted Chalice, Weekly Heroic Strike
 - **Stub (3):** SIVA Crisis, SIVA Crisis Heroic, Vanguard Nightfall
 
@@ -78,8 +78,8 @@ An activity with several levels counts once, with its best state; the evidence i
 
 ### Arenas
 
-- **Works in game (1):** Prison of Elders
-- **Offline only (8):** Broken Legion, Challenge of the Elders, Cult of the Worm, Machine Wrath, Prison of Elders: Taken, Skolas's Revenge, The Forever Eater, Urrox's Grudge
+- **Works in game (2):** Challenge of the Elders, Prison of Elders
+- **Offline only (7):** Broken Legion, Cult of the Worm, Machine Wrath, Prison of Elders: Taken, Skolas's Revenge, The Forever Eater, Urrox's Grudge
 
 <!-- /list -->
 

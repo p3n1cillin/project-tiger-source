@@ -626,9 +626,9 @@ def main():
                 try:
                     import spawnmap as _sm, brain as _br
                     sm_ = _sm.SpawnMap()
-                    if len(sm_.spawns) >= 4:
+                    if len(sm_.points()) >= 4:
                         me_ = phantom.players(game)['players'][0].get('position')
-                        pts_ = sorted((s_[:3] for s_ in sm_.spawns), key=lambda q: math.dist(q[:2], me_[:2]) if isinstance(me_, list) else 0)
+                        pts_ = sorted(sm_.points(), key=lambda q: math.dist(q[:2], me_[:2]) if isinstance(me_, list) else 0)
                         half_ = len(pts_) // 2
                         mine_, theirs_ = pts_[:half_], pts_[half_:]
                         # never your own spot (a bot was once built on you), and each side's spots in turn

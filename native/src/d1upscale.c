@@ -67,7 +67,7 @@ static void shift(float m[16], const float px[2], u32 w, u32 h) {
 
 int d1_upscale_kind(void) {
     // what was chosen, or the next that runs on this card
-    static const int next[D1_UP_KINDS] = {[D1_UP_FSR4] = D1_UP_FSR3, [D1_UP_FSR3] = D1_UP_METALFX, [D1_UP_METALFX] = D1_UP_FSR1, [D1_UP_FSR1] = D1_UP_FSR1};
+    static const int next[D1_UP_KINDS] = {[D1_UP_XESS] = D1_UP_FSR4, [D1_UP_FSR4] = D1_UP_FSR3, [D1_UP_FSR3] = D1_UP_METALFX, [D1_UP_METALFX] = D1_UP_FSR1, [D1_UP_FSR1] = D1_UP_FSR1};
     int k = g_set.fsr ? g_set.upscale : D1_UP_OFF;
     while (k > D1_UP_FSR1 && !d1_up_can(k)) k = next[k];
     return k;
@@ -75,7 +75,7 @@ int d1_upscale_kind(void) {
 // What a player can choose: only what runs on this card, and FSR 1 only where nothing newer does
 int d1_upscale_offered(int kind) {
     if (d1_up_temporal(kind) && !g_hooked) return 0;
-    if (kind == D1_UP_FSR1 && (d1_up_can(D1_UP_METALFX) || (g_hooked && (d1_up_can(D1_UP_FSR3) || d1_up_can(D1_UP_FSR4))))) return 0;
+    if (kind == D1_UP_FSR1 && (d1_up_can(D1_UP_METALFX) || (g_hooked && (d1_up_can(D1_UP_FSR3) || d1_up_can(D1_UP_FSR4) || d1_up_can(D1_UP_XESS))))) return 0;
     return d1_up_can(kind);
 }
 static int jittered(void) { return g_hooked && d1_up_temporal(d1_upscale_kind()); }

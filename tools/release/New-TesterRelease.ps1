@@ -45,6 +45,8 @@ param(
     [string]$TestSdlSha256,
     # Tests only (needs the test pin above): the SHA-256 of a synthetic FSR loader and upscaler, with a comma between.
     [string]$TestFsrSha256,
+    # Tests only (needs the test pin above): the SHA-256 of a synthetic XeSS file and licence, with a comma between.
+    [string]$TestXessSha256,
     # Optional native bundle (the launcher's "Run without the emulator" option): d1native.exe (native/build-win.ps1) and the official
     # SDL3 Windows zip (pinned below). It goes in bin/native/ under the emulator's file name, which is how the contained boot finds it;
     # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
@@ -52,6 +54,8 @@ param(
     [string]$SdlZip,
     # Optional, with -NativeExe: a folder with AMD's two FSR files (pinned below). Without them the game offers neither FSR 3.1 nor FSR 4.
     [string]$FsrDir,
+    # Optional, with -NativeExe: a folder with Intel's XeSS file and its licence (pinned below). Without it the game doesn't offer XeSS.
+    [string]$XessDir,
     # Optional mission sandbox (the launcher's "Mission sandbox" button) and This PC's mission scripts, which are off without it: the official Node win-x64 zip and a built Blam-Network
     # tiger checkout; tools/release/pack_sandbox.py pins and checks both. -ServerDir then also holds d1-world-geometry.exe.
     # Needs python on PATH. Both parameters, or neither.
@@ -105,6 +109,15 @@ $Fsr = @{ Version = '2.4.0'; Url = 'https://github.com/GPUOpen-LibrariesAndSDKs/
 if ($TestSdlSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestSdlSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
     $Sdl.Sha256 = $TestSdlSha256.ToLowerInvariant()
+}
+# Intel's signed XeSS file (XeSS SDK 3.0.2, Intel Simplified Software License: it may be passed on unchanged, with these terms beside it).
+$Xess = @{ Version = '3.0.2'; Url = 'https://github.com/intel/xess/raw/8fe81bdbbaf00b3c1b733fd0d830c333dc84e6f0/'
+    Files = [ordered]@{
+        'libxess.dll'      = '251659dd84a3e84de67c886a4186e01f3eca49b00641906fe38bb6b807e5d5b7'
+        'XESS-LICENSE.txt' = '784be42c39a4a4d03cf85d88e15e59d75828fca773ce45b8dbfffbd7eaf208df' } }
+if ($TestXessSha256) {
+    if (-not $IsTestPin) { throw 'New-TesterRelease: -TestXessSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
+    $Xess.Files['libxess.dll'], $Xess.Files['XESS-LICENSE.txt'] = $TestXessSha256.ToLowerInvariant() -split ','
 }
 if ($TestFsrSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestFsrSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
@@ -195,6 +208,15 @@ if ($FsrDir) {
         if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Fail "-FsrDir has no ${n}: take it from $($Fsr.Url)$n" }
         $got = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($got -ne $Fsr.Files[$n]) { Fail "refusing ${n}: its SHA-256 $got is not that of the pinned FSR SDK $($Fsr.Version) ($($Fsr.Files[$n])). Take it from $($Fsr.Url)$n" }
+    }
+}
+if ($XessDir -and -not $NativeExe) { Fail '-XessDir goes with -NativeExe' }
+if ($XessDir) {
+    foreach ($n in $Xess.Files.Keys) {
+        $f = Join-Path $XessDir $n
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Fail "-XessDir has no ${n}: it is in $($Xess.Url)" }
+        $got = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($got -ne $Xess.Files[$n]) { Fail "refusing ${n}: its SHA-256 $got is not that of the pinned XeSS SDK $($Xess.Version) ($($Xess.Files[$n])). It is in $($Xess.Url)" }
     }
 }
 if ($NativeExe) {
@@ -303,6 +325,7 @@ try {
         foreach ($n in 'libssl-3.dll', 'libcrypto-3.dll') { Copy-Item -LiteralPath (Join-Path $pythonDir $n) -Destination $nativeDir }
         $nativeFiles = @('shadPS4.exe', 'SDL3.dll', 'LICENSE.txt', 'libssl-3.dll', 'libcrypto-3.dll') | ForEach-Object { "bin/native/$_" }
         if ($FsrDir) { foreach ($n in $Fsr.Files.Keys) { Copy-Item -LiteralPath (Join-Path $FsrDir $n) -Destination $nativeDir; $nativeFiles += "bin/native/$n" } }
+        if ($XessDir) { foreach ($n in $Xess.Files.Keys) { Copy-Item -LiteralPath (Join-Path $XessDir $n) -Destination $nativeDir; $nativeFiles += "bin/native/$n" } }
         # The game takes the mods beside it: every mod of the released commit (a folder of mods/ with a mod.json).
         $mods = @(Get-ChildItem -LiteralPath (Join-Path $stage 'mods') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'mod.json') })
         if (-not $mods) { Fail 'the commit has no mods (mods/<name>/mod.json) for the native bundle' }
@@ -339,6 +362,7 @@ try {
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
         if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0). Its mods (all off until switched on) are in bin/native/mods/." }
         if ($FsrDir) { "AMD FSR SDK $($Fsr.Version) in bin/native/: $($Fsr.Files.Keys -join ' and '), as AMD signed them ($($Fsr.Url)), under the MIT licence: Copyright (C) 2026 Advanced Micro Devices, Inc.; the notice is in native/src/ffx_api.h. The game loads them when it starts and runs without them too. AMD hasn't published the source of FSR 4." }
+        if ($XessDir) { "Intel XeSS SDK $($Xess.Version) in bin/native/: libxess.dll, unchanged as Intel signed it ($($Xess.Url)), under the Intel Simplified Software License (October 2022), bin/native/XESS-LICENSE.txt. Copyright (C) 2025 Intel Corporation. The game loads it when it starts and runs without it too. Its source is not published." }
         if ($NodeZip) { 'Mission sandbox: the official Node program in bin/node/ (its LICENSE beside it) and Blam Network''s poodle, gibbon and BullShcript (MIT) with @craftycodie/cstruct (MIT) in third-party/; versions and hashes are in tools/release/pack_sandbox.py, licences in THIRD_PARTY.md.' }
         if ($TimPage) { 'TIM, the Tiger Item Manager, in tools/item_manager/tim/: Destiny Item Manager (https://github.com/DestinyItemManager/DIM, MIT) at the commit pinned in tools/tim/build.py, with tools/tim/tim.patch. Its licences are beside it.' }
         ''

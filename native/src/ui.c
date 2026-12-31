@@ -702,7 +702,7 @@ static void tab_video(void) {
         if (!getenv("D1_DISPLAY") && options("Interface and output size", outs, 3, &o)) g_set.display = o == 2 ? 2160 : o ? 1440 : 1080;
         if (d1_settings_display() != d1_render_height()) label("Starts with the next launch.", COL_DIM);
     }
-    static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4", "MetalFX"};
+    static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4", "MetalFX", "XeSS"};
     const char* name[D1_UP_KINDS];
     int kind[D1_UP_KINDS], nk = 0, at = 0;
     for (int i = 0; i < D1_UP_KINDS; i++) {

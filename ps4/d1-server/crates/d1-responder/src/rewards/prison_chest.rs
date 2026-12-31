@@ -6,12 +6,16 @@
 //! What lies in it: Project Golden Age's table (its docs/catalogs/raid-chest-loot.tsv), and from the wiki page that a week's
 //! first one has "a very high chance" of an Exotic and later ones a far smaller one, and that the first one after Skolas's
 //! Revenge at level 35 has the ship, the shader and the emblem. The odds are not known: Golden Age's choice, and [`FIRST_EXOTIC`] ours.
-//! No source says what level 41 has: it gets the same.
+//!
+//! The level 41 Prison ("Prison of Elders: Taken") has a list of its own: [`draw_taken`].
+
+use d1_loadout::model::Tier;
 
 use super::currencies::{self, Source, MOTE_OF_LIGHT, STRANGE_COIN};
 use super::loot::{grant_item, RewardGrant};
 use super::store::{Owner, Period, RewardStore};
-use super::Rng;
+use super::tables::tables;
+use super::{enemy_drops, engrams, Rng};
 
 /// The Queen's and the Fallen's weapons.
 const WEAPONS: [u32; 18] = [
@@ -39,6 +43,7 @@ const ARMOUR_CHANCE: u32 = 250;
 const EXOTIC: u32 = 70;
 const FIRST_EXOTIC: u32 = 900;
 const HALF: u32 = 500;
+const TAKEN_ENGRAM: u32 = 250;
 
 const THIS_WEEK: &str = "prison.big_chest";
 const SKOLAS: &str = "prison.skolas";
@@ -66,14 +71,42 @@ fn draw(class: u32, level: u32, first: bool, rng: &mut Rng) -> (Vec<u32>, Vec<(u
     (pieces, stacks)
 }
 
+/// The same at level 41, for a Guardian of level `guardian`: Rare items and by chance one or two Legendary engrams, Strange Coins
+/// and Motes of Light, no year 1 gear (cryptarch-guide, "Prison of Elders: Taken", Chest Rewards). The guide counts all three
+/// chests together: that one or two Rare items lie in this one, and the odds, are ours.
+fn draw_taken(class: u32, guardian: u32, rng: &mut Rng) -> (Vec<u32>, Vec<(u32, u32)>) {
+    let mut pieces: Vec<u32> = Vec::new();
+    for _ in 0..rng.range(1, 2) {
+        // A slot, by its engram; then what drops for it at the Guardian's level.
+        let slot = enemy_drops::engram(rng, Tier::Rare).and_then(|e| tables().items.get(&e)).map_or(0, |d| d.bucket);
+        pieces.extend(rng.pick(&engrams::band_pool(Tier::Rare, slot, class, guardian)));
+    }
+    for _ in 0..2 {
+        if rng.chance(TAKEN_ENGRAM) {
+            pieces.extend(enemy_drops::engram(rng, Tier::Legendary));
+        }
+    }
+    let mut stacks = Vec::new();
+    for (item, most) in [(STRANGE_COIN, 2), (MOTE_OF_LIGHT, 2)] {
+        if rng.chance(HALF) {
+            stacks.push((item, rng.range(1, most)));
+        }
+    }
+    (pieces, stacks)
+}
+
 pub fn grant(store: &mut dyn RewardStore, character: u64, class: u32, activity: u32, seed: Option<u64>) -> RewardGrant {
     let me = Owner::Character(character);
-    let level = super::tables::tables().activities.get(&activity).map_or(0, |a| a.level);
+    let level = tables().activities.get(&activity).map_or(0, |a| a.level);
     let seed = seed.unwrap_or_else(|| std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), store.now()));
     let mut rng = Rng::new(seed);
-    let first = store.counter(me, THIS_WEEK, Period::Weekly) == 0;
-    store.add_counter(me, THIS_WEEK, Period::Weekly, 1);
-    let (mut pieces, stacks) = draw(class, level, first, &mut rng);
+    let (mut pieces, stacks) = if level >= 40 {
+        draw_taken(class, store.character_level(character), &mut rng)
+    } else {
+        let first = store.counter(me, THIS_WEEK, Period::Weekly) == 0;
+        store.add_counter(me, THIS_WEEK, Period::Weekly, 1);
+        draw(class, level, first, &mut rng)
+    };
     if level == 35 && store.counter(me, SKOLAS, Period::Forever) == 0 {
         store.add_counter(me, SKOLAS, Period::Forever, 1);
         pieces.extend(SKOLAS_FIRST);
@@ -97,9 +130,9 @@ mod tests {
 
     #[test]
     fn every_piece_is_known_and_fits_the_class_that_draws_it() {
-        let t = super::super::tables::tables();
+        let t = tables();
         for class in 0..3 {
-            for (level, seeds) in [(41, 0..400), (35, 0..400)] {
+            for (level, seeds) in [(28, 0..400), (35, 0..400)] {
                 let mut exotics = [0; 2];
                 for seed in seeds {
                     for first in [false, true] {
@@ -114,5 +147,32 @@ mod tests {
             }
         }
         assert!(SKOLAS_FIRST.iter().all(|h| t.items.contains_key(h)));
+    }
+
+    #[test]
+    fn the_level_41_prison_pays_its_own_list() {
+        use crate::rewards::store::MemoryStore;
+        const TAKEN: u32 = 604_017_503;
+        const LEVEL_28: u32 = 3_393_673_804;
+        let t = tables();
+        for class in 0..3 {
+            let mut s = MemoryStore::with_character(1, 2, class, 40);
+            let (mut rare, mut engrams) = (0, 0);
+            for seed in 0..200 {
+                let g = grant(&mut s, 2, class, TAKEN, Some(seed));
+                let defs: Vec<_> = g.items.iter().map(|id| &t.items[&s.item(*id).unwrap().item_hash]).collect();
+                for d in &defs {
+                    let gear = d.tier == Tier::Rare && !d.is_engram() && d.primary_max == 360;
+                    assert!(d.fits_class(class) && (gear || d.tier == Tier::Legendary && d.is_engram()), "{}", d.hash);
+                }
+                let of = defs.iter().filter(|d| d.is_engram()).count();
+                assert!((1..=2).contains(&(defs.len() - of)) && of <= 2, "{defs:?}");
+                (rare, engrams) = (rare + defs.len() - of, engrams + of);
+            }
+            assert!((250..350).contains(&rare) && (60..140).contains(&engrams), "class {class}: {rare} Rare items, {engrams} engrams");
+            assert_eq!(s.counter(Owner::Character(2), THIS_WEEK, Period::Weekly), 0, "the week's first chest, with its Exotic, is still to come");
+            grant(&mut s, 2, class, LEVEL_28, Some(1));
+            assert_eq!(s.counter(Owner::Character(2), THIS_WEEK, Period::Weekly), 1);
+        }
     }
 }

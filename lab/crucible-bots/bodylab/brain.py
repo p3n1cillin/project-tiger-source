@@ -6629,7 +6629,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
     import firetest
     spread_drop = {}     # 07:15 (13 Dec): bots dropped to spread them at the start are placements, not deaths: not reported
     # not on a strike route
-    if SPREAD_AT_START and len(smap.spawns) >= 4 and not STRIKE_ROUTE:
+    if SPREAD_AT_START and len(smap.points()) >= 4 and not STRIKE_ROUTE:
         at_ = {}
         for i_ in [0] + [b_.i for b_ in brains]:
             try:
@@ -6638,7 +6638,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
             except Exception:  # noqa: BLE001
                 at_[i_] = None
         go_ = set(in_the_way(at_, team_of))
-        say(f'brains: {len(go_)} of the bots begin in somebody\'s way, and come back at one of {len(smap.spawns)} spawn points')
+        say(f'brains: {len(go_)} of the bots begin in somebody\'s way, and come back at one of {len(smap.points())} spawn points')
         for b_ in brains:                  # (22:20: never every body at once: whoever is not in the way stays)
             if b_.i not in go_:
                 continue
@@ -6765,6 +6765,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
             last_pose.update({j_: p_ for j_, p_ in poses.items() if p_ is not None})
             if rnds.look(now):                   # a round begins: whatever was is over, and that all bodies went at once was no end of the world
                 BOT_DOWN.clear()
+                smap.home = {}                   # (you may begin at the other end this time)
                 _teardown[0] = 0.0
                 say('brains: a round begins: everybody stands')
             # 13:50: who has a super out (its charge fell from full to under half and stayed there 1 s): bots run from it

@@ -855,6 +855,7 @@ export class ActivitySession {
         this.rowReports?.lateTimers();
         this.consoles?.tick(this.endedSent || r.activityEnded);
         this.doors?.tick();
+        this.scans.tick();
         this.who.farm?.update();
         this.assist?.scan();
         this.stillWaiting.tick();
@@ -881,6 +882,9 @@ export class ActivitySession {
         // the host's word of now, not a sum; a message without `passed` speaks of a lone client: where it is, everybody is
         this.passed.clear();
         for (const b of msg.passed ?? msg.bundles ?? []) this.passed.add(Number(b) >>> 0);
+        // The client has arrived in an area: a Ghost link it was moving when the offer was made is wiped by the full
+        // row list it takes with the move, so one nobody's Ghost has said anything of yet is offered again.
+        this.scans.arrived();
         break;
       case "event_start":
       case "event_stop":

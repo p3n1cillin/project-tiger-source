@@ -477,8 +477,8 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 
 | Group | Count | Indices |
 |---|---:|---|
-| arena / works in game | 1 | 27 |
-| arena / offline only | 15 | 28-38, 335-338 |
+| arena / works in game | 3 | 27, 335, 337 |
+| arena / offline only | 13 | 28-38, 336, 338 |
 | arena / stub | 3 | 332-334 |
 | cinematic / works in game | 3 | 165, 167, 186 |
 | cinematic / partial | 2 | 230, 234 |
@@ -500,18 +500,18 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | raid / offline only | 9 | 14, 161, 381, 619, 621-623, 625-626 |
 | social / partial | 4 | 0-1, 39, 162 |
 | social / offline only | 16 | 2-7, 40, 383, 397-399, 550-554 |
-| story / works in game | 58 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 238-241, 254, 259-260, 268, 270, 273-275, 277, 387, 389, 391, 593, 599-600 |
-| story / partial | 4 | 164, 393, 395, 606 |
-| story / offline only | 91 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 242, 255, 269, 271-272, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
+| story / works in game | 63 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 238-242, 254, 259-260, 268, 270, 273-275, 277, 279, 387, 389-391, 395, 593, 599-601 |
+| story / partial | 3 | 164, 393, 606 |
+| story / offline only | 87 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 255, 269, 271-272, 276, 278, 388, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 602-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / works in game | 11 | 294, 302-307, 309-310, 473, 476 |
+| strike / works in game | 12 | 294, 302-310, 473, 476 |
 | strike / partial | 20 | 21, 72, 74, 78-86, 90-92, 288, 291, 297, 555, 561 |
-| strike / offline only | 178 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 308, 340-341, 426-456, 462-472, 474-475, 477-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
+| strike / offline only | 177 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 340-341, 426-456, 462-472, 474-475, 477-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
-| strike-playlist / works in game | 2 | 314, 318 |
-| strike-playlist / offline only | 31 | 280-287, 298-299, 301, 311-313, 315-317, 319-331, 342 |
+| strike-playlist / works in game | 4 | 282, 299, 314, 318 |
+| strike-playlist / offline only | 29 | 280-281, 283-287, 298, 301, 311-313, 315-317, 319-331, 342 |
 
-Activity counts: works in game 102, partial 42, offline only 382, stub 127, missing 0. Total 653.
+Activity counts: works in game 112, partial 41, offline only 373, stub 127, missing 0. Total 653.
 
 
 ## Summary counts

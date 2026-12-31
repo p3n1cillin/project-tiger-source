@@ -332,8 +332,7 @@ def one_match(world):
     say(f'{mode["name"]} on {world}: {mode["max_players"]} players ({"free-for-all" if ffa else str(mode["teams"]) + " teams of " + str(mode["team_size"])}), '
         f'{n} bots')
     ensure_mesh(world, key)
-    if env.get('CB_CONTROL'):
-        ensure_places(world, key)
+    ensure_places(world, key)                      # the zones, and in every mode where a team can stand up (spawnmap.py)
     if os.environ.get('CB_NOAFK', '1') == '1':             # a solo test leaves the player idle: no inactivity kick
         rc, out = py('noafk.py', timeout=120)
         say(f'inactivity kick off ({rc})')
@@ -341,7 +340,8 @@ def one_match(world):
 
 
 def ensure_places(world, key):
-    """Where the map's own zones are: places-<key>.json if kept, else read from your packages (modeplaces.py, about 3 s). Without it the bots make zones up."""
+    """Where the map's own things stand: places-<key>.json if kept, else read from your packages (modeplaces.py, about 3 s). Without it the bots make zones up, and until
+    they have seen some of the map both teams stand up where you have been."""
     if os.path.exists(os.path.join(HERE, f'places-{key}.json')):
         return
     try:
