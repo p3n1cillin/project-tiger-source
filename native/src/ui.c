@@ -649,13 +649,13 @@ int d1_rate_current(void);
 void d1_rate_stats(float* ticks, float* speed);
 int d1_fov_available(void);
 
-static const int k_rates[] = {30, 60, 72, 120, 144, 240, 0};
-static const char* const k_rate_names[] = {"30", "60", "72", "120", "144", "240", "Max"};
+static const int k_rates[] = {30, 40, 60, 72, 120, 144, 240, 0};
+static const char* const k_rate_names[] = {"30", "40", "60", "72", "120", "144", "240", "Max"};
 
 static void tab_video(void) {
     heading("Frame rate");
     int cur = d1_rate_current(), idx = -1;
-    int n = d1_interp_enabled() ? 7 : 5;  // 240 and Max come with interpolation
+    int n = d1_interp_enabled() ? 8 : 6;  // 240 and Max come with interpolation
     for (int i = 0; i < n; i++) if (k_rates[i] == cur) idx = i;
     int pick = idx;
     if (options(NULL, k_rate_names, n, &pick) && pick >= 0) { g_set.fps = k_rates[pick]; d1_rate_set(g_set.fps); }
