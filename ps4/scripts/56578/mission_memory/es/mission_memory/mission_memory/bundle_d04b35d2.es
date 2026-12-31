@@ -76,8 +76,6 @@ mission_memory_squadwait cw_19
 mission_memory_squadwait cw_20
 mission_memory_squadwait cw_21
 mission_memory_squadwait cw_22
-mission_memory_squadwait cw_23
-mission_memory_squadwait cw_24
 
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
@@ -101,109 +99,101 @@ def arm_squad(sq):
 
 # The wait on a squad (ours, see mission_memory_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_captain_boss_fake:
-        cw_0.mark()
-    if sq == sq_servitors:
-        cw_1.mark()
     if sq == sq_sniper_near1:
-        cw_2.mark()
+        cw_0.mark()
     if sq == sq_sniper_near2:
-        cw_3.mark()
+        cw_1.mark()
     if sq == sq_sniper_far1:
-        cw_4.mark()
+        cw_2.mark()
     if sq == sq_sniper_far2:
-        cw_5.mark()
+        cw_3.mark()
     if sq == sq_fodder_near1:
-        cw_6.mark()
+        cw_4.mark()
     if sq == sq_fodder_near2:
-        cw_7.mark()
+        cw_5.mark()
     if sq == sq_fodder_far1:
-        cw_8.mark()
+        cw_6.mark()
     if sq == sq_fodder_far2:
-        cw_9.mark()
+        cw_7.mark()
     if sq == sq_bouncer_near:
-        cw_10.mark()
+        cw_8.mark()
     if sq == sq_bouncer_far:
-        cw_11.mark()
+        cw_9.mark()
     if sq == sq_pipe_hoppers:
-        cw_12.mark()
+        cw_10.mark()
     if sq == sq_dropship_near:
-        cw_13.mark()
+        cw_11.mark()
     if sq == sq_dropship_far:
-        cw_14.mark()
+        cw_12.mark()
     if sq == sq_fodder_near3:
-        cw_15.mark()
+        cw_13.mark()
     if sq == sq_fodder_far3:
-        cw_16.mark()
+        cw_14.mark()
     if sq == sq_fodder_far4:
-        cw_17.mark()
+        cw_15.mark()
     if sq == sq_fodder_far5:
-        cw_18.mark()
+        cw_16.mark()
     if sq == sq_pipe_shanks:
-        cw_19.mark()
+        cw_17.mark()
     if sq == sq_dropship_bomber:
-        cw_20.mark()
+        cw_18.mark()
     if sq == sq_dropship_bomber_reverse:
-        cw_21.mark()
+        cw_19.mark()
     if sq == sq_servitor_catwalk:
-        cw_22.mark()
+        cw_20.mark()
     if sq == sq_servitor_final:
-        cw_23.mark()
+        cw_21.mark()
     if sq == sq_captain_boss:
-        cw_24.mark()
+        cw_22.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_captain_boss_fake:
-        return cw_0.gone(sq_captain_boss_fake, "sq_captain_boss_fake", false, "")
-    if sq == sq_servitors:
-        return cw_1.gone(sq_servitors, "sq_servitors", false, "")
     if sq == sq_sniper_near1:
-        return cw_2.gone(sq_sniper_near1, "sq_sniper_near1", false, "")
+        return cw_0.gone(sq_sniper_near1, "sq_sniper_near1", false, "")
     if sq == sq_sniper_near2:
-        return cw_3.gone(sq_sniper_near2, "sq_sniper_near2", false, "")
+        return cw_1.gone(sq_sniper_near2, "sq_sniper_near2", false, "")
     if sq == sq_sniper_far1:
-        return cw_4.gone(sq_sniper_far1, "sq_sniper_far1", false, "")
+        return cw_2.gone(sq_sniper_far1, "sq_sniper_far1", false, "")
     if sq == sq_sniper_far2:
-        return cw_5.gone(sq_sniper_far2, "sq_sniper_far2", false, "")
+        return cw_3.gone(sq_sniper_far2, "sq_sniper_far2", false, "")
     if sq == sq_fodder_near1:
-        return cw_6.gone(sq_fodder_near1, "sq_fodder_near1", false, "")
+        return cw_4.gone(sq_fodder_near1, "sq_fodder_near1", false, "")
     if sq == sq_fodder_near2:
-        return cw_7.gone(sq_fodder_near2, "sq_fodder_near2", false, "")
+        return cw_5.gone(sq_fodder_near2, "sq_fodder_near2", false, "")
     if sq == sq_fodder_far1:
-        return cw_8.gone(sq_fodder_far1, "sq_fodder_far1", false, "")
+        return cw_6.gone(sq_fodder_far1, "sq_fodder_far1", false, "")
     if sq == sq_fodder_far2:
-        return cw_9.gone(sq_fodder_far2, "sq_fodder_far2", false, "")
+        return cw_7.gone(sq_fodder_far2, "sq_fodder_far2", false, "")
     if sq == sq_bouncer_near:
-        return cw_10.gone(sq_bouncer_near, "sq_bouncer_near", false, "")
+        return cw_8.gone(sq_bouncer_near, "sq_bouncer_near", false, "")
     if sq == sq_bouncer_far:
-        return cw_11.gone(sq_bouncer_far, "sq_bouncer_far", false, "")
+        return cw_9.gone(sq_bouncer_far, "sq_bouncer_far", false, "")
     if sq == sq_pipe_hoppers:
-        return cw_12.gone(sq_pipe_hoppers, "sq_pipe_hoppers", false, "")
+        return cw_10.gone(sq_pipe_hoppers, "sq_pipe_hoppers", false, "")
     if sq == sq_dropship_near:
-        return cw_13.skip("sq_dropship_near")
+        return cw_11.skip("sq_dropship_near")
     if sq == sq_dropship_far:
-        return cw_14.skip("sq_dropship_far")
+        return cw_12.skip("sq_dropship_far")
     if sq == sq_fodder_near3:
-        return cw_15.gone(sq_fodder_near3, "sq_fodder_near3", false, "")
+        return cw_13.gone(sq_fodder_near3, "sq_fodder_near3", false, "")
     if sq == sq_fodder_far3:
-        return cw_16.gone(sq_fodder_far3, "sq_fodder_far3", false, "")
+        return cw_14.gone(sq_fodder_far3, "sq_fodder_far3", false, "")
     if sq == sq_fodder_far4:
-        return cw_17.gone(sq_fodder_far4, "sq_fodder_far4", false, "")
+        return cw_15.gone(sq_fodder_far4, "sq_fodder_far4", false, "")
     if sq == sq_fodder_far5:
-        return cw_18.gone(sq_fodder_far5, "sq_fodder_far5", false, "")
+        return cw_16.gone(sq_fodder_far5, "sq_fodder_far5", false, "")
     if sq == sq_pipe_shanks:
-        return cw_19.gone(sq_pipe_shanks, "sq_pipe_shanks", false, "")
+        return cw_17.gone(sq_pipe_shanks, "sq_pipe_shanks", false, "")
     if sq == sq_dropship_bomber:
-        return cw_20.skip("sq_dropship_bomber")
+        return cw_18.skip("sq_dropship_bomber")
     if sq == sq_dropship_bomber_reverse:
-        return cw_21.skip("sq_dropship_bomber_reverse")
+        return cw_19.skip("sq_dropship_bomber_reverse")
     if sq == sq_servitor_catwalk:
-        return cw_22.gone(sq_servitor_catwalk, "sq_servitor_catwalk", false, "")
+        return cw_20.gone(sq_servitor_catwalk, "sq_servitor_catwalk", false, "")
     if sq == sq_servitor_final:
-        return cw_23.gone(sq_servitor_final, "sq_servitor_final", false, "")
+        return cw_21.gone(sq_servitor_final, "sq_servitor_final", false, "")
     if sq == sq_captain_boss:
-        return cw_24.gone(sq_captain_boss, "sq_captain_boss", true, "a boss")
+        return cw_22.gone(sq_captain_boss, "sq_captain_boss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
@@ -212,82 +202,72 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_captain_boss_fake, "sq_captain_boss_fake", false, "") or held
-        held = cw_1.observe(sq_servitors, "sq_servitors", false, "") or held
-        held = cw_2.observe(sq_sniper_near1, "sq_sniper_near1", false, "") or held
-        held = cw_3.observe(sq_sniper_near2, "sq_sniper_near2", false, "") or held
-        held = cw_4.observe(sq_sniper_far1, "sq_sniper_far1", false, "") or held
-        held = cw_5.observe(sq_sniper_far2, "sq_sniper_far2", false, "") or held
-        held = cw_6.observe(sq_fodder_near1, "sq_fodder_near1", false, "") or held
-        held = cw_7.observe(sq_fodder_near2, "sq_fodder_near2", false, "") or held
-        held = cw_8.observe(sq_fodder_far1, "sq_fodder_far1", false, "") or held
-        held = cw_9.observe(sq_fodder_far2, "sq_fodder_far2", false, "") or held
-        held = cw_10.observe(sq_bouncer_near, "sq_bouncer_near", false, "") or held
-        held = cw_11.observe(sq_bouncer_far, "sq_bouncer_far", false, "") or held
-        held = cw_12.observe(sq_pipe_hoppers, "sq_pipe_hoppers", false, "") or held
-        held = cw_15.observe(sq_fodder_near3, "sq_fodder_near3", false, "") or held
-        held = cw_16.observe(sq_fodder_far3, "sq_fodder_far3", false, "") or held
-        held = cw_17.observe(sq_fodder_far4, "sq_fodder_far4", false, "") or held
-        held = cw_18.observe(sq_fodder_far5, "sq_fodder_far5", false, "") or held
-        held = cw_19.observe(sq_pipe_shanks, "sq_pipe_shanks", false, "") or held
-        held = cw_22.observe(sq_servitor_catwalk, "sq_servitor_catwalk", false, "") or held
-        held = cw_23.observe(sq_servitor_final, "sq_servitor_final", false, "") or held
-        held = cw_24.observe(sq_captain_boss, "sq_captain_boss", true, "a boss") or held
+        held = cw_0.observe(sq_sniper_near1, "sq_sniper_near1", false, "") or held
+        held = cw_1.observe(sq_sniper_near2, "sq_sniper_near2", false, "") or held
+        held = cw_2.observe(sq_sniper_far1, "sq_sniper_far1", false, "") or held
+        held = cw_3.observe(sq_sniper_far2, "sq_sniper_far2", false, "") or held
+        held = cw_4.observe(sq_fodder_near1, "sq_fodder_near1", false, "") or held
+        held = cw_5.observe(sq_fodder_near2, "sq_fodder_near2", false, "") or held
+        held = cw_6.observe(sq_fodder_far1, "sq_fodder_far1", false, "") or held
+        held = cw_7.observe(sq_fodder_far2, "sq_fodder_far2", false, "") or held
+        held = cw_8.observe(sq_bouncer_near, "sq_bouncer_near", false, "") or held
+        held = cw_9.observe(sq_bouncer_far, "sq_bouncer_far", false, "") or held
+        held = cw_10.observe(sq_pipe_hoppers, "sq_pipe_hoppers", false, "") or held
+        held = cw_13.observe(sq_fodder_near3, "sq_fodder_near3", false, "") or held
+        held = cw_14.observe(sq_fodder_far3, "sq_fodder_far3", false, "") or held
+        held = cw_15.observe(sq_fodder_far4, "sq_fodder_far4", false, "") or held
+        held = cw_16.observe(sq_fodder_far5, "sq_fodder_far5", false, "") or held
+        held = cw_17.observe(sq_pipe_shanks, "sq_pipe_shanks", false, "") or held
+        held = cw_20.observe(sq_servitor_catwalk, "sq_servitor_catwalk", false, "") or held
+        held = cw_21.observe(sq_servitor_final, "sq_servitor_final", false, "") or held
+        held = cw_22.observe(sq_captain_boss, "sq_captain_boss", true, "a boss") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_memory: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_22.pending() or cw_23.pending():
-            if idle_after([sq_captain_boss_fake, sq_servitors, sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2, sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_servitor_catwalk, sq_servitor_final, sq_captain_boss], []) > 0:
-                cw_0.give_up("sq_captain_boss_fake", sq_captain_boss_fake, true)
-                cw_1.give_up("sq_servitors", sq_servitors, true)
-                cw_2.give_up("sq_sniper_near1", sq_sniper_near1, false)
-                cw_3.give_up("sq_sniper_near2", sq_sniper_near2, false)
-                cw_4.give_up("sq_sniper_far1", sq_sniper_far1, false)
-                cw_5.give_up("sq_sniper_far2", sq_sniper_far2, false)
-                cw_6.give_up("sq_fodder_near1", sq_fodder_near1, false)
-                cw_7.give_up("sq_fodder_near2", sq_fodder_near2, false)
-                cw_8.give_up("sq_fodder_far1", sq_fodder_far1, false)
-                cw_9.give_up("sq_fodder_far2", sq_fodder_far2, false)
-                cw_10.give_up("sq_bouncer_near", sq_bouncer_near, false)
-                cw_11.give_up("sq_bouncer_far", sq_bouncer_far, false)
-                cw_12.give_up("sq_pipe_hoppers", sq_pipe_hoppers, false)
-                cw_15.give_up("sq_fodder_near3", sq_fodder_near3, false)
-                cw_16.give_up("sq_fodder_far3", sq_fodder_far3, false)
-                cw_17.give_up("sq_fodder_far4", sq_fodder_far4, false)
-                cw_18.give_up("sq_fodder_far5", sq_fodder_far5, false)
-                cw_19.give_up("sq_pipe_shanks", sq_pipe_shanks, false)
-                cw_22.give_up("sq_servitor_catwalk", sq_servitor_catwalk, true)
-                cw_23.give_up("sq_servitor_final", sq_servitor_final, true)
-            elif (cw_0.met(sq_captain_boss_fake) or cw_1.met(sq_servitors) or cw_2.met(sq_sniper_near1) or cw_3.met(sq_sniper_near2) or cw_4.met(sq_sniper_far1) or cw_5.met(sq_sniper_far2) or cw_6.met(sq_fodder_near1) or cw_7.met(sq_fodder_near2) or cw_8.met(sq_fodder_far1) or cw_9.met(sq_fodder_far2) or cw_10.met(sq_bouncer_near) or cw_11.met(sq_bouncer_far) or cw_12.met(sq_pipe_hoppers) or cw_15.met(sq_fodder_near3) or cw_16.met(sq_fodder_far3) or cw_17.met(sq_fodder_far4) or cw_18.met(sq_fodder_far5) or cw_19.met(sq_pipe_shanks) or cw_22.met(sq_servitor_catwalk) or cw_23.met(sq_servitor_final)) and fight_quiet([sq_captain_boss_fake, sq_servitors, sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2, sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_servitor_catwalk, sq_servitor_final, sq_captain_boss]):
-                cw_0.leave_out("sq_captain_boss_fake", sq_captain_boss_fake)
-                cw_1.leave_out("sq_servitors", sq_servitors)
-                cw_2.leave_out("sq_sniper_near1", sq_sniper_near1)
-                cw_3.leave_out("sq_sniper_near2", sq_sniper_near2)
-                cw_4.leave_out("sq_sniper_far1", sq_sniper_far1)
-                cw_5.leave_out("sq_sniper_far2", sq_sniper_far2)
-                cw_6.leave_out("sq_fodder_near1", sq_fodder_near1)
-                cw_7.leave_out("sq_fodder_near2", sq_fodder_near2)
-                cw_8.leave_out("sq_fodder_far1", sq_fodder_far1)
-                cw_9.leave_out("sq_fodder_far2", sq_fodder_far2)
-                cw_10.leave_out("sq_bouncer_near", sq_bouncer_near)
-                cw_11.leave_out("sq_bouncer_far", sq_bouncer_far)
-                cw_12.leave_out("sq_pipe_hoppers", sq_pipe_hoppers)
-                cw_15.leave_out("sq_fodder_near3", sq_fodder_near3)
-                cw_16.leave_out("sq_fodder_far3", sq_fodder_far3)
-                cw_17.leave_out("sq_fodder_far4", sq_fodder_far4)
-                cw_18.leave_out("sq_fodder_far5", sq_fodder_far5)
-                cw_19.leave_out("sq_pipe_shanks", sq_pipe_shanks)
-                cw_22.leave_out("sq_servitor_catwalk", sq_servitor_catwalk)
-                cw_23.leave_out("sq_servitor_final", sq_servitor_final)
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_20.pending() or cw_21.pending():
+            if idle_after([sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2, sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_servitor_catwalk, sq_servitor_final, sq_captain_boss], []) > 0:
+                cw_0.give_up("sq_sniper_near1", sq_sniper_near1, false)
+                cw_1.give_up("sq_sniper_near2", sq_sniper_near2, false)
+                cw_2.give_up("sq_sniper_far1", sq_sniper_far1, false)
+                cw_3.give_up("sq_sniper_far2", sq_sniper_far2, false)
+                cw_4.give_up("sq_fodder_near1", sq_fodder_near1, false)
+                cw_5.give_up("sq_fodder_near2", sq_fodder_near2, false)
+                cw_6.give_up("sq_fodder_far1", sq_fodder_far1, false)
+                cw_7.give_up("sq_fodder_far2", sq_fodder_far2, false)
+                cw_8.give_up("sq_bouncer_near", sq_bouncer_near, false)
+                cw_9.give_up("sq_bouncer_far", sq_bouncer_far, false)
+                cw_10.give_up("sq_pipe_hoppers", sq_pipe_hoppers, false)
+                cw_13.give_up("sq_fodder_near3", sq_fodder_near3, false)
+                cw_14.give_up("sq_fodder_far3", sq_fodder_far3, false)
+                cw_15.give_up("sq_fodder_far4", sq_fodder_far4, false)
+                cw_16.give_up("sq_fodder_far5", sq_fodder_far5, false)
+                cw_17.give_up("sq_pipe_shanks", sq_pipe_shanks, false)
+                cw_20.give_up("sq_servitor_catwalk", sq_servitor_catwalk, true)
+                cw_21.give_up("sq_servitor_final", sq_servitor_final, true)
+            elif (cw_0.met(sq_sniper_near1) or cw_1.met(sq_sniper_near2) or cw_2.met(sq_sniper_far1) or cw_3.met(sq_sniper_far2) or cw_4.met(sq_fodder_near1) or cw_5.met(sq_fodder_near2) or cw_6.met(sq_fodder_far1) or cw_7.met(sq_fodder_far2) or cw_8.met(sq_bouncer_near) or cw_9.met(sq_bouncer_far) or cw_10.met(sq_pipe_hoppers) or cw_13.met(sq_fodder_near3) or cw_14.met(sq_fodder_far3) or cw_15.met(sq_fodder_far4) or cw_16.met(sq_fodder_far5) or cw_17.met(sq_pipe_shanks) or cw_20.met(sq_servitor_catwalk) or cw_21.met(sq_servitor_final)) and fight_quiet([sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2, sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_servitor_catwalk, sq_servitor_final, sq_captain_boss]):
+                cw_0.leave_out("sq_sniper_near1", sq_sniper_near1)
+                cw_1.leave_out("sq_sniper_near2", sq_sniper_near2)
+                cw_2.leave_out("sq_sniper_far1", sq_sniper_far1)
+                cw_3.leave_out("sq_sniper_far2", sq_sniper_far2)
+                cw_4.leave_out("sq_fodder_near1", sq_fodder_near1)
+                cw_5.leave_out("sq_fodder_near2", sq_fodder_near2)
+                cw_6.leave_out("sq_fodder_far1", sq_fodder_far1)
+                cw_7.leave_out("sq_fodder_far2", sq_fodder_far2)
+                cw_8.leave_out("sq_bouncer_near", sq_bouncer_near)
+                cw_9.leave_out("sq_bouncer_far", sq_bouncer_far)
+                cw_10.leave_out("sq_pipe_hoppers", sq_pipe_hoppers)
+                cw_13.leave_out("sq_fodder_near3", sq_fodder_near3)
+                cw_14.leave_out("sq_fodder_far3", sq_fodder_far3)
+                cw_15.leave_out("sq_fodder_far4", sq_fodder_far4)
+                cw_16.leave_out("sq_fodder_far5", sq_fodder_far5)
+                cw_17.leave_out("sq_pipe_shanks", sq_pipe_shanks)
+                cw_20.leave_out("sq_servitor_catwalk", sq_servitor_catwalk)
+                cw_21.leave_out("sq_servitor_final", sq_servitor_final)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_captain_boss_fake:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_servitors:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_servitor_catwalk:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_servitor_final:
@@ -309,48 +289,44 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == sq_captain_boss_fake:
-        return cw_0.still_for()
-    if sq == sq_servitors:
-        return cw_1.still_for()
     if sq == sq_sniper_near1:
-        return cw_2.still_for()
+        return cw_0.still_for()
     if sq == sq_sniper_near2:
-        return cw_3.still_for()
+        return cw_1.still_for()
     if sq == sq_sniper_far1:
-        return cw_4.still_for()
+        return cw_2.still_for()
     if sq == sq_sniper_far2:
-        return cw_5.still_for()
+        return cw_3.still_for()
     if sq == sq_fodder_near1:
-        return cw_6.still_for()
+        return cw_4.still_for()
     if sq == sq_fodder_near2:
-        return cw_7.still_for()
+        return cw_5.still_for()
     if sq == sq_fodder_far1:
-        return cw_8.still_for()
+        return cw_6.still_for()
     if sq == sq_fodder_far2:
-        return cw_9.still_for()
+        return cw_7.still_for()
     if sq == sq_bouncer_near:
-        return cw_10.still_for()
+        return cw_8.still_for()
     if sq == sq_bouncer_far:
-        return cw_11.still_for()
+        return cw_9.still_for()
     if sq == sq_pipe_hoppers:
-        return cw_12.still_for()
+        return cw_10.still_for()
     if sq == sq_fodder_near3:
-        return cw_15.still_for()
+        return cw_13.still_for()
     if sq == sq_fodder_far3:
-        return cw_16.still_for()
+        return cw_14.still_for()
     if sq == sq_fodder_far4:
-        return cw_17.still_for()
+        return cw_15.still_for()
     if sq == sq_fodder_far5:
-        return cw_18.still_for()
+        return cw_16.still_for()
     if sq == sq_pipe_shanks:
-        return cw_19.still_for()
+        return cw_17.still_for()
     if sq == sq_servitor_catwalk:
-        return cw_22.still_for()
+        return cw_20.still_for()
     if sq == sq_servitor_final:
-        return cw_23.still_for()
+        return cw_21.still_for()
     if sq == sq_captain_boss:
-        return cw_24.still_for()
+        return cw_22.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -441,7 +417,6 @@ def begin_fake():
 
 script sc_fake():
     place_squads([sq_captain_boss_fake, sq_servitors], [])
-    sleep_until(squads_dead([sq_captain_boss_fake, sq_servitors], []))
     fake_done = true
 
 def fake_cleared():
@@ -463,6 +438,8 @@ script sc_ambush():
     sleep_until(squads_dead([sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_dropship_bomber, sq_dropship_bomber_reverse], []) or squads_low([sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_dropship_bomber, sq_dropship_bomber_reverse], [], 2))
     place_squads([sq_servitor_catwalk, sq_servitor_final], [])
     sleep_until(squads_dead([sq_servitor_catwalk, sq_servitor_final], []))
+    sq_captain_boss_fake.remove()
+    sq_servitors.remove()
     place_squads([sq_captain_boss], [])
     sleep_until(squads_dead([sq_captain_boss], []))
     ambush_done = true

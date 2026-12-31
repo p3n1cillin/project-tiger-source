@@ -9,6 +9,7 @@
 # row and is not used.
 
 strike_starfish_objective obj_s1_phase06_m1
+nav_point ap_kill_boss01
 encounter_handle enc_ship_starfish
 
 script init(): pass
@@ -17,6 +18,8 @@ script complete(): pass
 
 script main():
     obj_s1_phase06_m1.announce()
+    obj_s1_phase06_m1._player_objective.nav_point_activate(ap_kill_boss01)  # waypoint: by analogy (ours)
     enc_ship_starfish.begin_boss()
     sleep_until(enc_ship_starfish.boss_cleared())
+    obj_s1_phase06_m1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_s1_phase06_m1.finish()

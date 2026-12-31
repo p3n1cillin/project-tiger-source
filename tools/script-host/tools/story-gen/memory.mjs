@@ -13,6 +13,12 @@ const BREACH = "bundle_d04b35d2";
 const HWY = "bundle_3d46de1e";
 
 const SQ = (...n) => n;
+// A prompt of the mission's own: offered until a player has used it. 180 s: ours, so that a use never reported does not end the mission there.
+const use = (object, prompt) => `${object}.create()
+${prompt}.enable_all_players()
+sleep_until_timeout(${prompt}.is_active(), 180)
+sleep(6)  # ours: the scan's length is not observed
+${object}.set_device_position(1)`;
 
 export const spec = {
   world: W,
@@ -28,14 +34,17 @@ export const spec = {
       name: "phase_hinthangar",
       region: "hangar",
       short: "the hangar (the start)",
-      comment: `the start (inferred from the names and the mission's story order; not the export's row order), so once the party is ready the activity goes live here. One objective, pobj_hinthangar (an incoming and a completion line, no trigger of its own). The hangar bundle (${HANGAR}, slice set 80) places its five squads one after the other in the order of their names (the locker room, the overwatch, the computer room, the transition, the scan; ours), each once the one before is dead; the Ghost's pulse and the light beacon (the phase's objects) are raised when they are dead and the objective is done. The interactable object, the sequences, the monitor and the nav point are not written.`,
+      comment: `the start (inferred from the names and the mission's story order; not the export's row order), so once the party is ready the activity goes live here. One objective, pobj_hinthangar (an incoming and a completion line, no trigger of its own). The hangar bundle (${HANGAR}, slice set 80) places its five squads one after the other in the order of their names (the locker room, the overwatch, the computer room, the transition, the scan; ours), each once the one before is dead; when they are dead the phase's interactable is offered at its nav point, and once it is used (or after 180 s, ours) the Ghost's pulse and the light beacon are raised and the objective is done. The sequences and the monitor are not written.`,
       objectives: ["pobj_hinthangar"],
-      decls: [["object", "o_ghost_pulse"], ["object", "o_light_beacon"]],
+      decls: [["object", "o_ghost_pulse"], ["object", "o_light_beacon"], ["object", "o_hangar_interactable"]],
+      instances: [["interactable", "_use_hangar"]],
+      userImport: ["_use_hangar.import_only_bind(o_hangar_interactable)"],
       encs: [HANGAR],
       body: `${READY}
 pobj_hinthangar.announce()
 ${HANGAR}.begin_hangar()
 sleep_until(${HANGAR}.hangar_cleared())
+${use("o_hangar_interactable", "_use_hangar")}
 o_ghost_pulse.create()
 o_light_beacon.create()
 pobj_hinthangar.finish()`,
@@ -44,14 +53,17 @@ pobj_hinthangar.finish()`,
       name: "phase_hintgraveyard",
       region: "graveyard",
       short: "the graveyard, chase the captain",
-      comment: `the graveyard (inferred from the names). Two objectives in the order of their names (ours: go to the graveyard, chase the captain), pobj_gotograveyard and pobj_chasecaptain (each an incoming and a completion line, no trigger of its own). The graveyard bundle (${GRAVE}, slice set 56) places the ruins (the spider tank's squad, the two tank ruins and the power boxes) with the first and the street (the garage, the roof, the rushers and the two truck squads) and then the captain with the second, each group after the one before is dead (ours); the Ghost's pulse is raised with the first and the light beacon with the second. The escape timer, the interactable object and the sequences are not written.`,
+      comment: `the graveyard (inferred from the names). Two objectives in the order of their names (ours: go to the graveyard, chase the captain), pobj_gotograveyard and pobj_chasecaptain (each an incoming and a completion line, no trigger of its own). The graveyard bundle (${GRAVE}, slice set 56) places the ruins (the spider tank's squad, the two tank ruins and the power boxes) with the first and the street (the garage, the roof, the rushers and the two truck squads) and then the captain with the second, each group after the one before is dead (ours); the phase's interactable is offered once the ruins are quiet and the Ghost's pulse follows its use (or 180 s, ours), the light beacon comes with the second. The escape timer and the sequences are not written.`,
       objectives: ["pobj_gotograveyard", "pobj_chasecaptain"],
-      decls: [["object", "o_ghost_pulse"], ["object", "o_light_beacon"]],
+      decls: [["object", "o_ghost_pulse"], ["object", "o_light_beacon"], ["object", "o_graveyard_interactable"]],
+      instances: [["interactable", "_use_graveyard"]],
+      userImport: ["_use_graveyard.import_only_bind(o_graveyard_interactable)"],
       encs: [GRAVE],
       body: `pobj_gotograveyard.announce()
-o_ghost_pulse.create()
 ${GRAVE}.begin_ruins()
 sleep_until(${GRAVE}.ruins_cleared())
+${use("o_graveyard_interactable", "_use_graveyard")}
+o_ghost_pulse.create()
 pobj_gotograveyard.finish()
 pobj_chasecaptain.announce()
 o_light_beacon.create()
@@ -65,9 +77,11 @@ pobj_chasecaptain.finish()`,
       name: "phase_hintbreach",
       region: "breach",
       short: "the breach, the fake boss",
-      comment: `the breach (inferred from the names). Two objectives in the order of their names (ours: go to the breach, then hint the breach), pobj_goto_breach (done when the phase's trigger pt_breach_room has fired, bound to tv_breach_room; inferred from the names; in game this wait would stall if the trigger never fires) and pobj_hintbreach (each an incoming and a completion line, no trigger of its own). The Siva scan object is raised with the second, which waits for pt_breach_blood and then places the breach bundle's fake boss and its servitors (${BREACH}, slice set 16; ours) and is done when pt_breach_bosstrigger has fired and they are dead. The Siva interactable, the sequences, the monitor and the nav point are not written.`,
+      comment: `the breach (inferred from the names). Two objectives in the order of their names (ours: go to the breach, then hint the breach), pobj_goto_breach (done when the phase's trigger pt_breach_room has fired, bound to tv_breach_room; inferred from the names; in game this wait would stall if the trigger never fires) and pobj_hintbreach (each an incoming and a completion line, no trigger of its own). The Siva scan object is raised with the second, which waits for pt_breach_blood and the use of the Siva interactable (or 180 s, ours) and then places the breach bundle's fake boss and its servitors, who stand behind bars and are not waited on (${BREACH}, slice set 16; ours); it is done 6 s (ours) after pt_breach_bosstrigger has fired. The sequences and the monitor are not written.`,
       objectives: ["pobj_goto_breach", "pobj_hintbreach"],
-      decls: [["object", "o_siva_scan"]],
+      decls: [["object", "o_siva_scan"], ["object", "o_siva_interactable"]],
+      instances: [["interactable", "_use_siva"]],
+      userImport: ["_use_siva.import_only_bind(o_siva_interactable)"],
       trigs: ["pt_breach_room", "pt_breach_blood", "pt_breach_bosstrigger"],
       encs: [BREACH],
       body: `pobj_goto_breach.announce()
@@ -76,16 +90,17 @@ pobj_goto_breach.finish()
 pobj_hintbreach.announce()
 o_siva_scan.create()
 sleep_until(pt_breach_blood.is_triggered())
+${use("o_siva_interactable", "_use_siva")}
 ${BREACH}.begin_fake()
 sleep_until(pt_breach_bosstrigger.is_triggered())
-sleep_until(${BREACH}.fake_cleared())
+sleep(6)  # ours: a look at the captain behind the bars
 pobj_hintbreach.finish()`,
     },
     {
       name: "phase_combatbreach",
       region: "breach",
       short: "the ambush and the stash",
-      comment: `the fight in the breach (inferred from its name, combat; placed in the breach region because its rows are the breach's). Two objectives in the order of their names (ours: the combat, then the stash), pobj_combatbreach and pobj_stashbreach (each an incoming and a completion line, no trigger of its own). The breach bundle (${BREACH}) places the ambush (snipers, fodder, bouncers, pipe squads and the dropships in waves, then the servitors and the captain), each wave once the one before is dead (ours); then the fallen stash is raised and the second objective is done when the phase's trigger pt_breach_treasure has fired (inferred; in game this wait would stall if the trigger never fires). The nav point is not written.`,
+      comment: `the fight in the breach (inferred from its name, combat; placed in the breach region because its rows are the breach's). Two objectives in the order of their names (ours: the combat, then the stash), pobj_combatbreach and pobj_stashbreach (each an incoming and a completion line, no trigger of its own). The breach bundle (${BREACH}) places the ambush (snipers, fodder, bouncers, pipe squads and the dropships in waves, then the servitors and the captain), each wave once the one before is dead (ours); then the fallen stash is raised and the second objective is done when the phase's trigger pt_breach_treasure has fired (inferred; in game this wait would stall if the trigger never fires).`,
       objectives: ["pobj_combatbreach", "pobj_stashbreach"],
       decls: [["object", "o_fallen_stash"]],
       trigs: ["pt_breach_treasure"],
@@ -104,7 +119,7 @@ pobj_stashbreach.finish()`,
       region: "highway",
       short: "the highway, storm the ketch (inferred last)",
       outro: true,
-      comment: `the highway and the end of the mission (inferred last: nothing follows it by name; the export has no end phase row). Two objectives, pobj_gotorail and then pobj_storm_ketch (ours: the export lists them the other way round, the names say go to the rail and then storm the ketch; each an incoming and a completion line, no trigger of its own). The highway bundle (${HWY}, slice set 88) places the way to the rail in groups, each once the one before is dead (ours); the rail's lean object is raised and the first objective is done when the phase's trigger pt_rail has fired (inferred; in game this wait would stall if the trigger never fires) and the squads are dead. The second waits for the bundle's pt_dropship and places the reinforcements, then waits for pt_gangplank and places the jumpers, the originals and the ketch's squads. The activity is completed after it: the phase waits a short time and completes the activity, and the lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). The sequences, the monitor and the nav points are not written.`,
+      comment: `the highway and the end of the mission (inferred last: nothing follows it by name; the export has no end phase row). Two objectives, pobj_gotorail and then pobj_storm_ketch (ours: the export lists them the other way round, the names say go to the rail and then storm the ketch; each an incoming and a completion line, no trigger of its own). The highway bundle (${HWY}, slice set 88) places the way to the rail in groups, each once the one before is dead (ours); the rail's lean object is raised and the first objective is done when the phase's trigger pt_rail has fired (inferred; in game this wait would stall if the trigger never fires) and the squads are dead. The second waits for the bundle's pt_dropship and places the reinforcements, then waits for pt_gangplank and places the jumpers, the originals and the ketch's squads. The activity is completed after it: the phase waits a short time and completes the activity, and the lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). The sequences and the monitor are not written.`,
       objectives: ["pobj_gotorail", "pobj_storm_ketch"],
       decls: [["object", "o_rail_lean_interactable"]],
       trigs: ["pt_rail"],
@@ -156,12 +171,14 @@ set_activity_complete()`,
       header: `The breach: the bundle 0xd04b35d2 (slice set 16; no name found for it). Written: the fake boss and the servitors, and the ambush in four waves (snipers and fodder; bouncers, pipe hoppers and the two dropships; more fodder, the pipe shanks and the two bombers; the catwalk and final servitors) and the captain: 25 squads. The groups and their order are ours (inferred from the names). Not written: the two test squads, the two trickle respawn squads, the highway barrier and the eleven Siva areas of denial (objects), the three enemy objectives (fake boss, ambush and boss ambush), the pilots' actor rows, the nanite swarm hop-on and its filter, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         return sections(e, {
-          fake: [{ pw: SQ("sq_captain_boss_fake", "sq_servitors") }],
+          // the captain and his Servitors stand behind bars there: nobody has to kill them, and they are gone when he comes out himself
+          fake: [{ p: SQ("sq_captain_boss_fake", "sq_servitors") }],
           ambush: [
             { pw: SQ("sq_sniper_near1", "sq_sniper_near2", "sq_sniper_far1", "sq_sniper_far2", "sq_fodder_near1", "sq_fodder_near2", "sq_fodder_far1", "sq_fodder_far2") },
             { pw: SQ("sq_bouncer_near", "sq_bouncer_far", "sq_pipe_hoppers", "sq_dropship_near", "sq_dropship_far") },
             { pw: SQ("sq_fodder_near3", "sq_fodder_far3", "sq_fodder_far4", "sq_fodder_far5", "sq_pipe_shanks", "sq_dropship_bomber", "sq_dropship_bomber_reverse") },
             { pw: SQ("sq_servitor_catwalk", "sq_servitor_final") },
+            { x: ["sq_captain_boss_fake.remove()", "sq_servitors.remove()"] },
             { pw: SQ("sq_captain_boss") },
           ],
         });

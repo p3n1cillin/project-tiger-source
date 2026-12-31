@@ -9,13 +9,17 @@
 # bundle (bundle_dc87362c, slice set 56) places the ruins (the spider tank's squad, the two tank
 # ruins and the power boxes) with the first and the street (the garage, the roof, the rushers and
 # the two truck squads) and then the captain with the second, each group after the one before is
-# dead (ours); the Ghost's pulse is raised with the first and the light beacon with the second.
-# The escape timer, the interactable object and the sequences are not written.
+# dead (ours); the phase's interactable is offered once the ruins are quiet and the Ghost's pulse
+# follows its use (or 180 s, ours), the light beacon comes with the second. The escape timer and
+# the sequences are not written.
 
 mission_memory_objective pobj_gotograveyard
+nav_point nav_pulse_scan
 mission_memory_objective pobj_chasecaptain
 object o_ghost_pulse
 object o_light_beacon
+object o_graveyard_interactable
+interactable _use_graveyard
 encounter_handle bundle_dc87362c
 encounter_handle bundle_d04b35d2
 
@@ -23,12 +27,22 @@ script init(): pass
 
 script complete(): pass
 
+def user_import():
+    _use_graveyard.import_only_bind(o_graveyard_interactable)
+
 script main():
     pobj_gotograveyard.announce()
-    o_ghost_pulse.create()
+    pobj_gotograveyard._player_objective.nav_point_activate(nav_pulse_scan)  # waypoint: by analogy (ours)
     bundle_dc87362c.begin_ruins()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(bundle_dc87362c.ruins_cleared() or bundle_d04b35d2.passed())
+    o_graveyard_interactable.create()
+    _use_graveyard.enable_all_players()
+    sleep_until_timeout(_use_graveyard.is_active(), 180)
+    sleep(6)  # ours: the scan's length is not observed
+    o_graveyard_interactable.set_device_position(1)
+    o_ghost_pulse.create()
+    pobj_gotograveyard._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_gotograveyard.finish()
     pobj_chasecaptain.announce()
     o_light_beacon.create()

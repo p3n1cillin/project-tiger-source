@@ -14,6 +14,7 @@
 # (open); its mine object, nav point and the reveal's music are not written.
 
 mission_darksnow_objective kill_taken_objective
+nav_point taken_mine_nav_point
 trigger_volume reveal_volume
 player_trigger reveal_trigger bind(reveal_volume)
 encounter_handle bundle_0e747941
@@ -31,8 +32,10 @@ script main():
     sleep_until(bundle_0e747941.knight_arrived())
     sleep(2)
     kill_taken_objective.announce()
+    kill_taken_objective._player_objective.nav_point_activate(taken_mine_nav_point)  # waypoint: by analogy (ours)
     sleep_until(bundle_0e747941.knight_dead())
     sleep(2)
+    kill_taken_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_taken_objective.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

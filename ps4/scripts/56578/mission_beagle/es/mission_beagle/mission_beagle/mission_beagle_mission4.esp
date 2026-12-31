@@ -11,6 +11,7 @@
 # then (at the end of the phase: ours).
 
 mission_beagle_objective obj_scannables
+nav_point nav_body
 object o_scan_body
 object o_invisible_ghost_hack
 interactable_incident_listener il_scan
@@ -25,6 +26,7 @@ script complete(): pass
 
 script main():
     obj_scannables.announce()
+    obj_scannables._player_objective.nav_point_activate(nav_body)  # waypoint: by analogy (ours)
     o_scan_body.create()
     o_invisible_ghost_hack.create()
     pt_scan_body.reset()
@@ -34,5 +36,6 @@ script main():
     il_scan.start_scan()
     sleep_until_timeout(il_scan.is_scanned(), 300)  # open value: ours
     il_scan.stop_scan()
+    obj_scannables._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_scannables.finish()
     bundle_2abcc44b.begin_cutters()
