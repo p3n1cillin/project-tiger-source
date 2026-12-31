@@ -60,12 +60,12 @@ class ArmourAbilityOptions(unittest.TestCase):
             self.assertIsNone(self.rebuild("0:0", "--item", "7:0")["every_ability"])
 
     def test_subclass_stats_count_active_nodes_only(self):
-        # Three nodes each carry a key-2 entry (roll_slot 255, 1.0); node 2 is inactive, so Armor is 2
+        # Three nodes each carry a key-2 entry (value 5, weight 1.0); node 2 is inactive, so Armor is 10
         # and Agility/Recovery, absent from the active nodes, stay 0.
-        blob = struct.pack("<QII", 1, self.rp.TAG_STAT_LIST, 0) + struct.pack("<IffI", 0, 1.0, 1.0, 2 | 255 << 8)
+        blob = struct.pack("<QII", 1, self.rp.TAG_STAT_LIST, 0) + struct.pack("<IffI", 5, 1.0, 1.0, 2 | 255 << 8)
         nodes = [{"index": i, "steps": i * len(blob), "end": (i + 1) * len(blob)} for i in range(3)]
         self.tg.read_grid = lambda g: (0, blob * 3, nodes)
-        self.assertEqual(self.rp.subclass_stats(self.tg, "7:0,1"), {2: 2, 3: 0, 4: 0})
+        self.assertEqual(self.rp.subclass_stats(self.tg, "7:0,1"), {2: 10, 3: 0, 4: 0})
 
     def test_an_active_random_node_uses_the_step_in_its_state_byte(self):
         # Three choices with a perk each (a damage node: Void 40, Solar 30, Arc 20), rolled by byte 2.

@@ -271,7 +271,7 @@ def derive_item_stats(
 
 def subclass_stats(tg, spec: str) -> dict[int, int]:
     """Armor (2), Agility (3), Recovery (4) from the subclass grid: each active node's 0x80801787
-    entries for those keys add fmin (roll_slot 255, fmin == fmax == 1.0 in content), so +1 per node.
+    entries for those keys add their value times the weight, cut to a whole number, as the client does.
     """
     g, active, roll_bytes = parse_spec(spec)
     totals = {2: 0, 3: 0, 4: 0}
@@ -285,16 +285,16 @@ def subclass_stats(tg, spec: str) -> dict[int, int]:
             t = struct.unpack_from("<I", d, p)[0]
             if t == TAG_STAT_LIST and p >= 8:
                 cnt = int(struct.unpack_from("<Q", d, p - 8)[0])
-                stat_lists.append([struct.unpack_from("<IffI", d, p + 8 + k * 16) for k in range(cnt)])
+                stat_lists.append([struct.unpack_from("<iffI", d, p + 8 + k * 16) for k in range(cnt)])
         step_idx = roll_step(n, roll_bytes, parse_states(spec))
         if n["index"] not in active or not stat_lists:
             continue
-        for _, fmin, fmax, packed in stat_lists[step_idx] if step_idx < len(stat_lists) else stat_lists[0]:
+        for value, fmin, fmax, packed in stat_lists[step_idx] if step_idx < len(stat_lists) else stat_lists[0]:
             key, roll_slot = packed & 0xFF, (packed >> 8) & 0xFF
             if key in totals:
                 weight = fmin + (fmax - fmin) * (roll_bytes[roll_slot] / 255.0) if roll_slot < 8 else fmin
-                totals[key] += int(round(weight))
-    return totals
+                totals[key] += int(value * weight)
+    return {k: max(0, v) for k, v in totals.items()}
 
 
 def main() -> int:
