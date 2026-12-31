@@ -1427,9 +1427,9 @@ mission_paradox	36f21793	dialog_60_sequence	start	objective_up	explore_vault_obj
 mission_paradox	36f21793	dialog_70_sequence	start	objective_done	explore_vault_objective._player_objective	0.0	2	not every recording with the cue has it
 mission_paradox	36f21793	dialog_80_sequence	start	slice	slice 00000088	0.7	2	-
 mission_paradox	36f21793	dialog_80_sequence	stop	order	music	0.0	2	ends by itself
-mission_paradox	36f21793	memory_a_sequence	start	report	memory_objects[0]	1.3	1	a report our scripts do not wait for
-mission_paradox	36f21793	memory_b_sequence	start	report	memory_objects[1]	0.5	1	a report our scripts do not wait for
-mission_paradox	36f21793	memory_c_sequence	start	report	memory_objects[2]	0.8	1	a report our scripts do not wait for
+mission_paradox	36f21793	memory_a_sequence	start	report	memory_objects[0]	1.3	1	our scripts name it: left to them
+mission_paradox	36f21793	memory_b_sequence	start	report	memory_objects[1]	0.5	1	our scripts name it: left to them
+mission_paradox	36f21793	memory_c_sequence	start	report	memory_objects[2]	0.8	1	our scripts name it: left to them
 mission_pursuit	77151182	baby_exit_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	block_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	cannon_dialog	start	fallen	a4930efa:mesa_captain_spear_squad	0.8	1	-
