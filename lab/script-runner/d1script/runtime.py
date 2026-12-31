@@ -299,7 +299,8 @@ class Runtime:
 
     @property
     def patrol(self):
-        return self.activity.startswith('patrol_')
+        # patrol_* and, by other names, the Dreadnaught's hiveship_patrols_1 and plaguelands_patrol
+        return 'patrol' in self.activity
 
     @property
     def ambient(self):

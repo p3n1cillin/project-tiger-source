@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\plaguelands_patrol\plaguelands_patrol_vip_target.esu
+#
+# The target of a VIP mission, alone (rows <name>._squad[0] and ._objective). Ours: one target.
+# Not written: _player_monitor, _trigger_volume and _squad_group.
+
+static_array<squad, 1> _squad
+objective _objective
+
+def user_import():
+    _squad[0].set_objective(_objective)
+
+def place():
+    _squad[0].place(1)
+
+def remove():
+    _squad[0].remove()
+
+# The target is dead: as long as its row asks for a body, the game makes it again whenever it loads the area anew or gets it from
+# another member who left.
+def done():
+    _squad[0].remove()
+
+def is_away():
+    return _squad[0].is_away()
+
+def is_down():
+    return _squad[0].was_reported_alive() and not _squad[0].is_alive()

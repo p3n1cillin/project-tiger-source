@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\hiveship_patrols_1\hiveship_patrols_1_controller.esu
+#
+# The patrol's own controller (rows hiveship_controller.*). Written: its voices. Not written: _intro_music.
+
+hiveship_patrols_1_patrol_audio patrol_audio
