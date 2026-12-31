@@ -58,6 +58,7 @@ def fight_hive(task):
     sleep_until(arena_champion_sequences.done_seq_hive())
     arena_champion_sequences.start_seq_salutation()
     sleep_until(arena_champion_sequences.done_seq_salutation())
+    arena_champion_hive.clear_way()
     sleep(7)
     arena_champion_hive.enter_field()
     arena_champion_sequences.start_music_cue()
@@ -95,6 +96,7 @@ def fight_vex(task):
     sleep_until(arena_champion_sequences.done_seq_vex())
     arena_champion_sequences.start_seq_salutation()
     sleep_until(arena_champion_sequences.done_seq_salutation())
+    arena_champion_vex.clear_way()
     sleep(7)
     arena_champion_vex.enter_field()
     arena_champion_sequences.start_music_cue()
@@ -134,6 +136,7 @@ def fight_cabal(task):
     sleep_until(arena_champion_sequences.done_seq_cabal())
     arena_champion_sequences.start_seq_salutation()
     sleep_until(arena_champion_sequences.done_seq_salutation())
+    arena_champion_cabal.clear_way()
     sleep(7)
     arena_champion_cabal.enter_field()
     arena_champion_sequences.start_music_cue()
@@ -173,6 +176,7 @@ def fight_fallen(task):
     sleep_until(arena_champion_sequences.done_seq_fallen())
     arena_champion_sequences.start_seq_salutation()
     sleep_until(arena_champion_sequences.done_seq_salutation())
+    arena_champion_fallen.clear_way()
     sleep(7)
     arena_champion_fallen.enter_field()
     arena_champion_sequences.start_music_cue()
@@ -401,6 +405,7 @@ script main():
             arena_champion_fallen.open_field(true)
         sleep_until(arena_champion_sequences.done_seq_round_final())
         if arena_champion_sequences.boss == 1:
+            arena_champion_hive.clear_way()
             arena_champion_hive.enter_field()
             arena_champion_sequences.start_music_cue()
             arena_champion_hive.r5_cinematic()
@@ -420,6 +425,7 @@ script main():
             arena_champion_hive.r5_adds_kill()
             sleep(0.8)
         if arena_champion_sequences.boss == 2:
+            arena_champion_vex.clear_way()
             arena_champion_vex.enter_field()
             arena_champion_sequences.start_music_cue()
             arena_champion_vex.r5_cinematic()
@@ -439,6 +445,7 @@ script main():
             arena_champion_vex.r5_adds_kill()
             sleep(0.8)
         if arena_champion_sequences.boss == 3:
+            arena_champion_cabal.clear_way()
             arena_champion_cabal.enter_field()
             arena_champion_sequences.start_music_cue()
             arena_champion_cabal.r5_cinematic()
@@ -458,6 +465,7 @@ script main():
             arena_champion_cabal.r5_adds_kill()
             sleep(0.8)
         if arena_champion_sequences.boss == 4:
+            arena_champion_fallen.clear_way()
             arena_champion_fallen.enter_field()
             arena_champion_sequences.start_music_cue()
             arena_champion_fallen.r5_cinematic()

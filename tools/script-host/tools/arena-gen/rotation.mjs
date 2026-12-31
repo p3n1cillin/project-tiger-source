@@ -60,7 +60,7 @@ player_monitor pm_${f} bind(tv_${f})
 object_filter of_teleport
 hop_on ho_teleport_${f}
 object ${f}_dome
-object o_warden  # Variks' Servitor in the way, 3 m past the field door (testers' reference video: gone when he has spoken)
+object o_warden  # Variks' Servitor, 3 m past the field door: in the way until he has spoken
 arena_champion_gift wardens_gift
 
 def world_up():
@@ -76,13 +76,16 @@ def open_field(final):
         ${f}_dome.create()
         ${f}_dome.set_device_position(0)
     o_warden.create()
+    o_warden.set_device_position(0.05)  # recorded, in all five rounds
     ${field}.set_device_position(1)
 
 def give_gift():
     wardens_gift.give()
 
+def clear_way():
+    o_warden.set_device_position(1)  # recorded: 14.6 s after the field door, 8 s before the room's own
+
 def enter_field():
-    o_warden.delete_object()
     sleep(2)
     ${f}_door.set_device_position(1)
 ${transfer("pm_" + f, "tv_" + f, "of_teleport", "ho_teleport_" + f)}
@@ -99,6 +102,7 @@ def return_door():
 
 def close_field():
     wardens_gift.take_away()
+    o_warden.delete_object()
     ${f}_door.set_device_position(0)
     sleep(1.8)
     ${field}.set_device_position(0)`;
@@ -117,7 +121,7 @@ export function rotation(rounds, timing, twistSeq) {
   for (const { faction, pre } of fields) {
     const h = `arena_champion_${faction}`;
     defs.push("", `def fight_${faction}(task):`, ...indent([
-      ...play("seq_" + faction), ...play("seq_salutation"), `sleep(${timing.doorBeforeCue})`,
+      ...play("seq_" + faction), ...play("seq_salutation"), `${h}.clear_way()`, `sleep(${timing.doorBeforeCue})`,
       `${h}.enter_field()`, start("music_cue"),
       ...(pre ? [`sleep(${timing.preAfterCue})`, `${h}.r1_pre()`] : []),
       `sleep(${timing.wave1AfterCue - (pre ? timing.preAfterCue : 0)})`, `${h}.r1_wave1()`,
@@ -137,7 +141,7 @@ export function rotation(rounds, timing, twistSeq) {
       `sleep(${timing.roundSeqAfter})`, start(line),
       ...dispatch(key, h => [`${h}.open_field(${last})`]), `sleep_until(${seq}.done_${line}())`,
       ...dispatch(key, (h, f) => last ? [
-        `${h}.enter_field()`, start("music_cue"), `${h}.r5_cinematic()`, start(`seq_${f}_boss`),
+        `${h}.clear_way()`, `${h}.enter_field()`, start("music_cue"), `${h}.r5_cinematic()`, start(`seq_${f}_boss`),
         `${h}.open_hatch()`, `sleep(${timing.bossAfterCue})`, `${h}.r5_boss()`,
         `sleep(${timing.freezeAfterBoss})`, `${h}.r5_boss_freeze()`,
         `sleep_until_timeout(${h}.r5_film_over(), ${timing.filmLimit})`, `${h}.r5_boss_free()`,

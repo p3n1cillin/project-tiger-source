@@ -543,16 +543,16 @@ def r2_wave1_down():
 
 def r2_wave2():
     seq_roar.start()
-    place_group([vandal_stealth_squads[0]])
+    place_group([dreg_squads[0], dreg_squads[1], dreg_squads[2], dreg_squads[3], vandal_squads[0], vandal_squads[1], vandal_squads[2], vandal_stealth_squads[0]])
 
 def r2_wave2_down():
-    return squads_dead([vandal_stealth_squads[0]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], dreg_squads[3], vandal_squads[0], vandal_squads[1], vandal_squads[2], vandal_stealth_squads[0]], [])
 
 def r2_wave3():
-    place_group([servitor_major_squads[1], captain_blade_squads[0]])
+    place_group([dreg_squads[0], dreg_squads[1], dreg_squads[2], dreg_squads[3], vandal_squads[0], vandal_squads[1], vandal_squads[2], servitor_major_squads[1], captain_blade_squads[0]])
 
 def r2_wave3_down():
-    return squads_dead([servitor_major_squads[1], captain_blade_squads[0]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], dreg_squads[3], vandal_squads[0], vandal_squads[1], vandal_squads[2], servitor_major_squads[1], captain_blade_squads[0]], [])
 
 def r2_twist_begin():
     r2_twist.wake()
@@ -583,16 +583,16 @@ def r3_wave1_down():
 
 def r3_wave2():
     seq_roar.start()
-    place_group([vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[1]])
+    place_group([vandal_squads[0], vandal_squads[1], vandal_squads[2], vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[1]])
 
 def r3_wave2_down():
-    return squads_dead([vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[1]], [])
+    return squads_dead([vandal_squads[0], vandal_squads[1], vandal_squads[2], vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[1]], [])
 
 def r3_wave3():
-    place_group([captain_major_squads[2]])
+    place_group([vandal_squads[0], vandal_squads[1], vandal_squads[2], captain_major_squads[2]])
 
 def r3_wave3_down():
-    return squads_dead([captain_major_squads[2]], [])
+    return squads_dead([vandal_squads[0], vandal_squads[1], vandal_squads[2], captain_major_squads[2]], [])
 
 def r4_door():
     fallen_door.set_device_position(1)
@@ -611,16 +611,16 @@ def r4_wave1_down():
 
 def r4_wave2():
     seq_roar.start()
-    place_group([vandal_major_squads[0], servitor_major_squads[0]])
+    place_group([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_squads[0], vandal_squads[1], vandal_squads[2], vandal_major_squads[0], servitor_major_squads[0]])
 
 def r4_wave2_down():
-    return squads_dead([vandal_major_squads[0], servitor_major_squads[0]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_squads[0], vandal_squads[1], vandal_squads[2], vandal_major_squads[0], servitor_major_squads[0]], [])
 
 def r4_wave3():
-    place_group([captain_major_squads[2], servitor_major_squads[1], captain_squads[0]])
+    place_group([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_squads[0], vandal_squads[1], vandal_squads[2], captain_major_squads[2], servitor_major_squads[1], captain_squads[0]])
 
 def r4_wave3_down():
-    return squads_dead([captain_major_squads[2], servitor_major_squads[1], captain_squads[0]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_squads[0], vandal_squads[1], vandal_squads[2], captain_major_squads[2], servitor_major_squads[1], captain_squads[0]], [])
 
 def r4_twist_begin():
     r4_twist.wake()

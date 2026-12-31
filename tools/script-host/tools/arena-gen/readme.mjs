@@ -36,8 +36,10 @@ The Hive boss uses its room's first wave for support because the captured routes
 ## One round
 
 The round's objective counts the waves on the screen (0 to 3; a boss round has no counter). In level 28 Variks' Servitor (the row
-o_warden, 3 m past each field door) floats in the way until he has spoken (seen in a tester's reference video); his gift (wardens_gift)
+o_warden, 3 m past each field door) floats in the way until he has spoken (recorded: device position 0.05 with the
+round, 1 after 14.6 s); his gift (wardens_gift)
 stands in the room from wave 3 on, after Project Golden Age's notes. Level 41 (row 335) runs the same rounds.
+The first wave's rank and file come again with waves 2 and 3 (ours: the captures list a squad only where it is first seen).
 
 For the fixed routes, from round 2 the airlock objective and \`seq_airlock\` and a wait for the players (ours, a stand-in: a player inside the airlock volume; the
 captures show 10 to 26 s); the round's objective; ${OURS.roundSeqAfter} s later \`seq_round_N\` (\`seq_round_final\` for a final round), the faction's door, \`seq_<faction>\`,

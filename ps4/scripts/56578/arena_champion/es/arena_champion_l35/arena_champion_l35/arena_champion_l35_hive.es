@@ -330,13 +330,13 @@ def r1_wave1_down():
 
 def r1_wave2():
     seq_roar.start()
-    place_group([wizard_squads[0], knight_squads[0]])
+    place_group([thrall_squads[0], thrall_squads[1], thrall_squads[2], acolyte_squads[0], acolyte_squads[1], acolyte_squads[2], wizard_squads[0], knight_squads[0]])
 
 def r1_wave2_down():
-    return squads_dead([wizard_squads[0], knight_squads[0]], [])
+    return squads_dead([thrall_squads[0], thrall_squads[1], thrall_squads[2], acolyte_squads[0], acolyte_squads[1], acolyte_squads[2], wizard_squads[0], knight_squads[0]], [])
 
 def r1_wave3():
-    place_group([wizard_major_squads[0], knight_squads[1]])
+    place_group([thrall_squads[0], thrall_squads[1], thrall_squads[2], acolyte_squads[0], acolyte_squads[1], acolyte_squads[2], wizard_major_squads[0], knight_squads[1]])
 
 def r1_wave3_down():
-    return squads_dead([wizard_major_squads[0], knight_squads[1]], [])
+    return squads_dead([thrall_squads[0], thrall_squads[1], thrall_squads[2], acolyte_squads[0], acolyte_squads[1], acolyte_squads[2], wizard_major_squads[0], knight_squads[1]], [])

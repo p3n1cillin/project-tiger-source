@@ -146,3 +146,13 @@ export const LEVELS = [
     ],
   },
 ];
+
+// The captures list a squad where it is first seen, so a wave's list leaves out what comes back in it (wave 2 of the Hive's room was one
+// Thrall). Ours: the first wave's rank and file come again with waves 2 and 3.
+const RANK_AND_FILE = /^(thrall|acolyte|goblin|hobgoblin|harpy|legionary|psion|phalanx|dreg|vandal|shank)_squads/;
+for (const { rounds } of LEVELS) {
+  for (const r of rounds.filter((x) => x.waves)) {
+    const [first, ...rest] = r.waves;
+    r.waves = [first, ...rest.map((w) => [...first.filter((s) => RANK_AND_FILE.test(s) && !w.includes(s)), ...w])];
+  }
+}

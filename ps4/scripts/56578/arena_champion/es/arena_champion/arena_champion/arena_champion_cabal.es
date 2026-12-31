@@ -375,7 +375,7 @@ player_monitor pm_cabal bind(tv_cabal)
 object_filter of_teleport
 hop_on ho_teleport_cabal
 object cabal_dome
-object o_warden  # Variks' Servitor in the way, 3 m past the field door (testers' reference video: gone when he has spoken)
+object o_warden  # Variks' Servitor, 3 m past the field door: in the way until he has spoken
 arena_champion_gift wardens_gift
 
 def world_up():
@@ -391,13 +391,16 @@ def open_field(final):
         cabal_dome.create()
         cabal_dome.set_device_position(0)
     o_warden.create()
+    o_warden.set_device_position(0.05)  # recorded, in all five rounds
     field_4_door_object.set_device_position(1)
 
 def give_gift():
     wardens_gift.give()
 
+def clear_way():
+    o_warden.set_device_position(1)  # recorded: 14.6 s after the field door, 8 s before the room's own
+
 def enter_field():
-    o_warden.delete_object()
     sleep(2)
     cabal_door.set_device_position(1)
     sleep_until_timeout(pm_cabal.test_any_inside() and pm_cabal.test_all_inside(), 30)
@@ -422,6 +425,7 @@ def return_door():
 
 def close_field():
     wardens_gift.take_away()
+    o_warden.delete_object()
     cabal_door.set_device_position(0)
     sleep(1.8)
     field_4_door_object.set_device_position(0)
@@ -437,16 +441,16 @@ def r1_wave1_down():
 
 def r1_wave2():
     seq_roar.start()
-    place_group([phalanx_squads[1]])
+    place_group([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1]])
 
 def r1_wave2_down():
-    return squads_dead([phalanx_squads[1]], [])
+    return squads_dead([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1]], [])
 
 def r1_wave3():
-    place_group([psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]])
+    place_group([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]])
 
 def r1_wave3_down():
-    return squads_dead([psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]], [])
+    return squads_dead([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]], [])
 
 def r2_twist_begin():
     r2_twist_flag = false
