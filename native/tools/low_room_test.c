@@ -30,6 +30,6 @@ int main(int argc, char** argv) {
     }
     if (!GetEnvironmentVariableW(L"D1_ROOM_KEPT", NULL, 0)) VirtualAlloc((void*)(D1_EBOOT + 0x10000), 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
     d1w_make_room(D1_EBOOT, size);
-    assert(!getenv("D1_ROOM_KEPT"));
+    assert(!GetEnvironmentVariableW(L"D1_ROOM_KEPT", NULL, 0));
     return VirtualAlloc((void*)D1_EBOOT, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE) == (void*)D1_EBOOT ? 7 : 1;
 }
