@@ -308,7 +308,8 @@ def invite(env, n, mode, team_of):
     say('people: ' + ', '.join(f'{p.p.name} ({p.p.kind})' for _, p in sorted(who.items())))
     if mod_cfg().get('growing'):                   # whoever is on your side has a level and gear of their own, and gets better with you
         import growing
-        env['CB_GROWING'] = '1'
+        os.environ['CB_GROWING_OF'] = growing.whose()      # (asked for here, and in the programs this one starts)
+        env['CB_GROWING'], env['CB_GROWING_OF'] = '1', os.environ['CB_GROWING_OF']
         for line in growing.set_out([p.p.name for i, p in sorted(who.items()) if team_of(i) == team_of(0)]):
             say(f'growing: {line}')
 

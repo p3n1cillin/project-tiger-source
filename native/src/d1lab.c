@@ -7,6 +7,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "d1damage.h"
 #include "d1lab.h"
 
 int d1_local_unit(u64* player, u64* unit);
@@ -35,7 +36,7 @@ static int hook(u64 at, const u8* span, u32 len, Hook cb) {
     return 0;
 }
 
-static const D1LabApi g_api = {d1_log, d1_mem_valid, hook, d1_local_unit, d1_player_pos, d1_teleport_to};
+static const D1LabApi g_api = {d1_log, d1_mem_valid, hook, d1_local_unit, d1_player_pos, d1_teleport_to, d1_damage_testing};
 static void (*g_tick)(void);
 
 static void load(const char* path, long version) {

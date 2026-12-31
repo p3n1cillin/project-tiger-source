@@ -349,8 +349,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
 - **Tester**: the mission and step you are in and what it waits for; the Guardian's position; **Copy position**; **Mark problem**
   (writes where you are, the mission and the step to the log and takes a screenshot: press it when something is wrong). On This PC
   also **Step back**, **Restart step**, **Next step**, **Clear enemies** and **Reload scripts** (your changed script files, without
-  leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place** and
-  **Back to it**. **Teleport forward** (1 to 30 m along the facing, also on
+  leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place**,
+  **Back to it**, **Enemies can't hurt me** and **One hit kills** (until the game closes). **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
   has no Test server, so it has no teleport); **Open

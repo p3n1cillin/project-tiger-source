@@ -14,6 +14,7 @@ typedef struct {
     int (*unit)(u64* player, u64* unit);  // our Guardian's; 0 while there is none
     int (*pos)(float pos[3]);
     void (*move)(const float pos[3]);     // on the next tick; needs D1_TELEPORT=1
+    void (*damage)(int unhurt, int one_hit);
 } D1LabApi;
 
 // What the library has: both on Game:Main. `lab_tick` runs once a simulation tick; `lab_start` once per load.

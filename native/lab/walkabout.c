@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// A lab library (d1lab.h): `x y z` in $D1_LAB_DIR/go takes the Guardian there, and $D1_LAB_DIR/pos says about twice a second
+// A lab library (d1lab.h): `x y z` in $D1_LAB_DIR/go takes the Guardian there, `1 1` in
+// $D1_LAB_DIR/god keeps enemies from hurting them and makes one hit kill (`0 0`: as in the game), and $D1_LAB_DIR/pos says about twice a second
 // where they stand and which way they look (degrees; 0 along x, 90 along y), for scripts around the game.
 #include <math.h>
 #include <stdio.h>
@@ -29,6 +30,12 @@ void lab_tick(void) {
         fclose(q);
         remove(file("go"));
         if (k == 3) api->move(to);
+    }
+    int unhurt, one_hit;
+    if ((q = fopen(file("god"), "r"))) {
+        if (fscanf(q, "%d %d", &unhurt, &one_hit) == 2) api->damage(unhurt, one_hit);
+        fclose(q);
+        remove(file("god"));
     }
     if (!api->valid(unit + 0x230, sizeof f) || !(q = fopen(file("pos.new"), "w"))) return;
     memcpy(f, (void*)(unit + 0x230), sizeof f);

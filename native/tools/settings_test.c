@@ -32,6 +32,7 @@ int d1_upscale_offered(int kind) { return kind != D1_UP_FSR1; }
 int d1_player_pos(float pos[3]) { pos[0] = pos[1] = pos[2] = 0; return 1; }
 int d1_tele_status(char* out, int n) { snprintf(out, (size_t)n, "status"); return 1; }
 void d1_teleport(float metres, char* status, int n) { (void)metres; (void)status; (void)n; }
+void d1_damage_testing(int unhurt, int one_hit) { (void)unhurt, (void)one_hit; }
 void d1_teleport_to(const float pos[3]) { (void)pos; }
 void d1_shot_request(void) {}
 u32 d1_net_self(void) { return 0x0100000A; }

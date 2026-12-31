@@ -31,6 +31,10 @@ int main(void) {
     assert(hit(1, PLAYER, ENEMY) == 0.8f && hit(2, ENEMY, PLAYER) == 0.8f);                               // not the damage
     d1_damage(100, 100);
     assert(hit(0, PLAYER, ENEMY) == 0.8f);
+    d1_damage_testing(1, 1);
+    assert(hit(0, PLAYER, ENEMY) > 500 && hit(0, ENEMY, PLAYER) == 0 && hit(0, PLAYER, PLAYER) == 0.8f);
+    d1_damage_testing(0, 0);
+    assert(hit(0, PLAYER, ENEMY) == 0.8f && hit(0, ENEMY, PLAYER) == 0.8f);
     puts("damage: ok");
     return 0;
 }

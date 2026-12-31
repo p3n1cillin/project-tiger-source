@@ -1322,8 +1322,9 @@ pub struct MatchmakingPlaylist {
 /// Every matchmade playlist, for `d1_mp::Matchmaker::add_playlist`:
 ///
 /// * the strike playlists (Vanguard Legacy, Taken War, SIVA Crisis, their Heroics, Vanguard
-///   Nightfall): cooperative, `max_players` from the manifest row, members as the catalog
-///   infers them (empty for the year-one weekly rows, which are left out);
+///   Nightfall): cooperative, `max_players` from the manifest row, members from the client's own
+///   playlist definition, else as the catalog infers them (empty for the year-one weekly rows,
+///   which are left out);
 /// * the Crucible playlists: versus, teams and team size from the mode (the manifest's
 ///   `maxPlayers`), `min_players` a stand-in of one full team, and the Crucible maps as the
 ///   rotation (the manifest names no playlist's maps: a stand-in).
@@ -1334,12 +1335,18 @@ pub fn matchmaking_playlists(lib: &ActivityLibrary) -> Vec<MatchmakingPlaylist> 
         if p.members.is_empty() {
             continue;
         }
+        let own = crate::playlist_entries::members(p.hash);
+        let (activities, membership) = if own.is_empty() {
+            (p.members.clone(), p.membership.clone())
+        } else {
+            (own, Evidence { kind: EvidenceKind::Inferred, source: "the client's playlist definition".into() })
+        };
         out.push(MatchmakingPlaylist {
             hash: p.hash,
             name: p.name.clone(),
             kind: MatchKind::Cooperative { max_players: usize::from(row.max_players.max(1)) },
-            activities: p.members.clone(),
-            membership: p.membership.clone(),
+            activities,
+            membership,
         });
     }
     if let Some(c) = &lib.crucible {
@@ -1388,7 +1395,7 @@ pub fn playlists_table(lib: &ActivityLibrary) -> String {
     concat!(
         "# GENERATED from the activity framework (encounter_framework::matchmaking_playlists) by the\n",
         "# activity host's test the_committed_playlists_match_the_framework (D1_REGEN_PLAYLISTS=1 rewrites\n",
-        "# it). Strike playlists' members as the catalog infers them; the Crucible rotation is every map (a\n",
+        "# it). Strike playlists' members from the client (playlist-entries.tsv); the Crucible rotation is every map (a\n",
         "# stand-in: the manifest names no playlist's maps). The responder feeds it to Matchmaker::add_playlist.\n",
     )
         .to_string()

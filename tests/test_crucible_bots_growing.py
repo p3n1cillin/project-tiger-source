@@ -6,6 +6,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'lab', 'crucible-bots', 'bodylab'))
@@ -207,6 +208,88 @@ class Together(unittest.TestCase):
             growing.set_out(['Anya'], (n * 10, 20, 'Titan', set(), 4))
             growing.came_home(['Anya'], you=(n * 10 + 10, 20, 'Titan', set(), 4))
         self.assertEqual(len(growing.Fireteam(growing.home()).of['Anya'].m['bag']), len(growing.DROPS))
+
+    def for_each(self):
+        """A folder as at home, without CB_GROWING_FILE: (folder, function that says which Guardian plays)."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        env = mock.patch.dict(os.environ, LOCALAPPDATA=d.name, CB_GROWING_FILE='', CB_GROWING_OF='')
+        env.start()
+        self.addCleanup(env.stop)
+        return os.path.join(d.name, 'matchmaking-bots'), lambda whose: os.environ.__setitem__('CB_GROWING_OF', whose)
+
+    def level(self, name='Anya'):
+        return growing.Fireteam(growing.home()).of[name].level
+
+    def test_another_guardian_begins_with_companions_of_their_own(self):
+        """Who came to level 40 with one of yours is no company for the next one at level 1."""
+        folder, plays = self.for_each()
+        plays('0x101')
+        growing.set_out(['Anya'], (growing.xp_for(40), 40, 'Titan', set(), 90))
+        plays('0x111')
+        growing.set_out(['Anya'], (0, 1, 'Hunter', set(), 0))
+        self.assertEqual(self.level(), 1)
+        growing.came_home(['Anya'], you=(1420, 2, 'Hunter', set(), 1))
+        self.assertEqual(self.level(), 2)
+        plays('0x101')
+        self.assertEqual(self.level(), 40, 'and with the first one they are who they were')
+        self.assertEqual(sorted(os.listdir(folder)), ['growing-0x101.json', 'growing-0x111.json'])
+
+    def test_a_new_guardian_in_the_place_of_the_old_one_is_another(self):
+        folder, plays = self.for_each()
+        plays('0x101')
+        growing.set_out(['Anya'], (growing.xp_for(40), 40, 'Titan', set(), 90))
+        growing.set_out(['Anya'], (0, 1, 'Titan', set(), 0))
+        self.assertEqual(self.level(), 1)
+        self.assertEqual(growing.Fireteam(growing.home() + '.before').of['Anya'].level, 40, 'set aside, not thrown away')
+        growing.came_home(['Anya'], you=(growing.xp_for(3), 3, 'Titan', set(), 2))
+        had = growing.Fireteam(growing.home()).of['Anya'].m['bag']
+        growing.set_out(['Anya'], (growing.xp_for(3), 3, 'Titan', set(), 2))
+        self.assertEqual(growing.Fireteam(growing.home()).of['Anya'].m['bag'], had, 'the same Guardian: the same Anya')
+
+    def test_nobody_is_above_the_level_you_have(self):
+        """What tells one Guardian from the next: xp_for and level_of agree, and they earn what you earn."""
+        self.assertEqual([growing.level_of(growing.xp_for(n)) for n in range(1, 41)], list(range(1, 41)))
+
+    def test_the_file_there_was_for_the_whole_pc_goes_to_the_guardian_it_fits(self):
+        folder, plays = self.for_each()
+        growing.set_out(['Anya'], (growing.xp_for(20), 20, 'Titan', set(), 30))
+        self.assertEqual(os.listdir(folder), ['growing.json'])
+        had = growing.Fireteam(growing.home()).of['Anya'].m['bag']
+        plays('0x111')
+        growing.set_out(['Anya'], (0, 1, 'Hunter', set(), 0))
+        self.assertEqual(self.level(), 1)
+        plays('0x101')
+        growing.set_out(['Anya'], (growing.xp_for(21), 21, 'Titan', set(), 31))
+        now = growing.Fireteam(growing.home()).of['Anya']
+        self.assertEqual((now.level, [t for t in had if t not in now.m['bag']]), (21, []), 'their bag from before')
+        self.assertEqual(sorted(os.listdir(folder)), ['growing-0x101.json', 'growing-0x111.json'])
+
+    def test_the_save_says_whose_they_are(self):
+        class Items:
+            def read_store(self):
+                return {'characters': {'0x101': {}, '0x111': {}}, 'playing': '0x111'}
+
+            def character(self, rec):
+                return rec['playing'], rec['characters'][rec['playing']]
+        bag = gear.Bag.__new__(gear.Bag)
+        bag.m = Items()
+        with mock.patch.object(gear, 'Bag', return_value=bag):
+            self.assertEqual(growing.whose(), '0x111')
+        with mock.patch.object(gear, 'Bag', side_effect=OSError('no save')):
+            self.assertEqual(growing.whose(), '')
+
+    def test_the_programs_of_a_match_are_told_whose_they_are(self):
+        """matchbots.py sets them out, and phantom.py and brainsrun.py, programs of their own, look in the same file."""
+        folder, _ = self.for_each()
+        import matchbots
+        env = {}
+        with mock.patch.multiple(matchbots, PEOPLE=['people'], mod_cfg=lambda: {'growing': True}, say=lambda m: None), \
+                mock.patch.object(growing, 'whose', return_value='0x111'), mock.patch.object(growing, 'yours', return_value=(0, 1, 'Hunter', set(), 0)):
+            matchbots.invite(env, 3, 'pve', lambda i: 0)
+        self.assertEqual((env['CB_GROWING'], env['CB_GROWING_OF']), ('1', '0x111'))
+        with mock.patch.dict(os.environ, env):
+            self.assertTrue(all(growing.carried(name) for name in env['CB_PEOPLE'].split(',')), env['CB_PEOPLE'])
 
     def test_an_activity_counts_once(self):
         growing.set_out(['Anya'], (0, 1, 'Titan', set(), 0))
