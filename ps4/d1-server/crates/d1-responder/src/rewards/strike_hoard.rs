@@ -29,7 +29,7 @@ const HOOD_OF_MALOK: u32 = 0xE6D6_DF40;
 /// The strike-unique items by strike (Destiny 1 wiki "Strike-Specific Loot").
 const HOARDS: &[HoardTable] = &[
     HoardTable { name: "Fallen S.A.B.E.R.", worlds: &["strike_reliquary"], items: &[BARONS_AMBITION, 0xA982_E647] },
-    HoardTable { name: "The Shadow Thief", worlds: &["strike_vampire"], items: &[BARONS_AMBITION, 0xF579_7AF7, 0x9C2D_EFD6] },
+    HoardTable { name: "The Shadow Thief", worlds: &["strike_vampire", "strike_oyster"], items: &[BARONS_AMBITION, 0xF579_7AF7, 0x9C2D_EFD6] },
     HoardTable { name: "The Sunless Cell", worlds: &["strike_pandora"], items: &[0x6F35_00FC, 0xE564_BEA6] },
     HoardTable { name: "Sepiks Perfected", worlds: &["strike_starfish"], items: &[DEVILS_DAWN, 0x9179_42F9] },
     HoardTable { name: "The Abomination Heist", worlds: &["strike_turtle_dlc03"], items: &[DEVILS_DAWN, 0x4800_72F5] },
@@ -41,8 +41,8 @@ const HOARDS: &[HoardTable] = &[
     HoardTable { name: "Dust Palace", worlds: &["mars_portal_1", "mars_portal_1_com01"], items: &[TREADS_UPON_STARS, 0x9C2D_EFD7] },
     HoardTable { name: "Shield Brothers", worlds: &["strike_overlord"], items: &[TREADS_UPON_STARS, 0xAA9E_F777] },
     HoardTable { name: "Blighted Chalice", worlds: &["strike_kingpin"], items: &[HOOD_OF_MALOK] },
-    HoardTable { name: "The Will of Crota", worlds: &["cosmo_portal_2"], items: &[0xF281_9087, 0x1157_4233] },
-    HoardTable { name: "The Nexus", worlds: &["venus_portal_1"], items: &[0x8F5B_A87C] },
+    HoardTable { name: "The Will of Crota", worlds: &["cosmo_portal_2", "strike_dolphin_dlc03"], items: &[0xF281_9087, 0x1157_4233] },
+    HoardTable { name: "The Nexus", worlds: &["venus_portal_1", "strike_lobster"], items: &[0x8F5B_A87C] },
 ];
 
 /// The class items a hoard gives instead of an artifact.
