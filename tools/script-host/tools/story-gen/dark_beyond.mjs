@@ -442,7 +442,7 @@ def place_knight():
     arm_squad(sq_court_high_b)
     sq_court_high_b.set_task("0x5DC1A5B7")
     sq_court_high_b.place()
-    sq_court_high_b_major_spawn_performance.start_performance("0x567ACCC7")
+    sq_court_high_b_major_spawn_performance.start_performance("0x567ACCC7", "complete")
 
 # The fight behind the gate ends with the Knight: the tubes beyond stay empty in Project Golden Age's recording.
 def begin_court():
