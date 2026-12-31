@@ -2,7 +2,7 @@
 # objective: DestinyObjectiveDefinition hash. event:
 #   kill     each enemy the player defeats          patrol   each finished patrol mission
 #   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
-#   weapon:E   equipped slot damage     ability:E   subclass Super or grenade     damage:E   either source
+#   weapon:E   equipped slot damage     ability:E   subclass Super or grenade     damage:E   either source; `+guardian` last: in the Crucible
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
 #   kill:guardian+WHAT   another Guardian in the Crucible (never counted by the two above), in the same words, those of the match
@@ -279,3 +279,19 @@ objective	event	where	text
 1248044757	kill:taken+precision	*	Queen's Eye: 30 Taken with precision
 2487585924	kill	*	Queen's Champion: 50 minions of Darkness
 2487585927	finish	#337|#338	Queen's Champion: the Challenge of the Elders
+627915357	damage:arc	2897855902	Queen's Mercy: Arc kills on the Dreadnaught
+2243312619	damage:void	2897855902	Queen's Curse: Void kills on the Dreadnaught
+4052775133	damage:solar	2897855902	Queen's Fury: Solar kills on the Dreadnaught
+2392690548	ability:arc	*	Essential Elements: Arc Ability Kills
+4239057657	ability:solar	*	Essential Elements: Solar Ability Kills
+3404612986	ability:void	*	Essential Elements: Void Ability Kills
+2264201639	damage:void+guardian	*	Feast Upon the Light: Crucible Void Kills
+2674293911	ability:void+grenade+guardian	*	Erupting Void: Void Grenade Kills
+3844485816	ability:void+grenade+guardian	*	Erupting Void: Void Grenade Kills
+435052983	ability:void+grenade+guardian	*	Spheres of Destruction: Void Grenade Kills
+943899224	ability:solar+grenade+guardian	*	The Portable Sun: Solar Grenade Kills
+2603429388	ability:solar+grenade+guardian	*	Burn in Light: Solar Grenade Kills
+503984752	ability:solar+grenade+guardian	*	Breaking Light: Solar Grenade Kills
+1826626003	ability:arc+grenade+guardian	*	Conjuring Thunder: Arc Grenade Kills
+2998077415	ability:arc+grenade+guardian	*	Shock and Awe: Arc Grenade Kills
+643142822	ability:arc+grenade+guardian	*	Striking Light: Arc Grenade Kills

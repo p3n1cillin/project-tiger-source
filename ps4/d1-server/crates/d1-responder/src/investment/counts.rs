@@ -90,7 +90,7 @@ impl Loadout {
         let has = |word: &str| word.split('/').any(|w| words(of).any(|fact| fact == w));
         let mut filter = asked.split('+');
         let element = filter.next();
-        if !filter.all(&has) { return false; }
+        if !filter.filter(|word| *word != "guardian").all(&has) { return false; }
         if has("super/grenade") {
             return source != "weapon" && self.1 == element;
         }
@@ -175,7 +175,7 @@ impl Rule {
             // An ordinary melee report does not establish that the ability was charged.
             (Event::Kills(k), _) if self.element_filter().is_some() => {
                 let (source, filter) = self.element_filter().unwrap();
-                k.iter().filter(|kill| kill.playlist == 0 && gear.matches(&kill.of, source, filter)).fold(0u32, |n, k| n.saturating_add(k.count))
+                k.iter().filter(|kill| (kill.playlist != 0) == filter.ends_with("+guardian") && gear.matches(&kill.of, source, filter)).fold(0u32, |n, k| n.saturating_add(k.count))
             }
             (Event::Kills(k), rule) if rule == "kill" || rule.starts_with("kill:") => {
                 let asked = rule.strip_prefix("kill:").unwrap_or_default();
@@ -254,6 +254,12 @@ mod tests {
             assert_eq!(credit(id, &[993, 1423]), 2);
             assert_eq!(credit(id, &[3571]), 0);
         }
+        // In the Crucible: The Portable Sun (solar grenades), Erupting Void (void ones), Feast Upon the Light (any void damage).
+        let of = |id, of: &[u32], playlist| rules().iter().find(|r| r.objective == id).unwrap()
+            .with_loadout(Event::Kills(&[Kills { count: 1, of: of.to_vec(), playlist }]), &[], weapons);
+        assert_eq!([of(943899224, &[124], 1), of(943899224, &[124], 0), of(943899224, &[993], 1), of(2674293911, &[124], 1)], [1, 0, 0, 0]);
+        assert_eq!([of(2264201639, &[678], 1), of(2264201639, &[678], 0), of(2264201639, &[2512], 1)], [1, 0, 0]);
+        assert_eq!(of(2392690548, &[124], 1), 0, "no `+guardian`: not in the Crucible");
         assert_eq!([0, 1, 2].map(|step| damage(7269682, 4, step)), [Some("void"), Some("solar"), Some("arc")]);
     }
 
@@ -298,7 +304,8 @@ mod tests {
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
                 || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
-                || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen")
+                || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
+                || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || r.event.strip_prefix("kill:").is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
