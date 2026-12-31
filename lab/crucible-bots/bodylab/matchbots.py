@@ -662,6 +662,9 @@ def keep_going(wait_s=5.0):
 
 def main():
     newest_watcher(claim=True)
+    if 'server-fill' in sys.argv[1:]:
+        import server_fill
+        return server_fill.watch(sys.modules[__name__])
     once = 'once' in sys.argv[1:]
     if not once:
         end_leftovers()

@@ -11,6 +11,8 @@
 // squads are the shared rule of strike-gen/carry.mjs, unchanged.
 import { Enc, HDR, OUT, World, armedHelpers, comment, objectiveClass, write } from "../strike-gen/lib.mjs";
 import { bundleKit, className, hasMembers, slotMode, waitClass, waitedSquads } from "../strike-gen/carry.mjs";
+import { LEVELS } from "./levels.mjs";
+import { choices, pool, room, rotation } from "./rotation.mjs";
 import { fnv1 } from "../strike-gen/h.mjs";
 
 export const WORLD = "arena_champion"; // the content export, and the name of its main bundle (the FNV-1 of it is 0x31c6d538)
@@ -97,6 +99,8 @@ export function buildLevel(spec) {
   const root = `${OUT}/${WORLD}/es/${dest}`;
   const sub = `${root}/${dest}`;
   const rounds = spec.rounds.map((r, i) => ({ ...r, n: i + 1, last: i === spec.rounds.length - 1 }));
+  const random = spec.level === 28;
+  const catalog = random ? pool(LEVELS, rounds) : rounds;
   const handle = (fac) => `${dest}_${fac}`;
   const SEQ = `${dest}_sequences`;
   const classes = new Map();
@@ -190,7 +194,7 @@ def finish():
   // ---- which squads the last fight and the bosses are (never carried on, carry.mjs)
   const finals = new Map(FACTIONS.map((f) => [f, new Set()]));
   const named = new Map(FACTIONS.map((f) => [f, []]));
-  for (const r of rounds) {
+  for (const r of catalog) {
     const b = r.boss;
     if (b) named.get(r.faction).push(b.squad);
     if (r.last) {
@@ -202,7 +206,7 @@ def finish():
   // ---- the sequences each round needs, from the sequences bundle
   const seqNames = new Set(["seq_airlock", "seq_victory", "seq_round_end", "seq_success", "music_cue", "seq_treasure_room", "seq_salutation"]);
   const roundSeq = (r) => (r.roundSeq !== undefined ? r.roundSeq : r.final ? "seq_round_final" : `seq_round_${r.n}`);
-  for (const r of rounds) {
+  for (const r of catalog) {
     if (roundSeq(r)) seqNames.add(roundSeq(r));
     if (r.intro !== false && !r.final) seqNames.add(`seq_${r.faction}`);
     if (r.waves) seqNames.add(`seq_wave_start_${r.faction}`);
@@ -214,7 +218,7 @@ def finish():
   // ---- encounter scripts, one per faction bundle
   const bundleText = new Map();
   for (const fac of FACTIONS) {
-    const mine = rounds.filter((r) => r.faction === fac);
+    const mine = catalog.filter((r) => r.faction === fac);
     if (!mine.length) continue;
     const e = new Enc(world, BUNDLE[fac]);
     const used = new Set();
@@ -238,21 +242,22 @@ def finish():
       field = fieldDoors[0];
       e.decl("object", field);
     }
-    for (const t of ["teleport_2", "teleport_3", "teleport_4", "teleport_5"]) e.decl("object", t);
+    if (random) defs.push(room(fac, field));
+    else for (const t of ["teleport_2", "teleport_3", "teleport_4", "teleport_5"]) e.decl("object", t);
     // A level that was not played has no captured door steps (steps.mjs): its faction door stands shut from the start of the rounds.
     if (!spec.played) fn("shut_doors()", [`${door}.create()`]);
     for (const r of mine) {
       const p = `r${r.n}`;
-      fn(`${p}_door()`, field ? [`${field}.create()`, `${field}.set_device_position(1)`, `${door}.create()`, `${door}.set_device_position(1)`] : [`${door}.set_device_position(1)`]);
-      fn(`${p}_exit()`, ["teleport_2.create()", "teleport_3.create()", "teleport_4.create()", "teleport_5.create()"]);
+      if (!random) fn(`${p}_door()`, field ? [`${field}.create()`, `${field}.set_device_position(1)`, `${door}.create()`, `${door}.set_device_position(1)`] : [`${door}.set_device_position(1)`]);
+      if (!random) fn(`${p}_exit()`, ["teleport_2.create()", "teleport_3.create()", "teleport_4.create()", "teleport_5.create()"]);
       if (r.pre) fn(`${p}_pre()`, [place(r.pre)]);
       const twist = r.twist ?? r.boss?.twist;
-      if (!r.boss) {
+      if (r.waves) {
         r.waves.forEach((w, k) => {
           fn(`${p}_wave${k + 1}()`, [...(k === 1 ? [`${seqDecl("seq_roar") && "seq_roar"}.start()`] : []), place(w)]);
           fn(`${p}_wave${k + 1}_down()`, [`return ${dead(w)}`]);
         });
-      } else {
+      } else if (r.boss) {
         const b = r.boss;
         if (b.first) { fn(`${p}_first()`, [place(b.first)]); fn(`${p}_first_down()`, [`return ${dead(b.first)}`]); }
         const cine = inst(cutscene, b.cinematic);
@@ -275,10 +280,10 @@ def finish():
         const ti = inst(T(twist), TWIST_INSTANCE[twist][fac]);
         const vip = r.twistSquads ?? r.boss?.twistSquads;
         e.bools.push(`${p}_twist_flag = false`);
-        fn(`${p}_twist_begin()`, [`${p}_twist.wake()`]);
+        fn(`${p}_twist_begin()`, random ? [`${p}_twist_flag = false`, `${p}_twist.restart()`] : [`${p}_twist.wake()`]);
         fn(`${p}_twist_done()`, [`return ${p}_twist_flag`]);
         const body = [`${ti}.begin()`];
-        if (twist === "destroy") body.push(`sleep_until_timeout(${ti}.gone(), ${OURS.destroyTimeout})  # open value: ours`);
+        if (!random && twist === "destroy") body.push(`sleep_until_timeout(${ti}.gone(), ${OURS.destroyTimeout})  # open value: ours`);
         if (twist === "vip") body.push(`sleep(${OURS.vipAfterTwist})  # open value: ours (the capture shows about 6 s)`, place(vip), `sleep_until(${dead(vip)})`);
         body.push(`${ti}.finish()`, `${p}_twist_flag = true`);
         defs.push(`script ${p}_twist():\n${body.map((l) => `    ${l}`).join("\n")}`);
@@ -294,7 +299,7 @@ def finish():
     const noTasks = !!ob && !Array.isArray(ob.tasks);
     const helpers = comesAgain(withOrders(armedHelpers(ob, noTasks, kit), ob, [...used]));
     const what = mine.map((r) => `round ${r.n} (${r.boss ? "boss" : r.twist ? `${r.twist} twist` : "no twist"})`).join(", ");
-    const header = `${HDR.trim()}\n#\n# es\\${dest}\\${dest}\\${handle(fac)}.es\n#\n${comment(`The ${fac} encounter of ${spec.title} (level ${spec.level}), in the bundle ${hex(BUNDLE[fac])} (slice set 8; no name found for it): the rounds that use it are ${what}. The squads each wave places, the twist and the boss are the live captures' for this level (order and row identity; the offsets are ours, see the phase). Each squad's wait is the shared rule of carry.mjs (${dest}_squadwait.esu): a squad counts as fallen once the client reported it alive and its count held at 0 for 3 s; one the client never reports is carried on after 60 s, except a boss and the last fight of the level, which are never carried on. Not written: the hop-ons (ho_teleport_${fac}, ho_${fac}area), the performances (the machine cues of the bosses), the mines, the field doors and blocks, the warden's gift, the AI objectives and nav points of the vip twist, the squad groups and the firing areas. Ours: the exit teleports (teleport_2..5) are made when a round is cleared, as the capture shows them touched then; the door is opened a few seconds before the cue.`)}\n`;
+    const header = `${HDR.trim()}\n#\n# es\\${dest}\\${dest}\\${handle(fac)}.es\n#\n${comment(random ? `Level 28 ${fac}. r1 holds the waves, r2 through r4 the VIP, destroy and defend tasks, r5 the standard boss.` : `The ${fac} encounter of ${spec.title} (level ${spec.level}), in the bundle ${hex(BUNDLE[fac])} (slice set 8; no name found for it): the rounds that use it are ${what}. The squads each wave places, the twist and the boss are the live captures' for this level (order and row identity; the offsets are ours, see the phase). Each squad's wait is the shared rule of carry.mjs (${dest}_squadwait.esu): a squad counts as fallen once the client reported it alive and its count held at 0 for 3 s; one the client never reports is carried on after 60 s, except a boss and the last fight of the level, which are never carried on. Not written: the hop-ons (ho_teleport_${fac}, ho_${fac}area), the performances (the machine cues of the bosses), the mines, the field doors and blocks, the warden's gift, the AI objectives and nav points of the vip twist, the squad groups and the firing areas. Ours: the exit teleports (teleport_2..5) are made when a round is cleared, as the capture shows them touched then; the door is opened a few seconds before the cue.`)}\n`;
     bundleText.set(fac, `${header}\n@activity_bundle(${hex(BUNDLE[fac])})\n${e.emitDecls([...instances, ...(kit ? [kit.decls] : [])])}\n\n${helpers}\n\n${body}\n`);
   }
   for (const [fac, text] of bundleText) write(`${sub}/${handle(fac)}.es`, text);
@@ -318,7 +323,7 @@ def round_at():
 
 def enter(n):
     at = n`;
-    write(`${sub}/${SEQ}.es`, `${header}\n@activity_bundle(${hex(BUNDLE.seq)})\n${e.emitDecls()}\n\n${keeper}\n\n${defs.join("\n\n")}\n`);
+    write(`${sub}/${SEQ}.es`, `${header}\n@activity_bundle(${hex(BUNDLE.seq)})\n${e.emitDecls()}\n\n${keeper}\n\n${random ? choices() + "\n\n" : ""}${defs.join("\n\n")}\n`);
   }
   for (const [cls, text] of classes) write(`${root}/${cls}.esu`, text);
 
@@ -331,7 +336,7 @@ def enter(n):
   const main = spec.played ? ["# the intro ran in pregame (see the intro phase): the rounds run active, and going active spawns the party", "c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)"] : [];
   if (!spec.played) main.push("# the faction doors stand shut until their round opens them", ...handles.map((h) => `${h}.shut_doors()`));
   const ind = "    ";
-  rounds.forEach((r) => {
+  if (!random) rounds.forEach((r) => {
     const H = handle(r.faction);
     const p = `r${r.n}`;
     const L = [];
@@ -377,16 +382,17 @@ def enter(n):
     // party was is remembered in the sequences script, which the reset does not rebuild)
     main.push(`# ---- round ${r.n}: ${r.faction}${r.boss ? ` boss (${r.boss.squad})` : r.twist ? ` with the ${r.twist} twist` : ""}${r.last ? ", the last round" : ""}`, `if ${SEQ}.round_at() <= ${r.n}:`, ...L.map((l) => `    ${l}`));
   });
-  main.push("# ---- the last airlock and the victory line", "airlock_objective.announce()", S("seq_airlock"), `sleep_until(airlock_player_monitor.test_any_inside())  # ${AIRLOCK_STANDIN}`, "airlock_objective.finish()", ...play("seq_victory"));
+  if (!random) main.push("# ---- the last airlock and the victory line", "airlock_objective.announce()", S("seq_airlock"), `sleep_until(airlock_player_monitor.test_any_inside())  # ${AIRLOCK_STANDIN}`, "airlock_objective.finish()", ...play("seq_victory"));
   const nRounds = rounds.length;
   const prefix = `${dest}_mission`;
   const mission = (i, name, head, decls, handlesList, bodyLines, extra = "", hard = false) => write(`${sub}/${prefix}${i}.esp`, `${HDR.trim()}\n#\n# es\\${dest}\\${dest}\\${prefix}${i}.esp\n#\n${comment(head)}\n\n${hard ? "@hard_wipe()\n" : ""}${decls.join("\n")}\n${handlesList.map((h) => `encounter_handle ${h}`).join("\n")}\n\nscript init(): pass\n\n${extra || "script complete(): pass"}\n\nscript main():\n${bodyLines.map((l) => (l ? `    ${l}` : l)).join("\n")}\n`);
 
   mission(1, "phase_prison_intro", `Phase 1, phase_prison_intro: the start of ${spec.title} (level ${spec.level}; the captures' ${spec.capture}). ${spec.played ? "Once the party is ready the intro cinematic plays (the phase holds only that cinematic and its group row), still in pregame, before the party spawns: going active first spawns the party, the cinematic then fades the screen out and nothing in this one-area world lifts the fade. The next phase goes active." : "Once the party is ready the activity goes live and the intro cinematic plays (the phase holds only that cinematic and its group row)."} It is done once every player has watched or skipped it${spec.played ? " (or after 180 s, ours)" : ""}; the lab assist releases it.`, [`${cutscene} intro`], [], ["sleep_until(c_player_script_utilities.all_players_are_ready())", ...(spec.played ? [] : ["c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)"]), "intro.play()", spec.played ? "sleep_until_timeout(intro.done(), 180)  # open value: ours, for a client that never reports it done" : "sleep_until(intro.done())"]);
 
-  mission(2, "phase_prison_main", `Phase 2, phase_prison_main: the ${nRounds} rounds of ${spec.title} in the order the capture of ${spec.capture} shows, then the last airlock. Each round: from round 2 on the airlock objective and seq_airlock and a wait for the players (${AIRLOCK_STANDIN}); then the round's objective; ${OURS.roundSeqAfter} s later the round's opening line, the faction's line and the salutation, the door, the music cue, and about ${OURS.wave1AfterCue} s after the cue wave 1. Waits on squads are the shared rule (carry.mjs: a squad counts as fallen once reported and held at 0 for 3 s; a squad never reported is carried on after 60 s, never a boss or the last fight). Then seq_wave_start_<faction>, wave 2 ${OURS.wave2AfterStart} s later together with the round's twist (destroy, defend or vip; each ends with seq_success), then wave 3, then seq_round_end. Round 1 has no twist. A boss round places the boss squad ${OURS.bossAfterCue} s after the cue and holds him still until the film is reported over (then seq_fade_in); its adds come about ${OURS.addsAfterCue} s after the cue, never before the film is over. Which squads come in which wave is the capture's; every offset and wait threshold here is ours. A hard wipe resets this phase (the same annotation the strikes' phases carry) and its squads: the phase starts again from its first line, so each round is guarded by where the party was (a counter in the sequences script, which the reset does not rebuild) and the party resumes in the same round with the same faction, twist and squads, without the airlock (ours). Not written: the step-start incidents and the lifetime value between rounds (client and host details), the airlock's nav point, the hop-ons and the field volumes (but the spawn override, switched off as a recording does it).`,
-    [...Array.from({ length: nRounds }, (_, i) => `${obj.cls} round_${i + 1}_objective`), `${obj.cls} airlock_objective`, "trigger_volume airlock_trigger_volume", "player_monitor airlock_player_monitor bind(airlock_trigger_volume)"],
-    [...handles, SEQ], main, "", true);
+  const route = random ? rotation(rounds, OURS, TWIST_SEQ) : undefined;
+  mission(2, "phase_prison_main", random ? "Level 28. Each room once, no task in the first, shuffled tasks in the next three and an independent final boss. Wait for entry before the film." : `Phase 2, phase_prison_main: the ${nRounds} rounds of ${spec.title} in the order the capture of ${spec.capture} shows, then the last airlock. Each round: from round 2 on the airlock objective and seq_airlock and a wait for the players (${AIRLOCK_STANDIN}); then the round's objective; ${OURS.roundSeqAfter} s later the round's opening line, the faction's line and the salutation, the door, the music cue, and about ${OURS.wave1AfterCue} s after the cue wave 1. Waits on squads are the shared rule (carry.mjs: a squad counts as fallen once reported and held at 0 for 3 s; a squad never reported is carried on after 60 s, never a boss or the last fight). Then seq_wave_start_<faction>, wave 2 ${OURS.wave2AfterStart} s later together with the round's twist (destroy, defend or vip; each ends with seq_success), then wave 3, then seq_round_end. Round 1 has no twist. A boss round places the boss squad ${OURS.bossAfterCue} s after the cue and holds him still until the film is reported over (then seq_fade_in); its adds come about ${OURS.addsAfterCue} s after the cue, never before the film is over. Which squads come in which wave is the capture's; every offset and wait threshold here is ours. A hard wipe resets this phase (the same annotation the strikes' phases carry) and its squads: the phase starts again from its first line, so each round is guarded by where the party was (a counter in the sequences script, which the reset does not rebuild) and the party resumes in the same round with the same faction, twist and squads, without the airlock (ours). Not written: the step-start incidents and the lifetime value between rounds (client and host details), the airlock's nav point, the hop-ons and the field volumes (but the spawn override, switched off as a recording does it).`,
+    [...Array.from({ length: nRounds }, (_, i) => `${obj.cls} round_${i + 1}_objective`), `${obj.cls} airlock_objective`, "trigger_volume airlock_trigger_volume", "player_monitor airlock_player_monitor bind(airlock_trigger_volume)", ...(random ? ["object_filter of_center_teleport", "hop_on ho_center_teleport"] : [])],
+    [...handles, SEQ], route?.main ?? main, route?.extra ?? "", true);
 
   const chest = ["o_chest", "o_chest_1", "o_chest_2"];
   mission(3, "phase_prison_treasure_room", `Phase 3, phase_prison_treasure_room: the treasure room of ${spec.title}. The treasure room objective starts, the chests are made (o_chest, o_chest_1, o_chest_2; the chest and lighting controllers are only opened), the music cue and seq_treasure_room play. Ours, a stand-in: the room ends when a player stands in its volume or the chest is used (the capture does not show which; the lab assist releases either), and the activity is then complete; the lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
@@ -400,7 +406,7 @@ def enter(n):
 #
 # es\\${dest}\\${dest}.es
 #
-${comment(`${spec.title}, the Prison of Elders level the live captures call level ${spec.level} (activity row ${spec.row}, hash ${hex(spec.hash)}; world ${WORLD}). The root declares the three phase rows of its bundle (arena_champion: the FNV-1 of that name is the bundle's group id, 0x31c6d538) in the order they are played, and each phase is the mission file beside it: phase_prison_intro, phase_prison_main (all ${nRounds} rounds) and phase_prison_treasure_room. The start is the prison region, slice set 8 (the FNV-1 of "prison" is the slice set's region hash). Authored for this project from the rows of the content export and the order of one live capture (Xbox 360, build 51539); the squads, twists and bosses are that capture's, the offsets and waits are ours. It is not Bungie's script (see the README beside the scripts).`)}
+${comment(`${spec.title}, the Prison of Elders level the live captures call level ${spec.level} (activity row ${spec.row}, hash ${hex(spec.hash)}; world ${WORLD}). The root declares the three phase rows of its bundle (arena_champion: the FNV-1 of that name is the bundle's group id, 0x31c6d538) in the order they are played, and each phase is the mission file beside it: phase_prison_intro, phase_prison_main (all ${nRounds} rounds) and phase_prison_treasure_room. The start is the prison region, slice set 8 (the FNV-1 of "prison" is the slice set's region hash). Authored for this project from the rows of the content export ${random ? "and live captures (Xbox 360, build 51539). Rooms, twists and the final boss are drawn once per run. Timings are ours." : "and the order of one live capture (Xbox 360, build 51539); the squads, twists and bosses are that capture's, the offsets and waits are ours."} It is not Bungie's script (see the README beside the scripts).`)}
 
 @activity_bundle("${WORLD}")
 @activity("${dest}")

@@ -9,9 +9,9 @@
 # are played, and each phase is the mission file beside it: phase_prison_intro, phase_prison_main
 # (all 5 rounds) and phase_prison_treasure_room. The start is the prison region, slice set 8 (the
 # FNV-1 of "prison" is the slice set's region hash). Authored for this project from the rows of
-# the content export and the order of one live capture (Xbox 360, build 51539); the squads, twists
-# and bosses are that capture's, the offsets and waits are ours. It is not Bungie's script (see
-# the README beside the scripts).
+# the content export and live captures (Xbox 360, build 51539). Rooms, twists and the final boss
+# are drawn once per run. Timings are ours. It is not Bungie's script (see the README beside the
+# scripts).
 
 @activity_bundle("arena_champion")
 @activity("arena_champion")

@@ -23,6 +23,7 @@ use d1_status::{Activity, Badge, Status, Writer};
 struct Live {
     index: u16,
     fireteam: usize,
+    fill: Option<d1_status::PvpFill>,
     /// The connection's far end, known from the first `seen`.
     peer: String,
 }
@@ -37,7 +38,9 @@ struct Board {
 impl Board {
     fn status(&self, live: &BTreeMap<u64, Live>, mine: impl Fn(&Live) -> bool) -> Option<Status> {
         let l = live.values().rev().find(|l| mine(l))?;
-        Some(d1_status::activity(self.names.get(&l.index), l.fireteam))
+        let mut status = d1_status::activity(self.names.get(&l.index), l.fireteam);
+        status.pvp_fill = l.fill.clone();
+        Some(status)
     }
 
     /// The servers are the player's own: write what is latest, or orbit.
@@ -58,7 +61,7 @@ impl Board {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let mut live = self.live.lock().unwrap_or_else(|e| e.into_inner());
-        live.insert(id, Live { index, fireteam, peer: peer.to_string() });
+        live.insert(id, Live { index, fireteam, fill: None, peer: peer.to_string() });
         self.write(&live);
         Announced { board: self.clone(), id }
     }
@@ -84,6 +87,15 @@ impl std::fmt::Debug for Announced {
 }
 
 impl Announced {
+    pub fn pvp_fill(&self, fill: d1_status::PvpFill) {
+        let mut live = self.board.live.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(l) = live.get_mut(&self.id) else { return };
+        if l.fill.as_ref() != Some(&fill) {
+            l.fill = Some(fill);
+            self.board.write(&live);
+        }
+    }
+
     /// The connection is from `peer` and its fireteam has `fireteam` players now.
     pub fn seen(&self, peer: &str, fireteam: usize) {
         let mut live = self.board.live.lock().unwrap_or_else(|e| e.into_inner());
@@ -161,6 +173,16 @@ mod tests {
     fn board(writer: Option<Arc<Mutex<Writer>>>) -> Arc<Board> {
         let names = d1_status::parse_tables("0\tx\tTower\tACTIVITY_TYPE_SOCIAL\tcity_tower_default1\n5\tx\tDust Palace\tStrike\tm\n", "");
         Arc::new(Board { names, writer, live: Mutex::default() })
+    }
+
+    #[test]
+    fn assignments_only_reach_the_owning_connection() {
+        let board = Board::new(None);
+        let lead = board.join(1, "a", 1);
+        let _guest = board.join(1, "b", 1);
+        lead.pvp_fill(d1_status::PvpFill { mode: "trials".into(), count: 5, leader: true, round_id: 1 });
+        assert_eq!(ask(&board, &["a"])["pvp_fill"]["count"], 5);
+        assert!(ask(&board, &["b"])["pvp_fill"].is_null());
     }
 
     fn ask(b: &Board, peers: &[&str]) -> serde_json::Value {

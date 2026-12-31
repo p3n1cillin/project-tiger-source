@@ -38,6 +38,75 @@ fn was(kill: &Kills, asked: &str) -> bool {
 const MATCH_FACTS: [(u32, &str); 6] =
     [(100_001, "first_blood"), (100_002, "payback"), (100_003, "leading"), (100_004, "third_rapid"), (100_005, "second_in_life"), (100_006, "assisted")];
 
+/// Weapon damage from the equipped instance in the reported slot. Never infer a
+/// weapon from the active subclass or from another gun in the loadout.
+#[derive(Default, Clone, Copy)]
+pub(super) struct Loadout([Option<&'static str>; 3], Option<&'static str>);
+
+fn damage(grid: u32, node: u16, step: u16) -> Option<&'static str> {
+    static MAP: OnceLock<HashMap<(u32, u16), &'static str>> = OnceLock::new();
+    let steps = MAP.get_or_init(|| include_str!("../rewards/tables/weapon_damage.tsv").lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .map(|line| {
+            let mut fields = line.split_whitespace();
+            ((fields.next().unwrap().parse().unwrap(), fields.next().unwrap().parse().unwrap()), fields.next().unwrap())
+        }).collect()).get(&(grid, node))?;
+    match steps.as_bytes().get(usize::from(step)) {
+        Some(b'2') => Some("arc"),
+        Some(b'3') => Some("solar"),
+        Some(b'4') => Some("void"),
+        _ => None,
+    }
+}
+
+impl Loadout {
+    pub(super) fn equipped(s: &super::snapshot::Snapshot) -> Self {
+        let mut result = Self::default();
+        for id in s.equipped() {
+            let Some(item) = s.content_of(id).and_then(super::talents::item_def) else { continue };
+            if item.bucket == 3_284_755_031 {
+                // The manifest's subclass grids, including both copies of the Taken King subclasses.
+                result.1 = match item.talent_grid {
+                    875143769 | 4105408709 | 329013260 => Some("solar"),
+                    3016402657 | 4027063972 | 1354605290 => Some("arc"),
+                    1457455054 | 2164667995 | 3604172206 => Some("void"),
+                    _ => None,
+                };
+                continue;
+            }
+            let Some(slot) = [1498876634, 2465295065, 953998645].iter().position(|b| *b == item.bucket) else { continue };
+            let Some(grid) = crate::rewards::tables::tables().grids.get(&item.talent_grid) else { continue };
+            let Some(e) = s.elements.get(&id) else { continue };
+            let state = super::talents::grid_state(e, grid);
+            result.0[slot] = grid.nodes.iter().zip(state.nodes.iter()).find_map(|(node, value)| {
+                if !node.damage || !value.active { return None; }
+                damage(grid.hash, node.index, value.step)
+            });
+        }
+        result
+    }
+
+    fn matches(self, of: &[u32], source: &str, asked: &str) -> bool {
+        let has = |word: &str| word.split('/').any(|w| words(of).any(|fact| fact == w));
+        let mut filter = asked.split('+');
+        let element = filter.next();
+        if !filter.all(&has) { return false; }
+        if has("super/grenade") {
+            return source != "weapon" && self.1 == element;
+        }
+        if source == "ability" || has("melee") { return false; }
+        let mut slots = ["primary", "special", "heavy"].into_iter().enumerate()
+            .filter(|(_, word)| has(word));
+        let Some((slot, _)) = slots.next() else { return false };
+        slots.next().is_none() && self.0[slot] == element
+    }
+}
+
+pub(super) fn needs_loadout(content: u16) -> bool {
+    tables().bounties.get(&content).is_some_and(|b| b.objectives.iter().any(|(o, _)|
+        rules().iter().any(|r| r.objective == *o && r.element_filter().is_some())))
+}
+
 /// Something the activity host reported of the current player, with the activity it happened in.
 #[derive(Debug, Clone, Copy)]
 pub enum Event<'a> {
@@ -83,8 +152,17 @@ impl Rule {
         })
     }
 
+    fn element_filter(&self) -> Option<(&str, &str)> {
+        self.event.split_once(':').filter(|(source, _)| matches!(*source, "weapon" | "ability" | "damage"))
+    }
+
     /// How much `event`, in one of `at`, adds.
+    #[cfg(test)]
     fn adds(&self, event: Event, at: &[&ActivityRow]) -> u32 {
+        self.with_loadout(event, at, Loadout::default())
+    }
+
+    fn with_loadout(&self, event: Event, at: &[&ActivityRow], gear: Loadout) -> u32 {
         // a match's playlist says where it was
         if let (Event::Kills(k), Some(asked)) = (event, self.event.strip_prefix("kill:").filter(|a| a.starts_with("guardian"))) {
             return k.iter().filter(|k| was(k, asked) && self.here(&tables().activities.values().filter(|a| a.hash == k.playlist).collect::<Vec<_>>()))
@@ -94,6 +172,11 @@ impl Rule {
             return 0;
         }
         match (event, self.event) {
+            // An ordinary melee report does not establish that the ability was charged.
+            (Event::Kills(k), _) if self.element_filter().is_some() => {
+                let (source, filter) = self.element_filter().unwrap();
+                k.iter().filter(|kill| kill.playlist == 0 && gear.matches(&kill.of, source, filter)).fold(0u32, |n, k| n.saturating_add(k.count))
+            }
             (Event::Kills(k), rule) if rule == "kill" || rule.starts_with("kill:") => {
                 let asked = rule.strip_prefix("kill:").unwrap_or_default();
                 k.iter().filter(|k| was(k, asked)).fold(0, |n, k| n.saturating_add(k.count))
@@ -132,9 +215,13 @@ impl Rule {
 
 /// What `event` adds to the objectives of `content`, as (objective slot, amount).
 pub fn counts(content: u16, event: Event, at: &[&ActivityRow]) -> Vec<(usize, u32)> {
+    count_equipped(content, event, at, Loadout::default())
+}
+
+pub(super) fn count_equipped(content: u16, event: Event, at: &[&ActivityRow], gear: Loadout) -> Vec<(usize, u32)> {
     let Some(objectives) = super::bounties::objectives(content) else { return Vec::new() };
     objectives.iter().enumerate()
-        .map(|(slot, (o, _))| (slot, rules().iter().filter(|r| r.objective == *o).map(|r| r.adds(event, at)).sum()))
+        .map(|(slot, (o, _))| (slot, rules().iter().filter(|r| r.objective == *o).map(|r| r.with_loadout(event, at, gear)).sum()))
         .filter(|c| c.1 > 0)
         .collect()
 }
@@ -145,6 +232,46 @@ mod tests {
 
     fn at(name: &str) -> &'static ActivityRow {
         tables().activities.values().find(|a| a.name == name || a.type_name == name).unwrap_or_else(|| panic!("{name}"))
+    }
+
+    #[test]
+    fn elemental_kills_use_only_the_reported_slot_and_super_counts_once() {
+        let weapons = Loadout([Some("solar"), Some("void"), Some("arc")], Some("solar"));
+        let credit = |id, of: &[u32]| rules().iter().find(|r| r.objective == id).unwrap()
+            .with_loadout(Event::Kills(&[Kills { count: 2, of: of.to_vec(), playlist: 0 }]), &[], weapons);
+        for (id, slot) in [(467655704, 2512), (656253640, 678), (1970485255, 3067)] {
+            assert_eq!(credit(id, &[slot]), 2);
+            for facts in [&[2512, 678][..], &[993, slot], &[3571, slot], &[]] {
+                assert_eq!(credit(id, facts), 0);
+            }
+        }
+        assert_eq!(credit(2890863984, &[993]), 2);
+        assert_eq!(credit(2890863984, &[3571]), 2);
+        assert_eq!(credit(2890863984, &[1320]), 0);
+        assert_eq!(credit(92665560, &[993]), 0);
+        assert_eq!(credit(3656967769, &[3067]), 0);
+        for id in [45298721, 1977459221] {
+            assert_eq!(credit(id, &[993, 1423]), 2);
+            assert_eq!(credit(id, &[3571]), 0);
+        }
+        assert_eq!([0, 1, 2].map(|step| damage(7269682, 4, step)), [Some("void"), Some("solar"), Some("arc")]);
+    }
+
+    #[test]
+    fn actual_weapon_grid_steps_and_equipment_changes_select_the_damage() {
+        use crate::investment::snapshot::{element, tests::{snapshot, with_instance, equip}};
+        let mut s = snapshot();
+        let sniper = crate::content::item_index(2_203_146_286).unwrap();
+        with_instance(&mut s, sniper, 401, vec![0; element::BYTES]);
+        equip(&mut s, 7, 401);
+        for (state, kind) in [(1, "void"), (2, "solar"), (3, "arc")] {
+            s.elements.get_mut(&401).unwrap()[element::NODE_STATES + 5] = state;
+            let gear = Loadout::equipped(&s);
+            assert!(gear.matches(&[678], "weapon", kind));
+            assert!(!gear.matches(&[2512], "weapon", kind));
+        }
+        equip(&mut s, 7, 0);
+        assert!(!Loadout::equipped(&s).matches(&[678], "weapon", "arc"));
     }
 
     #[test]
@@ -171,6 +298,7 @@ mod tests {
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
                 || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen")
                 || r.event.strip_prefix("kill:").is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");

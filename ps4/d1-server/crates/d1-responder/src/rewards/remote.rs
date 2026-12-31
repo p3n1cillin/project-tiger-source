@@ -922,7 +922,7 @@ mod tests {
         assert_eq!(format(&c), line);
         let had = s.chr().progress["faction_fotc_vanguard"];
         let paid = [(); 2].map(|_| execute(&mut s, &c, &index, 0, true).unwrap());
-        assert_eq!(paid.each_ref().map(|g| (g.xp, g.items, g.rules[0])), [(4000, 1, "event.first_gold"), (1500, 1, "event.tier")]);
+        assert_eq!(paid.each_ref().map(|g| (g.xp, g.items, g.rules[0])), [(5500, 1, "event.first_gold"), (5500, 1, "event.tier")]);
         assert_eq!(s.chr().progress["faction_fotc_vanguard"], had + 50);
         assert_eq!(parse(&format(&c).split_whitespace().skip(1).collect::<Vec<_>>()).unwrap(), c);
         // The Prison's large chest (`prison_chest_line` there): the first one after Skolas's Revenge has its three extras, once.

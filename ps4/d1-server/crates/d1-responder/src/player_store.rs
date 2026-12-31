@@ -7467,6 +7467,13 @@ pub fn pickup_already_had() -> bool {
     created_fixtures().is_some() && view(|s| s.chr().completions.contains_key(&164)).unwrap_or(false)
 }
 
+/// An echo retry or a second visit must not replace an equipped primary.
+pub fn already_armed() -> bool {
+    view(|s| s.chr().profile_object.as_deref().is_some_and(|obj| {
+        crate::vendor::equipped_index(2).is_some_and(|slot| equipped_at(obj, slot) != 0)
+    })).unwrap_or(false)
+}
+
 /// The tutorial rifle's element at `D1_STARTER_ITEM_LEVEL`, for a Guardian below level 40: its grant
 /// file holds level 40 (#1432). Off, or an element the codec cannot read: as given.
 pub fn pickup_at_starter_level(wire: Vec<u8>) -> Vec<u8> {

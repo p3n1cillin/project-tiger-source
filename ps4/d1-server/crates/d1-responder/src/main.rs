@@ -4539,6 +4539,7 @@ async fn main() -> Result<()> {
                                     // 601 claims answered OK whose item still has to be delivered
                                     // (see `D1_LOOT_GRANT`), by nonce id.
                                     let mut loot_grants_due: Vec<u64> = Vec::new();
+                                    let mut rifle = TutorialRifle::from_env();
                                     // ⭐ THE STATE-1 RACE. `historicaldocs/design/subscription-race-verdict.md`:
                                     // the client's manager tick sends 0x000C at 0x56A887 and
                                     // UNCONDITIONALLY writes descriptor state 2 at 0x56A8A7; a later
@@ -6377,6 +6378,16 @@ async fn main() -> Result<()> {
                                                             // ⭐ THE ITEM GRANT. After a 601 claim has been answered (the
                                                             // reply went out before this echo), hand the claimed item over
                                                             // as a family-4 delta carrying its 4/3 inventory element.
+                                                            // The weapon objective grants directly. There is no world drop or 601 claim.
+                                                            if inner_type == Some(d1_bap::TYPE_ECHO_REQUEST)
+                                                                && family4_version.is_some() && rifle.is_some()
+                                                                && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
+                                                            {
+                                                                let me = players::current().unwrap_or_else(players::primary);
+                                                                if let Some(hand) = &mut rifle {
+                                                                    hand.poll(me.account, [me.character, me.profile], &mut loot_grants_due);
+                                                                }
+                                                            }
                                                             if !loot_grants_due.is_empty()
                                                                 && players::is_primary(conn_index, PRIMARY_BAP_CONNECTION.load(Ordering::SeqCst))
                                                                 && inner_type == Some(d1_bap::TYPE_ECHO_REQUEST)
@@ -6385,8 +6396,12 @@ async fn main() -> Result<()> {
                                                                     warn!("      ⛔ loot grant waits: no family-4 baseline accepted yet");
                                                                 } else {
                                                                     for nonce in std::mem::take(&mut loot_grants_due) {
-                                                                        if player_store::pickup_already_had() {
-                                                                            warn!("      loot grant {nonce:#x}: this Guardian finished the mission before; nothing delivered");
+                                                                        if player_store::pickup_already_had()
+                                                                            || (nonce == d1_mp::tutorial::RIFLE && player_store::already_armed()) {
+                                                                            if nonce == d1_mp::tutorial::RIFLE {
+                                                                                if let Some(hand) = &mut rifle { hand.delivered(); }
+                                                                            }
+                                                                            warn!("      loot grant {nonce:#x}: already armed or previously completed");
                                                                             continue;
                                                                         }
                                                                         let Some((soid, element, profile)) = loot_grant_for(nonce) else {
@@ -6427,6 +6442,9 @@ async fn main() -> Result<()> {
                                                                                         server_seq += 1;
                                                                                         player_store::items_sent(owed.iter().map(|(s, e)| (*s, e.as_slice())));
                                                                                         player_store::note_loot_grant(soid, &element, profile.as_deref().filter(|_| !stored));
+                                                                                        if nonce == d1_mp::tutorial::RIFLE {
+                                                                                            if let Some(hand) = &mut rifle { hand.delivered(); }
+                                                                                        }
                                                                                     }
                                                                                 }
                                                                             }
@@ -7471,6 +7489,60 @@ fn env_soid_raw(var: &str, default: u64) -> u64 {
                 .ok()
         })
         .unwrap_or(default)
+}
+
+struct TutorialRifle {
+    run: std::path::PathBuf,
+    started: std::time::SystemTime,
+    pending: Option<std::path::PathBuf>,
+    sent: Option<std::path::PathBuf>,
+}
+
+impl TutorialRifle {
+    fn from_env() -> Option<Self> {
+        let grants = std::env::var("D1_LOOT_GRANT").ok()?;
+        let run = std::env::var_os("D1_ACTIVITY_FOLLOW_FILE").filter(|p| !p.is_empty())?;
+        d1_mp::tutorial::configured(&grants).then(|| Self {
+            run: run.into(), started: std::time::SystemTime::now(), pending: None, sent: None,
+        })
+    }
+
+    fn poll(&mut self, account: u64, names: [u64; 2], queue: &mut Vec<u64>) {
+        // A join can name either the character or its profile (as in rewards::remote).
+        let mut files = names.into_iter().filter_map(|id| d1_mp::tutorial::marker(&self.run, account, id));
+        if files.clone().any(|file| self.sent.as_ref() == Some(&file)) { return; }
+        let Some(file) = files.find(|p| p.metadata().and_then(|m| m.modified()).is_ok_and(|t| t >= self.started)) else { return };
+        self.pending = Some(file);
+        if !queue.contains(&d1_mp::tutorial::RIFLE) { queue.push(d1_mp::tutorial::RIFLE); }
+    }
+
+    fn delivered(&mut self) {
+        self.sent = self.pending.take();
+        if let Some(file) = &self.sent { let _ = std::fs::remove_file(file); }
+    }
+}
+
+#[test]
+fn rifle_delivery_is_per_guardian_and_retries_only_until_sent() {
+    let run = std::env::temp_dir().join(format!("tiger-test-rifle-{}", std::process::id()));
+    let mut hand = TutorialRifle { run, started: std::time::UNIX_EPOCH, pending: None, sent: None };
+    let mut queue = Vec::new();
+    let marker = d1_mp::tutorial::marker(&hand.run, 1, 3).unwrap();
+    std::fs::write(&marker, []).unwrap();
+    hand.poll(2, [2, 3], &mut queue);
+    hand.poll(1, [4, 5], &mut queue);
+    assert!(queue.is_empty());
+    for _ in 0..2 {
+        hand.poll(1, [2, 3], &mut queue);
+        hand.poll(1, [2, 3], &mut queue);
+        assert_eq!(std::mem::take(&mut queue), [d1_mp::tutorial::RIFLE]);
+    }
+    hand.delivered();
+    assert!(!marker.exists());
+    std::fs::write(&marker, []).unwrap();
+    hand.poll(1, [2, 3], &mut queue);
+    assert!(queue.is_empty());
+    std::fs::remove_file(marker).unwrap();
 }
 
 /// `D1_LOOT_GRANT=NONCE=SOID:FILE[|PROFILE][;…]`: the item a claimed world drop delivers. `NONCE`

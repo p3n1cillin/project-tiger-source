@@ -931,7 +931,8 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
             let s = Snapshot { profile, ..Default::default() };
             [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b)).chain(field_tests_worn(&s))
                 .map(|(content, instance)| (instance, content, super::counts::counts(content, event, &at)))
-                .filter(|a| !a.2.is_empty()).collect()
+                .filter(|a| !a.2.is_empty() || (matches!(event, super::counts::Event::Kills(_))
+                    && super::counts::needs_loadout(a.1))).collect()
         };
         let Some(profile) = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten() else { return Ok(None) };
         if adds(profile).is_empty() {
@@ -939,8 +940,15 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
         }
         let _turn = crate::vendor::between_ops();
         let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
-        let held = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten().map(adds).unwrap_or_default();
+        let mut held = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten().map(adds).unwrap_or_default();
         let before = store_io::load(&held.iter().map(|a| a.0).collect::<Vec<_>>(), held.len() + STARTS_MAX)?;
+        // Decode the equipped items only once, from the snapshot we will commit.
+        if held.iter().any(|a| super::counts::needs_loadout(a.1)) {
+            let weapons = super::counts::Loadout::equipped(&before);
+            for (_, content, gains) in &mut held {
+                *gains = super::counts::count_equipped(*content, event, &at, weapons);
+            }
+        }
         let mut after = before.clone();
         let Some(note) = counted(&mut after, &held, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };
         let c = store_io::commit(&before, &after, &note)?;

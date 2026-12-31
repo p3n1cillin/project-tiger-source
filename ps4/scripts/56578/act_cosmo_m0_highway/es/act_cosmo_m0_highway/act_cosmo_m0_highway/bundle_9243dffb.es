@@ -12,6 +12,9 @@
 # does not show them change or nothing says what places them.
 
 @activity_bundle(0x9243dffb)
+object o_ketch_gantry
+object o_signal_flare
+cinematic ci_ketch_arrival_cinematic
 trigger_volume tv_exit_shanks
 player_trigger pt_exit_shanks bind(tv_exit_shanks)
 squad sq_fallen_dropship_1
@@ -80,12 +83,17 @@ def wait_fall(boss):
 
 # The skiffs, who they bring and the clock: Project Golden Age's recording of the original.
 def begin_graveyard():
+    o_ketch_gantry.create()
+    o_signal_flare.create()
     sc_ships.wake()
     sc_sniper.wake()
     sc_exit_shanks.wake()
 
 script sc_ships():
     sleep(8.4)
+    o_signal_flare.delete_object()
+    o_ketch_gantry.delete_object()
+    ci_ketch_arrival_cinematic.start()
     sc_fly_sq_fallen_dropship_1.wake()
     sleep(12)
     sc_fly_sq_fallen_dropship_3.wake()

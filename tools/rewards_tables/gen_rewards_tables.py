@@ -395,6 +395,11 @@ def main():
           drop_bands_table(m))
     write(a.out, 'progressions.tsv', [src, gen, 'hash\tscope\trepeatLastStep\tstepCosts'], progressions_table(m))
     wanted = {r[7] for r in items if r[7]}
+    weapon_grids = {r[7] for r in items if r[2] in WEAPON_BUCKETS}
+    write(a.out, 'weapon_damage.tsv', [src, gen, 'grid\tnode\tdamageType per step'],
+          sorted((g['gridHash'], n['nodeIndex'], ''.join(str(step.get('damageType', 0)) for step in n['steps']))
+                 for g in m['DestinyTalentGridDefinition'].values() if g['gridHash'] in weapon_grids
+                 for n in g.get('nodes') or [] if any(step.get('damageType', 0) > 1 for step in n.get('steps') or [])))
     write(a.out, 'talent_grids.tsv', [src, gen, 'grid\tprogression\tmaxGridLevel\tnodes (index:row:column:'
                                       'gridLevel:flags:steps:prereqs:exclusiveWith; flags 1 auto 2 random '
                                       '4 lastStepRepeats 8 randomRepurchasable 16 damage 32 lit from the start)'],

@@ -17,6 +17,7 @@
 @activity_bundle(0x062dd95d)
 bool fallen_done = false
 bool inside = false
+bool waves_placed = false
 object o_ship
 object o_ship_wires
 trigger_volume tv_main_room
@@ -231,17 +232,21 @@ script sc_main_room():
     pt_main_room.reset()
     sleep_until(pt_main_room.is_triggered() or inside)
     sleep_until_timeout(pt_main_room.is_triggered(), 6)
-    place_squads([sq_m0_fallen_1], [])
+    place_squads([sq_m0_fallen_1, sq_m0_fallen_2], [])
+    waves_placed = true
     for sq in [sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3]:
         sq.set_task("0x3FA9362E")
-    sleep(13.1)
-    place_squads([sq_m0_fallen_2], [])
+
+
+def in_room():
+    return pt_main_room.is_triggered() or pt_fallen_ship.is_triggered()
 
 def begin_fallen():
     inside = true
     sc_fallen.wake()
 
 script sc_fallen():
+    sleep_until(waves_placed)
     sleep_until(squads_dead([sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3, sq_m0_fallen_1, sq_m0_fallen_2], []))
     fallen_done = true
 

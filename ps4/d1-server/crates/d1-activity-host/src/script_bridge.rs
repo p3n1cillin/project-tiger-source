@@ -1604,7 +1604,7 @@ use crate::scoreboard_rows::MissionScore;
 /// and 51539 catalogues. Count creation reports, never pickups or HUD lines.
 pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> MissionScore {
     use crate::pvp_driver::{classify, Report};
-    let names: Vec<u32> = (0..n.min(8) as usize)
+    let names: Vec<u32> = (0..n.min(crate::state::INCIDENT_CAPACITY) as usize)
         .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
         .filter_map(|b| incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
         .collect();

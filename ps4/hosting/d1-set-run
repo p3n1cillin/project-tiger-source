@@ -238,6 +238,10 @@ if [[ -n $storemode ]]; then
   fi
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" ${create:+"$create"} \
     "D1_STORE_CONTROL=$RUN/store-control.txt" D1_CHARACTER_SELECT=1 > "$RUN/store.env"
+  # Enable the tutorial cache only when the host has enabled a store.
+  if [[ $D1R_SESSION == mission1 && ${D1R_ACTIVITY:-164} == 164 ]]; then
+    echo D1_REWARDS=1 >> "$RUN/store.env"
+  fi
   # #704: a returning account stops at character select.
   CHARSEL=1
   merge_env "$RUN/store.env"
@@ -346,6 +350,12 @@ if [[ $together == 1 ]]; then
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" D1_STORE_PLAYER=together-host "D1_STORE_CONTROL=$RUN/store-control.txt" \
     "D1_STORE_IMPORT=$D1H_ENV_DIR/$slot.players.tsv" D1_MP=1 D1_MP_ONE_PLAYER=0 D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 \
     D1_SOCIAL=1 D1_SOCIAL_STOCK=0 "D1_SHADNET_PUSH=$D1R_LOOP_ADDR:31316" D1_MM_MIN_PLAYERS= D1_MM_START_WAIT_S= > "$RUN/together.env"
+  # Optional per-match Crucible fill. The relay delivers each player's assignment.
+  # Leave the shared matchmaking parameters alone for social spaces and PvE.
+  if d1h_flag pvp-bots.on || { [[ $testset == 1 ]] && d1h_flag pvp-bots-test.on; }; then
+    printf '%s\n' D1_PVP_BOT_FILL=1 D1_BOT_CARDS=1 >> "$RUN/together.env"
+    log "Crucible bot fill enabled after 60 seconds in a shared match"
+  fi
   # friends.on: the roster lists each player's friends (the website's list, written by d1-friends-sync), not everyone. Off
   # until players can add friends from the launcher, or every roster would be empty.
   if d1h_flag friends.on && [[ -f $D1H_PRIVATE/friends.tsv ]]; then printf '%s\n' "D1_MP_FRIENDS=$D1H_PRIVATE/friends.tsv" >> "$RUN/together.env"; fi

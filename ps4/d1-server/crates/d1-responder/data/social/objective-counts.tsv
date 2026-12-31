@@ -2,6 +2,7 @@
 # objective: DestinyObjectiveDefinition hash. event:
 #   kill     each enemy the player defeats          patrol   each finished patrol mission
 #   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
+#   weapon:E   equipped slot damage     ability:E   subclass Super or grenade     damage:E   either source
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
 #   kill:guardian+WHAT   another Guardian in the Crucible (never counted by the two above), in the same words, those of the match
@@ -13,7 +14,7 @@
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
-# A bounty that asks for more than the server sees (an element, a time, no death, fireteam) is not listed: it would count wrongly.
+# A bounty that asks for more than the server sees (a time, no death, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
 3729355702	win	*	Win a Crucible match in any playlist
@@ -87,6 +88,19 @@ objective	event	where	text
 1913801063	kill:primary+precision	*	Primary Precision: 30 precision kills with a primary weapon
 2593822557	kill:grenade	*	Exploding Light: 20 grenade kills
 2832315171	kill:grenade	*	Exploding Light: 20 grenade kills
+1970485255	weapon:arc	*	Hand of Thunder
+667594259	weapon:arc	*	Hand of Thunder
+656253640	weapon:void	*	Into the Void
+3656967769	weapon:void	*	Into the Void
+467655704	weapon:solar	*	Kill It with Fire
+816302083	weapon:solar	*	Kill It with Fire
+2909106843	ability:void	#332|#333|#334|#335|#336|#337|#338	Shadow Boxer
+3690260069	ability:arc	#332|#333|#334|#335|#336|#337|#338	Shock Trooper
+1525269375	ability:solar	#332|#333|#334|#335|#336|#337|#338	Fire Fighter
+2687076174	damage:arc+fallen	*	Shock It to Me (weapons, grenades and Supers)
+2890863984	ability:solar	*	Sunbreak Challenge
+92665560	ability:void	*	Captivating Light
+954691478	ability:arc	*	Call Lightning
 1977459221	kill:super	*	Shining Light: 30 Super kills
 45298721	kill:super	*	Shining Light: 30 Super kills
 3727708725	kill:major	*	Most Wanted: kill any Major

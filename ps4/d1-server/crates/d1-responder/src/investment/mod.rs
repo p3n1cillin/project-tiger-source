@@ -151,8 +151,8 @@ fn stack_use_knob() -> bool {
 const SYNTHESES: [i16; 3] = [714, 716, 718];
 
 /// Mote of Light (hash 937555249), and the experience one use gives: its definition's action in the 56578 packages pays
-/// 1000 on progression 117, `character_level`. That the equipped gear gets it too is the item's own text; how much of
-/// it is the bounties' rule (`XP_SHARE_PER_MILLE`, ours).
+/// 1000 on progression 117, `character_level`. That the equipped gear gets it too is the item's own text; that each piece
+/// gets all of it is Project Golden Age's.
 const MOTE: i16 = 889;
 const MOTE_XP: u32 = 1000;
 

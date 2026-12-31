@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Opt-in local companion for assignments from a shared activity host."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+
+def assignment(status, modes):
+    """Accept only a known local mode and a bounded count. No remote commands or paths."""
+    row = status.get('pvp_fill') if isinstance(status, dict) else None
+    if not isinstance(row, dict):
+        return None
+    mode = next((m for m in modes if m['id'] == row.get('mode')), None)
+    n, serial = row.get('count'), row.get('round_id')
+    if not mode or type(serial) is not int or serial < 1 or type(row.get('leader')) is not bool:
+        return None
+    if type(n) is not int or not 0 <= n <= min(11, int(mode['max_players']) - 1):
+        return None
+    return serial, mode, n if row['leader'] else 0
+
+
+def current(modes, since):
+    import session
+    path = os.environ.get('D1_DISCORD_STATUS_FILE')
+    if not path:
+        run = session.run_folder()[0]
+        if not run:
+            return None
+        path = Path(run) / 'discord-status.json'
+    try:
+        if Path(path).stat().st_mtime < since:
+            return None
+        return assignment(json.loads(Path(path).read_text(encoding='utf-8-sig')), modes)
+    except (OSError, ValueError):
+        return None
+
+
+def watch(app):
+    """Only the elected host runs brains. Reconcile on migration, late joins and rematches."""
+    modes = json.loads(Path(app.CRUCIBLE).read_text(encoding='utf-8'))['modes']
+    since = time.time()
+    previous = child = None
+    app.say('Watching for server fill assignments. Start this watcher before matchmaking.')
+    try:
+        while app.newest_watcher():
+            time.sleep(2)
+            state, world = app.client() if app.running() else (None, None)
+            row = current(modes, since) if state == 'activity:in_world' and (world or '').startswith('pvp_') else None
+            if row == previous and (not child or child.poll() is None):
+                continue
+            if child and child.poll() is None:
+                child.terminate()
+                child.wait(timeout=10)
+            child = None
+            if previous and previous[2] and previous != row and state == 'activity:in_world' and (world or '').startswith('pvp_'):
+                app.py('together.py', 'release', timeout=30)
+            previous = None
+            if not row:
+                continue
+            serial, mode, count = row
+            if app.py('together.py', 'join', timeout=30)[0]:
+                continue
+            if not count:
+                previous = row
+                continue
+            key = 'default' if world == 'pvp_factory' else world
+            env = dict(os.environ, CB_SERVER_FILL='1', CB_SHARED_BOTS='1', CB_MAP_KEY=key,
+                       CB_TEAM_MODE='ffa' if not mode['teams'] else 'two', **app.mode_env(mode))
+            app.ensure_mesh(world, key)
+            if current(modes, since) != row:
+                continue
+            rc, out = app.py('bodylab.py', '--attach', '--do', f'bots:{count}', env=env, timeout=120)
+            if rc or 'bots: could not' in out:
+                app.say(f'Bot placement failed for match {serial}')
+                continue
+            previous = row
+            child = subprocess.Popen([sys.executable, os.path.join(app.HERE, 'brainsrun.py'),
+                                      str(int(mode.get('time_limit_s') or 900) + 600), 'localallies', f'map={key}'],
+                                     cwd=app.MOD, env=env, **app.NO_WINDOW)
+            app.say(f'Match {serial}: playing {count} bots in {mode["id"]}')
+    finally:
+        if child and child.poll() is None:
+            child.terminate()
+            child.wait(timeout=10)

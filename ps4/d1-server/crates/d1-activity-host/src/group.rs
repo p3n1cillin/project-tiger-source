@@ -170,6 +170,7 @@ pub struct InstanceGroup {
     members: BTreeMap<usize, Member>,
     /// Bots fill a fireteam: `(seats in all, machine id of the console that plays them)` ([`InstanceGroup::bot_seats`]).
     bots: Option<(usize, [u8; 8])>,
+    pvp_seats: Option<usize>,
     /// Places held for peers the session host announced and that have not joined yet.
     reserved: BTreeMap<usize, Identity>,
     views: BTreeMap<usize, RegionView>,
@@ -225,10 +226,15 @@ impl InstanceGroup {
     /// None unless the console that plays them holds the simulation (so none in a public instance somebody else holds), and none
     /// in place of a player of its fireteam or a held place. A game that just joined names no fireteam yet, and counts.
     fn bot_seats(&self) -> Vec<(usize, usize)> {
-        let Some((seats, machine)) = self.bots else { return Vec::new() };
+        let target = match self.pvp_seats {
+            Some(seats) => self.physics_host.and_then(|s| self.members.get(&s))
+                .map(|lead| (seats, lead.identity[..8].try_into().unwrap())),
+            None => self.bots,
+        };
+        let Some((seats, machine)) = target else { return Vec::new() };
         let lead = self.physics_host.and_then(|s| self.members.get(&s));
         let Some(lead) = lead.filter(|m| m.identity[..8] == machine) else { return Vec::new() };
-        let people = self.members.values().filter(|m| m.fireteam() == 0 || m.fireteam() == lead.fireteam()).count();
+        let people = self.members.values().filter(|m| self.pvp_seats.is_some() || m.fireteam() == 0 || m.fireteam() == lead.fireteam()).count();
         let bots = seats.saturating_sub(people + self.reserved.len()).min(MOST_BOTS);
         let last = self.members.keys().chain(self.reserved.keys()).max().copied().unwrap_or(lead.slot);
         (last + 1..MEMBERS_LOOKED_AT).rev().take(bots).enumerate().map(|(n, slot)| (slot, n)).collect()
@@ -717,6 +723,16 @@ impl GroupLink {
         }
     }
 
+    /// Only the current simulation host publishes this match's capacity.
+    pub fn pvp_seats(&self, seats: usize) {
+        self.with_group(|g, slot| {
+            if g.physics_host == Some(slot) && g.pvp_seats != Some(seats) {
+                g.pvp_seats = Some(seats);
+                g.generation += 1;
+            }
+        });
+    }
+
     /// Rewrite a membership image with the whole instance.
     pub fn compose(&self, image: &mut [u8]) -> bool {
         self.host.is_some_and(|h| self.lock().compose(h, image))
@@ -966,6 +982,22 @@ mod tests {
 
     fn mask(image: &[u8], at: usize) -> u32 {
         u32::from_le_bytes(image[at..at + 4].try_into().unwrap())
+    }
+
+    #[test]
+    fn pvp_fill_includes_other_fireteams_and_stays_inside_one_host() {
+        let groups = InstanceGroups::shared();
+        let mut lead = GroupLink::new(groups.clone(), 1);
+        let mut guest = GroupLink::new(groups.clone(), 2);
+        let mut other = GroupLink::new(groups.clone(), 3);
+        lead.join(1, &join_request(HOST, 1, 11)).unwrap();
+        guest.join(1, &join_request(HOST, 2, 22)).unwrap();
+        other.join(2, &join_request(HOST + 1, 3, 33)).unwrap();
+        guest.pvp_seats(12);
+        assert_eq!(lead.with_group(|g, _| g.bot_seats().len()), Some(0));
+        lead.pvp_seats(6);
+        assert_eq!(guest.with_group(|g, _| g.bot_seats().len()), Some(4));
+        assert_eq!(other.with_group(|g, _| g.bot_seats().len()), Some(0));
     }
 
     #[test]

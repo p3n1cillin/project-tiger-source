@@ -37,8 +37,11 @@ script main():
     tg_m0_gating.activate()
     bundle_fc0e45a3.open_recorded_3()
     bundle_3c2f5ed5.ghost_lines()
+    bundle_fc0e45a3.watch_lights()
     obj_get_weapon.announce()
     o_weapon.create()
-    sleep_until_timeout(obj_get_weapon.reached(), 120)  # ours: at the weapon; at most this long
+    sleep_until(obj_get_weapon.reached())
+    bundle_fc0e45a3.finish_light()
+    o_weapon.delete_object()
     obj_get_weapon.finish()
     tg_m0_gating.deactivate()
