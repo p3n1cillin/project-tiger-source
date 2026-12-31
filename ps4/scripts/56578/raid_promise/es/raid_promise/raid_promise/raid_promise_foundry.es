@@ -44,6 +44,7 @@ action_point ps_boss_leave
 incident_listener il_delivery
 incident_listener il_thrown
 incident_listener il_shield_down
+incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
 int delivered = 0
 int spot = 0
 bool charging = false
@@ -125,6 +126,7 @@ script sc_foundry():
     of_boss.add(sq_machine)
     ho_death_prevention_pre_req.set_filter(of_boss)
     shield_on()
+    feed.announce("0x62BD5A04")  # The Devil Splicers control the Foundry
     windows = 0
     rounds = 0
     # three windows the party opened, or six fillings (Golden Age's safety net)
@@ -161,6 +163,7 @@ def charge():
 # Full foundries make SIVA charges by themselves. His shield falls when the game says so, with the third charge thrown, or
 # 8 s after the first (a small team). After 50 s without any it falls all the same, so that nobody waits for ever, but that window does not count.
 def damage_window():
+    feed.announce("0x7D2CBE0E")  # Foundry spinners producing SIVA Charges
     il_thrown.reset()
     il_shield_down.reset()
     for sq in eaters():
@@ -182,6 +185,7 @@ def damage_window():
 
 # He climbs out of the yard and is gone
 def leave():
+    feed.announce("0xC1A7E71C")  # Vosik retreats
     ho_invincibility.set_filter(of_boss)
     tasks = [1, 4, 5, 6]
     for i in range(0, 4):

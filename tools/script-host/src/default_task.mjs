@@ -36,7 +36,7 @@
 
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { pickObjective } from "./default_objective.mjs";
+import { pickObjective, taskName } from "./default_objective.mjs";
 
 const nameOfRow = (row) => String(row.name ?? "");
 
@@ -99,8 +99,9 @@ const sqDist = (a, b) => a.reduce((sum, v, i) => sum + (v - (b[i] ?? 0)) ** 2, 0
 
 export function pickNameTask(tasks, rowName, fnv1) {
   const byHash = new Map();
-  tasks.forEach((t, i) => {
-    if (!byHash.has(t.name >>> 0)) byHash.set(t.name >>> 0, i);
+  tasks.forEach((_, i) => {
+    const name = taskName(tasks, i);
+    if (name !== undefined && !byHash.has(name >>> 0)) byHash.set(name >>> 0, i);
   });
   const cands = stemCandidates(squadStem(rowName));
   for (const cand of [...cands, ...cands.map((c) => `${c}s`)]) {

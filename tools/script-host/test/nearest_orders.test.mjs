@@ -104,7 +104,7 @@ describe("boundary and multi-spawn order geometry", () => {
 
 // Two objectives, neither settled by a name rule, each with a task named for the squad's stem at index 0 of the second.
 const hash = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
-const tasks = () => [{ name: hash("x"), influencer: 10 }, { name: hash("y"), influencer: 11 }];
+const tasks = () => [{ name: hash("x"), influencer: 1 }, { name: hash("y"), influencer: 2 }];
 const BUNDLES = [{
   bundle: 9,
   rows: [
@@ -143,7 +143,7 @@ describe("the session hook", () => {
   });
 
   it("gives a squad without orders the table's first objective and task", () => {
-    assert.deepEqual(sent(hook({ orders }), squad(5)), { objective: ref(7), task: 1, taskInfluencer: 11 });
+    assert.deepEqual(sent(hook({ orders }), squad(5)), { objective: ref(7), task: 1, taskInfluencer: 2 });
   });
 
   it("changes nothing for a squad the name rule already tasks", () => {
@@ -162,7 +162,7 @@ describe("the session hook", () => {
 
   it("fills a task the name rule does not give", () => {
     const got = sent(hook({ orders, tasks: true }), squad(5, { objective: ref(6) }));
-    assert.deepEqual(got, { objective: ref(6), task: 1, taskInfluencer: 11 });
+    assert.deepEqual(got, { objective: ref(6), task: 1, taskInfluencer: 2 });
   });
 
   it("never changes a script's own set_task, and follows its later set_objective", () => {
@@ -170,13 +170,13 @@ describe("the session hook", () => {
     assert.equal(hook({ orders }).apply(change), change);
     const dt = hook({ orders });
     dt.apply(squad(5));
-    assert.deepEqual(sent(dt, squad(5, { objective: ref(6) })), { objective: ref(6), task: 1, taskInfluencer: 11 });
+    assert.deepEqual(sent(dt, squad(5, { objective: ref(6) })), { objective: ref(6), task: 1, taskInfluencer: 2 });
   });
 
   it("chooses again when the script moves a squad to another objective", () => {
     const dt = hook({ orders: parseOrders("0x9\t5\t6\t1\n0x9\t5\t7\t0\n"), tasks: true });
-    assert.deepEqual(sent(dt, squad(5, { objective: ref(6) })), { objective: ref(6), task: 1, taskInfluencer: 11 });
-    assert.deepEqual(sent(dt, squad(5, { objective: ref(7) })), { objective: ref(7), task: 0, taskInfluencer: 10 });
+    assert.deepEqual(sent(dt, squad(5, { objective: ref(6) })), { objective: ref(6), task: 1, taskInfluencer: 2 });
+    assert.deepEqual(sent(dt, squad(5, { objective: ref(7) })), { objective: ref(7), task: 0, taskInfluencer: 1 });
   });
 
   it("leaves a squad without a line, and every squad with the knob off, as before", () => {

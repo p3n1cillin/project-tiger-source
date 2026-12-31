@@ -60,6 +60,8 @@ raid_promise_cutscene war_rig_intro_cinematic
 static_array<player_trigger, 7> pt_p1_player_progress
 trigger_volume tv_encounter_complete
 player_trigger pt_encounter_complete bind(tv_encounter_complete)
+incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
+device d_war_rig
 bool first_stage_done = false
 bool encounter_done = false
 raid_promise_squadwait cw_0
@@ -233,6 +235,7 @@ def second_stage_last():
 # The first stage: one progress trigger at a time.
 script sc_first_stage():
     o_war_rig.create()
+    d_war_rig.set_device_position(1)  # it drives on; the value is Project Golden Age's reading
     for mine in o_p1_web_mine:
         mine.create()
     for step in range(0, 7):
@@ -299,15 +302,18 @@ script sc_fly_sq_p1_skiff_right():
 script sc_war_rig():
     sc_first_stage.wake()
     sleep_until(first_stage_done)
+    feed.announce("0xBB5E484A")  # The Siege Engine has suffered a hull breach
     place_group(second_stage_small(), obj_p2)
     sleep_until(group_dead(second_stage_small()))
     place_group([sq_p2_drop_squad_war_rig_cpt, sq_p2_drop_squad_war_rig_vandals], obj_p2)
+    feed.announce("0xACEFB569")  # Meksis locked down the Siege Engine
     sleep_until_timeout(sq_p2_drop_squad_war_rig_cpt__captain.is_alive(), 30)  # open value: a boss killed before it is seen standing must not hang the phase
     sleep_until(not sq_p2_drop_squad_war_rig_cpt__captain.is_alive())
     place_group(second_stage_large(), obj_p2)
     sleep_until(group_dead(second_stage_large()))
     place_group(second_stage_last(), obj_p2)
     sleep_until(group_dead(second_stage_last()))
+    feed.announce("0xB517178B")  # Siege Engine is now fully operational
     pt_encounter_complete.reset()
     sleep_until(pt_encounter_complete.is_triggered())
     encounter_done = true

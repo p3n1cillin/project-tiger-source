@@ -26,6 +26,7 @@ if (skip) console.log(`# arrival_waits skipped: ${skip}`);
 // Left as they are: why, then per world "phase spot, phase spot". A spot is named by the trigger or predicate the wait asks.
 const LEFT = [
   ["a fight, console or other step follows the wait in this phase: a later area must not stand in for the walk to it", {
+    act_cosmo_m0_highway: "3 obj_get_weapon",
     act_cosmo_m0_5_hangar: "2 obj_m0_5_goto_hangar",
     act_cosmo_m4_dome_c: "1 obj_m4_o1a",
     act_mars_m01_valley: "4 sp_objective_goto",

@@ -122,7 +122,7 @@ obj_get_weapon.finish()`,
       body: `obj_goto_graveyard.announce()
 ${BREACH}.arm_chest()
 ${BREACH}.begin_breach()
-sleep_until(obj_goto_graveyard.reached() or ${GRAVEYARD}.entered())
+sleep_until(obj_goto_graveyard.reached())
 obj_goto_graveyard.finish()`,
     },
     {

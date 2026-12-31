@@ -211,9 +211,11 @@ describe("the Wrath of the Machine replay on the content export", { skip: skipRe
     assert.ok(completeAt !== undefined, "activity_complete");
     assert.ok(completeAt <= LIMIT_SECONDS, `activity_complete within ${LIMIT_SECONDS} script seconds (at ${completeAt})`);
     assert.ok(messages.some((m) => m.type === "ended"), "the lifetime ends the game");
+    const said = messages.filter((m) => m.type === "announce").map((m) => (m.name_hash >>> 0).toString(16).toUpperCase());
+    assert.deepEqual([...new Set(said)], ["62BD5A04", "7D2CBE0E", "C1A7E71C", "51D0A849", "BB5E484A", "ACEFB569", "B517178B", "D2B36F20", "26EBE781", "953CAE99"], "the raid's lines, in order");
 
     const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
-    assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), [], "no script thread failed and no member is an inert handle");
+    assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t) && !/lua feed is not a row/.test(t)), [], "no script thread failed and no member but the feed, which only speaks, is an inert handle");
     const assists = session.assistList();
     assert.ok(assists.length > 0, "the lab assist released the player-only waits");
     assert.equal(

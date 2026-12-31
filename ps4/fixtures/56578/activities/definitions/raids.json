@@ -2087,7 +2087,7 @@
       }
      ],
      "checkpoint": true,
-     "darkness": true,
+     "darkness": false,
      "boss": null,
      "evidence": {
       "kind": "stand-in",
