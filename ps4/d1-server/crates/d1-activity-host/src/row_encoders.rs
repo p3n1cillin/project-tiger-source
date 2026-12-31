@@ -324,13 +324,11 @@ const OBJECTIVE_MARKER: usize = 0x40;
 const OBJECTIVE_MARKERS: usize = 10;
 const OBJECTIVE_MARKER_SIZE: usize = 0x40;
 
-/// A waypoint on something whose area the content tells (`area`: the slice set by eight): the client draws it where it is for whoever
-/// is in that area. Without one it only looks for a way to the nearest of all waypoints, and shows none if it finds none (56578
-/// `0x3d8856`..`0x3d88ce`: `+4` a player filter, all zeros is one nobody passes; `+1` how, 2 directly; `+0xC` the area).
-fn shown_in_its_area(image: &mut [u8], at: usize, point: Option<&Value>) {
+/// The area a waypoint is in (`area`, the slice set by eight, where the content tells it). What the client does there is the objective's
+/// own directive's to say: find the way to the nearest one, draw each where it is, or none once in that area (56578 `0x40ac4c`,
+/// `0x3d8856`). Without an area it only ever finds the way.
+fn waypoint_area(image: &mut [u8], at: usize, point: Option<&Value>) {
     if let Some(area) = point.and_then(|p| p.get("area")).and_then(Value::as_u64).filter(|a| *a < 0x80) {
-        image[at + 1] = 2;
-        put_ref(image, at + 4, None);
         put_u32(image, at + 0xC, area as u32);
     }
 }
@@ -2144,9 +2142,9 @@ impl RowEncoders {
                             image.copy_within(OBJECTIVE_MARKER..OBJECTIVE_MARKER + OBJECTIVE_MARKER_SIZE, at);
                             image[at + OBJECTIVE_PLACE - OBJECTIVE_MARKER..][..12].fill(0);
                             put_ref(&mut image, at + 0x20, Some(to));
-                            shown_in_its_area(&mut image, at, Some(other));
+                            waypoint_area(&mut image, at, Some(other));
                         }
-                        shown_in_its_area(&mut image, OBJECTIVE_MARKER, point);
+                        waypoint_area(&mut image, OBJECTIVE_MARKER, point);
                         image
                     }
                     _ => {
@@ -2160,6 +2158,9 @@ impl RowEncoders {
                     }
                 };
                 let mut image = image;
+                // Which players its waypoints are for: none named, so everyone. All zeros names a filter that nobody passes (56578
+                // `0x3d885a`); an objective the server never sent has the null reference there too.
+                put_ref(&mut image, 4, None);
                 // `progress: {current, total}`: the objective's counter ("Mesh Layers Deactivated 1/3"). Build 56578:
                 // the HUD entry (0x40b29b) takes its current value from state +0x30 and its total from +0x34 (i32).
                 if let Some(pr) = state.get("progress").filter(|p| !p.is_null()) {
@@ -4245,6 +4246,7 @@ mod tests {
         let active = e.encode(k, "playerObjective", &json!({"state": 2, "navPoints": [{"ref": {"bundle": 0x992B, "typeId": 0x2C, "typeIndex": 52}, "x": 0, "y": 0, "z": 0}]}), None, CTX, &map);
         let mut want = d1_oracle::sensor_objective::visible(0xFFFF_992B, 52, 14).unwrap();
         want[0] = 3;
+        put_ref(&mut want, 4, None);
         assert_eq!(image(&active), want);
         let incoming = e.encode(k, "playerObjective", &json!({"state": 1, "navPoints": []}), None, CTX, &map);
         assert_eq!((image(&incoming)[0], image(&incoming)[0x40], u32_at(image(&incoming), 0x4C)), (1, 1, Some(14)));
@@ -4298,7 +4300,7 @@ mod tests {
     }
 
     #[test]
-    fn a_waypoint_whose_area_is_known_is_drawn_there() {
+    fn a_waypoint_says_its_area_and_is_for_everyone() {
         let k = RowKey { group: 0x992B_B471, kind: 32, index: 7 };
         let point = |i: i64| json!({"ref": {"bundle": 0x992B, "typeId": KIND_OBJECT, "typeIndex": i}});
         let mut there = point(51);
@@ -4306,8 +4308,8 @@ mod tests {
         let mut e = RowEncoders::new();
         e.set_objective_no_path_hint(true);
         let both = image(&e.encode(k, "playerObjective", &json!({"state": 2, "navPoints": [point(50), there]}), None, CTX, &map)).to_vec();
-        assert_eq!((both[0x41], &both[0x4C..0x50]), (0, &[0xFF; 4][..]), "no area, no hint");
-        assert_eq!((both[0x80], both[0x81], &both[0x84..0x90]), (1, 2, &[0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF, 2, 0, 0, 0][..]));
+        assert_eq!(both[4..12], [0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF], "no filter");
+        assert_eq!((&both[0x4C..0x50], &both[0x8C..0x90]), (&[0xFF; 4][..], &[2, 0, 0, 0][..]));
     }
 
     #[test]

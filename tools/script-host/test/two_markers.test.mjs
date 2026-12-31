@@ -43,7 +43,7 @@ for (const scanned of [0, 1]) {
     wait(60);
     const cracks = ["obj_m5_multi_placement._objects[0]", "obj_m5_multi_placement._objects[1]"];
     assert.deepEqual(marked, cracks);
-    assert.deepEqual(areas, [2, 2], "where the cracks' bundle belongs, so both are drawn");
+    assert.deepEqual(areas, [2, 2], "where the cracks' bundle belongs");
     take(session.handle({ names: [rows.find((r) => r.name === cracks[scanned]).importIdent], type: "interaction" }));
     wait(3);
     assert.deepEqual(marked, [cracks[1 - scanned]]);

@@ -644,7 +644,7 @@ export class ActivitySession {
   }
 
   // An objective with more than one waypoint (nav_points_activate): the others stand behind the first. One on an object also says
-  // which area that is in, if its bundle belongs to one alone: the client then draws it there (row_encoders.rs `shown_in_its_area`).
+  // which area that is in, if its bundle belongs to one alone (row_encoders.rs `waypoint_area`).
   withMarkers(change) {
     const first = change.state.navPoints?.[0];
     if (!first) return change;
