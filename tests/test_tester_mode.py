@@ -1131,13 +1131,14 @@ class EmulatorConfig(unittest.TestCase):
             self.assertEqual(got['Vulkan'], {"gpu_id": -1, "pipeline_cache_enabled": True})
             self.assertEqual(self.update(cfg).stdout.strip(), 'unchanged')
 
-    def test_a_file_that_is_not_json_is_left_alone(self):
+    def test_a_file_that_is_not_json_is_put_aside_and_written_anew(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / 'config.json'
             cfg.write_text('not json {', encoding='utf-8')
             r = self.update(cfg)
-            self.assertNotEqual(r.returncode, 0)
-            self.assertEqual(cfg.read_text(encoding='utf-8'), 'not json {')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(cfg.read_text(encoding='utf-8')), D1_CONFIG)
+            self.assertEqual((cfg.parent / 'config.json.broken').read_text(encoding='utf-8'), 'not json {')
 
     def test_setup_check_reports_absent_partial_and_right(self):
         with tempfile.TemporaryDirectory() as tmp:

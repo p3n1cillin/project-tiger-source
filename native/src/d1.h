@@ -295,6 +295,7 @@ void d1w_install_crash_handler(void);
 int d1w_screen(int* w, int* h);
 void d1w_end_process(int code);
 int d1w_where(u64 addr, char* buf, size_t n);  // code in a Windows module: "name+0xoffset" (1), else 0
+void d1w_make_room(u64 base, u64 size);        // the eboot's fixed address, kept in a fresh process when something sits there
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line
 void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, power-throttling opt-out
 // Windows' write watch: fn is called with each written 4 KiB page of [addr, addr+len) since it

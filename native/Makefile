@@ -279,7 +279,7 @@ clean:
 
 # Discover offline programs by convention. New standalone tests need no registration;
 # add a build rule for extra sources or a run rule for a special fixture. longjmp_test
-# requires a private libc.prx. lock_test and udp_reset_test check Win32 semantics.
+# requires a private libc.prx. lock_test, low_room_test and udp_reset_test check Win32 semantics.
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
 DRAW_TESTS := pass_merge_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
 # run by check-interp and check-settings on Linux, with rules of their own above
@@ -294,7 +294,7 @@ CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
 else ifeq ($(CHECK_PLATFORM),linux)
-CHECK_SKIP := longjmp_test lock_test udp_reset_test $(CHECK_INTERP)
+CHECK_SKIP := longjmp_test lock_test udp_reset_test low_room_test $(CHECK_INTERP)
 else
 $(error unsupported CHECK_PLATFORM=$(CHECK_PLATFORM))
 endif
