@@ -136,15 +136,16 @@ fn buckets() -> &'static Buckets {
 }
 
 /// The client bucket ordinal content index `index` is kept in: its own definition's (where it is
-/// sold or priced, or in the starting kit), else its manifest bucket's derived ordinal. `None`
-/// when neither is known.
+/// sold or priced, or in the starting kit), else its manifest bucket's derived ordinal, else the client
+/// item table's (`items.tsv`). `None` when none is known.
 pub fn bucket_of(index: u16) -> Option<u8> {
     let b = buckets();
     if let Some(o) = b.by_content.get(&index) {
         return Some(*o);
     }
-    let def = crate::rewards::tables::tables().items.get(&item_hash(index)?)?;
-    b.by_manifest.get(&def.bucket).copied()
+    let def = item_hash(index).and_then(|h| crate::rewards::tables::tables().items.get(&h));
+    def.and_then(|d| b.by_manifest.get(&d.bucket).copied())
+        .or_else(|| crate::tables::tables().items.get(&index).map(|i| i.bucket).filter(|b| crate::vendor::bucket(*b).is_some()))
 }
 
 #[derive(Deserialize)]

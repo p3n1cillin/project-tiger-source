@@ -860,7 +860,7 @@ pub fn on_buy(req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
-        let _own = between_ops();
+        let own = between_ops();
         let mut guard = match state().lock() {
             Ok(g) => g,
             Err(_) => return,
@@ -894,12 +894,18 @@ pub fn on_buy(req: Vec<u8>) {
             publish(st, sidecar, &format!("purchase: {what}"), None)?;
             Ok(format!("{what}; {note}"))
         })();
-        if result.is_ok() {
+        let bought = result.is_ok();
+        if bought {
             hand_out_mission_items(crate::players::current());
         }
         match result {
             Ok(what) => tracing::warn!("      ⭐⭐ VENDOR PURCHASE APPLIED: {what}; pushes written"),
             Err(e) => tracing::warn!("      ⛔ vendor purchase NOT applied: {e}"),
+        }
+        drop(guard);
+        drop(own);
+        if bought {
+            crate::investment::starter_quest::on_bought();
         }
     });
 }

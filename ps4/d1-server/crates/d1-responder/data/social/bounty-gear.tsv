@@ -53,3 +53,16 @@ content	pick	chance	weight	min	max	items
 7818	0	100	1	1	1	6380,5273,6338,5113
 7819	0	100	1	1	1	6381,5274,6315,6339,5114,6359,5133
 7820	0	100	1	1	1	6377,5268,6312,6335,5108,5126,6376,5270,6311,5049,6334,5110,5129
+# Shiro-4's Iron Lord bounties can start A Light in the Dark: Jagged Purpose, which Eris answers. That they can is known; how often is not:
+# the 10 % is Project Golden Age's stand-in. Not again while one is held.
+7705	0	10	1	1	1	6141
+7706	0	10	1	1	1	6141
+7707	0	10	1	1	1	6141
+7708	0	10	1	1	1	6141
+7709	0	10	1	1	1	6141
+7710	0	10	1	1	1	6141
+7711	0	10	1	1	1	6141
+7712	0	10	1	1	1	6141
+7713	0	10	1	1	1	6141
+7714	0	10	1	1	1	6141
+7715	0	10	1	1	1	6141

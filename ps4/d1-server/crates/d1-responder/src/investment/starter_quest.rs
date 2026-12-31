@@ -112,8 +112,8 @@ const STARTS: [(u32, After); 5] = [
 /// The year 3 Husk's quest, whose first step ends when the Husk becomes Eidolon Ally ([`upgraded`]).
 const HUSK_LINE: u32 = 0xe1db_58b6;
 
-/// The most items [`settle`] can give at once: each line above, a class line's start and its level step, and [`PASSED_REWARD`].
-pub(super) const STARTS_MAX: usize = STARTS.len() + 4;
+/// The most items [`settle`] can give at once: each line above, a class line's start and its level step, [`PASSED_REWARD`] and [`BUYS`].
+pub(super) const STARTS_MAX: usize = STARTS.len() + 4 + BUYS.len();
 
 /// Each class's own quest, `(class, the line to 30, the line to 40)`: the first follows the starter quest,
 /// the second the first.
@@ -121,6 +121,10 @@ const LEGENDS: [(u32, u32, u32); 3] = [(0, 0x0e19_2786, 0xa746_8999), (1, 0x3e94
 /// The levels their even steps ask for ("Reach Level 4."); each odd step is the talk after it.
 const LEGEND_LEVELS: [u32; 5] = [4, 10, 15, 20, 30];
 const LEGEND_LAST: u32 = 40;
+
+/// The steps that ask for an item a vendor sells, `(line, step, item)`: "Acquire an Elders' Sigil from Variks" (Return to the
+/// Prison) and "Purchase a "generous donation" for Tex Mechanica" (the line of The First Curse). Held, it ends them.
+const BUYS: [(u32, u32, u32); 2] = [(0x14f7_f490, 2, 3595264322), (0x33c9_1451, 2, 2016212094)];
 
 /// shortcut: steps of those lines nothing here sees the end of (a talk no vendor has an interaction for,
 /// two visits to the Reef, the return to the Tower) are passed over, until arrivals are handled.
@@ -375,6 +379,45 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
     notes
 }
 
+/// The held steps that ask for an item the character holds end ([`BUYS`]).
+fn end_bought_steps(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (line, step, item) in BUYS {
+        let Some((instance, _)) = held_line(s, line).filter(|h| h.1 == step) else { continue };
+        let held = crate::content::item_index(item).is_some_and(|c| s.quantity(c) > 0 || !s.instances_of(c).is_empty());
+        if held {
+            notes.push(swap(s, line, instance, step, template).unwrap_or_else(|e| e));
+        }
+    }
+    notes
+}
+
+/// The current player bought something: a step of [`BUYS`] may end, queued as [`on_completed`]'s swap is.
+pub fn on_bought() {
+    if !enabled() || !values_enabled() {
+        return;
+    }
+    let run = || -> anyhow::Result<Option<String>> {
+        let _turn = crate::vendor::between_ops();
+        let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
+        let before = store_io::load(&[], STARTS_MAX)?;
+        let mut after = before.clone();
+        let mut notes = end_bought_steps(&mut after, &store_io::template());
+        if notes.is_empty() {
+            return Ok(None);
+        }
+        settle(&mut after, &store_io::template(), &mut notes);
+        let note = notes.join("; ");
+        queue(crate::players::current(), store_io::commit(&before, &after, &note)?);
+        Ok(Some(note))
+    };
+    match run() {
+        Ok(None) => {}
+        Ok(Some(n)) => tracing::warn!("      ⭐ {n}"),
+        Err(e) => tracing::warn!("      ⛔ quest: a purchase was not counted: {e:#}"),
+    }
+}
+
 /// The held steps that ask for a level the character has end.
 /// shortcut: seen at the next quest change, mission end or sign-on, not at the level-up itself.
 fn end_level_steps(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
@@ -396,6 +439,7 @@ pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>)
     }
     notes.extend(start_lines(s, template));
     notes.extend(end_level_steps(s, template));
+    notes.extend(end_bought_steps(s, template));
     notes.extend(pay_passed(s, template));
     notes.extend(end_done_missions(s, template));
     write_values(s);
@@ -1716,6 +1760,24 @@ mod tests {
             assert_eq!(held_line(&s, last).unwrap().1, 1, "class {class}: level 40 is there already");
             talk(&mut s, last);
             assert!(is_done(&s, first) && is_done(&s, last));
+        });
+    }
+
+    #[test]
+    fn a_step_that_asks_for_a_bought_item_ends_once_it_is_held() {
+        with_knobs(|| for (line, step, item) in BUYS {
+            let mut s = as_class(1);
+            s.minted = (0x9000..0x9100).collect();
+            new_step(&mut s, line_step(line, step).unwrap(), &T).unwrap();
+            assert!(end_bought_steps(&mut s, &T).is_empty(), "{line:#x}: nothing bought");
+            let content = crate::content::item_index(item).unwrap();
+            if crate::tables::tables().items[&content].instanced() {
+                s.give_instance(content, T.to_vec()).unwrap();
+            } else {
+                s.give(content, 1, 1).unwrap();
+            }
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, line).unwrap().1, step + 1, "{line:#x}");
         });
     }
 
