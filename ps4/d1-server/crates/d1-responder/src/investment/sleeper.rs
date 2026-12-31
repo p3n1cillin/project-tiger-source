@@ -207,10 +207,10 @@ pub(super) fn activate(s: &mut Snapshot, instance: u64, node: i8, template: &[u8
         Some(n) => input(&mut after, instance, n, node, template),
         None => repair(&mut after, instance, node, template),
     };
-    Some(done.map(|what| {
+    if done.is_ok() {
         *s = after;
-        what
-    }).map_err(|e| Refusal::new(Status::NotAvailable, format!("item {item} node {node}: {e}"))))
+    }
+    Some(done.map_err(|e| Refusal::new(Status::NotAvailable, format!("item {item} node {node}: {e}"))))
 }
 
 fn element(s: &Snapshot, instance: u64) -> Result<Vec<u8>, String> {
@@ -334,7 +334,7 @@ mod tests {
 
     #[test]
     fn from_the_first_relic_to_the_frame() {
-        std::env::set_var(crate::investment::starter_quest::VALUES_KNOB, "1");
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = snapshot();
         s.minted = (0..40).map(|n| 0x9000 + n).collect();
         let mut rng = crate::rewards::Rng::new(1);
