@@ -5783,8 +5783,12 @@ impl ScriptBridge {
             let known = |k: Option<[u8; 8]>| k.filter(|_| self.encoders.rows()).and_then(|k| self.label_of(k));
             known(said).or_else(|| known(self.reporter)).unwrap_or_else(|| key.clone())
         };
+        // A guest's there is nobody's: counted as the first member's, a bot that fell beside a lone player would have the whole party dead.
+        let guests = |said: Option<[u8; 8]>| !self.encoders.rows() && said.is_some_and(|k| self.is_guest(k));
         let named = crate::state::trigger_report(image);
         Some(match t {
+            _ if t == known::PLAYER_DIED.index && guests(crate::state::incident_victim(image)) => return None,
+            _ if (t == known::PLAYER_SPAWNED.index || t == known::PLAYER_SPAWNED_INITIAL.index) && guests(crate::state::incident_spawned(image)) => return None,
             _ if t == known::PLAYER_TRIGGER.index => match named {
                 Some(n) => {
                     let (bundle, type_index) = item(n);
@@ -10000,6 +10004,10 @@ pub(crate) mod tests {
         };
         // Where the sidecar takes no death back, a party in which each died once must not be all dead: it stays the first member's.
         assert_eq!(told(&b, died, &body_naming([7; 8], 937, 168)), "died 0909090909090909");
+        for guest in [[4; 8], d1_mp::identity::bot_ids(0)[2].to_be_bytes()] {
+            assert_eq!(told(&b, died, &body_naming(guest, 937, 168)), "?", "and a bot's is nobody's, or a lone player's party would be all dead");
+            assert_eq!(told(&b, known::PLAYER_SPAWNED.index, &body_naming(guest, 102, 76)), "?");
+        }
         b.encoders.set_hop_ons(true);
         assert_eq!(told(&b, INCIDENT_PLAYER_RESURRECTED, &body_naming([7; 8], 102, 76)), "about 0707070707070707", "helped up by a teammate");
         for (key, label) in [([9u8; 8], "0909090909090909"), ([7; 8], "0707070707070707"), ([4; 8], "0404040404040404")] {
