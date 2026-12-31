@@ -11,7 +11,7 @@ interface GameScreenProps {
 }
 
 function settingsOf(s: GameSettings): GameSettings {
-  return { discord: s.discord, native: s.native, towerNpcs: s.towerNpcs, startItems: s.startItems };
+  return { discord: s.discord, native: s.native, towerNpcs: s.towerNpcs, noIdleKick: s.noIdleKick, startItems: s.startItems };
 }
 
 export function GameScreen({ state, onAction, nav }: GameScreenProps) {
@@ -45,6 +45,14 @@ export function GameScreen({ state, onAction, nav }: GameScreenProps) {
           ) : null}
           {can("towerNpcs") ? (
             <Toggle title="Tower characters (This PC)" hint="Places the characters of all three Tower areas" checked={draft.towerNpcs} onChange={(towerNpcs) => change({ towerNpcs })} />
+          ) : null}
+          {can("noIdleKick") ? (
+            <Toggle
+              title="Never kick for inactivity (This PC)"
+              hint="Leaves you where you are however long you do nothing, in activities and social places. It counts from the next Play."
+              checked={draft.noIdleKick}
+              onChange={(noIdleKick) => change({ noIdleKick })}
+            />
           ) : null}
           <Toggle
             title="Start the item manager by itself (Test server only)"

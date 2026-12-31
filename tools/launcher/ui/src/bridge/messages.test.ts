@@ -83,10 +83,10 @@ describe("state/keys", () => {
 
 describe("state/game", () => {
   it("accepts the settings and rejects bad shapes", () => {
-    const g = { discord: true, native: false, towerNpcs: true, startItems: false, saved: false, error: "" };
+    const g = { discord: true, native: false, towerNpcs: true, noIdleKick: false, startItems: false, saved: false, error: "" };
     expect(parseHostMessage({ type: "state/game", payload: g })).toEqual({ type: "state/game", payload: g });
     expect(parseHostMessage({ type: "state/game", payload: { ...g, unsupported: ["native"] } })).not.toBeNull();
-    for (const bad of [{ discord: "1" }, { unsupported: ["discord"] }, { startItems: undefined }, { error: 5 }]) {
+    for (const bad of [{ discord: "1" }, { unsupported: ["discord"] }, { startItems: undefined }, { noIdleKick: undefined }, { error: 5 }]) {
       expect(parseHostMessage({ type: "state/game", payload: { ...g, ...bad } })).toBeNull();
     }
   });

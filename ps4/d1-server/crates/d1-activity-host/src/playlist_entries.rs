@@ -54,8 +54,6 @@ pub struct PlaylistEntries {
     set: HashSet<u16>,
 }
 
-/// 52 whole weeks: the same weekday a year on.
-const YEAR: u64 = 364 * 24 * 3600;
 
 fn rows(text: &str) -> impl Iterator<Item = Vec<&str>> {
     text.lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).map(|l| l.trim_end_matches('\r').split('\t').collect())
@@ -168,7 +166,7 @@ impl PlaylistEntries {
         let flags: HashSet<u16> = list.iter().flat_map(|e| &e.needs).filter(|(op, _)| *op == 1).map(|(_, n)| *n as u16).collect();
         let dates = || flags.iter().flat_map(|f| self.dates.get(f).into_iter().flatten().filter_map(|&(from, until)| Some((*f, from, until?))));
         let Some(last) = dates().map(|(_, _, until)| until).max() else { return HashSet::new() };
-        let then = if now < last { now } else { now - ((now - last) / YEAR + 1) * YEAR };
+        let then = now - d1_bap::trials_weekends::years_back(now, last);
         let Some(end) = dates().map(|(_, _, until)| until).filter(|until| *until > then).min() else { return HashSet::new() };
         dates().filter(|(_, _, until)| *until == end).map(|(f, _, _)| f).collect()
     }
@@ -194,6 +192,8 @@ impl PlaylistEntries {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use d1_bap::trials_weekends::YEAR;
 
     const DAY: u64 = 24 * 3600;
     const NIGHTFALL: u32 = 0xA085_18F5; // 627, the Age of Triumph's
@@ -281,6 +281,12 @@ mod tests {
         assert_ne!(map(friday + 5 * DAY), 375);
         for years in 1..12 {
             assert_eq!(map(friday + years * YEAR), 375, "{years} years on");
+        }
+        // The responder shows what the host plays, at any time.
+        for hour in (0..52 * 7 * 24u64).step_by(5) {
+            let now = friday + 10 * YEAR + hour * 3600;
+            let shown: HashSet<u16> = d1_bap::trials_weekends::at(now).maps.into_iter().collect();
+            assert_eq!(maps(now), shown, "{now}");
         }
         // Two weekends of that year had several maps: six at the end of April, three in June.
         let several: Vec<(u64, usize)> = (0..52).map(|w| (w, maps(friday + 10 * YEAR + w * 7 * DAY).len())).filter(|(_, n)| *n > 1).collect();

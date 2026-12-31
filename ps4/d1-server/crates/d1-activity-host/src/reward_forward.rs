@@ -248,7 +248,8 @@ pub fn rolls_engrams(on: bool, outcome: &crate::rewards::ActivityOutcome) -> boo
 }
 
 /// ── stream R ── A Crucible outcome as one log word: `crucible:won` / `crucible:lost`, then
-/// `:mercy`, `:ib` (Iron Banner), `:place=N`, `:top=N` (on the own team), `:score=N`, `:assists=N`, `:rounds=N`, `:fireteam` and `:trials=W-L` (with `:flawless`, `:ended`).
+/// `:mercy`, `:ib` (Iron Banner), `:place=N`, `:top=N` (on the own team), `:score=N`, `:assists=N`, `:rounds=N`, `:fireteam`, on a Trials card
+/// what its bounties count (`:teamkills=N:revives=N:wlt=WON-LOST-TIED:row=N:streaks=N`, [`crate::pvp_driver::Tally`]) and `:trials=W-L` (with `:flawless`, `:ended`).
 pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     use crate::pvp_driver::{CardState, Faction};
     let mut s = format!("crucible:{}", if c.won { "won" } else { "lost" });
@@ -261,6 +262,9 @@ pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     s += &format!(":place={}:top={}:score={}:assists={}:rounds={}", c.place, c.team_place, c.score, c.assists, c.rounds);
     if c.fireteam {
         s += ":fireteam";
+    }
+    if let Some(t) = c.tally {
+        s += &format!(":teamkills={}:revives={}:wlt={}-{}-{}:row={}:streaks={}", t.team_kills, t.revives, t.won, t.lost, t.tied, t.row, t.streaks);
     }
     if let Some(t) = c.trials {
         s += &format!(":trials={}-{}", t.wins, t.losses);
@@ -518,6 +522,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         tracing::info!("rewards: {activity_hash:#010x} ended for {character:?}: the store resets the current activity");
         self.send(lifecycle_line("ended", &target_of(character), activity_hash)?)
     }
+    fn wrath_cache(&mut self, character: &crate::rewards::CharacterRef, activity_hash: u32) -> Result<(), String> {
+        self.send(lifecycle_line("wrath-cache", &target_of(character), activity_hash)?)
+    }
+
     fn subclass_earned(&mut self, character: &crate::rewards::CharacterRef, activity_hash: u32) -> Result<(), String> {
         tracing::info!("rewards: {activity_hash:#010x}: {character:?} has earned the subclass");
         self.send(lifecycle_line("subclass", &target_of(character), activity_hash)?)
@@ -565,7 +573,7 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         if stacks.is_empty() {
             return Ok(());
         }
-        self.send(stacks_line(&target_of(character), stacks)?)
+        self.send(stacks_line(&target_of(character), stacks, "gathered")?)
     }
 
     fn prison_chest(&mut self, character: &crate::rewards::CharacterRef, activity: u32) -> Result<(), String> {
@@ -576,15 +584,23 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         self.send(prison_round_line(&target_of(character), round)?)
     }
 
-    fn chest_items(&mut self, character: &crate::rewards::CharacterRef, items: &[u32]) -> Result<(), String> {
-        self.forward_loot(character, 0, "", items, None)
+    fn lighthouse_chest(&mut self, character: &crate::rewards::CharacterRef, items: &[u32], stacks: &[(u32, u32)]) -> Result<(), String> {
+        const SOURCE: &str = "lighthouse"; // `investment::trials::CHEST` in the responder
+        if !items.is_empty() {
+            let details = GrantDetails { items: items.to_vec(), source: Some(SOURCE.into()), ..GrantDetails::default() };
+            self.forward(target_of(character), 0, GrantOutcome::Completed, details)?;
+        }
+        if !stacks.is_empty() {
+            self.send(stacks_line(&target_of(character), stacks, SOURCE)?)?;
+        }
+        Ok(())
     }
 }
 
-/// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=gathered`.
-pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)]) -> Result<String, String> {
+/// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=SOURCE`.
+pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)], source: &str) -> Result<String, String> {
     let list = stacks.iter().map(|(item, n)| format!("{item}:{n}")).collect::<Vec<_>>().join(",");
-    Ok(format!("grant {} 0x00000000 completed stacks={list} source=gathered", target_word(target)?))
+    Ok(format!("grant {} 0x00000000 completed stacks={list} source={source}", target_word(target)?))
 }
 
 /// The control line for the Prison's large chest: `grant CHARACTER ACTIVITY completed source=prison-chest chest=prison`.
@@ -708,7 +724,7 @@ mod tests {
     fn end_of_activity_engrams_follow_the_switch_and_skip_chests_nodes_and_unfinished_runs() {
         let crucible = ActivityOutcome::Crucible(crate::pvp_driver::CrucibleOutcome {
             playlist: 0, won: false, mercy: false, place: 4, team_place: 1, fireteam: false, score: 0, assists: 0, rounds: 0, faction: crate::pvp_driver::Faction::Crucible,
-            reputation: 0, level_advantages: false, trials: None,
+            reputation: 0, level_advantages: false, trials: None, tally: None,
         });
         for o in [ActivityOutcome::Completed, ActivityOutcome::PatrolMission { beacon: 1 }, crucible,
                   ActivityOutcome::PublicEvent { event_id: 1, completed: true, tier: None }] {
@@ -769,7 +785,10 @@ mod tests {
     fn a_crucible_outcome_goes_out_with_its_reputation_and_card() {
         use crate::pvp_driver::{CardState, CrucibleOutcome, Faction, TrialsCard};
         let card = TrialsCard { wins: 9, losses: 0, state: CardState::Complete { flawless: true }, wins_added: 1, losses_added: 0, rewards_reached: 3 };
-        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, team_place: 1, fireteam: true, score: 1500, assists: 4, rounds: 5, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card) };
+        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, team_place: 1, fireteam: true, score: 1500, assists: 4, rounds: 5, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card), tally: None };
+        let tally = crate::pvp_driver::Tally { team_kills: 15, revives: 1, won: 5, lost: 2, tied: 0, row: 3, streaks: 2 };
+        let with = crucible_source(&CrucibleOutcome { tally: Some(tally), ..o });
+        assert!(with.ends_with(":rounds=5:fireteam:teamkills=15:revives=1:wlt=5-2-0:row=3:streaks=2:trials=9-0:flawless"), "{with}");
         assert_eq!(crucible_source(&o), "crucible:won:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:trials=9-0:flawless");
         assert_eq!(
             crucible_reputation(&o),
@@ -851,9 +870,13 @@ mod tests {
         assert!(f.activity_completed_aside(&c, 0x6E0D_AE89).is_ok());
         assert!(f.activity_started(&c, 0x6EAF_0959).is_ok());
         assert!(f.activity_ended(&c, 0x6EAF_0959).is_ok());
-        let text = wait_for(&path, 8);
+        f.wrath_cache(&c, 0x0F8A_F752).unwrap();
+        f.wrath_cache(&CharacterRef::from_key(0xD100_0000_0000_0101), 0xC80C_4BBF).unwrap();
+        let text = wait_for(&path, 10);
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 8, "{text}");
+        assert_eq!(lines.len(), 10, "{text}");
+        assert_eq!(lines[8], format!("wrath-cache {} 0x0f8af752", target_word(&target_of(&c)).unwrap()));
+        assert_eq!(lines[9], "wrath-cache 0xd100000000000101 0xc80c4bbf");
         assert!(lines[4].starts_with("completed id:0102030405060708") && lines[4].ends_with(" 0x6eaf0959"), "{}", lines[4]);
         assert!(lines[5].starts_with("completed id:") && lines[5].ends_with(" 0x6e0dae89 aside"), "{}", lines[5]);
         assert!(lines[6].starts_with("started id:") && lines[6].ends_with(" 0x6eaf0959"), "{}", lines[6]);

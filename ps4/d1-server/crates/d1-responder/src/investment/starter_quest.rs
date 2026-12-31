@@ -804,6 +804,7 @@ pub fn waiting() -> bool {
         return false;
     }
     !settled(key()) || PENDING.lock().is_ok_and(|p| p.iter().any(|(w, _)| *w == crate::players::current()))
+        || wrath_ready()
 }
 
 pub(super) fn queue(who: Option<Identity>, c: Committed) {
@@ -893,7 +894,20 @@ pub fn due() -> Option<Committed> {
             }
         }
     }
-    take_for(k.0)
+    if let Some(c) = take_for(k.0) {
+        return Some(c);
+    }
+    if settled(k) && wrath_ready() && !profile_in_flight() {
+        let result = tokio::task::block_in_place(|| -> anyhow::Result<_> {
+            let _turn = crate::vendor::save_turn()?;
+            deliver_wrath(true)
+        });
+        if let Err(e) = result {
+            tracing::warn!("Wrath cache delivery pending: {e:#}");
+        }
+        return take_for(k.0);
+    }
+    None
 }
 
 /// `instance` was equipped by the current player: ends the starter quest's equip step, queued as
@@ -1055,6 +1069,127 @@ pub fn on_completed(activity: u16) -> Option<String> {
     }
 }
 
+// Channeling the Corruption. The manifest questline and quests.tsv agree on
+// the first step (An Engine Less Ordinary). The class-specific SIVA grids
+// belong to later steps and are not granted by this interaction.
+const WRATH_LINE: u32 = 2_020_263_354;
+const WRATH_PENDING: &str = "investment.wrath_cache_pending";
+
+fn wrath_space(profile: &[u8]) -> bool {
+    crate::vendor::bucket(0x25).is_some_and(|(first, count, _)|
+        Snapshot::free_profile_slot(profile, first, count).is_some())
+}
+
+// Only inspect slots for a character with an earned, undelivered cache.
+// A full bucket must not keep the connection busy or reserve more IDs.
+fn wrath_ready() -> bool {
+    view(|s| {
+        let c = s.chr();
+        c.attributes.get(WRATH_PENDING) == Some(&Value::Bool(true))
+            && c.profile_object.as_deref().is_some_and(wrath_space)
+    }).unwrap_or(false)
+}
+
+fn start_wrath_line(s: &mut Snapshot, template: &[u8], reserve: impl FnOnce() -> Option<u64>) -> Result<Option<String>, String> {
+    if held_line(s, WRATH_LINE).is_some() || is_done(s, WRATH_LINE) {
+        return Ok(None);
+    }
+    let content = line_step(WRATH_LINE, 0)?;
+    if s.minted.is_empty() {
+        // Reserving advances the persistent account counter immediately.
+        s.instance_slot(content)?;
+        s.minted.push(reserve().ok_or("the player store is off")?);
+    }
+    let instance = new_step(s, content, template)?;
+    super::bounties::live_order(&mut s.log);
+    Ok(Some(format!("Wrath cache: quest {WRATH_LINE} step 0 ({content}) as {instance:#x}")))
+}
+
+pub fn on_wrath_cache(activity: u16) -> anyhow::Result<String> {
+    // Check against the same activity list that drives the 56578 host.
+    let known = include_str!("../../../../../fixtures/56578/scripts/activities.txt").lines().any(|line| {
+        let mut fields = line.split_whitespace();
+        fields.next().and_then(|v| v.parse::<u16>().ok()) == Some(activity) && fields.next() == Some("raid_promise")
+    });
+    anyhow::ensure!(known, "activity {activity} has no Wrath cache");
+    anyhow::ensure!(enabled(), "Wrath cache requires the quest and player stores");
+    deliver_wrath(false)
+}
+
+fn deliver_wrath(pending_only: bool) -> anyhow::Result<String> {
+    let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("quest lock poisoned"))?;
+    // A repeated claim must not consume another item ID.
+    let before = store_io::load(&[], 0)?;
+    let mut after = before.clone();
+    let reserve = || crate::player_store::with_store(|s| s.mint_item_soid());
+    let pending = before.attribute(WRATH_PENDING) == Some(&Value::Bool(true));
+    if pending_only && !pending {
+        return Ok("Wrath cache: no pending claim".into());
+    }
+    let already = held_line(&before, WRATH_LINE).is_some() || is_done(&before, WRATH_LINE);
+    if !already && !wrath_space(&before.profile) {
+        let note = "Wrath cache: waiting for a free quest slot";
+        if !pending {
+            after.set_attribute(WRATH_PENDING, Value::Bool(true));
+            store_io::commit(&before, &after, note)?;
+        }
+        return Ok(note.into());
+    }
+    let note = start_wrath_line(&mut after, &store_io::template(), reserve).map_err(anyhow::Error::msg)?
+        .unwrap_or_else(|| "Wrath cache: quest already held or completed".into());
+    if pending {
+        after.set_attribute(WRATH_PENDING, Value::Bool(false));
+    }
+    if pending || !already {
+        let c = store_io::commit(&before, &after, &note)?;
+        if !c.changes.is_empty() {
+            queue(crate::players::current(), c);
+        }
+    }
+    Ok(note)
+}
+
+#[cfg(test)]
+pub(crate) fn check_deferred_cache(first: bool, claim: impl Fn() -> String) {
+    let (_, count, _) = crate::vendor::bucket(0x25).unwrap();
+    if first {
+        let before = store_io::load(&[], usize::from(count)).unwrap();
+        let mut full = before.clone();
+        while wrath_space(&full.profile) {
+            let content = step_content(full.class_type, 0).unwrap();
+            new_step(&mut full, content, &store_io::template()).unwrap();
+        }
+        store_io::commit(&before, &full, "fill test quest slots").unwrap();
+        let next = view(|s| s.record.account.next_item_soid);
+        for _ in 0..2 {
+            assert!(claim().contains("waiting for a free quest slot"));
+        }
+        assert_eq!(view(|s| s.record.account.next_item_soid), next);
+    }
+    let before = store_io::load(&[], 0).unwrap();
+    assert_eq!(before.attribute(WRATH_PENDING), Some(&Value::Bool(true)));
+    assert!(held_line(&before, WRATH_LINE).is_none());
+    mark_settled(key());
+    assert!(!waiting());
+    if !first {
+        let mut after = before.clone();
+        let instance = held(&after, after.class_type).unwrap().0;
+        after.remove_instance(instance).unwrap();
+        store_io::commit(&before, &after, "release a test quest slot").unwrap();
+        assert!(waiting());
+        let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(1).build().unwrap();
+        rt.block_on(async {
+            assert!(!due().unwrap().changes.is_empty());
+            assert!(due().is_none());
+        });
+        let saved = store_io::load(&[], 0).unwrap();
+        assert_eq!(saved.attribute(WRATH_PENDING), Some(&Value::Bool(false)));
+        assert_eq!(held_line(&saved, WRATH_LINE).unwrap().1, 0);
+        assert!(!waiting());
+        assert!(claim().contains("already held"));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1067,6 +1202,51 @@ mod tests {
         s.class_type = class;
         s.minted = (0..4).map(|i| 0xD100_0000_0000_0901 + i).collect();
         s
+    }
+
+    #[test]
+    fn wrath_cache_starts_only_step_zero_once_per_character() {
+        assert!(on_wrath_cache(A_GUARDIAN_RISES).is_err());
+        assert_eq!(line_step(WRATH_LINE, 0).unwrap(), 8448);
+        let mut full = as_class(1);
+        let (_, count, _) = crate::vendor::bucket(crate::content::bucket_of(8448).unwrap()).unwrap();
+        full.minted = (0..count).map(|i| 0xD100_0000_0000_0A01 + u64::from(i)).chain(full.minted).collect();
+        for _ in 0..count {
+            new_step(&mut full, step_content(1, 0).unwrap(), &T).unwrap();
+        }
+        let before = full.profile.clone();
+        assert!(start_wrath_line(&mut full, &T, || None).is_err());
+        assert_eq!(full.profile, before);
+        assert_eq!(full.minted.len(), 4);
+        // The player store loads this snapshot with no preallocated IDs.
+        // A failed claim must not spend one from the account sequence.
+        full.minted.clear();
+        let mut reserved = false;
+        let result = start_wrath_line(&mut full, &T, || {
+            reserved = true;
+            Some(0xD100_0000_0000_0B01)
+        });
+        assert!(result.unwrap_err().contains("full"));
+        assert!(!reserved, "full quest bucket reserved an account item ID");
+        assert!(full.minted.is_empty());
+        assert_eq!(full.profile, before);
+        full.remove_instance(0xD100_0000_0000_0A01).unwrap();
+        let next = 0xD100_0000_0000_0B01;
+        assert!(start_wrath_line(&mut full, &T, || Some(next)).unwrap().is_some());
+        assert_eq!(held_line(&full, WRATH_LINE), Some((next, 0)));
+        assert!(start_wrath_line(&mut full, &T, || panic!("duplicate reservation")).unwrap().is_none());
+        for class in 0..3 {
+            let mut s = as_class(class);
+            assert!(start_wrath_line(&mut s, &T, || None).unwrap().is_some());
+            assert_eq!(held_line(&s, WRATH_LINE).unwrap().1, 0);
+            assert!(start_wrath_line(&mut s, &T, || None).unwrap().is_none());
+            let mut done = as_class(class);
+            mark_done(&mut done, WRATH_LINE);
+            assert!(start_wrath_line(&mut done, &T, || None).unwrap().is_none());
+            let mut later = as_class(class);
+            new_step(&mut later, line_step(WRATH_LINE, 2).unwrap(), &T).unwrap();
+            assert!(start_wrath_line(&mut later, &T, || None).unwrap().is_none());
+        }
     }
 
     #[test]

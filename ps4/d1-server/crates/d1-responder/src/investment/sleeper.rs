@@ -291,9 +291,9 @@ fn on() -> bool {
     super::starter_quest::values_enabled()
 }
 
-/// An enemy fell: now and then it leaves a relic, for a Guardian of level 40.
-pub fn on_kill(rng: &mut crate::rewards::Rng, level: u32) -> Option<String> {
-    if !on() || level < 40 || rng.range(0, 999) >= ph::RELIC_PER_MILLE {
+/// An enemy fell: now and then it leaves a relic, whatever level the Guardian is.
+pub fn on_kill(rng: &mut crate::rewards::Rng) -> Option<String> {
+    if !on() || rng.range(0, 999) >= ph::RELIC_PER_MILLE {
         return None;
     }
     change(|s, template| relic(s, rng).map(|r| new_item(s, r, None, template)).transpose())

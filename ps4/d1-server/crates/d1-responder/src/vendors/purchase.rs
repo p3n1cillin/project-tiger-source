@@ -277,6 +277,30 @@ fn material_exchange_delivers_the_manifest_bundle_for_one_price() {
     assert_eq!(store::count(&s, owner, bucket, currency), before - u64::from(price));
 }
 
+/// Brother Vance's three card sales: one for Glimmer alone, two that take the finished card as well.
+#[cfg(test)]
+#[test]
+fn vance_sells_a_trials_passage_and_exchanges_a_held_one() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, WEDNESDAY};
+    const VANCE: u8 = 35;
+    let passage = crate::investment::trials::PASSAGE;
+    let m = market();
+    let clock = Clock { unix: WEDNESDAY, stamp: 1 };
+    let opts = BuyOptions { check_stock: false, refund_window: None };
+    let held = |s: &store::MemoryStore| store::count(s, store::owner_of(0x0f, CHR), 0x0f, passage);
+    for exchange in [32, 33] {
+        let mut s = rich();
+        assert!(buy(&mut s, &m, CHR, VANCE, exchange, clock, opts).is_err(), "no card to hand in");
+        let first = buy(&mut s, &m, CHR, VANCE, 31, clock, opts).unwrap();
+        assert!(first.item.content == passage && first.item.instance != 0 && held(&s) == 1);
+        let second = buy(&mut s, &m, CHR, VANCE, exchange, clock, opts).unwrap();
+        assert_ne!(second.item.instance, first.item.instance, "a new card");
+        assert_eq!(held(&s), 1, "the old one is gone");
+        assert_eq!(store::count(&s, store::owner_of(0x1f, CHR), 0x1f, 869), 25_000 - 1_000);
+    }
+}
+
 /// The one-at-a-time rules a new item meets, shared by a purchase and `give`: a bounty or quest
 /// already held (UniquenessViolation), a cosmetic already owned (AlreadyOwned).
 pub(crate) fn check_collection<S: PlayerStore + ?Sized>(

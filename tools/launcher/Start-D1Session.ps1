@@ -229,6 +229,7 @@ function Resolve-Profile([string]$Wanted) {
 # own start (the hosted set plays Mission 1, then goes on to the Tower): it takes Mission 1's branch and profile, with the relay session 'tower'.
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
 # The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
+$noIdleKick = -not $Hosted -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -ne '0'
 $testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
@@ -504,7 +505,15 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             "launch:RELAY_INSTALL_ID=$($relay.InstallId)", "launch:RELAY_RELEASE=$($relay.Release)", "launch:RELAY_SESSION=$($relay.Session)")
         if ($ItemsPort -gt 0) { $set += "launch:RELAY_ITEMS_PORT=$ItemsPort" }   # d1-full-game.ps1 -> the boot's -RelayItemsPort (the relay client's --items-port)
     }
+    # Settings "Never kick for inactivity": both idle limits at the most the client's signed milliseconds hold, 24 days.
+    if ($noIdleKick) { $set += @("server:D1_INACTIVITY_MS=$([int]::MaxValue)", "server:D1_SOCIAL_INACTIVITY_MS=$([int]::MaxValue)") }
     if (-not $Hosted) { $set += 'launch:LOCAL_CONTAINED=1' }   # This PC changes nothing in Windows: the boot's -LocalContained
+    # This PC only: an address of its own, and new players start as a copy of yours, so the games of Add-LocalGuardians.ps1 can join.
+    if (-not $Hosted) {
+        $import = Join-Path $Repo 'tools\launcher\.generated\local-guardians.tsv'
+        if (-not $DryRun -and -not (Test-Path -LiteralPath $import)) { New-Item -ItemType Directory -Force (Split-Path $import) | Out-Null; [IO.File]::WriteAllLines($import, [string[]]@('# player name<TAB>store folder to copy')) }
+        $set += @('emulator:D1_NET_SELF=10.78.0.1', "server:D1_STORE_IMPORT=$import")
+    }
     $planned = @()   # what a dry run says it would write
 
     if (($Session -eq 'orbit' -or $shared) -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
@@ -710,7 +719,7 @@ $extra = @(
     'D1_AH_WORLD_PERIOD_MS=33.333333',
     'D1_AH_SENSE_SCHEMAS=1:0x80800357,2:0x808005D9,3:0x80800830,4:0x80800387,8:0x80802068,0xC:0x80802C30,0xE:0x80802884,0x13:0x80800F32,0x16:0x80803167,0x18:0x8080048A,0x19:0x808010CB,0x1A:0x808029A9,0x1B:0x8080077E,0x1C:0x808005C3,0x25:0x8080228D,0x27:0x80802B18,0x3F:0x8080315E',
     "D1_PROFILE_PUSH_FILE=$S\profile-push.bin",
-    'D1_INACTIVITY_MS=86400000',
+    "D1_INACTIVITY_MS=$(if ($noIdleKick) { [int]::MaxValue } else { 86400000 })",
     "D1_AH_SENSOR_CACHE=$S\sensor-cache",
     # #317 The activity host encodes the mission's 36 step lists before the game can start. Through the client's own codec that is
     # about 12 s each, so the first start (no cache yet) took 7 minutes and more. The native encoder writes the same 78 frames in
@@ -719,6 +728,7 @@ $extra = @(
 )
 # The story and quest knobs of the Orbit session (full-game.env). The responder acts on them only with a player store (D1_STORE).
 $extra += @('D1_QUEST_STARTER=1', 'D1_QUEST_VALUES=1', 'D1_BOUNTY_COUNTS=1', 'D1_STORY_FRONTIER=1', 'D1_PROFILE_UNLOCKS=1')
+if ($noIdleKick) { $extra += "D1_SOCIAL_INACTIVITY_MS=$([int]::MaxValue)" }
 if ($statusFilePath) { $extra += "D1_DISCORD_STATUS_FILE=$statusFilePath" }
 # The cache pays through the responder's store control file. Keep a fresh
 # tutorial run independent of the player's Orbit inventory.

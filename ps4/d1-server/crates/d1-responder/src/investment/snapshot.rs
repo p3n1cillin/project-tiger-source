@@ -237,23 +237,40 @@ impl Snapshot {
         Ok(after - have)
     }
 
+    pub(super) fn free_profile_slot(profile: &[u8], first: u16, count: u16) -> Option<u16> {
+        (first..first + count).find(|&slot| {
+            let offset = Self::entry(slot);
+            offset + SLOT_BYTES <= profile.len() && u16_at(profile, offset) == EMPTY
+        })
+    }
+
+    /// Use the same capacity check before reserving an ID and at insertion.
+    pub(super) fn instance_slot(&self, content: u16) -> Result<(u8, u16, u8), String> {
+        let bucket = crate::content::bucket_of(content).ok_or_else(|| format!("content {content} has no client bucket"))?;
+        let (first, count, scope) = crate::vendor::bucket(bucket).ok_or_else(|| format!("unknown bucket {bucket:#x}"))?;
+        let slot = if scope == 1 {
+            (first..first + count).find(|s| !self.account.contains_key(s))
+                .ok_or_else(|| format!("account bucket {bucket:#x} is full"))?
+        } else {
+            Self::free_profile_slot(&self.profile, first, count)
+                .ok_or_else(|| format!("character bucket {bucket:#x} is full"))?
+        };
+        Ok((bucket, slot, scope))
+    }
+
     /// A new instance of `content` with `element` (its SOID is written at `+0`): the next reserved
     /// SOID, a free slot of its bucket. Returns the SOID.
     pub fn give_instance(&mut self, content: u16, mut element: Vec<u8>) -> Result<u64, String> {
-        let bucket = crate::content::bucket_of(content).ok_or_else(|| format!("content {content} has no client bucket"))?;
-        let (first, count, scope) = crate::vendor::bucket(bucket).ok_or_else(|| format!("unknown bucket {bucket:#x}"))?;
+        let (bucket, slot, scope) = self.instance_slot(content)?;
         if self.minted.is_empty() {
             return Err("no instance SOID was reserved".into());
         }
         let soid = self.minted[0];
         if scope == 1 {
-            let slot = (first..first + count).find(|s| !self.account.contains_key(s)).ok_or_else(|| format!("account bucket {bucket:#x} is full"))?;
             self.account.insert(slot, (content, 1));
             self.account_instances.insert(slot, soid);
             self.touch(Touch::Account);
         } else {
-            let slot = (first..first + count).filter(|s| self.slot_fits(*s)).find(|s| self.profile_slot(*s).0 == EMPTY)
-                .ok_or_else(|| format!("character bucket {bucket:#x} is full"))?;
             self.write_profile_slot(slot, content, soid, 1, 0);
             crate::vendors::purchase::open_slot_in(&mut self.profile, bucket, content);
         }

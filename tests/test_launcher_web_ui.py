@@ -636,7 +636,7 @@ class Host(unittest.TestCase):
         self.assertEqual(calls, [(L.RELAY_API, None), ("https://ours.example/relay/v1", b'{"server": "ours"}'),
                                  ("https://test.example/relay/v1", b'{"server": "test"}')])
 
-    GAME = {"discord": True, "native": True, "towerNpcs": False, "startItems": True}
+    GAME = {"discord": True, "native": True, "towerNpcs": False, "noIdleKick": True, "startItems": True}
 
     def test_game_values_survive_the_settings_file_and_leave_the_other_lines(self):
         for key in B.GAME_KEYS:
@@ -664,9 +664,9 @@ class Host(unittest.TestCase):
     def test_macos_leaves_out_the_switches_its_script_does_not_read(self):
         mac = (ROOT / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
         gone = json.loads(B.game_message({}, True, L.native_folder({}) is not None))["payload"]["unsupported"]
-        for what, name in (("native", "D1_LAUNCHER_NATIVE"), ("towerNpcs", "D1_LAUNCHER_TOWER_NPCS")):
+        for what, name in (("native", "D1_LAUNCHER_NATIVE"), ("towerNpcs", "D1_LAUNCHER_TOWER_NPCS"), ("noIdleKick", "D1_LAUNCHER_NO_IDLE_KICK")):
             self.assertEqual(what in gone, name not in mac, what)
-        self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], [])
+        self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], ["noIdleKick"])
 
     def test_the_item_manager_starts_by_itself_only_with_a_test_server_play_on_this_pc(self):
         for mode, setting, running, want in (("test-this-pc", "1", False, True), ("test-this-pc", "", False, False), ("test-this-pc", "1", True, False),
