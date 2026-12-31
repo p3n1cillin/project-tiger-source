@@ -918,6 +918,8 @@ export const AT_REST = {
   // shut the party in (tester's clip, 56578, 27 December 2026).
   "mars_portal_3/enc_lowergarden_portal3": "o_lowergarden_door",
   "mars_portal_3/enc_uppergarden_portal3": "o_door_x1 o_door_x2 o_door_y1 o_door_y2",
+  // the same barrier (tester's report, 56578, 31 December 2026; both states seen in the lab)
+  "quest_nitrogen/bundle_1e92ac86": "o_door_uppergarden_taken",
 };
 
 export const LEFT_OUT = {

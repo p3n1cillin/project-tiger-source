@@ -294,6 +294,7 @@ def ship_cleared():
       header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names, and the four axe artifact objects. Which phase each group belongs to and that the groups are waited on are ours. Not written: the doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the escape audio, the seven triggers and the six objectives: nothing says what places them.`,
       body(e) {
         for (const o of ["axe_artifact_object", "axe_artifact2_object", "axe_artifact3_object", "axe_artifact4_object"]) e.obj(o);
+        e.obj("urn_object");
         e.bools.push("hvac_done = false", "chamber_done = false", "boss_done = false", "escape_done = false");
         const lords = [1, 2, 3].map((n) => `iron_lord${n}_intro_aoe_sequence`);
         const waves = [1, 2, 3].map((n) => `fallen_wave${n}_spawn_sequence`);
@@ -301,11 +302,14 @@ def ship_cleared():
         const st = (list, scenes = []) => list.map((s, i) => `${(scenes[i] ?? []).map((q) => `    ${q}.cue_start()\n`).join("")}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `${consoleDefs("mutt_tomb_start_destruct_placement")}
 
-# the client says who holds an axe only when it is made as one that can be carried
+# The client says who holds an axe only when it is made as one that can be carried. The six urns light a burnt-out axe again: without
+# them the Iron Lords cannot be hurt once every axe is used.
 def arm_axes():
     for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
         axe.make_carryable()
         axe.create()
+    for urn in urn_object:
+        urn.create()
 
 def axe_taken():
     for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:

@@ -20,6 +20,7 @@ object axe_artifact_object
 object axe_artifact2_object
 object axe_artifact3_object
 object axe_artifact4_object
+static_array<object, 6> urn_object
 sequence iron_lord1_intro_aoe_sequence
 sequence iron_lord2_intro_aoe_sequence
 sequence iron_lord3_intro_aoe_sequence
@@ -590,11 +591,14 @@ def console_used():
 def disarm_console():
     mutt_tomb_start_destruct_placement.disarm()
 
-# the client says who holds an axe only when it is made as one that can be carried
+# The client says who holds an axe only when it is made as one that can be carried. The six urns light a burnt-out axe again: without
+# them the Iron Lords cannot be hurt once every axe is used.
 def arm_axes():
     for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
         axe.make_carryable()
         axe.create()
+    for urn in urn_object:
+        urn.create()
 
 def axe_taken():
     for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:

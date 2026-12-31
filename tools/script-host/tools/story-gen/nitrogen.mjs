@@ -56,7 +56,7 @@ set_activity_complete()`,
     {
       bundle: GARDEN,
       id: 0x1e92ac86,
-      header: `The lower garden: the bundle 0x1e92ac86 (slice set 104; no name found for it). Written: the 25 praetorian, 25 vip and 25 goblin squads, the five reinforce spawner squads and the final boss, and the door o_door_uppergarden_taken (opened as the phase starts: a stand-in, ours). The five waves and their order are ours (inferred from the names). Not written: the squads' member rows, the monitor pm_lowergarden, the teleport point, the lowergarden location, the AI objective and the squad groups (the rows list no children), the firing areas and influencer sets.`,
+      header: `The lower garden: the bundle 0x1e92ac86 (slice set 104; no name found for it). Written: the 25 praetorian, 25 vip and 25 goblin squads, the five reinforce spawner squads and the final boss, and the door o_door_uppergarden_taken (placed, no order: at 1 its barrier is shut). The five waves and their order are ours (inferred from the names). Not written: the squads' member rows, the monitor pm_lowergarden, the teleport point, the lowergarden location, the AI objective and the squad groups (the rows list no children), the firing areas and influencer sets.`,
       body(e) {
         return sections(e, { garden: [0, 1, 2, 3, 4].map(wave).concat([{ pw: ["sq_final_boss"] }]) });
       },

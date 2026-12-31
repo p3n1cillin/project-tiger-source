@@ -54,6 +54,11 @@ async function atTheAxes() {
 }
 
 describe("The Iron Tomb: pick up an axe", { skip }, () => {
+  it("the six urns that light a burnt-out axe again stand there with the axes", async () => {
+    const w = await atTheAxes();
+    for (let i = 0; i < 6; i++) assert.ok(w.states(`urn_object[${i}]`).some((c) => c.present), `urn_object[${i}]`);
+  });
+
   it("every axe is made as one that can be carried", async () => {
     const w = await atTheAxes();
     for (const axe of AXES) assert.ok(w.states(axe).filter((c) => c.present).every((c) => c.commands?.some((x) => x.carry)), axe);
