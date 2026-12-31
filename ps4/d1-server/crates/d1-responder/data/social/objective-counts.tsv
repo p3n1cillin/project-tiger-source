@@ -2,6 +2,7 @@
 # objective: DestinyObjectiveDefinition hash. event:
 #   kill     each enemy the player defeats          patrol   each finished patrol mission
 #   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
+#            `=N` behind it: such a kill counts N
 #   weapon:E   equipped slot damage     ability:E   subclass Super or grenade     damage:E   either source; `+guardian` last: in the Crucible
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
@@ -315,3 +316,11 @@ objective	event	where	text
 1826626003	ability:arc+grenade+guardian	*	Conjuring Thunder: Arc Grenade Kills
 2998077415	ability:arc+grenade+guardian	*	Shock and Awe: Arc Grenade Kills
 643142822	ability:arc+grenade+guardian	*	Striking Light: Arc Grenade Kills
+2309900462	kill:fallen+vandal=4	518553403	Scattered Pack: Fallen Shiplinks from Vandals on Venus, 4 each (cheatcc.com/?p=115744; its 20 of a Fallen chest are not counted)
+921286677	kill:taken	518553403	Gather Taken Chronoshards: Taken on patrol on Venus (how many each gave is not known: 1)
+2419786644	kill:fallen	2468353467	Parts of a Whole: Fallen in the Plaguelands (how many each gave is not known: 1)
+1145734307	kill:guardian+pulse_rifle	*	Burst of Victory: Pulse Rifle Kills
+1189824407	kill:guardian+scout_rifle	*	Eye on Victory: Scout Rifle Kills
+3156073011	kill:guardian+hand_cannon	*	Stopping Power: Hand Cannon Kills
+3102326741	kill:guardian+fusion_rifle	*	Action Reaction: Fusion Rifle Kills
+2369376027	kill:guardian+heavy	*	Choose Your Moment: Heavy Weapon Kills
