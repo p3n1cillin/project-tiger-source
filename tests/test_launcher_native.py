@@ -248,9 +248,9 @@ class NativePrepare(unittest.TestCase):
             self.assertEqual(r.stdout.strip(), f"[{want}]", (native, knob, r.stderr))
         size = [x for x in (ROOT / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8").splitlines() if x.startswith("if ($nativeRun -and -not $knobs['D1_RESOLUTION'])")]
         self.assertEqual(len(size), 1)
-        language = [x for x in (ROOT / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8").splitlines() if x.startswith("if ($nativeRun -and $own['D1_LAUNCHER_LANGUAGE'])")]
+        language = [x for x in (ROOT / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8").splitlines() if x.startswith("if ($own['D1_LAUNCHER_LANGUAGE'])")]
         self.assertEqual(len(language), 1)
-        for native, own, want in (("$true", "$own['D1_LAUNCHER_LANGUAGE']='2'; ", "2"), ("$true", "", ""), ("$false", "$own['D1_LAUNCHER_LANGUAGE']='2'; ", "")):
+        for native, own, want in (("$true", "$own['D1_LAUNCHER_LANGUAGE']='2'; ", "2"), ("$true", "", ""), ("$false", "$own['D1_LAUNCHER_LANGUAGE']='2'; ", "2")):
             code = f"$ErrorActionPreference='Stop'; $knobs=[ordered]@{{}}; $own=[ordered]@{{}}; {own}$nativeRun={native}; {language[0]}; \"[$($knobs['D1_LAUNCHER_LANGUAGE'])]\""
             r = subprocess.run([shutil.which("pwsh"), "-NoProfile", "-Command", code], capture_output=True, text=True, timeout=60)
             self.assertEqual(r.stdout.strip(), f"[{want}]", (native, own, r.stderr))

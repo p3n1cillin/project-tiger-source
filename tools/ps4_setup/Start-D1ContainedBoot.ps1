@@ -979,8 +979,8 @@ if ($NoServers) {
         $pk = @(@($(if ($dumpInfo.Base) { $dumpInfo.Base } else { Get-D1Path Game }), $dumpInfo.Update) | Where-Object { $_ } |
             ForEach-Object { Join-Path $_ 'packages' } | Where-Object { Test-Path -LiteralPath $_ })
         if ($pk) { $serverEnv['D1_PKGDIR'] = if ("$pk" -match ';') { $pk[-1] } else { $pk -join ';' } }  # a ";" in a folder's name: one folder
-        $exe = Join-Path $bin $(if ($IsWindows) { 'd1-pkg.exe' } else { 'd1-pkg' })
-        $serverEnv['D1_MANIFEST_FILE'] = Get-D1VoiceManifest $Manifest $env:D1_LAUNCHER_LANGUAGE $exe $pk
+        $pkgTool = Join-Path $bin $(if ($IsWindows) { 'd1-pkg.exe' } else { 'd1-pkg' })
+        $serverEnv['D1_MANIFEST_FILE'] = Get-D1VoiceManifest $Manifest $env:D1_LAUNCHER_LANGUAGE $pkgTool $pk
     }
     if ($ActivityHost) {
         $serverEnv['D1_ACTIVITY_HOST'] = '1'
