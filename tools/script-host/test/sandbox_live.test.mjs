@@ -54,7 +54,10 @@ describe("the state file", { skip }, () => {
       await send({ type: "squad_alive", bundle: item.bundle, type_index: item.typeIndex, count: 2 });
       car.live.wrote = -Infinity;
       await send({ type: "tick", now: 1 });
-      assert.deepEqual(readdirSync(dir), [`test_cine.${process.pid}.json`], "renamed into place: no .tmp left");
+      assert.deepEqual(readdirSync(dir).sort(), [`test_cine.${process.pid}.json`, `test_cine.${process.pid}.txt`], "renamed into place: no .tmp left");
+      const game = readFileSync(join(dir, `test_cine.${process.pid}.txt`), "utf8");
+      assert.match(game, /^mission\ttest_cine\t-1\t1\ns\ttest_phase_a\ns\ttest_phase_b\nw\t\S/, "for native/src/d1mission.c");
+      assert.ok(!game.includes("secret-key"));
       const text = readFileSync(join(dir, `test_cine.${process.pid}.json`), "utf8");
       const state = JSON.parse(text);
       assert.deepEqual(Object.keys(state), ["v", "t", "activity", "world", "phase", "waits", "squads", "objects", "triggers", "monitors", "objectives", "players"]);
@@ -113,7 +116,7 @@ describe("the state file", { skip }, () => {
       busy = false;
       now += 100;
       live.flush();
-      assert.equal(readdirSync(dir).length, 1);
+      assert.equal(readdirSync(dir).length, 2);
       // refused for good: said, once
       const said = [];
       live.say = (line) => said.push(line);

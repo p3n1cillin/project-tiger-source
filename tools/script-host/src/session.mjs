@@ -523,6 +523,24 @@ export class ActivitySession {
   }
 
   // Reply to hello: what will run.
+  // A reloaded mission (sidecar.mjs `reload`) goes on from what the old scripts had asked of the rows: the squads' waves, the
+  // flags and the clock. A squad placed under a wave number the client has already seen would not appear.
+  takeOver(old) {
+    const [mine, was] = [this.runtime, old.runtime];
+    const { flags, sequences, squads } = was.itemState.snapshot();
+    const item = (key) => {
+      const [bundle, typeIndex] = key.split(":").map(Number);
+      return { bundle, typeIndex };
+    };
+    for (const [key, state] of squads) mine.itemState.setSquad(item(key), state);
+    for (const [key, state] of sequences) Object.assign(mine.itemState.sequence(item(key)), state);
+    for (const flag of flags) mine.itemState.setActivityFlag(flag, true);
+    mine.now = was.now;
+    mine.ticks = was.ticks;
+    this.now = old.now;
+    this.lifetime = old.lifetime;
+  }
+
   loaded() {
     const a = this.activity;
     return {

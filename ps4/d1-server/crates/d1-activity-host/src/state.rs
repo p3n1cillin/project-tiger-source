@@ -1037,6 +1037,8 @@ pub struct ActivityInstance {
     /// the responder from the kind-4 matchmaking key) and the build's activity table
     /// (hash -> index). Re-read on every join, so one Activity Host serves whatever was launched.
     activity_follow: Option<(std::path::PathBuf, std::collections::HashMap<u32, u16>)>,
+    /// `D1_AH_LAB_START` as this join found it.
+    lab_start: Option<LabStart>,
     /// Activity index -> hash as the game's table has them, before any remap.
     launched_hashes: std::collections::HashMap<u16, u32>,
     /// Strike playlist hash -> the activities it can be served as ([`crate::noworld::strike_playlists`]).
@@ -1383,6 +1385,7 @@ impl ActivityInstance {
             sensor_repeat: None,
             sensor_phase_file: None,
             activity_follow: None,
+            lab_start: None,
             launched_hashes: Default::default(),
             strike_playlists: Default::default(),
             followed: None,
@@ -2899,9 +2902,11 @@ impl ActivityInstance {
                     crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
                     _ => None,
                 };
-                let followed = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
+                let launched = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
+                self.lab_start = lab_start().filter(|l| launched.is_some_and(|(_, i)| i == l.from));
+                let followed = launched.map(|(h, i)| (h, self.lab_start.as_ref().map_or(i, |l| l.index)));
                 self.followed = followed;
-                self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.activity_remaps.contains(h));
+                self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.lab_start.is_some() || self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
                     if index != self.activity_index {
                         tracing::info!(
@@ -3384,10 +3389,19 @@ impl ActivityInstance {
             .find(|h| fw.lib.by_hash(*h).is_some())
     }
 
-    /// `D1_AH_RAID_CHECKPOINTS=1`: a weekly activity (a raid) begins at the checkpoint of whoever comes first, and somebody who
+    /// `D1_AH_LAB_START` first, else `D1_AH_RAID_CHECKPOINTS=1`: a weekly activity (a raid) begins at the checkpoint of whoever comes first, and somebody who
     /// comes later is put where the party is.
     fn begin_at_checkpoint(&mut self, struct_image: &[u8]) {
         use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
+        if let (Some(lab), Some(bridge)) = (self.lab_start.as_ref(), self.script_bridge.as_ref()) {
+            tracing::info!("⭐ D1_AH_LAB_START: {lab:?}");
+            let (index, at) = (lab.index, lab.at);
+            bridge.set_start_phase(at.map(|(phase, _)| (index, phase)).into_iter().collect());
+            if let Some((_, region)) = at {
+                self.set_start_region(region);
+            }
+            return;
+        }
         if !std::env::var("D1_AH_RAID_CHECKPOINTS").is_ok_and(|v| v.trim() == "1") {
             return;
         }
@@ -4986,6 +5000,35 @@ fn holds_fresh_bots_line(path: &std::path::Path) -> bool {
         .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
     let bots = |l: &str| l.split_whitespace().next() == Some("fireteam-bots");
     fresh && std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(bots))
+}
+
+/// `D1_AH_LAB_START=<file>` (lab; unset: nothing): the file's `FROM INDEX [PHASE REGION]`, read at each join, so another
+/// mission or step needs no new start of the server or the game. Who launches FROM gets INDEX, from PHASE on in REGION.
+#[derive(Clone, Debug, PartialEq)]
+struct LabStart {
+    from: u16,
+    index: u16,
+    at: Option<(u32, u32)>,
+}
+
+fn lab_start() -> Option<LabStart> {
+    let path = std::env::var("D1_AH_LAB_START").ok().filter(|p| !p.trim().is_empty())?;
+    let text = std::fs::read_to_string(path).ok()?;
+    let start = parse_lab_start(&text);
+    if start.is_none() && !text.trim().is_empty() {
+        tracing::warn!("D1_AH_LAB_START: ignored {:?} (want FROM INDEX [PHASE REGION])", text.trim());
+    }
+    start
+}
+
+fn parse_lab_start(text: &str) -> Option<LabStart> {
+    let n = text.split_whitespace().map(|w| w.parse().ok()).collect::<Option<Vec<u32>>>()?;
+    let (from, index, at) = match n[..] {
+        [from, index] => (from, index, None),
+        [from, index, phase, region] => (from, index, Some((phase, region))),
+        _ => return None,
+    };
+    Some(LabStart { from: from.try_into().ok()?, index: index.try_into().ok()?, at })
 }
 
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
@@ -7839,6 +7882,15 @@ mod tests {
         assert!(!control.exists(), "taken once the interval passed");
         assert_eq!(i.pending_incidents, vec![(3, vec![0xCC])]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_lab_start_file_names_a_mission_and_its_step() {
+        assert_eq!(parse_lab_start("304 180 0 16\n"), Some(LabStart { from: 304, index: 180, at: Some((0, 16)) }));
+        assert_eq!(parse_lab_start("304 180"), Some(LabStart { from: 304, index: 180, at: None }));
+        for bad in ["", "304", "304 180 1", "304 x", "99999 1"] {
+            assert_eq!(parse_lab_start(bad), None, "{bad}");
+        }
     }
 
     /// `D1_SANDBOX` off (the default): a `sandbox` line is consumed and ignored with one warning; the lines
