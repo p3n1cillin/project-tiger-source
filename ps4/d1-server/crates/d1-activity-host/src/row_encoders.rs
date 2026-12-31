@@ -320,6 +320,9 @@ pub const OBJECTIVE_PATROL: usize = 0x2C4;
 /// The kind of an objective's first waypoint, 0 to 15: 1 a mission's, which shows with the Ghost out, 3 a turn of the way there,
 /// 4 a public event's (by what the client does with it, and seen in the game on 27 Dec 2026).
 const OBJECTIVE_MARKER: usize = 0x40;
+/// An objective has ten of them, 64 bytes each (the type's fields; 56578 `0x3d87b0` reads one).
+const OBJECTIVE_MARKERS: usize = 10;
+const OBJECTIVE_MARKER_SIZE: usize = 0x40;
 /// Where an objective's first waypoint stands, three floats: its place while the nav point's area is not loaded.
 const OBJECTIVE_PLACE: usize = 0x50;
 /// And which of its definition's directives (title, text, look of the counter: 20 bytes each) it shows, 0 the first (56578 `0x40ae6d`).
@@ -2118,6 +2121,15 @@ impl RowEncoders {
                         for (i, axis) in ["x", "y", "z"].into_iter().enumerate() {
                             let at = point.and_then(|p| p.get(axis)).and_then(Value::as_f64).unwrap_or(0.0) as f32;
                             put_u32(&mut image, OBJECTIVE_PLACE + 4 * i, at.to_bits());
+                        }
+                        // The others (nav_points_activate), each like the first; none has a place of its own here.
+                        let others = state.get("navPoints").and_then(Value::as_array).into_iter().flatten().skip(1);
+                        let others = others.filter_map(|p| p.get("ref").and_then(map)).filter(|o| o.index >= 0);
+                        for (slot, other) in others.take(OBJECTIVE_MARKERS - 1).enumerate() {
+                            let at = OBJECTIVE_MARKER + (slot + 1) * OBJECTIVE_MARKER_SIZE;
+                            image.copy_within(OBJECTIVE_MARKER..OBJECTIVE_MARKER + OBJECTIVE_MARKER_SIZE, at);
+                            image[at + OBJECTIVE_PLACE - OBJECTIVE_MARKER..][..12].fill(0);
+                            put_ref(&mut image, at + 0x20, Some(other));
                         }
                         image
                     }
@@ -4256,6 +4268,20 @@ mod tests {
         let place: Vec<f32> = some[0x50..0x60].chunks(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
         assert_eq!(place, [10.5, -20.25, 30.75, 1.0]);
         assert_eq!((&some[..0x50], &some[0x5C..]), (&none[..0x50], &none[0x5C..]), "nothing else changes");
+    }
+
+    #[test]
+    fn an_objective_shows_up_to_ten_waypoints() {
+        let k = RowKey { group: 0x992B_B471, kind: 32, index: 7 };
+        let shown = |n: i64| {
+            let points: Vec<_> = (0..n).map(|i| json!({"ref": {"bundle": 0x992B, "typeId": KIND_OBJECT, "typeIndex": 50 + i}, "x": 1.5})).collect();
+            image(&RowEncoders::new().encode(k, "playerObjective", &json!({"state": 2, "navPoints": points}), None, CTX, &map)).to_vec()
+        };
+        let (one, two, many) = (shown(1), shown(2), shown(12));
+        assert_eq!(two[..0x80], one[..0x80], "the first stays as it was");
+        assert_eq!((two[0x80], two[0x8C..0x90].to_vec(), two[0x90..0x94].to_vec()), (1, one[0x4C..0x50].to_vec(), vec![0; 4]), "the second is like it, without its place");
+        assert_eq!((two[0xA4], two[0xA6], one[0x80..0xC0].to_vec()), (KIND_OBJECT, 51, vec![0; 0x40]));
+        assert_eq!((many[0x280], many[0x2A6], many[0x2C0..].to_vec()), (1, 59, one[0x2C0..].to_vec()), "ten, and nothing behind them");
     }
 
     #[test]

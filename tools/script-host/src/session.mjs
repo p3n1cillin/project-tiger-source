@@ -281,6 +281,7 @@ export class ActivitySession {
     this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
     // With the generations off no member row may go out that did not before.
     this.gateGlow = comeAndGo() ? new GateGlow(this.bundles, this.types) : undefined;
+    this.markers = new Map(); // by objective row, the waypoints of nav_points_activate
     this.runtime = new Runtime({
       bundles: this.bundles.map((t) => this.pointsAtObjects(t)),
       clock: { activityTicks: () => this.now },
@@ -297,6 +298,7 @@ export class ActivitySession {
       onItemChange: (change) => {
         if (change.kind === "passenger" && memberStates()) change = this.passengerChange(change);
         if (change.kind === "squad") change = splitSquad(change, this.cells?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex)));
+        if (change.kind === "playerObjective") change = this.withMarkers(change);
         change = this.rowReports?.outgoing(change) ?? change;
         if (change.kind === "squad") {
           const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
@@ -402,7 +404,7 @@ export class ActivitySession {
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
       activityHash: options.activityHash, shieldBreaks: this.shieldBreaks,
       spawnFrom: this.spawnFrom, objectPlaces: this.objectPlaces,
-      down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
+      down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, markers: this.markers, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
       publicArea: /^ambient_/.test(this.activity.name),
     });
     bindDeviceReset(this.runtime);
@@ -638,6 +640,13 @@ export class ActivitySession {
     const rows = tag.rows.map((r) => (r.typeId !== this.types.Object || r.objectPosition ? r
       : { ...r, objectPosition: { ref: { bundle, typeId: r.typeId, typeIndex: r.typeIndex } } }));
     return { ...tag, rows };
+  }
+
+  // An objective with more than one waypoint (nav_points_activate): the others stand behind the first.
+  withMarkers(change) {
+    const all = this.markers.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
+    const first = change.state.navPoints?.[0];
+    return !all || !first ? change : { ...change, state: { ...change.state, navPoints: [first, ...all.slice(1)] } };
   }
 
   // The runtime sends seat/release actions. Build 56578 applies a fresh generation for each.

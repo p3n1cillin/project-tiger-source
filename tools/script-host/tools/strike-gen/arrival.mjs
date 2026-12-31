@@ -77,7 +77,7 @@ export const SITES = [
   ["raid_promise", 4, "raid_promise_horizon", "sq_p1_final_wave", "pt_complete_phase.is_triggered"],
   ["raid_promise", 6, "raid_promise_guard", "sq_intro", "pm_spawn_loot.test_any_inside()"],
   ["raid_promise", 7, "raid_promise_guard", "sq_intro", "pt_complete_phase.is_triggered()"],
-  ["raid_promise", 8, "raid_promise_guard", "sq_intro", "pm_air_lock_1.test", "pm_air_lock_2.test", "pm_air_lock_3.test"],
+  ["raid_promise", 8, "raid_promise_guard", "sq_intro", "pm_air_lock_1.was_entered()", "pm_air_lock_2.was_entered()", "pm_air_lock_3.was_entered()"],
   ["strike_dolphin_dlc03", 1, "enc_dolphin_dome_c_dlc03", "sq_fallen_initial01", "obj_r1_s2_strike2_phase00_m1.reached"],
   ["strike_dolphin_dlc03", 4, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "obj_r1_s2_strike2_phase03_m2.reached"],
   ["strike_kingpin", 1, "strike_kingpin_lowercitadel", "sq_taken", "pf_obj_goto_wormway_exit.reached()"],

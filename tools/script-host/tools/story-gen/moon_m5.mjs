@@ -600,9 +600,11 @@ sleep(${OV.hellmouthLead})  # open value: from one capture run
 obj_m5_multi_interact.announce()
 obj_m5_multi_interact._player_objective.progress_activate(0, 2)
 ${CRACKS}.arm_scans()
+${CRACKS}.mark(obj_m5_multi_interact._player_objective)  # a waypoint on each crack, as on the interactions this kind of objective binds
 sleep_until_timeout(${CRACKS}.one_scanned(), 180)  # stand-in, ours: an unreported scan never stops the mission
 if ${CRACKS}.one_scanned():
     obj_m5_multi_interact._player_objective.progress_update(1)
+    ${CRACKS}.mark(obj_m5_multi_interact._player_objective)
     ${AUDIO}.first_scanned()
     sleep_until_timeout(${CRACKS}.both_scanned(), 180)  # stand-in, ours
     if ${CRACKS}.both_scanned():
@@ -838,6 +840,16 @@ ${[0, 1].map((i) => `script sc_scan${i}():
     sleep_until(obj_m5_multi_placement.used_${i ? "second" : "first"}())
     obj_m5_multi_placement.disarm_used()
     obj_m5_multi_placement._objects[${i}].set_device_position(1)`).join("\n\n")}
+
+# a waypoint on each crack nobody has scanned yet
+def mark(objective):
+    if obj_m5_multi_placement.used_first():
+        if not obj_m5_multi_placement.used_second():
+            objective.nav_point_activate(obj_m5_multi_placement._objects[1])
+    elif obj_m5_multi_placement.used_second():
+        objective.nav_point_activate(obj_m5_multi_placement._objects[0])
+    else:
+        objective.nav_points_activate(obj_m5_multi_placement._objects[0], obj_m5_multi_placement._objects[1])
 
 def one_scanned():
     return obj_m5_multi_placement.one_used()
