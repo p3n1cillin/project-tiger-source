@@ -22,6 +22,7 @@ import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
+import { minimalKillDetails } from "../src/kills_from_alive.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, raidPlaces, readBundlesFile } from "../src/session.mjs";
 
@@ -269,7 +270,7 @@ describe("the Wrath of the Machine replay on the content export", { skip: skipRe
     assert.ok(messages.some((m) => m.type === "ended"), "the lifetime ends the game");
     const said = messages.filter((m) => m.type === "announce").map((m) => (m.name_hash >>> 0).toString(16).toUpperCase());
     // This replay defeats Aksis before the first density warning.
-    assert.deepEqual([...new Set(said)].slice(0, 7), ["62BD5A04", "7D2CBE0E", "C1A7E71C", "51D0A849", "BB5E484A", "ACEFB569", "B517178B"], "the raid's lines, in order");
+    assert.deepEqual([...new Set(said)].slice(0, 7), ["62BD5A04", "51D0A849", "7D2CBE0E", "C1A7E71C", "BB5E484A", "ACEFB569", "B517178B"], "the raid's lines, in order");
 
     const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
     assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t) && !/lua feed is not a row/.test(t)), [], "no script thread failed and no member but the feed, which only speaks, is an inert handle");
@@ -679,6 +680,13 @@ describe("Foundry reports", { skip: skipReplay }, () => {
     deposit("a","station[0]");
     advance(1);
     assert.match(meters(),/voltage meters 4 4 3/,"an explicit source wins over a carrier hint");
+    session.runtime.reportKill(minimalKillDetails());
+    advance(1);
+    assert.match(meters(),/voltage meters 4 4 3/,"a kill is no delivery");
+    const eater = group.rows.find(r=>r.name==="sq_shank_center").typeIndex;
+    send({type:"squad_alive",bundle:group.bundle,type_index:eater,count:1});
+    advance(45);
+    assert.match(meters(),/voltage meters [0-3] 4 3/,"a Voltage Eater drinks from its own foundry");
     assert.deepEqual(session.assistList(),[]);
     assert.deepEqual(events.filter(e=>e.type==="log" && /thread .* failed/.test(e.text)),[]);
   });
@@ -725,7 +733,7 @@ describe("Foundry reports", { skip: skipReplay }, () => {
       ).map(c => c.item.typeIndex));
       return group.rows.filter(r => r.name?.startsWith("sq_grunts_") && placed.has(r.typeIndex)).length;
     };
-    assert.equal(waves(), 3, "one group per lane at spawn");
+    assert.equal(waves(), 0, "nobody before the first Voltage");
     assert.equal(session.hardWipeArmed, false, "Foundry deaths allow the client's normal respawn");
     const door = () => opened().includes(index("d_door"));
     const health = fraction => send({ type: "actor_health", bundle: group.bundle,
@@ -752,7 +760,7 @@ describe("Foundry reports", { skip: skipReplay }, () => {
       send({ type: "incident", name_hash: 0x06fbb745, key: "0", source_object: "station[2]" });
       for (let i = 0; i < 3; i++) located("station[2]");
       advance(2);
-      assert.equal(level("d_station2"), 1);
+      assert.equal(level("d_station2"), Math.fround(0.99), "full, and no charges before the others are");
       assert.equal(level("d_station0"), 0, "excess charge stays at the full generator");
       const station = group.rows.find(r => r.name === "station[1]");
       send({ type: "interaction", names: [station.nameHash], key: "0" });
@@ -777,7 +785,7 @@ describe("Foundry reports", { skip: skipReplay }, () => {
       assert.equal(level("d_station0"), 0, "a wipe resets generator charge");
       for (let i = 0; i < 4; i++) deliver();
       advance(2);
-      assert.equal(level("d_station0"), 1);
+      assert.equal(level("d_station0"), Math.fround(0.99));
       assert.equal(level("d_station1"), 0);
     }
     const beacons = group.rows.filter(r => /^station_.*_beacon/.test(r.name));
@@ -790,7 +798,7 @@ describe("Foundry reports", { skip: skipReplay }, () => {
       return beacons.filter(r => present.get(r.typeIndex)).length;
     };
     for (let cycle = 0; cycle < cycles; cycle++) {
-      assert.equal(activeBeacons(), 40, "all four routes available at the start of each cycle");
+      assert.equal(activeBeacons(), 10, "one of the four sets at a time");
       for (let n = cycles === 2 && cycle === 0 ? 4 : 0; n < 12; n++) {
         deliver();
         advance(1);
@@ -834,7 +842,8 @@ describe("Foundry reports", { skip: skipReplay }, () => {
           ?.text.includes("voltage meters 0 0 0");
         for (let i = 0; i < 45 && !discharged(); i++) advance(1);
         assert.ok(discharged(), "meter reset follows the damage window");
-        assert.equal(activeBeacons(), 40, "no wait for the eight-second refresh");
+        advance(1);
+        assert.equal(activeBeacons(), 10, "Voltage lies there again with the empty meters");
         assert.ok(!door(), "healthy Vosik still guards the door");
       }
     }

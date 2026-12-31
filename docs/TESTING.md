@@ -546,6 +546,7 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 | `sandbox clear SQUAD\|all` | Removes the named squad, or every placed squad. |
 | `sandbox kill SQUAD` | Reports the squad going down, as its client does when the party kills it, so the script's waits on it move on. A squad the client can see keeps reporting its own count, which wins. |
 | `sandbox reload [N]` | Reads the mission's script files again and starts phase N (or the running one) with them, without leaving the mission. Files that do not compile change nothing: the old scripts go on. |
+| `sandbox event NAME [OBJECT]` | Reports one of the game's events (a name, or a `0x…` hash) to the script as a client would, for example Voltage brought to a foundry: `sandbox event 0x06FBB745 station[1]`. |
 | `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
 | `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
 
