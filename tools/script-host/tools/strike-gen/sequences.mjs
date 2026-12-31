@@ -391,6 +391,9 @@ const UNUSABLE = (line, meta) => line.left_out && line.left_out !== "-" ? line.l
 
 const callOf = (expr, op) => (op.startsWith("mask:") ? `${expr}.cue_mask(${op.slice(5)})` : `${expr}.cue_${op}()`);
 const leafOf = (row) => base(row.split(".").at(-1));
+// An activity's own score (row type 11): `mask:N` enables its sections N, `stop` ends it. It needs no stop: the client ends it with the activity.
+export const MUSIC_ROW = 11;
+export const scoreCall = (line) => `c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x${line.bundle}", "${line.row}", "0x${(line.op === "stop" ? 0 : Number(line.op.slice(5))).toString(16)}")`;
 
 // Plans one world's lines against its scripts: adds the cues to the variants and returns Map line -> "" or why it is not written.
 export function plan(variants, list, meta) {
@@ -401,10 +404,12 @@ export function plan(variants, list, meta) {
   for (const v of variants) v.areas = meta.areas;
   const partAtStart = new Map(); // "bundle:row" -> the line of the part it starts with
   const todo = [];
+  const scores = [];
   for (const line of list) {
     const reason = UNUSABLE(line, meta.get(keyOf(line)));
     if (reason) why.set(line, reason);
     else if (variants.some((v) => v.named.has(leafOf(line.row)))) why.set(line, "our scripts name it: left to them");
+    else if (meta.get(keyOf(line)).typeId === MUSIC_ROW) scores.push(line);
     else if (line.event === "with_start") partAtStart.set(keyOf(line), line);
     else todo.push(line);
   }
@@ -464,6 +469,17 @@ export function plan(variants, list, meta) {
   for (const l of starts) if (why.get(l) !== "") why.set(l, add(l, true));
   for (const l of todo.filter((x) => x.op !== "start")) why.set(l, made.has(keyOf(l)) ? add(l) : "nothing here starts the piece");
   for (const l of partAtStart.values()) if (!why.has(l)) why.set(l, "its start is not written");
+  for (const l of scores) {
+    const found = variants.map((variant) => ({ variant, at: site(variant, l) }));
+    const hit = found.find((x) => typeof x.at !== "string");
+    why.set(l, hit ? "" : found[0]?.at ?? "not in our scripts");
+    if (!hit) continue;
+    const { variant, at } = hit;
+    variant.declare(at.edits ?? []);
+    if (at.flag) variant.flag(at.flag);
+    if (at.mark) variant.mark(at.mark);
+    variant.cue(at.file, [...at.wait, ...(Number(l.delay) >= 0.3 ? [`sleep(${Math.round(Number(l.delay) * 10) / 10})`] : [])], [scoreCall(l)]);
+  }
   return why;
 }
 
@@ -471,7 +487,7 @@ export function sequenceMeta(exports, world) {
   const file = path.join(exports ?? "", `${world}.json`);
   if (!existsSync(file)) return undefined;
   const { bundles = [], slices = [] } = JSON.parse(readFileSync(file, "utf8"));
-  const meta = new Map(bundles.flatMap((b) => b.rows.filter((r) => r.typeId === 5).map((r) => [`${b.bundle >>> 0}:${r.name}`, r])));
+  const meta = new Map(bundles.flatMap((b) => b.rows.filter((r) => r.typeId === 5 || r.typeId === MUSIC_ROW).map((r) => [`${b.bundle >>> 0}:${r.name}`, r])));
   // bundle -> the one slice set that loads it
   meta.areas = new Map();
   for (const s of slices) for (const b of s.bundles) meta.areas.set(b >>> 0, meta.areas.has(b >>> 0) ? undefined : s.slice_set);

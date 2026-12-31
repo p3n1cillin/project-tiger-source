@@ -189,13 +189,16 @@ export function bindDeviceReset(runtime) {
 // as already sent: a hard wipe does not count the cue's script among those that wrote (no encounter is built again because of
 // one), and the line is not made again. A looping piece whose stop has run is not started: the two hang on different events,
 // and it would never end. A cue's thread is not paused with its bundle, so an event is followed when it happens.
+const MUSIC_ROW = 11;
 const CUE_THREAD = /(^|\.)seq_cue_\d+$/;
 const cuesByWriter = new WeakMap();
 
-export function bindCues(runtime) {
+export function bindCues(runtime, bundles = runtime.bundles) {
   const { journal, writer } = runtime;
   const cues = {
+    bundles,
     done: new Set(),
+    sections: new Map(), // score row -> the sections enabled so far, 0 once it has ended
     quietly(call) {
       const note = journal.note;
       journal.note = (change) => journal.noteRestored(change);
@@ -364,6 +367,25 @@ export function installNatives56578(bs, log) {
         cues.done.add(once);
         if (plain === "start" && cues.done.has(`${row}:cue_stop:`) && self.rows.sequenceDuration?.(self.row) === 0) return true;
         cues.quietly(() => bs.nativeRegistry.lookup(plain)(self, args, plain));
+        return true;
+      });
+    }
+    // cue_music(bundle, row name, sections) on any member: an activity's own score, a row of type 11 (from The Taken King on), of which no script
+    // type names one. `sections` is a mask as text (a script's own numbers are too coarse), a bit for each section of the content's list. The
+    // client plays the highest section that is enabled and begun; one with a volume begins as the player enters it (56578 0x402210, 0x40e050).
+    // So sections are only added, whatever order the events come in; 0 ends the score for good.
+    if (!bs.nativeRegistry.lookup("cue_music")) {
+      bs.nativeRegistry.verb("cue_music", (self, args) => {
+        const cues = cuesByWriter.get(self.writer);
+        const [bundle, name, mask] = [Number(args[0]) >>> 0, String(args[1]), Number(args[2]) >>> 0];
+        const row = cues?.bundles?.find((b) => b.bundle >>> 0 === bundle)?.rows.find((r) => r.typeId === MUSIC_ROW && r.name === name);
+        if (!row) return true;
+        const key = `${bundle}:${row.typeIndex}`;
+        const before = cues.sections.get(key);
+        const sections = mask === 0 ? 0 : ((before ?? 0) | mask) >>> 0;
+        if (before === 0 || before === sections) return true;
+        cues.sections.set(key, sections);
+        cues.quietly(() => self.writer.set({ bundle, name, typeId: row.typeId, typeIndex: row.typeIndex }, { kind: "music", state: { sections } }, `music sections ${sections}`));
         return true;
       });
     }

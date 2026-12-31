@@ -1333,6 +1333,14 @@ mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	start	objective_up	c
 mission_elevator	1142d37d	cdm_ele_020_010_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	start	objective_up	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
 mission_elevator	1142d37d	cdm_ele_020_015_dialogue_sequence	stop	objective_done	climb_ball_phase.goto_boss_trigger_volume_objective._player_objective	0.0	1	-
+# mission_elevator's score below is not a recorded sequence but a row of type 11: its content lists nine sections by name, all but the first with the volume
+# they begin in (boots_on_ground; sepiks at music_tv_leaving_blast; leaving_sepiks at music_tv_sepiks; elevator_ride_over at music_tv_elevator_top;
+# taken_fight at music_tv_taken_after_bridge; taken_fight_over and grav_lift_level at the volumes of their names; shade_spawns and shade_defeated both at
+# music_tv_shade_fight). A mask enables sections, and the client begins each one as the player enters its volume. So the first seven are enabled from the
+# start (ours), and the last two follow the boss's objective (inferred from their names).
+mission_elevator	1142d37d	music	mask:127	start	lifetime	0.0	0	-
+mission_elevator	1142d37d	music	mask:255	objective_up	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	0	-
+mission_elevator	1142d37d	music	mask:511	objective_done	boss_ball_phase.pf_gen_obj_boss._player_objective	0.0	0	-
 mission_marathon_warlock	89f003d7	_seq_second_meditation_begin	start	fallen	_sq_meditate_site_1_initial	1.4	1	-
 mission_marathon_warlock	89f003d7	_seq_third_meditation_begin	start	objcount	cleanse_arc_01_phase.pf_obj_cleanse_arc._player_objective	1.0	1	cued by an objective's count: which count is not recorded
 mission_marathon_warlock	9b7e4984	attune_arc_02_phase._seq_start_attune	start	objective_up	attune_arc_02_phase.pf_obj_attune_arc._player_objective	0.0	1	our scripts name it: left to them
