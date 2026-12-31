@@ -27,10 +27,13 @@ for (const scanned of [0, 1]) {
     const session = await ActivitySession.create({ activity: W, bs, bundles, scripts, phaseIndex: 0, emit: () => undefined, incidents: IncidentTable.load(), assist: { kinds: new Set(["ready"]), seconds: 1 } });
     const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
     const name = (ref) => rows.find((r) => r.bundle === ref.bundle && r.typeId === ref.typeId && r.typeIndex === ref.typeIndex).name;
-    let marked;
+    let marked, areas;
     const take = (out) => {
       for (const c of out.filter((m) => m.type === "rows").flatMap((m) => m.changes)) {
-        if (c.kind === "playerObjective" && c.state.navPoints?.length) marked = c.state.navPoints.map((p) => name(p.ref));
+        if (c.kind === "playerObjective" && c.state.navPoints?.length) {
+          marked = c.state.navPoints.map((p) => name(p.ref));
+          areas = c.state.navPoints.map((p) => p.area);
+        }
       }
     };
     let ticks = 0;
@@ -40,6 +43,7 @@ for (const scanned of [0, 1]) {
     wait(60);
     const cracks = ["obj_m5_multi_placement._objects[0]", "obj_m5_multi_placement._objects[1]"];
     assert.deepEqual(marked, cracks);
+    assert.deepEqual(areas, [2, 2], "where the cracks' bundle belongs, so both are drawn");
     take(session.handle({ names: [rows.find((r) => r.name === cracks[scanned]).importIdent], type: "interaction" }));
     wait(3);
     assert.deepEqual(marked, [cracks[1 - scanned]]);

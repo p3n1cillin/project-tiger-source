@@ -323,6 +323,17 @@ const OBJECTIVE_MARKER: usize = 0x40;
 /// An objective has ten of them, 64 bytes each (the type's fields; 56578 `0x3d87b0` reads one).
 const OBJECTIVE_MARKERS: usize = 10;
 const OBJECTIVE_MARKER_SIZE: usize = 0x40;
+
+/// A waypoint on something whose area the content tells (`area`: the slice set by eight): the client draws it where it is for whoever
+/// is in that area. Without one it only looks for a way to the nearest of all waypoints, and shows none if it finds none (56578
+/// `0x3d8856`..`0x3d88ce`: `+4` a player filter, all zeros is one nobody passes; `+1` how, 2 directly; `+0xC` the area).
+fn shown_in_its_area(image: &mut [u8], at: usize, point: Option<&Value>) {
+    if let Some(area) = point.and_then(|p| p.get("area")).and_then(Value::as_u64).filter(|a| *a < 0x80) {
+        image[at + 1] = 2;
+        put_ref(image, at + 4, None);
+        put_u32(image, at + 0xC, area as u32);
+    }
+}
 /// Where an objective's first waypoint stands, three floats: its place while the nav point's area is not loaded.
 const OBJECTIVE_PLACE: usize = 0x50;
 /// And which of its definition's directives (title, text, look of the counter: 20 bytes each) it shows, 0 the first (56578 `0x40ae6d`).
@@ -2122,31 +2133,33 @@ impl RowEncoders {
                             let at = point.and_then(|p| p.get(axis)).and_then(Value::as_f64).unwrap_or(0.0) as f32;
                             put_u32(&mut image, OBJECTIVE_PLACE + 4 * i, at.to_bits());
                         }
+                        if self.objective_no_path_hint {
+                            put_u32(&mut image, 0x4C, u32::MAX);
+                        }
                         // The others (nav_points_activate), each like the first; none has a place of its own here.
                         let others = state.get("navPoints").and_then(Value::as_array).into_iter().flatten().skip(1);
-                        let others = others.filter_map(|p| p.get("ref").and_then(map)).filter(|o| o.index >= 0);
-                        for (slot, other) in others.take(OBJECTIVE_MARKERS - 1).enumerate() {
+                        let others = others.filter_map(|p| Some((p, p.get("ref").and_then(map)?))).filter(|(_, o)| o.index >= 0);
+                        for (slot, (other, to)) in others.take(OBJECTIVE_MARKERS - 1).enumerate() {
                             let at = OBJECTIVE_MARKER + (slot + 1) * OBJECTIVE_MARKER_SIZE;
                             image.copy_within(OBJECTIVE_MARKER..OBJECTIVE_MARKER + OBJECTIVE_MARKER_SIZE, at);
                             image[at + OBJECTIVE_PLACE - OBJECTIVE_MARKER..][..12].fill(0);
-                            put_ref(&mut image, at + 0x20, Some(other));
+                            put_ref(&mut image, at + 0x20, Some(to));
+                            shown_in_its_area(&mut image, at, Some(other));
                         }
+                        shown_in_its_area(&mut image, OBJECTIVE_MARKER, point);
                         image
                     }
                     _ => {
                         let mut image = d1_oracle::sensor_objective::cleared();
                         image[0] = mode;
                         image[0x40] = 1;
-                        put_u32(&mut image, 0x4C, u32::from(ctx.machine));
+                        put_u32(&mut image, 0x4C, if self.objective_no_path_hint { u32::MAX } else { u32::from(ctx.machine) });
                         image[0x5C..0x60].copy_from_slice(&1f32.to_le_bytes());
                         put_ref(&mut image, 0x60, None);
                         image
                     }
                 };
                 let mut image = image;
-                if self.objective_no_path_hint {
-                    put_u32(&mut image, 0x4C, u32::MAX);
-                }
                 // `progress: {current, total}`: the objective's counter ("Mesh Layers Deactivated 1/3"). Build 56578:
                 // the HUD entry (0x40b29b) takes its current value from state +0x30 and its total from +0x34 (i32).
                 if let Some(pr) = state.get("progress").filter(|p| !p.is_null()) {
@@ -4282,6 +4295,19 @@ mod tests {
         assert_eq!((two[0x80], two[0x8C..0x90].to_vec(), two[0x90..0x94].to_vec()), (1, one[0x4C..0x50].to_vec(), vec![0; 4]), "the second is like it, without its place");
         assert_eq!((two[0xA4], two[0xA6], one[0x80..0xC0].to_vec()), (KIND_OBJECT, 51, vec![0; 0x40]));
         assert_eq!((many[0x280], many[0x2A6], many[0x2C0..].to_vec()), (1, 59, one[0x2C0..].to_vec()), "ten, and nothing behind them");
+    }
+
+    #[test]
+    fn a_waypoint_whose_area_is_known_is_drawn_there() {
+        let k = RowKey { group: 0x992B_B471, kind: 32, index: 7 };
+        let point = |i: i64| json!({"ref": {"bundle": 0x992B, "typeId": KIND_OBJECT, "typeIndex": i}});
+        let mut there = point(51);
+        there["area"] = json!(2);
+        let mut e = RowEncoders::new();
+        e.set_objective_no_path_hint(true);
+        let both = image(&e.encode(k, "playerObjective", &json!({"state": 2, "navPoints": [point(50), there]}), None, CTX, &map)).to_vec();
+        assert_eq!((both[0x41], &both[0x4C..0x50]), (0, &[0xFF; 4][..]), "no area, no hint");
+        assert_eq!((both[0x80], both[0x81], &both[0x84..0x90]), (1, 2, &[0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF, 2, 0, 0, 0][..]));
     }
 
     #[test]

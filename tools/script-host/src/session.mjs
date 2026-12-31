@@ -281,6 +281,7 @@ export class ActivitySession {
     this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
     // With the generations off no member row may go out that did not before.
     this.gateGlow = comeAndGo() ? new GateGlow(this.bundles, this.types) : undefined;
+    this.bundleArea = areasOf(options.bundles?.slices);
     this.markers = new Map(); // by objective row, the waypoints of nav_points_activate
     this.runtime = new Runtime({
       bundles: this.bundles.map((t) => this.pointsAtObjects(t)),
@@ -642,11 +643,17 @@ export class ActivitySession {
     return { ...tag, rows };
   }
 
-  // An objective with more than one waypoint (nav_points_activate): the others stand behind the first.
+  // An objective with more than one waypoint (nav_points_activate): the others stand behind the first. One on an object also says
+  // which area that is in, if its bundle belongs to one alone: the client then draws it there (row_encoders.rs `shown_in_its_area`).
   withMarkers(change) {
-    const all = this.markers.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
     const first = change.state.navPoints?.[0];
-    return !all || !first ? change : { ...change, state: { ...change.state, navPoints: [first, ...all.slice(1)] } };
+    if (!first) return change;
+    const all = this.markers.get(this.api.itemKey(change.item.bundle, change.item.typeIndex)) ?? [];
+    const navPoints = [first, ...all.slice(1)].map((p) => {
+      const area = p.ref?.typeId === this.types.Object ? this.bundleArea.get(p.ref.bundle) : undefined;
+      return area === undefined ? p : { ...p, area };
+    });
+    return { ...change, state: { ...change.state, navPoints } };
   }
 
   // The runtime sends seat/release actions. Build 56578 applies a fresh generation for each.
@@ -1643,6 +1650,16 @@ export function raidPlaces(path) {
 
 // Reads a content export file (the private ActivityBundleTag[] JSON, or
 // tools/export-bundles.mjs's per-world document).
+// The area (slice set by eight) of each bundle that belongs to one area alone.
+function areasOf(slices = []) {
+  const areas = new Map();
+  for (const { slice_set, bundles } of slices) {
+    const area = Math.floor(slice_set / 8);
+    for (const b of bundles) areas.set(b, areas.has(b) && areas.get(b) !== area ? undefined : area);
+  }
+  return areas;
+}
+
 export function readBundlesFile(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
