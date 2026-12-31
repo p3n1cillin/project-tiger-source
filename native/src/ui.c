@@ -16,6 +16,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "d1damage.h"
 #include "d1.h"
 #include "d1bots.h"
 #include "d1mod.h"
@@ -1007,6 +1008,11 @@ static void tab_tester(void) {
     if (mission) mission_section(&m);
     if (g_tester_status[0]) label_wrap(g_tester_status, COL_DIM);
     if (d1_teleport_on()) {
+        static int unhurt, one_hit;
+        heading("Fighting (testing)");
+        int changed = checkbox("Enemies can't hurt me", &unhurt);
+        changed |= checkbox("One hit kills", &one_hit);
+        if (changed) d1_damage_testing(unhurt, one_hit);
         heading("Teleport (testing)");
         slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
         if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);
