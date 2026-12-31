@@ -31,6 +31,7 @@ class CiScope(unittest.TestCase):
         self.assertEqual(skipped("website/worker/index.mjs"), {"rust", "scripts", "launcher"})
         self.assertNotIn("website", skipped("website/README.md", "docs/STATUS.md"))
         self.assertNotIn("website", skipped(".github/workflows/ci.yml"))
+        self.assertNotIn("website", skipped("ps4/status/ROADMAP.md"))
 
     def test_everything_else_runs_everything(self):
         for paths in (["README.md"], ["ps4/profiles/full-game.env"], ["nativeX/a.c"], ["ps4/fixtures/56578/incidents-56578.tsv"]):

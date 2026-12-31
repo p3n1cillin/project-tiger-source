@@ -163,7 +163,6 @@ export async function missionNotes(env,{load=fetch,state=makeState(env.DB),now=D
    done.push({message:m.id,entries:entries.map(e=>e.world)});
   }
  }
- if(!dry&&left()>=8&&(done.some(d=>d.entries.length)||!await state.get('notes:board')))done.push({board:await missionBoard(env,{load,state,rows:await notesRows(env.DB)})});
  return {done};
 }
 
@@ -201,20 +200,6 @@ export function boardRows(rows){
  return {updated:seen.size?Math.max(...[...seen.values()].map(r=>r.at)):0,
   groups:names.map(destination=>({destination,missions:groups.get(destination).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>({...r,world:r.world===ALL_WORLD?null:r.world}))}))};
 }
-export function boardMessages(rows){
- const {groups,updated}=boardRows(rows);
- if(!groups.length)return ['**Mission status**\nNo mission notes yet. Testers: post a .txt in #tester-chat with one `[Mission (world_id): What works / What doesn\'t work]` block per mission and this board fills itself.'];
- const line=(r,all)=>{
-  if(all)return [`**${r.name}**${r.release?` · ${r.release}`:''} · ${day(r.at)}`,...r.works.map(x=>'✅ '+x),...r.broken.map(x=>'❌ '+x)].join('\n').slice(0,1800);
-  return `• **${r.name}** (\`${r.world}\`)${r.release?` · ${r.release}`:''} · ${day(r.at)} · ✅ ${r.works.length} ❌ ${r.broken.length}${r.playability?` · ${r.playability}`:''}${r.sources>1?` · ${r.sources} sources`:''}`;
- };
- const out=[];let cur='';
- const add=t=>{if(cur&&cur.length+1+t.length>1990){out.push(cur);cur='';}cur+=(cur?'\n':'')+t;};
- for(const g of groups){add(`## ${g.destination}`);for(const r of g.missions)add(line(r,g.destination==='All missions'));}
- add(`-# Updated ${new Date(updated).toISOString().slice(0,16).replace('T',' ')} UTC from testers' mission notes. ✅/❌ = how many things work / don't. Full notes: \`/mission-status mission:<name>\` in #tester-chat.`);
- if(cur)out.push(cur);
- return out.slice(0,20);
-}
 // Keeps a channel the bot owns showing exactly `want`: edits its messages in place, posts extra ones, deletes leftovers and
 // any other post of its own there (a stale copy). Ids are saved as each message lands, so a run cut short can't lose
 // track of what it posted (13 Dec: lost ids left stale copies of whole destinations on the board).
@@ -238,8 +223,18 @@ export async function syncBoard(env,{load=fetch,state,channel,stateKey,want,reas
  if(listed?.ok&&Array.isArray(listed.data))for(const m of listed.data)if(m?.author?.id===me&&!kept.includes(m.id)&&swept<25){await discordApi(nenv,'DELETE',`/channels/${ch.id}/messages/${m.id}`,{reason:reason+' (stale copy)'},load);swept++;}
  return {messages:kept.length,swept};
 }
-export async function missionBoard(env,{load=fetch,state=makeState(env.DB),rows=[]}={}){
- return syncBoard(env,{load,state,channel:BOARD_CHANNEL,stateKey:'notes:board',want:boardMessages(rows),reason:'Mission status board'});
+// Since 31 December the channel shows the register on main (activityStates in live-data.mjs), so GitHub, the site and Discord agree.
+// Testers' notes still count: they move the register (.github/workflows/progress-update.yml) and stay readable with /mission-status.
+const MARK={'works in game':'✅','partial':'🟡','offline only':'🧪','stub':'⬜','missing':'⬜'};
+export function registerMessages(groups){
+ const out=[];let cur='# Mission status\n✅ works in game · 🟡 partly · 🧪 only tried without the game · ⬜ not built yet\nA mission that works can still have bugs: see #known-issues.';
+ const add=t=>{if(cur.length+1+t.length>1950){out.push(cur);cur=t;}else cur+='\n'+t;};
+ for(const g of groups){add('## '+g.label);for(const s of g.states)add(`${MARK[s.state]} ${s.names.join(', ')}`.slice(0,1900));}
+ add('-# From the status register on GitHub, updated every day from what testers finish. Details: `/mission-status mission:<name>`.');
+ return [...out,cur];
+}
+export async function missionBoard(env,{load=fetch,state=makeState(env.DB),groups}={}){
+ return syncBoard(env,{load,state,channel:BOARD_CHANNEL,stateKey:'notes:board',want:registerMessages(groups),reason:'Mission status board'});
 }
 
 // /mission-status [mission]: no mission = every mission with notes, newest first; a mission (name or world id, any part)
@@ -345,8 +340,7 @@ export async function triageNotes(request,env,{load=fetch,now=Date.now(),state=m
  const dry=String(notesEnv(env).DISCORD_AUTOMATION_DRY_RUN).trim()!=='0';
  if(dry)return {ok:true,dry:true,entries:entries.map(e=>e.world)};
  await saveEntries(env.DB,entries,{author:TRIAGE_AUTHOR,url,release,at:now});
- const board=await missionBoard(env,{load,state,rows:await notesRows(env.DB)});
- return {ok:true,entries:entries.map(e=>e.world),board};
+ return {ok:true,entries:entries.map(e=>e.world)};
 }
 
 // ---- GET /api/mission-notes.tsv (21 Dec): the board's per-mission numbers as a public counts-only table, no note text, no names.

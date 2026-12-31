@@ -3691,6 +3691,19 @@ pub fn write_weapon_table(table: &mut [u8], stats: &[(u8, u32)]) {
     }
 }
 
+/// A weapon's table as the client makes its own: the definition's stats and what its active nodes add, by key, none at zero or
+/// below. Its Attack stays `attack`, which follows the item's level.
+fn with_node_stats(base: &[(u8, u32)], nodes: &std::collections::BTreeMap<u8, i32>, attack: Option<u32>) -> Vec<(u8, u32)> {
+    let mut all = nodes.clone();
+    for (key, value) in base {
+        *all.entry(*key).or_insert(0) += *value as i32;
+    }
+    if let Some(a) = attack {
+        all.insert(ATTACK_KEY, a as i32);
+    }
+    all.into_iter().filter(|(k, v)| *v > 0 || *k == ATTACK_KEY).map(|(k, v)| (k, v as u32)).collect()
+}
+
 /// The Attack stat's key, in the weapon tables and `stat-curves.json`.
 const ATTACK_KEY: u8 = 11;
 
@@ -4156,6 +4169,28 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     let mut table_note = String::new();
     let mut rebuild_later = false;
     let mut fresh_perks = false;
+    // The definition's stats first: the rebuild below adds what the weapon's nodes change.
+    for &(_, content, index, ref element, ..) in &ready {
+        let Some(slot) = index.checked_sub(6).filter(|s| *s < 3) else { continue };
+        match weapon_stats(&oracle, &peer_obj, slot, content) {
+            Ok(mut stats) => {
+                if weapon_attack_enabled() {
+                    let attack = decoded(&oracle, "0x80801732", element).ok().and_then(|e| element_attack(&e));
+                    if let (Some(a), Some(row)) = (attack, stats.iter_mut().find(|(k, _)| *k == ATTACK_KEY)) {
+                        row.1 = a;
+                    }
+                }
+                let t = PEER_WEAPON_TABLES[slot];
+                let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
+                if peer_obj.len() >= t + WEAPON_TABLE_BYTES && char_obj.len() >= t + shift + WEAPON_TABLE_BYTES {
+                    write_weapon_table(&mut peer_obj[t..t + WEAPON_TABLE_BYTES], &stats);
+                    write_weapon_table(&mut char_obj[t + shift..t + shift + WEAPON_TABLE_BYTES], &stats);
+                    table_note.push_str(&format!(", its stat table ({} stats)", stats.len()));
+                }
+            }
+            Err(e) => tracing::warn!("      ⛔ equip: weapon stat table not filled ({e:#}); the old one stays"),
+        }
+    }
     // Rebuild subclass ability rows (+0x40..+0x194), all 4 sandbox perk tables (+0x798..+0x838),
     // and derived armor stats (+0x838..+0x8B8) natively in Rust when opted in via `D1_LIVE_PERK_REBUILD=1`.
     if live_perk_rebuild_enabled() && ready.iter().any(|r| matches!(r.2, 0..=8 | 11 | 16) || (r.2 == VEHICLE_ENTRY && crate::custom_items::in_use())) {
@@ -4201,27 +4236,6 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
                 table_note = ", its abilities".into();
             }
             Err(e) => tracing::warn!("      ⛔ equip: subclass abilities not rebuilt ({e:#})"),
-        }
-    }
-    for &(_, content, index, ref element, ..) in &ready {
-        let Some(slot) = index.checked_sub(6).filter(|s| *s < 3) else { continue };
-        match weapon_stats(&oracle, &peer_obj, slot, content) {
-            Ok(mut stats) => {
-                if weapon_attack_enabled() {
-                    let attack = decoded(&oracle, "0x80801732", element).ok().and_then(|e| element_attack(&e));
-                    if let (Some(a), Some(row)) = (attack, stats.iter_mut().find(|(k, _)| *k == ATTACK_KEY)) {
-                        row.1 = a;
-                    }
-                }
-                let t = PEER_WEAPON_TABLES[slot];
-                let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
-                if peer_obj.len() >= t + WEAPON_TABLE_BYTES && char_obj.len() >= t + shift + WEAPON_TABLE_BYTES {
-                    write_weapon_table(&mut peer_obj[t..t + WEAPON_TABLE_BYTES], &stats);
-                    write_weapon_table(&mut char_obj[t + shift..t + shift + WEAPON_TABLE_BYTES], &stats);
-                    table_note.push_str(&format!(", its stat table ({} stats)", stats.len()));
-                }
-            }
-            Err(e) => tracing::warn!("      ⛔ equip: weapon stat table not filled ({e:#}); the old one stays"),
         }
     }
     notes.extend(customize(&mut peer_obj, &mut char_obj, fresh_perks));
@@ -4379,7 +4393,7 @@ fn apply_derived_perks(
     derived: &crate::perks::DerivedPerks,
     specs: &crate::perks::NativePerkSpecs,
     peer_obj: &mut [u8],
-    char_obj: Option<&mut [u8]>,
+    mut char_obj: Option<&mut [u8]>,
 ) -> anyhow::Result<usize> {
     use crate::perks::SlotInput;
     let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
@@ -4436,6 +4450,20 @@ fn apply_derived_perks(
                 put_table(&mut peer, offset, 16, &[]);
             }
             (SlotInput::Failed, _) => tracing::warn!("      ⛔ perks: the {name} weapon did not decode; its perk table stays as it was"),
+        }
+    }
+
+    // The game picks a held weapon's sight and barrel, and all its handling, by these tables (56578: 0x54f840), not from the item.
+    for (w, nodes) in derived.weapon_stats.iter().enumerate() {
+        let (at, entry) = (PEER_WEAPON_TABLES[w], PEER_EQUIPMENT_AT + 64 * (6 + w));
+        let (Some(nodes), Some(table)) = (nodes, peer.get(at..at + WEAPON_TABLE_BYTES)) else { continue };
+        let attack = table.chunks_exact(8).find(|r| r[0] == ATTACK_KEY).map(|r| u32::from_le_bytes([r[4], r[5], r[6], r[7]]));
+        let content = u16::from_le_bytes([peer[entry + 8], peer[entry + 9]]);
+        let Some(base) = fixture_weapon_stats(content).filter(|s| !s.is_empty()) else { continue };
+        let stats = with_node_stats(&base, nodes, attack);
+        write_weapon_table(&mut peer[at..at + WEAPON_TABLE_BYTES], &stats);
+        if let Some(table) = char_obj.as_deref_mut().and_then(|c| c.get_mut(at + shift..at + shift + WEAPON_TABLE_BYTES)) {
+            write_weapon_table(table, &stats);
         }
     }
 
@@ -14211,6 +14239,7 @@ content_index	stats
             heavy: Some(vec![435, 438]),
             stats: vec![(1, 2800), (5, 131), (6, 332), (7, 266)],
             derived: vec![1, 2],
+            weapon_stats: Default::default(),
         }
     }
 
@@ -14253,6 +14282,37 @@ content_index	stats
         for (k, want) in [(0u8, 400u32), (1, 2800), (5, 131), (6, 332), (7, 266)] {
             assert_eq!(stat_of(&peer, 0x838, k), Some(want), "peer stat {k}");
             assert_eq!(stat_of(&char_obj, 0x838 + shift, k), Some(want), "char_obj stat {k}");
+        }
+    }
+
+    /// The client's own sum: the definition's stats and the active nodes', nothing at or below zero, Attack as it was.
+    #[test]
+    fn a_weapons_table_carries_what_its_nodes_add() {
+        let base = [(11u8, 0u32), (0, 0), (28, 15), (18, 38), (20, 5)];
+        let nodes = std::collections::BTreeMap::from([(29u8, 6i32), (28, 3), (18, 9), (20, -5)]);
+        assert_eq!(with_node_stats(&base, &nodes, Some(370)), [(11, 370), (18, 47), (28, 18), (29, 6)]);
+
+        // Written on both cards, and written again without adding up.
+        let Some(weapon) = fixture_weapon_stats(7359).filter(|s| !s.is_empty()) else {
+            eprintln!("skipped: no weapon stat table");
+            return;
+        };
+        let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
+        let (mut peer, mut char_obj) = (vec![0u8; 0xA40], vec![0u8; 0xA40 + shift]);
+        let entry = PEER_EQUIPMENT_AT + 64 * 6;
+        peer[entry + 8..entry + 10].copy_from_slice(&7359u16.to_le_bytes());
+        write_weapon_table(&mut peer[0x838..0x8B8], &[]);
+        write_weapon_table(&mut peer[0x8B8..0x938], &[(ATTACK_KEY, 370)]);
+        let mut derived = good_derived();
+        derived.weapon_stats[0] = Some(nodes);
+        for _ in 0..2 {
+            apply_derived_perks(&derived, &all_ready_specs(), &mut peer, Some(&mut char_obj)).unwrap();
+        }
+        let optics = weapon.iter().find(|(k, _)| *k == 28).unwrap().1;
+        for (card, at) in [(&peer, 0x8B8), (&char_obj, 0x8B8 + shift)] {
+            assert_eq!(stat_of(card, at, 29), Some(6), "the sight's own stat");
+            assert_eq!(stat_of(card, at, 28), Some(optics + 3));
+            assert_eq!(stat_of(card, at, ATTACK_KEY), Some(370));
         }
     }
 
@@ -14389,6 +14449,7 @@ content_index	stats
             heavy: None,
             stats: vec![(1, 400), (5, 95)],
             derived: vec![1],
+            weapon_stats: Default::default(),
         };
         let count = apply_derived_perks(&derived, &specs, &mut peer, Some(&mut char_obj)).unwrap();
         assert_eq!(count, 3, "2 char perks + 1 primary perk");

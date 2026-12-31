@@ -307,12 +307,12 @@ export async function noteRun(env,name,t,{load=fetch,state=makeState(env.DB),now
 }
 
 // ---- 6. Tester guides kept current: the pinned guide in #tester-chat names the newest tester build, and the pinned list
-// in #known-issues mirrors docs/KNOWN-ISSUES.md in the source repo (the dev team's own words, so the claims stay theirs).
+// in #contributing mirrors docs/HELP-WANTED.md in the source repo (the dev team's own words, so the claims stay theirs).
 // Checked every 15 minutes; a message is edited only when its text changes. A missing or oversized doc leaves the pinned
 // list as it is and logs why. The guide and the list are the bot's own pinned messages, found by their first line, and
 // posted and pinned if missing.
-export const GUIDE_HEAD='**Welcome to tester chat**',KNOWN_HEAD='**Known issues';
-export const KNOWN_DOC='docs/KNOWN-ISSUES.md',KNOWN_DOC_URL=`${SOURCE_URL}/blob/main/${KNOWN_DOC}`;
+export const GUIDE_HEAD='**Welcome to tester chat**',HELP_HEAD='**Help wanted';
+export const HELP_DOC='docs/HELP-WANTED.md',HELP_DOC_URL=`${SOURCE_URL}/blob/main/${HELP_DOC}`;
 const LATEST_URL=`${SOURCE_URL}/releases/latest`,TESTING_URL=`${SOURCE_URL}/blob/main/docs/TESTING.md`;
 // 0.1.8 brings the self-updating launcher (#609, #611-#614) and This PC without a key (#615).
 const atLeast=(v,min)=>{const a=v.split('.').map(Number),b=min.split('.').map(Number);for(let i=0;i<3;i++){if((a[i]||0)!==b[i])return (a[i]||0)>b[i];}return true;};
@@ -338,23 +338,23 @@ export function guideText(rel,ch){
 `Set up and play the tester build here. Newest build: **${plain(ver)||'see releases'}** <${url}>`,'',
 '**Get started**',
 `1. You need a 64-bit Windows 10/11${lin?' or Linux':''} PC, a graphics card that runs Vulkan, and your own dump of Destiny for PS4 at **update 01.33 (build 56578)**. Setup checks your copy. We never provide game files.`,
-`2. Download \`${zipName(rel,ver)}\`${lin?` (Linux: \`${lin}\`)`:''}, unzip it to a new folder with a short path (for example \`C:\\ProjectTiger\`), run \`Destiny.exe\` and press **Set up everything**. (**Browse...** if it can't find your dump).`,
+`2. Download \`${zipName(rel,ver)}\`${lin?` (Linux: \`${lin}\`)`:''}, unzip it to a new folder with a short path (for example \`C:\\ProjectTiger\`), run \`Destiny.exe\` and follow Setup (**Browse...** if it can't find your dump). For a Mac, take the macOS zip on the release page.`,
 '3. Type `/tester-key` here and press **Paste** in the launcher\'s Setup.'+(upd?' The key is only needed to play on our servers.':''),
 `4. Pick what to play and press **Play**. You play on our servers; if they're full, the launcher waits for a place. To host on your own PC: Settings, Servers, **This PC** (network setup once per folder).`,
 upd?'Updating? The launcher updates itself to each new build when it starts; your key and settings stay.':'Updating? Unzip the new build to a new folder; your key keeps working.','',
 '**What to expect**',
-`An early test: Orbit, the Tower, Mission 1 and some missions and strikes run in part, with missing pieces and stops. Check ${ch('known-issues')} and ${ch('mission-status')} before reporting.`,'',
+`An early test: most story missions and many strikes can be finished, others stop on the way. ${ch('mission-status')} shows which, and ${ch('known-issues')} what is known to go wrong.`,'',
 '**Found a bug?**',
-`Crashes and failed starts send a report by themselves while the tester terms are accepted. For anything else press **Send report…** and post the report id in ${ch('bug-reports')}, one post per bug: what you did, what you expected, what happened. Never share game files, keys or the prepared game data.`,'',
+`Crashes and failed starts send a report by themselves while the tester terms are accepted. For anything else press **Save bug report** and post the zip in ${ch('bug-reports')}, one post per bug: what you did, what you expected, what happened. Never share game files, keys or the prepared game data.`,'',
 `Full guide: <${TESTING_URL}>`,
 'Quick help in any channel: `/setup`, `/known`, `/report` (only you see the reply).'].join('\n');
 }
 // The doc as Discord text: HTML comments go, at most one blank line in a row, mentions defused; null when too long.
-export function knownText(md){
+export function helpText(md){
  if(typeof md!=='string')return null;
  const body=md.replace(/<!--[\s\S]*?-->/g,'').replace(/\r/g,'').replace(/@/g,'@\u200b').replace(/\n{3,}/g,'\n\n').trim();
- if(!body.startsWith(KNOWN_HEAD)&&!body.startsWith('# Known issues'))return null;
- const text=body.replace(/^# (Known issues[^\n]*)/,'**$1**')+`\n\nFrom <${KNOWN_DOC_URL}>, kept in step by the bot.`;
+ if(!body.startsWith(HELP_HEAD)&&!body.startsWith('# Help wanted'))return null;
+ const text=body.replace(/^# (Help wanted[^\n]*)/,'**$1**')+`\n\nFrom <${HELP_DOC_URL}>, kept in step by the bot.`;
  return text.length<=1950?text:null;
 }
 async function syncPinned(env,load,channel,head,text,label,state,now){
@@ -388,15 +388,12 @@ export async function testerGuides(env,{load=fetch,state=makeState(env.DB),now=D
  if(guide.length>GUIDE_MAX){out.guide='guide too long';console.log(JSON.stringify({event:'tester_guide_too_long',length:guide.length}));}
  else if(rel?.tag_name&&chat)out.guide=await syncPinned(env,load,chat,GUIDE_HEAD,guide,'tester guide',state,now);
  else out.guide=rel?.tag_name?'no tester-chat channel':'github unavailable';
- // 13 Dec: once the site holds a known-issues document (status-embeds.mjs), it owns #known-issues and the repo doc is not synced.
- let siteDoc=null;try{siteDoc=await env.DB.prepare('SELECT 1 FROM known_issues WHERE id=1').first();}catch{siteDoc=null;}
- if(siteDoc){out.known='site document';return out;}
- const md=await github(env,KNOWN_DOC,load,{raw:true});
- const known=names.channels['known-issues'],text=knownText(md);
- if(md==null)out.known='no source doc';
- else if(!text){out.known='doc not usable';console.log(JSON.stringify({event:'known_issues_doc_rejected',reason:typeof md==='string'&&md.length>1900?'too long':'format'}));}
- else if(!known)out.known='no known-issues channel';
- else out.known=await syncPinned(env,load,known,KNOWN_HEAD,text,'known issues',state,now);
+ const md=await github(env,HELP_DOC,load,{raw:true});
+ const help=names.channels['contributing'],text=helpText(md);
+ if(md==null)out.help='no source doc';
+ else if(!text){out.help='doc not usable';console.log(JSON.stringify({event:'help_doc_rejected',reason:typeof md==='string'&&md.length>1900?'too long':'format'}));}
+ else if(!help)out.help='no contributing channel';
+ else out.help=await syncPinned(env,load,help,HELP_HEAD,text,'help wanted',state,now);
  return out;
 }
 

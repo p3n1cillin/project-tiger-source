@@ -206,24 +206,19 @@ test('parseNotes: a {} block with its own What works / What doesn\'t work headin
  assert.match(statusText(rows,'dark'),/Works in every mission so far\*\*\n• launches\n\*\*Not working in any mission yet\*\*\n• no waypoints/);
 });
 
-test('mission board: one line per mission by destination, All missions first, ids saved as it goes, stale copies swept', async () => {
- const {boardMessages,missionBoard,ALL_WORLD}=await import('../worker/mission-notes.mjs');
- const row=(world,name,at,works=['w'],broken=['b'],other=[])=>({world,name,works:JSON.stringify(works),broken:JSON.stringify(broken),other:JSON.stringify(other),release:'0.1.14',message_url:'u',posted_at:at});
- const rows=[row('act_cosmo_m1_dome_a','The Dark Within',T0,['w'],['b'],['Playability: finishable']),row(ALL_WORLD,'All missions (x)',T0-1),row('act_cosmo_m1_dome_a','the dark within',T0-5,['Older']),row('nowhere_zz','Mystery',T0-2),
-  row('quest_bonzo_dlc_01','Fist of Crota',T0-3),row('mission_darksnow','The Coming War',T0-4)];
- const b=boardMessages(rows),all=b.join('\n');
- assert.match(b[0],/^## All missions\n\*\*All missions \(x\)\*\* · 0\.1\.14 · 2026-12-11\n✅ w\n❌ b\n## Earth\n• \*\*Fist of Crota\*\* \(`quest_bonzo_dlc01`\)/);
- assert.match(all,/• \*\*The Dark Within\*\* \(`act_cosmo_m1_dome_a`\) · 0\.1\.14 · 2026-12-11 · ✅ 1 ❌ 1 · finishable · 2 sources/);
- assert.ok(!all.includes('Older'),'newest entry per mission only (same world, name in any case)');
- assert.match(all,/## Mars\n• \*\*The Coming War\*\* \(`mission_darksnow`\)/);
- assert.match(all,/## Other\n• \*\*Mystery\*\*/);assert.match(b.at(-1),/-# Updated .*\/mission-status mission:<name>/);
+test('mission board: the register by kind and state, ids saved as it goes, stale copies swept', async () => {
+ const {registerMessages,missionBoard}=await import('../worker/mission-notes.mjs');
+ const groups=[{label:'Raids',states:[{state:'works in game',names:["Crota's End",'Vault of Glass']},{state:'partial',names:["King's Fall"]}]},{label:'Long',states:Array.from({length:4},()=>({state:'stub',names:['x'.repeat(900)]}))}];
+ const b=registerMessages(groups);
+ assert.match(b[0],/^# Mission status\n/);assert.ok(b[0].includes("## Raids\n✅ Crota's End, Vault of Glass\n🟡 King's Fall"));
+ assert.ok(b.length>1&&b.every(m=>m.length<=2000));assert.match(b.at(-1),/\/mission-status mission:<name>/);
  clearNamesCache();
  const calls=[],load=async(url,init={})=>{const u=new URL(url),path=u.pathname.replace('/api/v10',''),method=init.method||'GET';calls.push({method,path});
   if(path.endsWith('/channels'))return json([{id:'70',name:'mission-status',type:0}]);if(path.endsWith('/roles'))return json([]);
   if(method==='GET'&&path.endsWith('/70/messages'))return json([{id:'m1',author:{id:'1564403399628423330'}},{id:'stale',author:{id:'1564403399628423330'}},{id:'human',author:{id:'9'}}]);
   if(method==='PATCH'&&path.endsWith('/m1'))return json({id:'m1'});if(method==='PATCH')return json({},404);if(method==='POST')return json({id:'n'+calls.length});return json({});};
  const s=state();await s.set('notes:board',JSON.stringify(['m1','gone','m3','m4','m5','m6']));
- const r=await missionBoard({...env(db()),DISCORD_MISSION_NOTES_DRY_RUN:'0'},{load,state:s,rows});
+ const r=await missionBoard({...env(db()),DISCORD_MISSION_NOTES_DRY_RUN:'0'},{load,state:s,groups});
  assert.equal(r.messages,b.length);
  assert.equal(calls.filter(c=>c.method!=='GET')[0].method+' '+calls.filter(c=>c.method!=='GET')[0].path.split('/').pop(),'PATCH m1');
  assert.ok(calls.some(c=>c.method==='DELETE'&&c.path.endsWith('/m5')));
@@ -233,11 +228,11 @@ test('mission board: one line per mission by destination, All missions first, id
 });
 
 test('two missions sharing a world id are kept apart on the board and in /mission-status', async () => {
- const {boardMessages, statusText, missionKey} = await import('../worker/mission-notes.mjs');
+ const {boardRows, statusText, missionKey} = await import('../worker/mission-notes.mjs');
  const row = (name, at) => ({world: 'act_moon_m3_lowercitadel', name, works: '["loads"]', broken: '[]', other: '[]', release: '0.1.14', message_url: 'u', posted_at: at});
  const rows = [row("The World's Grave", 1), row('The Sword of Crota', 2)];
  assert.notEqual(missionKey(rows[0]), missionKey(rows[1]));
- const board = boardMessages(rows).join('\n');
+ const board = JSON.stringify(boardRows(rows));
  assert.match(board, /The World's Grave/);
  assert.match(board, /The Sword of Crota/);
  const list = statusText(rows, '');
@@ -246,7 +241,7 @@ test('two missions sharing a world id are kept apart on the board and in /missio
  assert.match(statusText(rows, 'world'), /The World's Grave/);
 });
 
-test('triage seat: PUT saves blocks as "triage-seat" and rebuilds the board; GET lists rows; dry run and bad input save nothing', async () => {
+test('triage seat: PUT saves blocks as "triage-seat" and leaves the channel to the register; GET lists rows; dry run and bad input save nothing', async () => {
  const {triageNotes,TRIAGE_AUTHOR}=await import('../worker/mission-notes.mjs');
  const d=db();d.prepare=sql=>({bind:(...a)=>({sql,a}),all:async()=>({results:[...d.rows.values()].sort((x,y)=>y.posted_at-x.posted_at)})});
  clearNamesCache();
@@ -261,8 +256,7 @@ test('triage seat: PUT saves blocks as "triage-seat" and rebuilds the board; GET
  const row=[...d.rows.values()][0];
  assert.equal(row.author_id,TRIAGE_AUTHOR);assert.equal(row.release,'0.1.17');assert.equal(row.message_url,'https://discord.com/channels/1/2/3');
  assert.deepEqual(JSON.parse(row.broken),['doors do not open','no enemies']);
- const post=calls.find(c=>c.method==='POST'&&c.path==='/channels/70/messages');
- assert.match(post.body.content,/Shrine of Oryx/);assert.deepEqual(post.body.allowed_mentions,{parse:[]});
+ assert.ok(!calls.some(c=>c.method==='POST'));
  const g=await triageNotes(req('GET'),live,{load});
  assert.equal(g.rows.length,1);assert.equal(g.rows[0].name,'Shrine of Oryx');
  const bad=await triageNotes(req('PUT',{text:'no blocks here',url:'https://evil.example'}),live,{load,state:state()});
