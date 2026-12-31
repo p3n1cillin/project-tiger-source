@@ -196,6 +196,73 @@ build/mac/gpu_awake.o: mac/gpu_awake.m
 $(OBJS) $(DEV_OBJS): mac/mac_compat.h
 OBJS += $(MAC_OBJS)
 DEV_OBJS += $(MAC_OBJS)
+
+# FSR 3.1.4 as a Mac library (AMD's SDK 1.1.4 behind the ffx_api interface): the
+# upscaler shaders compiled with glslangValidator into build/fsr3, the ffx-api and
+# its VK backend into libd1fsr3.dylib, plus a smoke test. Not a default target;
+# the provider list is ours (fsr3_provider.cpp) and the blob lookup serves the
+# glslang compiled tables instead of AMD's offline compiled ones.
+ifneq ($(filter fsr3-mac,$(MAKECMDGOALS)),)
+ifeq ($(strip $(FFX_SDK)),)
+$(error fsr3-mac needs FFX_SDK, AMD's fidelityfx-sdk-1.1.4 tree)
+endif
+endif
+FSR3_CXXFLAGS := -std=c++17 -O2 -g -fPIC -fms-extensions -DFFX_BACKEND_VK=1 -include mac/fsr3/fsr3_compat.h \
+	-Ibuild/fsr3 -I$(FFX_SDK)/ffx-api/include -I$(FFX_SDK)/ffx-api/src -I$(FFX_SDK)/sdk/include \
+	-I$(FFX_SDK)/sdk/src/components/fsr3upscaler -I$(FFX_SDK)/sdk/src/backends/shared \
+	-I$(FFX_SDK)/sdk/src/shared -I/opt/homebrew/include -Wall -Wno-deprecated-declarations
+FSR3_OBJS := build/fsr3/ffx_api.o build/fsr3/ffx_provider_fsr3upscale.o build/fsr3/backends.o \
+	build/fsr3/validation.o build/fsr3/ffx_fsr3upscaler.o build/fsr3/ffx_assert.o build/fsr3/ffx_message.o \
+	build/fsr3/ffx_object_management.o build/fsr3/ffx_breadcrumbs_list.o build/fsr3/ffx_vk.o \
+	build/fsr3/fsr3_blobs.o build/fsr3/fsr3_provider.o build/fsr3/fsr3_vulkan.o
+
+build/fsr3/ffx_api.o build/fsr3/ffx_provider_fsr3upscale.o build/fsr3/backends.o build/fsr3/validation.o: build/fsr3/%.o: $(FFX_SDK)/ffx-api/src/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/ffx_fsr3upscaler.o: build/fsr3/%.o: $(FFX_SDK)/sdk/src/components/fsr3upscaler/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/ffx_assert.o build/fsr3/ffx_message.o build/fsr3/ffx_object_management.o \
+build/fsr3/ffx_breadcrumbs_list.o: build/fsr3/%.o: $(FFX_SDK)/sdk/src/shared/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+# Apple silicon has one memory type, local and host visible at once; AMD's search refuses it for textures.
+# The copy takes it when there is no purely local one (the build stops if AMD's line changes).
+build/fsr3/ffx_vk.cpp: $(FFX_SDK)/sdk/src/backends/vk/ffx_vk.cpp Makefile
+	@mkdir -p build/fsr3
+	sed 's/if (requestedProperties == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT \&\& (/if (bestCandidate != UINT32_MAX \&\& requestedProperties == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT \&\& (/' $< > $@.tmp
+	test "$$(grep -c 'if (bestCandidate != UINT32_MAX && requested' $@.tmp)" = 1 && mv $@.tmp $@
+# a changed flag rebuilds them all: a stale object with another wchar_t size matches no name
+$(FSR3_OBJS): Makefile mac/fsr3/fsr3_compat.h
+build/fsr3/ffx_vk.o: FSR3_CXXFLAGS += -I$(FFX_SDK)/sdk/src/backends/vk
+build/fsr3/ffx_vk.o: build/fsr3/%.o: build/fsr3/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/fsr3_provider.o: build/fsr3/fsr3_blobs.h
+build/fsr3/fsr3_provider.o build/fsr3/fsr3_vulkan.o: build/fsr3/%.o: mac/fsr3/%.cpp mac/fsr3/fsr3_compat.h
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/fsr3_blobs.o: build/fsr3/fsr3_blobs.cpp build/fsr3/fsr3_blobs.h
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+
+build/fsr3/fsr3_blobs.h: mac/fsr3/gen_shaders.py
+	@mkdir -p build/fsr3
+	FFX_SDK=$(FFX_SDK) python3 mac/fsr3/gen_shaders.py > build/fsr3/gen.log 2>&1; status=$$?; cat build/fsr3/gen.log; exit $$status
+build/fsr3/fsr3_blobs.cpp: build/fsr3/fsr3_blobs.h
+	@true
+
+build/fsr3/libd1fsr3.dylib: $(FSR3_OBJS)
+	$(CXX) -dynamiclib -o $@ $(FSR3_OBJS) -lc++
+
+build/fsr3/fsr3_mac_test: mac/fsr3/fsr3_mac_test.c
+	@mkdir -p $(@D)
+	$(CXX) -O2 -g -std=c++17 -fms-extensions -x c++ -Wall -o $@ $< -include mac/fsr3/fsr3_compat.h \
+	-I/opt/homebrew/include -I$(FFX_SDK)/ffx-api/include -I$(FFX_SDK)/sdk/include -Wl,-rpath,/opt/homebrew/lib
+
+.PHONY: fsr3-mac
+fsr3-mac: build/fsr3/libd1fsr3.dylib build/fsr3/fsr3_mac_test
+	./build/fsr3/fsr3_mac_test
 else
 OBJS += build/obj/stub.o
 DEV_OBJS += build/dev/stub.o

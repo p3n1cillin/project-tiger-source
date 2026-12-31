@@ -12,6 +12,10 @@
 #undef near
 #undef far
 #endif
+#ifdef __APPLE__
+#include <dlfcn.h>
+#include <mach-o/dyld.h>
+#endif
 #include "upscale.h"
 
 #include <math.h>
@@ -44,6 +48,7 @@ static struct {
     PfnFfxDispatch dispatch;
     VkDeviceContext dev;
     struct { uint64_t id; char version[32]; const char* why; } k[D1_UP_KINDS];
+    void (*set_vulkan)(PFN_vkGetInstanceProcAddr, VkInstance);
     // the one in use. Two frames may still be on the graphics card when it is made again, so the old one goes later.
     ffxContext ctx;
     int kind, colour;
@@ -76,6 +81,29 @@ static int load(void) {
     U.query = (PfnFfxQuery)(void*)GetProcAddress(m, "ffxQuery");
     U.dispatch = (PfnFfxDispatch)(void*)GetProcAddress(m, "ffxDispatch");
     if (!U.create || !U.destroy || !U.query || !U.dispatch) { d1_log("[up] amd_fidelityfx_loader_vk.dll lacks a function: not used"); return 0; }
+    U.lib = m;
+    return 1;
+}
+#elif defined(__APPLE__)
+static int load(void) {
+    if (U.tried) return U.lib != NULL;
+    U.tried = 1;
+    // only from the program's own folder: libd1fsr3.dylib, our build of the SDK's FSR 3.1
+    char dir[1024], path[1100];
+    uint32_t n = sizeof dir;
+    if (_NSGetExecutablePath(dir, &n) != 0) return 0;
+    char* last = strrchr(dir, '/');
+    if (!last) return 0;
+    last[1] = 0;
+    snprintf(path, sizeof path, "%slibd1fsr3.dylib", dir);
+    void* m = dlopen(path, RTLD_NOW | RTLD_LOCAL);
+    if (!m) { d1_log("[up] libd1fsr3.dylib not loaded: %s", dlerror()); return 0; }
+    U.create = (PfnFfxCreateContext)(void*)dlsym(m, "ffxCreateContext");
+    U.destroy = (PfnFfxDestroyContext)(void*)dlsym(m, "ffxDestroyContext");
+    U.query = (PfnFfxQuery)(void*)dlsym(m, "ffxQuery");
+    U.dispatch = (PfnFfxDispatch)(void*)dlsym(m, "ffxDispatch");
+    U.set_vulkan = (void (*)(PFN_vkGetInstanceProcAddr, VkInstance))dlsym(m, "d1fsr3_set_vulkan");
+    if (!U.create || !U.destroy || !U.query || !U.dispatch || !U.set_vulkan) { d1_log("[up] libd1fsr3.dylib lacks a function: not used"); return 0; }
     U.lib = m;
     return 1;
 }
@@ -160,14 +188,25 @@ static int kind_of(uint64_t id) {
     uint32_t major = (uint32_t)(id & 0x7FFFFFFF) >> 22;
     return major == 4 ? D1_UP_FSR4 : major == 3 ? D1_UP_FSR3 : -1;
 }
+#ifdef __APPLE__
+// macOS: the library calls Vulkan by name through the game's instance (fsr3_vulkan.cpp), before the first ffxQuery/ffxCreateContext
+void d1_up_set_vulkan(PFN_vkGetInstanceProcAddr get, VkInstance inst) { if (load() && U.set_vulkan) U.set_vulkan(get, inst); }
+#endif
 void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa) {
     d1_xess_start(inst, pd, dev, gdpa);
     for (int k = D1_UP_FSR3; k <= D1_UP_FSR4; k++) U.k[k].why = "amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll aren't beside the program";
-#ifndef _WIN32
+#ifdef __APPLE__
+    U.k[D1_UP_FSR3].why = "libd1fsr3.dylib isn't beside the program, or doesn't load";
+    U.k[D1_UP_FSR4].why = "AMD publishes FSR 4 for Windows only, with no source";
+#elif !defined(_WIN32)
     for (int k = D1_UP_FSR3; k <= D1_UP_FSR4; k++) U.k[k].why = "AMD has it for Windows only";
 #endif
     if (!load()) return;
+#ifdef __APPLE__
+    U.dev = (VkDeviceContext){dev, pd, NULL};  // the library answers the device's functions itself (fsr3_vulkan.cpp)
+#else
     U.dev = (VkDeviceContext){dev, pd, gdpa};
+#endif
     uint64_t n = 0, id[16];
     const char* name[16] = {0};
     struct ffxQueryDescGetVersions q = {{FFX_API_QUERY_DESC_TYPE_GET_VERSIONS, NULL}, FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE, &U.dev, &n, NULL, NULL};
@@ -182,7 +221,11 @@ void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDe
     q.versionNames = name;
     r = U.query(NULL, &q.header);
     U.k[D1_UP_FSR3].why = "the FSR DLL has no FSR 3.1";
+#ifdef __APPLE__
+    U.k[D1_UP_FSR4].why = "AMD publishes FSR 4 for Windows only, with no source";
+#else
     U.k[D1_UP_FSR4].why = "AMD's FSR 4 doesn't support this graphics card, or its driver is too old (AMD Radeon RX 6000 or later)";
+#endif
     char all[200] = "";
     for (uint64_t i = 0; !r && i < n; i++) {
         size_t at = strlen(all);
@@ -256,9 +299,16 @@ static int make(int kind, const D1UpFrame* f) {
     drop();
     const char* check = getenv("D1_UPSCALE_CHECK");
     int checked = check && !strcmp(check, "1");
+    struct ffxOverrideVersion version = {{FFX_API_DESC_TYPE_OVERRIDE_VERSION, NULL}, U.k[kind].id};
+#ifndef __APPLE__
+    // the Mac's library (SDK 1.1.4) doesn't know the UPSCALE_VERSION description, so it is only in the chain elsewhere
     struct ffxCreateContextDescUpscaleVersion built = {{FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION, NULL}, FFX_UPSCALER_VERSION};
-    struct ffxOverrideVersion version = {{FFX_API_DESC_TYPE_OVERRIDE_VERSION, &built.header}, U.k[kind].id};
+    version.header.pNext = &built.header;
+#endif
     struct ffxCreateBackendVKDesc backend = {{FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK, &version.header}, U.dev};
+#ifdef __APPLE__
+    backend.header.type = 0x0000003u;  // SDK 1.1.4's number for it (2.4 changed it to 0x01000003u)
+#endif
     struct ffxCreateContextDescUpscale d = {
         .header = {FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE, &backend.header},
         .flags = FFX_UPSCALE_ENABLE_DEPTH_INVERTED | FFX_UPSCALE_ENABLE_AUTO_EXPOSURE | (f->far > 0 ? 0 : FFX_UPSCALE_ENABLE_DEPTH_INFINITE) |

@@ -160,7 +160,7 @@ static void on_aa(u64* r, float* x) {
     (void)x;
     u32 w, h, depth;
     if (!g_hooked || !d1_scene_frame(&w, &h)) return;
-    const u32* stack = (const u32*)((const u8*)(r + 16) + 128);
+    const u32* stack = (const u32*)d1_detour_stack(r);
     memcpy(&depth, (const void*)(r[3] + CTX_DEPTH), 4);
     D1UpMark m = {D1_UP_MARK, D1_UP_AA, surface((u32)r[12]), surface(stack[2]), surface(depth), cam_of(r[10]), w << 16 | h};
     if (m.color && m.to) mark(r[9], &m);
