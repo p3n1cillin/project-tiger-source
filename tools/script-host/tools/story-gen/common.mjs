@@ -174,6 +174,18 @@ def used():
 
 def one_used():
     return _use0.is_active() or _use1.is_active()
+
+# a waypoint on each that nobody has used yet: the objective's own binding rows (<objective>._objects) name both
+def mark(objective):
+    if one_used():
+        if not _use0.is_active():
+            objective.nav_point_activate(_objects[0])
+        elif not _use1.is_active():
+            objective.nav_point_activate(_objects[1])
+        else:
+            objective.nav_point_clear()
+    else:
+        objective.nav_points_activate(_objects[0], _objects[1])
 `;
 
 // The lines of a step a Ghost's scan completes (src/ghost_scans.mjs); `il` is an interactable_incident_listener il_* of the file. The

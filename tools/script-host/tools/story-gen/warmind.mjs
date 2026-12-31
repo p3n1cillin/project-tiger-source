@@ -119,12 +119,12 @@ obj_m2_o2b.announce()
 obj_m2_o2b._player_objective.progress_activate(0, 2)  # one recording: the two amplifiers are counted
 ${SEA}.place_cages()
 ${SEA}.arm_arrays()
+${SEA}.mark_arrays(obj_m2_o2b._player_objective)
 ${LINES}.shore_reached()
 sleep_until_timeout(${SEA}.one_array_used(), 180)  # stand-in, ours: an unreported use never stops the mission
 if ${SEA}.one_array_used():
     obj_m2_o2b._player_objective.progress_update(1)
-    if ${SEA}.marked_array_used():
-        obj_m2_o2b._player_objective.nav_point_clear()
+    ${SEA}.mark_arrays(obj_m2_o2b._player_objective)
     ${LINES}.first_scanned()
     sleep_until_timeout(${SEA}.arrays_used(), 180)  # stand-in, ours
     if ${SEA}.arrays_used():
@@ -400,8 +400,8 @@ ${[0, 1].map((i) => `script sc_array${i}():
     obj_m2_o2b_placement._objects[${i}].set_device_position(1)
     o_m02_antenna${i + 1}_cage.set_device_position(1)`).join("\n\n")}
 
-def marked_array_used():
-    return obj_m2_o2b_placement.used_first()
+def mark_arrays(objective):
+    obj_m2_o2b_placement.mark(objective)
 
 def one_array_used():
     return obj_m2_o2b_placement.one_used()

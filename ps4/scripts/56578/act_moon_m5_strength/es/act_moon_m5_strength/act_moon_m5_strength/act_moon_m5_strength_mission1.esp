@@ -29,7 +29,7 @@ script main():
     obj_m5_multi_interact.announce()
     obj_m5_multi_interact._player_objective.progress_activate(0, 2)
     bundle_bb01bfea.arm_scans()
-    bundle_bb01bfea.mark(obj_m5_multi_interact._player_objective)  # a waypoint on each crack, as on the interactions this kind of objective binds
+    bundle_bb01bfea.mark(obj_m5_multi_interact._player_objective)
     sleep_until_timeout(bundle_bb01bfea.one_scanned(), 180)  # stand-in, ours: an unreported scan never stops the mission
     if bundle_bb01bfea.one_scanned():
         obj_m5_multi_interact._player_objective.progress_update(1)

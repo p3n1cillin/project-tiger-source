@@ -704,6 +704,12 @@ script sc_lower():
 def glyphs_cleared():
     return glyphs_done
 
+def one_glyph_scanned():
+    return sp_placement_glyphs.one_used()
+
+def mark_glyphs(objective):
+    sp_placement_glyphs.mark(objective)
+
 def glyphs_scanned():
     return sp_placement_glyphs.used()
 

@@ -301,12 +301,17 @@ sp_objective_kill.finish()`,
       short: "goto, glyphs, kiosk, the heart",
       comment: `the lower garden. Four objectives in the order one run of the live capture shows them: goto (a volume with its own trigger; served in slices 200 and then 104), the glyphs, the kiosk and the way to the heart (a volume with its own trigger; all served in 104). The foyer, glyph, centre and nexus squads of ${LOW} (served in that run on the entry to 104, in that order) are placed as the glyphs start, behind pt_foyer, pt_glyph_a, pt_glyph_b and pt_center (read from the names, ours); the two glyphs (sp_placement_glyphs) can be scanned from then on, in either order. The glyphs are done once both are scanned (from the content: the objective's two listeners carry the identifiers of the two glyphs' objects) and the glyph squads are dead (ours), or without the scans 180 s after those squads are dead (ours). The kiosk's placement (sp_placement_kiosk, an object with its filter in ${LOW}) is placed as the kiosk starts and the objective is done once a player has used it (ours).`,
       objectives: ["sp_objective_goto", "sp_objective_glyphs", "sp_objective_kiosk", "sp_objective_heart_goto"],
+      defs: `script sc_marks():
+    ${LOW}.mark_glyphs(sp_objective_glyphs._player_objective)
+    sleep_until(${LOW}.one_glyph_scanned())
+    ${LOW}.mark_glyphs(sp_objective_glyphs._player_objective)`,
       encs: [LOW],
       body: `sp_objective_goto.announce()
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_glyphs.announce()
 ${LOW}.begin_lower()
+sc_marks.wake()
 sleep_until(${LOW}.glyphs_cleared())
 sleep_until_timeout(${LOW}.glyphs_scanned(), 180)  # ours: the mission goes on if nobody scans them
 ${LOW}.glyphs_over()
@@ -648,6 +653,12 @@ ${CENTER.map((s) => `    ${e.P(...s)}`).join("\n")}
 
 def glyphs_cleared():
     return glyphs_done
+
+def one_glyph_scanned():
+    return sp_placement_glyphs.one_used()
+
+def mark_glyphs(objective):
+    sp_placement_glyphs.mark(objective)
 
 def glyphs_scanned():
     return sp_placement_glyphs.used()

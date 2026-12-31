@@ -76,15 +76,8 @@ script sc_scan1():
     obj_m5_multi_placement.disarm_used()
     obj_m5_multi_placement._objects[1].set_device_position(1)
 
-# a waypoint on each crack nobody has scanned yet
 def mark(objective):
-    if obj_m5_multi_placement.used_first():
-        if not obj_m5_multi_placement.used_second():
-            objective.nav_point_activate(obj_m5_multi_placement._objects[1])
-    elif obj_m5_multi_placement.used_second():
-        objective.nav_point_activate(obj_m5_multi_placement._objects[0])
-    else:
-        objective.nav_points_activate(obj_m5_multi_placement._objects[0], obj_m5_multi_placement._objects[1])
+    obj_m5_multi_placement.mark(objective)
 
 def one_scanned():
     return obj_m5_multi_placement.one_used()
