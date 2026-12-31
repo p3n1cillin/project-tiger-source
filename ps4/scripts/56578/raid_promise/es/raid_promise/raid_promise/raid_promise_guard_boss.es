@@ -11,8 +11,8 @@
 # "boss"; that it is Aksis is the community's reading. Ours, not data: the boss
 # is placed first; three rounds of lane infantry, one set of cannon captains and
 # one set of Servitors each (the bundle has three of each; the dregs join in the
-# second round), and after each round the party reaches the next back pillar
-# (three of the four pillars); a fourth pillar is for the end, when the boss is
+# second round), and after each round the party stands on a back pillar not used
+# before (three of the four pillars); a fourth pillar is for the end, when the boss is
 # at about five percent of its health (community, unverified); then he falls.
 # The 5 percent is the community's, uncited. Not written: the laser webs and
 # punishment objects, the dome shields, the charges and buff volumes, the
@@ -33,6 +33,7 @@ sequence s_roar
 static_array<raid_promise_cannon_captain, 3> cannon_captain
 static_array<raid_promise_servitor, 3> promise_servitor
 raid_promise_aksis boss
+incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
 bool boss_dead = false
 
 def begin():
@@ -48,6 +49,12 @@ def lane_round(round):
         return [sq_left_infantry[1], sq_mid_infantry[1], sq_right_infantry[1], sq_left_dregs, sq_mid_dregs, sq_right_dregs]
     return [sq_left_infantry[round], sq_mid_infantry[round], sq_right_infantry[round]]
 
+# The party stands on a back pillar it has not used yet, whichever it is.
+def density_critical():
+    boss.look_for_party()
+    feed.announce("0x26EBE781")  # SIVA density critical
+    sleep_until(boss.on_a_pillar())
+
 script sc_aksis():
     s_roar.start()
     for plate in o_servitor_plate:
@@ -59,9 +66,11 @@ script sc_aksis():
         cannon_captain[round].place_set(obj_infantry)
         promise_servitor[round].place_set(obj_boss)
         sleep_until(promise_servitor[round].all_down())
-        sleep_until(boss.safe_zone[round].reached())
+        feed.announce("0xD2B36F20")  # Aksis's barrier is shattered
+        density_critical()
     sleep_until(boss.sq_boss__boss.get_health_fraction() < 0.05)  # community, uncited
-    sleep_until(boss.safe_zone[3].reached())
+    feed.announce("0x953CAE99")  # Aksis initiates self-destruct sequence
+    density_critical()
     sleep_until_timeout(boss.sq_boss__boss.is_alive(), 30)  # open value: a boss killed before it is seen standing must not hang the phase
     sleep_until(not boss.sq_boss__boss.is_alive())
     boss_dead = true

@@ -36,6 +36,7 @@ static_array<raid_promise_nest_monitor, 15> promise_nest_boss_monitor
 static_array<raid_promise_safe_house, 4> promise_safe_house
 trigger_volume tv_start_fight
 player_monitor pm_start_fight bind(tv_start_fight)
+incident_listener feed  # the game's own lines in everybody's feed (Project Golden Age's catalogue)
 bool boss_dead = false
 raid_promise_squadwait cw_0
 raid_promise_squadwait cw_1
@@ -259,6 +260,7 @@ script sc_nest_boss():
         house.seal()
     sleep_until(pm_start_fight.test_any_inside())
     place_group([sq_machine], obj_machine)
+    feed.announce("0x51D0A849")  # Vosik enters the field
     for round in range(0, 3):
         place_group(round_squads(round), obj_add_waves)
         light_round(round)

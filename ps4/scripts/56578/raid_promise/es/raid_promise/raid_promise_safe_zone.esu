@@ -12,9 +12,17 @@
 object o_safe_zone
 trigger_volume tv_balcony
 player_trigger pt_balcony bind(tv_balcony)
+bool used = false
 
 def arm():
     o_safe_zone.create()
 
+# Whoever stood there earlier does not count.
+def look():
+    pt_balcony.reset()
+
 def reached():
-    return pt_balcony.is_triggered()
+    return not used and pt_balcony.is_triggered()
+
+def use():
+    used = true

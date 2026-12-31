@@ -53,7 +53,9 @@ number nothing gives us.
 | The Foundry's rules: four deliveries fill a foundry, the first one brings Vosik down, three full ones make the charges, a 40 s window without his shield, he leaves after the third window (or after six fillings) | Project Golden Age's notes on the encounter: their lab runs and the public guides, no recording of the original |
 | Three rounds of add waves in the Den (five of the fifteen monitors each) and the `_p2` squads at half health | ours from the counts and names; the half is community, unverified |
 | The first stage of the war rig stepped through the seven progress triggers | ours: the trigger order is the rows' index order |
-| Aksis: three rounds, one pillar after each, the fourth pillar at about five percent health | ours; the 5 percent is community, uncited |
+| Aksis: three rounds, one pillar after each, the fourth pillar at about five percent health; any pillar not used before counts | ours; the 5 percent is community, uncited |
+| The raid's lines in the feed ("Vosik retreats", "SIVA density critical") | the texts are the build's; which moment each belongs to is Project Golden Age's catalogue |
+| The war rig drives (`d_war_rig` to 1 as the first stage starts) | Project Golden Age's reading of the row; not seen yet |
 | Safe-house force fields stand until the monitors light | inferred from the names |
 | Hard wipe armed in nest boss, horizon, guard and guard boss, not in the Foundry | row: the phases' own flags (`darkness-zones.tsv`) |
 | `end_game(300)` | open value: the time to stay that the other raids give |
