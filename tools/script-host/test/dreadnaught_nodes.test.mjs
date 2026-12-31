@@ -40,11 +40,17 @@ async function core() {
   const scan = (node, done) => take(s.handle({ type: "ghost_scan", bundle: row(`${node}_node_ghost_link`).bundle, type_index: row(`${node}_node_ghost_link`).typeIndex, done, epoch: asked(node).epoch }));
   const gone = (node) => sent.filter((m) => m.type === "rows").flatMap((m) => m.changes)
     .filter((c) => c.item.bundle === row(`${node}_shell`).bundle && c.item.typeIndex === row(`${node}_shell`).typeIndex).at(-1)?.state.present === false;
+  // the row the objective's waypoint hangs on now
+  const marked = () => {
+    const ref = sent.filter((m) => m.type === "rows").flatMap((m) => m.changes)
+      .filter((c) => c.kind === "playerObjective" && c.item.bundle === row("disable_shroud._player_objective").bundle && c.item.typeIndex === row("disable_shroud._player_objective").typeIndex).at(-1)?.state.navPoints?.[0]?.ref;
+    return ["passage", "wall", "breech"].find((n) => ref && row(`${n}_node_navpoint`).typeIndex === ref.typeIndex && row(`${n}_node_navpoint`).bundle === ref.bundle);
+  };
   const nextPhase = () => sent.some((m) => m.type === "phase" && m.name === "phase_touchdown_goto_breech");
   advance(2);
   reach("view_trigger");
   advance(15); // the objective changes first
-  return { advance, asked, gone, nextPhase, reach, scan };
+  return { advance, asked, gone, marked, nextPhase, reach, scan };
 }
 
 it("takes the Dreadnaught's nodes in any order, each once a Ghost has scanned it", { skip }, async () => {
@@ -75,4 +81,18 @@ it("counts a scan where the capture trigger never fired, and goes on by itself w
   assert.ok(!gone("passage") && !gone("breech"), "the limit of ours is not up");
   advance(80);
   assert.ok(gone("passage") && gone("breech") && nextPhase(), "a scan never reported does not stop the mission");
+});
+
+it("shows the way to a node that still stands, one after the other", { skip }, async () => {
+  const { advance, marked, scan } = await core();
+  assert.equal(marked(), "passage");
+  scan("wall", true);
+  advance(20);
+  assert.equal(marked(), "passage", "the one it shows still stands");
+  scan("passage", true);
+  advance(25);
+  assert.equal(marked(), "breech", "past the wall's, which is gone");
+  scan("breech", true);
+  advance(55);
+  assert.equal(marked(), undefined);
 });

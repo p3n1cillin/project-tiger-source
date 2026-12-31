@@ -48,7 +48,8 @@ static void h_sprint(void* u, int cooldown) { d1_sprint_cooldown(cooldown); }
 static void h_damage(void* u, int dealt, int taken) { d1_damage(dealt, taken); }
 static int h_camera(void* u, int ask, float a, float b, float c) {
     if (ask == D1MOD_CAMERA_PANORAMA) return d1_camera_panorama();
-    if (ask == D1MOD_CAMERA_FREE) d1_camera_free(a != 0);
+    if (ask == D1MOD_CAMERA_BEHIND) d1_camera_behind(a != 0, b, c);
+    else if (ask == D1MOD_CAMERA_FREE) d1_camera_free(a != 0);
     else d1_camera_fly(a, b, c);
     return 1;
 }

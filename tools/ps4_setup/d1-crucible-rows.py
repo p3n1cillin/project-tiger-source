@@ -13,8 +13,9 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# The names of the modes' own scripts on the maps; `slayer` is Clash, `singularity` Rift, `kill_confirmed` Supremacy.
-MODES = {'dominion', 'slayer', 'slayer_3v3', 'slayer_ffa', 'slayer_artifact', 'salvage', 'elimination', 'singularity',
+# The names of the modes' own scripts on the maps; `slayer` is Clash, `singularity` Rift, `kill_confirmed` Supremacy,
+# `elimination_mangle` Skyshock's Elimination.
+MODES = {'dominion', 'slayer', 'slayer_3v3', 'slayer_ffa', 'slayer_artifact', 'salvage', 'elimination', 'elimination_mangle', 'singularity',
          'kill_confirmed', 'heavy_ammo_manager', 'special_ammo_manager', 'checkpoint_racing', 'race_controller'}
 KINDS = {4, 32}  # objects, player objectives
 

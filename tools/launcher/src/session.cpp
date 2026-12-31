@@ -414,6 +414,7 @@ LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& kno
     s.fps60 = isOn(knobs, kKnobFps60);
     s.native = isOn(knobs, kKnobNative);
     s.noIdleKick = isOn(knobs, kKnobNoIdleKick);
+    s.ascendToLight = isOn(knobs, kKnobAscendToLight);
     s.startItems = isOn(knobs, kKnobStartItems);
     s.autoReports = autoReportsEnabled(knobs);
     {
@@ -453,6 +454,7 @@ std::map<std::string, std::string> settingsToKnobs(const LauncherSettings& s) {
     k[kKnobFps60] = flag(s.fps60);
     k[kKnobNative] = flag(s.native);
     k[kKnobNoIdleKick] = flag(s.noIdleKick);
+    k[kKnobAscendToLight] = flag(s.ascendToLight);
     k[kKnobStartItems] = flag(s.startItems);
     // On is the default and is written as an empty value (read as on); "0" is the player's choice to turn it off.
     k[kKnobAutoReports] = s.autoReports ? "" : "0";
@@ -478,7 +480,7 @@ void setControlsKnobs(std::map<std::string, std::string>& knobs, const LauncherS
 
 void setGameKnobs(std::map<std::string, std::string>& knobs, const LauncherSettings& s) {
     const auto all = settingsToKnobs(s);
-    for (const char* key : {kKnobDiscord, kKnobNative, kKnobTowerNpcs, kKnobNoIdleKick, kKnobStartItems}) knobs[key] = all.at(key);
+    for (const char* key : {kKnobDiscord, kKnobNative, kKnobTowerNpcs, kKnobNoIdleKick, kKnobAscendToLight, kKnobStartItems}) knobs[key] = all.at(key);
     if (const auto old = knobs.find("D1_DISCORD"); old != knobs.end() && (old->second.empty() || (s.discord && old->second == "0"))) knobs.erase(old);
 }
 

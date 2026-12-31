@@ -1750,6 +1750,15 @@ pub(crate) fn pay_prison_chest(rewards: &Mutex<dyn ActivityRewards + Send>, who:
     }
 }
 
+/// A Strike Hoard opened in `world` (`D1_AH_GATHER_REWARDS`).
+pub(crate) fn pay_hoard(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, world: &str) {
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.hoard(who, world) {
+            tracing::warn!("the hoard of {world} for {who:?}: {e}");
+        }
+    }
+}
+
 /// What the Lighthouse's chest holds, offered to the rewards (`D1_AH_LIGHTHOUSE_*`).
 pub(crate) fn pay_lighthouse(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, items: &[u32], stacks: &[(u32, u32)]) {
     if let Ok(mut rewards) = rewards.lock() {

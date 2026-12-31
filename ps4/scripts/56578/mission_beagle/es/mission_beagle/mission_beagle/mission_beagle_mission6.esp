@@ -9,6 +9,7 @@
 # dead (inferred from the names).
 
 mission_beagle_objective obj_kill_hive
+nav_point nav_grid
 encounter_handle bundle_9cf102d4
 
 script init(): pass
@@ -18,6 +19,8 @@ script complete(): pass
 script main():
     bundle_9cf102d4.place_area_6()
     obj_kill_hive.announce()
+    obj_kill_hive._player_objective.nav_point_activate(nav_grid)  # waypoint: by analogy (ours)
     bundle_9cf102d4.begin_hive()
     sleep_until(bundle_9cf102d4.hive_cleared())
+    obj_kill_hive._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_kill_hive.finish()

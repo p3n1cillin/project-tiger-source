@@ -31,6 +31,9 @@ pub fn gold_chest_sub(types: &[u32]) -> Option<u16> {
 /// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
 const PRISON_BIG_CHEST: u32 = 1741;
 const PRISON_CHEST: u32 = 1742;
+/// The chest that opens with a Skeleton Key where a strike's boss fell, seen in a run on 56578 (Shield Brothers). All sixteen strikes
+/// with one place the same object (0x80aae35e).
+const HOARD: u32 = 3755;
 /// The tutorial's weapon cache is paid on its own way (F49).
 const TUTORIAL_CACHE: u32 = 1131;
 /// Paid material and no Glimmer in the captures (Venus, Moon, Mars, Cosmodrome).
@@ -47,6 +50,8 @@ pub enum Opened {
     PrisonChest,
     /// What it pays is the store's to say (`rewards::prison_chest` in the responder).
     PrisonBigChest,
+    /// A Strike Hoard, for a Skeleton Key (`rewards::strike_hoard` in the responder).
+    Hoard,
 }
 
 pub fn knob() -> bool {
@@ -72,6 +77,8 @@ pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
         Ok(Opened::PrisonChest)
     } else if has(&[PRISON_BIG_CHEST]) {
         Ok(Opened::PrisonBigChest)
+    } else if has(&[HOARD]) {
+        Ok(Opened::Hoard)
     } else {
         Err(types)
     })
@@ -258,6 +265,7 @@ mod tests {
             assert_eq!(opened(&[1851, t]), Some(Err(&[1851, t][..])));
         }
         assert_eq!((opened(&[1851, 1742]), opened(&[1851, 1741])), (Some(Ok(Opened::PrisonChest)), Some(Ok(Opened::PrisonBigChest))));
+        assert_eq!(opened(&[1851, 3755]), Some(Ok(Opened::Hoard)));
         assert_eq!(pays(Opened::PrisonChest, None, 0), [(GLIMMER, 37), (STRANGE_COIN, 1), (MOTE_OF_LIGHT, 1), (2_882_093_969, 2)]);
         assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
     }

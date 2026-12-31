@@ -32,7 +32,7 @@ describe("generated scripts arm their player triggers", () => {
       files++;
       const text = readFileSync(file, "utf8").replace(/\r/g, "");
       const rel = file.slice(ROOT.length + 1);
-      const armed = new Set([...text.matchAll(/^\s*(\w+)\.reset\(\)/gm)].map((m) => m[1]));
+      const armed = new Set([...text.matchAll(/^\s*(\w+)\.(?:reset|reset_for_new_entry)\(\)/gm)].map((m) => m[1]));
       for (const [, name] of text.matchAll(/^player_trigger[ \t]+(\w+)/gm)) {
         const wait = new RegExp(`^\\s*sleep_until(?:_timeout)?\\(.*\\b${name}\\.is_triggered\\(\\)`, "m");
         if (!wait.test(text)) continue;

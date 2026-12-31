@@ -36,7 +36,7 @@ def main():
     cur, run, index, rendered = sys.argv[1:]
     if not re.fullmatch(r'[0-9]{1,5}', index):
         o.die(WHO, 'INDEX must be a decimal activity index')
-    repo = os.path.join(cur, 'repo')
+    repo = os.environ.get('D1H_REPO') or os.path.join(cur, 'repo')  # local playtests, as in d1-orbit-env
     fixtures = os.path.join(repo, 'ps4', 'fixtures', '56578')
     names = {'FIXTURES': fixtures, 'RUN': run, 'NODE': o.NODE, 'REPO': repo}
 

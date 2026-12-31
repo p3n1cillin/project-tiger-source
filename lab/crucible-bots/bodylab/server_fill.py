@@ -71,6 +71,8 @@ def watch(app):
             env = dict(os.environ, CB_SERVER_FILL='1', CB_SHARED_BOTS='1', CB_MAP_KEY=key,
                        CB_TEAM_MODE='ffa' if not mode['teams'] else 'two', **app.mode_env(mode))
             app.ensure_mesh(world, key)
+            if env.get('CB_CONTROL'):
+                app.ensure_places(world, key)
             if current(modes, since) != row:
                 continue
             rc, out = app.py('bodylab.py', '--attach', '--do', f'bots:{count}', env=env, timeout=120)

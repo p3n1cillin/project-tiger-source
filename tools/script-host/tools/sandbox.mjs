@@ -5,8 +5,8 @@
 // The mission sandbox (README.md, "Mission sandbox"): a world's mission scripts against a simulated client, on a
 // page served to this computer only, or headless. Offline, synthetic: not in-game.
 //
-//   node tools/script-host/tools/sandbox.mjs [--world W] [--port N] [--maps DIR] [--state DIR [--control FILE]]
-//   node tools/script-host/tools/sandbox.mjs --world W --auto --json [--from N] [--limit SECONDS]
+//   node tools/script-host/tools/sandbox.mjs [--world W [--index N]] [--port N] [--maps DIR] [--state DIR [--control FILE]]
+//   node tools/script-host/tools/sandbox.mjs --world W [--index N] --auto --json [--from N] [--limit SECONDS]
 //
 // D1_BUNDLES_DIR: the private content export (without it, stand-in rows). The data folder is
 // <user data>/ProjectTiger/sandbox (D1_SANDBOX_DATA): maps/ (or D1_SANDBOX_MAPS, --maps: <world>.map.json and
@@ -138,24 +138,33 @@ export function siteFiles() {
   return out;
 }
 
-// A started SimClient of one world, set up as the sidecar sets up a live one.
-export async function openWorld({ world, index, phase, maps = mapsDir(), scripts, seed = 1, ...options }) {
-  const entry = listWorlds(maps).find((w) => w.world === world);
-  if (!entry) throw new Error(`no scripts for world ${world}`);
-  const activityIndex = index ?? entry.index;
+export function sandboxActivity(entry, index) {
+  const { world } = entry;
+  const activityIndex = Number(index ?? entry.index);
   const line = table(join(FIXTURES, "scripts/activities.txt")).map((l) => l.split(/\s+/)).find((l) => Number(l[0]) === activityIndex);
-  const activity = line && (line.find((c) => c.startsWith("world="))?.slice(6) ?? line[1]) === world ? line[1] : entry.activity;
+  const matches = line && (line.find((c) => c.startsWith("world="))?.slice(6) ?? line[1]) === world;
+  if (world === "raid_promise" && !matches) throw new Error("invalid Wrath activity index");
+  const activity = matches ? line[1] : entry.activity;
+  const hash = matches && line.find((c) => /^hash=0x[0-9a-f]{8}$/i.test(c));
 
   const knobs = serverOptions();
   const rows = (knobs.D1_AH_SCRIPTS_ROWS_ACTIVITIES ?? "").split(",");
   if (knobs.D1_AH_SCRIPTS_ROWS_ACTIVITIES && !rows.includes(String(activityIndex))) for (const k of ROWS_ONLY) knobs[k] = "";
+  return { activity, activityHash: hash ? Number(hash.slice(5)) : undefined, knobs };
+}
+
+// A started SimClient of one world, set up as the sidecar sets up a live one.
+export async function openWorld({ world, index, phase, maps = mapsDir(), scripts, seed = 1, ...options }) {
+  const entry = listWorlds(maps).find((w) => w.world === world);
+  if (!entry) throw new Error(`no scripts for world ${world}`);
+  const { activity, activityHash, knobs } = sandboxActivity(entry, index);
   // The session's modules read these from the environment itself.
   Object.assign(process.env, knobs);
 
   const out = [];
   const env = { ...process.env, D1_SCRIPTS_DIR: scripts ?? join(SCRIPTS, world), D1_SCRIPTS_DIR_FOR: "" };
   const sidecar = new Sidecar({ write: (m) => out.push(m), env, logLua: false });
-  await sidecar.line(JSON.stringify({ type: "hello", activity, seed }));
+  await sidecar.line(JSON.stringify({ type: "hello", activity, activity_hash: activityHash, seed }));
   const session = sidecar.session;
   if (!session) throw new Error(out.find((m) => m.type === "error")?.text ?? "the session did not start");
 
@@ -176,7 +185,7 @@ export async function openWorld({ world, index, phase, maps = mapsDir(), scripts
 // ---- The page -------------------------------------------------------------------------------------------------
 
 // `state`: the folder the sidecar writes a running mission to (D1_SCRIPTS_STATE); `control`: that run's control file.
-export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world, setup, state: stateDir, control } = {}) {
+export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world, index, setup, state: stateDir, control } = {}) {
   // Writing to a running game wants the token only this server's own page can read.
   const token = randomBytes(16).toString("hex");
   let client;
@@ -516,14 +525,14 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     client?.close();
     for (const res of streams) res.end();
   });
-  server.ready = world ? openNow({ world }) : Promise.resolve();
+  server.ready = world ? openNow({ world, index }) : Promise.resolve();
   return server;
 }
 
 // ---- Command line ---------------------------------------------------------------------------------------------
 
-export async function headless({ world, maps, scripts, from, limit = 1800 }) {
-  const client = await openWorld({ world, scripts, maps, phase: from, auto: true });
+export async function headless({ world, index, maps, scripts, from, limit = 1800 }) {
+  const client = await openWorld({ world, index, scripts, maps, phase: from, auto: true });
   try {
     const outcome = client.run(limit);
     const counts = {};
@@ -531,7 +540,7 @@ export async function headless({ world, maps, scripts, from, limit = 1800 }) {
     return {
       findings: client.findings,
       summary: {
-        summary: world, outcome, seconds: Math.round(client.t), step: `${client.phase + 1}/${client.session.activity.phases.length}`,
+        summary: world, ...(index == null ? {} : { index }), outcome, seconds: Math.round(client.t), step: `${client.phase + 1}/${client.session.activity.phases.length}`,
         findings: counts, map: Boolean(client.map), metres: Math.round(client.walked), teleports: client.teleports ?? 0,
         steps_walked: [...client.steps.values()].map((x) => ({ step: x.step, name: x.name, seconds: Math.round(x.to - x.from), metres: Math.round(x.metres) })), ...(client.standIn ? { content: "stand-in rows" } : {}),
         ...(client.compileErrors.length ? { compileErrors: client.compileErrors.length } : {}),
@@ -548,11 +557,14 @@ async function main(argv) {
     return at < 0 ? undefined : argv[at + 1];
   };
   const world = opt("--world");
+  const index = argv.includes("--index") ? Number(opt("--index")) : undefined;
+  if (index !== undefined && (!world || !Number.isSafeInteger(index) || index < 0))
+    throw new Error("--index wants a world and a nonnegative activity index");
   const maps = mapsDir(opt("--maps"));
   if (argv.includes("--auto")) {
     if (!world) throw new Error("--auto wants --world");
     const from = opt("--from") === undefined ? undefined : Number(opt("--from"));
-    const { findings, summary } = await headless({ world, maps, from, limit: Number(opt("--limit") ?? 1800) });
+    const { findings, summary } = await headless({ world, index, maps, from, limit: Number(opt("--limit") ?? 1800) });
     if (argv.includes("--json")) {
       for (const line of [...findings, summary]) console.log(JSON.stringify(line));
     } else {
@@ -561,7 +573,7 @@ async function main(argv) {
     }
     return;
   }
-  const server = createSandboxServer({ maps, world, state: opt("--state"), control: opt("--control") });
+  const server = createSandboxServer({ maps, world, index, state: opt("--state"), control: opt("--control") });
   server.listen(Number(opt("--port") ?? 8791), "127.0.0.1", () => console.log(`mission sandbox: http://127.0.0.1:${server.address().port}/`));
   await server.ready;
 }

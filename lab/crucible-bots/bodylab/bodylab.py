@@ -44,7 +44,7 @@ import shot  # noqa: E402  (game window screenshots)
 sys.path.insert(0, os.path.join(MOD, 'perf'))
 import sampler  # noqa: E402  (passive frame timing: perf/frames-log.txt)
 
-LOG = os.path.join(HERE, 'bodylab-log.txt')
+LOG = os.path.join(os.environ.get('D1_WRATH_STATE_DIR') or HERE, 'bodylab-log.txt')
 DEF_TAG = 0x80E661E6  # 56578 eboot address, unverified
 GROUP = 0x41D61611  # 56578 eboot address, unverified
 FRAME = 0xC2DACAF7  # 56578 eboot address, unverified
@@ -259,20 +259,24 @@ def main():
             sys.exit('Could not get into the map.')
         time.sleep(5)
     game = lab.Game()
-    no_afk(game)
-    subprocess.run([sys.executable, '-u', os.path.join(HERE, 'noafk.py')])   # + the prerequisite hook
-    sampler.start(game, 'body lab')
-    vs = variants()
-    try:   # the enemy definition matters only for the enemy-body commands; the Guardian commands work without it
-        if not vs:
-            raise SystemExit('there are no variants here')
-        obj = def_object(game)
-        open(os.path.join(HERE, 'live-def.bin'), 'wb').write(game.p.read(obj, len(vs[0][1])))
-        cur, info = current(game, vs)
-        say(f'{len(vs)} variants, {len(positions(vs))} swap words; in memory now: '
-            f'{vs[cur][0] if cur is not None else f"unknown ({len(info[1])} swap words differ)"} (copy: bodylab/live-def.bin)')
-    except SystemExit as exc:
-        say(f'(enemy definition not loaded: {exc}; enemy-body commands will not work)')
+    if os.environ.get("D1_WRATH_STATE_DIR"):
+        if sys.argv[1:] != ["--attach", "--do", "bots:5"]:
+            sys.exit("Disposable Wrath sessions only place the five teammates")
+    else:
+        no_afk(game)
+        subprocess.run([sys.executable, '-u', os.path.join(HERE, 'noafk.py')])   # + the prerequisite hook
+        sampler.start(game, 'body lab')
+        vs = variants()
+        try:   # the enemy definition matters only for the enemy-body commands; the Guardian commands work without it
+            if not vs:
+                raise SystemExit('there are no variants here')
+            obj = def_object(game)
+            open(os.path.join(HERE, 'live-def.bin'), 'wb').write(game.p.read(obj, len(vs[0][1])))
+            cur, info = current(game, vs)
+            say(f'{len(vs)} variants, {len(positions(vs))} swap words; in memory now: '
+                f'{vs[cur][0] if cur is not None else f"unknown ({len(info[1])} swap words differ)"} (copy: bodylab/live-def.bin)')
+        except SystemExit as exc:
+            say(f'(enemy definition not loaded: {exc}; enemy-body commands will not work)')
     gen = int(time.time()) % 100000 * 10 + 7
     print(__doc__.split('Commands:')[1])
     # --do "cmd1;cmd2": run these commands, then end (unattended: auto-guardian.bat)

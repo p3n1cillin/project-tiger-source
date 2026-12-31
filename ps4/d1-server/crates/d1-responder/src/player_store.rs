@@ -6867,17 +6867,22 @@ fn store_gear_light(s: &Store) -> Option<u32> {
 
 /// [`store_gear_light`] on a decoded profile; `element` gives an equipped SOID's decoded element.
 pub(crate) fn gear_light(profile: &[u8], element: impl Fn(u64) -> Option<Vec<u8>>) -> Option<u32> {
+    gear_light_beside(profile, 0, element)
+}
+
+/// [`gear_light`] of everything worn but the instance `beside`, whose slot doesn't count.
+pub(crate) fn gear_light_beside(profile: &[u8], beside: u64, element: impl Fn(u64) -> Option<Vec<u8>>) -> Option<u32> {
     use crate::progression::layout::EQUIPPED;
     use crate::investment::snapshot::element as el;
     let curve = crate::content::stat_curves().first()?; // curve 0 = Light (stat key 0)
-    let total: u64 = curve.slot_weights.iter().map(|[_, w]| u64::from(*w)).sum();
-    if total == 0 {
-        return None;
-    }
-    let mut sum = 0u64;
+    let (mut sum, mut total) = (0u64, 0u64);
     for [key, weight] in &curve.slot_weights {
         let at = EQUIPPED + 8 * usize::from(key >> 8);
         let soid = u64::from_le_bytes(profile.get(at..at + 8)?.try_into().ok()?);
+        if soid != 0 && soid == beside {
+            continue;
+        }
+        total += u64::from(*weight);
         if soid == 0 {
             continue;
         }
@@ -6888,7 +6893,7 @@ pub(crate) fn gear_light(profile: &[u8], element: impl Fn(u64) -> Option<Vec<u8>
         let light = curve.primary(el::i32_at(&e, el::LEVEL), el::i16_at(&e, el::CURVE_OFFSET))?;
         sum += u64::from(*weight) * u64::from(light);
     }
-    u32::try_from(sum / total).ok()
+    u32::try_from(sum.checked_div(total)?).ok()
 }
 
 /// The item element tag (`0x80801732`), for the native codec.
@@ -9617,6 +9622,10 @@ mod tests {
             items.push(element(soid, 40, 0));
         }
         assert_eq!(gear_light(&profile, lookup(&items)), Some(207));
+        // Beside the head item (7 tenths of a level up, weight 10) everything is at 200, and its own element isn't asked for.
+        let head = 0xD100_0000_0000_1001;
+        assert_eq!(gear_light_beside(&profile, head, |soid| if soid == head { None } else { lookup(&items)(soid) }), Some(200));
+        assert_eq!(gear_light_beside(&profile, 0xBAD, lookup(&items)), Some(207), "something that isn't worn");
         // Nothing equipped is Light 0.
         assert_eq!(gear_light(&vec![0u8; 29_560], |_| None), Some(0));
     }

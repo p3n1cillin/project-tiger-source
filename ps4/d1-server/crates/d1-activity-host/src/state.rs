@@ -1789,6 +1789,15 @@ impl ActivityInstance {
             }
             return;
         }
+        if opened == crate::gather::Opened::Hoard {
+            tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}", self.activity_name);
+            if let Some(cfg) = &self.script_config {
+                crate::script_bridge::pay_hoard(&cfg.rewards, &who, &self.activity_name);
+            } else if let Some(forwarder) = &self.step_forwarder {
+                crate::script_bridge::pay_hoard(forwarder, &who, &self.activity_name);
+            }
+            return;
+        }
         let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place);
         let stacks = crate::gather::pays(opened, crate::open_world::Destination::from_world_name(&self.activity_name), roll);
         tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}: {stacks:?}", self.activity_name);
@@ -5866,6 +5875,7 @@ mod tests {
             activities: Default::default(),
             hash_of_index: Default::default(),
             round_columns: crate::scoreboard_rows::Columns::rounds(),
+            tiebreakers: Default::default(),
             columns: Default::default(),
             codec: crate::script_bridge::ScriptConfig::host_codec(),
             catalog: std::sync::Arc::new(crate::incident_catalog::IncidentCatalog::built_in().unwrap()),

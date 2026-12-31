@@ -22,6 +22,4 @@ mission_pitbull	88fb49f0	20:dummy_door3_device	pitbull_penthouse_interact_phase	
 mission_pitbull	e45dbdc3	23:atrium_engineering_door_device	pitbull_atrium_open_door_phase	pitbull_atrium_open_door_placement._object	180
 mars_portal_2_com01	e27c54a3	61:dm_cave_exit_door	phase01_gatehouse_outer_goto_com01	-	-
 raid_promise	9248431d	72:d_door	nest_phase	-	-
-raid_promise	9d51e118	46:d_door_nest_boss	nest_boss_phase	-	-
 raid_promise	2abaeb83	45:nest_exit_phase.d_exit_door	nest_exit_phase	-	-
-raid_promise	2abaeb83	169:guard_caves_phase.d_air_lock_1,170:guard_caves_phase.d_air_lock_2	guard_caves_phase	-	-

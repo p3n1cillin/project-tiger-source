@@ -170,6 +170,7 @@ extern "C" void d1_tcb_set(void* tcb) { Current().fs = reinterpret_cast<u64>(tcb
 extern "C" void* d1_tcb_get() { return reinterpret_cast<void*>(Current().fs); }
 
 // ---- detours
+extern "C" u8* d1m_stack() { return reinterpret_cast<u8*>(Current().gpr[4]); }
 using Detour = void (*)(u64* regs, float* ymm);
 extern "C" void d1m_detour(u64 site, Detour cb) {
     AddHook(site, [](Cpu& cpu, u64 data) {

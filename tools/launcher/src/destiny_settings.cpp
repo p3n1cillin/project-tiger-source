@@ -75,7 +75,7 @@ struct State {
     std::string loadedLook, loadedAim;
     bool loadedInvert = false;
     char floorFps[kField] = "", lookSens[kField] = "", aimSens[kField] = "";
-    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, native = false, noIdleKick = false, startItems = false, autoReports = true, discord = true;
+    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, native = false, noIdleKick = false, ascendToLight = false, startItems = false, autoReports = true, discord = true;
     std::map<std::string, std::string> keys;   // action id -> key name
     std::map<std::string, std::string> knobs;  // the file as read: keys the window does not own are kept
     int capturing = -1;                        // index into bindActions(), or -1
@@ -153,6 +153,7 @@ void applyValues(const d1l::LauncherSettings& v) {
     s.fps60 = v.fps60;
     s.native = v.native;
     s.noIdleKick = v.noIdleKick;
+    s.ascendToLight = v.ascendToLight;
     s.startItems = v.startItems;
     s.autoReports = v.autoReports;
     s.discord = v.discord;
@@ -220,6 +221,7 @@ std::string save() {
     v.fps60 = s.fps60;
     v.native = s.native;
     v.noIdleKick = s.noIdleKick;
+    v.ascendToLight = s.ascendToLight;
     v.startItems = s.startItems;
     v.autoReports = s.autoReports;
     v.discord = s.discord;
@@ -378,6 +380,9 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                                &s.discord},
                               {"##towernpcs", "Tower characters (This PC servers)", "Places the characters of all three Tower areas", &s.towerNpcs},
                               {"##noidlekick", "Never kick for inactivity (This PC servers)", "Leaves you where you are however long you do nothing. From the next Play.", &s.noIdleKick},
+                              {"##ascendtolight", "Year 1 gear can reach your Light (This PC servers)",
+                               "Ascend takes a Year 1 weapon or armour piece to the Light of the gear you wear, at most 400, instead of 170. The original game did not have this. From the next Play.",
+                               &s.ascendToLight},
                               {"##fps60", "Frame rate above 30 (experimental)",
                                "Uses the 60 Hz game clock so the in-game frame-rate setting can go above 30. Known issue: a crash in the first mission between the Breach and the Divide (#662).",
                                &s.fps60},

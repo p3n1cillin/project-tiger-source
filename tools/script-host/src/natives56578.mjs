@@ -46,7 +46,7 @@ function memberDied(state, member, squad) {
 export function bindSquadReports(runtime, reports, itemKey, assistReports, waitState) {
   const { writer } = runtime;
   reportsByWriter.set(writer, reports);
-  if (waitState) waitStateByWriter.set(writer, { ...waitState, now: () => runtime.now });
+  if (waitState) waitStateByWriter.set(writer, { ...waitState, world: runtime.world, now: () => runtime.now });
   if (assistReports) assistByWriter.set(writer, assistReports);
   // The emitted state only stamps placedAt when bodies increase. Observe this
   // writer's placement calls so a second place() of the same roster resets too.
@@ -398,6 +398,34 @@ export function installNatives56578(bs, log) {
         bs.nativeRegistry.lookup("clear")(self, [], "clear");
         self.objectRow.interacted = used;
         return true;
+      });
+    }
+    // Keep the selected edition local to this writer, including simultaneous runs.
+    if (!bs.nativeRegistry.lookup("is_activity_hash")) {
+      bs.nativeRegistry.verb("is_activity_hash", (self, args) => {
+        const hash = waitStateByWriter.get(self.writer)?.activityHash;
+        // Script numbers are f32 and round large identifiers. Require an exact hex string.
+        return Number.isInteger(hash) && hash > 0 && typeof args[0] === "string" &&
+          /^0x[0-9a-f]{8}$/i.test(args[0]) && hash === Number(args[0]);
+      });
+    }
+    // An initial zero can be an unshielded body. Count actual falls only.
+    if (!bs.nativeRegistry.lookup("get_shield_break_count")) {
+      bs.nativeRegistry.verb("get_shield_break_count", (self) => {
+        if (self.row?.typeId !== self.types.Actor) return 0;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        return waitStateByWriter.get(self.writer)?.shieldBreaks?.get(key) ?? 0;
+      });
+    }
+    // Repeated encounter windows need a new entry. Normal reset() keeps a recent
+    // crossing (or any early crossing on first arm) for traversal triggers.
+    if (!bs.nativeRegistry.lookup("reset_for_new_entry")) {
+      bs.nativeRegistry.verb("reset_for_new_entry", (self) => {
+        if (self.row?.typeId !== self.types.PlayerTrigger) return false;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        const record = waitStateByWriter.get(self.writer)?.world.at(key);
+        if (record) record.triggerFiredAt = undefined;
+        return bs.nativeRegistry.lookup("reset")(self, [], "reset");
       });
     }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`

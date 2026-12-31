@@ -36,6 +36,7 @@ const EXPECT = [
   [WK, "enc_strength_m7", ["o_gate_intro", "o_gate_selection", "o_gate_selection_b", "o_gate_rush"], `${WK}_mission2.esp`],
   [OR, "enc_uppercitadel_m6", ["o_door"], `${OR}_mission2.esp`],
   [CN, "enc_strength_m5", ["o_gate_rush", "o_gate_intro", "o_gate_selection", "o_gate_selection_b"], `${CN}_mission6.esp`],
+  ["quest_nitrogen", "bundle_1e92ac86", ["o_door_uppergarden_taken"], "quest_nitrogen_mission2.esp"],
 ];
 
 describe("script text", () => {
@@ -55,7 +56,7 @@ describe("script text", () => {
     });
     it(`${phase} calls ${enc}.open_doors() right after the first announce()`, () => {
       const t = read(world, phase);
-      assert.match(t, new RegExp(`\\.announce\\(\\)\\n    ${enc}\\.open_doors\\(\\)  # stand-in \\(ours\\)`));
+      assert.match(t, new RegExp(`\\.announce\\(\\)\\n(?:.*nav_point_activate.*\\n)?    ${enc}\\.open_doors\\(\\)  # stand-in \\(ours\\)`));
       assert.equal(t.split(`${enc}.open_doors()`).length, 2, "called once");
     });
   }

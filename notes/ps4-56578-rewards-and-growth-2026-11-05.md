@@ -121,6 +121,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `husk.drop` | A Blade of Crota (a Knight with a yellow bar) in Fist of Crota leaves the year 1 Husk of the Pit, an Ogre one of the three year 3 ones (level 40, 350 Light), one time in ten | Where from: community; how often: needs evidence | placeholder |
 | `relic.drop` | One kill in a hundred leaves a relic of the Sleeper Simulant at any level, until all four are the Gunsmith's | What: the items' own objectives and a public guide; how often: needs evidence | placeholder |
 | `crux.drop` | Crota at level 33 gives a Crux of Crota one time in twenty | Where from: manifest; how often: needs evidence | placeholder |
+| `loot.strike_key` | A strike of the SIVA Crisis or SIVA Crisis Heroic playlist gives a Skeleton Key one time in five | One player's count after update 2.5.0: about one in 4.5 over 46 strikes in each playlist (video cpd2Q3-4DVw); a small sample | community |
 | `event.tier` | A public event pays Glimmer, XP, materials and, at gold, reputation, an engram and Motes by its tier | Players' figures for the last version (`rewards/public_event.rs`); how often a "chance of" comes is a placeholder | community |
 | `event.first_gold` | A character's first gold event since the daily reset pays the day's bundle instead | the same; the Exotic Shard's chance is a placeholder | community |
 | `loot.per_player` | Each fireteam member rolls separately | D1's personal loot; `loot-and-rewards.md` design | community |
@@ -153,7 +154,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 
 Count:
 - 24 verified;
-- 17 community;
+- 18 community;
 - 21 placeholder.
 
 ## Evidence needed, by rule

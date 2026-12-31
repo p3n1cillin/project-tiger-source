@@ -15,6 +15,7 @@
 
 mission_hound_goto_nav bunker_go_to_gun_obj
 mission_hound_objective bunker_goto_shield_obj
+nav_point hound_bunker_door_nav_point
 mission_hound_objective bunker_destroy_generators_generic_obj
 mission_hound_goto_nav bunker_go_to_trenches_obj
 encounter_handle bundle_7aae6008
@@ -30,9 +31,11 @@ script main():
     sleep_until(bunker_go_to_gun_obj.reached())
     bunker_go_to_gun_obj.finish()
     bunker_goto_shield_obj.announce()
+    bunker_goto_shield_obj._player_objective.nav_point_activate(hound_bunker_door_nav_point)  # waypoint: by analogy (ours)
     bundle_7aae6008.begin_interior()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(bundle_7aae6008.interior_cleared() or bundle_56182075.passed())
+    bunker_goto_shield_obj._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     bunker_goto_shield_obj.finish()
     bunker_destroy_generators_generic_obj.announce()
     bundle_7aae6008.place_area_4()

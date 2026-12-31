@@ -298,6 +298,8 @@ pub struct DriverConfig {
     /// Where nobody comes back: how long the countdown waits for every player's game to be in the world and for a second
     /// side (ours: a load took about 30 s, the full lists are sent again for 70).
     pub arrival_ms: Millis,
+    /// How long the zone that decides a round stays open ([`Timings::tiebreaker_ms`]); 0 without `D1_AH_CRUCIBLE_ZONES`: no map has one then.
+    pub tiebreaker_ms: Millis,
     /// A kill and a death reported this close together are one kill (stand-in).
     pub pair_window_ms: Millis,
     /// 6 → 7: 30 s, as 36 of the 39 live activities that reached 7.
@@ -319,6 +321,7 @@ impl Default for DriverConfig {
             countdown_ms: 10_000,
             round_break_ms: 15_000,
             arrival_ms: 70_000,
+            tiebreaker_ms: Timings::default().tiebreaker_ms,
             pair_window_ms: 1_000,
             postgame_ms: 30_000,
             rematch_ms: 30_000,
@@ -348,6 +351,9 @@ impl DriverConfig {
         }
         if let Some(v) = var("D1_AH_CRUCIBLE_COUNTDOWN_MS").and_then(|v| num(&v)) {
             c.countdown_ms = v;
+        }
+        if var("D1_AH_CRUCIBLE_ZONES").is_none_or(|v| v.trim().is_empty()) {
+            c.tiebreaker_ms = 0;
         }
         if let Some(v) = var("D1_AH_CRUCIBLE_TRIALS_TICKET").filter(|v| !v.trim().is_empty()) {
             c.trials_ticket = v.trim().to_string();
@@ -449,6 +455,8 @@ pub enum Publish {
     Restart { n: u8 },
     /// The next round begins: everybody stands, its clock runs.
     Round,
+    /// The round's time is over: the zone that decides it opens.
+    Tiebreaker,
     /// An incident of the game's by its index, and the side it names.
     Incident { index: u32, team: Option<i32> },
 }
@@ -566,7 +574,7 @@ impl MatchDriver {
         }
         let min_players = if fill { usize::from(mode.max_players) } else { setup.expected_players.unwrap_or(2).clamp(1, usize::from(mode.max_players).max(1)) };
         let wipe_ms = mode.rounds.as_ref().map_or(0, |r| r.wipe_ms() + r.screen_ms());
-        let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: wipe_ms + shared.config.round_break_ms };
+        let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: wipe_ms + shared.config.round_break_ms, tiebreaker_ms: shared.config.tiebreaker_ms };
         let mut m = CrucibleMatch::new(Arc::clone(&mode), timings, now);
         if mode.rounds.as_ref().is_some_and(|r| !r.respawn) {
             m.hold(true); // until [`Self::hold`] lets it go
@@ -765,6 +773,7 @@ impl MatchDriver {
         self.kills.clear();
         self.deaths.clear();
         self.assists.clear();
+        self.zones.clear();
         if round > 1 {
             self.published.push(Publish::Round);
         }
@@ -1217,6 +1226,11 @@ impl MatchDriver {
                             MatchPhase::Playing { round, .. } if self.mode.rounds.is_some() => self.round_begins(round),
                             MatchPhase::RoundOver { .. } => {
                                 self.wipe_at = self.mode.rounds.as_ref().map(|r| self.now + r.wipe_ms());
+                            }
+                            MatchPhase::SuddenDeath { round } if self.mode.rounds.is_some() => {
+                                tracing::info!("⭐ crucible: host {:#018x} round {round}: its time is over, the zone decides", self.setup.host);
+                                self.zones.clear(); // what it said before it was open does not count
+                                self.published.push(Publish::Tiebreaker);
                             }
                             _ => {}
                         }

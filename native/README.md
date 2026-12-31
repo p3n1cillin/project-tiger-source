@@ -421,9 +421,10 @@ A mod can also change how hard hits are, through `src/d1damage.c` (the Easier en
 the power of both sides; it is multiplied where it comes out, for a player's hit on an enemy and an enemy's on a player only. A `[damage]`
 line says what is set, or that the code there isn't what build 56578 has.
 
-A mod can also move the camera, through `src/d1camera.c` (the Free camera mod). Where the game has worked out its
-camera and is about to use it, the place and the way it looks are written over. Nothing else in the game knows. `[camera]` lines say
-when.
+A mod can also move the camera, through `src/d1camera.c` (the Free camera and Third person mods). Where the game has worked out its
+camera and is about to use it, the place and the way it looks are written over; in third person only the place, from the way ahead and
+up of that frame, so the Guardian still moves, aims and shoots, the mouse still goes to the game, and the HUD stays. Nothing else in
+the game knows. `[camera]` lines say when.
 
 A mod can also take the player from a social space or a patrol to an activity, through `src/d1travel.c` (the Tower travel mod). The game has no
 launch from there, but it does go from a mission to the next one by itself: the activity to come stands in a record, the fireteam's goal

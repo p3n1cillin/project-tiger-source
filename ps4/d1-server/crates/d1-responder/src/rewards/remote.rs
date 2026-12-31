@@ -17,6 +17,7 @@
 //! * `OUTCOME`: `completed`, `incomplete` or `abandoned` (only `completed` grants anything, as
 //!   [`super::loot::grant_activity_rewards`] rules);
 //! * `chest=prison`: the Prison of Elders' large chest instead ([`super::prison_chest`]);
+//! * `chest=hoard:WORLD`: a Strike Hoard, which takes a Skeleton Key ([`super::strike_hoard`]);
 //! * `event=TIER[:MATERIAL]`: a public event's pay instead ([`super::public_event`]);
 //! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
@@ -147,6 +148,8 @@ pub enum NamedItem {
     Event(super::public_event::Event),
     /// `chest=prison`: what the Prison of Elders' large chest pays ([`super::prison_chest`]).
     PrisonChest,
+    /// `chest=hoard:WORLD`: a Strike Hoard, for a Skeleton Key ([`super::strike_hoard`]).
+    Hoard(String),
 }
 
 fn num64(s: &str) -> Result<u64> {
@@ -217,7 +220,8 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                     .collect::<Result<Vec<_>>>()?;
                 c.item = Some(NamedItem::List(hashes));
             }
-            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event= or chest=prison"),
+            Some(("chest", v)) if v.starts_with("hoard:") => c.item = Some(NamedItem::Hoard(v[6..].to_string())),
+            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event=, chest=prison or chest=hoard:WORLD"),
         }
     }
     Ok(c)
@@ -253,6 +257,7 @@ pub fn format(c: &GrantCommand) -> String {
     match &c.item {
         Some(NamedItem::List(_) | NamedItem::Stacks(_)) => {}
         Some(NamedItem::PrisonChest) => line += " chest=prison",
+        Some(NamedItem::Hoard(world)) => line += &format!(" chest=hoard:{world}"),
         Some(NamedItem::Event(e)) => line += &format!(" event={}", e.word()),
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
@@ -793,8 +798,9 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 }
             }
             Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
-            Some(NamedItem::Event(_) | NamedItem::PrisonChest) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
+            Some(NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::Hoard(_)) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
             Some(NamedItem::PrisonChest) => super::prison_chest::grant(&mut a, own, class_type, cmd.activity_hash, cmd.seed),
+            Some(NamedItem::Hoard(world)) => super::strike_hoard::grant(&mut a, own, class_type, world, cmd.seed),
             Some(NamedItem::Event(e)) => {
                 let (g, pays) = super::public_event::grant(&mut a, own, *e, cmd.seed);
                 xp += pays.xp;
@@ -983,6 +989,14 @@ mod tests {
         assert_eq!(format(&c), line);
         let paid = [(); 2].map(|_| execute(&mut s, &c, &index, 0, true).unwrap());
         assert!((4..=6).contains(&paid[0].items) && (1..=3).contains(&paid[1].items), "{} {}", paid[0].items, paid[1].items);
+        // A Strike Hoard (`hoard_line` there): shut without a Skeleton Key, and one key for each opening.
+        let line = format!("grant {:#018x} 0x00000000 completed source=strike-hoard chest=hoard:strike_overlord", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        assert_eq!(format(&c), line);
+        assert_eq!(execute(&mut s, &c, &index, 0, true).unwrap().items, 0);
+        let key = parse(&["0xd100000000000101", "0", "completed", "stacks=614056762:2"]).unwrap();
+        execute(&mut s, &key, &index, 0, true).unwrap();
+        assert_eq!([(); 3].map(|_| execute(&mut s, &c, &index, 0, true).unwrap().items), [2, 2, 0]);
         assert!(parse(&["0x1", "0", "completed", "chest=vault"]).is_err());
         assert!(parse(&["0x1", "0", "completed", "xp=10001"]).is_err());
     }

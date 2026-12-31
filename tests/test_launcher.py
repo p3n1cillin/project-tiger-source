@@ -303,6 +303,15 @@ class SessionScript(unittest.TestCase):
             self.assertNotIn("D1_LAUNCHER_NO_IDLE_KICK", on)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
+    def test_year_one_gear_to_your_light_switches_the_servers_knob_on_this_pc(self):
+        for session in ("orbit", "tower", "mission1"):
+            for text in (self._dry(session, "D1_SERVERS=local\n"), self._dry(session, "D1_SERVERS=local\nD1_LAUNCHER_ASCEND_TO_LIGHT=0\n")):
+                self.assertNotRegex(text, r"D1_ASCEND_TO_LIGHT\s*=\s*1", session)
+            on = self._dry(session, "D1_SERVERS=local\nD1_LAUNCHER_ASCEND_TO_LIGHT=1\n")
+            self.assertRegex(on, r"D1_ASCEND_TO_LIGHT\s*=\s*1", session)
+            self.assertNotIn("D1_LAUNCHER_ASCEND_TO_LIGHT", on)
+
+    @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_tower_characters_variant_stages_the_list_and_swaps_the_world_table(self):
         text = self._dry("tower", "D1_LAUNCHER_TOWER_NPCS=1\n")
         self.assertIn("d1-tower-npcs.py", text)

@@ -67,7 +67,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | 1 | `phase_baby_dock_main` | `baby_dock` (8, the start) | pike (goto), pool (goto), kill the tank | `bundle_6d57825c` | ready; the two triggers; the seven squad steps, each done once dead (ours) |
 | 2 | `phase_dock_main` | `baby_dock` (8, then 48) | Skolas (goto), damage Skolas, summit (goto), kill summit | `bundle_53a9d3d7` | the flat Dregs; the cliff squads behind two triggers; the last Dregs and the laser web objects |
 | 3 | `phase_thieves_den_main` | `dock` (48, then 184) | ledge (goto) | `bundle_a4930efa` | the ledge squads behind the intro-spawn trigger; the ledge and Skolas-flee triggers |
-| 4 | `phase_thieves_den_boss` | `thieves_den` (184) | kill the mesa, kill the pit (sequential here) | `bundle_a4930efa` | the mesa squads, then the pit's three waves, each done once dead (ours) |
+| 4 | `phase_thieves_den_boss` | `thieves_den` (184) | kill the mesa, kill the pit (sequential here) | `bundle_a4930efa` | the mesa squads, then the pit's three waves, each done once dead (ours); after a team wipe here both start again, without Skolas (ours) |
 | 5 | `phase_thieves_den_end` | `thieves_den` (184) | none | none | `set_activity_complete()` after a short wait (open value), the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run.

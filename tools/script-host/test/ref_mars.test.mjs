@@ -112,6 +112,14 @@ describe("The Garden's Spire follows the reference notes on the content export",
     assert.ok(t(/sq_bridge_a_a:set_task\(0xAA177D62\)/) < t(/sq_bridge_a_b:set_task\(0xAA177D62\)/));
     assert.ok(t(/sq_bridge_b_a:set_task/) < t(/sq_bridge_b_b:set_task/));
   });
+  it("the boss is placed with its known task, and the task goes on before he is placed", async () => {
+    const logs = await replay(M05, 2500, 40);
+    const task = logs.findIndex((x) => /sq_boss:set_task\(0xBD61B2C5\)/.test(x.text));
+    const placed = logs.findIndex((x) => /^lua sq_boss t1#\d+ bodies=[1-9]/.test(x.text));
+    assert.ok(task >= 0, "the boss's task (set_task)");
+    assert.ok(placed >= 0, "the boss placed");
+    assert.ok(task < placed, "the boss's task before he is placed");
+  });
 });
 
 const M06 = "act_mars_m06_subway";

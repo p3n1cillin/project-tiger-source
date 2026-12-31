@@ -381,6 +381,7 @@ std::string encodeGameMessage(const LauncherSettings& s, bool hasNative, bool sa
     payload["native"] = Json::boolean(s.native);
     payload["towerNpcs"] = Json::boolean(s.towerNpcs);
     payload["noIdleKick"] = Json::boolean(s.noIdleKick);
+    payload["ascendToLight"] = Json::boolean(s.ascendToLight);
     payload["startItems"] = Json::boolean(s.startItems);
     if (!hasNative) {
         Json list;
@@ -453,7 +454,7 @@ std::string gameFromJson(const Json* p, LauncherSettings& out) {
         to = v->asBool();
         return true;
     };
-    if (!p || !p->isObject() || !flag("discord", out.discord) || !flag("native", out.native) || !flag("towerNpcs", out.towerNpcs) || !flag("noIdleKick", out.noIdleKick) || !flag("startItems", out.startItems)) {
+    if (!p || !p->isObject() || !flag("discord", out.discord) || !flag("native", out.native) || !flag("towerNpcs", out.towerNpcs) || !flag("noIdleKick", out.noIdleKick) || !flag("ascendToLight", out.ascendToLight) || !flag("startItems", out.startItems)) {
         return "settings/save-game requires every Game setting";
     }
     return {};

@@ -159,6 +159,12 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
 /// which one the client launches depends on the week.
 const CHALLENGE_OF_THE_ELDERS: (u32, u32) = (0xf790_34a8, 0x63c6_2a1a);
 
+/// The two strike playlists of Rise of Iron, SIVA Crisis and its Heroic: a playlist's grant goes under its own hash.
+const SIVA_CRISIS: [u32; 2] = [0x5A75_F57D, 0x33E4_854F];
+const SKELETON_KEY: u32 = 614_056_762;
+/// `loot.strike_key`: the round number nearest to one player's count, see the rule.
+const STRIKE_KEY_PER_MILLE: u32 = 200;
+
 /// Grant one player's rewards for an activity. See the module documentation.
 pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterId, activity_hash: u32, outcome: &ActivityOutcome) -> Result<RewardGrant> {
     let t = tables();
@@ -310,6 +316,12 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
             g.items.push(id);
         }
     }
+    if SIVA_CRISIS.contains(&activity_hash) {
+        note(&mut g.rules, "loot.strike_key");
+        if rng.chance(STRIKE_KEY_PER_MILLE) {
+            g.currencies.push(currencies::grant(store, character, SKELETON_KEY, 1, &Source::Activity));
+        }
+    }
     Ok(g)
 }
 
@@ -406,9 +418,26 @@ mod tests {
     }
 
     #[test]
+    fn a_siva_crisis_strike_gives_a_skeleton_key_now_and_then() {
+        let keys = |activity: u32| {
+            (0..1000)
+                .filter(|seed| {
+                    let mut s = store();
+                    grant_activity_rewards(&mut s, CHARACTER, activity, &ActivityOutcome { completed: true, seed: Some(*seed), ..Default::default() }).unwrap();
+                    s.quantity(Owner::Character(CHARACTER), SKELETON_KEY) == 1
+                })
+                .count()
+        };
+        for playlist in SIVA_CRISIS {
+            assert!((150..250).contains(&keys(playlist)), "{playlist:#x}");
+        }
+        assert_eq!(keys(AGR), 0);
+    }
+
+    #[test]
     fn a_full_stack_does_not_use_up_the_week() {
         let mut s = store();
-        let key = 614_056_762; // Skeleton Key
+        let key = SKELETON_KEY;
         let a = activity_with(key);
         let me = Owner::Character(CHARACTER);
         let full = tables().items[&key].max_stack;

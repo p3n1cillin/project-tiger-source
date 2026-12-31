@@ -54,8 +54,10 @@ void d1_sprint_frame(void) {}
 void d1_camera_frame(u64 mgr) { (void)mgr; }
 int d1_camera_away(void) { return 0; }
 void d1_camera_apply(u64 camera, u8* stack, float* fov) { (void)camera, (void)stack, (void)fov; }
+u8* d1_detour_stack(u64* regs) { return (u8*)regs; }
 int d1_camera_is_free(void) { return 0; }
 void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
+void d1_camera_behind(int on, float distance, float up) { (void)on; (void)distance; (void)up; }
 void d1_travel_frame(void) {}
 int d1_ui_typing(void) { return 0; }
 void d1_ui_text(const char *s) { (void)s; }

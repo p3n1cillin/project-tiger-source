@@ -1827,7 +1827,7 @@ static void on_fov(u64* r, float* x) {
     (void)x;
     float fov = 0;
     on_fov_own(r);
-    d1_camera_apply(r[3], (u8*)(r + 16) + 128, &fov);  // the game's stack: trampoline.h
+    d1_camera_apply(r[3], d1_detour_stack(r), &fov);
     if (!(fov > 0)) return;
     fov_jne(1);
     *(float*)(EB + 0x18DCA70) = fov;

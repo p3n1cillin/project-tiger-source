@@ -674,6 +674,45 @@ static void free_camera(void) {
     CHECK(start(mods_dir, NULL, "our", "free-camera") == 0);
 }
 
+/* third person: behind and above the Guardian, off with the key, ended with the mod, and never on Our servers */
+static void third_person(void) {
+    CHECK(start(mods_dir, NULL, "this-pc", "third-person") == 1);
+    NOT_SAW("capture 1\n"); /* the mouse and the keys stay the game's */
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    CHECK(press(62)); /* on, behind and above */
+    SAW("camera 3 1.0 5.0 2.0\n");
+    clear();
+    CHECK(d1mod_set_setting("third-person", "distance", "8")); /* shows at once, without the key */
+    frame(0.1);
+    SAW("camera 3 1.0 8.0 2.0\n");
+    CHECK(d1mod_set_setting("third-person", "distance", "5"));
+    frame(0.1);
+    clear();
+    CHECK(press(62)); /* off again */
+    SAW("camera 3 0.0 0.0 0.0\n");
+    clear();
+    snprintf(where, sizeof where, "orbit");
+    frame(0.1);
+    CHECK(press(62)); /* the key does nothing out of the world */
+    NOT_SAW("camera 3 1.0");
+    snprintf(where, sizeof where, "world");
+    frame(0.1);
+    CHECK(press(62));
+    clear();
+    CHECK(d1mod_set_on("free-camera", 1)); /* another mod can take the camera over it */
+    CHECK(press(64));
+    SAW("camera 0 1.0 0.0 0.0\n");
+    NOT_SAW("camera 3");
+    CHECK(d1mod_set_on("free-camera", 0));
+    NOT_SAW("camera 3"); /* and third person is still there after it */
+    clear();
+    CHECK(d1mod_set_on("third-person", 0));
+    SAW("camera 3 0.0 0.0 0.0\n"); /* the runtime ends it with the mod */
+    CHECK(start(mods_dir, NULL, "our", "third-person") == 0); /* it sees around corners: not on Our servers */
+    NOT_SAW("camera 3");
+}
+
 /* a mod asks for a destination: every answer of the game's reaches it, and nothing that isn't an activity gets out */
 static void travels(void) {
     const char* r = folder("travels");
@@ -1438,6 +1477,7 @@ int main(int argc, char** argv) {
     no_sprint_cooldown();
     easier_enemies();
     free_camera();
+    third_person();
     travels();
     tower_travel();
     tower_director();

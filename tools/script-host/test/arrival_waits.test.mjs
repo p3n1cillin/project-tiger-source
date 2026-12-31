@@ -137,6 +137,7 @@ const LEFT = [
     mission_touchdown: "3 view_trigger+fallback_trigger",
   }],
   ["the tram leaves only with a passenger: arriving elsewhere must not send it off", { mission_pug: "2 pt_gondola" }],
+  ["the later area also borders a way that goes round the spot: a server log has a party there, at a shut door, that never saw the spot", { mission_turing: "1 goto_rasputin_vendor" }],
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 

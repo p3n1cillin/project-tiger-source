@@ -155,6 +155,7 @@ struct LauncherSettings {
     bool fps60 = false;               // D1_LAUNCHER_FPS60=1: the 60 Hz engine clock patch instead of the stock 30 Hz one (experimental, #662)
     bool native = false;              // D1_LAUNCHER_NATIVE=1: Play runs d1native (bin/native) instead of the emulator, on the hosted servers (experimental; off by default)
     bool noIdleKick = false;          // D1_LAUNCHER_NO_IDLE_KICK=1: This PC servers never send an idle player back to orbit (off by default)
+    bool ascendToLight = false;       // D1_LAUNCHER_ASCEND_TO_LIGHT=1: on This PC servers "Ascend" takes Year 1 gear to the Guardian's Light (off by default)
     bool startItems = false;          // D1_LAUNCHER_START_ITEMS=1: the item manager starts with the launcher (This PC only; off by default)
     bool autoReports = true;          // D1_LAUNCHER_AUTO_REPORTS: automatic crash and run reports while the tester terms are accepted ("0" = off; on by default)
     bool discord = true;              // D1_LAUNCHER_DISCORD: Discord rich presence ("0" = off; on by default). A legacy D1_DISCORD=0 also reads as off
@@ -174,6 +175,7 @@ constexpr const char* kKnobTowerNpcs = "D1_LAUNCHER_TOWER_NPCS";
 constexpr const char* kKnobFps60 = "D1_LAUNCHER_FPS60";
 constexpr const char* kKnobNative = "D1_LAUNCHER_NATIVE";
 constexpr const char* kKnobNoIdleKick = "D1_LAUNCHER_NO_IDLE_KICK";
+constexpr const char* kKnobAscendToLight = "D1_LAUNCHER_ASCEND_TO_LIGHT";
 constexpr const char* kKnobStartItems = "D1_LAUNCHER_START_ITEMS";
 constexpr const char* kKnobDiscord = "D1_LAUNCHER_DISCORD";  // the automatic-reports key is kKnobAutoReports (d1l/upload.h)
 constexpr const char* kKnobLanguage = "D1_LAUNCHER_LANGUAGE";  // the game language id (languageOk); written to the emulator's config.json for each session

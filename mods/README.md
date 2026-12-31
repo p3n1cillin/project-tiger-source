@@ -75,6 +75,16 @@ up and down. They are in the screenshots folder, in that order, and fit together
 look around in. It works while the camera flies too, so you choose the
 place. It takes about five seconds; stand somewhere quiet. This PC and the Test server.
 
+### Third person
+
+Press **F5** (you can change it) and the camera sits behind and above your Guardian, who still moves, aims and
+shoots: you play the game in third person. The HUD stays, and the mouse and the keys are the game's own. F5 brings
+the first person back.
+
+- How far behind and how far above, below the mod's switch.
+- The free camera and the pictures take the camera while they are on, and third person comes back when they are off.
+- It runs on **This PC** and the **Test server**. On Our servers it would let one player look around corners.
+
 ### Tower travel
 
 In the Tower (or another social space) or on patrol, press **M** (you can change it), choose a destination with the arrow keys and press
@@ -169,6 +179,7 @@ as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 | `mod.camera.free(on)` | a camera of its own, away from the Guardian, from where the game's is now; the mouse turns it while the mod has the keyboard. `false`, or the end of the mod: the game's own again |
 | `mod.camera.fly(ahead, right, up)` | moves it, in metres, as it looks |
 | `mod.camera.panorama()` | six square pictures all the way round from where the camera is; false when some are being taken |
+| `mod.camera.behind(distance, up)` | the camera `distance` metres behind and `up` metres above the player, as it looks, who still moves, aims and shoots and keeps the HUD. `false` or nothing: the game's own again, as at the end of the mod |
 | `mod.travel.here()` | true in a social space or on patrol, while the player is the one who takes the fireteam somewhere |
 | `mod.travel.may(activity)` | whether the game would let them into the activity with that index (56578): true, false, or undefined while it isn't known; ask again |
 | `mod.travel.go(activity)` | the game goes there, through orbit without a stop. True when it was asked; `state()` and the game's log (`[travel]`) say what came of it |

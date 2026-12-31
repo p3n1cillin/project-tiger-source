@@ -268,11 +268,14 @@ pvp_cosmobattle	0x39774ee1	4	50	special_ammo_manager.special_ammo[0]
 pvp_cosmobattle	0x39774ee1	4	51	special_ammo_manager.special_ammo[1]
 pvp_cosmobattle	0x39774ee1	4	52	special_ammo_manager.special_ammo[2]
 pvp_cosmobattle	0x39774ee1	4	53	special_ammo_manager.special_ammo[3]
+pvp_cosmobattle	0x39774ee1	4	57	elimination_mangle.tiebreaker
+pvp_cosmobattle	0x39774ee1	4	58	elimination_mangle.tiebreaker_distance
 pvp_cosmobattle	0x39774ee1	32	29	dominion.player_objective
 pvp_cosmobattle	0x39774ee1	32	33	slayer.player_objective
 pvp_cosmobattle	0x39774ee1	32	34	salvage.player_objective
 pvp_cosmobattle	0x39774ee1	32	44	slayer_ffa.player_objective
 pvp_cosmobattle	0x39774ee1	32	45	slayer_3v3.player_objective
+pvp_cosmobattle	0x39774ee1	32	55	elimination_mangle.player_objective
 pvp_cosmobattle	0xa956ea78	4	0	singularity.flag_object
 pvp_cosmobattle	0xa956ea78	4	5	singularity.flag_capture_zones[0]
 pvp_cosmobattle	0xa956ea78	4	6	singularity.flag_capture_zones[1]

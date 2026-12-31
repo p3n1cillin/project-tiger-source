@@ -35,7 +35,7 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`: in a mode that plays for zones, the map's own three (`dominion.zones`) are put out when play starts, and score by what their objects report. Unset: a map has none |
+//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`: in a mode that plays for zones, the map's own three (`dominion.zones`) are put out when play starts, and score by what their objects report; in a mode played in rounds, its one (`elimination.tiebreaker`) when a round's time is over. Unset: a map has none |
 //! | `D1_AH_CRUCIBLE_IS_FFA=1` | A free-for-all launch's activity state sets the client's `is_ffa` option (off by default) |
 //! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
 //! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
@@ -143,12 +143,19 @@ pub struct CrucibleConfig {
     pub epoch: Instant,
     /// `D1_AH_CRUCIBLE_ZONES`: each map's capture zones, in their order.
     pub zones: HashMap<String, Vec<RowKey>>,
+    /// From the same file, the zone that decides a round (`elimination.tiebreaker`): on each map the very object of a Control's zone.
+    pub tiebreakers: HashMap<String, Vec<RowKey>>,
     /// The columns of the modes played in rounds; [`Self::columns`] for both when a file names them.
     pub round_columns: Columns,
 }
 
 /// `crucible-rows.tsv` (`world group kind index name`): each world's `dominion.zones[N]`, by N.
 fn zone_rows(text: &str) -> Result<HashMap<String, Vec<RowKey>>, String> {
+    named_rows(text, &|name| name.starts_with("dominion.zones["))
+}
+
+/// Its rows whose name `is` one of those asked for, in the names' order.
+fn named_rows(text: &str, is: &dyn Fn(&str) -> bool) -> Result<HashMap<String, Vec<RowKey>>, String> {
     let mut out: HashMap<String, Vec<(String, RowKey)>> = HashMap::new();
     for line in text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.starts_with('#') && !l.starts_with("world\t")) {
         let row = |f: &[&str]| -> Option<(String, String, RowKey)> {
@@ -157,7 +164,7 @@ fn zone_rows(text: &str) -> Result<HashMap<String, Vec<RowKey>>, String> {
             Some((world.to_string(), name.to_string(), RowKey { group, kind: kind.parse().ok()?, index: index.parse().ok()? }))
         };
         let (world, name, key) = row(&line.split('\t').collect::<Vec<_>>()).ok_or_else(|| format!("{line:?}"))?;
-        if name.starts_with("dominion.zones[") {
+        if is(&name) {
             out.entry(world).or_default().push((name, key));
         }
     }
@@ -221,6 +228,10 @@ impl CrucibleConfig {
             Some(path) => crate::incident_catalog::IncidentCatalog::load(std::path::Path::new(path.trim()))?,
             None => crate::incident_catalog::IncidentCatalog::built_in()?,
         };
+        let map_rows = match var("D1_AH_CRUCIBLE_ZONES") {
+            Some(p) => std::fs::read_to_string(p.trim()).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES {p}: {e}"))?,
+            None => String::new(),
+        };
         let shared = crate::pvp_driver::Shared::new(data, config, rewards);
         Ok(Some(Self {
             registry: crate::pvp_driver::MatchRegistry::shared(shared),
@@ -235,13 +246,9 @@ impl CrucibleConfig {
             playlist: var("D1_AH_CRUCIBLE_PLAYLIST").and_then(num),
             matches_file: var("D1_AH_CRUCIBLE_MATCHES").map(|p| (PathBuf::from(p.trim()), Mutex::new(0))),
             epoch: Instant::now(),
-            zones: match var("D1_AH_CRUCIBLE_ZONES") {
-                Some(p) => {
-                    let text = std::fs::read_to_string(p.trim()).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES {p}: {e}"))?;
-                    zone_rows(&text).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES {p}: {e}"))?
-                }
-                None => HashMap::new(),
-            },
+            zones: zone_rows(&map_rows).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES: {e}"))?,
+            // `elimination.tiebreaker`; Skyshock's own list calls its script `elimination_mangle`.
+            tiebreakers: named_rows(&map_rows, &|name| name.ends_with(".tiebreaker")).map_err(|e| format!("D1_AH_CRUCIBLE_ZONES: {e}"))?,
         }))
     }
 
@@ -296,6 +303,8 @@ pub struct CrucibleConn {
     warned_no_board: bool,
     /// Whether the mode is played in rounds.
     rounds: bool,
+    /// How many times the zone that decides a round was put out.
+    tiebreaks: u32,
     /// The match's last lifetime as this connection has it, with `score_to_win`.
     lifetime_now: (i8, Option<(u32, i32)>),
     /// Rounds: the world's last restart for the membership, how many of [`RESTART_LISTS`] have gone out, when this client had
@@ -346,6 +355,7 @@ impl CrucibleConn {
             identities: HashMap::new(),
             warned_no_board: false,
             rounds: false,
+            tiebreaks: 0,
             lifetime_now: (0, None),
             restart: None,
             lists: RESTART_LISTS.len(),
@@ -658,6 +668,9 @@ impl CrucibleConn {
         let changed = self.rows.wipe_reset();
         for key in self.zones().to_vec() {
             self.rows.reset(key);
+            if self.tiebreaks > 0 {
+                self.put_zone(key, crate::row_encoders::tiebreaker_zone(self.tiebreaks, crate::row_encoders::Turn::Gone));
+            }
         }
         self.standing_clock();
         self.set_lifetime_row(0);
@@ -788,6 +801,7 @@ impl CrucibleConn {
             match p {
                 Publish::Restart { n } => self.start_again(n, now),
                 Publish::Round => self.round_begins(now),
+                Publish::Tiebreaker => self.put_zones(),
                 Publish::Incident { index, team } => self.say(index, team),
                 Publish::Lifetime { state, score_to_win } => {
                     self.lifetime_now = (state, score_to_win);
@@ -803,7 +817,9 @@ impl CrucibleConn {
                             tracing::info!("crucible: play started: scoreboard sent again with the match clock (host {:?})", self.host);
                         }
                         self.round_begins(now);
-                        self.put_zones();
+                        if !self.rounds {
+                            self.put_zones();
+                        }
                     }
                     let row = self.lifetime_row(state, score_to_win);
                     self.rows.set(lifetime, row);
@@ -822,10 +838,14 @@ impl CrucibleConn {
         }
     }
 
-    /// The zones this connection's match plays for: the map's own, in a mode with zones.
+    /// The zones this connection's match plays for: the map's own, in a mode with zones; in rounds, the one that ends them.
     fn zones(&self) -> &[RowKey] {
         let world = self.activity.as_ref().map(|a| a.world.world.as_str());
-        let zones = world.and_then(|w| self.config.zones.get(w)).map_or(&[][..], Vec::as_slice);
+        let rows = if self.rounds { &self.config.tiebreakers } else { &self.config.zones };
+        let zones = world.and_then(|w| rows.get(w)).map_or(&[][..], Vec::as_slice);
+        if self.rounds {
+            return zones;
+        }
         let played = || {
             let r = self.config.registry.lock().ok()?;
             Some(r.get(self.host?)?.mode().objective.as_deref() == Some("zones"))
@@ -835,21 +855,31 @@ impl CrucibleConn {
 
     /// Put the match's zones out, open and nobody's.
     fn put_zones(&mut self) {
+        use crate::row_encoders as re;
+        self.tiebreaks += u32::from(self.rounds);
         for key in self.zones().to_vec() {
-            let row = self.rows.get(&key);
-            let (has_b, b) = (row.is_some_and(|r| r.has_b), row.and_then(|r| r.b.clone()));
-            if row.is_none() {
-                tracing::warn!("crucible: the map's list has no zone row {key}");
-                continue;
+            let zone = if self.rounds { re::tiebreaker_zone(self.tiebreaks, re::Turn::There) } else { re::zone_object(1) };
+            if self.put_zone(key, zone) {
+                tracing::info!("⭐ crucible: zone {key} is open");
             }
-            self.rows.set(key, Row { has_a: true, has_b, a: Some((crate::row_encoders::TAG_OBJECT, crate::row_encoders::zone_object(1))), b });
-            tracing::info!("⭐ crucible: zone {key} is open");
         }
+    }
+
+    /// What the host says of a zone's object. False: this map's list has no such row.
+    fn put_zone(&mut self, key: RowKey, zone: Vec<u8>) -> bool {
+        let Some(row) = self.rows.get(&key) else {
+            tracing::warn!("crucible: the map's list has no zone row {key}");
+            return false;
+        };
+        let row = Row { has_a: true, has_b: row.has_b, a: Some((crate::row_encoders::TAG_OBJECT, zone)), b: row.b.clone() };
+        self.rows.set(key, row);
+        true
     }
 
     /// This member's own game reported rows (udt 6): a zone says whose it is.
     pub fn row_states(&self, rows: &[crate::sense::RowStateSense], now: Instant) {
-        let Some(host) = self.host.filter(|_| !rows.is_empty() && !self.config.zones.is_empty()) else { return };
+        let none = self.config.zones.is_empty() && self.config.tiebreakers.is_empty();
+        let Some(host) = self.host.filter(|_| !rows.is_empty() && !none) else { return };
         let zones = self.zones();
         for r in rows {
             let key = RowKey { group: r.group, kind: r.kind, index: r.index };
@@ -1227,6 +1257,7 @@ mod tests {
         epoch: Instant,
         line: CrucibleActivity,
         zones: HashMap<String, Vec<RowKey>>,
+        tiebreakers: HashMap<String, Vec<RowKey>>,
     }
 
     impl Bench {
@@ -1242,7 +1273,7 @@ mod tests {
             let r: Arc<Mutex<dyn ActivityRewards + Send>> = rewards.clone();
             let registry = MatchRegistry::shared(Shared::new(d, config, Some(r)));
             let line = CrucibleActivity::parse(&format!("470 crucible_map {GROUP:#x} list.txt hash={map:#x} playlist={playlist:#x}"), &base(), &|_| Ok(LIST.to_string()), None).unwrap();
-            Self { registry, rewards, wire: Arc::new(Mutex::new(Wire::default())), map, epoch: Instant::now(), line, zones: HashMap::new() }
+            Self { registry, rewards, wire: Arc::new(Mutex::new(Wire::default())), map, epoch: Instant::now(), line, zones: HashMap::new(), tiebreakers: HashMap::new() }
         }
 
         fn conn(&self, n: usize) -> CrucibleConn {
@@ -1256,6 +1287,7 @@ mod tests {
                 hash_of_index: HashMap::new(),
                 columns: Columns::crucible(),
                 round_columns: Columns::rounds(),
+                tiebreakers: self.tiebreakers.clone(),
                 codec: recording(self.wire.clone(), n),
                 catalog: Arc::new(catalog),
                 tail: None,
@@ -1672,6 +1704,43 @@ mod tests {
         assert!(late.waits_for_players(HOST + 1, b.line.playlist.unwrap(), &Default::default()), "a match of its own would wait");
     }
 
+    /// When a round's time is over the map's own tiebreaker opens, not before, and who takes it takes the round. The reset list puts it away.
+    #[test]
+    fn a_rounds_last_zone_is_put_out_when_its_time_is_over() {
+        use crate::row_encoders as re;
+        let table = "world\tgroup\tkind\tindex\tname\nm\t0x5a5a0001\t4\t6\telimination.tiebreaker_distance\nm\t0x5a5a0001\t4\t5\telimination.tiebreaker\nm\t0x5a5a0001\t4\t1\tdominion.zones[0]\n";
+        let key = RowKey { group: GROUP, kind: re::KIND_OBJECT, index: 5 };
+        assert_eq!(named_rows(table, &|n| n.ends_with(".tiebreaker")).unwrap()["m"], [key]);
+        let mut b = Bench::new("elimination", None, DriverConfig { countdown_ms: 1_000, round_break_ms: 2_000, ..DriverConfig::default() });
+        b.line.world.rows.push((key, Row { has_a: true, has_b: true, a: None, b: None }));
+        b.tiebreakers = HashMap::from([(b.line.world.world.clone(), vec![key])]);
+        let mut conns: Vec<CrucibleConn> = (0..2).map(|n| b.conn(n)).collect();
+        for (n, c) in conns.iter_mut().enumerate() {
+            c.on_client_message(&join_request(&identity(n as u64 + 1, 11 + n as u64), 11 + n as u64), HOST, 470, Some(n), n == 0, b.at(0));
+        }
+        let mut image = vec![0u8; 0x100];
+        image[0x20] = 1;
+        image[0x30..0x34].copy_from_slice(&0x8080_244Du32.to_le_bytes());
+        image[0x40] = 17;
+        let taken = [crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }];
+        let out = |c: &CrucibleConn| c.rows().get(&key).unwrap().a.as_ref().map(|a| a.0);
+        run(&b, &mut conns, 0, 80_000);
+        conns[0].row_states(&taken, b.at(80_100));
+        assert_eq!((out(&conns[0]), b.registry.lock().unwrap().get(HOST).unwrap().round_wins(1)), (None, 0), "the round still has its time");
+        run(&b, &mut conns, 80_200, 95_000);
+        let there = |c: &CrucibleConn| c.rows().get(&key).unwrap().a.as_ref().map(|(tag, i)| (*tag, i[0], i[8]));
+        assert!(conns.iter().all(|c| there(c) == Some((re::TAG_OBJECT, 2, 1))));
+        conns[0].row_states(&taken, b.at(95_100));
+        assert_eq!(b.registry.lock().unwrap().get(HOST).unwrap().round_wins(1), 1);
+        run(&b, &mut conns, 95_200, 99_000);
+        assert!(conns.iter().all(|c| there(c) == Some((re::TAG_OBJECT, 3, 0)) && c.rows().generation() == 1), "gone with the round, and said so");
+        for turn in 1..4 {
+            let number = |image: Vec<u8>| u32::from_le_bytes(image[..4].try_into().unwrap());
+            assert!(number(re::tiebreaker_zone(turn, re::Turn::There)) < number(re::tiebreaker_zone(turn, re::Turn::Gone)));
+            assert!(number(re::tiebreaker_zone(turn, re::Turn::Gone)) < number(re::tiebreaker_zone(turn + 1, re::Turn::There)));
+        }
+    }
+
     /// The modes nobody comes back in are the ones whose record says so, Crimson Doubles too.
     #[test]
     fn crimson_doubles_plays_rounds_of_two() {
@@ -1680,6 +1749,7 @@ mod tests {
         let m = d.rules(crimson, &Default::default()).unwrap();
         let r = m.rounds.as_ref().expect("rounds");
         assert_eq!((m.team_size, r.wins_needed, r.time_limit_s, r.respawn, r.wipe_ms(), r.screen_ms()), (2, 5, Some(90), false, 2_000, 15_000));
+        assert_eq!(m.tie, crate::pvp::TieRule::Zone, "a zone decides its rounds too");
         assert!(d.playlists.iter().filter(|p| p.name == "Doubles").all(|p| d.rules(p, &Default::default()).unwrap().rounds.is_none()));
         for id in ["elimination", "trials"] {
             let p = d.playlists.iter().find(|p| p.mode == id).unwrap();

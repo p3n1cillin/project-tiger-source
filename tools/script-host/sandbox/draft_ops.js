@@ -277,7 +277,9 @@ export function addPlacement(lines, i, name, { array = false, verb = "place" } =
     depth += (code.match(/[([{]/g)?.length ?? 0) - (code.match(/[)\]}]/g)?.length ?? 0);
     if (end >= i && depth <= 0) break;
   }
-  out.splice(end + 1, 0, `${indentOf(out[start])}${/:\s*(#.*)?$/.test(out[end]) ? "    " : ""}${name}.${verb}()`);
+  // BullShcript requires a loop break to end its block.
+  const at = /^\s*break\s*(?:#.*)?$/.test(out[start]) ? start : end + 1;
+  out.splice(at, 0, `${indentOf(out[start])}${/:\s*(#.*)?$/.test(out[end]) ? "    " : ""}${name}.${verb}()`);
   return out;
 }
 

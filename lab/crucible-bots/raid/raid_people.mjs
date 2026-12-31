@@ -8,7 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 
 const HIGH = 1.5;                                                     // m a body's place may be over or under its box (as for the plates)
-export const boxName = (row, volumes) => [row.replace(/pm_volume$/, "_volume"), row.replace(/pm_(?=[a-z0-9_]+$)/, "tv_")].find((n) => n !== row && volumes[n]);
+export const boxName = (row, volumes, numbered = false) => [row.replace(/pm_volume$/, "_volume"), row.replace(numbered ? /pm_(?=[a-z0-9_]+(\[\d+\])?$)/ : /pm_(?=[a-z0-9_]+$)/, "tv_")].find((n) => n !== row && volumes[n]);
 
 // In Crota's End a trigger is anybody's as well: a bot that runs ahead opens the way like a player would. A trigger's box is the volume with its
 // name (pt_x: tv_x); the places file may name another one (extra.triggers).
@@ -21,6 +21,17 @@ export function makePeople({ note = () => {} } = {}) {
     let world;
     const inside = (q, [lo, hi]) => q[0] >= lo[0] && q[0] <= hi[0] && q[1] >= lo[1] && q[1] <= hi[1] && q[2] >= lo[2] - HIGH && q[2] <= hi[2] + HIGH;
     // Everybody on his feet: you and the bots. Undefined when the brains say nothing, or speak of another world.
+    const occupants = (m, poses) => {
+        if (!m.farm) return people(poses);
+        if (poses?.world !== world || !Number.isFinite(poses.t)) return;
+        const age = Date.now()/1000 - poses.t;
+        if (age < 0 || age > 1) return;
+        return Object.values(poses.poses ?? {}).filter(q => Array.isArray(q) && q.length >= 3 &&
+            q.slice(0,3).every(Number.isFinite) &&
+            // The cylinder origin is inside the shallow switch, but a
+            // standing Guardian's torso can be above its upper plane.
+            q[2]+0.9 >= m.box[0][2] && q[2] <= m.box[1][2]);
+    };
     const people = (poses) => (!poses || (poses.world && poses.world !== world) ? undefined
         : [...(Array.isArray(poses.you) ? [poses.you] : []), ...Object.values(poses.poses ?? {})]);
     return {
@@ -30,8 +41,9 @@ export function makePeople({ note = () => {} } = {}) {
             if (!existsSync(exportFile) || !existsSync(placesFile)) { note(`# people: no ${existsSync(exportFile) ? "places" : "export"} of ${name}: the client's own counts`); return; }
             const { volumes = {}, extra = {} } = JSON.parse(readFileSync(placesFile, "utf8"));
             for (const b of JSON.parse(readFileSync(exportFile, "utf8")).bundles ?? []) for (const r of b.rows ?? []) {
-                const v = r.typeId === 28 ? boxName(r.name, volumes) : undefined;
-                if (v) mons.set(`${b.bundle >>> 0}:${r.typeIndex}`, { name: r.name, box: volumes[v], client: 0, count: 0, all: false });
+                const farm = name === "raid_promise" && /^guard_caves_phase\.pm_puzzle_start\[[0-3]\]$/.test(r.name);
+                const v = r.typeId === 28 ? boxName(r.name, volumes, farm) : undefined;
+                if (v) mons.set(`${b.bundle >>> 0}:${r.typeIndex}`, { name: r.name, box: volumes[v], farm, client: 0, count: 0, all: false });
                 const t = r.typeId === 29 && TRIGGERED.has(name) ? triggerBox(r.name, volumes, extra.triggers) : undefined;
                 if (t) trigs.set(`${b.bundle >>> 0}:${r.typeIndex}`, { name: r.name, box: volumes[t], inside: false });
             }
@@ -42,18 +54,19 @@ export function makePeople({ note = () => {} } = {}) {
             const m = mons.get(`${msg.bundle >>> 0}:${msg.type_index}`);
             if (!m) return msg.count;
             m.client = msg.count;
-            const all = people(poses);
+            const all = occupants(m, poses);
             m.count = all ? Math.max(m.client, all.filter((q) => inside(q, m.box)).length) : m.client;
             return m.count;
         },
         // A phase began (again): the scripts may have forgotten who stands where, so it is all said once more.
-        again() { for (const m of mons.values()) { m.count = 0; m.all = false; } for (const t of trigs.values()) t.inside = false; },
+        again() { for (const m of mons.values()) { m.count = 0; m.all = false; if (m.farm) m.client = 0; } for (const t of trigs.values()) t.inside = false; },
         // Once a tick: the reports that differ from the last ones.
         tick(poses) {
             const all = people(poses), out = [];
             for (const [key, m] of mons) {
-                const here = all ? all.filter((q) => inside(q, m.box)).length : 0;
-                const n = all ? Math.max(m.client, here) : m.client, whole = !!all && all.length > 0 && here === all.length;
+                const present = m.farm ? occupants(m, poses) : all;
+                const here = present ? present.filter((q) => inside(q, m.box)).length : 0;
+                const n = Math.max(m.client, here), whole = !m.farm && !!all && all.length > 0 && here === all.length;
                 const [bundle, type_index] = key.split(":").map(Number);
                 if (n !== m.count) { m.count = n; out.push({ type: "player_monitor", bundle, type_index, count: n }); note(`# people: ${m.name}: ${n} (the client says ${m.client})`); }
                 if (whole !== m.all) { m.all = whole; out.push({ type: "monitor_all", bundle, type_index, all: whole }); }

@@ -73,6 +73,7 @@ static struct {
     int in_menu, net_up;
     Mod* icons; /* who chose the button icons */
     Mod* camera; /* who has the player's view */
+    Mod* behind; /* who has it in third person */
     Mod* damage; /* who says how hard hits are */
     Mod* capture;
     Mod* abilities; /* whose colour the ability boxes have */
@@ -462,8 +463,9 @@ static JSValue h_camera(JSContext* c, JSValueConst self, int argc, JSValueConst*
         if (JS_ToFloat64(c, &a[i], argv[i + 1])) return JS_EXCEPTION;
         if (!(a[i] >= -100 && a[i] <= 100)) return JS_ThrowRangeError(c, "camera.fly needs metres, up to 100");
     }
-    if (G.interrupted || !G.host.camera || (G.camera && G.camera != m)) return JS_NewInt32(c, 0);
-    if (ask == D1MOD_CAMERA_FREE) G.camera = a[0] != 0 ? m : NULL;
+    Mod** has = ask == D1MOD_CAMERA_BEHIND ? &G.behind : &G.camera; /* the free camera goes over third person, which comes back */
+    if (G.interrupted || !G.host.camera || (*has && *has != m)) return JS_NewInt32(c, 0);
+    if (ask == D1MOD_CAMERA_FREE || ask == D1MOD_CAMERA_BEHIND) *has = a[0] != 0 ? m : NULL;
     return JS_NewInt32(c, G.host.camera(G.host.user, ask, (float)a[0], (float)a[1], (float)a[2]));
 }
 
@@ -585,6 +587,10 @@ static void unload(Mod* m) {
     if (G.camera == m) {
         G.camera = NULL;
         G.host.camera(G.host.user, D1MOD_CAMERA_FREE, 0, 0, 0);
+    }
+    if (G.behind == m) {
+        G.behind = NULL;
+        G.host.camera(G.host.user, D1MOD_CAMERA_BEHIND, 0, 0, 0);
     }
     if (m->ctx) {
         JS_FreeValue(m->ctx, m->emit);

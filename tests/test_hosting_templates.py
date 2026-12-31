@@ -133,6 +133,18 @@ class Render(unittest.TestCase):
 
 
 class Templates(unittest.TestCase):
+    def test_wrath_profile_includes_all_raid_activities(self):
+        table = (FX / "scripts" / "activities.txt").read_text(encoding="utf-8")
+        picks = {row[0] for line in table.splitlines()
+                 if len(row := line.split()) >= 2 and row[1] == "raid_promise"}
+        self.assertTrue(picks)
+        profile = (REPO / "ps4/profiles/full-game.env").read_text(encoding="utf-8")
+        rows = re.search(r"^D1_AH_SCRIPTS_ROWS_ACTIVITIES=(.+)$", profile, re.MULTILINE)
+        self.assertIsNotNone(rows)
+        for index in sorted(picks):
+            with self.subTest(index=index):
+                self.assertIn(index, rows.group(1).split(","))
+
     def test_fixtures_the_templates_name_exist(self):
         missing = []
         for f in sorted(SESSIONS.glob('*.env')):

@@ -129,6 +129,16 @@ int d1_detour_seal(void) {
     return err;
 }
 
+// The registers are saved on the game's stack, under its red zone (trampoline.h). Not on macOS: there they are a copy.
+u8* d1_detour_stack(u64* regs) {
+#ifdef __APPLE__
+    (void)regs;
+    return d1m_stack();
+#else
+    return (u8*)(regs + 16) + 128;
+#endif
+}
+
 // ------------------------------------------------------------------------------------------
 // Detours: at eboot+va, `len` bytes of whole instructions (checked against `span`, none of them
 // RIP-relative) are replaced by a jump to a stub that saves every register (and ymm0-15),

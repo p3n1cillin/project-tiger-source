@@ -6,8 +6,7 @@
 # Phase 7 of 7, cleanup_crypt_phase: the end of the strike. The phase row carries nothing but
 # its utilities: when the boss is down the strike is complete and the lifetime ends the game
 # after the results (30 follows the #506 scripts' usage, unverified).
-
-
+encounter_handle enc_hoard
 
 script init(): pass
 
@@ -15,5 +14,6 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # convention from the #506 scripts, unverified
 
 script main():
+    enc_hoard.put_out()
     sleep(3)
     set_activity_complete()

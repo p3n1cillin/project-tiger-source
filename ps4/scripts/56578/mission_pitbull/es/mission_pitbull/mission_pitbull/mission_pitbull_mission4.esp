@@ -9,6 +9,7 @@
 # inferred from the names).
 
 mission_pitbull_objective pitbull_atrium_clear_objective
+nav_point clear_cabal_fallback_nav_point
 encounter_handle bundle_e45dbdc3
 
 script init(): pass
@@ -17,6 +18,8 @@ script complete(): pass
 
 script main():
     pitbull_atrium_clear_objective.announce()
+    pitbull_atrium_clear_objective._player_objective.nav_point_activate(clear_cabal_fallback_nav_point)  # waypoint: by analogy (ours)
     bundle_e45dbdc3.begin_clear()
     sleep_until(bundle_e45dbdc3.clear_cleared())
+    pitbull_atrium_clear_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pitbull_atrium_clear_objective.finish()

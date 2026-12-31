@@ -454,7 +454,7 @@
     "respawn": false
    },
    "mercy_lead": null,
-   "tie": "most_alive",
+   "tie": "zone",
    "scoring": [
     {
      "incident": "player_kill",
@@ -748,7 +748,7 @@
     "respawn": false
    },
    "mercy_lead": null,
-   "tie": "most_alive",
+   "tie": "zone",
    "scoring": [
     {
      "incident": "player_kill",
@@ -810,7 +810,7 @@
     "respawn": false
    },
    "mercy_lead": null,
-   "tie": "most_alive",
+   "tie": "zone",
    "scoring": [
     {
      "incident": "player_kill",

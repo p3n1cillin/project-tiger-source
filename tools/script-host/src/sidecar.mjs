@@ -13,6 +13,7 @@
 // D1_SCRIPT_HOST_LOG=quiet|lua (stderr detail; default: no Lua notes),
 // D1_SCRIPTS_TRACE_CALLS=1 (a short trace of object, interact and squad calls on stderr; off when unset).
 
+import { readFarm } from "./server_farm.mjs";
 import { createInterface } from "node:readline";
 import { assistFromEnv } from "./assist.mjs";
 import { CallTrace, callTraceEnv } from "./call_trace.mjs";
@@ -29,6 +30,7 @@ import {
   bundlesPathFor,
   DEFAULT_TICK_HZ,
   PROTOCOL_VERSION,
+  raidPlaces,
   readBundlesFile,
 } from "./session.mjs";
 
@@ -46,10 +48,12 @@ export class Sidecar {
   }
 
   send(msg) {
+    // Older hosts reject unknown messages. They can still run the encounter.
+    if (msg.type === "wrath_cache" && !this.wrathCache) return;
     // Lua notes only when asked; stub calls and unanswered natives always.
     // The assist's lines (lab, synthetic) always go out so the host can count them, and the orders' lines, which say who was sent where,
     // and what a script itself prints: which squad a wait still hangs on.
-    const assisted = msg.type === "log" && typeof msg.text === "string" && /^(?:⚠ ASSIST|assist \(lab|sandbox: |default-(?:task|objective): |lua print |doors: )/.test(msg.text);
+    const assisted = msg.type === "log" && typeof msg.text === "string" && /^(?:⚠ ASSIST|assist \(lab|sandbox: |default-(?:task|objective): |lua print |doors: |Server Farm|Wrath plate accepted$)/.test(msg.text);
     // The call trace goes out as its own message type, which the process prints on stderr and never puts on the wire.
     const traced = msg.type === "log" ? this.trace?.pick(msg.text) : undefined;
     if (traced !== undefined) this.write({ text: traced, type: "trace" });
@@ -105,6 +109,7 @@ export class Sidecar {
     if (msg.build !== undefined && String(msg.build) !== "56578") {
       return this.error(`build ${msg.build} not supported (56578 only)`, true);
     }
+    this.wrathCache = msg.activity === "raid_promise" && msg.wrath_cache === true;
     if (msg.log === "lua") this.logLua = true;
     const env = { ...this.env };
     if (msg.tiger_dir) env.D1_TIGER_DIR = msg.tiger_dir;
@@ -166,8 +171,17 @@ export class Sidecar {
     } catch (error) {
       this.error(`D1_SCRIPTS_KNOWN_ORDERS: ${error.message}`);
     }
+    let farmLayout;
+    if (msg.activity === "raid_promise" && env.D1_WRATH_FARM) {
+      try { farmLayout = readFarm(env.D1_WRATH_FARM); }
+      catch (error) { this.write({type:"log",text:"Server Farm map unavailable: "+error.message}); }
+    }
     this.session = await ActivitySession.create({
+      farmLayout,
+      localFarmTeam: Boolean(env.D1_WRATH_STATE_DIR),
       activity: msg.activity,
+      activityHash: msg.activity_hash,
+      interactionPlaces: msg.activity === "raid_promise" && !msg.bundles ? raidPlaces(bundlesPath) : undefined,
       assist,
       bs,
       bundles,

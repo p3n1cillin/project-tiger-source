@@ -10,9 +10,10 @@
 # in the spawn-ambient volume (the melee, the shanks and the vandals); the named
 # Fallen (sq_randal) comes at the second air lock. The optional puzzle: when
 # all four start monitors have a player in them the puzzle line plays and the
-# 86 cylinders and the two monitors stand (the cylinders' order, and what the
-# four hooks and filters do, are not written). The three air locks' doors, the
-# lights and the cooldown hooks are devices and hooks the script does not write.
+# 86 cylinders and the two monitors stand. server_farm.mjs handles the
+# optional sequence with a local layout and fresh position reports.
+# Two door rows serve three
+# crossings. Opening on the matching numbered crossing is provisional.
 
 raid_promise_objective po_guard_caves
 objective obj_server
@@ -24,6 +25,11 @@ static_array<object, 86> o_cylinder
 object o_left_monitor
 object o_right_monitor
 sequence seq_puzzle_start
+device d_air_lock_1
+device d_air_lock_2
+device d_server_farm_lights
+device d_left_monitor
+device d_right_monitor
 trigger_volume tv_air_lock_1
 player_monitor pm_air_lock_1 bind(tv_air_lock_1)
 trigger_volume tv_air_lock_2
@@ -35,12 +41,19 @@ player_monitor pm_spawn_ambient bind(tv_spawn_ambient)
 static_array<player_monitor, 4> pm_puzzle_start
 encounter_handle raid_promise_guard
 
+interactable _left
+interactable _right
+
+def user_import():
+    _left.import_only_bind(o_left_monitor)
+    _right.import_only_bind(o_right_monitor)
+
 script init(): pass
 
 script complete(): pass
 
 script sc_ambient():
-    sleep_until(pm_spawn_ambient.test_any_inside())
+    sleep_until(pm_spawn_ambient.was_entered())
     sq_melee.set_objective(obj_server)
     sq_melee.place()
     for i in range(0, 3):
@@ -48,26 +61,40 @@ script sc_ambient():
         sq_shank[i].place()
         sq_vandal[i].set_objective(obj_server)
         sq_vandal[i].place()
-    sleep_until(pm_air_lock_2.test_any_inside())
+    sleep_until(pm_air_lock_2.was_entered())
     sq_randal.set_objective(obj_server)
     sq_randal.place()
 
 # The optional puzzle: it does not hold the phase.
-script sc_puzzle():
+def all_starts_occupied():
     for i in range(0, 4):
-        sleep_until(pm_puzzle_start[i].test_any_inside())
+        if not pm_puzzle_start[i].test_any_inside():
+            return false
+    return true
+
+script sc_puzzle():
+    # A single player walking across the four pads must not start the puzzle.
+    sleep_until(all_starts_occupied())
     seq_puzzle_start.start()
+    d_server_farm_lights.set_device_position(1)
+    _left.enable_all_players()
+    _right.enable_all_players()
     o_left_monitor.create()
     o_right_monitor.create()
+    d_left_monitor.set_device_position(1)
+    d_right_monitor.set_device_position(1)
     for cylinder in o_cylinder:
         cylinder.create()
+    o_left_monitor.arm_farm()
 
 script main():
     po_guard_caves.announce()
     sc_ambient.wake()
     sc_puzzle.wake()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
-    sleep_until(pm_air_lock_1.test_any_inside() or raid_promise_guard.entered())
-    sleep_until(pm_air_lock_2.test_any_inside() or raid_promise_guard.entered())
-    sleep_until(pm_air_lock_3.test_any_inside() or raid_promise_guard.entered())
+    sleep_until(pm_air_lock_1.was_entered() or raid_promise_guard.entered())
+    d_air_lock_1.set_device_position(1)
+    sleep_until(pm_air_lock_2.was_entered() or raid_promise_guard.entered())
+    d_air_lock_2.set_device_position(1)
+    sleep_until(pm_air_lock_3.was_entered() or raid_promise_guard.entered())
     po_guard_caves.finish()

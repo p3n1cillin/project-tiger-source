@@ -119,5 +119,9 @@ makes ([`WorldRestart`](../ps4/d1-server/crates/d1-activity-host/src/script_brid
   winner (`0x4005C0`). How many of a side stand the client counts itself, and that somebody is the last one (`0x3D6080`).
 - **What is said**: incidents 2450 `pvp_round_won` and 1329 `pvp_round_lost` name a side (body selector 4 = `0x80800DD4`: the head and an i8),
   164 `pvp_round_tied` nobody. They have no names in the catalogue; the hashes are these names'.
+- **When its time is over**: `elimination.tiebreaker` is one zone, and on all 31 maps the very object of one of that map's Control zones (Skyshock calls its script `elimination_mangle`).
+  Recorded matches of [Trials](crucible-modes/trials.md) and [Crimson Doubles](crucible-modes/doubles.md) show it open for 30 s when the round's
+  time is over, and a round nobody took go to the side with more left. Inferred: that who takes it has the round. **Ours**: a round
+  nobody took is drawn when both sides are level.
 - **Open**: `0xD3320C25`, 7 in the round modes, 0 in Skirmish and Doubles, absent where nobody is revived.
   `minimum_seconds_to_resurrect` is 7; the client takes another number from the player's own record when the host gives one (`0x90A140`).

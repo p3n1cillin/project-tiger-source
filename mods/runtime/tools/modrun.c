@@ -64,7 +64,7 @@ static void damage(void* u, int dealt, int taken) {
 }
 
 static int camera(void* u, int ask, float a, float b, float c) {
-    static const char* const k_ask[] = {"free", "fly", "panorama"};
+    static const char* const k_ask[] = {"free", "fly", "panorama", "behind"};
     printf("camera %s %.2f %.2f %.2f\n", k_ask[ask], a, b, c);
     return 1;
 }

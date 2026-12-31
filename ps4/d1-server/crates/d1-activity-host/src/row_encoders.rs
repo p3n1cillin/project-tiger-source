@@ -805,6 +805,34 @@ pub(crate) fn zone_object(resets: u32) -> Vec<u8> {
     image
 }
 
+/// Where an object is that a match puts out once in each of its turns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Turn {
+    There,
+    Gone,
+}
+
+impl Turn {
+    /// Its row's number, which has to rise with every change. The client makes an object only when the number is higher than the last one
+    /// it made or was told is not there (56578 `0x123a82`, `0x123cfc`): "there" after "not there" with the same number is nothing. And it
+    /// takes one away only for a higher number (`0x123991`). Out of the turn alone, so that every client has the same.
+    pub fn number(self, turn: u32) -> u32 {
+        match self {
+            Turn::There => 2 * turn,
+            Turn::Gone => 2 * turn + 1,
+        }
+    }
+}
+
+/// The zone that decides a round: another one each time it `opens`, and gone in the next. A row put back to its start says nothing, and
+/// the client keeps what it has: the zone stood open all through the next round.
+pub(crate) fn tiebreaker_zone(opens: u32, is: Turn) -> Vec<u8> {
+    let mut image = zone_object(opens);
+    put_u32(&mut image, 0, is.number(opens));
+    image[8] = u8::from(is == Turn::There);
+    image
+}
+
 /// A zone's report in its object's B, laid out as a carried object's ([`carried_by`]).
 const TAG_ZONE_STATE: u32 = 0x8080_244D;
 

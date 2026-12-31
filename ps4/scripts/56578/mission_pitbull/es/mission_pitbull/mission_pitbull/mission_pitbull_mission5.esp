@@ -12,6 +12,7 @@
 
 mission_pitbull_objective_nav pitbull_atrium_get_data_objective
 mission_pitbull_objective pitbull_atrium_clear_again_objective
+nav_point clear_cabal_fallback_nav_point
 interactable_incident_listener il_scan
 encounter_handle bundle_e45dbdc3
 
@@ -28,6 +29,8 @@ script main():
     il_scan.stop_scan()
     pitbull_atrium_get_data_objective.finish()
     pitbull_atrium_clear_again_objective.announce()
+    pitbull_atrium_clear_again_objective._player_objective.nav_point_activate(clear_cabal_fallback_nav_point)  # waypoint: by analogy (ours)
     bundle_e45dbdc3.begin_waves()
     sleep_until(bundle_e45dbdc3.waves_cleared())
+    pitbull_atrium_clear_again_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pitbull_atrium_clear_again_objective.finish()

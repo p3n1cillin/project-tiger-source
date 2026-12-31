@@ -1621,12 +1621,19 @@ mod cost_tests {
 
     /// Needs the owned content: `D1_CONTENT_CACHE` with the entries, or `D1_PKGDIR`, `D1_ORACLE` and
     /// `D1_EBOOT` to extract them.
-    #[test]
-    fn the_games_own_node_costs() {
+    fn owned_content() -> bool {
         let set = |k: &str| std::env::var_os(k).is_some();
         let cached = std::env::var_os("D1_CONTENT_CACHE").is_some_and(|d| Path::new(&d).join(format!("{REQUIREMENT_TABLE_TAG:08x}.bin")).is_file());
-        if !cached && !["D1_PKGDIR", "D1_ORACLE", "D1_EBOOT"].into_iter().all(set) {
+        let owned = cached || ["D1_PKGDIR", "D1_ORACLE", "D1_EBOOT"].into_iter().all(set);
+        if !owned {
             eprintln!("SKIP: set D1_CONTENT_CACHE, or D1_PKGDIR, D1_ORACLE and D1_EBOOT, to read the game's node costs");
+        }
+        owned
+    }
+
+    #[test]
+    fn the_games_own_node_costs() {
+        if !owned_content() {
             return;
         }
         use crate::rewards::currencies::{GLIMMER, WEAPON_PARTS};
@@ -1635,5 +1642,19 @@ mod cost_tests {
         assert_eq!(cost(426_241_699, 0), [(held(GLIMMER), 250), (held(WEAPON_PARTS), 2)]);
         assert_eq!(cost(1_043_661_638, 2), [(held(GLIMMER), 400), (held(WEAPON_PARTS), 5), (held(2_882_093_969), 5)]);
         assert_eq!(cost(1_830_627_146, 0), [(held(GLIMMER), 50)]);
+    }
+
+    /// The Ascend steps that `investment::talents` tests with, each item by its content index.
+    #[test]
+    fn the_games_own_ascend_steps() {
+        if !owned_content() {
+            return;
+        }
+        for (content, node, level, _, price) in crate::investment::talents::tests::YEAR_ONE {
+            let item = crate::investment::talents::item_def(content).unwrap();
+            let grid = crate::content::grid_index(item.talent_grid).unwrap();
+            assert_eq!(step_item_level(&ContentCacheLoader, grid, node, 0).unwrap(), Some(level as i32), "{content}");
+            assert_eq!(step_cost(&ContentCacheLoader, grid, node, 0, 0).unwrap(), price, "{content}");
+        }
     }
 }

@@ -43,11 +43,15 @@ param(
     [string]$TestPythonSha256,
     # Tests only (needs the test pin above): the SHA-256 of a synthetic SDL3 zip.
     [string]$TestSdlSha256,
+    # Tests only (needs the test pin above): the SHA-256 of a synthetic FSR loader and upscaler, with a comma between.
+    [string]$TestFsrSha256,
     # Optional native bundle (the launcher's "Run without the emulator" option): d1native.exe (native/build-win.ps1) and the official
     # SDL3 Windows zip (pinned below). It goes in bin/native/ under the emulator's file name, which is how the contained boot finds it;
     # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
     [string]$NativeExe,
     [string]$SdlZip,
+    # Optional, with -NativeExe: a folder with AMD's two FSR files (pinned below). Without them the game offers neither FSR 3.1 nor FSR 4.
+    [string]$FsrDir,
     # Optional mission sandbox (the launcher's "Mission sandbox" button) and This PC's mission scripts, which are off without it: the official Node win-x64 zip and a built Blam-Network
     # tiger checkout; tools/release/pack_sandbox.py pins and checks both. -ServerDir then also holds d1-world-geometry.exe.
     # Needs python on PATH. Both parameters, or neither.
@@ -93,9 +97,18 @@ if ($TestPinVersion -or $TestPinSha256) {
 # The native bundle's SDL3: the official libsdl-org release zip (https://github.com/libsdl-org/SDL/releases), SHA-256 of SDL3-<version>-win32-x64.zip.
 $Sdl = @{ Version = '3.4.22'; Sha256 = '274a51d063f1e66dc4a529af80e52e5f9de382be3f045b84f0560d76b277f417' }
 $Python = @{ Version = '3.14.11'; Sha256 = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964' }
+# AMD's signed FSR files (FSR SDK 2.4.0, MIT). One folder of its repository at a fixed commit has them: the SDK's own zip is some 200 MB.
+$Fsr = @{ Version = '2.4.0'; Url = 'https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/raw/7539ae8b6568ad29ed78a753404351daf3b5cca7/Kits/FidelityFX/signedbin/'
+    Files = [ordered]@{
+        'amd_fidelityfx_loader_vk.dll'   = '38a56a01fb3565c0757d9f5c1e4e69de4b65e5f2e5769b323b200dc1f142bab9'
+        'amd_fidelityfx_upscaler_vk.dll' = '4a7e895af6e0b615d40a84d59eb8c2b1054ad91cdd0c739567940270d51bdab7' } }
 if ($TestSdlSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestSdlSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
     $Sdl.Sha256 = $TestSdlSha256.ToLowerInvariant()
+}
+if ($TestFsrSha256) {
+    if (-not $IsTestPin) { throw 'New-TesterRelease: -TestFsrSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
+    $Fsr.Files['amd_fidelityfx_loader_vk.dll'], $Fsr.Files['amd_fidelityfx_upscaler_vk.dll'] = $TestFsrSha256.ToLowerInvariant() -split ','
 }
 if ($TestPythonSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestPythonSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
@@ -175,6 +188,15 @@ if ($PythonZip) {
 
 # The native bundle (optional): d1native.exe plus the pinned SDL3 zip; OpenSSL is taken from the pinned Python zip checked above.
 if ([bool]$NativeExe -ne [bool]$SdlZip) { Fail '-NativeExe and -SdlZip go together' }
+if ($FsrDir -and -not $NativeExe) { Fail '-FsrDir goes with -NativeExe' }
+if ($FsrDir) {
+    foreach ($n in $Fsr.Files.Keys) {
+        $f = Join-Path $FsrDir $n
+        if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Fail "-FsrDir has no ${n}: take it from $($Fsr.Url)$n" }
+        $got = (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($got -ne $Fsr.Files[$n]) { Fail "refusing ${n}: its SHA-256 $got is not that of the pinned FSR SDK $($Fsr.Version) ($($Fsr.Files[$n])). Take it from $($Fsr.Url)$n" }
+    }
+}
 if ($NativeExe) {
     if (-not $PythonZip) { Fail 'the native bundle takes its OpenSSL from the pinned Python zip: pass -PythonZip' }
     foreach ($f in $NativeExe, $SdlZip) { if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { Fail "missing native bundle file: $f" } }
@@ -220,7 +242,7 @@ if ($DryRun) {
     foreach ($x in $emuExtra) { Write-Host "  $($x.Path)" }
     Write-Host "  bin/pwsh/  <-  PowerShell $($Pwsh.Version) ($($pwshEntries.Count) entries, hash verified)"
     if ($PythonZip) { Write-Host "  bin/python/  <-  Python $($Python.Version) embeddable ($($pythonEntries.Count) entries, hash verified)" }
-    if ($NativeExe) { Write-Host "  bin/native/  <-  $(Split-Path -Leaf $NativeExe) as shadPS4.exe, SDL3 $($Sdl.Version) (hash verified), OpenSSL from the Python zip, mods/ (the commit's mods)" }
+    if ($NativeExe) { Write-Host "  bin/native/  <-  $(Split-Path -Leaf $NativeExe) as shadPS4.exe, SDL3 $($Sdl.Version) (hash verified), OpenSSL from the Python zip, mods/ (the commit's mods)$(if ($FsrDir) { ", AMD FSR SDK $($Fsr.Version) (hashes verified)" })" }
     if ($NodeZip) { Write-Host '  bin/node/ and third-party/Blam-Network_tiger/  <-  the mission sandbox (tools/release/pack_sandbox.py)' }
     Write-Host '  RELEASE.txt'; Write-Host '  SHA256SUMS.txt'
     Write-Host "  beside the ZIP: $zipSumsName"
@@ -280,6 +302,7 @@ try {
         try { foreach ($n in 'SDL3.dll', 'LICENSE.txt') { [IO.Compression.ZipFileExtensions]::ExtractToFile($sz.GetEntry($n), (Join-Path $nativeDir $n), $true) } } finally { $sz.Dispose() }
         foreach ($n in 'libssl-3.dll', 'libcrypto-3.dll') { Copy-Item -LiteralPath (Join-Path $pythonDir $n) -Destination $nativeDir }
         $nativeFiles = @('shadPS4.exe', 'SDL3.dll', 'LICENSE.txt', 'libssl-3.dll', 'libcrypto-3.dll') | ForEach-Object { "bin/native/$_" }
+        if ($FsrDir) { foreach ($n in $Fsr.Files.Keys) { Copy-Item -LiteralPath (Join-Path $FsrDir $n) -Destination $nativeDir; $nativeFiles += "bin/native/$n" } }
         # The game takes the mods beside it: every mod of the released commit (a folder of mods/ with a mod.json).
         $mods = @(Get-ChildItem -LiteralPath (Join-Path $stage 'mods') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'mod.json') })
         if (-not $mods) { Fail 'the commit has no mods (mods/<name>/mod.json) for the native bundle' }
@@ -315,6 +338,7 @@ try {
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
         if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0). Its mods (all off until switched on) are in bin/native/mods/." }
+        if ($FsrDir) { "AMD FSR SDK $($Fsr.Version) in bin/native/: $($Fsr.Files.Keys -join ' and '), as AMD signed them ($($Fsr.Url)), under the MIT licence: Copyright (C) 2026 Advanced Micro Devices, Inc.; the notice is in native/src/ffx_api.h. The game loads them when it starts and runs without them too. AMD hasn't published the source of FSR 4." }
         if ($NodeZip) { 'Mission sandbox: the official Node program in bin/node/ (its LICENSE beside it) and Blam Network''s poodle, gibbon and BullShcript (MIT) with @craftycodie/cstruct (MIT) in third-party/; versions and hashes are in tools/release/pack_sandbox.py, licences in THIRD_PARTY.md.' }
         if ($TimPage) { 'TIM, the Tiger Item Manager, in tools/item_manager/tim/: Destiny Item Manager (https://github.com/DestinyItemManager/DIM, MIT) at the commit pinned in tools/tim/build.py, with tools/tim/tim.patch. Its licences are beside it.' }
         ''

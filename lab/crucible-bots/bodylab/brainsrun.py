@@ -137,7 +137,7 @@ if 'unlimited' in sys.argv[2:]:    # every gun topped up, heavy too
 if 'nosynth' in sys.argv[2:]:   # bots' shots and melee never write enemy health; any enemy that
     brain.SYNTH_PVE = False       # dies was killed by the game's own damage (a real shot or your weapon)
 g = lab.Game()
-log = open(os.path.join(HERE, 'brainsrun.txt'), 'a')
+log = open(os.path.join(os.environ.get('D1_WRATH_STATE_DIR') or HERE, 'brainsrun.txt'), 'a')
 def say(m):
     line = time.strftime('%H:%M:%S ') + m
     print(line); log.write(line + '\n'); log.flush()
@@ -199,7 +199,7 @@ say(f'bots {BOTS}')
 if os.environ.get('CB_AIMLOG') == '1' and ('pveonly' in sys.argv[2:] or brain.PVE):
     try:
         import gzip
-        _al = os.path.join(os.path.dirname(HERE), '_private', 'tmp', time.strftime('aimlog-%m%d-%H%M%S.csv.gz'))
+        _al = os.path.join(os.environ.get('D1_WRATH_STATE_DIR') or os.path.join(os.path.dirname(HERE), '_private', 'tmp'), time.strftime('aimlog-%m%d-%H%M%S.csv.gz'))
         os.makedirs(os.path.dirname(_al), exist_ok=True)
         brain.AIMLOG[0] = gzip.open(_al, 'wt', compresslevel=1, encoding='ascii', errors='replace', newline='')
         brain.AIMLOG[0].write('t,bot,enemy,squad,m,off_side,off_up,held,mag,gun,state,x,y,z,shots\n')
@@ -219,3 +219,7 @@ try:
 finally:
     if ROSTER is not None:
         ROSTER.remember(brain.WHO, brain.team_of)
+        if os.environ.get('CB_GROWING') == '1':
+            import growing
+            for line in growing.came_home([who.p.name for i, who in sorted(brain.WHO.items()) if brain.team_of(i) == brain.team_of(0)], not brain.PVE_ONLY):
+                say(f'growing: {line}')

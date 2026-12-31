@@ -116,6 +116,10 @@
             free: on => host.camera(0, on === false ? 0 : 1, 0, 0),
             fly: (ahead, right, up) => host.camera(1, ahead || 0, right || 0, up || 0),
             panorama: () => host.camera(2, 0, 0, 0) === 1,
+            behind(distance, up) {
+                if (distance === false || distance === undefined || distance === null) return host.camera(3, 0, 0, 0);
+                return host.camera(3, 1, distance, up || 0);
+            },
         },
         travel: {
             here: () => host.travel(0, 0),

@@ -19,5 +19,21 @@ def place_set(objective_row):
         sq.set_objective(objective_row)
         sq.place()
 
+# A single zero count can be a temporary loss of visibility. Each lane
+# must report a living Servitor and then a stable defeat before shelter.
+def down(sq):
+    return sq.was_reported_alive() and sq.held_down(3) and sq.alive_count() == 0
+
+def down_count():
+    total = 0
+    for sq in [sq_servitor_arc, sq_servitor_solar, sq_servitor_void]:
+        if down(sq):
+            total = total + 1
+    return total
+
+def retire():
+    for sq in [sq_servitor_arc, sq_servitor_solar, sq_servitor_void]:
+        sq.remove()
+
 def all_down():
-    return sq_servitor_solar.alive_count() == 0 and sq_servitor_arc.alive_count() == 0 and sq_servitor_void.alive_count() == 0
+    return down(sq_servitor_solar) and down(sq_servitor_arc) and down(sq_servitor_void)
