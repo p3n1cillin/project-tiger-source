@@ -428,10 +428,13 @@ pub fn kill_credit(image: &[u8]) -> Option<[u8; 8]> {
     (len * 8 >= 627 + 64).then(|| body_bits(image, 627, 64)).flatten().filter(|id| *id != 0).map(u64::to_be_bytes)
 }
 
+/// UDT 18 stores incident indices between the count and the payload length.
+pub(crate) const INCIDENT_CAPACITY: u32 = (0xD4 - 4) / 4;
+
 /// What a kill report says besides "a kill": its other incidents (weapon slot and type, the enemy's kind and race), as the
 /// client lists them: up to 21 seen, room for 52. Which is which: `d1-responder`'s `investment/husk.rs`.
 pub fn kill_facts(image: &[u8]) -> Vec<u32> {
-    let n = image.get(..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap())).min(52) as usize;
+    let n = image.get(..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap())).min(INCIDENT_CAPACITY) as usize;
     (1..=n).filter_map(|k| image.get(4 * k..4 * k + 4)).map(|b| u32::from_le_bytes(b.try_into().unwrap()))
         .filter(|i| ![ANY_KILL, KILL].contains(i)).collect()
 }
@@ -2002,7 +2005,7 @@ impl ActivityInstance {
         if let ClientMessage::Other { user_defined_type: 18, struct_image } = msg {
             if let Some(n) = struct_image.get(0..4).map(|b| u32::from_le_bytes(b.try_into().unwrap())) {
                 let mut types = Vec::new();
-                for k in 0..n.min(8) as usize {
+                for k in 0..n.min(INCIDENT_CAPACITY) as usize {
                     if let Some(b) = struct_image.get(4 + 4 * k..8 + 4 * k) {
                         let t = u32::from_le_bytes(b.try_into().unwrap());
                         types.push(t);
@@ -5015,6 +5018,22 @@ mod tests {
         i.on_client_message(&open, now);
         let who = i.joined_identity().expect("joined").to_vec();
         assert_eq!(*log.lock().unwrap(), [who, b"glimmer".to_vec()], "a second report is the same opening");
+    }
+
+    #[test]
+    fn late_kill_in_a_super_chain_is_credited_once() {
+        let catalog = crate::incident_catalog::IncidentCatalog::built_in().unwrap();
+        let mut image = vec![0u8; 0xD8];
+        let ids = [993u32, 1423, 2389, 812, 2793, 3856, 3072, 3336, ANY_KILL, KILL];
+        image[..4].copy_from_slice(&(ids.len() as u32).to_le_bytes());
+        for (field, id) in image[4..].chunks_exact_mut(4).zip(ids) {
+            field.copy_from_slice(&id.to_le_bytes());
+        }
+        assert_eq!(crate::script_bridge::pve_counts(&catalog, &image, ids.len() as u32).kills, 1);
+        assert_eq!(kill_facts(&image), ids[..8]);
+        image[4..0xD4].fill(0);
+        image[0xD4..].copy_from_slice(&KILL.to_le_bytes());
+        assert_eq!(crate::script_bridge::pve_counts(&catalog, &image, u32::MAX).kills, 0);
     }
 
     /// #1389: a kill chain on a step-driven instance pays its own player, for its own kills only.

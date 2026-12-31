@@ -6,7 +6,7 @@
 # "Kill the target" (rows <name>._player_objective and ._nav_point; the target is a row of a private area, see
 # patrol_accel_com01_vip_target.esu). Incidents by name hash: one of the four the original hosts said for a VIP mission taken (capture:
 # two of them); done, bounty_complete and the one recorded for it. 50 Vanguard reputation as since the update of April 2016 (Game
-# Informer, 3 April 2016). Ours: the target is there from when the mission is taken, 250 XP. It is dead when
+# Informer, 3 April 2016). Ours: the target is there from when the mission is taken, 500 XP (measured by Project Golden Age). It is dead when
 # the client reports its squad down while its area stays loaded, with a kill of the fireteam's within 2 seconds. A target
 # whose area streamed out stays pending and comes back when a member is near again.
 # 250 Glimmer: what recordings of the original show most often for a patrol mission (14 payments); that this kind pays it: ours.
@@ -59,7 +59,7 @@ def run(target):
         target.remove()
     else:
         target.done()
-        pay_patrol_mission(50, 250, 250, 0x994ceb7e)
+        pay_patrol_mission(50, 250, 500, 0x994ceb7e)
         _player_objective.show_complete()
         sleep(5)  # as long as the game keeps it on the screen
     _player_objective.clear()
