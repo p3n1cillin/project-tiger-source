@@ -34,6 +34,7 @@ pub mod public_event;
 pub mod records;
 pub mod remote;
 pub mod store;
+pub mod strike_hoard;
 pub mod tables;
 pub mod talent_grid;
 
