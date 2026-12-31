@@ -36,6 +36,8 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 830, 833, 834 | Read together by 116 activities' join rules (Crucible, the Dreadnaught's strikes and raids among them). The Director's Dark Below requirement reads 830 and 833; with them clear it is not met. |
 | 832 | The Director's Dark Below requirement. Without it The Dark Below shows "requires". |
 | 1761 | The Director's Vault of Glass (Venus) and Crota's End (Moon) nodes, and nothing else in the game's data: without it the Director only hints at them (node state 2, artwork and no marker), and they cannot be selected. 1761 alone is enough: with it, and without 1638, the Vault of Glass could be picked from orbit and launched (56578, one Guardian). The Vault of Glass node takes 1638, or its own completion flag, in place of 1761; that is only read, not tried. Read from the nodes' own state lists (0x264360, 56578). Whether the raid can then be launched is still its own rule (128 for the Vault of Glass). |
+| 1762 | The five challenge nodes of year 1's Prison of Elders on the Reef's map: without it they are shown and cannot be selected. Not in the list: the server adds it once level 28 is finished (completion 145, flag 291), with the four flags of the week's two arenas. |
+| 2984 to 3003 | A pair for each arena of level 32 and 34 (rows 28 to 37): the even one shows its node, the odd one is in its launch rule. The client's own schedule (content 0x80a5e24f) turned them on in a round of five weeks from 19 May 2015 to September 2016; the server goes on with that round (`frontier.rs prison_flags`). |
 | 2480 | The level-15 subclasses (Bladedancer, Defender, Sunsinger): each definition's unlock list reads it (opcode 1), next to its class flag (Hunter 2493, Titan 2515, Warlock 2522). Unset, they show "Requires level 15" at any level. Source: the contributor's reading of the subclass definitions (#788). A level-40 tester whose list lacked it was refused Defender (17 December). Served from level 15 with `D1_SUBCLASS_LEVELS=1`. The third subclasses (Sunbreaker, Nightstalker, Stormcaller) read only their class flag, as the starting ones do (read from their 56578 definitions, not tried in the game). |
 | 2539, 2549 | No activity rule reads them; in the default list since October. |
 | 2667 | No activity rule reads it; served with 2669 in the tested set. |
@@ -83,7 +85,8 @@ its pair clear.
 | 2838 | Read every frame by a settings check (0x546F20); when set, sign-in sends the Guardian into A Guardian Rises instead of orbit | |
 
 For local testing only, the launcher's This PC profiles also serve flag 3914, which makes The Lighthouse selectable without a flawless Trials Passage. The hosted-session flag lists do not include it; a flawless Passage still opens the Lighthouse there.
-The same profiles serve flag 2161, which the Heart of the Foundation emblem's own definition asks for (a redemption-code emblem; a This PC run let it be equipped). Hosted sessions do not.
+
+The same profiles serve flag 2161, which the Heart of the Foundation emblem's own definition asks for (a redemption-code emblem; a This PC run let it be equipped). Hosted sessions do not.
 
 The launcher's new-Guardian route served 305 and 3389 (added in October so the Director's Earth page
 showed its nodes, before the patrol rule was read; see notes/ps4-56578-patrol-worlds-2026-12-07.md),

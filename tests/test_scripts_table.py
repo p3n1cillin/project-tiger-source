@@ -136,7 +136,7 @@ class Committed(unittest.TestCase):
         for i in (0, 1, 93, 424):   # the Tower, patrols: the open world and the public host serve them
             self.assertNotIn(i, rows)
 
-    def test_each_captured_arena_level_runs_its_own_activity(self):
+    def test_each_arena_level_runs_its_own_activity(self):
         # ps4/scripts/56578/arena_champion/activity-rows.tsv (the arena generator's) names a level's own @activity for its row;
         # the world stays arena_champion (world=), and a row without its own level says it borrows the default's flow.
         names = M.own_activity_names()
@@ -149,9 +149,9 @@ class Committed(unittest.TestCase):
             if f[1] != 'arena_champion' and f[1].startswith('arena_champion'):
                 self.assertIn('world=arena_champion', f, index)
         self.assertEqual(sorted({n for n in names.values() if n != 'arena_champion'}),
-                         ['arena_champion_l32', 'arena_champion_l34', 'arena_champion_l35'])
-        text = COMMITTED.read_text(encoding='utf-8')
-        self.assertIn("Broken Legion (ARENA_CHALLENGE, world generated; no script of its own", text)
+                         ['arena_champion_l32', 'arena_champion_l34', 'arena_champion_l35',
+                          'arena_champion_legion', 'arena_champion_urrox', 'arena_champion_worm'])
+        self.assertEqual([rows[i].split()[1] for i in (30, 31)], ['arena_champion_legion'] * 2)
 
     def test_committed_starts_follow_the_world_table(self):
         """No local inputs: each committed row's start= is the world table's start_region for that index."""
