@@ -943,13 +943,14 @@ static void mission_section(const D1Mission* m) {
     heading("Mission (This PC)");
     snprintf(b, sizeof b, "%s, step %d of %d: %s", m->world, m->step + 1, m->steps, m->name[m->step]);
     label_wrap(b, COL_TXT);
+    cy += U(4);
+    static const char* const names[] = {"Step back", "Restart step", "Next step", "Clear enemies", "Reload scripts"};
+    int hit = buttons(names, 5), step = m->step + hit - 1, ok = 1;
+    // below the buttons: the list grows and shrinks, and they must not move under the mouse
     for (int i = 0; i < m->waits; i++) {
         snprintf(b, sizeof b, "waits for %s", m->wait[i]);
         label_wrap(b, COL_DIM);
     }
-    cy += U(4);
-    static const char* const names[] = {"Step back", "Restart step", "Next step", "Clear enemies", "Reload scripts"};
-    int hit = buttons(names, 5), step = m->step + hit - 1, ok = 1;
     if (hit < 0) return;
     if (hit < 3 && (step < 0 || step >= m->steps)) {
         snprintf(g_tester_status, sizeof g_tester_status, "There is no step %s this one.", step < 0 ? "before" : "after");
