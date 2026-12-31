@@ -68,6 +68,14 @@ def beacons():
 def eaters():
     return [sq_shank_center, sq_shank_right, sq_shank_left]
 
+# Tasks of obj_shank by their names' hashes: 0 fallback (where they come in), 1/2 center and center_1, 3/4 right, 5/6 left
+def send_eaters():
+    out = eaters()
+    for i in range(0, 3):
+        out[i].set_objective(obj_shank)
+        out[i].set_task(1 + 2 * i)
+        out[i].respawn()
+
 def begin():
     sc_foundry.wake()
 
@@ -149,12 +157,9 @@ script sc_foundry():
     il_delivery.bind_incident_name_hash("0x06FBB745")  # Voltage brought to a foundry
     il_thrown.bind_incident_name_hash("0x7F697195")  # a SIVA charge thrown
     il_shield_down.bind_incident_name_hash("0x5A92ABAE")  # his shield is broken
-    # empty before they are there: a foundry that comes up without a word stands full and makes charges at once
-    for d in [d_station0, d_station1, d_station2]:
-        d.snap_device_position(0)
-    sleep(1)
     for s in station:
         s.create()
+    fill_foundries()
     sc_carriers.wake()
     charging = true
     sc_beacons.wake()
@@ -194,9 +199,7 @@ def charge():
         sleep_until(il_delivery.get_count() > counted)
         if counted == 0:
             next_spot()
-            for sq in eaters():
-                sq.set_objective(obj_shank)
-                sq.respawn()
+            send_eaters()
         while counted < il_delivery.get_count():
             credit()
             counted = counted + 1
