@@ -529,7 +529,8 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
     # This PC only: an address of its own, and new players start as a copy of yours, so the games of Add-LocalGuardians.ps1 can join.
     if (-not $Hosted) {
         $import = Join-Path $Repo 'tools\launcher\.generated\local-guardians.tsv'
-        if (-not $DryRun -and -not (Test-Path -LiteralPath $import)) { New-Item -ItemType Directory -Force (Split-Path $import) | Out-Null; [IO.File]::WriteAllLines($import, [string[]]@('# player name<TAB>store folder to copy')) }
+        # in a dry run too: the launcher makes one before every start, and its check wants the file to be there
+        if (-not (Test-Path -LiteralPath $import)) { New-Item -ItemType Directory -Force (Split-Path $import) | Out-Null; [IO.File]::WriteAllLines($import, [string[]]@('# player name<TAB>store folder to copy')) }
         $set += @('emulator:D1_NET_SELF=10.78.0.1', "server:D1_STORE_IMPORT=$import")
     }
     $planned = @()   # what a dry run says it would write
