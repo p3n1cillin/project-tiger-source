@@ -530,10 +530,16 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 | `sandbox place SQUAD [COUNT]` | Places the squad, optionally with COUNT members (1 or more, at most what the squad row holds, 32767). |
 | `sandbox clear SQUAD\|all` | Removes the named squad, or every placed squad. |
 | `sandbox kill SQUAD` | Reports the squad going down, as its client does when the party kills it, so the script's waits on it move on. A squad the client can see keeps reporting its own count, which wins. |
+| `sandbox reload [N]` | Reads the mission's script files again and starts phase N (or the running one) with them, without leaving the mission. Files that do not compile change nothing: the old scripts go on. |
 | `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
 | `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
 
 `SQUAD` and `NAME` are the names `list` shows (`PHASE.NAME`); the bare name works when only one row has it.
+`D1_AH_LAB_START=<file>` (off in every profile) starts any mission from any other's place on the map: the file holds `FROM INDEX
+[PHASE REGION]`, for example `304 180 0 16`, and is read at every join. An empty file changes nothing.
+
+On **This PC** the launcher turns the sandbox on, and **F10 > Tester** has the same as buttons (native/README.md).
+
 A bad name or number changes nothing and logs one line (`sandbox: ...`) saying why. These checks run offline in
 `cargo test -p d1-activity-host` and `tools/script-host/test/sandbox.test.mjs`; what the client does with the
 rows is shown only by a lab run.

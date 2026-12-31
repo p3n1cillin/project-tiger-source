@@ -346,7 +346,11 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   ticks per second, the frame rate and a graph of the last 240 frame times (0 to 50 ms, with a line
   at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
   launcher set it with "Show the frame rate".
-- **Tester**: the Guardian's position; **Teleport forward** (1 to 30 m along the facing, also on
+- **Tester**: the mission and step you are in and what it waits for; the Guardian's position; **Copy position**; **Mark problem**
+  (writes where you are, the mission and the step to the log and takes a screenshot: press it when something is wrong). On This PC
+  also **Step back**, **Restart step**, **Next step**, **Clear enemies** and **Reload scripts** (your changed script files, without
+  leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place** and
+  **Back to it**. **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
   has no Test server, so it has no teleport); **Open
@@ -472,6 +476,18 @@ The `[interp]` lines at start say which hooks went in. `make check-interp` runs 
 display-pacer, input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
+
+## Experiments without a new start (lab builds, Linux)
+
+`make clean; make LAB=1` builds a game that loads a library of your own, `D1_LAB_PLUGIN=/tmp/lab.so`, and loads it again whenever the
+file changes. `src/d1lab.h` is what it gets: the log, a check of an address, the Guardian's place, and hooks on the game's own code
+while it runs. `lab/walkabout.c` is an example (it goes where a file says), and `lab/watch.h` logs which code writes an address.
+
+```sh
+cc -shared -fPIC -O2 -Isrc -Ilab -o /tmp/new.so lab/walkabout.c -lm && mv /tmp/new.so /tmp/lab.so
+```
+
+A released game has none of this.
 
 ## Network (Project Tiger This PC servers)
 
