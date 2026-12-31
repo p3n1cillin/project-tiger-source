@@ -294,6 +294,15 @@ class SessionScript(unittest.TestCase):
         self.assertNotIn("D1_AH_SENSOR_AUTHORITY=3,1,0", text)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
+    def test_never_kick_for_inactivity_raises_both_limits_on_this_pc(self):
+        for session in ("orbit", "tower", "mission1"):
+            off, on = self._dry(session, "D1_SERVERS=local\n"), self._dry(session, "D1_SERVERS=local\nD1_LAUNCHER_NO_IDLE_KICK=1\n")
+            for name in ("D1_INACTIVITY_MS", "D1_SOCIAL_INACTIVITY_MS"):
+                self.assertNotRegex(off, name + r"\s*=\s*2147483647", session)
+                self.assertRegex(on, name + r"\s*=\s*2147483647", session)
+            self.assertNotIn("D1_LAUNCHER_NO_IDLE_KICK", on)
+
+    @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_tower_characters_variant_stages_the_list_and_swaps_the_world_table(self):
         text = self._dry("tower", "D1_LAUNCHER_TOWER_NPCS=1\n")
         self.assertIn("d1-tower-npcs.py", text)

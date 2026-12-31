@@ -440,7 +440,10 @@ int main() {
             EXPECT(!g.discord);
             g.discord = true;
             g.native = true;
+            EXPECT(!g.noIdleKick);
+            g.noIdleKick = true;
             setGameKnobs(file, g);
+            EXPECT(file.at("D1_LAUNCHER_NO_IDLE_KICK") == "1" && settingsFromKnobs(file).noIdleKick);
             EXPECT(settingsFromKnobs(file).discord && settingsFromKnobs(file).native && settingsFromKnobs(file).towerNpcs && !file.count("D1_DISCORD"));
             EXPECT(file.at("D1_LAUNCHER_LANGUAGE") == "4" && file.at("D1_FPS") == "120" && !file.count("D1_PC_LAYOUT") && !file.count("D1_LAUNCHER_WIDTH"));
             file["D1_DISCORD"] = "1";

@@ -183,7 +183,7 @@ def display_to_env(p):
             "D1_OVERLAY": "1" if p["showFps"] else "", "D1_LAUNCHER_FPS60": "1" if p["fps60"] else ""}
 
 
-GAME_KEYS = ("discord", "native", "towerNpcs", "startItems")
+GAME_KEYS = ("discord", "native", "towerNpcs", "noIdleKick", "startItems")
 
 
 def sensitivity_ok(v):
@@ -398,16 +398,16 @@ def controls_message(env, saved=False, error=""):
 
 def game_message(env, discord, has_native, saved=False, error=""):
     """The state/game message, as display_message. `discord`: the switch as the start scripts read it (discord_on in d1-launcher.py). The page
-    leaves out what is not there: d1native without its files."""
-    gone = [] if has_native else ["native"]
+    leaves out what is not there: d1native without its files, and noIdleKick, which only Start-D1Session.ps1 reads."""
+    gone = ([] if has_native else ["native"]) + ["noIdleKick"]
     return message("state/game", {"discord": bool(discord), "native": env.get("D1_LAUNCHER_NATIVE") == "1", "towerNpcs": env.get("D1_LAUNCHER_TOWER_NPCS") != "0",
-                                  "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
+                                  "noIdleKick": env.get("D1_LAUNCHER_NO_IDLE_KICK") == "1", "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
 
 
 def game_to_env(p):
     """The settings file lines for a checked settings/save-game payload, less Discord's (discord_lines in d1-launcher.py); "" removes the line."""
     return {"D1_LAUNCHER_NATIVE": "1" if p["native"] else "", "D1_LAUNCHER_TOWER_NPCS": "" if p["towerNpcs"] else "0",
-            "D1_LAUNCHER_START_ITEMS": "1" if p["startItems"] else ""}
+            "D1_LAUNCHER_NO_IDLE_KICK": "1" if p["noIdleKick"] else "", "D1_LAUNCHER_START_ITEMS": "1" if p["startItems"] else ""}
 
 
 # The key bindings: the launcher keeps them in <its folder>/input/ (KEY_FILES) and a start lends them to the emulator (lend_keys below). The

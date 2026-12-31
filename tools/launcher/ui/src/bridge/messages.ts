@@ -89,10 +89,11 @@ export interface GameSettings {
   discord: boolean;     // show what I'm playing in Discord
   native: boolean;      // run without the emulator (experimental)
   towerNpcs: boolean;   // the characters of all three Tower areas on This PC
+  noIdleKick: boolean;  // the servers on This PC never send an idle player back to orbit
   startItems: boolean;  // the item manager starts with a Test server Play on This PC
 }
-// What this install or system does not have: the page leaves those switches out (native without its files; on macOS also towerNpcs).
-export const GAME_UNSUPPORTED = ["native", "towerNpcs"] as const;
+// What this install or system does not have: the page leaves those switches out (native without its files; noIdleKick on Linux and macOS, whose start scripts do not read it).
+export const GAME_UNSUPPORTED = ["native", "towerNpcs", "noIdleKick"] as const;
 export type GameUnsupported = (typeof GAME_UNSUPPORTED)[number];
 export interface GameState extends GameSettings {
   unsupported?: GameUnsupported[];  // absent: everything is there
@@ -233,7 +234,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     return flags && validStrings(payload, ["lookSens", "adsSens", "error"]) ? { type: "state/controls", payload: payload as unknown as ControlsState } : null;
   }
   if (message.type === "state/game") {
-    const flags = (["discord", "native", "towerNpcs", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    const flags = (["discord", "native", "towerNpcs", "noIdleKick", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
     const known = payload.unsupported === undefined ||
       (Array.isArray(payload.unsupported) && payload.unsupported.every((u) => (GAME_UNSUPPORTED as readonly unknown[]).includes(u)));
     return flags && known && typeof payload.error === "string" ? { type: "state/game", payload: payload as unknown as GameState } : null;
