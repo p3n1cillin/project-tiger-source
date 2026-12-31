@@ -26,9 +26,9 @@
 
 @hard_wipe()
 arena_champion_l32_objective round_1_objective
-arena_champion_l32_objective round_2_objective
+arena_champion_l32_objective_count round_2_objective
 arena_champion_l32_objective round_3_objective
-arena_champion_l32_objective round_4_objective
+arena_champion_l32_objective_count round_4_objective
 arena_champion_l32_objective round_5_objective
 arena_champion_l32_objective airlock_objective
 trigger_volume airlock_trigger_volume
@@ -107,6 +107,7 @@ script main():
         sleep(10)
         arena_champion_l32_vex.r2_wave1()
         sleep_until(arena_champion_l32_vex.r2_wave1_down())
+        round_2_objective.count(1)
         arena_champion_l32_sequences.start_seq_wave_start_vex()
         sleep(4)
         arena_champion_l32_vex.r2_wave2()
@@ -115,8 +116,10 @@ script main():
         sleep_until(arena_champion_l32_vex.r2_twist_done())
         arena_champion_l32_sequences.start_seq_success()
         sleep_until(arena_champion_l32_vex.r2_wave2_down())
+        round_2_objective.count(2)
         arena_champion_l32_vex.r2_wave3()
         sleep_until(arena_champion_l32_vex.r2_wave3_down())
+        round_2_objective.count(3)
         arena_champion_l32_vex.r2_exit()
         round_2_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()
@@ -183,6 +186,7 @@ script main():
         sleep(10)
         arena_champion_l32_vex.r4_wave1()
         sleep_until(arena_champion_l32_vex.r4_wave1_down())
+        round_4_objective.count(1)
         arena_champion_l32_sequences.start_seq_wave_start_vex()
         sleep(4)
         arena_champion_l32_vex.r4_wave2()
@@ -191,8 +195,10 @@ script main():
         sleep_until(arena_champion_l32_vex.r4_twist_done())
         arena_champion_l32_sequences.start_seq_success()
         sleep_until(arena_champion_l32_vex.r4_wave2_down())
+        round_4_objective.count(2)
         arena_champion_l32_vex.r4_wave3()
         sleep_until(arena_champion_l32_vex.r4_wave3_down())
+        round_4_objective.count(3)
         arena_champion_l32_vex.r4_exit()
         round_4_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()

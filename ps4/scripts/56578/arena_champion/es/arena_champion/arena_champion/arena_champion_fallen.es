@@ -432,6 +432,8 @@ player_monitor pm_fallen bind(tv_fallen)
 object_filter of_teleport
 hop_on ho_teleport_fallen
 object fallen_dome
+object o_warden  # Variks' Servitor in the way, 3 m past the field door (testers' reference video: gone when he has spoken)
+arena_champion_gift wardens_gift
 
 def world_up():
     if not field_1_door_object.is_alive():
@@ -445,9 +447,14 @@ def open_field(final):
     if final:
         fallen_dome.create()
         fallen_dome.set_device_position(0)
+    o_warden.create()
     field_1_door_object.set_device_position(1)
 
+def give_gift():
+    wardens_gift.give()
+
 def enter_field():
+    o_warden.delete_object()
     sleep(2)
     fallen_door.set_device_position(1)
     sleep_until_timeout(pm_fallen.test_any_inside() and pm_fallen.test_all_inside(), 30)
@@ -471,6 +478,7 @@ def return_door():
     fallen_door.set_device_position(1)
 
 def close_field():
+    wardens_gift.take_away()
     fallen_door.set_device_position(0)
     sleep(1.8)
     field_1_door_object.set_device_position(0)

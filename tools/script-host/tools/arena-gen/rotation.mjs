@@ -60,6 +60,8 @@ player_monitor pm_${f} bind(tv_${f})
 object_filter of_teleport
 hop_on ho_teleport_${f}
 object ${f}_dome
+object o_warden  # Variks' Servitor in the way, 3 m past the field door (testers' reference video: gone when he has spoken)
+arena_champion_gift wardens_gift
 
 def world_up():
     if not ${field}.is_alive():
@@ -73,9 +75,14 @@ def open_field(final):
     if final:
         ${f}_dome.create()
         ${f}_dome.set_device_position(0)
+    o_warden.create()
     ${field}.set_device_position(1)
 
+def give_gift():
+    wardens_gift.give()
+
 def enter_field():
+    o_warden.delete_object()
     sleep(2)
     ${f}_door.set_device_position(1)
 ${transfer("pm_" + f, "tv_" + f, "of_teleport", "ho_teleport_" + f)}
@@ -91,6 +98,7 @@ def return_door():
     ${f}_door.set_device_position(1)
 
 def close_field():
+    wardens_gift.take_away()
     ${f}_door.set_device_position(0)
     sleep(1.8)
     ${field}.set_device_position(0)`;
@@ -105,6 +113,7 @@ export function rotation(rounds, timing, twistSeq) {
   const defs = ["script complete(): pass", "", "def airlock():", "    airlock_objective.announce()",
     "    " + start("seq_airlock"), transfer("airlock_player_monitor", "airlock_trigger_volume", "of_center_teleport", "ho_center_teleport"),
     "    airlock_objective.finish()"];
+  defs.push("", "def waves_done(n):", ...indent(fields.flatMap(({ n }) => [`if ${seq}.round_at() == ${n}:`, `    round_${n}_objective.count(n)`])));
   for (const { faction, pre } of fields) {
     const h = `arena_champion_${faction}`;
     defs.push("", `def fight_${faction}(task):`, ...indent([
@@ -112,11 +121,11 @@ export function rotation(rounds, timing, twistSeq) {
       `${h}.enter_field()`, start("music_cue"),
       ...(pre ? [`sleep(${timing.preAfterCue})`, `${h}.r1_pre()`] : []),
       `sleep(${timing.wave1AfterCue - (pre ? timing.preAfterCue : 0)})`, `${h}.r1_wave1()`,
-      `sleep_until(${h}.r1_wave1_down())`, start("seq_wave_start_" + faction),
+      `sleep_until(${h}.r1_wave1_down())`, "waves_done(1)", start("seq_wave_start_" + faction),
       `sleep(${timing.wave2AfterStart})`, `${h}.r1_wave2()`,
       ...twists.flatMap((twist, i) => [`if task == ${i + 1}:`, ...indent([
         start(twistSeq[twist]), `${h}.r${i + 2}_twist_begin()`, `sleep_until(${h}.r${i + 2}_twist_done())`, start("seq_success")])]),
-      `sleep_until(${h}.r1_wave2_down())`, `${h}.r1_wave3()`, `sleep_until(${h}.r1_wave3_down())`]));
+      `sleep_until(${h}.r1_wave2_down())`, "waves_done(2)", `${h}.r1_wave3()`, `${h}.give_gift()`, `sleep_until(${h}.r1_wave3_down())`, "waves_done(3)"]));
   }
   const main = ["c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)",
     `${seq}.choose()`, ...fields.map(r => `arena_champion_${r.faction}.world_up()`)];

@@ -7,10 +7,10 @@
 # independent final boss. Wait for entry before the film.
 
 @hard_wipe()
-arena_champion_objective round_1_objective
-arena_champion_objective round_2_objective
-arena_champion_objective round_3_objective
-arena_champion_objective round_4_objective
+arena_champion_objective_count round_1_objective
+arena_champion_objective_count round_2_objective
+arena_champion_objective_count round_3_objective
+arena_champion_objective_count round_4_objective
 arena_champion_objective round_5_objective
 arena_champion_objective airlock_objective
 trigger_volume airlock_trigger_volume
@@ -43,6 +43,16 @@ def airlock():
         sleep_until(airlock_player_monitor.test_any_inside())
     airlock_objective.finish()
 
+def waves_done(n):
+    if arena_champion_sequences.round_at() == 1:
+        round_1_objective.count(n)
+    if arena_champion_sequences.round_at() == 2:
+        round_2_objective.count(n)
+    if arena_champion_sequences.round_at() == 3:
+        round_3_objective.count(n)
+    if arena_champion_sequences.round_at() == 4:
+        round_4_objective.count(n)
+
 def fight_hive(task):
     arena_champion_sequences.start_seq_hive()
     sleep_until(arena_champion_sequences.done_seq_hive())
@@ -54,6 +64,7 @@ def fight_hive(task):
     sleep(10)
     arena_champion_hive.r1_wave1()
     sleep_until(arena_champion_hive.r1_wave1_down())
+    waves_done(1)
     arena_champion_sequences.start_seq_wave_start_hive()
     sleep(4)
     arena_champion_hive.r1_wave2()
@@ -73,8 +84,11 @@ def fight_hive(task):
         sleep_until(arena_champion_hive.r4_twist_done())
         arena_champion_sequences.start_seq_success()
     sleep_until(arena_champion_hive.r1_wave2_down())
+    waves_done(2)
     arena_champion_hive.r1_wave3()
+    arena_champion_hive.give_gift()
     sleep_until(arena_champion_hive.r1_wave3_down())
+    waves_done(3)
 
 def fight_vex(task):
     arena_champion_sequences.start_seq_vex()
@@ -89,6 +103,7 @@ def fight_vex(task):
     sleep(7.5)
     arena_champion_vex.r1_wave1()
     sleep_until(arena_champion_vex.r1_wave1_down())
+    waves_done(1)
     arena_champion_sequences.start_seq_wave_start_vex()
     sleep(4)
     arena_champion_vex.r1_wave2()
@@ -108,8 +123,11 @@ def fight_vex(task):
         sleep_until(arena_champion_vex.r4_twist_done())
         arena_champion_sequences.start_seq_success()
     sleep_until(arena_champion_vex.r1_wave2_down())
+    waves_done(2)
     arena_champion_vex.r1_wave3()
+    arena_champion_vex.give_gift()
     sleep_until(arena_champion_vex.r1_wave3_down())
+    waves_done(3)
 
 def fight_cabal(task):
     arena_champion_sequences.start_seq_cabal()
@@ -124,6 +142,7 @@ def fight_cabal(task):
     sleep(7.5)
     arena_champion_cabal.r1_wave1()
     sleep_until(arena_champion_cabal.r1_wave1_down())
+    waves_done(1)
     arena_champion_sequences.start_seq_wave_start_cabal()
     sleep(4)
     arena_champion_cabal.r1_wave2()
@@ -143,8 +162,11 @@ def fight_cabal(task):
         sleep_until(arena_champion_cabal.r4_twist_done())
         arena_champion_sequences.start_seq_success()
     sleep_until(arena_champion_cabal.r1_wave2_down())
+    waves_done(2)
     arena_champion_cabal.r1_wave3()
+    arena_champion_cabal.give_gift()
     sleep_until(arena_champion_cabal.r1_wave3_down())
+    waves_done(3)
 
 def fight_fallen(task):
     arena_champion_sequences.start_seq_fallen()
@@ -157,6 +179,7 @@ def fight_fallen(task):
     sleep(10)
     arena_champion_fallen.r1_wave1()
     sleep_until(arena_champion_fallen.r1_wave1_down())
+    waves_done(1)
     arena_champion_sequences.start_seq_wave_start_fallen()
     sleep(4)
     arena_champion_fallen.r1_wave2()
@@ -176,8 +199,11 @@ def fight_fallen(task):
         sleep_until(arena_champion_fallen.r4_twist_done())
         arena_champion_sequences.start_seq_success()
     sleep_until(arena_champion_fallen.r1_wave2_down())
+    waves_done(2)
     arena_champion_fallen.r1_wave3()
+    arena_champion_fallen.give_gift()
     sleep_until(arena_champion_fallen.r1_wave3_down())
+    waves_done(3)
 
 script main():
     field_spawn_override_volume_toggle.deactivate()

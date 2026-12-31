@@ -35,6 +35,10 @@ The Hive boss uses its room's first wave for support because the captured routes
 
 ## One round
 
+The round's objective counts the waves on the screen (0 to 3; a boss round has no counter). In level 28 Variks' Servitor (the row
+o_warden, 3 m past each field door) floats in the way until he has spoken (seen in a tester's reference video); his gift (wardens_gift)
+stands in the room from wave 3 on, after Project Golden Age's notes. Level 41 (row 335) runs the same rounds.
+
 For the fixed routes, from round 2 the airlock objective and \`seq_airlock\` and a wait for the players (ours, a stand-in: a player inside the airlock volume; the
 captures show 10 to 26 s); the round's objective; ${OURS.roundSeqAfter} s later \`seq_round_N\` (\`seq_round_final\` for a final round), the faction's door, \`seq_<faction>\`,
 \`seq_salutation\` and \`music_cue\` (a final round has no faction line or salutation); wave 1 about ${OURS.wave1AfterCue} s after the cue; when it is down
@@ -80,7 +84,7 @@ twist ends at its limit.
 ## Not written
 
 Area effects (\`ho_*area\`), the performances and the bosses' machine cues (\`boss_machine\`, \`valik_machine\`, \`skolas_machine\`,
-\`qodron_machine\`: no name to cue is in the data), the door blocks (\`o_door_block*\`), the warden's gift, the nav points and firing
+\`qodron_machine\`: no name to cue is in the data), the door blocks (\`o_door_block*\`), the nav points and firing
 areas of the vip twist, squad groups, the skulls (\`script_skulls\`), the step-start incidents 3715 to 3719 and the lifetime value 9 between rounds
 (client and host details), and the airlock's nav point.
 

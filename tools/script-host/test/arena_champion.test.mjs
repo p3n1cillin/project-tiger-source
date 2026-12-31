@@ -188,7 +188,8 @@ async function replay(level, { wipeAt, filmAfter, seed = 144, tickHz, walkIn = f
         else if (c.kind === "playerObjective" && c.state.state === 2) {
           // A twist's progress update sends its active objective again: one token per objective step.
           const token = `obj:${name.replace(/^phase_prison_(main|treasure_room)\./, "").replace(/\._player_objective(_vip)?$/, "")}`;
-          if (tokens.at(-1)?.token !== token) tokens.push({ at, token });
+          // so does a round's wave counter, between its other lines
+          if (tokens.at(-1)?.token !== token && !(/^obj:round_/.test(token) && (c.state.progress?.min ?? 0) > 0)) tokens.push({ at, token });
         } else if (c.kind === "squad" && c.state.placedAt !== undefined) {
           if (c.state.bodies !== 0) placed.push({ at, name, objective: c.state.objective, task: c.state.task, placedAt: c.state.placedAt });
         } else if (c.kind === "object" && c.state.present === true && (/\.o_twist_disarm_[a-z]$/.test(name) || /destroy[a-z_]*\._objects\[\d+\]$/.test(name))) {

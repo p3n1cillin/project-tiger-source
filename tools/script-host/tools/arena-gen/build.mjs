@@ -108,6 +108,23 @@ export function buildLevel(spec) {
   // ---- the shared classes
   const obj = objectiveClass(dest, { inc: true, comp: true });
   classes.set(obj.cls, obj.text);
+  // a round of waves counts them on the screen ("WAVES COMPLETED 1 of 3"); a boss round has none
+  const counted = objectiveClass(dest, { inc: true, comp: true, count: 3 });
+  classes.set(counted.cls, counted.text);
+  if (random) classes.set(`${dest}_gift`, `${HDR.trim()}
+#
+# es\\${dest}\\${dest}_gift.esu
+#
+${comment(`Variks' gift (row wardens_gift.o_wardens_gift): the crate he leaves with a room's last wave. Our name for the class; when it comes is Project Golden Age's reading.`)}
+
+object o_wardens_gift
+
+def give():
+    o_wardens_gift.create()
+
+def take_away():
+    o_wardens_gift.delete_object()
+`);
   const cutscene = `${dest}_cutscene`;
   classes.set(cutscene, `${HDR.trim()}
 #
@@ -357,9 +374,10 @@ def enter(n):
       if (r.pre) ev.push({ at: OURS.preAfterCue, code: [`${H}.${p}_pre()`] });
       ev.push({ at: OURS.wave1AfterCue, code: [`${H}.${p}_wave1()`] });
       L.push(...timeline(ev, ""));
-      L.push(`sleep_until(${H}.${p}_wave1_down())`, S(`seq_wave_start_${r.faction}`), `sleep(${OURS.wave2AfterStart})`, `${H}.${p}_wave2()`);
+      const counts = (k) => `round_${r.n}_objective.count(${k})`;
+      L.push(`sleep_until(${H}.${p}_wave1_down())`, counts(1), S(`seq_wave_start_${r.faction}`), `sleep(${OURS.wave2AfterStart})`, `${H}.${p}_wave2()`);
       if (r.twist) L.push(S(TWIST_SEQ[r.twist]), `${H}.${p}_twist_begin()`, `sleep_until(${H}.${p}_twist_done())`, S("seq_success"));
-      L.push(`sleep_until(${H}.${p}_wave2_down())`, `${H}.${p}_wave3()`, `sleep_until(${H}.${p}_wave3_down())`);
+      L.push(`sleep_until(${H}.${p}_wave2_down())`, counts(2), `${H}.${p}_wave3()`, `sleep_until(${H}.${p}_wave3_down())`, counts(3));
     } else {
       const b = r.boss;
       const ev = [{ at: 0, code: [`${H}.${p}_cinematic()`, S(b.seq)] }];
@@ -392,7 +410,7 @@ def enter(n):
 
   const route = random ? rotation(rounds, OURS, TWIST_SEQ) : undefined;
   mission(2, "phase_prison_main", random ? "Level 28. Each room once, no task in the first, shuffled tasks in the next three and an independent final boss. Wait for entry before the film." : `Phase 2, phase_prison_main: the ${nRounds} rounds of ${spec.title} in the order the capture of ${spec.capture} shows, then the last airlock. Each round: from round 2 on the airlock objective and seq_airlock and a wait for the players (${AIRLOCK_STANDIN}); then the round's objective; ${OURS.roundSeqAfter} s later the round's opening line, the faction's line and the salutation, the door, the music cue, and about ${OURS.wave1AfterCue} s after the cue wave 1. Waits on squads are the shared rule (carry.mjs: a squad counts as fallen once reported and held at 0 for 3 s; a squad never reported is carried on after 60 s, never a boss or the last fight). Then seq_wave_start_<faction>, wave 2 ${OURS.wave2AfterStart} s later together with the round's twist (destroy, defend or vip; each ends with seq_success), then wave 3, then seq_round_end. Round 1 has no twist. A boss round places the boss squad ${OURS.bossAfterCue} s after the cue and holds him still until the film is reported over (then seq_fade_in); its adds come about ${OURS.addsAfterCue} s after the cue, never before the film is over. Which squads come in which wave is the capture's; every offset and wait threshold here is ours. A hard wipe resets this phase (the same annotation the strikes' phases carry) and its squads: the phase starts again from its first line, so each round is guarded by where the party was (a counter in the sequences script, which the reset does not rebuild) and the party resumes in the same round with the same faction, twist and squads, without the airlock (ours). Not written: the step-start incidents and the lifetime value between rounds (client and host details), the airlock's nav point, the hop-ons and the field volumes (but the spawn override, switched off as a recording does it).`,
-    [...Array.from({ length: nRounds }, (_, i) => `${obj.cls} round_${i + 1}_objective`), `${obj.cls} airlock_objective`, "trigger_volume airlock_trigger_volume", "player_monitor airlock_player_monitor bind(airlock_trigger_volume)", ...(random ? ["object_filter of_center_teleport", "hop_on ho_center_teleport"] : [])],
+    [...Array.from({ length: nRounds }, (_, i) => `${rounds[i].boss ? obj.cls : counted.cls} round_${i + 1}_objective`), `${obj.cls} airlock_objective`, "trigger_volume airlock_trigger_volume", "player_monitor airlock_player_monitor bind(airlock_trigger_volume)", ...(random ? ["object_filter of_center_teleport", "hop_on ho_center_teleport"] : [])],
     [...handles, SEQ], route?.main ?? main, route?.extra ?? "", true);
 
   const chest = ["o_chest", "o_chest_1", "o_chest_2"];

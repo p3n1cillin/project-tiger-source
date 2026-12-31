@@ -25,6 +25,7 @@ export const LEVELS = [
     title: "Prison of Elders",
     row: 27,
     hash: 0xca475a4c,
+    also: [0x5c784b7b], // row 335, level 41, the one its playlist launches: the same world and the same random rooms
     dest: "arena_champion",
     played: true, // #1345: the one level played; only it takes the doors, pregame intro and steps.mjs
     capture: "level 28",
@@ -57,6 +58,7 @@ export const LEVELS = [
     title: "The Forever Eater",
     row: 28,
     hash: 0x7ba82b47,
+    also: [0x7ba82b44], // row 29, the same name
     dest: "arena_champion_l32",
     capture: "level 32",
     rounds: [
@@ -85,6 +87,7 @@ export const LEVELS = [
     title: "Machine Wrath",
     row: 33,
     hash: 0x4801f56f,
+    also: [0x4801f56c], // row 32, the same name
     dest: "arena_champion_l34",
     capture: "level 34",
     rounds: [

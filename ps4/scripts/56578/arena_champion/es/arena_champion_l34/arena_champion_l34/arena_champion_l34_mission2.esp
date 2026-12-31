@@ -24,10 +24,10 @@
 # field volumes (but the spawn override, switched off as a recording does it).
 
 @hard_wipe()
-arena_champion_l34_objective round_1_objective
-arena_champion_l34_objective round_2_objective
-arena_champion_l34_objective round_3_objective
-arena_champion_l34_objective round_4_objective
+arena_champion_l34_objective_count round_1_objective
+arena_champion_l34_objective_count round_2_objective
+arena_champion_l34_objective_count round_3_objective
+arena_champion_l34_objective_count round_4_objective
 arena_champion_l34_objective round_5_objective
 arena_champion_l34_objective airlock_objective
 trigger_volume airlock_trigger_volume
@@ -68,12 +68,15 @@ script main():
         sleep(7.5)
         arena_champion_l34_cabal.r1_wave1()
         sleep_until(arena_champion_l34_cabal.r1_wave1_down())
+        round_1_objective.count(1)
         arena_champion_l34_sequences.start_seq_wave_start_cabal()
         sleep(4)
         arena_champion_l34_cabal.r1_wave2()
         sleep_until(arena_champion_l34_cabal.r1_wave2_down())
+        round_1_objective.count(2)
         arena_champion_l34_cabal.r1_wave3()
         sleep_until(arena_champion_l34_cabal.r1_wave3_down())
+        round_1_objective.count(3)
         arena_champion_l34_cabal.r1_exit()
         round_1_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
@@ -102,6 +105,7 @@ script main():
         sleep(10)
         arena_champion_l34_fallen.r2_wave1()
         sleep_until(arena_champion_l34_fallen.r2_wave1_down())
+        round_2_objective.count(1)
         arena_champion_l34_sequences.start_seq_wave_start_fallen()
         sleep(4)
         arena_champion_l34_fallen.r2_wave2()
@@ -110,8 +114,10 @@ script main():
         sleep_until(arena_champion_l34_fallen.r2_twist_done())
         arena_champion_l34_sequences.start_seq_success()
         sleep_until(arena_champion_l34_fallen.r2_wave2_down())
+        round_2_objective.count(2)
         arena_champion_l34_fallen.r2_wave3()
         sleep_until(arena_champion_l34_fallen.r2_wave3_down())
+        round_2_objective.count(3)
         arena_champion_l34_fallen.r2_exit()
         round_2_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
@@ -140,12 +146,15 @@ script main():
         sleep(10)
         arena_champion_l34_fallen.r3_wave1()
         sleep_until(arena_champion_l34_fallen.r3_wave1_down())
+        round_3_objective.count(1)
         arena_champion_l34_sequences.start_seq_wave_start_fallen()
         sleep(4)
         arena_champion_l34_fallen.r3_wave2()
         sleep_until(arena_champion_l34_fallen.r3_wave2_down())
+        round_3_objective.count(2)
         arena_champion_l34_fallen.r3_wave3()
         sleep_until(arena_champion_l34_fallen.r3_wave3_down())
+        round_3_objective.count(3)
         arena_champion_l34_fallen.r3_exit()
         round_3_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()
@@ -174,6 +183,7 @@ script main():
         sleep(10)
         arena_champion_l34_fallen.r4_wave1()
         sleep_until(arena_champion_l34_fallen.r4_wave1_down())
+        round_4_objective.count(1)
         arena_champion_l34_sequences.start_seq_wave_start_fallen()
         sleep(4)
         arena_champion_l34_fallen.r4_wave2()
@@ -182,8 +192,10 @@ script main():
         sleep_until(arena_champion_l34_fallen.r4_twist_done())
         arena_champion_l34_sequences.start_seq_success()
         sleep_until(arena_champion_l34_fallen.r4_wave2_down())
+        round_4_objective.count(2)
         arena_champion_l34_fallen.r4_wave3()
         sleep_until(arena_champion_l34_fallen.r4_wave3_down())
+        round_4_objective.count(3)
         arena_champion_l34_fallen.r4_exit()
         round_4_objective.finish()
         arena_champion_l34_sequences.start_seq_round_end()

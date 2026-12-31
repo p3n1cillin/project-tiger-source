@@ -297,6 +297,8 @@ player_monitor pm_hive bind(tv_hive)
 object_filter of_teleport
 hop_on ho_teleport_hive
 object hive_dome
+object o_warden  # Variks' Servitor in the way, 3 m past the field door (testers' reference video: gone when he has spoken)
+arena_champion_gift wardens_gift
 
 def world_up():
     if not field_3_door_object.is_alive():
@@ -310,9 +312,14 @@ def open_field(final):
     if final:
         hive_dome.create()
         hive_dome.set_device_position(0)
+    o_warden.create()
     field_3_door_object.set_device_position(1)
 
+def give_gift():
+    wardens_gift.give()
+
 def enter_field():
+    o_warden.delete_object()
     sleep(2)
     hive_door.set_device_position(1)
     sleep_until_timeout(pm_hive.test_any_inside() and pm_hive.test_all_inside(), 30)
@@ -336,6 +343,7 @@ def return_door():
     hive_door.set_device_position(1)
 
 def close_field():
+    wardens_gift.take_away()
     hive_door.set_device_position(0)
     sleep(1.8)
     field_3_door_object.set_device_position(0)

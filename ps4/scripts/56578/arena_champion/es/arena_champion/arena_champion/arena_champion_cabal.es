@@ -375,6 +375,8 @@ player_monitor pm_cabal bind(tv_cabal)
 object_filter of_teleport
 hop_on ho_teleport_cabal
 object cabal_dome
+object o_warden  # Variks' Servitor in the way, 3 m past the field door (testers' reference video: gone when he has spoken)
+arena_champion_gift wardens_gift
 
 def world_up():
     if not field_4_door_object.is_alive():
@@ -388,9 +390,14 @@ def open_field(final):
     if final:
         cabal_dome.create()
         cabal_dome.set_device_position(0)
+    o_warden.create()
     field_4_door_object.set_device_position(1)
 
+def give_gift():
+    wardens_gift.give()
+
 def enter_field():
+    o_warden.delete_object()
     sleep(2)
     cabal_door.set_device_position(1)
     sleep_until_timeout(pm_cabal.test_any_inside() and pm_cabal.test_all_inside(), 30)
@@ -414,6 +421,7 @@ def return_door():
     cabal_door.set_device_position(1)
 
 def close_field():
+    wardens_gift.take_away()
     cabal_door.set_device_position(0)
     sleep(1.8)
     field_4_door_object.set_device_position(0)
