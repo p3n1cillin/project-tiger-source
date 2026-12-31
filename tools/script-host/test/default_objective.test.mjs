@@ -17,9 +17,9 @@ import { runWorld } from "../tools/task-report.mjs";
 const hash = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 const TYPES = { Objective: 3, Squad: 1 };
 const area = (n) => ({ bundle: 1, index: n, type: 42 });
-const task = (name, influencer = 1) => ({ influencer, name: hash(name), options: [{ death_limit: -1, firing_area: area(1), max_live: -1, min_live: 0 }] });
+const task = (name, influencer) => ({ influencer, name: hash(name), options: [{ death_limit: -1, firing_area: area(1), max_live: -1, min_live: 0 }] });
 const squad = (name, typeIndex) => ({ name, typeId: 1, typeIndex });
-const objective = (name, typeIndex, tasks = [task("t_a", 11), task("t_b", 12)]) => ({ name, typeId: 3, tasks, typeIndex });
+const objective = (name, typeIndex, tasks = [task("t_a", 1), task("t_b", 2)]) => ({ name, typeId: 3, tasks, typeIndex });
 
 // One bundle (9); squads have typeIndex 1.., objectives 100...
 function make(rows, mode = "1", extra = {}) {
@@ -62,12 +62,12 @@ describe("names", () => {
 
 describe("step 0: task name", () => {
   it("gives the objective and that very task, not the first", () => {
-    const rows = [squad("sq_hall_cabal", 1), objective("obj_a", 100), objective("obj_b", 101, [task("t_a", 5), task("x", 6), task("hall_cabal", 7)])];
+    const rows = [squad("sq_hall_cabal", 1), objective("obj_a", 100), objective("obj_b", 101, [task("t_a", 1), task("x", 2), task("hall_cabal", 3)])];
     const { dt, logs } = make(rows);
     const out = dt.apply(placed(1));
     assert.deepEqual(out.state.objective, ref(101));
     assert.equal(out.state.task, 2);
-    assert.equal(out.state.taskInfluencer, 7);
+    assert.equal(out.state.taskInfluencer, 3);
     assert.deepEqual(logs, ["default-objective: sq_hall_cabal -> obj_b (task-name)", 'default-task: sq_hall_cabal -> task 2 "hall_cabal" (name)']);
   });
   it("beats the token rule when they disagree", () => {
@@ -210,7 +210,7 @@ describe("what it never touches", () => {
     const out = dt.apply(placed(1));
     assert.equal(out.state.objective.typeIndex, 100);
     assert.equal(out.state.task, 0);
-    assert.equal(out.state.taskInfluencer, 11);
+    assert.equal(out.state.taskInfluencer, 1);
   });
 });
 
