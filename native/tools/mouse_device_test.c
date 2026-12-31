@@ -384,6 +384,18 @@ static void test_cui_focus_and_modals(void) {
     assert(d1_mouse_modal_cursor(&mcx, &mcy) == 1);
     d1_mouse_modal_clear_cursor();
     assert(d1_mouse_modal_cursor(&mcx, &mcy) == 0);
+    // the game's own popups name no size: their buttons are in the pixels the interface is drawn with, here 1440p
+    float unnamed = 0;
+    memcpy(&root_props[3], &unnamed, 4); memcpy(&root_props[4], &unnamed, 4);
+    render_h = 1440;
+    on_cui_update(r_cui, xmm);
+    d1_mouse_modal_set_cursor(320.0f / 2560.0f, 578.0f / 1440.0f);
+    assert(d1_mouse_modal_hit_button() == 0x4000u);
+    d1_mouse_modal_set_cursor(500.0f / 2560.0f, 578.0f / 1440.0f);
+    assert(d1_mouse_modal_hit_button() == 0x2000u);
+    render_h = 1080;
+    memcpy(&root_props[3], &f1280, 4); memcpy(&root_props[4], &f720, 4);
+    on_cui_update(r_cui, xmm);
     d1_mouse_modal_set_cursor(500.0f / 1280.0f, 578.0f / 720.0f); // over Cancel
     assert(d1_mouse_modal_hit_button() == 0x2000u);
     d1_mouse_modal_set_cursor(0.10f, 0.10f); // outside buttons

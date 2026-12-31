@@ -99,7 +99,7 @@ pub fn gear_on() -> bool {
 pub fn roll(rng: &mut Rng, level: u32, class_type: u32, gear: bool, certain: bool) -> Option<u32> {
     let counts: &[(Tier, u32)] = match level {
         ..=LOW_LEVEL_MAX => &[(Tier::Uncommon, ph::LOW_KILL_DROP_UNCOMMON), (Tier::Common, ph::LOW_KILL_DROP_COMMON)],
-        ..=39 => &[(Tier::Legendary, ph::KILL_DROP_LEGENDARY), (Tier::Rare, ph::KILL_DROP_RARE), (Tier::Uncommon, ph::KILL_DROP_UNCOMMON)],
+        level if level < 40 => &[(Tier::Legendary, ph::KILL_DROP_LEGENDARY), (Tier::Rare, ph::KILL_DROP_RARE), (Tier::Uncommon, ph::KILL_DROP_UNCOMMON)],
         _ => &[(Tier::Legendary, ph::KILL_DROP_LEGENDARY), (Tier::Rare, ph::KILL_DROP_RARE)],
     };
     // No Cryptarch opens a white engram, and above level 15 a green one opens as it is picked up.

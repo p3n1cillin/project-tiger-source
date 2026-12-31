@@ -71,6 +71,7 @@
         };
     }
 
+    const UPSCALING = ['off', 'fsr1', 'fsr3', 'fsr4', 'metalfx'];
     const mod = {
         id,
         settings: {},
@@ -136,6 +137,33 @@
                 const n = host.travel(4, 0);
                 return n >= 16 ? n - 16 : [undefined, 'loading', 'director', 'refused', 'failed'][n];
             },
+        },
+        // how the picture is made: the scene's size, and what brings it to the size of the output
+        picture: {
+            // undefined where the game can't draw the scene smaller than its output
+            state() {
+                const output = host.picture(1, 0);
+                if (!output) return undefined;
+                return { scene: host.picture(0, 0), output, upscaling: UPSCALING[host.picture(2, 0)], upscalings: UPSCALING.filter((_, i) => host.picture(3, i) === 1) };
+            },
+            upscaling(name) {
+                const i = UPSCALING.indexOf(name);
+                if (i < 0) throw new Error('no such upscaling: ' + name);
+                return host.picture(4, i) === 1;
+            },
+            // the scene's lines (its width follows); without a number the size the game is set to
+            scene(lines) {
+                if (lines === undefined || lines === null) return host.picture(5, 0) === 1;
+                if (!Number.isInteger(lines) || lines < 360 || lines > 2160) throw new Error('picture.scene needs 360 to 2160 lines');
+                return host.picture(5, lines) === 1;
+            },
+        },
+        // one of its own settings, as if the player had changed it in F10; it stays for the next start
+        save(key, value) {
+            if (!Object.prototype.hasOwnProperty.call(mod.settings, key)) throw new Error('no such setting: ' + key);
+            const ok = host.save(key, JSON.stringify(value));
+            if (ok) mod.settings = Object.assign({}, mod.settings, { [key]: value });
+            return ok;
         },
         keyName(setting) {
             const v = Object.prototype.hasOwnProperty.call(mod.settings, setting) ? mod.settings[setting] : setting;

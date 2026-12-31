@@ -10,7 +10,7 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
   don't put files from anyone else there. An update of the game puts its own versions back.
-- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, changes on your own PC how hard hits are, moves the camera, takes pictures, reads the keys you
+- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, changes on your own PC how hard hits are, moves the camera, takes pictures, chooses how your own picture is drawn, reads the keys you
   press, talks to the server you play on, and in the Tower or on patrol can ask the game to take you to an activity it would let you
   into. It cannot read or write your files, start programs or reach the internet on its own. Of your Guardian it is told the
   name and the element of your subclass, and nothing about enemies or positions.
@@ -51,6 +51,27 @@ artifact gives it and nothing else of the artifact. Switch it off and the game's
 Seen in the game on This PC (build 56578, native): after eight seconds of sprinting the next sprint began 0.2 seconds after the last one
 with the mod, and 1.9 seconds after it without. Not tried yet: beside a real Memory of Jolder, after a death or a change of gear, and on
 the Test server.
+
+### Picture quality
+
+Press **F8** (you can change it) and a page opens at the top of the screen. The game goes on below it, so you see at once what a choice does.
+Up and Down choose the line, Left and Right change it, Esc closes the page.
+
+- **Upscaling**: what makes the full picture of a smaller one. Only what your graphics card can do is there: FSR 4, FSR 3.1, or Off. It is the
+  same setting as in F10 > Video.
+- **Quality**: how much of the picture is really drawn. The less, the easier for your graphics card. The interface always keeps its full size.
+
+| Quality | Part of the height | On a 1080p screen | 1440p | 4K |
+|---|---|---|---|---|
+| As the game is set | F10's or the launcher's render size | | | |
+| Native | all of it | 1920 x 1080 | 2560 x 1440 | 3840 x 2160 |
+| Quality | about 2/3 | 1280 x 720 | 1664 x 936 | 2560 x 1440 |
+| Balanced | about 3/5 | 1152 x 648 | 1536 x 864 | 2304 x 1296 |
+| Performance | about 1/2 | 1024 x 576 | 1280 x 720 | 1920 x 1080 |
+| Ultra performance | about 1/3 | 640 x 360 | 896 x 504 | 1280 x 720 |
+
+Your choice stays for the next start. Switch the mod off and the game's own render size is back. If your processor is the limit and not your graphics
+card, a smaller size won't make the game faster.
 
 ### Easier enemies
 
@@ -176,6 +197,10 @@ as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 | `mod.hud.abilityColour(colour)` | the colour of your own grenade and melee boxes, `0xRRGGBB`; with nothing, the game's own. It is the game's own again when the mod is switched off or stops |
 | `mod.player.sprintCooldown(on)` | `false`: the player's own sprint has no cooldown, as with the artifact Memory of Jolder; `true` or nothing: the game's own rule. That is back once no running mod wants the cooldown away |
 | `mod.player.damage(dealt, taken)` | what the player's hits on enemies and enemies' hits on the player are worth, in percent of the game's own (10 to 1000). The last mod to ask decides; `100, 100` is back once it is off |
+| `mod.picture.state()` | how the picture is made: `{ scene, output, upscaling, upscalings }`, the lines the scene is drawn with, those of the picture made of it, and what can be chosen on this card (`"off"`, `"fsr3"`, `"fsr4"`, `"metalfx"`, and `"fsr1"` where nothing newer runs). Undefined where the game can't draw the scene smaller |
+| `mod.picture.upscaling(name)` | takes one of `upscalings`. It is the game's own setting (F10 > Video) and stays |
+| `mod.picture.scene(lines)` | draws the scene with that many lines at once, 360 to 2160 and never more than the output; without a number, or once the mod is off, the size the game is set to. Steps of 72 fit the graphics chip |
+| `mod.save(key, value)` | changes one of the mod's own settings, as if the player had in F10 > Mods; from the next frame on, and it stays |
 | `mod.camera.free(on)` | a camera of its own, away from the Guardian, from where the game's is now; the mouse turns it while the mod has the keyboard. `false`, or the end of the mod: the game's own again |
 | `mod.camera.fly(ahead, right, up)` | moves it, in metres, as it looks |
 | `mod.camera.panorama()` | six square pictures all the way round from where the camera is; false when some are being taken |

@@ -7,6 +7,8 @@ void d1_scene_want(int h) { (void)h; }
 void d1_shot_request(void) {}
 int d1_scene_ready(void) { return 1; }
 int d1_scene_small(u32* w, u32* h) { *w = g_small[0]; *h = g_small[1]; return g_small[1] != 0; }
+static u32 g_frame[2];
+int d1_scene_frame(u32* w, u32* h) { *w = g_frame[0]; *h = g_frame[1]; return g_frame[1] != 0; }
 
 #include <assert.h>
 #include <stdarg.h>
@@ -15,10 +17,10 @@ int d1_scene_small(u32* w, u32* h) { *w = g_small[0]; *h = g_small[1]; return g_
 #include <sys/mman.h>
 
 D1Settings g_set;
-static int g_height = 1080, g_can = 1;
+static int g_height = 1080, g_can = 1, g_no4;
 int d1_render_height(void) { return g_height; }
 int d1_render_width(void) { return g_height * 16 / 9; }
-int d1_up_can(int kind) { return kind <= D1_UP_FSR1 || g_can; }
+int d1_up_can(int kind) { return kind <= D1_UP_FSR1 || (g_can && kind != D1_UP_METALFX && !(g_no4 && kind == D1_UP_FSR4)); }
 const char* d1_up_name(int kind) { return kind == D1_UP_FSR3 ? "fsr3" : "another"; }
 void d1_up_jitter(uint32_t n, uint32_t w, uint32_t W, float out[2]) { (void)w; (void)W; out[0] = n & 1 ? 0.25f : -0.375f; out[1] = n & 1 ? -0.125f : 0.4375f; }
 void d1_log(const char* f, ...) { va_list a; va_start(a, f); vprintf(f, a); va_end(a); puts(""); }
@@ -164,28 +166,38 @@ static void in_the_game(void) {
     r[9] = (u64)pass; r[10] = 0x1234560; r[12] = 7; r[3] = (u64)view_ctx;
     ((u32*)((u8*)(r + 16) + 128))[2] = 8;
     hook(0x80D165)(r, NULL);
+    assert(chip[2] == (u64)(commands + 4));  // the frame being built is still one of the display's size
+    g_frame[0] = 1536; g_frame[1] = 864;     // and this one has the size before the last change: it is what counts
+    hook(0x80D165)(r, NULL);
     const D1UpMark* m = (const D1UpMark*)(commands + 5);
-    assert(chip[2] == (u64)(commands + 11) && commands[4] == (0xC0001000u | 5 << 16));
+    assert(chip[2] == (u64)(commands + 12) && commands[4] == (0xC0001000u | 6 << 16) && m->size == (1536u << 16 | 864));
     assert(m->magic == D1_UP_MARK && m->what == D1_UP_AA && m->color == a0 >> 8 && m->to == a1 >> 8 && m->depth == a2 >> 8 && m->cam == cam.id);
     const u64 packet = 0x1234560;
     memcpy((void*)(EB + FRAME_PACKET), &packet, 8);
     r[10] = 8; r[13] = 1;
     hook(0x7EE310)(r, NULL);
-    m = (const D1UpMark*)(commands + 12);
-    assert(m->what == D1_UP_SCALE && m->color == a1 >> 8 && m->cam == cam.id && chip[2] == (u64)(commands + 18));
+    m = (const D1UpMark*)(commands + 13);
+    assert(m->what == D1_UP_SCALE && m->color == a1 >> 8 && m->cam == cam.id && m->size == (1536u << 16 | 864) && chip[2] == (u64)(commands + 20));
     chip[1] = chip[2] + 8;
     hook(0x7EE310)(r, NULL);
-    assert(chip[2] == (u64)(commands + 18));
+    assert(chip[2] == (u64)(commands + 20));
 
-    // FSR 1 and none at all: no jitter. A graphics card without FSR 4 or 3.1 gets the next best
+    // FSR 1 and none at all: no jitter. A graphics card without FSR 4 gets 3.1, one with neither FSR 1
     g_set.upscale = D1_UP_FSR1;
     hook(0x814B52)(r, NULL);
     assert(!memcmp(W + 0x40, world, 64));
     g_set.upscale = D1_UP_FSR4; g_can = 0;
     assert(d1_upscale_kind() == D1_UP_FSR1);
+    // FSR 1 can be chosen only there, "off" everywhere
+    assert(d1_upscale_offered(D1_UP_OFF) && d1_upscale_offered(D1_UP_FSR1) && !d1_upscale_offered(D1_UP_FSR3) && !d1_upscale_offered(D1_UP_FSR4));
     g_can = 1;
     assert(d1_upscale_kind() == D1_UP_FSR4);
-    g_set.upscale = D1_UP_FSR1; g_set.fsr = 0;
+    assert(d1_upscale_offered(D1_UP_OFF) && !d1_upscale_offered(D1_UP_FSR1) && d1_upscale_offered(D1_UP_FSR3) && d1_upscale_offered(D1_UP_FSR4));
+    g_no4 = 1;
+    assert(d1_upscale_kind() == D1_UP_FSR3);
+    assert(!d1_upscale_offered(D1_UP_FSR1) && d1_upscale_offered(D1_UP_FSR3) && !d1_upscale_offered(D1_UP_FSR4));
+    g_no4 = 0;
+    g_set.fsr = 0;
     assert(d1_upscale_kind() == D1_UP_OFF);
 }
 

@@ -65,6 +65,11 @@ void d1_capture_request(void) {}
 static int cooldown = 1;  // of the sprint (tools/sprint_test.c)
 void d1_sprint_cooldown(int on) { cooldown = on; }
 void d1_sprint_frame(void) {}
+int d1_scene_height(void) { return 1080; }
+int d1_scene_ready(void) { return 1; }
+void d1_scene_want(int height) { (void)height; }
+int d1_upscale_kind(void) { return D1_UP_FSR4; }
+int d1_upscale_offered(int kind) { return kind != D1_UP_FSR1; }
 int d1_camera_is_free(void) { return 0; }
 void d1_camera_turn(float dx, float dy) { (void)dx; (void)dy; }
 void d1_camera_behind(int on, float distance, float up) { (void)on; (void)distance; (void)up; }

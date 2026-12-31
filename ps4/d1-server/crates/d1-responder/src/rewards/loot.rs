@@ -39,8 +39,9 @@ use anyhow::{bail, Result};
 use d1_loadout::model::{Slot, Tier};
 
 use super::currencies::{self, Granted, Source, LEGENDARY_MARKS};
-use super::engrams::{candidate_pool, engram_for};
+use super::engrams::{band_light, candidate_pool, engram_for};
 use super::item_instance::ItemInstance;
+use super::light::given_light;
 use super::placeholders as ph;
 use super::store::{CharacterId, InstanceId, Owner, Period, RewardStore};
 use super::tables::tables;
@@ -135,12 +136,14 @@ fn light_band(list: &str, item_hash: u32) -> Option<(u32, u32)> {
     })
 }
 
-/// F49: one named item, at the item's own lowest Light (`ItemInstance::roll` clamps), as the live
-/// host's push answered the client's `tutorial_weapon_special` (live capture, 685 s).
+/// F49: one named item, as the live host's push answered the client's `tutorial_weapon_special` (live capture, 685 s). At the
+/// item's own lowest Light (`ItemInstance::roll` clamps); with `D1_DROP_LIGHT` at the Guardian's: below level 40 at what its
+/// level gives, from there at the Light of the equipped gear or a little above ([`given_light`]).
 pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash: u32, seed: Option<u64>) -> Result<RewardGrant> {
     let seed = seed.unwrap_or_else(|| super::seed_from_env(store.now()));
     let id = store.new_instance_id();
-    let mut item = ItemInstance::roll(id, item_hash, 0, &mut Rng::new(seed))?;
+    let mut rng = Rng::new(seed);
+    let mut item = ItemInstance::roll(id, item_hash, 0, &mut rng)?;
     let level = store.character_level(character);
     let band = std::env::var("D1_ITEM_LIGHT_BANDS").ok().and_then(|list| light_band(&list, item_hash));
     if let Some((min, max)) = band {
@@ -150,7 +153,13 @@ pub fn grant_item(store: &mut dyn RewardStore, character: CharacterId, item_hash
         item.primary = crate::content::level_primary(starter).unwrap_or(item.primary);
     } else if crate::content::drop_light_enabled() {
         if let Some(content) = crate::content::item_index(item_hash) {
-            item.primary = crate::content::band_drop_light(content, item.primary, level, || store.gear_light());
+            // Below level 40 what drops at the Guardian's level drops with that level's Attack or Defense (`engram.level_band`).
+            let band = if level < 40 { crate::content::level_primary(level as i32).and_then(|l| band_light(item_hash, l, level)) } else { None };
+            item.primary = band.unwrap_or_else(|| crate::content::band_drop_light(content, item.primary, level, || store.gear_light()));
+            let def = tables().items.get(&item_hash).filter(|d| level >= 40 && d.primary_max > 0);
+            if let Some((def, basis)) = def.zip(store.gear_light()) {
+                item.primary = given_light(&mut rng, basis, def);
+            }
         }
     }
     store.put_item(character, item);
@@ -385,6 +394,44 @@ mod tests {
         assert_eq!(tutorial_starter_level(tutorial, 40, Some(1)), None);
         assert_eq!(tutorial_starter_level(tutorial, 3, None), None);
         assert_eq!(tutorial_starter_level(crate::rewards::ARCADIA_CLASS_JUMPSHIP, 3, Some(1)), None);
+    }
+
+    /// What `item` comes with when it is given by name to a Guardian of `level` in gear of `gear_light`, over 50 seeds.
+    fn given(level: u32, item: u32, gear_light: Option<u32>) -> Vec<u32> {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("D1_DROP_LIGHT");
+        std::env::set_var("D1_DROP_LIGHT", "1");
+        let light = |seed| {
+            let mut s = MemoryStore { gear_light, ..MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level) };
+            let g = grant_item(&mut s, CHARACTER, item, Some(seed)).unwrap();
+            s.item(g.items[0]).unwrap().primary
+        };
+        let got: std::collections::BTreeSet<u32> = (0..50).map(light).collect();
+        match saved {
+            Some(v) => std::env::set_var("D1_DROP_LIGHT", v),
+            None => std::env::remove_var("D1_DROP_LIGHT"),
+        }
+        got.into_iter().collect()
+    }
+
+    /// `D1_DROP_LIGHT`: a finished item comes at the Light of a level 40 Guardian's gear or up to 4 above, within its own range.
+    #[test]
+    fn a_named_item_follows_the_guardians_light() {
+        const IMAGO_LOOP: u32 = 3_052_681_344; // 300 to 400
+        const OVERSOUL_EDICT: u32 = 868_574_327; // year 1's: 140
+        assert_eq!(given(40, IMAGO_LOOP, Some(350)), [350, 351, 352, 353, 354]);
+        assert_eq!(given(40, IMAGO_LOOP, Some(290)), [300, 301, 302, 303, 304]);
+        assert_eq!(given(40, IMAGO_LOOP, None), [300]);
+        assert_eq!(given(40, OVERSOUL_EDICT, Some(350)), [140]);
+    }
+
+    /// Below level 40 it has what its level gives, whatever the Guardian wears.
+    #[test]
+    fn a_named_item_below_level_40_has_its_bands_attack() {
+        const RARE_WEAPON: u32 = 12_469_152; // from level 27 on 160 to 270, from 36 on 210 to 360
+        let of_level = |level: i32, min, max| [crate::content::level_primary(level).unwrap().clamp(min, max)];
+        assert_eq!(given(27, RARE_WEAPON, Some(100)), of_level(27, 160, 270));
+        assert_eq!(given(36, RARE_WEAPON, Some(100)), of_level(36, 210, 360));
     }
 
     #[test]

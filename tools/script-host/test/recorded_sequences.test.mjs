@@ -13,9 +13,10 @@ import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
+import { bindCues, installNatives56578 } from "../src/natives56578.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
-import { CLOSE, OPEN, applySequences, lines, sequenceMeta } from "../tools/strike-gen/sequences.mjs";
+import { CLOSE, OPEN, applySequences, lines, scoreCall, sequenceMeta } from "../tools/strike-gen/sequences.mjs";
 import { fnv1 } from "../tools/strike-gen/h.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578", import.meta.url));
@@ -25,6 +26,9 @@ const list = lines();
 const written = list.filter((l) => l.left_out === "-");
 const callOf = (l) => (l.op.startsWith("mask:") ? `cue_mask(${l.op.slice(5)})` : `cue_${l.op}()`);
 const escape = (s) => s.replace(/[()[\].]/g, "\\$&");
+// the activities' own scores (rows of type 11), whose sections a cue enables
+const SCORES = new Set(["mission_elevator music"]);
+const isScore = (l) => SCORES.has(`${l.world} ${l.row}`);
 const leafOf = (l) => l.row.split(".").at(-1).replace(/\[.*$/, "");
 
 const blocks = (text) => [...text.matchAll(new RegExp(`^${OPEN.replace(/[()]/g, "\\$&")}\\n([\\s\\S]*?)^${CLOSE}$`, "gm"))].map((m) => m[1]);
@@ -39,6 +43,7 @@ describe("recorded sequences in the scripts", () => {
     assert.ok(written.length > 100, `${written.length} lines written`);
     assert.deepEqual(list.filter((l) => !l.left_out), []);
     const missing = written.filter((l) => {
+      if (isScore(l)) return !cues.get(l.world)?.includes(scoreCall(l));
       return !new RegExp(`(?<![\\w])${escape(l.row.split(".").at(-1))}\\.${escape(callOf(l))}`).test(cues.get(l.world) ?? "");
     });
     assert.deepEqual(missing.map((l) => `${l.world} ${l.row} ${l.op}`), []);
@@ -53,7 +58,7 @@ describe("recorded sequences in the scripts", () => {
 
   it("a cue only waits and plays: it orders nothing else and arms nothing", () => {
     const bad = [...cues].flatMap(([world, text]) => text.split("\n")
-      .filter((l) => !/^(|@startup\(\)|script seq_cue_\d+\(\):|def seq_is_(up|done)\(\):| {4}return seq_(up|done)| {4}sleep_until\(.+\)| {4}sleep\([\d.]+\)| {4}[\w.[\]]+\.(cue_start\(\)|cue_stop\(\)|cue_mask\(\d+\)))$/.test(l))
+      .filter((l) => !/^(|@startup\(\)|script seq_cue_\d+\(\):|def seq_is_(up|done)\(\):| {4}return seq_(up|done)| {4}sleep_until\(.+\)| {4}sleep\([\d.]+\)| {4}[\w.[\]]+\.(cue_start\(\)|cue_stop\(\)|cue_mask\(\d+\))| {4}c_lifetime_script_utilities\.get_lifetime_sensor\(\)\.cue_music\("0x[0-9a-f]{8}", "[\w.]+", "0x[0-9a-f]+"\))$/.test(l))
       .map((l) => `${world}: ${l}`));
     assert.deepEqual(bad, []);
   });
@@ -72,7 +77,7 @@ describe("recorded sequences in the scripts", () => {
   });
 
   it("a line no recording has is a stop of ours, for a piece whose recorded stop is in the list too", () => {
-    const ours = list.filter((l) => l.recordings === "0");
+    const ours = list.filter((l) => l.recordings === "0" && !isScore(l));
     assert.ok(ours.length > 3, `${ours.length} stops of ours`);
     assert.deepEqual(ours.filter((l) => l.op !== "stop" || !list.some((r) => r.world === l.world && r.bundle === l.bundle && r.row === l.row && r.op === "stop" && r.recordings !== "0"))
       .map((l) => `${l.world} ${l.row} ${l.op}`), []);
@@ -124,6 +129,7 @@ async function replay(world, { seconds, wipeAt, assist = true, kinds = ["squad",
     }
   }
   const seen = [];
+  const sections = []; // of a score: [mask, script seconds]
   const playing = new Map(); // row -> the playing id: a part change keeps it
   let wiped = false;
   let tick = 0;
@@ -133,6 +139,7 @@ async function replay(world, { seconds, wipeAt, assist = true, kinds = ["squad",
       if (m.type === "activity_complete") completeAt ??= tick / session.tickHz;
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
+        if (c.kind === "music") sections.push([c.state.sections, tick / session.tickHz]);
         if (c.kind !== "sequence") continue;
         const key = `${c.item.bundle}:${c.item.typeIndex}`;
         const id = c.state.playing?.id;
@@ -154,7 +161,7 @@ async function replay(world, { seconds, wipeAt, assist = true, kinds = ["squad",
     script({ tick, hz: session.tickHz, send, rows: all });
     send({ now: tick, type: "tick" });
   }
-  return { seen, rows, completeAt, plays: (name) => seen.filter((s) => s[0] === name && s[1] === "play") };
+  return { seen, rows, sections, completeAt, plays: (name) => seen.filter((s) => s[0] === name && s[1] === "play") };
 }
 
 const world = "act_mars_m01_valley";
@@ -413,6 +420,29 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     assert.equal(plays("seq_d_o3_s016").length, 1);
     assert.ok(plays("seq_d_o3_s016")[0][3] >= 20);
     assert.equal((await replay(world, { seconds: 30, phaseIndex: 1, kinds: ["ready"] })).plays("seq_d_o3_s016").length, 0, "nobody crosses it");
+  });
+
+  it("replay: Cayde's Stash gives its score its sections, the last two with the boss, and takes none back after a wipe", async () => {
+    const { sections, completeAt } = await replay("mission_elevator", { seconds: 900 });
+    assert.ok(completeAt, "the mission completes");
+    assert.deepEqual(sections.map((s) => s[0]), [0x7f, 0xff, 0x1ff]);
+    assert.ok(sections[0][1] < 10 && sections[1][1] < sections[2][1] && sections[2][1] <= completeAt, JSON.stringify(sections));
+    // at the boss from the start: his section comes after the first ones, and a wipe there sends nothing again
+    const boss = await replay("mission_elevator", { seconds: 60, phaseIndex: 3, kinds: ["ready"], wipeAt: 30 });
+    assert.deepEqual(boss.sections.map((s) => s[0]), [0x7f, 0xff]);
+  });
+
+  it("a score's sections are only added, and nothing starts it again once it has ended", async () => {
+    const bs = await loadBullshcript();
+    const score = { bundle: 7, rows: [{ name: "music", typeId: 11, typeIndex: 31 }] };
+    const sent = [];
+    const runtime = { journal: { noteRestored() {} }, writer: { set: (row, change) => sent.push([row.typeIndex, change.state.sections]) }, start() {}, scheduler: {} };
+    installNatives56578(bs);
+    bindCues(runtime, [score]);
+    const cue = (...args) => bs.nativeRegistry.lookup("cue_music")({ writer: runtime.writer }, args, "cue_music");
+    for (const mask of ["0x3", "0x1", "0x3", "0x4", "0x0", "0x7"]) cue("0x7", "music", mask);
+    cue("0x7", "no_such_row", "0x1");
+    assert.deepEqual(sent, [[31, 3], [31, 7], [31, 0]]);
   });
 
   it("replay: music that starts at a part starts there, and is stopped", async () => {

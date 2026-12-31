@@ -260,6 +260,13 @@ pub fn kill_epoch_byte(killed: i64) -> Option<u8> {
 pub const KIND_GHOST_LINK: u8 = 63;
 pub const TAG_GHOST_LINK: u32 = 0x8080_30CC;
 
+/// An activity's own score, kind 11 (from The Taken King on, build 56578). Its A (`0x80803116`, 16 bytes) is the list a sequence has
+/// at `+8`: `+0` how many masks, `+4` the first. A bit enables a section of the content's list. The client's evaluator (56578
+/// `0x402210`, `0x40e050`) begins an enabled section at once, or as the player enters the volume it names, and plays the highest one
+/// begun; with none it stops the piece. Read from the code and the descriptor; heard in Cayde's Stash.
+pub const KIND_MUSIC: u8 = 11;
+pub const TAG_MUSIC: u32 = 0x8080_3116;
+
 /// The hop-on row, kind 24 (`ho_*`, build 56578): an effect the client attaches to every object a filter names, a
 /// boss's shield for one. Its A (`0x8080065C`, 96 bytes) is `+0` a bool, `+4` an i32 trigger count, `+8` the object
 /// filter row it reads and `+0x10` a typed value naming the targets instead of a filter. The client attaches and
@@ -652,6 +659,12 @@ pub fn object_countdown_knob() -> bool {
 /// as before the row was known.
 pub fn loot_rows_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_LOOT_ROWS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// `D1_AH_SCRIPTS_MUSIC_ROWS` (only `1` is on, #2547): an activity's own score goes to the client; off, it is refused as before the
+/// row was known.
+pub fn music_rows_knob() -> bool {
+    std::env::var("D1_AH_SCRIPTS_MUSIC_ROWS").is_ok_and(|v| v.trim() == "1")
 }
 
 /// `D1_AH_SCRIPTS_DEVICE_ROWS` (only `1` is on, #945): a script's device row goes to the client; off, it is not
@@ -1113,6 +1126,8 @@ pub const ROW_LAYOUTS: &[RowLayout] = &[
     ("machine", KIND_MACHINE, TAG_MACHINE, 48, &[(0, 257), (12, 257)]),
     // +0 i32 (31 bits): the task's counter (56578 descriptor; the type 36 pairing: KIND_OBJECTIVE_TASK, #1341).
     ("objectiveTask", KIND_OBJECTIVE_TASK, TAG_OBJECTIVE_TASK, 4, &[(0, 261)]),
+    // +0 the counted list (0x80805cf5) a sequence has at +8.
+    ("music", KIND_MUSIC, TAG_MUSIC, 16, &[(0, 1)]),
     // +0 bool enabled, +4 a name ref, +12 i32 epoch.
     ("loot", KIND_LOOT, TAG_LOOT, 16, &[(0, 2), (4, 1), (12, 5)]),
     // Three channels of 8 bytes: f32 value, a 16-bit counter (bias 32768), bool snap.
@@ -2625,6 +2640,13 @@ impl RowEncoders {
                 image[4] = u8::from(state.get("enabled").and_then(Value::as_bool).unwrap_or(false));
                 with_a(TAG_GHOST_LINK, image)
             }
+            "music" if music_rows_knob() => {
+                if let Some(e) = expect(KIND_MUSIC) {
+                    return e;
+                }
+                self.note_fields(kind, state, &["sections"]);
+                with_a(TAG_MUSIC, music_image(state.get("sections").and_then(Value::as_u64).unwrap_or(0) as u32))
+            }
             "safeZone" | "playerMonitor" if self.hop_ons => {
                 if let Some(e) = expect(if kind == "safeZone" { KIND_SAFE_ZONE } else { KIND_PLAYER_MONITOR }) {
                     return e;
@@ -3029,6 +3051,14 @@ fn command_atom(a: &Value, map: &dyn Fn(&Value) -> Option<MappedRef>) -> Result<
 }
 
 /// A sequence never played: step 0xFF (no evaluation), no target.
+/// A score's value ([`KIND_MUSIC`]): one mask, the sections that may play.
+fn music_image(sections: u32) -> Vec<u8> {
+    let mut b = vec![0u8; 16];
+    put_u32(&mut b, 0, 1);
+    put_u32(&mut b, 4, sections);
+    b
+}
+
 fn sequence_default() -> Vec<u8> {
     let mut b = vec![0u8; 32];
     b[4] = 0xFF;
@@ -4495,6 +4525,21 @@ mod tests {
         assert_eq!(image(&e.encode(tg, "triggerGroup", &json!({"state": -1}), None, CTX, &map))[8], 0xFF);
         assert_eq!(image(&e.encode(tg, "triggerGroup", &json!({"state": 2}), None, CTX, &map))[8], 2);
         assert!(matches!(e.encode(tg, "triggerGroup", &json!({"state": 5}), None, CTX, &map), Encoded::Unsupported(_)));
+    }
+
+    /// #2547: a score's sections are the mask a sequence's parts are, in the same list, eight bytes earlier.
+    #[test]
+    fn a_score_has_the_list_a_sequence_has() {
+        let score = music_image(0x1FF);
+        assert_eq!((score.len(), u32_at(&score, 0), u32_at(&score, 4), u32_at(&score, 8)), (16, Some(1), Some(0x1FF), Some(0)));
+        let mut e = RowEncoders::new();
+        let seq = RowKey { group: 0x992B_B471, kind: 5, index: 4 };
+        let state = json!({"playing": {"id": 1, "startedAt": 305}, "pairs": [{"name": 0x1FF, "value": NONE_HASH}]});
+        match e.encode(seq, "sequence", &state, None, CTX, &|_: &Value| None) {
+            Encoded::Row(Row { a: Some((_, image)), .. }) => assert_eq!(&image[8..0x18], &score[..]),
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(music_image(0)[4..8], [0; 4], "nothing may play: the client stops the piece");
     }
 
     /// Every layout the encoders rely on is the executable's own: checked against the committed

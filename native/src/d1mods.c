@@ -21,9 +21,12 @@
 #include "d1rules.h"
 #include "d1camera.h"
 #include "d1damage.h"
+#include "d1scene.h"
 #include "d1sprint.h"
 #include "d1travel.h"
+#include "settings.h"
 #include "ui.h"
+int d1_upscale_kind(void), d1_upscale_offered(int kind);  // d1upscale.h: windows.h has "near" and "far" for itself
 
 static int g_on, g_capture, g_net_up, g_where;
 static bool g_held_back[512]; // consumed keys that are still down (input thread only)
@@ -65,8 +68,29 @@ static int h_travel(void* u, int ask, int activity) {
 }
 _Static_assert((int)D1MOD_TRAVEL_NOTHING == D1_TRAVEL_NOTHING && (int)D1MOD_TRAVEL_LOADING == D1_TRAVEL_LOADING && (int)D1MOD_TRAVEL_UP == D1_TRAVEL_DIRECTOR &&
                (int)D1MOD_TRAVEL_REFUSED == D1_TRAVEL_REFUSED && (int)D1MOD_TRAVEL_FAILED == D1_TRAVEL_FAILED && (int)D1MOD_TRAVEL_TO == D1_TRAVEL_TO, "the same answers");
+static int h_picture(void* u, int ask, int value) {
+    int fixed;
+    switch (ask) {
+    case D1MOD_PICTURE_SCENE: return d1_scene_height();
+    case D1MOD_PICTURE_OUTPUT: return d1_scene_ready() ? d1_render_height() : 0;
+    case D1MOD_PICTURE_UPSCALING: return d1_upscale_kind();
+    case D1MOD_PICTURE_CAN: return d1_upscale_offered(value);
+    case D1MOD_PICTURE_USE:
+        if (!d1_upscale_offered(value)) return 0;
+        g_set.upscale = value;
+        g_set.fsr = value != D1_UP_OFF;
+        d1_settings_save();
+        return 1;
+    case D1MOD_PICTURE_DRAW:
+        d1_scene_want(value ? value : d1_settings_resolution(&fixed));
+        return d1_scene_ready();
+    }
+    return 0;
+}
+_Static_assert((int)D1MOD_UP_OFF == D1_UP_OFF && (int)D1MOD_UP_FSR1 == D1_UP_FSR1 && (int)D1MOD_UP_FSR3 == D1_UP_FSR3 && (int)D1MOD_UP_FSR4 == D1_UP_FSR4 &&
+               (int)D1MOD_UP_METALFX == D1_UP_METALFX && (int)D1MOD_UP_KINDS == D1_UP_KINDS, "the same names");
 static int h_buttons(void* u, const char* controller) { return d1_prompts_pad(controller); }
-static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons, h_damage, h_camera};
+static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons, h_damage, h_camera, h_picture};
 
 static int is_folder(const char* path) {
     int kind = d1os_kind(path);

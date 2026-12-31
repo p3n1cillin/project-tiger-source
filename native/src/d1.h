@@ -292,6 +292,7 @@ u32 d1w_tls_slot(void);           // the Win32 TLS slot holding each thread's PS
 void d1w_tcb_set(Tcb* tcb);
 Tcb* d1w_tcb_get(void);
 void d1w_install_crash_handler(void);
+int d1w_screen(int* w, int* h);
 void d1w_end_process(int code);
 int d1w_where(u64 addr, char* buf, size_t n);  // code in a Windows module: "name+0xoffset" (1), else 0
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line

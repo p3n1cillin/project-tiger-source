@@ -396,6 +396,7 @@ export class ActivitySession {
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     this.doors = this.standIn || process.env.D1_AH_SCRIPTS_DEVICE_ROWS !== "1" ? undefined
       : new DoorOpens(bs, this.runtime, this.bundles, this.types, this.activity.name, (line) => this.log(line));
+    this.runtime.bundles = this.bundles; // bindCues finds an activity's own score in them
     this.spawnFrom = spawnPlaces(this.api.itemKey, this.types.Squad); // squad key -> the squad whose spawn places it uses
     this.objectPlaces = new Map(); // object key -> which of its places in content it stands at (set_object_place)
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
@@ -854,6 +855,7 @@ export class ActivitySession {
         this.rowReports?.lateTimers();
         this.consoles?.tick(this.endedSent || r.activityEnded);
         this.doors?.tick();
+        this.scans.tick();
         this.who.farm?.update();
         this.assist?.scan();
         this.stillWaiting.tick();
@@ -880,6 +882,9 @@ export class ActivitySession {
         // the host's word of now, not a sum; a message without `passed` speaks of a lone client: where it is, everybody is
         this.passed.clear();
         for (const b of msg.passed ?? msg.bundles ?? []) this.passed.add(Number(b) >>> 0);
+        // The client has arrived in an area: a Ghost link it was moving when the offer was made is wiped by the full
+        // row list it takes with the move, so one nobody's Ghost has said anything of yet is offered again.
+        this.scans.arrived();
         break;
       case "event_start":
       case "event_stop":

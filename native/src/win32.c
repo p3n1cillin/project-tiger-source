@@ -129,6 +129,13 @@ static BOOL CALLBACK icon_of(HWND w, LPARAM unused) {
     return TRUE;
 }
 void d1w_window_icon(void) { EnumThreadWindows(GetCurrentThreadId(), icon_of, 0); }  // from the thread that made the window
+int d1w_screen(int* w, int* h) {  // the main screen's real pixels, whatever its display scaling is
+    DEVMODEW m = {.dmSize = sizeof m};
+    if (!EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &m)) return 0;
+    *w = (int)m.dmPelsWidth;
+    *h = (int)m.dmPelsHeight;
+    return 1;
+}
 int d1w_watch_reset(u64 addr, u64 len) { return ResetWriteWatch((void*)addr, len) ? -1 : 0; }
 // one reservation's part: 0 when Windows answered
 static int written_in(u64 a, u64 e, void (*fn)(u64, void*), void* arg) {

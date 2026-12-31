@@ -23,7 +23,6 @@
 #include "d1scene.h"
 #include "settings.h"
 #include "d1upscale.h"
-int d1_up_can(int kind);  // upscale.c
 #include "ui.h"
 
 #pragma GCC diagnostic push
@@ -695,7 +694,7 @@ static void tab_video(void) {
         int pick = 2;
         for (int i = 0; i < 5; i++) if (heights[i] == res) pick = i;
         if (options("Render size", names, 5, &pick)) d1_scene_want(g_set.resolution = heights[pick]);
-        if (g_set.resolution != d1_scene_height()) label("Starts with the next launch.", COL_DIM);
+        if (d1_scene_ready() ? g_set.resolution > d1_render_height() : g_set.resolution != d1_scene_height()) label("Starts with the next launch.", COL_DIM);
     }
     if (d1_scene_ready()) {
         static const char* const outs[] = {"1080p", "1440p", "4K"};
@@ -703,18 +702,17 @@ static void tab_video(void) {
         if (!getenv("D1_DISPLAY") && options("Interface and output size", outs, 3, &o)) g_set.display = o == 2 ? 2160 : o ? 1440 : 1080;
         if (d1_settings_display() != d1_render_height()) label("Starts with the next launch.", COL_DIM);
     }
-    // FSR 3.1 and 4 only where they run (upscale.c); FSR 1 also brings the picture to a larger window
     static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4", "MetalFX"};
     const char* name[D1_UP_KINDS];
     int kind[D1_UP_KINDS], nk = 0, at = 0;
     for (int i = 0; i < D1_UP_KINDS; i++) {
-        if ((d1_up_temporal(i) && !d1_upscale_ready()) || !d1_up_can(i)) continue;
+        if (!d1_upscale_offered(i)) continue;
         if (i == d1_upscale_kind()) at = nk;
         name[nk] = ups[i];
         kind[nk++] = i;
     }
     if (options("Upscaling", name, nk, &at)) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
-    if (g_set.fsr && d1_scene_height() == d1_render_height()) label("Now only for a window larger than the picture. A smaller render size is upscaled as well.", COL_DIM);
+    if (g_set.fsr && d1_scene_height() == d1_render_height()) label("Upscales when the render size is smaller than the interface and output size.", COL_DIM);
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
     int fs = g_fullscreen;
     if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }

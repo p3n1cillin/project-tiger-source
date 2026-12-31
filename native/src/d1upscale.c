@@ -66,9 +66,17 @@ static void shift(float m[16], const float px[2], u32 w, u32 h) {
 }
 
 int d1_upscale_kind(void) {
-    int k = g_set.upscale > D1_UP_FSR1 ? g_set.upscale : g_set.fsr ? g_set.upscale : D1_UP_OFF;
-    if (k == D1_UP_FSR4 && !d1_up_can(k)) k = D1_UP_FSR3;
-    return d1_up_can(k) ? k : D1_UP_FSR1;
+    // what was chosen, or the next that runs on this card
+    static const int next[D1_UP_KINDS] = {[D1_UP_FSR4] = D1_UP_FSR3, [D1_UP_FSR3] = D1_UP_METALFX, [D1_UP_METALFX] = D1_UP_FSR1, [D1_UP_FSR1] = D1_UP_FSR1};
+    int k = g_set.fsr ? g_set.upscale : D1_UP_OFF;
+    while (k > D1_UP_FSR1 && !d1_up_can(k)) k = next[k];
+    return k;
+}
+// What a player can choose: only what runs on this card, and FSR 1 only where nothing newer does
+int d1_upscale_offered(int kind) {
+    if (d1_up_temporal(kind) && !g_hooked) return 0;
+    if (kind == D1_UP_FSR1 && (d1_up_can(D1_UP_METALFX) || (g_hooked && (d1_up_can(D1_UP_FSR3) || d1_up_can(D1_UP_FSR4))))) return 0;
+    return d1_up_can(kind);
 }
 static int jittered(void) { return g_hooked && d1_up_temporal(d1_upscale_kind()); }
 static __thread struct { float world[16], held[16]; int on, second[2]; } tl_was;  // the projections as the game made them
@@ -151,10 +159,10 @@ static void mark(u64 pass, const D1UpMark* m) {
 static void on_aa(u64* r, float* x) {
     (void)x;
     u32 w, h, depth;
-    if (!g_hooked || !d1_scene_small(&w, &h)) return;
+    if (!g_hooked || !d1_scene_frame(&w, &h)) return;
     const u32* stack = (const u32*)((const u8*)(r + 16) + 128);
     memcpy(&depth, (const void*)(r[3] + CTX_DEPTH), 4);
-    D1UpMark m = {D1_UP_MARK, D1_UP_AA, surface((u32)r[12]), surface(stack[2]), surface(depth), cam_of(r[10])};
+    D1UpMark m = {D1_UP_MARK, D1_UP_AA, surface((u32)r[12]), surface(stack[2]), surface(depth), cam_of(r[10]), w << 16 | h};
     if (m.color && m.to) mark(r[9], &m);
 }
 // 0x7EE310: rdi = the pass, esi = from, edx = to
@@ -162,9 +170,9 @@ static void on_scale(u64* r, float* x) {
     (void)x;
     u32 w, h;
     u64 packet;
-    if (!g_hooked || !d1_scene_small(&w, &h)) return;
+    if (!g_hooked || !d1_scene_frame(&w, &h)) return;
     memcpy(&packet, (const void*)(EB + FRAME_PACKET), 8);
-    D1UpMark m = {D1_UP_MARK, D1_UP_SCALE, surface((u32)r[10]), surface((u32)r[13]), 0, cam_of(packet)};
+    D1UpMark m = {D1_UP_MARK, D1_UP_SCALE, surface((u32)r[10]), surface((u32)r[13]), 0, cam_of(packet), w << 16 | h};
     if (m.color) mark(r[9], &m);
 }
 

@@ -672,6 +672,12 @@ static void put_setting(D1Settings* s, int i, float v) {
     char* p = (char*)s + k_env[i].at;
     if (k_env[i].real) *(float*)p = v; else *(int*)p = (int)v;
 }
+// What a new installation gets; where it doesn't run, the next best does (d1_upscale_kind)
+#ifdef __APPLE__
+enum { UP_BEST = D1_UP_METALFX };
+#else
+enum { UP_BEST = D1_UP_FSR4 };
+#endif
 static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4", "metalfx"};
 const char* d1_up_name(int kind) { return kind >= 0 && kind < D1_UP_KINDS ? k_up[kind] : "?"; }
 int d1_up_kind(const char* name) {
@@ -714,11 +720,7 @@ void d1_settings_load(void) {
     g_set.resolution = 1080;
     g_set.display = 0;
     g_set.fsr = 1;
-#ifdef __APPLE__
-    g_set.upscale = D1_UP_METALFX;  // FSR 1 where the driver lacks it (d1_upscale_kind)
-#else
-    g_set.upscale = D1_UP_FSR1;
-#endif
+    g_set.upscale = UP_BEST;
     g_set.fsr_sharp = 0.25f;
     g_set.fov = 0;
     g_set.volume = 100;
@@ -869,7 +871,8 @@ void d1_settings_load(void) {
     if (!(g_set.teleport_distance >= 1 && g_set.teleport_distance <= 30)) g_set.teleport_distance = 8;
     if (g_set.resolution != 720 && g_set.resolution != 864 && g_set.resolution != 1440 && g_set.resolution != 2160) g_set.resolution = 1080;
     if (g_set.display != 1080 && g_set.display != 1440 && g_set.display != 2160) g_set.display = 0;
-    if (g_set.upscale < 0 || g_set.upscale >= D1_UP_KINDS) g_set.upscale = D1_UP_FSR1;
+    // FSR 1 isn't a choice any more, only what is left where nothing newer runs. Up to 0.1.45 it was the default and stands in every saved file.
+    if (g_set.upscale < 0 || g_set.upscale >= D1_UP_KINDS || g_set.upscale == D1_UP_FSR1) g_set.upscale = UP_BEST;
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
     if (g_set.prompts < 0 || g_set.prompts > 2) g_set.prompts = 0;
@@ -895,9 +898,15 @@ int d1_settings_resolution(int* fixed) {
     if (!said++) d1_log("[res] D1_RESOLUTION=%s: use 720p, 864p, 1080p, 1440p or 4k", e);
     return 1080;
 }
-// D1_DISPLAY: 1080p, 1440p or 4k, for a scene smaller than the display. Without it the display is as large as the scene, but not under 1080p.
+// D1_DISPLAY: 1080p, 1440p or 4k, for a scene smaller than the display. Without it, and without a choice in F10, the display is as large as the screen
+// when FSR 3.1 or 4 can bring the scene up to that (d1_settings_screen), else as large as the scene, but not under 1080p.
+static int g_screen;
+void d1_settings_screen(int w, int h) {
+    if (h > w * 9 / 16) h = w * 9 / 16;
+    g_screen = !g_set.fsr || !d1_up_temporal(g_set.upscale) || g_set.fullscreen <= 0 ? 0 : h >= 2160 ? 2160 : h >= 1440 ? 1440 : 0;
+}
 int d1_settings_display(void) {
-    int fixed, scene = d1_settings_resolution(&fixed), h = g_set.display;
+    int fixed, scene = d1_settings_resolution(&fixed), h = g_set.display ? g_set.display : g_screen;
     const char* e = envs("D1_DISPLAY", NULL);
     if (e) h = !strcasecmp(e, "1440p") ? 1440 : !strcasecmp(e, "4k") || !strcasecmp(e, "2160p") ? 2160 : 1080;
     if (h < scene) h = scene;

@@ -14,7 +14,7 @@
 #include <string.h>
 
 #define EB D1_EBOOT
-enum { SCENE_W = 0x18DCC58, SCENE_H = 0x18DCC5C };
+enum { SCENE_W = 0x18DCC58, SCENE_H = 0x18DCC5C, FRAME_W = 0x18DEA16, FRAME_H = 0x18DEA18 /* class 1 of the table above */ };
 
 static int g_ready;
 static atomic_uint g_scene;  // width << 16 | height; 0: the display's
@@ -24,6 +24,13 @@ int d1_scene_small(u32* w, u32* h) {
     *w = s >> 16;
     *h = s & 0xFFFF;
     return s != 0;
+}
+int d1_scene_frame(u32* w, u32* h) {
+    u16 v[2] = {0, 0};
+    if (g_ready) memcpy(v, (const void*)(EB + FRAME_W), sizeof v);
+    *w = v[0];
+    *h = v[1];
+    return v[0] && v[1] && v[1] < d1_render_height() && v[0] < d1_render_width();
 }
 int d1_scene_height(void) {
     u32 w, h;
@@ -48,6 +55,9 @@ void d1_scene_boot(void) {
         {0x7ED1E6, 7, {0x48, 0x8D, 0x05, 0x6F, 0xFA, 0x0E, 0x01}},  // lea rax,[0x18DCC5C]
         {0x7E5658, 5, {0xE8, 0xF3, 0x2B, 0x03, 0x00}},              // call 0x818250
         {0x7EDAB6, 5, {0xE8, 0x55, 0x08, 0x00, 0x00}},              // call 0x7EE310
+        {0x818250, 7, {0x4C, 0x8D, 0x0D, 0xB9, 0x67, 0x0C, 0x01}},  // lea r9,[0x18DEA10]
+        {0x818257, 5, {0x66, 0x41, 0x89, 0x79, 0x06}},              // mov [r9+6],di: the width
+        {0x818270, 5, {0x66, 0x45, 0x89, 0x51, 0x08}},              // mov [r9+8],r10w: the height
     };
     for (unsigned i = 0; i < sizeof k_uses / sizeof *k_uses; i++)
         if (!d1_module_by_addr(EB + k_uses[i].va) || memcmp((const void*)(EB + k_uses[i].va), k_uses[i].code, k_uses[i].n)) {

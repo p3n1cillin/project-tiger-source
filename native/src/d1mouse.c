@@ -913,9 +913,9 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     }
     float cw = cui_widget_prop(top, 3);
     float ch = cui_widget_prop(top, 4);
-    // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the 1920x1080 PS4 display canvas.
-    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = 1920.0f;
-    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = 1080.0f;
+    // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the display canvas: 1920x1080 on a PS4, here what the interface is drawn at.
+    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_height() * 16.0f / 9.0f;
+    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = (float)d1_render_height();
     float ox = cui_widget_prop(top, 1);
     float oy = cui_widget_prop(top, 2);
 
@@ -938,8 +938,11 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     if (sc.n > 0) memcpy(g_modal_btns, sc.btns, (size_t)sc.n * sizeof *sc.btns);
     pthread_mutex_unlock(&g_modal_mu);
 
-    if (allow_log && g_logged_modal_screen != root) {
+    // once as it comes up, and once more when its buttons have their text
+    static int logged_n;
+    if (allow_log && (g_logged_modal_screen != root || (sc.n && !logged_n))) {
         g_logged_modal_screen = root;
+        logged_n = sc.n;
         char desc[256] = "";
         int pos = 0;
         for (int i = 0; i < sc.n && pos < (int)sizeof desc - 48; i++) {
