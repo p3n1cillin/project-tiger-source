@@ -115,6 +115,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.display_map` | A display item stands for the same-named stackable | Manifest names | verified |
 | `loot.weekly_bonus` | The weekly-bonus marker limits the list to N a week, per account | Manifest marker; account scope from cryptarch-guide | community |
 | `loot.weekly_items` | An item a reward list names as itself (Armor Core, Etheric Light) is paid once a week per character and activity; the `House of Judgment` line adds to that reputation on every clear | Items from the manifest list; the weekly limit needs evidence | placeholder |
+| `loot.strike_engrams` | The end of a strike leaves 2 to 5 Rare engrams (up to level 15 Uncommon ones) and up to 3 Legendary ones, instead of one chance for each tier | cryptarch-guide, the Boss Drop Rewards of every strike playlist; that the Rare ones are engrams and the chances within those numbers are ours | community |
 | `loot.elders_engram` | The first Challenge of the Elders of an account's week gives a Legendary engram for certain | cryptarch-guide ("(Guaranteed) Legendary Engram (Account Weekly Limit: 1)"); the activity's reward list in the manifest names one | community |
 | `loot.mark_limits` | Per-activity Mark grants and daily/weekly limits | cryptarch-guide `activityPageData` | community |
 | `loot.mission_gear` | The first clear of a mission of the first campaign gives a weapon and a piece of armour (Common below level 15, Uncommon from there on), no engram roll | Project Golden Age's recordings of eleven of the missions (`progression/mission-gear.tsv`); which piece is drawn is not known | community |
@@ -141,6 +142,8 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `grid.random_roll` | Random nodes pick a step uniformly | Needs evidence | placeholder |
 | `grid.node_cost` | A node costs the requirement set its step names (four sets: the element's byte +0x86 picks); subclass nodes are free | Client content: talent grid steps and the requirement table 0x80A5E242, equal to the manifest on every step | verified |
 | `grid.xp_share` | Each equipped grid item gains the full XP | Community says they all gain XP; the split needs evidence | placeholder |
+| `kill.drops` | An enemy kill leaves a Rare engram 44 times in 2,046, a Legendary one twice (a Rare one while its gear is above the Guardian's level), and with `D1_ENEMY_GEAR_DROPS`, from level 16 to 39, an Uncommon weapon or piece of armour 4 times | 34 live sessions, 51539 (2,046 kills). That the finished gear was Uncommon and ends at 40 is inferred: the Tower capture's dismantles, patch notes 2.5.0 | community |
+| `kill.drops_low_level` | Up to level 15 a kill leaves an Uncommon engram or, with `D1_ENEMY_GEAR_DROPS`, a Common weapon or piece of armour (the pickup is the item) | Levels: Destinypedia "Engram"; the Common rows of the manifest's item sources end at level 15. How often needs evidence (a player's memory, #2043) | placeholder |
 | `kill.xp` | A kill pays by its enemy, its yellow bar and the level between (`data/social/kill-xp.tsv`); 20 (`D1_KILL_XP`) when the report names no enemy | Measured in the original by Project Golden Age; six live captures (51539) have the same 20, 35 and 55. That all three weapons gain it is ours | placeholder |
 | `item.element_fields` | `0x80801732`: SOID `+0`, level `+0x18`, content index `+0x24`, XP `+0x38`, progression `+0x44`, grid `+0x58`, stats `+0x98` | Client ([items-and-gear §2](../ps4/design/items-and-gear.md)) | verified |
 | `item.node_state` | Node states `+0x5A` and step selection `+0x7E` | Not decoded, not written | placeholder |
@@ -155,8 +158,8 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 
 Count:
 - 24 verified;
-- 19 community;
-- 21 placeholder.
+- 21 community;
+- 22 placeholder.
 
 ## Evidence needed, by rule
 

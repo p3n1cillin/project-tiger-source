@@ -8653,7 +8653,7 @@ fn pay_xp(m: &Mutex<Store>, total: u32, items: u32, kills: &[crate::investment::
     Ok(what)
 }
 
-/// `D1_ENEMY_DROPS`: `None` off; `Some(true)` for `all` (lab only: every credited kill drops a Rare engram).
+/// `D1_ENEMY_DROPS`: `None` off; `Some(true)` for `all` (lab only: every credited kill drops something).
 fn enemy_drops_mode() -> Option<bool> {
     match std::env::var("D1_ENEMY_DROPS").ok()?.trim() {
         "1" => Some(false),
@@ -8668,17 +8668,19 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
     use crate::rewards::enemy_drops;
     let all = enemy_drops_mode().ok_or_else(|| anyhow::anyhow!("D1_ENEMY_DROPS is off: no drop"))?;
     anyhow::ensure!(crate::rewards::enabled(), "D1_REWARDS is off: the drop could not be claimed");
-    let level = store_level(&*m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?).unwrap_or(40);
+    ensure_profile_object(m)?;
+    let (level, class) = {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        (store_level(&s).unwrap_or(40), u32::from(guardian_class(s.chr().profile_object.as_deref()).unwrap_or(0)))
+    };
     let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(unix_now()) ^ (u64::from(serial) << 32) ^ id);
     let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map_or("", |a| a.name.as_ref());
     if let Some(relic) = crate::investment::sleeper::on_kill(&mut crate::rewards::Rng::new(rng.next_u64())) {
         return Ok(relic);
     }
     let husk = crate::investment::husk::drop(&mut rng, of, place, level, gear_light_now);
-    let rolled = if husk.is_some() { husk } else if all { enemy_drops::engram(&mut rng, d1_loadout::model::Tier::Rare) } else { enemy_drops::roll(&mut rng, level) };
-    let Some(item) = rolled else { return Ok("no drop".into()) };
-    let content = crate::content::item_index(item).ok_or_else(|| anyhow::anyhow!("engram {item:#010x} has no content index"))?;
-    ensure_profile_object(m)?;
+    let Some(item) = husk.or_else(|| enemy_drops::roll(&mut rng, level, class, enemy_drops::gear_on(), all)) else { return Ok("no drop".into()) };
+    let content = crate::content::item_index(item).ok_or_else(|| anyhow::anyhow!("item {item:#010x} has no content index"))?;
     let what = {
         let _ops = crate::vendor::between_ops();
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;

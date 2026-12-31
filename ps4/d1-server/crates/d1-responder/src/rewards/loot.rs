@@ -31,7 +31,8 @@
 //! - on a Guardian's first clear of a campaign mission a weapon and a piece of armour ([`super::mission_gear`]), else,
 //!   with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
 //!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Uncommon (the original also dropped Common, which
-//!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's.
+//!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's;
+//!   a strike leaves more of them (`loot.strike_engrams`).
 //!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
@@ -305,9 +306,18 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
         let level = store.character_level(character);
         // #1395: the level split (Destinypedia "Engram", see `loot.drop_chance`).
         let low = level <= LOW_LEVEL_MAX;
-        let rolls: &[(Tier, u32)] =
-            if low { &[(Tier::Uncommon, ph::LOW_LEVEL_ENGRAM_PER_MILLE)] } else { ph::ACTIVITY_ENGRAM_PER_MILLE };
-        for (tier, chance) in rolls {
+        let mut rolls = if low { vec![(Tier::Uncommon, ph::LOW_LEVEL_ENGRAM_PER_MILLE)] } else { ph::ACTIVITY_ENGRAM_PER_MILLE.to_vec() };
+        if activity.is_strike() {
+            note(&mut g.rules, "loot.strike_engrams");
+            let certain = rng.range(ph::STRIKE_RARE_ENGRAMS.0, ph::STRIKE_RARE_ENGRAMS.1);
+            let of = |(tier, chance): (Tier, u32)| match tier {
+                Tier::Uncommon | Tier::Rare => vec![(tier, 1000); certain as usize],
+                Tier::Legendary => vec![(tier, chance); ph::STRIKE_LEGENDARY_ENGRAMS],
+                _ => vec![(tier, chance)],
+            };
+            rolls = rolls.into_iter().flat_map(of).collect();
+        }
+        for (tier, chance) in &rolls {
             if !rng.chance(*chance) {
                 continue;
             }
@@ -630,6 +640,30 @@ mod tests {
             }
         }
         assert!(any > 0 && differs, "drops never varied between players");
+    }
+
+    /// #1395: what comes at the end depends on the kind of activity too: a strike's boss leaves 2 to 5 Rare engrams.
+    #[test]
+    fn a_strike_leaves_more_engrams_than_a_story_mission() {
+        let tiers = |activity: u32, level: u32, seed: u64| {
+            let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, level);
+            crate::rewards::mission_gear::first_clear(&mut s, CHARACTER, activity, &mut Rng::new(0)); // a later clear
+            let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
+            let g = grant_activity_rewards(&mut s, CHARACTER, activity, &o).unwrap();
+            g.items.iter().map(|id| tables().items[&s.item(*id).unwrap().item_hash].tier).collect::<Vec<_>>()
+        };
+        let siva_crisis = 1_517_679_997;
+        let mut numbers = std::collections::BTreeSet::new();
+        for seed in 0..200 {
+            let of = |v: &[Tier], t: Tier| v.iter().filter(|x| **x == t).count();
+            let strike = tiers(siva_crisis, 40, seed);
+            numbers.insert(of(&strike, Tier::Rare));
+            assert!(of(&strike, Tier::Legendary) <= 3 && of(&strike, Tier::Uncommon) == 0, "{strike:?}");
+            let low = tiers(siva_crisis, 10, seed);
+            assert!((2..=5).contains(&low.len()) && low.iter().all(|t| *t == Tier::Uncommon), "{low:?}");
+            assert!(tiers(AGR, 2, seed).len() <= 1, "a story mission");
+        }
+        assert_eq!(numbers.into_iter().collect::<Vec<_>>(), [2, 3, 4, 5]);
     }
 
     #[test]
