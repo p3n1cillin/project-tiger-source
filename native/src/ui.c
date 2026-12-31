@@ -711,8 +711,13 @@ static void tab_video(void) {
         name[nk] = ups[i];
         kind[nk++] = i;
     }
-    if (options("Upscaling", name, nk, &at)) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
-    if (g_set.fsr && d1_scene_height() == d1_render_height()) label("Upscales when the render size is smaller than the interface and output size.", COL_DIM);
+    int again = options("Upscaling", name, nk, &at);
+    if (again) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
+    if (g_set.fsr && res >= d1_render_height()) {
+        if (d1_scene_ready() && d1_up_temporal(d1_upscale_kind())) again |= checkbox("Anti-aliasing at full size (smoother edges, costs some speed)", &g_set.full_aa);
+        else label("Upscales when the render size is smaller than the interface and output size.", COL_DIM);
+    }
+    if (again) d1_scene_want(d1_settings_resolution(&fixed));
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
     int fs = g_fullscreen;
     if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
