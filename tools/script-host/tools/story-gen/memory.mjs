@@ -77,7 +77,7 @@ pobj_chasecaptain.finish()`,
       name: "phase_hintbreach",
       region: "breach",
       short: "the breach, the fake boss",
-      comment: `the breach (inferred from the names). Two objectives in the order of their names (ours: go to the breach, then hint the breach), pobj_goto_breach (done when the phase's trigger pt_breach_room has fired, bound to tv_breach_room; inferred from the names; in game this wait would stall if the trigger never fires) and pobj_hintbreach (each an incoming and a completion line, no trigger of its own). The Siva scan object is raised with the second, which waits for pt_breach_blood and the use of the Siva interactable (or 180 s, ours) and then places the breach bundle's fake boss, who stands behind bars and is not waited on, and its servitors (${BREACH}, slice set 16; ours); it is done when pt_breach_bosstrigger has fired and the servitors are dead. The sequences and the monitor are not written.`,
+      comment: `the breach (inferred from the names). Two objectives in the order of their names (ours: go to the breach, then hint the breach), pobj_goto_breach (done when the phase's trigger pt_breach_room has fired, bound to tv_breach_room; inferred from the names; in game this wait would stall if the trigger never fires) and pobj_hintbreach (each an incoming and a completion line, no trigger of its own). The Siva scan object is raised with the second, which waits for pt_breach_blood and the use of the Siva interactable (or 180 s, ours) and then places the breach bundle's fake boss and its servitors, who stand behind bars and are not waited on (${BREACH}, slice set 16; ours); it is done 6 s (ours) after pt_breach_bosstrigger has fired. The sequences and the monitor are not written.`,
       objectives: ["pobj_goto_breach", "pobj_hintbreach"],
       decls: [["object", "o_siva_scan"], ["object", "o_siva_interactable"]],
       instances: [["interactable", "_use_siva"]],
@@ -93,7 +93,7 @@ sleep_until(pt_breach_blood.is_triggered())
 ${use("o_siva_interactable", "_use_siva")}
 ${BREACH}.begin_fake()
 sleep_until(pt_breach_bosstrigger.is_triggered())
-sleep_until(${BREACH}.fake_cleared())
+sleep(6)  # ours: a look at the captain behind the bars
 pobj_hintbreach.finish()`,
     },
     {
@@ -171,14 +171,14 @@ set_activity_complete()`,
       header: `The breach: the bundle 0xd04b35d2 (slice set 16; no name found for it). Written: the fake boss and the servitors, and the ambush in four waves (snipers and fodder; bouncers, pipe hoppers and the two dropships; more fodder, the pipe shanks and the two bombers; the catwalk and final servitors) and the captain: 25 squads. The groups and their order are ours (inferred from the names). Not written: the two test squads, the two trickle respawn squads, the highway barrier and the eleven Siva areas of denial (objects), the three enemy objectives (fake boss, ambush and boss ambush), the pilots' actor rows, the nanite swarm hop-on and its filter, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         return sections(e, {
-          // the captain stands behind bars there: nobody has to kill him, and he is gone when he comes out himself
-          fake: [{ p: SQ("sq_captain_boss_fake") }, { pw: SQ("sq_servitors") }],
+          // the captain and his Servitors stand behind bars there: nobody has to kill them, and they are gone when he comes out himself
+          fake: [{ p: SQ("sq_captain_boss_fake", "sq_servitors") }],
           ambush: [
             { pw: SQ("sq_sniper_near1", "sq_sniper_near2", "sq_sniper_far1", "sq_sniper_far2", "sq_fodder_near1", "sq_fodder_near2", "sq_fodder_far1", "sq_fodder_far2") },
             { pw: SQ("sq_bouncer_near", "sq_bouncer_far", "sq_pipe_hoppers", "sq_dropship_near", "sq_dropship_far") },
             { pw: SQ("sq_fodder_near3", "sq_fodder_far3", "sq_fodder_far4", "sq_fodder_far5", "sq_pipe_shanks", "sq_dropship_bomber", "sq_dropship_bomber_reverse") },
             { pw: SQ("sq_servitor_catwalk", "sq_servitor_final") },
-            { x: ["sq_captain_boss_fake.remove()"] },
+            { x: ["sq_captain_boss_fake.remove()", "sq_servitors.remove()"] },
             { pw: SQ("sq_captain_boss") },
           ],
         });

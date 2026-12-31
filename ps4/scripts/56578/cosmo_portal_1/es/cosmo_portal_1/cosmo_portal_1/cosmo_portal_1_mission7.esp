@@ -6,6 +6,7 @@
 # Phase 7, phase06: Sepiks Prime. One player objective, done when the boss is dead.
 
 cosmo_portal_1_objective obj_s1_phase06_m1
+nav_point ap_kill_boss01
 encounter_handle enc_ship_portal1
 encounter_handle bundle_c65adeef  # recorded sequences
 
@@ -15,8 +16,10 @@ script complete(): pass
 
 script main():
     obj_s1_phase06_m1.announce()
+    obj_s1_phase06_m1._player_objective.nav_point_activate(ap_kill_boss01)  # waypoint: by analogy (ours)
     enc_ship_portal1.begin_boss()
     sleep_until(enc_ship_portal1.boss_cleared())
+    obj_s1_phase06_m1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_s1_phase06_m1.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

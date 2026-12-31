@@ -225,6 +225,8 @@ export const ANALOGY = {
     "phase_northern_tides_boss/pf_kill_gatekeeper": "ap_boss",
   },
   mission_beagle: {
+    "phase_scan_graveyard/obj_scannables": "nav_body",
+    "phase_siva_reveal/obj_clear_out_hostiles": "nav_fallen",
     "phase_siva_reveal/obj_sensor_grid": "nav_grid",
   },
   mission_destroyer: {
@@ -236,6 +238,7 @@ export const ANALOGY = {
     "phase_finale/pobj_gjallarhorn": "nav_gjallarhorn",
   },
   mission_hound: {
+    "phase_foundry_arrival/foundry_interior_kill_ai_generic_objective": "hound_foundry_killai_nav_point",
     "phase_bluff_plaguelands/bluff_wait_until_guns_generic_objective": "bluff_guns_nav_point",
   },
   mission_marathon_titan: {
@@ -266,6 +269,7 @@ export const ANALOGY = {
     "pitbull_penthouse_goto_phase/pitbull_penthouse_goto_objective": "pitbull_penthouse_goto_nav_point",
   },
   mission_pug: {
+    "phase_gondola/obj_start_gondola": "nav_power",
     "phase_intro_to_gondola/obj_goto_gondola": "nav_gondola",
     "phase_mountain_top/obj_sepiks_kill": "nav_sepiks",
   },
@@ -295,6 +299,10 @@ export const ANALOGY = {
     "phase_touchdown_secure_breech/eliminate_cabal": "eliminate_cabal_navpoint",
   },
   mission_word: {
+    "phase_foundry_start/po_start": "ap_goto_tanker",
+    "phase_tanker_clues/po_clues_collect": "ap_clues_interact",
+    "phase_tanker_key/po_start": "ap_skirmish_tanker",
+    "phase_fortress_discovery/po_discover": "ap_goto_discovery",
     "phase_fortress_discovery/po_goto_fortress": "ap_goto_fortress",
   },
   quest_rock: {
@@ -323,12 +331,14 @@ export const ANALOGY = {
     "access_minda_phase/generic_objective_contain1": "ap_contain_first",
   },
   strike_starfish: {
+    "phase06/obj_s1_phase06_m1": "ap_kill_boss01",
     "phase01/obj_s1_phase01_m2": "ap_refinery_central01",
     "phase02/po_repel_fallen01": "ap_alarm01",
     "phase04/obj_s1_phase04_m1": "ap_eliminate_fallen01",
     "phase05/obj_s1_phase05_m2": "ap_kill_guards01",
   },
   strike_tracker: {
+    "gates_southerntides_phase/pf_get_charge": "pf_find_charge._nav_point",
     "boss_tracker_phase/pf_obj_kill_boss": "ap_boss",
   },
   strike_turtle_dlc03: {
@@ -358,6 +368,12 @@ export const ANALOGY = {
     "phase_technogod_boss_redux/pf_kill_archon": "ap_boss",
     "phase_technogod_boss_redux/pf_summon_taken_boss": "ap_boss",
     "phase_technogod_boss_redux/pf_kill_taken_boss": "ap_boss",
+  },
+  mission_darksnow: {
+    "taken_reveal_base_phase/kill_taken_objective": "taken_mine_nav_point",
+  },
+  cosmo_portal_1: {
+    "phase06/obj_s1_phase06_m1": "ap_kill_boss01",
   },
 };
 

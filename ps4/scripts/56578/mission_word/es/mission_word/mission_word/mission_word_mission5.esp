@@ -18,6 +18,7 @@
 player_objective po_goto_fortress
 nav_point ap_goto_fortress
 player_objective po_discover
+nav_point ap_goto_discovery
 player_objective po_kill_defenses
 player_objective po_surprise
 player_objective po_info
@@ -48,8 +49,10 @@ script main():
     po_goto_fortress.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_goto_fortress)
     show(po_discover)
+    po_discover.nav_point_activate(ap_goto_discovery)  # waypoint: by analogy (ours)
     pt_near_lab.reset()
     sleep_until(pt_near_lab.is_triggered())
+    po_discover.nav_point_clear()  # waypoint: by analogy (ours)
     done(po_discover)
     show(po_kill_defenses)
     bundle_7af7ed6c.begin_defenses()
