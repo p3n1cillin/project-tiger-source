@@ -250,6 +250,14 @@ export const ANALOGY = {
     "mission_mutt_tomb_boss_phase/mutt_tomb_boss_generic_objective": "mutt_tomb_boss_nav_point",
     "mission_mutt_tomb_escape_phase/mutt_tomb_escape_objective": "tomb_escape_nav_point",
   },
+  mission_memory: {
+    "phase_hinthangar/pobj_hinthangar": "nav_pulse_scan",
+    "phase_hintgraveyard/pobj_gotograveyard": "nav_pulse_scan",
+    "phase_hintbreach/pobj_hintbreach": "nav_blood",
+    "phase_combatbreach/pobj_stashbreach": "nav_stash",
+    "phase_hinthighway/pobj_gotorail": "nav_rail",
+    "phase_hinthighway/pobj_storm_ketch": "nav_ketch",
+  },
   mission_pact: {
     "phase_hive_shore/obj_m7_o1b": "ap_m7_o1b",
     "phase_refinery/obj_m7_o2b": "ap_m7_o2",
