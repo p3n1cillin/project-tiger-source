@@ -41,22 +41,22 @@
 28 arena_champion_l32 0x24c67333 @generated start=8 hash=0x7ba82b47 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # The Forever Eater (ARENA_CHALLENGE, world generated)
 29 arena_champion_l32 0x24c67333 @generated start=8 hash=0x7ba82b44 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Broken Legion (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-30 arena_champion 0x24c67333 @generated start=8 hash=0xf32a659d type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Broken Legion (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-31 arena_champion 0x24c67333 @generated start=8 hash=0xf32a659e type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Broken Legion (ARENA_CHALLENGE, world generated)
+30 arena_champion_legion 0x24c67333 @generated start=8 hash=0xf32a659d world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Broken Legion (ARENA_CHALLENGE, world generated)
+31 arena_champion_legion 0x24c67333 @generated start=8 hash=0xf32a659e world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Machine Wrath (ARENA_CHALLENGE, world generated)
 32 arena_champion_l34 0x24c67333 @generated start=8 hash=0x4801f56c world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Machine Wrath (ARENA_CHALLENGE, world cross-checked)
 33 arena_champion_l34 0x24c67333 @generated start=8 hash=0x4801f56f world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Cult of the Worm (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-34 arena_champion 0x24c67333 @generated start=8 hash=0xd119cfe9 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Cult of the Worm (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-35 arena_champion 0x24c67333 @generated start=8 hash=0xd119cfea type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Urrox's Grudge (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-36 arena_champion 0x24c67333 @generated start=8 hash=0x55ea7c27 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Urrox's Grudge (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-37 arena_champion 0x24c67333 @generated start=8 hash=0x55ea7c24 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Cult of the Worm (ARENA_CHALLENGE, world generated)
+34 arena_champion_worm 0x24c67333 @generated start=8 hash=0xd119cfe9 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Cult of the Worm (ARENA_CHALLENGE, world generated)
+35 arena_champion_worm 0x24c67333 @generated start=8 hash=0xd119cfea world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Urrox's Grudge (ARENA_CHALLENGE, world generated)
+36 arena_champion_urrox 0x24c67333 @generated start=8 hash=0x55ea7c27 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Urrox's Grudge (ARENA_CHALLENGE, world generated)
+37 arena_champion_urrox 0x24c67333 @generated start=8 hash=0x55ea7c24 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Skolas's Revenge (ARENA_CHALLENGE, world cross-checked)
 38 arena_champion_l35 0x24c67333 @generated start=8 hash=0x8aa7cde7 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Weekly Heroic Strike (Strike, world generated)

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The four captured levels of Prison of Elders (world arena_champion), one spec each. What a spec holds is order and row identity,
+// The levels of Prison of Elders (world arena_champion), one spec each. What a captured level's spec holds is order and row identity,
 // read from live captures (Xbox 360, build 51539; used only for the order of the rounds, which faction, twist and boss each one has,
 // which squads come in which wave, and about when) and mapped to the rows of the 56578 content export by name. No byte layout of the
 // captures is used. Every number marked "ours" in build.mjs (waits, thresholds, offsets) is an open value of this project.
@@ -146,6 +146,63 @@ export const LEVELS = [
     ],
   },
 ];
+
+// The three challenges no capture shows. The boss, his film and his line are the content's rows (the names pair them as the captured
+// bosses' do). OURS: rounds 1 to 4, each a captured room, with the boss's own faction last before him, and who fights beside the boss.
+const room = (dest, n, change) => ({ ...LEVELS.find((l) => l.dest === dest).rounds[n - 1], ...change });
+const hive = (twist, twistSquads) => room("arena_champion", 1, { twist, twistSquads });
+LEVELS.push(
+  {
+    level: 32,
+    title: "Broken Legion",
+    row: 30,
+    hash: 0xf32a659d,
+    also: [0xf32a659e], // row 31, the same name
+    dest: "arena_champion_legion",
+    ours: true,
+    rounds: [
+      room("arena_champion_l35", 1),
+      room("arena_champion_l35", 2),
+      room("arena_champion_l35", 4),
+      room("arena_champion_l35", 3),
+      { faction: "cabal", final: true, boss: { cinematic: "cabal_intro", seq: "seq_centurion_boss", squad: "sq_boss_truug", adds: room("arena_champion", 5).boss.adds } },
+    ],
+  },
+  {
+    level: 32,
+    title: "Cult of the Worm",
+    row: 34,
+    hash: 0xd119cfe9,
+    also: [0xd119cfea], // row 35, the same name
+    dest: "arena_champion_worm",
+    ours: true,
+    rounds: [
+      room("arena_champion_l34", 1),
+      room("arena_champion", 2),
+      room("arena_champion", 4),
+      hive("destroy"),
+      { faction: "hive", final: true, boss: { cinematic: "gulrot_intro", seq: "seq_ogre_boss", squad: "sq_boss_gulrot",
+        adds: ["gulrot_wizards[0]", "gulrot_wizards[1]", "thrall_squads[0]", "thrall_squads[1]", "thrall_squads[2]", "acolyte_squads[0]", "acolyte_squads[1]"] } },
+    ],
+  },
+  {
+    level: 32,
+    title: "Urrox's Grudge",
+    row: 36,
+    hash: 0x55ea7c27,
+    also: [0x55ea7c24], // row 37, the same name
+    dest: "arena_champion_urrox",
+    ours: true,
+    rounds: [
+      room("arena_champion_l34", 3),
+      room("arena_champion", 3),
+      room("arena_champion_l32", 2),
+      hive("vip", ["vip_hive_major"]),
+      { faction: "hive", final: true, boss: { cinematic: "hive_intro", seq: "seq_knight_boss", squad: "sq_boss_urox",
+        adds: ["acolyte_squads[0]", "acolyte_squads[1]", "acolyte_squads[2]", "knight_squads[0]", "knight_squads[1]", "thrall_squads[0]", "thrall_squads[1]"] } },
+    ],
+  },
+);
 
 // The captures list a squad where it is first seen, so a wave's list leaves out what comes back in it (wave 2 of the Hive's room was one
 // Thrall). Ours: the first wave's rank and file come again with waves 2 and 3.
