@@ -1,6 +1,6 @@
 # Roadmap: from here to the whole game
 
-Updated 30 December 2026. The website's roadmap page and Discord's #roadmap are copies of this file. The figures and the
+Updated 31 December 2026. The website's roadmap page and Discord's #roadmap are copies of this file. The figures and the
 date are filled in from the [status register](coverage.tsv) by `tools/progress/d1-progress.py`, every day; the words are
 written by hand. **Change them in the same pull request as any change that moves a milestone.**
 [`docs/STATUS.md`](../../docs/STATUS.md) lists every activity, [`docs/COVERAGE.md`](../../docs/COVERAGE.md) every system
@@ -29,8 +29,8 @@ everything in it is as it was in the original.
 | **1. Boot to orbit and the Tower** | **Done, in game.** | Deleting a Guardian: the game hides the button. Other players in the Tower and the Reef need more testing. |
 | **2. Running on PC: speed, resolution, loading** | **Mostly done, in game: the shadPS4 fork is the usual way, and a native version without the emulator is experimental on Windows, Linux and Apple Silicon Macs.** | The native version is slow on weak graphics cards. Open areas run slower than indoor ones, and the Sparrow jitters with an uncapped frame rate. |
 | **3. A Guardian Rises, start to finish** | **Partial, in game.** New Guardians have played it through to the Tower. | It can crash partway on some PCs, and small details of the opening differ from the original. |
-| **4. Story missions and quests** | **<!-- count:story -->41 of 50<!-- /count --> story missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game.** | Paradox, Outbound Signal and others still have places where a player can get stuck. Fights that must start again after a team wipe need more play. |
-| **5. Strikes, raids, patrol, Prison of Elders** | **<!-- count:strike -->9 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->1 of 9<!-- /count --> arena activities work in game.** Vault of Glass and Crota's End have been finished by testers. | King's Fall and Wrath of the Machine from start to finish. The higher Prison of Elders levels, Court of Oryx and Archon's Forge. Raid checkpoints and Hard modes. |
+| **4. Story missions and quests** | **<!-- count:story -->42 of 50<!-- /count --> story missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game.** | Paradox, Outbound Signal and others still have places where a player can get stuck. Fights that must start again after a team wipe need more play. |
+| **5. Strikes, raids, patrol, Prison of Elders** | **<!-- count:strike -->10 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game.** Vault of Glass and Crota's End have been finished by testers. | King's Fall and Wrath of the Machine from start to finish. The higher Prison of Elders levels, Court of Oryx and Archon's Forge. Raid checkpoints and Hard modes. |
 | **6. AI players** (experimental, off by default) | **Partial: AI teammates and opponents can join on the native version.** | Raids, Prison of Elders and patrol are hardly tried with them. |
 | **7. Classes, subclasses, abilities, weapons** | **Partial, in game.** | The Armor stat in Crucible, artifact perks, and a check of each Exotic against the original. |
 | **8. Progression and persistence** | **Partial, in game: Guardians are saved, and levels, Light, reputation, bounties, quests and loot count.** | Goals the server cannot see yet, the last Exotic quest steps, and amounts that no recording shows. |
