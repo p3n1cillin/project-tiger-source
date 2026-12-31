@@ -148,7 +148,7 @@ class Committed(unittest.TestCase):
                 self.fail(f'row {index}: {f[1]} but its own scripts run {names[h]}')
             if f[1] != 'arena_champion' and f[1].startswith('arena_champion'):
                 self.assertIn('world=arena_champion', f, index)
-        self.assertEqual(sorted(n for n in names.values() if n != 'arena_champion'),
+        self.assertEqual(sorted({n for n in names.values() if n != 'arena_champion'}),
                          ['arena_champion_l32', 'arena_champion_l34', 'arena_champion_l35'])
         text = COMMITTED.read_text(encoding='utf-8')
         self.assertIn("Broken Legion (ARENA_CHALLENGE, world generated; no script of its own", text)

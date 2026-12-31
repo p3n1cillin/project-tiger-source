@@ -29,7 +29,8 @@ script complete(): pass
 script main():
     bundle_cc212d95.arm_ketch()
     pt_to_moonthrone.reset()
-    sleep_until(pt_to_moonthrone.is_triggered() or bundle_cc212d95.ketch_reached())
+    # also for a party already past the threshold: its trigger is only set with the phase, and running on never trips it (testers)
+    sleep_until(pt_to_moonthrone.is_triggered() or bundle_cc212d95.entered() or bundle_cc212d95.ketch_reached())
     bundle_cc212d95.begin_guard()
     ketch_trigger_volume_objective.announce()
     # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)

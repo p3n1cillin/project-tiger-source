@@ -39,14 +39,14 @@
 27 arena_champion 0x24c67333 @generated start=8 hash=0xca475a4c type=0x288be48a type2=0x288be48a place=0x95c17d0f team=0
 # The Forever Eater (ARENA_CHALLENGE, world cross-checked)
 28 arena_champion_l32 0x24c67333 @generated start=8 hash=0x7ba82b47 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# The Forever Eater (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-29 arena_champion 0x24c67333 @generated start=8 hash=0x7ba82b44 type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# The Forever Eater (ARENA_CHALLENGE, world generated)
+29 arena_champion_l32 0x24c67333 @generated start=8 hash=0x7ba82b44 world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Broken Legion (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 30 arena_champion 0x24c67333 @generated start=8 hash=0xf32a659d type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Broken Legion (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
 31 arena_champion 0x24c67333 @generated start=8 hash=0xf32a659e type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Machine Wrath (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))
-32 arena_champion 0x24c67333 @generated start=8 hash=0x4801f56c type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
+# Machine Wrath (ARENA_CHALLENGE, world generated)
+32 arena_champion_l34 0x24c67333 @generated start=8 hash=0x4801f56c world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Machine Wrath (ARENA_CHALLENGE, world cross-checked)
 33 arena_champion_l34 0x24c67333 @generated start=8 hash=0x4801f56f world=arena_champion type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Cult of the Worm (ARENA_CHALLENGE, world generated; no script of its own: runs the world's default @activity (another level's flow))

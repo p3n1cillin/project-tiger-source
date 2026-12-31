@@ -25,7 +25,6 @@ export const LEVELS = [
     title: "Prison of Elders",
     row: 27,
     hash: 0xca475a4c,
-    also: [0x5c784b7b], // row 335, level 41, the one its playlist launches: the same world and the same random rooms
     dest: "arena_champion",
     played: true, // #1345: the one level played; only it takes the doors, pregame intro and steps.mjs
     capture: "level 28",
