@@ -56,6 +56,7 @@ use tracing::{info, warn};
 
 mod discord_status; // D1_DISCORD_STATUS_FILE: sign-on / orbit for the emulator's Discord presence
 mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character data (seen items), kept and served in the profile
+mod clans; // D1_CLANS: the clan on a player's card and the roster's Clan page
 mod acquired; // the collections: which items the account ever had (#2083)
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
 mod messages_seen; // D1_MESSAGES_SEEN: the game's one-time messages (user data), and the user data put into a sign-in
@@ -2603,6 +2604,7 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                                 }
                                                                             },
                                                                         };
+                                                                        let unlocks = clans::groups(acct).or(unlocks);
                                                                         // ⭐ D1_FAMILY42=1 - family 4/type 2, the object whose
                                                                         // absence is a MEASURED NULL at selection-manager
                                                                         // `+0x28` on a live orbit client. `0x574340` files six
@@ -3000,7 +3002,12 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
         if fam != family {
             continue;
         }
-        let raw = if (fam, ty) == (2, 1) { mp::with_fireteam_state(root_soid, raw) } else { raw };
+        let raw = match (fam, ty) {
+            (2, 1) => mp::with_fireteam_state(root_soid, raw),
+            // A bot's contact has its name there.
+            (0 | 2, 0) if bot_cards::bot_of(root_soid).is_none() => clans::contact(root_soid, raw),
+            _ => raw,
+        };
         let Some(&(_, instance)) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (fam, ty))
         else {
             warn!("      ⛔ D1_ROSTER_DIR: family {fam}/type {ty} has no known instance checksum - SKIPPED");
@@ -3679,6 +3686,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MP_ONE_PLAYER", "0", "MP(H): 1 = this server has one player: whatever online id signs on is the store's own player (private hosted sets)"),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
     ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, and the server answers its friends' Player Details page, which shows it"),
+    ("D1_CLANS", "<unset>", "MP(H): TSV of the clans (id<TAB>name<TAB>tag<TAB>member,member): on the players' cards and the roster's Clan page; unset = the cards as stored, without the stand-in D1Guardian; clans.rs"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
     ("D1_BOT_CARDS", "0", "1 = answer for the accounts of fireteam bots (the lab's together.py) with the cards of the server's own player, named Bot N"),
     ("D1_CHAT", "0", "1 (with D1_MP): the chat mod's channels, commands and moderation; needs shadnet-server --mod-forward; chat.rs"),
@@ -4917,6 +4925,11 @@ async fn main() -> Result<()> {
                                                                     let body = plain.get(6..).unwrap_or(&[]);
                                                                     let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
                                                                     match d1_bap::account_id_translation_request(body) {
+                                                                        // The other way round: the Clan page asks who its members are.
+                                                                        Some((_, 0xFF, 7)) => d1_bap::account_id_reverse_request(body).map(|asked| {
+                                                                            warn!("      0x0017 the other way round: {} account(s), seq {}", asked.len(), i.sequence);
+                                                                            d1_bap::account_id_reverse_response(i.sequence, &clans::online_ids(players::current().map_or(acct, |p| p.account), &asked))
+                                                                        }),
                                                                         Some((count, kind_a, kind_b)) => {
                                                                             let ids = d1_bap::account_id_translation_request_ids(body);
                                                                             warn!("      0x0017 account_id_translation: count={count} \

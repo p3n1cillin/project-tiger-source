@@ -214,12 +214,15 @@ fn are_friends(a: &str, b: &str) -> bool {
     std::fs::read_to_string(path).is_ok_and(|t| friends_in(&t, a, b))
 }
 
-/// Whether `text` pairs online ids `a` and `b`. An id may carry the shared set's `-2`, `-3` for a tester's other PCs.
+/// Whether online id `id` is the player `name`. It may carry the shared set's `-2`, `-3` for a tester's other PCs.
+pub fn same_player(name: &str, id: &str) -> bool {
+    name.eq_ignore_ascii_case(id)
+        || id.rsplit_once('-').is_some_and(|(base, n)| n.parse::<u8>().is_ok() && name.eq_ignore_ascii_case(base))
+}
+
+/// Whether `text` pairs online ids `a` and `b`.
 fn friends_in(text: &str, a: &str, b: &str) -> bool {
-    let is = |name: &str, id: &str| {
-        name.eq_ignore_ascii_case(id)
-            || id.rsplit_once('-').is_some_and(|(base, n)| n.parse::<u8>().is_ok() && name.eq_ignore_ascii_case(base))
-    };
+    let is = same_player;
     text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).any(|(x, y)| {
         let (x, y) = (x.trim(), y.trim());
         (is(x, a) && is(y, b)) || (is(x, b) && is(y, a))

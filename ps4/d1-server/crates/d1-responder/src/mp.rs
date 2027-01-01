@@ -255,6 +255,17 @@ pub fn is_account(account: u64) -> bool {
     with(|s| s.identity.online_id_of(d1_mp::identity::AccountSoid(account)).is_some()).unwrap_or(false)
 }
 
+/// The online id of a player this server knows.
+pub fn name_of(account: u64) -> Option<String> {
+    with(|s| s.identity.online_id_of(d1_mp::identity::AccountSoid(account)).map(|n| n.as_str().to_owned())).flatten()
+}
+
+/// The account of a player by their online id, signed on or not.
+pub fn account_named(online_id: &str) -> Option<u64> {
+    let id = OnlineId::new(online_id)?;
+    with(|s| s.identity.account_for(&id).0)
+}
+
 /// The online id a world server request 503 (the account sign-in) carries: `000a`, the sequence, `01f7`,
 /// then the client's own id, NUL-padded to 36 bytes.
 fn sign_in_id(plain: &[u8]) -> Option<OnlineId> {

@@ -215,12 +215,18 @@ pub fn splice_checked(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
 
 /// Where the composite field [`field`] is in `account`: the position of its presence bit, and the one after the field.
 fn field_bits(account: &[u8], field: usize) -> anyhow::Result<(u64, u64)> {
+    let d = d1_rsat::schemas()?.get(ACCOUNT_TAG)?;
+    anyhow::ensure!(d.fields.get(field).is_some_and(|f| f.kind == d1_rsat::schema::KIND_COMPOSITE && f.optional == 1),
+        "account field [{field}] is not a composite with one presence bit");
+    any_field_bits(account, field)
+}
+
+/// [`field_bits`] of a field the account is known to have.
+fn any_field_bits(account: &[u8], field: usize) -> anyhow::Result<(u64, u64)> {
     let s = d1_rsat::schemas()?;
     let dec = Decoder::new(s);
     let d = s.get(ACCOUNT_TAG)?;
     let mut r = BitReader::new(account);
-    anyhow::ensure!(d.fields.get(field).is_some_and(|f| f.kind == d1_rsat::schema::KIND_COMPOSITE && f.optional == 1),
-        "account field [{field}] is not a composite with one presence bit");
     // Walk one field (the leaves and sub-objects fields 0..=`field` are); the stream is read, not kept.
     let skip = |r: &mut BitReader<'_>, i: usize| -> anyhow::Result<()> {
         let f = &d.fields[i];
@@ -231,7 +237,7 @@ fn field_bits(account: &[u8], field: usize) -> anyhow::Result<(u64, u64)> {
             anyhow::ensure!(f.count_source() == 0, "account field [{i}] has a counted child");
             let mut scratch = vec![0u8; s.get(f.child)?.struct_size as usize];
             dec.decode_from(r, f.child, &mut scratch)?;
-        } else if matches!(f.kind, 5 | 6 | 9 | 10) {
+        } else if matches!(f.kind, 3 | 5 | 6 | 9 | 10) {
             r.read(f.width()).ok_or_else(|| anyhow::anyhow!("the account ends inside field [{i}]"))?;
         } else {
             anyhow::bail!("account field [{i}] has kind {:#04x}", f.kind);
@@ -244,6 +250,22 @@ fn field_bits(account: &[u8], field: usize) -> anyhow::Result<(u64, u64)> {
     let at = r.bit_pos();
     skip(&mut r, field)?; // present or not
     Ok((at, r.bit_pos()))
+}
+
+/// `account` with its small number [`field`] (one byte, a few bits on the wire) set to `value`, every other bit as it was.
+pub fn splice_small(account: &[u8], field: usize, value: u8) -> anyhow::Result<Vec<u8>> {
+    let f = &d1_rsat::schemas()?.get(ACCOUNT_TAG)?.fields.get(field).ok_or_else(|| anyhow::anyhow!("the account has no field [{field}]"))?;
+    anyhow::ensure!(f.kind == 3 && f.optional == 1, "account field [{field}] is no small number");
+    let (at, after) = any_field_bits(account, field)?;
+    let mut w = BitWriter::new();
+    w.append(account, at);
+    w.write_bit(true);
+    w.write(u64::from(u32::from(value).wrapping_add(f.bias())), f.width());
+    let mut tail = BitReader::at(account, after);
+    while let Some(b) = tail.read_bit() {
+        w.write_bit(b);
+    }
+    Ok(w.finish().1)
 }
 
 /// `account` with field [5] set to `image`, every other bit as it was.

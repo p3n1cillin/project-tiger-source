@@ -182,6 +182,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_MP_ONE_PLAYER` | `0` | MP(H): 1 = this server has one player: whatever online id signs on is the store's own player (private hosted sets) |
 | `D1_MP_FIRETEAM_CAP` | `3` | MP(H): the fireteam cap with no activity selected |
 | `D1_ROSTER_ACTIVITY` | `0` | MP(H): 1 = a player's roster card names the activity it is in, and the server answers its friends' Player Details page, which shows it |
+| `D1_CLANS` | `<unset>` | MP(H): TSV of the clans (id<TAB>name<TAB>tag<TAB>member,member): on the players' cards and the roster's Clan page; unset = the cards as stored, without the stand-in D1Guardian; clans.rs |
 | `D1_MP_FRIENDS` | `<unset>` | MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set |
 | `D1_BOT_CARDS` | `0` | 1 = answer for the accounts of fireteam bots (the lab's together.py) with the cards of the server's own player, named Bot N |
 | `D1_CHAT` | `0` | 1 (with D1_MP): the chat mod's channels, commands and moderation; needs shadnet-server --mod-forward; chat.rs |
