@@ -180,7 +180,6 @@ constexpr const char* kKnobAscendToLight = "D1_LAUNCHER_ASCEND_TO_LIGHT";
 constexpr const char* kKnobStartItems = "D1_LAUNCHER_START_ITEMS";
 constexpr const char* kKnobDiscord = "D1_LAUNCHER_DISCORD";  // the automatic-reports key is kKnobAutoReports (d1l/upload.h)
 constexpr const char* kKnobDirect = "D1_LAUNCHER_DIRECT";
-constexpr const char* kKnobTakeOver = "D1_LAUNCHER_TAKEOVER";  // "1": players' PCs take over while our servers are down (docs/players-pcs-take-over.md)
 constexpr const char* kKnobLanguage = "D1_LAUNCHER_LANGUAGE";  // the game language id (languageOk); written to the emulator's config.json for each session
 
 // Why a knob's value cannot be used ("" = fine): D1_FPS (0 or 10-1000), D1_FPS_FLOOR (10-60), D1_FPS_FAST_GUARD

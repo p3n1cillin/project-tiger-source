@@ -448,20 +448,6 @@ const RESET_BODY_LIMIT: usize = 256;
 /// One Guardian reset per account and server in this many seconds.
 const RESET_EVERY: u64 = 86_400;
 
-/// The key's own Guardian on Our servers, as its player's PC keeps it for when they are down (docs/players-pcs-take-over.md): `POST
-/// /relay/v1` with the body `{"copy":"ours"}`. The record is the responder's file, without our paths and the history. 404 when there is none.
-fn own_copy(root: &std::path::Path, player: &str) -> Option<Vec<u8>> {
-    let dir = root.join(SHARED_SESSION);
-    let json = |f: &std::path::Path| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok();
-    let account = json(&dir.join("identities.json"))?["players"][player]["account"].clone();
-    let account = u64::from_str_radix(account.as_str()?.trim_start_matches("0x"), 16).ok()?;
-    let mut record = json(&dir.join(format!("account-{account:016x}.json")))?;
-    let fields = record.as_object_mut()?;
-    fields.remove("seeded_from");
-    fields.remove("history");
-    serde_json::to_vec(&record).ok()
-}
-
 /// "Reset my Guardian": `POST /relay/v1`, `Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`. The
 /// answer is `{"result":..}`: 200 ok, 400 bad_request, 401 key_refused, 403/404 not_available, 409 session_open,
 /// 429 already_reset (with `retry`, seconds), 500 failed. Only the key's own Guardians are named.
@@ -478,10 +464,8 @@ async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum
         return answer(StatusCode::UNAUTHORIZED, "key_refused", 0);
     };
     let server = serde_json::from_slice::<serde_json::Value>(&body).ok();
-    let copy = server.as_ref().is_some_and(|v| v["copy"] == "ours");
     let server = match server.as_ref().and_then(|v| v.get("server")).and_then(|v| v.as_str()) {
         Some("ours") => "ours",
-        _ if copy => "ours",
         Some("test") if !hit.public => "test",
         Some("test") => return answer(StatusCode::FORBIDDEN, "not_available", 0),
         _ => return answer(StatusCode::BAD_REQUEST, "bad_request", 0),
@@ -498,14 +482,6 @@ async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum
     let seats = s.limits.max_sessions_per_tester.max(1);
     if others.iter().any(|h| (1..=seats).any(|nth| player_name(&name_of(h), nth) == name)) {
         return answer(StatusCode::FORBIDDEN, "not_available", 0);
-    }
-    if copy {
-        let root = root.to_path_buf();
-        let record = tokio::task::spawn_blocking(move || own_copy(&root, &name)).await.ok().flatten();
-        return record.map_or_else(
-            || answer(StatusCode::NOT_FOUND, "not_available", 0),
-            |r| ([(header::CONTENT_TYPE, "application/json")], r).into_response(),
-        );
     }
     // Every key of this account: they share the Guardians.
     let testers: Vec<String> = same.into_iter().map(|h| h.tester).chain([hit.tester.clone()]).collect();

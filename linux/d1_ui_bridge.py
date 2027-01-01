@@ -65,7 +65,7 @@ LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 ship
 # estate (ps4/d1-server/crates/d1-pkg/src/manifest.rs LANGUAGES: en fr it de sp jpn pt). Locale 0 is language-independent.
 PACKAGE_LOCALES = {1: 1, 2: 2, 3: 5, 4: 4, 5: 3, 6: 0, 7: 17}
 INFO_MAX = 16 * 1024
-PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL, CLANS_URL, PEERS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends", "https://d1reimagined.com/api/clans", "https://d1reimagined.com/api/peers"
+PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL, CLANS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends", "https://d1reimagined.com/api/clans"
 NOTICE_PATH = "/api/notice"
 
 

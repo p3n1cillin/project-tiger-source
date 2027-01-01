@@ -234,7 +234,6 @@ $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosti
 # servers; a friend connects as to Our servers, through d1-link's port on this PC. The boot does the rest.
 $friends = [string]$env:D1_LAUNCHER_FRIENDS
 if ($friends -notin '', 'host', 'join') { throw "D1_LAUNCHER_FRIENDS is 'host' or 'join', not '$friends'" }
-$takeOver = $friends -and $env:D1_LAUNCHER_TAKEOVER_RUN -eq '1'   # the launcher's own start while our servers are down: a folder of its own
 if ($friends) {
     if ($Session -ne 'orbit' -or $Activity -ne 0) { throw 'Playing with friends starts in orbit.' }
     $Hosted = $friends -eq 'join'
@@ -341,7 +340,7 @@ function Get-D1ReleaseVersion([string]$ReleaseFile) {
     if ($first -match 'tester release (\S+)') { $Matches[1] } else { '' }
 }
 if ($friends) {
-    $env:D1_LAUNCHER_FRIENDS_DIR = Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) $(if ($takeOver) { 'friends\takeover' } else { 'friends' })
+    $env:D1_LAUNCHER_FRIENDS_DIR = Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'friends'
     $env:D1_LAUNCHER_FRIENDS_RELEASE = Get-D1ReleaseVersion (Join-Path $Repo 'RELEASE.txt')
     if (-not $DryRun) { New-Item -ItemType Directory -Force $env:D1_LAUNCHER_FRIENDS_DIR | Out-Null }
 }

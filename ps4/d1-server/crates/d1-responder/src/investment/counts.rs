@@ -39,9 +39,19 @@ fn was(kill: &Kills, asked: &str) -> bool {
     pvp == (kill.playlist != 0) && (asked.is_empty() || asked.split('+').all(|any| any.split('/').any(|a| said.contains(&a))))
 }
 
-/// What only the match knows of a Guardian's defeat (the activity host's `pvp_driver::kill_facts`).
-const MATCH_FACTS: [(u32, &str); 6] =
-    [(100_001, "first_blood"), (100_002, "payback"), (100_003, "leading"), (100_004, "third_rapid"), (100_005, "second_in_life"), (100_006, "assisted")];
+/// What no kind of a kill says: what only the match knows of a Guardian's defeat (the activity host's `pvp_driver::kill_facts`), and only
+/// the host of an enemy's (`reward_forward::streak_facts`), and incidents of the client's own that `kill-kinds.tsv`
+/// has no word for (`buffed_kill`, `assist_proximity_killer`, `flanked_kill`).
+const MATCH_FACTS: [(u32, &str); 27] = [
+    (100_001, "first_blood"), (100_002, "payback"), (100_003, "leading"), (100_004, "third_rapid"), (100_005, "second_in_life"), (100_006, "assisted"),
+    (100_007, "fifth_in_life"), (100_008, "third_precision_in_life"), (100_009, "second_heavy_in_life"), (100_011, "mates_alive"),
+    (100_012, "advantage"), (100_013, "runner_stopped"), (100_014, "with_runner"), (100_015, "super_multi"), (100_016, "sixth_with_type"),
+    (100_017, "fireteam_assisted"), (100_018, "fireteam_fifth"),
+    (100_101, "thirtieth_in_life"), (100_102, "fifth_rapid_heavy"), (100_103, "third_rapid_special"), (100_104, "fifth_rapid"), (100_105, "tenth_rapid"),
+    (2485, "buffed"), (3337, "near_mate"), (3804, "flanked"),
+    // The Shield Brothers, each of them killed with a shotgun: an enemy of its own in the registry (which is which is a guess).
+    (1557, "shield_brother_1"), (105, "shield_brother_2"),
+];
 
 /// Weapon damage from the equipped instance in the reported slot. Never infer a
 /// weapon from the active subclass or from another gun in the loadout.
@@ -127,22 +137,38 @@ pub enum Event<'a> {
     Match(&'a str),
     /// A bounty handed in, by its content index.
     TurnIn(u16),
-    Public,
-    /// A strike medal or an Orb of Light, by the activity host's name for it (`script_bridge.rs` MEDALS).
+    /// A public event, and whether it ended in gold.
+    Public(bool),
+    /// A strike medal or an Orb of Light, by the activity host's name for it (`script_bridge.rs` MEDALS), or another of its words
+    /// (`pvp_driver.rs` DEEDS, `completion.rs` patrol_kind). `fireteam_kill:N,N` and `team_kill:N,N`: a kill of theirs, and what
+    /// it was. `died`: the player died.
     Medal(&'a str),
+    /// Experience earned.
+    Xp(u32),
+    /// Stacks out of a material node or a chest.
+    Gathered(&'a [(u32, u32)]),
+    /// The large chest of the Prison of Elders.
+    PrisonChest,
 }
 
 struct Rule {
     objective: u32,
     event: &'static str,
     places: Vec<&'static str>,
+    /// It has to be done in one life: a death takes an unfinished count back to nothing.
+    life: bool,
 }
 
 fn rules() -> &'static [Rule] {
     static R: OnceLock<Vec<Rule>> = OnceLock::new();
     R.get_or_init(|| {
         crate::tables::rows(include_str!("../../data/social/objective-counts.tsv"))
-            .map(|r| Rule { objective: r[0].parse().expect("objective-counts.tsv: an objective hash"), event: r[1], places: r[2].split('|').collect() })
+            .map(|r| Rule {
+                objective: r[0].parse().expect("objective-counts.tsv: an objective hash"),
+                event: r[1].trim_start_matches("life:"),
+                places: r[2].split('|').collect(),
+                life: r[1].starts_with("life:"),
+            })
             .collect()
     })
 }
@@ -172,8 +198,9 @@ impl Rule {
     fn with_loadout(&self, event: Event, at: &[&ActivityRow], gear: Loadout) -> u32 {
         // a match's playlist says where it was
         if let (Event::Kills(k), Some(asked)) = (event, self.event.strip_prefix("kill:").filter(|a| a.starts_with("guardian"))) {
+            let (asked, each) = each_kill(asked);
             return k.iter().filter(|k| was(k, asked) && self.here(&tables().activities.values().filter(|a| a.hash == k.playlist).collect::<Vec<_>>()))
-                .fold(0, |n, k| n.saturating_add(k.count));
+                .fold(0, |n, k| n.saturating_add(k.count.saturating_mul(each)));
         }
         if !self.here(at) {
             return 0;
@@ -188,7 +215,20 @@ impl Rule {
                 let (asked, each) = each_kill(rule.strip_prefix("kill:").unwrap_or_default());
                 k.iter().filter(|k| was(k, asked)).fold(0, |n, k| n.saturating_add(k.count.saturating_mul(each)))
             }
-            (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public, "event") => 1,
+            (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public(_), "event") | (Event::Public(true), "event:gold") | (Event::PrisonChest, "chest") => 1,
+            (Event::Xp(n), "xp") => n,
+            (Event::Gathered(stacks), rule) if rule == "gather" || rule.starts_with("gather:") => {
+                let asked = rule.strip_prefix("gather:").and_then(|h| h.parse::<u32>().ok());
+                let wanted = |h: &u32| asked.map_or_else(|| crate::rewards::currencies::PLANETARY.contains(h), |a| a == *h);
+                stacks.iter().filter(|s| wanted(&s.0)).map(|s| s.1).sum()
+            }
+            (Event::Medal(name), rule) if name.contains(':') => {
+                let (who, of) = name.split_once(':').unwrap_or((name, ""));
+                let Some(asked) = rule.strip_prefix(who) else { return 0 };
+                let (asked, each) = each_kill(asked.trim_start_matches(':'));
+                let kill = Kills { count: 1, of: of.split(',').filter_map(|i| i.parse().ok()).collect(), playlist: 1 };
+                if was(&kill, &format!("guardian+{asked}")) { each } else { 0 }
+            }
             (Event::TurnIn(content), rule) => {
                 let faction = rule.strip_prefix("turnin:").and_then(|p| p.parse::<u32>().ok());
                 let t = tables();
@@ -213,6 +253,17 @@ impl Rule {
                     r if r.starts_with("score:") => (number("score") >= r[6..].parse().unwrap_or(u32::MAX)).into(),
                     r if r.starts_with("win:") => (won && number("score") >= r[4..].parse().unwrap_or(u32::MAX)).into(),
                     "win" => won.into(),
+                    "best" => (number("best") == 1).into(),
+                    "fireteam:best" => (number("best") == 1 && word.split(':').any(|w| w == "fireteam")).into(),
+                    "fireteam:podium" => (number("podium") > 1).into(),
+                    // Healthy Balance: ten kills or more, and no more than seven deaths.
+                    "balance" => (number("kills") >= 10 && number("deaths") <= 7).into(),
+                    // All in one match, or nothing.
+                    r if r.starts_with("kills:") => r[6..].parse().ok().filter(|n| number("kills") >= *n).unwrap_or(0),
+                    r if r.starts_with("win+primary:") => (won && number("primary") >= r[12..].parse().unwrap_or(u32::MAX)).into(),
+                    r if r.starts_with("match:") => if (1..=r[6..].parse().unwrap_or(0)).contains(&number("place")) { 3 } else { 1 },
+                    "ib" => if !word.split(':').any(|w| w == "ib") { 0 } else if won { 10 } else { 5 },
+                    "rounds=5" => of_rounds(word, 5),
                     "match" => if won { 3 } else { 1 },
                     "trials" => words.any(|w| w.starts_with("trials=")).into(),
                     "trials/ib" => word.split(':').any(|w| w == "ib" || w.starts_with("trials=")).into(),
@@ -228,6 +279,12 @@ impl Rule {
 /// `WHAT=N`: such a kill counts N (1 without it).
 fn each_kill(asked: &str) -> (&str, u32) {
     asked.split_once('=').and_then(|(what, n)| Some((what, n.parse().ok()?))).unwrap_or((asked, 1))
+}
+
+/// Each round played of a match, a won one `won`.
+fn of_rounds(word: &str, won: u32) -> u32 {
+    let mut rounds = word.split(':').find_map(|w| w.strip_prefix("wlt=")).unwrap_or_default().split('-').map(|n| n.parse::<u32>().unwrap_or(0));
+    won * rounds.next().unwrap_or(0) + rounds.sum::<u32>()
 }
 
 /// What a Trials match adds to a `trials:WHAT` objective (the activity host's `reward_forward::crucible_source`).
@@ -252,13 +309,16 @@ fn of_trials(word: &str, what: &str) -> u32 {
     }
 }
 
-/// What `event` adds to the objectives of `content`, as (objective slot, amount).
+/// What `event` adds to the objectives of `content`, as (objective slot, amount); 0: its count starts again.
 pub fn counts(content: u16, event: Event, at: &[&ActivityRow]) -> Vec<(usize, u32)> {
     count_equipped(content, event, at, Loadout::default())
 }
 
 pub(super) fn count_equipped(content: u16, event: Event, at: &[&ActivityRow], gear: Loadout) -> Vec<(usize, u32)> {
     let Some(objectives) = super::bounties::objectives(content) else { return Vec::new() };
+    if matches!(event, Event::Medal("died")) {
+        return objectives.iter().enumerate().filter(|(_, o)| rules().iter().any(|r| r.life && r.objective == o.0)).map(|(slot, _)| (slot, 0)).collect();
+    }
     objectives.iter().enumerate()
         .map(|(slot, (o, _))| (slot, rules().iter().filter(|r| r.objective == *o).map(|r| r.with_loadout(event, at, gear)).sum()))
         .filter(|c| c.1 > 0)
@@ -358,17 +418,49 @@ mod tests {
         v
     }
 
+    /// The goals of one life, of a fireteam, and of what a match says at its end.
+    #[test]
+    fn what_has_to_be_done_together_or_in_one_life_counts() {
+        let adds = |event: Event, place: &str, objective: u32| rules().iter().filter(|r| r.objective == objective).map(|r| r.adds(event, &[at(place)])).sum::<u32>();
+        // A Kell's Hand and Deathless start again with a death, in any place; what has no life in it does not.
+        for bounty in [7618, 7617, 8062] {
+            assert_eq!(counts(bounty, Event::Medal("died"), &[]), [(0, 0)], "{bounty}");
+        }
+        assert!(counts(7473, Event::Medal("died"), &[at("Clash")]).is_empty());
+        assert_eq!([adds(Event::Xp(450), "Clash", 2_301_503_792), adds(Event::Xp(450), "Clash", 3_908_202_480), adds(Event::Xp(450), "Patrol the Dreadnaught", 3_908_202_480)], [450, 0, 450]);
+        // Precision in Tandem and Master of Arms (3868: precision, 3056: an Auto Rifle); a medal that only starts alike is neither.
+        assert_eq!([adds(Event::Medal("fireteam_kill:3868"), "Clash", 3_234_527_652), adds(Event::Medal("fireteam_kill:3056"), "Clash", 3_234_527_652), adds(Event::Medal("fireteam_kill:"), "Clash", 1_369_404_192)], [1, 0, 1]);
+        assert_eq!([adds(Event::Medal("team_kill:3056"), "Crimson Doubles", 1_673_133_632), adds(Event::Medal("team_kill:3056"), "Clash", 1_673_133_632), adds(Event::Medal("fireteam_kill:3056"), "Crimson Doubles", 1_673_133_632)], [1, 0, 0]);
+        // Healthy Balance, Rampage, Reliable Hardware, Most Valuable, Exemplary, Iron Marathon, Day of Victory.
+        let word = Event::Match("crucible:won:ib:place=2:fireteam:kills=15:deaths=7:primary=9:best=1:podium=2:wlt=5-2-1");
+        let goals = [387_074_128, 2_305_279_806, 3_842_943_470, 420_059_572, 2_955_306_428, 3_206_030_952];
+        assert_eq!(goals.map(|o| adds(word, "Clash", o)), [1, 15, 1, 1, 1, 10]);
+        assert_eq!(goals.map(|o| adds(Event::Match("crucible:lost:place=2:kills=14:deaths=8:primary=9:best=2:podium=1"), "Clash", o)), [0; 6]);
+        assert_eq!(adds(word, "Crimson Doubles", 2_154_791_084), 28);
+        // Iron Light: a grenade 2, a Super 5, in the Iron Banner alone.
+        let light = |of: u32, place: &str| adds(Event::Kills(&[Kills { count: 1, of: vec![of], playlist: at(place).hash }]), place, 3_244_986_396);
+        assert_eq!([light(124, "Iron Banner Clash"), light(1423, "Iron Banner Clash"), light(124, "Clash")], [2, 5, 0]);
+        // Public Works takes gold alone; Essential Elements any planet's material, the Dreadnaught's task its own.
+        assert_eq!([adds(Event::Public(true), "Patrol the Moon", 2_281_942_634), adds(Event::Public(false), "Patrol the Moon", 2_281_942_634)], [1, 0]);
+        let stacks = Event::Gathered(&[(2_254_123_540, 3), (3_159_615_086, 40)]);
+        assert_eq!([adds(stacks, "Patrol the Moon", 2_634_200_877), adds(stacks, "Patrol the Moon", 1_496_621_301)], [3, 0]);
+    }
+
     #[test]
     fn every_listed_objective_is_one_a_bounty_or_quest_step_has_and_every_place_exists() {
         assert!(rules().len() > 40);
         for r in rules() {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
-            assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
-            assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
+            assert_eq!(rules().iter().filter(|o| o.objective == r.objective && o.event == r.event).count(), 1, "{} is listed twice", r.objective);
+            let shared = ["fireteam_kill", "team_kill"].iter().find_map(|w| r.event.strip_prefix(w)).map(|a| a.trim_start_matches(':'));
+            let asked = shared.or_else(|| r.event.strip_prefix("kill:")).map(|k| each_kill(k).0);
+            assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
+                || asked == Some("")
+                || ["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
                 || r.event == "trials/ib" || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
-                || r.event.strip_prefix("kill:").map(|k| each_kill(k).0).is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
+                || asked.is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
             }

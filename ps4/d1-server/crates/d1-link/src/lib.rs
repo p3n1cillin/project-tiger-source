@@ -7,10 +7,8 @@
 //! The code the host passes on is the host's address (a public key) and a secret, both new with every hosting. A friend who has it gets a relay
 //! key of their own, under the identity their PC keeps: the same friend finds the same Guardian next time.
 
-pub mod peers;
-
 use anyhow::{bail, ensure, Context, Result};
-use iroh::endpoint::{presets, Connection, ConnectionError, RecvStream, SendStream};
+use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
 use iroh::{Endpoint, EndpointAddr, EndpointId, SecretKey};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -21,17 +19,13 @@ use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Mutex, Semaphore};
 
-pub const ALPN: &[u8] = b"project-tiger/link/1";
+const ALPN: &[u8] = b"project-tiger/link/1";
 const HELLO_MOST: usize = 1024;
 /// As many as a shared set has seats for, the host's own game included.
 const FRIENDS_MOST: usize = 11;
 /// Streams of one friend: the relay client holds one, and a second while it reconnects.
 const STREAMS_MOST: usize = 4;
-/// Twice this for a friend to be let in: their Guardian comes along.
 const ANSWER_IN: Duration = Duration::from_secs(20);
-
-/// A Guardian's record as Our servers hand it out is well below this.
-pub const COPY_MOST: usize = 16 << 20;
 
 pub type Secret = [u8; 16];
 
@@ -75,12 +69,6 @@ struct Hello {
     secret: String,
     name: String,
     release: String,
-    /// After a drop: the relay key this friend's game already uses, which then stays good
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    key: Option<String>,
-    /// A copy of this friend's own Guardian follows on a stream of its own
-    #[serde(default)]
-    copy: bool,
 }
 #[derive(Serialize, Deserialize, Default)]
 struct Answer {
@@ -113,9 +101,6 @@ pub struct Keys {
     path: PathBuf,
     all: Mutex<serde_json::Value>,
 }
-fn tester(id: &[u8; 32]) -> String {
-    format!("friend-{}", &hex(&Sha256::digest(id))[..16])
-}
 impl Keys {
     pub async fn open(path: PathBuf) -> Result<Self> {
         let all = match tokio::fs::read(&path).await {
@@ -130,22 +115,12 @@ impl Keys {
             all: Mutex::new(all),
         })
     }
-    /// A new key for whoever holds `id`; the one before it ends, unless it is `had`: then that one stays. Their Guardian is filed under the
-    /// id, not under the name.
-    pub async fn give(&self, id: &[u8; 32], name: &str, had: Option<&str>) -> Result<String> {
+    /// A new key for whoever holds `id`; the one before it ends. Their Guardian is filed under the id, not under the name.
+    pub async fn give(&self, id: &[u8; 32], name: &str) -> Result<String> {
         let who = hex(&Sha256::digest(id));
-        let tester = tester(id);
+        let tester = format!("friend-{}", &who[..16]);
         let key = hex(&random());
         let mut all = self.all.lock().await;
-        if let Some(had) = had {
-            let hash = hex(&Sha256::digest(had.as_bytes()));
-            let same = |k: &serde_json::Value| {
-                k["tester"] == tester.as_str() && k["key_sha256"] == hash.as_str()
-            };
-            if all["keys"].as_array().unwrap().iter().any(same) {
-                return Ok(had.into());
-            }
-        }
         let mut next = all.clone();
         let list = next["keys"].as_array_mut().unwrap();
         list.retain(|k| k["tester"] != tester.as_str());
@@ -165,36 +140,6 @@ impl Keys {
         write_private(&self.path, &serde_json::to_string_pretty(&next)?).await?;
         *all = next;
         Ok(key)
-    }
-    /// Puts a player's copy of their own Guardian where the servers on this PC start them from (`D1_STORE_IMPORT`: name, folder), in `dir`.
-    /// Folder and file name are ours, never the sender's; it goes under the identity of the one connected, whatever name they say.
-    pub async fn file_copy(&self, dir: &Path, id: &[u8; 32], copy: &[u8]) -> Result<()> {
-        let record: serde_json::Value =
-            serde_json::from_slice(copy).context("that is no Guardian")?;
-        ensure!(
-            record["schema"].is_u64() && record["characters"].is_object(),
-            "that is no Guardian"
-        );
-        let all = self.all.lock().await;
-        let mine = dir.join(tester(id));
-        tokio::fs::create_dir_all(&mine).await?;
-        write_private(&mine.join("account-copy.json"), &record.to_string()).await?;
-        let rows: String = all["keys"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter_map(|k| {
-                let folder = dir.join(k["tester"].as_str()?);
-                folder.is_dir().then(|| {
-                    format!(
-                        "{}\t{}\n",
-                        k["name"].as_str().unwrap_or_default(),
-                        folder.display()
-                    )
-                })
-            })
-            .collect();
-        write_private(&dir.join("import.tsv"), &rows).await
     }
 }
 fn d1_name(n: &str) -> bool {
@@ -221,10 +166,10 @@ pub async fn identity(path: &Path) -> Result<SecretKey> {
     }
 }
 
-pub async fn endpoint(key: SecretKey, alpn: &[u8]) -> Result<Endpoint> {
+pub async fn endpoint(key: SecretKey) -> Result<Endpoint> {
     Ok(Endpoint::builder(presets::N0)
         .secret_key(key)
-        .alpns(vec![alpn.to_vec()])
+        .alpns(vec![ALPN.to_vec()])
         .bind()
         .await?)
 }
@@ -236,23 +181,9 @@ pub struct Host {
     pub relay: SocketAddr,
     pub keys: Keys,
     pub say: fn(&str),
-    /// What the launcher puts in the website's list when the host wants that: the code, the version and how many play, kept current
-    pub open_file: PathBuf,
-    /// Where the players' copies of their own Guardians go; None: nobody's is taken
-    pub copies: Option<PathBuf>,
-}
-impl Host {
-    async fn write_open(&self, code: &str, players: usize) -> Result<()> {
-        let open = serde_json::json!({ "code": code, "release": self.release, "players": players });
-        write_private(&self.open_file, &open.to_string()).await
-    }
 }
 
-pub async fn host(ep: Endpoint, h: Arc<Host>) -> Result<()> {
-    let code = Arc::new(code(ep.id(), &h.secret));
-    h.write_open(&code, 1).await?;
-    (h.say)("ready");
-    let friends = Arc::new(Mutex::new(0usize));
+pub async fn host(ep: Endpoint, h: Arc<Host>) {
     let seats = Arc::new(Semaphore::new(FRIENDS_MOST));
     // those who haven't shown the secret yet: a stranger can't use up the seats
     let doors = Arc::new(Semaphore::new(16));
@@ -261,7 +192,7 @@ pub async fn host(ep: Endpoint, h: Arc<Host>) -> Result<()> {
             incoming.refuse();
             continue;
         };
-        let (h, seats, code, friends) = (h.clone(), seats.clone(), code.clone(), friends.clone());
+        let (h, seats) = (h.clone(), seats.clone());
         tokio::spawn(async move {
             let let_in = async {
                 let c = incoming.await?;
@@ -269,7 +200,7 @@ pub async fn host(ep: Endpoint, h: Arc<Host>) -> Result<()> {
                 anyhow::Ok((c, name))
             };
             let Ok(Ok((c, (name, mut answer, key)))) =
-                tokio::time::timeout(ANSWER_IN * 2, let_in).await
+                tokio::time::timeout(ANSWER_IN, let_in).await
             else {
                 return;
             };
@@ -299,11 +230,6 @@ pub async fn host(ep: Endpoint, h: Arc<Host>) -> Result<()> {
                 return;
             }
             (h.say)(&format!("joined {name}"));
-            {
-                let mut n = friends.lock().await;
-                *n += 1;
-                let _ = h.write_open(&code, 1 + *n).await;
-            }
             let streams = Arc::new(Semaphore::new(STREAMS_MOST));
             while let Ok((send, recv)) = c.accept_bi().await {
                 let Ok(one) = streams.clone().try_acquire_owned() else {
@@ -318,12 +244,8 @@ pub async fn host(ep: Endpoint, h: Arc<Host>) -> Result<()> {
                 });
             }
             (h.say)(&format!("left {name}"));
-            let mut n = friends.lock().await;
-            *n -= 1;
-            let _ = h.write_open(&code, 1 + *n).await;
         });
     }
-    Ok(())
 }
 
 type Admitted = (String, SendStream, String);
@@ -351,17 +273,7 @@ async fn admit(c: &Connection, h: &Host) -> Result<Admitted> {
         c.closed().await;
         bail!("{no}");
     }
-    let key = h
-        .keys
-        .give(c.remote_id().as_bytes(), &hello.name, hello.key.as_deref())
-        .await?;
-    // before the answer: the game signs in right after it
-    if let (Some(dir), true) = (&h.copies, hello.copy) {
-        let copy = c.accept_uni().await?.read_to_end(COPY_MOST).await?;
-        if let Err(e) = h.keys.file_copy(dir, c.remote_id().as_bytes(), &copy).await {
-            (h.say)(&format!("copy refused: {e}"));
-        }
-    }
+    let key = h.keys.give(c.remote_id().as_bytes(), &hello.name).await?;
     let name = if d1_name(&hello.name) {
         hello.name
     } else {
@@ -385,40 +297,26 @@ async fn carry(tcp: TcpStream, mut send: SendStream, mut recv: RecvStream) {
     let _ = send.finish();
 }
 
-pub const NO_ANSWER: &str =
-    "the host's PC doesn't answer: their game has probably ended, or their internet is down";
-
-/// Connects to the host and says the relay key it gave: `had`, when this is a return after a drop.
+/// Connects to the host and says the relay key it gave.
 pub async fn join(
     ep: &Endpoint,
     to: impl Into<EndpointAddr>,
     secret: &Secret,
     name: &str,
     release: &str,
-    had: Option<&str>,
-    copy: Option<&[u8]>,
 ) -> Result<(Connection, String)> {
     let go = async {
-        let c = ep
-            .connect(to, ALPN)
-            .await
-            .map_err(|_| anyhow::anyhow!(NO_ANSWER))?;
+        let c = ep.connect(to, ALPN).await.map_err(|_| {
+            anyhow::anyhow!("your friend's PC doesn't answer: is their session still open?")
+        })?;
         let (mut send, mut recv) = c.open_bi().await?;
         send.write_all(&serde_json::to_vec(&Hello {
             secret: hex(secret),
             name: name.into(),
             release: release.into(),
-            key: had.map(Into::into),
-            copy: copy.is_some(),
         })?)
         .await?;
         send.finish()?;
-        if let Some(copy) = copy {
-            let mut way = c.open_uni().await?;
-            // a host that refuses stops reading: its answer says why
-            let _ = way.write_all(copy).await;
-            let _ = way.finish();
-        }
         let a: Answer = serde_json::from_slice(&recv.read_to_end(HELLO_MOST).await?)?;
         match (a.key, a.error) {
             (Some(k), _) if k.len() == 64 && unhex(&k).is_some() => Ok((c, k)),
@@ -433,16 +331,16 @@ pub async fn join(
             _ => bail!("the host gave no answer this version understands"),
         }
     };
-    tokio::time::timeout(ANSWER_IN * 3, go)
+    tokio::time::timeout(ANSWER_IN * 2, go)
         .await
-        .unwrap_or_else(|_| bail!(NO_ANSWER))
+        .unwrap_or_else(|_| bail!("your friend's PC doesn't answer: is their session still open?"))
 }
 
-/// Each connection to `local` becomes a stream to the host's relay, until the host is gone. Returns why it is.
-pub async fn forward(c: &Connection, local: &TcpListener) -> Result<ConnectionError> {
+/// Each connection to `local` becomes a stream to the host's relay, until the host is gone.
+pub async fn forward(c: Connection, local: TcpListener) -> Result<()> {
     loop {
         tokio::select! {
-            why = c.closed() => return Ok(why),
+            why = c.closed() => bail!("the session has ended ({why})"),
             tcp = local.accept() => {
                 let (tcp, _) = tcp?;
                 let c = c.clone();
@@ -508,12 +406,12 @@ mod tests {
         let f = d.join("keys.json");
         let _ = std::fs::remove_file(&f);
         let k = Keys::open(f.clone()).await.unwrap();
-        let a = k.give(&[1; 32], "Cayde", None).await.unwrap();
-        let b = k.give(&[2; 32], "cayde", None).await.unwrap();
+        let a = k.give(&[1; 32], "Cayde").await.unwrap();
+        let b = k.give(&[2; 32], "cayde").await.unwrap();
         let again = Keys::open(f.clone())
             .await
             .unwrap()
-            .give(&[1; 32], "Cayde", None)
+            .give(&[1; 32], "Cayde")
             .await
             .unwrap();
         assert!(a != b && a != again);
@@ -528,20 +426,8 @@ mod tests {
             !std::fs::read_to_string(&f).unwrap().contains(&again),
             "only the hash is kept"
         );
-        // back after a drop: the key in use stays; somebody else's, or an old one, is no way to keep it
-        let k = Keys::open(f.clone()).await.unwrap();
-        assert_eq!(
-            k.give(&[1; 32], "Cayde", Some(&again)).await.unwrap(),
-            again
-        );
-        for not_theirs in [&b, &a] {
-            assert_ne!(
-                &k.give(&[1; 32], "Cayde", Some(not_theirs)).await.unwrap(),
-                not_theirs
-            );
-        }
         // a name of several bytes a letter, or none at all
-        k.give(&[3; 32], "ééééééééé", None).await.unwrap();
+        k.give(&[3; 32], "ééééééééé").await.unwrap();
     }
 
     #[tokio::test]
@@ -570,70 +456,30 @@ mod tests {
             relay: at,
             keys: Keys::open(d.join("keys.json")).await.unwrap(),
             say: |_| {},
-            open_file: d.join("open.json"),
-            copies: Some(d.join("copies")),
         };
         tokio::spawn(host(ep.clone(), Arc::new(h)));
 
         let friend = alone(identity(&d.join("me")).await.unwrap()).await;
         assert_eq!(identity(&d.join("me")).await.unwrap().public(), friend.id());
-        let wrong = join(&friend, to.clone(), &new_secret(), "Cayde", "1", None, None)
+        let wrong = join(&friend, to.clone(), &new_secret(), "Cayde", "1")
             .await
             .unwrap_err()
             .to_string();
         assert!(wrong.contains("earlier session"), "{wrong}");
-        let old = join(&friend, to.clone(), &secret, "Cayde", "2", None, None)
+        let old = join(&friend, to.clone(), &secret, "Cayde", "2")
             .await
             .unwrap_err()
             .to_string();
         assert!(old.contains("different versions"), "{old}");
         assert!(!d.join("keys.json").exists(), "nobody refused got a key");
 
-        let guardian = br#"{"schema":1,"characters":{}}"#;
-        let _ = std::fs::remove_dir_all(d.join("copies"));
-        let (c, _) = join(
-            &friend,
-            to.clone(),
-            &secret,
-            "Cayde",
-            "1",
-            None,
-            Some(b"../x"),
-        )
-        .await
-        .unwrap();
-        drop(c);
-        assert!(
-            !d.join("copies").exists(),
-            "what is no Guardian is not kept"
-        );
-        let (c, key) = join(&friend, to, &secret, "Cayde", "1", None, Some(guardian))
-            .await
-            .unwrap();
-        let rows = std::fs::read_to_string(d.join("copies/import.tsv")).unwrap();
-        let (name, folder) = rows.trim().split_once('\t').unwrap();
-        assert_eq!(name, "Cayde");
-        assert!(Path::new(folder).join("account-copy.json").is_file());
+        let (c, key) = join(&friend, to, &secret, "Cayde", "1").await.unwrap();
         assert!(std::fs::read_to_string(d.join("keys.json"))
             .unwrap()
             .contains(&hex(&Sha256::digest(key.as_bytes()))));
         let local = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let mine = local.local_addr().unwrap();
-        let open = || -> serde_json::Value {
-            serde_json::from_slice(&std::fs::read(d.join("open.json")).unwrap()).unwrap()
-        };
-        for _ in 0..50 {
-            if open()["players"] == 2 {
-                break;
-            }
-            tokio::time::sleep(Duration::from_millis(50)).await;
-        }
-        assert_eq!(
-            open(),
-            serde_json::json!({ "code": code(ep.id(), &secret), "release": "1", "players": 2 })
-        );
-        let way = c.clone();
-        let f = tokio::spawn(async move { forward(&way, &local).await });
+        let f = tokio::spawn(forward(c.clone(), local));
         for _ in 0..6 {
             // one after another, more than may be open at once
             let mut s = TcpStream::connect(mine).await.unwrap();
@@ -644,14 +490,13 @@ mod tests {
         }
         assert_eq!(direct(&c), Some(true));
         ep.close().await;
-        let why = tokio::time::timeout(Duration::from_secs(10), f)
-            .await
-            .unwrap()
-            .unwrap()
-            .unwrap();
         assert!(
-            matches!(why, ConnectionError::ApplicationClosed(_)),
-            "the host going ends it: {why}"
+            tokio::time::timeout(Duration::from_secs(10), f)
+                .await
+                .unwrap()
+                .unwrap()
+                .is_err(),
+            "the host going ends it"
         );
     }
 }

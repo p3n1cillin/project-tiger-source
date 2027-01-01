@@ -8333,8 +8333,9 @@ pub enum Command {
     Discovered(u16),
     /// `found SUB`: something found once in the open world (a dead Ghost), by its byte in the account's field [10].
     Found(u16),
-    /// A strike medal or an Orb of Light, by the activity host's name for it.
-    Medal(String),
+    /// `medal NAME [in=PLAYLIST]`: a strike medal, an Orb of Light or another word of the activity host's for what the character
+    /// did, and the hash of the playlist it was in (0: none).
+    Medal(String, u32),
     /// `uncompleted CHARACTER ACTIVITY_HASH`: the activity no longer completed on the character
     /// (its completion subs cleared, its completion record dropped); XP stays. The patrol launch
     /// uses it so the sign-in launches A Guardian Rises (served as the patrol) instead of orbit.
@@ -8501,8 +8502,10 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             Command::Found(sub.ok_or_else(|| anyhow::anyhow!("{line:?}: no such thing to find (found-flags.tsv)"))?)
         }
         Some("medal") => match f.as_slice() {
-            [_, name] => Command::Medal(name.to_string()),
-            _ => anyhow::bail!("{line:?}: medal takes NAME"),
+            [_, name] => Command::Medal(name.to_string(), 0),
+            [_, name, at] => Command::Medal(name.to_string(), at.strip_prefix("in=0x").and_then(|h| u32::from_str_radix(h, 16).ok())
+                .ok_or_else(|| anyhow::anyhow!("{line:?}: in= takes a playlist's 0x hash"))?),
+            _ => anyhow::bail!("{line:?}: medal takes NAME [in=PLAYLIST]"),
         },
         Some("reputation") => Command::Reputation(f.get(1).ok_or_else(|| anyhow::anyhow!("{line:?}: no progression"))?.to_string(), num(2)?),
         Some("give") => {
@@ -8658,8 +8661,8 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             let (_, who) = target_store_with(target, true)?;
             return crate::players::run_as(who, || run_command((**inner).clone()));
         }
-        Command::Medal(name) => {
-            let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(name), 0);
+        Command::Medal(name, playlist) => {
+            let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(name), *playlist);
             return Ok(format!("medal {name}") + &counted.unwrap_or_default());
         }
         Command::Found(sub) => {
@@ -9230,6 +9233,7 @@ fn pay_xp(m: &Mutex<Store>, total: u32, items: u32, kills: &[crate::investment::
     };
     drop(ops);
     push_store_state(m, false, true, &items, &what)?;
+    let what = what + &crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Xp(total), 0).unwrap_or_default();
     if let Err(e) = cards_follow_level(level_before) {
         return Ok(format!("{what}; the cards' level not changed ({e:#})"));
     }
@@ -9627,7 +9631,15 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             let event = match source.as_str() {
                 "script" => Some(Event::Finished),
                 "patrol" => Some(Event::Patrol),
-                "public-event" => Some(Event::Public),
+                "public-event" => {
+                    let gold = matches!(&g.item, Some(remote::NamedItem::Event(e)) if e.tier == crate::rewards::public_event::Tier::Gold);
+                    Some(Event::Public(gold))
+                }
+                "prison-chest" => Some(Event::PrisonChest),
+                "gathered" => match &g.item {
+                    Some(remote::NamedItem::Stacks(stacks)) => Some(Event::Gathered(stacks)),
+                    _ => None,
+                },
                 s if s.starts_with("encounter:") => Some(Event::Encounter(&s["encounter:".len()..])),
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
@@ -9639,7 +9651,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             let finished = card.finished.then(|| format!("{source}:passage"));
             let event = finished.as_deref().map(Event::Match).or(event);
             let destination = crate::tables::tables().activities.values().find(|a| a.hash == g.activity_hash).map(|a| a.destination);
-            let module = destination.filter(|_| matches!(event, Some(Event::Public))).and_then(crate::investment::sleeper::on_public_event);
+            let module = destination.filter(|_| matches!(event, Some(Event::Public(_)))).and_then(crate::investment::sleeper::on_public_event);
             event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default() + &card.note
                 + &module.map_or(String::new(), |m| format!("; {m}"))
         }
@@ -11870,7 +11882,9 @@ mod tests {
         assert_eq!(parse_command("kill 0xd100000000000101").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 count=2 of=3056,2414").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 2, of: vec![3056, 2414], playlist: 0 }]));
         assert_eq!(parse_command("kill 0xd100000000000101 in=0x3e5612af of=653").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 1, of: vec![653], playlist: 0x3E56_12AF }]));
-        assert!(matches!(parse_command("as 0xd100000000000101 medal orb").unwrap(), Command::As(_, c) if *c == Command::Medal("orb".into())));
+        assert!(matches!(parse_command("as 0xd100000000000101 medal orb").unwrap(), Command::As(_, c) if *c == Command::Medal("orb".into(), 0)));
+        assert!(matches!(parse_command("as 0xd100000000000101 medal crest in=0x1234").unwrap(), Command::As(_, c) if *c == Command::Medal("crest".into(), 0x1234)));
+        assert!(parse_command("as 0xd100000000000101 medal crest 0x1234").is_err());
         assert!(matches!(parse_command("as 0xd100000000000101 discovered 276").unwrap(), Command::As(_, c) if *c == Command::Discovered(276)));
         assert!(parse_command("discovered 296").is_err());
         assert!(parse_command("discovered 1080").is_err() && parse_command("discovered 1131").is_err());

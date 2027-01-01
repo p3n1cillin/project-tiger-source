@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
-import {testerFriends,testerPeers,friendsFeed,writePresence,playersOnline,rotation,pruneFriends} from '../worker/friends.mjs';
+import {testerFriends,friendsFeed,writePresence,playersOnline,rotation,pruneFriends} from '../worker/friends.mjs';
 import {testerAccount} from '../worker/tester-account.mjs';
 import {issueKey,SCOUT_ROLE_FALLBACK} from '../worker/tester-keys.mjs';
 
@@ -13,7 +13,7 @@ const stub={type:'ESModule',path:fileURLToPath(new URL('./friends-stub.mjs',impo
 const mf=new Miniflare(convertV4MiniflareOptions({modules:[stub],scriptPath:stub.path,d1Databases:['DB'],compatibilityDate:'2026-10-05'}));
 const DB=await mf.getD1Database('DB');
 await DB.prepare('CREATE TABLE IF NOT EXISTS rate_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL)').run();
-for(const m of ['0018_tester_keys.sql','0019_tester_key_role_check.sql','0020_tester_key_uses.sql','0022_tester_accounts.sql','0029_site_notice.sql','0031_friends.sql','0032_clans.sql','0036_peers.sql'])
+for(const m of ['0018_tester_keys.sql','0019_tester_key_role_check.sql','0020_tester_key_uses.sql','0022_tester_accounts.sql','0031_friends.sql'])
  for(const sql of (await readFile(new URL('../migrations/'+m,import.meta.url),'utf8')).split(';').filter(v=>v.replace(/--.*$/gm,'').trim()))await DB.prepare(sql).run();
 
 const T0=Date.parse('2026-12-20T12:00:00Z');
@@ -93,23 +93,4 @@ test('rotation: this week\'s Tuesday 09:00 UTC reset, no invented items',async()
 test('no key, name or hash is ever logged',()=>{
  assert.ok(logs.some(l=>l.includes('tester_friends')));
  assert.ok(!logs.some(l=>/d1t_|Ana_F|Bob_F|Cy_F/.test(l)));
-});
-
-test('peers: only friends and members of a clan by invitation are told where a PC is, and only while it is fresh',async()=>{
- const node=c=>c.repeat(64),peers=(g,body,{method='POST',now=T0}={})=>testerPeers(new Request('https://d1reimagined.com/api/peers',{method,headers:{Authorization:'Bearer '+g.key},...(method==='POST'?{body:JSON.stringify(body)}:{})}),{...env,TESTER_HOSTED_ENABLED:'0'},{now,load:scout}).then(async r=>({status:r.status,...(await r.json())}));
- const [d,e,f,g]=[await guardian('Peer_D'),await guardian('Peer_E'),await guardian('Peer_F'),await guardian('Peer_G')],at=new Date(T0).toISOString();
- await DB.prepare("INSERT INTO clans(id,name,name_lc,tag,open,created_at) VALUES(7,'Seven','seven','SVN',0,?)").bind(at).run();
- for(const [who,clan] of [[d,7],[f,7],[g,1],[e,1]])await DB.prepare("INSERT INTO clan_members(account,clan,role,joined_at) VALUES(?,?,'member',?)").bind(who.account,clan,at).run();
- await ask(d,'request','Peer_E');
- for(const [who,c] of [[d,'d'],[e,'e'],[f,'f'],[g,'0']])assert.equal((await peers(who,{node:node(c)})).status,200);
- assert.deepEqual((await peers(d,{node:node('d')})).peers,[{node:node('f'),rank:1}],'a request not yet accepted is no friend');
- await ask(e,'accept','Peer_D');
- const all=await peers(d,{node:node('d')});
- assert.deepEqual([all.relay_url,all.update,all.peers],[env.RELAY_URL,0,[{node:node('e'),rank:0},{node:node('f'),rank:1}]]);
- assert.deepEqual((await peers(g,{node:node('0')})).peers,[],'an open clan is anybody');
- assert.equal((await peers(d,{node:'x'})).status,400);
- assert.equal((await peers({key:'d1t_'+'0'.repeat(32)},{node:node('d')})).status,401);
- assert.equal((await peers(f,null,{method:'DELETE'})).status,200);
- assert.deepEqual((await peers(d,{node:node('d')})).peers,[{node:node('e'),rank:0}]);
- assert.deepEqual((await peers(d,{node:node('d')},{now:T0+8*86400000})).peers,[]);
 });

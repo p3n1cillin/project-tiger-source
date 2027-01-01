@@ -3192,10 +3192,6 @@ def activity_problem(activities, hosted, index):
 TEST_ONLY_MENU = ("Missions && strikes", "Mission sandbox")     # Launcher menu entries that belong to the Test server only
 
 # ---------------------------------------------------------------- the window
-TAKE_OVER_LOOKING = "Our servers are down: looking for a player's PC to play on"
-TAKE_OVER_PLAYING = "Our servers are down: playing on a player's PC. What you earn there is not kept."
-
-
 class Launcher(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -3240,11 +3236,6 @@ class Launcher(QMainWindow):
         self.drive_anyway = ""     # D1_DRIVE_ANYWAY: the full drives a Play was refused for; the next one starts anyway for them
         self.last_play = None
         self.link_code, self.friends_code_file = "", None      # playing with friends (d1-link)
-        self.peers, self.peers_line = None, ""                 # d1-link peers, in the background (docs/players-pcs-take-over.md)
-        self.ours_down, self.peers_plan, self.peers_next, self.peers_waiting = False, "home", None, False
-        self.orbit_seen = 0
-        self.orbit_timer = QTimer(self)
-        self.orbit_timer.timeout.connect(self.peers_home)
         self.scripts_off = ""      # why this start has no mission scripts (tools/ps4_setup/d1-this-pc-scripts.py)
         self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
@@ -3736,7 +3727,6 @@ class Launcher(QMainWindow):
             os._exit(0)                                        # no Qt teardown: a web page still loading can abort it
         self.ui_send(bridge.init_message(version_text(v) if v else "", self.release_text(), REL is not None, "local" if self.rb_local.isChecked() else "hosted"))
         self.ui_push()
-        self.peers_start()
 
     # update/retry
     def ui_update_retry(self, act):
@@ -3779,117 +3769,6 @@ class Launcher(QMainWindow):
             self.on_play(shared=session)
         else:
             self.on_play()
-
-    # ---------------------------------------------------------------- players' PCs take over while Our servers are down
-    def peers_start(self):
-        """The background node that agrees with the friends' PCs on a host. Off without D1_LAUNCHER_TAKEOVER=1, and with the switch for direct connections."""
-        env, key = read_env(), read_key()
-        program = bin_dir(env.get("D1_SRC", "")) / "d1-link"
-        off = MAC or not key or env.get("D1_LAUNCHER_TAKEOVER") != "1" or env.get("D1_LAUNCHER_DIRECT") == "0" or not program.is_file()
-        if off and self.peers:
-            self.peers.closeWriteChannel()                       # turned off in Settings: it ends with its stdin
-        if off or self.peers:
-            return
-        friends, release = data_dir() / "friends", REL / "RELEASE.txt" if REL else None
-        found = re.search(r"tester release (\S+)", release.read_text()) if release and release.is_file() else None
-        p = QProcess(self)
-        e = QProcessEnvironment.systemEnvironment()
-        e.insert("D1_LINK_KEY", key)
-        p.setProcessEnvironment(e)
-        p.readyReadStandardOutput.connect(self.peers_output)
-        p.finished.connect(lambda *_: self.peers_gone(p))
-        p.errorOccurred.connect(lambda _e: self.peers_gone(p))
-        self.peers = p
-        p.start(str(program), ["peers", "--api", bridge.PEERS_URL, "--dir", str(friends / "peers"), "--open-file", str(friends / "takeover" / "open.json"),
-                               "--release", found[1] if found else "dev", "--score", str(self.host_score())])
-
-    def peers_gone(self, p):
-        if self.peers is p:
-            self.peers, self.ours_down, self.peers_plan, self.peers_waiting = None, False, "home", False
-
-    def host_score(self):
-        """How well this PC would run the servers for others: its memory, and 100 more when its game files are ready. 0: it can't without a question."""
-        ram, steps = pc_facts().get("ram_gb") or 0, [label for label, _ in self.plan(False)]
-        if ram < 12 or self.blockers(False) or any(label != "Prepare the game files" for label in steps):
-            return 0
-        return ram + (0 if steps else 100)
-
-    def peers_tell(self, word):
-        if self.peers:
-            self.peers.write(word.encode() + b"\n")
-
-    def peers_output(self):
-        text = self.peers_line + bytes(self.peers.readAllStandardOutput()).decode(errors="replace")
-        *lines, self.peers_line = text.split("\n")
-        for line in lines:                                       # never in the log: a join code is among them
-            word, _, rest = line.strip().removeprefix("d1-link: ").partition(" ")
-            if word == "ours":
-                self.ours_down = rest == "down"
-                if not self.ours_down and self.peers_waiting and self.proc is None:
-                    self.peers_waiting = False
-                    self.start_play(True, "together")
-            elif word == "plan" and rest != self.peers_plan:
-                self.peers_plan = rest
-                self.peers_follow()
-
-    def peers_follow(self):
-        """Carries out the plan. The game cannot change servers while it runs (docs), so it is closed and started again."""
-        plan, _, code = self.peers_plan.partition(" ")
-        self.orbit_timer.stop()
-        if self.taken_over() and self.current_label == {"host": "Play: taken over, hosting", "join": "Play: taken over, joining"}.get(plan) and code == self.link_code:
-            return                                               # Our servers were back only for a moment: the game is where it should be
-        if plan == "home":
-            if self.taken_over():
-                self.set_banner("Our servers are back: you go back to them the next time you are in orbit.", "ok")
-                self.orbit_seen = 0
-                self.orbit_timer.start(5000)
-        elif plan == "wait":
-            self.peers_switch(None, TAKE_OVER_LOOKING)
-        elif plan == "host":
-            self.peers_switch(lambda: self.play_taken_over(True), TAKE_OVER_PLAYING)
-        else:
-            self.peers_switch(lambda: self.play_taken_over(False, code), TAKE_OVER_PLAYING)
-
-    def taken_over(self):
-        return self.proc is not None and self.current_label.startswith("Play: taken over")
-
-    def peers_switch(self, start, text):
-        self.set_banner(text, "info")
-        self.say("take-over: " + text)
-        self.peers_next = (start, text)
-        if self.proc is None:
-            self.peers_go()
-        else:
-            self.queue = []
-            self.proc.terminate()
-
-    def peers_go(self):
-        (start, text), self.peers_next = self.peers_next, None
-        self.peers_waiting = not start
-        if start:
-            start()
-        else:
-            self.set_banner(text, "info")
-
-    def play_taken_over(self, host, code=""):
-        self.full_retries, self.hosted_items_port, self.hosted_run, self.link_code = 0, 0, "", code
-        items = [("Free space check", self.script_cmd("pre-start"))] + self.plan(not host)
-        items.append(("Play: taken over, hosting" if host else "Play: taken over, joining", self.script_cmd("host" if host else "join")))
-        self.enqueue(items)
-
-    def peers_home(self):
-        """Every 5 s once Our servers are back: in orbit twice running, the game goes back there."""
-        try:
-            run = max((data_dir() / "runs").glob("*/discord-status.json"), key=lambda f: f.stat().st_mtime)
-            orbit = json.loads(run.read_text()).get("details") == "Orbit"
-        except (OSError, ValueError, AttributeError):
-            orbit = False
-        self.orbit_seen = self.orbit_seen + 1 if orbit else 0
-        if not self.taken_over():
-            self.orbit_timer.stop()
-        elif self.orbit_seen >= 2:
-            self.orbit_timer.stop()
-            self.peers_switch(lambda: self.start_play(True, "together"), "Connecting to our servers...")
 
     def play_with_friends(self, host, code):
         """The servers on a player's own PC: this one (d1-linux.sh host) or the friend's the code is from (join). No key of ours."""
@@ -4834,7 +4713,6 @@ class Launcher(QMainWindow):
                     return
         upd["D1_CREATE_GUARDIAN"] = ""                  # the old "Guardian on This PC" choice: creation is always offered now
         write_env(with_older_names(upd))
-        self.peers_start()
         self.load_what_works()
         self.say(f"settings saved to {CONF}")
         self.set_banner("Settings saved.", "ok")
@@ -5045,12 +4923,7 @@ class Launcher(QMainWindow):
         if self.player_name and label.startswith("Play: project's servers"):
             env.insert("D1_PLAYER_NAME", self.player_name)
         env.remove("D1_LINK_CODE")
-        env.remove("D1_LAUNCHER_TAKEOVER_RUN")
-        if label.startswith("Play: taken over"):
-            env.insert("D1_LAUNCHER_TAKEOVER_RUN", "1")
-            if self.player_name:
-                env.insert("D1_PLAYER_NAME", self.player_name)
-        if label in ("Play: with friends, joining", "Play: taken over, joining"):
+        if label == "Play: with friends, joining":
             env.insert("D1_LINK_CODE", self.link_code)
         env.remove("D1_LAUNCHER_ITEMS_PORT")
         if label.startswith("Play: project's servers"):
@@ -5124,21 +4997,6 @@ class Launcher(QMainWindow):
         self.say(f"--- finished (exit {code})")
         label = self.current_label
         self.proc = None
-        if label == "Play: taken over, hosting":
-            (data_dir() / "friends" / "takeover" / "open.json").unlink(missing_ok=True)      # what it says ended with this session
-        if self.peers_next and not self.stopping:        # closed to go to other servers
-            self.next_step()
-            self.peers_go()
-            return
-        if label == "Play: taken over, hosting" and code != 0 and not self.stopping:
-            self.peers_tell("failed")                    # somebody else's turn
-            self.queue = []
-            self.set_banner(TAKE_OVER_LOOKING, "info")
-            self.next_step()
-            return
-        if label.startswith("Play") and not (code == 75 and not self.stopping):
-            self.peers_next = None
-            self.peers_tell("stopped")
         if self.stopping:
             self.queue = []
             self.set_banner("Stopped.", "info")
@@ -5149,9 +5007,6 @@ class Launcher(QMainWindow):
             self.set_banner(f"The servers are full or being updated right now. Trying again in 30 seconds (attempt {self.full_retries} of 8)...", "warn")
             item = self.last_play
             QTimer.singleShot(30000, lambda: self.retry_play(item))
-        elif code != 0 and label.startswith("Play: taken over"):   # nobody asked for this start, so no question about it
-            self.queue = []
-            self.set_banner("Our servers are down, and the other player's PC can't be reached.", "info")
         elif code != 0:
             self.queue = []
             full = re.search(r"Drive (.+) is almost full: .* there (for its data|to run)\.", self.problem[1] if self.problem else "")
@@ -5586,14 +5441,6 @@ class Launcher(QMainWindow):
             session = "orbit"          # where a new Guardian starts is up to the game and the servers
         if shared and hosted:
             session = shared
-        if hosted:
-            self.peers_start()
-        ours = hosted and not shared and self.ui_mode not in bridge.TEST_MODES
-        self.peers_tell("playing" if ours else "stopped")
-        self.peers_waiting = ours and self.ours_down
-        if self.peers_waiting:                           # no use in trying them: the plan comes within seconds
-            self.set_banner(TAKE_OVER_LOOKING, "info")
-            return
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))
@@ -5863,11 +5710,6 @@ class Launcher(QMainWindow):
             self.stopping = True
             self.proc.terminate()
             self.proc.waitForFinished(15000)
-        if self.peers:
-            p, self.peers = self.peers, None
-            p.closeWriteChannel()                         # its end
-            if not p.waitForFinished(2000):
-                p.kill()
         self.stop_items()
         self.stop_sandbox()
         if self.acct_thread is not None:

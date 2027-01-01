@@ -2,7 +2,7 @@
 # objective: DestinyObjectiveDefinition hash. event:
 #   kill     each enemy the player defeats          patrol   each finished patrol mission
 #   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
-#            `=N` behind it: such a kill counts N
+#            `=N` behind it: such a kill counts N (kill:=N: each)
 #   weapon:E   equipped slot damage     ability:E   subclass Super or grenade     damage:E   either source; `+guardian` last: in the Crucible
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
@@ -13,6 +13,16 @@
 #   assists, rounds   as many as the player's assists and the team's won rounds
 #   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
 #   turnin:vendor=N  a bounty handed in that vendor N sells (vendor-sales.tsv)
+#   best, fireteam:best   the match's highest score is the player's or one of the fireteam's (the second only in one)
+#   fireteam:podium   the player and another of the fireteam among the first three of their team
+#   balance   a match with 10 kills or more and 7 deaths or fewer     kills:N   N at once, in a match with N kills or more
+#   win+primary:N   won with N primary weapon kills      match:N   3 for a place among the first N, else 1
+#   ib       an Iron Banner match, 5, or 10 won          rounds=5   5 a round won, 1 another
+#   fireteam_kill:WHAT, team_kill:WHAT   another Guardian's defeat by any of the player's fireteam (of two or more), by either of
+#            a team of two; WHAT as behind kill:guardian+
+#   life:EVENT   EVENT, and a death before the goal is reached starts it again
+#   xp       experience from kills and finished activities                 gather, gather:H   planetary materials from nodes and chests
+#   chest    the large chest of the Prison of Elders     event:gold   a public event that ended in gold
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 #   trials/ib   a match with a Trials card, or an Iron Banner match
@@ -20,7 +30,10 @@
 #            row=2 (two rounds won in a row), points (3 a round won, 1 lost or tied), streaks (three kills of the team
 #            without a death), passage (the Passage finished)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
-# A bounty that asks for more than the server sees (a time, no death, fireteam) is not listed: it would count wrongly.
+# `medal:` is also the words of the activity host's own: `DEEDS` in its pvp_driver.rs (a zone, the Spark, a Crest) and patrol_kind in
+# completion.rs. An objective listed with several events counts each.
+# A bounty that asks for more than the server sees (damage taken, a mask worn, a linked friend) is not listed: it would count wrongly.
+# What is a reading of ours or a placeholder says so in its text.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
 3729355702	win	*	Win a Crucible match in any playlist
@@ -330,3 +343,271 @@ objective	event	where	text
 1768776525	kill:guardian+blink_strike	*	Knifework: Blink Strike Kills
 1761134643	kill:guardian+disintegrate	*	Building a Wall: Disintegrate Kills
 1258830276	kill:guardian+burning_punch	*	On the Fist of a Sunbreaker: Sunstrike Kills
+1569805274	kill:taken+major/ultra	4072959335|518553403	Take the Wanted, Taken Assault: Sho'oulth (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+1386574084	kill:taken+major/ultra	4072959335|518553403	Take the Wanted, Taken Assault: the Blighted Descendant (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+4041953978	kill:taken+major/ultra	518553403	Take the Wanted, Taken Assault: Grayris (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+723211992	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Irxori (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+3451138210	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Darnu (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+1106951780	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Stirok (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+4029666	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Irxori (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+2037598658	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Stirok (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+194166125	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Darnu (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+2834926889	kill:taken+major/ultra	3393213630	Take the Wanted, Taken Assault: Taken Champions in the Cosmodrome (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+3874149710	kill:taken+major/ultra	518553403	Take the Wanted, Taken Assault: Taken Champions on Venus (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+3179916340	kill:taken+major/ultra	4072959335	Take the Wanted, Taken Assault: Taken Champions on Mars (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+2042837554	kill:taken+major/ultra	3393213630	Take Them Out: 12 Taken Lieutenants, Cosmodrome (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+4143293594	kill:taken+major/ultra	4072959335	Take Them Out: 12 Taken Lieutenants, Mars (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+1806792694	kill:taken+major/ultra	518553403	Take Them Out: 12 Taken Lieutenants, Venus (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+2916157897	kill:taken+major/ultra	4072959335|518553403	Take Them Out: 12 Taken Lieutenants, Mars (ours or Golden Age's reading: no name of it reaches the server, so any strong Taken there)
+1693559942	kill:guardian+fifth_in_life=5	*	Guns Blazing: 5 Guardians in one life
+1001692164	kill:guardian+fifth_in_life=5	*	Guns Blazing: 5 Guardians in one life
+4265628321	kill:guardian+fifth_in_life=5	*	Guns Blazing: 5 Guardians in one life
+4085590424	kill:guardian+fifth_in_life=5	*	Guns Blazing: 5 Guardians in one life
+387074128	balance	*	Healthy Balance: 10 kills or more, 7 deaths or fewer
+2860939882	balance	*	Healthy Balance: 10 kills or more, 7 deaths or fewer
+2305279806	kills:15	*	Rampage: 15 Guardians in one match
+4042307234	kill:guardian+third_precision_in_life	*	Eagle-Eyed: 3 precision kills in one life
+1721956702	kill:guardian+second_heavy_in_life	*	Mow Through: 2 heavy weapon kills in one life
+601659433	kill:guardian+second_heavy_in_life	*	Mow Through: 2 heavy weapon kills in one life
+3842943470	win+primary:9	*	Reliable Hardware: win with 9 primary kills
+622525198	win	*	Diligent: win 3 matches in a day (the day is not checked)
+3958369396	win	*	Diligent: win 3 matches in a day (the day is not checked)
+1504590271	win	*	Diligent: win 3 matches in a day (the day is not checked)
+1608953333	kill:guardian+sixth_with_type+auto_rifle	*	Matches with 6 or more Auto Rifle kills
+3861105715	kill:guardian+sixth_with_type+pulse_rifle	*	Matches with 6 or more Pulse Rifle kills
+1382189463	kill:guardian+sixth_with_type+scout_rifle	*	Matches with 6 or more Scout Rifle kills
+2687355892	kill:guardian+sixth_with_type+hand_cannon	*	Matches with 6 or more Hand Cannon kills
+3882061848	kill:guardian+super_multi+arc_blade	*	Arc Blade multikill: two within 10 s (Golden Age's choice)
+3977301771	kill:guardian+super_multi+arc_blade	*	Arc Blade multikill: two within 10 s (Golden Age's choice)
+4276535540	kill:guardian+super_multi+golden_gun	*	Golden Gun multikill: two within 10 s (Golden Age's choice)
+1160533166	kill:guardian+super_multi+golden_gun	*	Golden Gun multikill: two within 10 s (Golden Age's choice)
+2698254350	kill:guardian+super_multi+fist_of_havoc	*	Fist of Havoc multikill: two within 10 s (Golden Age's choice)
+188538904	kill:guardian+super_multi+fist_of_havoc	*	Fist of Havoc multikill: two within 10 s (Golden Age's choice)
+1350819970	kill:guardian+super_multi+thermal_hammer	*	Hammer of Sol multikill: two within 10 s (Golden Age's choice)
+928262976	kill:guardian+super_multi+thermal_hammer	*	Hammer of Sol multikill: two within 10 s (Golden Age's choice)
+1797299374	kill:guardian+super_multi+nova_bomb	*	Nova Bomb multikill: two within 10 s (Golden Age's choice)
+3616519093	kill:guardian+super_multi+nova_bomb	*	Nova Bomb multikill: two within 10 s (Golden Age's choice)
+715361876	kill:guardian+super_multi+radiance	*	Radiance multikill: two within 10 s (Golden Age's choice)
+2760624656	kill:guardian+super_multi+radiance	*	Radiance multikill: two within 10 s (Golden Age's choice)
+657049220	kill:guardian+super_multi+void_bow	*	Shadowshot multikill: two within 10 s (Golden Age's choice)
+1577495510	kill:guardian+super_multi	*	Stormtrance multikill: two Super kills within 10 s (Golden Age's choice; whose Super is not checked)
+56059741	kill:guardian+super_multi	*	Stormtrance multikill: two Super kills within 10 s (Golden Age's choice; whose Super is not checked)
+2845303696	kill:guardian+smoke_bomb	*	Smoke kills (an assist with it is not counted)
+444036196	kill:guardian+smoke_bomb	*	Smoke kills (an assist with it is not counted)
+3518590598	kill:guardian+void_bow	*	Bound By Shadow: Shadowshot kills (an assist with it is not counted)
+506169856	kill:guardian+scorch	*	Scorch kills
+1799740315	kill:guardian+arc_lightning	*	Thunderstrike kills
+2810967768	kill:guardian+buffed	*	Kills while buffed by Ward of Dawn (the client's buffed_kill, as Golden Age reads it)
+3183077779	kill:guardian+buffed	*	Kills while buffed by Ward of Dawn (the client's buffed_kill, as Golden Age reads it)
+4085035690	kill:guardian+advantage	*	Kills while the team holds two zones
+3120281555	kill:guardian+advantage	*	Kills while the team holds two zones
+569082364	kill:guardian+advantage	*	Kills while the team holds two zones
+519535103	kill:guardian+advantage	*	Kills while the team holds two zones
+740958190	medal:zone_defense	*	Zone defense kills
+667204319	medal:zone_defense	*	Zone defense kills
+2710136618	medal:zone_captured	*	Zones captured
+318387115	medal:zone_captured	*	Zones captured
+2732935772	medal:zone_captured	*	Zones captured
+3013510966	medal:zone_b_first	*	Zone B, the match's first
+1505505639	medal:zone_b_first	*	Zone B, the match's first
+3740544562	medal:zone_b_first	*	Zone B, the match's first
+3673545390	kill:guardian+runner_stopped	*	The Spark's Runner stopped
+2210629061	kill:guardian+runner_stopped	*	The Spark's Runner stopped
+3847135766	kill:guardian+runner_stopped	*	The Spark's Runner stopped
+3418161868	kill:guardian+with_runner	*	A kill with the Spark, or while a teammate has it
+3963128203	kill:guardian+with_runner	*	A kill with the Spark, or while a teammate has it
+2856142038	kill:guardian+with_runner	*	A kill with the Spark, or while a teammate has it
+4016105642	medal:rift_ignited	*	Rift ignited
+451710609	medal:rift_ignited	*	Rift ignited
+4122386410	medal:rift_ignited	*	Rift ignited
+1584275072	medal:rift_ignited	*	Forward progress as the Runner (ours or Golden Age's reading: a Rift ignited)
+4276677203	medal:rift_ignited	*	Forward progress as the Runner (ours or Golden Age's reading: a Rift ignited)
+3792569110	medal:spark	*	The Spark picked up
+3985230294	kill:guardian+flanked	Rumble	Crossfire (the client's flanked_kill, as Golden Age reads it)
+2848471975	kill:guardian+flanked	Rumble	Crossfire (the client's flanked_kill, as Golden Age reads it)
+2708457422	medal:heavy_ammo	Rumble	A heavy ammo crate in Rumble
+3784799763	medal:heavy_ammo	Rumble	A heavy ammo crate in Rumble
+3617254668	medal:relic	*	A Salvage Relic recovered
+505170834	medal:probe	*	Probes deployed
+1295828282	medal:probe_disabled	*	An enemy Probe disabled
+4154672938	medal:probe_defended	*	Probe Defense
+2662293348	medal:crest	*	Crests secured of own kills, by whomever of the side
+3588621071	medal:crest	*	Crests secured of own kills, by whomever of the side
+441063934	medal:crest	*	Crests secured of own kills, by whomever of the side
+988341611	medal:crest_denied	*	Crests denied
+4177030797	medal:crest_denied	*	Crests denied
+1658454941	medal:crest_denied	*	Crests denied
+4057978104	medal:revive	Skirmish	Lifeline: 3 revives in Skirmish
+4005402002	medal:revive	Skirmish	Lifeline: 3 revives in Skirmish
+2452657738	kill:guardian+mates_alive	Skirmish	Kills while both teammates are alive
+1855718268	kill:guardian+mates_alive	Skirmish	Kills while both teammates are alive
+3126445716	kill:guardian+mates_alive	*	Teamwork: kills while both teammates are alive
+4162745874	kill:guardian+mates_alive	*	Teamwork: kills while both teammates are alive
+2244017450	kill:guardian+near_mate	Skirmish	Kills near a teammate
+811290124	kill:guardian+near_mate	Skirmish	Kills near a teammate
+2206305988	kill:guardian+near_mate	*	As One: kills near a teammate
+777700850	kill:guardian+near_mate	*	As One: kills near a teammate
+3346015382	fireteam_kill:fireteam_assisted	*	Team Player: kills of the fireteam that another of it helped with
+420059572	best	*	Most Valuable: the highest score is the player's or one of the fireteam's
+263027170	fireteam:best	*	Teammate High Score
+3409812208	fireteam_kill:fireteam_fifth=5	*	Can't Touch Us: 5 kills of the fireteam while none of it dies
+1369404192	fireteam_kill	*	Kills of the fireteam together
+3920922133	fireteam_kill	*	Kills of the fireteam together
+991286204	fireteam_kill	*	Kills of the fireteam together
+706385302	medal:fireteam_revive	*	Team Medic: 3 of the fireteam revived by it
+3234527652	fireteam_kill:precision	*	The fireteam's precision kills
+4040780272	fireteam_kill:grenade	*	The fireteam's grenade kills
+2955306428	fireteam:podium	Clash|Control|Rift|Zone Control|Supremacy	Exemplary: two of the fireteam in the team's top 3
+2154791084	rounds=5	Crimson Doubles	Crimson Doubles: a round won is worth 5, another 1
+504416630	team_kill:grenade/melee/super	Crimson Doubles	Crimson Doubles: the team's ability kills
+989139930	team_kill:precision	Crimson Doubles	Crimson Doubles: the team's precision kills
+4259250090	team_kill:assisted	Crimson Doubles	Crimson Doubles: the team's assisted kills
+1673133632	team_kill:auto_rifle	Crimson Doubles	Crimson Doubles, Master of Arms: the team's kills
+2978339127	team_kill:hand_cannon	Crimson Doubles	Crimson Doubles, Master of Arms: the team's kills
+1401736126	team_kill:pulse_rifle	Crimson Doubles	Crimson Doubles, Master of Arms: the team's kills
+2803927727	team_kill:scout_rifle	Crimson Doubles	Crimson Doubles, Master of Arms: the team's kills
+729600614	match	*	Crucible points: wins 3, completions 1 (featured is not checked)
+468932329	match	*	Crucible points: wins 3, completions 1 (featured is not checked)
+2567834428	match	*	Crucible points: wins 3, completions 1 (featured is not checked)
+344317984	match:3	Rumble	Rumble points: a top 3 finish 3, another 1
+3206030952	ib	*	Iron Marathon: a match 5, a win 10
+3244986396	kill:guardian+grenade=2	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Light: grenade 2, melee 3, Super 5
+3244986396	kill:guardian+melee=3	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Light: grenade 2, melee 3, Super 5
+3244986396	kill:guardian+super=5	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Light: grenade 2, melee 3, Super 5
+1864163048	kill:guardian+primary=1	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Arsenal: primary 1, special 2, heavy 5
+1864163048	kill:guardian+special=2	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Arsenal: primary 1, special 2, heavy 5
+1864163048	kill:guardian+heavy=5	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Arsenal: primary 1, special 2, heavy 5
+1709046792	assists	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Support: an assist 1 (allies defended are not counted)
+1709046792	kill:guardian+payback=3	Iron Banner Control|Iron Banner Clash|Iron Banner Rift|Iron Banner Mayhem Clash|Iron Banner Supremacy	Iron Support: an avenger kill 3 (read as payback)
+1789448038	played	*	Any Crucible match
+1040350382	trials	*	Valor's Reward: Trials matches
+2976689227	fireteam	Crimson Doubles	Double Date: with a fireteam in Crimson Doubles
+30633996	played	Supremacy	Supremacy matches
+3338106198	score:1200	*	8 matches with 1200 points
+997487860	kill:guardian	Clash	Clash kills
+3945450186	kill:guardian	Rumble	Rumble kills
+2471800516	kill:guardian	Skirmish	Skirmish kills
+1979438188	win	Rift	Rift wins
+612729031	fireteam	*	A match with a fireteam
+295225366	fireteam:win	*	Won with a fireteam
+1909130614	kill:guardian+assisted	*	Attack of Opportunity: assisted kills
+2644343884	kill:guardian+precision	*	Sharpshooter
+2383178552	kill:guardian+grenade	*	Erupting Light
+3005622070	kill:guardian+primary	*	Practical Shooting
+3055318656	kill:guardian+special	*	Specialist
+2615683400	kill:guardian+heavy	*	Brute Force
+4034257044	kill:guardian+payback	*	Settle the Score
+1337771512	kill:guardian+leading	*	Press the Advantage
+3280612376	kill:guardian+grenade/melee/super	*	Lightbringer
+929783744	kill:guardian+third_rapid	*	Killing Wind
+1871564224	kill:guardian+first_blood	*	Alpha Strike
+4162188839	kill:guardian+auto_rifle	*	Point and Shoot
+4146258075	kill:guardian+shotgun	*	Short-Range Devastation
+3237230411	kill:guardian+sidearm	*	Trusty Sidearm
+4101509047	kill:guardian+sniper_rifle	*	They'll Never See It Coming
+2151588030	assists	*	Support Network: Assists
+3263679396	place:3	Clash|Control|Rift|Zone Control|Supremacy|Rumble	Stand Alone: Top 3 Finish
+2301503792	life:xp	*	Deathless: 10,000 XP in one life
+1375325824	life:xp	*	Deathless: 10,000 XP in one life
+2566830135	life:kill:melee	*	A Kell's Hand: 20 melee kills in one life
+2410203814	life:kill:melee	*	A Kell's Hand: 20 melee kills in one life
+24277412	kill:thirtieth_in_life	*	Invincible!: 30 kills in one life
+1730759188	kill:thirtieth_in_life	*	Invincible!: 30 kills in one life
+1948208951	kill:attached	*	Horseshoes and Hand Grenades: 15 with grenades that attach
+1926543338	kill:attached	*	Horseshoes and Hand Grenades: 15 with grenades that attach
+3299891295	kill:fifth_rapid_heavy	*	Heavyweight: 5 heavy weapon kills within 3 s
+2034533148	kill:fifth_rapid_heavy	*	Heavyweight: 5 heavy weapon kills within 3 s
+2529699282	kill:third_rapid_special	*	Specialized Rampage: 3 special weapon kills within 3 s
+179868411	kill:third_rapid_special	*	Specialized Rampage: 3 special weapon kills within 3 s
+256582652	kill:tenth_rapid	*	Fast Shooting: 10 kills within a short duration (10 s, ours)
+1606768221	kill:fifth_rapid	*	Enemy in Every Corner: 5 kills within 3 s
+871601102	kill:fifth_rapid	*	Enemy in Every Corner: 5 kills within 3 s
+3404631707	life:kill:taken+major/ultra	2897855902	Dreadnaught Veteran: 10 Taken Majors or Ultras in one life
+466547674	life:kill:cabal+major/ultra	2897855902	Dreadnaught Veteran: 10 Cabal Majors or Ultras in one life
+2473200798	life:kill:hive+major/ultra	2897855902	Dreadnaught Veteran: 10 Hive Majors or Ultras in one life
+2340882745	life:damage:void	2897855902	Dreadnaught Veteran: 30 kills with Void damage in one life
+3908202480	life:xp	2897855902	Dreadnaught Veteran: 10,000 XP in one life
+1004533489	life:kill:thrall+melee	2897855902	Dreadnaught Veteran: 3 Cursed Thrall by melee in one life (any Thrall: a cursed one is not told apart)
+1496621301	gather:3164836592	*	10 Wormspore on the Dreadnaught
+2634200877	gather	*	Essential Elements: 10 planetary materials
+3938849970	gather	*	Essential Elements: 10 planetary materials
+766118491	gather	*	Essential Elements: 10 planetary materials
+2281942634	event:gold	*	Public Works: a gold medal in a public event
+360274989	finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	Surgical Strike: a Weekly Heroic Strike
+2028581355	kill:major/ultra	#332|#335|#336|#333|#334|#337|#338	Riot Guard: Champions at level 41 or in the Challenge (ours or Golden Age's reading: Majors and Ultras)
+2150997855	kill:=100	#333|#334|#337|#338	Impressive Performance: points in the Challenge (a placeholder: Golden Age's 100 a kill, the Challenge's own points are not known)
+3021678542	kill:relic_axe	*	Crushing Blows: kills with the Iron Battle Axe (dropped weapons are not told apart)
+2509211893	kill:major/ultra	Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Queen's Harvest: 15 Dark Nuclei from Majors or Ultras in a strike playlist (one from each, ours)
+2099338821	chest	#332|#335|#336	Queen's Treasure: the large chest at level 41
+1591332838	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+942429622	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+604246688	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+4208142662	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+1954690926	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+2647161617	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+644410629	event	2468353467	Archon's Forge (a placeholder until there is one: a public event in the Plaguelands, as Golden Age has it)
+3428793002	finish	Sepiks Perfected	Sepiks Perfected
+4256497716	kill:sword+major/ultra	*	Honing the Edge: 50 Majors with the Sword
+4256497697	kill:guardian+sword	*	Honing the Edge: 25 Guardians with the Sword
+1192713050	finish	The Sunless Cell	Sealing the Blade: a Warden of Oryx and the Darkblade (a placeholder: the strike finished, its 30 s and the Warden are not seen)
+931729854	finish	The Sunless Cell	Sealing the Blade: a Warden of Oryx and the Darkblade (a placeholder: the strike finished, its 30 s and the Warden are not seen)
+2825558101	finish	The Sunless Cell	Sealing the Blade: a Warden of Oryx and the Darkblade (a placeholder: the strike finished, its 30 s and the Warden are not seen)
+468692081	finish	The Sunless Cell	Sealing the Blade: a Warden of Oryx and the Darkblade (a placeholder: the strike finished, its 30 s and the Warden are not seen)
+4178311024	finish	The Sunless Cell	Sealing the Blade: a Warden of Oryx and the Darkblade (a placeholder: the strike finished, its 30 s and the Warden are not seen)
+2130021968	finish	The Sunless Cell	Sealing the Blade: a Warden of Oryx and the Darkblade (a placeholder: the strike finished, its 30 s and the Warden are not seen)
+256106350	medal:orb	*	25 Orbs with the Super (which Super is not checked)
+896280169	medal:orb	*	25 Orbs with the Super (which Super is not checked)
+562245040	medal:orb	*	25 Orbs with the Super (which Super is not checked)
+2985715906	medal:orb	*	25 Orbs with the Super (which Super is not checked)
+2689179448	medal:orb	*	25 Orbs with the Super (which Super is not checked)
+966913879	medal:orb	*	25 Orbs with the Super (which Super is not checked)
+493756916	kill:arc_blade+major/ultra	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Cayde's Challenge: Majors with the Super (not checked to be in one strike)
+651372189	kill:arc_blade	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Cayde's Challenge: 15 with the Super
+681255519	kill:golden_gun+major/ultra	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Cayde's Challenge: Majors with the Super (not checked to be in one strike)
+2865737990	kill:golden_gun	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Cayde's Challenge: 15 with the Super
+4013522115	kill:buffed	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Zavala's Challenge: 30 warded kills (the client's buffed_kill)
+3767469344	kill:radiance	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Ikora's Challenge: 20 kills in Radiance
+2655603065	finish	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	A class challenge's strike
+974666910	finish	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	A class challenge's strike
+3018232719	finish	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	A class challenge's strike
+662533	finish	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	A class challenge's strike
+3248888631	finish	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	A class challenge's strike
+3351982872	finish	Strike|Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	A class challenge's strike
+2202732276	kill:fallen	3393213630	Taken Assault, Earth: Fallen Ether (how many each gave is not known: 1)
+268635665	kill:taken	3393213630	Taken Assault, Earth: Blighted Ether (how many each gave is not known: 1)
+2134455889	kill:guardian+shotgun	*	Buckshot Bruiser: Renown with a Shotgun (how much each gave is not known: 1)
+2134455889	kill:shotgun+major/ultra	*	Buckshot Bruiser: Renown with a Shotgun (how much each gave is not known: 1)
+3848368720	kill:shield_brother_1+shotgun	*	Two for the Road: Valus Mau'ual with a shotgun (which of the two incidents is whose is a guess)
+3848368721	kill:shield_brother_2+shotgun	*	Two for the Road: Valus Tlu'urn
+3158433393	encounter:warpriest	*	A raid's warpriest
+485758707	encounter:golgoroth	*	A raid's golgoroth
+807931802	encounter:oryx	*	A raid's oryx
+158750103	encounter:vosik	*	A raid's vosik
+2520300583	encounter:siege-engine	*	A raid's siege-engine
+3096025290	encounter:aksis	*	A raid's aksis
+285203299	encounter:vosik	*	SIVA Control Grids from the raid's leaders (one each, ours)
+285203299	encounter:siege-engine	*	SIVA Control Grids from the raid's leaders (one each, ours)
+285203299	encounter:aksis	*	SIVA Control Grids from the raid's leaders (one each, ours)
+3563336721	medal:patrol_kill	*	A Lay of the Land: a patrol of each type
+4231055974	medal:patrol_collect	*	A Lay of the Land: a patrol of each type
+3284901427	medal:patrol_survey	*	A Lay of the Land: a patrol of each type
+2543452877	medal:patrol_scan	*	A Lay of the Land: a patrol of each type
+796869464	medal:patrol_vip	*	A Lay of the Land: a patrol of each type
+1820208222	medal:patrol_vip	3393213630	Remnants of Darkness: high-value targets
+11751138	medal:patrol_vip	4233735899	Remnants of Darkness: high-value targets
+2041076088	medal:patrol_vip	518553403	Remnants of Darkness: high-value targets
+229565862	medal:patrol_vip	4072959335	Remnants of Darkness: high-value targets
+1931181361	medal:patrol_vip	2897855902	Remnants of Darkness: high-value targets
+25051502	medal:patrol_kill	2468353467	Plaguelander: kill patrols
+2979382761	medal:patrol_vip	2468353467	Plaguelander: assassination patrols
+2065129470	medal:patrol_scan	2468353467	The Anomaly Scan patrol near Archon's Keep (any scan in the Plaguelands)
+1590388356	kill:nightmask	The Sunless Cell	6 Hive Shriekers in the Sunless Cell
+112940605	finish	The Sunless Cell	The Unstable Core: the strike finished
+1554774763	finish	Shield Brothers	The Shield Brothers (the time allotted is not checked)
+1577675559	finish	Fear's Embrace	Fear's Embrace in time (the time is the mission's)
+4222957775	finish	Fear's Embrace	Fear's Embrace in time (the time is the mission's)
+2161162790	finish	Outbound Signal	Outbound Signal in time (the time is the mission's)
+2822118830	finish	Outbound Signal	Outbound Signal in time (the time is the mission's)
+3840136926	kill:taken	*	Echoes of Malok from Taken (how many each gave is not known: 1)
+3982860366	kill	2468353467	Noble deeds in the Plaguelands (a placeholder: each kill 1, what a deed is worth is not known)
+2728139936	turnin:vendor=21	*	Two bounties from Lord Shaxx

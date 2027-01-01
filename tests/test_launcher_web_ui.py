@@ -239,57 +239,6 @@ class Host(unittest.TestCase):
         w.__dict__.update(kw)
         return w
 
-    def test_our_servers_down_a_players_pc_takes_over_and_back(self):
-        w = self.fake(proc=MagicMock(), current_label="Play: project's servers, together", peers=MagicMock(), peers_line="", peers_plan="home", peers_next=None, link_code="",
-                      peers_waiting=False, ours_down=False, stopping=False, queue=[], orbit_seen=0, player_name="Cayde")
-        for name in ("peers_output", "peers_follow", "peers_switch", "peers_go", "taken_over", "play_taken_over", "peers_home", "peers_tell", "on_finished"):
-            setattr(w, name, getattr(L.Launcher, name).__get__(w))
-        w.script_cmd.side_effect, w.plan.return_value = (lambda *a: a), []
-        said = lambda text: (setattr(w.peers.readAllStandardOutput, "return_value", text), w.peers_output())
-        with tempfile.TemporaryDirectory() as tmp, patch.object(L, "data_dir", return_value=Path(tmp)):
-            said(b"d1-link: ours down\nd1-link: plan wait\nd1-link: pl")
-            self.assertTrue(w.ours_down)
-            w.proc.terminate.assert_called_once()                  # the game cannot change servers while it runs
-            w.on_finished(143, None)
-            self.assertEqual((w.proc, w.peers_waiting), (None, True))
-            said(b"an join tiger-00\n")                            # a line in two pieces
-            self.assertEqual((w.link_code, w.enqueue.call_args.args[0][-1]), ("tiger-00", ("Play: taken over, joining", ("join",))))
-            self.assertNotIn("tiger-", str(w.say.call_args_list) + str(w.set_banner.call_args_list))
-            w.proc, w.current_label = MagicMock(), "Play: taken over, joining"
-            said(b"d1-link: plan home\nd1-link: plan join tiger-00\n")
-            w.proc.terminate.assert_not_called()                   # back for a moment only
-            said(b"d1-link: plan host\n")                          # the host went: this PC is next
-            w.on_finished(143, None)
-            self.assertEqual(w.enqueue.call_args.args[0][-1], ("Play: taken over, hosting", ("host",)))
-            w.proc, w.current_label = None, "Play: taken over, hosting"
-            w.on_finished(1, None)                                 # its servers don't start: another's turn, and no failed-game question
-            w.peers.write.assert_called_with(b"failed\n")
-            w.proc, w.current_label = MagicMock(), "Play: taken over, joining"
-            said(b"d1-link: ours up\nd1-link: plan home\n")
-            status = Path(tmp) / "runs" / "x" / "discord-status.json"
-            status.parent.mkdir(parents=True)
-            for details in ("The Nexus", "Orbit", "The Nexus", "Orbit"):
-                status.write_text(json.dumps({"details": details}))
-                w.peers_home()
-            w.proc.terminate.assert_not_called()                   # not in an activity, nor at a glimpse of orbit
-            w.peers_home()
-            w.proc.terminate.assert_called_once()
-            w.on_finished(143, None)
-            w.start_play.assert_called_once_with(True, "together")
-            w.peers_waiting = True                                 # a Play pressed meanwhile, and a friend still reaches them
-            said(b"d1-link: ours up\n")
-            self.assertEqual(w.start_play.call_count, 2)
-
-    def test_the_switch_ends_the_node_between_players_pcs(self):
-        on = {"D1_LAUNCHER_TAKEOVER": "1"}
-        for env, ends in ((on, False), ({**on, "D1_LAUNCHER_DIRECT": "0"}, True), ({}, True)):
-            w = self.fake(peers=MagicMock())
-            with tempfile.TemporaryDirectory() as tmp, patch.object(L, "read_env", return_value=env), patch.object(L, "read_key", return_value="k"), \
-                    patch.object(L, "MAC", False), patch.object(L, "bin_dir", return_value=Path(tmp)):
-                (Path(tmp) / "d1-link").touch()
-                L.Launcher.peers_start(w)
-            self.assertEqual(w.peers.closeWriteChannel.called, ends)
-
     def test_ui_ready_sends_init_then_the_info(self):
         w = self.fake()
         w.rb_local.isChecked.return_value = True

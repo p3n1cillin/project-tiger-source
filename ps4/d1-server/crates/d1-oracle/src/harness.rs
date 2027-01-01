@@ -208,6 +208,9 @@ impl State {
 
 pub struct Harness {
     uc: Unicorn<'static, ()>,
+    /// What `uc` runs on, so it goes after it (fields drop in order).
+    #[cfg(target_os = "linux")]
+    _window: window::Window,
     st: Rc<RefCell<State>>,
     scalar_float: Option<crate::scalar_float::ScalarFloat>,
 }
@@ -227,6 +230,87 @@ fn do_ret(uc: &mut Unicorn<'_, ()>, rax: u64) -> std::result::Result<(), unicorn
     Ok(())
 }
 
+/// Writes `image`'s segments with their `R_X86_64_RELATIVE` relocations applied to the guest window.
+fn load(image: &Image, mut write: impl FnMut(u64, &[u8]) -> Result<()>) -> Result<()> {
+    for s in image.segments().iter().filter(|s| s.is_load() && s.filesz > 0) {
+        let end = s.vaddr + s.memsz.max(s.filesz);
+        if end > GUEST_LIMIT {
+            return Err(OracleError::Eboot(format!(
+                "LOAD segment {} spans {:#x}..{:#x}, past the {GUEST_LIMIT:#x} guest window - \
+                 this is not the pinned image the harness constants were measured on",
+                s.index, s.vaddr, end
+            )));
+        }
+        let bytes = image
+            .raw(s.offset as usize, s.filesz as usize)
+            .map_err(|e| OracleError::Eboot(e.to_string()))?;
+        write(s.vaddr, bytes)?;
+    }
+
+    for r in reloc::relative(image).map_err(|e| OracleError::Eboot(e.to_string()))? {
+        // `+ 8`: the addend is a qword, so a slot in the last seven bytes of the window would
+        // spill past it. There is no such relocation in the pinned image; the bound is here so
+        // that a different one faults instead of writing outside the map.
+        if r.slot + 8 <= GUEST_LIMIT {
+            write(r.slot, &r.addend.to_le_bytes())?;
+        }
+    }
+    Ok(())
+}
+
+/// The guest window, loaded once in the process and mapped copy-on-write: a server has a harness for each codec, and each
+/// takes only the pages it writes to.
+#[cfg(target_os = "linux")]
+mod window {
+    use std::{fs::File, os::fd::{AsRawFd, FromRawFd}, os::unix::fs::FileExt, sync::Mutex};
+
+    use super::{load, Image, OracleError, Result, GUEST_LIMIT};
+
+    pub struct Window(pub *mut libc::c_void);
+
+    /// The loaded image, by its SHA-256.
+    static LOADED: Mutex<Option<(String, File)>> = Mutex::new(None);
+
+    fn os(what: &str) -> OracleError {
+        OracleError::Eboot(format!("{what}: {}", std::io::Error::last_os_error()))
+    }
+
+    impl Window {
+        pub fn of(image: &Image) -> Result<Self> {
+            let sha = image.sha256();
+            let mut loaded = LOADED.lock().unwrap_or_else(|p| p.into_inner());
+            if loaded.as_ref().is_none_or(|(s, _)| *s != sha) {
+                // SAFETY: a fresh descriptor, owned by the File from here on.
+                let fd = unsafe { libc::memfd_create(c"d1-guest-window".as_ptr(), libc::MFD_CLOEXEC) };
+                if fd < 0 {
+                    return Err(os("memfd_create"));
+                }
+                let file = unsafe { File::from_raw_fd(fd) };
+                let io = |e: std::io::Error| OracleError::Eboot(format!("the guest window: {e}"));
+                file.set_len(GUEST_LIMIT).map_err(io)?;
+                load(image, |at, bytes| file.write_all_at(bytes, at).map_err(io))?;
+                *loaded = Some((sha, file));
+            }
+            let fd = loaded.as_ref().expect("loaded above").1.as_raw_fd();
+            // SAFETY: a new private mapping of the whole file; mmap checks the rest.
+            let at = unsafe {
+                libc::mmap(std::ptr::null_mut(), GUEST_LIMIT as usize, libc::PROT_READ | libc::PROT_WRITE, libc::MAP_PRIVATE, fd, 0)
+            };
+            if at == libc::MAP_FAILED {
+                return Err(os("mmap"));
+            }
+            Ok(Self(at))
+        }
+    }
+
+    impl Drop for Window {
+        fn drop(&mut self) {
+            // SAFETY: the mapping made in `of`; the emulator that used it is gone.
+            unsafe { libc::munmap(self.0, GUEST_LIMIT as usize) };
+        }
+    }
+}
+
 impl Harness {
     /// Map `image`, apply its `R_X86_64_RELATIVE` relocations, and install the standard stubs.
     ///
@@ -243,35 +327,20 @@ impl Harness {
             ))
         })?;
         let mut uc = Unicorn::new(Arch::X86, Mode::MODE_64).map_err(uce)?;
-        uc.mem_map(0, GUEST_LIMIT, Prot::ALL).map_err(uce)?;
+        #[cfg(target_os = "linux")]
+        let _window = window::Window::of(image)?;
+        #[cfg(target_os = "linux")]
+        // SAFETY: the window is GUEST_LIMIT writable bytes of its own and outlives `uc` (see the field).
+        unsafe { uc.mem_map_ptr(0, GUEST_LIMIT, Prot::ALL, _window.0) }.map_err(uce)?;
+        #[cfg(not(target_os = "linux"))]
+        {
+            uc.mem_map(0, GUEST_LIMIT, Prot::ALL).map_err(uce)?;
+            load(image, |at, bytes| uc.mem_write(at, bytes).map_err(uce))?;
+        }
         uc.mem_map(STACK, STACK_SIZE, Prot::ALL).map_err(uce)?;
         uc.mem_map(HEAP, HEAP_SIZE, Prot::ALL).map_err(uce)?;
         uc.mem_map(STOP & !0xFFF, 0x1000, Prot::ALL).map_err(uce)?;
         uc.mem_map(CANARY_PTR & !0xFFF, 0x1000, Prot::ALL).map_err(uce)?;
-
-        for s in image.segments().iter().filter(|s| s.is_load() && s.filesz > 0) {
-            let end = s.vaddr + s.memsz.max(s.filesz);
-            if end > GUEST_LIMIT {
-                return Err(OracleError::Eboot(format!(
-                    "LOAD segment {} spans {:#x}..{:#x}, past the {GUEST_LIMIT:#x} guest window - \
-                     this is not the pinned image the harness constants were measured on",
-                    s.index, s.vaddr, end
-                )));
-            }
-            let bytes = image
-                .raw(s.offset as usize, s.filesz as usize)
-                .map_err(|e| OracleError::Eboot(e.to_string()))?;
-            uc.mem_write(s.vaddr, bytes).map_err(uce)?;
-        }
-
-        for r in reloc::relative(image).map_err(|e| OracleError::Eboot(e.to_string()))? {
-            // `+ 8`: the addend is a qword, so a slot in the last seven bytes of the window would
-            // spill past it. There is no such relocation in the pinned image; the bound is here so
-            // that a different one faults instead of writing outside the map.
-            if r.slot + 8 <= GUEST_LIMIT {
-                uc.mem_write(r.slot, &r.addend.to_le_bytes()).map_err(uce)?;
-            }
-        }
 
         uc.mem_write(STOP, &[0xCC]).map_err(uce)?;
         uc.mem_write(CANARY_PTR, &CANARY.to_le_bytes()).map_err(uce)?;
@@ -363,6 +432,8 @@ impl Harness {
 
         Ok(Self {
             uc,
+            #[cfg(target_os = "linux")]
+            _window,
             st,
             scalar_float: None,
         })
@@ -717,6 +788,21 @@ pub fn direct_call_sites(image: &Image, target: u64, lo: u64, hi: u64) -> Result
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Harnesses share the loaded image, never what one of them writes.
+    #[test]
+    fn a_harness_writes_to_pages_of_its_own() {
+        let Ok((_, mut a)) = Harness::open_default() else {
+            eprintln!("SKIP a_harness_writes_to_pages_of_its_own: needs the owned eboot (D1_EBOOT)");
+            return;
+        };
+        let (_, b) = Harness::open_default().unwrap();
+        let before = a.read_u64(0x1000).unwrap();
+        a.write_u64(0x1000, !before).unwrap();
+        assert_eq!((a.read_u64(0x1000).unwrap(), b.read_u64(0x1000).unwrap()), (!before, before));
+        drop(a);
+        assert_eq!(Harness::open_default().unwrap().1.read_u64(0x1000).unwrap(), before);
+    }
 
     /// The arena primitive, on its own, with both directions of the guard.
     ///

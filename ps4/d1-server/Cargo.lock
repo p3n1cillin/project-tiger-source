@@ -1477,14 +1477,11 @@ dependencies = [
  "anyhow",
  "clap",
  "iroh",
- "reqwest",
- "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tokio",
  "tracing-subscriber",
- "webpki-roots 1.0.12",
 ]
 
 [[package]]
@@ -1533,6 +1530,7 @@ dependencies = [
  "d1-build",
  "d1-eboot",
  "d1-pkg",
+ "libc",
  "serde",
  "serde_json",
  "unicorn-engine",

@@ -67,7 +67,7 @@ class FailedPlayReportTests(unittest.TestCase):
         line = "d1-mac: Drive / is almost full: 12 MB free. Destiny needs at least 1 GB there for its data. Free some space first, or press Play again to try anyway."
         self.assertEqual(L.friendly(line), ("Not enough free space to start.", line.split(": ", 1)[1]))
         w = Mock(current_label="Play: local servers, orbit", stopping=False, queue=[], problem=L.friendly(line),
-                               drive_anyway="", peers_next=None)
+                               drive_anyway="")
         with unittest.mock.patch.object(L, "QMessageBox") as box:
             L.Launcher.on_finished(w, 77, None)
         self.assertEqual(w.drive_anyway, ";/|for its data;")

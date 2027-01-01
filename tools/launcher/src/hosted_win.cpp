@@ -423,7 +423,7 @@ std::vector<std::string> secretsForRedaction() {
     return out;
 }
 
-static std::vector<std::wstring> currentEnvironment() {
+std::wstring childEnvironment(const std::string& relayUrl, const std::string& playerName) {
     std::vector<std::wstring> current;
     if (LPWCH block = GetEnvironmentStringsW()) {
         for (const wchar_t* p = block; *p;) {
@@ -433,13 +433,6 @@ static std::vector<std::wstring> currentEnvironment() {
         }
         FreeEnvironmentStringsW(block);
     }
-    return current;
-}
-
-std::wstring environmentWith(const wchar_t* name, const std::string& value) { return d1l::childEnvironmentBlock(currentEnvironment(), name, widen(value)); }
-
-std::wstring childEnvironment(const std::string& relayUrl, const std::string& playerName) {
-    std::vector<std::wstring> current = currentEnvironment();
     // The Guardian name goes only when there is one (a valid name): without it the variable is dropped, and the session signs in as D1Guardian.
     current = d1l::withEnvEntry(current, d1l::kPlayerNameEnv, d1l::accountNameOk(playerName) ? widen(playerName) : std::wstring());
     return d1l::childEnvironmentBlock(current, d1l::kRelayUrlEnv, widen(relayUrl));

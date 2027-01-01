@@ -1598,6 +1598,14 @@ impl ActivityInstance {
                 }
             }
         }
+        if deaths > 0 && self.step_kills && incident_victim(image).is_none_or(|v| v == player) {
+            let who = crate::rewards::CharacterRef { identity: self.joined_identity().unwrap_or_default().to_vec() };
+            if let Some(cfg) = &self.script_config {
+                crate::script_bridge::tell_death(&cfg.rewards, &who);
+            } else if let Some(forwarder) = &self.step_forwarder {
+                crate::script_bridge::tell_death(forwarder, &who);
+            }
+        }
         if self.mission_t0.is_some() {
             self.step_score.deaths = self.step_score.deaths.saturating_add(deaths);
             self.step_score.orbs_created = self.step_score.orbs_created.saturating_add(orbs_created);

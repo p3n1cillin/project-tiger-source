@@ -45,7 +45,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Raid loot as unsolicited pushes (private capture analysis, build 51539: no client claim): encounter loot and the chest go to
 /// the store as `items=` grants. Default off.
@@ -188,8 +188,74 @@ pub fn found_line(target: &GrantTarget, sub: u16) -> Result<String, String> {
 }
 
 /// `as CHARACTER medal NAME`: a strike medal or an Orb of Light, for the bounties that count them.
-pub fn medal_line(target: &GrantTarget, name: &str) -> Result<String, String> {
-    Ok(format!("as {} medal {name}", target_word(target)?))
+pub fn medal_line(target: &GrantTarget, name: &str, playlist: u32) -> Result<String, String> {
+    let at = if playlist == 0 { String::new() } else { format!(" in={playlist:#010x}") };
+    Ok(format!("as {} medal {name}{at}", target_word(target)?))
+}
+
+/// The words of a kill's incidents, from the responder's table.
+pub fn kill_words(of: &[u32]) -> Vec<&'static str> {
+    static K: std::sync::OnceLock<std::collections::HashMap<u32, Vec<&'static str>>> = std::sync::OnceLock::new();
+    let kinds = K.get_or_init(|| {
+        include_str!("../../d1-responder/data/social/kill-kinds.tsv").lines()
+            .filter_map(|l| l.split_once('\t')).filter_map(|(i, words)| Some((i.parse().ok()?, words.split(',').collect()))).collect()
+    });
+    of.iter().filter_map(|i| kinds.get(i)).flatten().copied().collect()
+}
+
+/// What no report says of an enemy's defeat, as `of=` numbers beside the match's ([`crate::pvp_driver::kill_facts`]).
+pub mod streak_facts {
+    pub const THIRTIETH_IN_LIFE: u32 = 100_101;
+    /// The last of so many within three seconds, with a weapon of the slot or with anything.
+    pub const FIFTH_RAPID_HEAVY: u32 = 100_102;
+    pub const THIRD_RAPID_SPECIAL: u32 = 100_103;
+    pub const FIFTH_RAPID: u32 = 100_104;
+    pub const TENTH_RAPID: u32 = 100_105;
+}
+
+/// A player's kills of enemies since they last died, and when the last ones of each rapid streak fell.
+#[derive(Default)]
+struct Streaks {
+    life: u32,
+    at: [std::collections::VecDeque<Instant>; 4],
+}
+
+impl Streaks {
+    /// `(the word it has to have, how many, within so many seconds, the fact)`. The seconds are the bounties' own, but the last:
+    /// "within a short duration" is all its text says, and 10 is ours.
+    const RAPID: [(&'static str, usize, u64, u32); 4] = [
+        ("heavy", 5, 3, streak_facts::FIFTH_RAPID_HEAVY),
+        ("special", 3, 3, streak_facts::THIRD_RAPID_SPECIAL),
+        ("", 5, 3, streak_facts::FIFTH_RAPID),
+        ("", 10, 10, streak_facts::TENTH_RAPID),
+    ];
+
+    fn kill(&mut self, count: u32, words: &[&str], now: Instant) -> Vec<u32> {
+        let was = self.life;
+        self.life = was.saturating_add(count);
+        let mut facts = Vec::new();
+        if was < 30 && self.life >= 30 {
+            facts.push(streak_facts::THIRTIETH_IN_LIFE);
+        }
+        for (at, (word, many, within, fact)) in self.at.iter_mut().zip(Self::RAPID) {
+            if !word.is_empty() && !words.contains(&word) {
+                continue;
+            }
+            at.retain(|t| now.saturating_duration_since(*t).as_secs_f64() <= within as f64);
+            at.extend((0..count).map(|_| now));
+            if at.len() >= many {
+                at.clear();
+                facts.push(fact);
+            }
+        }
+        facts
+    }
+}
+
+/// Every player's [`Streaks`], for all the forwarders of the process.
+fn streaks() -> &'static Mutex<std::collections::HashMap<u64, Streaks>> {
+    static S: std::sync::OnceLock<Mutex<std::collections::HashMap<u64, Streaks>>> = std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
 }
 
 /// `kill CHARACTER in=PLAYLIST [of=N,N]`: another Guardian, defeated in a Crucible match.
@@ -256,7 +322,8 @@ pub fn rolls_engrams(on: bool, outcome: &crate::rewards::ActivityOutcome) -> boo
 }
 
 /// ── stream R ── A Crucible outcome as one log word: `crucible:won` / `crucible:lost`, then
-/// `:mercy`, `:ib` (Iron Banner), `:place=N`, `:top=N` (on the own team), `:score=N`, `:assists=N`, `:rounds=N`, `:fireteam`, on a Trials card
+/// `:mercy`, `:ib` (Iron Banner), `:place=N`, `:top=N` (on the own team), `:score=N`, `:assists=N`, `:rounds=N`, `:fireteam`,
+/// `:kills=N:deaths=N:primary=N:best=N:podium=N` ([`crate::pvp_driver::CrucibleOutcome`]), in a mode with rounds
 /// what its bounties count (`:teamkills=N:revives=N:wlt=WON-LOST-TIED:row=N:streaks=N`, [`crate::pvp_driver::Tally`]) and `:trials=W-L` (with `:flawless`, `:ended`).
 pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     use crate::pvp_driver::{CardState, Faction};
@@ -271,6 +338,7 @@ pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     if c.fireteam {
         s += ":fireteam";
     }
+    s += &format!(":kills={}:deaths={}:primary={}:best={}:podium={}", c.kills, c.deaths, c.primary, c.fireteam_place, c.podium);
     if let Some(t) = c.tally {
         s += &format!(":teamkills={}:revives={}:wlt={}-{}-{}:row={}:streaks={}", t.team_kills, t.revives, t.won, t.lost, t.tied, t.row, t.streaks);
     }
@@ -596,7 +664,12 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         if !self.kill_xp {
             return Ok(());
         }
-        self.send(kill_line(&target_of(character), count.clamp(1, 100), of)?)
+        let count = count.clamp(1, 100);
+        let mut of = of.to_vec();
+        if let Ok(mut all) = streaks().lock() {
+            of.extend(all.entry(character.key()).or_default().kill(count, &kill_words(&of), Instant::now()));
+        }
+        self.send(kill_line(&target_of(character), count, &of)?)
     }
     fn discovered(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
         self.send(discovered_line(&target_of(character), sub)?)
@@ -604,11 +677,16 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
     fn found(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
         self.send(found_line(&target_of(character), sub)?)
     }
-    fn medal(&mut self, character: &crate::rewards::CharacterRef, name: &str) -> Result<(), String> {
+    fn medal(&mut self, character: &crate::rewards::CharacterRef, name: &str, playlist: u32) -> Result<(), String> {
         if !self.kill_xp {
             return Ok(());
         }
-        self.send(medal_line(&target_of(character), name)?)
+        if name == "died" {
+            if let Ok(mut all) = streaks().lock() {
+                all.remove(&character.key());
+            }
+        }
+        self.send(medal_line(&target_of(character), name, playlist)?)
     }
     fn guardian_defeated(&mut self, character: &crate::rewards::CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
         if !self.kill_xp {
@@ -898,7 +976,7 @@ mod tests {
     #[test]
     fn end_of_activity_engrams_follow_the_switch_and_skip_chests_nodes_and_unfinished_runs() {
         let crucible = ActivityOutcome::Crucible(crate::pvp_driver::CrucibleOutcome {
-            playlist: 0, won: false, mercy: false, place: 4, team_place: 1, fireteam: false, score: 0, assists: 0, rounds: 0, faction: crate::pvp_driver::Faction::Crucible,
+            playlist: 0, won: false, mercy: false, place: 4, team_place: 1, fireteam: false, fireteam_place: 1, podium: 0, kills: 0, deaths: 0, primary: 0, score: 0, assists: 0, rounds: 0, faction: crate::pvp_driver::Faction::Crucible,
             reputation: 0, level_advantages: false, trials: None, tally: None,
         });
         for o in [ActivityOutcome::Completed, ActivityOutcome::PatrolMission { beacon: 1 }, crucible,
@@ -960,17 +1038,17 @@ mod tests {
     fn a_crucible_outcome_goes_out_with_its_reputation_and_card() {
         use crate::pvp_driver::{CardState, CrucibleOutcome, Faction, TrialsCard};
         let card = TrialsCard { wins: 9, losses: 0, state: CardState::Complete { flawless: true }, wins_added: 1, losses_added: 0, rewards_reached: 3 };
-        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, team_place: 1, fireteam: true, score: 1500, assists: 4, rounds: 5, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card), tally: None };
+        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, team_place: 1, fireteam: true, fireteam_place: 1, podium: 2, score: 1500, kills: 12, deaths: 3, primary: 9, assists: 4, rounds: 5, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card), tally: None };
         let tally = crate::pvp_driver::Tally { team_kills: 15, revives: 1, won: 5, lost: 2, tied: 0, row: 3, streaks: 2 };
         let with = crucible_source(&CrucibleOutcome { tally: Some(tally), ..o });
-        assert!(with.ends_with(":rounds=5:fireteam:teamkills=15:revives=1:wlt=5-2-0:row=3:streaks=2:trials=9-0:flawless"), "{with}");
-        assert_eq!(crucible_source(&o), "crucible:won:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:trials=9-0:flawless");
+        assert!(with.ends_with(":rounds=5:fireteam:kills=12:deaths=3:primary=9:best=1:podium=2:teamkills=15:revives=1:wlt=5-2-0:row=3:streaks=2:trials=9-0:flawless"), "{with}");
+        assert_eq!(crucible_source(&o), "crucible:won:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:kills=12:deaths=3:primary=9:best=1:podium=2:trials=9-0:flawless");
         assert_eq!(
             crucible_reputation(&o),
             vec![("faction_pvp".to_string(), 100), ("r1_s4_tickets.pvp.trials_of_osiris.wins".to_string(), 1)]
         );
         let lost = CrucibleOutcome { won: false, mercy: true, faction: Faction::IronBanner, reputation: 0, trials: None, ..o };
-        assert_eq!(crucible_source(&lost), "crucible:lost:mercy:ib:place=2:top=1:score=1500:assists=4:rounds=5:fireteam");
+        assert_eq!(crucible_source(&lost), "crucible:lost:mercy:ib:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:kills=12:deaths=3:primary=9:best=1:podium=2");
         assert!(crucible_reputation(&lost).is_empty());
         assert_eq!(GrantOutcome::from(ActivityOutcome::Crucible(lost)), GrantOutcome::Completed, "played to the results");
     }
@@ -985,6 +1063,22 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         std::fs::read_to_string(path).unwrap_or_default()
+    }
+
+    #[test]
+    fn rapid_kills_and_those_of_one_life_are_told() {
+        use streak_facts::*;
+        let (mut s, t0) = (Streaks::default(), Instant::now());
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let told: Vec<Vec<u32>> = (0..5).map(|n| s.kill(1, &["heavy"], at(500 * n))).collect();
+        assert_eq!((told[..4].concat().len(), &told[4]), (0, &vec![FIFTH_RAPID_HEAVY, FIFTH_RAPID]));
+        assert!(s.kill(1, &["heavy"], at(2_600)).is_empty(), "the next five count anew");
+        // Two seconds apart: no three within three seconds.
+        assert!((0..4).all(|n| s.kill(1, &["special"], at(20_000 + 2_000 * n)).is_empty()));
+        assert_eq!(s.kill(3, &["special"], at(60_000)), [THIRD_RAPID_SPECIAL]);
+        assert_eq!(s.kill(17, &[], at(90_000)), [THIRTIETH_IN_LIFE, FIFTH_RAPID, TENTH_RAPID]);
+        assert!(!s.kill(1, &[], at(120_000)).contains(&THIRTIETH_IN_LIFE), "once in a life");
+        assert!(kill_words(&[3549]).contains(&"heavy") && kill_words(&[1]).is_empty());
     }
 
     #[test]

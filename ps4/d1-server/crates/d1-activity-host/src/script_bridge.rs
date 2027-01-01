@@ -1730,6 +1730,15 @@ pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &Ch
     }
 }
 
+/// `who` died: the word that ends what they did in one life.
+pub(crate) fn tell_death(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef) {
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.medal(who, "died", 0) {
+            tracing::warn!("the death of {who:?}: {e}");
+        }
+    }
+}
+
 /// One reported kill of the reporting player's own, offered to the rewards for a drop (`D1_ENEMY_DROPS`, in the forwarder).
 pub(crate) fn drop_for_kill(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, image: &[u8]) {
     let (Some(serial), Some(id)) = (crate::state::incident_serial(image), crate::state::kill_credit(image)) else { return };
@@ -5367,6 +5376,9 @@ impl ScriptBridge {
             self.count_reports(image, counts);
         }
         self.enemy_kills(image, counts.kills);
+        if counts.deaths > 0 {
+            self.member_died(crate::state::incident_victim(image));
+        }
         self.medals(image, n);
         self.patrol_deed(image, n, counts.orbs_created);
         self.mission_dropped(image, n);
@@ -5681,13 +5693,20 @@ impl ScriptBridge {
         }
     }
 
+    /// `victim` of the members, or who sent the report if it names nobody, died: what has to be done in one life begins again.
+    fn member_died(&self, victim: Option<[u8; 8]>) {
+        let Some(key) = victim.or(self.reporter) else { return };
+        let Some(who) = self.players.iter().find(|c| crate::scoreboard_rows::native_identity(&c.identity) == Some(key)) else { return };
+        tell_death(&self.config.rewards, who);
+    }
+
     /// The medals and Orbs in one report, for the player who sent it: each client reports its own player's.
     fn medals(&self, image: &[u8], n: u32) {
         let reporter = self.reporter.or_else(|| crate::state::incident_sender(image));
         let Some(who) = self.players.iter().find(|c| self.players.len() == 1 || reporter.is_some() && crate::scoreboard_rows::native_identity(&c.identity) == reporter) else { return };
         for name in medal_names(&self.config.incidents, image, n) {
             if let Ok(mut rewards) = self.config.rewards.lock() {
-                if let Err(e) = rewards.medal(who, name) {
+                if let Err(e) = rewards.medal(who, name, 0) {
                     tracing::warn!("medal {name} for {who:?}: {e}");
                 }
             }
@@ -7044,10 +7063,14 @@ impl ScriptBridge {
             }
             SidecarMsg::Announce { name_hash, player } => self.announce(name_hash, player.as_deref()),
             SidecarMsg::PatrolMission { reputation, glimmer, xp, incident, coins } => {
+                let kind = incident.and_then(|name| self.config.incidents.index_of(name)).and_then(crate::completion::patrol_kind);
                 if let Ok(mut rewards) = self.config.rewards.lock() {
                     for c in present_of(&self.players, &self.left_players) {
                         if let Err(e) = rewards.patrol_mission(c, reputation, glimmer, xp, coins) {
                             tracing::warn!("patrol mission for {c:?}: {e}");
+                        }
+                        if let Some(Err(e)) = kind.map(|k| rewards.medal(c, k, 0)) {
+                            tracing::warn!("patrol mission's kind for {c:?}: {e}");
                         }
                     }
                 }

@@ -31,7 +31,7 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use serde::Serialize;
 
@@ -156,37 +156,25 @@ impl Segment {
     }
 }
 
+/// An opened executable. A clone shares the bytes and everything worked out from them.
+#[derive(Clone)]
 pub struct Image {
     path: PathBuf,
-    data: Vec<u8>,
+    data: Arc<Vec<u8>>,
     segments: Vec<Segment>,
     /// The two-pass function index, built at most once per image. It lives here so that *"which
     /// function contains this address?"* has exactly one answer for the whole crate - the atlas
     /// asked the index and got FPO functions right while `xref` asked
     /// [`Image::nearest_prologue`] and got a neighbour's name (see [`crate::functions::Containment`]).
-    funcs: OnceLock<crate::functions::Index>,
+    funcs: Arc<OnceLock<crate::functions::Index>>,
     /// The file's SHA-256, worked out at most once per image (a long-lived caller may ask often).
-    sha: OnceLock<String>,
+    sha: Arc<OnceLock<String>>,
 }
 
-/// Whether [`Image::open`] keeps the last file it read (see [`cache_opened_images`]).
-static CACHE_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// The last image read while caching is on: its path, length, modification time, bytes and hash.
-type Cached = (PathBuf, u64, Option<std::time::SystemTime>, Vec<u8>, String);
+/// The last image read, with its file's length and modification time. A server opens the executable for every codec it
+/// builds, so each copy of its own would be tens of megabytes.
+type Cached = (u64, Option<std::time::SystemTime>, Image);
 static CACHE: std::sync::Mutex<Option<Cached>> = std::sync::Mutex::new(None);
-
-/// Keep the last executable [`Image::open`] read, so a long-lived process (`d1-oracle serve`) reads
-/// and hashes it once. A file whose length or modification time changed is read again. Off by
-/// default: a one-shot command has nothing to reuse.
-pub fn cache_opened_images(on: bool) {
-    CACHE_ON.store(on, std::sync::atomic::Ordering::Relaxed);
-    if !on {
-        if let Ok(mut c) = CACHE.lock() {
-            *c = None;
-        }
-    }
-}
 
 impl Image {
     /// Open the selected build's eboot, or whatever `D1_EBOOT` names.
@@ -200,25 +188,19 @@ impl Image {
         Self::open(PINNED_EBOOT)
     }
 
+    /// The file at `path`; the last one opened is kept and read again only when its length or time changed.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
-        if !CACHE_ON.load(std::sync::atomic::Ordering::Relaxed) {
-            let data = std::fs::read(&path)?;
-            return Self::from_bytes(path, data);
-        }
         let meta = std::fs::metadata(&path)?;
         let (len, modified) = (meta.len(), meta.modified().ok());
         let mut cache = CACHE.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some((p, l, m, data, sha)) = cache.as_ref() {
-            if *p == path && *l == len && *m == modified {
-                let image = Self::from_bytes(path, data.clone())?;
-                let _ = image.sha.set(sha.clone());
-                return Ok(image);
+        if let Some((l, m, image)) = cache.as_ref() {
+            if image.path == path && *l == len && *m == modified {
+                return Ok(image.clone());
             }
         }
-        let data = std::fs::read(&path)?;
-        let image = Self::from_bytes(path.clone(), data)?;
-        *cache = Some((path, len, modified, image.data.clone(), image.sha256()));
+        let image = Self::from_bytes(path.clone(), std::fs::read(&path)?)?;
+        *cache = Some((len, modified, image.clone()));
         Ok(image)
     }
 
@@ -248,7 +230,7 @@ impl Image {
                 align: rd_u64(48),
             });
         }
-        Ok(Self { path, data, segments, funcs: OnceLock::new(), sha: OnceLock::new() })
+        Ok(Self { path, data: Arc::new(data), segments, funcs: Arc::default(), sha: Arc::default() })
     }
 
     /// The two-pass function index - prologue-anchored **and** frame-pointer-omitted functions -
@@ -281,7 +263,7 @@ impl Image {
             .get_or_init(|| {
                 use sha2::{Digest, Sha256};
                 let mut h = Sha256::new();
-                h.update(&self.data);
+                h.update(self.data.as_slice());
                 h.finalize().iter().map(|b| format!("{b:02x}")).collect()
             })
             .clone()
@@ -459,14 +441,14 @@ mod tests {
         };
         Image {
             path: PathBuf::new(),
-            data: vec![b'a'; 12],
+            data: Arc::new(vec![b'a'; 12]),
             segments: vec![
                 segment(0, PT_LOAD, 0x2000),
                 segment(1, PT_LOAD, 0x1000),
                 segment(2, PT_DYNAMIC, 0),
             ],
-            funcs: OnceLock::new(),
-            sha: OnceLock::new(),
+            funcs: Arc::default(),
+            sha: Arc::default(),
         }
     }
 
