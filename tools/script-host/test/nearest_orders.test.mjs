@@ -45,10 +45,10 @@ describe("the generator's rule", () => {
     assert.equal(squadOrders(row, two, [], areasOf).no, "no spawn position");
   });
 
-  it("leaves turrets, snipers and ships out, holds a boss to 5 m, and skips A Guardian Rises", () => {
+  it("leaves turrets and ships out but no snipers, holds a boss to 5 m, and skips A Guardian Rises", () => {
     const of = (name, ...members) => squadClass({ name, cells: [1], memberNames: members });
-    for (const name of ["sq_after_door_turret", "sq_pocket_snipers", "sq_dropship_hive01", "sp_x.sq_skiff"]) assert.ok(of(name).no, name);
-    assert.ok(of("cloud_sniper5._squad[0]").no);
+    for (const name of ["sq_after_door_turret", "sq_dropship_hive01", "sp_x.sq_skiff"]) assert.ok(of(name).no, name);
+    for (const name of ["sq_pocket_snipers", "cloud_sniper5._squad[0]"]) assert.equal(of(name).no, undefined, name);
     for (const name of ["sq_boss", "sq_taken_blight_boss_1", "sp_boss01._squad[0]"]) assert.deepEqual(of(name, 1), { tooFar: 5 }, name);
     for (const name of ["sq_bossbattle_ground1", "sq_boss_tier2_servitor"]) assert.deepEqual(of(name, 1), { tooFar: 25 }, name);
     assert.deepEqual(of("sq_grunts", 1), { tooFar: 25 });
