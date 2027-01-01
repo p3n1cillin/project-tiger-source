@@ -297,6 +297,10 @@ impl Rule {
                 let wanted = |h: &u32| asked.map_or_else(|| crate::rewards::currencies::PLANETARY.contains(h), |a| a == *h);
                 stacks.iter().filter(|s| wanted(&s.0)).map(|s| s.1).sum()
             }
+            // `points:GAIN:TOTAL`: since the last one, and the run's.
+            (Event::Medal(name), rule @ ("points" | "points:run")) if name.starts_with("points:") => {
+                name.split(':').nth(if rule == "points" { 1 } else { 2 }).and_then(|n| n.parse().ok()).unwrap_or(0)
+            }
             (Event::Medal(name), rule) if name.contains(':') => {
                 let (who, of) = name.split_once(':').unwrap_or((name, ""));
                 let Some(asked) = rule.strip_prefix(who) else { return 0 };
@@ -539,7 +543,7 @@ mod tests {
     fn every_listed_objective_is_one_a_bounty_or_quest_step_has_and_every_place_exists() {
         assert!(rules().len() > 40);
         for r in rules() {
-            assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
+            assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).chain([crate::investment::elders::objectives()]).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective && o.event == r.event).count(), 1, "{} is listed twice", r.objective);
             assert!(r.worn.is_none_or(|w| include_str!("../../data/social/worn.tsv").contains(&format!("\n{w}\t"))), "{:?}", r.worn);
             if r.event == "arena" {
@@ -549,7 +553,7 @@ mod tests {
             }
             let shared = ["fireteam_kill", "team_kill"].iter().find_map(|w| r.event.strip_prefix(w)).map(|a| a.trim_start_matches(':'));
             let asked = shared.or_else(|| r.event.strip_prefix("kill:")).map(|k| each_kill(k).0);
-            assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
+            assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold", "points", "points:run"].contains(&r.event)
                 || asked == Some("")
                 || ["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
                 || r.event == "trials/ib" || r.event.strip_prefix("reputation:").or_else(|| r.event.strip_prefix("rank:")?.split('=').next()).is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:", "played="].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))

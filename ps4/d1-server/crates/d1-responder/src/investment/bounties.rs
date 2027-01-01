@@ -60,6 +60,7 @@ pub(super) fn live_order(log: &mut [Touch]) {
 pub(super) fn objectives(content: u16) -> Option<&'static Vec<(u32, u32)>> {
     let t = crate::tables::tables();
     t.bounties.get(&content).map(|b| &b.objectives).or_else(|| t.field_tests.get(&content))
+        .or_else(|| (content == super::elders::SIGIL).then(super::elders::objectives))
 }
 
 /// The `objective` control command (#1228): objective `slot` of a bounty's or quest step's element set

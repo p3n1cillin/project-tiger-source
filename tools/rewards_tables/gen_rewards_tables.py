@@ -48,8 +48,10 @@ STACK_BUCKETS = {
     2689798304, 2689798308, 2689798309, 2689798310, 2689798311,  # Legendary Marks, Glimmer, Marks, Silver
 }
 ITEM_TYPE_ENGRAM = 8
-# Held items outside those buckets that a service writes on: the Trials Passage, whose perks are bought on it.
-HELD_ITEMS = {491180618}
+# Mission items the server itself gives or writes on: the Trials Passage and the Elders' Sigil (cards with perks and counters), and what vendors take for a
+# reward: the Elder Cipher, Vosik Core, Siege Engine Tech, Aksis Core.
+ELDER_CIPHER = 2564323623  # the client's own item table has it instanced, the manifest does not
+HELD_ITEMS = {491180618, 3595264322, ELDER_CIPHER, 1643537485, 3386992477, 3737627702}
 # Armour stats an instance rolls: STAT_INTELLECT, STAT_DISCIPLINE, STAT_STRENGTH.
 ROLLED_STATS = (144602215, 1735777505, 4244567218)
 QUEST_BUCKET = 1801258597
@@ -107,7 +109,7 @@ def items_table(m):
         level = min((s['minLevelRequired'] for s in v.get('sources') or [] if s.get('minLevelRequired')), default=0)
         rows.append((
             v['itemHash'], v.get('tierType', 0), bucket, v.get('itemType', 0), v.get('classType', 3),
-            int(bool(v.get('instanced'))), int(bool(v.get('equippable'))), v.get('talentGridHash', 0) or 0,
+            int(bool(v.get('instanced')) or v['itemHash'] == ELDER_CIPHER), int(bool(v.get('equippable'))), v.get('talentGridHash', 0) or 0,
             v.get('maxStackSize', 1), prim, stat.get('minimum', 0), stat.get('maximum', 0), joined(rolls), level,
         ))
     rows.sort()

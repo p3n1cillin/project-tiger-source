@@ -37,6 +37,9 @@ const EXOTICS: [u32; 20] = [
 /// Hildian Seeker, The Queen's Web, Kellbreaker.
 const SKOLAS_FIRST: [u32; 3] = [0x370b_7c3b, 0xf06e_0b95, 0xd9ec_6fc4];
 const ETHERIC_LIGHT: u32 = 0xb95d_20b0;
+/// Variks takes it for one of three Exotic weapons (`investment/hand_ins.rs`). From levels 32, 34 and 35 (destinygamewiki.com "Elder
+/// cipher"); it was the first of five steps there, of which the final build has only the last.
+const ELDER_CIPHER: u32 = 2_564_323_623;
 
 /// Out of 1000.
 const ARMOUR_CHANCE: u32 = 250;
@@ -44,6 +47,8 @@ const EXOTIC: u32 = 70;
 const FIRST_EXOTIC: u32 = 900;
 const HALF: u32 = 500;
 const TAKEN_ENGRAM: u32 = 250;
+/// Ours, like the others: no source has a count.
+const CIPHER: u32 = 30;
 
 /// The level 28 Prison: the activity host pays its Strange Coins, over all three chests (`gather::prison_28_coins` there).
 const LEVEL_28: u32 = 0xca47_5a4c;
@@ -64,6 +69,9 @@ fn draw(class: u32, level: u32, first: bool, rng: &mut Rng) -> (Vec<u32>, Vec<(u
     }
     if rng.chance(if first { FIRST_EXOTIC } else { EXOTIC }) {
         pieces.push(one(rng, &EXOTICS));
+    }
+    if (32..=35).contains(&level) && rng.chance(CIPHER) {
+        pieces.push(ELDER_CIPHER);
     }
     let mut stacks = Vec::new();
     for (item, most, here) in [(STRANGE_COIN, 3, true), (MOTE_OF_LIGHT, 2, true), (ETHERIC_LIGHT, 1, (32..=35).contains(&level))] {

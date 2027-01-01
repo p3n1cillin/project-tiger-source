@@ -116,6 +116,7 @@ const STARTS: [(u32, After); 7] = [
 ];
 
 const ECHOES: u32 = 0xded2_3b60;
+const CULT_GHOST: u32 = 1_793_988_604;
 
 /// The quest of each of the first six subclasses, by its talent grid: no vendor offers them. That one starts as its super is bought
 /// is Project Golden Age's reading (a capture shows it for the Striker). In all six the super is the one node of row 0, column 3.
@@ -572,7 +573,7 @@ fn offered(s: &Snapshot) -> Vec<u16> {
     let edges = [4_100_639_361, 4_100_639_360, 4_100_639_363]; // Arc, Sol and Void Edge
     let mut of = vec![
         (6207, ECHOES, finished("The Iron Tomb")),
-        (5086, 0x3d10_fc52, finished("Paradox")), // Not Forged in Light
+        (5086, 0x3d10_fc52, finished("Paradox") && !holds(CULT_GHOST)), // Not Forged in Light: the ghost is handed in first
         (4780, 0xb7f9_ada8, fragments > 0),       // Shattered Past
         (5075, AGAIN[1], fragments >= 15),
         (5076, AGAIN[2], fragments >= 30),
@@ -1159,22 +1160,30 @@ fn field_tests_worn(s: &Snapshot) -> Vec<(u16, u64)> {
 
 /// `adds` (instance, content, what each objective gains) counted on the held items, up to each objective's
 /// completion value (0: an unfinished one starts again). A quest step whose objectives are all full then ends, unless a vendor takes it in.
-fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &[u8]) -> Result<Option<String>, String> {
+pub(super) fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &[u8]) -> Result<Option<String>, String> {
     let mut notes = Vec::new();
     for (instance, content, gains) in adds {
         let Some(need) = super::bounties::objectives(*content) else { continue };
         let Some(mut e) = s.elements.get(instance).cloned() else { continue };
         let now = |e: &[u8], slot: usize| el::u32_at(e, el::OBJECTIVES + 4 * slot);
         let (before, noted) = (s.clone(), notes.len());
+        let sigil = *content == super::elders::SIGIL;
+        if sigil {
+            super::elders::new_week(s, &mut e, super::allegiance::week_of(crate::player_store::unix_now()));
+        }
         let mut changed = false;
         for &(slot, n) in gains {
             let (was, full) = (now(&e, slot), need[slot].1);
             if was < full {
-                let is = if n == 0 { 0 } else { was.saturating_add(n).min(full) };
+                let best = sigil && slot == super::elders::HIGH_SCORE;
+                let is = if n == 0 { 0 } else if best { was.max(n).min(full) } else { was.saturating_add(n).min(full) };
                 if is == was {
                     continue;
                 }
                 super::bounties::set_objective(*content, &mut e, slot, is)?;
+                if sigil && is == full {
+                    super::elders::earned(s, slot);
+                }
                 notes.push(format!("{content} objective {slot}: {is} of {full}"));
                 changed = true;
             }
@@ -1240,7 +1249,8 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
         let adds = |profile: Vec<u8>| -> Vec<(u64, u16, Vec<(usize, u32)>)> {
             let s = Snapshot { profile, ..Default::default() };
             let worn = super::counts::Loadout::worn(&s);
-            [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b)).chain(field_tests_worn(&s))
+            let sigil = bucket_slots(&s, 0x0f).into_iter().find(|i| i.0 == super::elders::SIGIL);
+            [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b)).chain(field_tests_worn(&s)).chain(sigil)
                 .map(|(content, instance)| (instance, content, super::counts::count_equipped(content, event, &at, &worn)))
                 .filter(|a| !a.2.is_empty() || (matches!(event, super::counts::Event::Kills(_))
                     && super::counts::needs_loadout(a.1))).collect()

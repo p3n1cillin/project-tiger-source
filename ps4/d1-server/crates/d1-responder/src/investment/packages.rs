@@ -55,6 +55,8 @@ pub const PACKAGE_POSSIBLE: u32 = 2;
 pub const PACKAGE_POSSIBLE_PER_MILLE: u32 = 250;
 /// The package token's client bucket: reward pseudo-items, granted and never kept.
 const TEMPORARY: u8 = 0x13;
+/// The bucket of a "Turn in" reward.
+const TURN_IN: u8 = 0x12;
 const QUEST_ITEMS: u8 = 0x0f;
 #[cfg(test)]
 pub(crate) const GEAR_BUCKETS: [u8; 8] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b];
@@ -491,6 +493,21 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     if turn_in && sale >= 0 {
         return Err(Refusal::new(Status::NotAvailable, format!("vendor {} sale {sale} is the reward of a quest step that is not turned in (interaction {a}/{b})", v.index)));
     }
+    if let Some(sale) = super::hand_ins::sale_of(v.index, a, b, sale) {
+        let row = sales().get(&(v.index, sale)).ok_or_else(|| Refusal::new(Status::Invalid, format!("vendor {} has no sale {sale}", v.index)))?;
+        held_to_level(s, v.index, sale, row)?;
+        let mut after = s.clone();
+        let taken = super::hand_ins::take(&mut after, v.index, sale)?;
+        // The Cult Ghost's own sale is a stand-in the client shows (a package's bucket): what it opens is the quest.
+        let what = if matches!(row.bucket, TEMPORARY | TURN_IN) {
+            "nothing to carry".into()
+        } else {
+            let n = t.rules.get(&(v.index, sale)).map_or(1, |r| r.quantity.max(1));
+            give_prize(&mut after, (row.item, n, row.instanced, row.item_level), template)?
+        };
+        *s = after;
+        return Ok(format!("vendor {} sale {sale} (interaction {a}/{b}): {taken} handed in for {what}", v.index));
+    }
     if sale == -1 {
         if let Some(&line) = offers().get(&(v.index, a)) {
             // The offer's first reply accepts; any other gives nothing.
@@ -525,6 +542,9 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     }
     if !row.costs.is_empty() {
         return Err(Refusal::new(Status::Invalid, format!("vendor {} sale {sale} has a price: a purchase is a 901", v.index)));
+    }
+    if let Some(done) = super::elders::claim(s, v.index, sale, template) {
+        return done;
     }
     if row.bucket == TEMPORARY && !row.instanced {
         // A package: one a rank of the vendor's progression.

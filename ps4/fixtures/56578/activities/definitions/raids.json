@@ -2450,6 +2450,16 @@
         "kind": "community",
         "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
+      },
+      {
+       "label": "for the Iron Lords",
+       "items": [
+        1643537485
+       ],
+       "evidence": {
+        "kind": "stand-in",
+        "source": "the item's own name; that every clear gives one is ours"
+       }
       }
      ]
     },
@@ -2532,6 +2542,16 @@
        "evidence": {
         "kind": "community",
         "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "for the Iron Lords",
+       "items": [
+        3386992477
+       ],
+       "evidence": {
+        "kind": "stand-in",
+        "source": "the item's own name; that every clear gives one is ours"
        }
       }
      ]
@@ -2704,6 +2724,16 @@
        "evidence": {
         "kind": "community",
         "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "for the Iron Lords",
+       "items": [
+        3737627702
+       ],
+       "evidence": {
+        "kind": "stand-in",
+        "source": "the item's own name; that every clear gives one is ours"
        }
       }
      ]

@@ -1745,6 +1745,17 @@ pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &Ch
     }
 }
 
+/// The fireteam's points in the Challenge of the Elders ([`crate::elders_score`]), for what its members hold.
+fn tell_points<'a>(rewards: &Mutex<dyn ActivityRewards + Send>, who: impl Iterator<Item = &'a CharacterRef>, word: &str, activity: u32) {
+    let Ok(mut rewards) = rewards.lock() else { return };
+    tracing::info!("⭐ script bridge: the Challenge of the Elders: {word}");
+    for c in who {
+        if let Err(e) = rewards.medal(c, word, activity) {
+            tracing::warn!("{word} for {c:?}: {e}");
+        }
+    }
+}
+
 /// `who` died: the word that ends what they did in one life.
 pub(crate) fn tell_death(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef) {
     if let Ok(mut rewards) = rewards.lock() {
@@ -2676,6 +2687,8 @@ struct Run {
     /// phase, and whether a list without the row's value was logged.
     board_at: Option<Instant>,
     board_page: u32,
+    /// The fireteam's points, in the Challenge of the Elders only.
+    elders: Option<crate::elders_score::Score>,
     board_missing_logged: bool,
     /// The client reads the activity's own board ([`crate::state::own_rules`]), not the mission list.
     own_rules: bool,
@@ -5423,6 +5436,7 @@ impl ScriptBridge {
             score_unattributed_logged: false,
             score_sent_at: None,
             board_at: None,
+            elders: None,
             board_page: crate::scoreboard_rows::NONE_HASH,
             board_missing_logged: false,
             own_rules: self.own_rules,
@@ -5531,6 +5545,7 @@ impl ScriptBridge {
             self.count_reports(image, counts);
         }
         self.enemy_kills(image, counts.kills);
+        self.elders_points(image, counts);
         if counts.deaths > 0 {
             self.member_died(crate::state::incident_victim(image));
         }
@@ -5846,6 +5861,19 @@ impl ScriptBridge {
         if self.reporter.or_else(|| crate::state::incident_sender(image)) == crate::state::kill_credit(image) {
             drop_for_kill(&self.config.rewards, killer, image);
         }
+    }
+
+    /// The Challenge of the Elders' points for one report: a kill counts from its own player's client, as a drop does.
+    fn elders_points(&mut self, image: &[u8], counts: MissionScore) {
+        let own = self.reporter.or_else(|| crate::state::incident_sender(image)) == crate::state::kill_credit(image);
+        let by_member = counts.kills > 0 && own && self.killer(image).is_some();
+        let Some(run) = self.run.as_mut() else { return };
+        let Some(score) = run.elders.as_mut() else { return };
+        if by_member {
+            let week = crate::elders_score::week(d1_bap::modifier_weeks::now());
+            score.kill(&crate::reward_forward::kill_words(&crate::state::kill_facts(image)), week);
+        }
+        score.orbs(counts.orbs_created);
     }
 
     /// `victim` of the members, or who sent the report if it names nobody, died: what has to be done in one life begins again.
@@ -6620,6 +6648,9 @@ impl ScriptBridge {
         self.wipe = Some(Wipe { start, step: 0, held: 0 });
         if let Some(run) = self.run.as_mut() {
             run.wiped = true;
+            if let Some(score) = run.elders.as_mut() {
+                score.wipe(now);
+            }
         }
         (self.wipe_tries, self.wipe_first) = (1, start);
         (self.wipe_back, self.wipe_joined) = (false, false);
@@ -7017,6 +7048,16 @@ impl ScriptBridge {
                 );
                 if let Some(n) = name.clone().filter(|n| !n.is_empty()) {
                     run.board_page = crate::scoreboard_rows::raid_page(&run.activity.world, &n);
+                    if let Some(round) = crate::elders_score::round_of(&n) {
+                        match run.elders.as_mut() {
+                            // The same round again after a wipe is not done yet.
+                            Some(score) => if score.round < round {
+                                let word = score.round_done(round, now);
+                                tell_points(&self.config.rewards, present_of(&self.players, &self.left_players), &word, run.activity.hash);
+                            }
+                            None => run.elders = Some(crate::elders_score::Score::new(round, now)),
+                        }
+                    }
                     use crate::encounter_framework::Event;
                     self.framework_events.push(if begins_here { Event::ScriptsBeginAt(n) } else { Event::ScriptPhase(n) });
                 }
@@ -7323,6 +7364,10 @@ impl ScriptBridge {
                             }
                         }
                     }
+                }
+                if let Some(mut score) = run.elders.take() {
+                    let word = score.round_done(0, now);
+                    tell_points(&self.config.rewards, present_of(&self.players, &self.left_players), &word, run.activity.hash);
                 }
                 // What a strike bounty asks of the whole run; told under the playlist, as the completion is.
                 if let Ok(mut rewards) = self.config.rewards.lock() {
