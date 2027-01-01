@@ -187,6 +187,9 @@ impl Rule {
             (Event::TurnIn(content), rule) => {
                 let faction = rule.strip_prefix("turnin:").and_then(|p| p.parse::<u32>().ok());
                 let t = tables();
+                if let Some(vendor) = rule.strip_prefix("turnin:vendor=").and_then(|v| v.parse::<u8>().ok()) {
+                    return super::packages::sales().iter().any(|(at, sale)| at.0 == vendor && sale.item == content).into();
+                }
                 (faction.is_some() && t.bounties.get(&content).is_some_and(|b| b.rewards.iter().any(|r| crate::bounties::reward_progression(t, r.0) == faction))).into()
             }
             (Event::Medal(name), rule) => rule.strip_prefix("medal:").is_some_and(|m| m.split('/').any(|m| m == name)).into(),
@@ -334,7 +337,17 @@ mod tests {
         assert!(items(Event::Medal("orb"), "SIVA Crisis").contains(&7770) && !items(Event::Medal("orb"), "Clash").contains(&7770));
     }
 
-    fn items(event: Event, place: &str) -> Vec<u16> {
+/// 7822, "Complete a Bounty" of the quest Bounty Hunter, counts what Xander 99-40 (vendor 7) sells and nothing else.
+    #[test]
+    fn a_bounty_of_xanders_moves_his_quest() {
+        let sold = |vendor| move |c: &&u16| super::super::packages::sales().iter().any(|(at, s)| at.0 == vendor && s.item == **c);
+        let (his, others): (Vec<&u16>, Vec<&u16>) = tables().bounties.keys().filter(|c| **c != 7822).partition(sold(7));
+        assert!(his.len() > 100 && !others.is_empty(), "{} {}", his.len(), others.len());
+        assert!(his.iter().all(|c| items(Event::TurnIn(**c), "Clash").contains(&7822)));
+        assert!(others.iter().all(|c| !items(Event::TurnIn(**c), "Clash").contains(&7822)));
+    }
+
+        fn items(event: Event, place: &str) -> Vec<u16> {
         let mut v: Vec<u16> = tables().bounties.keys().copied().filter(|c| !counts(*c, event, &[at(place)]).is_empty()).collect();
         v.sort_unstable();
         v
@@ -347,7 +360,7 @@ mod tests {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
             assert!(["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event == "trials/ib" || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event == "trials/ib" || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || r.event.strip_prefix("kill:").map(|k| each_kill(k).0).is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);

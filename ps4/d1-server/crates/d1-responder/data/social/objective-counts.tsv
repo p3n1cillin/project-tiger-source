@@ -12,6 +12,7 @@
 #   place:N, top:N   among the first N of the match, of the own team of four or more       score:N, win:N   N points, and won
 #   assists, rounds   as many as the player's assists and the team's won rounds
 #   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
+#   turnin:vendor=N  a bounty handed in that vendor N sells (vendor-sales.tsv)
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 #   trials/ib   a match with a Trials card, or an Iron Banner match
@@ -148,6 +149,7 @@ objective	event	where	text
 3605959191	kill:super/grenade/melee	*	Slay Enemies: 50 with your Nova Bomb, grenade or melee attack
 4286441921	turnin:3233510749	*	Completionist: Bounties Completed
 3414103069	turnin:3233510749	*	Completionist: Bounties Completed
+1801353561	turnin:vendor=7	*	Complete a Bounty: given out from Xander 99-40
 581223697	kill:precision	Challenge of the Elders|#332|#335|#336	Dead Shot: Enemies Killed
 1610074847	kill:heavy	Challenge of the Elders|#332|#335|#336	Heavy Hitter: Enemies Killed
 2587222923	kill	Challenge of the Elders|#332|#335|#336	Kill Them Back: Enemies Killed
