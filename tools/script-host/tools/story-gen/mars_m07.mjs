@@ -172,12 +172,6 @@ ${idx.map((i) => `${W}_squadwait _w${i}`).join("\n")}
 def place_all():
 ${idx.map((i) => `    _squad[${i}].set_objective(_objective)\n    _squad[${i}].set_task("${GATE_TASKS[i]}")\n    _w${i}.mark()\n    _squad[${i}].place()`).join("\n")}
 
-# true once the client has reported any of them alive
-def reported():
-    r = false
-${idx.map((i) => `    r = _squad[${i}].was_reported_alive() or r`).join("\n")}
-    return r
-
 # true once every one of them has fallen by the shared rule (every wait is asked, none is skipped by an earlier one)
 def fallen():
     ok = true
@@ -446,7 +440,6 @@ def begin_gate():
 
 script sc_gate():
     scp_vexcloud_gate.place_all()
-    sleep_until(scp_vexcloud_gate.reported())
     sleep_until(scp_vexcloud_gate.fallen())
     # The live server raises the sunken gate and makes its three teleports together, 2.5 s after the last of the pattern's squads is dead
     # (the 56578 reference notes' gate_wake_delay; the deaths are not on the wire), and announces the gate objective 0.3 s later (one run of the

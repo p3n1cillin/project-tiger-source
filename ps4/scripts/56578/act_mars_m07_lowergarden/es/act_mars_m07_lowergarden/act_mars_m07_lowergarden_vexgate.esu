@@ -46,17 +46,6 @@ def place_all():
     _w5.mark()
     _squad[5].place()
 
-# true once the client has reported any of them alive
-def reported():
-    r = false
-    r = _squad[0].was_reported_alive() or r
-    r = _squad[1].was_reported_alive() or r
-    r = _squad[2].was_reported_alive() or r
-    r = _squad[3].was_reported_alive() or r
-    r = _squad[4].was_reported_alive() or r
-    r = _squad[5].was_reported_alive() or r
-    return r
-
 # true once every one of them has fallen by the shared rule (every wait is asked, none is skipped by an earlier one)
 def fallen():
     ok = true

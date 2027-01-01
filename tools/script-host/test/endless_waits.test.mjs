@@ -22,6 +22,7 @@ const OTHER_WAY_OUT = /\bor (?:\w+\.was_entered\(\)|\w+\.is_triggered\(\)|across
 const OWN_WAITS = {
   // the worlds with a never-reported clock of their own (watch_never_*, tools/story-gen)
   "bundle_7556a7bb:squad_fell": "its own never-reported clock",
+  "raid1_abyss_maze:sc_finale_knights": "two Knights more once the first fell; nothing waits on it, and the phase ends it",
   "bundle_b41e2f1d:squad_fell": "its own never-reported clock; the Ultra is a boss and has none",
   "bundle_d53aaa20:wave_fell": "its own never-reported clock",
   "bundle_d53aaa20:sleep_until_boss_dead": "a boss: the ogre",

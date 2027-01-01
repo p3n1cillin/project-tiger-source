@@ -142,6 +142,17 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
     assert.ok(rr.phases.includes("phase_catacombs"));
   });
 
+  // Our servers, 1 January 2027: the psions were reported, none of the six ever was, and the portal did not open in six minutes.
+  it("opens the gate when the game reports other squads but never the defenders", async () => {
+    const rr = await replay((name, item, session, take) => {
+      if (/^sq_bunker_psion/.test(name)) take(session.handle({ bundle: item.bundle, count: 1, type: "squad_alive", type_index: item.typeIndex }));
+    });
+    for (let tick = 1; tick <= 300 * rr.session.tickHz && !rr.phases.includes("phase_catacombs"); tick++) rr.tickOnce(tick);
+    const lastPlaced = Math.max(...sixGate(rr.placed).map((n) => rr.placed.get(n)));
+    assert.ok(rr.seen.gateAt > lastPlaced + 55 && rr.seen.gateAt < lastPlaced + 80, `placed ${lastPlaced}, gate ${rr.seen.gateAt}`);
+    assert.ok(rr.phases.includes("phase_catacombs"));
+  });
+
   it("holds the kill while no squad is reported: no clock of ours ends it", async () => {
     const rr = await replay();
     for (let tick = 1; tick <= 400 * rr.session.tickHz && !rr.phases.includes("phase_catacombs"); tick++) rr.tickOnce(tick);
