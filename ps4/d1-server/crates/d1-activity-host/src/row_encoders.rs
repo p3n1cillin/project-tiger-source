@@ -982,6 +982,46 @@ pub fn zone_state(image: &[u8]) -> Option<(i8, f32)> {
     })
 }
 
+/// Something a match puts out: the `incarnation`th one of its row, at the `place`th of the content's places (below 0: the console
+/// that simulates the match picks a free one by the row's own weights, 56578 `0x124a30`), there or taken away. `usable` says whether
+/// anybody can use it (`0x3c67b0`; `None`: as the content has it), `timer` is the clock on its marker (`0x3cb930`, `0x3cba70`).
+pub(crate) fn match_object(incarnation: u32, place: i32, present: bool, usable: Option<bool>, timer: Option<ObjectTimer>) -> Vec<u8> {
+    let mut image = object_at(incarnation, place as u32, present);
+    if let Some(on) = usable {
+        put_u32(&mut image, COMMAND_COUNT, 1);
+        put_u32(&mut image, COMMAND_FIRST, TAG_INTERACTABLE_COMMAND);
+        image[COMMAND_FIRST + 0x10] = if on { 2 } else { 1 };
+        put_ref(&mut image, COMMAND_FIRST + 0x14, None);
+        put_u32(&mut image, COMMAND_FIRST + 0x1C, incarnation);
+    }
+    if let Some(t) = timer.filter(|t| push_timer_command(&mut image, *t)) {
+        // The payload's last byte: the marker shows it.
+        let n = u32_at(&image, COMMAND_COUNT).unwrap_or(1) as usize;
+        image[COMMAND_FIRST + COMMAND_STRIDE * (n - 1) + 0x10 + 0x20] = u8::from(t.active);
+    }
+    image
+}
+
+/// An object filter that holds these objects ([`FILTER_CAPACITY`] at most), or nothing.
+pub(crate) fn objects_filter(objects: &[RowKey]) -> Result<Vec<u8>, String> {
+    let list: Vec<Value> = (0..objects.len()).map(|i| serde_json::json!({"kind": "slotObject", "item": i})).collect();
+    predicates_image(&serde_json::json!({ "predicates": list }), &|v| objects.get(v.as_u64()? as usize).map(mapped))
+}
+
+/// An effect on whatever `filter` holds.
+pub(crate) fn hop_on_filter(filter: &RowKey, trigger: u32) -> Vec<u8> {
+    hop_on_image(&serde_json::json!({"filter": 0, "trigger": trigger}), &|_| Some(mapped(filter)))
+}
+
+fn mapped(key: &RowKey) -> MappedRef {
+    MappedRef { group: key.group, kind: key.kind, index: key.index }
+}
+
+/// Whether an object stands, from its B (`0x80800387`): `+0` the incarnation it speaks of, `+4` it is there (`0x123db0`).
+pub fn object_stands(image: &[u8]) -> Option<(u32, bool)> {
+    Some((u32_at(image, 0)?, image.get(4)? & 1 == 1))
+}
+
 /// What a row's device (an object's, or a content device row) was last told, and the two counters the client compares: it takes
 /// a position only when `a` is above the one it holds, and is there at once when `b` rises (`0x5d33a0`; a device row `0x4040f0`,
 /// whose third field says "at once" itself). A script runner counts from one again when it puts an object back after a wipe, so
@@ -5088,6 +5128,35 @@ mod tests {
         for at in [OBJECTIVE_DIRECTIVE, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28, 0x30, 0x34, OBJECTIVE_PATROL] {
             assert_eq!(u32le(&back, at), u32le(&sent, at), "word {at:#x}");
         }
+    }
+
+    /// A crate of a match through the client's own codec and back, and the lock's filter and effect.
+    #[test]
+    fn a_match_object_survives_the_clients_schema() {
+        if !crate::eboot_or_skip("a_match_object_survives_the_clients_schema") {
+            return;
+        }
+        let clock = ObjectTimer { active: true, running: true, max: 160, offset: 0, start: 440, rate: 1.0 };
+        let there = match_object(3, -1, true, Some(false), Some(clock));
+        let key = |index| RowKey { group: 0x3977_4EE1, kind: KIND_OBJECT, index };
+        let filter = RowKey { kind: KIND_OBJECT_FILTER, ..key(56) };
+        let images = [
+            (TAG_OBJECT, there.clone()),
+            (TAG_OBJECT, match_object(3, 1, false, None, None)),
+            (TAG_OBJECT_FILTER, objects_filter(&[key(51), key(52), key(53)]).unwrap()),
+            (TAG_OBJECT_FILTER, objects_filter(&[]).unwrap()),
+            (TAG_HOP_ON, hop_on_filter(&filter, 2)),
+        ];
+        let types = [TAG_INTERACTABLE_COMMAND, TAG_COUNTDOWN_COMMAND, TAG_PREDICATE_OBJECT];
+        for (tag, sent) in &images {
+            let theirs = d1_oracle::object::ObjectOracle::with_types(*tag, &types).unwrap().encode(sent, 4096).unwrap();
+            let ours = d1_rsat::encode(*tag, sent).unwrap();
+            assert_eq!((u64::from(theirs.bits), &theirs.payload), (ours.bits, &ours.payload), "{tag:#010x}");
+            assert_eq!(&d1_rsat::decode(*tag, &ours.payload).unwrap().object, sent, "{tag:#010x}");
+        }
+        assert_eq!((u32le(&there, 4) as i32, u32le(&there, COMMAND_COUNT)), (-1, 2));
+        assert_eq!(object_stands(&[3, 0, 0, 0, 1]), Some((3, true)));
+        assert!(objects_filter(&vec![filter; FILTER_CAPACITY + 1]).is_err());
     }
 
     #[test]

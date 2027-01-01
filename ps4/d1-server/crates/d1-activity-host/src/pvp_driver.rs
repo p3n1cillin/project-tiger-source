@@ -48,7 +48,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use crate::checkpoints::CharacterId;
-use crate::pvp_objectives::{self, Ammo, Heard, Said, Shown, Stage};
+use crate::pvp_objectives::{self, Heard, Said, Shown, Stage};
 use crate::pvp::{
     self, Boon, CountsFor, CrucibleData, CrucibleMatch, Launched, MatchEffect, MatchEvent, MatchPhase, MatchResult, Millis, ModeDef, PassageOutcome,
     PlaylistDef, PlayerStatsEntry, ScoreboardState, StatEntry, TeamStatsEntry, Timings, TrialsPassage,
@@ -491,8 +491,6 @@ pub enum Publish {
     Say(Said),
     /// What is out on the map now.
     Show(Shown),
-    /// The ammo crates are put out.
-    Ammo(Ammo),
 }
 
 #[derive(Clone, Debug)]
@@ -646,11 +644,6 @@ pub struct MatchDriver {
     away: BTreeSet<CharacterId>,
     /// What the match plays for, where the host puts it out itself; how many places the map has for it, and when something is due.
     shown: Shown,
-    /// The ammo crates: whether the map has them, how often they came, which heavy ones were announced, and from when the special ones count.
-    has_ammo: bool,
-    ammo: Ammo,
-    heavy_said: u32,
-    special_since: Option<(Millis, u32)>,
     /// Whose the Relic's zone was by its own last word.
     relic_owner: Option<i32>,
     places: usize,
@@ -659,6 +652,8 @@ pub struct MatchDriver {
     /// When the next Spark is there; and the last runner, their side and when they were last seen to have it.
     spark_at: Millis,
     spark_runner: Option<(CharacterId, i32, Millis)>,
+    /// The crates, once a connection has said what its map has ([`crate::pvp_field`]).
+    field: Option<crate::pvp_field::Field>,
 }
 
 /// Each match gets its own number, so a connection can tell a rematch on the same host.
@@ -744,16 +739,13 @@ impl MatchDriver {
             restarts: 0,
             away: BTreeSet::new(),
             shown: Shown::default(),
-            has_ammo: false,
-            ammo: Ammo::default(),
-            heavy_said: 0,
-            special_since: None,
             relic_owner: None,
             places: 0,
             last_place: None,
             due: None,
             spark_at: 0,
             spark_runner: None,
+            field: None,
         };
         d.set_lifetime(1);
         Ok(d)
@@ -802,6 +794,22 @@ impl MatchDriver {
         &self.grants
     }
 
+    pub fn field(&self) -> Option<&crate::pvp_field::Field> {
+        self.field.as_ref()
+    }
+
+    pub fn set_field(&mut self, field: crate::pvp_field::Field) {
+        self.field = Some(field);
+    }
+
+    /// An object of the match's stands, or does no more, says the console that simulates it.
+    pub fn object(&mut self, key: &crate::rows::RowKey, incarnation: u32, stands: bool, now: Millis) {
+        self.advance_clock(now);
+        if let Some(f) = self.field.as_mut() {
+            f.heard(key, incarnation, stands);
+        }
+    }
+
     /// Everything published so far, in order; a connection keeps its own cursor.
     pub fn published(&self) -> &[Publish] {
         &self.published
@@ -817,9 +825,6 @@ impl MatchDriver {
         // After the lifetime: with play the map's own things go out, and this says how they are now.
         if self.shown != Shown::default() {
             v.push(Publish::Show(self.shown));
-        }
-        if self.ammo != Ammo::default() {
-            v.push(Publish::Ammo(self.ammo));
         }
         v
     }
@@ -920,7 +925,6 @@ impl MatchDriver {
     fn round_begins(&mut self, round: u32) {
         tracing::info!("⭐ crucible: host {:#018x} round {round} begins", self.setup.host);
         (self.wipe_at, self.away) = (None, BTreeSet::new());
-        self.special_since = None;
         self.kills.clear();
         self.deaths.clear();
         self.assists.clear();
@@ -1377,11 +1381,6 @@ impl MatchDriver {
         self.places = places;
     }
 
-    /// The match's map has ammo crates. Without them none is announced.
-    pub fn set_ammo(&mut self, has: bool) {
-        self.has_ammo = has;
-    }
-
     /// What the announcer says of the clock and of who leads, where a match is not in rounds. No client says these itself (Project Golden
     /// Age's reading of the game). In a free-for-all only a player some client
     /// has reported on can be named.
@@ -1433,51 +1432,6 @@ impl MatchDriver {
         if imminent(first) && !std::mem::replace(&mut self.imminent, true) {
             self.say(Said::Side("pvp_victory_imminent", side));
         }
-    }
-
-    /// The ammo crates by the clock. The heavy ones come `heavy_most` times, `heavy_every` after one another and announced before. The
-    /// special ones come again and again: nobody says when one is taken, so all are put out each time. In rounds their time begins with the
-    /// round, and no heavy ones come: which round has them the content does not say.
-    fn ammo_tick(&mut self) {
-        let Some(since) = self.playing_since.filter(|_| self.lifetime == 3 && self.has_ammo) else { return };
-        let playing = matches!(self.phase(), MatchPhase::Playing { .. });
-        if self.mode.rounds.is_none() {
-            let every = self.delay("heavy_every");
-            let n = self.ammo.heavy + 1;
-            let after = every * Millis::from(n);
-            let most = self.mode.delays.get("heavy_most").copied().unwrap_or(0.0);
-            let in_time = self.mode.time_limit_s.is_none_or(|s| after < Millis::from(s) * 1000);
-            if every > 0 && f64::from(n) <= most && in_time {
-                let told = self.delay("heavy_warned");
-                if self.heavy_said < n && self.now >= since + after - every.saturating_sub(told) {
-                    self.heavy_said = n;
-                    self.published.push(Publish::Say(Said::Plain("pvp_heavy_ammo_warning")));
-                }
-                if self.now >= since + after {
-                    // ⚠ Project Golden Age's guess: one crate for a free-for-all and the small Clash modes.
-                    let alone = self.mode.is_ffa() || ["skirmish", "doubles"].contains(&self.mode.id.as_str());
-                    self.ammo = Ammo { heavy: n, alone, ..self.ammo };
-                    self.ammo_out("heavy");
-                    self.published.push(Publish::Say(Said::Plain("pvp_heavy_ammo_spawn")));
-                }
-            }
-        }
-        let (first, every) = (self.delay("special_first"), self.delay("special_every"));
-        if !playing || first == 0 || every == 0 {
-            return;
-        }
-        let start = if self.mode.rounds.is_some() { self.now } else { since };
-        let (from, came) = *self.special_since.get_or_insert((start, 0));
-        if self.now >= from + first + every * Millis::from(came) {
-            self.special_since = Some((from, came + 1));
-            self.ammo.special += 1;
-            self.ammo_out("special");
-        }
-    }
-
-    fn ammo_out(&mut self, kind: &str) {
-        tracing::info!("⭐ crucible: host {:#018x}: the {kind} ammo is out ({:?})", self.setup.host, self.ammo);
-        self.published.push(Publish::Ammo(self.ammo));
     }
 
     /// What is out on the map now.
@@ -1923,7 +1877,11 @@ impl MatchDriver {
         self.rift_tick();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
-        self.ammo_tick();
+        let wins = (0..i32::from(self.mode.teams)).map(|t| self.m.round_wins(t)).max().unwrap_or(0);
+        if let Some(f) = self.field.as_mut() {
+            f.tick(now, self.m.phase(), wins);
+            self.published.extend(f.take_said().into_iter().map(|name| Publish::Say(Said::Plain(name))));
+        }
         self.lines_tick();
         if let (Some(at), 6) = (self.results_at, self.lifetime) {
             if now >= at + self.shared.config.postgame_ms {
@@ -2749,34 +2707,6 @@ pub(crate) mod tests {
         m
     }
 
-    /// The crates come by the content's clock, the heavy ones with their two lines; without crates on the map nothing is said.
-    #[test]
-    fn the_ammo_crates_come_by_the_clock() {
-        let run = |mode: &str, has: bool, to: u64| {
-            let mut m = for_two(mode, 0);
-            m.set_ammo(has);
-            let mut seen = Vec::new();
-            for s in 10..=to {
-                let from = m.published().len();
-                m.tick(s * 1000);
-                seen.extend(m.published()[from..].iter().filter_map(|p| match p {
-                    Publish::Say(said) if said.name().starts_with("pvp_heavy") => Some((s - 10, said.name().to_string())),
-                    Publish::Ammo(a) => Some((s - 10, format!("{} {} {}", a.heavy, a.alone, a.special))),
-                    _ => None,
-                }));
-            }
-            seen
-        };
-        let heavy = |seen: Vec<(u64, String)>| seen.into_iter().filter(|(_, w)| w.starts_with("pvp_heavy")).map(|(s, w)| (s, w.ends_with("warning"))).collect::<Vec<_>>();
-        let clash = run("clash", true, 620);
-        assert_eq!(clash[..2], [(60, "0 false 1".to_string()), (120, "0 false 2".into())]);
-        assert!(clash.contains(&(300, "1 false 4".into())), "{clash:?}");
-        assert_eq!(heavy(clash), [(285, true), (300, false)], "once in a match");
-        assert!(run("rumble", true, 320).contains(&(300, "1 true 4".into())), "the one in the middle");
-        assert_eq!(heavy(run("mayhem", true, 200)), [(75, true), (90, false), (165, true), (180, false)]);
-        assert!(run("clash", false, 320).is_empty());
-    }
-
     /// The announcer's lines of a Clash: who leads, that one is about to win, and the clock's calls, each once.
     #[test]
     fn the_announcer_says_who_leads_and_how_long_there_is() {
@@ -2829,26 +2759,6 @@ pub(crate) mod tests {
         assert_eq!(said(&mut m, 21_000, 100.0), [("pvp_ffa_gained_the_lead", 7)]);
         assert_eq!(said(&mut m, 22_000, goal - 250.0), [("pvp_victory_imminent_ffa", 7)]);
         assert!(said(&mut m, 23_000, goal - 200.0).is_empty());
-    }
-
-    /// In rounds the special crates' time begins with each round, and no heavy ones come.
-    #[test]
-    fn a_rounds_special_crates_count_from_its_beginning() {
-        let start = || {
-            let mut m = for_two("crimson_doubles", 0);
-            m.set_ammo(true);
-            let begins = (10..200).map(|s| s * 1000).find(|t| { m.tick(*t); matches!(m.phase(), MatchPhase::Playing { .. }) }).unwrap();
-            (m, begins)
-        };
-        let to = |m: &mut MatchDriver, t: u64| { m.tick(t); m.ammo };
-        let (mut m, begins) = start();
-        assert_eq!(to(&mut m, begins + 29_500), Ammo::default());
-        assert_eq!((to(&mut m, begins + 30_000).special, to(&mut m, begins + 74_500).special), (1, 1));
-        assert_eq!(to(&mut m, begins + 75_000), Ammo { special: 2, ..Ammo::default() }, "45 s later, and nothing heavy");
-        let (mut m, begins) = start();
-        to(&mut m, begins + 30_000);
-        m.round_begins(2);
-        assert_eq!([40_000, 69_500, 70_000].map(|t| to(&mut m, begins + t).special), [1, 1, 2], "30 s into the next round");
     }
 
     fn says(names: &[&str], who: Option<u64>) -> Heard {

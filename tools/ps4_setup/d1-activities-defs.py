@@ -629,10 +629,13 @@ DELAYS = {
     'spark_dropped': 'flag_drop_respawn_delay', 'spark_dropped_shows': 'flag_drop_respawn_warn_delay',
     'spark_scored': 'flag_capture_respawn_delay', 'spark_scored_shows': 'flag_capture_respawn_warn_delay',
     'runner_longest': 'base_flag_runner_timeout_time',
-    # The crates: the heavy ones from the beginning and then each time, and how long of that has gone when they are announced; the special
-    # ones from the beginning (of a round), and each time.
+    # The crates: the heavy ones from the beginning and then each time, the special ones from the beginning (of a round) and each time, and
+    # how long of each has gone when they are announced. Not times: whether one heavy crate comes in the middle instead of one for each side,
+    # and how many rounds a side must have won first.
     'heavy_every': 'heavy_ammo_respawn_time', 'heavy_warned': 'heavy_ammo_warn_time',
-    'special_first': 'special_ammo_initial_respawn_time', 'special_every': 'special_ammo_respawn_time',
+    'special_first': 'special_ammo_initial_respawn_time', 'special_first_warned': 'special_ammo_initial_respawn_warn_time',
+    'special_every': 'special_ammo_respawn_time', 'special_warned': 'special_ammo_respawn_warn_time',
+    'heavy_middle': 'neutral_heavy_ammo', 'heavy_wins': 'heavy_ammo_score_threshold',
 }
 # How often the heavy crates come in a match: the name is not known, the reading is Project Golden Age's. It is 1 where recorded matches had
 # them once, 100 in Mayhem, where they come again, and 0 in Inferno.

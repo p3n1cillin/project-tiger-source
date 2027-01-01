@@ -437,6 +437,12 @@ fn held_to_level(s: &Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale)
     }
 }
 
+/// `D1_DECLINE_PUSH=1`: a declined quest offer sends the profile again (its own content, at a new
+/// version), as an Accept does. The profiles switch it on; that it closes the offer is a guess (#1502).
+fn decline_push() -> bool {
+    std::env::var("D1_DECLINE_PUSH").is_ok_and(|v| v.trim() == "1")
+}
+
 /// A vendor's conversation: the answer `b` to `a`, with the sale it names. Brother Vance sells the Trials Passage this way
 /// (56578, seen in game 30 December 2026: 904 for vendor 35, sale 32), not by a 901.
 pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, template: &[u8]) -> Result<String, Refusal> {
@@ -477,6 +483,13 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         if let Some(&line) = offers().get(&(v.index, a)) {
             // The offer's first reply accepts; any other gives nothing.
             if b != 0 {
+                // #1502: the offer stayed open after a Decline (13 declines in 6 s, one log). Every
+                // reply that closes its offer pushes the profile and bumps the version; a Decline
+                // pushed nothing, so the reply repeated the version. D1_DECLINE_PUSH sends the
+                // profile again, as an Accept does: the guess is that the newer version closes it.
+                if decline_push() {
+                    s.touch(Touch::Profile);
+                }
                 return Ok(format!("vendor {} interaction {a}: questline {line:#x} declined (reply {b}); nothing given", v.index));
             }
             return accept_quest(s, v.index, a, line, template);
@@ -801,6 +814,19 @@ mod tests {
         assert!(again.contains("already held"), "{again}");
         assert_eq!(s.log, before);
         assert!(interact(&mut s, 9, 500, 0, -1, &[0; 0xB8]).unwrap().contains("no sale"));
+    }
+
+    #[test]
+    fn a_declined_offer_sends_the_profile_again_when_the_knob_is_on() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = snapshot();
+        let declined = interact(&mut s, 9, 55, 1, -1, &[0; 0xB8]).unwrap();
+        assert!(declined.contains("declined") && s.log.is_empty(), "the knob is off: no push, as before: {declined}");
+        std::env::set_var("D1_DECLINE_PUSH", "1");
+        let declined = interact(&mut s, 9, 55, 1, -1, &[0; 0xB8]).unwrap();
+        std::env::remove_var("D1_DECLINE_PUSH");
+        assert!(declined.contains("declined") && s.elements.is_empty(), "a Decline gives nothing: {declined}");
+        assert_eq!(s.log, vec![Touch::Profile], "the profile again, as an Accept pushes: {declined}");
     }
 
     #[test]

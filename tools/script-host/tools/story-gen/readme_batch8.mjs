@@ -258,7 +258,7 @@ const REGICIDE = {
     "The patrol bundle's other prefabs (the other patrols, the champion encounters, the Taken blight sets, the beacons and screens, the champion summon terminals).",
     "The wall's second Cabal anchor, fifth Hive minion, Taken major, second anchor and summoner, blight spawners, the gateway prefab's push objects and the approach triggers; the rapture hop-on and filter, the wall monitor and the gateway look trigger and point.",
     "The courtyard's mezzanine, other sentry, door sentry, champion, shard and blight squads and objects; the tower's other door and arena squads, portal blight, immune hop-ons, performances and triggers; the shroud door's defenders.",
-    "The orb's other minions, anchors and nodes, the blight spawners, the veil and the Dead King's camouflage and teleport destinations, the intro prefab and the hop-ons and filters.",
+    "The orb's other minions, anchors and nodes, the blight spawners, the Dead King's camouflage and teleport destinations, the intro prefab and the hop-ons and filters.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

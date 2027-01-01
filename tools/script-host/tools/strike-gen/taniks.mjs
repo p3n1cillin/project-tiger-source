@@ -16,9 +16,10 @@ ${mt}.begin_guard()
 ketch_trigger_volume_objective.announce()
 # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
 sleep_until(${mt}.guard_cleared() or ${mt}.ketch_reached())
+# he comes out once the crews are down, without a trip to the ketch first (issue #952, testers)
+${mt}.begin_boss()
 sleep_until(ketch_trigger_volume_objective.reached() and ${mt}.ships_cleared() or ${mt}.ketch_reached() or ${mt}.ketch_idle())
 ketch_trigger_volume_objective.finish()
-${mt}.begin_boss()
 sleep_until(${mt}.boss_cleared())`;
 
 // The cavern's encounter: the crews, the teleporter up to the ketch, and Taniks at its foot. The teleporter comes out in tv_ketch.
@@ -68,6 +69,8 @@ ${LEAVES}
 
 script sc_boss():
     # he comes to the teleporter once the cavern is quiet, as in footage of the original; nobody waits for him aboard
+    # (testers: woken only after the ketch objective he never came out without a trip to the ketch and back, issue #952)
+    sleep_until(ships_cleared() or ketch_reached() or ketch_idle())
     if not pt_ketch.is_triggered():
         ${e.P("sq_boss")}
         wait_leave(sq_boss, sq_boss__boss)
