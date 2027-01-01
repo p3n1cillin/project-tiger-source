@@ -63,6 +63,9 @@ pub fn found(types: &[u32]) -> Option<u16> {
 /// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
 const PRISON_BIG_CHEST: u32 = 1741;
 const PRISON_CHEST: u32 = 1742;
+/// The level 28 Prison of Elders (activity 27). Its three chests together always pay 3 to this many Strange Coins; the amounts are ours.
+pub const PRISON_28: u32 = 0xca47_5a4c;
+const PRISON_28_COINS: u32 = 7;
 /// The chest that opens with a Skeleton Key where a strike's boss fell, seen in a run on 56578 (Shield Brothers). All sixteen strikes
 /// with one place the same object (0x80aae35e).
 const HOARD: u32 = 3755;
@@ -243,6 +246,12 @@ pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<
     out
 }
 
+/// The Strange Coins of one chest of [`PRISON_28`], after `paid` from the others of this visit: 1 or 2, the large one 1 to 4.
+pub fn prison_28_coins(opened: Opened, paid: u32, roll: u64) -> u32 {
+    let most = if opened == Opened::PrisonBigChest { 4 } else { 2 };
+    (1 + ((roll >> 16) % most) as u32).min(PRISON_28_COINS.saturating_sub(paid).max(1))
+}
+
 /// The planetary material of `destination`. The Plaguelands have the Cosmodrome's: their nodes are its Spinmetal nodes, by
 /// name and by the incident they send (3418).
 pub fn material_of(destination: Option<Destination>) -> Option<u32> {
@@ -345,5 +354,23 @@ mod tests {
         assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
         assert_eq!(pays(Opened::PrisonChest, None, 199 << 48 | 7 << 8).iter().map(|s| s.0).collect::<Vec<_>>(), [GLIMMER, TREASURE_KEY, VARIKS_TOKENS[(199 << 8) % 3]]);
         assert_eq!(pays(Opened::PrisonChest, None, 9 << 48 | 7 << 8).last(), Some(&(TREASURE_KEY, 1)));
+    }
+
+    #[test]
+    fn the_level_28_prison_pays_three_to_seven_coins_in_any_order() {
+        use Opened::{PrisonBigChest as Big, PrisonChest as Small};
+        let mut totals = std::collections::BTreeSet::new();
+        for order in [[Big, Small, Small], [Small, Big, Small], [Small, Small, Big]] {
+            for rolls in 0..64u64 {
+                let mut paid = 0;
+                for (k, chest) in order.into_iter().enumerate() {
+                    let n = prison_28_coins(chest, paid, (rolls >> (2 * k) & 3) << 16);
+                    assert!((1..=if chest == Big { 4 } else { 2 }).contains(&n), "{order:?} {rolls}: {n}");
+                    paid += n;
+                }
+                totals.insert(paid);
+            }
+        }
+        assert_eq!(totals.into_iter().collect::<Vec<_>>(), [3, 4, 5, 6, 7]);
     }
 }
