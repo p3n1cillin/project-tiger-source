@@ -44,9 +44,11 @@ Nothing is labelled capture: there is none.
 
 **The squads and objects** are the one encounter bundle's (`0x5a332d63`, 73 squads): the scouts, snipers, pikes and guards with the approach phase, the right, centre, centre melee and left waves (the export's four defend enemy objectives, in that order: ours) with the defend phase, and the spider tanks, pikes, tank-dropping skiffs and the tower's squads with the finale. The grouping is inferred from the names. The Ghost's forge and the Gjallarhorn are interactions (an object with an interactable bound to it, done once used: ours).
 
+**The voice lines** are rows of the phases; all nine are said, from `mission_fireworks.es`. One thread says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (`reach()`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines, and which of the four waves the three remarks in the middle go with.
+
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source was consulted**, a transcript of the original (destinypedia, Beauty in Delivery), for the voice lines. Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -74,8 +76,8 @@ Regions: the world has one slice set.
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`phase_defend` begins at 64 s, `phase_finale` 195, `activity_complete` at about 286 s with 14 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (105 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+`phase_defend` begins at 65 s, `phase_finale` 199, `activity_complete` at about 292 s with 14 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (132 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 
@@ -87,12 +89,12 @@ The test also checks that every declared member (105 of them) is a row of its bu
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (there is no capture), failure and retry, checkpoints and rewards are in the rows only as names.
-Open: everything about the order (the way to confirm it is a lab run); what the countdown hill and the circle do; the defend's progress and warning sequences; the conditions of the two triggers.
+Open: everything about the order (the way to confirm it is a lab run); what the countdown hill and the circle do; the conditions of the two triggers.
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger or a monitor whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
 
-- The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, the three nav points and the zone volume.
+- The objectives' own incoming and completion lines beyond waiting on them, and the zone volume.
 - The six enemy objectives, the squad members (the skiffs' pilots and the spider tanks) and the two skiff passengers, the path points of the skiffs.
 - The firing areas and influencer sets, the four squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

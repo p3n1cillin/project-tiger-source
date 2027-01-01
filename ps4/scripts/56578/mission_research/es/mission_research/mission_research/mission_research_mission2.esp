@@ -10,16 +10,23 @@
 # has scanned the bomb and the left side's squads are dead (ours: the bomb sides are inferred from
 # the squad names; in game the trigger wait would stall if it never fires). The capture zone, the
 # hack device and the interactable are raised when the trigger has fired, the first bomb's salvage
-# object and the two skiffs of the first bomb with it. The bomb's sequences are not written.
+# object and the two skiffs of the first bomb with it. The voice lines are said from the
+# activity's own file.
 
 mission_research_objective pobj_defuse_bomb1
 nav_point nav_bomb1
 object o_bomb1_capture_zone
 object o_bomb1_interactable
 object o_bomb1_hack_device
+sequence s_bomb_start
+sequence s_bomb1_prompt
+sequence s_bomb1_start
+sequence s_bomb1_progress
+sequence s_bomb1_finish
 interactable _use_bomb1
 interactable_incident_listener il_scan
 encounter_handle bundle_c7ffb218
+encounter_handle mission_research
 trigger_volume tv_bomb1
 player_trigger pt_bomb1 bind(tv_bomb1)
 
@@ -31,11 +38,18 @@ script complete(): pass
 def user_import():
     _use_bomb1.import_only_bind(o_bomb1_interactable)
 
+# the Ghost speaks up again, unless they are beaten by then (the mission never goes back to an earlier moment)
+script sc_under_fire():
+    sleep(20)  # ours
+    mission_research.reach(10)
+
 script main():
+    mission_research.reach(7)
     pobj_defuse_bomb1.announce()
     pobj_defuse_bomb1._player_objective.nav_point_activate(nav_bomb1)  # waypoint: by analogy (ours)
     pt_bomb1.reset()
     sleep_until(pt_bomb1.is_triggered())
+    mission_research.reach(8)
     o_bomb1_capture_zone.create()
     o_bomb1_hack_device.create()
     o_bomb1_interactable.create()
@@ -46,7 +60,10 @@ script main():
     il_scan.start_scan()
     sleep_until(_use_bomb1.is_active() or il_scan.is_scanned())
     il_scan.stop_scan()
+    mission_research.reach(9)
+    sc_under_fire.wake()
     sleep_until(bundle_c7ffb218.bomb1_cleared())
+    mission_research.reach(11)
     pobj_defuse_bomb1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_defuse_bomb1.finish()
 

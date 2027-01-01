@@ -25,7 +25,7 @@ The world has two slice sets (0 and 1) that share one region, `pvp_longshot`; ou
 |---|---|
 | `es/mission_marathon_hunter/mission_marathon_hunter.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/mission_marathon_hunter/mission_marathon_hunter/mission_marathon_hunter_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
-| `es/mission_marathon_hunter/mission_marathon_hunter/bundle_*.es` | one file per encounter bundle (two), named for its group id (no name found for any) |
+| `es/mission_marathon_hunter/mission_marathon_hunter/bundle_*.es` | one file per encounter bundle (two, and the voice lines), named for its group id (no name found for any) |
 | `es/mission_marathon_hunter/*.esu` | small classes for rows that come in groups (the cutscene class, the interaction class and the objective class) |
 
 ## The binder is written from the rows
@@ -44,9 +44,11 @@ Nothing is labelled capture: there is none.
 
 **The squads** are the two encounter bundles' (both served in slice set 0): `0xdef1e620` (the push to Tevis: 19 squads, ten player triggers, Tevis's interaction and three objects) with the goto and cinematic phases and `0xdf881839` (the final: 17 squads and three player monitors) with the kill phase. Which squad belongs to which step is inferred from the names: each `sq_push_<name>` waits for the trigger `pt_push_<name>_spawn` of its own name where one exists, and the final's groups wait for the monitors `pm_final_<name>_spawn`. The order of the groups is ours.
 
+**The voice lines** are the rows of `bundle_f6c84b0c`; the three with speech are said, from its own file. One thread says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (`reach()`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines.
+
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source was consulted**, a transcript of the original (destinypedia, A Ranger Found), for the voice lines. Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -55,7 +57,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `mission_marathon_hunter` | `0xd3c61d97` | the phase rows (type 60), the two objectives, the bow cinematic and the action points (18 rows) |
-| (`0xf6c84b0c`) | `0xf6c84b0c` | the dialogue sequences and the music (7 rows); not written |
+| `bundle_f6c84b0c` | `0xf6c84b0c` | both slice sets: the voice lines and the music (7 rows) |
 | `bundle_def1e620` | `0xdef1e620` | slice set 0: the push to Tevis, 19 squads, Tevis's interaction, triggers and firing areas (123 rows) |
 | `bundle_df881839` | `0xdf881839` | slice set 0: the final, 17 squads, monitors and firing areas (84 rows) |
 
@@ -76,8 +78,8 @@ Regions: every phase is in the one region the world has (both slice sets).
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`phase_longshot_cinematic` begins at 453 s, `phase_longshot_kill` 473, `phase_longshot_end` 616, `activity_complete` at about 619 s with 30 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (74 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+`phase_longshot_cinematic` begins at 65 s, `phase_longshot_kill` 86, `phase_longshot_end` 237, `activity_complete` at about 241 s with 20 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (63 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 
@@ -95,7 +97,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 ## Not written
 
-- The dialogue bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the two action points and the nav point.
+- The objectives' own incoming and completion lines beyond waiting on them, the two action points and the nav point.
 - The nine disable triggers and their volumes, the three enemy objectives of the push, the final's objective and its trigger, the three ambush announcement sequences with their action points, the restrict monitors and volumes.
 - The firing areas and influencer sets, the squad groups (the rows list no children), the kill volumes and the globals.
 - Checkpoints and rewards: not in the rows.

@@ -76,6 +76,15 @@ typedef struct {
     u32 sub_w, sub_h;
     u64 sub_gen;
     int sub_fresh;
+    // a copy of the whole target, for a draw that samples a colour target it also writes: an
+    // in-place filter. Reading an attachment while it is rendered is undefined without the
+    // feedback loop layout
+    VkImage self_img;
+    VkDeviceMemory self_mem;
+    VkImageView self_view;
+    u32 self_w, self_h;
+    u64 self_gen;
+    int self_fresh;
     // layered targets (the game renders a 3D colour-grading table one slice per draw)
     u32 layers;
     VkImageView lview[64];  // attachment view of each layer
@@ -280,7 +289,7 @@ static struct {
     u64 tex_dyn, tex_dyn_at, vram_room;  // limit from the GPU's free memory, when it was measured
     int mem_budget_ok;
     u64 tex_stale;
-    u64 img_made[6];  // images created, per place: IMG_*
+    u64 img_made[7];  // images created, per place: IMG_*
     u64 spare_max;    // bytes of target copies kept for reuse (see Spare)
     u64 tex_uploads, tex_reuploads, tex_deferred, tex_evicted, tex_bytes, tex_budget, tex_upload_bytes;
     char tex_unsupported[256];
@@ -2436,7 +2445,7 @@ static void retire_image(VkImage img, VkDeviceMemory mem, VkImageView view) {
 }
 
 // Where images are created, for the count in the stats: one made every frame costs time on every GPU.
-enum { IMG_TARGET, IMG_SUB, IMG_ROW, IMG_VOL, IMG_S8, IMG_TEX };
+enum { IMG_TARGET, IMG_SUB, IMG_ROW, IMG_VOL, IMG_S8, IMG_TEX, IMG_SELF };
 static VkResult image_memory(VkImage img, VkDeviceMemory* mem, VkDeviceSize* size);
 static int make_image(Target* t) {
     VkImageUsageFlags use = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
@@ -2769,6 +2778,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
         retire_view(t->aview);
         retire_view(t->sview);
         retire_image(t->sub_img, t->sub_mem, t->sub_view);
+        retire_image(t->self_img, t->self_mem, t->self_view);
         retire_image(t->vol_img, t->vol_mem, t->vol_view);
         retire_image(t->row_img, t->row_mem, t->row_view);
         t->row_img = VK_NULL_HANDLE;
@@ -2802,11 +2812,62 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
     return t;
 }
 
+// A draw that samples one of its own colour attachments (the game's in-place filters) reads a copy of
+// the target made before the draw: reading an attachment while it is rendered is undefined without the
+// feedback loop layout, and with it the driver does the job (D1_SELF_READ_COPY=0: never). Set per draw.
+static Target* g_selfcol[8];
+static int g_self_on, g_self_draw, g_self_said;
+static int self_is_col(const Target* tg) {
+    for (int i = 0; i < 8; i++) if (g_selfcol[i] == tg) return 1;
+    return 0;
+}
+static int self_read_copy(void) {
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_SELF_READ_COPY"); on = !(e && !strcmp(e, "0")); }
+    return on && !D.fb;
+}
+static VkImageView self_copy(Target* tg) {
+    if (!tg->self_img || tg->self_w != tg->w || tg->self_h != tg->h) {
+        spare_put((Spare){.tg = tg, .kind = IMG_SELF, .w = tg->self_w, .h = tg->self_h, .d = 1, .fmt = tg->fmt, .fresh = tg->self_fresh,
+                          .gen = tg->self_gen}, &tg->self_img, &tg->self_mem, &tg->self_view);
+        Spare c = {.tg = tg, .kind = IMG_SELF, .w = tg->w, .h = tg->h, .d = 1, .fmt = tg->fmt};
+        if (spare_take(&c)) {
+            tg->self_img = c.img; tg->self_mem = c.mem; tg->self_view = c.view;
+            tg->self_fresh = c.fresh; tg->self_gen = c.gen;
+        } else {
+            VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, tg->fmt, {tg->w, tg->h, 1}, 1, 1,
+                                    VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
+                                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
+            VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, VK_NULL_HANDLE, VK_IMAGE_VIEW_TYPE_2D, tg->fmt, {0},
+                                        {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+            if (image_make(IMG_SELF, &ii, vi, &tg->self_img, &tg->self_mem, &tg->self_view)) return tg->view;
+            tg->self_fresh = 1;
+            tg->self_gen = ~0ull;
+        }
+        tg->self_w = tg->w;
+        tg->self_h = tg->h;
+    }
+    if (tg->self_gen != tg->gen) {
+        if (!try_hoist_before_pass(tg, 0)) end_rendering();  // copies can't happen inside a render pass; the draw starts a new one
+        else if (D.pass_pend) memory_barrier();
+        if (tg->fresh) { image_barrier(tg->img, tg->depth); tg->fresh = 0; }
+        if (tg->self_fresh) { image_barrier(tg->self_img, 0); tg->self_fresh = 0; }
+        VkImageCopy rg = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {tg->w, tg->h, 1}};
+        gp_copy(6);
+        vkCmdCopyImage(D.cb, tg->img, VK_IMAGE_LAYOUT_GENERAL, tg->self_img, VK_IMAGE_LAYOUT_GENERAL, 1, &rg);
+        gp_mark(0);
+        memory_barrier();
+        tg->self_gen = tg->gen;
+        if (!g_self_said) { g_self_said = 1; d1_log("[self-read] a draw samples the colour target it writes (0x%010lx): the shader reads a copy", tg->addr); }
+    }
+    return tg->self_view;
+}
+
 // A texture that describes only part of a target (a 160x90 image in a 256x128 target, a
 // 1920x1080 image in a 1920x1088 one) samples a copy of that corner, so its coordinates match.
 static int res_raised(void);
 static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
-    if (tw >= tg->w && th >= tg->h) return tg->view;
+    if (tw >= tg->w && th >= tg->h) return g_self_on ? self_copy(tg) : tg->view;
     int whole = target_raised_whole(tg->w, tg->h, tw, th, res_raised());
     if (tg->w >= 1024 && tg->h >= 512) {
         static int logged;
@@ -2817,7 +2878,7 @@ static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
         }
         // With a raised render resolution, a texture the game still describes at about its old
         // size (2048x1152 for a 2560x1440 target) means the whole target
-        if (whole) return tg->view;
+        if (whole) return g_self_on ? self_copy(tg) : tg->view;
     }
     if (tw > tg->w) tw = tg->w;
     if (th > tg->h) th = tg->h;
@@ -5296,7 +5357,7 @@ static VkImageView target_swizzled(Target* tg, VkImageView base, u32 d3) {
     d3 = swap_sel(d3, tg->depth ? 0 : tg->swap);
     u32 key = d3 & 0xfff;
     if (key == 0xfac || !base) return base;  // X Y Z W
-    VkImage img = base == tg->view ? tg->img : base == tg->sub_view ? tg->sub_img : VK_NULL_HANDLE;
+    VkImage img = base == tg->view ? tg->img : base == tg->sub_view ? tg->sub_img : base == tg->self_view ? tg->self_img : VK_NULL_HANDLE;
     if (!img) return base;
     for (int i = 0; i < 4; i++)
         if (tg->swz_view[i] && tg->swz_base[i] == base && tg->swz_key[i] == key) return tg->swz_view[i];
@@ -5464,7 +5525,12 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
         if (tg) tg->sampled = D.draws + 1;
         if (g_up.from && base == g_up.from && (!tg || !tg->depth)) { g_up.used = 1; return up_view(t[3], tg ? tg->swap : 0); }
         if (tg && !tg->fresh) sample_sync(tg);
-        if (tg && !tg->fresh) return target_swizzled(tg, target_region_view(tg, (t[2] & 0x3fff) + 1, ((t[2] >> 14) & 0x3fff) + 1), t[3]);
+        if (tg && !tg->fresh) {
+            g_self_on = g_self_draw && self_read_copy() && !tg->depth && tg->layers <= 1 && self_is_col(tg);
+            VkImageView v = target_swizzled(tg, target_region_view(tg, (t[2] & 0x3fff) + 1, ((t[2] >> 14) & 0x3fff) + 1), t[3]);
+            g_self_on = 0;
+            return v;
+        }
     }
     if (ph == 0 || ph == 4) {  // 1D (array) over a render target's memory
         u64 base = ((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8;
@@ -6682,6 +6748,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     u32 bind[BIND_COUNT];
     VkDescriptorType dtype[BIND_COUNT];
     int nw = 0;
+    g_self_draw = 1;  // a draw that samples one of col[] reads a copy of it (see self_copy)
+    memcpy(g_selfcol, col, sizeof g_selfcol);
     ShaderEnt* stages[2] = {vs, ps};
     const u32* users[2] = {m ? m->raw[0] : &sh[0x4C], m ? m->raw[1] : &sh[0x0C]};
     const u32* in = m ? m->data : NULL;
@@ -7769,6 +7837,7 @@ const char* d1_draw_dispatch_compute(ShaderEnt* e, const u32* user, u32 gx, u32 
     VkDescriptorImageInfo ii[STAGE_MAX_RES * 2];
     VkWriteDescriptorSet wr[STAGE_MAX_RES * 2];
     D.tex_short = 0;
+    g_self_draw = 0;  // compute shaders that sample what they write are skipped above
     for (int i = 0; i < ni + ns; i++) {
         u32 binding;
         VkDescriptorType type;

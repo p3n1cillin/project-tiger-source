@@ -618,12 +618,17 @@ POINTS = {
     'super_kill': 'base_super_kill_score', 'heavy_kill': 'base_heavy_kill_score',
     'relic_captured': 'pvp_salvage_base_capture_score', 'relic_salvaged': 'pvp_salvage_locked_score', 'probe_canceled': 'pvp_probe_cancel_score',
     'probe_defense_kill': 'pvp_salvage_probe_defense_score', 'probe_offense_kill': 'pvp_salvage_probe_offense_score',
+    'spark_taken': 'base_flag_picked_up_score', 'runner_killed': 'base_flag_holder_killed_score', 'runner_kill': 'base_flag_holder_kill_score',
 }
 # How long what a mode plays for keeps its players waiting, in seconds, by the option that says so: a Relic from the beginning, and from the
-# end of the one before.
+# end of the one before; a Spark from the beginning, from when it was dropped and from when it was ignited, and when its coming shows.
 DELAYS = {
     'relic_first': 'pvp_salvage_initial_spawn_delay', 'relic_next': 'pvp_salvage_time_between_spawns',
     'probe_longest': 'pvp_salvage_time_to_lock',
+    'spark_first': 'initial_flag_spawn_delay', 'spark_first_shows': 'initial_flag_spawn_warn_delay',
+    'spark_dropped': 'flag_drop_respawn_delay', 'spark_dropped_shows': 'flag_drop_respawn_warn_delay',
+    'spark_scored': 'flag_capture_respawn_delay', 'spark_scored_shows': 'flag_capture_respawn_warn_delay',
+    'runner_longest': 'base_flag_runner_timeout_time',
 }
 # A Crest's worth and Zone Control's 5: only those modes have the options, their names are not known.
 CREST, ZONE_INTERVAL = 0xED33F095, 0x4D934ED3

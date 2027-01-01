@@ -12,9 +12,10 @@
 //   trigs:   the bundle's own triggers. The phase they lie in arms them and waits on them, so none counts before its time
 //   left:    the rows that are not written, and why
 //   source:  for a mission there is a recording of: what is known of the lines and from where, in place of the text below
+//   transcript: the one that was read, where it is not the usual two
 
-const SPEAKS = (title) =>
-  `Known: the rows, their numbers and lengths, what each line says (the content's own subtitles), and the order and occasions in two published transcripts of the original (destinypedia and Ishtar Collective, ${title}). Inferred from these: the moment each line is given here. Ours: the second between two lines, and that a line whose moment has gone by is left out.`;
+const SPEAKS = (title, transcript) =>
+  `Known: the rows, their numbers and lengths, what each line says (the content's own subtitles), and the order and occasions in ${transcript ? `a published transcript of the original (${transcript}, ${title})` : `two published transcripts of the original (destinypedia and Ishtar Collective, ${title})`}. Inferred from these: the moment each line is given here. Ours: the second between two lines, and that a line whose moment has gone by is left out.`;
 
 const PICKS = `
 # The same for a row of several remarks. They lie in a block of a class of its own (0x80800850), are other ways to say the same, and
@@ -51,11 +52,11 @@ script sc_voice():
 ${lines.map((l) => (l[3] ? `    ${call(l).padEnd(width)}  # ${l[3]}` : `    ${call(l)}`)).join("\n")}`;
 };
 
-export const voice = ({ bundle, id, title, source, note, left, moments, lines, trigs = [], quiet = false }) => ({
+export const voice = ({ bundle, id, title, source, transcript, note, left, moments, lines, trigs = [], quiet = false }) => ({
   bundle,
   id,
   plain: true,
-  header: `The voice lines: the bundle 0x${(id >>> 0).toString(16).padStart(8, "0")}, served in every slice set (no name found for it). ${source ?? `There is no recording of this mission. ${SPEAKS(title)}`}${note ? ` ${note}` : ""} Nothing in the mission waits on a line. ${left ? `Not written: ${left}.` : "All of them are written."}`,
+  header: `The voice lines: the bundle 0x${(id >>> 0).toString(16).padStart(8, "0")}, served in every slice set (no name found for it). ${source ?? `There is no recording of this mission. ${SPEAKS(title, transcript)}`}${note ? ` ${note}` : ""} Nothing in the mission waits on a line. ${left ? `Not written: ${left}.` : "All of them are written."}`,
   extraDecls: ["int moment = 0", ...(quiet ? ["bool speaking = false"] : [])],
   body(e) {
     for (const [row] of lines) e.decl("sequence", row);
@@ -66,10 +67,10 @@ export const voice = ({ bundle, id, title, source, note, left, moments, lines, t
 
 // For lines that are rows of the phases ("<phase>.<row>"), which only the activity's own file can name together: what it declares and
 // says, for a spec's rootDecls and rootDefs. Each phase declares its own rows and gets the activity's file as a handle.
-export const voiceRoot = ({ title, source, left, moments, lines }) => ({
+export const voiceRoot = ({ title, transcript, left, moments, lines }) => ({
   rootDecls: "int moment = 0",
   rootDefs: `# The voice lines, which are rows of the phases. Known: the rows, their lengths, what each line says (the content's own subtitles), and
-# the order and occasions in a published transcript of the original (${source}, ${title}). Inferred: the moment each line
+# the order and occasions in a published transcript of the original (${transcript}, ${title}). Inferred: the moment each line
 # is given here. Ours: the second between two lines, and that a line whose moment has gone by is left out. Nothing in the mission
 # waits on a line.${left ? ` Not written: ${left}.` : " All of them are written."}
 ${thread(moments, lines)}`,
