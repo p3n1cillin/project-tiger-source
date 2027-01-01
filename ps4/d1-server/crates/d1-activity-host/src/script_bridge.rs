@@ -2951,6 +2951,8 @@ pub struct ScriptBridge {
     party_told: Option<(u64, u8)>,
     /// On a scripted patrol: the last kill reports the scripts were told of (killer, serial), newest first.
     patrol_kills: VecDeque<(String, Option<u32>)>,
+    /// How late it can have been by the client's world clock as a player trigger last reported ([`RowTable::client_tick`]).
+    trigger_told: HashMap<RowKey, u32>,
     /// And the bodies of the last other deeds ([`HostMsg::Deed`]).
     patrol_deeds: VecDeque<Vec<u8>>,
     /// The last pickup reports on a patrol: whether a public area's connection brought it, and its body.
@@ -3484,6 +3486,7 @@ impl ScriptBridge {
             interaction_link: None,
             party_told: None,
             patrol_kills: VecDeque::new(),
+            trigger_told: HashMap::new(),
             patrol_deeds: VecDeque::new(),
             pickups: VecDeque::new(),
             routed_consoles: Default::default(),
@@ -5619,7 +5622,9 @@ impl ScriptBridge {
             }
             if t == known::PLAYER_TRIGGER.index {
                 if let Some((group, kind, index)) = crate::state::trigger_report(image) {
-                    self.devices_triggered(RowKey { group, kind, index: index as i16 });
+                    let key = RowKey { group, kind, index: index as i16 };
+                    self.trigger_told.insert(key, self.rows.client_tick(now));
+                    self.devices_triggered(key);
                 }
             }
             if t == crate::state::INCIDENT_CAPTURE {
@@ -5887,6 +5892,9 @@ impl ScriptBridge {
             self.patrol_kills.truncate(31);
             self.patrol_kills.push_front(report);
             self.send(HostMsg::Kill { key, count: kills });
+            if crate::reward_forward::kill_words(&crate::state::kill_facts(image)).contains(&"precision") {
+                self.send(HostMsg::Deed { what: "precision", count: kills });
+            }
             return;
         }
         pay_kills(&self.config.rewards, killer, kills, &crate::state::kill_facts(image));
@@ -7778,6 +7786,12 @@ impl ScriptBridge {
         self.encoders.set_squads_from(self.beside_ambient.filter(|_| shared).unwrap_or(0));
         match self.encoders.encode(key, &c.kind, &c.state, base.as_ref(), ctx, &map) {
             Encoded::Row(mut row) => {
+                // A trigger armed again soon after its report: the client's clock may be ahead of ours, and one armed at a tick
+                // before its last report never reports again.
+                if let (Some(told), Some((crate::row_encoders::TAG_PLAYER_TRIGGER, image))) = (self.trigger_told.get(&key), row.a.as_mut()) {
+                    let armed = u32::from_le_bytes(image[4..8].try_into().expect("8 bytes"));
+                    image[4..8].copy_from_slice(&armed.max(told + 1).to_le_bytes());
+                }
                 // F52: a rule's prop carries the live host's device command (at rest until armed), unless the scripts order it.
                 if key.kind == crate::row_encoders::KIND_OBJECT && c.state.get("device").is_none_or(Value::is_null) {
                     let run = self.run.as_ref().expect("checked");
@@ -9805,13 +9819,19 @@ pub(crate) mod tests {
         assert_eq!(shared.lock().unwrap().kills.len(), 1, "a patrol's pays nothing");
         assert_eq!(told(&shared), [HostMsg::Kill { key: "0707070707070707".into(), count: 1 }], "the report of one kill, on two connections");
         assert_eq!(serde_json::to_string(&told(&shared)[0]).unwrap(), r#"{"type":"kill","key":"0707070707070707","count":1}"#);
+        let deeds = |shared: &Arc<Mutex<Shared>>| shared.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::Deed { .. })).cloned().collect::<Vec<_>>();
+        assert_eq!(deeds(&shared), []);
+        let ClientMessage::Other { struct_image: mut head_shot, user_defined_type } = chain_by(&[734, 1825, 3868], 0x0707_0707_0707_0707) else { unreachable!() };
+        head_shot[0xD8] = 9; // another kill's serial
+        b.on_client_message(&ClientMessage::Other { struct_image: head_shot, user_defined_type }, 165, HOST, t);
+        assert_eq!(deeds(&shared), [HostMsg::Deed { what: "precision", count: 1 }]);
+        shared.lock().unwrap().sent.retain(|m| !matches!(m, HostMsg::Deed { .. }));
         // An emote counts once as well; the serial its body starts with tells one from the next.
         let emote = |serial: u8| {
             let ClientMessage::Other { mut struct_image, user_defined_type } = chain_by(&[2792], 0x0707_0707_0707_0707) else { unreachable!() };
             struct_image[0xD8] = serial;
             ClientMessage::Other { struct_image, user_defined_type }
         };
-        let deeds = |shared: &Arc<Mutex<Shared>>| shared.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::Deed { .. })).cloned().collect::<Vec<_>>();
         for (serial, told) in [(1, 1), (1, 1), (2, 2)] {
             b.on_client_message(&emote(serial), 165, HOST, t);
             assert_eq!(deeds(&shared), vec![HostMsg::Deed { what: "emote", count: 1 }; told]);
@@ -14597,6 +14617,36 @@ pub(crate) mod tests {
     }
 
     // ── D1_AH_HARD_WIPE: the live host's timed wipe (wipe contract) ──
+
+    /// A patrol race's spike, armed again soon after a Guardian went through it: the client's clock runs ahead of our stamps.
+    #[test]
+    fn a_trigger_armed_again_is_newer_than_its_last_report() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let mut t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.on_client_message(&slice(25), 165, HOST, t);
+        run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+        let key = RowKey { group: b.run.as_ref().expect("run").activity.group_of(CINE), kind: 29, index: 5 };
+        let arm = |b: &mut ScriptBridge, t: Instant| {
+            let armed = b.rows.tick(t);
+            b.apply(SidecarMsg::Rows { changes: vec![change("playerTrigger", 5, 29, serde_json::json!({"enabled": true, "armedAt": armed}))] }, t);
+            let (_, image) = b.rows.get(&key).and_then(|r| r.a.clone()).expect("its value");
+            (armed, u32::from_le_bytes(image[4..8].try_into().unwrap()))
+        };
+        let (ours, sent) = arm(&mut b, t);
+        assert_eq!(sent, ours, "never reported: the scripts' own tick");
+        run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+        t += Duration::from_secs(2); // no frame since: the client's clock ran on at its own rate
+        let told = b.rows.client_tick(t);
+        assert!(told > b.rows.tick(t), "ahead of our stamp");
+        b.on_client_message(&incident(known::PLAYER_TRIGGER.index, Some((key.group, 29, 5))), 165, HOST, t);
+        let (ours, sent) = arm(&mut b, t);
+        assert!(sent > told && sent > ours, "{sent} after the report at {told}");
+        t += Duration::from_secs(60);
+        let (ours, sent) = arm(&mut b, t);
+        assert_eq!(sent, ours, "long after it: the scripts' own tick again");
+    }
 
     /// The bodies' key in tests: what `wipe_incident_key` makes of the test bridge's host id.
     fn wipe_key() -> [u8; 8] {

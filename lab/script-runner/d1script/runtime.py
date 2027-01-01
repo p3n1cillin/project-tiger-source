@@ -590,6 +590,9 @@ class Runtime:
         """Chests and material nodes opened."""
         return self.deeds.get('gather', 0)
 
+    def g_precision_kills(self):
+        return self.deeds.get('precision', 0)
+
     def g_orbs_made(self):
         return self.deeds.get('orb', 0)
 

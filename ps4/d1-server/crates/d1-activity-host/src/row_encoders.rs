@@ -23,7 +23,7 @@
 //! |---|---|---|---|
 //! | lifetime (16) | `0x808008A3` | state (+0), optional mission-phase tuple (+4/+8/+0xC) | 52 live captures: 0→1→3, 4 around cinematics, gameplay ends 6→(30 s)→7, cinematic-only 6,8; tuple geometry from the descriptor, meaning from TU0 (unverified) |
 //! | cinematic (6) | `0x8080254D` | start (+0), change counter (+4), playing (+8) | `0x403140` setter; live start = stamp − 1 |
-//! | player trigger (29) | `0x80800463` | enabled (+0), arming (+4, 16 bits) | our armed images; live +4 changes |
+//! | player trigger (29) | `0x80800463` | enabled (+0), arming tick (+4, i32) | our armed images; live +4 changes |
 //! | squad (1) | `0x8080071E` | objective ref (+0), count (+0x2C/+0x30), generation (+0x44) | d1-squad-states.py layout; live objective ref |
 //! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..) and its place (+0x50: where the marker goes while the client cannot find the nav point, 56578 `0x3d8a62`), path bubble (+0x4C; we send the machine id, or none under `D1_AH_OBJECTIVE_NO_PATH_HINT`), and with `progress` the counter: current (+0x30), total (+0x34), source ref none (+0x38) | sensor_objective.rs (native divide16) |
 //! | object (4) | `0x808007D9` | incarnation (+0), created (+8); with `D1_AH_SCRIPTS_INTERACTABLE` also the placement's interactable command (slot 0) and device command (slot 1) | blockers-2026-10-15 layout |
@@ -2168,12 +2168,12 @@ impl RowEncoders {
                 }
                 self.note_fields(kind, state, &["armedAt", "enabled"]);
                 let enabled = state.get("enabled").and_then(Value::as_bool).unwrap_or(false);
-                let armed = state.get("armedAt").and_then(Value::as_u64).unwrap_or(0) as u32 & 0xFFFF;
+                let armed = state.get("armedAt").and_then(Value::as_u64).unwrap_or(0) as u32;
                 let mut image = base_a(TAG_PLAYER_TRIGGER).unwrap_or_else(|| vec![0; 8]);
                 put_u32(&mut image, 0, u32::from(enabled));
-                // +4 is a 16-bit value the live host changed per arming (01.29: "fires at most
-                // once per arming"); BullShcript's armedAt is the arming tick. Zero while enabled
-                // would look unarmed, so it is kept nonzero.
+                // +4 (i32) is the arming's tick: the client reports only while its last report is older (56578
+                // `0x12a82f`). Cut to 16 bits, as it was, no trigger armed again fired after 109 minutes. Zero while
+                // enabled would look unarmed, so it is kept nonzero.
                 put_u32(&mut image, 4, if enabled { armed.max(1) } else { armed });
                 with_a(TAG_PLAYER_TRIGGER, image)
             }
@@ -4530,7 +4530,7 @@ mod tests {
         let mut e = RowEncoders::new();
         e.set_objective_incoming_mode(None);
         let t = e.encode(RowKey { group: 1, kind: 29, index: 34 }, "playerTrigger", &json!({"armedAt": 0x12345, "enabled": true}), None, CTX, &no_map);
-        assert_eq!(image(&t), [1, 0, 0, 0, 0x45, 0x23, 0, 0]);
+        assert_eq!(image(&t), [1, 0, 0, 0, 0x45, 0x23, 1, 0]);
         let t = e.encode(RowKey { group: 1, kind: 29, index: 34 }, "playerTrigger", &json!({"armedAt": 0, "enabled": true}), None, CTX, &no_map);
         assert_eq!(image(&t), [1, 0, 0, 0, 1, 0, 0, 0], "armed stays nonzero");
 

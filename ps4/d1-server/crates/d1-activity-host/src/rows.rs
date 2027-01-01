@@ -143,6 +143,8 @@ pub struct RowTable {
     pub world_loads: u64,
     t0: Option<Instant>,
     last_sent: Option<Instant>,
+    /// The furthest the client's world clock has got by [`Self::last_sent`] ([`Self::client_tick`]).
+    client_max: u32,
     held_logged: BTreeSet<RowKey>,
     pub full_frames: u64,
     pub delta_frames: u64,
@@ -169,6 +171,7 @@ impl RowTable {
             world_loads: 0,
             t0: None,
             last_sent: None,
+            client_max: 0,
             held_logged: BTreeSet::new(),
             full_frames: 0,
             delta_frames: 0,
@@ -413,6 +416,7 @@ impl RowTable {
     /// The planned frame went out at `now`.
     pub fn sent(&mut self, plan: &FramePlan, now: Instant) {
         self.in_flight = false;
+        self.client_max = self.client_tick(now);
         self.last_sent = Some(now);
         if plan.full {
             self.full_delivered = true;
@@ -449,6 +453,15 @@ impl RowTable {
         (now.saturating_duration_since(t0).as_millis() / 100) as u32
     }
 
+    /// The latest the client's world clock can be at `now`. Between two frames it runs on from the last one's stamp at the
+    /// world's own rate, three times as fast as our stamps, and never goes back (56578 `0x2a2ef0`).
+    pub fn client_tick(&self, now: Instant) -> u32 {
+        let (Some(t0), Some(last)) = (self.t0, self.last_sent) else { return 0 };
+        let stamp = (last.saturating_duration_since(t0).as_millis() / 100) as u32;
+        let ran_on = now.saturating_duration_since(last).as_secs_f64() * crate::pvp_wire::world_ticks_per_second();
+        self.client_max.max(stamp + ran_on.ceil() as u32)
+    }
+
     /// Stamp an encoded frame for `now`, keeping its `init` bit.
     pub fn stamp(&mut self, frame: &mut [u8], stamp_bit: usize, init: bool, now: Instant) -> Result<(), String> {
         let tick = self.tick(now);
@@ -466,6 +479,7 @@ impl RowTable {
         if now.saturating_duration_since(last) < Self::HEARTBEAT {
             return None;
         }
+        self.client_max = self.client_tick(now);
         self.last_sent = Some(now);
         self.heartbeats += 1;
         Some(d1_oracle::sensor::heartbeat_frame(self.gen, self.tick(now)))

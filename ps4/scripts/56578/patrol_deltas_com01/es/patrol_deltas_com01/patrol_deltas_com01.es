@@ -214,21 +214,18 @@ script sc_missions():
         if missions_dropped() == drops:
             finished = finished + 1
 
-# The hidden mission: no beacon gives it, it starts by itself after another one. Capture (one): 18 seconds after. Ours: the chance,
-# one in six after the first mission, two after the second and so on, so it comes with the sixth at the latest.
+# The hidden mission: no beacon gives it, it starts by itself after another one. Capture: 18 seconds after the
+# tenth mission of a patrol of 51 minutes, and after none of the others. Ours: the chance from that, one in ten after each.
 @startup()
 script sc_hidden():
     int seen = 0
-    int since = 0
     while true:
         sleep_until(finished != seen)
         seen = finished
-        since = since + 1
-        if random_range(1, 6) <= since:
+        if random_range(1, 10) == 1:
             sleep(18)
             if not busy:
                 busy = true
-                since = 0
                 cosmo_patrol_controller.patrol_audio.speak_to(user_class())
                 com_patrol_unknown.run()
                 busy = false
