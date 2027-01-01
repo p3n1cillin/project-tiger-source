@@ -9,6 +9,7 @@
 @activity_bundle(0xf5e6b957)
 device command_door_device
 device hull_door_device
+encounter_handle bundle_24360d4c  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -58,3 +59,10 @@ def wait_fall(boss):
 def open_deck():
     command_door_device.set_device_position(1)
     hull_door_device.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(command_door_device.get_device_position() == 1)
+    bundle_24360d4c.tos0095_dialogue.cue_start()
+# end of recorded sequences

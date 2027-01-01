@@ -90,6 +90,7 @@ act_venus_m02_southern_tides_squadwait cw_34
 static_array<object, 12> candy_dynamic_objects
 encounter_handle bundle_7e8804eb  # recorded sequences
 
+bool seq_at_a97f1230 = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(obj_southern_tides_m02)
 
@@ -499,6 +500,7 @@ def begin_defend():
 # one recording: three waves, each squad on these clocks, the next 11 s after the last kill (ours: the groups may be picked at random there)
 script sc_defend():
     place_squads([sq_wave1_v1], [])
+    seq_at_a97f1230 = true  # recorded sequences
     sleep(9.8)
     place_squads([sq_wave1_v3], [])
     sleep(4.3)
@@ -562,6 +564,44 @@ script seq_cue_2():
 
 @startup()
 script seq_cue_3():
+    sleep_until(seq_at_a97f1230)
+    sleep(2)
+    bundle_7e8804eb.seq_vn02_020_s050.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(sq_wave1_v4.was_reported_alive())
+    sleep_until(sq_wave1_v4.alive_count() == 0)
+    sleep(6.1)
+    bundle_7e8804eb.seq_vn02_020_s060.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(sq_wave2_v4.was_reported_alive())
+    sleep_until(sq_wave2_v4.alive_count() == 0)
+    sleep(5.8)
+    bundle_7e8804eb.seq_vn02_020_s065.cue_start()
+
+@startup()
+script seq_cue_6():
+    sleep_until(bundle_7e8804eb.seq_vn02_020_s065.is_done())
+    sleep(2.1)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_mask(15)
+
+@startup()
+script seq_cue_7():
+    sleep_until(seq_at_a97f1230)
+    sleep(1)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_mask(3)
+
+@startup()
+script seq_cue_8():
+    sleep_until(bundle_7e8804eb.seq_vn02_020_s060.is_done())
+    sleep(0.8)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_mask(7)
+
+@startup()
+script seq_cue_9():
     sleep_until(sq_wave3_v5.was_reported_alive())
     sleep_until(sq_wave3_v5.alive_count() == 0)
     sleep(2.2)

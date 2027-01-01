@@ -13,7 +13,9 @@ sequence seq_d_o1_s05  # recorded sequences
 sequence seq_d_o1_s07  # recorded sequences
 sequence seq_d_o2_s01  # recorded sequences
 sequence seq_d_o2_s02  # recorded sequences
+sequence seq_d_o2_s03  # recorded sequences
 sequence seq_d_o2_s04  # recorded sequences
+sequence seq_d_o2_s05  # recorded sequences
 sequence seq_music_ascent  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_wis_wave_announce1  # recorded sequences

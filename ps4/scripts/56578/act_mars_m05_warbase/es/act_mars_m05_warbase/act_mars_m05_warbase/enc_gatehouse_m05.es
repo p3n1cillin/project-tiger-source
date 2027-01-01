@@ -56,7 +56,9 @@ static_array<object, 20> dynamics
 sequence seq_alarm  # recorded sequences
 sequence seq_wave_announce2  # recorded sequences
 sequence seq_wave_announce1  # recorded sequences
+encounter_handle bundle_3d68033c  # recorded sequences
 sequence seq_wave_announce3  # recorded sequences
+bool seq_at_c89e9a40 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_wave_1_a:
         cw_0.mark()
@@ -319,6 +321,7 @@ script lane_ambush():
     placed_sq_miniboss_backup = true
     ambush_door.set_device_position(1)
     mc_door_a.delete_object()
+    seq_at_c89e9a40 = true  # recorded sequences
     mc_door_b.delete_object()
     ambush_door_done = true
 
@@ -369,24 +372,36 @@ script seq_cue_2():
 
 @startup()
 script seq_cue_3():
+    sleep_until(seq_at_c89e9a40)
+    sleep(1)
+    bundle_3d68033c.seq_d_o3_s01.cue_start()
+
+@startup()
+script seq_cue_4():
     sleep_until(sq_wave_3_a.was_reported_alive())
     seq_wave_announce3.cue_start()
 
 @startup()
-script seq_cue_4():
+script seq_cue_5():
     sleep_until(sq_wave_1_a.was_reported_alive())
     sleep(7)
     seq_alarm.cue_stop()
     seq_wave_announce1.cue_stop()
 
 @startup()
-script seq_cue_5():
+script seq_cue_6():
     sleep_until(sq_wave_2_a.was_reported_alive())
     sleep(7)
     seq_wave_announce2.cue_stop()
 
 @startup()
-script seq_cue_6():
+script seq_cue_7():
+    sleep_until(o_device_invis_ambush.get_device_position() == 1)
+    bundle_3d68033c.seq_d_o2_s01.cue_stop()
+    bundle_3d68033c.seq_d_o2_s02.cue_stop()
+
+@startup()
+script seq_cue_8():
     sleep_until(sq_wave_3_a.was_reported_alive())
     sleep(7)
     seq_wave_announce3.cue_stop()

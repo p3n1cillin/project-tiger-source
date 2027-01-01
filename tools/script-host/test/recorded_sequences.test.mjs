@@ -766,6 +766,18 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     }
   });
 
+  it("replay: the Ghost speaks at the steps of the Year 1 missions whose recorded moment our scripts do not see", async () => {
+    for (const [name, phaseIndex, lines] of [
+      ["act_mars_m07_lowergarden", 4, ["glyph_a_scan", "glyph_a_surge", "spire", "glyph_b_surge", "kiosk_complete", "door_open"].map((x) => `seq_dialog_lowergarden_${x}`)],
+      ["act_moon_m3_lowercitadel", 3, ["seq_d_o2_s03", "seq_d_o2_s05"]],
+      ["act_moon_m7_selection", 3, ["seq_dialog_selection_boss", "seq_dialog_selection_outro"]],
+      ["act_moon_m6_reactor", 5, ["seq_dialog_reactor_destroy"]],
+    ]) {
+      const { plays } = await replay(name, { seconds: 500, phaseIndex });
+      assert.deepEqual(lines.map((l) => [l, plays(l).length]), lines.map((l) => [l, 1]), name);
+    }
+  });
+
   it("replay: Entropy's Pinnacle's first and last lines, and the one after The Dread Patrol's race", async () => {
     const start = await replay("quest_catalyst", { seconds: 10 });
     for (const line of ["dialog_20_10_sequence", "dialog_20_20_sequence"]) assert.equal(start.plays(line).length, 1, line);

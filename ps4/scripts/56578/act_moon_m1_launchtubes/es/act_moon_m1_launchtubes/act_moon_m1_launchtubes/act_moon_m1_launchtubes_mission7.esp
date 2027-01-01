@@ -18,13 +18,16 @@ trigger_volume sv_moon_m1_door_so
 trigger_group tg_moon_m1_door_so bind(sv_moon_m1_door_so)
 encounter_handle bundle_43f9e8c0
 sequence seq_wave_announce
+encounter_handle bundle_d66ce681  # recorded sequences
 
+bool seq_at_3fdfa71f = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
 
 script main():
     bundle_43f9e8c0.begin_gate()
+    seq_at_3fdfa71f = true  # recorded sequences
     sleep(4)
     tg_moon_m1_door_so.activate()
     seq_wave_announce.start()
@@ -36,3 +39,10 @@ script main():
     pf_gen_obj_kill_all._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_gen_obj_kill_all.finish()
     tg_moon_m1_door_so.deactivate()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_3fdfa71f)
+    bundle_d66ce681.seq_d_o2_s093.cue_start()
+# end of recorded sequences

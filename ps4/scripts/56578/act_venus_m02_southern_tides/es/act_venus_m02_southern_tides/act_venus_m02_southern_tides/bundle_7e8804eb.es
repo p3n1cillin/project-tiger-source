@@ -17,5 +17,8 @@ sequence seq_vn02_020_s010  # recorded sequences
 sequence seq_vn02_020_s020  # recorded sequences
 sequence seq_vn02_020_s030  # recorded sequences
 sequence seq_vn02_020_s040  # recorded sequences
+sequence seq_vn02_020_s050  # recorded sequences
+sequence seq_vn02_020_s060  # recorded sequences
+sequence seq_vn02_020_s065  # recorded sequences
 sequence seq_vn02_020_s070  # recorded sequences
 sequence seq_vn02_020_s080  # recorded sequences

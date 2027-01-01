@@ -18,17 +18,36 @@ location lower_tower
 encounter_handle bundle_8a595800
 encounter_handle bundle_4c527387
 player_monitor pm_lower_tower
+encounter_handle mission_traitor  # recorded sequences
 
+bool seq_at_fd7d2f56 = false  # recorded sequences
+bool seq_at_5411a663 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
 
 script main():
     bundle_8a595800.begin_chasm()
+    seq_at_fd7d2f56 = true  # recorded sequences
     bundle_4c527387.begin_blocks()
     pf_ascend_tower.announce()
     sleep_until(pf_ascend_tower.reached())
     pf_ascend_tower.finish()
+    seq_at_5411a663 = true  # recorded sequences
     pf_cross_chasm.announce()
     sleep_until(pf_cross_chasm.reached())
     pf_cross_chasm.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_fd7d2f56)
+    mission_traitor.grav_enter_dialog.cue_start()
+    mission_traitor.jump_enter_dialog.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_5411a663)
+    mission_traitor.jump_end_dialog.cue_start()
+    mission_traitor.jump_mid_dialog.cue_start()
+# end of recorded sequences

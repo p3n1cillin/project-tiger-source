@@ -63,6 +63,7 @@ act_moon_m3_lowercitadel_squadwait cw_9
 act_moon_m3_lowercitadel_squadwait cw_10
 encounter_handle bundle_e2388efa  # recorded sequences
 
+bool seq_at_7e76d1b8 = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -371,6 +372,7 @@ script scan_run():
     o_m3_console_cage.create()
     sleep(1)
     o_m3_console_scan.set_device_position(0.3)
+    seq_at_7e76d1b8 = true  # recorded sequences
     sleep(5)
     o_m3_spec_ops.create()
     o_m3_spec_ops.set_device_position(1)
@@ -418,6 +420,12 @@ def entered():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(seq_at_7e76d1b8)
+    sleep(2.1)
+    bundle_e2388efa.seq_d_o2_s03.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(sq_m3_push_a_a.was_reported_alive())
     sleep_until(sq_m3_push_a_a.alive_count() == 0)
     sleep(2.5)

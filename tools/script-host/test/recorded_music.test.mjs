@@ -85,7 +85,7 @@ const MISSIONS = [
   ["act_moon_m1_launchtubes", { seq_music_accelerator: [1], seq_music_launchtubes: [1, 3] }, "seq_music_ascent"],
   ["act_moon_m3_lowercitadel", {}, "seq_music_ascent"],
   ["act_moon_m6_reactor", { seq_music_reactor: [1, 7, 15] }, "seq_music_outro", [["sp_placement_button._object", "phase_reactor.sp_objective_button"]]],
-  ["act_venus_m02_southern_tides", { seq_act_venus_m2_cue1_music: [1] }, "seq_act_venus_m2_outro_music"],
+  ["act_venus_m02_southern_tides", { seq_act_venus_m2_cue1_music: [1, 3, 7, 15] }, "seq_act_venus_m2_outro_music"],
   ["act_venus_m05_vault", { seq_act_venus_m5_cue2_music: [1, 3, 7, 15] }, "seq_act_venus_m5_outro_music", [
     ["phase_vault_objective02.pf_ia_vault_repair1._object", "phase_vault_objective02.pf_po_vault_repair1"],
     ["phase_vault_objective02.pf_ia_vault_repair2._object", "phase_vault_objective02.pf_po_vault_repair2"],

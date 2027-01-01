@@ -12,6 +12,7 @@ sequence seq_d_hellmouth_henge_s02  # recorded sequences
 sequence seq_d_hellmouth_to_upperc_s01  # recorded sequences
 sequence seq_d_hellmouth_travel_s01  # recorded sequences
 sequence seq_d_upperc_prince_arrive_s01  # recorded sequences
+sequence seq_d_upperc_prince_killed_s01  # recorded sequences
 sequence seq_d_upperc_sword_approach_s01  # recorded sequences
 sequence seq_d_upperc_travel_s01  # recorded sequences
 sequence seq_d_upperc_travel_s02  # recorded sequences

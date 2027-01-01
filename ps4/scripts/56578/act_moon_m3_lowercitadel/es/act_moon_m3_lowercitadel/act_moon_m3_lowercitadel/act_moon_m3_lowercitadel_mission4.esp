@@ -34,6 +34,7 @@ encounter_handle enc_strength_m3
 sequence seq_wave_announce1
 encounter_handle bundle_e2388efa  # recorded sequences
 
+bool seq_at_2f292a72 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -64,6 +65,7 @@ script main():
     set_activity_complete()
     sleep(1)
     pf_obj_strength_interact_place._object.set_device_position(1)
+    seq_at_2f292a72 = true  # recorded sequences
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
@@ -71,4 +73,10 @@ script seq_cue_1():
     sleep_until(pf_obj_strength_interact_place.used())
     sleep(0.4)
     bundle_e2388efa.seq_d_o2_s02.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_2f292a72)
+    sleep(2.4)
+    bundle_e2388efa.seq_d_o2_s05.cue_start()
 # end of recorded sequences

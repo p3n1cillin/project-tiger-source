@@ -10,6 +10,7 @@ sequence seq_dialog_hellmouth_intro  # recorded sequences
 sequence seq_dialog_hellmouth_uppercitadel_transition  # recorded sequences
 sequence seq_dialog_reactor_button  # recorded sequences
 sequence seq_dialog_reactor_button_complete  # recorded sequences
+sequence seq_dialog_reactor_destroy  # recorded sequences
 sequence seq_dialog_reactor_entry  # recorded sequences
 sequence seq_dialog_reactor_outro  # recorded sequences
 sequence seq_dialog_uppercitadel_kill_complete  # recorded sequences

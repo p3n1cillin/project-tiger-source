@@ -366,18 +366,26 @@ script seq_cue_1():
 @startup()
 script seq_cue_2():
     sleep_until(o_door_lowergarden.get_device_position() == 1)
-    bundle_e44359c7.seq_music_garden_ambience.cue_mask(1)
-    bundle_e44359c7.seq_music_garden_ambience.cue_start()
-    bundle_e44359c7.seq_music_garden.cue_stop()
+    sleep(2.8)
+    bundle_e44359c7.seq_dialog_lowergarden_arena.cue_start()
+    bundle_e44359c7.seq_dialog_uppergarden_kill_complete.cue_start()
 
 @startup()
 script seq_cue_3():
+    sleep_until(o_door_lowergarden.get_device_position() == 1)
+    bundle_e44359c7.seq_music_garden_ambience.cue_mask(1)
+    bundle_e44359c7.seq_music_garden_ambience.cue_start()
+    bundle_e44359c7.seq_dialog_uppergarden_kill.cue_stop()
+    bundle_e44359c7.seq_music_garden.cue_stop()
+
+@startup()
+script seq_cue_4():
     sleep_until(sq_pit_goblin_c.was_reported_alive())
     sleep(7)
     seq_vex_announce.cue_stop()
 
 @startup()
-script seq_cue_4():
+script seq_cue_5():
     sleep_until(sq_landing_harpy_b.was_reported_alive())
     sleep_until(sq_landing_harpy_b.alive_count() == 0)
     bundle_e44359c7.seq_music_garden.cue_mask(15)

@@ -6,10 +6,15 @@
 # This file is written by tools/strike-gen/sequences.mjs.
 
 @activity_bundle(0x11b7a83e)
+sequence seq_dialog_battleground  # recorded sequences
+sequence seq_dialog_battleground_checkpoint_transition  # recorded sequences
 sequence seq_dialog_checkpoint_console  # recorded sequences
 sequence seq_dialog_checkpoint_console_complete  # recorded sequences
 sequence seq_dialog_checkpoint_loot_complete  # recorded sequences
 sequence seq_dialog_plains_base_arrive  # recorded sequences
+sequence seq_dialog_plains_base_complete  # recorded sequences
+sequence seq_dialog_plains_battleground_transition  # recorded sequences
+sequence seq_dialog_plains_control_complete  # recorded sequences
 sequence seq_dialog_plains_intro  # recorded sequences
 sequence seq_dialog_plains_tunnel  # recorded sequences
 sequence seq_dialog_plains_vent_complete  # recorded sequences
@@ -21,5 +26,6 @@ sequence seq_music_cabal_intro  # recorded sequences
 sequence seq_music_checkpoint  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_music_outro  # recorded sequences
+sequence seq_dialog_plains_base_alert  # recorded sequences
 sequence seq_dialog_plains_control  # recorded sequences
 sequence seq_dialog_plains_dunes  # recorded sequences

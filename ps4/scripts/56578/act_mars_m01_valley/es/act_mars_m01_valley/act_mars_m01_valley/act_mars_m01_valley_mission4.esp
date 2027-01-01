@@ -18,6 +18,7 @@ act_mars_m01_valley_objective_nav sp_objective_console
 encounter_handle enc_checkpoint_m01
 encounter_handle bundle_11b7a83e  # recorded sequences
 
+bool seq_at_f6865f47 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -25,6 +26,7 @@ script complete(): pass
 script main():
     sp_objective_goto.announce()
     enc_plains_m01.order_garage_door()  # the live capture's second order, as this objective comes up
+    seq_at_f6865f47 = true  # recorded sequences
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
     sp_objective_console.announce()
@@ -37,19 +39,28 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(sp_objective_goto.seq_is_done())
-    bundle_11b7a83e.seq_dialog_checkpoint_console.cue_start()
-    bundle_11b7a83e.seq_music_checkpoint.cue_mask(3)
+    sleep_until(seq_at_f6865f47)
+    bundle_11b7a83e.seq_dialog_battleground.cue_start()
+    bundle_11b7a83e.seq_dialog_battleground_checkpoint_transition.cue_start()
+    bundle_11b7a83e.seq_dialog_plains_base_complete.cue_start()
+    bundle_11b7a83e.seq_dialog_plains_battleground_transition.cue_start()
 
 @startup()
 script seq_cue_2():
+    sleep_until(sp_objective_goto.seq_is_done())
+    bundle_11b7a83e.seq_dialog_checkpoint_console.cue_start()
+    bundle_11b7a83e.seq_dialog_battleground_checkpoint_transition.cue_stop()
+    bundle_11b7a83e.seq_music_checkpoint.cue_mask(3)
+
+@startup()
+script seq_cue_3():
     sleep_until(sp_objective_goto.seq_is_up())
     sleep(1.2)
     bundle_11b7a83e.seq_music_checkpoint.cue_mask(1)
     bundle_11b7a83e.seq_music_checkpoint.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(sp_objective_console.seq_is_done())
     sleep(1.9)
     bundle_11b7a83e.seq_music_checkpoint.cue_mask(7)
