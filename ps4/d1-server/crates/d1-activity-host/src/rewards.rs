@@ -231,8 +231,10 @@ pub trait ActivityRewards {
     fn found(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
         Ok(())
     }
-    /// A strike medal the character earned or an Orb of Light they made (`crate::script_bridge::MEDALS`). The default does nothing.
-    fn medal(&mut self, _character: &CharacterRef, _name: &str) -> Result<(), String> {
+    /// A strike medal the character earned or an Orb of Light they made (`crate::script_bridge::MEDALS`), or something else a goal
+    /// asks for and no grant says: `died`, a kind of patrol mission, or in a match of `playlist` (0: none) a zone, a Crest, a
+    /// teammate's kill (`crate::pvp_driver`). The default does nothing.
+    fn medal(&mut self, _character: &CharacterRef, _name: &str, _playlist: u32) -> Result<(), String> {
         Ok(())
     }
     /// Another Guardian the character defeated in a match of `playlist`; `of` as in [`Self::enemy_killed`], with what the match
@@ -323,6 +325,8 @@ impl ActivityRewards for LoggedRewards {
 /// Records every grant and hand-off, for tests and for a host run with no progression service.
 #[derive(Debug, Default)]
 pub struct RecordingRewards {
+    /// The medals: (who, which one, playlist).
+    pub medals: Vec<(CharacterRef, String, u32)>,
     /// The Guardians defeated: (killer, playlist, what is known of it).
     pub guardians: Vec<(CharacterRef, u32, Vec<u32>)>,
     /// `(character key, activity hash, outcome)`.
@@ -340,6 +344,10 @@ pub struct RecordingRewards {
 }
 
 impl ActivityRewards for RecordingRewards {
+    fn medal(&mut self, character: &CharacterRef, name: &str, playlist: u32) -> Result<(), String> {
+        self.medals.push((character.clone(), name.to_string(), playlist));
+        Ok(())
+    }
     fn guardian_defeated(&mut self, character: &CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
         self.guardians.push((character.clone(), playlist, of.to_vec()));
         Ok(())

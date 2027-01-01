@@ -980,7 +980,7 @@ fn field_tests_worn(s: &Snapshot) -> Vec<(u16, u64)> {
 }
 
 /// `adds` (instance, content, what each objective gains) counted on the held items, up to each objective's
-/// completion value. A quest step whose objectives are all full then ends, unless a vendor takes it in.
+/// completion value (0: an unfinished one starts again). A quest step whose objectives are all full then ends, unless a vendor takes it in.
 fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &[u8]) -> Result<Option<String>, String> {
     let mut notes = Vec::new();
     for (instance, content, gains) in adds {
@@ -991,7 +991,10 @@ fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &
         for &(slot, n) in gains {
             let (was, full) = (now(&e, slot), need[slot].1);
             if was < full {
-                let is = was.saturating_add(n).min(full);
+                let is = if n == 0 { 0 } else { was.saturating_add(n).min(full) };
+                if is == was {
+                    continue;
+                }
                 super::bounties::set_objective(*content, &mut e, slot, is)?;
                 notes.push(format!("{content} objective {slot}: {is} of {full}"));
                 changed = true;
@@ -1299,6 +1302,12 @@ mod tests {
                 counted(&mut s, &one(objectives - 1, need - 1), &T).unwrap().unwrap();
                 assert_eq!(el::u32_at(&s.elements[&0x501], el::OBJECTIVES), if objectives > 1 { need } else { need - 1 }, "not above the need");
                 assert_eq!(s.content_of(0x501), Some(content), "one is missing");
+                if objectives == 1 {
+                    counted(&mut s, &one(0, 0), &T).unwrap().unwrap();
+                    assert_eq!(el::u32_at(&s.elements[&0x501], el::OBJECTIVES), 0, "a death in the middle");
+                    assert_eq!(counted(&mut s, &one(0, 0), &T).unwrap(), None, "nothing to take back");
+                    counted(&mut s, &one(0, need - 1), &T).unwrap().unwrap();
+                }
                 let what = counted(&mut s, &one(objectives - 1, 1), &T).unwrap().unwrap();
                 if content == 8599 {
                     assert!(what.contains("(8600) given"), "{what}");
@@ -1306,6 +1315,7 @@ mod tests {
                 } else {
                     assert_eq!(s.content_of(0x501), Some(content), "{what}");
                     assert_eq!(counted(&mut s, &one(0, 1), &T).unwrap(), None, "full: nothing changes");
+                    assert_eq!(counted(&mut s, &one(0, 0), &T).unwrap(), None, "and a death takes nothing from what is done");
                 }
             }
         });

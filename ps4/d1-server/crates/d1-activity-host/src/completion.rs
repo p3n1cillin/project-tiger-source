@@ -121,6 +121,18 @@ pub const EVENT_BODY_SIZE: usize = 0x50;
 /// enemies drop 67, a race 2288, the Taken 3409, the hidden one 858. A scan's, 3894, is read from its place among those in the client's list of lines.
 pub const PATROL_DONE_CHAINS: [[u32; 2]; 8] = [[462, 2840], [462, 842], [462, 2351], [462, 67], [462, 3894], [462, 2288], [462, 3409], [462, 858]];
 
+/// The word a goal knows a kind of patrol mission by (the responder's objective-counts.tsv), by its incident there.
+pub fn patrol_kind(incident: u32) -> Option<&'static str> {
+    Some(match incident {
+        2840 => "patrol_kill",
+        842 => "patrol_survey",
+        2351 => "patrol_vip",
+        67 => "patrol_collect",
+        3894 => "patrol_scan",
+        _ => return None,
+    })
+}
+
 /// An event body about `player`, said by the activity host `host`. The name and the two numbers are what an event or a bounty
 /// fills in, open for a patrol mission: none, 0 and 0 (stand-ins). The player's record is filled as [`CompletionBody`]'s is.
 pub fn event_body(word: u32, host: u64, player: u64) -> Vec<u8> {
