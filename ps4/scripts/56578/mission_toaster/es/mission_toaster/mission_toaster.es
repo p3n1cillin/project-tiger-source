@@ -61,4 +61,9 @@ script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     sleep(2.3)
     bundle_24360d4c.tos0020_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x24360d4c", "music", "0x1")
 # end of recorded sequences

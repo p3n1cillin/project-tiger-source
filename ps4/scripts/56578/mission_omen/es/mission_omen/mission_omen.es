@@ -73,4 +73,9 @@ script seq_cue_1():
 script seq_cue_2():
     sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
     bundle_9368148a._seq_mission_complete.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xc4a08a41", "_music_score_omen", "0x1")
 # end of recorded sequences
