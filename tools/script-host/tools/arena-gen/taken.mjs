@@ -297,8 +297,6 @@ def play_round(round):
         ${SEQ}.play_salutation()
         clear_way(f)
         sleep(${OURS.doorBeforeCue})  # open value: ours
-    else:
-        clear_way(f)
     enter_field(f)
     if last:
         boss_fight(f)

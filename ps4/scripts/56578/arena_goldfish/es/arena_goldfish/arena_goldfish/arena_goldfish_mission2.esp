@@ -362,8 +362,6 @@ def play_round(round):
         arena_goldfish_sequences.play_salutation()
         clear_way(f)
         sleep(7)  # open value: ours
-    else:
-        clear_way(f)
     enter_field(f)
     if last:
         boss_fight(f)
