@@ -978,7 +978,7 @@ impl CrucibleConn {
     /// This member's own game reported rows (udt 6): a zone says whose it is.
     pub fn row_states(&mut self, rows: &[crate::sense::RowStateSense], now: Instant) {
         let Some(host) = self.host.filter(|_| !rows.is_empty() && !self.config.objects.is_empty()) else { return };
-        let zones = self.zones();
+        let zones = self.zones().to_vec();
         let relic_zone = self.plays_for("relic").and_then(|m| m.capture_zone);
         let side = |owner: i8| (owner >= scoreboard_rows::CRUCIBLE_TEAM_BASE).then(|| i32::from(owner - scoreboard_rows::CRUCIBLE_TEAM_BASE));
         for r in rows {
@@ -1627,7 +1627,7 @@ mod tests {
             image[0x40] = 17;
             conns[0].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image: image.clone() }], b.at(3_000));
             image[0x40] = 255;
-            let score = |b: &Bench| b.registry.lock().unwrap().get(HOST).unwrap().scoreboard().teams.iter().map(|t| t.stats.iter().map(|s| s.value).sum::<f32>()).collect::<Vec<_>>();
+            let score = |b: &Bench| b.registry.lock().unwrap().get(HOST).unwrap().scoreboard().teams.iter().map(|t| t.stats.iter().map(|s| s.value).sum::<f64>()).collect::<Vec<_>>();
             let before = score(&b);
             conns[1].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }], b.at(9_000));
             assert_eq!(score(&b), before, "{mode}: a newcomer's game does not take the zone away");
