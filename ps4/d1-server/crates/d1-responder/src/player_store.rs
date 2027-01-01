@@ -9474,7 +9474,20 @@ fn run_kill(m: &Mutex<Store>, kills: &[crate::investment::husk::Kills]) -> anyho
     let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map(|a| (a.level, a.type_name.as_str()));
     let (own, items) = crate::investment::kill_xp::pay(kills, kill_xp()?, place, level, gear_light_now().unwrap_or(0));
     if (own, items) == (0, 0) {
-        return Ok(format!("no kill XP here ({count} kill(s))") + &counted);
+        // A raid's kills pay no XP, but a race's consumable pays there too.
+        let found = {
+            let _ops = crate::vendor::between_ops();
+            let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+            let found = find_glimmer(&mut s, kills);
+            if found > 0 {
+                s.save_or_later("kill Glimmer");
+            }
+            found
+        };
+        if found > 0 {
+            push_store_state(m, true, false, &[], &format!("kill Glimmer +{found}"))?;
+        }
+        return Ok(format!("no kill XP here ({count} kill(s)), Glimmer +{found}") + &counted);
     }
     Ok(pay_xp(m, own, items, kills, &format!("kill XP ({count} kill(s))"))? + &counted)
 }
@@ -15422,6 +15435,42 @@ mod tests {
         TEST_STORE.with(|t| t.set(None));
         assert!(!before);
         assert!(given.unwrap().ends_with("none given"));
+    }
+
+    /// Ether Seeds used in a raid: its kills pay no XP, and the Glimmer all the same.
+    #[test]
+    fn a_raids_kills_pay_the_glimmer_of_a_races_consumable() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("raid-glimmer");
+        let mut s = open(&d.0, &lab_sources());
+        let mut object = vec![0u8; progression::layout::OBJECT_BYTES];
+        object[progression::layout::COOLDOWNS + 8 * 15..][..8].copy_from_slice(&(unix_now() as i64 + 500).to_le_bytes());
+        s.chr_mut().profile_object = Some(object);
+        s.adjust_currency(GLIMMER_CONTENT, -5_000).unwrap(); // the fixture's is full
+        let (who, before) = (s.identity(), s.currency(GLIMMER_CONTENT));
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        let raid = crate::tables::tables().activities.values().find(|a| a.type_name.contains("Raid")).unwrap().index;
+        let was = std::env::var_os("D1_KILL_XP");
+        std::env::set_var("D1_KILL_XP", "20");
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let paid = crate::players::run_as(Some(who), || {
+            let roster = std::env::var_os("D1_ROSTER_ACTIVITY");
+            std::env::set_var("D1_ROSTER_ACTIVITY", "1");
+            crate::players::note_activity(Some(raid));
+            let paid = run_kill(m, &[crate::investment::husk::Kills { count: 200, of: vec![812], playlist: 0 }]);
+            crate::players::note_activity(None);
+            match roster {
+                Some(v) => std::env::set_var("D1_ROSTER_ACTIVITY", v),
+                None => std::env::remove_var("D1_ROSTER_ACTIVITY"),
+            }
+            paid
+        });
+        TEST_STORE.with(|t| t.set(None));
+        match was {
+            Some(v) => std::env::set_var("D1_KILL_XP", v),
+            None => std::env::remove_var("D1_KILL_XP"),
+        }
+        assert!(m.lock().unwrap().currency(GLIMMER_CONTENT) > before, "{paid:?}");
     }
 
     /// A completion that levels the Guardian up queues the cards at the new level; XP inside a level, and
