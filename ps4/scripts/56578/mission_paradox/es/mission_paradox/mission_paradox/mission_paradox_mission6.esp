@@ -9,7 +9,7 @@
 # too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with
 # it), and done once the pit's boss squad is dead (inferred from the row names), also with some of
 # the waves left: the last one waits for somebody to walk on. Then no more of them come (ours).
-# The boss's performance, look trigger and teleport and chase points are not written.
+# His course is the pit bundle's (sc_boss).
 
 mission_paradox_objective kill_boss_objective
 encounter_handle bundle_f9440ab9

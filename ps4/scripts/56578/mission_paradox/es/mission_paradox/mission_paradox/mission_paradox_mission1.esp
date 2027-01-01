@@ -13,9 +13,9 @@
 # row, sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1, like every device row here) is opened as the
 # phase starts: one run of the live capture shows it open a few seconds after a squad report at
 # the vault (capture); where the gate trigger lies is not known, so it is not waited for
-# (inferred). The second is done when the party enters the baby ruins (the phase's trigger
-# baby_ruins_trigger, bound to the phase's location baby_ruins; that run shows the objective
-# active until slice 128, so ending it here is also ours).
+# (inferred). The phase ends as the party enters the baby ruins (its trigger baby_ruins_trigger,
+# bound to its location baby_ruins); the second objective stays up until the bridge, as that run
+# shows it (slice 128): the next phase ends it.
 
 location baby_ruins
 player_trigger baby_ruins_trigger
@@ -46,4 +46,3 @@ script main():
     open_vault_objective.finish()
     explore_vault_objective.announce()
     sleep_until(baby_ruins_trigger.is_triggered() or bundle_f93d2241.entered())
-    explore_vault_objective.finish()

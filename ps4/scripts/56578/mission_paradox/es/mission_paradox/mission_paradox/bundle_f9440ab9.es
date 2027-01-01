@@ -9,14 +9,19 @@
 # squads; the third wave's forward squads, then its rear squads; the fourth wave's hobgoblin and
 # minotaur squads; the chase trigger it crosses (wave_4_chase_trigger), declared; and the pit's
 # door (door_a_device). Not written: the boss squads and spawn squads of waves 2 to 4
-# (wave_N_boss_squad_spawn), the shield generators, the detain applicator, the Taken fx object,
-# the hop-ons and filter of the shield, the blight spawners, the boss performance, look trigger
-# and teleport and chase points, the AI objective and its advance row: one run of the live capture
-# does not show them change and what places them is not in the rows.
+# (wave_N_boss_squad_spawn), the detain applicator, the Taken fx object, the weakness hop-on, the
+# blight spawners, the boss performance, look trigger and chase points, the AI objective and its
+# advance row: one run of the live capture does not show them change and what places them is not
+# in the rows.
 
 @activity_bundle(0xf9440ab9)
 bool waves_begun = false
 bool waves_done = false
+squad_member boss_squad__boss
+action_point boss_teleport_points
+hop_on wave_4_shield_hop_on
+object_filter wave_4_shield_filter
+static_array<object, 4> shield_generator_objects
 trigger_volume wave_4_chase_volume
 player_trigger wave_4_chase_trigger bind(wave_4_chase_volume)
 squad sniper_squad
@@ -358,6 +363,7 @@ def begin_waves():
     if not waves_begun:
         waves_begun = true
         sc_waves.wake()
+        sc_boss.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement and the wait between waves are ours, the order is capture.
 script sc_waves():
@@ -413,6 +419,40 @@ def waves_cleared():
 
 def end_waves():
     sc_waves.kill()
+    sc_boss.kill()
+    for i in range(0, 4):
+        shield_generator_objects[i].delete_object()
+
+command_script cs_boss_to(place):
+    point_targeted_ability("teleport", "command_script", boss_teleport_points, place)
+
+def boss_down_to(share):
+    return boss_squad.was_reported_alive() and boss_squad__boss.get_health_fraction() <= share
+
+# Hurt, he goes deeper into the labyrinth, three times; in the fourth place nothing harms him until his lights are out (PlayStation Universe,
+# 18 September 2015; Destinypedia). The rows have that course: a place to spawn for each of the waves 2 to 4, a shield and four generators for
+# wave 4 alone. How much he loses before he goes is ours.
+script sc_boss():
+    for i in range(0, 3):
+        sleep_until(boss_down_to(0.75 - 0.25 * i))
+        boss_squad__boss.execute(cs_boss_to(i))
+        sleep(4)  # open value: ours
+    wave_4_shield_filter.clear()
+    wave_4_shield_filter.add(boss_squad)
+    wave_4_shield_hop_on.set_filter(wave_4_shield_filter)
+    for i in range(0, 4):
+        shield_generator_objects[i].create()
+    # a light that is never there does not leave him behind his shield (ours)
+    sleep_until_timeout(generators_up() == 4, 20)
+    sleep_until(generators_up() == 0)
+    wave_4_shield_hop_on.clear_filter()
+
+def generators_up():
+    up = 0
+    for i in range(0, 4):
+        if shield_generator_objects[i].is_alive():
+            up = up + 1
+    return up
 
 def boss_seen():
     return boss_squad.was_reported_alive()

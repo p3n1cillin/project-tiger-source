@@ -129,7 +129,7 @@ const STRIKES = [
       ["buffer_phase", "raid_pit"],
     ],
     objectives: [
-      "goto_baby_ruins_phase.open_vault_objective", "goto_baby_ruins_phase.explore_vault_objective", "bridge_phase.destroy_taken_objective",
+      "goto_baby_ruins_phase.open_vault_objective", "goto_baby_ruins_phase.explore_vault_objective", "bridge_phase.destroy_taken_objective", "bridge_phase.explore_vault_objective",
       "pit_boss_phase.kill_boss_objective", "pit_scan_phase.scan_remains_objective", "throne_secret_phase.secret_objective", "throne_chest_phase.secret_chest_objective",
     ],
     // objective rows with no phase prefix: the host binds each phase member under the phase's name and then bare

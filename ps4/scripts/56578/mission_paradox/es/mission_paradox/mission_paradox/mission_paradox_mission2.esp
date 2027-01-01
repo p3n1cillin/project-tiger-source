@@ -13,6 +13,7 @@
 
 trigger_volume destination_volume
 player_trigger destination_trigger bind(destination_volume)
+mission_paradox_objective explore_vault_objective
 encounter_handle bundle_f93d2241
 encounter_handle bundle_f9440ab9
 
@@ -25,3 +26,4 @@ script main():
     destination_trigger.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(destination_trigger.is_triggered() or bundle_f9440ab9.entered())
+    explore_vault_objective.finish()

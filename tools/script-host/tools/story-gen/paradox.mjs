@@ -88,7 +88,7 @@ def secret_open():
       name: "goto_baby_ruins_phase",
       region: START,
       short: "open the vault, explore (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, active in the start slice: open_vault_objective and explore_vault_objective (neither has a trigger of its own). Their rows carry no phase prefix, so they belong to no phase by name: placing them in this first phase is ours. What completes the first is not observed. Inferred: the vault's gate trigger (in the vault's bundle) finishes the objective; reaching the baby ruins also does, so the phase is not stuck if that trigger is never reported. The vault's gate (warp_ruins_gate_device, a device row, sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1, like every device row here) is opened as the phase starts: one run of the live capture shows it open a few seconds after a squad report at the vault (capture); where the gate trigger lies is not known, so it is not waited for (inferred). The second is done when the party enters the baby ruins (the phase's trigger baby_ruins_trigger, bound to the phase's location baby_ruins; that run shows the objective active until slice 128, so ending it here is also ours). `,
+      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, active in the start slice: open_vault_objective and explore_vault_objective (neither has a trigger of its own). Their rows carry no phase prefix, so they belong to no phase by name: placing them in this first phase is ours. What completes the first is not observed. Inferred: the vault's gate trigger (in the vault's bundle) finishes the objective; reaching the baby ruins also does, so the phase is not stuck if that trigger is never reported. The vault's gate (warp_ruins_gate_device, a device row, sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1, like every device row here) is opened as the phase starts: one run of the live capture shows it open a few seconds after a squad report at the vault (capture); where the gate trigger lies is not known, so it is not waited for (inferred). The phase ends as the party enters the baby ruins (its trigger baby_ruins_trigger, bound to its location baby_ruins); the second objective stays up until the bridge, as that run shows it (slice 128): the next phase ends it.`,
       objectives: [],
       instances: [obj("open_vault_objective"), obj("explore_vault_objective")],
       decls: [["location", "baby_ruins"], ["player_trigger", "baby_ruins_trigger"]],
@@ -101,8 +101,7 @@ ${VAULT}.arm_gate()
 sleep_until(${VAULT}.gate_reached() or baby_ruins_trigger.is_triggered())  # ours: inferred from the row names
 open_vault_objective.finish()
 explore_vault_objective.announce()
-sleep_until(baby_ruins_trigger.is_triggered())
-explore_vault_objective.finish()`,
+sleep_until(baby_ruins_trigger.is_triggered())`,
     },
     {
       name: "goto_bridge_phase",
@@ -110,18 +109,20 @@ explore_vault_objective.finish()`,
       short: "go to the bridge",
       comment: `the walk to the bridge. The phase row holds no objective: it ends when its destination trigger (destination_trigger, with its volume destination_volume) has fired, which one run of the live capture shows around the entry to slice 128 (trigger firing is never on the wire; inferred from that and the name). The bridge door (in the bridge's bundle) is created already open during this walk, one run of the live capture, in slice 16 (capture; ordered as the phase starts, the moment inside the phase is inferred). The phase's nav point is not written.`,
       objectives: [],
+      instances: [obj("explore_vault_objective")],
       handles: [BRIDGE],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
       body: `${BRIDGE}.open_bridge_door()
-sleep_until(destination_trigger.is_triggered())`,
+sleep_until(destination_trigger.is_triggered())
+explore_vault_objective.finish()`,
     },
     {
       name: "bridge_phase",
       region: "raid_bridge",
       short: "destroy the Taken on the bridge",
-      comment: `the bridge. One objective, destroy_taken_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 128. The bridge's bundle (${BRIDGE}, served on the entry to slice 128) holds the waves: its squads in the six steps one run of the live capture shows them change are placed one step at a time, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead. The phase then ends when its gate trigger has fired (gate_trigger, with its volume gate_volume; inferred from the name). One run of the live capture shows the Taken area effect (to 0.9) go up around the start of this fight and down as the last secondary squad is done (capture); the script does both. That run also raises two walls for the fight; not written, so that nobody is shut out. The bridge door is ordered open again (for a start at this phase). The phase's trigger raid_pit_trigger is bound to its location raid_pit and declared; the quarantine volume, nav point and the phase's other location (raid_bridge) are not written.`,
+      comment: `the bridge. One objective, destroy_taken_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 128. The bridge's bundle (${BRIDGE}, served on the entry to slice 128) holds the waves: its squads in the six steps one run of the live capture shows them change are placed one step at a time, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead. The vault is to be explored again from here to the pit (Destinypedia's list of the mission's objectives has it twice, before and after the Taken, and a player missed it here; that run does not show it a second time). The phase then ends when its gate trigger has fired (gate_trigger, with its volume gate_volume; inferred from the name). One run of the live capture shows the Taken area effect (to 0.9) go up around the start of this fight and down as the last secondary squad is done (capture); the script does both. That run also raises two walls for the fight; not written, so that nobody is shut out. The bridge door is ordered open again (for a start at this phase). The phase's trigger raid_pit_trigger is bound to its location raid_pit and declared; the quarantine volume, nav point and the phase's other location (raid_bridge) are not written.`,
       objectives: [],
-      instances: [obj("destroy_taken_objective")],
+      instances: [obj("destroy_taken_objective"), obj("explore_vault_objective")],
       decls: [
         ["location", "raid_pit"], ["player_trigger", "raid_pit_trigger"],
         ["trigger_volume", "gate_volume"], ["player_trigger", "gate_trigger"],
@@ -135,6 +136,7 @@ ${BRIDGE}.begin_waves()
 sleep_until(${BRIDGE}.waves_cleared())
 ${BRIDGE}.drop_effect()
 destroy_taken_objective.finish()
+explore_vault_objective.announce()
 sleep_until(gate_trigger.is_triggered())`,
     },
     {
@@ -143,9 +145,11 @@ sleep_until(gate_trigger.is_triggered())`,
       short: "go to the pit",
       comment: `the walk to the pit. The phase row holds no objective: it ends when its trigger raid_pit_trigger (bound to the phase's location raid_pit) has fired, which one run of the live capture shows on the entry to slice 136 (trigger firing is never on the wire; inferred from that and the name). The phase's nav point is not written.`,
       objectives: [],
+      instances: [obj("explore_vault_objective")],
       decls: [["location", "raid_pit"], ["player_trigger", "raid_pit_trigger"]],
       userImport: ["raid_pit_trigger.import_only_bind(raid_pit)"],
-      body: `sleep_until(raid_pit_trigger.is_triggered())`,
+      body: `sleep_until(raid_pit_trigger.is_triggered())
+explore_vault_objective.finish()`,
     },
     {
       name: "pit_chase_phase",
@@ -162,7 +166,7 @@ sleep_until_timeout(${PIT}.boss_seen(), 30)  # open value: ours, a boss nobody r
       name: "pit_boss_phase",
       region: "raid_pit",
       short: "kill the boss (inferred)",
-      comment: `the boss. One objective, kill_boss_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name; it is up while the waves come (this phase calls begin_waves() too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with it), and done once the pit's boss squad is dead (inferred from the row names), also with some of the waves left: the last one waits for somebody to walk on. Then no more of them come (ours). The boss's performance, look trigger and teleport and chase points are not written.`,
+      comment: `the boss. One objective, kill_boss_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name; it is up while the waves come (this phase calls begin_waves() too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with it), and done once the pit's boss squad is dead (inferred from the row names), also with some of the waves left: the last one waits for somebody to walk on. Then no more of them come (ours). His course is the pit bundle's (sc_boss).`,
       objectives: [],
       instances: [obj("kill_boss_objective")],
       encs: [PIT],
@@ -308,9 +312,14 @@ def waves_cleared():
     {
       bundle: PIT,
       id: 0xf9440ab9,
-      header: `The pit: the bundle 0xf9440ab9 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change, in that order: the sniper and boss squads with the first wave's forward and rear squads; the second wave's assault and sniper squads, then its rear squads; the third wave's forward squads, then its rear squads; the fourth wave's hobgoblin and minotaur squads; the chase trigger it crosses (wave_4_chase_trigger), declared; and the pit's door (door_a_device). Not written: the boss squads and spawn squads of waves 2 to 4 (wave_N_boss_squad_spawn), the shield generators, the detain applicator, the Taken fx object, the hop-ons and filter of the shield, the blight spawners, the boss performance, look trigger and teleport and chase points, the AI objective and its advance row: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The pit: the bundle 0xf9440ab9 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change, in that order: the sniper and boss squads with the first wave's forward and rear squads; the second wave's assault and sniper squads, then its rear squads; the third wave's forward squads, then its rear squads; the fourth wave's hobgoblin and minotaur squads; the chase trigger it crosses (wave_4_chase_trigger), declared; and the pit's door (door_a_device). Not written: the boss squads and spawn squads of waves 2 to 4 (wave_N_boss_squad_spawn), the detain applicator, the Taken fx object, the weakness hop-on, the blight spawners, the boss performance, look trigger and chase points, the AI objective and its advance row: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("waves_begun = false", "waves_done = false");
+        e.decl("squad_member", "boss_squad__boss");
+        e.decl("action_point", "boss_teleport_points");
+        e.decl("hop_on", "wave_4_shield_hop_on");
+        e.decl("object_filter", "wave_4_shield_filter");
+        e.decl("object", "shield_generator_objects");
         e.trig("wave_4_chase_trigger:wave_4_chase_volume");
         const A = (arr, ...i) => {
           e.sq(arr);
@@ -342,6 +351,7 @@ def begin_waves():
     if not waves_begun:
         waves_begun = true
         sc_waves.wake()
+        sc_boss.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement and the wait between waves are ours, the order is capture.
 script sc_waves():
@@ -355,6 +365,40 @@ def waves_cleared():
 
 def end_waves():
     sc_waves.kill()
+    sc_boss.kill()
+    for i in range(0, 4):
+        shield_generator_objects[i].delete_object()
+
+command_script cs_boss_to(place):
+    point_targeted_ability("teleport", "command_script", boss_teleport_points, place)
+
+def boss_down_to(share):
+    return boss_squad.was_reported_alive() and boss_squad__boss.get_health_fraction() <= share
+
+# Hurt, he goes deeper into the labyrinth, three times; in the fourth place nothing harms him until his lights are out (PlayStation Universe,
+# 18 September 2015; Destinypedia). The rows have that course: a place to spawn for each of the waves 2 to 4, a shield and four generators for
+# wave 4 alone. How much he loses before he goes is ours.
+script sc_boss():
+    for i in range(0, 3):
+        sleep_until(boss_down_to(0.75 - 0.25 * i))
+        boss_squad__boss.execute(cs_boss_to(i))
+        sleep(4)  # open value: ours
+    wave_4_shield_filter.clear()
+    wave_4_shield_filter.add(boss_squad)
+    wave_4_shield_hop_on.set_filter(wave_4_shield_filter)
+    for i in range(0, 4):
+        shield_generator_objects[i].create()
+    # a light that is never there does not leave him behind his shield (ours)
+    sleep_until_timeout(generators_up() == 4, 20)
+    sleep_until(generators_up() == 0)
+    wave_4_shield_hop_on.clear_filter()
+
+def generators_up():
+    up = 0
+    for i in range(0, 4):
+        if shield_generator_objects[i].is_alive():
+            up = up + 1
+    return up
 
 def boss_seen():
     return boss_squad.was_reported_alive()
