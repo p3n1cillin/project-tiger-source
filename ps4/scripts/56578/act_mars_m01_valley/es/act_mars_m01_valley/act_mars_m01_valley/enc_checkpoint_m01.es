@@ -235,9 +235,13 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# A squad down by n of its size (ours: counted only once the client reported it alive).
-def thinned(sq, size, n):
-    return sq.was_reported_alive() and sq.alive_count() <= size - n
+# Waits until a squad is down by n of its size (ours: counted only once the client reported it alive; one it has not shown in 60 s, while it
+# reports others, is not waited on).
+def wait_thinned(sq, size, n):
+    sleep_until(sq.was_reported_alive() or sq.reports_flowing(), 0.5)
+    sleep_until_timeout(sq.was_reported_alive(), 60)
+    if sq.was_reported_alive():
+        sleep_until(sq.alive_count() <= size - n)
 
 def begin_road():
     for sq in [sq_road_front_legionary, sq_road_front_phalanx, sq_road_overlook_legionary, sq_road_overlook_phalanx, sq_bunker_legionary_a, sq_bunker_legionary_b, sq_bunker_legionary_c, sq_bunker_legionary_d, sq_bunker_phalanx, sq_boss_phalanx_a, sq_boss_phalanx_b, sq_boss_phalanx_c, sq_boss_psion_a, sq_boss_psion_b, sq_boss_psion_c, sq_boss, sq_boss_legionary_a, sq_boss_legionary_b]:
@@ -334,7 +338,8 @@ script lane_boss():
     sq_boss_psion_c.set_task("bunker_main")
     sq_boss_psion_c.place()
     placed_sq_boss_psion_c = true
-    sleep_until(psions_thinned())
+    sleep_until_timeout(psions_seen(), 60)
+    sleep_until(not psions_seen() or psions_thinned())
     sleep(3)
     sq_boss.set_task("0x05F280F0")
     carry_mark(sq_boss)
@@ -355,10 +360,13 @@ script lane_guards():
         sq_boss_legionary_b.place()
         placed_sq_boss_legionary_b = true
 
-# the psions are down to two once the client reported one of them and the count shows a loss
+# the client reported one of them (ours: 60 s without that, while his legionaries were reported, and he comes without them)
+def psions_seen():
+    return sq_boss_psion_a.was_reported_alive() or sq_boss_psion_b.was_reported_alive() or sq_boss_psion_c.was_reported_alive()
+
+# the psions are down to two
 def psions_thinned():
-    seen = sq_boss_psion_a.was_reported_alive() or sq_boss_psion_b.was_reported_alive() or sq_boss_psion_c.was_reported_alive()
-    return seen and sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
+    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
 
 def boss_cleared():
     return boss_done
