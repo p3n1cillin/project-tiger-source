@@ -240,7 +240,7 @@ class Host(unittest.TestCase):
         return w
 
     def test_our_servers_down_a_players_pc_takes_over_and_back(self):
-        w = self.fake(proc=MagicMock(), current_label="Play: project's servers, together", peers=MagicMock(), peers_line="", peers_plan="home", peers_next=None,
+        w = self.fake(proc=MagicMock(), current_label="Play: project's servers, together", peers=MagicMock(), peers_line="", peers_plan="home", peers_next=None, link_code="",
                       peers_waiting=False, ours_down=False, stopping=False, queue=[], orbit_seen=0, player_name="Cayde")
         for name in ("peers_output", "peers_follow", "peers_switch", "peers_go", "taken_over", "play_taken_over", "peers_home", "peers_tell", "on_finished"):
             setattr(w, name, getattr(L.Launcher, name).__get__(w))
@@ -256,6 +256,8 @@ class Host(unittest.TestCase):
             self.assertEqual((w.link_code, w.enqueue.call_args.args[0][-1]), ("tiger-00", ("Play: taken over, joining", ("join",))))
             self.assertNotIn("tiger-", str(w.say.call_args_list) + str(w.set_banner.call_args_list))
             w.proc, w.current_label = MagicMock(), "Play: taken over, joining"
+            said(b"d1-link: plan home\nd1-link: plan join tiger-00\n")
+            w.proc.terminate.assert_not_called()                   # back for a moment only
             said(b"d1-link: plan host\n")                          # the host went: this PC is next
             w.on_finished(143, None)
             self.assertEqual(w.enqueue.call_args.args[0][-1], ("Play: taken over, hosting", ("host",)))
@@ -274,6 +276,9 @@ class Host(unittest.TestCase):
             w.proc.terminate.assert_called_once()
             w.on_finished(143, None)
             w.start_play.assert_called_once_with(True, "together")
+            w.peers_waiting = True                                 # a Play pressed meanwhile, and a friend still reaches them
+            said(b"d1-link: ours up\n")
+            self.assertEqual(w.start_play.call_count, 2)
 
     def test_ui_ready_sends_init_then_the_info(self):
         w = self.fake()

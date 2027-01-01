@@ -37,7 +37,7 @@ pub struct Peer {
 #[serde(default)]
 pub struct Word {
     pub release: String,
-    /// Our servers answered this PC's last try
+    /// Our servers answer this PC
     pub up: bool,
     /// They are down for this PC, and its player is playing
     pub down: bool,
@@ -375,7 +375,7 @@ impl Node {
                 .and_then(|b| serde_json::from_slice(&b).ok());
             let ask: Vec<String> = {
                 let mut s = self.state.lock().unwrap();
-                s.word.up = row > 0;
+                s.word.up = row > 0 && !down;
                 s.word.down = down && playing;
                 s.word.code = open
                     .as_ref()
@@ -407,13 +407,10 @@ impl Node {
                     let _ = tokio::time::timeout(Duration::from_secs(15), node.ask(&peer)).await;
                 });
             }
-            if said != Some(down) {
-                (self.cfg.say)(if down { "ours down" } else { "ours up" });
-                said = Some(down);
-            }
             let online = tokio::time::timeout(Duration::from_millis(50), self.ep.online())
                 .await
                 .is_ok();
+            let mut ours_down = down;
             let next = {
                 let mut s = self.state.lock().unwrap();
                 s.seen.retain(|_, (_, at)| at.elapsed() < pace * 5);
@@ -439,6 +436,7 @@ impl Node {
                 }
                 // somebody still reaches Our servers: then it is this PC's own way there that is broken
                 let only_me = seen.iter().any(|s| s.word.up);
+                ours_down &= !only_me;
                 if s.word.host && s.word.players > 1 {
                     Plan::Host // the others go home first
                 } else if !s.word.down || (only_me && !s.word.host) {
@@ -454,6 +452,10 @@ impl Node {
                     plan
                 }
             };
+            if said != Some(ours_down) {
+                (self.cfg.say)(if ours_down { "ours down" } else { "ours up" });
+                said = Some(ours_down);
+            }
             if next != plan {
                 (self.cfg.say)(&match &next {
                     Plan::Home => "plan home".into(),

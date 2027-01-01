@@ -148,6 +148,7 @@ constexpr const char* kKnobTestRelay = "D1_TEST_RELAY_URL";
 std::string testRelayFromEnvText(std::string_view envText);
 
 // --- friends (GET/POST <site>/api/friends, the tester key as the Bearer token) ----------------------------------------------------
+constexpr const char* kPeersEndpoint = "https://d1reimagined.com/api/peers";  // asked by d1-link peers (take_over.h)
 constexpr const char* kFriendsEndpoint = "https://d1reimagined.com/api/friends";
 constexpr const char* kClansEndpoint = "https://d1reimagined.com/api/clans";
 

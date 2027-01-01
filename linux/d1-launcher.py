@@ -3818,6 +3818,9 @@ class Launcher(QMainWindow):
             word, _, rest = line.strip().removeprefix("d1-link: ").partition(" ")
             if word == "ours":
                 self.ours_down = rest == "down"
+                if not self.ours_down and self.peers_waiting and self.proc is None:
+                    self.peers_waiting = False
+                    self.start_play(True, "together")
             elif word == "plan" and rest != self.peers_plan:
                 self.peers_plan = rest
                 self.peers_follow()
@@ -3826,14 +3829,13 @@ class Launcher(QMainWindow):
         """Carries out the plan. The game cannot change servers while it runs (docs), so it is closed and started again."""
         plan, _, code = self.peers_plan.partition(" ")
         self.orbit_timer.stop()
+        if self.taken_over() and self.current_label == {"host": "Play: taken over, hosting", "join": "Play: taken over, joining"}.get(plan) and code == self.link_code:
+            return                                               # Our servers were back only for a moment: the game is where it should be
         if plan == "home":
             if self.taken_over():
                 self.set_banner("Our servers are back. Play on: you go back to them by yourself the next time you are in orbit.", "ok")
                 self.orbit_seen = 0
                 self.orbit_timer.start(5000)
-            elif self.peers_waiting and self.proc is None:
-                self.peers_waiting = False
-                self.start_play(True, "together")
         elif plan == "wait":
             self.peers_switch(None, "Our servers don't answer. Looking for a player's PC to play on...")
         elif plan == "host":

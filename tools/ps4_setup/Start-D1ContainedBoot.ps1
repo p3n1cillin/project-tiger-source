@@ -109,6 +109,9 @@ Remove-Item -Path env:D1_LAUNCHER_RELAY_URL -ErrorAction SilentlyContinue
 # Friends play on a friend's PC (d1-link): 'host' or 'join', from Start-D1Session.ps1. The code is taken out here too: only d1-link gets it.
 $friends = [string]$env:D1_LAUNCHER_FRIENDS; $friendsDir = [string]$env:D1_LAUNCHER_FRIENDS_DIR; $friendsRelease = [string]$env:D1_LAUNCHER_FRIENDS_RELEASE
 $linkCode = [string]$env:D1_LAUNCHER_LINK_CODE
+# The launcher's own start while our servers are down (docs/players-pcs-take-over.md): everybody starts from a copy of their own Guardian.
+$takeOver = $friends -and $env:D1_LAUNCHER_TAKEOVER_RUN -eq '1'
+Remove-Item -Path env:D1_LAUNCHER_TAKEOVER_RUN -ErrorAction SilentlyContinue
 Remove-Item -Path env:D1_LAUNCHER_FRIENDS, env:D1_LAUNCHER_LINK_CODE -ErrorAction SilentlyContinue
 $FriendsPortOffset = 22000   # free of 80 and 443, which moved are 20080 and 20443, and of the ports Get-D1ServerPorts hands out
 $statusFile = [string]$env:D1_LAUNCHER_STATUS_FILE
@@ -580,10 +583,11 @@ function Start-D1Server([string]$Exe, [string[]]$Arguments, [string]$Log, [strin
 }
 # Starts d1-link (host or join) and waits until it is ready. Its last word when it fails is a sentence for the player.
 function Start-D1Link([string[]]$Words) {
-    Remove-Item -LiteralPath (Join-Path $friendsDir 'code.txt') -ErrorAction SilentlyContinue   # an earlier hosting's opens nothing
+    Remove-Item -LiteralPath (Join-Path $friendsDir 'code.txt'), (Join-Path $friendsDir 'open.json') -ErrorAction SilentlyContinue   # an earlier hosting's opens nothing
     $log = Join-Path $out 'link.log'
     $release = if ($friendsRelease) { $friendsRelease } else { 'dev' }
     $Words += '--identity', (Join-Path $friendsDir 'identity.txt'), '--name', $npid, '--release', $release
+    if ($takeOver) { $Words += '--guardian', (Join-Path (Split-Path $friendsDir) 'peers\guardian.json') }
     if ($linkCode) { $env:D1_LINK_CODE = $linkCode }
     try { $p = Start-D1Server (Join-Path $bin 'd1-link.exe') @($Words | ForEach-Object { ConvertTo-D1ProcessArg $_ }) $log (Join-Path $out 'link.err.log') }
     finally { Remove-Item -Path env:D1_LINK_CODE -ErrorAction SilentlyContinue }
@@ -994,12 +998,13 @@ if ($NoServers) {
     if ($friends -eq 'host') {
         # As the set of Our servers (ps4/hosting/d1-set-run, together): everybody in one world, each under their own name. The Guardians are kept
         # beside This PC's own, never in them.
-        foreach ($kv in 'D1_STORE=1', "D1_STORE_DIR=$(Join-Path $friendsDir 'store')", 'D1_STORE_PLAYER=together-host', "D1_STORE_CONTROL=$(Join-Path $out 'store-control.txt')", 'D1_STORE_IMPORT=',
+        foreach ($kv in 'D1_STORE=1', "D1_STORE_DIR=$(Join-Path $friendsDir 'store')", 'D1_STORE_PLAYER=together-host', "D1_STORE_CONTROL=$(Join-Path $out 'store-control.txt')", "D1_STORE_IMPORT=$(if ($takeOver) { Join-Path $friendsDir 'copies\import.tsv' })",
             'D1_MP=1', 'D1_MP_ONE_PLAYER=0', 'D1_AH_SHARED_INSTANCES=1', 'D1_AH_DISTINCT_HOST_IDS=1', 'D1_AH_PUBLIC_GROW=1', 'D1_SOCIAL=1', 'D1_SOCIAL_STOCK=0',
             'D1_CREATE_IF_NEW=1', 'D1_CHARACTER_SELECT=1', 'D1_MM_MIN_PLAYERS=', 'D1_MM_START_WAIT_S=') {
             $k, $v = $kv -split '=', 2
             $serverEnv[$k] = $v
         }
+        if ($takeOver) { 'store', 'copies', 'keys.json' | ForEach-Object { Remove-Item -LiteralPath (Join-Path $friendsDir $_) -Recurse -Force -ErrorAction SilentlyContinue } }   # the copies are newer
         New-Item -ItemType Directory -Force (Join-Path $friendsDir 'store') | Out-Null
     }
     # An empty value UNSETS the knob. PowerShell 7.6 keeps a variable that Set-Item gives an empty
@@ -1123,7 +1128,9 @@ if ($friends -eq 'host') {
     $relayPort = 47710
     $friendsKeys = Join-Path $friendsDir 'keys.json'
     $RelayKeyFile = Join-Path $friendsDir 'key.txt'
-    $winServers += (Start-D1Link @('host', '--relay-port', "$relayPort", '--keys', $friendsKeys, '--key-file', $RelayKeyFile, '--code-file', (Join-Path $friendsDir 'code.txt'))).Process
+    $words = @('host', '--relay-port', "$relayPort", '--keys', $friendsKeys, '--key-file', $RelayKeyFile, '--code-file', (Join-Path $friendsDir 'code.txt'))
+    if ($takeOver) { $words += '--copies', (Join-Path $friendsDir 'copies') }
+    $winServers += (Start-D1Link $words).Process
     $winServers += Start-D1Server (Join-Path $bin 'd1-relay.exe') (@('server', '--listen', "127.0.0.1:$relayPort", '--keys', $friendsKeys, '--set', "$target,127.0.0.1",
         '--target-port-offset', "$FriendsPortOffset") | ForEach-Object { ConvertTo-D1ProcessArg $_ }) (Join-Path $out 'relay-server.log') (Join-Path $out 'relay-server.err.log')
     for ($i = 0; $i -lt 50 -and -not @(Get-D1TcpListen | Where-Object { $_.LocalPort -eq $relayPort }).Count; $i++) { Start-Sleep -Milliseconds 200 }

@@ -74,6 +74,7 @@
 #include "diag_win.h"
 #include "home_ui.h"
 #include "hosted_win.h"
+#include "take_over.h"
 #include "items_launch.h"
 #include "sandbox_launch.h"
 #include "report_upload.h"
@@ -108,6 +109,7 @@ constexpr wchar_t kClass[] = L"ProjectTigerLauncher";
 constexpr wchar_t kTitle[] = L"Destiny";
 constexpr int kIdOrbit = 101, kIdMission = 102, kIdTower = 105;  // WM_COMMAND ids of the --orbit / --mission1 / --tower starts
 constexpr UINT_PTR kTimer = 1;
+constexpr UINT_PTR kTakeOverTimer = 2;  // takeOverTick, as long as the launcher runs
 constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
 constexpr UINT kMsgFriends = WM_APP + 4;  // a friends or clan request of the web home finished (siteReplies)
@@ -144,6 +146,7 @@ struct App {
     bool scriptEndLogged = false;
     std::string runFolderLogged;    // the run folder the start log named, once written to the timeline
     bool gameSeen = false;
+    bool gameWasSeen = false;      // ... in the last session, also once it is over
     HWND gameHwnd = nullptr;  // the game window last seen: the launcher comes forward only once it is gone (a frozen game leaves its window a moment)
     ULONGLONG gameGoneWaitSince = 0;
     int exitCode = 0;
@@ -183,6 +186,14 @@ struct App {
     std::string friends;           // this start is with friends on a player's own PC: "host" or "join" (Start-D1Session.ps1, d1-link); "" otherwise
     std::string friendsAsked, linkCode;  // ... what the button asked for, and the code to join with
     bool friendsCodeShown = false;
+    // Players' PCs take over while our servers are down (take_over.h)
+    bool takenOver = false;        // this start is the launcher's own, on a friend's PC or for the friends (friends says which)
+    bool takeOverAsked = false;    // ... the next start() is
+    bool takeOverTold = false;     // the node was told that the player plays on Our servers
+    bool takeOverWaits = false;    // nothing runs: the next plan starts the game
+    bool oursDown = false;
+    int orbitSeen = -1;            // Our servers are back: how many looks in a row found this player in orbit; -1: nobody waits for that
+    ULONGLONG orbitAt = 0;
     bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
     std::string relayUrl;          // the address of this Play, kept for the 75 and 76 retries
@@ -1572,13 +1583,14 @@ void launch() {
     app.process = pi.hProcess;
     app.phase = Phase::Starting;
     app.startedAt = GetTickCount64();
-    app.gameSeen = false;
+    app.gameSeen = app.gameWasSeen = false;
     setStatus(app.hosted ? L"Connecting to our servers\x2026" : L"Starting the local servers\x2026",
               app.notice.empty() ? std::wstring(describe(app.session)) : app.notice);
     SetTimer(app.window, kTimer, 500, nullptr);
 }
 
 void beginChecks(d1l::Session s);
+bool takeOverPlay();
 
 void start(d1l::Session s, int activity = 0) {
     if (app.phase != Phase::Choose) return;
@@ -1607,6 +1619,9 @@ void start(d1l::Session s, int activity = 0) {
         return;
     }
     app.friends = std::exchange(app.friendsAsked, {});
+    app.takenOver = std::exchange(app.takeOverAsked, false) && !app.friends.empty();
+    app.takeOverWaits = false;
+    SetEnvironmentVariableW(L"D1_LAUNCHER_TAKEOVER_RUN", app.takenOver ? L"1" : nullptr);
     app.friendsCodeShown = false;
     // for every script of this start, the dry run too (Start-D1Session.ps1 reads them)
     SetEnvironmentVariableW(L"D1_LAUNCHER_FRIENDS", app.friends.empty() ? nullptr : widen(app.friends).c_str());
@@ -1626,6 +1641,7 @@ void start(d1l::Session s, int activity = 0) {
         invalidate();
         return;
     }
+    if (!app.takenOver && takeOverPlay()) return;
     if (app.hosted && !app.testPlay) {  // Our servers are multiplayer only: every start there is the shared set (Orbit becomes -Session together), never a solo mission or Tower
         if (s != d1l::Session::Orbit || activity != 0) logEvent(L"Play pressed: Our servers start the shared set (a solo session was asked for)");
         s = d1l::Session::Orbit;
@@ -2157,7 +2173,7 @@ std::wstring lastLogLine() {
 
 // Hosting for friends: the code d1-link has written, once, in a window it can be copied from. Never logged.
 void showFriendsCode() {
-    if (app.friends != "host" || app.friendsCodeShown) return;
+    if (app.friends != "host" || app.friendsCodeShown || app.takenOver) return;
     const std::string code = readFile(d1l::userFolder(d1lw::envVar(L"LOCALAPPDATA")) + L"\\friends\\code.txt");
     if (code.empty() || GetTickCount64() - app.startedAt < 3000) return;  // (the start script takes an earlier hosting's away first)
     app.friendsCodeShown = true;
@@ -2236,7 +2252,7 @@ void tick() {
     if (game) app.gameHwnd = game;
     if (game) {
         if (!app.gameSeen) {
-            app.gameSeen = true;
+            app.gameSeen = app.gameWasSeen = true;
             const double sinceEmulator = app.watch.secondsAlive(app.emulatorId);
             logEvent(L"emulator window seen: " + (sinceEmulator >= 0 ? std::to_wstring(static_cast<long long>(sinceEmulator + 0.5)) : std::wstring(L"?")) +
                      L" s after the emulator started, " + std::to_wstring((GetTickCount64() - app.startedAt) / 1000) + L" s after the start script");
@@ -2628,6 +2644,7 @@ void postServersPage(const std::string& notice, const std::string& error) {
 }
 
 bool webHomeShown();
+void takeOverNode();
 void syncWebHome();
 void loadDiscordState();
 
@@ -2648,6 +2665,7 @@ void webUiMessage(const std::string& json) {
     switch (action.type) {
     case d1l::ActionType::UiReady:
         app.webUi->markUiReady();
+        takeOverNode();
         postWebUiState();
         break;
     case d1l::ActionType::UpdateRetry:
@@ -2876,6 +2894,109 @@ void webUiMessage(const std::string& json) {
     case d1l::ActionType::Invalid:
         logEvent(L"Web UI ignored an action that is not available");
         break;
+    }
+}
+
+// --- players' PCs take over while Our servers are down (docs/players-pcs-take-over.md) ---
+
+// The background node, once; off without D1_LAUNCHER_TAKEOVER=1 and with the switch for direct connections.
+void takeOverNode() {
+    const auto knobs = d1l::parseKnobs(readFile(settingsFile()));
+    const auto on = knobs.find(d1l::kKnobTakeOver);
+    if (on == knobs.end() || on->second != "1" || !d1l::settingsFromKnobs(knobs).direct || d1_hosted::underWine()) return;
+    std::string key = d1_hosted::loadKey();
+    if (key.empty()) return;
+    d1l::Version version;
+    const std::string release = d1l::installedVersion(readFile(app.root + L"\\RELEASE.txt"), version) ? d1l::versionText(version) : "dev";
+    MEMORYSTATUSEX m{};
+    m.dwLength = sizeof m;
+    const int ram = GlobalMemoryStatusEx(&m) ? static_cast<int>((m.ullTotalPhys + (1ull << 29)) >> 30) : 0;
+    const int score = ram >= 12 && webPendingStep() == d1l::NextStep::None ? ram + 100 : 0;  // as host_score in linux/d1-launcher.py
+    const std::wstring friends = d1l::userFolder(d1lw::envVar(L"LOCALAPPDATA")) + L"\\friends";
+    if (!d1_takeover::start(app.root + L"\\bin\\servers\\d1-link.exe", friends, release, score, key)) logEvent(L"take-over: d1-link could not start");
+    d1_hosted::wipe(key);
+    SetTimer(app.window, kTakeOverTimer, 1000, nullptr);
+}
+
+// A Play the player asked for. True: Our servers are known to be down, so nothing starts yet; the plan comes within seconds.
+bool takeOverPlay() {
+    const bool ours = app.hosted && !app.testPlay && app.friends.empty();
+    if (ours) takeOverNode();
+    app.takeOverTold = ours;
+    d1_takeover::tell(ours ? "playing" : "stopped");
+    if (!ours || !app.oursDown) return false;
+    app.hosted = false;
+    app.takeOverWaits = true;
+    d1ui::modalShow("Our servers don't answer", "Looking for a player's PC to play on\xE2\x80\xA6 The game starts by itself.", {{"OK", 1, true}});
+    invalidate();
+    return true;
+}
+
+// The game cannot change servers while it runs, so it is closed, and started again: `friends` "host", "join", "ours", or "" to wait.
+void takeOverSwitch(const std::string& friends, const std::string& code, const std::wstring& text) {
+    if (app.takenOver && app.phase != Phase::Choose && app.friends == friends && (friends == "host" || app.linkCode == code)) {
+        app.orbitSeen = -1;  // Our servers were back only for a moment: the game is where it should be
+        return;
+    }
+    logEvent(L"take-over: " + text);
+    if (app.phase != Phase::Choose) {
+        cancelToHome();
+        d1ui::gfxShowWindow(app.window);
+    }
+    app.takenOver = false;
+    app.orbitSeen = -1;
+    app.takeOverWaits = friends.empty();
+    if (!friends.empty()) {
+        app.friendsAsked = friends == "ours" ? "" : friends;
+        app.linkCode = code;
+        app.takeOverAsked = friends != "ours";
+        start(d1l::Session::Orbit);
+    }
+    d1ui::modalShow("Our servers", narrow(text), {{"OK", 1, true}});
+    invalidate();
+}
+
+// "Orbit" in the session's own status file, which the relay client writes.
+bool inOrbit() {
+    for (const wchar_t* sub : {L"\\discord-status.json", L"\\boot\\discord-status.json"}) {
+        const std::string text = app.runFolderLogged.empty() ? std::string() : readFile(widen(app.runFolderLogged) + sub);
+        if (!text.empty()) return text.find("\"details\":\"Orbit\"") != std::string::npos;
+    }
+    return false;
+}
+
+void takeOverTick() {
+    // A session that ended: the player closed the game (they are done), or the servers here did not start (somebody else's turn).
+    if (app.phase == Phase::Choose && app.takeOverTold && !app.takeOverWaits) {
+        const bool failed = app.takenOver && app.friends == "host" && !app.gameWasSeen;
+        d1_takeover::tell(failed ? "failed" : "stopped");
+        app.takeOverTold = app.takeOverWaits = failed;
+        app.takenOver = false;
+        app.orbitSeen = -1;
+    }
+    for (const std::string& line : d1_takeover::lines()) {
+        if (line.rfind("ours ", 0) == 0) {
+            app.oursDown = line == "ours down";
+            if (!app.oursDown && app.takeOverWaits) takeOverSwitch("ours", "", L"Our servers are back.");
+        }
+        else if (line == "plan home") {
+            if (app.takenOver) {
+                app.orbitSeen = 0;
+                logEvent(L"take-over: our servers are back; the game goes back at the next orbit");
+                addNotice(L"Our servers are back: you go back to them the next time you are in orbit.");
+            }
+        } else if (line == "plan wait") {
+            takeOverSwitch("", "", L"Our servers don't answer. Looking for a player's PC to play on\x2026");
+        } else if (line == "plan host") {
+            takeOverSwitch("host", "", L"Our servers are down, so this PC runs the game for you and your friends. What you earn until they are back is not kept.");
+        } else if (line.rfind("plan join ", 0) == 0) {
+            takeOverSwitch("join", line.substr(10), L"Our servers are down, so you play on a friend's PC. What you earn until they are back is not kept.");
+        }
+    }
+    if (app.orbitSeen >= 0 && GetTickCount64() - app.orbitAt >= 5000) {
+        app.orbitAt = GetTickCount64();
+        app.orbitSeen = inOrbit() ? app.orbitSeen + 1 : 0;
+        if (app.orbitSeen >= 2) takeOverSwitch("ours", "", L"Our servers are back. Going back to them\x2026");  // not at a glimpse of orbit between two places
     }
 }
 
@@ -3305,7 +3426,8 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (LOWORD(wp) == kIdTower) start(d1l::Session::Tower, cliActivity);
         return 0;
     case WM_TIMER:
-        tick();
+        if (wp == kTakeOverTimer) takeOverTick();
+        else tick();
         return 0;
     case kMsgCleaning:
         if (app.phase == Phase::Checking) setStatus(wp ? L"Removing old session folders\x2026" : L"Checking your files\x2026", describe(app.session));

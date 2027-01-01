@@ -91,6 +91,7 @@ std::vector<std::string> secretsForRedaction();
 // The environment block of a child (this process' environment plus D1_LAUNCHER_RELAY_URL=<url>, and D1_PLAYER_NAME=<name> when `playerName`
 // is a valid Guardian name; a D1_PLAYER_NAME of this process' own is dropped otherwise), for CreateProcess with CREATE_UNICODE_ENVIRONMENT.
 // This process' own environment is not changed.
+std::wstring environmentWith(const wchar_t* name, const std::string& value);  // this process' environment and one more, for a child
 std::wstring childEnvironment(const std::string& relayUrl, const std::string& playerName = {});
 
 // Opens the project's Discord invite (https://d1reimagined.com/discord) in the browser.
