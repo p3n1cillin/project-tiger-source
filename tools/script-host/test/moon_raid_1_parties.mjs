@@ -13,7 +13,7 @@ const shoot = (w, kps, pick) => {
 
 // The bridge: three hold the plate and its totems, somebody kills the Swordbearer (he takes `red` seconds) and goes over with his sword,
 // `walk` seconds later, and kills the Gatekeeper there in `gate` seconds; from three over on the far plate is held for who is left.
-// hands: a party of fewer than six holds only the places it has somebody for.
+// hands: a party of fewer than six holds only the places it has somebody for, and is off its plate a second in every four where a totem stands alone.
 // down=N: as the first one is over, everybody else lies dead for N seconds
 // leave=1: a totem is left alone once; lost=N: the N-th one over dies there before the Gatekeeper does
 export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, lost = 0, hands = 6, down = 0, stats = {} } = {}) => fresh((w0) => {
@@ -23,7 +23,7 @@ export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, los
     if (w.phase !== "raid1_lens_bridge_phase" || w.dead) return;
     at ??= w.now + (w0.wiped ? 100 : 30); const t = w.now - at; if (t < 0) return;
     if ([...w.hopOns.values()].some((h) => /ho_wipe$/.test(h.row.name) && h.state.players)) { w.say("PARTY", "a totem killed everybody"); w.dead = true; return; }
-    const farSide = far >= (hands >= 6 ? 3 : hands >= 4 ? 2 : 1), holdNear = near > 0 && !farSide, dev = (n) => w.up(n)?.dev ?? 0;
+    const overThere = far >= (hands >= 6 ? 3 : hands >= 4 ? 2 : 1), on = hands >= 6 || t % 40 < 30, farSide = overThere && (far >= 3 || on), holdNear = near > 0 && !overThere && (near >= 3 || on), dev = (n) => w.up(n)?.dev ?? 0;
     const alone = leave && !w0.wiped && !left && over === 1 && holdNear;
     w.monitor("specops_lens_sigil.pm_sigil", holdNear ? 1 : 0); w.monitor("pm_start_hill", holdNear ? 1 : 0);
     w.monitor("specops_bridge_sentinel_1.pm_sentinel", holdNear && near >= 2 && !alone ? 1 : 0); w.monitor("specops_bridge_sentinel_2.pm_sentinel", holdNear && near >= 3 ? 1 : 0);
