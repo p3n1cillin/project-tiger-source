@@ -96,6 +96,9 @@ pub mod incidents {
     pub const MERCY_RULE: (u32, u32) = (2401, 0x9C36_D571);
 }
 
+/// How long the members' games may differ on whose a zone is (ours; a capture takes longer).
+const ZONE_REPORTS_SETTLE_MS: Millis = 1_500;
+
 /// What one client report says about the match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Report {
@@ -631,6 +634,8 @@ pub struct MatchDriver {
     serial: u64,
     /// Whose each zone is, once its object has said so ([`Self::zone`]), and when holding them last counted.
     zones: BTreeMap<usize, Option<i32>>,
+    /// What a zone was before, and when that ended ([`MatchDriver::zone`]).
+    zones_before: BTreeMap<usize, (Option<i32>, Millis)>,
     held_at: Millis,
     /// Rounds: whose own game has said it is in the world, and until when the countdown waits for the others.
     arrived: BTreeSet<CharacterId>,
@@ -731,6 +736,7 @@ impl MatchDriver {
             physics_host: None,
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             zones: BTreeMap::new(),
+            zones_before: BTreeMap::new(),
             held_at: 0,
             arrived: BTreeSet::new(),
             hold_until: None,
@@ -919,6 +925,7 @@ impl MatchDriver {
         self.deaths.clear();
         self.assists.clear();
         self.told.clear();
+        self.zones_before.clear();
         self.zones.clear();
         self.down.clear();
         self.runner = None;
@@ -1340,10 +1347,17 @@ impl MatchDriver {
     /// The object of zone `zone`, one of `of`, says whose it is (`None`: nobody's). Taking one is the team's `zone_captured`.
     pub fn zone(&mut self, zone: usize, of: usize, owner: Option<i32>, now: Millis) {
         self.advance_clock(now);
-        let was = self.zones.insert(zone, owner).flatten();
+        let was = self.zones.get(&zone).copied().flatten();
+        // Every member's game reports the zones: one that is a moment behind does not take the change back.
+        let late = self.zones_before.get(&zone).is_some_and(|(before, at)| *before == owner && now < at + ZONE_REPORTS_SETTLE_MS);
+        if owner != was && late {
+            return;
+        }
+        self.zones.insert(zone, owner);
         if owner == was {
             return;
         }
+        self.zones_before.insert(zone, (was, now));
         tracing::info!("⭐ crucible: host {:#018x} zone {zone}: {was:?} -> {owner:?}", self.setup.host);
         match (owner, was) {
             (Some(t), _) => {
@@ -1943,6 +1957,7 @@ impl MatchDriver {
                             }
                             MatchPhase::SuddenDeath { round } if self.mode.rounds.is_some() => {
                                 tracing::info!("⭐ crucible: host {:#018x} round {round}: its time is over, the zone decides", self.setup.host);
+                                self.zones_before.clear();
                                 self.zones.clear(); // what it said before it was open does not count
                                 self.published.push(Publish::Tiebreaker);
                                 for (index, _) in [incidents::OVERTIME, incidents::CAPTURE_THE_ZONE] {
@@ -2571,7 +2586,7 @@ pub(crate) mod tests {
             assert_eq!(worth(&mut m, 1, 2), more, "{} zones", z + 1);
             assert_eq!(worth(&mut m, 2, 1), 100.0, "the other side holds none");
         }
-        m.zone(1, 3, None, 12_000);
+        m.zone(1, 3, None, 13_000);
         assert_eq!(worth(&mut m, 1, 2), 200.0, "a zone nobody has is nobody's");
         // Zone Control pays nothing for a kill, with zones or without.
         let mut m = play(0x5DBE_3FC3);
@@ -2633,6 +2648,8 @@ pub(crate) mod tests {
         }
         m.zone(0, 3, Some(0), 11_000);
         m.zone(0, 3, Some(0), 11_500);
+        m.zone(0, 3, None, 11_600); // another member's game, a moment behind
+        m.zone(0, 3, Some(0), 11_700);
         assert_eq!(score(&m), (75.0, 0.0));
         m.zone(0, 3, None, 20_000);
         m.zone(0, 3, Some(1), 22_000);

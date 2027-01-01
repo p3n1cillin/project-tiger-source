@@ -712,18 +712,18 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('D1_CHAT', env)
         self.assertNotIn('--seat-bind', out)
 
-    def test_public_events_can_be_on_for_both_shared_sets_or_the_test_servers_alone(self):
-        for session, flags, on in (('test-together', [], None), ('test-together', ['public-events-test.on'], '1'),
-                                   ('together', ['public-events-test.on'], None), ('together', ['public-events.on'], '1'),
-                                   ('test-together', ['public-events.on'], '1'), ('orbit', ['public-events.on'], None)):
-            env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
-            self.assertEqual(env.get('D1_AH_PUBLIC_AMBIENT'), on, (session, flags))
-            self.assertNotIn('D1_AH_PUBLIC_PATROL_CONTENT', env)
+    def test_public_events_are_on_in_every_set_until_their_flag_file_says_off(self):
         content = self.t / 'private' / 'patrol-56578'
-        content.mkdir(parents=True)
-        for session, on in (('test-together', content.as_posix()), ('together', None)):
-            env, _, _ = self.run_set(session, tester=session, tier='tester', flags=['public-events-test.on'])
-            self.assertEqual(env.get('D1_AH_PUBLIC_PATROL_CONTENT'), on, session)
+        for made in (False, True):
+            if made:
+                content.mkdir(parents=True)
+            for session in ('orbit', 'together', 'test-together'):
+                env, _, _ = self.run_set(session, tester=session, tier='tester')
+                self.assertEqual((env.get('D1_AH_PUBLIC_AMBIENT'), env.get('D1_AH_PUBLIC_PATROL_CONTENT')),
+                                 ('1', content.as_posix() if made else None), session)
+                env, log, _ = self.run_set(session, tester=session, tier='tester', flags=['public-events.off'])
+                self.assertEqual((env.get('D1_AH_PUBLIC_AMBIENT') or None, env.get('D1_AH_PUBLIC_PATROL_CONTENT')), (None, None), session)
+                self.assertIn('public events: off', log)
 
     def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
         ours, _, _ = self.run_set('together')

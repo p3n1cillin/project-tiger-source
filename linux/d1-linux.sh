@@ -53,7 +53,7 @@
 #   D1_LAUNCHER_ITEMS_PORT=N  hosted: a free local port (1024-65535) for the item manager on our servers; the relay client listens on 127.0.0.1:N
 #                  when the server offers items and says so in RUN/relay-items.txt (N, none or cannot-bind). The launcher chooses it
 #   D1_LAUNCHER_TOWER_NPCS=0  This PC: turns off "Tower characters" (the characters of all three Tower areas, on by default)
-#   D1_PATROL_ENEMIES=1  This PC, Orbit: enemies on patrol (Cosmodrome, Moon, Venus, Mars, Dreadnaught), off by default.
+#   D1_PATROL_ENEMIES=0  This PC, Orbit: no patrol beacons, chests and nodes (and no enemies there without the mission scripts).
 #                  The first start reads their groups from your own game files into $D1_DATA/content-56578 (some minutes, once)
 #   D1_LAUNCHER_FPS60=1   (the older D1_FPS60=1 still works) the 60 Hz engine clock client patch (ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml) instead of the stock 30 Hz one: the
 #                  launcher's "Frame rate above 30 (experimental)". Off by default: above 30 the first mission's Breach -> Divide
@@ -1039,7 +1039,7 @@ EOF
     if [[ ( "$want" == orbit || "$want" == mission1 ) && "${D1_LAUNCHER_TOWER_NPCS:-1}" != 0 ]]; then
         tower_npcs "$out" "$want" || say "Tower characters: not set up (the Tower keeps only its first area's characters)"
     fi
-    if [[ "$want" == orbit && "${D1_PATROL_ENEMIES:-}" == 1 ]]; then
+    if [[ "$want" == orbit && "${D1_PATROL_ENEMIES:-1}" != 0 ]]; then
         patrol_enemies "$out" "$bin" || say "Patrol enemies: off for this session"
     fi
     [[ "$FRIENDS" != host ]] || friends_env "$out"
