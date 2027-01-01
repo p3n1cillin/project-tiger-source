@@ -45,4 +45,9 @@ script ss_quest_peekaboo():
 script seq_cue_1():
     sleep_until(bundle_e4ae268a.l0_captain_squad.area_entered())
     dialog_20_15_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x2f95385a", "music", "0x1")
 # end of recorded sequences

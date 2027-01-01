@@ -48,6 +48,7 @@ const NAMED = [
   // no fight ends on these
   ["enc_strength_m5.es", "sq_cave_ledge.held_down", "opens a gate; nothing waits on the cave's squads"],
   ["enc_subway_m06.es", "placed_sq_warpgate5_support_infinite", "the squad refills: its clear would never come"],
+  ["mission_hound_mission4.esp", "bundle_7aae6008.interior_cleared()", "the generators come while the bunker is still held (footage); nobody has to kill who is left"],
   ["mission_deja_mission11.esp", "bundle_f3b33635.f_cleared()", "the escape's end, at the way out: the original ends there with enemies left (footage), and nobody has to kill them"],
   ["strike_oyster/bundle_cc212d95.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
   ["strike_oyster/bundle_f35bc347.es", "sq.was_reported_alive()", "Taniks moves on or slips away at that time, as recorded; only his death ends the last fight"],
