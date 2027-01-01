@@ -270,6 +270,7 @@ def boss_fight(f):
     sleep(${OURS.freezeAfterBoss})
     hold_boss(f)
     sleep_until_timeout(film_over(f), ${OURS.filmLimit})  # open value: ours, for a client that never reports it over
+    sleep(${OURS.afterFilm})  # ours: a game the film is stopped for fades to black first
     free_boss(f)
     clear_hatch(f)
     sleep_until(adds_time(f))
