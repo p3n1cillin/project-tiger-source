@@ -2029,6 +2029,9 @@ impl ActivityInstance {
                 if let Some(c) = self.crucible.as_mut() {
                     c.client_restart(own, now);
                 }
+                if let Some(b) = self.script_bridge.as_ref() {
+                    b.client_restart(own);
+                }
             }
             let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
             if token != self.request_token && self.restart_sent.is_some() {
