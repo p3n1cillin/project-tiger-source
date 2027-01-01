@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
+import { taskName } from "../src/default_objective.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
@@ -40,7 +41,6 @@ it("the Echo's task changes with its health, through all six places", { skip }, 
     tell("actor_health", "shade_squad__shade", { fraction });
     wait(8);
   }
-  const names = row("ai_objective").tasks;
-  assert.equal(names.length > 16, true);
-  assert.deepEqual(tasks.slice(-6), [16, 15, 14, 13, 12, 11]);
+  const names = tasks.slice(-6).map((i) => taskName(row("ai_objective").tasks, i) >>> 0);
+  assert.deepEqual(names, [0, 1, 2, 3, 4, 5].map((n) => bs.api.fnv1(`teleport_${n}`) >>> 0));
 });
