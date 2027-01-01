@@ -152,7 +152,6 @@ pub struct Contents {
     pub rules: Vec<&'static str>,
 }
 
-#[cfg(test)]
 fn class_fits(content: u16, class: u32) -> bool {
     super::talents::item_def(content).is_some_and(|d| d.class_type == 3 || d.class_type == class)
 }
