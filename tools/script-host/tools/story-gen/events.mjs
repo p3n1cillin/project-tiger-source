@@ -70,7 +70,7 @@ export const FODDER = [6, 4]; // open values (ours): enemies that a ship brings,
 export const BETWEEN = 60; // open value (ours): the longest wait from one ship with enemies to the next
 export const PAUSE = 15; // open value (ours): and the shortest, once the last ones are beaten
 // by world and bundle: how many places it has for it
-export const WALKERS = { ambient_cosmo: { "7c2845cf": 3 }, ambient_moon: { c37ff456: 1 }, ambient_venus: { "5617fd19": 1 } };
+export const WALKERS = { ambient_cosmo: { "7c2845cf": 3 }, ambient_cosmo_plaguelands: { "e67723ab": 2, a42377f3: 2, "50b45965": 1 }, ambient_moon: { c37ff456: 1 }, ambient_venus: { "5617fd19": 1 } };
 const WALKER = "pf_event_tank_drop";
 
 // The target ("Eliminate the Target").
@@ -203,6 +203,13 @@ export const WARSATS = {
     "9f5429a5": [{ ...drops(1, HARVESTER, 3, IN), others: [[[2, SHORT]]] }],
     a15f3eaf: [factions([HARVESTER, 2, 0], [CLOUD])],
     c46e75ef: [only(1, HARVESTER, 3, IN)],
+  },
+  // The same Warsat event in each of the Plaguelands' three bundles (rows <event>.*): one of it, its three ships each have
+  // their own rows, eight waves. Its ship and the way its ships come in are ours; the order is the one its kin share.
+  ambient_cosmo_plaguelands: {
+    "16aa40c4": [only(1, SKIFF, 3, IN)],
+    a42377f3: [only(1, SKIFF, 3, IN)],
+    b2b85b56: [only(1, SKIFF, 3, IN)],
   },
 };
 // How a ship comes to its one place and goes again: the "dropship" ability's names, as in ambient.mjs. A cloud only stands there.
@@ -2001,6 +2008,8 @@ export function eventFiles(world, place, regions, patrol) {
     ...(WALKERS[world] ? [
       [`${world}_event_walker_preset.esu`, walkerPreset(world)],
       [`${world}_event_walker.esu`, walkerText(world)],
+      // a world whose Walker has no crews event has no skiff class of its own: the walker's pf_skiffs need it
+      ...(!drills.length ? [[`${world}_event_crews_skiff.esu`, skiffText(world)]] : []),
     ] : []),
     ...(TARGETS[world] ? [
       [`${world}_event_target_preset.esu`, targetPreset(world)],
