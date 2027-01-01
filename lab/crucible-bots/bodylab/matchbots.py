@@ -262,6 +262,21 @@ def bots_play(hash_):
     return not name.startswith(('Trials', 'Iron Banner', 'Sparrow Racing'))
 
 
+def past_team_pick(follow, since):
+    """Once per search: into the match although the game's team pick refuses one player (see hold_team0)."""
+    follow['mm_done'] = True
+    import threading
+    stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
+    def hold_(g):
+        th = threading.Thread(target=lambda: say(f'team 0 held: {hold_team0(g, stop_)} write(s)'), daemon=True)
+        th.start(); time.sleep(0.5)
+    ok = solo_launch(team0_hold=hold_)
+    follow['mm_ok'] = time.time()
+    say(f'matchmaking: the game would not pick teams for you alone ({time.time() - since:.0f} s in): '
+        + ('told it matchmaking is done and holding you on team 0 until you are in; the bots join once the map loads'
+           if ok else 'could not tell the game (see above); Circle cancels, Private Match always works'))
+
+
 def py(*a, env=None, timeout=None):
     r = subprocess.run([sys.executable, os.path.join(HERE, a[0]), *a[1:]], cwd=MOD, env=env, capture_output=True, text=True,
                        timeout=timeout, **NO_WINDOW)
@@ -748,17 +763,7 @@ def main():
         if st == 'setup:matchmaking':
             since = follow.setdefault('mm_since', time.time())
             if team_gap and not follow.get('mm_done') and (team_pick_refused() or time.time() - since >= team_gap_after) and bots_play(launched()):
-                follow['mm_done'] = True
-                import threading
-                stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
-                def hold_(g):
-                    th = threading.Thread(target=lambda: say(f'team 0 held: {hold_team0(g, stop_)} write(s)'), daemon=True)
-                    th.start(); time.sleep(0.5)
-                ok = solo_launch(team0_hold=hold_)
-                follow['mm_ok'] = time.time()
-                say(f'matchmaking: the game would not pick teams for you alone ({time.time() - since:.0f} s in): '
-                    + ('told it matchmaking is done and holding you on team 0 until you are in; the bots join once the map loads'
-                       if ok else 'could not tell the game (see above); Circle cancels, Private Match always works'))
+                past_team_pick(follow, since)
             elif solo_on and not follow.get('mm_done') and time.time() - since >= solo_after:
                 follow['mm_done'] = True
                 ok = solo_launch()

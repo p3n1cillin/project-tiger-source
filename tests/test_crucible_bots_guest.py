@@ -226,13 +226,10 @@ class MacWithoutTheEmulator(unittest.TestCase):
         self.assertIn('PAGE_OF_CODE = 1, PATCH = 2', text)
         self.assertIn(f'u8 bytes[{guest.MacNative.CHUNK}];', text)
 
-    def test_the_mac_script_offers_them_on_this_pc_alone(self):
+    def test_the_mac_script_offers_them_on_this_pc_and_plays_the_servers_elsewhere(self):
         text = (ROOT / 'macos' / 'd1-mac.sh').read_text(encoding='utf-8')
-        run, hosted = text.index('cmd_run() {'), text.index('cmd_hosted() {')
-        at = text.index('export D1_BOTS_PYTHON=')
-        self.assertEqual(text.count('export D1_BOTS_PYTHON='), 1)
-        self.assertTrue(run < at and not run < hosted < at)
-        self.assertIn('unset D1_BOTS_PYTHON D1_BOTS_SCRIPT', text[hosted:])
+        own, hosted, fill = (text.index(x) for x in ('export D1_BOTS_PYTHON=', 'start_emulator_hosted() {', 'D1_BOTS_SERVER_FILL=1'))
+        self.assertTrue(own < hosted < fill)
 
 
 @unittest.skipUnless(os.environ.get('D1_NATIVE_PID'), 'D1_NATIVE_PID is not set: no running d1native to look at')

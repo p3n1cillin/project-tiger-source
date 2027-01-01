@@ -665,9 +665,13 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             & $pwsh @fullArgs -DryRun
             exit $LASTEXITCODE
         }
-        # The native game offers bots on This PC alone, and starts them itself (native/src/d1bots.c)
+        # The native game offers bots on This PC; on hosted servers it only plays those the server puts in a Crucible match.
+        # It starts them itself (native/src/d1bots.c).
         $env:D1_BOTS_PYTHON = $env:D1_BOTS_SCRIPT = $null
-        if ($nativeRun -and -not $Hosted -and $python) {
+        $env:D1_BOTS_SERVER_FILL = $(if ($Hosted) { '1' })
+        $python = Join-Path $Repo 'bin\python\python.exe'
+        if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }
+        if ($nativeRun -and $python) {
             $env:D1_BOTS_PYTHON = $python
             $env:D1_BOTS_SCRIPT = Join-Path $Repo 'lab\crucible-bots\bodylab\matchbots.py'
         }

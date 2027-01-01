@@ -46,6 +46,23 @@ class Assignment(unittest.TestCase):
             ('together.py', 'join'), ('bodylab.py', '--attach', '--do', 'bots:5'),
             ('together.py', 'release'), ('together.py', 'join')])
 
+    def test_a_lone_player_gets_past_the_team_pick_once(self):
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
+        app.newest_watcher.side_effect = [True] * 3 + [False]
+        app.client.return_value = ('setup:matchmaking', None)
+        app.team_pick_refused.side_effect = [False, True, True]
+        app.past_team_pick.side_effect = lambda search, since: search.update(mm_done=True)
+        with patch.object(fill.time, 'sleep'), patch.object(fill, 'current', return_value=None):
+            fill.watch(app)
+        app.past_team_pick.assert_called_once()
+
+    def test_it_ends_with_the_game(self):
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
+        app.running.return_value = False
+        with patch.object(fill.time, 'sleep'), patch.object(fill.time, 'time', side_effect=[0, 30, 61]):
+            fill.watch(app)
+        self.assertEqual(app.running.call_count, 2)
+
     def test_invalid_and_legacy_status_never_start_bots(self):
         row = dict(mode='trials', count=5, leader=True, round_id=4)
         for status in (None, {}, [], {'pvp_fill': 1}):

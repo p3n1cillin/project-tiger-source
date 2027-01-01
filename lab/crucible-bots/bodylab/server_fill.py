@@ -42,13 +42,23 @@ def current(modes, since):
 def watch(app):
     """Only the elected host runs brains. Reconcile on migration, late joins and rematches."""
     modes = json.loads(Path(app.CRUCIBLE).read_text(encoding='utf-8'))['modes']
-    since = time.time()
+    since = seen = time.time()
     previous = child = None
+    search = {}
     app.say('Watching for server fill assignments. Start this watcher before matchmaking.')
     try:
         while app.newest_watcher():
             time.sleep(2)
-            state, world = app.client() if app.running() else (None, None)
+            there = app.running()
+            if there:
+                seen = time.time()
+            elif time.time() - seen > 60:                 # (the game that started this is gone)
+                return
+            state, world = app.client() if there else (None, None)
+            if state != 'setup:matchmaking':
+                search = {}
+            elif search.setdefault('since', time.time()) and not search.get('mm_done') and app.team_pick_refused():
+                app.past_team_pick(search, search['since'])
             row = current(modes, since) if state == 'activity:in_world' and (world or '').startswith('pvp_') else None
             if row == previous and (not child or child.poll() is None):
                 continue

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Bots that fill a fireteam or a Crucible match (experimental): which activities get them, and the program that plays
 // them (../../lab/crucible-bots/bodylab/matchbots.py). It reads g_set.bots from settings.ini at each start of an activity.
-// Only a session on the player's own PC names the program (D1_BOTS_PYTHON, D1_BOTS_SCRIPT): without it, there is no choice to make.
+// D1_BOTS_PYTHON and D1_BOTS_SCRIPT name the program: without them, there is no choice to make. Nor on hosted servers (D1_BOTS_SERVER_FILL=1), where
+// the server says which Crucible match gets bots and the program plays them.
 #include "d1.h"
 #include "settings.h"
 #include "d1bots.h"
@@ -24,15 +25,22 @@ extern char** environ;
 
 const char* const d1_bots_names[D1_BOTS_N] = {"Crucible", "Strikes", "Raids", "Prison of Elders", "Story", "Patrol"};
 
-int d1_bots_available(void) {
+static int server_fill(void) {
+    const char* v = getenv("D1_BOTS_SERVER_FILL");
+    return v && *v == '1';
+}
+
+static int have_program(void) {
     const char *py = getenv("D1_BOTS_PYTHON"), *script = getenv("D1_BOTS_SCRIPT");
     return py && *py && script && *script;
 }
 
-static int start(const char* py, const char* script, const char* settings) {
+int d1_bots_available(void) { return have_program() && !server_fill(); }
+
+static int start(const char* py, const char* script, const char* arg) {
 #ifdef _WIN32
     char line[4096];
-    int n = snprintf(line, sizeof line, "\"%s\" \"%s\" \"settings=%s\"", py, script, settings);
+    int n = snprintf(line, sizeof line, "\"%s\" \"%s\" \"%s\"", py, script, arg);
     if (n < 0 || (size_t)n >= sizeof line) return 0;
     STARTUPINFOA si = {.cb = sizeof si};
     PROCESS_INFORMATION pi;
@@ -41,10 +49,7 @@ static int start(const char* py, const char* script, const char* settings) {
     CloseHandle(pi.hProcess);
     return 1;
 #else
-    char arg[4096];
-    int n = snprintf(arg, sizeof arg, "settings=%s", settings);
-    if (n < 0 || (size_t)n >= sizeof arg) return 0;
-    char* argv[] = {(char*)py, (char*)script, arg, NULL};
+    char* argv[] = {(char*)py, (char*)script, (char*)arg, NULL};
     pid_t pid;
 #ifdef __APPLE__
     if (!d1m_bots_lend(1)) return 0;  // it, and what it starts, may read and write this game's memory
@@ -63,11 +68,12 @@ static int start(const char* py, const char* script, const char* settings) {
 
 void d1_bots_poll(void) {
     static int tried;  // it stays until the game ends, also when everything is off again
-    if (tried || !g_set.bots || !d1_bots_available()) return;
+    if (tried || !have_program() || !(g_set.bots || server_fill())) return;
     tried = 1;
-    char settings[4096];
-    int n = snprintf(settings, sizeof settings, "%s/settings.ini", g_userdir ? g_userdir : ".");
-    if (n < 0 || (size_t)n >= sizeof settings) return;
-    int ok = start(getenv("D1_BOTS_PYTHON"), getenv("D1_BOTS_SCRIPT"), settings);
+    char arg[4096];
+    int n = server_fill() ? snprintf(arg, sizeof arg, "server-fill")
+                          : snprintf(arg, sizeof arg, "settings=%s/settings.ini", g_userdir ? g_userdir : ".");
+    if (n < 0 || (size_t)n >= sizeof arg) return;
+    int ok = start(getenv("D1_BOTS_PYTHON"), getenv("D1_BOTS_SCRIPT"), arg);
     d1_log(ok ? "[bots] started" : "[bots] could not start %s", getenv("D1_BOTS_SCRIPT"));
 }
