@@ -74,8 +74,14 @@ pass 5) is no use for them: the short build leaves it out, and with the flags on
 A vendor's definition has conditions for when the client lists a sale at all, beside those for buying it. With `D1_SOCIAL=1` the
 frontier adds two such flags when there is room after the missions: 4146 (the Gunsmith's Foundry Orders, Wednesday to Sunday
 09:00 UTC, as in the client's calendar until June 2016) and 1763 (Petra's bounties, once The Taken War: Petra is done). Neither
-has been seen working in the game. Not served, as where the client keeps them is not known: 4791 and 3223 (the rank packages of
-Variks and Petra), 3285 (Petra's Etheric Light donation) and 776 (Xûr's one Exotic a slot; without it he lists all of them).
+has been seen working in the game.
+
+The rest go into the account's own list (field [12], `vendors/listed.rs`), which the game reads whatever kind a flag is. Not
+seen in the game yet: 5602 and 3223 (the rank packages of Variks and Petra, while one waits), 3285 (Petra's Etheric Light
+donation), 776 with one flag for each of Xûr's lists on his weekend (without 776 he lists all of them), 6691 to 6694 (Zavala's
+SIVA Crisis bounties), 5804, 5810, 5842 and 5871 (Lord Shaxx's bounties of one match type each), one of each of Tyra Karn's
+three lists of artifacts (5985 to 5992) and 6929 (Shiro-4's trade of Age of Triumph ornaments). Which of a list a week has is
+ours. 4791 is not a rank package, as this page had it: with it Variks offers the choice of weapon for an Elder Cipher.
 
 ## The week's modifiers
 

@@ -15,6 +15,7 @@
 pub mod armsday;
 pub mod conditions;
 pub mod cryptarch;
+pub mod listed;
 pub mod purchase;
 pub mod refund;
 pub mod reputation;
