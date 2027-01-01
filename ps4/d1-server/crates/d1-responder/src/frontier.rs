@@ -285,7 +285,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     // The Iron Banner's two that more than its vendor reads: the event and its match type.
     let now = d1_bap::modifier_weeks::now().unsigned_abs();
     let banner = d1_bap::iron_banner::flags(now).into_iter().take(2);
-    // An event's own Crucible playlist: Crimson Doubles, Sparrow Racing.
+    // What an event's Tower and its own Crucible playlist ask for: Crimson Doubles, Sparrow Racing.
     let event = d1_bap::seasons::flags(now).into_iter().filter(|f| d1_bap::seasons::PLAYLISTS.contains(f));
     for f in banner.chain(event).chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
         if !hold(&mut out, &[f]) {

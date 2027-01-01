@@ -27,9 +27,10 @@ const EVENTS: [Event; 8] = [
     (1_481_648_400, 1_483_434_000, &[6516, 5777, 6707]), // the Dawning 2016: the Tower 7, Sparrow Racing with four tracks
 ];
 
-/// The two a Director node and its launch rule ask for (activities 115, Crimson Doubles, and 370, Sparrow Racing): the game reads
-/// these in its short flag build, which leaves the account's own list out.
-pub const PLAYLISTS: [u16; 2] = [4147, 5777];
+/// Those a playlist or a launch rule asks for (which Tower, activities 3, 4, 6 and 7; Crimson Doubles, 115; Sparrow Racing, 370): the
+/// game reads these in its short flag build, which leaves the account's own list out. On 1 January 2027 every player of Our servers
+/// launched the ordinary Tower (1) with 6516 in that list only.
+pub const PLAYLISTS: [u16; 5] = [392, 4147, 5777, 6516, 6733];
 
 fn is_on(&(from, until, _): &Event, now: u64) -> bool {
     const WEEK: u64 = 7 * 86_400;
