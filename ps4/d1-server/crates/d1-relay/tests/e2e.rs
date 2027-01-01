@@ -3440,6 +3440,21 @@ async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
     }
     assert!(!root.join(".reset").exists());
 
+    // a copy of the key's own Guardian, whatever else the request names, and nothing of ours in it
+    let ours = r#"{"copy":"ours","player":"bob","server":"test"}"#;
+    assert_eq!(post_reset(&url, "key-x", ours).await.0, 401);
+    assert_eq!(post_reset(&url, "key-a", ours).await.0, 404, "never played");
+    let together = root.join("together");
+    let ids = r#"{"players":{"Alice_A":{"account":"0x00000000000000aa"},"bob":{"account":"0x00000000000000bb"}}}"#;
+    std::fs::write(together.join("identities.json"), ids).unwrap();
+    for id in ["aa", "bb"] {
+        let record = format!(r#"{{"schema":1,"revision":7,"player":"{id}","seeded_from":{{"D1_X":"/srv"}},"history":[1]}}"#);
+        std::fs::write(together.join(format!("account-00000000000000{id}.json")), record).unwrap();
+    }
+    for (key, id) in [("key-a", "aa"), ("key-b", "bb")] {
+        assert_eq!(post_reset(&url, key, ours).await, (200, serde_json::json!({"schema":1,"revision":7,"player":id})));
+    }
+
     // an open session refuses it, and nothing is written
     let (mut sink, mut stream) = raw_connect(&url).await;
     assert_eq!(raw_hello(&mut sink, &mut stream, "key-a").await["ok"], true);

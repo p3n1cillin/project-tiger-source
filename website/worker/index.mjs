@@ -27,7 +27,7 @@ import {testerRelay,pruneRelayLimits} from './tester-relay.mjs';
 import {testerAccount,pruneTesterAccounts} from './tester-account.mjs';
 import {serveDoc} from './source-docs.mjs';
 import {testerClans,clansFeed,pruneClans} from './clans.mjs';
-import {testerFriends,friendsFeed,writePresence,playersOnline,rotation,pruneFriends} from './friends.mjs';
+import {testerFriends,testerPeers,friendsFeed,writePresence,playersOnline,rotation,pruneFriends} from './friends.mjs';
 import {writeFleet,fleetStatus} from './fleet-status.mjs';
 import {bugIntake} from './bug-intake.mjs';
 import {testerLink,pruneTesterLinks} from './tester-link.mjs';
@@ -239,6 +239,7 @@ async function route(request,env,ctx){
   if(path==='/api/tester/relay')return secure(await testerRelay(request,env));
   if(path==='/api/tester/account')return secure(await testerAccount(request,env));
   if(['/api/roadmap','/api/status','/api/todo'].includes(path)&&request.method==='GET')return secure(await serveDoc(env,path.slice(5)));
+  if(path==='/api/peers')return secure(await testerPeers(request,env));
   if(path==='/api/friends'||path.startsWith('/api/friends/'))return secure(await testerFriends(request,env));
   if(path==='/api/clans'||path.startsWith('/api/clans/'))return secure(await testerClans(request,env));
   if(path==='/api/internal/clans'){if(!await authorised(request,env.TESTER_KEYS_TOKEN))throw new Rejection('unauthorised',401);if(request.headers.get('origin'))throw new Rejection('browser_write_forbidden',403);if(request.method!=='GET')throw new Rejection('method_not_allowed',405);return json(await clansFeed(env));}

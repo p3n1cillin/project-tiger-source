@@ -8,7 +8,11 @@
 //   GET  /api/internal/friends (Bearer TESTER_KEYS_TOKEN) -> {"pairs":[["NameA","NameB"],..]} accepted pairs, for the VPS's friends.tsv.
 //   PUT  /api/internal/presence (same token) {"accounts":["a…"]} -> the accounts with a live set right now (replaces the last list).
 //   GET  /api/players-online -> {"online":N,"in_activity":null}; GET /api/rotation -> {"week_start","items":[]} (public, cached).
+//   POST /api/peers {"node":"64 hex"} -> {"relay_url","update","peers":[{"node","rank"}]}: a launcher says where its PC is found, and hears where
+//   the PCs of those it plays with are (rank 0 a friend, 1 the same clan by invitation: an open clan is anybody). DELETE takes the row out.
+//   "update": the announced update's start (unix seconds, 0 none). docs/players-pcs-take-over.md.
 import {authorizeTester} from './tester-relay.mjs';
+import {read as readNotice} from './notice.mjs';
 
 const MAX_LINKS=100,FRESH_MS=150000,PER_KEY_HOUR=240,PER_IP_HOUR=600;
 const answer=(status,body,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
@@ -62,6 +66,29 @@ export async function testerFriends(request,env,{now=Date.now(),load=fetch}={}){
   else if(action==='accept'){note('rejected');return answer(404,{error:'No request from that Guardian'});}
  }else await env.DB.prepare('DELETE FROM friend_links WHERE a=? AND b=?').bind(a,b).run();// decline and remove: also cancels my own request
  note(action);return answer(200,await friendState(env,me,now));
+}
+
+const PEER_DAYS=7,PEERS_MOST=40;
+export async function testerPeers(request,env,{now=Date.now(),load=fetch}={}){
+ if(new URL(request.url).hostname!=='d1reimagined.com')return answer(404,{error:'not_found'});
+ if(request.method!=='POST'&&request.method!=='DELETE')return answer(405,{error:'method_not_allowed'},{Allow:'POST, DELETE'});
+ // it answers while hosted play is paused too
+ const {row,note,response}=await authorizeTester(request,env,{now,load,bucket:'tpe',event:'tester_peers',perKey:150,perIp:600,paused:()=>!env.RELAY_URL});
+ if(response)return response;
+ const mine=await env.DB.prepare('SELECT account FROM tester_accounts WHERE tester=?').bind(row.tester).first();
+ if(!mine){note('no_account');return answer(404,{error:'no_account'});}
+ const me=mine.account;
+ if(request.method==='DELETE'){await env.DB.prepare('DELETE FROM peers WHERE account=?').bind(me).run();note('off');return answer(200,{ok:true});}
+ const text=await request.text().catch(()=>'');
+ let node;try{node=text.length<=256?JSON.parse(text)?.node:null;}catch{node=null;}
+ if(typeof node!=='string'||!/^[0-9a-f]{64}$/.test(node)){note('rejected');return answer(400,{error:'That request was not understood.'});}
+ await env.DB.prepare('INSERT INTO peers(account,node,seen_at) VALUES(?,?,?) ON CONFLICT(account) DO UPDATE SET node=excluded.node,seen_at=excluded.seen_at').bind(me,node,new Date(now).toISOString()).run();
+ const {results=[]}=await env.DB.prepare(`SELECT p.node,MIN(t.rank) rank FROM (
+   SELECT CASE WHEN a=?1 THEN b ELSE a END account,0 rank FROM friend_links WHERE (a=?1 OR b=?1) AND status='accepted'
+   UNION ALL SELECT o.account,1 FROM clan_members m JOIN clans c ON c.id=m.clan AND c.open=0 JOIN clan_members o ON o.clan=m.clan WHERE m.account=?1
+  ) t JOIN peers p ON p.account=t.account WHERE p.account<>?1 AND p.seen_at>?2 GROUP BY p.account ORDER BY rank,p.seen_at DESC LIMIT ?3`)
+  .bind(me,new Date(now-PEER_DAYS*86400000).toISOString(),PEERS_MOST).all();
+ note('ok');return answer(200,{relay_url:env.RELAY_URL,update:(await readNotice(env,{now})).start||0,peers:results});
 }
 
 // The VPS's friends.tsv: accepted pairs by Guardian name.
