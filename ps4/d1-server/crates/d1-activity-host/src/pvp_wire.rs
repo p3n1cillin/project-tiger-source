@@ -487,6 +487,7 @@ impl CrucibleConn {
                     return;
                 }
                 self.host = Some(host);
+                self.zones_said.clear();
                 self.me = Some(me);
                 self.match_map = Some((map, playlist));
                 let restarts = {
