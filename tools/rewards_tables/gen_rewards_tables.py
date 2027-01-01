@@ -110,12 +110,12 @@ STRIKE, CRUCIBLE = 3602080346, 1111209135
 
 
 def drop_bands_table(m):
-    """From which character level Strike and Crucible drop each Common, Uncommon and Rare weapon and piece of armour, and
+    """From which character level Strike and Crucible drop each Common, Uncommon and Rare weapon, piece of armour, Ghost and artifact, and
     with what Attack or Defense: the rows of the item's own `sources` that name one of the two, as
     `requiredLevel:min:max:strike` (strike 1: the row names Strike). Of two rows of one level the later item level counts."""
     rows = []
     for v in m['DestinyInventoryItemDefinition'].values():
-        if v.get('tierType') not in (2, 3, 4) or v.get('bucketTypeHash') not in WEAPON_BUCKETS | ARMOR_BUCKETS \
+        if v.get('tierType') not in (2, 3, 4) or v.get('bucketTypeHash') not in WEAPON_BUCKETS | ARMOR_BUCKETS | {GHOSTS, ARTIFACTS} \
                 or not v.get('instanced') or not v.get('equippable') or v.get('itemType') == ITEM_TYPE_ENGRAM:
             continue
         bands = {}
@@ -144,6 +144,7 @@ def progressions_table(m):
 
 WEAPON_BUCKETS = {1498876634, 2465295065, 953998645}  # primary, special, heavy
 ARMOR_BUCKETS = {3448274439, 3551918588, 14239492, 20886954, 1585787867}  # helmet to class item
+GHOSTS, ARTIFACTS = 4023194814, 434908299
 
 
 def lit_from_start(n):

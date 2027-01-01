@@ -34,9 +34,9 @@ pub const ACTIVITY_ENGRAM_PER_MILLE: &[(Tier, u32)] = &[(Tier::Rare, 400), (Tier
 /// Uncommon engram. ⚠ STAND-IN, ours: the Rare chance above reused; the source of the level rule states no rates.
 pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
 
-/// `loot.strike_engrams`: how many Rare engrams the end of a strike leaves, at least and at most, and how many Legendary ones at
+/// `loot.strike_engrams`: how many Rare items the end of a strike leaves, at least and at most, and how many Legendary engrams at
 /// most, each of those at the chance above. The numbers are cryptarch-guide's for every strike playlist ("2-5 Rare Items",
-/// "(Possible) 0-3 Legendary Engrams"). ⚠ That the Rare ones come as engrams and that 2 to 5 are equally likely is ours.
+/// "(Possible) 0-3 Legendary Engrams"). ⚠ That 2 to 5 are equally likely is ours.
 pub const STRIKE_RARE_ENGRAMS: (u32, u32) = (2, 5);
 pub const STRIKE_LEGENDARY_ENGRAMS: usize = 3;
 

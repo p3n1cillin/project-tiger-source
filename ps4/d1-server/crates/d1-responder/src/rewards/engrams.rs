@@ -114,7 +114,7 @@ pub fn band_pool(tier: Tier, bucket: u32, class_type: u32, level: u32) -> Vec<u3
     pool
 }
 
-/// A weapon or piece of armour of `tier` that drops finished: any slot Strike has a band for at or below `level`, and an item of
+/// A weapon, piece of armour, Ghost or artifact of `tier` that drops finished: any slot Strike has a band for at or below `level`, and an item of
 /// the highest one. A slot without one yet drops nothing (no Common heavy weapon before level 7).
 pub fn dropped_gear(rng: &mut Rng, tier: Tier, class_type: u32, level: u32) -> Option<u32> {
     let t = tables();
