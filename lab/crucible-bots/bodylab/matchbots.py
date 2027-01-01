@@ -258,10 +258,10 @@ def mode_for(hash_):
 
 
 def bots_play(hash_):
-    """Trials of Osiris and Iron Banner are for people, and the bots cannot race."""
+    """Iron Banner is for people, and the bots cannot race. In Trials of Osiris they fill up since 1 January 2027, as on hosted servers: ours."""
     d = json.load(open(CRUCIBLE, encoding='utf-8'))
     name = next((p['name'] for p in d['playlists'] if p['hash'] == hash_), '')
-    return not name.startswith(('Trials', 'Iron Banner', 'Sparrow Racing'))
+    return not name.startswith(('Iron Banner', 'Sparrow Racing'))
 
 
 def past_team_pick(follow, since):
@@ -287,9 +287,10 @@ def py(*a, env=None, timeout=None):
 
 def mode_env(mode):
     """The brain's mode settings for a Crucible mode row: CB_MODE (revives are gated by mode) and CB_CONTROL (zone play
-    only in Control modes, cleared otherwise so a Control round followed by Clash leaves no zone goals behind)."""
+    only in modes that have places to play for, cleared otherwise so a Control round followed by Clash leaves no zone goals behind)."""
+    import rounds
     m = str(mode.get('id', ''))
-    return {'CB_MODE': m, 'CB_CONTROL': 'auto' if m in ('control', 'zone_control') else ''}
+    return {'CB_MODE': m, 'CB_CONTROL': 'auto' if m in ('control', 'zone_control', 'salvage', 'rift', *rounds.MODES) else ''}
 
 
 def nav_tiles(scan):

@@ -622,7 +622,17 @@ def main():
                 if time.time() - t_w > 1:
                     time.sleep(8)
                 # 22:05: each bot starts at a learned spawn point of its team's side (no drop + 10 s rebuilds later)
-                spots_ = {}
+                spots_, ids_ = {}, list(range(1, n_ + 1))
+                if os.environ.get('CB_SHARED_BOTS') == '1':
+                    # the game gives them the first free places on its list, behind the people
+                    import brain as _br, together
+                    try:
+                        got_ = together.Together(game, say).ask(together.LOOK)
+                        people_ = [i2_ for i2_ in range(together.MOST) if got_['players'] >> i2_ & 1 and i2_ not in got_['bots']] if not got_['why'] else [0]
+                        ids_ = [i2_ for i2_ in range(together.MOST) if i2_ not in people_][:n_]
+                        _br.seat_sides(ids_, people_)
+                    except OSError as exc_:
+                        say(f'bots: who is there is not known ({exc_})')
                 try:
                     import spawnmap as _sm, brain as _br
                     sm_ = _sm.SpawnMap()
@@ -635,7 +645,7 @@ def main():
                         if isinstance(me_, list):
                             mine_ = [q for q in mine_ if math.dist(q[:2], me_[:2]) >= 6] or mine_
                         k_ = {0: 0, 1: 0}
-                        for i2_ in range(1, n_ + 1):
+                        for i2_ in ids_:
                             tm_ = 0 if _br.team_of(i2_) == 0 else 1
                             side_ = mine_ if tm_ == 0 else theirs_
                             spots_[i2_] = side_[k_[tm_] % len(side_)]
@@ -667,25 +677,25 @@ def main():
                                 if len(out) >= k:
                                     break
                             return out
-                        n0_ = sum(1 for i2_ in range(1, n_ + 1) if _br.team_of(i2_) == 0)
+                        n0_ = sum(1 for i2_ in ids_ if _br.team_of(i2_) == 0)
                         mine_ = pick_(fl_, n0_)
                         theirs_ = pick_(list(reversed(fl_)), n_ - n0_)
                         if len(mine_) >= n0_ and len(theirs_) >= n_ - n0_:
                             a_, b_ = iter(mine_), iter(theirs_)
-                            for i2_ in range(1, n_ + 1):
+                            for i2_ in ids_:
                                 spots_[i2_] = list(next(a_) if _br.team_of(i2_) == 0 else next(b_))
                             say(f'bots: spread over the learned floor ({len(fl_)} points), not on you')
                         elif isinstance(me_, list):
                             r_ = max(3.5, 0.55 * n_)          # about 3 m between bots
-                            for i2_ in range(1, n_ + 1):
-                                ang_ = 2 * math.pi * i2_ / n_
+                            for i2_ in ids_:
+                                ang_ = 2 * math.pi * ids_.index(i2_) / n_
                                 spots_[i2_] = [me_[0] + r_ * math.cos(ang_), me_[1] + r_ * math.sin(ang_), me_[2] + 0.3]
                             say(f'bots: no learned floor on this map yet: a ring {r_:.1f} m around you, not on you')
                             # one of the five was put beside the ledge you stood on, and fell to his death
                             if os.environ.get('CB_MAP_KEY') and not os.environ.get('CB_TEAM_MODE'):
                                 try:
                                     import floorspot
-                                    for i2_, q_ in enumerate(floorspot.ring(me_, n_, os.environ['CB_MAP_KEY'], r_), 1):
+                                    for i2_, q_ in zip(ids_, floorspot.ring(me_, n_, os.environ['CB_MAP_KEY'], r_)):
                                         spots_[i2_] = q_
                                     say('bots: each on floor of the walking map: ' + ' '.join('[%.1f, %.1f, %.1f]' % tuple(q_) for q_ in spots_.values()))
                                 except (OSError, KeyError, ValueError, IndexError) as exc_:

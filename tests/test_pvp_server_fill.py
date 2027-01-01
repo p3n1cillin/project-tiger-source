@@ -23,13 +23,13 @@ class Assignment(unittest.TestCase):
             mode = next(m for m in self.modes if m['id'] == playlist['mode'])
             n = mode['max_players'] - 1
             row = dict(mode=mode['id'], count=n, leader=True, round_id=1)
-            self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, n))
+            self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, n, ()))
             row['leader'] = False
-            self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, 0))
+            self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, 0, ()))
 
     def test_watcher_starts_once_then_yields_to_new_leader(self):
         mode = next(m for m in self.modes if m['id'] == 'trials')
-        lead, follow = (4, mode, 5), (4, mode, 0)
+        lead, follow = (4, mode, 5, (1, 0, 1, 0, 1)), (4, mode, 0, ())
         app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json',
                    MOD='.', HERE='.', NO_WINDOW={})
         app.newest_watcher.side_effect = [True] * 5 + [False]
@@ -41,6 +41,8 @@ class Assignment(unittest.TestCase):
             start.return_value.poll.return_value = None
             fill.watch(app)
         start.assert_called_once()
+        self.assertEqual(start.call_args.kwargs['env']['CB_SIDES'], '1,0,1,0,1')
+        app.ensure_places.assert_called_with('pvp_factory', 'default')
         start.return_value.terminate.assert_called_once()
         self.assertEqual([call.args for call in app.py.call_args_list], [
             ('together.py', 'join'), ('bodylab.py', '--attach', '--do', 'bots:5'),
@@ -70,7 +72,7 @@ class Assignment(unittest.TestCase):
         for status in (None, {}, [], {'pvp_fill': 1}):
             self.assertIsNone(fill.assignment(status, self.modes))
         for bad in (dict(mode='unknown'), dict(leader=1), dict(count=True), dict(count=6),
-                    dict(count=-1), dict(count='2'), dict(round_id=None)):
+                    dict(count=-1), dict(count='2'), dict(round_id=None), dict(sides=[2]), dict(sides='1')):
             self.assertIsNone(fill.assignment({'pvp_fill': row | bad}, self.modes))
 
 

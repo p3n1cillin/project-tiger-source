@@ -20,17 +20,17 @@ def assignment(status, modes):
         return None
     if type(n) is not int or not 0 <= n <= min(11, int(mode['max_players']) - 1):
         return None
-    return serial, mode, n if row['leader'] else 0
+    sides = row.get('sides') or []
+    if not isinstance(sides, list) or any(type(s) is not int or s not in (0, 1) for s in sides):
+        return None
+    return serial, mode, n if row['leader'] else 0, tuple(sides) if row['leader'] and n else ()
 
 
 def current(modes, since):
-    import session
-    path = os.environ.get('D1_DISCORD_STATUS_FILE')
+    import hostlog
+    path = hostlog.status_path()
     if not path:
-        run = session.run_folder()[0]
-        if not run:
-            return None
-        path = Path(run) / 'discord-status.json'
+        return None
     try:
         if Path(path).stat().st_mtime < since:
             return None
@@ -72,18 +72,19 @@ def watch(app):
             previous = None
             if not row:
                 continue
-            serial, mode, count = row
+            serial, mode, count, sides = row
+            key = 'default' if world == 'pvp_factory' else world
             if app.py('together.py', 'join', timeout=30)[0]:
                 continue
+            # While the minute still runs: read for the first time, a map's walking map can take longer than the countdown.
+            app.ensure_mesh(world, key)
+            app.ensure_places(world, key)              # the zones, and in every mode where a side can stand up (spawnmap.py)
             if not count:
                 previous = row
                 continue
-            key = 'default' if world == 'pvp_factory' else world
             env = dict(os.environ, CB_SERVER_FILL='1', CB_SHARED_BOTS='1', CB_MAP_KEY=key,
-                       CB_TEAM_MODE='ffa' if not mode['teams'] else 'two', **app.mode_env(mode))
-            app.ensure_mesh(world, key)
-            if env.get('CB_CONTROL'):
-                app.ensure_places(world, key)
+                       CB_TEAM_MODE='ffa' if not mode['teams'] else 'two',
+                       CB_SIDES=','.join(map(str, sides)), **app.mode_env(mode))
             if current(modes, since) != row:
                 continue
             rc, out = app.py('bodylab.py', '--attach', '--do', f'bots:{count}', env=env, timeout=120)
@@ -92,7 +93,8 @@ def watch(app):
                 continue
             previous = row
             child = subprocess.Popen([sys.executable, os.path.join(app.HERE, 'brainsrun.py'),
-                                      str(int(mode.get('time_limit_s') or 900) + 600), 'localallies', f'map={key}'],
+                                      '3600',                 # (it is ended with the match; nine rounds are longer than any clock)
+                                      'localallies', f'map={key}'],
                                      cwd=app.MOD, env=env, **app.NO_WINDOW)
             app.say(f'Match {serial}: playing {count} bots in {mode["id"]}')
     finally:

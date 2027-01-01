@@ -176,6 +176,17 @@ if brain.FOLLOW:   # 06:00 strike mode: only the bots that have a body now (old 
             BOTS = _live_now
     else:
         BOTS = [i for i in BOTS if _has_body(i)]
+# Bots every player sees are on the session's list by their own ids: whoever else is there is somebody's Guardian, and nobody's but his to move.
+if os.environ.get('CB_SHARED_BOTS') == '1':
+    import together
+    try:
+        _shared = together.Together(g, print).ask(together.LOOK)['bots']
+    except OSError as _e:
+        _shared = []
+        print('the session\'s list is not readable:', _e)
+    if _shared:
+        brain.seat_sides(_shared, [i for i in BOTS if i not in _shared])
+        BOTS = [i for i in _shared if i in BOTS]
 # brains started again mid-raid: the bots named here are the team, one that is dead at that moment too
 for a_ in sys.argv[2:]:
     if a_.startswith('bots='):

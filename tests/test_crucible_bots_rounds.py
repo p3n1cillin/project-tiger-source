@@ -76,6 +76,36 @@ class WhatTheHostSays(Folder):
         r.look(4.0)
         self.assertIs(r.on, False)
 
+    def test_a_hosted_match_tells_it_in_the_status_file(self):
+        status = self.folder / 'discord-status.json'
+        def says(**row):
+            status.write_text(json.dumps({'details': 'x', 'pvp_fill': {'round_id': 7, **row}}), encoding='utf-8')
+        with mock.patch.dict(os.environ, CB_SERVER_FILL='1', D1_DISCORD_STATUS_FILE=str(status)):
+            r = rounds.Rounds('trials')
+            self.assertFalse(r.look(0.0))
+            self.assertIsNone(r.on)
+            says()
+            self.assertFalse(r.look(1.0))
+            says(round=1, playing=True)
+            self.assertTrue(r.look(2.0))
+            self.assertFalse(r.look(3.0), 'said once')
+            says(round=1)
+            self.assertFalse(r.look(4.0))
+            self.assertIs(r.on, False)
+            says(round=2, playing=True)
+            self.assertTrue(r.look(5.0))
+            log = hostlog.HostLog()
+            says(goals=[-1, 1, 0])
+            self.assertEqual([m['goals'] for m in brain.ZONES_SAID.finditer(log.new()) if m['goals']], [b'-1, 1, 0'])
+            self.assertEqual(log.new(), b'')
+
+    def test_who_is_on_which_side_in_a_shared_match(self):
+        with mock.patch.dict(os.environ, CB_SIDES='1,0,1'), mock.patch.dict(brain.SIDES, clear=True), mock.patch.object(brain, 'FOLLOW', False):
+            self.addCleanup(brain.OTHERS.clear)
+            brain.seat_sides([2, 3, 4], [0, 1])
+            self.assertEqual([brain.team_of(i) for i in range(5)], [0, 0, 1, 0, 1])
+            self.assertEqual(brain.OTHERS, [1])
+
     def test_other_modes_and_no_log(self):
         self.host('round 1 begins')
         self.assertFalse(rounds.Rounds('clash', self.log).look(1.0))
