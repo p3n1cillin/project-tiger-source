@@ -139,7 +139,7 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
-    /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light, a Three of Coins, a package or a stack that is dismantled, one taken from it.
+    /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light, a Three of Coins, an item that pays reputation, a package or a stack that is dismantled, one taken from it.
     Consume(ops::ItemSelector),
 }
 
@@ -165,6 +165,23 @@ const CLOCK_SLACK: i64 = 2;
 const MOTE: i16 = 889;
 const MOTE_XP: u32 = 1000;
 
+/// Consumables that pay reputation with a faction, and how much: the progression (179 House of Judgment, 124 Vanguard,
+/// 125 Crucible) and the amount of their definitions' action in the 56578 packages, as the Mote's.
+const REPUTATION: [(i16, &str, u32); 8] = [
+    (3256, "r1_s3_factions_fallen", 50),  // Treasure Key
+    (3652, "r1_s3_factions_fallen", 50),  // Token of Judgment
+    (3653, "r1_s3_factions_fallen", 50),  // Token of Identity
+    (3654, "r1_s3_factions_fallen", 50),  // Token of Flight
+    (3646, "r1_s3_factions_fallen", 75),  // Armor Core
+    (3647, "r1_s3_factions_fallen", 100), // Weapon Core
+    (2628, "faction_fotc_vanguard", 250), // Vanguard Commendation
+    (2629, "faction_pvp", 250),           // Crucible Commendation
+];
+
+fn reputation_of(content: i16) -> Option<(&'static str, u32)> {
+    REPUTATION.iter().find(|r| r.0 == content).map(|r| (r.1, r.2))
+}
+
 /// A 402 on a STACK item (no instance: `{instanced 0, instance 0, content, n}`) is the use of a consumable, e.g. Heavy
 /// Ammo Synthesis, or the opening of a package (seen in a 56578 lab run: a Treasure of Ages sent the synthesis form and
 /// its armor piece arrived). `n` is how many the client holds (native runs: 1 held 1, 5 held 5, then 4), not an action. Stock
@@ -173,7 +190,7 @@ const MOTE_XP: u32 = 1000;
 /// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     let content = item.index as u16;
-    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || packages::is_bag(content) || dismantles(content);
+    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content);
     on && !item.instanced && item.instance == 0 && n > 0 && used()
 }
 
@@ -274,7 +291,12 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
                 if SYNTHESES.contains(&item.index) {
                     start_synthesis_cooldown(&mut after, crate::live_clock())?;
                 }
-                use_one(&mut after, item)?
+                let mut used = use_one(&mut after, item)?;
+                if let Some((faction, amount)) = reputation_of(item.index) {
+                    after.reputation_grants.push((faction.into(), amount));
+                    used += &format!(", +{amount} {faction}");
+                }
+                used
             }
         };
         if after.log.is_empty() && after.attributes == before.attributes {
@@ -407,6 +429,28 @@ mod tests {
         let mut spent = seeded.clone();
         spent.take(MOTE as u16, 1).unwrap();
         assert_ne!(after.profile, spent.profile, "more than the Mote's removal: {}", served.what);
+    }
+
+    /// Each is gone once used, and its faction has the reputation in the save.
+    #[test]
+    fn a_reputation_item_is_used_up_and_pays_its_faction() {
+        if test_store().is_none() { return }
+        for (hash, faction, amount) in [(142_694_124_u32, "r1_s3_factions_fallen", 50), (2_990_972_208, "r1_s3_factions_fallen", 100),
+            (2_470_198_233, "faction_fotc_vanguard", 250), (3_204_263_040, "faction_pvp", 250)] {
+            let content = crate::content::item_index(hash).unwrap();
+            let before = store_io::load(&[], 0).unwrap();
+            let mut seeded = before.clone();
+            seeded.give(content, 2, 99).unwrap();
+            store_io::commit(&before, &seeded, "seed").unwrap();
+            let had = crate::player_store::view(|s| s.chr().progress.get(faction).copied().unwrap_or(0)).unwrap();
+            let item = ops::ItemSelector { instanced: false, instance: 0, index: content as i16 };
+            assert!(stack_use(&item, 2, true));
+            let served = answer(402, Job::Consume(item), 5);
+            assert!(served.committed.is_some(), "{}", served.what);
+            assert_eq!(store_io::load(&[], 0).unwrap().quantity(content), 1, "{hash}");
+            let has = crate::player_store::view(|s| s.chr().progress[faction]).unwrap();
+            assert_eq!(has, had + amount, "{hash}");
+        }
     }
 
     /// A used synthesis holds back all three for its 300 seconds, in the save and in what the client is sent.

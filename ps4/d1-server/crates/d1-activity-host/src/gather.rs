@@ -157,6 +157,10 @@ fn ranges(list: &str) -> Vec<(u32, u32, u32)> {
         .collect()
 }
 
+const TREASURE_KEY: u32 = 142_694_124;
+/// Judgment, Identity, Flight.
+const VARIKS_TOKENS: [u32; 3] = [1_322_081_400, 2_551_875_383, 420_519_466];
+
 /// The report's length in bytes up to the end of the place.
 const BODY_MIN: u32 = 70;
 /// Places paid for between two joins at most: they come from the player's client, and nobody opens this many in one visit.
@@ -175,7 +179,7 @@ pub fn report(image: &[u8]) -> Option<([u8; 8], [u32; 3])> {
     real.then_some((crate::state::body_bits(image, 225, 64)?.to_be_bytes(), place))
 }
 
-/// `(item, count)` stacks. A small chest of the Prison: Glimmer, and by chance Strange Coins, Motes of Light and a material. A chest: 37 to 50 Glimmer (the captures' range, 29 chests on three planets) and one of the
+/// `(item, count)` stacks. A small chest of the Prison: Glimmer, and by chance Strange Coins, Motes of Light, a material, a Treasure Key and a token. A chest: 37 to 50 Glimmer (the captures' range, 29 chests on three planets) and one of the
 /// destination's material, two in a quarter of them; a node: one. Which material belongs to which destination is the items'
 /// own naming, seen in the captures for Venus only.
 pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<(u32, u32)> {
@@ -187,12 +191,15 @@ pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<
     }
     if opened == Opened::PrisonChest {
         // Project Golden Age's table (its docs/catalogs/raid-chest-loot.tsv): what lies in it is known, the odds are its choice.
-        // Left out: its Treasure Key and Tokens, which nothing here takes yet.
         let bits = |at: u32, n: u64| (roll >> at) % n;
         out.extend((bits(8, 2) == 0).then(|| (STRANGE_COIN, 1 + bits(16, 3) as u32)));
         out.extend((bits(9, 2) == 0).then(|| (MOTE_OF_LIGHT, 1 + bits(24, 2) as u32)));
         let any = [Destination::Earth, Destination::Moon, Destination::Venus, Destination::Mars][bits(32, 4) as usize];
         out.extend((bits(10, 2) == 0).then(|| material_of(Some(any))).flatten().map(|m| (m, 2 + bits(40, 3) as u32)));
+        // One in ten a Treasure Key, one in twenty a token: both are House of Judgment reputation when used.
+        let odds = bits(48, 200);
+        out.extend((odds % 10 == 9).then_some((TREASURE_KEY, 1)));
+        out.extend((190..).contains(&odds).then(|| (VARIKS_TOKENS[bits(40, 3) as usize], 1)));
         return out;
     }
     if opened == Opened::Chest {
@@ -272,5 +279,7 @@ mod tests {
         assert_eq!(opened(&[1851, 3755]), Some(Ok(Opened::Hoard)));
         assert_eq!(pays(Opened::PrisonChest, None, 0), [(GLIMMER, 37), (STRANGE_COIN, 1), (MOTE_OF_LIGHT, 1), (2_882_093_969, 2)]);
         assert_eq!(pays(Opened::PrisonChest, None, 7 << 8).len(), 1, "Glimmer alone");
+        assert_eq!(pays(Opened::PrisonChest, None, 199 << 48 | 7 << 8).iter().map(|s| s.0).collect::<Vec<_>>(), [GLIMMER, TREASURE_KEY, VARIKS_TOKENS[(199 << 8) % 3]]);
+        assert_eq!(pays(Opened::PrisonChest, None, 9 << 48 | 7 << 8).last(), Some(&(TREASURE_KEY, 1)));
     }
 }
