@@ -11,7 +11,7 @@
 //! [`crate::trials_weekends`] goes, would have moved the Dawning into the first days of December by now.)
 //!
 //! In no calendar, so not here: 360 (the Tower `city_tower_fol`; its only date is one week of January 2025), and 382 and 383
-//! (`city_tower_queen`). 6515 (most of the Dawning's goods) is on for good since 13 December 2016, in the client itself.
+//! (`city_tower_queen`; the activity host gives the queen's Tower by the clock, `queens_tower.rs`). 6515 (most of the Dawning's goods) is on for good since 13 December 2016, in the client itself.
 
 /// `(from, until, flags)`, Unix seconds.
 type Event = (u64, u64, &'static [u16]);
