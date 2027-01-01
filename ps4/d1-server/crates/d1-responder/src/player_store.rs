@@ -9147,6 +9147,32 @@ pub(crate) fn cards_follow_level(before: Option<u32>) -> anyhow::Result<()> {
 /// object is what re-equips the live player), and the game leaves the Guardian's gear alone when nothing
 /// but the bar differs. Read, encoded and stored under one lock, so a swap made meanwhile is not lost.
 fn card_follows_xp() -> anyhow::Result<bool> {
+    change_peer_card("the experience bar", |s, obj| write_level_part(obj, PEER_LEVEL_PART_AT, store_level_part(s)))
+}
+
+/// Effect `row` of the content's list is on the Guardian until `until`, by the client's clock: an entry of the peer view.
+pub(crate) fn card_effect(row: u8, now: i64, until: i64) -> anyhow::Result<bool> {
+    change_peer_card("a timed effect", |_, obj| write_timed_effect(obj, row, now, until))
+}
+
+/// The peer view's eight timed effects, `{u8 row (0xFF: none), i64 end at +8}`. The game applies each while its clock is before the
+/// end (`0x912240`, from Project Golden Age, whose place for it is the character record's, 0x38 further).
+const PEER_TIMED_AT: usize = 0x718;
+
+/// The effect's own entry, or else the first that is empty or over, gets `row` and `until`; false when all eight still run.
+fn write_timed_effect(obj: &mut [u8], row: u8, now: i64, until: i64) -> bool {
+    let Some(table) = obj.get_mut(PEER_TIMED_AT..PEER_TIMED_AT + 8 * 16) else { return false };
+    let end = |e: &[u8]| i64::from_le_bytes(e[8..16].try_into().unwrap());
+    let free = |e: &[u8]| e[0] == 0xFF || end(e) <= now;
+    let Some(at) = table.chunks(16).position(|e| e[0] == row).or_else(|| table.chunks(16).position(free)) else { return false };
+    let entry = &mut table[16 * at..16 * (at + 1)];
+    entry[0] = row;
+    entry[8..].copy_from_slice(&until.to_le_bytes());
+    true
+}
+
+/// The stored peer view changed by `change` (false: it stays) and sent to the game.
+fn change_peer_card(what: &str, change: impl FnOnce(&Store, &mut [u8]) -> bool) -> anyhow::Result<bool> {
     let Some(m) = current_store() else { return Ok(false) };
     let oracle = crate::vendor::oracle_path();
     let (peer, key) = {
@@ -9155,18 +9181,17 @@ fn card_follows_xp() -> anyhow::Result<bool> {
         if s.pending_created {
             return Ok(false);
         }
-        let part = store_level_part(&s);
         let Some(at) = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-")) else { return Ok(false) };
         let card = &s.chr().roster[at];
         let Some(key) = card.name.trim_end_matches(".bin").rsplit('-').next().and_then(|k| u64::from_str_radix(k, 16).ok()) else { return Ok(false) };
         // Not through the decoded cache: every kill makes a new card.
         let mut obj = crate::vendor::decode_object(&oracle, PEER_TAG, &card.payload, "xp-card")?;
-        if !write_level_part(&mut obj, PEER_LEVEL_PART_AT, part) {
+        if !change(&s, &mut obj) {
             return Ok(false);
         }
         let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, &obj, &crate::vendor::unique_name("xp-card"))?;
         s.chr_mut().roster[at].payload = peer.clone();
-        s.touch("the experience bar");
+        s.touch(what);
         (peer, key)
     };
     queue_peer_push(peer, key)?;
@@ -10436,6 +10461,17 @@ mod hex64 {
 
 #[cfg(test)]
 mod tests {
+    /// A used head takes the first entry that is free or over, and its own one again.
+    #[test]
+    fn a_timed_effect_takes_a_free_entry() {
+        let mut obj = vec![0xFFu8; PEER_TIMED_AT + 128];
+        let entry = |obj: &[u8], i: usize| (obj[PEER_TIMED_AT + 16 * i], i64::from_le_bytes(obj[PEER_TIMED_AT + 16 * i + 8..][..8].try_into().unwrap()));
+        assert!(write_timed_effect(&mut obj, 19, 100, 1_900) && write_timed_effect(&mut obj, 35, 200, 2_000));
+        assert_eq!((entry(&obj, 0), entry(&obj, 1)), ((19, 1_900), (35, 2_000)));
+        assert!(write_timed_effect(&mut obj, 35, 1_950, 3_750) && write_timed_effect(&mut obj, 7, 1_950, 3_000));
+        assert_eq!((entry(&obj, 0), entry(&obj, 1), entry(&obj, 2).0), ((7, 3_000), (35, 3_750), 0xFF));
+    }
+
     #[test]
     fn a_profile_follows_only_an_unlock_object_that_changed() {
         let mut served = BTreeMap::new();
