@@ -104,7 +104,9 @@ number nothing gives us.
 | Voltage charges, SIVA charges, cannon colours, safe rooms, Critical SIVA Density, pillars | community; only the pieces that have rows are written |
 | Four Foundry waves (arrival and three charging cycles) | inferred from the counts |
 | Rotating Den dispenser banks and monitors until a shield break or missed screen, with the second squad group below half health | bank order and half-health threshold provisional |
-| The first stage of the war rig stepped through the seven progress triggers | ours: the trigger order is the rows' index order |
+| The first stage of the war rig stepped through the seven progress triggers | ours: the trigger order is the rows' index order. A later trigger counts for the ones before it, and after the first one the next step comes by itself after 120 s |
+| The Engine's cutscene starts when somebody is in `pm_cinematic_start`, or after 120 s, and is over 30 s after the first player saw it to its end, or after 180 s | the monitor is a row of the same bundle; that the film starts there is the community's account; the times are ours |
+| A cannon Captain comes again 45 s after the last one fell while the Servitor of his colour stands. A Captain or Servitor the game has not reported alive after 60 s is not waited for | ours: a lost cannon left a Servitor nobody could bring down |
 | Aksis cycles three lane sets. Each round waits for Servitor defeats and a fresh shield break or its timeout. Three stuns extend damage before density. Final stand begins at five percent. | Community sequence, provisional timings and row bindings, offline only |
 | Two unused rooms offered per warning when available. A reported destroyed doorway object seals its room and excludes that volume from the wipe | doorway switch identity, device polarity and filter effects unverified in game |
 | Foundry uses normal respawns | Keep the initial yard outside the hard wipe to avoid racing normal respawns. |
@@ -122,7 +124,7 @@ number nothing gives us.
 | 2 | `nest_phase` | z_nest | none (jump scares in the root) | `pm_complete_phase` |
 | 3 | `nest_boss_phase` | z_nest | `raid_promise_nest_boss` (0x9d51e118) | `pt_complete_phase` after the boss falls and the chest stands |
 | 4 | `nest_exit_phase` | z_nest | none (hallway squads and jump scares in the root) | `pt_complete_phase` |
-| 5 | `horizon_cinematic_phase` | z_horizon | `raid_promise_horizon` (0x89ee93a7), the cutscene only | the cutscene is done |
+| 5 | `horizon_cinematic_phase` | z_horizon | `raid_promise_horizon` (0x89ee93a7), the cutscene only | the cutscene is done, or its time is up |
 | 6 | `horizon_phase` | z_horizon | `raid_promise_horizon` | `pt_encounter_complete`, then `pm_spawn_loot` and the chest |
 | 7 | `horizon_trench_phase` | z_horizon | none | `pt_complete_phase` |
 | 8 | `guard_caves_phase` | z_guard | none (maze squads and puzzle in the root) | the third air lock's monitor (ours) |

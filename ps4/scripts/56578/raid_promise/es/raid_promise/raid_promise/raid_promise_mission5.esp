@@ -6,7 +6,8 @@
 # Phase 5, horizon_cinematic_phase: the cutscene before the war rig. The phase
 # row has no rows of its own (no objective, no trigger); its cutscene is a row
 # of the horizon bundle (war_rig_intro_cinematic), so this phase plays it and
-# ends when every player has seen or skipped it.
+# ends when every player has seen or skipped it. It starts when somebody reaches the
+# barricade, or after two minutes (ours).
 
 encounter_handle raid_promise_horizon
 
@@ -16,9 +17,11 @@ script init(): pass
 script complete(): pass
 
 script main():
+    raid_promise_horizon.show_engine()
+    sleep_until_timeout(raid_promise_horizon.at_barricade(), 120)
     raid_promise_horizon.play_intro()
     seq_at_7e56d6a8 = true  # recorded sequences
-    sleep_until(raid_promise_horizon.intro_done())
+    sleep_until_timeout(raid_promise_horizon.intro_done(), 180)  # open value: ours, for a client that never reports it done
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

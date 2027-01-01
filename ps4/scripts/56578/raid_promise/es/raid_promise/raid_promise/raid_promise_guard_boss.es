@@ -37,6 +37,9 @@ string third = ""
 int cursor = 0
 bool challenge_live = true
 int pairs = 0
+# The Captains and the Servitors standing in the arena now: -1 is none.
+int cannon_set = -1
+int servitor_set = -1
 
 # Order from the entrance toward the cache, from the placed laser rows.
 # The association between individual monitors and beams is provisional.
@@ -178,22 +181,39 @@ def damage_windows():
 # Both encounters share the same arena. Only this bundle has individual
 # captain and Servitor rows. These methods never start the mobile boss.
 def captains(round):
+    cannon_set = round
     cannon_captain[round].place_set(obj_infantry)
 
 def captains_down(round):
     return cannon_captain[round].all_down()
 
 def servitors(index):
+    servitor_set = index
     promise_servitor[index].place_set(obj_boss)
 
 def servitors_down(index, required):
     return promise_servitor[index].down_count() >= required
 
 def retire(index):
+    servitor_set = -1
     promise_servitor[index].retire()
 
 def retire_captains(index):
+    cannon_set = -1
     cannon_captain[index].retire()
+
+# A standing Servitor always has the Captain of its colour to take a cannon from.
+@startup()
+script cannon_clock():
+    while true:
+        sleep(1)
+        for set in cannon_captain:
+            set.tick()
+        for set in promise_servitor:
+            set.tick()
+        if cannon_set >= 0 and servitor_set >= 0:
+            targets = promise_servitor[servitor_set]
+            cannon_captain[cannon_set].renew(not targets.down(targets.sq_servitor_arc), not targets.down(targets.sq_servitor_solar), not targets.down(targets.sq_servitor_void), obj_infantry)
 
 incident_listener feed
 
@@ -227,11 +247,11 @@ script sc_aksis():
         boss.raise_shield(heroic())
         empower()
         place_group(lane_round(round), obj_infantry)
-        cannon_captain[round].place_set(obj_infantry)
-        promise_servitor[round].place_set(obj_boss)
+        captains(round)
+        servitors(round)
         sleep_until(promise_servitor[round].all_down() or finished())
         sleep_until_timeout(boss.broken() or finished(), 60)
-        promise_servitor[round].retire()
+        retire(round)
         boss.lower_shield()
         if finished():
             break
@@ -251,7 +271,7 @@ script sc_aksis():
         boss.strike()
         boss.dim_pillars()
         if cannon_captain[round].all_down():
-            cannon_captain[round].retire()
+            retire_captains(round)
         round = round + 1
         if round == 3:
             round = 0

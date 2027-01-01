@@ -995,7 +995,7 @@ describe("Splicer's Den reports", { skip: skipReplay }, () => {
 
 describe("Siege Engine reports", { skip: skipReplay }, () => {
   for (const [activityHash,mode] of [[0x0f8af752,"legacy"],[0x0f8af752,"mixed"],[0x52bb19d0,"departure"],
-                                   [0x19a3bc56,"rejoin"],[0xc80c4bbf,"natural"]])
+                                   [0x19a3bc56,"rejoin"],[0xc80c4bbf,"natural"],[0x0f8af752,"silent"]])
   it("resolves the intro against the current fireteam on "+mode, async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(bundlesFile);
@@ -1014,7 +1014,12 @@ describe("Siege Engine reports", { skip: skipReplay }, () => {
     roster("a","b","c");
     for (const key of ["a","b","c"]) send({type:"player_spawned",key});
     advance();
-    const film = events.flatMap(e=>e.changes??[]).find(c=>c.kind==="cinematic" && c.state.playing);
+    const playing = () => events.flatMap(e=>e.changes??[]).find(c=>c.kind==="cinematic" && c.state.playing);
+    assert.ok(!playing(),"not before somebody is at the barricade");
+    const barricade = bundles.bundles.find(b=>b.bundle>>>0===BUNDLES.raid_promise_horizon).rows.find(r=>r.name==="pm_cinematic_start");
+    send({type:"player_monitor",bundle:BUNDLES.raid_promise_horizon,type_index:barricade.typeIndex,count:1});
+    advance();
+    const film = playing();
     assert.ok(film);
     const vote = (key,type="cinematic_skipped") => send({type,key,bundle:film.item.bundle,type_index:film.item.typeIndex});
     vote("guest","cinematic_finished");
@@ -1029,7 +1034,8 @@ describe("Siege Engine reports", { skip: skipReplay }, () => {
     vote("b",mode==="natural"?"cinematic_finished":"cinematic_skipped");
     advance();
     assert.equal(next(),0,"third viewer still watching");
-    if (mode==="legacy") vote(undefined,"cinematic_finished");
+    if (mode==="silent") for (let i=0;i<4;i++) advance(); // 35 s after the first one saw it to the end
+    else if (mode==="legacy") vote(undefined,"cinematic_finished");
     else if (mode==="departure") roster("a","b");
     else vote("c",mode==="natural"?"cinematic_finished":"cinematic_skipped");
     if (mode==="rejoin") {
@@ -1041,6 +1047,63 @@ describe("Siege Engine reports", { skip: skipReplay }, () => {
     assert.equal(next(),1);
     assert.equal(session.hardWipeArmed,true);
     assert.deepEqual(session.assistList(),[]);
+  });
+
+  async function encounter(phase, group) {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesFile);
+    const {scripts} = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api,FOLDER),bundles);
+    const session = await ActivitySession.create({
+      activity:"raid_promise",activityHash:0x0f8af752,bs,bundles,scripts,
+      phaseIndex:PHASES.indexOf(phase),emit:()=>undefined,incidents:IncidentTable.load(),
+    });
+    const bundle = bundles.bundles.find(b=>b.bundle>>>0===BUNDLES[group]);
+    const events = [];
+    const send = msg => events.push(...session.handle(msg));
+    const index = name => bundle.rows.find(r=>r.name===name).typeIndex;
+    const report = (name,type,args) => send({bundle:bundle.bundle,type_index:index(name),type,...args});
+    let tick = 0;
+    const advance = s => {for(let i=0;i<session.tickHz*s;i++)send({type:"tick",now:++tick});};
+    const placed = name => events.flatMap(e=>e.changes??[]).filter(c=>c.kind==="squad" && c.item.bundle>>>0===bundle.bundle>>>0 &&
+      c.item.typeIndex===index(name) && (c.state.bodies>0 || c.state.named===true)).map(c=>c.state.placedAt);
+    send({type:"start"});
+    send({type:"player_spawned",key:"0"});
+    advance(10);
+    return {report,advance,placed};
+  }
+
+  it("counts a spot the party ran past, and goes on by itself from one that never reports", async () => {
+    const past = await encounter("horizon_phase","raid_promise_horizon");
+    past.advance(200);
+    assert.equal(past.placed("sq_p1_melee[0]").length,0,"nothing before the party sets out");
+    past.report("pt_p1_player_progress[6]","trigger",{key:"0"});
+    past.advance(8);
+    assert.ok(past.placed("sq_p1_final_wave").length);
+    const silent = await encounter("horizon_phase","raid_promise_horizon");
+    silent.report("pt_p1_player_progress[0]","trigger",{key:"0"});
+    silent.advance(115);
+    assert.equal(silent.placed("sq_p1_melee[1]").length,0);
+    silent.advance(10);
+    assert.ok(silent.placed("sq_p1_melee[1]").length);
+  });
+
+  it("sends the next Captain while the Servitor of its colour stands, and waits for no Servitor that never came", async () => {
+    const aksis = await encounter("guard_boss_phase","raid_promise_guard_boss");
+    const captains = e => new Set(aksis.placed(`cannon_captain[0].sq_captain_${e}`)).size;
+    for (const count of [1,0]) {
+      for (const e of ["arc","solar"]) aksis.report(`cannon_captain[0].sq_captain_${e}`,"squad_alive",{count});
+      if (count) for (const e of ["arc","solar"]) aksis.report(`promise_servitor[0].sq_servitor_${e}`,"squad_alive",{count});
+      aksis.advance(4);
+    }
+    aksis.report("promise_servitor[0].sq_servitor_solar","squad_alive",{count:0});
+    aksis.advance(35);
+    assert.deepEqual(["arc","solar"].map(captains),[1,1],"not at once");
+    aksis.advance(20);
+    assert.deepEqual(["arc","solar"].map(captains),[2,1]);
+    aksis.report("promise_servitor[0].sq_servitor_arc","squad_alive",{count:0});
+    aksis.advance(5);
+    aksis.advance(110); // the 60 s for a shield that never reports, the stun and the density
+    assert.ok(new Set(aksis.placed("sq_left_infantry[1]")).size,"the round goes on without the void Servitor");
   });
 
   for (const [activityHash, heroic] of [[0x0f8af752, false], [0x52bb19d0, true], [0x19a3bc56, true], [0xc80c4bbf, true]])
