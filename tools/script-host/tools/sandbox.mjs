@@ -27,7 +27,7 @@ import {
 } from "../src/sandbox_mission.mjs";
 import { NOT_CHECKED } from "../src/sandbox_check.mjs";
 import { newProblems, patch } from "../src/sandbox_edit.mjs";
-import { controlLine, readLive, STALE, writeControl } from "../src/sandbox_live.mjs";
+import { controlLine, readLive, STALE, whereLive, writeControl } from "../src/sandbox_live.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -193,8 +193,10 @@ export async function openWorld({ world, index, phase, maps = mapsDir(), scripts
 
 // ---- The page -------------------------------------------------------------------------------------------------
 
-// `state`: the folder the sidecar writes a running mission to (D1_SCRIPTS_STATE); `control`: that run's control file.
+// `state`: the folder the sidecar writes a running mission to (D1_SCRIPTS_STATE); `control`: that run's control file. Without
+// `state`, those of this PC's own servers, as their script host left them beside the rows.
 export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world, index, setup, state: stateDir, control } = {}) {
+  const running = () => (stateDir ? { state: stateDir, control } : whereLive(process.env.D1_BUNDLES_DIR ?? ""));
   // Writing to a running game wants the token only this server's own page can read.
   const token = randomBytes(16).toString("hex");
   let client;
@@ -440,8 +442,9 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         }
         if (pathname === "/api/drafts") return json(200, listDrafts(data));
         if (pathname === "/api/live") {
-          if (!stateDir) return reply(204, "");
-          return json(200, { ...readLive(stateDir, searchParams.get("id")), stale: STALE, control: Boolean(control), token });
+          const run = running();
+          if (!run.state) return reply(204, "");
+          return json(200, { ...readLive(run.state, searchParams.get("id")), stale: STALE, control: Boolean(run.control), token });
         }
         if (pathname === "/api/problems") {
           const name = searchParams.get("world");
@@ -487,14 +490,15 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         if (pathname === "/api/live/do") {
           if (req.headers["x-d1-token"] !== token) return json(403, { error: "refused" });
-          if (!control) return json(409, { error: "start the sandbox with --control FILE to act in the game" });
+          const run = running();
+          if (!run.control) return json(409, { error: "start the sandbox with --control FILE to act in the game" });
           // the mission the page shows
-          const live = readLive(stateDir, typeof body.instance === "string" ? body.instance : undefined);
+          const live = readLive(run.state, typeof body.instance === "string" ? body.instance : undefined);
           if (!live || live.age > STALE) return json(409, { error: "no running mission is being read" });
           const rows = client?.world === live.state.world ? listRows(client.session) : [];
           const said = [...live.state.squads ?? [], ...live.state.triggers ?? []];
           const line = controlLine(body, (key) => (rows.find((r) => r.key === key) ?? said.find((r) => r.key === key))?.name);
-          writeControl(control, line);
+          writeControl(run.control, line);
           return json(200, { ok: true, line });
         }
         if (pathname === "/api/retry") setup?.retry();

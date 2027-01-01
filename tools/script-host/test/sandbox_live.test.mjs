@@ -10,8 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { findBullshcript } from "../src/bullshcript.mjs";
-import { LiveState } from "../src/live_state.mjs";
-import { controlLine, readLive } from "../src/sandbox_live.mjs";
+import { LiveState, sayWhere, WHERE } from "../src/live_state.mjs";
+import { controlLine, readLive, whereLive } from "../src/sandbox_live.mjs";
 import { SimClient } from "../src/sandbox_client.mjs";
 import { liveFirst } from "../sandbox/list.js";
 import { Sidecar } from "../src/sidecar.mjs";
@@ -232,6 +232,34 @@ describe("the live routes", () => {
       page.close();
       looking.close();
       off.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("finds a This PC session by itself, from what its script host left beside the rows", async () => {
+    const dir = temp();
+    const before = process.env.D1_BUNDLES_DIR;
+    const control = join(dir, "ah-control.txt");
+    writeFileSync(join(dir, "w.json"), JSON.stringify(state));
+    process.env.D1_BUNDLES_DIR = temp();
+    const page = await serve({});
+    try {
+      assert.equal((await page.get()).status, 204, "none has run");
+      const env = { D1_BUNDLES_DIR: process.env.D1_BUNDLES_DIR, D1_SCRIPTS_STATE: dir, D1_AH_CONTROL_FILE: control };
+      sayWhere(env);
+      assert.equal(JSON.parse((await page.get()).text).control, false, "a host without D1_SANDBOX takes no commands");
+      sayWhere({ ...env, D1_SANDBOX: "1" });
+      const live = JSON.parse((await page.get()).text);
+      assert.deepEqual([live.state.world, live.control], ["not_a_world", true]);
+      assert.equal((await page.post({ do: "phase", index: 1 }, { "X-D1-Token": live.token })).status, 200);
+      assert.equal(readFileSync(control, "utf8"), "sandbox phase 1\n");
+      writeFileSync(join(process.env.D1_BUNDLES_DIR, WHERE), "{");
+      assert.deepEqual(whereLive(process.env.D1_BUNDLES_DIR), {});
+    } finally {
+      page.close();
+      rmSync(process.env.D1_BUNDLES_DIR, { recursive: true, force: true });
+      if (before === undefined) delete process.env.D1_BUNDLES_DIR;
+      else process.env.D1_BUNDLES_DIR = before;
       rmSync(dir, { recursive: true, force: true });
     }
   });

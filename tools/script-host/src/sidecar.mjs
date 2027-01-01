@@ -219,8 +219,9 @@ export class Sidecar {
     this.live = undefined;
     if (env.D1_SCRIPTS_STATE) {
       try {
-        const { LiveState } = await import("./live_state.mjs");
+        const { LiveState, sayWhere } = await import("./live_state.mjs");
         this.live = new LiveState(env.D1_SCRIPTS_STATE, this.session, msg.activity, (note) => this.write({ text: note, type: "log" }));
+        sayWhere(env);
       } catch (error) {
         this.write({ text: `D1_SCRIPTS_STATE not used: ${error.message}`, type: "log" });
       }

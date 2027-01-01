@@ -8,7 +8,7 @@
 // and counts only: nothing about who plays.
 
 import { mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { listRows, OBJECTIVE_STATES, rowKey } from "./sandbox_client.mjs";
 
 const EVERY = 500; // ms
@@ -37,6 +37,15 @@ export function forGame(state, phases) {
     ...state.waits.map((w) => `w\t${word(w.on)}`),
     "",
   ].join("\n");
+}
+
+// Beside the rows, which the sandbox the launcher opens reads too: where this run's state and control file are, so its Live
+// switch finds them by itself.
+export const WHERE = "live.json";
+export function sayWhere(env) {
+  if (!env.D1_BUNDLES_DIR) return;
+  const control = env.D1_SANDBOX === "1" && env.D1_AH_CONTROL_FILE ? resolve(env.D1_AH_CONTROL_FILE) : undefined;
+  writeFileSync(join(env.D1_BUNDLES_DIR, WHERE), JSON.stringify({ state: resolve(env.D1_SCRIPTS_STATE), control }));
 }
 
 export class LiveState {

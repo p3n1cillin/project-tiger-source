@@ -237,7 +237,7 @@ async function poll() {
   if (!$("live").checked) return;
   const note = $("livenote");
   if (!answer) {
-    note.textContent = "start the sandbox with --state FOLDER to see a running game";
+    note.textContent = "no game has run on this PC's own servers yet: start a This PC session and play a mission";
   } else {
     app.live = answer;
     const running = answer.instances ?? [];
