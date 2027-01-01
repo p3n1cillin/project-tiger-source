@@ -68,7 +68,7 @@ Order is `capture` except the two cinematic phases, which are inferred (above). 
 | 4 | `taken_reveal_base_phase` | `base` (8) | kill the Taken | `bundle_0e747941` | the reveal trigger, then the visage of Oryx (first in the capture; that he comes 10 s before the others is ours, nothing waits on him and how he leaves is not written), then the knight and the four psion squads, done once the knight is dead (ours; the knight is a named boss with a health bar, Syrok, Word of Oryx, and the step ends when it dies: footage of the original, order and presence only. It is never carried on) |
 | 5 | `goto_airfield_phase` | `base` (8, then 0) | goto the airfield | `bundle_0e747941` | the hall squads, phalanxes and anchors, then the trigger (the capture crosses the next phase's fly-in trigger about 6 s before this one; the phase arms its trigger as it starts and a fire within the 10 s before that still counts (an older one is forgotten), so either order works) |
 | 6 | `exfil_airfield_phase` | `airfield` (0) | exfil (goto) | `bundle_15823806` | the four airfield groups; the fly-in trigger (the capture crosses it first, before the goto trigger of the previous phase) and the exfil trigger; the party's ship (`ci_159_sep_entry`) flies in at the fly-in trigger; nothing waits on a squad |
-| 7 | `outro_cine_airfield_phase` | `airfield` (0 and 1) | none | none | `set_activity_complete()`, the outro cinematic (inferred), the lifetime's `end_game(30)` |
+| 7 | `outro_cine_airfield_phase` | `airfield` (0 and 1) | none | none | `set_activity_complete()`, the outro cinematic (inferred), the lifetime's `end_game()`, at once |
 
 Regions: a phase's region is the slice its first objective is served in in that run (the cinematic phases take the slice they play in).
 

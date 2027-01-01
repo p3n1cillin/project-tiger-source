@@ -83,7 +83,7 @@ Order is `capture` except the outro phase, which is inferred (above). The object
 | 7 | `phase_topknot_goto_orb` | `tower` (136) | go to the orb | `bundle_efe9269e` | the bridge at its kickoff trigger, the outer door and the shroud door's squads at the platform before it (each after 60 s at the latest, ours), the orb volume, which opens the inner door |
 | 8 | `phase_topknot_deadking_opening_orb` | `orb` (104) | the opening stage | `bundle_d07a6888` | the first stage's squads and the Dead King; done once the stage is dead (ours) |
 | 9 | `phase_topknot_deadking_closing_orb` | `orb` (104) | the closing stage | `bundle_d07a6888` | the later stages in six steps (ours); done once the Dead King's squad is dead (ours) |
-| 10 | `phase_topknot_cri_outro` | `orb` (104) | none (inferred) | none | `set_activity_complete()`, then the cinematic, then the lifetime's `end_game(30)` |
+| 10 | `phase_topknot_cri_outro` | `orb` (104) | none (inferred) | none | `set_activity_complete()`, then the cinematic, then the lifetime's `end_game()`, at once |
 
 Regions: a phase's region is the slice its first objective is served in in that run.
 

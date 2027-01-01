@@ -8,8 +8,9 @@
 # says what completes the objective (the loot button is an object and filter pair the phase holds,
 # not written): its wait is an open value of ours. The phase then waits a short time and completes
 # the activity (in that run the credits cinematic, activity 229, follows as a separate activity:
-# not part of this script). The lifetime then ends the game after the results (30 follows the #506
-# scripts' usage, unverified).
+# not part of this script). The lifetime then ends the game at once, after the last line
+# (the live capture: results and end in one tick,
+# notes/ps4-56578-wire-catalog-2026-11-05.md).
 
 mission_elevator_objective_nav pf_objective_button_loot
 mission_elevator_interact pf_placement_button_loot
@@ -20,7 +21,7 @@ bool seq_at_41c54a2 = false  # recorded sequences
 script init(): pass
 
 script complete():
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game()  # at once, as recorded: the next film or activity follows
 
 script main():
     pf_objective_button_loot.announce()
@@ -33,6 +34,7 @@ script main():
     pf_objective_button_loot.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+    sleep(19)  # the last two lines below, 21 s from the button, ours: the end would cut them off
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
