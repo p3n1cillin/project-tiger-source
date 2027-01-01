@@ -1167,6 +1167,8 @@ static void install_crash_handler(void) {
 // Destiny writes its own crash report (with a "halt information" reason) to
 // /temp0/temp/crash_folder/orbis/<folder>/crash_info.txt. Show the newest one.
 static void show_game_crash_report(void) {
+    const char* halt = (const char*)(D1_EBOOT + 0x274412C);  // build 56578: why the game halted itself, also when it wrote no report
+    if (d1_module_by_addr((u64)halt) && *halt) d1_log("the game halted itself: %.1023s", halt);
     char dir[4200];
     snprintf(dir, sizeof dir, "%s/temp0/temp/crash_folder/orbis", g_userdir);
     DIR* d = opendir(dir);

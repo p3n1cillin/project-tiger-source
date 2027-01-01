@@ -214,6 +214,57 @@ static void test_stale_map(u8* code) {
     puts("56578 stale map passed: real maps answer as before, a size that cannot be is \"not found\"");
 }
 
+// The game's own step from a callback's number to its function (0x1CFCA0), for numbers that stand for none, one that is there and one
+// whose function is null. The lookup itself is replaced.
+static GAME_ABI u32 seven(void) { return 7; }
+static void test_missing_callback(u8* code) {
+    struct { u32 number, more; GAME_ABI u32 (*fn)(void); u64 adjust; } out;
+    static const u32 gone[2] = {0, UINT32_MAX};
+    for (int i = 0; i < 2; i++) {
+        u32 in[2] = {gone[i], 5};
+        memset(&out, 0xEE, sizeof out);
+        ((GAME_ABI void (*)(void*, const u32*))(code + 0x1CFCA0))(&out, in);
+        assert(out.number == gone[i] && out.more == 5 && !out.adjust && !((u64)out.fn & 15));
+        assert(out.fn() == 0 && g_counts[16] == (u64)i + 1);
+    }
+    static u64 found[2] = {0, 0x40};
+    u8 known[] = {0xB0, 1, 0xC3}, look[11] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xC3};  // mov al,1; ret   mov rax,found; ret
+    memcpy(look + 2, &(u64){(u64)found}, 8);
+    assert(!mprotect(code + 0xE9000, 4096, PROT_READ | PROT_WRITE) && !mprotect(code + 0x1D2000, 4096, PROT_READ | PROT_WRITE));
+    memcpy(code + 0xE93E0, known, sizeof known);
+    memcpy(code + 0x1D21C0, look, sizeof look);
+    assert(!mprotect(code + 0xE9000, 4096, PROT_READ | PROT_EXEC) && !mprotect(code + 0x1D2000, 4096, PROT_READ | PROT_EXEC));
+    for (int there = 0; there < 2; there++) {
+        found[0] = there ? (u64)seven : 0;
+        ((GAME_ABI void (*)(void*, const u32*))(code + 0x1CFCA0))(&out, (u32[2]){4, 5});
+        assert(out.adjust == (there ? 0x40 : 0) && out.fn() == (there ? 7 : 0));
+    }
+    assert(g_counts[16] == 4);  // the null one counts when it is looked up and when it is called
+}
+
+// An object that waits to send an update: only one without a marked field stops waiting.
+static void test_blank_update(u8* code) {
+    u8* e = code + 0x28832D8 + 3 * 128;
+    u64 r[16] = {[4] = 3 * 128};
+    u32 list[2] = {0};
+    for (int i = 0; i < 5; i++) {
+        static const struct { u32 word, second, flags, left; } c[] = {{1, 0, 3, 3}, {0, 0, 3, 1}, {0, 0, 1, 1}, {0, 8, 2, 2}, {0, 0, 2, 0}};
+        memset(e, 0, 128);
+        *(u32*)(e + 0x18) = c[i].word;
+        if (i >= 3) {  // a list of 40 bits
+            list[1] = c[i].second;
+            *(u32**)(e + 0x18) = list;
+            *(u32*)(e + 0x20) = 0x3FFE | 40 << 14;
+        }
+        *(u16*)(e + 0x78) = (u16)c[i].flags;
+        int blank = ((GAME_ABI u8 (*)(void*))(code + 0x2C7650))(e + 0x18);
+        if (i >= 3) assert(blank == (i == 4));  // the game's own answer
+        on_update(r, NULL);
+        assert(*(u16*)(e + 0x78) == c[i].left);
+    }
+    assert(g_counts[17] == 2);
+}
+
 int main(void) {
     test_print_stack();
     const char* path = getenv("D1_EBOOT");
@@ -266,6 +317,7 @@ int main(void) {
     assert(g_counts && code[0x833411] == 0xE9);
     static const u32 null_site[] = {0xB5900E, 0xB58D43, 0xB58D48, 0xB593D6, 0xFF87B7, 0xFF8740};
     for (int i = 0; i < 6; i++) assert(code[null_site[i]] == 0xE9);
+    assert(code[0x1CFCE0] == 0xE9 && *(u32*)(code + 0x1CFCBF) && code[0xB54D3F] == 0xE9);
     assert(code[0x274C4A] == 0xE9 && code[0x324893] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
     static const struct { u32 site; int n; } door[] = {{0x5D18C4, 2}, {0x5D1924, 2}, {0x5D1984, 2}, {0x5D2CA6, 6}, {0x5D2E48, 2}, {0x5D2F4B, 6},
@@ -311,11 +363,15 @@ int main(void) {
     assert(g_counts[4] == 3);
     assert(out[0] == (0x1234 ^ 0x5678) && out[5] == out[0]);
     assert(!out[1] && !out[2] && !out[3] && !out[4]);
+    test_missing_callback(code);
+    test_blank_update(code);
     test_stale_map(code);
     test_null_guards(code);
     test_session_result();
     test_list_count(code);
     test_copied_count(code);
+    puts("56578 missing callback passed: one that isn't there is a call that does nothing");
+    puts("56578 blank update passed: only a wait without a marked field is called off");
     puts("56578 copied list count passed: none of the four copies writes past a list's room");
     puts("56578 list count passed: a count past the list's room empties the list instead of ending the game");
     puts("56578 null guards passed: absent entity in all three passes, two of four physics pairs without an object");
