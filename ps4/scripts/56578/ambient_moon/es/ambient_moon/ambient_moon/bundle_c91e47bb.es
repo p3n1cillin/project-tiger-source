@@ -31,6 +31,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -93,108 +94,144 @@ script sc_ambient():
 
 script sc_pf_simple_accel_hco():
     sleep_until_timeout(pf_simple_accel_hco.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_accel_hco.reached() or out <= 18))
+    out = out + 8
     pf_simple_accel_hco.start()
     while true:
         sleep_until(not held and pf_simple_accel_hco.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until(not held and (pf_simple_accel_hco.reached() or out <= 18))
+        out = out + 8
         pf_simple_accel_hco.start()
 
 script sc_pf_simple_crater_ridge():
     sleep_until_timeout(pf_simple_crater_ridge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_crater_ridge.reached() or out <= 18))
+    out = out + 8
     pf_simple_crater_ridge.start()
     while true:
         sleep_until(not held and pf_simple_crater_ridge.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until(not held and (pf_simple_crater_ridge.reached() or out <= 18))
+        out = out + 8
         pf_simple_crater_ridge.start()
 
 script sc_pf_simple_int_back_a():
     sleep_until_timeout(pf_simple_int_back_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_int_back_a.reached() or out <= 16))
+    out = out + 10
     pf_simple_int_back_a.start()
     while true:
         sleep_until(not held and pf_simple_int_back_a.back())  # dead 10 s (open value, ours)
+        out = out - 10
+        sleep_until(not held and (pf_simple_int_back_a.reached() or out <= 16))
+        out = out + 10
         pf_simple_int_back_a.start()
 
 script sc_pf_simple_int_back_b():
     sleep_until_timeout(pf_simple_int_back_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_int_back_b.reached() or out <= 17))
+    out = out + 9
     pf_simple_int_back_b.start()
     while true:
         sleep_until(not held and pf_simple_int_back_b.back())  # dead 10 s (open value, ours)
+        out = out - 9
+        sleep_until(not held and (pf_simple_int_back_b.reached() or out <= 17))
+        out = out + 9
         pf_simple_int_back_b.start()
 
 script sc_pf_simple_int_front():
     sleep_until_timeout(pf_simple_int_front.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_int_front.reached() or out <= 13))
+    out = out + 13
     pf_simple_int_front.start()
     while true:
         sleep_until(not held and pf_simple_int_front.back())  # dead 10 s (open value, ours)
+        out = out - 13
+        sleep_until(not held and (pf_simple_int_front.reached() or out <= 13))
+        out = out + 13
         pf_simple_int_front.start()
 
 script sc_pf_simple_loiter_left():
     sleep_until_timeout(pf_simple_loiter_left.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_loiter_left.reached() or out <= 20))
+    out = out + 6
     pf_simple_loiter_left.start()
     while true:
         sleep_until(not held and pf_simple_loiter_left.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (pf_simple_loiter_left.reached() or out <= 20))
+        out = out + 6
         pf_simple_loiter_left.start()
 
 script sc_pf_simple_loiter_right():
     sleep_until_timeout(pf_simple_loiter_right.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_loiter_right.reached() or out <= 20))
+    out = out + 6
     pf_simple_loiter_right.start()
     while true:
         sleep_until(not held and pf_simple_loiter_right.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (pf_simple_loiter_right.reached() or out <= 20))
+        out = out + 6
         pf_simple_loiter_right.start()
 
 script sc_pf_simple_loiter_stealth():
     sleep_until_timeout(pf_simple_loiter_stealth.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_loiter_stealth.reached() or out <= 21))
+    out = out + 5
     pf_simple_loiter_stealth.start()
     while true:
         sleep_until(not held and pf_simple_loiter_stealth.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_simple_loiter_stealth.reached() or out <= 21))
+        out = out + 5
         pf_simple_loiter_stealth.start()
 
 script sc_pf_simple_north_dome_a():
     sleep_until_timeout(pf_simple_north_dome_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_north_dome_a.reached() or out <= 17))
+    out = out + 9
     pf_simple_north_dome_a.start()
     while true:
         sleep_until(not held and pf_simple_north_dome_a.back())  # dead 10 s (open value, ours)
+        out = out - 9
+        sleep_until(not held and (pf_simple_north_dome_a.reached() or out <= 17))
+        out = out + 9
         pf_simple_north_dome_a.start()
 
 script sc_pf_simple_north_ridge():
     sleep_until_timeout(pf_simple_north_ridge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_north_ridge.reached() or out <= 18))
+    out = out + 8
     pf_simple_north_ridge.start()
     while true:
         sleep_until(not held and pf_simple_north_ridge.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until(not held and (pf_simple_north_ridge.reached() or out <= 18))
+        out = out + 8
         pf_simple_north_ridge.start()
 
 script sc_pf_simple_west():
     sleep_until_timeout(pf_simple_west.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_west.reached() or out <= 21))
+    out = out + 5
     pf_simple_west.start()
     while true:
         sleep_until(not held and pf_simple_west.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_simple_west.reached() or out <= 21))
+        out = out + 5
         pf_simple_west.start()
 
 script sc_pf_simple_wisdom_bouncers():
     sleep_until_timeout(pf_simple_wisdom_bouncers.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_wisdom_bouncers.reached() or out <= 24))
+    out = out + 2
     pf_simple_wisdom_bouncers.start()
     while true:
         sleep_until(not held and pf_simple_wisdom_bouncers.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_simple_wisdom_bouncers.reached() or out <= 24))
+        out = out + 2
         pf_simple_wisdom_bouncers.start()

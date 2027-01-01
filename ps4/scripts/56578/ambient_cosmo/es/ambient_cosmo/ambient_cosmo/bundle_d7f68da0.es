@@ -32,6 +32,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -96,117 +97,156 @@ script sc_ambient():
 
 script sc_amb_ambush_cablehive01():
     sleep_until_timeout(amb_ambush_cablehive01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_ambush_cablehive01.reached() or out <= 24))
+    out = out + 2
     amb_ambush_cablehive01.start()
     while true:
         sleep_until(not held and amb_ambush_cablehive01.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (amb_ambush_cablehive01.reached() or out <= 24))
+        out = out + 2
         amb_ambush_cablehive01.start()
 
 script sc_amb_ambush_comms01():
     sleep_until_timeout(amb_ambush_comms01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_ambush_comms01.reached() or out <= 23))
+    out = out + 3
     amb_ambush_comms01.start()
     while true:
         sleep_until(not held and amb_ambush_comms01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_ambush_comms01.reached() or out <= 23))
+        out = out + 3
         amb_ambush_comms01.start()
 
 script sc_amb_dropship_crashedship_1():
     sleep_until_timeout(amb_dropship_crashedship_1.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_dropship_crashedship_1.reached() or out <= 21))
+    out = out + 5
     amb_dropship_crashedship_1.start()
     while true:
         sleep_until(not held and amb_dropship_crashedship_1.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (amb_dropship_crashedship_1.reached() or out <= 21))
+        out = out + 5
         amb_dropship_crashedship_1.start()
 
 script sc_amb_dropship_hangar_1():
     sleep_until_timeout(amb_dropship_hangar_1.reached(), 35)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_dropship_hangar_1.reached() or out <= 19))
+    out = out + 7
     amb_dropship_hangar_1.start()
     while true:
         sleep_until(not held and amb_dropship_hangar_1.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (amb_dropship_hangar_1.reached() or out <= 19))
+        out = out + 7
         amb_dropship_hangar_1.start()
 
 script sc_amb_dropship_shack_1():
     sleep_until_timeout(amb_dropship_shack_1.reached(), 50)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_dropship_shack_1.reached() or out <= 21))
+    out = out + 5
     amb_dropship_shack_1.start()
     while true:
         sleep_until(not held and amb_dropship_shack_1.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (amb_dropship_shack_1.reached() or out <= 21))
+        out = out + 5
         amb_dropship_shack_1.start()
 
 script sc_amb_ptrl_smpl_road01():
     sleep_until_timeout(amb_ptrl_smpl_road01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_ptrl_smpl_road01.reached() or out <= 23))
+    out = out + 3
     amb_ptrl_smpl_road01.start()
     while true:
         sleep_until(not held and amb_ptrl_smpl_road01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_ptrl_smpl_road01.reached() or out <= 23))
+        out = out + 3
         amb_ptrl_smpl_road01.start()
 
 script sc_amb_ptrl_smpl_south01():
     sleep_until_timeout(amb_ptrl_smpl_south01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_ptrl_smpl_south01.reached() or out <= 23))
+    out = out + 3
     amb_ptrl_smpl_south01.start()
     while true:
         sleep_until(not held and amb_ptrl_smpl_south01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_ptrl_smpl_south01.reached() or out <= 23))
+        out = out + 3
         amb_ptrl_smpl_south01.start()
 
 script sc_amb_smpl_cliffshack01():
     sleep_until_timeout(amb_smpl_cliffshack01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cliffshack01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_cliffshack01.start()
     while true:
         sleep_until(not held and amb_smpl_cliffshack01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_cliffshack01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_cliffshack01.start()
 
 script sc_amb_smpl_comms01():
     sleep_until_timeout(amb_smpl_comms01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_comms01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_comms01.start()
     while true:
         sleep_until(not held and amb_smpl_comms01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_comms01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_comms01.start()
 
 script sc_amb_smpl_crashedship01():
     sleep_until_timeout(amb_smpl_crashedship01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_crashedship01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_crashedship01.start()
     while true:
         sleep_until(not held and amb_smpl_crashedship01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_crashedship01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_crashedship01.start()
 
 script sc_amb_smpl_overpass01():
     sleep_until_timeout(amb_smpl_overpass01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_overpass01.reached() or out <= 24))
+    out = out + 2
     amb_smpl_overpass01.start()
     while true:
         sleep_until(not held and amb_smpl_overpass01.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (amb_smpl_overpass01.reached() or out <= 24))
+        out = out + 2
         amb_smpl_overpass01.start()
 
 script sc_amb_smpl_shack01():
     sleep_until_timeout(amb_smpl_shack01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_shack01.reached() or out <= 21))
+    out = out + 5
     amb_smpl_shack01.start()
     while true:
         sleep_until(not held and amb_smpl_shack01.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (amb_smpl_shack01.reached() or out <= 21))
+        out = out + 5
         amb_smpl_shack01.start()
 
 script sc_amb_smpl_transit01():
     sleep_until_timeout(amb_smpl_transit01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_transit01.reached() or out <= 24))
+    out = out + 2
     amb_smpl_transit01.start()
     while true:
         sleep_until(not held and amb_smpl_transit01.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (amb_smpl_transit01.reached() or out <= 24))
+        out = out + 2
         amb_smpl_transit01.start()

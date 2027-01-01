@@ -26,6 +26,7 @@ static_array<object, 2> patrol_beacons
 script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -80,72 +81,96 @@ script sc_ambient():
 
 script sc_amb_dropship_crossroads():
     sleep_until_timeout(amb_dropship_crossroads.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_dropship_crossroads.reached() or out <= 21))
+    out = out + 5
     amb_dropship_crossroads.start()
     while true:
         sleep_until(not held and amb_dropship_crossroads.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (amb_dropship_crossroads.reached() or out <= 21))
+        out = out + 5
         amb_dropship_crossroads.start()
 
 script sc_amb_dropship_patrol_tank_yard():
     sleep_until_timeout(amb_dropship_patrol_tank_yard.reached(), 35)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_dropship_patrol_tank_yard.reached() or out <= 18))
+    out = out + 8
     amb_dropship_patrol_tank_yard.start()
     while true:
         sleep_until(not held and amb_dropship_patrol_tank_yard.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until(not held and (amb_dropship_patrol_tank_yard.reached() or out <= 18))
+        out = out + 8
         amb_dropship_patrol_tank_yard.start()
 
 script sc_amb_simple_far_building():
     sleep_until_timeout(amb_simple_far_building.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_simple_far_building.reached() or out <= 23))
+    out = out + 3
     amb_simple_far_building.start()
     while true:
         sleep_until(not held and amb_simple_far_building.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_simple_far_building.reached() or out <= 23))
+        out = out + 3
         amb_simple_far_building.start()
 
 script sc_amb_simple_far_building_hill():
     sleep_until_timeout(amb_simple_far_building_hill.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_simple_far_building_hill.reached() or out <= 23))
+    out = out + 3
     amb_simple_far_building_hill.start()
     while true:
         sleep_until(not held and amb_simple_far_building_hill.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_simple_far_building_hill.reached() or out <= 23))
+        out = out + 3
         amb_simple_far_building_hill.start()
 
 script sc_amb_simple_near_building():
     sleep_until_timeout(amb_simple_near_building.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_simple_near_building.reached() or out <= 24))
+    out = out + 2
     amb_simple_near_building.start()
     while true:
         sleep_until(not held and amb_simple_near_building.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (amb_simple_near_building.reached() or out <= 24))
+        out = out + 2
         amb_simple_near_building.start()
 
 script sc_amb_simple_patrol_shanks_back_area():
     sleep_until_timeout(amb_simple_patrol_shanks_back_area.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_simple_patrol_shanks_back_area.reached() or out <= 20))
+    out = out + 6
     amb_simple_patrol_shanks_back_area.start()
     while true:
         sleep_until(not held and amb_simple_patrol_shanks_back_area.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (amb_simple_patrol_shanks_back_area.reached() or out <= 20))
+        out = out + 6
         amb_simple_patrol_shanks_back_area.start()
 
 script sc_amb_simple_sniper_roof():
     sleep_until_timeout(amb_simple_sniper_roof.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_simple_sniper_roof.reached() or out <= 24))
+    out = out + 2
     amb_simple_sniper_roof.start()
     while true:
         sleep_until(not held and amb_simple_sniper_roof.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (amb_simple_sniper_roof.reached() or out <= 24))
+        out = out + 2
         amb_simple_sniper_roof.start()
 
 script sc_amb_simple_tank_side():
     sleep_until_timeout(amb_simple_tank_side.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_simple_tank_side.reached() or out <= 25))
+    out = out + 1
     amb_simple_tank_side.start()
     while true:
         sleep_until(not held and amb_simple_tank_side.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (amb_simple_tank_side.reached() or out <= 25))
+        out = out + 1
         amb_simple_tank_side.start()

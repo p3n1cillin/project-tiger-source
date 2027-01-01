@@ -29,6 +29,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -85,83 +86,110 @@ script sc_ambient():
 
 script sc_simple_bridge_front():
     sleep_until_timeout(simple_bridge_front.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_bridge_front.reached() or out <= 22))
+    out = out + 4
     simple_bridge_front.start()
     while true:
         sleep_until(not held and simple_bridge_front.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (simple_bridge_front.reached() or out <= 22))
+        out = out + 4
         simple_bridge_front.start()
 
 script sc_simple_north_back_squad():
     sleep_until_timeout(simple_north_back_squad.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_north_back_squad.reached() or out <= 22))
+    out = out + 4
     simple_north_back_squad.start()
     while true:
         sleep_until(not held and simple_north_back_squad.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (simple_north_back_squad.reached() or out <= 22))
+        out = out + 4
         simple_north_back_squad.start()
 
 script sc_simple_north_hobs_and_gobs():
     sleep_until_timeout(simple_north_hobs_and_gobs.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_north_hobs_and_gobs.reached() or out <= 20))
+    out = out + 6
     simple_north_hobs_and_gobs.start()
     while true:
         sleep_until(not held and simple_north_hobs_and_gobs.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (simple_north_hobs_and_gobs.reached() or out <= 20))
+        out = out + 6
         simple_north_hobs_and_gobs.start()
 
 script sc_simple_north_snipers():
     sleep_until_timeout(simple_north_snipers.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_north_snipers.reached() or out <= 23))
+    out = out + 3
     simple_north_snipers.start()
     while true:
         sleep_until(not held and simple_north_snipers.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (simple_north_snipers.reached() or out <= 23))
+        out = out + 3
         simple_north_snipers.start()
 
 script sc_simple_south_goblins():
     sleep_until_timeout(simple_south_goblins.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_south_goblins.reached() or out <= 20))
+    out = out + 6
     simple_south_goblins.start()
     while true:
         sleep_until(not held and simple_south_goblins.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (simple_south_goblins.reached() or out <= 20))
+        out = out + 6
         simple_south_goblins.start()
 
 script sc_simple_south_minotaurs():
     sleep_until_timeout(simple_south_minotaurs.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_south_minotaurs.reached() or out <= 24))
+    out = out + 2
     simple_south_minotaurs.start()
     while true:
         sleep_until(not held and simple_south_minotaurs.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (simple_south_minotaurs.reached() or out <= 24))
+        out = out + 2
         simple_south_minotaurs.start()
 
 script sc_vexcloud_bridge_ambient():
     sleep_until_timeout(vexcloud_bridge_ambient.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (vexcloud_bridge_ambient.reached() or out <= 20))
+    out = out + 6
     vexcloud_bridge_ambient.start()
     while true:
         sleep_until(not held and vexcloud_bridge_ambient.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (vexcloud_bridge_ambient.reached() or out <= 20))
+        out = out + 6
         vexcloud_bridge_ambient.start()
 
 script sc_vexcloud_bridge_guardians():
     sleep_until_timeout(vexcloud_bridge_guardians.reached(), 35)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (vexcloud_bridge_guardians.reached() or out <= 25))
+    out = out + 1
     vexcloud_bridge_guardians.start()
     while true:
         sleep_until(not held and vexcloud_bridge_guardians.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (vexcloud_bridge_guardians.reached() or out <= 25))
+        out = out + 1
         vexcloud_bridge_guardians.start()
 
 script sc_vexcloud_hydra_bridge():
     sleep_until_timeout(vexcloud_hydra_bridge.reached(), 50)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (vexcloud_hydra_bridge.reached() or out <= 25))
+    out = out + 1
     vexcloud_hydra_bridge.start()
     while true:
         sleep_until(not held and vexcloud_hydra_bridge.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (vexcloud_hydra_bridge.reached() or out <= 25))
+        out = out + 1
         vexcloud_hydra_bridge.start()
 
 # objects a recording of the original has from the moment the area loads: made when it first does

@@ -16,6 +16,7 @@ A run starts in every region: one without a recorded public list has the list th
 | 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | While a public event is on, the groups with a player near them stay, and of the others as many as make 5 squads; the rest go, and nobody comes back before it is over | ours: the game has 40 enemies out at a time in an area (seen in the game), and the groups ask for more than that |
 | The patrol beacons (`patrol_beacons[..]`), there from the start | row; the original created them so in recorded missions of these areas |
+| No more than 26 enemies of an area's groups at a time, as the rows count them; a group with a player near comes all the same, the others wait until some have fallen | the number is Project Golden Age's: the game has 40 enemies out at a time, its dead among them |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (`patrol_*`) |
 | Which groups a transport brings (pf_dropship_henge, pf_dropship_ledge, pf_dropship_village, sp_dropship_tower), and its way in and out | row and content (`_dropship_squad`, `_dropship_entry_path`, `_dropship_exit_path`) |
 | When it comes (as any group does, each transport of an area 15 seconds after the one before when nobody is near), how long it waits | ours |
