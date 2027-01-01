@@ -52,10 +52,19 @@ const FIRST_SPARROW: ([u16; 3], u32) = ([170, 171, 608], 1_614_459_137);
 /// usual way does not give it.
 const KETCH_SECRET: ([u16; 3], u32) = ([239, 537, 594], 3_227_022_822);
 
-/// Whether `content` is the Black Spindle and an element at item `level` is under the least Light it can have, as it was given until now:
-/// at the item template's level 40.
+/// The Light the Black Spindle comes at (Destinypedia, "Black Spindle": "they'll receive Black Spindle at 290 Light"); the
+/// manifest's own range for it begins at 280.
+const SPINDLE_LIGHT: u32 = 290;
+
+/// The Light an item of this table is given at: the Black Spindle's own, else the least the item can have.
+pub fn given_light(content: u16) -> u32 {
+    if crate::content::item_index(KETCH_SECRET.1) == Some(content) { SPINDLE_LIGHT } else { crate::content::least_light(content) }
+}
+
+/// Whether `content` is the Black Spindle and an element at item `level` is under the Light it comes at, as it was given until now:
+/// at the item template's level 40, then at 280.
 pub fn spindle_too_weak(content: u16, level: i32) -> bool {
-    crate::content::item_index(KETCH_SECRET.1) == Some(content) && crate::content::level_primary(level).is_some_and(|l| l < crate::content::least_light(content))
+    crate::content::item_index(KETCH_SECRET.1) == Some(content) && crate::content::level_primary(level).is_some_and(|l| l < SPINDLE_LIGHT)
 }
 
 /// The character attribute that keeps the quest missions played as far as the film that gives the subclass: `[index, ..]`.
