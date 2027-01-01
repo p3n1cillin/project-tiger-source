@@ -40,7 +40,8 @@ def current(modes, since):
 
 
 def watch(app):
-    """Only the elected host runs brains. Reconcile on migration, late joins and rematches."""
+    """Only the elected host runs brains. Reconcile on migration, late joins and rematches. A lone player's search is ended
+    after 30 s, the original's own wait, so people who search together find each other first."""
     modes = json.loads(Path(app.CRUCIBLE).read_text(encoding='utf-8'))['modes']
     since = seen = time.time()
     previous = child = None
@@ -57,7 +58,7 @@ def watch(app):
             state, world = app.client() if there else (None, None)
             if state != 'setup:matchmaking':
                 search = {}
-            elif search.setdefault('since', time.time()) and not search.get('mm_done') and app.team_pick_refused():
+            elif time.time() - search.setdefault('since', time.time()) >= 30 and not search.get('mm_done') and app.team_pick_refused():
                 app.past_team_pick(search, search['since'])
             row = current(modes, since) if state == 'activity:in_world' and (world or '').startswith('pvp_') else None
             if row == previous and (not child or child.poll() is None):
@@ -87,7 +88,7 @@ def watch(app):
                 continue
             rc, out = app.py('bodylab.py', '--attach', '--do', f'bots:{count}', env=env, timeout=120)
             if rc or 'bots: could not' in out:
-                app.say(f'Bot placement failed for match {serial}')
+                app.say(f'Bot placement failed for match {serial}: ' + ' '.join(out.split())[-300:])
                 continue
             previous = row
             child = subprocess.Popen([sys.executable, os.path.join(app.HERE, 'brainsrun.py'),

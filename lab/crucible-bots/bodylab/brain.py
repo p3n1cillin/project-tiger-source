@@ -5880,6 +5880,8 @@ JOINED_EARLY = [False]
 
 
 def _control_file():
+    if os.environ.get('CB_SERVER_FILL') == '1':      # the hosted match has the bots as its members already
+        return None
     try:
         import lab as _lab
         return _lab.run_folder()[1]

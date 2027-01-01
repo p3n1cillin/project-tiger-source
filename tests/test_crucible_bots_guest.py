@@ -3,6 +3,7 @@
 "game" (only the few bytes guest.py recognises it by), runs a function of it in a loop on some threads and sleeps in the kernel on others. No game needed.
 With D1_NATIVE_PID set to a running d1native the read-only part is tried on the real program too."""
 import contextlib
+import importlib.util
 import os
 from pathlib import Path
 import struct
@@ -225,6 +226,12 @@ class MacWithoutTheEmulator(unittest.TestCase):
         text = (ROOT / 'native' / 'mac' / 'bots_port.c').read_text(encoding='utf-8')
         self.assertIn('PAGE_OF_CODE = 1, PATCH = 2', text)
         self.assertIn(f'u8 bytes[{guest.MacNative.CHUNK}];', text)
+
+    def test_the_team_tool_loads_on_every_system(self):
+        spec = importlib.util.spec_from_file_location('d1_teams', ROOT / 'tools/ps4_setup/d1-teams.py')
+        teams = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(teams)
+        self.assertEqual(teams.team_byte(0x1000, 1), 0x1000 + 0xE8 + 0x1D08)
 
     def test_the_mac_script_offers_them_on_this_pc_and_plays_the_servers_elsewhere(self):
         text = (ROOT / 'macos' / 'd1-mac.sh').read_text(encoding='utf-8')

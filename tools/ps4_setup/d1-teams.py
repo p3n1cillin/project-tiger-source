@@ -18,11 +18,6 @@ Membership of session i (accessor 0x7756E0 / 0x775180):
 """
 import argparse, os, struct, sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-src = open(os.path.join(HERE, 'd1-winguest.py'), encoding='utf-8').read().split('def main():')[0]
-wg = {}
-exec(compile(src, 'd1-winguest.py', 'exec'), wg)
-
 G_SLOT = 0x26CA4E0
 
 
@@ -59,6 +54,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--set', type=int, help='team index to write for every assigned player')
     a = ap.parse_args()
+    # Windows alone; the bots import this file for its layout on every system (matchbots.py team_tool)
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'd1-winguest.py'), encoding='utf-8').read().split('def main():')[0]
+    wg = {}
+    exec(compile(src, 'd1-winguest.py', 'exec'), wg)
     p, base = wg['open_client']()
     for i in (0, 1):
         m = membership(p, base, i)
