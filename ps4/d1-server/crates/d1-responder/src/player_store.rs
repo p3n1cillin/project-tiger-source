@@ -1784,6 +1784,11 @@ impl Store {
         if kind.is_some_and(|a| a.is_nightfall()) {
             let (key, week) = radiant_light::lit(unix_now());
             self.set_character_attribute(key, week);
+            let c = self.chr_mut();
+            if let Some(o) = c.profile_object.as_mut() {
+                radiant_light::show(o, true);
+                c.profile_stale = true;
+            }
             events.push("Radiant Light until the weekly reset".into());
         }
         let entry = self.chr_mut().completions.entry(activity).or_default();
@@ -2367,10 +2372,11 @@ impl Store {
     }
 
     /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers),
-    /// and the Gunsmith's weapons can be tested again.
+    /// the Gunsmith's weapons can be tested again, and Radiant Light is out.
     pub fn end_weeks_at_signon(&mut self, now: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
         let tests = crate::vendors::armsday::week(crate::tables::tables(), now as i64);
-        let weeks: [(&str, u64, fn(&mut [u8])); 2] = [
+        let weeks: [(&str, u64, fn(&mut [u8])); 3] = [
+            (radiant_light::WEEK, crate::investment::allegiance::week_of(now), |o| radiant_light::show(o, false)),
             (crate::investment::allegiance::WEEK, crate::investment::allegiance::week_of(now), crate::investment::allegiance::forget),
             (crate::investment::starter_quest::TESTS_WEEK, tests, crate::vendors::conditions::forget_tests),
         ];
@@ -12373,8 +12379,12 @@ mod tests {
         edit_profile(&mut o, &Command::Complete(164), &s).unwrap();
         assert_eq!(progression::total_xp(&o, &s.curves), 125 + 900 * 5 / 4);
         let (key, week) = radiant_light::lit(unix_now() - 7 * 24 * 60 * 60);
+        let shown = |s: &Store| s.chr().profile_object.as_ref().unwrap()[layout::COMPLETIONS + radiant_light::SUB];
+        assert_eq!((shown(&s), s.end_weeks_at_signon(unix_now(), |_| panic!("the same week"))), (2, false));
         s.set_character_attribute(key, week);
         assert_eq!(s.radiant_light(), 0);
+        assert!(s.end_weeks_at_signon(unix_now(), |_| panic!("decoded already")));
+        assert_eq!(shown(&s), 0, "a new week");
     }
 
     #[test]
