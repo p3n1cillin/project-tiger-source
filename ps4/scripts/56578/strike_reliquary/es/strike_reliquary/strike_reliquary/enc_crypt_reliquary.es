@@ -12,22 +12,33 @@
 # stages with those covers, and turret and exploder Shanks). The row is named test_squad_anchor
 # in the content; that it is the boss is our reading and stays open: it has the only ultra of
 # the bundle. The Taken variable squads (names with taken) are not placed. Authored from the row
-# names; the order of the squads is ours. Not written: the shank spawn machines, the covers,
-# shank doors, capacitors and arcs, the slide and freeze hop-ons, the boss arena monitor, the
+# names; the order of the squads is ours. Not written: the shank spawn machines, the sliding and
+# the blind cover, the shank doors, the slide and freeze hop-ons, the boss arena monitor, the
 # blight prefab and the Taken mines. The transition door and the arena's lights are device rows:
 # one run of the live capture creates the door and the right side's lights at 1 while the party
 # is still in Mind A, turns the right side off and the left on during the boss fight (that this
-# is as the anchor squad comes is inferred) and all off at its end. The later light changes and
-# the two arena pillars of that run follow the boss's own progress and are not ordered; nor are
-# the shank doors (object rows), which it moves with the arena's arc objects.
+# is as the anchor squad comes is inferred) and all off at its end. The two pillars and the
+# middle light follow the boss's health (sc_arena); the other later light changes of that run
+# and the shank doors (object rows) are not ordered.
 
 @activity_bundle(0xD420FC29)
 bool fodder_done = false
 bool intro_done = false
 bool boss_done = false
 object o_crypt_entrance_door
+object o_cover_stage1
+object o_cover_stage2
+object o_cover_stage3
+object o_capacitor_1
+object o_capacitor_2
+object o_capacitor_3
 object o_arc_hall_b
 object o_arc_hall_a
+object o_arc_a
+object o_arc_b
+object o_arc_c
+object o_arc_horiz_a
+object o_arc_horiz_b
 squad sq_stage1_minigunners
 squad sq_stage1_minigunners_1
 squad sq_stage1_minigunners_2
@@ -58,6 +69,8 @@ squad sq_fallen_variable_2
 squad sq_fallen_variable_2a
 squad sq_intro_servitor_1
 squad sq_intro_servitor_2
+device device_crypt_pillar_left
+device device_crypt_pillar_right
 device device_crypt_transition_door
 device device_crypt_lights_arenaleft_floor
 device device_crypt_lights_arenaleft_stairs
@@ -68,6 +81,7 @@ device device_crypt_lights_arenaright_ceiling
 device device_crypt_lights_arenaright_floor
 device device_crypt_lights_arenaright_stairs
 device device_crypt_lights_arenaright_hall
+device device_crypt_lights_arenacenter
 strike_reliquary_squadwait cw_0
 strike_reliquary_squadwait cw_1
 strike_reliquary_squadwait cw_2
@@ -279,6 +293,7 @@ def begin_boss():
 script sc_boss():
     switch_lights()
     sc_arcs.wake()
+    sc_arena.wake()
     place_group([test_squad_anchor])
     sc_calls.wake()
     sleep_until(group_dead([test_squad_anchor]))
@@ -290,12 +305,75 @@ script sc_arcs():
         sleep(2)
         o_arc_hall_a.create()
         sleep(2)
-        o_arc_hall_b.destroy()
+        o_arc_hall_b.delete_object()
         sleep(2)
-        o_arc_hall_a.destroy()
+        o_arc_hall_a.delete_object()
         sleep(2)
-    o_arc_hall_b.destroy()
-    o_arc_hall_a.destroy()
+    o_arc_hall_b.delete_object()
+    o_arc_hall_a.delete_object()
+
+# The arena changes with each third of his health, as footage of two runs of the original shows and says: the coolers stand from the
+# start, go at two thirds and protective plates come about 6 s later; at one third the plates go, lower covers come, and about 10 s later
+# the energy cores are open, with lightning between them. Inferred from the names: which object rows those are. The pillars and the
+# middle light: a recording raises them in the fight and lowers them about two minutes later, as long as the plates stood in the footage.
+script sc_arena():
+    o_cover_stage1.create()
+    o_cover_stage1.set_device_position(0)
+    o_cover_stage2.create()
+    o_cover_stage2.set_device_position(0)
+    o_cover_stage3.create()
+    o_cover_stage3.set_device_position(0)
+    lower_middle()
+    o_cover_stage1.set_device_position(1)
+    sleep_until_timeout(test_squad_anchor__ultra.is_alive(), 30)  # open value: ours
+    sleep_until(boss_done or test_squad_anchor__ultra.get_health_fraction() <= 0.66)
+    o_cover_stage1.set_device_position(0)
+    sleep_until_timeout(boss_done, 6)
+    if not boss_done:
+        o_cover_stage2.set_device_position(1)
+        raise_middle()
+    sleep_until(boss_done or test_squad_anchor__ultra.get_health_fraction() <= 0.33)
+    o_cover_stage2.set_device_position(0)
+    lower_middle()
+    if not boss_done:
+        o_cover_stage3.set_device_position(1)
+    sleep_until_timeout(boss_done, 10)
+    if not boss_done:
+        o_capacitor_1.snap_device_position(1)
+        o_capacitor_1.create()
+        o_capacitor_2.snap_device_position(1)
+        o_capacitor_2.create()
+        o_capacitor_3.snap_device_position(1)
+        o_capacitor_3.create()
+        sc_lightning.wake()
+    sleep_until(boss_done)
+    o_cover_stage3.set_device_position(0)
+    o_capacitor_1.set_device_position(0)
+    o_capacitor_2.set_device_position(0)
+    o_capacitor_3.set_device_position(0)
+
+# which arcs strike together, and that they keep the hall's recorded rhythm: ours
+script sc_lightning():
+    while not boss_done:
+        o_arc_a.create()
+        o_arc_b.create()
+        o_arc_c.create()
+        sleep(2)
+        o_arc_horiz_a.create()
+        o_arc_horiz_b.create()
+        sleep(2)
+        o_arc_a.delete_object()
+        o_arc_b.delete_object()
+        o_arc_c.delete_object()
+        sleep(2)
+        o_arc_horiz_a.delete_object()
+        o_arc_horiz_b.delete_object()
+        sleep(2)
+    o_arc_a.delete_object()
+    o_arc_b.delete_object()
+    o_arc_c.delete_object()
+    o_arc_horiz_a.delete_object()
+    o_arc_horiz_b.delete_object()
 
 # He calls his Shanks in again and again, one kind for each third of his health (two runs of the original, footage: the first
 # call about 15 s after he comes, then one as each stage starts and one about every 30 s). Two a call, three calls
@@ -369,6 +447,16 @@ def lights_out():
     device_crypt_lights_arenaleft_ceiling.set_device_position(0)
     device_crypt_lights_arenaleft_pillar.set_device_position(0)
     device_crypt_lights_arenaleft_pillar_1.set_device_position(0)
+
+def raise_middle():
+    device_crypt_pillar_left.set_device_position(1)
+    device_crypt_pillar_right.set_device_position(1)
+    device_crypt_lights_arenacenter.set_device_position(1)
+
+def lower_middle():
+    device_crypt_pillar_left.set_device_position(0)
+    device_crypt_pillar_right.set_device_position(0)
+    device_crypt_lights_arenacenter.set_device_position(0)
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

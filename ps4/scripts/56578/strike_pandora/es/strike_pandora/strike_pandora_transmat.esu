@@ -37,8 +37,8 @@ def show(objective):
     objective.progress_update(held)
 
 def settle():
-    o_transmat_object.delete()
+    o_transmat_object.delete_object()
     sleep(1.2)
-    o_transmat_zone.delete()
+    o_transmat_zone.delete_object()
     sleep(1.7)
     d_countdown_device.set_device_position(0.5)

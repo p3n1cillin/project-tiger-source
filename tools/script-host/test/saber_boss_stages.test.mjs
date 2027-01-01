@@ -15,6 +15,7 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 const WORLD = "strike_reliquary";
 const CRYPT = 0xd420fc29;
+process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1"; // as in full-game.env: the pillars are device rows
 const content = bundlesPathFor(WORLD, process.env);
 const skip = !findBullshcript() ? "no built BullShcript checkout" : !content ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# S.A.B.E.R.'s boss skipped: ${skip}`);
@@ -28,6 +29,7 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 })));
     const crypt = rows.filter((r) => r.bundle === CRYPT);
     const bodies = new Map();
+    const at = new Map(); // object and device rows: the position last ordered, none once taken away
     const done = [];
     const take = (out) => {
       for (const m of out) {
@@ -35,6 +37,8 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
         for (const c of m.type === "rows" ? m.changes : []) {
           const row = c.kind === "squad" && c.item.bundle >>> 0 === CRYPT && crypt.find((r) => r.typeIndex === c.item.typeIndex);
           if (row) bodies.set(row.name, c.state.bodies ?? 0);
+          const thing = ["object", "device"].includes(c.kind) && c.item.bundle >>> 0 === CRYPT && crypt.find((r) => r.typeIndex === c.item.typeIndex);
+          if (thing) at.set(thing.name, c.kind === "device" ? c.state.position : c.state.present ? c.state.device?.position ?? 0 : undefined);
         }
       }
     };
@@ -57,7 +61,7 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "0", type: "player_spawned" }));
     wait(20);
-    return { come, done, health, kill, stage, stand, up, wait };
+    return { at, come, done, health, kill, stage, stand, up, wait };
   };
 
   it("the hallway before the boss holds its own Fallen, and no Shank of the boss", async () => {
@@ -94,6 +98,29 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     kill("test_squad_anchor");
     wait(30);
     assert.equal(done.length, 1, "the strike is complete");
+  });
+
+  it("the arena changes with its health: coolers, then plates and pillars, then lower covers and the open cores", async () => {
+    const { at, health, kill, wait } = await boss();
+    const arena = () => ["o_cover_stage1", "o_cover_stage2", "device_crypt_pillar_left", "o_cover_stage3"].map((n) => at.get(n));
+    health(1);
+    wait(60);
+    assert.deepEqual(arena(), [1, 0, 0, 0], "coolers");
+    health(0.6);
+    wait(10);
+    assert.deepEqual(arena(), [0, 1, 1, 0], "plates");
+    assert.equal(at.get("o_capacitor_1"), undefined, "no open core yet");
+    health(0.3);
+    wait(15);
+    assert.deepEqual(arena(), [0, 0, 0, 1], "lower covers");
+    assert.equal(at.get("o_capacitor_1"), 1, "open cores");
+    assert.ok(at.has("o_arc_a") && at.has("o_arc_horiz_a"), "lightning");
+    const seen = new Set();
+    for (let i = 0; i < 20; i++) { wait(1); seen.add(at.get("o_arc_a") !== undefined); }
+    assert.equal(seen.size, 2, "it comes and goes");
+    kill("test_squad_anchor");
+    wait(10);
+    assert.deepEqual(["o_cover_stage3", "o_capacitor_1", "o_arc_a", "o_arc_horiz_a"].map((n) => at.get(n)), [0, 0, undefined, undefined], "all quiet");
   });
 
   it("a boss that dies at once calls nobody more", async () => {

@@ -8,8 +8,8 @@ const W = "strike_reliquary";
 // as they are there. The hallway's reports are too few for a cycle of their own; it gets the same, down the tunnel.
 const pulse = (name, over, groups) => `script ${name}():
     while not ${over}:
-${groups.map(([down, up]) => `${down.map((o) => `        ${o}.destroy()\n`).join("")}${up.map((o) => `        ${o}.create()\n`).join("")}        sleep(2)`).join("\n")}
-${[...new Set(groups.flat(2))].map((o) => `    ${o}.destroy()`).join("\n")}
+${groups.map(([down, up]) => `${down.map((o) => `        ${o}.delete_object()\n`).join("")}${up.map((o) => `        ${o}.create()\n`).join("")}        sleep(2)`).join("\n")}
+${[...new Set(groups.flat(2))].map((o) => `    ${o}.delete_object()`).join("\n")}
 `;
 const world = loadWorld(W);
 esus(W);
@@ -18,7 +18,7 @@ write(`${OUT}/${W}/es/${W}/${W}_servers.esu`, `${HDR}#
 # es\\${W}\\${W}_servers.esu
 #
 # The servers in the shaft under the strike room's floor (destructible_placement_mind_a): players destroy them. The object is made as
-# its area loads; the activity flag bound by its import identifier is what lets it be hurt (the 56578 reference notes). The client
+# the grille over it opens (when is ours; without it there was nothing in the shaft to hit); the activity flag bound by its import identifier is what lets it be hurt (the 56578 reference notes). The client
 # reports a destroyed object with the incident destructible_kill, which names no row: it is counted from arm() on, and the export has
 # no other destructible object in this world. As act_cosmo_m2_dome_c_interact_plain.esu; our name for the class.
 
@@ -31,6 +31,7 @@ def user_import():
     _activity_flag.import_only_bind(_object.import_identifier())
 
 def arm():
+    _object.create()
     _incident_listener.reset()
     _incident_listener.bind_incident_name_hash(_destructible_kill_hash)
     _activity_flag.activate()
@@ -39,7 +40,7 @@ def disarm():
     _activity_flag.clear()
 
 def destroyed():
-    return _incident_listener.get_count() > 0  # is_alive() is false for an object no script has made
+    return _incident_listener.get_count() > 0 or not _object.is_alive()
 `);
 write(`${OUT}/${W}/es/${W}/${W}_warsat.esu`, `${HDR}#
 # es\\${W}\\${W}_warsat.esu
@@ -223,6 +224,11 @@ ${deviceOrders({
   const intro = B.sq("sq_intro_servitor_[12]");
   const anchor = B.sq("test_squad_anchor");
   const [arcA, arcB] = B.obj("o_arc_hall_[ab]");
+  const covers = B.obj("o_cover_stage[123]");
+  const cores = B.obj("o_capacitor_[123]");
+  const bolts = B.obj("o_arc_[abc]");
+  const across = B.obj("o_arc_horiz_[ab]");
+  const middle = ["device_crypt_pillar_left", "device_crypt_pillar_right", "device_crypt_lights_arenacenter"];
   const ultra = B.pick(2, "test_squad_anchor__ultra")[0];
   const variable = B.sq("sq_fallen_variable(_1|_2|_2a)?");
   // one stage of the boss: its squads (the original never placed the last two of the first stages) two by two, 30 s apart, until his health is at the next stage or he is dead
@@ -234,8 +240,8 @@ ${deviceOrders({
   const lights = (side, parts) => parts.map((p) => `device_crypt_lights_arena${side}_${p}`);
   const right = lights("right", ["floor", "stairs", "ceiling", "hall"]);
   const left = lights("left", ["floor", "stairs", "ceiling", "pillar", "pillar_1"]);
-  for (const d of ["device_crypt_transition_door", ...right, ...left]) B.one(d);
-  encounter(W, "enc_crypt_reliquary", "0xD420FC29", `The crypt: the encounter of fodder_crypt and kill_crypt, in the bundle whose group id is 0xd420fc29 (slice set 40, region crypt; its name was not found, so the file name is ours). The hallway's Fallen (the variable squads: the bundle's own names have a hallway with fodder, a backstop and a captain, and footage of the original shows a Captain there), the two servitors of the intro, and the boss fight: the anchor squad with its ultra, and the Shanks he calls in (the squads named stage1 minigunners, stage2 exploders and stage3 snipers: footage shows three stages with those covers, and turret and exploder Shanks). The row is named test_squad_anchor in the content; that it is the boss is our reading and stays open: it has the only ultra of the bundle. The Taken variable squads (names with taken) are not placed. Authored from the row names; the order of the squads is ours. Not written: the shank spawn machines, the covers, shank doors, capacitors and arcs, the slide and freeze hop-ons, the boss arena monitor, the blight prefab and the Taken mines. The transition door and the arena\'s lights are device rows: one run of the live capture creates the door and the right side\'s lights at 1 while the party is still in Mind A, turns the right side off and the left on during the boss fight (that this is as the anchor squad comes is inferred) and all off at its end. The later light changes and the two arena pillars of that run follow the boss\'s own progress and are not ordered; nor are the shank doors (object rows), which it moves with the arena\'s arc objects.`,
+  for (const d of ["device_crypt_transition_door", ...right, ...left, ...middle]) B.one(d);
+  encounter(W, "enc_crypt_reliquary", "0xD420FC29", `The crypt: the encounter of fodder_crypt and kill_crypt, in the bundle whose group id is 0xd420fc29 (slice set 40, region crypt; its name was not found, so the file name is ours). The hallway's Fallen (the variable squads: the bundle's own names have a hallway with fodder, a backstop and a captain, and footage of the original shows a Captain there), the two servitors of the intro, and the boss fight: the anchor squad with its ultra, and the Shanks he calls in (the squads named stage1 minigunners, stage2 exploders and stage3 snipers: footage shows three stages with those covers, and turret and exploder Shanks). The row is named test_squad_anchor in the content; that it is the boss is our reading and stays open: it has the only ultra of the bundle. The Taken variable squads (names with taken) are not placed. Authored from the row names; the order of the squads is ours. Not written: the shank spawn machines, the sliding and the blind cover, the shank doors, the slide and freeze hop-ons, the boss arena monitor, the blight prefab and the Taken mines. The transition door and the arena\'s lights are device rows: one run of the live capture creates the door and the right side\'s lights at 1 while the party is still in Mind A, turns the right side off and the left on during the boss fight (that this is as the anchor squad comes is inferred) and all off at its end. The two pillars and the middle light follow the boss\'s health (sc_arena); the other later light changes of that run and the shank doors (object rows) are not ordered.`,
     B.decls().replace(/^/, "bool fodder_done = false\nbool intro_done = false\nbool boss_done = false\nobject o_crypt_entrance_door\n"), `
 def begin_fodder():
     # the way into the crypt: stand-in, opened as the phase that walks in starts and never shut
@@ -266,12 +272,43 @@ def begin_boss():
 script sc_boss():
     switch_lights()
     sc_arcs.wake()
+    sc_arena.wake()
     place_group(${L(anchor)})
     sc_calls.wake()
     sleep_until(group_dead(${L(anchor)}))
     boss_done = true
 
 ${pulse("sc_arcs", "boss_done", [[[], [arcA]], [[], [arcB]], [[arcA], []], [[arcB], []]])}
+# The arena changes with each third of his health, as footage of two runs of the original shows and says: the coolers stand from the
+# start, go at two thirds and protective plates come about 6 s later; at one third the plates go, lower covers come, and about 10 s later
+# the energy cores are open, with lightning between them. Inferred from the names: which object rows those are. The pillars and the
+# middle light: a recording raises them in the fight and lowers them about two minutes later, as long as the plates stood in the footage.
+script sc_arena():
+${[...covers].map((o) => `    ${o}.create()\n    ${o}.set_device_position(0)`).join("\n")}
+    lower_middle()
+    ${covers[0]}.set_device_position(1)
+    sleep_until_timeout(${ultra}.is_alive(), 30)  # open value: ours
+    sleep_until(boss_done or ${ultra}.get_health_fraction() <= 0.66)
+    ${covers[0]}.set_device_position(0)
+    sleep_until_timeout(boss_done, 6)
+    if not boss_done:
+        ${covers[1]}.set_device_position(1)
+        raise_middle()
+    sleep_until(boss_done or ${ultra}.get_health_fraction() <= 0.33)
+    ${covers[1]}.set_device_position(0)
+    lower_middle()
+    if not boss_done:
+        ${covers[2]}.set_device_position(1)
+    sleep_until_timeout(boss_done, 10)
+    if not boss_done:
+${cores.map((o) => `        ${o}.create()`).join("\n")}
+        sc_lightning.wake()
+    sleep_until(boss_done)
+    ${covers[2]}.set_device_position(0)
+${cores.map((o) => `    ${o}.set_device_position(0)`).join("\n")}
+
+# which arcs strike together, and that they keep the hall's recorded rhythm: ours
+${pulse("sc_lightning", "boss_done", [[[], bolts], [[], across], [bolts, []], [across, []]])}
 # He calls his Shanks in again and again, one kind for each third of his health (two runs of the original, footage: the first
 # call about 15 s after he comes, then one as each stage starts and one about every 30 s). Two a call, three calls
 # a stage, are ours: the original calls more in the second. Nothing waits on them.
@@ -289,6 +326,8 @@ ${deviceOrders({
   open_way: [["device_crypt_transition_door", 1], ...right.map((d) => [d, 1]), ...left.map((d) => [d, 0])],
   switch_lights: [...right.map((d) => [d, 0]), ...left.map((d) => [d, 1])],
   lights_out: [...right, ...left].map((d) => [d, 0]),
+  raise_middle: middle.map((d) => [d, 1]),
+  lower_middle: middle.map((d) => [d, 0]),
 })}`, { waitFall: true });
 }
 
