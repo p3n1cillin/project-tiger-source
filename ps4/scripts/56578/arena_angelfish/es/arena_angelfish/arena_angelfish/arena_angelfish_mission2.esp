@@ -184,6 +184,7 @@ script main():
     sleep(3.1)
     hold_boss(f, n)
     sleep_until_timeout(film_over(f), 60)  # open value: ours, for a client that never reports it over
+    sleep(1)  # ours: a game the film is stopped for fades to black first
     free_boss(f, n)
     fade_in(f)
     start_fight(f, n)

@@ -404,7 +404,7 @@ describe("a squad that several rounds place", { skip: skipReplay }, () => {
   });
 });
 
-// Every boss film of every level: the screen fades back in and the boss is let go when the film is over, not at a fixed time.
+// Every boss film of every level: the screen fades back in and the boss is let go 1 s after the film is over, not at a fixed time.
 describe("the boss films of Prison of Elders", { skip: skipReplay }, () => {
   // a wait on a condition is looked at about once a second, so what follows one can be that much later
   const near = (got, want, what, late = 0.5) => assert.ok(got - want >= -0.5 && got - want <= late, `${what}: at ${got.toFixed(1)}, wanted ${want.toFixed(1)}`);
@@ -432,11 +432,13 @@ describe("the boss films of Prison of Elders", { skip: skipReplay }, () => {
           // freed (deactivate, then the new ones) within one tick: the last value of that moment
           const free = run.tempers.filter((t) => t.name.endsWith(b.squad) && Math.abs(t.at - freed.at) < 0.01).at(-1);
           assert.deepEqual(free.temperaments, [b.also, "0x9d133494"].filter(Boolean).map(Number), `${where} let go`);
-          near(free.at, over, `${where} let go`, 1.1);
+          near(free.at, over + 1, `${where} let go`, 1.5);
+          // a film ended for the whole party with one message: a game still in it fades to black as it stops, so the fade-in may not come along
+          assert.ok(free.at - over >= 0.9, `${where}: ${free.at - over} s after the film`);
           const fade = run.tokens.find((t) => t.at >= t0 && t.token === "seq:seq_fade_in").at;
           near(fade, free.at, `${where}: the fade-in in the same moment`);
           const adds = run.placed.find((p) => p.at >= t0 && p.name.endsWith(b.adds[0])).at;
-          near(adds, Math.max(t0 + (b.addsAt ?? 11), over), `${where}: adds at their time, never before the film is over`, 2.2);
+          near(adds, Math.max(t0 + (b.addsAt ?? 11), over + 1), `${where}: adds at their time, never before the film is over`, 2.2);
         }
       }
       assert.equal(count, 10, "all boss films");
@@ -453,7 +455,7 @@ describe("the boss films of Prison of Elders", { skip: skipReplay }, () => {
     assert.equal(again.length, 2, "the film plays again");
     const fades = run.tokens.filter((t) => t.token === "seq:seq_fade_in");
     assert.equal(fades.length, 1, "no fade-in left over from the wiped round");
-    near(fades[0].at, again[1].over, "the fade-in", 1.1);
+    near(fades[0].at, again[1].over + 1, "the fade-in", 1.5);
     assert.deepEqual(run.tempers.filter((t) => t.name.endsWith("sq_boss")).at(-1).temperaments, [0x9d133494], "the boss is let go");
   });
 });

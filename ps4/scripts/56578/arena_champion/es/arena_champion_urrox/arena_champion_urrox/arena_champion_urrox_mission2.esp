@@ -230,6 +230,7 @@ script main():
         sleep(3.1)
         arena_champion_urrox_hive.r5_boss_freeze()
         sleep_until_timeout(arena_champion_urrox_hive.r5_film_over(), 60)  # open value: ours, for a client that never reports it over
+        sleep(1)  # ours: a game the film is stopped for fades to black first
         arena_champion_urrox_hive.r5_boss_free()
         arena_champion_urrox_hive.r5_fade()
         sleep_until(arena_champion_urrox_hive.r5_adds_time())

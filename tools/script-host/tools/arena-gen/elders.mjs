@@ -29,6 +29,7 @@ export const OURS = {
   bossAfterFilm: 4.5, // s after the film's start: the boss is placed, as there
   freezeAfterBoss: 3.1, // s later he is held still until the film is over, as there
   filmLimit: 60, // s: the longest a film is waited for when the client never reports it over, as there
+  afterFilm: 1, // s between the film's end and the fade-in, as there
   introLimit: 180, // s: the same for the opening film
   addsAgain: 4, // s after a boss's squads are dead: they come again, for as long as he stands
 };
@@ -191,6 +192,7 @@ function phase(i, name, objective) {
     `sleep(${OURS.freezeAfterBoss})`,
     "hold_boss(f, n)",
     `sleep_until_timeout(film_over(f), ${OURS.filmLimit})  # open value: ours, for a client that never reports it over`,
+    `sleep(${OURS.afterFilm})  # ours: a game the film is stopped for fades to black first`,
     "free_boss(f, n)",
     "fade_in(f)",
     "start_fight(f, n)",

@@ -31,6 +31,7 @@ export const OURS = {
   bossAfterCue: 4.5, // s after the music cue: the boss squad
   addsAfterCue: 11, // s after the music cue: a boss round's adds (the capture shows 10.8 to 12), never before the film is over
   freezeAfterBoss: 3.1, // s after the boss is placed: he is held still (the captures show 2.8 to 3.2)
+  afterFilm: 1, // s between the film's end and the fade-in: one film is ended for the whole party, and a game still showing it fades to black itself as it stops
   filmLimit: 60, // s: the longest a boss film is waited for when the client never reports it over
   doorBeforeCue: 7, // s after the salutation: the faction's door opens (the capture shows about 7 s), 1 s before the cue
   vipAfterTwist: 5.8, // s after the twist starts: the vip squad is placed
@@ -388,7 +389,7 @@ def enter(n):
       L.push(...timeline(ev, ""));
       // the fade-in waits for the film: at a fixed time it was over before a late film faded out, and the screen stayed black
       L.push(`sleep_until_timeout(${H}.${p}_film_over(), ${OURS.filmLimit})  # open value: ours, for a client that never reports it over`);
-      L.push(`${H}.${p}_boss_free()`, `${H}.${p}_fade()`, `sleep_until(${H}.${p}_adds_time())`, `${H}.${p}_adds()`);
+      L.push(`sleep(${OURS.afterFilm})  # ours: a game the film is stopped for fades to black first`, `${H}.${p}_boss_free()`, `${H}.${p}_fade()`, `sleep_until(${H}.${p}_adds_time())`, `${H}.${p}_adds()`);
       if (b.twist) {
         // the twist of a boss round comes late (the captures show it a long way into the fight): ours, once the adds are down
         L.push(`sleep_until(${H}.${p}_adds_down())`, S(TWIST_SEQ[b.twist]), `${H}.${p}_twist_begin()`, `sleep_until(${H}.${p}_twist_done())`, S("seq_success"));
