@@ -218,7 +218,7 @@ fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], note
         let Some(o) = of_pick.iter().find(|o| { let hit = at <= o.weight; at = at.saturating_sub(o.weight); hit }) else { continue };
         let mut items = if o.items.is_empty() { exotics() } else { o.items.clone() };
         items.retain(|i| crate::tables::tables().items.get(i).is_some_and(|d| d.class == 3 || u32::from(d.class) == s.class_type));
-        items.retain(|i| crate::content::item_hash(*i) != Some(crate::frontier::JAGGED_PURPOSE) || s.quantity(*i) == 0);
+        items.retain(|i| super::starter_quest::of_use(s, *i));
         let Some(&item) = rng.pick(&items) else { continue };
         if crate::tables::tables().items.get(&item).is_some_and(|d| d.instanced()) {
             let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
@@ -359,18 +359,16 @@ mod tests {
     }
 
     #[test]
-    fn shiros_bounties_give_one_jagged_purpose_and_eris_answers_it() {
+    fn shiros_bounties_give_one_jagged_purpose() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let shard = crate::content::item_index(crate::frontier::JAGGED_PURPOSE).unwrap();
+        let shard = crate::content::item_index(246_897_088).unwrap();
         let mut s = snapshot();
-        assert!(!crate::frontier::holds_purpose(&s.profile));
         let given = (1..400u64).filter(|i| {
             let mut notes = Vec::new();
             pay_gear(&mut s, 7705 + (i % 11) as u16, *i, &[0; el::BYTES], &mut notes).unwrap();
             !notes.is_empty()
         }).count();
         assert_eq!((given, s.quantity(shard)), (1, 1), "never a second while one is held");
-        assert!(crate::frontier::holds_purpose(&s.profile));
     }
 
     #[test]

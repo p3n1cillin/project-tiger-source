@@ -24,14 +24,15 @@
 //!   stand-in), **one item** of that list's "Guaranteed Item", of those its conditions give the character's class
 //!   ([`in_stock`]), seeded by character, progression and rank
 //!   (`package.pick`, stand-in: the live servers rolled it), by chance up to two of its "Possible Items" that the account
-//!   does not have (`package.possible`), and for a faction package (not the
-//!   Vanguard's or the Crucible's) **4 Motes of Light** (the Dead Orbit package, one capture;
-//!   `package.motes` stand-in). The capture's "+4 of material slot 6" is not named, so not given.
+//!   does not have (`package.possible`), and **4 Motes of Light and 4 Strange Coins** (`package.motes`, `package.coins`):
+//!   a player's video of April 2017 opens twenty packages, of the Vanguard, the Crucible and New Monarchy among others, and a
+//!   tester reads both in each; the guides of 2015 to 2017 say four of each, since update 2.0.1. The Dead Orbit package of the
+//!   capture has the Motes and "+4 of material slot 6", most likely the Coins; its notes name neither for the Vanguard's;
 //! - the push, as live: account (Glimmer), profile (Motes, the item's slot), the new item.
 //!
 //! - the offer: the client shows a package's interaction only while its vendor's flag is on ([`OFFERS`]).
 //!
-//! The **Gunsmith's package** names no contents: one of his "Armsday Delivery" weapons, 4 Motes and 4 Strange Coins
+//! The **Gunsmith's package** names no contents: one of his "Armsday Delivery" weapons
 //! (a community guide's list, by way of Project Golden Age).
 //!
 //! **Any other Rewards sale** (the Gunsmith's relics) gives its item into its bucket. ⚠ What the live push deleted
@@ -47,8 +48,8 @@ use crate::rewards::currencies::{GLIMMER, MOTE_OF_LIGHT, STRANGE_COIN};
 
 /// Stand-ins, labelled (see the module note).
 pub const PACKAGE_GLIMMER: u32 = 500;
-pub const FACTION_PACKAGE_MOTES: u32 = 4;
-pub const GUNSMITH_PACKAGE_COINS: u32 = 4;
+pub const PACKAGE_MOTES: u32 = 4;
+pub const PACKAGE_COINS: u32 = 4;
 /// `package.possible`: at most so many of a package's "Possible Items", and the chance in 1000 of each. Both are Project Golden
 /// Age's: the items' texts only say "up to 2" of Eververse's boxes, and the chance is its estimate.
 pub const PACKAGE_POSSIBLE: u32 = 2;
@@ -176,24 +177,14 @@ pub fn package_contents(vendor: u8, token: u16, rank: u32, character: u64, class
     let t = crate::tables::tables();
     let mut c = Contents::default();
     let Some(v) = t.vendors.get(&vendor) else { return c };
-    if let Some(g) = crate::content::item_index(GLIMMER) {
-        c.stacks.push((g, PACKAGE_GLIMMER));
-        c.rules.push("package.glimmer");
+    for (hash, n, rule) in [(GLIMMER, PACKAGE_GLIMMER, "package.glimmer"), (STRANGE_COIN, PACKAGE_COINS, "package.coins"), (MOTE_OF_LIGHT, PACKAGE_MOTES, "package.motes")] {
+        if let Some(item) = crate::content::item_index(hash) {
+            c.stacks.push((item, n));
+            c.rules.push(rule);
+        }
     }
     let list = t.packages.get(&token).and_then(|p| t.vendors.get(&p.0));
     let gunsmith = list.is_none() && crate::vendors::Market::new(t, sales()).kind(vendor) == crate::vendors::Kind::Gunsmith;
-    if gunsmith {
-        if let Some(coin) = crate::content::item_index(STRANGE_COIN) {
-            c.stacks.push((coin, GUNSMITH_PACKAGE_COINS));
-            c.rules.push("package.coins");
-        }
-    }
-    if gunsmith || list.is_some_and(|l| !l.name.contains("Vanguard") && !l.name.contains("Crucible")) {
-        if let Some(m) = crate::content::item_index(MOTE_OF_LIGHT) {
-            c.stacks.push((m, FACTION_PACKAGE_MOTES));
-            c.rules.push("package.motes");
-        }
-    }
     let seed = character ^ (u64::from(v.progression) << 20) ^ u64::from(rank);
     let titled = |title: &str| -> Vec<(u16, Prize)> {
         let Some(l) = list else { return Vec::new() };
@@ -840,6 +831,7 @@ mod tests {
             let guaranteed = |p: &Prize| (0..t.vendors[&list].sales).any(|n| sales()[&(list, n)].item == p.0 && t.category_title(list, n).starts_with("Guaranteed"));
             for (rank, class) in (0..120).flat_map(|r| (0..3).map(move |c| (r, c))) {
                 let c = package_contents(vendor, token, rank, 7, class, &|_| false);
+                assert!([(GLIMMER, 500), (STRANGE_COIN, 4), (MOTE_OF_LIGHT, 4)].iter().all(|w| c.stacks.contains(&(crate::content::item_index(w.0).unwrap(), w.1))), "{token}: {c:?}");
                 assert!(c.items.len() == 1 && guaranteed(&c.items[0]), "{token}: {c:?}");
                 assert!(c.items.iter().chain(&c.extras).all(|p| class_fits(p.0, class) || t.items[&p.0].class == 3), "{token}, class {class}: {c:?}");
                 extras += c.extras.len();
@@ -865,13 +857,13 @@ mod tests {
     }
 
     #[test]
-    fn the_vanguard_package_has_no_motes_and_a_rank_is_needed() {
+    fn the_vanguard_package_has_motes_and_coins_and_a_rank_is_needed() {
         let mut s = snapshot();
         assert_eq!(interact(&mut s, 11, 19, 0, 211, &[0; 0xB8]).unwrap_err().status, Status::NotAvailable);
         let t = crate::tables::tables();
         s.reputation.insert(t.progressions[&t.vendors[&11].progression].name.clone(), (2_000, 1));
         interact(&mut s, 11, 19, 0, 211, &[0; 0xB8]).unwrap();
-        assert_eq!(s.quantity(crate::content::item_index(MOTE_OF_LIGHT).unwrap()), 0);
+        assert_eq!([MOTE_OF_LIGHT, STRANGE_COIN].map(|h| s.quantity(crate::content::item_index(h).unwrap())), [4, 4]);
         assert_eq!(s.quantity(crate::content::item_index(GLIMMER).unwrap()), 500);
     }
 

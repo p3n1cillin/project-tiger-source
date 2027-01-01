@@ -20,7 +20,7 @@
 //!   for everybody already, so Memory of Felwinter is always there;
 //! - **776** and one flag for each of Xûr's Exotic Gear lists, on his weekend: a weapon, a piece of armour for each class, an
 //!   Exotic engram and a Legacy engram. Without 776 he lists all of them. Which ones is ours: what he had is in no data;
-//! - the quests [`crate::investment::starter_quest::late_offers`] opens, added by the store;
+//! - the quests [`crate::investment::starter_quest::late_offers`] and `offer_flags` open, added by the store;
 //! - in the Iron Banner's week what [`d1_bap::iron_banner`] says: the event, and what its vendor sells;
 //! - while a seasonal event is on what [`d1_bap::seasons`] says: the event's quests and goods at Eva Levante, Amanda Holliday and
 //!   Lord Shaxx, and the Festival's at a dozen others.
@@ -32,7 +32,7 @@ use serde_json::Value;
 /// The list: its field in the account, and where it is in the field's struct.
 pub const FIELD: usize = 12;
 const COUNT: usize = 8;
-const PLACES: usize = 64;
+pub(crate) const PLACES: usize = 64;
 
 const ALWAYS: [u16; 14] = [3285, 5022, 5804, 5810, 5842, 5871, 6691, 6692, 6693, 6694, 6929, 6032, 6033, 6034];
 const TYRAS_ARTIFACTS: [&[u16]; 3] = [&[5986, 5990, 5992], &[5988, 5989], &[5985, 5991]];

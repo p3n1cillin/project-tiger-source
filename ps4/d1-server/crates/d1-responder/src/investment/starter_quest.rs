@@ -528,6 +528,30 @@ pub(crate) fn offer_flags(s: &Store) -> Vec<u16> {
     offered(&Snapshot { profile, attributes, completions: c.completions.keys().copied().collect(), ..Default::default() })
 }
 
+/// Jagged Purpose, and the quest Eris gives for it, A Light in the Dark (Thorn).
+const JAGGED_PURPOSE: u32 = 246_897_088;
+const LIGHT_IN_THE_DARK: u32 = 0x7a5c_38f9;
+
+/// The Jagged Purpose the held quest was given for. That she takes it is ours: nothing else does, and its text only says that
+/// she may have interest. In [`settle`], so that who already has both loses it too.
+fn hand_over_purpose(s: &mut Snapshot) -> Option<String> {
+    let purpose = crate::content::item_index(JAGGED_PURPOSE)?;
+    let given = s.quantity(purpose) > 0 && (held_line(s, LIGHT_IN_THE_DARK).is_some() || is_done(s, LIGHT_IN_THE_DARK));
+    given.then(|| s.take(purpose, s.quantity(purpose)).map_or_else(|e| e, |()| "the Jagged Purpose is Eris's".into()))
+}
+
+/// Whether a bounty may give `item`: of a Jagged Purpose one, and none once its quest is held or done.
+pub(super) fn of_use(s: &Snapshot, item: u16) -> bool {
+    crate::content::item_hash(item) != Some(JAGGED_PURPOSE)
+        || s.quantity(item) == 0 && held_line(s, LIGHT_IN_THE_DARK).is_none() && !is_done(s, LIGHT_IN_THE_DARK)
+}
+
+/// The Court of Oryx, and Eris's free rune for it: she offers the rune while 5099 is off (vendor 30, interaction 16).
+const COURT_OF_ORYX: u32 = 0xeb11_efd6;
+fn rune_key() -> String {
+    crate::vendors::purchase::free_key(30, 44)
+}
+
 /// The Calcified Fragments the Dreadnaught's map has.
 const PLACED: usize = 33;
 
@@ -536,7 +560,7 @@ const PLACED: usize = 33;
 pub(crate) fn late_offers(s: &Store, now: u64) -> Vec<Vec<u16>> {
     let c = s.chr();
     let Some(profile) = c.profile_object.clone().filter(|_| values_enabled()) else { return Vec::new() };
-    let attributes = c.attributes.iter().filter(|(k, _)| *k == DONE).map(|(k, v)| (k.clone(), v.clone())).collect();
+    let attributes = c.attributes.iter().filter(|(k, _)| *k == DONE || **k == rune_key()).map(|(k, v)| (k.clone(), v.clone())).collect();
     offered_late(&Snapshot { profile, attributes, completions: c.completions.keys().copied().collect(), ..Default::default() }, now)
 }
 
@@ -546,13 +570,17 @@ fn offered_late(s: &Snapshot, now: u64) -> Vec<Vec<u16>> {
     let (regicide, iron_tomb) = (finished("Regicide"), finished("The Iron Tomb"));
     let of = [
         (vec![5092], BLIGHTED_WORLDS.0, BLIGHTED_WORLDS.1.iter().any(|l| !open(*l))),
-        (vec![5099, 5100], 0xeb11_efd6, regicide),              // The Court of Oryx
+        (vec![5099, 5100], COURT_OF_ORYX, regicide),
         (vec![5104], 0x6b20_67f5, is_done(s, 0x2add_f94e)),     // Lost and Found, after The Vanguard's Hand
         (vec![6291], 0x2614_73d0, iron_tomb),                   // We Found a Rifle
         (vec![1164], JOLLY_HOLLIDAY, super::counts::has(s, "last_word")),
         (vec![5173], TWO_GUARDIANS, starter_line(s.class_type).is_some_and(|l| is_done(s, l))),
     ];
     let mut out: Vec<_> = of.into_iter().filter(|(_, line, due)| *due && open(*line)).map(|f| f.0).collect();
+    // The rune was given: without this she offers it for good and answers nothing.
+    if s.attribute(&rune_key()).is_some() && !open(COURT_OF_ORYX) {
+        out.push(vec![5099]);
+    }
     // One Artifact at a time, another each week.
     let left: Vec<u16> = (5969..).zip(ARTIFACTS).filter(|(_, line)| !is_done(s, *line)).map(|f| f.0).collect();
     if iron_tomb && !left.is_empty() && ARTIFACTS.iter().all(|l| held_line(s, *l).is_none()) {
@@ -574,6 +602,7 @@ fn offered(s: &Snapshot) -> Vec<u16> {
     let mut of = vec![
         (6207, ECHOES, finished("The Iron Tomb")),
         (5086, 0x3d10_fc52, finished("Paradox") && !holds(CULT_GHOST)), // Not Forged in Light: the ghost is handed in first
+        (6107, LIGHT_IN_THE_DARK, holds(JAGGED_PURPOSE)),
         (4780, 0xb7f9_ada8, fragments > 0),       // Shattered Past
         (5075, AGAIN[1], fragments >= 15),
         (5076, AGAIN[2], fragments >= 30),
@@ -617,6 +646,7 @@ pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>)
     notes.extend(end_bought_steps(s, template));
     notes.extend(end_waits(s, template, crate::player_store::unix_now()));
     notes.extend(pay_passed(s, template));
+    notes.extend(hand_over_purpose(s));
     notes.extend(end_done_missions(s, template));
     notes.extend(super::siva::supply(s, template));
     write_values(s);
@@ -2121,7 +2151,11 @@ mod tests {
             assert!(offered_late(&s, 0).is_empty());
             s.completions.insert(done("Regicide"));
             assert_eq!(offered_late(&s, 0), [vec![5099, 5100]]);
-            mark_done(&mut s, 0xeb11_efd6);
+            mark_done(&mut s, COURT_OF_ORYX);
+            assert!(offered_late(&s, 0).is_empty(), "her rune is still to come");
+            s.set_attribute(&rune_key(), true.into());
+            assert_eq!(offered_late(&s, 0), [vec![5099]], "given: not offered again");
+            s.attributes.remove(&rune_key());
             s.completions.insert(done("The Iron Tomb"));
             assert_eq!(offered_late(&s, 0), [vec![6291], vec![5969]]);
             assert_eq!(offered_late(&s, 7 * 86_400)[1], [5970], "another week");
@@ -2153,6 +2187,23 @@ mod tests {
             assert_eq!(offered(&s), [5162], "a Sol Edge");
             mark_done(&mut s, 0x9219_0b3e);
             assert_eq!(offered(&s), [5159, 5162]);
+        });
+    }
+
+    #[test]
+    fn eris_takes_the_jagged_purpose_for_her_quest() {
+        with_knobs(|| {
+            let purpose = crate::content::item_index(JAGGED_PURPOSE).unwrap();
+            let mut s = as_class(0);
+            s.minted = (0x9000..0x9010).collect();
+            assert!(of_use(&s, purpose));
+            s.give(purpose, 1, 1).unwrap();
+            assert!(offered(&s) == [6107] && !of_use(&s, purpose), "never a second");
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(s.quantity(purpose), 1, "kept until the quest is taken");
+            let what = crate::investment::packages::interact(&mut s, 30, 36, 0, -1, &T).unwrap();
+            assert!(held_line(&s, LIGHT_IN_THE_DARK).is_some() && s.quantity(purpose) == 0, "{what}");
+            assert!(offered(&s).is_empty() && !of_use(&s, purpose));
         });
     }
 

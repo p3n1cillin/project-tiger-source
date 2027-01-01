@@ -1482,6 +1482,9 @@ impl Store {
         let mut out = crate::vendors::listed::flags(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1), now as i64);
         out.extend(crate::investment::starter_quest::late_offers(self, now).into_iter().flatten());
         out.extend(crate::investment::hand_ins::flags(self.chr().profile_object.as_deref().unwrap_or_default()));
+        // These are in the 50 of the 503 too, but that one only goes out with the next loading.
+        let room = crate::vendors::listed::PLACES.saturating_sub(out.len());
+        out.extend(crate::investment::starter_quest::offer_flags(self).into_iter().take(room));
         out
     }
 
