@@ -315,13 +315,7 @@ pub fn grids_on_serve() -> bool {
 /// in by [`fill_absent_grid`] when [`grids_on_serve`]. Anything that does not hold (the knob off, no
 /// grid to fill, the build's codec cannot read the element, the element does not re-encode to what
 /// was given, the filled one does not decode back to what was written) serves the original bytes.
-///
-/// An artifact stored with a grid loses it first, with the knob off too ([`without_artifact_grid`]).
 pub fn served_with_grid(wire: Vec<u8>) -> Vec<u8> {
-    if let Some(bare) = without_artifact_grid(&wire) {
-        tracing::warn!("      an artifact is served without its talent grid, which leaves the Director empty (#2424)");
-        return bare;
-    }
     if !grids_on_serve() {
         return wire;
     }
@@ -348,8 +342,8 @@ fn or_as_it_is(filled: Result<Option<(Vec<u8>, Vec<&'static str>)>>, wire: Vec<u
 }
 
 /// A stored artifact (wire-encoded) as it was before it got a talent grid: what [`fill_absent_grid`] writes, taken out
-/// again. The server gave artifacts one on 30 December 2026 and stored it, and the client then fills no node of the
-/// Director. `None`: no artifact, no grid, or an element that does not come through the build's codec unchanged.
+/// again. For a worn artifact no inventory slot holds ([`crate::player_store::Store::worn_unheld`]): with a grid it
+/// empties the Director (#2424). `None`: no artifact, no grid, or an element that does not come through the build's codec unchanged.
 pub fn without_artifact_grid(wire: &[u8]) -> Option<Vec<u8>> {
     let mut e = d1_rsat::decode(ELEMENT_TAG, wire).ok()?.object;
     if e.len() != ELEMENT_BYTES || d1_rsat::encode(ELEMENT_TAG, &e).ok()?.payload != wire || !clear_artifact_grid(&mut e) {

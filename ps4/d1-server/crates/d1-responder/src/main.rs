@@ -2685,6 +2685,9 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // (one fsync) instead of one per item, which on a slow disk held the
                                                                         // sign-in past the client's investment timeout (lab run lg1: 34 s).
                                                                         let mut filled = Vec::new();
+                                                                        // No store: the template profiles wear an artifact none of their slots holds.
+                                                                        let unheld = player_store::view(|s| s.worn_unheld());
+                                                                        let loose = |key: u64| unheld.as_ref().is_none_or(|u| u.iter().any(|(_, soid)| *soid == key));
                                                                         for (i, (key, raw, name)) in items.into_iter().enumerate() {
                                                                             if player_store::is_raw_element(key, &raw) {
                                                                                 warn!("      ⛔ inventory item {i}: {key:#018x} is not encoded; not served, the client would drop the connection");
@@ -2692,8 +2695,13 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                             }
                                                                             // A store item filled here is stored filled too, so the 801/802
                                                                             // handlers read the grid the client was served.
-                                                                            let before = (name == "player store" && (rewards::item_instance::grids_on_serve() || rewards::item_instance::without_artifact_grid(&raw).is_some())).then(|| raw.clone());
-                                                                            let raw = content::shared_gear_element(rewards::item_instance::served_with_grid(raw)); // #966
+                                                                            let before = (name == "player store" && (rewards::item_instance::grids_on_serve() || loose(key))).then(|| raw.clone());
+                                                                            let mut raw = rewards::item_instance::served_with_grid(raw);
+                                                                            if let Some(bare) = loose(key).then(|| rewards::item_instance::without_artifact_grid(&raw)).flatten() {
+                                                                                warn!("      ⛔ artifact {key:#018x} is worn but in no inventory slot: served without its talent grid, which would empty the Director (#2424)");
+                                                                                raw = bare;
+                                                                            }
+                                                                            let raw = content::shared_gear_element(raw); // #966
                                                                             if before.is_some_and(|b| b != raw) {
                                                                                 filled.push((key, raw.clone()));
                                                                             }
