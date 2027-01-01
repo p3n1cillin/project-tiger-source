@@ -76,7 +76,8 @@ struct Detour {
     D1DetourCallback callback;
     u64 site;
     u64 skip_to;
-    int guard; // register tested for null, -1 for a plain detour
+    int guard;                     // register tested for null, -1 for a plain detour
+    D1SkipCallback skip = nullptr; // decides instead of a register
 };
 
 /// CF, ZF, SF and OF from the state's NZCV, whose C is the inverse of CF (see jit.h), and back.
@@ -95,7 +96,8 @@ static bool RunDetour(Arm64::Cpu& cpu, u64 data) {
     if (d.guard >= 0 && cpu.gpr[d.guard] != 0) {
         return false;
     }
-    if (d.callback) {
+    bool skip = d.guard >= 0;
+    if (d.callback || d.skip) {
         // The callbacks find ymm0-15 right below the general registers, as the x86 trampoline
         // leaves them. Some change the flags for the conditional jump that follows.
         struct alignas(32) Frame {
@@ -113,7 +115,11 @@ static bool RunDetour(Arm64::Cpu& cpu, u64 data) {
         for (int i = 0; i < 15; i++) {
             r[i] = cpu.gpr[Order[i]];
         }
-        d.callback(&f.regs, d.site);
+        if (d.skip) {
+            skip = d.skip(&f.regs);
+        } else {
+            d.callback(&f.regs, d.site);
+        }
         for (int i = 0; i < 16; i++) {
             std::memcpy(cpu.xmm[i], f.ymm[i], 16);
             std::memcpy(cpu.ymmh[i], f.ymm[i] + 16, 16);
@@ -125,7 +131,7 @@ static bool RunDetour(Arm64::Cpu& cpu, u64 data) {
             cpu.nzcv = HostFlags(f.regs.rflags);
         }
     }
-    if (d.guard < 0) {
+    if (!skip) {
         return false;
     }
     cpu.rip = d.skip_to;
@@ -157,6 +163,10 @@ bool InstallD1NullRegSkip(u64 site, std::span<const u8> span, u64 skip_to, D1Nul
                           D1DetourCallback on_null) {
     const int guard = reg == D1NullGuardReg::Rdi ? 7 : reg == D1NullGuardReg::Rcx ? 1 : 6;
     return Install(site, span, {on_null, site, Arm64::WindowBase + skip_to, guard}, false);
+}
+
+bool InstallD1Skip(u64 site, std::span<const u8> span, u64 skip_to, D1SkipCallback skip) {
+    return Install(site, span, {nullptr, site, Arm64::WindowBase + skip_to, -1, skip}, false);
 }
 
 bool InstallD1NullRdiSkip(u64 site, std::span<const u8> span, u64 skip_to,

@@ -6,7 +6,9 @@
 // shadPS4 (GPL-2.0-or-later: video_core/amdgpu/tiling.cpp and host_shaders/tiling.comp);
 // tools/gcn_tile_test.c holds fingerprints of the addresses that code computes.
 #include "gcn_tile.h"
+#include "recpool.h"
 #include <string.h>
+#include <unistd.h>
 
 enum { MT_DISPLAY = 0, MT_THIN = 1, MT_DEPTH = 2 };
 
@@ -191,65 +193,50 @@ static u32 tile_offsets(const Mode* M, u32 bpe, u32 shift, u32 off[64]) {
     return pairs;
 }
 
-// Untile one slice of one level into packed rows of w elements. `src` points at the level's
-// first slice for macro tiling (the slice index takes part in the bank rotation and offset) and
-// at this slice for micro tiling.
-void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLevel* lv, u32 tile, u32 bpe, u32 slice,
-                u32 bank_swizzle, u32* scratch) {
+// One slice being untiled. Everything but the rows is worked out before several threads share it.
+typedef struct {
     Mode M;
-    if (!mode_of(tile, bpe, &M)) return;
-    if (!M.macro || lv->micro) {
-        u32 tpr = lv->pitch / 8;
-        u32 fw = 0, fh = 0;  // whole tiles done at once, when all of the level is there
-        if (src_len >= lv->bytes && w <= lv->pitch && h <= lv->height) {
-            u32 off[64], step = tile_offsets(&M, bpe, 8, off);
-            fw = w & ~7u; fh = h & ~7u;
-            for (u32 y = 0; y < fh; y += 8)
-                for (u32 x = 0; x < fw; x += 8)
-                    untile_tile(dst + ((u64)y * w + x) * bpe, src + ((u64)(y >> 3) * tpr + (x >> 3)) * 64 * bpe,
-                                (u64)w * bpe, off, step, step * bpe);
+    u8* dst;
+    const u8* src;
+    u64 src_len;
+    u32 w, h, bpe, slice, bank_swizzle;
+    const GcnLevel* lv;
+    const u32* scratch;       // macro: the x parts
+    u32 fw, fh, off[64], step;  // whole tiles done at once, when all of the level is there
+} Untile;
+
+static void micro_rows(const Untile* u, u32 y0, u32 y1) {
+    const Mode M = u->M;
+    u32 w = u->w, bpe = u->bpe, tpr = u->lv->pitch / 8;
+    for (u32 y = y0; y < y1; y++) {
+        u64 row = (u64)(y >> 3) * tpr * 64 * bpe;
+        if (y < u->fh && !(y & 7))
+            for (u32 x = 0; x < u->fw; x += 8)
+                untile_tile(u->dst + ((u64)y * w + x) * bpe, u->src + row + (u64)(x >> 3) * 64 * bpe, (u64)w * bpe, u->off, u->step, u->step * bpe);
+        u32 iy = M.iy[y & 7];
+        u32 x0 = y < u->fh ? u->fw : 0;
+        u8* d = u->dst + ((u64)y * w + x0) * bpe;
+        for (u32 x = x0; x < w; x++, d += bpe) {
+            u64 o = row + ((u64)(x >> 3) * 64 + (M.ix[x & 7] | iy)) * bpe;
+            if (o + bpe <= u->src_len) cp(d, u->src + o, bpe);
         }
-        for (u32 y = 0; y < h; y++) {
-            u64 row = (u64)(y >> 3) * tpr * 64 * bpe;
-            u32 iy = M.iy[y & 7];
-            u32 x0 = y < fh ? fw : 0;
-            u8* d = dst + ((u64)y * w + x0) * bpe;
-            for (u32 x = x0; x < w; x++, d += bpe) {
-                u64 o = row + ((u64)(x >> 3) * 64 + (M.ix[x & 7] | iy)) * bpe;
-                if (o + bpe <= src_len) cp(d, src + o, bpe);
-            }
-        }
-        return;
     }
-    // The address splits into an x part and a y part: offsets add, pipe and bank bits xor, and the
-    // tile split slice (bits of the pixel number, disjoint between x and y) adds. Work out the
-    // x parts once per row of the level (scratch: 4 words per column).
+}
+
+static void macro_rows(const Untile* u, u32 y0, u32 y1) {
+    const Mode M = u->M;
+    const GcnLevel* lv = u->lv;
+    u8* dst = u->dst;
+    const u8* src = u->src;
+    u64 src_len = u->src_len;
+    u32 w = u->w, bpe = u->bpe, slice = u->slice, bank_swizzle = u->bank_swizzle, fw = u->fw, fh = u->fh;
+    const u32 *ax = u->scratch, *tx_ = ax + w, *px = ax + 2 * w, *bxp = ax + 3 * w;
     u32 mpr = lv->pitch / M.mpitch;
     u64 slice_bytes = (u64)mpr * (lv->height / M.mheight) * M.macro_bytes;
-    u32* ax = scratch;            // offset part
-    u32* tx_ = scratch + w;       // tile split slice part
-    u32* px = scratch + 2 * w;    // pipe part
-    u32* bxp = scratch + 3 * w;   // bank part
     u32 shs = M.spt > 1 ? bitw(M.split) - 1 : 31;
-    for (u32 x = 0; x < w; x++) {
-        u32 e = M.ix[x & 7] * bpe;
-        u32 ts = M.spt > 1 ? e >> shs : 0;
-        if (M.spt > 1) e &= M.split - 1;
-        ax[x] = (x / M.mpitch) * M.macro_bytes + e;
-        tx_[x] = ts;
-        u32 t = x / 8, b = x / 64;
-        px[x] = ((t & 1) ^ (t >> 1 & 1)) | (t >> 1 & 1) << 1 | (t >> 2 & 1) << 2;
-        bxp[x] = M.banks == 16 ? (b & 15) : M.banks == 8 ? (b & 7) : M.banks == 4 ? (b & 3) : (b & 1);
-    }
     u32 slice_rot = (M.banks / 2 - 1) * slice;
     u32 bshift = 11 + M.bank_bits;
-    // Without a tile split a whole tile lies in one pipe and bank: its address once, then the offsets.
-    u32 fw = 0, fh = 0, off[64], step = 1;
-    if (M.spt == 1 && src_len >= lv->bytes * (slice + 1ull) && w <= lv->pitch && h <= lv->height) {
-        step = tile_offsets(&M, bpe, bshift, off);
-        fw = w & ~7u; fh = h & ~7u;
-    }
-    for (u32 y = 0; y < h; y++) {
+    for (u32 y = y0; y < y1; y++) {
         u32 e = M.iy[y & 7] * bpe;
         u32 ts_y = M.spt > 1 ? e >> shs : 0;
         if (M.spt > 1) e &= M.split - 1;
@@ -269,7 +256,7 @@ void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLeve
                 u64 total = slice_bytes * slice + ay + ax[x];
                 u32 bank = ((bxp[x] ^ bank_y) ^ (bank_swizzle + slice_rot)) & (M.banks - 1);
                 u64 o = (total & 255) | (u64)(px[x] ^ py) << 8 | (u64)bank << 11 | (total >> 8) << bshift;
-                untile_tile(dst + ((u64)y * w + x) * bpe, src + o, (u64)w * bpe, off, step, step * bpe);
+                untile_tile(dst + ((u64)y * w + x) * bpe, src + o, (u64)w * bpe, u->off, u->step, u->step * bpe);
             }
         u32 x0 = y < fh ? fw : 0;
         u8* d = dst + ((u64)y * w + x0) * bpe;
@@ -282,6 +269,84 @@ void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLeve
             if (o + bpe <= src_len) cp(d, src + o, bpe);
         }
     }
+}
+
+// Large slices are untiled by several threads: the drawing thread waits for it, and a screen full of new pictures
+// (a vendor, a new area) is tens of megabytes. gcn_untile is called by one thread at a time.
+#define BAND_BYTES (128u << 10)
+typedef struct { const Untile* u; u32 y0, y1; } Band;
+static void rows(const Untile* u, u32 y0, u32 y1) {
+    if (!u->M.macro || u->lv->micro) micro_rows(u, y0, y1);
+    else macro_rows(u, y0, y1);
+}
+static void band_run(int worker, void* job) {
+    (void)worker;
+    const Band* b = job;
+    rows(b->u, b->y0, b->y1);
+}
+static void all_rows(const Untile* u) {
+    static RecPool pool;
+    static int n = -1;
+    u64 bytes = (u64)u->w * u->h * u->bpe;
+    if (bytes < 2 * BAND_BYTES) { rows(u, 0, u->h); return; }
+    if (n < 0) {
+        long cpus = sysconf(_SC_NPROCESSORS_ONLN);
+        n = cpus >= 8 ? 3 : cpus >= 4 ? 1 : 0;  // the game's own threads need the rest
+        if (n) n = rp_start(&pool, n, band_run);
+    }
+    if (!n) { rows(u, 0, u->h); return; }
+    Band band[16];
+    u32 k = bytes / BAND_BYTES < 16 ? (u32)(bytes / BAND_BYTES) : 16;
+    u32 step = ((u->h + k - 1) / k + 7) & ~7u;  // whole tiles, at most k bands
+    k = 0;
+    for (u32 y = 0; y < u->h; y += step, k++) {
+        band[k] = (Band){u, y, u->h - y < step ? u->h : y + step};
+        rp_put(&pool, &band[k]);
+    }
+    rp_join(&pool);
+}
+
+// Untile one slice of one level into packed rows of w elements. `src` points at the level's
+// first slice for macro tiling (the slice index takes part in the bank rotation and offset) and
+// at this slice for micro tiling.
+void gcn_untile(u8* dst, const u8* src, u64 src_len, u32 w, u32 h, const GcnLevel* lv, u32 tile, u32 bpe, u32 slice,
+                u32 bank_swizzle, u32* scratch) {
+    Untile u = {.dst = dst, .src = src, .src_len = src_len, .w = w, .h = h, .bpe = bpe, .slice = slice,
+                .bank_swizzle = bank_swizzle, .lv = lv, .scratch = scratch};
+    if (!mode_of(tile, bpe, &u.M)) return;
+    const Mode M = u.M;
+    if (!M.macro || lv->micro) {
+        if (src_len >= lv->bytes && w <= lv->pitch && h <= lv->height) {
+            u.step = tile_offsets(&M, bpe, 8, u.off);
+            u.fw = w & ~7u; u.fh = h & ~7u;
+        }
+        all_rows(&u);
+        return;
+    }
+    // The address splits into an x part and a y part: offsets add, pipe and bank bits xor, and the
+    // tile split slice (bits of the pixel number, disjoint between x and y) adds. Work out the
+    // x parts once per row of the level (scratch: 4 words per column).
+    u32* ax = scratch;            // offset part
+    u32* tx_ = scratch + w;       // tile split slice part
+    u32* px = scratch + 2 * w;    // pipe part
+    u32* bxp = scratch + 3 * w;   // bank part
+    u32 shs = M.spt > 1 ? bitw(M.split) - 1 : 31;
+    for (u32 x = 0; x < w; x++) {
+        u32 e = M.ix[x & 7] * bpe;
+        u32 ts = M.spt > 1 ? e >> shs : 0;
+        if (M.spt > 1) e &= M.split - 1;
+        ax[x] = (x / M.mpitch) * M.macro_bytes + e;
+        tx_[x] = ts;
+        u32 t = x / 8, b = x / 64;
+        px[x] = ((t & 1) ^ (t >> 1 & 1)) | (t >> 1 & 1) << 1 | (t >> 2 & 1) << 2;
+        bxp[x] = M.banks == 16 ? (b & 15) : M.banks == 8 ? (b & 7) : M.banks == 4 ? (b & 3) : (b & 1);
+    }
+    // Without a tile split a whole tile lies in one pipe and bank: its address once, then the offsets.
+    if (M.spt == 1 && src_len >= lv->bytes * (slice + 1ull) && w <= lv->pitch && h <= lv->height) {
+        u.step = tile_offsets(&M, bpe, 11 + M.bank_bits, u.off);
+        u.fw = w & ~7u; u.fh = h & ~7u;
+    }
+    all_rows(&u);
 }
 
 // as shadPS4's ImageSizeLinearAligned (video_core/texture_cache/tile.h): pitch a multiple of 8 elements or 64 bytes,

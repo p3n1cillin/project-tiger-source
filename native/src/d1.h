@@ -124,6 +124,7 @@ void d1_error_box(const char* text);   // input.c: an error box on both systems 
 void d1_gpu_gone(const char* what, int vk_result) __attribute__((noreturn));   // vk.c: says so in a box and ends the game
 void d1_guards_install(void);       // d1guard.c
 void d1_shot_square(void);          // vk.c: like the F12 screenshot, the square in the middle only, without what is drawn over the game
+void d1_shot_key(void);             // the screenshot key: also to the clipboard (g_set.shot_copy)
 int d1_shot_busy(void);
 void d1_damage_install(void);       // d1damage.c: how hard the player hits enemies and they hit back, for the mods
 void d1_ammo_install(void);         // d1ammo.c: using an Ammo Synthesis fills that ammunition
@@ -431,6 +432,7 @@ float d1_video_gamma(void);
 void d1_shot_request(void);
 const char* d1_input_picture_ext(void);
 int d1_input_save_picture(const char* path, void* rgb, int w, int h);
+void d1_input_copy_picture(const char* path, const void* rgb, int w, int h);
 
 // frame capture (gpu_capture.c)
 enum { CAP_DCB, CAP_CCB, CAP_COMPUTE };

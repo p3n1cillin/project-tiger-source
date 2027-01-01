@@ -104,6 +104,7 @@ typedef struct {
     int mouse;                    // mouse look, buttons and menu cursor
     float look_sens, ads_mult, cursor_sens;
     int invert_y;
+    int shot_copy;                // a screenshot also goes to the clipboard
     int volume;                   // 0..100
     int stats;                    // 0 off, 1 FPS, 2 full
     int prompts;                  // button prompts: 0 whichever was used last, 1 keyboard and mouse, 2 controller

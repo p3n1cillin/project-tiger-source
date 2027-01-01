@@ -402,7 +402,8 @@ update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboo
 mouse to player 0's look rates, scaled by the frame's time. The mouse gets no aim assist (as on
 Destiny 2's PC mouse); a controller keeps the console's. F11 (by default) toggles fullscreen.
 F12 (by default) saves a screenshot of the window as `screenshots/<date>_<time>.png` in the user folder
-(`~/.local/share/d1native/`, on Windows `%LOCALAPPDATA%\d1native\`; a `.bmp` with SDL older than 3.4).
+(`~/.local/share/d1native/`, on Windows `%LOCALAPPDATA%\d1native\`; a `.bmp` with SDL older than 3.4),
+and puts it on the clipboard (F10 > Video turns that off).
 
 ### Mods
 

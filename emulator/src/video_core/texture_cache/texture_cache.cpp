@@ -1569,15 +1569,10 @@ void TextureCache::RefreshImage(Image& image) {
         False(image.flags & ImageFlagBits::CpuDirty)) {
         // The image size should be less than page size to be considered MaybeCpuDirty
         // So this calculation should be very uncommon and reasonably fast
-        // For now we'll just check up to 64 first pixels
-        const auto addr = std::bit_cast<u8*>(image.info.guest_address);
-        const u32 w = std::min(image.info.size.width, u32(8));
-        const u32 h = std::min(image.info.size.height, u32(8));
-
-        const u32 s_w = image.info.props.is_block ? Common::DivCeil(w, 4u) : w;
-        const u32 s_h = image.info.props.is_block ? Common::DivCeil(h, 4u) : h;
-        const u32 size = s_w * s_h * (image.info.num_bits / 8);
-        const u64 hash = XXH3_64bits(addr, size);
+        // D1: all of it, as MarkAsMaybeDirty does. The first 64 pixels alone missed new entries
+        // further on in the text's glyph table (512 of 8 bytes): scrambled letters.
+        const u8* addr = std::bit_cast<u8*>(image.info.guest_address);
+        const u64 hash = XXH3_64bits(addr, image.info.guest_size);
         if (image.cpu_hash == hash) {
             image.flags &= ~ImageFlagBits::MaybeCpuDirty;
             return;
@@ -1623,6 +1618,9 @@ void TextureCache::RefreshImage(Image& image) {
         // D1: cleared before guest memory is read, so a guest write during the upload stays marked.
         // Clearing it after lost that write, and new letters in the text atlas with it.
         std::scoped_lock lk{image.mutex};
+        if (True(image.flags & (ImageFlagBits::CpuDirty | ImageFlagBits::GpuDirty))) {
+            image.cpu_hash = 0; // D1: of an older content; the next MarkAsMaybeDirty takes it anew
+        }
         image.flags &= ~ImageFlagBits::Dirty;
     }
 

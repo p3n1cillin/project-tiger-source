@@ -100,12 +100,18 @@ int d1_input_save_picture(const char* path, void* rgb, int w, int h) {
     assert(o && !fclose(o));
     return save_fails ? -1 : 0;
 }
+static int copies;
+void d1_input_copy_picture(const char* path, const void* rgb, int w, int h) {
+    assert(strstr(path, ".png") && !strstr(path, ".tmp") && rgb && w == 2 && h == 1);
+    copies++;
+}
 static void screenshot(void) {
     char dir[] = "/tmp/d1shot-XXXXXX", sub[64], path[400];
     assert(mkdtemp(dir));
     g_userdir = dir;
     for (int i = 0; i < 3; i++) {
-        d1_shot_request();
+        g_set.shot_copy = 1;
+        if (i) d1_shot_key(); else d1_shot_request();  // the key's goes to the clipboard too, once it is saved
         assert(atomic_load(&g_shot_key) == SHOT_ASKED);
         atomic_store(&g_shot_key, SHOT_BUSY);
         d1_shot_request();  // ignored while one is being saved
@@ -129,7 +135,7 @@ static void screenshot(void) {
         files++;
     }
     closedir(d);
-    assert(files == 2);
+    assert(files == 2 && copies == 1);
     rmdir(sub);
     rmdir(dir);
 }

@@ -9,4 +9,7 @@ namespace Core::D1Stability {
 /// the game's patches are applied.
 void Install();
 
+/// The guards the native client has as well (d1_crash_guards.cpp); Install() calls it.
+void InstallCrashGuards();
+
 } // namespace Core::D1Stability

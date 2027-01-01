@@ -762,6 +762,7 @@ void Install() {
         return;
     }
     InstallStackWalkGuard();
+    InstallCrashGuards();
     InstallFlagProbe();
     if (const char* v = std::getenv("D1_HITCH_HALT"); v != nullptr && *v != '\0') {
         g_skip_halt = std::strcmp(v, "0") == 0;

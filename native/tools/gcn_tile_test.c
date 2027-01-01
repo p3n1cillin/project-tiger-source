@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Checks src/gcn_tile.c: every tile mode's address is a one-to-one map over the padded level, the
 // fast untiler agrees with the plain address functions, and those agree with shadPS4's.
-//   gcc -O2 -DGCN_TILE_REFERENCE -Isrc -o /tmp/gcn_tile_test tools/gcn_tile_test.c src/gcn_tile.c && /tmp/gcn_tile_test
+//   gcc -O2 -DGCN_TILE_REFERENCE -Isrc -o /tmp/gcn_tile_test tools/gcn_tile_test.c src/gcn_tile.c src/recpool.c -pthread && /tmp/gcn_tile_test
 #include "gcn_tile.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -63,8 +63,8 @@ int main(void) {
     int bad = 0;
     for (int ti = 0; ti < 10; ti++) for (int bi = 0; bi < 5; bi++) {
         u32 tile = tiles[ti], bpe = bpes[bi];
-        u32 sizes[][2] = {{256,256},{512,128},{300,200},{64,64},{40,24},{128,512}};
-        for (int si = 0; si < 6; si++) for (u32 lvl = 0; lvl < 3; lvl++) {
+        u32 sizes[][2] = {{256,256},{512,128},{300,200},{64,64},{40,24},{128,512},{1024,130}};  // the last: 17 bands of 8 rows at 16 bytes, had they not grown
+        for (int si = 0; si < 7; si++) for (u32 lvl = 0; lvl < 3; lvl++) {
             u32 w = sizes[si][0] >> lvl, h = sizes[si][1] >> lvl;
             GcnLevel L; if (gcn_tile_level(tile, bpe, w, h, lvl, &L)) { printf("lvl fail\n"); return 1; }
             for (u32 slice = 0; slice < 3; slice++) {

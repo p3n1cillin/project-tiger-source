@@ -92,6 +92,7 @@ static bool (*pSDL_SaveBMP)(void*, const char*);
 static int local_url_port(const char* e);
 static bool (*pSDL_OpenURL)(const char*);
 static bool (*pSDL_SetClipboardText)(const char*);
+static bool (*pSDL_SetClipboardData)(const void* (*)(void*, const char*, size_t*), void (*)(void*), void*, const char* const*, size_t);
 static bool (*pSDL_StartTextInput)(void*);
 static bool (*pSDL_StopTextInput)(void*);
 static int fullscreen;
@@ -133,6 +134,61 @@ int d1_input_save_picture(const char* path, void* rgb, int w, int h) {
     pSDL_DestroySurface(surf);
     return ok ? 0 : -1;
 }
+// A picture for the clipboard. SDL keeps it until something else is copied.
+typedef struct { const char* type; size_t size; u8 data[]; } ClipPicture;
+static _Atomic(ClipPicture*) g_clip;  // ready, for the window's thread
+// Windows takes a bitmap: 24 bits a pixel, rows from the bottom, each a multiple of 4 bytes
+__attribute__((unused)) static ClipPicture* clip_bitmap(const u8* rgb, int w, int h) {
+    size_t row = ((size_t)w * 3 + 3) & ~(size_t)3, pixels = row * (size_t)h;
+    ClipPicture* c = calloc(1, sizeof *c + 54 + pixels);
+    if (!c) return NULL;
+    c->type = "image/bmp";
+    c->size = 54 + pixels;
+    const u32 head[13] = {(u32)c->size, 0, 54, 40, (u32)w, (u32)h, 1 | 24 << 16, 0, (u32)pixels};
+    c->data[0] = 'B', c->data[1] = 'M';
+    memcpy(c->data + 2, head, sizeof head);
+    for (int y = 0; y < h; y++) {
+        const u8* from = rgb + (size_t)(h - 1 - y) * (size_t)w * 3;
+        u8* to = c->data + 54 + (size_t)y * row;
+        for (int x = 0; x < w; x++, from += 3, to += 3) to[0] = from[2], to[1] = from[1], to[2] = from[0];
+    }
+    return c;
+}
+// elsewhere a program takes the picture file as it is
+__attribute__((unused)) static ClipPicture* clip_file(const char* path) {
+    FILE* f = fopen(path, "rb");
+    if (!f) return NULL;
+    long n = fseek(f, 0, SEEK_END) ? -1 : ftell(f);
+    ClipPicture* c = n > 0 ? malloc(sizeof *c + (size_t)n) : NULL;
+    rewind(f);
+    if (c && fread(c->data, 1, (size_t)n, f) != (size_t)n) free(c), c = NULL;
+    fclose(f);
+    if (c) c->type = pSDL_SavePNG ? "image/png" : "image/bmp", c->size = (size_t)n;
+    return c;
+}
+// the picture just saved as `path`, also to the clipboard (from any thread)
+void d1_input_copy_picture(const char* path, const void* rgb, int w, int h) {
+#ifdef _WIN32
+    (void)path;
+    ClipPicture* c = clip_bitmap(rgb, w, h);
+#else
+    (void)rgb; (void)w; (void)h;
+    ClipPicture* c = clip_file(path);
+#endif
+    if (c) free(atomic_exchange(&g_clip, c));
+}
+static const void* clip_data(void* c, const char* type, size_t* size) {
+    ClipPicture* p = c;
+    *size = type && !strcmp(type, p->type) ? p->size : 0;
+    return *size ? p->data : NULL;
+}
+static void clip_to_sdl(void) {
+    ClipPicture* c = atomic_exchange(&g_clip, NULL);
+    if (!c) return;
+    if (!pSDL_SetClipboardData) { free(c); return; }
+    if (pSDL_SetClipboardData(clip_data, free, c, &c->type, 1)) d1_log("[shot] copied to the clipboard");
+    else d1_log("[shot] could not be copied to the clipboard: %s", pSDL_GetError());
+}
 
 static int load_sdl(void) {
     const char* names[] = {"libSDL3.so.0", "libSDL3.so", NULL};
@@ -157,6 +213,7 @@ static int load_sdl(void) {
     pSDL_DestroySurface = dlsym(sdl, "SDL_DestroySurface");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
     pSDL_SetClipboardText = dlsym(sdl, "SDL_SetClipboardText");
+    pSDL_SetClipboardData = dlsym(sdl, "SDL_SetClipboardData");
     pSDL_StartTextInput = dlsym(sdl, "SDL_StartTextInput"); // SDL 3: typed characters are asked for
     pSDL_StopTextInput = dlsym(sdl, "SDL_StopTextInput");
     pSDL_SavePNG = dlsym(sdl, "SDL_SavePNG");
@@ -1061,7 +1118,7 @@ static int hotkey_press(u16 code) {
     case D1_KEY_SCREENSHOT: {  // D1_CAPTURE_KEY=1: captures the next frame's GPU work instead
         const char* cap = getenv("D1_CAPTURE_KEY");
         if (cap && !strcmp(cap, "1")) d1_capture_request();
-        else d1_shot_request();
+        else d1_shot_key();
         return 1;
     }
     case D1_KEY_MARK:
@@ -1412,6 +1469,7 @@ shown:
             }
             char copy[1024];
             if (d1_ui_take_copy(copy, sizeof copy) && pSDL_SetClipboardText) pSDL_SetClipboardText(copy);
+            clip_to_sdl();
         }
         d1_ui_note_fullscreen(fullscreen);
         update_relative();

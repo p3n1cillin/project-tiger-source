@@ -121,6 +121,13 @@ enum class D1NullGuardReg { Rdi, Rcx, Rsi };
 bool InstallD1NullRegSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
                           D1NullGuardReg reg, D1DetourCallback on_null = nullptr);
 
+/// D1: like InstallD1Detour, but when `skip` returns true the displaced instructions don't run and
+/// the guest continues at `skip_to_vaddr`. `skip` may change the registers. The flags are lost, so
+/// neither path may read them before setting them.
+using D1SkipCallback = bool(PS4_SYSV_ABI*)(D1DetourRegisters* regs);
+bool InstallD1Skip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
+                   D1SkipCallback skip);
+
 /// D1: installs a fast null-rdi guard at `site_vaddr`. When `rdi == 0`, invokes `on_null` (if
 /// provided) with the guest registers and jumps to `skip_to_vaddr` instead of executing the guarded
 /// dereference/body; otherwise runs the relocated instructions at `site_vaddr` and continues.

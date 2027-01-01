@@ -313,10 +313,9 @@ static void on_menu_model(u64* r, float* x) {
 #define START_LATE_US 8000
 // D1_SLIDE_LOG=1 (measuring): how long and how far each slide goes, and how far the Guardian still moves after it.
 int d1_player_pos(float pos[3]);
-static int g_slide_log;
 static struct { double began, seen, ended; float len, event, at, from[3], end[3], last[3]; int ticks; } g_slide;
 static float flat(const float* a, const float* b) { return hypotf(a[0] - b[0], a[1] - b[1]); }
-__attribute__((unused)) static void on_slide_tick(u64* r, float* x) {
+static void on_slide_tick(u64* r, float* x) {
     (void)x;
     const float* anim = (const float*)(r[13] + 0x30);  // rdx: the action; +0x30 its length, +0x34 the time in it
     double t = now_s();
@@ -349,10 +348,14 @@ static void slide_frame(void) {
     }
 }
 
+static void* slide_thread(void* a) {
+    for (;;) usleep(5000), slide_frame();
+    return a;
+}
+
 int d1_even_starts_off;  // for A/B while the game runs
 __attribute__((unused)) static void on_frame_start(u64* r, float* x) {
     (void)x;
-    if (g_slide_log) slide_frame();
     u64 obj = r[14], table = gptr(CADENCE_PTR, 0x48), now = r[2];  // rcx, r14
     if (d1_even_starts_off || !table) return;
     u64 last = *(volatile u64*)(obj + 0x10), period = *(volatile u64*)(table + 0x08);
@@ -1330,10 +1333,14 @@ void d1_rate_boot(void) {
     if (!g_decoupled && !(cc && *cc == '0')) install_clock_continuity();
     if (!g_decoupled) install_clock_outputs();
     if (!g_decoupled) d1_cloth_tick_boot();
-#ifdef __APPLE__
     static const u8 s_slide[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};  // push rbp; mov rbp, rsp; push r15
     const char* sl = getenv("D1_SLIDE_LOG");
-    if (sl && *sl == '1' && d1_detour(0x384D20, s_slide, 6, on_slide_tick)) g_slide_log = 1, d1_log("[slide] measured");
+    pthread_t slide;
+    if (sl && *sl == '1' && d1_detour(0x384D20, s_slide, 6, on_slide_tick) && !pthread_create(&slide, NULL, slide_thread, NULL)) {
+        pthread_detach(slide);
+        d1_log("[slide] measured");
+    }
+#ifdef __APPLE__
     static const u8 s_start[7] = {0x4C, 0x89, 0x71, 0x10, 0x4C, 0x89, 0xF7};  // mov [rcx+0x10], r14; mov rdi, r14
     const char* even = getenv("D1_EVEN_STARTS");
     if (!g_decoupled && !(even && *even == '0'))
