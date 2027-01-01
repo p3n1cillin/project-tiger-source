@@ -56,6 +56,8 @@ struct Outbox {
     /// The slice set it was last in, and whether it has left that one since and is in no other yet.
     set: Option<u32>,
     loads: bool,
+    /// Its activity is over and its game never left: the connection is to be closed.
+    dismissed: bool,
 }
 
 impl Outbox {
@@ -97,6 +99,11 @@ const WORLD_BLOCK: usize = BLOCKS - 1;
 /// captures, wherever the game was going, 0.29 s to 1.93 s later (median 0.42 s): before the game arrives and makes the
 /// area's objects.
 pub(crate) const GIVE_BACK: Duration = Duration::from_millis(400);
+
+/// How long after an activity's end (lifetime 7) a game that is still in it stands in the way of a new run. The games leave by
+/// themselves 14 to 23 s after it; one that missed it stayed for four minutes, and nobody could start that strike again (#2131).
+/// The number is ours.
+pub(crate) const STRAGGLER: Duration = Duration::from_secs(30);
 
 /// Who owns each area of a shared world.
 ///
@@ -251,6 +258,21 @@ impl Shared {
         }
     }
 
+    /// `member` joins an activity that is over: it gets a new run if nobody else is in the old one, or nobody who would still leave.
+    fn past_the_end(&mut self, member: u64, now: Instant) {
+        let Some(over) = self.bridge.over_for(now) else { return };
+        let me = self.players.get(&member);
+        let others = self.outboxes.keys().any(|m| *m != member && (me.is_none() || self.players.get(m) != me));
+        if others && over < STRAGGLER {
+            return;
+        }
+        for (_, o) in self.outboxes.iter_mut().filter(|(m, _)| **m != member) {
+            o.dismissed = true;
+        }
+        tracing::info!("⭐ shared scripts: the activity was over {} s ago: a new run for member {member}", over.as_secs());
+        self.bridge.forget_run(now);
+    }
+
     /// The areas given up that are due back by `now`.
     fn give_back(&mut self, now: Instant) {
         let due: Vec<(u64, usize)> = self.areas.gave_up.iter().filter(|(_, at)| **at <= now).map(|(k, _)| *k).collect();
@@ -357,6 +379,11 @@ impl ScriptHandle {
         f(&mut s)
     }
 
+    /// This member's game stayed in an activity that is over, and somebody started it again: its connection is to be closed.
+    pub fn dismissed(&self) -> bool {
+        self.with(|s| s.outboxes.get(&self.member).is_some_and(|o| o.dismissed))
+    }
+
     /// How many connections share this bridge.
     pub fn members(&self) -> usize {
         self.with(|s| s.outboxes.len())
@@ -392,6 +419,7 @@ impl ScriptHandle {
                 if let Some(key) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..).and_then(crate::row_encoders::player_key_of_identity) {
                     s.players.insert(member, key);
                 }
+                s.past_the_end(member, now);
             }
             s.bridge.set_reporter(s.players.get(&member).copied());
             let alone = s.outboxes.len() < 2;

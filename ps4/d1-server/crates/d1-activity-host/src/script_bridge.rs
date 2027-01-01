@@ -2645,6 +2645,8 @@ struct Run {
     quarantine: Option<Option<crate::row_encoders::Quarantine>>,
     complete: bool,
     ended: bool,
+    /// When that was.
+    ended_at: Option<Instant>,
     rewarded: bool,
     current_slice: Option<u32>,
     /// The slice set of the client's latest udt 21 report, whatever its name hash. The client
@@ -5300,8 +5302,8 @@ impl ScriptBridge {
                 // goes out once more, with its current value. A run that has ended is not
                 // started again either (issue 2131): the list carries its ended lifetime (7),
                 // so one who joins while somebody is still inside is told the activity is over
-                // and goes back to orbit. Once the last one has left the instance is forgotten
-                // and a launch makes a new one.
+                // and goes back to orbit. Once the last one has left, or should have
+                // (`shared_scripts::STRAGGLER`), a launch makes a new one.
                 tracing::info!(
                     "script bridge: {} joined again{}; the full list goes out again",
                     activity.activity,
@@ -5410,6 +5412,7 @@ impl ScriptBridge {
             quarantine: None,
             complete: false,
             ended: false,
+            ended_at: None,
             rewarded: false,
             current_slice: None,
             reported_slice: None,
@@ -5491,6 +5494,18 @@ impl ScriptBridge {
     /// The player whose message comes next (see `count_reports`).
     pub fn set_reporter(&mut self, key: Option<[u8; 8]>) {
         self.reporter = key;
+    }
+
+    /// How long ago its run ended.
+    pub fn over_for(&self, now: Instant) -> Option<Duration> {
+        self.run.as_ref().and_then(|r| r.ended_at).map(|at| now.saturating_duration_since(at))
+    }
+
+    /// The run that ended is done with: the next join starts a new one.
+    pub fn forget_run(&mut self, now: Instant) {
+        if let Some(old) = self.run.take() {
+            self.stop_run(old, now);
+        }
     }
 
     /// Whether one client alone uses this bridge now; a frame goes to every client that does.
@@ -7356,6 +7371,7 @@ impl ScriptBridge {
             }
             SidecarMsg::Ended {} => {
                 run.ended = true;
+                run.ended_at = Some(now);
                 let outcome = if run.complete { ActivityOutcome::Completed } else { ActivityOutcome::EndedIncomplete };
                 tracing::info!("⭐ script bridge: {} ended ({outcome:?})", run.activity.activity);
                 // Granted at the results (6) already, unless the run ended without them.
@@ -14865,6 +14881,32 @@ pub(crate) mod tests {
         assert_eq!(a.bridge(|b| b.present().count()), before, "the new connection came first");
         drop(reconnected);
         assert_eq!(a.bridge(|b| b.present().count()), before - 1);
+    }
+
+    /// #2131: a game that missed the end of the activity does not keep the others from playing it again.
+    #[test]
+    fn a_game_that_stays_after_the_end_does_not_block_a_new_run() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        let t = rig.t;
+        let run = rig.b.run.as_mut().unwrap();
+        (run.ended, run.ended_at) = (true, Some(t));
+        let reg = crate::shared_scripts::SharedScripts::new();
+        let stays = reg.join(HOST, || rig.b);
+        stays.on_client_message(&join(7), 165, HOST, t);
+        let ended = || stays.bridge(|b| b.run.as_ref().unwrap().ended);
+        assert!(!ended(), "nobody else is in it: a new run");
+        stays.bridge(|b| {
+            let run = b.run.as_mut().unwrap();
+            (run.ended, run.ended_at) = (true, Some(t));
+        });
+        let early = reg.join(HOST, || unreachable!("the bridge lives"));
+        early.on_client_message(&join(8), 165, HOST, t + Duration::from_secs(10));
+        assert!(ended() && !stays.dismissed(), "the others are still leaving");
+        drop(early);
+        let late = reg.join(HOST, || unreachable!("the bridge lives"));
+        late.on_client_message(&join(8), 165, HOST, t + Duration::from_secs(36));
+        assert!(!ended() && stays.dismissed() && !late.dismissed());
     }
 
     /// #1549: the dead player leaves and the one alive plays on; no wipe.
