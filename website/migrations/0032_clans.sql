@@ -1,5 +1,5 @@
 -- Clans of Guardians on our servers (worker/clans.mjs). Accounts are tester_accounts ids, so a rename keeps the place.
--- open=1: anyone may join; 0: by invitation. Clan 1 is the project's own: open, without a founder, never removed.
+-- open=1 means anyone may join, 0 by invitation. Clan 1 is the project's own: open, without a founder, never removed.
 CREATE TABLE IF NOT EXISTS clans(
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  name TEXT NOT NULL,
