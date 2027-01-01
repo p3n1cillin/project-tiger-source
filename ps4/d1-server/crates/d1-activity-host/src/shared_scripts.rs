@@ -490,6 +490,14 @@ impl ScriptHandle {
         });
     }
 
+    /// See [`ScriptBridge::client_restart`].
+    pub fn client_restart(&self, own: crate::script_bridge::ClientRestart) {
+        self.with(|s| {
+            s.bridge.set_reporter(s.players.get(&self.member).copied());
+            s.bridge.client_restart(own);
+        });
+    }
+
     /// See [`ScriptBridge::client_sensed`]: any member's udt 6.
     pub fn client_sensed(&self, now: Instant) {
         self.with(|s| s.bridge.client_sensed_by(s.players.get(&self.member).copied(), now));
