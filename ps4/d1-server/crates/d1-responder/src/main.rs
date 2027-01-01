@@ -5522,31 +5522,24 @@ async fn main() -> Result<()> {
                                                                               b.iter().map(|x| format!("{x:02x}")).collect::<String>());
                                                                         Some(b)
                                                                     } else if id == 105 {
-                                                                        // 105 is 104's sibling. Request `0x808018AF` is a single
-                                                                        // u16; response `0x80801702` is one field of the SAME
-                                                                        // `0x80801796` {u4, u32} composite as 104/504/701/702, so
-                                                                        // the body is the familiar five bytes - and the client's
-                                                                        // own encoder says so, rather than the analogy:
-                                                                        //   d1-oracle message --tag 0x80801702 --msgid 105
-                                                                        //   -> wire 7B 0069 1800000000
-                                                                        //
-                                                                        // ⚠ 105 has NEVER been observed. A census of every
-                                                                        // `INVESTMENT message id N` line across all 249 responder
-                                                                        // logs gives {702:2058, 701:1898, 503:264, 206:195,
-                                                                        // 205:171, 104:162, 501:9, 504:8, 505:2, 406:1} and no
-                                                                        // 105 - a NOT-SEEN from an instrument whose positive
-                                                                        // controls (104, 206, 501) all fire, and which does not
-                                                                        // depend on the stale diagnostic-catalogue TSV. Without
-                                                                        // this arm it falls to the padded default, which is a
-                                                                        // message id and NO object: exactly the shape that
-                                                                        // produced `Failed to decode [policy 1]` for 104.
-                                                                        let b = d1_bap::character_lifecycle::RESULT_OK_BODY.to_vec();
-                                                                        warn!("      -> native-oracle 105 response body ({}B): {} \
-                                                                               [schema 0x80801702, same 0x80801796 composite as 104] \
-                                                                               ⭐ FIRST 105 EVER SEEN",
-                                                                              b.len(),
-                                                                              b.iter().map(|x| format!("{x:02x}")).collect::<String>());
-                                                                        Some(b)
+                                                                        // 105 director_complete_bink_activity: a video the Director offered
+                                                                        // ended or was skipped. Request `0x808018AF` is its activity row, one
+                                                                        // u16; response `0x80801702` is the same `0x80801796` result as 104's,
+                                                                        // five bytes by the client's own encoder
+                                                                        // (`d1-oracle message --tag 0x80801702 --msgid 105`).
+                                                                        let req = plain.get(8..).unwrap_or(&[]);
+                                                                        warn!("      ⭐ VIDEO WATCHED (105) ({}B request): {}", req.len(),
+                                                                              req.iter().map(|x| format!("{x:02x}")).collect::<String>());
+                                                                        if let Some(row) = player_store::watched_video(req) {
+                                                                            let who = crate::players::current();
+                                                                            std::thread::spawn(move || crate::players::run_as(who, || {
+                                                                                match player_store::record_video(row) {
+                                                                                    Ok(what) => warn!("      💾 video: {what}"),
+                                                                                    Err(e) => warn!("      ⛔ video {row} not recorded: {e:#}"),
+                                                                                }
+                                                                            }));
+                                                                        }
+                                                                        Some(d1_bap::character_lifecycle::RESULT_OK_BODY.to_vec())
                                                                     } else if id == d1_bap::loot::LOOT_PICKUP_ITEM {
                                                                         // 601 loot_pickup_item: the client walked onto a world
                                                                         // drop. Answer OK with the claimed nonce echoed

@@ -9772,6 +9772,23 @@ fn run_recompleted(m: &Mutex<Store>, hash: u32) -> anyhow::Result<String> {
     Ok(format!("activity {index} ({hash:#010x}) recompleted: {w}"))
 }
 
+/// The videos on the Director that have a completion flag: the Age of Triumph's, two activities with one flag (6830). While it is
+/// unset the Tower opens with the first; set, it offers the second to watch again (finding: Project Golden Age).
+const VIDEOS: [u16; 2] = [571, 572];
+
+/// The row an investment 105 names, when it is one of [`VIDEOS`]: no other activity is completed on the client's word.
+pub fn watched_video(req: &[u8]) -> Option<u16> {
+    let row = u16::from_be_bytes([*req.first()?, *req.get(1)?]) ^ 0x8000;
+    VIDEOS.contains(&row).then_some(row)
+}
+
+/// The current player has seen the video `row`: its completion flag, without XP or rewards, kept and pushed.
+pub fn record_video(row: u16) -> anyhow::Result<String> {
+    let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
+    let hash = crate::tables::tables().activities.get(&row).ok_or_else(|| anyhow::anyhow!("activity {row} is not in the activity table"))?.hash;
+    run_recompleted(m, hash)
+}
+
 /// The current player's quest mission `index` is past the film that gives the subclass: kept, and given from there on.
 fn note_subclass_earned(m: &Mutex<Store>, index: u16) -> anyhow::Result<String> {
     use crate::rewards::mission_items::{given, ATTR_EARNED};
@@ -13678,6 +13695,22 @@ mod tests {
         let t = GrantTarget::Key(WHO);
         assert!(target_store_in(&t, &primary, own, None, false, &|_| None).is_ok(), "the lenient fallback");
         assert!(target_store_in(&t, &primary, own, None, true, &|_| None).is_err(), "the strict refusal `as` uses");
+    }
+
+    /// A 105 names its activity in two bytes with the sign bit turned over. Only the two videos set anything: their shared flag, no XP.
+    #[test]
+    fn a_watched_video_sets_its_completion_flag_and_nothing_else() {
+        let request = |row: u16| [(row ^ 0x8000).to_be_bytes().as_slice(), &[0]].concat();
+        assert_eq!(request(571), [0x82, 0x3B, 0]);
+        assert_eq!((watched_video(&request(571)), watched_video(&request(572))), (Some(571), Some(572)));
+        assert_eq!((watched_video(&request(164)), watched_video(&request(570)), watched_video(&[0x82])), (None, None, None));
+        let d = tempdir("video");
+        let s = open(&d.0, &lab_sources());
+        for row in VIDEOS {
+            assert_eq!(crate::tables::tables().activities[&row].completion, Some((6830, 3, 1599)));
+            assert!(!s.rewards.0.contains_key(&row));
+            assert_eq!(progression::own_completion_sub(row, None), Some(1599));
+        }
     }
 
     /// Stream O2, wire 8: the hand-off line records the next activity, names the completion to
