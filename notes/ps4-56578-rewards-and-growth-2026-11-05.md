@@ -126,6 +126,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `husk.kills` | A year 3 Husk of the Pit is full after about 40 Knights, 20 Wizards or 500 Thrall, by its kind; the year 1 one after 500 Hive | Bar length: 56578 content; worth of a kill: players' memories, needs evidence | placeholder |
 | `relic.drop` | One kill in a hundred leaves a relic of the Sleeper Simulant at any level, until all four are the Gunsmith's | What: the items' own objectives and a public guide; how often: needs evidence | placeholder |
 | `crux.drop` | Crota at level 33 gives a Crux of Crota one time in twenty | Where from: manifest; how often: needs evidence | placeholder |
+| `isenfyre.drop` | Aksis gives an Isenfyre Token one time in four | Where from: community (a wiki); how often: needs evidence | placeholder |
 | `loot.strike_key` | A strike of the SIVA Crisis or SIVA Crisis Heroic playlist gives a Skeleton Key one time in five | One player's count after update 2.5.0: about one in 4.5 over 46 strikes in each playlist (video cpd2Q3-4DVw); a small sample | community |
 | `event.tier` | A public event pays Glimmer, XP, materials and, at gold, reputation, an engram and Motes by its tier | Players' figures for the last version (`rewards/public_event.rs`); how often a "chance of" comes is a placeholder | community |
 | `event.first_gold` | A character's first gold event since the daily reset pays the day's bundle instead | the same; the Exotic Shard's chance is a placeholder | community |

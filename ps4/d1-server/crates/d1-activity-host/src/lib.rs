@@ -118,6 +118,7 @@ pub mod script_bridge;
 pub mod sense;
 pub mod sensor_list;
 pub mod slot_handover; // the replication epoch and the entity slots of a shared instance
+pub mod temple; // the Iron Temple's doors and fire (#2717)
 pub mod jukebox; // the jukebox of the Tower's hangar lounge (#1860)
 pub mod social_ambient; // D1: the Reef's ambient life (idles, patrols, flybys, the servitor)
 pub mod shared_scripts; // stream O3: one script bridge per shared instance
