@@ -198,10 +198,10 @@ describe("Prison of Elders: Taken: a party plays it", { skip: skipReplay }, () =
     const last = run.rounds[4].factions[0];
     const brought = run.events.filter((e) => e.what === "brought");
     assert.deepEqual(brought.map((e) => e.row), run.rounds.flatMap((r) => [`ho_teleport_${r.factions[0]}`, `${PHASES[1]}.ho_center_teleport`]));
-    // The client brings people to the room's own four objects, and only if they stand.
+    // The client brings people to any such object that stands: to the room's own four, and no other room's.
     for (const b of brought.filter((e) => e.row.startsWith("ho_teleport_"))) {
-      const places = new Map(run.events.filter((e) => e.at <= b.at && e.bundle === b.bundle && /^teleport_\d$/.test(e.row)).map((e) => [e.row, e.present]));
-      assert.deepEqual([...places].sort(), [2, 3, 4, 5].map((n) => [`teleport_${n}`, true]), b.row);
+      const places = new Map(run.events.filter((e) => e.at <= b.at && /^teleport_\d$/.test(e.row)).map((e) => [`${e.bundle}/${e.row}`, e.present]));
+      assert.deepEqual([...places].filter(([, stands]) => stands).map(([p]) => p).sort(), [2, 3, 4, 5].map((n) => `${b.bundle}/teleport_${n}`), b.row);
     }
     const film = run.events.findLast((e) => e.what === "film");
     assert.equal(film.row, `${last}_intro._cinematic`);

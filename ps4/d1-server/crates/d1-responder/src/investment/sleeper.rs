@@ -144,6 +144,13 @@ pub(super) fn follows(activity: u16) -> bool {
     matches!(name(activity), "The First Firewall" | "Shadow Call" | "The Archive" | "Fallen S.A.B.E.R.")
 }
 
+/// The First Firewall at the quest's first step, which ends with another mission: it gives the first transceiver only while the quest
+/// is held, and may have been finished before.
+pub(super) fn first_mission((line, step): (u32, u32)) -> Option<u16> {
+    let all = &crate::tables::tables().activities;
+    ((line, step) == (LINE, 0)).then(|| all.values().find(|a| a.name == "The First Firewall").map(|a| a.index)).flatten()
+}
+
 fn name(activity: u16) -> &'static str {
     crate::tables::tables().activities.get(&activity).map_or("", |a| a.name.as_ref())
 }

@@ -549,11 +549,11 @@ describe("level 28 rotation and transfers", { skip: skipReplay }, () => {
         assert.equal(filter.state.predicates[1].remove, true);
         assert.equal(filter.state.predicates[1].inside, true);
       }
-      // A room's hop-on row names no place: the four objects it brings people to stand when it is used.
+      // A room's hop-on row names no place: the four objects it brings people to stand when it is used, and no other room's.
       for (const move of moves.filter(c => c.name.startsWith("ho_teleport_"))) {
-        const places = new Map(run.travel.filter(c => c.at <= move.at && c.item.bundle === move.item.bundle && /^teleport_\d$/.test(c.name))
-          .map(c => [c.name, c.state.present]));
-        assert.deepEqual([...places].sort(), [2, 3, 4, 5].map(n => [`teleport_${n}`, true]), move.name);
+        const places = new Map(run.travel.filter(c => c.at <= move.at && /^teleport_\d$/.test(c.name))
+          .map(c => [`${c.item.bundle}/${c.name}`, c.state.present]));
+        assert.deepEqual([...places].filter(([, stands]) => stands).map(([p]) => p).sort(), [2, 3, 4, 5].map(n => `${move.item.bundle}/teleport_${n}`), move.name);
       }
     });
   }

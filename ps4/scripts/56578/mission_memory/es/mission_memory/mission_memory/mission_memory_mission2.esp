@@ -10,8 +10,8 @@
 # ruins and the power boxes) with the first and the street (the garage, the roof, the rushers and
 # the two truck squads) and then the captain with the second, each group after the one before is
 # dead (ours); the phase's interactable is offered once the ruins are quiet and the Ghost's pulse
-# follows its use (or 180 s, ours), the light beacon comes with the second. The escape timer and
-# the sequences are not written.
+# follows its use (or 180 s, ours), the light beacon comes with the second. The escape timer is
+# not written.
 
 mission_memory_objective pobj_gotograveyard
 nav_point nav_pulse_scan
@@ -19,8 +19,13 @@ mission_memory_objective pobj_chasecaptain
 object o_ghost_pulse
 object o_light_beacon
 object o_graveyard_interactable
+sequence s_long_time_looking
+sequence s_pulse_graveyard
+sequence s_boss_warning
+sequence s_chase_complete
 interactable _use_graveyard
 encounter_handle bundle_dc87362c
+encounter_handle mission_memory
 encounter_handle bundle_d04b35d2
 
 script init(): pass
@@ -30,7 +35,12 @@ script complete(): pass
 def user_import():
     _use_graveyard.import_only_bind(o_graveyard_interactable)
 
+script sc_moments():
+    sleep_until(bundle_dc87362c.sq_spidertank_ruins.area_entered())
+    mission_memory.reach(3)
+
 script main():
+    sc_moments.wake()
     pobj_gotograveyard.announce()
     pobj_gotograveyard._player_objective.nav_point_activate(nav_pulse_scan)  # waypoint: by analogy (ours)
     bundle_dc87362c.begin_ruins()
@@ -41,6 +51,7 @@ script main():
     sleep_until_timeout(_use_graveyard.is_active(), 180)
     sleep(6)  # ours: the scan's length is not observed
     o_graveyard_interactable.set_device_position(1)
+    mission_memory.reach(4)
     o_ghost_pulse.create()
     pobj_gotograveyard._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_gotograveyard.finish()
@@ -49,5 +60,7 @@ script main():
     bundle_dc87362c.begin_street()
     sleep_until(bundle_dc87362c.street_cleared() or bundle_d04b35d2.passed())
     bundle_dc87362c.begin_boss()
+    mission_memory.reach(5)
     sleep_until(bundle_dc87362c.boss_cleared() or bundle_d04b35d2.passed())
+    mission_memory.reach(6)
     pobj_chasecaptain.finish()

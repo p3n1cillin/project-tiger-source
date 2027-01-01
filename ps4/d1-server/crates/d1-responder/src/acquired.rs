@@ -11,6 +11,9 @@
 //! An emote from Eververse sets none and asks for one instead ("Requires Eververse License", #1990). Here holding it is the
 //! license: its row in the table is the flag it asks for.
 //!
+//! What is found once in the open world, a dead Ghost for one, sets such a flag too: the one with the name of the incident the
+//! client reports (`progression/found-flags.tsv`, #2090). The activity host passes it on (`found SUB`).
+//!
 //! The store always remembers them; the game is told with `D1_COLLECTIONS=1`.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -49,6 +52,12 @@ pub fn flags(contents: impl IntoIterator<Item = u16>) -> BTreeSet<u16> {
 pub fn is_items(sub: u16) -> bool {
     static T: OnceLock<BTreeSet<u16>> = OnceLock::new();
     T.get_or_init(|| table().values().copied().collect()).contains(&sub)
+}
+
+/// Whether `sub` is the account flag of something found in the open world.
+pub fn can_be_found(sub: u16) -> bool {
+    include_str!("../../../../fixtures/56578/progression/found-flags.tsv").lines()
+        .any(|l| l.split('\t').nth(2).and_then(|s| s.parse().ok()) == Some(sub))
 }
 
 /// The field's struct with `flags` set.

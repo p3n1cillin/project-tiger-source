@@ -1128,6 +1128,7 @@ class Brain:
             st = 'disengage'
             self.flee_until = now + 2.5
             # (in the raid: from the Templar, whom nothing hurts, not from the Goblin it shoots at)
+            self.cover_way, self.cover_low = [], False     # find_cover's own; a raid's refuge has none
             self.cover = (RAID.refuge(me) if RAID is not None and RAID.on else None) or (self.find_cover(me, tgt[1], now) if tgt else None)
             self.peek_side = random.choice((1, -1))     # 15:45: which shoulder to peek from
         elif seen_state_:
