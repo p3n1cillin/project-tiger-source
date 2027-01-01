@@ -145,6 +145,9 @@ pub struct Hello {
     /// This client takes STATUS frames. Absent from the JSON when false; an older server ignores it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub status: bool,
+    /// This client's public key for direct connections between players (`crate::direct`): it takes WAYS frames. None when that is off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direct: Option<String>,
 }
 
 /// Server reply to the handshake.

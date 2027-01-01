@@ -44,6 +44,7 @@ Client stdout lines:
   port, before any offset; Q the host port)
 - `d1-relay: ended: <text>` then exit 4: the server closed the session on purpose and the client does not
   reconnect (see "Close codes")
+- `d1-relay: player N direct` / `d1-relay: player N through the server` when the way to another player of the shared set changes
 - `d1-relay: reconnecting` before each retry (backoff 1, 2, 4 ... 30 s; local streams are closed)
 - With `--items-port`, after `ready` and only when the state changes: `d1-relay: items port=<n>` (the port
   really bound, so `--items-port 0` reports the one the system chose), `d1-relay: items not offered` (also
@@ -52,6 +53,12 @@ Client stdout lines:
 
 `session busy` is treated as transient: the client prints `d1-relay: reconnecting` and retries with
 backoff for up to 60 s before refusing (exit 3).
+
+In a shared set the players' own UDP goes straight from PC to PC where that works (`src/direct.rs`): each client makes a public key
+when it starts, the server names the players' keys to each other, and the first datagram to somebody opens an encrypted connection to
+them. Whoever no direct path reaches is served through the server as before. Players who are connected directly can see each other's
+internet address, so it is only on with `D1_DIRECT=1` (the launcher's setting), and the server names nobody until the file
+`D1R_DIRECT_FILE` points at exists.
 
 Logs go to stderr (`RUST_LOG` to adjust) and never contain the key.
 

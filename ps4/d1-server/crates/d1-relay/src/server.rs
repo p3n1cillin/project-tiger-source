@@ -74,6 +74,8 @@ pub struct ServerState {
     /// While this file exists, starts on Our servers are held off (`D1R_PAUSE_FILE`): maintenance.
     /// A tester named in it, one a line, still gets in, to check the new version.
     pause_file: Option<std::path::PathBuf>,
+    /// While this file is there, players who can be reached directly are told of each other (`crate::direct`).
+    direct_file: Option<std::path::PathBuf>,
 }
 
 /// Parse an activities file: one activity per line, the first whitespace-separated field the decimal
@@ -188,6 +190,11 @@ impl ServerState {
     }
 
     /// Hold off starts on Our servers while `path` exists (looked at on every start).
+    pub fn with_direct_file(mut self, path: std::path::PathBuf) -> Self {
+        self.direct_file = Some(path);
+        self
+    }
+
     pub fn with_pause_file(mut self, path: std::path::PathBuf) -> Self {
         self.pause_file = Some(path);
         self
@@ -256,6 +263,7 @@ impl ServerState {
             session_map: None,
             activities: None,
             pause_file: None,
+            direct_file: None,
             items_port: None,
         }
     }
@@ -1005,6 +1013,10 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         s.items_port,
         seat.as_ref().map(|p| p.link()),
     );
+    // after the Ack: the client takes frames from here on
+    if let (Some(p), Some(key), true) = (&seat, &hello.direct, s.direct_file.as_ref().is_some_and(|f| f.exists())) {
+        p.reachable(key);
+    }
     // The shared set's ShadNet learns who this is from us, not from the name the game types.
     if let Some(p) = &seat {
         let secret = shared.and_then(|_| s.sets.seat_secret(lease.slot));

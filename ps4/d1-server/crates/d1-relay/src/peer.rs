@@ -5,7 +5,8 @@
 //! client stands in for every other player on its PC (`PeerSockets`). Datagrams are lossy: anything
 //! out of order is dropped quietly and never ends a session.
 
-use crate::frame::{Frame, MAX_PEER_DATA};
+use crate::frame::{Frame, Ways, MAX_PEER_DATA};
+use crate::direct::Direct;
 use crate::mux::{OutQueue, HIGH_WATER};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
@@ -100,7 +101,7 @@ impl PeerCounts {
 #[derive(Clone)]
 pub enum PeerLink {
     Server { hub: Arc<PeerHub>, n: u8, token: u64 },
-    Client(Arc<PeerSockets>),
+    Client(Arc<PeerSockets>, Option<Arc<Direct>>),
 }
 
 struct Slot {
@@ -108,6 +109,8 @@ struct Slot {
     who: Option<(String, String)>,
     /// The live session holding the number: its token and its out queue.
     held: Option<(u64, OutQueue)>,
+    /// The public key of that session's client, if it can be reached directly.
+    key: Option<String>,
 }
 
 pub struct PeerHub {
@@ -125,6 +128,11 @@ pub struct PeerSeat {
 }
 
 impl PeerSeat {
+    /// This player's client can be reached directly under `key` (a public key in hex): all who can be are told of each other.
+    pub fn reachable(&self, key: &str) {
+        self.hub.reachable(self, key);
+    }
+
     pub fn link(&self) -> PeerLink {
         PeerLink::Server { hub: self.hub.clone(), n: self.n, token: self.token }
     }
@@ -136,13 +144,24 @@ impl Drop for PeerSeat {
         let s = &mut g[self.n as usize - 1];
         if s.held.as_ref().is_some_and(|(t, _)| *t == self.token) {
             s.held = None;
+            s.key = None;
+            tell_ways(&g);
         }
+    }
+}
+
+/// Tells every player who can be reached directly of all who can.
+fn tell_ways(slots: &[Slot]) {
+    let ways: Ways = (1..).zip(slots).filter_map(|(n, s)| Some((n, s.key.clone()?))).collect();
+    let f = Frame::Ways(serde_json::to_vec(&ways).unwrap_or_default());
+    for (_, q) in slots.iter().filter(|s| s.key.is_some()).filter_map(|s| s.held.as_ref()) {
+        q.send(&f);
     }
 }
 
 impl PeerHub {
     pub fn new() -> Arc<PeerHub> {
-        let slots = (0..MAX_PEERS).map(|_| Slot { who: None, held: None }).collect();
+        let slots = (0..MAX_PEERS).map(|_| Slot { who: None, held: None, key: None }).collect();
         Arc::new(PeerHub { slots: Mutex::new(slots), next: AtomicU64::new(1) })
     }
 
@@ -155,9 +174,19 @@ impl PeerHub {
         let token = self.next.fetch_add(1, Ordering::Relaxed);
         g[i].who = me;
         g[i].held = Some((token, out));
+        g[i].key = None;
         // the same key on a second PC is another player: the seats before this one tell them apart
         let nth = 1 + g[..i].iter().filter(|s| s.who.as_ref().is_some_and(|w| w.0 == tester)).count();
         Some(PeerSeat { hub: self.clone(), n: i as u8 + 1, token, nth })
+    }
+
+    fn reachable(&self, seat: &PeerSeat, key: &str) {
+        let mut g = self.slots.lock().unwrap();
+        let s = &mut g[seat.n as usize - 1];
+        if key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) && s.held.as_ref().is_some_and(|h| h.0 == seat.token) {
+            s.key = Some(key.to_ascii_lowercase());
+            tell_ways(&g);
+        }
     }
 
     /// Forward one datagram from player `from` (the holder of `token`) to player `dst`. The sender's
@@ -263,6 +292,34 @@ mod tests {
         // the same tester on another install is a new player
         let (q, _r) = out_queue();
         assert_eq!(hub.join("bob", "i2", q).unwrap().n, 3);
+    }
+
+    /// The WAYS frames waiting in a queue.
+    async fn ways(r: &mut crate::mux::OutRx) -> Vec<Ways> {
+        let mut all = vec![];
+        while let Ok(Some(b)) = tokio::time::timeout(std::time::Duration::from_millis(50), r.recv()).await {
+            if let Ok(Frame::Ways(json)) = Frame::decode(&b) {
+                all.push(serde_json::from_slice(&json).unwrap());
+            }
+        }
+        all
+    }
+
+    #[tokio::test]
+    async fn only_players_who_can_be_reached_directly_hear_of_each_other() {
+        let (hub, a, b, mut ra, mut rb) = two();
+        let (ka, kb) = ("a".repeat(64), "b".repeat(64));
+        a.reachable("no key");
+        assert!(ways(&mut ra).await.is_empty());
+        a.reachable(&ka);
+        assert_eq!(ways(&mut ra).await, [vec![(1, ka.clone())]]);
+        assert!(ways(&mut rb).await.is_empty(), "an older client would end its session over this frame");
+        b.reachable(&kb);
+        let both = vec![(1, ka), (2, kb.clone())];
+        assert_eq!((ways(&mut ra).await, ways(&mut rb).await), (vec![both.clone()], vec![both]));
+        drop(a);
+        assert_eq!(ways(&mut rb).await, [vec![(2, kb)]]);
+        drop((b, hub));
     }
 
     #[tokio::test]

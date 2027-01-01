@@ -1559,6 +1559,7 @@ dependencies = [
  "futures-util",
  "hyper",
  "hyper-util",
+ "iroh",
  "rustls",
  "serde",
  "serde_json",
