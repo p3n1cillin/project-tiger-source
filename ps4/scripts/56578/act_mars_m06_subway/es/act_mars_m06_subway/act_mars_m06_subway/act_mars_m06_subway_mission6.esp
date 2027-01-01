@@ -17,7 +17,7 @@ script complete(): pass
 
 script main():
     pf_objective_subway_goto.announce()
-    sleep_until_timeout(pf_objective_subway_goto.reached(), 180)  # ours: the waypoint is outside this volume
+    sleep_until_timeout(pf_objective_subway_goto.reached() or enc_subway_m06.at_first_gate(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
     pf_objective_subway_goto.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

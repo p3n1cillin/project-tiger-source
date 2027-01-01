@@ -28,7 +28,7 @@ export const spec = {
       encs: [DEN],
       body: `${READY}
 pf_goto_thieves_den.announce()
-sleep_until_timeout(${DEN}.arrived(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(${DEN}.arrived() or ${DOCK}.passed(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
 pf_goto_thieves_den.finish()
 pf_kill_kell.announce()
 ${DEN}.begin_fight()

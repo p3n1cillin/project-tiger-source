@@ -451,7 +451,7 @@ def inside_cleared():
     return inside_done
 
 def at_inner_door():
-    return pm_inner_door.test_any_inside()
+    return pm_inner_door.was_entered() or pm_inner_door.test_any_inside()
 
 def begin_midboss():
     sc_midboss.wake()

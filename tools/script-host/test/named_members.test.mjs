@@ -290,6 +290,42 @@ it("what the scripts remove() or kill() reads as gone at once, though the client
   }
 });
 
+it("a boss whose own death the client has said is down without the hold on his squad's count", { skip: skip || (!bundlesPathFor("quest_bonzo_dlc01", process.env) && "no content export (set D1_BUNDLES_DIR)") }, async () => {
+  const restore = leavesEnv();
+  const counts = process.env.D1_AH_SCRIPTS_SQUAD_COUNTS;
+  process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = "1";
+  try {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesPathFor("quest_bonzo_dlc01", process.env));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "quest_bonzo_dlc01")), bundles);
+    const s = await ActivitySession.create({ activity: "quest_bonzo_dlc01", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), scripts });
+    s.handle({ type: "start" });
+    const [key, sq] = [...s.namedMembers.squads].find(([, q]) => q.cells === 1 && q.members.length === 1);
+    const [bundle, typeIndex] = key.split(":").map(Number);
+    const ask = (verb, args = []) => String(s.sandboxApi.runRowAction(s.runtime, bundle, s.types.Squad, typeIndex, verb, args));
+    const run = (seconds) => { for (let i = 0; i < seconds * s.tickHz; i++) s.handle({ now: s.ticks + 1, type: "tick" }); };
+    const member = (failed) => s.handle({ type: "actor_state", bundle, type_index: sq.members[0], generation: s.namedMembers.members.get(`${bundle}:${sq.members[0]}`).n, cookie: 0, pc: 0, failed });
+    const count = (n) => s.handle({ type: "squad_alive", bundle, type_index: typeIndex, count: n });
+    ask("place");
+    run(2);
+    member(false);
+    count(1);
+    s.handle({ type: "squad_state", bundle, type_index: typeIndex, state: 3 });
+    run(5);
+    count(0); // his squad's state never says that it is finished, so this 0 alone counts only after 30 s
+    run(5);
+    assert.equal(ask("held_down", [3]), "false", "a count of 0 alone may be a moment's");
+    member(true);
+    run(1);
+    assert.equal(ask("held_down", [3]), "false", "an area being left can still take it back");
+    run(2);
+    assert.equal(ask("held_down", [3]), "true");
+  } finally {
+    restore();
+    if (counts === undefined) delete process.env.D1_AH_SCRIPTS_SQUAD_COUNTS; else process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = counts;
+  }
+});
+
 it("after a squad left, an order to its member is no placement of him", () => {
   const restore = leavesEnv();
   try {

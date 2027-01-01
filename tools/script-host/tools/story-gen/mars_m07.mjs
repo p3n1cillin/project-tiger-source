@@ -286,7 +286,7 @@ catacombs_activity_flag.import_only_bind("0xE80A9810")
 catacombs_activity_flag.activate()
 sp_objective_pit.announce()
 ${CAT}.begin_catacombs()
-sleep_until_timeout(sp_objective_pit.reached(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(sp_objective_pit.reached() or ${UPP}.past_pit(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
 sp_objective_pit.finish()
 sp_objective_kill.announce()
 ${UPP}.begin_upper()
@@ -502,6 +502,10 @@ script sc_catacombs():
 
 # The upper garden as lanes of beats (see beats.mjs; tasks, triggers and gaps are the 56578 reference notes' values). A cloud lowers the squads it brings
 # (the drop is a squad's placement) and leaves. The door to the lower garden shuts at the start.
+# The stairs and the bottom lie behind the pit (read from the names and the recorded order of their squads).
+def past_pit():
+    return pt_stair.is_triggered() or pt_bottom.is_triggered()
+
 def begin_upper():
     o_door_lowergarden.create()
     for sq in ${e.list(UPP_ALL)}:

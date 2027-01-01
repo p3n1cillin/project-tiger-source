@@ -26,6 +26,6 @@ script main():
     pf_obj_goto_forge.announce()
     pf_obj_goto_forge._player_objective.nav_point_activate(ap_forge)  # waypoint: by analogy (ours)
     bundle_9bbee020.raise_forge()
-    sleep_until(pm_enter_forge.test_any_inside())
+    sleep_until(pm_enter_forge.was_entered() or pm_enter_forge.test_any_inside())
     pf_obj_goto_forge._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_goto_forge.finish()

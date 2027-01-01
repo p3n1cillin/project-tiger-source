@@ -88,7 +88,7 @@ pf_obj_find_antenna.finish()`,
       encs: [DIG],
       body: `pf_obj_find_sunbreakers.announce()
 ${DIG}.begin_approach()
-sleep_until(pm_apex.test_any_inside())
+sleep_until(pm_apex.was_entered() or pm_apex.test_any_inside())
 sleep_until(${DIG}.approach_cleared())
 pf_obj_find_sunbreakers.finish()`,
     },

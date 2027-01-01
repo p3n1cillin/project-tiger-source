@@ -37,7 +37,7 @@ export const spec = {
       body: `${READY}
 obj_m7_o1a.announce()
 ${SHORE}.place_entrance()
-sleep_until_timeout(obj_m7_o1a.reached(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(obj_m7_o1a.reached() or pm_obj_m7_o1a_fallback.was_entered() or ${SHORE}.in_cave() or ${REFINERY}.party_arrived(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
 obj_m7_o1a.finish()
 obj_m7_o1b.announce()
 ${SHORE}.begin_cave()
@@ -70,7 +70,7 @@ obj_m7_o2b.finish()`,
       body: `obj_m7_o3b.announce()
 ${COMMAND}.begin_rooms()
 sleep_until(${COMMAND}.rooms_cleared())
-sleep_until_timeout(obj_m7_o3b.reached(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(obj_m7_o3b.reached() or ${COMMAND}.at_captains(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
 obj_m7_o3b.finish()`,
     },
     {
@@ -109,6 +109,10 @@ set_activity_complete()`,
         return `# place() on this one squad fails in the offline host (it reads "Attempt to call a table value" for the squad's own place); respawn() puts the same bodies down. Open: why (README).
 def place_entrance():
     sq_hive_entrance_thrall01.respawn()
+
+# The party has passed one of the cave's own triggers, so it is past the shore's spot.
+def in_cave():
+    return pt_cave_spawn.is_triggered() or pt_cave_spawn_fallback.is_triggered() or pt_fallen_cave_04_spawn.is_triggered()
 
 def begin_cave():
     sc_cave.wake()
@@ -190,6 +194,10 @@ script sc_upper():
 
 def rooms_cleared():
     return rooms_done
+
+# The party has reached the three captains' room.
+def at_captains():
+    return captains_flee_player_trigger.is_triggered()
 
 def begin_bosses():
     sc_bosses.wake()

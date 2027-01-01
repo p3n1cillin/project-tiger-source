@@ -57,6 +57,6 @@ script main():
     obj_m1_o1b.finish()
     sleep(5)  # the same run: the next objective follows 5 s later
     obj_m1_o1c.announce()
-    sleep_until_timeout(obj_m1_o1c.reached(), 180)  # ours: the waypoint is outside this volume
+    sleep_until_timeout(obj_m1_o1c.reached() or enc_dome_a_m1.far_side_reached(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
     bundle_8bd80dbe.basement_line()
     obj_m1_o1c.finish()

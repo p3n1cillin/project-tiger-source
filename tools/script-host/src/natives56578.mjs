@@ -481,7 +481,11 @@ export function installNatives56578(bs, log) {
         const state = waitStateByWriter.get(self.writer);
         const at = state?.down.get(key);
         const need = Number(Array.isArray(args) ? args[0] : args) || 0;
-        const answer = at !== undefined && state.now() - at >= need;
+        // A squad of nothing but named members (a boss, a guard) whose deaths the client itself has said is down without that hold
+        // (a longer one than the generated waits' 3 s is a pause a script wants: a patrol's enemies come back after 10).
+        const sq = state?.named?.squads.get(`${self.row.bundle >>> 0}:${self.row.typeIndex}`);
+        const died = need <= 3 && sq?.cells > 0 && sq.members.length >= sq.cells && sq.members.every((m) => memberDied(state, bs.api.itemKey(self.row.bundle, m), key));
+        const answer = died || (at !== undefined && state.now() - at >= need);
         self.writer.notePoll(`${key}:held_down`, `squad ${key}:held_down(${need}) -> ${answer}`);
         return answer;
       });

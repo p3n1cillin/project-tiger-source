@@ -134,7 +134,7 @@ _pf_obj_goto_wall.finish()`,
       handles: [BOW],
       body: `pf_obj_scout_wall.announce()
 ${WALL}.place_entry()
-sleep_until_timeout(${WALL}.wall_entered(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(${WALL}.wall_entered() or ${WALL}.retreat_started(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
 pf_obj_scout_wall.finish()
 pf_obj_scout_rupture.announce()
 ${BOW}.open_bow_door()  # again, for a start at this phase

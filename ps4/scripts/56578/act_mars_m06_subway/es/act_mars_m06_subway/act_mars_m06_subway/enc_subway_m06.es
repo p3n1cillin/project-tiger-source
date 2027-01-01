@@ -471,6 +471,10 @@ def wait_fall(boss):
 def thinned(sq, size, n):
     return sq.was_reported_alive() and sq.alive_count() <= size - n
 
+# The party is at the first gate, past the way in.
+def at_first_gate():
+    return pt_warpgate1.is_triggered() or pt_warpgate2.is_triggered()
+
 def begin_gates():
     for sq in [sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4]:
         sq.set_objective(obj_subway_m06_plat_wide)

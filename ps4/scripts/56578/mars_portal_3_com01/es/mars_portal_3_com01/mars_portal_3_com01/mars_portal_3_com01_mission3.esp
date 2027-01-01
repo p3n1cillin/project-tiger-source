@@ -29,7 +29,7 @@ script main():
     sleep_until(enc_uppergarden_portal3_com01.cyclops_dead())
     pf_objective_cyclops.finish()
     pf_objective_taken_int.announce()
-    sleep_until_timeout(pf_objective_taken_int.reached(), 180)  # ours: the waypoint is outside this volume
+    sleep_until_timeout(pf_objective_taken_int.reached() or enc_uppergarden_portal3_com01.in_interior(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
     pf_objective_taken_int.finish()
     pf_objective_taken_necro.announce()
     enc_uppergarden_portal3_com01.begin_interior()

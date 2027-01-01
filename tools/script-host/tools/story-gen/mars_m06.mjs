@@ -127,7 +127,7 @@ pf_objective_lobby_n_trigger.finish()`,
       objectives: ["pf_objective_subway_goto"],
       monitors: ["pm_subway_bubble"],
       body: `pf_objective_subway_goto.announce()
-sleep_until_timeout(pf_objective_subway_goto.reached(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(pf_objective_subway_goto.reached() or ${SUB}.at_first_gate(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
 pf_objective_subway_goto.finish()`,
     },
     {
@@ -274,6 +274,10 @@ ${lane(e, "lane_n_press", [
         const pointAt = groups.map(([o, sqs]) => `    for sq in ${e.list(sqs)}:\n        sq.set_objective(${o})`).join("\n");
         const T = (n, t) => [`sq_${n}`, t];
         return `${PRELUDE}
+
+# The party is at the first gate, past the way in.
+def at_first_gate():
+    return pt_warpgate1.is_triggered() or pt_warpgate2.is_triggered()
 
 def begin_gates():
 ${pointAt}

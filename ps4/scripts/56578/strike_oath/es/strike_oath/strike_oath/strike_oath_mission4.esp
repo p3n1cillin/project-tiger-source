@@ -28,7 +28,7 @@ script main():
     show(pobj_gotosilo_fallen)
     seq_at_1a02b0b7 = true  # recorded sequences
     pobj_gotosilo_fallen.nav_point_activate(nav_silo)  # waypoint: by analogy (ours)
-    sleep_until(pm_silo.test_any_inside())
+    sleep_until(pm_silo.was_entered() or pm_silo.test_any_inside())
     pobj_gotosilo_fallen.nav_point_clear()  # waypoint: by analogy (ours)
     done(pobj_gotosilo_fallen)
 

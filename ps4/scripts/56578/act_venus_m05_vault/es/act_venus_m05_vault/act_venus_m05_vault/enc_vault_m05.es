@@ -433,7 +433,7 @@ script sc_kill():
     sleep_until(squads_dead([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6], []))
     sleep_until(squads_dead([sq_int1_f1, sq_int1_f2, sq_int1_f3], []))
     sleep_until(squads_dead([sq_int2_f1, sq_int2_f2, sq_int2_f6], []))
-    sleep_until(pm_follow_up.test_any_inside())
+    sleep_until(pm_follow_up.was_entered() or pm_follow_up.test_any_inside())
     fight([sq_follow_f1, sq_follow_f3, sq_follow_f5], [])
     kill_done = true
 

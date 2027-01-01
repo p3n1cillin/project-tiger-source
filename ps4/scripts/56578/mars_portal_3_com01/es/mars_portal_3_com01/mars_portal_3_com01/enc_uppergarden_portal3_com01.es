@@ -792,6 +792,10 @@ script sc_cyclops():
 def cyclops_dead():
     return cyclops_done
 
+# The party is on the stairs inside, past the way in.
+def in_interior():
+    return pt_int_stair_start.is_triggered() or pt_int_stair_exit.is_triggered()
+
 def begin_interior():
     sc_interior.wake()
 
