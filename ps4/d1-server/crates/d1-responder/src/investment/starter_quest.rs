@@ -772,7 +772,7 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
     for (line, instance, step) in ended {
         let mut after = s.clone();
         notes.push(swap(&mut after, line, instance, step, template)?);
-        let element = |c| super::packages::at_level(template, c, 0);
+        let element = |c| super::packages::at_level(template, c, super::packages::NO_SALE);
         if super::bounties::pay(&mut after, &own_rewards(line, step), store_io::curves().as_ref(), &element, &mut notes) {
             *s = after;
         } else {
@@ -887,7 +887,7 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32, i32)], 
     let own = rewards.clone();
     let instanced = |c: u16| super::talents::item_def(c).is_some_and(|d| d.instanced);
     rewards.extend(gifts.iter().filter(|g| !own.iter().any(|r| r.0 == g.0 && (r.1 > 0 || instanced(g.0)))).map(|g| (g.0, g.1)));
-    let shown = |c: u16| gifts.iter().find(|g| g.0 == c).map_or(0, |g| g.2);
+    let shown = |c: u16| gifts.iter().find(|g| g.0 == c).map_or(super::packages::NO_SALE, |g| g.2);
     if !super::bounties::pay(&mut after, &rewards, store_io::curves().as_ref(), &|c| super::packages::at_level(template, c, shown(c)), &mut notes) {
         return Err(Refusal::new(Status::NoRoom, notes.join("; ")));
     }
@@ -1208,7 +1208,7 @@ pub(super) fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], 
             // Some lists name a stand-in ("Legendary Weapon", "Unknown Rewards") that is no item.
             let real = |c: u16| super::talents::item_def(c).is_some() || crate::tables::tables().reward_items.contains_key(&c);
             let gifts: Vec<_> = own_rewards(line, step).into_iter().filter(|r| !later.contains(&r.0) && real(r.0)).collect();
-            if !super::bounties::pay(s, &gifts, store_io::curves().as_ref(), &|c| super::packages::at_level(template, c, 0), &mut notes) {
+            if !super::bounties::pay(s, &gifts, store_io::curves().as_ref(), &|c| super::packages::at_level(template, c, super::packages::NO_SALE), &mut notes) {
                 *s = before; // no room: the last of it is to be done again
                 notes.truncate(noted);
                 tracing::warn!("quest {line:#010x} step {step}: no room for its reward, not counted");

@@ -96,13 +96,24 @@ pub(super) fn sale_costs(vendor: u8, sale: i32) -> Vec<(u16, u32)> {
 /// The three packages of the starter quest: Titan's Field Issue, Hunter's Cache, Warlock's Initiation.
 const STARTER_PACKAGES: [u16; 3] = [3437, 3438, 3439];
 
-/// The item template at the level the sale shows (`D1_DROP_LIGHT`), as a purchase sets it; a sale with no level keeps the template's.
+/// For [`at_level`]: no vendor's sale, so no level on a screen.
+pub(super) const NO_SALE: i32 = -1;
+
+/// The item template at the level the sale shows (`D1_DROP_LIGHT`), as a purchase sets it. A sale with level 0 shows the item's
+/// own (56578 `0x2706d0`): its least Light, as with a purchase. [`NO_SALE`], or an item with no Light of its own: the template's.
+/// shortcut: the item's own level (definition `+0x30` -> `+0`) is in no table of ours, and the least Light is the same only where
+/// an item has one value; export it with the curve offset when a wide-banded item is seen to differ.
 pub(super) fn at_level(template: &[u8], content: u16, level: i32) -> Vec<u8> {
     use super::snapshot::element as el;
     let mut e = template.to_vec();
-    if level > 0 && e.len() == el::BYTES && crate::content::drop_light_enabled() {
+    let at = match level {
+        1.. => Some((level, crate::content::curve_offset(content))),
+        0 => crate::content::level_for_drop_light(crate::content::least_light(content)).map(|l| (l, 0)),
+        _ => None,
+    };
+    if let Some((level, offset)) = at.filter(|_| e.len() == el::BYTES && crate::content::drop_light_enabled()) {
         el::set_i32(&mut e, el::LEVEL, level);
-        e[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&crate::content::curve_offset(content).to_le_bytes());
+        e[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&offset.to_le_bytes());
     }
     e
 }
@@ -706,7 +717,24 @@ mod tests {
         assert_eq!((gifts.len(), level), (1, 5));
         use crate::investment::snapshot::element as el;
         assert_eq!(el::u32_at(&at_level(&T, item, level), el::LEVEL), 5);
-        assert_eq!(at_level(&T, item, 0), T, "a sale with no level");
+        assert_eq!(at_level(&T, item, NO_SALE), T, "from no sale");
+        // What is in a package is often sold at level 0, the item's own: each comes at what the screen shows, not at level 40.
+        let mut template = T;
+        el::set_i32(&mut template, el::LEVEL, 40);
+        let of_one_value = |s: &crate::vendor::Sale| {
+            let d = crate::content::item_hash(s.item).and_then(|h| crate::rewards::tables::tables().items.get(&h))?;
+            (d.primary_min > 0 && d.primary_min == d.primary_max).then_some(d.primary_min)
+        };
+        let listed: Vec<u8> = crate::tables::tables().packages.values().map(|p| p.0).collect();
+        let (mut seen, mut lights) = (0, std::collections::BTreeSet::new());
+        for (_, s) in sales().iter().filter(|(k, s)| listed.contains(&k.0) && s.instanced && s.item_level == 0) {
+            let Some(light) = of_one_value(s) else { continue };
+            let level = el::i32_at(&at_level(&template, s.item, s.item_level), el::LEVEL);
+            assert_eq!(crate::content::level_primary(level), Some(light), "item {}", s.item);
+            seen += 1;
+            lights.insert(light);
+        }
+        assert!(seen > 100 && lights.contains(&3) && lights.contains(&140), "{seen} {lights:?}");
         match was {
             Some(v) => std::env::set_var("D1_DROP_LIGHT", v),
             None => std::env::remove_var("D1_DROP_LIGHT"),
