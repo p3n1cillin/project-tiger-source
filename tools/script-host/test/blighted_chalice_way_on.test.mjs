@@ -29,12 +29,13 @@ async function start() {
   const session = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts });
   const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
   const isShip = transportTest();
-  const phases = [], placed = [], doors = new Map(), falls = [];
+  const phases = [], placed = [], doors = new Map(), falls = [], objects = new Map();
   const send = (msg) => {
     for (const m of session.handle(msg)) {
       if (m.type === "phase") phases.push(m.name);
       for (const c of m.type === "rows" ? m.changes : []) {
         const row = rows.find((r) => r.bundle === c.item.bundle && r.typeId === c.item.typeId && r.typeIndex === c.item.typeIndex);
+        if (row?.typeId === 4 && row.name.includes("pf_fotc_turret")) objects.set(row.name.split(".").at(-1), c.state);
         if (c.kind === "device") doors.set(row.name, c.state.position);
         if (c.kind !== "squad" || !(c.state.bodies > 0) || isShip(row) || placed.includes(row.name)) continue;
         placed.push(row.name);
@@ -65,10 +66,10 @@ async function start() {
   run(20, () => phases.includes("scan_wormway_phase"));
   assert.ok(phases.includes("scan_wormway_phase"), `${phases}`);
   run(5);
-  return { at, doors, phases, placed, run, tell };
+  return { at, doors, objects, phases, placed, run, tell };
 }
 const NEXT = "goto_lowercitadel_phase";
-const useBeacon = (s) => s.tell("interactable", "scan_wormway_phase.pf_fotc_turret.o_interact_zone", { used: true, used_stamp: 1 });
+const useBeacon = (s) => s.tell("interactable", "scan_wormway_phase.pf_fotc_turret.o_beacon", { used: true, used_stamp: 1 });
 
 describe("Blighted Chalice's first room (replay, assist off)", { skip }, () => {
   it("does not hold a party that walks on without the beacon", async () => {
@@ -89,6 +90,19 @@ describe("Blighted Chalice's first room (replay, assist off)", { skip }, () => {
     s.at(LOWER_CITADEL);
     s.run(150, () => s.phases.includes(NEXT));
     assert.ok(s.phases.includes(NEXT), `${s.phases}`);
+  });
+
+  it("has the beacon to use, and the turret only after it: on one spot with it, the game offers a seat in the turret and never the beacon", async () => {
+    const s = await start();
+    const there = () => [...s.objects].filter(([, state]) => state.present).map(([name]) => name).sort();
+    s.run(20);
+    assert.deepEqual(there(), ["o_beacon"]);
+    assert.equal(s.objects.get("o_beacon").interactable?.enabled, true, "it is what they use");
+    useBeacon(s);
+    s.run(2);
+    assert.deepEqual(there(), ["o_beacon"]);
+    s.run(4);
+    assert.deepEqual(there(), ["o_turret"]);
   });
 
   it("still waits for a party that stays", async () => {

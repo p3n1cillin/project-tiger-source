@@ -14,23 +14,30 @@ const LIVE = `    sleep_until(c_player_script_utilities.all_players_are_ready())
 write(`${OUT}/${W}/es/${W}/${W}_beacon.esu`, HDR + `#
 # es${BS}${W}${BS}${W}_beacon.esu
 #
-` + wrapComment(`The beacon of the wormway (rows scan_wormway_phase.pf_fotc_turret.o_beacon, .o_interact_zone and .o_turret in the phase bundle). The three objects are placed; the interaction is an interactable bound to the interact zone and counts as done once a player has used it. Which of the three objects the players use is our reading of the names. Our name for the class.`) + `
+` + wrapComment(`The beacon of the wormway (rows scan_wormway_phase.pf_fotc_turret.o_beacon, .o_interact_zone and .o_turret in the phase bundle). A player uses the beacon, and the turret comes in its place: seen in the game (the client reports the use of o_beacon; at o_interact_zone it never offers anything, and with the turret there from the start it offers a seat in that). What the interact zone is for is not known, so it is not placed. The 3 s until the turret are ours. Our name for the class.`) + `
 object o_beacon
 object o_interact_zone
 object o_turret
 interactable _use
+bool planted = false
 
 def user_import():
-    _use.import_only_bind(o_interact_zone)
+    _use.import_only_bind(o_beacon)
 
 def arm():
     o_beacon.create()
-    o_interact_zone.create()
-    o_turret.create()
     _use.enable_all_players()
+    sc_plant.wake()
 
 def used():
-    return _use.is_active()
+    return planted
+
+script sc_plant():
+    sleep_until(_use.is_active())
+    planted = true
+    sleep(3)
+    o_beacon.delete_object()
+    o_turret.create()
 `);
 
 write(`${OUT}/${W}/es/${W}/${W}_lock.esu`, HDR + `#

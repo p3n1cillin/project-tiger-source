@@ -129,8 +129,11 @@ the row's type; no member is "not a row".
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The squads of each wave and their order, which squads answer which objective, and that the Taken squads
   are the ones placed (the Hive twins `sq_hive*` are not): ours (the rows say none of it).
-- That the wormway's boss (`sq_boss`, a knight, volume `pt_boss_intro`) belongs to the locked-wormway phase,
-  and that the beacon's interaction is with the interact zone object: inferred from names.
+- That the wormway's boss (`sq_boss`, a knight, volume `pt_boss_intro`) belongs to the locked-wormway phase:
+  inferred from names.
+- The beacon: players use `o_beacon`, as seen in the game (the client reports it, and never anything at `o_interact_zone`). The turret
+  comes 3 s later in its place (ours); with it there from the start the game offers a seat in it instead. What the interact zone
+  is for is not known, so it is not placed.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
 ## Doors
