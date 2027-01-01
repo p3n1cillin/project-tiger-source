@@ -9069,9 +9069,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     if let Some(a) = completed_activity(&cmd) {
         let _ops = crate::vendor::between_ops();
         // After a profile replacement the wire bytes can be ready before
-        // the background decode. Advancing the ship quest needs its slots
-        // before the completion is recorded and duplicate reports are ignored.
-        if a == crate::investment::starter_quest::A_GUARDIAN_RISES && crate::investment::starter_quest::enabled() {
+        // the background decode. Advancing a quest needs its slots before the
+        // completion is recorded and duplicate reports are ignored; a line that
+        // starts with a mission (Rise of Iron) is not caught up later either.
+        if crate::investment::starter_quest::enabled() {
             ensure_profile_object(m)?;
         }
         if let Some(w) = crate::investment::starter_quest::on_completed(a) {
@@ -12600,6 +12601,7 @@ mod tests {
     /// counted twice; a completion's reputation lands in the object that completed it.
     #[test]
     fn reputation_reaches_the_profile_push_through_the_exported_index() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner()); // D1_LIGHT_FROM_GEAR of another test
         let d = tempdir("reputation");
         let mut s = open(&d.0, &Sources::default());
         let vanguard = s.curves.by_name("faction_fotc_vanguard").and_then(|c| c.runtime_index).unwrap();
@@ -14761,6 +14763,9 @@ mod tests {
             run_command(parse_command("completed 0xd100000000000101 0x6e0dae89").unwrap()).unwrap();
             let after = store_io::load(&[], 0).unwrap();
             assert_eq!(q::held(&after, after.class_type).unwrap().1, 1, "ship quest must advance");
+            m.lock().unwrap().chr_mut().profile_object = None;
+            run_command(parse_command("completed 0xd100000000000101 0x062b2eb8").unwrap()).unwrap();
+            assert!(held_instance(&m.lock().unwrap(), 8463).unwrap().is_some(), "King of the Mountain starts Rise of Iron");
             m.lock().unwrap().chr_mut().profile_object = None;
             assert!(claim(0x00000000u32).is_err());
             // The host writes one complete line. Let the same watcher that
