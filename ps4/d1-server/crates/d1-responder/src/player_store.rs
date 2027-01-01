@@ -54,7 +54,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::investment::reputation_boost;
+use crate::investment::{radiant_light, reputation_boost};
 use crate::progression::{self, layout, Curves, RefundPolicies, Rewards, VendorResets, XpGrant};
 
 /// Bump on any change a version-1 reader would misread, and add the step to [`migrate`].
@@ -1770,11 +1770,22 @@ impl Store {
         Ok((events, equips))
     }
 
+    /// What Radiant Light adds to this character's experience now, in per cent.
+    fn radiant_light(&self) -> u32 {
+        radiant_light::per_cent(|k| self.character_attribute(k))
+    }
+
     /// One completion of `activity` in the record: its count, its reward row's unlock flags and
     /// reputation. Called when field [6] shows it completed, and for a completion aside
     /// ([`Command::CompleteAside`]), which leaves field [6] alone.
     fn record_completion(&mut self, activity: u16, xp: u64, level: u32, revision: u64) -> Vec<String> {
         let mut events = Vec::new();
+        let kind = crate::tables::tables().activities.get(&activity).and_then(|a| crate::rewards::tables::tables().activities.get(&a.hash));
+        if kind.is_some_and(|a| a.is_nightfall()) {
+            let (key, week) = radiant_light::lit(unix_now());
+            self.set_character_attribute(key, week);
+            events.push("Radiant Light until the weekly reset".into());
+        }
         let entry = self.chr_mut().completions.entry(activity).or_default();
         entry.count += 1;
         entry.xp_after = xp;
@@ -1786,7 +1797,7 @@ impl Store {
                 Ok(_) => {}
                 Err(e) => events.push(format!("⛔ {e}")),
             }
-            let strike = crate::tables::tables().activities.get(&activity).and_then(|a| crate::rewards::tables::tables().activities.get(&a.hash)).is_some_and(|a| a.is_strike());
+            let strike = kind.is_some_and(|a| a.is_strike());
             for (name, amount) in &r.reputation {
                 let amount = if strike { reputation_boost::boosted(self, name, *amount) } else { *amount };
                 events.push(self.add_reputation(name, amount));
@@ -2638,6 +2649,7 @@ impl PlayerStore for Store {
 
     fn add_xp(&mut self, amount: u32) -> anyhow::Result<XpGrant> {
         let curves = self.curves.clone();
+        let amount = radiant_light::raised(amount, self.radiant_light());
         // On a copy: a refused prestige entry (a full table) must not leave the level part
         // applied, or a caller's retry (bridge_progressions re-queues) would pay it twice.
         let mut obj = self.chr().profile_object.clone().ok_or_else(|| anyhow::anyhow!("the profile is not decoded yet"))?;
@@ -8623,11 +8635,14 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
         }
         Command::Complete(a) => {
             let start = store.chr().current.filter(|c| c.activity == *a).map(|c| c.xp_at_start);
-            let reward = store.rewards.0.get(a);
+            let mut reward = store.rewards.0.get(a).cloned();
             if reward.is_none() {
                 tracing::warn!("      💾 no rewards-table row for activity {a}: completed with no reward");
             }
-            progression::complete_activity(obj, &store.curves, *a, reward, start, store_gear_light(store).unwrap_or(0)).map(|r| r.0)
+            if let Some(r) = &mut reward {
+                r.xp = r.xp.map(|xp| xp.raised(store.radiant_light()));
+            }
+            progression::complete_activity(obj, &store.curves, *a, reward.as_ref(), start, store_gear_light(store).unwrap_or(0)).map(|r| r.0)
         }
         Command::CompleteAside(a) => progression::complete_aside(obj, &store.curves, *a, store.rewards.0.get(a), store_gear_light(store).unwrap_or(0)).map(|r| r.0),
         Command::ClearActivity => progression::clear_activity(obj),
@@ -9201,6 +9216,8 @@ fn kill_xp() -> anyhow::Result<u32> {
 fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, items: u32, kills: &[crate::investment::husk::Kills]) -> anyhow::Result<progression::XpGrant> {
     use crate::investment::snapshot::element as el;
     let g = PlayerStore::add_xp(s, total)?;
+    let lit = s.radiant_light();
+    let (total, items) = (radiant_light::raised(total, lit), radiant_light::raised(items, lit));
     let share = |xp: u32| (u64::from(xp) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
     elements.retain_mut(|(_, e)| {
         let grid = el::u16_at(e, el::GRID);
@@ -12090,6 +12107,32 @@ mod tests {
         assert!(s.chr().profile_stale, "the push re-encodes it");
         assert_eq!(els.len(), 1, "an item with no grid gets nothing and is not pushed");
         assert_eq!((els[0].0, el::u32_at(&els[0].1, el::XP)), (1, 2100), "the full XP, at grid.xp_share");
+    }
+
+    /// After the week's Nightfall everything pays a quarter more, the clear of another activity too; last week's counts no more.
+    #[test]
+    fn a_nightfall_lights_the_week() {
+        use crate::investment::snapshot::element as el;
+        let d = tempdir("radiant-light");
+        let mut s = open(&d.0, &lab_sources());
+        s.chr_mut().profile_object = Some(profile_object());
+        let known = &crate::rewards::tables::tables().activities;
+        let nightfall = *crate::tables::tables().activities.iter().find(|(_, a)| known.get(&a.hash).is_some_and(|k| k.is_nightfall())).expect("a Nightfall").0;
+        s.record_completion(170, 0, 25, 1);
+        assert_eq!(s.radiant_light(), 0, "another activity");
+        assert!(s.record_completion(nightfall, 0, 40, 1).iter().any(|e| e.contains("Radiant Light")));
+        assert_eq!(s.radiant_light(), 25);
+        let mut gridded = vec![0u8; el::BYTES];
+        gridded[el::GRID..el::GRID + 2].copy_from_slice(&7u16.to_le_bytes());
+        let mut els = vec![(1, gridded)];
+        apply_kill_xp(&mut s, &mut els, 100, 200, &[]).unwrap();
+        assert_eq!((s.xp(), el::u32_at(&els[0].1, el::XP)), (Some(125), 250));
+        let mut o = s.chr().profile_object.clone().unwrap();
+        edit_profile(&mut o, &Command::Complete(164), &s).unwrap();
+        assert_eq!(progression::total_xp(&o, &s.curves), 125 + 900 * 5 / 4);
+        let (key, week) = radiant_light::lit(unix_now() - 7 * 24 * 60 * 60);
+        s.set_character_attribute(key, week);
+        assert_eq!(s.radiant_light(), 0);
     }
 
     #[test]

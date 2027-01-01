@@ -1,0 +1,32 @@
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+//! Radiant Light: who cleared the Nightfall gains more experience until the weekly reset.
+//!
+//! The 56578 content has its text (perk 1578005732): "Increases all XP gains. Lasts until weekly refresh." How much is in no text
+//! ([`ph::RADIANT_LIGHT_PER_CENT`]). The clear that lights it is paid before, and one in the same week after it has the bonus.
+//!
+//! shortcut: the game shows no sign of it; which row of the client's list of effects is its own still has to be found.
+
+use serde_json::{json, Value};
+
+use super::allegiance::week_of;
+use crate::player_store::unix_now;
+use crate::rewards::placeholders as ph;
+
+/// The character attribute with the week it is lit in.
+const WEEK: &str = "investment.radiant_light_week";
+
+/// The attribute a clear of a Nightfall at `now` sets.
+pub(crate) fn lit(now: u64) -> (&'static str, Value) {
+    (WEEK, json!(week_of(now)))
+}
+
+/// What is added to experience now, in per cent; `of` reads an attribute of the character.
+pub(crate) fn per_cent<'a>(of: impl Fn(&str) -> Option<&'a Value>) -> u32 {
+    let lit = of(WEEK).and_then(Value::as_u64) == Some(week_of(unix_now()));
+    if lit { ph::RADIANT_LIGHT_PER_CENT } else { 0 }
+}
+
+pub(crate) fn raised(amount: u32, per_cent: u32) -> u32 {
+    amount.saturating_add((u64::from(amount) * u64::from(per_cent) / 100) as u32)
+}
