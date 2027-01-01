@@ -16,6 +16,8 @@
  "fps": 30,
  "pve_bots": false,
  "growing": false,
+ "friends": false,
+ "friends_in_orbit": false,
  "shared_bots": false,
  "team_gap": false,
  "holds": {

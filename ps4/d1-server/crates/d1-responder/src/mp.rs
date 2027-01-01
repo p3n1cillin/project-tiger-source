@@ -226,7 +226,7 @@ pub fn enabled() -> bool {
     SERVICES.get().is_some_and(Option::is_some)
 }
 
-fn with<R>(f: impl FnOnce(&mut Services) -> R) -> Option<R> {
+pub(crate) fn with<R>(f: impl FnOnce(&mut Services) -> R) -> Option<R> {
     let m = SERVICES.get()?.as_ref()?;
     let mut s = m.lock().unwrap_or_else(|e| e.into_inner());
     Some(f(&mut s))
@@ -482,6 +482,7 @@ async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response
     with(|s| match s.sessions.leave(&id, &npid) {
         Ok(ended) => {
             proofs(|p| p.left(&id, &npid));
+            crate::bot_friends::removed(&npid);
             warn!("<-- 204 MP: {npid} left session {id}{}", if ended { " (ended)" } else { "" });
             StatusCode::NO_CONTENT.into_response()
         }
@@ -530,14 +531,19 @@ const CARD_ACTIVITY: [std::ops::Range<usize>; 2] = [0x08..0x0A, 0x0A..0x0C];
 /// The stored card has neither, so to every reader the fireteam is full and its own. A player whose game is closed
 /// ([`crate::players::is_off`]) has a fireteam of their own with no slot open, in no activity. Unchanged when MP is off.
 pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
-    let activity = crate::players::activity_of(account);
-    let off = crate::players::is_off(account);
+    let friend = crate::bot_friends::doing(account);
+    let activity = friend.map_or_else(|| crate::players::activity_of(account), |f| f.activity);
+    let off = friend.map_or_else(|| crate::players::is_off(account), |f| !f.online);
     let Some(Some((size, owner, cap))) = with(|s| {
         if off {
             return Some((0, account, 0));
         }
         let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.clone();
         let cap = s.fireteams.rules().max_cap;
+        // Nobody can join a friend nobody plays: their fireteam is full.
+        if friend.is_some_and(|f| !f.together) {
+            return Some((cap, account, cap));
+        }
         let Some((party, _)) = s.sessions.party_of(npid.as_str()) else { return Some((1, account, cap)) };
         let (size, owner) = (party.members.len(), party.owner.clone());
         let owner = d1_mp::identity::OnlineId::new(&owner).map_or(account, |o| s.identity.account_for(&o).0);
@@ -601,6 +607,9 @@ const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600)
 /// `--push-bind`), the only connection the server can reach a console on. The emulator shows the
 /// invitation from the extended data alone; `data` is an empty object, as what PSN put there is not known.
 pub(crate) fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
+    if crate::bot_friends::invited(session, invitation, from, to) {
+        return;
+    }
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let until = (now + INVITATION_TTL).as_millis().to_string(); // ms since the epoch
     push("sessionInvitation", "np:service:invitation", from, to,
@@ -609,7 +618,7 @@ pub(crate) fn push_invitation(session: &str, invitation: &str, from: &str, to: &
 
 /// Tell the other players' consoles that `npid`'s presence changed, with the events the game listens for:
 /// without them its roster keeps what it read when it loaded, and a friend who signs in later stays offline.
-fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str, online_changed: bool) {
+pub(crate) fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str, online_changed: bool) {
     for to in sessions.friends_of(npid) {
         if online_changed {
             push("", "np:service:friendlist:friend", npid, to, &[]);

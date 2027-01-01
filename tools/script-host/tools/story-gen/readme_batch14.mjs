@@ -59,7 +59,7 @@ ${m.provenance}
 
 ${NOT_PUBLIC}
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+${m.community ?? "**No community source was consulted.**"} Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -193,15 +193,18 @@ ${JOIN(2487, "Hunter")}`,
 
 const KHVOSTOV = {
   world: "mission_memory",
+  community: "**One community source was consulted**, a transcript of the original (destinypedia, A Khvostov Rising), for the order of the steps in the Breach and on the highway, and for the voice lines.",
   title: "A Khvostov Rising",
   activity: "458",
   spec: "memory.mjs",
   classes: "the objective classes",
   encCount: "four",
   startNote: "The world has 26 slice sets, each a region of its own (the four the phases use are `hangar`, 80, `graveyard`, 56, `breach`, 16 and `highway`, 88); our world table starts the world in slice set 0 (`ps4/fixtures/56578/scripts/activities.txt`, activity 458: `start=0`, a stand-in) and the script starts in `hangar`. Each encounter bundle is served in one slice set only. The world table is not changed in this change; with no capture, which slice set a party really starts in is not known.",
-  provenance: `**The phases** are the five type-60 rows (\`phase_hinthangar\`, \`phase_hintgraveyard\`, \`phase_hintbreach\`, \`phase_combatbreach\`, \`phase_hinthighway\`); the order is ours, inferred from the names and the mission's story order (hangar, graveyard, breach, combat, highway); it is not the export's row order, which is hintgraveyard, combatbreach, hinthangar, hinthighway, hintbreach. \`phase_combatbreach\` is placed in \`breach\` (inferred from its rows). There is no end phase row: the last phase completes the activity (ours). **The objectives** are \`pobj_hinthangar\`; \`pobj_gotograveyard\`, \`pobj_chasecaptain\`; \`pobj_goto_breach\`, \`pobj_hintbreach\`; \`pobj_combatbreach\`, \`pobj_stashbreach\`; \`pobj_gotorail\` and \`pobj_storm_ketch\` (each with an incoming and a completion line and no trigger of its own). The export lists the highway's two as storm_ketch and gotorail; their order here (gotorail first) is read from their names and is ours.
+  provenance: `**The phases** are the five type-60 rows (\`phase_hinthangar\`, \`phase_hintgraveyard\`, \`phase_hintbreach\`, \`phase_combatbreach\`, \`phase_hinthighway\`); the order is ours, inferred from the names and the mission's story order (hangar, graveyard, breach, combat, highway); it is not the export's row order, which is hintgraveyard, combatbreach, hinthangar, hinthighway, hintbreach. \`phase_combatbreach\` is placed in \`breach\` (inferred from its rows). There is no end phase row: the last phase completes the activity (ours). **The objectives** are \`pobj_hinthangar\`; \`pobj_gotograveyard\`, \`pobj_chasecaptain\`; \`pobj_goto_breach\`, \`pobj_hintbreach\`; \`pobj_combatbreach\`, \`pobj_stashbreach\`; \`pobj_storm_ketch\` and \`pobj_gotorail\` (each with an incoming and a completion line and no trigger of its own; the export's order).
 
-**The squads** are the four encounter bundles' (one per region, each served in its own slice set only): \`0x82e0ce44\` (the hangar: five squads), \`0xdc87362c\` (the graveyard: ten squads), \`0xd04b35d2\` (the breach: 25 squads written) and \`0x3d46de1e\` (the highway: 17 squads and two player triggers with volumes). Which squad belongs to which step is inferred from the names; the phases' own triggers (\`pt_breach_*\`, \`pt_rail\`) and the highway bundle's (\`pt_dropship\`, \`pt_gangplank\`) are waited on for the steps that carry their names. The order of the groups is ours.`,
+**The squads** are the four encounter bundles' (one per region, each served in its own slice set only): \`0x82e0ce44\` (the hangar: five squads), \`0xdc87362c\` (the graveyard: ten squads), \`0xd04b35d2\` (the breach: 25 squads written) and \`0x3d46de1e\` (the highway: 17 squads and two player triggers with volumes). Which squad belongs to which step is inferred from the names; the phases' own triggers (\`pt_breach_*\`, \`pt_rail\`) and the highway bundle's (\`pt_dropship\`, \`pt_gangplank\`) are waited on for the steps that carry their names. The order of the groups is ours.
+
+**The voice lines** are rows of the phases, all 17 are said. One thread of \`mission_memory.es\` says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (\`reach()\`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines, and \`s_thankyou\` as the last one, which the transcript does not have.`,
   names: "The phase bundle is the world's own name (`mission_memory`: the FNV-1 of that name is the bundle's group id); no name was found for the four encounter bundles, so each is a file named for its group id. The regions `hangar`, `graveyard`, `breach` and `highway` are the FNV-1 names of the region hashes.",
   bundles: [
     ["`mission_memory`", "`0xd1a3a8d1`", "the phase rows (type 60), the ten objectives, the objects, the sequences, the triggers and volumes (94 rows)"],
@@ -216,18 +219,18 @@ const KHVOSTOV = {
   phases: [
     ["1", "`phase_hinthangar`", "`hangar` (80, the start)", "`pobj_hinthangar`", "`bundle_82e0ce44`", "ready; the five hangar squads one after the other; the Ghost's pulse and the beacon (ours)"],
     ["2", "`phase_hintgraveyard`", "`graveyard` (56)", "`pobj_gotograveyard`, `pobj_chasecaptain`", "`bundle_dc87362c`", "the ruins, the street and the captain in groups (ours)"],
-    ["3", "`phase_hintbreach`", "`breach` (16)", "`pobj_goto_breach`, `pobj_hintbreach`", "`bundle_d04b35d2`", "the room trigger; the blood and boss triggers (inferred); the fake boss and the servitors"],
+    ["3", "`phase_hintbreach`", "`breach` (16)", "`pobj_goto_breach`, `pobj_hintbreach`", "`bundle_d04b35d2`", "the cloud at the way in and its scan; the boss trigger (inferred); the fake boss and the servitors"],
     ["4", "`phase_combatbreach`", "`breach`", "`pobj_combatbreach`, `pobj_stashbreach`", "`bundle_d04b35d2`", "the ambush in four waves and the captain; the stash and its trigger (inferred)"],
-    ["5", "`phase_hinthighway`", "`highway` (88)", "`pobj_gotorail`, `pobj_storm_ketch`", "`bundle_3d46de1e`", "the way to the rail and the rail trigger (inferred); the reinforcements and the ketch on their triggers (inferred); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+    ["5", "`phase_hinthighway`", "`highway` (88)", "`pobj_storm_ketch`, `pobj_gotorail`", "`bundle_3d46de1e`", "the way to the ship; the reinforcements and the ketch on their triggers (inferred); the rail's prompt or trigger (inferred); a 10 s wait (ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the world has 26 slice sets; the phases use four of them.",
-  replay: "`phase_hintgraveyard` begins at 106 s, `phase_hintbreach` 198, `phase_combatbreach` 265, `phase_hinthighway` 390, `activity_complete` at about 600 s with 30 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
-  members: 105,
-  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the squad groups and of the highway's two objectives, which trigger each step waits for, that the stash and the Siva scan follow the steps written, are ours.\n",
-  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the breach's three triggers, the stash trigger and the rail trigger do; the conditions of every trigger and monitor.",
+  replay: "`phase_hintgraveyard` begins at 133 s, `phase_hintbreach` 252, `phase_combatbreach` 328, `phase_hinthighway` 453, `activity_complete` at about 691 s with 32 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
+  members: 150,
+  openValues: "- 10 s: the pause before the end, so that the last lines are over when the game ends. Ours.\n- The order of the squad groups, which trigger each step waits for, that the stash and the Siva scan follow the steps written, are ours.\n",
+  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the breach's boss trigger, the stash trigger and the rail trigger do; the conditions of every trigger and monitor.",
   notWritten: [
-    "The music bundle, the sequences of every phase (the Ghost's lines, the rail lean, the boss warnings), the objectives' own incoming and completion lines beyond waiting on them, the monitors and the nav points.",
-    "The interactable object of the rail, the highway barrier, the eleven Siva areas of denial, the enemy objectives, the captain's boss actor, the escape timer, the ketch door device, the nanite swarm hop-on, the pilots and the dropship path points, the two test squads and the two trickle respawn squads.",
+    "The music bundle, the objectives' own incoming and completion lines beyond waiting on them, the monitors and the nav points.",
+    "The highway barrier, the eleven Siva areas of denial, the enemy objectives, the captain's boss actor, the escape timer, the ketch door device, the nanite swarm hop-on, the pilots and the dropship path points, the two test squads and the two trickle respawn squads.",
     "The firing areas and influencer sets, the squad groups (the rows list no children) and the globals.",
     COMMON_NOT_WRITTEN,
   ],

@@ -201,8 +201,12 @@ pub struct PlatformSessions {
     invitations: BTreeMap<String, Invitation>,
     /// `PUT /v1/users/{npid}/presence/gameData`, per online id.
     game_data: BTreeMap<String, Vec<u8>>,
-    /// Every online id whose client has used this service.
+    /// Every online id whose client has used this service, and the made-up ones.
     seen: BTreeSet<String>,
+    /// The online ids nobody plays ([`Self::set_made_up`]).
+    made_up: BTreeSet<String>,
+    /// A second player has been here: nobody is made up any more, for good.
+    shared: bool,
     next_session: u64,
     next_invitation: u64,
 }
@@ -331,11 +335,11 @@ impl PlatformSessions {
     }
 
     /// `DELETE /v1/sessions/{id}/members/{npid}`. The last member out ends the session (PSN's
-    /// rule for player sessions; `[I]` for D1's owner-bind sessions).
+    /// rule for player sessions; `[I]` for D1's owner-bind sessions). Made-up members don't keep it.
     pub fn leave(&mut self, id: &str, npid: &str) -> Result<bool, SessionError> {
         let s = self.sessions.get_mut(id).ok_or_else(|| SessionError::NoSuchSession(id.into()))?;
         s.members.retain(|m| m != npid);
-        let ended = s.members.is_empty() && s.owner == npid;
+        let ended = s.owner == npid && s.members.iter().all(|m| self.made_up.contains(m));
         if ended {
             self.sessions.remove(id);
             self.invitations.retain(|_, i| i.session != id);
@@ -470,7 +474,7 @@ impl PlatformSessions {
     /// is what that friend's own client last put, verbatim. A friend without one is listed as offline, and
     /// not at all in the `incontext` list (players in this game).
     pub fn friend_list(&mut self, npid: &str, query: &str) -> Value {
-        self.seen.insert(npid.to_owned());
+        self.note_player(npid);
         let arg = |k: &str| query.split('&').find_map(|p| p.strip_prefix(k)?.strip_prefix('='));
         let incontext = arg("presenceType") == Some("incontext");
         let online_only = incontext || arg("filter") == Some("online");
@@ -489,7 +493,56 @@ impl PlatformSessions {
 
     /// Everyone who has `npid` in their friend list: the players of this server set.
     pub fn friends_of<'a>(&'a self, npid: &'a str) -> impl Iterator<Item = &'a str> {
-        self.seen.iter().map(String::as_str).filter(move |id| *id != npid && are_friends(npid, id))
+        self.players().filter(move |id| *id != npid && are_friends(npid, id))
+    }
+
+    /// The online ids somebody plays.
+    pub fn players(&self) -> impl Iterator<Item = &str> {
+        self.seen.iter().filter(|id| !self.made_up.contains(*id)).map(String::as_str)
+    }
+
+    pub fn is_made_up(&self, npid: &str) -> bool {
+        self.made_up.contains(npid)
+    }
+
+    /// `npid`'s own game asked for something. A made-up friend is for a player who is alone on the server: with a
+    /// second one everybody made up is gone, before that one is answered, and nobody is made up again.
+    fn note_player(&mut self, npid: &str) {
+        self.made_up.remove(npid); // whoever comes under that name is a player
+        self.seen.insert(npid.to_owned());
+        if self.players().nth(1).is_some() {
+            self.drop_made_up();
+        }
+    }
+
+    /// Nobody is made up any more, for good.
+    pub fn drop_made_up(&mut self) {
+        self.shared = true;
+        for id in std::mem::take(&mut self.made_up) {
+            self.seen.remove(&id);
+            self.game_data.remove(&id);
+            self.invitations.retain(|_, i| i.to != id);
+            for s in self.sessions.values_mut() {
+                s.members.retain(|m| *m != id);
+            }
+        }
+    }
+
+    /// `name` is a friend nobody plays (d1-responder's bot_friends.rs), in the game or offline. `None`: not on this
+    /// server, or a player has that name. Else whether that was news.
+    pub fn set_made_up(&mut self, name: &str, online: bool) -> Option<bool> {
+        if self.shared || (self.seen.contains(name) && !self.made_up.contains(name)) {
+            return None;
+        }
+        self.made_up.insert(name.to_owned());
+        let new = self.seen.insert(name.to_owned());
+        // 56578 reads of a friend's game data only that there is some (`0x2B97E0`; the friends' two readers,
+        // `0x581470` and `0x2C0080`, take the name and the state).
+        let was = match online {
+            true => self.game_data.insert(name.to_owned(), br#"{"gameData":"bWFkZS11cA=="}"#.to_vec()).is_some(),
+            false => self.game_data.remove(name).is_some(),
+        };
+        Some(new || was != online)
     }
 
     /// `GET /v1/users/{npid}/profile?fields=@default,presence,personalDetail`: a friend's roster entry asks for
@@ -523,7 +576,7 @@ impl PlatformSessions {
     }
 
     pub fn put_game_data(&mut self, npid: &str, body: &[u8]) {
-        self.seen.insert(npid.to_owned());
+        self.note_player(npid);
         self.game_data.insert(npid.to_owned(), body.to_vec());
     }
 
@@ -654,7 +707,6 @@ mod tests {
 
     #[test]
     fn friends_are_the_other_players_with_their_own_game_data() {
-        const IN_GAME: &str = "friendStatus=friend&presenceType=incontext&filter=incontext&limit=100&offset=0";
         const ALL: &str = "friendStatus=friend&fields=onlineId,region,npId&presenceType=primary&limit=100&offset=0";
         let mut s = PlatformSessions::new();
         assert_eq!(s.friend_list("A", ALL)["totalResults"], 0, "never yourself");
@@ -708,6 +760,56 @@ mod tests {
         s.clear_game_status("A");
         assert_eq!(s.game_data("A"), None);
         assert_eq!(s.game_data("B"), Some(&b"tower"[..]));
+    }
+
+    const IN_GAME: &str = "friendStatus=friend&presenceType=incontext&filter=incontext&limit=100&offset=0";
+
+    #[test]
+    fn a_made_up_friend_is_listed_like_a_player_and_told_nothing() {
+        let mut s = PlatformSessions::new();
+        s.put_game_data("Me", br#"{"gameData":"AAEC"}"#);
+        assert_eq!(s.set_made_up("Friend", false), Some(true));
+        assert_eq!(s.set_made_up("Friend", false), Some(false), "no news");
+        assert_eq!(s.friend_list("Me", "")["friendList"][0]["presence"]["primaryInfo"]["onlineStatus"], "offline");
+        assert_eq!(s.friend_list("Me", IN_GAME)["totalResults"], 0);
+        assert_eq!(s.set_made_up("Friend", true), Some(true));
+        let there = s.friend_list("Me", IN_GAME);
+        assert_eq!((&there["friendList"][0]["onlineId"], &there["totalResults"]), (&json!("Friend"), &json!(1)));
+        assert_eq!(s.resolve(&np_id("Friend")[..16]), Some("Friend"));
+        assert_eq!(s.friends_of("Friend").collect::<Vec<_>>(), ["Me"]);
+        assert_eq!(s.friends_of("Me").count(), 0, "nobody is there to be told");
+        assert_eq!(s.set_made_up("Me", true), None, "a player's name");
+    }
+
+    /// They are for a player who is alone: a second one never gets to see them.
+    #[test]
+    fn a_second_player_ends_everybody_made_up_before_they_are_answered() {
+        let mut s = PlatformSessions::new();
+        s.friend_list("Me", "");
+        let party = create(&mut s, "Me", 1);
+        s.set_made_up("Friend", true).unwrap();
+        s.join(&party, "Friend").unwrap();
+        let theirs = s.friend_list("Other", "");
+        assert_eq!((&theirs["totalResults"], &theirs["friendList"][0]["onlineId"]), (&json!(1), &json!("Me")));
+        assert_eq!(s.session(&party).unwrap().members, ["Me"]);
+        assert!(s.profile("Friend").is_none() && !s.is_made_up("Friend"));
+        assert_eq!(s.set_made_up("Friend", true), None, "for good");
+        let mut s = PlatformSessions::new();
+        s.set_made_up("Friend", true).unwrap();
+        s.put_game_data("Friend", b"{}");
+        assert!(!s.is_made_up("Friend"), "somebody plays under that name");
+    }
+
+    #[test]
+    fn made_up_members_dont_keep_a_session() {
+        let mut s = PlatformSessions::new();
+        let party = create(&mut s, "Me", 1);
+        s.set_made_up("Friend", true).unwrap();
+        s.join(&party, "Friend").unwrap();
+        assert!(!s.leave(&party, "Friend").unwrap());
+        s.join(&party, "Friend").unwrap();
+        assert!(s.leave(&party, "Me").unwrap());
+        assert!(s.session(&party).is_none());
     }
 
     #[test]

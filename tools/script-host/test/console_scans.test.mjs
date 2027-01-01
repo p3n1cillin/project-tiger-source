@@ -121,7 +121,7 @@ describe("the console rule", () => {
 // --- every script -----------------------------------------------------------------------------------------------------------
 
 // Interactables a script declares on a standalone object, which the rule cannot see.
-const STANDALONE_CONSOLES = { scan_use: "o_scanogre", _use_forge: "o_ghost_forge_interactable", _use_hangar: "o_hangar_interactable", _use_graveyard: "o_graveyard_interactable", _use_siva: "o_siva_interactable" }; // ordered by their own script
+const STANDALONE_CONSOLES = { scan_use: "o_scanogre", _use_forge: "o_ghost_forge_interactable", _use_hangar: "o_hangar_interactable", _use_graveyard: "o_graveyard_interactable", _use_siva: "o_siva_interactable", _use_rail: "o_rail_lean_interactable" }; // ordered by their own script
 const NOT_CONSOLES = /^(chest_use|_open|_use_horn|_use_bomb[12]|_use[01]|_use_tomb|terminal[12]_use|_control[1-6]|_cache)$/; // chests, pick-ups, levers, places for something carried
 
 const filesOf = (dir) =>

@@ -1429,7 +1429,7 @@ fn main() -> anyhow::Result<()> {
                             use d1_activity_host::{open_world::Destination, public_host::ambient_world_of, world_loot};
                             let set = |k: &str| std::env::var(k).ok().filter(|d| !d.trim().is_empty());
                             let dir = set("D1_AH_PUBLIC_PATROL_CONTENT").or_else(|| set("D1_BUNDLES_DIR")).unwrap_or_default();
-                            let worlds: Vec<_> = Destination::ALL.into_iter().filter_map(ambient_world_of).collect();
+                            let worlds: Vec<_> = Destination::ALL.into_iter().map(ambient_world_of).collect();
                             let sites = world_loot::load(std::path::Path::new(&dir), &worlds).unwrap_or_else(|e| {
                                 tracing::warn!("⚠ no chests or material nodes in the public areas: {e}");
                                 Default::default()

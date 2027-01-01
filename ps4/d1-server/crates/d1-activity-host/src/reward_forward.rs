@@ -177,9 +177,14 @@ pub fn kill_line(target: &GrantTarget, count: u32, of: &[u32]) -> Result<String,
     Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") } + &of_word(of))
 }
 
-/// `as CHARACTER discovered SUB`: a gold chest opened for good.
+/// `as CHARACTER discovered SUB`: a gold chest opened, or a Calcified Fragment found, for good.
 pub fn discovered_line(target: &GrantTarget, sub: u16) -> Result<String, String> {
     Ok(format!("as {} discovered {sub}", target_word(target)?))
+}
+
+/// `as CHARACTER found SUB`: what the player's account found, by its byte in the account's field [10].
+pub fn found_line(target: &GrantTarget, sub: u16) -> Result<String, String> {
+    Ok(format!("as {} found {sub}", target_word(target)?))
 }
 
 /// `as CHARACTER medal NAME`: a strike medal or an Orb of Light, for the bounties that count them.
@@ -595,6 +600,9 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
     }
     fn discovered(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
         self.send(discovered_line(&target_of(character), sub)?)
+    }
+    fn found(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
+        self.send(found_line(&target_of(character), sub)?)
     }
     fn medal(&mut self, character: &crate::rewards::CharacterRef, name: &str) -> Result<(), String> {
         if !self.kill_xp {

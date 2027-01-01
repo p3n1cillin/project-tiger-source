@@ -7,7 +7,8 @@ const twists = ["vip", "destroy", "defend"];
 const seq = "arena_champion_sequences";
 // Where a room's teleport puts people: four objects of the room's bundle. The effect makes a teleporter on the player,
 // and the client (56578 0x6bb980) takes one of the destinations of its channel that stand, at random. It moves nobody
-// if there is none. The captured levels have them from the start of the rounds.
+// if there is none, and looks in the whole world: so only the room that is played has them, or who is late may end up in another
+// one, behind a shut door.
 const places = [2, 3, 4, 5].map(n => `teleport_${n}`);
 const indent = lines => lines.map(l => "    " + l);
 const permutations = a => a.length ? a.flatMap(x =>
@@ -78,7 +79,6 @@ def world_up():
         ${f}_door.create()
     if ${f}_dome.is_alive():
         ${f}_dome.delete_object()
-${places.map(p => `    if not ${p}.is_alive():\n        ${p}.create()`).join("\n")}
 
 def open_field(final):
     if final:
@@ -89,6 +89,7 @@ def open_field(final):
     o_door_block.create()
     o_door_block_1.create()
     ${field}.set_device_position(1)
+${places.map(p => `    ${p}.create()`).join("\n")}
 
 def give_gift():
     wardens_gift.give()
@@ -115,6 +116,7 @@ def return_door():
 
 def close_field():
     wardens_gift.take_away()
+${places.map(p => `    ${p}.delete_object()`).join("\n")}
     o_warden.delete_object()
     o_door_block.delete_object()
     o_door_block_1.delete_object()

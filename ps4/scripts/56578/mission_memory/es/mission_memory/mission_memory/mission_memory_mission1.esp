@@ -10,15 +10,18 @@
 # names (the locker room, the overwatch, the computer room, the transition, the scan; ours), each
 # once the one before is dead; when they are dead the phase's interactable is offered at its nav
 # point, and once it is used (or after 180 s, ours) the Ghost's pulse and the light beacon are
-# raised and the objective is done. The sequences and the monitor are not written.
+# raised and the objective is done. The monitor is not written.
 
 mission_memory_objective pobj_hinthangar
 nav_point nav_pulse_scan
 object o_ghost_pulse
 object o_light_beacon
 object o_hangar_interactable
+sequence s_boots_on_ground
+sequence s_pulse_hangar
 interactable _use_hangar
 encounter_handle bundle_82e0ce44
+encounter_handle mission_memory
 encounter_handle bundle_dc87362c
 
 script init(): pass
@@ -31,6 +34,7 @@ def user_import():
 script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    mission_memory.reach(1)
     pobj_hinthangar.announce()
     pobj_hinthangar._player_objective.nav_point_activate(nav_pulse_scan)  # waypoint: by analogy (ours)
     bundle_82e0ce44.begin_hangar()
@@ -41,6 +45,7 @@ script main():
     sleep_until_timeout(_use_hangar.is_active(), 180)
     sleep(6)  # ours: the scan's length is not observed
     o_hangar_interactable.set_device_position(1)
+    mission_memory.reach(2)
     o_ghost_pulse.create()
     o_light_beacon.create()
     pobj_hinthangar._player_objective.nav_point_clear()  # waypoint: by analogy (ours)

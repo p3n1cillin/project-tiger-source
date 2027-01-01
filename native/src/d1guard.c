@@ -53,6 +53,13 @@
 //                  past the list's room walks off the type's fields and calls through type 0 (0x10231FF, fault address
 //                  0x801D12410; three players of one fireteam within two seconds). [rbp-0x658] holds the room. A count
 //                  past it becomes 0, in the state too: the copies and comparisons that follow trust the same number.
+//   copied count   the four walks that copy a state field by field (0x10221C0, 0x1022740, 0x1024790, 0x1025DB0) take a list's count
+//                  the same way, and not every copy comes after the pass above: past the room they write beyond the copy
+//                  (a crash in the 4-byte copy they call, 0x102E472). Just before the count is read, one past the room
+//                  becomes 0 in both the state and the copy.
+//   no definition  0x274C4A cmp qword [rax+0x18],0: a list of needs is looked up by the number of a definition, and number 0xFFFF
+//                  has none (fault address 0x18; one player twice, with the same registers). Null: an empty list, as the caller
+//                  takes the next lookup of the same number.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -62,14 +69,15 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 13
+#define NGUARDS 15
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
                                        "render object lookup (eboot+0x833411)", "stale render node (eboot+0x935322)",
                                        "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)",
                                        "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)",
-                                       "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)"};
+                                       "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)",
+                                       "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -135,6 +143,45 @@ static int list_count(void) {  // both sites or neither
     for (int i = 0; i < 2; i++)
         if (memcmp((void*)(D1_EBOOT + site[i] - 4), before, 4) || memcmp((void*)(D1_EBOOT + site[i]), span, 7)) return 0;
     return d1_detour(site[0], span, 7, on_list_count) && d1_detour(site[1], span, 7, on_nested_list_count);
+}
+
+// The walk has just put its place on its own stack at rbp: the type (-0x730), the field's index (-0x728), whether the type is an
+// array (-0x718), the state (-0x710) and the copy (-0x708). A field is 40 bytes from +0x20 of its type; where its count lies is at
+// +0x1C for one of the two layouts and at +0x20 for the other. `room`: the list's type, `at`: the state's layout.
+static void copied_count(u64* r, u64 room, int at) {
+    u64 top = r[11] + 0x38 * (s64)(*(s32*)(r[11] - 0x738) - 1);
+    u64 field = *(u64*)(top - 0x730) + 0x20 + (*(u8*)(top - 0x718) ? 0 : 40 * *(u64*)(top - 0x728));
+    if (!room || *(u8*)(field + 0x18) != 1) return;  // without a count
+    s64 most = *(s32*)(room + 0x18) > 0 ? *(s32*)(room + 0x18) : *(s64*)room;
+    s32* n = (s32*)(*(u64*)(top - 0x710) + (s64)*(s32*)(field + at));
+    if (*n <= most) return;
+    *n = 0;
+    *(s32*)(*(u64*)(top - 0x708) + (s64)*(s32*)(field + (0x3C - at))) = 0;
+    count(13);
+}
+static void on_copy_r9_1c(u64* r, float* x) { (void)x; copied_count(r, r[7], 0x1C); }
+static void on_copy_rdi_1c(u64* r, float* x) { (void)x; copied_count(r, r[9], 0x1C); }
+static void on_copy_r8_1c(u64* r, float* x) { (void)x; copied_count(r, r[8], 0x1C); }
+static void on_copy_r9_20(u64* r, float* x) { (void)x; copied_count(r, r[7], 0x20); }
+static void on_copy_r10_20(u64* r, float* x) { (void)x; copied_count(r, r[6], 0x20); }
+static void on_copy_r8_20(u64* r, float* x) { (void)x; copied_count(r, r[8], 0x20); }
+static int copied_counts(void) {  // all sites or none; each walk has one for a field and one for an array's element
+    static const struct { u32 site; u8 n, code[11]; void (*on)(u64*, float*); } s[] = {
+        // movsxd rax,[type+index*8+0x3C or 0x40]; movsxd <count>,[state+rax]   or   mov rax,[rbp-...]; the same
+        {0x1022430, 5, {0x4A, 0x63, 0x44, 0xD3, 0x3C, 0x49, 0x63, 0x0C, 0x06}, on_copy_r9_1c},
+        {0x1022590, 7, {0x48, 0x63, 0x4F, 0x18, 0x48, 0x85, 0xC9, 0x41, 0x0F, 0x9F, 0xC0}, on_copy_rdi_1c},  // the room's own read
+        {0x10229C2, 5, {0x49, 0x63, 0x44, 0xC2, 0x40, 0x49, 0x63, 0x04, 0x03}, on_copy_r9_20},
+        {0x1022C0A, 7, {0x48, 0x8B, 0x85, 0x80, 0xF8, 0xFF, 0xFF, 0x49, 0x63, 0x04, 0x03}, on_copy_r10_20},
+        {0x1024E53, 5, {0x4B, 0x63, 0x44, 0xD0, 0x3C, 0x49, 0x63, 0x04, 0x07}, on_copy_r9_1c},
+        {0x1024C9C, 7, {0x48, 0x8B, 0x85, 0x68, 0xF8, 0xFF, 0xFF, 0x48, 0x63, 0x04, 0x03}, on_copy_r8_1c},
+        {0x1026473, 5, {0x4B, 0x63, 0x44, 0xD0, 0x40, 0x49, 0x63, 0x04, 0x07}, on_copy_r9_20},
+        {0x10262BC, 7, {0x48, 0x8B, 0x85, 0x68, 0xF8, 0xFF, 0xFF, 0x48, 0x63, 0x04, 0x03}, on_copy_r8_20},
+    };
+    for (int i = 0; i < 8; i++)
+        if (memcmp((void*)(u64)(D1_EBOOT + s[i].site), s[i].code, s[i].n + 4u)) return 0;
+    for (int i = 0; i < 8; i++)
+        if (!d1_detour(s[i].site, s[i].code, s[i].n, s[i].on)) return 0;
+    return 1;
 }
 
 // The stack walk guard: a link read that faulted reads two zero words, and the capture's own end test stops it.
@@ -209,6 +256,12 @@ static int null_guards(void) {
         if (good[i > 3] && !d1_pointer_guard(s[i].site, s[i].code, s[i].n, s[i].reg, NULL, 0, s[i].code, s[i].n, s[i].site + s[i].n,
                                             filtered, i == 5 ? sizeof filtered : 0, s[i].skip, &g_counts[i > 3 ? 10 : 9])) good[i > 3] = 0;
     return good[0] | good[1] << 1;
+}
+
+static int no_definition(u64* count) {
+    static const u8 span[5] = {0x48, 0x83, 0x78, 0x18, 0x00}, next[6] = {0x0F, 0x8E, 0xFC, 0, 0, 0}, end[6] = {0x89, 0xC8, 0x48, 0x83, 0xC4, 0x38};
+    return !memcmp((void*)(D1_EBOOT + 0x274C4F), next, sizeof next) && !memcmp((void*)(D1_EBOOT + 0x274D51), end, sizeof end) &&
+           d1_pointer_guard(0x274C4A, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, 0x274C4F, NULL, 0, 0x274D51, count);
 }
 
 static int session_result(u64* count) {
@@ -344,7 +397,9 @@ void d1_guards_install(void) {
            ok & 8 ? "cast at once" : ok & 16 ? "background jobs (D1_GROUND_CAST_INLINE=0)" : "NOT FOUND", ok & 32 ? "on" : "NOT FOUND",
            ok & 64 ? "on" : "NOT FOUND");
     d1_log("[guard] session result: %s", session_result(&g_counts[11]) ? "on" : "NOT FOUND");
+    d1_log("[guard] no definition: %s", no_definition(&g_counts[14]) ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
+    d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();
     d1_log("[guard] render guards: stale node %s, handle unhook %s, slice mask %s, stack walk %s",
            r & 1 ? "on" : "NOT FOUND", r & 2 ? "on" : "NOT FOUND", r & 4 ? "on" : "NOT FOUND", r & 8 ? "on" : "NOT FOUND");
