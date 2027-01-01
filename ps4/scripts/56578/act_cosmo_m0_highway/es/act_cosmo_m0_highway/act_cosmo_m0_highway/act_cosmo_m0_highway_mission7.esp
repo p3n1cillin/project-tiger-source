@@ -8,8 +8,8 @@
 # complete a second later; the phase that holds the cinematic pf_105_cto is placed last for that
 # reason and its name (inferred). The hangar bundle's two initial squads (that run shows them
 # change on the entry to slice 105) are placed as the phase starts. The activity is completed,
-# then the cinematic plays; the lifetime then ends the game after the results (30 follows the #506
-# scripts' usage, unverified). What the cinematic shows is not written; playback is not
+# then the cinematic plays; the lifetime then ends the game after 1 s (at once in Project
+# Golden Age's captures of the original). What the cinematic shows is not written; playback is not
 # observable.
 
 act_cosmo_m0_highway_cutscene pf_105_cto
@@ -17,7 +17,7 @@ act_cosmo_m0_highway_cutscene pf_105_cto
 script init(): pass
 
 script complete():
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game(1)  # at once, as recorded; 1 s is ours: the closing music's cue starts with the results
 
 script main():
     set_activity_complete()

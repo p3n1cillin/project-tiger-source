@@ -17,7 +17,7 @@ encounter_handle raid_epiphany_oryx_boss
 script init(): pass
 
 script complete():
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # convention from the #506 scripts, unverified
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game(300)  # time for his chest: Crota's End's recorded 300 s
 
 script main():
     raid_epiphany_oryx_boss.begin()

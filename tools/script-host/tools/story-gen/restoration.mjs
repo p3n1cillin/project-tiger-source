@@ -171,8 +171,9 @@ ${LINES}.after_second_scan()`,
       name: "cosmo_m0_5_phase01_hangar",
       region: "hangar",
       short: "reach the hangar and kill the Ultra",
-      comment: "The hangar location trigger gates the opening encounter. Both placed ambient squads must be reported alive by the client and then clear before the Ultra arrives (a squad never reported alive is carried on 60 s after its placement, with a script line). The travel objective clears as the Ultra appears. Stand-in: the loot objective waits for the Ultra's death because the activity host has no Restoration pickup event for the sidecar. The reference requires the loot pickup.",
+      comment: "The hangar location trigger gates the opening encounter. Both placed ambient squads must be reported alive by the client and then clear before the Ultra arrives (a squad never reported alive is carried on 60 s after its placement, with a script line). The travel objective clears as the Ultra appears. The loot objective is done when what the Ultra drops is picked up, as the reference requires. Ours, for a pickup nobody reports: 30 s after the Ultra's death.",
       objectives: ["obj_m0_5_goto_hangar", "obj_m0_5_loot"],
+      loot: ["obj_m0_5_loot"],
       areas: { obj_m0_5_goto_hangar: "hangar" },
       decls: [["location", "hangar"]],
       encs: [AMB, FALLEN, LINES],
@@ -184,12 +185,14 @@ sleep_until(obj_m0_5_goto_hangar.reached())
 ${LINES}.hangar_entered()
 ${AMB}.place_ambient()
 sleep_until(${AMB}.ambient_cleared())
+obj_m0_5_loot._loot.enable()  # before the Ultra comes, so that it cannot die first
 ${FALLEN}.begin_reinforcements()
 sleep_until(${FALLEN}.ultra_seen())
 obj_m0_5_goto_hangar.finish()
 ${LINES}.announce_reinforcements()
 obj_m0_5_loot.announce()
-sleep_until(${FALLEN}.ultra_dead())  # stand-in: the Ultra kill takes the place of the unsupported pickup
+sleep_until(obj_m0_5_loot._loot.get_count() >= 1 or ${FALLEN}.ultra_dead())
+sleep_until_timeout(obj_m0_5_loot._loot.get_count() >= 1, 30)  # ours: the pickup may not be reported
 obj_m0_5_loot.finish()`,
     },
     {

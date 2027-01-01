@@ -10,11 +10,12 @@
 # that run shows them change) as the objective starts, each step once the one before is dead
 # (ours: that the steps are sequential is not observed); the 20 object rows (dynamic and
 # explosive) the export holds in the second bundle (bundle_50e92c05, served on the same entry) are
-# placed with them (ours). What completes the objective is not observed: the wait after the squads
-# is an open value of ours. The loot and squad rows of the phase and the core point are not
-# written.
+# placed with them (ours). The objective's loot row is enabled first: in the content it and the
+# three summoners carry one identifier, so each of them drops one. It is done once the squads are
+# dead and three are picked up (three is ours, one for each summoner). Ours, for a pickup nobody
+# reports: 30 s after the last squad. The core point is not written.
 
-mission_destroyer_objective_nav collect_loot
+mission_destroyer_objective_loot_nav collect_loot
 encounter_handle bundle_b3cdc348
 encounter_handle bundle_50e92c05
 encounter_handle bundle_92fe2532
@@ -24,14 +25,18 @@ script init(): pass
 
 script complete(): pass
 
+def user_import():
+    collect_loot.bind_loot("0xD4BC9E62")
+
 script main():
     collect_loot.announce()
     bundle_92fe2532.open_gate()  # again, for a start at this phase
     # One run of the live capture shuts the catacomb gate as this objective starts; not written, so that nobody is shut out.
     bundle_50e92c05.arm_objects()
+    collect_loot._loot.enable()  # before the summoners come, so that none can die first
     bundle_b3cdc348.begin_recon()
     sleep_until(bundle_b3cdc348.recon_cleared())
-    sleep(10)  # open value: ours, nothing observed says what completes the loot count
+    sleep_until_timeout(collect_loot._loot.get_count() >= 3, 30)  # ours: a pickup may not be reported
     collect_loot.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

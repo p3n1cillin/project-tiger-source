@@ -801,6 +801,9 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                         if hard && cmd.source.as_deref() == Some("encounter:crota") && rng.range(0, 99) < super::placeholders::CRUX_DROP_PER_CENT {
                             items.push(crate::investment::husk::CRUX_OF_CROTA);
                         }
+                        if cmd.source.as_deref() == Some("encounter:aksis") && rng.range(0, 99) < super::placeholders::ISENFYRE_DROP_PER_CENT {
+                            items.push(super::placeholders::ISENFYRE_TOKEN);
+                        }
                         place_items(&mut a, own, &items, completed, Some(rng.next_u64()))
                     }
                     _ => {
@@ -1784,7 +1787,7 @@ mod tests {
             let mut pieces: Vec<u32> = kept.iter().map(|i| i["item"]["item_hash"].as_u64().unwrap() as u32).collect();
             pieces.sort_unstable();
             assert_eq!(pieces.len(), g.items);
-            (pieces, g.currencies.iter().map(|c| c.0).collect())
+            (pieces, g.currencies.iter().map(|c| c.0).filter(|&h| h != super::super::placeholders::ISENFYRE_TOKEN).collect())
         };
         let t = tables();
         let (mut raids, mut differ) = (0, 0);
@@ -1803,6 +1806,32 @@ mod tests {
         }
         // Lists with one or two pieces a class can use leave nothing to differ in.
         assert!(differ * 2 > raids, "{differ} of {raids} encounters gave the two different pieces");
+        match saved {
+            Some(v) => std::env::set_var("D1_RAID_LOOT_DRAWS", v),
+            None => std::env::remove_var("D1_RAID_LOOT_DRAWS"),
+        }
+    }
+
+    #[test]
+    fn aksis_alone_gives_an_isenfyre_token_now_and_then() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let saved = std::env::var_os("D1_RAID_LOOT_DRAWS");
+        std::env::set_var("D1_RAID_LOOT_DRAWS", "2");
+        let src = Sources { vendor_account_slots: Some("308:869:100,309:873:500".into()), ..Sources::default() };
+        let who = Identity::from_env();
+        let raid = tables().activities.values().filter(|a| a.is_raid()).map(|a| a.hash).min().unwrap();
+        let tokens = |encounter: &str| {
+            (0..100u64)
+                .filter(|&seed| {
+                    let mut s = Store::in_memory(who, &src);
+                    let index = ResponderIndex::from_slots(&s.record.account.slots);
+                    let line = GrantCommand { seed: Some(seed), ..loot_command(who.character, raid, encounter, &[]) };
+                    let g = execute_with(&mut s, &line, &index, 1, true, None).unwrap();
+                    g.currencies.iter().any(|c| c.0 == super::super::placeholders::ISENFYRE_TOKEN)
+                })
+                .count()
+        };
+        assert!((10..45).contains(&tokens("aksis")) && tokens("vosik") == 0);
         match saved {
             Some(v) => std::env::set_var("D1_RAID_LOOT_DRAWS", v),
             None => std::env::remove_var("D1_RAID_LOOT_DRAWS"),

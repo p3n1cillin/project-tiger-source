@@ -151,7 +151,7 @@ const AGR = {
     ["4", "`cosmo_m0_phase01b_breach`", "`breach` (24)", "`obj_goto_graveyard`", "`bundle_fc0e45a3`", "the breach's 16 squads, one after the other, not waited on (ours); the objective's trigger (inferred)"],
     ["5", "`cosmo_m0_phase02_graveyard`", "`graveyard` (96)", "`obj_m0_m04`", "`bundle_9243dffb`", "the six squads; done once they are dead (ours)"],
     ["6", "`cosmo_m0_phase03_hangar`", "`hangar` (104)", "`obj_m0_m04a`, `obj_m0_m04b`", "`bundle_062dd95d`", "the placement and the gating and playership squads; the first objective's trigger (inferred); the two hangar squads, done once they are dead (ours)"],
-    ["7", "`cosmo_m0_phase04_outro`", "`hangar` (105)", "none (inferred)", "`bundle_062dd95d`", "the two initial squads; `set_activity_complete()`; the cinematic `pf_105_cto`; the lifetime's `end_game(30)`"],
+    ["7", "`cosmo_m0_phase04_outro`", "`hangar` (105)", "none (inferred)", "`bundle_062dd95d`", "the two initial squads; `set_activity_complete()`; the cinematic `pf_105_cto`; the lifetime's `end_game(1)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`cosmo_m0_phase00_highway` begins at 1 s, `cosmo_m0_phase01_breach` 24, `cosmo_m0_phase01b_breach` 51, `cosmo_m0_phase02_graveyard` 74, `cosmo_m0_phase03_hangar` 98, `cosmo_m0_phase04_outro` 146, `activity_complete` at about 146 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",

@@ -126,3 +126,23 @@ describe("The Ishtar Collective: find a mind core", { skip }, () => {
     assert.ok(t.done());
   });
 });
+
+// A dropped thing the objective asks for: its loot row takes the identifier that the squads which drop it carry in the content.
+describe("steps that wait for a pickup", () => {
+  for (const [world, n, objective, ident, dropped] of [
+    ["act_mars_m01_valley", 5, "sp_objective_loot", 0x0cd4d5f7, /boss/],
+    ["mission_destroyer", 2, "collect_loot", 0xd4bc9e62, /summoner/],
+    ["act_cosmo_m0_5_hangar", 2, "obj_m0_5_loot", 0x243999a0, undefined],
+    ["mars_portal_2_com01", 3, "pf_obj_gatehouse_outer_loot", 0x2195c3b5, /outpost/],
+  ]) {
+    it(`${world}: the pickup of what the squads drop`, { skip: bundlesPathFor(world) ? false : "no content export (set D1_BUNDLES_DIR)" }, () => {
+      const text = phase(world, n);
+      const bound = /(\w+)\.bind_loot\("0x([0-9a-f]+)"\)/i.exec(text);
+      assert.deepEqual([bound?.[1], Number.parseInt(bound?.[2], 16)], [objective, ident]);
+      assert.match(text, /sleep_until_timeout\(.*, 30\)/, "and goes on when it isn't reported");
+      const rows = readBundlesFile(bundlesPathFor(world)).bundles.flatMap((b) => b.rows).filter((r) => r.importIdent >>> 0 === ident);
+      assert.ok(rows.some((r) => r.name.includes(`.${objective}.`)), "the objective's own");
+      if (dropped) assert.ok(rows.some((r) => dropped.test(r.name) && !r.name.includes(`.${objective}.`)), "and a squad's");
+    });
+  }
+});

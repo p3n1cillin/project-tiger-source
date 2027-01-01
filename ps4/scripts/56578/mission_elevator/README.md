@@ -68,7 +68,7 @@ Order is `capture`. The objectives of a phase are listed in the order one run of
 | 2 | `gantry_ball_phase` | `blast` (16, then 168, then 8) | goto the ball (goto), the bridge (goto), the gantry; the elevator objective declared only | `bundle_4a0f2dd9`, `bundle_73410941`, `bundle_9d6d5f70` | the Taken squads, the psions, then the ball's elevator, ambush and mid squads behind their triggers |
 | 3 | `climb_ball_phase` | `ball` (8) | goto the boss (goto); the checkpoint objective declared only | `bundle_9d6d5f70` | the ring and lift squads behind their triggers; the three gantry-fall triggers declared |
 | 4 | `boss_ball_phase` | `ball` (8) | the boss | `bundle_9d6d5f70` | the boss, psion and sniper squads once the boss trigger has fired; done once the boss squad is dead (ours) |
-| 5 | `get_item_ball_phase` | `ball` (8) | the loot button | none | a wait (open value, ours), then `set_activity_complete()`, the lifetime's `end_game(30)` |
+| 5 | `get_item_ball_phase` | `ball` (8) | the loot button | none | a wait (open value, ours), then `set_activity_complete()`, the lifetime's `end_game()`, at once |
 
 Regions: a phase's region is the slice its first objective is served in in that run.
 

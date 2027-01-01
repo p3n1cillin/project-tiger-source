@@ -97,7 +97,7 @@ Order is `capture` except the first and last phases, which are inferred (above).
 | 3 | `phase_entrance_goto` | `shattered_coast` (160) | enter the academy | none | the phase's trigger (`pt_entrance`) |
 | 4 | `phase_entrance_vex_conflux` | `entrance` (64) | Vex block, Kill the Vex | `enc_entrance_m01` | Place the model with the scan. Use starts the two lines and the fight. Announce Kill the Vex after the second line and keep it active into defence. |
 | 5 | `phase_entrance_resist_vex` | `entrance` (64) | Resist the Vex | `enc_entrance_m01` | Start the objective with the first defensive group. Finish both combat objectives after clearance, then play the closing dialogue. |
-| 6 | `phase_engineering_outro` | `entrance` (65) | none (inferred) | none | the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 6 | `phase_engineering_outro` | `entrance` (65) | none (inferred) | none | the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game()`, at once |
 
 Regions: a phase's region is the slice its first objective is served in in that run (the intro and outro: the slices of their cinematics).
 

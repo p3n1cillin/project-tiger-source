@@ -70,7 +70,7 @@ Order is `capture` except the outro phase, which is inferred (above). The object
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `goto_block_phase` | `breech` (8, the start) | go to the block (the bubble objective) | none | ready; the objective's trigger, bound to the phase's block location (ours) |
-| 2 | `recon_core_phase` | `block` (0) | collect the loot | `bundle_b3cdc348`, `bundle_50e92c05` | the objects; the five recon steps one at a time (ours); a 10 s wait (open value, ours) |
+| 2 | `recon_core_phase` | `block` (0) | collect the loot | `bundle_b3cdc348`, `bundle_50e92c05` | the objects; the five recon steps one at a time (ours); then three pickups, or 30 s (ours) |
 | 3 | `contain_block_phase` | `block` (0) | go to the carry, get the key, place the key | `bundle_b3cdc348` | the hound and sentry steps; the carry volume; the key taken, then placed by its bearer (inferred), each for 300 s at most (ours) |
 | 4 | `kraken_block_phase` | `block` (0) | kill the Kraken | `bundle_b3cdc348` | the bubbling tar; the Kraken, the swarms one at a time and the adds; done once the Kraken is dead (ours) |
 | 5 | `phase_destroyer_outro` | `block` (0) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
@@ -86,7 +86,7 @@ The test also checks that every declared member (117 of them) is a row of its bu
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s: what completes the loot count. Nothing in the rows or the live capture says. Open value, placeholder of ours.
+- 3 pickups, or 30 s after the last squad: what completes the loot count. The loot row and the three summoners carry one identifier in the content; that each drops one, and the 30 s, are ours.
 - 300 s (twice): how long the key may stay untaken, and then unplaced, before the mission goes on without it. Ours, so that a client that never reports the key does not hold the mission (it also ends the wait of a party that takes longer); the script writes one line when it happens.
 - 3 s: the wait before the activity completes. Open value, ours.
 - That the squad steps are sequential, which objective each squad belongs to and that the Kraken's squad is what the kill objective counts are ours.
@@ -101,7 +101,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
-- The loot and squad rows of the recon phase, the block trigger, the nav points and the phase's point rows.
+- The block trigger, the nav points and the phase's point rows.
 - The block's first two hounds, seventh and eighth hounds, fourth sentry, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.
 - The tower-door device (`0x92fe2532`).
 - The squad groups (the rows list no children).

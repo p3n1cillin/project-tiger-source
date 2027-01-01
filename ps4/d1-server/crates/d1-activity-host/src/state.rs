@@ -1080,6 +1080,8 @@ pub struct ActivityInstance {
     social_ambient: Option<crate::social_ambient::SocialAmbient>,
     /// The Tower's jukebox (`jukebox`), on the same path.
     jukebox: Option<crate::jukebox::Jukebox>,
+    /// The Iron Temple's doors and fire (`temple`), on the same path.
+    temple: Option<crate::temple::Temple>,
     /// For [`Self::own_list_held`]: the client reported a slice set since its join,
     in_world: bool,
     /// the list ([`Self::frames_installed`]) sent since it did, and how often,
@@ -1408,6 +1410,7 @@ impl ActivityInstance {
             public: None,
             social_ambient: None,
             jukebox: None,
+            temple: None,
             in_world: false,
             list_sends: (0, 0),
             list_answered: None,
@@ -1748,6 +1751,18 @@ impl ActivityInstance {
             self.keep("Calcified Fragment", sub, |r, who| r.discovered(who, sub));
         }
         true
+    }
+
+    /// The Iron Temple's fire, used by this player themselves: it takes one of their Isenfyre Tokens.
+    fn burn_token(&mut self, image: &[u8]) {
+        let own = self.joined_identity().and_then(crate::row_encoders::player_key_of_identity);
+        if own.is_none() || incident_player(image) != own {
+            return;
+        }
+        if self.temple.as_mut().is_some_and(|t| t.used(self.ah_id, interaction_place(image))) {
+            tracing::info!("⭐ {}: an Isenfyre Token burns, the way to the observatory is open", self.activity_name);
+            self.with_joined_rewards("Isenfyre Token", |r, who| r.item_presented(who, crate::temple::TOKEN));
+        }
     }
 
     /// Something found once, a dead Ghost for one, that this player picked up themselves: their account keeps it, and it pays nothing.
@@ -2094,6 +2109,9 @@ impl ActivityInstance {
                         self.incidents.push((t, now));
                         if t == INCIDENT_INTERACTION && self.jukebox.as_mut().is_some_and(|j| j.used(self.ah_id, interaction_place(struct_image), crate::social_ambient::seed(), now)) {
                             tracing::info!("⭐ {}: the jukebox was used", self.activity_name);
+                        }
+                        if t == INCIDENT_INTERACTION {
+                            self.burn_token(struct_image);
                         }
                         if t == INCIDENT_INTERACTION && self.interactable {
                             self.forward_interaction(struct_image);
@@ -2451,6 +2469,9 @@ impl ActivityInstance {
             Some(_) if self.sensor_sent && self.list_there() && self.jukebox.as_ref().is_some_and(|j| j.playing()) => {
                 return self.sensor_heartbeat(now);
             }
+            Some(_) if self.sensor_sent && self.list_there() && self.temple.as_ref().is_some_and(|t| t.told()) => {
+                return self.sensor_heartbeat(now);
+            }
             // Repeat mode: pace on the interval since the last send.
             Some(every) => {
                 if let Some(last) = self.sensor_last_sent {
@@ -2530,6 +2551,9 @@ impl ActivityInstance {
         if let Some(j) = self.jukebox.as_mut() {
             j.tell_again();
         }
+        if let Some(t) = self.temple.as_mut() {
+            t.tell_again();
+        }
         // The full list put the client's copy of the mission's rows back to the list's defaults:
         // they go out again as the routed delta on the next poll (run rst24).
         // A repeat built from the routed rows (above) needs no such re-send.
@@ -2585,19 +2609,19 @@ impl ActivityInstance {
         }
     }
 
-    /// D1: the Reef's ambient rows (`social_ambient`), or the Tower's jukebox (`jukebox`), as one udt 5 delta, `init = 0`, after the
+    /// D1: the Reef's ambient rows (`social_ambient`), the Tower's jukebox (`jukebox`) or the Iron Temple's doors (`temple`), as one udt 5 delta, `init = 0`, after the
     /// full list went out. A social space is its own host (not a public instance), so these ride
     /// their own delta, encoded by the connection's public host and stamped like every frame
     /// (stamp mode, `D1_AH_SENSOR_STAMP`); without either nothing is sent.
     fn ambient_rows_due(&mut self, now: Instant) -> Option<AhPush> {
-        // The jukebox waits until the client surely has the list: its rows mean nothing before.
+        // The jukebox and the temple wait until the client surely has the list: their rows mean nothing before.
         let there = self.list_there();
         let public = self.public.as_ref()?;
         let stamp = self.sensor_stamp.as_mut()?;
         let clients = match (self.social_ambient.as_mut(), self.jukebox.as_mut().filter(|_| there)) {
             (Some(ambient), _) => ambient.due(self.ah_id, now, stamp.tick(now)),
             (None, Some(jukebox)) => jukebox.due(self.ah_id, now, stamp.tick(now)),
-            (None, None) => return None,
+            (None, None) => self.temple.as_mut().filter(|_| there)?.due(self.ah_id, stamp.tick(now)),
         };
         if clients.is_empty() {
             return None;
@@ -2620,6 +2644,9 @@ impl ActivityInstance {
                 }
                 if let Some(j) = self.jukebox.as_mut() {
                     j.tell_again();
+                }
+                if let Some(t) = self.temple.as_mut() {
+                    t.tell_again();
                 }
                 None
             }
@@ -3017,7 +3044,11 @@ impl ActivityInstance {
                 };
                 let launched = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
                 self.lab_start = lab_start().filter(|l| launched.is_some_and(|(_, i)| i == l.from));
-                let followed = launched.map(|(h, i)| (h, self.lab_start.as_ref().map_or(i, |l| l.index)));
+                // By when the Tower was launched, so that everybody in it is in the same one.
+                let unix = crate::group::requested_host(struct_image).zip(self.group.as_ref()).and_then(|(h, g)| g.launched_at(h));
+                let unix = unix.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
+                let tower = |i| Some(crate::queens_tower::served(i, unix)).filter(|i| self.world_table.contains_key(i)).unwrap_or(i);
+                let followed = launched.map(|(h, i)| (h, self.lab_start.as_ref().map_or(tower(i), |l| l.index)));
                 self.followed = followed;
                 self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.lab_start.is_some() || self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
@@ -3088,6 +3119,7 @@ impl ActivityInstance {
                         tracing::info!("⭐ {}: the outpost's ambient life is served (social_ambient)", self.activity_name);
                     }
                     self.jukebox = crate::jukebox::Jukebox::for_world(&self.activity_name);
+                    self.temple = crate::temple::Temple::for_world(&self.activity_name);
                     // The PAH region record must name the same region the client will wait on.
                     self.start_region = w.start_region.map(|r| (r, self.start_spawn(r)));
                     let region = w.start_region.unwrap_or(0);

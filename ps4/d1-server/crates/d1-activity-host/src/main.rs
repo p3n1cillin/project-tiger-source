@@ -202,6 +202,7 @@ fn hand_row(
         .ok_or_else(|| anyhow::anyhow!("D1_AH_WORLD_TABLE: bad sensor group {:?}", f[2]))?;
     let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(path, f[3]))
         .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
+    let list = if known.name == d1_activity_host::queens_tower::WORLD { d1_activity_host::queens_tower::list(&list) } else { list };
     let list = match xur {
         Some(place) => {
             let Some(list) = place.stand(&list) else { return Ok(None) };
@@ -939,7 +940,10 @@ fn main() -> anyhow::Result<()> {
                     if let Ok(path) = std::env::var("D1_AH_WORLD_TABLE") {
                         let text = std::fs::read_to_string(&path)
                             .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {path}: {e}"))?;
-                        for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
+                        let rows: Vec<String> = text.lines().map(|l| l.split('#').next().unwrap_or("").split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect();
+                        let queens = rows.iter().filter_map(|l| d1_activity_host::queens_tower::row(l));
+                        for line in rows.iter().cloned().chain(queens) {
+                            let line = line.as_str();
                             world_table.extend(hand_row(&path, line, &params, None)?);
                             for place in &d1_activity_host::xur::TOWER {
                                 xur_worlds.entry(place.name).or_default().extend(hand_row(&path, line, &params, Some(place))?);
