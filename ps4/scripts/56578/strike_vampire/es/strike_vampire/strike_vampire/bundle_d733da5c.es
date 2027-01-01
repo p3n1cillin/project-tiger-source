@@ -415,3 +415,8 @@ script sc_fly_sq_gateway_hive_drop():
     sleep(2)
     sleep_until_timeout(sq_gateway_hive_drop__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     sq_gateway_hive_drop__pilot.remove()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_exit_launchtubes.reset()

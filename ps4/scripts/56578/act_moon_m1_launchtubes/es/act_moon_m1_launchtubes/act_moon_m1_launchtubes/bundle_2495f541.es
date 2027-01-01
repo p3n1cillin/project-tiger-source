@@ -420,3 +420,9 @@ script seq_cue_1():
     sleep(2.1)
     bundle_d66ce681.seq_music_accelerator.cue_stop()
 # end of recorded sequences
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_accel_obj.reset()
+    pt_accel_enter.reset()

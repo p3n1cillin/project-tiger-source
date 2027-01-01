@@ -76,3 +76,8 @@ def wait_fall(boss):
 
 def oryx_line_crossed():
     return oryx_spawn_line_trigger.is_triggered()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    oryx_spawn_line_trigger.reset()

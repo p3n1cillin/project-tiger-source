@@ -86,7 +86,7 @@ pub(crate) fn profile_entry(profile: &[u8], slot: u16) -> (u16, u32) {
 }
 
 /// The inventory's serial (`+0x30`, before the slots) and a slot's own (`+0x14`). The inventory screen sorts a bucket by the
-/// latter, newest first (56578 `0x9EE510`), so a slot that is filled or changed takes the next one, as the game's own
+/// latter (56578 `0x9EE510`; seen in the game: the newest last), so a slot that is filled or changed takes the next one, as the game's own
 /// updater does (01.24 `0x109CCAC`, notes/inventory-items-0124.md).
 const PROFILE_SERIAL: usize = PROFILE_SLOTS - 8;
 

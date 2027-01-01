@@ -472,6 +472,7 @@ script sc_war_rig():
     d_war_rig.set_device_position(1)
     seq_at_c4bc7a02 = true  # recorded sequences
     pt_encounter_complete.reset_for_new_entry()
+    pt_encounter_complete.reset()
     sleep_until(pt_encounter_complete.is_triggered())
     encounter_done = true
 

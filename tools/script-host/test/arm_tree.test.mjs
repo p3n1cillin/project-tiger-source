@@ -3,8 +3,7 @@
 //
 // A static scan of the committed generated scripts (ps4/scripts/56578): no generator may bypass the arming pass
 // (tools/strike-gen/arm.mjs). A wait on a declared player trigger needs an arm in the same file, and an objective class that
-// binds a trigger must arm it in announce(). Polled predicates (a `def` that returns is_triggered()) are a known gap and
-// are not checked.
+// binds a trigger must arm it in announce(). That a `def` reads it (`return pt.is_triggered()`) counts as a wait.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -34,8 +33,7 @@ describe("generated scripts arm their player triggers", () => {
       const rel = file.slice(ROOT.length + 1);
       const armed = new Set([...text.matchAll(/^\s*(\w+)\.(?:reset|reset_for_new_entry)\(\)/gm)].map((m) => m[1]));
       for (const [, name] of text.matchAll(/^player_trigger[ \t]+(\w+)/gm)) {
-        const wait = new RegExp(`^\\s*sleep_until(?:_timeout)?\\(.*\\b${name}\\.is_triggered\\(\\)`, "m");
-        if (!wait.test(text)) continue;
+        if (!new RegExp(`^[^#\\n]*\\b${name}\\.is_triggered\\(\\)`, "m").test(text)) continue; // waited on, or polled in a def
         waits++;
         if (!armed.has(name)) bad.push(`${rel}: waits on ${name} and never arms it`);
       }
