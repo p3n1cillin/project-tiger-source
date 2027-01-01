@@ -152,6 +152,7 @@ async function phaseRun(phaseIndex) {
         const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeIndex}`);
         if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
         if (c.kind === "object" && c.state.present) seen.present.add(name);
+        if (name === "ho_darkness_snare") seen.snare = c.state.filter != null;
         if (c.kind === "triggerGroup") seen.zones.push([name, c.state.state, names.get(`${c.state.volume?.bundle >>> 0}:${c.state.volume?.typeIndex}`)]);
         if (c.kind === "object" && c.state.device?.position === 1) seen.raised.add(name);
         // The device command's first channel: its counter and whether the object is there.
@@ -223,13 +224,17 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     send("trigger", "finale_sigil.pt_sigil");
     assert.ok(seen.placed.has("sq_ogres") && seen.raised.has("o_door_device_controller"));
     assert.deepEqual([seen.power.get(segments[0]), seen.power.get(segments[1])], [1, 0], "one segment at a time");
-    wait(45);
+    wait(5);
+    assert.ok(seen.placed.has("sq_knights_finale") && seen.placed.has("sq_thrall_triggered[3]"), "sword knights and thrall fight the party at the plate");
+    wait(40);
     assert.ok(segments.every((s) => !seen.raised.has(s)), "not raised before 60 s");
+    assert.equal(seen.snare, true, "the darkness lasts until the bridge stands");
     assert.ok(!seen.placed.has("sq_thrall_bridge"));
     wait(15); // the client reports nothing more: the build finishes by itself
     for (const segment of segments) assert.ok(seen.power.get(segment) === 1 && seen.raised.has(segment), segment);
     assert.ok(seen.placed.has("sq_thrall_bridge"), "the bridge's thrall come once it has risen");
-    const never = ["sq_shrieker[0]", "sq_shrieker_finale", "sq_knights_finale", "sq_ogre_farside", "sq_thrall_bridge_farside"];
+    assert.equal(seen.snare, false, "no darkness once the bridge stands");
+    const never = ["sq_shrieker[0]", "sq_shrieker_finale", "sq_ogre_farside", "sq_thrall_bridge_farside"];
     assert.deepEqual(never.filter((s) => seen.placed.has(s)), [], "what the recorded run never places");
     send("trigger", "pt_finale_finished");
     send("trigger", "raid1_abyss_maze_phase.pt_phase_complete");

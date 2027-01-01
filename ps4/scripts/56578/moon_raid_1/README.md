@@ -105,6 +105,10 @@ inferred.
 comes at her sides, or in Crota's waves, while more than `full` (18) of that fight are left. The same party then has the Wizards at 29 and 22, and at most
 32 units with Crota. What the original did with those who are left is not known.
 
+**The Abyss (ours, after players of the original):** the thrall of the last three places the party reached keep coming, 24 at most, because whoever stands
+further back only takes the room. While the bridge builds, thrall and cursed thrall come at the plate without end, and twice two sword knights; as it stands the
+Weight of Darkness is off for everybody.
+
 ## Run it
 
 ```sh
