@@ -42,11 +42,13 @@ The start slice is labelled capture (the world table's, from the live capture); 
 
 **The phases** are the two type-60 rows (`nitrogen_lower_garden_goto_phase`, `nitrogen_lower_garden_main_phase`); the order is ours, read from the names (the export lists the main phase first).
 
-**The squads** are the garden bundle's (`0x1e92ac86`, served in slice set 104 only: 25 praetorian, 25 vip and 25 goblin squads, five reinforce spawner squads and the final boss). Five waves of five of each kind, each after the one before is dead, then the boss, are ours. The goto phase has no squad or other evidence besides its trigger, so its wait is the trigger alone (it would stall in game if the trigger never fires).
+**The squads** are the garden bundle's (`0x1e92ac86`, served in slice set 104 only: 25 praetorian, 25 vip and 25 goblin squads, five reinforce spawner squads and the final boss). Written are the goblins, the praetorians and the boss; the vip squads (one Minotaur each) are not: no recording shows them arriving with the others and nothing says what they are for.
+
+**The fight** follows a player guide (destinygamewiki.com, "Classified (Quest)", step 11): every Vex killed angers the Groundskeeper, a goblin about 2%, a Minotaur 7 to 10%; Minotaurs come later, many of them; who is too slow loses some of it; at 100% he appears, and his death ends the mission. The objective's bar shows the percentage. Ours: once he is there the bar stays full and he stays (in the guide he leaves below 100%), and after 180 s in which nothing fell he comes anyway, so that nothing can hold the mission. No single squad has to be killed: a fallen one makes room for the next. The praetorians and the boss are given the AI objective's sixth task, over the whole garden (ours: the other five are named for the goblins); without a task they stand where they came in. The goto phase has no squad or other evidence besides its trigger, so its wait is the trigger alone (it would stall in game if the trigger never fires).
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One player guide was consulted** (destinygamewiki.com, "Classified (Quest)", step 11), for the fight in the lower garden. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -66,7 +68,7 @@ Order is inferred (above): the phase names (not the export's row order). The obj
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `nitrogen_lower_garden_goto_phase` | `uppergarden` (200, the start) | `nitrogen_goto_lower_garden_objective` | none | ready; the objective's trigger and volume (inferred) |
-| 2 | `nitrogen_lower_garden_main_phase` | `lowergarden` (104) | `nitrogen_main_lower_garden_objective` | `bundle_1e92ac86` | five waves, then the boss (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 2 | `nitrogen_lower_garden_main_phase` | `lowergarden` (104) | `nitrogen_main_lower_garden_objective` | `bundle_1e92ac86` | goblins and praetorians fill the objective's bar, then the boss (a player guide); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: the world has 29 slice sets; the phases use two of them.
 
@@ -80,12 +82,13 @@ The test also checks that every declared member (92 of them) is a row of its bun
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the end. Open value, ours.
-- The waves' size and order, and whether the vip squads are enemies, are ours.
+- 2% for a goblin is the guide's; 8% for a praetorian is ours within its 7 to 10%.
+- 10 goblins at once (5 beside the boss), 2 praetorians (5 from 40% on), at most one more of each a second; 1% lost every 5 s once nothing has fallen for 10 s; 60 s for a squad the game never shows; 180 s without a kill for the boss to come anyway. All ours.
 
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (there is no capture), failure and retry, checkpoints and rewards are in the rows only as names.
-Open: everything about the order and the waves (the way to confirm it is a lab run); what the goto trigger does.
+Open: how many Vex the original had at once and where, what the vip squads are for (the way to confirm the fight is a lab run); what the goto trigger does.
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger or a monitor whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
@@ -120,7 +123,7 @@ Ours: phase 1 ended on a spot on the way out. That wait now also ends when the c
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
+(`LEFT_OUT`). In all worlds: 85 rows are written this way, in 36 worlds; of 1038 recorded rows, 442 are ordered by a script and 596 are left out.
 
 - start of the activity: `o_door_lowergarden`
 
