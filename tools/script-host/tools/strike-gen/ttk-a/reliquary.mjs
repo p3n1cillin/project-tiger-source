@@ -305,7 +305,7 @@ ${cores.map((o) => `        ${o}.create()`).join("\n")}
         sc_lightning.wake()
     sleep_until(boss_done)
     ${covers[2]}.set_device_position(0)
-${cores.map((o) => `    ${o}.delete_object()`).join("\n")}
+${cores.map((o) => `    ${o}.set_device_position(0)`).join("\n")}
 
 # which arcs strike together, and that they keep the hall's recorded rhythm: ours
 ${pulse("sc_lightning", "boss_done", [[[], bolts], [[], across], [bolts, []], [across, []]])}

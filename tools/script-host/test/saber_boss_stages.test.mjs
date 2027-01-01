@@ -120,7 +120,7 @@ describe("Fallen S.A.B.E.R.: the hallway and the boss (replay, assist off)", { s
     assert.equal(seen.size, 2, "it comes and goes");
     kill("test_squad_anchor");
     wait(10);
-    assert.deepEqual(["o_cover_stage3", "o_capacitor_1", "o_arc_a", "o_arc_horiz_a"].map((n) => at.get(n)), [0, undefined, undefined, undefined], "all quiet");
+    assert.deepEqual(["o_cover_stage3", "o_capacitor_1", "o_arc_a", "o_arc_horiz_a"].map((n) => at.get(n)), [0, 0, undefined, undefined], "all quiet");
   });
 
   it("a boss that dies at once calls nobody more", async () => {

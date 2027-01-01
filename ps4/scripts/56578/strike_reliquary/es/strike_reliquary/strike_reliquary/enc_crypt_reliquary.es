@@ -348,9 +348,9 @@ script sc_arena():
         sc_lightning.wake()
     sleep_until(boss_done)
     o_cover_stage3.set_device_position(0)
-    o_capacitor_1.delete_object()
-    o_capacitor_2.delete_object()
-    o_capacitor_3.delete_object()
+    o_capacitor_1.set_device_position(0)
+    o_capacitor_2.set_device_position(0)
+    o_capacitor_3.set_device_position(0)
 
 # which arcs strike together, and that they keep the hall's recorded rhythm: ours
 script sc_lightning():
