@@ -254,19 +254,26 @@ FRIENDS=''            # host | join
 LINK_CODE=''
 FRIENDS_OFFSET=22000
 FRIENDS_DIR="$D1_DATA/friends"
+# Our servers are down and the launcher starts this by itself (docs/players-pcs-take-over.md): a folder of its own, and everybody starts from
+# a copy of their own Guardian.
+TAKEOVER="${D1_LAUNCHER_TAKEOVER_RUN:-}"; unset D1_LAUNCHER_TAKEOVER_RUN
+GUARDIAN=()
+if [[ "$TAKEOVER" == 1 ]]; then GUARDIAN=(--guardian "$FRIENDS_DIR/peers/guardian.json"); FRIENDS_DIR="$FRIENDS_DIR/takeover"; fi
 friends_env() { # as the set of Our servers (ps4/hosting/d1-set-run, together); the Guardians are kept beside This PC's own, never in them
+    [[ "$TAKEOVER" != 1 ]] || rm -rf "$FRIENDS_DIR/store" "$FRIENDS_DIR/copies" "$FRIENDS_DIR/keys.json"   # the copies are newer
     mkdir -p "$FRIENDS_DIR/store"
     export D1_STORE=1 D1_STORE_DIR="$FRIENDS_DIR/store" D1_STORE_PLAYER=together-host D1_STORE_CONTROL="$1/store-control.txt" D1_MP=1 D1_MP_ONE_PLAYER=0 \
         D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 D1_SOCIAL=1 D1_SOCIAL_STOCK=0 D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_SHADNET_PUSH=127.0.0.1:31316
     unset D1_STORE_IMPORT D1_MM_MIN_PLAYERS D1_MM_START_WAIT_S
+    [[ "$TAKEOVER" != 1 ]] || export D1_STORE_IMPORT="$FRIENDS_DIR/copies/import.tsv"
 }
 friends_release() { local r; r="$(head -n 1 "$D1_SRC/RELEASE.txt" 2>/dev/null | sed -n 's/.*tester release \([^[:space:]]*\).*/\1/p')"; printf '%s' "${r:-dev}"; }
 # Starts d1-link and waits until it is ready. Its last word when it fails is a sentence for the player.
 start_link() { # $1 = the run folder, then d1-link's words
     local dir="$1" t=0 link name=D1Guardian; shift
     [[ "${D1_PLAYER_NAME:-}" =~ ^[A-Za-z0-9_-]{3,16}$ ]] && name="$D1_PLAYER_NAME"
-    mkdir -p "$FRIENDS_DIR"; chmod 700 "$FRIENDS_DIR"; rm -f "$FRIENDS_DIR/code.txt"
-    D1_LINK_CODE="$LINK_CODE" "$(bin_dir)/d1-link" "$@" --key-file "$FRIENDS_DIR/key.txt" --identity "$FRIENDS_DIR/identity.txt" --name "$name" --release "$(friends_release)" \
+    mkdir -p "$FRIENDS_DIR"; chmod 700 "$FRIENDS_DIR"; rm -f "$FRIENDS_DIR/code.txt" "$FRIENDS_DIR/open.json"
+    D1_LINK_CODE="$LINK_CODE" "$(bin_dir)/d1-link" "$@" "${GUARDIAN[@]}" --key-file "$FRIENDS_DIR/key.txt" --identity "$FRIENDS_DIR/identity.txt" --name "$name" --release "$(friends_release)" \
         </dev/null >"$dir/link.log" 2>"$dir/link.err.log" & link=$!; pids+=("$link")
     until grep -qx 'd1-link: ready' "$dir/link.log" 2>/dev/null; do
         if ! kill -0 "$link" 2>/dev/null || (( t++ > 300 )); then
@@ -277,10 +284,11 @@ start_link() { # $1 = the run folder, then d1-link's words
 }
 friends_open() { # $1 = the run folder. This PC's servers run already: a relay server of our own before them, d1-link before that
     local i
-    start_link "$1" host --relay-port 47710 --keys "$FRIENDS_DIR/keys.json" --code-file "$FRIENDS_DIR/code.txt"
+    start_link "$1" host --relay-port 47710 --keys "$FRIENDS_DIR/keys.json" --code-file "$FRIENDS_DIR/code.txt" ${GUARDIAN:+--copies "$FRIENDS_DIR/copies"}
     "$(bin_dir)/d1-relay" server --listen 127.0.0.1:47710 --keys "$FRIENDS_DIR/keys.json" --set "$HOST_IP,127.0.0.1" --target-port-offset "$FRIENDS_OFFSET" \
         </dev/null >"$1/relay-server.log" 2>"$1/relay-server.err.log" & pids+=($!)
     for ((i = 0; i < 50; i++)); do ! port_up 127.0.0.1 47710 || break; sleep 0.2; done
+    [[ "$TAKEOVER" != 1 ]] || return 0
     say "The code your friends join with is in $FRIENDS_DIR/code.txt (the launcher shows it). It works as long as you play."
     say "What goes between you is encrypted. A friend's PC and yours see each other's internet address, so only give the code to people you know."
 }
@@ -1341,6 +1349,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # The Discord status of a hosted session: the relay writes it into the file the emulator reads (the Settings switch off: none).
     local statusfile; statusfile="$(sed -n 's/^D1_DISCORD_STATUS_FILE=//p' "$out/profile/emulator.env" | tail -n 1)"
     [[ "${D1_LAUNCHER_DISCORD:-}" != 0 ]] || statusfile=""
+    [[ "$TAKEOVER" != 1 ]] || statusfile="$out/discord-status.json"   # the launcher reads from it when this player is in orbit
     # The address is on d1-relay's own command line and nowhere else.
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
