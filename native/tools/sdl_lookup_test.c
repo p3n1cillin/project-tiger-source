@@ -23,6 +23,26 @@ static void *symbol(void *lib,const char *name) {
 #undef dlsym
 #undef dlopen
 void d1_log(const char *fmt,...) { (void)fmt; }
+// a screenshot for the clipboard: the saved file as it is, or on Windows a bitmap
+static void clipboard(void) {
+    const u8 rgb[] = {1, 2, 3, 4, 5, 6};  // one above the other
+    ClipPicture* c = clip_bitmap(rgb, 1, 2);
+    u32 at;
+    memcpy(&at, c->data + 10, 4);
+    assert(c->size == 62 && at == 54 && c->data[0] == 'B' && !memcmp(c->data + 54, (u8[]){6, 5, 4, 0, 3, 2, 1, 0}, 8));
+    size_t n = 1;
+    assert(!clip_data(c, "text/plain", &n) && !n && clip_data(c, "image/bmp", &n) == c->data && n == 62);
+    free(c);
+    char path[] = "/tmp/d1clip-XXXXXX";
+    int fd = mkstemp(path);
+    assert(fd >= 0 && !clip_file(path) && write(fd, "abc", 3) == 3);
+    c = clip_file(path);
+    assert(c && c->size == 3 && !memcmp(c->data, "abc", 3) && !strcmp(c->type, "image/png"));
+    free(c);
+    close(fd);
+    unlink(path);
+    assert(!clip_file(path));
+}
 int main(void) {
     unsetenv("D1_ITEMS_URL");
     missing="SDL_GetRelativeMouseState";
@@ -32,6 +52,7 @@ int main(void) {
     missing="SDL_SetWindowRelativeMouseMode"; assert(!load_sdl());
     missing="SDL_GetKeyboardState"; assert(!load_sdl());
     missing="SDL_WaitEventTimeout"; assert(load_sdl()); // optional: polling fallback
+    clipboard();
     puts("PASS: the unused SDL poller is not required, the real event source still is");
     return 0;
 }

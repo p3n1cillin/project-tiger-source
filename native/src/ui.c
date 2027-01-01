@@ -725,6 +725,7 @@ static void tab_video(void) {
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
     int fs = g_fullscreen;
     if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
+    checkbox(with_key("Screenshots also go to the clipboard", D1_KEY_SCREENSHOT), &g_set.shot_copy);
     heading("Field of view");
     if (!d1_fov_available()) { label("Not available in this build of the game", COL_DIM); return; }
     int custom = g_set.fov > 0;

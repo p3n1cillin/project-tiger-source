@@ -725,6 +725,7 @@ void d1_settings_load(void) {
     g_set.fsr_sharp = 0.25f;
     g_set.fov = 0;
     g_set.volume = 100;
+    g_set.shot_copy = 1;
     g_set.stats = 0;
     g_set.prompts = 0;
     g_set.bots = 0;
@@ -772,6 +773,7 @@ void d1_settings_load(void) {
             else if (!strcmp(k, "invert_y")) g_set.invert_y = atoi(v);
             else if (!strcmp(k, "volume")) g_set.volume = atoi(v);
             else if (!strcmp(k, "stats")) g_set.stats = atoi(v);
+            else if (!strcmp(k, "shot_copy")) g_set.shot_copy = atoi(v) != 0;
             else if (!strcmp(k, "prompts")) g_set.prompts = atoi(v);
             else if (!strcmp(k, "keys_newer")) ini_keys_newer = atoi(v) != 0;
             else if (!strncmp(k, "key.", 4)) {
@@ -939,7 +941,7 @@ static void write_ini(void) {
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
             g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
     fprintf(f, "volume = %d\nstats = %d\nprompts = %d\n", g_set.volume, g_set.stats, g_set.prompts);
-    fprintf(f, "bots = %d\nfull_aa = %d\n", g_set.bots, g_set.full_aa);
+    fprintf(f, "bots = %d\nfull_aa = %d\nshot_copy = %d\n", g_set.bots, g_set.full_aa, g_set.shot_copy);
     if (g_keys_newer) fprintf(f, "keys_newer = 1\n");
     // Keep writing key.N lines to settings.ini as a fallback/mirror (protects against read-only
     // or damaged cvars.xml and lets older builds read bindings back).

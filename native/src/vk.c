@@ -2430,13 +2430,17 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timi
 static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame, every, key; } shot = {.frame = -1};
 // The F12 screenshot: one at a time, from the press until its file is written.
 enum { SHOT_IDLE, SHOT_ASKED, SHOT_BUSY };
-static atomic_int g_shot_key, g_shot_square;
+static atomic_int g_shot_key, g_shot_square, g_shot_copy;
 void d1_shot_request(void) {
     int idle = SHOT_IDLE;
     atomic_compare_exchange_strong(&g_shot_key, &idle, SHOT_ASKED);
 }
 void d1_shot_square(void) {
     atomic_store(&g_shot_square, 1);
+    d1_shot_request();
+}
+void d1_shot_key(void) {
+    if (!d1_shot_busy()) atomic_store(&g_shot_copy, g_set.shot_copy);
     d1_shot_request();
 }
 int d1_shot_busy(void) { return atomic_load(&g_shot_key) != SHOT_IDLE; }
@@ -2473,9 +2477,11 @@ static void* shot_write(void* arg) {
     snprintf(path, sizeof path, "%s/%s.%s", dir, stamp, ext);
     for (int n = 2; !access(path, F_OK); n++) snprintf(path, sizeof path, "%s/%s-%d.%s", dir, stamp, n, ext);
     snprintf(tmp, sizeof tmp, "%s.tmp", path);
-    if (!d1_input_save_picture(tmp, s->px, (int)s->w, (int)s->h) && !rename(tmp, path))
+    int copy = atomic_exchange(&g_shot_copy, 0);
+    if (!d1_input_save_picture(tmp, s->px, (int)s->w, (int)s->h) && !rename(tmp, path)) {
         d1_log("[shot] saved %s", strrchr(path, '/') + 1);
-    else {
+        if (copy) d1_input_copy_picture(path, s->px, (int)s->w, (int)s->h);
+    } else {
         unlink(tmp);
         d1_log("[shot] the screenshot could not be saved");
     }
