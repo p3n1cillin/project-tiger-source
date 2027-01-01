@@ -338,8 +338,8 @@ mod tests {
             assert_eq!(of("", flags)[&0x8AE8_DA69], [tower], "{flags:?}");
         }
         // By the clock alone: the Dawning at New Year's, over on 5 January 2027, 09:00 UTC.
-        let lists = PlaylistEntries::parse(&entries, &flags, &|_| true, HashSet::new()).unwrap();
-        let tower = |now| strike_playlists_from(&root.join("worlds"), &lists, "", now).unwrap().remove(&0x8AE8_DA69);
+        let dated = PlaylistEntries::parse(&entries, &flags, &|_| true, HashSet::new()).unwrap();
+        let tower = |now| strike_playlists_from(&root.join("worlds"), &dated, "", now).unwrap().remove(&0x8AE8_DA69);
         assert_eq!((tower(1_798_750_800), tower(1_799_139_600)), (Some(vec![7]), None));
         assert_eq!((&of("", &[6733])[&0xD129_0DE0][..], of("", &[6516]).len()), (&[552][..], 21));
         assert_eq!(lists.len(), 20, "and no Crucible list");
