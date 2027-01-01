@@ -14,9 +14,9 @@ const GATHER_MATERIAL: u32 = 1851;
 /// 0xa618ca58), and the Hive chest of the Dreadnaught (0x567f0bad, 9 of its 11). An object names its incident itself (56578: at +0x674 of the
 /// interactable's definition): every chest and node of the six ambient worlds has one of these or of [`NODES`], but the
 /// Dreadnaught's nodes: theirs (0xc85133b0) is not in the client's table, so only the place says what was opened (`world_loot.rs`).
-const CHESTS: [u32; 5] = [1879, FALLEN_CHEST, 3451, 2545, 1292];
-/// 0x9c385120 is the name hash of `container_chest_fallen`. The same name with `vex`, `cabal` and `hive` is 3451's, 2545's and 1292's.
-const FALLEN_CHEST: u32 = 2402;
+const CHESTS: [u32; 5] = [1879, 2402, FALLEN_CHEST, 2545, 1292];
+/// 0xe0b355e5 is the name hash of `container_chest_fallen`. The same name with `vex`, `cabal` and `hive` is 2402's, 2545's and 1292's.
+const FALLEN_CHEST: u32 = 3451;
 /// The twenty gold chests, five a planet: four runs of name hashes, each one number apart (0xcb7fe033..37 the Cosmodrome's,
 /// 0x4b782d90..96, 0x37b82862..67, 0x12fc8748..4c), whose counters 352 to 371 stand in one row in the incident table. The
 /// next counters are the dead Ghosts' (375 to 460): they pay nothing, and the account keeps them ([`found`]).
@@ -347,10 +347,10 @@ mod tests {
         assert_eq!(pays(Opened::Node, Some(Destination::Venus), 0), [(2_254_123_540, 1)]);
         let named = |race: &str| format!("container_chest_{race}").bytes().fold(0x811c_9dc5u32, |h, b| h.wrapping_mul(0x0100_0193) ^ u32::from(b));
         let table = include_str!("../../../../fixtures/56578/incidents-56578.tsv");
-        for (race, index) in [("fallen", FALLEN_CHEST), ("vex", 3451), ("cabal", 2545), ("hive", 1292)] {
+        for (race, index) in [("fallen", FALLEN_CHEST), ("vex", 2402), ("cabal", 2545), ("hive", 1292)] {
             assert!(table.contains(&format!("\n{index}\t{:#010x}\t", named(race))), "{race}");
         }
-        assert_eq!([word(Opened::Chest, &[1851, 2402]), word(Opened::Chest, &[1851, 3451]), word(Opened::Node, &[1851, 433]), word(Opened::Hoard, &[1851, 3755])],
+        assert_eq!([word(Opened::Chest, &[1851, 3451]), word(Opened::Chest, &[1851, 2402]), word(Opened::Node, &[1851, 433]), word(Opened::Hoard, &[1851, 3755])],
             [Some("chest_fallen"), Some("chest"), Some("node"), None]);
         // #1321: the Dreadnaught's Hive chest, and every destination has a material.
         assert_eq!(opened(&[1851, 1292]), Some(Ok(Opened::Chest)));

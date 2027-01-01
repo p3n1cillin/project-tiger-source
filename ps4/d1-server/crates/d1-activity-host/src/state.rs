@@ -5449,7 +5449,7 @@ mod tests {
         i.gather_rewards = true;
         i.activity_name = "patrol_deltas_com01".into();
         let path = std::env::temp_dir().join(format!("d1-gather-{}-{}", std::process::id(), now.elapsed().as_nanos()));
-        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path).with_kill_xp(true));
         let report = |types: &[u32], opener: u64, place: [f32; 3], bytes: u32| {
             let mut body = [0u8; 74];
             for (at, bits, v) in [(225, 64, opener), (460, 32, place[0].to_bits().into()), (492, 32, place[1].to_bits().into()), (524, 32, place[2].to_bits().into())] {
