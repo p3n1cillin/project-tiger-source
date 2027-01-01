@@ -176,6 +176,10 @@ pub fn init(npid: &str, account: u64) {
                         Some((Ok(text), p)) => match d1_mp::matchmaking::parse_playlists(&text) {
                             Ok(list) => {
                                 let n = list.len();
+                                if std::env::var("D1_PVP_BOT_FILL").as_deref() == Ok("1") {
+                                    s.directory.start_alone = list.iter()
+                                        .filter(|p| matches!(p.kind, d1_mp::matchmaking::PlaylistKind::Versus { .. })).map(|p| p.hash).collect();
+                                }
                                 for pl in list {
                                     s.matchmaker.add_playlist(pl);
                                 }

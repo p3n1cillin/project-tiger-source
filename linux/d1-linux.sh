@@ -673,9 +673,11 @@ start_emulator() {
       apply_emu_env "$envfile"
       # d1native-emu.sh looks for the update itself (<game>-UPDATE) unless it is told: this script may have found <game>-patch.
       if is_native_emu; then export D1_UPDATE; fi
-      # The native game offers bots on This PC alone (cmd_run), and starts them itself (native/src/d1bots.c)
-      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT
-      if is_native_emu && [[ "${THIS_PC:-}" == 1 ]]; then
+      # The native game offers bots on This PC (cmd_run); on hosted servers it only plays those the server puts in a
+      # Crucible match. It starts them itself (native/src/d1bots.c).
+      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT D1_BOTS_SERVER_FILL
+      if is_native_emu; then
+          [[ "${THIS_PC:-}" == 1 ]] || export D1_BOTS_SERVER_FILL=1
           export D1_BOTS_PYTHON=python3 D1_BOTS_SCRIPT="$D1_SRC/lab/crucible-bots/bodylab/matchbots.py"
       fi
       # Its button prompts have a setting of their own (F10), so the launcher's switch being off must be said: nothing set means that one decides.

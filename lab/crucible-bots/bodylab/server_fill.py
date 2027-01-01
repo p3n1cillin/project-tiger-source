@@ -40,15 +40,26 @@ def current(modes, since):
 
 
 def watch(app):
-    """Only the elected host runs brains. Reconcile on migration, late joins and rematches."""
+    """Only the elected host runs brains. Reconcile on migration, late joins and rematches. A lone player's search is ended
+    after 30 s, the original's own wait, so people who search together find each other first."""
     modes = json.loads(Path(app.CRUCIBLE).read_text(encoding='utf-8'))['modes']
-    since = time.time()
+    since = seen = time.time()
     previous = child = None
+    search = {}
     app.say('Watching for server fill assignments. Start this watcher before matchmaking.')
     try:
         while app.newest_watcher():
             time.sleep(2)
-            state, world = app.client() if app.running() else (None, None)
+            there = app.running()
+            if there:
+                seen = time.time()
+            elif time.time() - seen > 60:                 # (the game that started this is gone)
+                return
+            state, world = app.client() if there else (None, None)
+            if state != 'setup:matchmaking':
+                search = {}
+            elif time.time() - search.setdefault('since', time.time()) >= 30 and not search.get('mm_done') and app.team_pick_refused():
+                app.past_team_pick(search, search['since'])
             row = current(modes, since) if state == 'activity:in_world' and (world or '').startswith('pvp_') else None
             if row == previous and (not child or child.poll() is None):
                 continue
@@ -77,7 +88,7 @@ def watch(app):
                 continue
             rc, out = app.py('bodylab.py', '--attach', '--do', f'bots:{count}', env=env, timeout=120)
             if rc or 'bots: could not' in out:
-                app.say(f'Bot placement failed for match {serial}')
+                app.say(f'Bot placement failed for match {serial}: ' + ' '.join(out.split())[-300:])
                 continue
             previous = row
             child = subprocess.Popen([sys.executable, os.path.join(app.HERE, 'brainsrun.py'),
