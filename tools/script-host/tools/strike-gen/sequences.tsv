@@ -1465,8 +1465,8 @@ mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:7	objective
 mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:15	at	mission_marathon_warlock_mission3|main|pf_135f_lit.play()	0.0	0	-
 mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:31	at	mission_marathon_warlock_mission4|main|bundle_89f003d7.begin_waves()	0.0	0	-
 mission_marathon_warlock	9b7e4984	_music_score_marathon_warlock	mask:63	at	mission_marathon_warlock_mission4|main|bundle_5520742a.super_off()	0.0	0	-
-# mission_memory's score: A Khvostov Rising. wall_entrance and in_wall follow the way into the breach, boss and boss_defeated the fight there, highway_fight whichever of the last two objectives comes first and ketch_cleared the Ketch's
-# (inferred). boots_on_ground is a quiet one, so there is no music before the wall. Left out: ghost (after the Ketch, where our script ends).
+# mission_memory's score: A Khvostov Rising. wall_entrance and in_wall follow the way into the breach, boss and boss_defeated the fight there, highway_fight, ketch_cleared and ghost the Ketch and the rail on its bow
+# (inferred). boots_on_ground is a quiet one, so there is no music before the wall.
 mission_memory	f0e87875	music	mask:1	start	lifetime	0.0	0	-
 mission_memory	f0e87875	music	mask:3	objective_up	phase_hintbreach.pobj_goto_breach._player_objective	0.0	0	-
 mission_memory	f0e87875	music	mask:7	objective_done	phase_hintbreach.pobj_goto_breach._player_objective	0.0	0	-
@@ -1475,6 +1475,7 @@ mission_memory	f0e87875	music	mask:31	objective_done	phase_combatbreach.pobj_com
 mission_memory	f0e87875	music	mask:63	objective_up	phase_hinthighway.pobj_gotorail._player_objective	0.0	0	-
 mission_memory	f0e87875	music	mask:63	objective_up	phase_hinthighway.pobj_storm_ketch._player_objective	0.0	0	-
 mission_memory	f0e87875	music	mask:127	objective_done	phase_hinthighway.pobj_storm_ketch._player_objective	0.0	0	-
+mission_memory	f0e87875	music	mask:255	objective_done	phase_hinthighway.pobj_gotorail._player_objective	0.0	0	-
 # dialog_20_20_sequence: recorded as track_shade_objective is done. In the content the client holds it back until a player is in dialog_20_20_volume (postpone), at the last
 # squad before the base, more than 100 m short of where that objective ends. The start is moved to when the objective comes up (ours).
 mission_microwave	0eaa3407	dialog_20_20_sequence	start	objective_up	track_shade_objective._player_objective	0.0	1	-

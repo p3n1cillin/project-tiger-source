@@ -16,7 +16,7 @@ const GATHER_MATERIAL: u32 = 1851;
 const CHESTS: [u32; 5] = [1879, 2402, 3451, 2545, 1292];
 /// The twenty gold chests, five a planet: four runs of name hashes, each one number apart (0xcb7fe033..37 the Cosmodrome's,
 /// 0x4b782d90..96, 0x37b82862..67, 0x12fc8748..4c), whose counters 352 to 371 stand in one row in the incident table. The
-/// next counters are the dead Ghosts' (375 to 460) and the Calcified Fragments' (916 on): they pay nothing.
+/// next counters are the dead Ghosts' (375 to 460): they pay nothing, and the account keeps them ([`found`]).
 const GOLD_CHESTS: [u32; 20] = [
     3119, 3120, 3121, 3122, 3123, 1113, 1114, 1115, 1116, 1117, 826, 827, 828, 829, 830, 268, 269, 270, 271, 272,
 ];
@@ -26,6 +26,37 @@ pub fn gold_chest_sub(types: &[u32]) -> Option<u16> {
     const BY_COUNTER: [u32; 20] =
         [3123, 3122, 3121, 3120, 3119, 1115, 1116, 1113, 1114, 1117, 829, 830, 827, 828, 826, 268, 269, 270, 271, 272];
     BY_COUNTER.iter().position(|i| types.contains(i)).map(|n| 276 + n as u16)
+}
+/// The Calcified Fragments that lie on the Dreadnaught's map, 33 of the fifty: where each one lies, and the byte in the profile's `completed` field that takes it
+/// away for the character who found it. Both stand in the map's own record of it (`progression/calcified-fragments.tsv`).
+fn fragments() -> &'static [(u16, [f32; 3])] {
+    static T: std::sync::OnceLock<Vec<(u16, [f32; 3])>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        include_str!("../../../../fixtures/56578/progression/calcified-fragments.tsv").lines().filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            let at = |i: usize| f.get(i)?.parse().ok();
+            Some((f.get(2)?.parse().ok()?, [at(3)?, at(4)?, at(5)?]))
+        }).collect()
+    })
+}
+/// How far from a fragment's place the report may put it. Ours: the two are the same object, and no two lie closer than twenty times this.
+const FRAGMENT_REACH: f32 = 1.0;
+/// The fragment an `interaction` report at `place` on the Dreadnaught is about. Its object names no incident of its own.
+pub fn fragment_sub(place: [f32; 3]) -> Option<u16> {
+    let near = |p: &[f32; 3]| p.iter().zip(&place).map(|(a, b)| (a - b).powi(2)).sum::<f32>() <= FRAGMENT_REACH.powi(2);
+    fragments().iter().find(|(_, p)| near(p)).map(|(sub, _)| *sub)
+}
+/// What an account finds once, a dead Ghost for one: the account flag (its byte in the account's field [10]) of the incident that came
+/// with `gather_material`. The two carry the same name hash (`progression/found-flags.tsv`), so which belongs to which is read, not inferred.
+pub fn found(types: &[u32]) -> Option<u16> {
+    static T: std::sync::OnceLock<std::collections::HashMap<u32, u16>> = std::sync::OnceLock::new();
+    let table = T.get_or_init(|| {
+        include_str!("../../../../fixtures/56578/progression/found-flags.tsv").lines().filter_map(|l| {
+            let f: Vec<&str> = l.split('\t').collect();
+            Some((f[0].parse().ok()?, f.get(2)?.parse().ok()?))
+        }).collect()
+    });
+    types.iter().find_map(|t| table.get(t).copied()).filter(|_| gathers(types))
 }
 /// The Prison of Elders' treasure room, seen in a run on 56578: Variks' large chest in the middle (0x73fda074, opened at -1.2, -422.8)
 /// and the two small ones beside it (0x73fda075, at -5.0 and 2.6, -421.6).
@@ -238,6 +269,38 @@ mod tests {
             assert_eq!(gold_chest_sub(&[GATHER_MATERIAL, chest]), Some(276 + counter - 352), "{chest}");
         }
         assert_eq!(gold_chest_sub(&[GATHER_MATERIAL, CHESTS[0]]), None);
+    }
+
+    #[test]
+    fn a_fragment_is_known_by_its_place() {
+        let all = fragments();
+        let subs: std::collections::BTreeSet<u16> = all.iter().map(|f| f.0).collect();
+        assert_eq!((all.len(), subs.len()), (33, 33), "a byte of its own for each");
+        assert!(subs.iter().all(|s| (1081..=1130).contains(s)));
+        for (i, (sub, p)) in all.iter().enumerate() {
+            assert_eq!(fragment_sub([p[0] + 0.5, p[1], p[2] - 0.5]), Some(*sub));
+            assert_eq!(fragment_sub([p[0], p[1], p[2] + 2.0]), None, "{sub}");
+            for (other, q) in &all[..i] {
+                let d = p.iter().zip(q).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
+                assert!(d > 20.0 * FRAGMENT_REACH, "{sub} and {other}: {d}");
+            }
+        }
+        assert_eq!(fragment_sub([f32::NAN; 3]), None);
+    }
+
+    /// The table against the client's own incidents: each a found thing's (payload selector 2), each with a flag of its own.
+    #[test]
+    fn a_dead_ghost_is_kept_by_the_account_and_a_chest_is_not() {
+        assert_eq!(found(&[GATHER_MATERIAL, 2501]), Some(1225));
+        assert_eq!((found(&[2501]), found(&[GATHER_MATERIAL, 3123]), found(&[GATHER_MATERIAL, 9])), (None, None, None));
+        let incidents = include_str!("../../../../fixtures/56578/incidents-56578.tsv");
+        let picked: std::collections::HashSet<&str> = incidents.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|f| f[3] == "2").map(|f| f[0]).collect();
+        let table = include_str!("../../../../fixtures/56578/progression/found-flags.tsv");
+        let rows: Vec<Vec<&str>> = table.lines().filter(|l| l.starts_with(|c: char| c.is_ascii_digit())).map(|l| l.split('\t').collect()).collect();
+        assert_eq!(rows.len(), 104);
+        assert!(rows.iter().all(|r| picked.contains(r[0])));
+        assert_eq!(rows.iter().map(|r| r[2]).collect::<std::collections::HashSet<_>>().len(), 104);
+        assert!(GOLD_CHESTS.iter().chain(&CHESTS).chain(&NODES).all(|t| found(&[GATHER_MATERIAL, *t]).is_none()));
     }
 
     #[test]

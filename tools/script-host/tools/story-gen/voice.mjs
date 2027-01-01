@@ -1,8 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The voice lines of a mission, as one encounter file: the dialogue bundle itself. The mission says how far it is
-// (reach), and one thread says the lines in their order, so no line starts over another and each is said once.
+// The voice lines of a mission: in the file of the dialogue bundle (voice()), or, where they are rows of the phases,
+// in the activity's own (voiceRoot()). The mission says how far it is (reach), and one thread says the lines in their order, so no
+// line starts over another and each is said once.
 //
 //   moments: [[number, what it is], ...]  the steps of the mission a line can wait for
 //   lines:   [[row, first, last, note, longest], ...]  said once the mission is at moment `first`, left out when it is already past `last`.
@@ -27,18 +28,11 @@ def say_one(line, first, last, longest):
         line.cue_stop()
 `;
 
-export const voice = ({ bundle, id, title, source, note, left, moments, lines, trigs = [], quiet = false }) => ({
-  bundle,
-  id,
-  plain: true,
-  header: `The voice lines: the bundle 0x${(id >>> 0).toString(16).padStart(8, "0")}, served in every slice set (no name found for it). ${source ?? `There is no recording of this mission. ${SPEAKS(title)}`}${note ? ` ${note}` : ""} Nothing in the mission waits on a line. ${left ? `Not written: ${left}.` : "All of them are written."}`,
-  extraDecls: ["int moment = 0", ...(quiet ? ["bool speaking = false"] : [])],
-  body(e) {
-    for (const [row] of lines) e.decl("sequence", row);
-    e.trig(...trigs);
-    const call = ([row, a, b, , longest]) => (longest ? `say_one(${row}, ${a}, ${b}, ${longest})` : `say(${row}, ${a}, ${b})`);
-    const width = Math.max(...lines.map((l) => call(l).length));
-    return `# How far the mission is. It never goes back.
+// how far the mission is, and the thread that says the lines
+const thread = (moments, lines, quiet) => {
+  const call = ([row, a, b, , longest]) => (longest ? `say_one(${row}, ${a}, ${b}, ${longest})` : `say(${row}, ${a}, ${b})`);
+  const width = Math.max(...lines.map((l) => call(l).length));
+  return `# How far the mission is. It never goes back.
 ${moments.map(([n, what]) => `#  ${String(n).padStart(2)}  ${what}`).join("\n")}
 def reach(n):
     if n > moment:
@@ -55,5 +49,28 @@ ${quiet ? "\ndef quiet():\n    return not speaking\n" : ""}${lines.some((l) => l
 @startup()
 script sc_voice():
 ${lines.map((l) => (l[3] ? `    ${call(l).padEnd(width)}  # ${l[3]}` : `    ${call(l)}`)).join("\n")}`;
+};
+
+export const voice = ({ bundle, id, title, source, note, left, moments, lines, trigs = [], quiet = false }) => ({
+  bundle,
+  id,
+  plain: true,
+  header: `The voice lines: the bundle 0x${(id >>> 0).toString(16).padStart(8, "0")}, served in every slice set (no name found for it). ${source ?? `There is no recording of this mission. ${SPEAKS(title)}`}${note ? ` ${note}` : ""} Nothing in the mission waits on a line. ${left ? `Not written: ${left}.` : "All of them are written."}`,
+  extraDecls: ["int moment = 0", ...(quiet ? ["bool speaking = false"] : [])],
+  body(e) {
+    for (const [row] of lines) e.decl("sequence", row);
+    e.trig(...trigs);
+    return thread(moments, lines, quiet);
   },
+});
+
+// For lines that are rows of the phases ("<phase>.<row>"), which only the activity's own file can name together: what it declares and
+// says, for a spec's rootDecls and rootDefs. Each phase declares its own rows and gets the activity's file as a handle.
+export const voiceRoot = ({ title, source, left, moments, lines }) => ({
+  rootDecls: "int moment = 0",
+  rootDefs: `# The voice lines, which are rows of the phases. Known: the rows, their lengths, what each line says (the content's own subtitles), and
+# the order and occasions in a published transcript of the original (${source}, ${title}). Inferred: the moment each line
+# is given here. Ours: the second between two lines, and that a line whose moment has gone by is left out. Nothing in the mission
+# waits on a line.${left ? ` Not written: ${left}.` : " All of them are written."}
+${thread(moments, lines)}`,
 });

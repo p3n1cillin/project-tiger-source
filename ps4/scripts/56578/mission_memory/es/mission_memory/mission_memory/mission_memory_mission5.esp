@@ -4,24 +4,33 @@
 # es\mission_memory\mission_memory\mission_memory_mission5.esp
 #
 # Phase 5, phase_hinthighway: the highway and the end of the mission (inferred last: nothing
-# follows it by name; the export has no end phase row). Two objectives, pobj_gotorail and then
-# pobj_storm_ketch (ours: the export lists them the other way round, the names say go to the rail
-# and then storm the ketch; each an incoming and a completion line, no trigger of its own). The
-# highway bundle (bundle_3d46de1e, slice set 88) places the way to the rail in groups, each once
-# the one before is dead (ours); the rail's lean object is raised and the first objective is done
-# when the phase's trigger pt_rail has fired (inferred; in game this wait would stall if the
-# trigger never fires) and the squads are dead. The second waits for the bundle's pt_dropship and
-# places the reinforcements, then waits for pt_gangplank and places the jumpers, the originals and
-# the ketch's squads. The activity is completed after it: the phase waits a short time and
-# completes the activity, and the lifetime then ends the game after the results (30 follows the
-# #506 scripts' usage, unverified). The sequences and the monitor are not written.
+# follows it by name; the export has no end phase row). Two objectives, pobj_storm_ketch and then
+# pobj_gotorail, in the export's order (each an incoming and a completion line, no trigger of its
+# own); a published transcript of the original (destinypedia) ends the same way: the fight aboard
+# the Ketch, then the view over the ruins from its bow, where nav_rail lies. The highway bundle
+# (bundle_3d46de1e, slice set 88) places the way to the ship in groups, each once the one before
+# is dead (ours); then it waits for its pt_dropship and places the reinforcements, then for
+# pt_gangplank and places the jumpers, the originals and the ketch's squads. Then the rail's lean
+# prompt is offered, and the second objective is done once a player has used it or stands there
+# (the phase's trigger pt_rail; inferred; in game this wait would stall if neither is ever
+# reported). The activity is completed after it: the phase waits a short time and completes the
+# activity (ours; no end phase row is in the export). The lifetime then ends the game after the
+# results (30 follows the #506 scripts' usage, unverified). The monitor is not written.
 
-mission_memory_objective pobj_gotorail
-nav_point nav_rail
 mission_memory_objective pobj_storm_ketch
 nav_point nav_ketch
+mission_memory_objective pobj_gotorail
+nav_point nav_rail
 object o_rail_lean_interactable
+sequence s_fragile_wall
+sequence s_phase_complete
+sequence s_rail_lean_start
+sequence s_rail_lean_mid
+sequence s_rail_lean_end
+sequence s_thankyou
+interactable _use_rail
 encounter_handle bundle_3d46de1e
+encounter_handle mission_memory
 trigger_volume tv_rail
 player_trigger pt_rail bind(tv_rail)
 
@@ -30,25 +39,37 @@ script init(): pass
 script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
 
+def user_import():
+    _use_rail.import_only_bind(o_rail_lean_interactable)
+
+script sc_moments():
+    sleep_until(bundle_3d46de1e.sq_snowpit.area_entered())
+    mission_memory.reach(12)
+
 script main():
-    pobj_gotorail.announce()
-    pobj_gotorail._player_objective.nav_point_activate(nav_rail)  # waypoint: by analogy (ours)
-    o_rail_lean_interactable.create()
-    bundle_3d46de1e.begin_approach()
-    pt_rail.reset()
-    sleep_until(pt_rail.is_triggered())
-    sleep_until(bundle_3d46de1e.approach_cleared())
-    pobj_gotorail._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
-    pobj_gotorail.finish()
+    sc_moments.wake()
     pobj_storm_ketch.announce()
     pobj_storm_ketch._player_objective.nav_point_activate(nav_ketch)  # waypoint: by analogy (ours)
+    bundle_3d46de1e.begin_approach()
+    sleep_until(bundle_3d46de1e.approach_cleared())
     bundle_3d46de1e.begin_reinforcements()
     sleep_until(bundle_3d46de1e.reinforcements_cleared())
     bundle_3d46de1e.begin_ketch()
     sleep_until(bundle_3d46de1e.ketch_cleared())
+    mission_memory.reach(13)
     pobj_storm_ketch._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_storm_ketch.finish()
-    sleep(3)  # open value: ours
+    pobj_gotorail.announce()
+    pobj_gotorail._player_objective.nav_point_activate(nav_rail)  # waypoint: by analogy (ours)
+    o_rail_lean_interactable.create()
+    _use_rail.enable_all_players()
+    pt_rail.reset()
+    sleep_until(_use_rail.is_active() or pt_rail.is_triggered())
+    mission_memory.reach(14)
+    o_rail_lean_interactable.set_device_position(1)
+    pobj_gotorail._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
+    pobj_gotorail.finish()
+    sleep(10)  # ours: the last lines take about 33 s, and the game ends 30 s after this
     set_activity_complete()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
@@ -66,4 +87,9 @@ script seq_cue_2():
 script seq_cue_3():
     sleep_until(pobj_storm_ketch.seq_is_done())
     c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xf0e87875", "music", "0x7f")
+
+@startup()
+script seq_cue_4():
+    sleep_until(pobj_gotorail.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xf0e87875", "music", "0xff")
 # end of recorded sequences
