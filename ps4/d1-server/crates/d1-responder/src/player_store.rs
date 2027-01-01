@@ -2339,9 +2339,9 @@ impl Store {
         }
         // on its own thread: this store is held, and counting takes it
         if crate::investment::counts::asks_for_reputation(name) {
-            let name = name.to_owned();
+            let (name, rank) = (name.to_owned(), curve.level(total));
             crate::vendor::spawn_as_player(move || {
-                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Reputation(&name, amount), 0);
+                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Reputation(&name, amount, rank), 0);
             });
         }
         message

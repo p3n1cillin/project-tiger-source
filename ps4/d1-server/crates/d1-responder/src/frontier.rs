@@ -295,7 +295,9 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     // Last, so that no mission loses its place to a counter.
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
     let orders = crate::vendors::armsday::open(crate::tables::tables(), d1_bap::modifier_weeks::now());
-    for f in petra.into_iter().chain(orders).filter(|_| crate::social_hooks::enabled()) {
+    // The Iron Banner's two that more than its vendor reads: the event and its match type.
+    let banner = d1_bap::iron_banner::flags(d1_bap::modifier_weeks::now().unsigned_abs()).into_iter().take(2);
+    for f in banner.chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
         if !hold(&mut out, &[f]) {
             tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
         }
