@@ -56,21 +56,23 @@ struct Outbox {
     /// The slice set it was last in, and whether it has left that one since and is in no other yet.
     set: Option<u32>,
     loads: bool,
-    /// Its activity is over and its game never left: the connection is to be closed.
+    /// Its activity is over and its game never left, or came back on another: the connection is to be closed.
     dismissed: bool,
+    /// When this connection last said anything.
+    heard: Option<Instant>,
 }
 
 impl Outbox {
-    /// What a report says of the slice set the game is in ([`current_set`]). Whether it is back in the one it left, loaded
-    /// anew: to the game everything in it is new then.
-    fn in_set(&mut self, now: Option<u32>) -> bool {
+    /// What a report says of the slice set the game is in ([`current_set`]). The one it was in before, if it has loaded that
+    /// anew or come from it to another: to the game everything in the set is new then.
+    fn in_set(&mut self, now: Option<u32>) -> Option<u32> {
         let Some(set) = now else {
             self.loads = self.set.is_some();
-            return false;
+            return None;
         };
-        let again = self.loads && self.set == Some(set);
+        let before = self.set.filter(|s| self.loads || *s != set);
         (self.set, self.loads) = (Some(set), false);
-        again
+        before
     }
 }
 
@@ -104,6 +106,9 @@ pub(crate) const GIVE_BACK: Duration = Duration::from_millis(400);
 /// themselves 14 to 23 s after it; one that missed it stayed for four minutes, and nobody could start that strike again (#2131).
 /// The number is ours.
 pub(crate) const STRAGGLER: Duration = Duration::from_secs(30);
+
+/// A connection silent for this long is a lost one when its game joins again. The number is ours; a game gives its host up after 20.5 s.
+pub(crate) const LOST: Duration = Duration::from_secs(10);
 
 /// Who owns each area of a shared world.
 ///
@@ -258,6 +263,19 @@ impl Shared {
         }
     }
 
+    /// `member`'s game is back on another connection while the one it lost still stands: that is to be closed. Until then the
+    /// group lists the machine twice, a game takes the first of the two for itself (56578 `0x29FE70`), and the areas stay with
+    /// the one nobody plays. A connection that still talks is the same game's other one, where they share a host id.
+    fn lost_before(&mut self, member: u64, now: Instant) {
+        let machine = self.areas.machines.get(&member).copied();
+        for (m, o) in self.outboxes.iter_mut().filter(|(m, _)| **m != member) {
+            if machine.is_some() && self.areas.machines.get(m).copied() == machine && o.heard.is_some_and(|at| now.saturating_duration_since(at) >= LOST) {
+                tracing::info!("⭐ shared scripts: member {m}'s game is back as member {member}: the old connection closes");
+                o.dismissed = true;
+            }
+        }
+    }
+
     /// `member` joins an activity that is over: it gets a new run if nobody else is in the old one, or nobody who would still leave.
     fn past_the_end(&mut self, member: u64, now: Instant) {
         let Some(over) = self.bridge.over_for(now) else { return };
@@ -379,7 +397,8 @@ impl ScriptHandle {
         f(&mut s)
     }
 
-    /// This member's game stayed in an activity that is over, and somebody started it again: its connection is to be closed.
+    /// This member's game stayed in an activity that is over, and somebody started it again, or it is back on another connection:
+    /// this one is to be closed.
     pub fn dismissed(&self) -> bool {
         self.with(|s| s.outboxes.get(&self.member).is_some_and(|o| o.dismissed))
     }
@@ -421,9 +440,14 @@ impl ScriptHandle {
                 }
                 s.past_the_end(member, now);
             }
+            if let Some(o) = s.outboxes.get_mut(&member) {
+                o.heard = Some(now);
+            }
             s.bridge.set_reporter(s.players.get(&member).copied());
             let alone = s.outboxes.len() < 2;
             s.bridge.set_alone(alone);
+            let sets = s.outboxes.values().filter(|_| !alone).filter_map(|o| o.set).collect();
+            s.bridge.set_members_in(sets);
             s.bridge.on_client_message(msg, activity_index, host_id, now);
             if let ClientMessage::JoinRequest { struct_image } = msg {
                 if let Some(o) = s.outboxes.get_mut(&member) {
@@ -434,6 +458,7 @@ impl ScriptHandle {
                     let machine = machine.try_into().unwrap();
                     s.areas.machines.insert(member, machine);
                     s.areas.joined_again(member, machine);
+                    s.lost_before(member, now);
                     s.areas.gave_up.retain(|(m, _), _| *m != member);
                     s.renewals.retain(|(m, _)| *m != member);
                 }
@@ -455,9 +480,10 @@ impl ScriptHandle {
                 }
             }
             if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
-                let again = current_set(struct_image).is_some_and(|set| s.outboxes.get_mut(&member).is_some_and(|o| o.in_set(set)));
-                if again && arrived.is_none() {
-                    s.bridge.member_reloaded(member);
+                let now = current_set(struct_image);
+                let before = now.and_then(|set| s.outboxes.get_mut(&member)?.in_set(set));
+                if let (Some(before), Some(set), None) = (before, now.flatten(), &arrived) {
+                    s.bridge.member_entered(member, before, set);
                 }
             }
             s.areas(arrived);
@@ -528,7 +554,12 @@ impl ScriptHandle {
 
     /// See [`ScriptBridge::client_sensed`]: any member's udt 6.
     pub fn client_sensed(&self, now: Instant) {
-        self.with(|s| s.bridge.client_sensed_by(s.players.get(&self.member).copied(), now));
+        self.with(|s| {
+            if let Some(o) = s.outboxes.get_mut(&self.member) {
+                o.heard = Some(now);
+            }
+            s.bridge.client_sensed_by(s.players.get(&self.member).copied(), now);
+        });
     }
 
     /// See [`ScriptBridge::player_team_sensed`]: each member reports its own player's team.

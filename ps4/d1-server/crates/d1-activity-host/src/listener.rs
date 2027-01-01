@@ -856,7 +856,7 @@ async fn drive(
     let mut last_tick = Instant::now();
     loop {
         if conn.instance.script_handle().is_some_and(|h| h.dismissed()) {
-            tracing::info!("AH connection from {peer} closed: its activity is over, and another player started it again");
+            tracing::info!("AH connection from {peer} closed: its activity is over and another player started it again, or its game is back on another connection");
             return Ok(());
         }
         conn.instance.note_presence(&peer);

@@ -76,7 +76,7 @@
 //!   (traced statically from the squad record's flags; meaning open) are decoded and logged only:
 //!   protocol 1 has no message for them.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -1387,7 +1387,7 @@ impl ScriptedActivity {
         let c = start_clients(start);
         let start_relist = (start, rows_of(self, &c, &format!("{} slice set {start}: mission host start relist", self.world))?);
         if public_relists {
-            let known: std::collections::HashSet<RowKey> = rows.iter().chain(&start_relist.1).map(|(k, _)| *k).collect();
+            let known: HashSet<RowKey> = rows.iter().chain(&start_relist.1).map(|(k, _)| *k).collect();
             let public = w.public_slice_sets(&self.world);
             let adds = |id: &u32| {
                 public_clients(*id)
@@ -2206,7 +2206,7 @@ pub fn apply_slice_lists(
     read: &dyn Fn(&str) -> Result<String, String>,
 ) -> Vec<String> {
     let num = |s: &str| s.strip_prefix("0x").map_or_else(|| s.parse::<u32>().ok(), |h| u32::from_str_radix(h, 16).ok());
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = HashSet::new();
     let mut out = Vec::new();
     for line in steps.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
         let f: Vec<&str> = line.split_whitespace().collect();
@@ -2622,9 +2622,9 @@ const MAX_TICKS_OUT: u64 = 200;
 /// The items still to come for the ACTIVITY REWARDS screen of the run that just completed.
 struct BoardItems {
     /// The lines the store's file had at the completion: earlier grants.
-    seen: std::collections::HashSet<String>,
+    seen: HashSet<String>,
     /// The players whose item is on the board.
-    shown: std::collections::HashSet<[u8; 8]>,
+    shown: HashSet<[u8; 8]>,
     next: Option<Instant>,
     until: Option<Instant>,
 }
@@ -2700,12 +2700,12 @@ struct Run {
     device_arming: Vec<(Instant, RowKey)>,
     /// Devices told to stand at rest first, and when their order is due.
     device_orders: Vec<(Instant, RowKey)>,
-    devices_armed: std::collections::HashSet<RowKey>,
+    devices_armed: HashSet<RowKey>,
     /// `D1_AH_SCRIPTS_INTERACTABLE`: the activity flags the scripts hold raised, in raise order.
     activity_flags: Vec<u32>,
     /// The flags one player holds alone, by its key as the sidecar knows it.
     player_flags: HashMap<String, Vec<u32>>,
-    unsupported: std::collections::HashSet<String>,
+    unsupported: HashSet<String>,
     /// The lifetime changed and no frame has carried it yet.
     lifetime_unsent: bool,
     /// `D1_AH_SCRIPTS_START_PHASE` (lab): the lifetime's catch-up after a start at a later phase,
@@ -2731,6 +2731,8 @@ struct Run {
     areas_sent: Option<(Vec<u32>, Vec<u32>)>,
     /// The slice set whose sensor list the row table serves (the start's at the join).
     list_slice: Option<u32>,
+    /// The slice sets the members of a shared instance are in ([`ScriptBridge::set_members_in`]).
+    members_in: Vec<u32>,
     /// Public slice sets already logged as listed by the public host (`D1_AH_SCRIPTS_PUBLIC_START_LIST`).
     public_slice_logged: Vec<u32>,
     /// The slice set the latest mission phase resolved to (`D1_AH_SCRIPTS_PUBLIC_START_LIST`).
@@ -2832,6 +2834,20 @@ fn relist_rows(rows: &mut RowTable, skip_key: Option<RowKey>, list: Vec<(RowKey,
 }
 
 impl Run {
+    /// Slice set `region`'s list, with the rows of every set another member is in: a row the table does not list is held
+    /// back, and nothing the scripts did there reached who was in another set than the last one entered. A game passes over
+    /// what is for another area (56578 `0x2D0E45`) or what it does not know (`0x2D0DC9`).
+    fn slice_list(&self, region: u32) -> Option<Vec<(RowKey, Row)>> {
+        let mut rows = self.activity.slice_list(region)?;
+        let mut named: HashSet<RowKey> = rows.iter().map(|(k, _)| *k).collect();
+        for set in self.members_in.iter().filter(|s| **s != region) {
+            let start = || self.activity.mission_list.as_ref().filter(|m| m.start_relist.0 == *set).map(|m| m.start_relist.1.clone());
+            let theirs = self.activity.slice_list(*set).or_else(start).into_iter().flatten();
+            rows.extend(theirs.filter(|(k, _)| *k != self.activity.lifetime && named.insert(*k)));
+        }
+        Some(rows)
+    }
+
     /// The client reports slice set `region` (udt 21) against the host's last move.
     fn left_host_move(&mut self, region: u32) {
         match host_move_report(self.host_moved, self.move_reached, region) {
@@ -4739,7 +4755,7 @@ impl ScriptBridge {
         if run.activity.mission_list.is_none() || !phase_named || run.list_slice.is_none() || run.list_slice == Some(region) {
             return;
         }
-        if let Some(list) = run.activity.slice_list(region) {
+        if let Some(list) = run.slice_list(region) {
             if !named {
                 tracing::info!("⭐ script bridge: slice set {region}: the list no phase names goes out on entry (D1_AH_SCRIPTS_RELIST_PRIVATE_SLICES / _PUBLIC_SLICES)");
             }
@@ -4832,7 +4848,7 @@ impl ScriptBridge {
                 "script bridge: slice set {region}: no relist (public or not a phase's slice) (D1_AH_SCRIPTS_PUBLIC_START_LIST)"
             );
         }
-        let list = if run.activity.mission_list.is_some() && !phase_named { None } else { run.activity.slice_list(region) };
+        let list = if run.activity.mission_list.is_some() && !phase_named { None } else { run.slice_list(region) };
         let Some(list) = list else { return false };
         if !named {
             tracing::info!("⭐ script bridge: slice set {region}: the list no phase names goes out on entry (D1_AH_SCRIPTS_RELIST_PRIVATE_SLICES / _PUBLIC_SLICES)");
@@ -5468,6 +5484,7 @@ impl ScriptBridge {
             way: Default::default(),
             areas_sent: None,
             list_slice: start,
+            members_in: Vec::new(),
             public_slice_logged: Vec::new(),
             phase_slice: None,
             phase_region: None,
@@ -7176,7 +7193,7 @@ impl ScriptBridge {
                     run.phase_slice = region;
                     if let Some(r) = region {
                         if run.reported_slice == Some(r) && run.list_slice.is_some() && run.list_slice != Some(r) {
-                            if let Some(list) = run.activity.slice_list(r) {
+                            if let Some(list) = run.slice_list(r) {
                                 tracing::info!(
                                     "script bridge: phase {index} resolves to slice set {r}, where the client is: its list ({} rows) goes out in full",
                                     list.len() + 1
@@ -7188,7 +7205,7 @@ impl ScriptBridge {
                         }
                     }
                 } else if let Some(r) = region.filter(|r| walked.is_none() && run.list_slice.is_some() && run.list_slice != Some(*r)) {
-                    if let Some(list) = run.activity.slice_list(r) {
+                    if let Some(list) = run.slice_list(r) {
                         tracing::info!(
                             "script bridge: phase {index} moves the list to slice set {r} ({} rows, in full)",
                             list.len() + 1
@@ -7910,21 +7927,40 @@ impl ScriptBridge {
         }
     }
 
-    /// A member's game has loaded the slice set it was in anew, by itself: so it puts a player back who stays out of the place
-    /// an encounter keeps the party in (the lifetime's quarantine, `0x3F61B0`). Every row of the set waits for its value again,
-    /// and the game takes the area up, and gives the player a body, only when none does (56578 `0x2D1600`). A change to a row
-    /// is not enough for that, and no other list is due: the set is the one on record. A wipe and a move of the host's send
-    /// their own.
-    pub fn member_reloaded(&mut self, member: u64) {
+    /// A member's game came from slice set `before` to `set`, or has loaded the one it was in anew, by itself: so it puts a
+    /// player back who stays out of the place an encounter keeps the party in (the lifetime's quarantine, `0x3F61B0`). It takes
+    /// in only the rows of the area its player is in (56578 `0x2D0E45`), so the list that went out as another player came here
+    /// first, and all that changed here since this one left, are lost to it. And it takes the area up, and gives the player a
+    /// body, only when no row of the set waits for its value (`0x2D1600`): without a list of its own the two games stay out of
+    /// step (#1471, #1518). A wipe and a move of the host's send theirs, the move's as the first player arrives; a lone
+    /// player gets each set's list on entry, only not that of the set listed last.
+    pub fn member_entered(&mut self, member: u64, before: u32, set: u32) {
         let Some(run) = self.run.as_ref() else { return };
-        if self.wipe.is_some() || run.arrival.is_some() || self.rows.full_wanted() || self.copies_wanted.contains(&member) {
+        if self.wipe.is_some()
+            || matches!(run.arrival, Some(Arrival::Moving { .. }))
+            || self.rows.full_wanted()
+            || self.copies_wanted.contains(&member)
+            || self.alone && before != set && run.list_slice != Some(set)
+        {
             return;
         }
-        tracing::info!("⭐ script bridge: member {member}'s game loaded its slice set again by itself; the full list goes out to it again");
+        // Who is here already counted the dead; what it runs stays as it is ([`Self::area_passes`] when it goes).
+        let here = run.members_in.iter().filter(|s| **s == set).count();
+        tracing::info!("⭐ script bridge: member {member}'s game is in slice set {set}, whose list went out before; the full list goes out to it again");
+        if here <= usize::from(before == set) {
+            self.area_passes(); // the fallen go out before any area is granted
+        }
         if self.alone {
             self.rows.request_full();
         } else {
             self.copies_wanted.push_back(member);
+        }
+    }
+
+    /// The slice sets the members of a shared instance are in now.
+    pub fn set_members_in(&mut self, sets: Vec<u32>) {
+        if let Some(run) = self.run.as_mut() {
+            run.members_in = sets;
         }
     }
 
@@ -9179,13 +9215,15 @@ pub(crate) mod tests {
     }
 
     /// Records each job; a frame's bytes are a heartbeat-shaped header (stamp at bit 9) plus a
-    /// count, a body encodes to 725 bits of 0xCC.
+    /// count and its number from 1, a body encodes to 725 bits of 0xCC.
     fn recording(shared: Arc<Mutex<Shared>>) -> crate::row_encoders::InlineCodec {
         Box::new(move |job| match job {
             CodecJob::Frame(plan) => {
-                shared.lock().unwrap().frames.push(plan.clone());
+                let frames = &mut shared.lock().unwrap().frames;
+                frames.push(plan.clone());
                 let mut bytes = d1_oracle::sensor::heartbeat_frame(plan.gen, 0);
                 bytes.push(plan.entries.len() as u8);
+                bytes.extend((frames.len() as u32).to_le_bytes()); // which one it is
                 CodecDone::Frame(Ok(EncodedFrame { bytes, stamp_bit: 9 }))
             }
             CodecJob::Object { tag, image } => {
@@ -10736,7 +10774,7 @@ pub(crate) mod tests {
         seq.dedup();
         assert_eq!(seq, [0, 1, 4, 6, 8], "cinematic-only: 0 -> 1 -> 4 -> 6 -> 8, results and ended in frames of their own");
         // ... in one tick: the 8 frame carries the 6 frame's stamp.
-        let coded: Vec<&Vec<u8>> = wire.iter().filter(|f| f.len() == 7).collect();
+        let coded: Vec<&Vec<u8>> = wire.iter().filter(|f| f.len() == 11).collect();
         assert_eq!(coded.len(), s.frames.len(), "every encoded frame was sent, in order");
         let stamp = |f: &[u8]| ((u64::from_be_bytes([0, 0, 0, f[1], f[2], f[3], f[4], f[5]]) >> 7) & 0xFFFF_FFFF) as u32;
         let at = |v: i8| s.frames.iter().rposition(|p| lifetime_of(p) == Some(v)).unwrap();
@@ -10999,6 +11037,81 @@ pub(crate) mod tests {
         }
     }
 
+    /// #1471, #1518: one to three players walk through a mission's sets at their own pace while its scripts change rows in all
+    /// of them. A game takes in only the rows of the area its player is in (56578 `0x2D0E45`), and has none of a set it has just
+    /// loaded. Whoever came first, each of them ends with every row of the set it is in, as it stands.
+    #[test]
+    fn everybody_knows_the_set_it_is_in_whoever_came_first() {
+        use crate::shared_scripts::{ScriptHandle, SharedScripts};
+        struct Game {
+            handle: ScriptHandle,
+            at: u32,
+            held: HashMap<RowKey, Row>,
+        }
+        let (mut activity, worlds) = profile_activity(166);
+        activity.use_public_start_list(&worlds, &lab_base()).unwrap();
+        let lists = activity.mission_list.as_ref().unwrap().relists.clone();
+        let mut sets: Vec<u32> = lists.keys().copied().collect();
+        sets.sort_unstable();
+        sets.truncate(3);
+        assert!(sets.len() == 3, "{sets:?}");
+        for (members, seed) in (1..=3u32).flat_map(|m| (0..10u32).map(move |s| (m, s))) {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let reg = SharedScripts::new();
+            let mut games: Vec<Game> = (0..members)
+                .map(|_| {
+                    let handle = reg.join(HOST, || {
+                        let mut b = bridge_delayed(&shared, false, false, activity.clone(), Duration::from_secs(3600));
+                        b.set_relist_private_slices(true);
+                        b
+                    });
+                    Game { handle, at: 56, held: HashMap::new() }
+                })
+                .collect();
+            let mut t = Instant::now();
+            for (g, n) in games.iter().zip(7..) {
+                g.handle.on_client_message(&join(n), 165, HOST, t);
+                g.handle.on_client_message(&slice(56), 165, HOST, t);
+            }
+            let mut dice = seed * 7919 + members;
+            let mut roll = |n: u32| {
+                dice = dice.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+                (dice >> 16) % n
+            };
+            for round in 0..120u32 {
+                t += Duration::from_millis(250);
+                for (n, g) in (0..).zip(&mut games) {
+                    // The last rounds are quiet; before, each has gone to one of the sets, 2.5 s after the other.
+                    let last = 60 + 10 * n;
+                    if round == last || round < last && roll(8) == 0 {
+                        let to = sets[roll(3) as usize];
+                        if to != g.at {
+                            (g.at, g.held) = (to, HashMap::new());
+                            g.handle.on_client_message(&slice(to), 165, HOST, t);
+                        }
+                    }
+                    while let Some(frame) = g.handle.sensor_due(t) {
+                        let Some(n) = frame.get(7..11).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else { break };
+                        let plan = shared.lock().unwrap().frames[n as usize - 1].clone();
+                        let here = lists.get(&g.at).into_iter().flatten().map(|(k, _)| *k).collect::<HashSet<_>>();
+                        g.held.extend(plan.entries.into_iter().filter(|(k, _)| here.contains(k)));
+                    }
+                }
+                if round < 95 && roll(3) == 0 {
+                    let list = &lists[&sets[roll(3) as usize]];
+                    let (key, row) = &list[roll(list.len() as u32) as usize];
+                    let value = Row { a: Some((7, vec![round as u8])), ..row.clone() };
+                    games[0].handle.bridge(|b| b.rows.set(*key, value));
+                }
+            }
+            for (n, g) in games.iter().enumerate() {
+                let now: Vec<(RowKey, Row)> = g.handle.bridge(|b| lists[&g.at].iter().map(|(k, _)| (*k, b.rows.get(k).unwrap().clone())).collect());
+                let wrong = now.iter().filter(|(k, r)| g.held.get(k) != Some(r)).count();
+                assert_eq!(wrong, 0, "{members} players, walk {seed}: player {n} in set {} of {} rows", g.at, now.len());
+            }
+        }
+    }
+
     /// Our servers, 30 Dec (Northern Tides): each walk back into an area had its dead squads stand there again.
     #[test]
     fn who_fell_stays_down_when_the_area_is_entered_again() {
@@ -11091,7 +11204,9 @@ pub(crate) mod tests {
             Some((le(image, 0x44), image[0x30], image[0x32]))
         };
         let quiet = step(&[(&a, 48)]);
-        assert!(quiet.iter().all(|p| row_of(p, &down).is_none()), "B is in it still, and its game counted them");
+        let as_placed = placed.iter().find_map(|p| row_of(p, &down));
+        let rows: Vec<_> = quiet.iter().filter_map(|p| Some((p.full, row_of(p, &down)?))).collect();
+        assert_eq!(rows, [(true, as_placed.unwrap())], "B is in it still, and its game counted them: only A's own list has the row, as it stands");
         // B walks back to 56 (area 7), and A is alone in area 6.
         let frames = step(&[(&b, 56)]);
         let at = |wanted: &dyn Fn(&FramePlan) -> bool| frames.iter().position(wanted);
@@ -11099,7 +11214,8 @@ pub(crate) mod tests {
         let granted = at(&|p| p.authority.is_some()).expect("the area is A's");
         assert!(told < granted, "before the area: {told}, {granted}");
         assert_eq!(row_of(&frames[told], &down), Some((2, 0, 0)), "nobody is asked for any more");
-        assert!(frames.iter().all(|p| row_of(p, &hurt).is_none()), "one still stands: the row stays as it is");
+        let as_placed = placed.iter().find_map(|p| row_of(p, &hurt));
+        assert!(frames.iter().filter_map(|p| row_of(p, &hurt)).all(|r| Some(r) == as_placed), "one still stands: the row stays as it is");
     }
 
     /// `D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES` (offline): the row counts (lifetime included) and the trigger
@@ -11524,7 +11640,7 @@ pub(crate) mod tests {
         let mut seq: Vec<i8> = s.frames.iter().filter_map(lifetime_of).collect();
         seq.dedup();
         assert_eq!(seq, [0, 1, 4, 6, 8], "the live order");
-        let coded: Vec<&Vec<u8>> = wire.iter().filter(|f| f.len() == 7).collect();
+        let coded: Vec<&Vec<u8>> = wire.iter().filter(|f| f.len() == 11).collect();
         assert_eq!(coded.len(), s.frames.len());
         let stamp = |f: &[u8]| ((u64::from_be_bytes([0, 0, 0, f[1], f[2], f[3], f[4], f[5]]) >> 7) & 0xFFFF_FFFF) as u32;
         let at = |v: i8| s.frames.iter().rposition(|p| lifetime_of(p) == Some(v)).unwrap();
@@ -12066,7 +12182,7 @@ pub(crate) mod tests {
         assert_eq!(fulls(&shared), 2, "no udt 6 in 10 s: the full list again");
         run_for(&mut b, &mut t, 10.0, &mut wire);
         assert_eq!(fulls(&shared), 3, "and again");
-        let coded: Vec<u32> = wire.iter().filter(|f| f.len() == 7).map(|f| stamp_of(f)).collect();
+        let coded: Vec<u32> = wire.iter().filter(|f| f.len() == 11).map(|f| stamp_of(f)).collect();
         assert!(coded.len() == 3 && coded.windows(2).all(|w| w[0] < w[1]), "each with a fresh stamp: {coded:?}");
         // The client answers (fg2e: 11 s after its list): no more re-sends; the cushion counts.
         b.client_sensed(t);
@@ -12512,7 +12628,7 @@ pub(crate) mod tests {
         rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
         assert!(rig.b.wipe.is_some());
         rig.b.set_alone(true);
-        rig.b.member_reloaded(0);
+        rig.b.member_entered(0, 56, 56);
         assert!(!rig.b.rows.full_wanted());
     }
 
@@ -12574,8 +12690,8 @@ pub(crate) mod tests {
         let s = shared.lock().unwrap();
         assert_eq!(s.launches, 1, "one sidecar for the instance");
         assert!(!fa.is_empty());
-        // The codec stand-in writes the entry count last: none is a frame of authority alone.
-        let is_grant = |f: &Vec<u8>| f.len() == 7 && f[6] == 0;
+        // The codec stand-in writes the entry count after the header: none is a frame of authority alone.
+        let is_grant = |f: &Vec<u8>| f.len() == 11 && f[6] == 0;
         assert!(fa.iter().any(is_grant) && !fb.iter().any(is_grant), "only the first member is granted the world");
         assert!(s.frames.iter().all(|p| !p.full || p.authority.is_none()), "no shared list carries the grant");
         fa.retain(|f| !is_grant(f));
@@ -14987,6 +15103,28 @@ pub(crate) mod tests {
         let late = reg.join(HOST, || unreachable!("the bridge lives"));
         late.on_client_message(&join(8), 165, HOST, t + Duration::from_secs(36));
         assert!(!ended() && stays.dismissed() && !late.dismissed());
+    }
+
+    /// #2137: a game loses its connection, unnoticed here, and comes back on another: the lost one closes. One that still talks stays.
+    #[test]
+    fn a_game_that_comes_back_ends_the_connection_it_lost() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let rig = WipeRig::new(&shared, true);
+        let (t, later) = (rig.t, rig.t + Duration::from_secs(25));
+        let reg = crate::shared_scripts::SharedScripts::new();
+        let friend = reg.join(HOST, || rig.b);
+        friend.on_client_message(&join(7), 165, HOST, t);
+        let connect = |at| {
+            let h = reg.join(HOST, || unreachable!("the bridge lives"));
+            h.on_client_message(&join(8), 165, HOST, at);
+            h
+        };
+        let lost = connect(t);
+        let back = connect(later);
+        assert!(lost.dismissed() && !friend.dismissed() && !back.dismissed());
+        drop(lost);
+        let other = connect(later + Duration::from_secs(1));
+        assert!(!back.dismissed() && !other.dismissed());
     }
 
     /// #1549: the dead player leaves and the one alive plays on; no wipe.
