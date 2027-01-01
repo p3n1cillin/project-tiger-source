@@ -13,8 +13,10 @@ squad sq_servitor_arc
 squad_member sq_servitor_arc__servitor
 squad sq_servitor_void
 squad_member sq_servitor_void__servitor
+int age = 0
 
 def place_set(objective_row):
+    age = 0
     for sq in [sq_servitor_solar, sq_servitor_arc, sq_servitor_void]:
         sq.set_objective(objective_row)
         sq.place()
@@ -22,7 +24,14 @@ def place_set(objective_row):
 # A single zero count can be a temporary loss of visibility. Each lane
 # must report a living Servitor and then a stable defeat before shelter.
 def down(sq):
+    if age > 60 and not sq.was_reported_alive() and sq.reports_flowing():
+        return true
     return sq.was_reported_alive() and sq.held_down(3) and sq.alive_count() == 0
+
+# Ours: a squad the game still has not reported alive 60 s after its placement holds nobody (raid_promise_squadwait.esu has the same rule).
+# guard_boss's cannon_clock calls this once a second.
+def tick():
+    age = age + 1
 
 def down_count():
     total = 0

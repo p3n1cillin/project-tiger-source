@@ -70,6 +70,7 @@ const NAMED = [
   // the game's own timers, lost when they run out
   ["venus_raid_1_oracle.esu", "not _destruct.is_alive()", "the oracle's time limit: running out is the miss"],
   ["quest_safari_oracle.esu", "not _destruct.is_alive()", "an Oracle the client never reports destroyed goes after 180 s: a quest object, not a squad"],
+  ["raid_promise_mission5.esp", "raid_promise_horizon.intro_done()", "a film, for a game that never reports it done"],
   ["raid_epiphany_scepter.es", "is_dead(singer)", "the song's length: running out wipes the party"],
   ["_event_crews_3.esu", "pf_point[site].", "a public event's own time limit: it is lost"],
   ["_event_crews_4.esu", "pf_point[site].", "a public event's own time limit: it is lost"],

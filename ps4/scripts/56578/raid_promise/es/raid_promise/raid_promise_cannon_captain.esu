@@ -14,14 +14,56 @@ squad sq_captain_solar
 squad_member sq_captain_solar__captain
 squad sq_captain_void
 squad_member sq_captain_void__captain
+int age = 0
+int gone_arc = 0
+int gone_solar = 0
+int gone_void = 0
 
 def place_set(objective_row):
+    age = 0
+    gone_arc = 0
+    gone_solar = 0
+    gone_void = 0
     for sq in [sq_captain_arc, sq_captain_solar, sq_captain_void]:
         sq.set_objective(objective_row)
         sq.place()
 
 def down(sq):
+    if age > 60 and not sq.was_reported_alive() and sq.reports_flowing():
+        return true
     return sq.was_reported_alive() and sq.held_down(3) and sq.alive_count() == 0
+
+# Ours: a squad the game still has not reported alive 60 s after its placement holds nobody (raid_promise_squadwait.esu has the same rule).
+# guard_boss's cannon_clock calls this once a second.
+def tick():
+    age = age + 1
+
+# A cannon can be lost or left behind, and a Servitor falls to no other: while the Servitor of its colour stands, the next Captain comes
+# 45 s after the last one fell (the time is ours).
+def again(sq, objective_row):
+    sq.remove()
+    sq.set_objective(objective_row)
+    sq.place()
+
+def renew(arc, solar, void, objective_row):
+    gone_arc = gone_arc + 1
+    if not arc or not down(sq_captain_arc):
+        gone_arc = 0
+    if gone_arc >= 45:
+        gone_arc = 0
+        again(sq_captain_arc, objective_row)
+    gone_solar = gone_solar + 1
+    if not solar or not down(sq_captain_solar):
+        gone_solar = 0
+    if gone_solar >= 45:
+        gone_solar = 0
+        again(sq_captain_solar, objective_row)
+    gone_void = gone_void + 1
+    if not void or not down(sq_captain_void):
+        gone_void = 0
+    if gone_void >= 45:
+        gone_void = 0
+        again(sq_captain_void, objective_row)
 
 def all_down():
     return down(sq_captain_arc) and down(sq_captain_solar) and down(sq_captain_void)
