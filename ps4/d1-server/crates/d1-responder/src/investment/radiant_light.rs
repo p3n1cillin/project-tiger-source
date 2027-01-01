@@ -5,16 +5,29 @@
 //! The 56578 content has its text (perk 1578005732): "Increases all XP gains. Lasts until weekly refresh." How much is in no text
 //! ([`ph::RADIANT_LIGHT_PER_CENT`]). The clear that lights it is paid before, and one in the same week after it has the bonus.
 //!
-//! shortcut: the game shows no sign of it; which row of the client's list of effects is its own still has to be found.
+//! The character screen shows it while unlock flag 2211 is on, a byte of the character's completion record ([`SUB`]). Which flag
+//! it is comes from Project Golden Age: the client's list of effects has a row with that flag alone, and the flag is the condition
+//! of the quarter more on 73 progressions.
 
 use serde_json::{json, Value};
 
 use super::allegiance::week_of;
 use crate::player_store::unix_now;
+use crate::progression::layout::COMPLETIONS;
 use crate::rewards::placeholders as ph;
 
 /// The character attribute with the week it is lit in.
-const WEEK: &str = "investment.radiant_light_week";
+pub(crate) const WEEK: &str = "investment.radiant_light_week";
+
+/// The completion byte of flag 2211.
+pub(crate) const SUB: usize = 464;
+
+/// Shows it on the character screen, or with a new week no longer.
+pub(crate) fn show(profile: &mut [u8], on: bool) {
+    if let Some(b) = profile.get_mut(COMPLETIONS + SUB) {
+        *b = if on { 2 } else { 0 };
+    }
+}
 
 /// The attribute a clear of a Nightfall at `now` sets.
 pub(crate) fn lit(now: u64) -> (&'static str, Value) {
