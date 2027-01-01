@@ -99,6 +99,12 @@ class Guardians(unittest.TestCase):
             self.assertEqual((account, len(guardians)), (ACCOUNT, 1))
             self.assertEqual(list(self.s.changed(self.m, self.t, found, {ACCOUNT: at})), [])
             self.assertEqual(list(self.s.changed(self.m, self.t, {}, {ACCOUNT: at})), [(ACCOUNT, None, [])])
+            # Three Guardians on the account: all three, the one who plays first.
+            three = {f'0x{n}': {**self.character()[0], 'light': 300 + n} for n in (1, 2, 3)}
+            save.write_text(json.dumps({'playing': '0x2', 'characters': three}))
+            (_, _, guardians), = self.s.changed(self.m, self.t, found, {})
+            self.assertEqual(sorted(g['light'] for g in guardians), [301, 302, 303])
+            self.assertEqual(guardians[0]['light'], 302)
 
 
 if __name__ == '__main__':
