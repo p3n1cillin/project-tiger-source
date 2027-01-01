@@ -8,6 +8,7 @@
 use crate::frame::{Frame, Ways, MAX_PEER_DATA};
 use crate::direct::Direct;
 use crate::mux::{OutQueue, HIGH_WATER};
+use crate::takeover::{Member, SCORE_MOST};
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -111,6 +112,8 @@ struct Slot {
     held: Option<(u64, OutQueue)>,
     /// The public key of that session's client, if it can be reached directly.
     key: Option<String>,
+    /// What that player brings when the server is gone (`crate::takeover`).
+    member: Option<Member>,
 }
 
 pub struct PeerHub {
@@ -145,6 +148,7 @@ impl Drop for PeerSeat {
         if s.held.as_ref().is_some_and(|(t, _)| *t == self.token) {
             s.held = None;
             s.key = None;
+            s.member = None;
             tell_ways(&g);
         }
     }
@@ -161,20 +165,70 @@ fn tell_ways(slots: &[Slot]) {
 
 impl PeerHub {
     pub fn new() -> Arc<PeerHub> {
-        let slots = (0..MAX_PEERS).map(|_| Slot { who: None, held: None, key: None }).collect();
+        let slots = (0..MAX_PEERS).map(|_| Slot { who: None, held: None, key: None, member: None }).collect();
         Arc::new(PeerHub { slots: Mutex::new(slots), next: AtomicU64::new(1) })
+    }
+
+    /// A hub where these testers already have their numbers, so that each gets the one they had on another server.
+    pub fn seated(who: impl IntoIterator<Item = (u8, String)>) -> Arc<PeerHub> {
+        let hub = PeerHub::new();
+        let mut g = hub.slots.lock().unwrap();
+        for (n, tester) in who {
+            if let Some(s) = g.get_mut((n as usize).wrapping_sub(1)) {
+                s.who = Some((tester, String::new()));
+            }
+        }
+        drop(g);
+        hub
+    }
+
+    /// The player in `seat` can go on without this server.
+    pub fn offer(&self, seat: &PeerSeat, m: Member) {
+        let mut g = self.slots.lock().unwrap();
+        let s = &mut g[seat.n as usize - 1];
+        if s.held.as_ref().is_some_and(|h| h.0 == seat.token) {
+            s.member = Some(m);
+        }
+    }
+
+    pub fn score(&self, n: u8, token: u64, score: u64) {
+        let mut g = self.slots.lock().unwrap();
+        let Some(s) = g.get_mut((n as usize).wrapping_sub(1)) else { return };
+        if let (Some(m), true) = (&mut s.member, s.held.as_ref().is_some_and(|h| h.0 == token)) {
+            m.score = score.min(SCORE_MOST) as u32;
+        }
+    }
+
+    /// Everybody who can go on without this server.
+    pub fn members(&self) -> Vec<Member> {
+        self.slots.lock().unwrap().iter().filter_map(|s| s.member.clone()).collect()
+    }
+
+    /// How many players are here.
+    pub fn held(&self) -> usize {
+        self.slots.lock().unwrap().iter().filter(|s| s.held.is_some()).count()
     }
 
     /// Give this tester and install a number: the one they had if it is free or still theirs,
     /// else the smallest free one. None when the set is full.
     pub fn join(self: &Arc<Self>, tester: &str, install: &str, out: OutQueue) -> Option<PeerSeat> {
+        self.join_as(None, tester, install, out)
+    }
+
+    /// `running`: the number their game runs with and can't change, from before this server started; theirs when nobody has it.
+    pub fn join_as(self: &Arc<Self>, running: Option<u8>, tester: &str, install: &str, out: OutQueue) -> Option<PeerSeat> {
         let me = Some((tester.to_string(), install.to_string()));
         let mut g = self.slots.lock().unwrap();
-        let i = g.iter().position(|s| s.who == me).or_else(|| g.iter().position(|s| s.held.is_none()))?;
+        let running = running.map(|n| (n as usize).wrapping_sub(1)).filter(|i| g.get(*i).is_some_and(|s| s.held.is_none() || s.who == me));
+        if running.is_some() {
+            g.iter_mut().filter(|s| s.who == me && s.held.is_none()).for_each(|s| s.who = None);
+        }
+        let i = running.or_else(|| g.iter().position(|s| s.who == me)).or_else(|| g.iter().position(|s| s.held.is_none()))?;
         let token = self.next.fetch_add(1, Ordering::Relaxed);
         g[i].who = me;
         g[i].held = Some((token, out));
         g[i].key = None;
+        g[i].member = None;
         // the same key on a second PC is another player: the seats before this one tell them apart
         let nth = 1 + g[..i].iter().filter(|s| s.who.as_ref().is_some_and(|w| w.0 == tester)).count();
         Some(PeerSeat { hub: self.clone(), n: i as u8 + 1, token, nth })
@@ -274,6 +328,22 @@ mod tests {
         let a = hub.join("alice", "i1", qa).unwrap();
         let b = hub.join("bob", "i1", qb).unwrap();
         (hub, a, b, ra, rb)
+    }
+
+    #[tokio::test]
+    async fn a_running_game_keeps_its_number_on_a_server_that_just_started() {
+        let hub = PeerHub::new();
+        let join = |n, who| {
+            let (q, r) = out_queue();
+            (hub.join_as(n, who, "i", q).unwrap(), r)
+        };
+        let (c, _r) = join(Some(3), "cyd");
+        let (x, _r) = join(Some(3), "eve");
+        let (y, _r) = join(Some(200), "fay");
+        assert_eq!((c.n, x.n, y.n), (3, 1, 2), "nobody takes another's, and nonsense counts for nothing");
+        drop(x);
+        assert_eq!(join(Some(7), "eve").0.n, 7);
+        assert_eq!(join(None, "eve").0.n, 7, "the old number is not hers any more");
     }
 
     #[tokio::test]
