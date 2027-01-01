@@ -60,6 +60,9 @@
 //   no definition  0x274C4A cmp qword [rax+0x18],0: a list of needs is looked up by the number of a definition, and number 0xFFFF
 //                  has none (fault address 0x18; one player twice, with the same registers). Null: an empty list, as the caller
 //                  takes the next lookup of the same number.
+//   stale map      0x324893 mov r8d,[rdi+8]; dec r8d: a hash is looked up in the map of a parent's definition, and the map can be
+//                  gone by then (fault at 0x3248A7, two seconds after a Crucible match, while the orbit loaded). Its size is a
+//                  power of two. Anything else, or more than its 16-bit answers can name: the function's own "not found".
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -69,7 +72,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 15
+#define NGUARDS 16
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -77,7 +80,8 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)",
                                        "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)",
                                        "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)",
-                                       "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)"};
+                                       "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)",
+                                       "definition map that is gone (eboot+0x324870)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -264,6 +268,22 @@ static int no_definition(u64* count) {
            d1_pointer_guard(0x274C4A, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, 0x274C4F, NULL, 0, 0x274D51, count);
 }
 
+static int stale_map(u64* count) {
+    static const u8 span[7] = {0x44, 0x8B, 0x47, 0x08, 0x41, 0xFF, 0xC8}, before[4] = {0x4C, 0x8B, 0x4F, 0x10};
+    static const u8 next[8] = {0x44, 0x21, 0xC0, 0x49, 0x8D, 0x4C, 0x39, 0x20};                 // and eax,r8d; lea rcx,[r9+rdi+0x20]: both free before
+    static const u8 none[9] = {0x31, 0xC0, 0x66, 0xBE, 0xFF, 0xFF, 0xEB, 0x0F, 0x0F};           // xor eax,eax; mov si,-1; jmp to the end
+    static const u8 size[] = {
+        0x8B, 0x4F, 0x08, 0xFF, 0xC9,                // mov ecx,[rdi+8]; dec ecx
+        0x44, 0x8D, 0x41, 0x01, 0x41, 0x21, 0xC8,    // lea r8d,[rcx+1]; and r8d,ecx (0 for a power of two)
+        0x81, 0xE1, 0, 0, 0xFE, 0xFF,                // and ecx,0xFFFE0000 (0 up to 0x20000, not for a size of 0)
+        0x41, 0x09, 0xC8                             // or r8d,ecx
+    };
+    const u8* f = (u8*)(D1_EBOOT + 0x324893);
+    return !memcmp(f - sizeof before, before, sizeof before) && !memcmp(f + sizeof span, next, sizeof next) &&
+           !memcmp((void*)(D1_EBOOT + 0x3248C6), none, sizeof none) &&
+           d1_pointer_guard(0x324893, span, sizeof span, D1_GUARD_RDI, size, sizeof size, span, sizeof span, 0x32489A, NULL, 0, 0x3248C6, count);
+}
+
 static int session_result(u64* count) {
     static const u8 ask[] = {0x48, 0x8B, 0x07, 0x48, 0x8D, 0xB5, 0x70, 0xFE, 0xFF, 0xFF, 0xFF, 0x50, 0x28};  // the call for the error
     static const u8 span[] = {0xBF, 0x13, 0, 0, 0, 0xBE, 4, 0, 0, 0}, end[] = {0x48, 0x8B, 0x05, 0x01, 0x88, 0x3B, 0x02, 0x48, 0x85, 0xC0};
@@ -398,6 +418,7 @@ void d1_guards_install(void) {
            ok & 64 ? "on" : "NOT FOUND");
     d1_log("[guard] session result: %s", session_result(&g_counts[11]) ? "on" : "NOT FOUND");
     d1_log("[guard] no definition: %s", no_definition(&g_counts[14]) ? "on" : "NOT FOUND");
+    d1_log("[guard] stale map: %s", stale_map(&g_counts[15]) ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();

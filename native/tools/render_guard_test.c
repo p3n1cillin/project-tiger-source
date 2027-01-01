@@ -196,6 +196,24 @@ static void test_copied_count(u8* code) {
     }
 }
 
+// The game's own lookup of a hash in a definition's map (0x324870) on maps that are there and one that is gone.
+static void test_stale_map(u8* code) {
+    int (*find)(const void*, u32, u16*) __attribute__((sysv_abi)) = (void*)(code + 0x324870);
+    _Alignas(16) struct { u32 seed, pad, size, pad2; u64 offset; u8 gap[24]; struct { u32 hash; s16 index; u16 flags; } e[4]; } map = {0};
+    map.offset = (u64)((u8*)map.e - (u8*)&map) - 0x20;
+    for (int i = 0; i < 4; i++) { map.e[i].hash = 0xABCD1234; map.e[i].index = 7; map.e[i].flags = 3; }
+    u16 more = 9;
+    for (map.size = 1; map.size <= 4; map.size *= 2) assert(find(&map, 0xABCD1234, &more) == 7 && more == 3);
+    map.size = 4;
+    assert(find(&map, 0x1111, &more) == -1 && more == 0 && g_counts[15] == 0);
+    static const u32 gone[] = {0, 3, 0x40000, 0x80000000, 0xFFFFFFFF, 0x0B5D1237};
+    for (int i = 0; i < 6; i++) {
+        map.size = gone[i]; more = 9;
+        assert(find(&map, 0xABCD1234, &more) == -1 && more == 0 && g_counts[15] == (u64)i + 1);
+    }
+    puts("56578 stale map passed: real maps answer as before, a size that cannot be is \"not found\"");
+}
+
 int main(void) {
     test_print_stack();
     const char* path = getenv("D1_EBOOT");
@@ -248,7 +266,7 @@ int main(void) {
     assert(g_counts && code[0x833411] == 0xE9);
     static const u32 null_site[] = {0xB5900E, 0xB58D43, 0xB58D48, 0xB593D6, 0xFF87B7, 0xFF8740};
     for (int i = 0; i < 6; i++) assert(code[null_site[i]] == 0xE9);
-    assert(code[0x274C4A] == 0xE9);
+    assert(code[0x274C4A] == 0xE9 && code[0x324893] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
     static const struct { u32 site; int n; } door[] = {{0x5D18C4, 2}, {0x5D1924, 2}, {0x5D1984, 2}, {0x5D2CA6, 6}, {0x5D2E48, 2}, {0x5D2F4B, 6},
         {0x5D3DBA, 2}, {0x5D3E4A, 2}, {0x5D3EDA, 2}, {0x404178, 6}, {0x5D33CE, 6}};
@@ -293,6 +311,7 @@ int main(void) {
     assert(g_counts[4] == 3);
     assert(out[0] == (0x1234 ^ 0x5678) && out[5] == out[0]);
     assert(!out[1] && !out[2] && !out[3] && !out[4]);
+    test_stale_map(code);
     test_null_guards(code);
     test_session_result();
     test_list_count(code);
