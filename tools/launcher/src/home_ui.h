@@ -59,7 +59,8 @@ HomeAct drawHome(HomeState& state, const HomeModel& model, ImVec2 size, float dt
 // With `offerItems` (a session running on Our servers) an Items button joins the row: the home row's own action, greyed until the item manager's
 // address is known (d1items::button). With `saveReport` (tester mode, while a session runs), "Save bug report" sits next to Cancel and sets *saveReport when pressed; it stops nothing.
 bool drawProgress(const std::string& title, const std::string& detail, ImVec2 size, bool* saveReport = nullptr,
-                  const char* cancelLabel = "Cancel", const std::string& notice = std::string(), bool offerItems = false);
+                  const char* cancelLabel = "Cancel", const std::string& notice = std::string(), bool offerItems = false,
+                  bool* events = nullptr);  // with `events`, an "Events" button sets it (the web page, over a running game)
 
 enum class UpdateAct { None, Retry, Close };
 // Mandatory update screen: checking, downloading (progress in [0, 1] draws a bar; < 0 draws a spinner), or failed (Try again + Close).

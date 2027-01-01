@@ -173,6 +173,8 @@ struct App {
     bool crashOffered = false; // the failed-start dialog on screen offers "Send a crash report"
     bool saveReportAsked = false;  // "Save bug report" on the Starting screen was pressed: written after the frame
     bool endSessionAsked = false;  // "End session" on the Playing screen of a Missions & strikes session was pressed: done after the frame
+    bool eventsAsked = false;  // "Events" on the Playing screen was pressed: done after the frame
+    bool eventsOpen = false;   // the web Events page covers the Playing screen
     bool openCrashReport = false;  // that button was pressed: open the dialog after the frame
     // The hosted servers. The address lives in memory only: never shown, logged, stored, put in a report or in this process' environment.
     bool hosted = false;           // this start plays on the hosted servers
@@ -2647,6 +2649,13 @@ void postKeysPage(bool saved, const std::string& error) {
     app.webUi->postMessageJson(d1l::encodeKeysMessage(d1l_settings::loadKeys(), now.pcLayout, now.native && webHasNative(), saved, error));
 }
 
+// The Events page next to a running game: the page shows nothing else until it is told to close.
+void setEventsOpen(bool open) {
+    app.eventsOpen = open;
+    app.webInfoSent.clear();  // Home is posted afresh the next time it is shown
+    app.webUi->postMessageJson(open ? R"({"type":"state/events","payload":{"open":true}})" : R"({"type":"state/events","payload":{"open":false}})");
+}
+
 void webUiMessage(const std::string& json) {
     if (!app.webUi) return;
     d1l::BridgeAction action = d1l::parseClientAction(json);
@@ -2806,6 +2815,11 @@ void webUiMessage(const std::string& json) {
         }
         break;
     case d1l::ActionType::HomeOpen: {  // the old home's buttons: each sets the same HomeAct the ImGui button did (run after the frame)
+        if (action.target == "playing") {  // Back on the Events page: to the Playing screen, which has End session
+            if (app.eventsOpen) setEventsOpen(false);
+            invalidate();
+            break;
+        }
         if (app.phase != Phase::Choose || !webHomeShown()) break;
         const std::string& t = action.target;
         const bool tester = d1l_wizard::testerMode();
@@ -2890,8 +2904,16 @@ bool webHomeShown() { return app.webUi && app.webUi->isVisible() && app.phase ==
 
 void syncWebHome() {
     if (app.webHomeFailed || app.phase == Phase::Updating) return;
-    const bool want = app.phase == Phase::Choose && !app.termsGate && !app.termsReadOnly && !d1ui::modalOpen() && !d1_upload::isOpen() &&
-                      !d1l_wizard::isOpen() && !d1l_settings::isOpen() && !d1l_account::isOpen() && !app.pickerOpen;
+    const bool uncovered = !app.termsGate && !app.termsReadOnly && !d1ui::modalOpen() && !d1_upload::isOpen() &&
+                           !d1l_wizard::isOpen() && !d1l_settings::isOpen() && !d1l_account::isOpen() && !app.pickerOpen;
+    if (app.eventsOpen) {
+        if (app.phase == Phase::Playing && uncovered && app.webUi && !app.webUi->failed()) {
+            if (!app.webUi->isVisible()) app.webUi->setVisible(true);
+            return;
+        }
+        setEventsOpen(false);  // the game ended or failed, or a message is up: the launcher's own screen comes back
+    }
+    const bool want = app.phase == Phase::Choose && uncovered;
     if (want && !app.webUi) {
         app.webUi = std::make_unique<d1ui::WebViewHost>();
         if (!app.webUi->create(app.window, GetModuleHandleW(nullptr), webUiMessage)) {
@@ -3080,8 +3102,13 @@ void renderFrame() {
         bool saveReport = false;
         const bool offerReport = d1l_wizard::testerMode() && app.phase == Phase::Starting;
         const bool endable = app.phase == Phase::Playing;  // every route: the launcher stays on the taskbar while the game runs
+        bool offerEvents = false;  // the web page, where it has loaded
+#ifdef D1L_WEBVIEW_UI
+        offerEvents = endable && app.webUi && app.webUi->isReady() && !app.webUi->failed();
+#endif
         if (d1ui::drawProgress(narrow(app.statusLine), narrow(app.detailLine), size, offerReport ? &saveReport : nullptr, endable ? "End session" : "Cancel",
-                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted && app.testPlay && !app.testTogether)) {
+                                noticeBannerNow(), app.phase == Phase::Playing && app.hosted && app.testPlay && !app.testTogether,
+                                offerEvents ? &app.eventsAsked : nullptr)) {
             if (endable) {
                 app.endSessionAsked = true;  // done after the frame: it stops processes and changes the screen
             } else {
@@ -3148,6 +3175,12 @@ void runPending() {
         d1ui::gfxShowWindow(app.window);
         invalidate();
     }
+#ifdef D1L_WEBVIEW_UI
+    if (app.eventsAsked) {
+        app.eventsAsked = false;
+        if (app.phase == Phase::Playing && app.webUi) setEventsOpen(true);  // syncWebHome() shows it
+    }
+#endif
     if (app.saveReportAsked) {  // "Save bug report" on the Starting screen
         app.saveReportAsked = false;
         d1l_wizard::bugReport(app.window, app.root);

@@ -47,7 +47,7 @@ class Contract(unittest.TestCase):
             self.assertTrue(callable(getattr(L.Launcher, method, None)), f"{kind}: Launcher.{method} is missing")
 
     def test_host_messages_have_the_fields_messages_ts_declares(self):
-        self.assertEqual(set(ts_union("HostMessage")), {"init", "state/update", "state/info", "state/display", "state/controls", "state/game", "state/keys", "state/servers", "state/friends", "state/clan"})
+        self.assertEqual(set(ts_union("HostMessage")), {"init", "state/update", "state/info", "state/display", "state/controls", "state/game", "state/keys", "state/servers", "state/friends", "state/clan", "state/events"})
         got = {
             "InitState": json.loads(B.init_message("1.2.3", "Tester release 1.2.3", True, "hosted"))["payload"],
             "UpdateState": json.loads(B.update_message("updating", "download", 5, 10, "1.2.4"))["payload"],

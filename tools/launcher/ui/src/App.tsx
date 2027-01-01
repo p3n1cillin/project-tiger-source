@@ -46,6 +46,7 @@ export default function App() {
   const [servers, setServers] = useState<ServersState | null>(null);
   const [tab, setTab] = useState<SettingsTab | null>(null);  // the settings page that is open; null: the home
   const [events, setEvents] = useState(false);  // the Events page is open
+  const [playing, setPlaying] = useState(false);  // ... over a running game: nothing else, whatever other state arrives
 
   useEffect(() => listenToHost((raw) => {
     const message = parseHostMessage(raw);
@@ -57,6 +58,7 @@ export default function App() {
     if (message?.type === "state/game") setGame(message.payload);
     if (message?.type === "state/keys") setKeys(message.payload);
     if (message?.type === "state/servers") setServers(message.payload);
+    if (message?.type === "state/events") setPlaying(message.payload.open);
     if (message?.type === "state/clan") setClan((old) => ({ ...old, ...message.payload }));
     if (message?.type === "state/friends") {
       const p = message.payload;
@@ -94,6 +96,7 @@ export default function App() {
     onBack: () => setTab(null),
     onOther: () => { setTab(null); postClientAction({ type: "home/open", payload: { target: "settings" } }); },
   };
+  if (playing) return <EventsScreen onBack={() => postClientAction({ type: "home/open", payload: { target: "playing" } })} />;
   if (info && tab === "display") return <DisplayScreen state={display} onAction={postClientAction} nav={nav} />;
   if (info && tab === "controls") return <ControlsScreen state={controls} onAction={postClientAction} nav={nav} />;
   if (info && tab === "game") return <GameScreen state={game} onAction={postClientAction} nav={nav} />;

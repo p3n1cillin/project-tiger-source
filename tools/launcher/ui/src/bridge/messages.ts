@@ -166,7 +166,8 @@ export type HostMessage =
   | { type: "state/keys"; payload: KeysState }
   | { type: "state/servers"; payload: ServersState }
   | { type: "state/friends"; payload: FriendsUpdate }
-  | { type: "state/clan"; payload: ClanUpdate };
+  | { type: "state/clan"; payload: ClanUpdate }
+  | { type: "state/events"; payload: { open: boolean } };  // Windows, over a running game: only the Events page, until closed
 
 export type ClientAction =
   | { type: "ui/ready" }
@@ -174,6 +175,7 @@ export type ClientAction =
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
   | { type: "home/play"; payload: { mode: "friends-host" } | { mode: "friends-join"; code: string } }  // servers on a player's own PC
   | { type: "home/open"; payload: { target: HomeTarget } }
+  | { type: "home/open"; payload: { target: "playing" } }  // Back from that page
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "settings/get-display" }
   | { type: "settings/save-display"; payload: DisplaySettings }
@@ -270,6 +272,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
       ? { type: "state/servers", payload: payload as unknown as ServersState }
       : null;
   }
+  if (message.type === "state/events") return typeof payload.open === "boolean" ? { type: "state/events", payload: { open: payload.open } } : null;
   if (message.type === "state/friends") {
     if (typeof payload.error !== "string") return null;
     const friends = Array.isArray(payload.friends) ? payload.friends : null;
