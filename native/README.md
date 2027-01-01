@@ -381,7 +381,7 @@ F10 saves general choices in `<user dir>/settings.ini` and KBM keybindings in De
 that 0.1.37 and earlier builds do not read `key.26`+ or mouse bind codes from `settings.ini`).
 In cursor menus the arrow keys also move the cursor, unless you move with them, `F` dismantles,
 discards, or abandons items and bounties (Square), `Q` compares items (R2), Interact (`E`) shows
-damage types (L2), holding Shift for a moment locks or unlocks hovered items (R3, separate from in-world
+damage types (L2; not when it is on `F` or `Q`), holding Shift for a moment locks or unlocks hovered items (R3, separate from in-world
 Highlight Player), holding Ctrl toggles Hide Menu on Inspect screens (L3; neither when the key is another
 action's), and a hold-triangle prompt such as the results screen's Continue is held with
 the right mouse button. Sliders save on

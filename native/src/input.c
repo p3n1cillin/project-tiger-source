@@ -763,8 +763,10 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
             continue;
         }
         if (ui_mode == D1_UI_MODE_CURSOR && a == D1_KEY_INTERACT) {
-            // Destiny 2 PC menu bind: Interact (E) holds L2 -> Show Damage Types.
-            ui_pad->buttons |= B_L2;
+            // Destiny 2 PC menu bind: Interact (E) holds L2 -> Show Damage Types. F and Q keep their own menu binds
+            // (Dismantle and Compare, below): with Interact on F, nothing could be dismantled.
+            u16 held = k0 && k0 < (u16)n && k[k0] ? k0 : k1;
+            if (held != 9 && held != 20) ui_pad->buttons |= B_L2;
             continue;
         }
         if (ui_mode == D1_UI_MODE_MODAL && (ac->axis == AX_LX || ac->axis == AX_LY)) {
