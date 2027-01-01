@@ -24,6 +24,7 @@ RESPONDER = PS4 / "d1-server/crates/d1-responder"
 CODE_ENDED = {
     0xA97C7CB0: (0, 3, 5), 0x10C9E3B4: (0, 3, 5), 0x787D6BB1: (0, 3, 5),  # A Titan, Hunter, Warlock Rises: fly to the Tower, wear what was given
     **{line: (5,) for line in (0xE8234878, 0xE13B35D2, 0x9ECF24A9, 0xD15F114E, 0xFC265F1F, 0x36C41BA0)},  # the six Paths: the full grid
+    0x786AC5BA: (2, 5, 8),  # Channeling the Corruption: the SIVA Engines (siva.rs)
     0xE1DB58B6: (0,), 0x2D640E92: (0,),  # The Crux of Darkness (husk.rs), The Sleeper Stirs (sleeper.rs)
 }
 
