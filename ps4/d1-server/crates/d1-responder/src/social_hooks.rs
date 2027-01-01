@@ -110,6 +110,18 @@ pub fn keep_side(side: MemoryStore) {
     }
 }
 
+/// A new Guardian starts without the side store of the one who had its SOID.
+pub fn forget_side(soid: u64) {
+    if let Ok(mut g) = SIDE.lock() {
+        g.remove(&soid);
+    }
+}
+
+#[cfg(test)]
+pub fn has_side() -> bool {
+    SIDE.lock().is_ok_and(|g| g.contains_key(&side_key()))
+}
+
 /// The player store's refund record as a receipt (buckets from the sale table).
 pub fn receipt_from(r: &crate::player_store::Refund, sales: &HashMap<(u8, u16), Sale>) -> Receipt {
     let sale = sales.get(&(r.vendor, r.sale));

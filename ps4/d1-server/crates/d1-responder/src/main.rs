@@ -5354,7 +5354,7 @@ async fn main() -> Result<()> {
                                                                                 Some(s) => warn!("      ⚠ character select: 504 names character {s:#018x}, but we served {served:#018x}"),
                                                                                 None => warn!("      ⚠ character select: 504 carries no readable character SOID"),
                                                                             }
-                                                                            if another && select.signed_out {
+                                                                            if (another || select.another) && select.signed_out {
                                                                                 player_store::push_own_cards();
                                                                             }
                                                                             let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
