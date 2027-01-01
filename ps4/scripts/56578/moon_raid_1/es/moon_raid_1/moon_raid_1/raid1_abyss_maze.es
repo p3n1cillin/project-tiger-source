@@ -21,15 +21,17 @@
 # order. Which squads come, and when, follows one run of the live capture, which
 # crossed the bridge to the next phase; its later rows sit two places below
 # 56578's and it holds no client report, so the pairing with triggers is ours.
+# That run never places sq_knights_finale and sq_thrall_triggered[3]; ours come with
+# sq_thrall[3] while the bridge builds (players of the original remember a crowd of thrall, cursed
+# ones and sword knights there; these three spawn at the plate, by nearest-orders.tsv).
 # Left out, as that run never places them: sq_shrieker, sq_shrieker_finale (and
-# its left and right), sq_thrall_bridge_farside, sq_ogre_farside,
-# sq_knights_finale and sq_thrall_triggered[3].
+# its left and right), sq_thrall_bridge_farside and sq_ogre_farside.
 # The grid triggers and the thrall triggers are declared without a volume: the
 # rows name the volumes (tv_grid_upper_level, tv_grid_mid_level, ...) but not
 # which belongs to which trigger.
 # The darkness snare (ho_darkness_snare) is on everybody from the maze's start, as in that run:
 # the Weight of Darkness, which grows away from the lamps and goes beside one; the lamps do
-# that by themselves. The door behind the last bridge opens as the plate is first stood on.
+# that by themselves. It is off for everybody once the bridge stands (players of the original). The door behind the last bridge opens as the plate is first stood on.
 # Not written: the shrieker timer (sent but never started in that run), the thrall
 # spawn machines, ho_kill and ho_invulnerable (that run puts neither on anybody we
 # can tell) and ai_avoidance_volume.
@@ -38,11 +40,12 @@
 objective obj_grid
 objective obj_knights
 objective obj_finale
-@member_counts([{0x8FC74ADA: 6, 0x72C51822: 1}, {0x8FC74ADA: 6, 0x72C51822: 1}, {0x8FC74ADA: 6, 0x72C51822: 1}, {0x8FC74ADA: 6, 0x72C51822: 1}])
+@member_counts([{0x8FC74ADA: 7, 0x72C51822: 1}, {0x8FC74ADA: 7, 0x72C51822: 1}, {0x8FC74ADA: 7, 0x72C51822: 1}, {0x8FC74ADA: 7, 0x72C51822: 2}])
 static_array<squad, 4> sq_thrall
-@member_counts([{0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}, {0x8FC74ADA: 4}])
+@member_counts([{0x8FC74ADA: 6}, {0x8FC74ADA: 6}, {0x8FC74ADA: 6}, {0x8FC74ADA: 6}, {0x8FC74ADA: 6}, {0x8FC74ADA: 6}])
 static_array<squad, 6> sq_thrall_triggered
 static_array<squad, 4> sq_shrieker
+@member_counts({0x8FC74ADA: 7, 0x72C51822: 2})
 squad sq_thrall_bridge
 squad sq_thrall_bridge_farside
 squad sq_shrieker_finale
@@ -52,6 +55,7 @@ squad sq_ogres
 squad sq_ogre_farside
 squad_member sq_ogre_farside__cell_1
 static_array<squad, 2> sq_knights
+@member_counts({0xA2DA2AC9: 2})
 squad sq_knights_finale
 static_array<squad, 2> sq_final_wizards
 static_array<object, 7> o_chest
@@ -65,9 +69,13 @@ sequence au_hive_wave_announce
 encounter_handle moon_raid_1_audio
 int first_knight_seconds = 22    # after the Abyss starts, in one run of the original; no trigger is seen
 int second_knight_seconds = 52   # after the first
-int refill_seconds = 12          # thrall keep coming until the plate is stood on: ours, as are the counts
-int crowded = 20                 # no more of them while so many stand
-static_array<bool, 10> thrall_on
+int refill_seconds = 5           # thrall keep coming, on the way and as the bridge builds: ours, as are the counts
+int crowded = 24                 # no more of them while so many stand: the client has room for 40 units (see the README)
+int finale_knight_seconds = 25   # from the first two knights at the plate to the next
+int latest = -1                  # the three places the party reached last
+int before = -1
+int earlier = -1
+bool bridge_stands = false
 moon_raid_1_abyss_sigil finale_sigil
 trigger_volume tv_bridge
 player_monitor pm_bridge bind(tv_bridge)
@@ -126,6 +134,7 @@ script ss_abyss():
         sq_final_wizards[i].set_objective(obj_finale)
         sq_final_wizards[i].set_task(3 + i)
     sq_knights_finale.set_objective(obj_finale)
+    sq_knights_finale.set_task(5)
     sq_shrieker_finale.set_objective(obj_finale)
     sq_ogres.set_objective(obj_finale)
     sq_ogres.set_task(1)
@@ -161,22 +170,49 @@ def thrall(i):
         return sq_thrall[i]
     return sq_thrall_triggered[i - 4]
 
-def send(i):
-    thrall(i).place()
-    thrall_on[i] = true
+def there():
+    n = 0
+    for k in range(0, 10):
+        n = n + thrall(k).alive_count()
+    return n
 
-# The thrall of every place the party has been to come again, a place at a time.
+# The party has reached a place. In a crowd, who was left three places back goes: there has to be room for who comes.
+def send(i):
+    if earlier >= 0 and there() >= crowded:
+        thrall(earlier).remove()
+    earlier = before
+    before = latest
+    latest = i
+    thrall(i).place()
+
+# The thrall of the last three places come again, the latest first: whoever stands further back would only take the room.
 script sc_refill():
     while not finale_sigil.stood_on():
-        for i in range(0, 10):
-            if thrall_on[i] and not finale_sigil.stood_on():
-                n = 0
-                for k in range(0, 10):
-                    n = n + thrall(k).alive_count()
-                if n < crowded and thrall(i).alive_count() <= 1:
-                    thrall(i).respawn()
-                    sleep(refill_seconds)
+        for i in [latest, before, earlier]:
+            if i >= 0 and not finale_sigil.stood_on() and there() < crowded and thrall(i).alive_count() <= 1:
+                thrall(i).respawn()
+                sleep(refill_seconds)
         sleep(1)
+
+# While the bridge builds: thrall and cursed thrall without end at the plate, and twice two sword knights.
+script sc_finale_thrall():
+    sq_thrall[3].set_objective(obj_finale)
+    sq_thrall[3].set_task(5)
+    sq_thrall_triggered[3].set_objective(obj_finale)
+    sq_thrall_triggered[3].set_task(5)
+    while not bridge_stands:
+        for i in [3, 7]:
+            if not bridge_stands and there() < crowded and thrall(i).alive_count() <= 2:
+                thrall(i).respawn()
+                sleep(refill_seconds)
+        sleep(1)
+
+script sc_finale_knights():
+    for n in range(0, 2):
+        sleep_until(sq_knights_finale.alive_count() == 0, 1)
+        if not bridge_stands:
+            sq_knights_finale.respawn()
+            sleep(finale_knight_seconds)
 
 # The thrall that wake as the party passes each trigger (paired by index,
 # ours).
@@ -256,7 +292,12 @@ script sc_sigil():
     sq_ogres.place()
     moon_raid_1_audio.abyss_finale()
     au_hive_wave_announce.start()
+    sc_finale_thrall.wake()
+    sc_finale_knights.wake()
     finale_sigil.specops_abyss_bridge.build()
+    bridge_stands = true
+    ho_darkness_snare.clear_filter()
+    feed.announce("0xB5377FC1")  # The bridge is fully formed
     moon_raid_1_audio.abyss_bridge_built()
     carry_mark(sq_thrall_bridge)
     sq_thrall_bridge.place()
@@ -275,7 +316,10 @@ def entered():
 
 # The party is out: no darkness and no more thrall.
 def leave():
-    sc_refill.kill()
+    for sc in [sc_refill, sc_finale_thrall, sc_finale_knights]:
+        sc.kill()
+    for sq in [sq_thrall_bridge, sq_knights_finale, sq_ogres]:
+        sq.remove()
     ho_darkness_snare.clear_filter()
     for i in range(0, 10):
         thrall(i).remove()

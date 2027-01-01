@@ -281,26 +281,26 @@ VAULT_YEAR_1 = {  # normal, and what hard adds
 }
 
 
-# Crota's End before Age of Triumph: every piece has one row of the same name from year 1. The weapons of an encounter and the ship
-# and shader of hard mode are Destinypedia's; the armour pays where its level 42 row does, and the class items, materials and their
-# number are as in the Vault (ours). Left out: Crux of Crota and the Husk of the Pit (no source says what dropped them).
-CROTA_SOURCE = 'destinypedia.com/Crota\'s_End ("Rewards"), one source; the armour\'s places and the materials are ours; items: the year 1 rows of the manifest'
+# Crota's End before Age of Triumph: every piece has one row of the same name from year 1. Where each drops, and what only one of the two
+# modes has, is a loot table a player kept on bungie.net from polls until February 2016 (#2156); how many materials is ours. Left out:
+# exotic weapons, since how often one came is not known, and the Crux of Crota, which the responder draws by itself (crux.drop).
+CROTA_SOURCE = "a player's loot table, from polls (bungie.net forum post 84639600, last edited 2 February 2016); the number of materials is ours; items: the year 1 rows of the manifest"
 CROTA_CLASS_ITEMS = [4253790216, 1349707258, 2339580799]  # Shroud of Flies, Mark of the Pit, Bone Circlet
 CROTA_GLOVES = [1736102875, 1462595581, 3148626578]  # Hunter, Titan, Warlock, as below
 CROTA_CHEST_BOOTS = [1261228341, 186143053, 2450884227, 3786747679, 3009953622, 3549968172]
 CROTA_HELMETS = [1311326450, 1898281764, 2477121987]
-CROTA_PRIMARIES = [868574327, 4144666151, 437329200, 4252504452]  # Oversoul Edict, Abyss Defiant, Word of Crota, Fang of Ir Yût
 CROTA_MATERIALS = [616706469] * 3 + [769865458] * 3  # Radiant Energy, Radiant Shards
-CROTA_LAST = [560601823, 788203480, 2361858758, 1906496743, 3458901841, 845577225]  # Black Hammer, Song of Ir Yût, Hunger of Crota, Cryptographic, "Light in the Abyss", S-13 "Graverobber"
-CROTA_YEAR_1 = {
-    'the-abyss': (CROTA_CLASS_ITEMS, []),
-    'the-bridge': ([3615265777, 1267147308] + CROTA_GLOVES, []),  # Swordbreaker, Light of the Abyss
-    'ir-yut': (CROTA_PRIMARIES + [1267147308] + CROTA_CHEST_BOOTS, []),
-    'crota': (CROTA_PRIMARIES + CROTA_LAST + CROTA_HELMETS, [1906496742, 3458901840]),  # Glowhoo, "Bane of Dark Gods"
+CROTA_YEAR_1 = {  # both modes, what hard adds, what only normal has
+    'the-abyss': (CROTA_GLOVES, [868574327], []),  # Oversoul Edict
+    'the-bridge': (CROTA_CHEST_BOOTS, [4144666151], []),  # Abyss Defiant
+    'ir-yut': (CROTA_CLASS_ITEMS, [], []),
+    'crota': (CROTA_HELMETS + [1906496743, 3269301481],  # Cryptographic, the emblem "Crota's End"
+              [437329200, 4252504452, 1906496742, 3458901840, 845577225],  # Word of Crota, Fang of Ir Yût, Glowhoo, "Bane of Dark Gods", S-13 "Graverobber"
+              [1267147308, 3615265777, 560601823, 788203480, 2361858758, 3458901841]),  # Light of the Abyss, Swordbreaker, Black Hammer, Song of Ir Yût, Hunger of Crota, "Light in the Abyss"
 }
 # Raid -> what its encounters paid in year 1, its chests, the materials beside each, and where that is from.
 YEAR_1 = {'Vault of Glass': (VAULT_YEAR_1, VAULT_CLASS_ITEMS, VAULT_MATERIALS, VAULT_TESTER),
-          "Crota's End": (CROTA_YEAR_1, CROTA_CLASS_ITEMS, CROTA_MATERIALS, CROTA_SOURCE)}
+          "Crota's End": (CROTA_YEAR_1, [], CROTA_MATERIALS, CROTA_SOURCE)}
 
 
 def loot_by_level(d, levels):
@@ -316,9 +316,9 @@ def loot_by_level(d, levels):
     for r in rows.get('the-abyss', {}).get('rewards', []):
         r['items'] = r['items'] + [h for h in LEGENDARY_ENGRAMS if h not in r['items']]
     year_1 = lambda label, hashes, items: {'label': label, 'activity_hashes': hashes, 'items': items + materials, 'evidence': ev('community', source)}
-    for row, (base, more) in [(rows[k], v) for k, v in encounters.items()] + [(c, (chest, [])) for c in d.get('chests', [])]:
+    for row, (base, more, *only) in [(rows[k], v) for k, v in encounters.items()] + [(c, (chest, [])) for c in d.get('chests', [])]:
         row['rewards'] = [{'label': r['label'], 'activity_hashes': triumph, **{k: v for k, v in r.items() if k != 'label'}} for r in row.get('rewards', [])]
-        row['rewards'] += [year_1('year 1, normal', normal, base), year_1('year 1, hard', hard, base + more)]
+        row['rewards'] += [year_1('year 1, normal', normal, base + sum(only, [])), year_1('year 1, hard', hard, base + more)]
 
 
 # King's Fall and Wrath of the Machine below their 390 Light modes, all of them at level 42: the manifest's own source of an item tells

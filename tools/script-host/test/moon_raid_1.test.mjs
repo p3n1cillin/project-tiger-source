@@ -152,6 +152,7 @@ async function phaseRun(phaseIndex) {
         const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeIndex}`);
         if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
         if (c.kind === "object" && c.state.present) seen.present.add(name);
+        if (name === "ho_darkness_snare") seen.snare = c.state.filter != null;
         if (c.kind === "triggerGroup") seen.zones.push([name, c.state.state, names.get(`${c.state.volume?.bundle >>> 0}:${c.state.volume?.typeIndex}`)]);
         if (c.kind === "object" && c.state.device?.position === 1) seen.raised.add(name);
         // The device command's first channel: its counter and whether the object is there.
@@ -223,13 +224,17 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     send("trigger", "finale_sigil.pt_sigil");
     assert.ok(seen.placed.has("sq_ogres") && seen.raised.has("o_door_device_controller"));
     assert.deepEqual([seen.power.get(segments[0]), seen.power.get(segments[1])], [1, 0], "one segment at a time");
-    wait(45);
+    wait(5);
+    assert.ok(seen.placed.has("sq_knights_finale") && seen.placed.has("sq_thrall_triggered[3]"), "sword knights and thrall fight the party at the plate");
+    wait(40);
     assert.ok(segments.every((s) => !seen.raised.has(s)), "not raised before 60 s");
+    assert.equal(seen.snare, true, "the darkness lasts until the bridge stands");
     assert.ok(!seen.placed.has("sq_thrall_bridge"));
     wait(15); // the client reports nothing more: the build finishes by itself
     for (const segment of segments) assert.ok(seen.power.get(segment) === 1 && seen.raised.has(segment), segment);
     assert.ok(seen.placed.has("sq_thrall_bridge"), "the bridge's thrall come once it has risen");
-    const never = ["sq_shrieker[0]", "sq_shrieker_finale", "sq_knights_finale", "sq_ogre_farside", "sq_thrall_bridge_farside"];
+    assert.equal(seen.snare, false, "no darkness once the bridge stands");
+    const never = ["sq_shrieker[0]", "sq_shrieker_finale", "sq_ogre_farside", "sq_thrall_bridge_farside"];
     assert.deepEqual(never.filter((s) => seen.placed.has(s)), [], "what the recorded run never places");
     send("trigger", "pt_finale_finished");
     send("trigger", "raid1_abyss_maze_phase.pt_phase_complete");
@@ -353,6 +358,30 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     assert.ok(off - harmed <= 15, `off ${(off - harmed) / 10} s after it came, the plate left at once`);
     assert.deepEqual(fell.slice().sort((x, y) => y - x), fell, "from the far end");
     assert.ok(fell[0] - fell[6] >= 25 && fell[0] - fell[6] <= 60, `in ${(fell[0] - fell[6]) / 10} s`);
+  });
+
+  it("one Guardian alone meets both totems, and the Swordbearer before the bridge is whole", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+    await w.start(PHASES.indexOf("raid1_lens_bridge_phase"));
+    const harm = () => [...w.hopOns.values()].filter((h) => /sentinel_[12]\.ho_wipe$/.test(h.row.name) && h.state?.players).length;
+    const came = [], whole = () => (w.up("specops_lens_bridge.o_bridge6")?.dev ?? 0) === 1;
+    let on, off, taken, knight, stood;
+    const party = () => {
+      if (w.now < 100) return; // the phase begins
+      on ??= taken ??= w.now;
+      if (off === undefined && harm() === 2) { came.push((w.now - on) / 10); off = w.now; }
+      if (off !== undefined && w.now - off >= 15) { on = w.now; off = undefined; }
+      if ([...w.squads.values()].some((s) => s.row.name === "sq_red_knight" && s.alive.length)) knight ??= (w.now - taken) / 10;
+      if (whole()) stood ??= (w.now - taken) / 10;
+      w.monitor("pm_near_side", 1);
+      w.monitor("specops_lens_sigil.pm_sigil", off === undefined ? 1 : 0);
+    };
+    await w.run(LIMIT_SECONDS, party, (world) => stood !== undefined || world.errors.length > 0 || world.now > 1200);
+    assert.deepEqual(w.errors, []);
+    assert.ok(came[0] >= 10 && came[0] <= 12 && came.slice(1).every((s) => s >= 3 && s <= 5), `the harm after ${came} s on the plate`);
+    assert.ok(knight >= 11 && knight <= 16, `the Swordbearer after ${knight} s`);
+    assert.ok(stood >= 24 && stood <= 40, `the bridge after ${stood} s`);
   });
 
   // The parts (switch masks) are those one run of the original sends; the party is lost once more in Crota's room.

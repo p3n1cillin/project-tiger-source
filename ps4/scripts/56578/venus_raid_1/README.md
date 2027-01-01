@@ -142,7 +142,7 @@ that every declared member is a row of its bundle with the row's type, and lets 
 
 - Rows left unused: the hard mode's (`hard_mode_*`, `vog_hard_mode_push` x9, `oracle_h[0..5]`: the notes hold no
   hard mode), the Praetorians' shields and the leaders' filters in the opening, the patrol beacons, the volumes named
-  quarantine, `of_relic`'s container, `final_relic`, the present's two Oracles, `pm_warp_ruins`, `pm_raid_pit`, `pm_temp`,
+  quarantine, `of_relic`'s container, `final_relic`, `pm_warp_ruins`, `pm_raid_pit`, `pm_temp`,
   the test rows (`pt_test`, `test_node`, `test_sound`). The chests and spirit blooms of the patrol zone the opening plays
   in are not the raid's.
 - Names still written as a number (four temperaments, one ability, the performance over Atheon's fight): what they are called is not known.

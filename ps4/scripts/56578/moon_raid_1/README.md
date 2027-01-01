@@ -90,7 +90,10 @@ The Abyss ends at a wall. The server moves the party from there to the Bridge it
 
 The hall's chest door shuts a minute after the party came in in that run. Here it stays open, so nobody misses the chest or is shut in.
 
-The Bridge asks for six, as in the original. With fewer in the party it asks for fewer (`near_hands`, `far_hands` in `raid1_lens_bridge.es`); that is ours.
+The Bridge asks for six, as in the original. Its totems wake for a party of any size. Footage of one Guardian alone in the original (linked by a player) has the totem's harm
+11 s after the plate is taken, off as it is left and back 3.3 to 3.8 s after each return, the Swordbearer after 12 s, the bridge whole after 31 s with
+short steps off the plate, and falling 5 s after the plate is left. With fewer in the party the far plate asks for fewer (`far_hands` in `raid1_lens_bridge.es`),
+and for one alone the bridge stands until it is crossed; both are ours.
 
 ## Room for who has to come
 
@@ -104,6 +107,10 @@ inferred.
 **Ours:** who is left at the bridge goes when the hall begins, who is left in the hall when Ir Yut's fight does, and hers when Crota's does. No new group
 comes at her sides, or in Crota's waves, while more than `full` (18) of that fight are left. The same party then has the Wizards at 29 and 22, and at most
 32 units with Crota. What the original did with those who are left is not known.
+
+**The Abyss (ours, after players of the original):** the thrall of the last three places the party reached keep coming, 24 at most, because whoever stands
+further back only takes the room. While the bridge builds, thrall and cursed thrall come at the plate without end, and twice two sword knights; as it stands the
+Weight of Darkness is off for everybody.
 
 ## Run it
 

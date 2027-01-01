@@ -16,7 +16,9 @@ hop_on ho_wipe
 trigger_volume tv_sentinel
 player_monitor pm_sentinel bind(tv_sentinel)
 int charge_seconds = 10
+int again_seconds = 3.5    # once it has been full: footage of one Guardian alone has its harm back 3.3 to 3.8 s after each return to the plate
 bool awake = false
+bool warm = false
 
 def raise():
     o_sentinel.create()
@@ -37,9 +39,15 @@ def rest():
         ho_wipe.clear_filter()
         o_sentinel.set_device_position(0)
 
+# The bridge has fallen: the next charge takes its full time.
+def cool():
+    warm = false
+
 script sc_charge():
     charge = 0
-    o_sentinel.set_device_position(0.1)
+    if warm:
+        charge = charge_seconds - again_seconds
+    o_sentinel.set_device_position(0.1 + 0.9 * charge / charge_seconds)
     while awake:
         sleep(0.5)
         if guarded():
@@ -51,4 +59,5 @@ script sc_charge():
             charge = charge + 0.5
             o_sentinel.set_device_position(0.1 + 0.9 * charge / charge_seconds)
             if charge >= charge_seconds:
+                warm = true
                 ho_wipe.set_all_players()

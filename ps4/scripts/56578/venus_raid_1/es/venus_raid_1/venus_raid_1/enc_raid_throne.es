@@ -8,13 +8,15 @@
 # enc_raid_throne. The door, the throne's glass, two pillars and the four time
 # gates they open: a and b of the past, a and b of the future. At the Gatekeepers,
 # while the way to a time is open, a Praetorian comes for the pillar that opened
-# it, again and again; if it gets to stand there the gates shut, and the pillar has
-# to be turned once more.
+# it, again and again; if it gets to stand there the gates shut, the pillar has
+# to be turned once more, and that side's Oracle sings in the present: left alone to
+# its end it is the death of everybody, as at Atheon.
 #
 # From the rows: the pillars, the gates, the Praetorians' squads, one a side (the future's
 # is Project Golden Age's finding), and the pillars' objectives, whose one place is the plate. That the Praetorian shuts the gates is
-# the community's (Destinypedia, unverified). The seconds are ours: open values. Not written: the present's two
-# Oracles, the Praetorians' shields, the at_p8 timers, the monitor of the present,
+# the community's (Destinypedia, unverified), and so is that the two Oracles of the
+# present (rows) come then (Project Golden Age's guides). The seconds are ours: open values, and so is that nobody
+# is doomed while nobody is in the present to shoot. Not written: the Praetorians' shields, the at_p8 timers,
 # the effects on who is left behind.
 
 @activity_bundle("enc_raid_throne")
@@ -29,10 +31,17 @@ venus_raid_1_time_gate vex_raid_time_gate_past_a
 venus_raid_1_time_gate vex_raid_time_gate_past_b
 venus_raid_1_time_gate vex_raid_time_gate_future_a
 venus_raid_1_time_gate vex_raid_time_gate_future_b
+venus_raid_1_oracle oracle_present_past
+venus_raid_1_oracle oracle_present_future
+hop_on ho_prophecy_of_doom
+trigger_volume tv_present
+player_monitor pm_present bind(tv_present)
+incident_listener feed
 static_array<squad, 1> sq_p_past_minotaur
 static_array<squad, 1> sq_p_future_minotaur
 int attacker_after = 3     # open value: seconds from the gates to the first Praetorian
 int attacker_again = 7     # open value: from one's death to the next
+int gate_oracle_seconds = 10   # ours, beside the 2.5 s it takes to appear; the guides say about five in all
 bool furnished = false
 bool attacked = false
 bool past_open = false
@@ -110,10 +119,13 @@ def finish(side):
         sc_past.kill()
         sc_attacker.kill()
         sq_p_past_minotaur[0].remove()
+        sc_past_oracle.kill()
     else:
         sc_future.kill()
         sc_future_attacker.kill()
         sq_p_future_minotaur[0].remove()
+        sc_future_oracle.kill()
+    gate_oracle(side).vanish()
     gates(side)[0].close()
     pillar(side).disarm()
 
@@ -141,12 +153,36 @@ script sc_future():
         close_gates(1)
 
 script sc_attacker():
-    attack(past_pillar, sq_p_past_minotaur[0])
+    attack(0, sq_p_past_minotaur[0])
 
 script sc_future_attacker():
-    attack(future_pillar, sq_p_future_minotaur[0])
+    attack(1, sq_p_future_minotaur[0])
 
-def attack(at, sq):
+def gate_oracle(side):
+    if side == 0:
+        return oracle_present_past
+    return oracle_present_future
+
+script sc_past_oracle():
+    sing(oracle_present_past)
+
+script sc_future_oracle():
+    sing(oracle_present_future)
+
+def sing(oracle):
+    oracle.unmark()
+    oracle.seconds = gate_oracle_seconds
+    oracle.appear()
+    sleep(1)
+    sleep_until(not oracle.standing, 0.5)
+    if oracle.missed and pm_present.test_any_inside():
+        ho_prophecy_of_doom.set_all_players()
+        sleep(6)
+        ho_prophecy_of_doom.clear_filter()
+    oracle.unmark()
+
+def attack(side, sq):
+    at = pillar(side)
     sleep(attacker_after)
     at.march(sq)
     for name in ["temper_combat_no_teleport_path", "0x61902440", "0xE41EE95C"]:
@@ -155,7 +191,12 @@ def attack(at, sq):
         sq.respawn()
         sleep_until_timeout(sq.alive_count() > 0, 15)
         while sq.alive_count() > 0:
-            at.seize(sq.count_at_firing_area() > 0)
+            if at.seize(sq.count_at_firing_area() > 0):
+                feed.announce("0x13771305")  # The Vex control a Sync Plate
+                if side == 0:
+                    sc_past_oracle.restart()
+                else:
+                    sc_future_oracle.restart()
             sleep(1)
         at.seize(false)
         sleep(attacker_again)

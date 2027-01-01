@@ -258,6 +258,32 @@ describe("the Vault of Glass replay on the content export", { skip: skipReplay }
     });
   }
 
+  // Nobody guards the past's pillar: a Vex takes it, and that side's Oracle sings in the present.
+  for (const shot of [true, false]) {
+    it(`the Gatekeepers' gate Oracle ${shot ? "is shot and dooms nobody" : "is left alone and dooms the party"}`, async () => {
+      const { World } = await import("./raid_client.mjs");
+      const P = await import("./venus_raid_1_parties.mjs");
+      const w = new World({ activity: "venus_raid_1", file: bundlesFile, seed: 1 });
+      w.wipeOff = true;
+      const part = P.gatekeepers({ how: "seize" }), phase = "throne_phase01", R = 0xe815dc7f;
+      let sang, started, doomed;
+      await w.start(PHASES.findIndex(([name]) => name === phase));
+      await w.run(300, (world) => {
+        if (world.phase !== phase) return;
+        started ??= world.now;
+        part(world);
+        world.monitor("pm_present", 1, false, R);
+        const oracle = [...world.objects.values()].find((o) => o.row?.name === "oracle_present_past._destruct" && o.present && o.alive);
+        if (oracle) sang ??= world.now;
+        if (oracle && shot && world.now - sang === 50) world.destroy(oracle.row.name);
+      }, (world) => world.errors.length > 0 || (sang && world.now - sang > 250));
+      doomed = w.lines.some((l) => l.includes(" ho_prophecy_of_doom ") && l.includes("every player"));
+      assert.deepEqual(w.errors, []);
+      assert.ok(sang, "the Oracle sang");
+      assert.equal(doomed, !shot);
+    });
+  }
+
   // A boss the game takes 45 s to put there: his row has no unit yet, and the fight must not go on as if he were beaten.
   for (const [who, member, phase, party, after] of [
     ["the Templar", "sq_ultra_hydra__boss", "bridge_phase03", (P) => P.templar({ need: 20 }), (w) => w.phase !== "bridge_phase03"],

@@ -17,9 +17,10 @@
 # totems for those who are left. When nobody is left behind, two Ogres come, and with
 # them dead the way on is open.
 #
-# That takes six. A smaller party needs fewer hands (near_hands, far_hands): a totem
-# nobody is left for sleeps, the far plate answers to fewer, and for one Guardian alone
-# the bridge stands until it has been crossed. Ours: the raid itself asks for six.
+# That takes six. Both totems wake for a smaller party too. As in the original (footage of one
+# Guardian alone, linked by a player) leaving the plate for a moment takes their harm off, and
+# the bridge waits for who comes back. Ours: the far plate answers to fewer (far_hands), and for
+# one Guardian alone the bridge stands until it has been crossed (there it fell after 5 s).
 #
 # From the rows: the plates, the totems, the pieces, the squads with their places, the
 # objectives and their tasks, the volumes. The flow is the community's (Destinypedia,
@@ -104,7 +105,8 @@ trigger_group to_bridge_gravity bind(tv_bridge_gravity)
 trigger_volume tv_far_side_hop_on
 trigger_group to_far_side_hop_on bind(tv_far_side_hop_on)
 int piece_seconds = 3      # what each of the bridge's seven pieces takes
-int step_off_seconds = 1   # who leaves a plate for less has not left it
+int step_off_seconds = 5   # who leaves a plate for less has not left it (that footage: left at 44 s, falling at 49 s)
+int red_knight_pieces = 4  # the Swordbearer comes with this piece, 12 s after the plate is taken (that footage)
 int off_it_seconds = 5     # from the Gatekeeper's death until the bridge falls: he may die at its end
 int fallen_seconds = 3     # the last piece takes so long to break up (seen in the lab)
 int sword_seconds = 40     # after so long without anybody over there with it the next one comes
@@ -115,6 +117,7 @@ int near_wave_seconds = 22
 int far_wave_seconds = 20
 int crowded = 9            # no new wave while more than this many are left on a side
 bool stands = false        # the bridge does
+int grown = 0              # so many of its pieces are there
 bool spent = false         # it has to fall
 bool across = false        # nobody is left on the near side
 bool cleared_out = false
@@ -174,15 +177,7 @@ def near_held():
 def far_held():
     return far() >= far_hands() and specops_lens_sigil_far.occupied()
 
-# So many hold a side: the plate and its totems, three with six in the party. With five or
-# fewer there is always somebody left to cross.
-def near_hands():
-    if party >= 5:
-        return 3
-    if party >= 3:
-        return 2
-    return 1
-
+# So many the far plate asks for: three with six in the party.
 def far_hands():
     if party >= 6:
         return 3
@@ -225,25 +220,21 @@ script sc_totems():
             marked_near = true
             no_crystal1_hill.create()
             no_crystal2_hill.create()
-        if near_held() and near_hands() >= 2:
+        if near_held():
             specops_bridge_sentinel_1.wake_up()
-        else:
-            specops_bridge_sentinel_1.rest()
-        if near_held() and near_hands() >= 3:
             specops_bridge_sentinel_2.wake_up()
         else:
+            specops_bridge_sentinel_1.rest()
             specops_bridge_sentinel_2.rest()
         if far_held() and not marked_far:
             marked_far = true
             no_crystal3_hill.create()
             no_crystal4_hill.create()
-        if far_held() and far_hands() >= 2:
+        if far_held():
             specops_bridge_sentinel_3.wake_up()
-        else:
-            specops_bridge_sentinel_3.rest()
-        if far_held() and far_hands() >= 3:
             specops_bridge_sentinel_4.wake_up()
         else:
+            specops_bridge_sentinel_3.rest()
             specops_bridge_sentinel_4.rest()
         sleep(0.5)
     specops_bridge_sentinel_1.rest()
@@ -289,6 +280,7 @@ def grow(from_near):
             specops_lens_bridge.add(i)
         else:
             specops_lens_bridge.add(6 - i)
+        grown = i + 1
     return true
 
 def stand():
@@ -310,6 +302,9 @@ def fall(from_near):
     if stands:
         feed.announce("0x5D249420")  # The bridge is deconstructing
     stands = false
+    grown = 0
+    for totem in [specops_bridge_sentinel_1, specops_bridge_sentinel_2, specops_bridge_sentinel_3, specops_bridge_sentinel_4]:
+        totem.cool()
     specops_lens_sigil.dim()
     specops_lens_sigil_far.dim()
     for i in range(0, 7):
@@ -332,11 +327,11 @@ def climb():
         put(sq_cliff_thrall_upper, obj_nearside, 7)
         put(sq_cliff_thrall_lower, obj_nearside, 8)
 
-# The Swordbearers, one after the other while the bridge stands and somebody is left on this side. The next one comes when somebody has brought his sword
+# The Swordbearers, one after the other while the bridge stands, or soon will, and somebody is left on this side. The next one comes when somebody has brought his sword
 # over and the Gatekeeper there is dead, or when nobody has for a while.
 script sc_swords():
     while not across:
-        sleep_until(stands and near() > 0, 0.5)
+        sleep_until(grown >= red_knight_pieces and near() > 0, 0.5)
         put(sq_red_knight, obj_nearside, 2)
         sleep_until(sq_red_knight.alive_count() == 0 or across, 0.5)
         came = arrivals
