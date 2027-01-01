@@ -12,7 +12,7 @@ use crate::client::Dialled;
 use crate::keys::{Account, KeyHit, KeyStore};
 use crate::mux::{End, Targets};
 use crate::ports::Allowlist;
-use crate::server::{session_on, ServerLimits, ServerState};
+use crate::server::{session_on, ServerLimits, ServerState, RAIDS};
 use crate::sets::Sets;
 use crate::ws::{framed, BoxSink, BoxStream, Offer};
 use anyhow::{bail, ensure, Context, Result};
@@ -46,6 +46,9 @@ pub struct Company {
     #[serde(default)]
     pub hold: u64,
     pub players: Vec<Member>,
+    /// How far they are in this week's raids, as the activity host keeps it.
+    #[serde(default)]
+    pub raids: serde_json::Value,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -552,12 +555,15 @@ impl TakeOver {
     }
 
     async fn start(&self) -> Result<(Hosting, tokio::process::ChildStdout)> {
-        let players = self.st.lock().unwrap().company.players.clone();
+        let Company { players, raids, .. } = self.st.lock().unwrap().company.clone();
         let store = self.cfg.dir.join("store");
         // each outage starts from the Guardians as they are now
         let _ = std::fs::remove_dir_all(&store);
         std::fs::create_dir_all(&store)?;
         write_private(&store.join("identities.json"), &identities(&players)?)?;
+        if raids.is_object() {
+            write_private(&store.join(RAIDS), &serde_json::to_vec(&raids)?)?;
+        }
         if let (Some(me), Ok(copy)) = (self.member(&self.me), std::fs::read(self.cfg.dir.join("guardian.json"))) {
             self.file(&me, &copy);
         }
@@ -639,6 +645,19 @@ impl TakeOver {
                 Ok(framed(recv, send))
             }
         }
+    }
+}
+
+/// Of the activity host's raid file, the rows of these players: `{"checkpoints": [[CHARACTER, ...]], "looted": [[CHARACTER, ...]]}`.
+/// A player's characters differ from the account only in the low 12 bits.
+pub fn raids_of(all: &serde_json::Value, players: &[Member]) -> serde_json::Value {
+    let who: Vec<u64> = players.iter().filter_map(|m| Some(soid(&m.ids["account"])? >> 12)).collect();
+    let rows = |k: &str| -> Option<Vec<_>> {
+        Some(all.get(k)?.as_array()?.iter().filter(|r| r[0].as_u64().is_some_and(|c| who.contains(&(c >> 12)))).cloned().collect())
+    };
+    match (rows("checkpoints"), rows("looted")) {
+        (Some(c), Some(l)) => serde_json::json!({ "checkpoints": c, "looted": l }),
+        _ => serde_json::Value::Null,
     }
 }
 
@@ -782,6 +801,15 @@ mod tests {
         assert!(score(8.0, 6.0, 60.0, false) > score(8.0, 6.0, 10.0, false));
         assert!(score(32.0, 6.0, 100.0, true) < score(12.0, 6.0, 10.0, false));
         assert!(u64::from(score(999.0, 6.0, 999.0, false)) <= SCORE_MOST);
+    }
+
+    #[test]
+    fn only_the_players_here_are_named_in_the_raids() {
+        let m = Member { n: 1, key: String::new(), name: "Ana".into(), release: String::new(), score: 1, ids: serde_json::json!({ "account": "0xd101000000007001" }) };
+        let (ana, eve) = (0xd101_0000_0000_7102u64, 0xd101_0000_0000_8101u64);
+        let all = serde_json::json!({ "checkpoints": [[ana, 5, 1, "x", 9], [eve, 5, 2, "y", 9]], "looted": [[eve, 5, "x", 9]] });
+        assert_eq!(raids_of(&all, &[m]), serde_json::json!({ "checkpoints": [[ana, 5, 1, "x", 9]], "looted": [] }));
+        assert!(raids_of(&serde_json::Value::Null, &[]).is_null());
     }
 
     #[test]

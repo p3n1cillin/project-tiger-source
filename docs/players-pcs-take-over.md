@@ -29,7 +29,8 @@ clients are told of nobody, and nobody takes over. A player's own switch is the 
 
 ## What is kept, and what is not
 
-An outage ends the activity that runs: where enemies stand and what a match scored is in the memory of the servers that are gone. What is
+An outage ends the activity that runs: where enemies stand and what a match scored is in the memory of the servers that are gone. A raid
+begins again at the encounter it had reached (the activity host's own checkpoints go along). A mission begins from its start, see Open. What is
 earned on a player's PC is not brought back to Our servers now.
 
 Bringing it back, designed and not built: a client sends its own player's record with the revision of the copy it came from. Only for
@@ -55,6 +56,10 @@ come back and everybody returns. No game and no client is started again. In the 
 started again under it: two presses, 25 seconds, the same Guardian.
 
 ## Open
+
+**Back into a mission at its step.** The activity host can start one at a later phase (`D1_AH_SCRIPTS_START_PHASE`, a lab switch), but the region to
+join in is known only for activities with `regions=` in `ps4/fixtures/56578/scripts/activities.txt`, and no row there has it. Nor can the server send a
+Guardian from orbit into a mission: `handoff` only writes down the next one, and the game goes there by itself only when the one before is complete.
 
 The whole thing with the real game; how long a host's servers take the first time; the memory limit is a guess; the Windows firewall
 with `d1-relay.exe`.

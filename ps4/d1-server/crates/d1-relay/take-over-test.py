@@ -67,6 +67,7 @@ class Ours:
             (self.store / f"account-{at | 1:016x}.json").write_text(json.dumps({"schema": 1, "account_soid": hex(at | 1), "revision": 7, "player": n}))
         (self.store / "identities.json").write_text(json.dumps({"schema": 1, "allocated": 9, "players": players}))
         (DIR / "keys.json").write_text(json.dumps({"keys": keys}))
+        (self.store / "raid-checkpoints.json").write_text(json.dumps({"checkpoints": [[0xD101000000006101, 7, 2, "x", 9], [0xD101000000009101, 7, 1, "x", 9]], "looted": []}))
         (DIR / "on").write_text("")
         self.players = players
 
@@ -160,6 +161,7 @@ try:
     store = bob.dir / "take/store"
     assert json.loads((store / "identities.json").read_text())["players"] == ours.players, "other ids"
     assert len(list(store.glob("account-*.json"))) == 3, "a Guardian is missing"
+    assert json.loads((store / "raid-checkpoints.json").read_text())["checkpoints"] == [[0xD101000000006101, 7, 2, "x", 9]], "the raid"
 
     bob.kill()
     say("Bob's PC is gone")

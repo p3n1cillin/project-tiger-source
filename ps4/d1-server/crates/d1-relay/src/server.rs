@@ -485,6 +485,9 @@ const RESET_BODY_LIMIT: usize = 256;
 /// One Guardian reset per account and server in this many seconds.
 const RESET_EVERY: u64 = 86_400;
 
+/// The activity host's file of how far everybody is in the raids (d1-activity-host/src/checkpoints.rs).
+pub const RAIDS: &str = "raid-checkpoints.json";
+
 /// The player's own Guardian as the responder keeps it, without our paths and the history.
 fn own_copy(dir: &std::path::Path, player: &str) -> Option<Vec<u8>> {
     let json = |f: &std::path::Path| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok();
@@ -511,9 +514,10 @@ async fn keep_ready(s: Arc<ServerState>, hub: Arc<PeerHub>, out: OutQueue, playe
         let off = on == Some(None);
         let (d, p) = (dir.clone(), player.clone());
         let copy_due = !off && copied.is_none_or(|t| t.elapsed() >= s.limits.ready_every * 4);
-        let Ok((ids, copy)) = tokio::task::spawn_blocking(move || {
+        let Ok((ids, raids, copy)) = tokio::task::spawn_blocking(move || {
             let ids = std::fs::read(d.join("identities.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).unwrap_or_default();
-            (ids, copy_due.then(|| own_copy(&d, &p)).flatten())
+            let raids = std::fs::read(d.join(RAIDS)).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).unwrap_or_default();
+            (ids, raids, copy_due.then(|| own_copy(&d, &p)).flatten())
         })
         .await
         else {
@@ -525,7 +529,12 @@ async fn keep_ready(s: Arc<ServerState>, hub: Arc<PeerHub>, out: OutQueue, playe
             for m in &mut players {
                 m.ids = ids["players"][&m.name].clone();
             }
-            let now = serde_json::to_vec(&crate::takeover::Company { hold, players }).unwrap_or_default();
+            let mut c = crate::takeover::Company { hold, raids: crate::takeover::raids_of(&raids, &players), players };
+            let mut now = serde_json::to_vec(&c).unwrap_or_default();
+            if now.len() > crate::frame::MAX_COMPANY {
+                c.raids = serde_json::Value::Null; // who belongs together matters more
+                now = serde_json::to_vec(&c).unwrap_or_default();
+            }
             if now != told && now.len() <= crate::frame::MAX_COMPANY {
                 out.send(&Frame::Company(now.clone()));
                 told = now;

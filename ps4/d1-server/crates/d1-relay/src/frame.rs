@@ -29,7 +29,7 @@ pub const T_COMPANY: u8 = 0x32;
 /// Server to the same clients: the player's own Guardian in pieces; id 1 marks the last one.
 pub const T_GUARDIAN: u8 = 0x33;
 /// Largest COMPANY payload: twelve players.
-pub const MAX_COMPANY: usize = 8192;
+pub const MAX_COMPANY: usize = 32768;
 /// Largest STATUS or WAYS payload.
 pub const MAX_STATUS: usize = 2048;
 
