@@ -212,16 +212,22 @@ pub struct PlatformSessions {
 }
 
 /// `D1_MP_FRIENDS`: a TSV of accepted friend pairs, `<name>\t<name>` (`#` comments), that Our servers' friends
-/// list keeps. Unset: every player of this server set is a friend. A file that cannot be read lists nobody.
+/// list keeps. Unset: every player of this server set is a friend, as for player `a` while the list has no friend of
+/// theirs (else their roster would be empty). A file that cannot be read lists nobody.
 fn are_friends(a: &str, b: &str) -> bool {
     let Some(path) = std::env::var_os("D1_MP_FRIENDS").filter(|p| !p.is_empty()) else { return true };
-    std::fs::read_to_string(path).is_ok_and(|t| friends_in(&t, a, b))
+    std::fs::read_to_string(path).is_ok_and(|t| friends_in(&t, a, b) || !has_friends(&t, a))
 }
 
 /// Whether online id `id` is the player `name`. It may carry the shared set's `-2`, `-3` for a tester's other PCs.
 pub fn same_player(name: &str, id: &str) -> bool {
     name.eq_ignore_ascii_case(id)
         || id.rsplit_once('-').is_some_and(|(base, n)| n.parse::<u8>().is_ok() && name.eq_ignore_ascii_case(base))
+}
+
+/// Whether `text` has any pair of online id `id`.
+fn has_friends(text: &str, id: &str) -> bool {
+    text.lines().filter(|l| !l.starts_with('#')).filter_map(|l| l.split_once('\t')).any(|(x, y)| same_player(x.trim(), id) || same_player(y.trim(), id))
 }
 
 /// Whether `text` pairs online ids `a` and `b`.
@@ -821,5 +827,6 @@ mod tests {
         assert!(friends_in(t, "ghost", "Hunter-X") && friends_in(t, "Hunter-X", "Ghost"));
         assert!(friends_in(t, "Ghost-2", "Hunter-X"), "a tester's second PC is the same Guardian");
         assert!(!friends_in(t, "Ghost", "Warlock") && !friends_in(t, "Hunter", "Ghost"));
+        assert!(has_friends(t, "Ghost-2") && has_friends(t, "hunter-x") && !has_friends(t, "Hunter"), "who has none sees everybody");
     }
 }
