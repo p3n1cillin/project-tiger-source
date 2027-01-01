@@ -303,6 +303,20 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     out
 }
 
+/// The attribute with the week the Prison's weekly marks are of.
+pub(crate) const PRISON_WEEK: &str = "frontier.prison_week";
+
+/// The weekly arenas' completion marks (flags 2978 to 2983: Broken Legion, The Forever Eater, Machine Wrath, Cult of the Worm,
+/// Urrox's Grudge, Skolas's Revenge) go at the weekly reset (the reset itself is ours: no record of it). Whether there were any.
+// shortcut: cleared at sign-on only; who stays signed on over the reset loses that evening's mark at the next one. Worth more once the
+// session follows the reset itself.
+pub(crate) fn forget_prison(profile: &mut [u8]) -> bool {
+    let marks = &mut profile[layout::COMPLETIONS + 722..=layout::COMPLETIONS + 727];
+    let any = marks.iter().any(|&m| m != 0);
+    marks.fill(0);
+    any
+}
+
 /// The Prison of Elders' challenges, for who has finished its level 28 (completion [`PRISON_DONE`]; the arenas' rules ask for the same
 /// flag, 291). [`PRISON_OPEN`] opens their nodes on the Reef's map, and each has a pair of flags for its week: one its node reads, one
 /// its rule. The client's own schedule (content 0x80a5e24f) turns the pairs on in a round of five weeks, one arena of level 32 and one
