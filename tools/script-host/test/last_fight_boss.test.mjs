@@ -24,6 +24,7 @@ const open = async (world, phase, bundle) => {
   const bodies = new Map();
   const done = [];
   const killed = new Set();
+  const effects = new Map(); // hop-on and filter row -> its last state
   const take = (out) => {
     for (const m of out) {
       if (m.type === "activity_complete") done.push(m);
@@ -31,6 +32,10 @@ const open = async (world, phase, bundle) => {
         const row = c.kind === "squad" && c.item.bundle >>> 0 === bundle && rows.find((r) => r.bundle === bundle && r.typeIndex === c.item.typeIndex);
         if (row) bodies.set(row.name, c.state.bodies ?? 0);
         if (row && c.state.killed > 0) killed.add(row.name);
+        if (c.kind === "hopOn" || c.kind === "objectFilter") {
+          const named = rows.find((r) => r.bundle === bundle && r.typeId === c.item.typeId && r.typeIndex === c.item.typeIndex);
+          if (named) effects.set(named.name, c.state);
+        }
       }
     }
   };
@@ -48,11 +53,12 @@ const open = async (world, phase, bundle) => {
     wait(6);
   };
   const use = (name) => take(session.handle({ type: "interaction", names: [rows.find((r) => r.name === name).nameHash] }));
+  const wipe = () => take([...session.handle({ type: "hard_wipe" }), ...session.handle({ key: "0", type: "player_spawned" })]);
   const here = () => [...bodies].filter(([, n]) => n > 0).map(([name]) => name);
   take(session.handle({ type: "start" }));
   take(session.handle({ key: "0", type: "player_spawned" }));
   wait(20);
-  return { done, here, kill, killed, stand, tell, use, wait };
+  return { done, effect: (name) => effects.get(name), here, kill, killed, stand, tell, use, wait, wipe };
 };
 
 describe("The Abomination Heist: the ogre", { skip: noBuild || (bundlesPathFor("strike_turtle_dlc03", process.env) ? false : "no content export (set D1_BUNDLES_DIR)") }, () => {
@@ -118,5 +124,28 @@ describe("The Wretched Eye: Kovik", { skip: noBuild || (bundlesPathFor("strike_o
     s.kill("sq_oath_boss");
     s.wait(30);
     assert.equal(s.done.length, 1, "the strike is complete");
+  });
+
+  it("the ogre is invulnerable while the scan waits, and not once it has completed", async () => {
+    const s = await open("strike_oath", 6, 0xfa12681a);
+    s.wait(5);
+    assert.ok(s.effect("ogre_invul")?.filter, "the protection is on while the scan waits");
+    assert.equal(s.effect("filter_ogre")?.predicates.length, 1, "on the ogre and nobody else");
+    s.use("o_scanogre");
+    s.wait(30);
+    assert.ok(!s.effect("ogre_invul")?.filter, "it is off once the scan has completed");
+    assert.ok(s.here().includes("sq_oath_boss_1"), "the ogre stands, and the fight can hurt it");
+  });
+
+  it("after a wipe during the scan, it is on again while the scan waits and off once it has completed", async () => {
+    const s = await open("strike_oath", 6, 0xfa12681a);
+    s.wait(5);
+    assert.ok(s.effect("ogre_invul")?.filter, "on while the scan waits");
+    s.wipe();
+    s.wait(5);
+    assert.ok(s.effect("ogre_invul")?.filter, "on again once the phase has restarted");
+    s.use("o_scanogre");
+    s.wait(30);
+    assert.ok(!s.effect("ogre_invul")?.filter, "and off once the scan has completed again");
   });
 });

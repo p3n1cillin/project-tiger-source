@@ -9,21 +9,25 @@
 # door ogre, the six upper anchors and the four shriekers, the Cabal drop, phalanx and gladiator
 # squads with the upper, floor and psion squads, the goliath tank and the two harvesters, and
 # the knight boss at the boss volume (pt_boss_intro). The two harvesters fly in, wait and leave
-# (ships.mjs). The objectives of the bundle are obj_wormway, obj_cabal and obj_taken, which are
-# the phases' first three rounds here; which squad answers which objective, and putting the boss
-# in the locked_wormway phase, are ours. Not written: the cheese guards (sq_harvester_cheese,
-# sq_cabal_cheese, sq_cheese_gladiator, which read as protection against skipping the fight),
-# the eight Taken polyp squads and the blight prefabs, the floor and ceiling thrall spawn
-# machines, the cabal turret and doodad prefabs, the locks and keys, the monitors and the kill
-# volume. The doors and the lock devices are ordered at the moments one run of the live capture
-# has them: the outer door and the lock doors as the strike starts, the locks' devices at 0.1
-# and the last three lock doors open as the scan objective is shown, the inner door shut as the
-# strike starts and open as the beacon and scan phase starts (inferred: the capture opens it
-# during the scan, and the earliest moment shuts nobody out). The capture opens each lock's
-# device to 1 as the party uses that lock; the locks are not written here, so all three go to 1
-# when our scan is done (inferred). One run of the live capture shuts the inner door again as
-# the party leaves, and opens it two seconds later; the shutting is not written, so that nobody
-# is shut out.
+# (ships.mjs). The boss safeguard (ho_boss_safeguard with its filter of_boss_safeguard) goes on
+# the knight as he is placed; that the filter names him is ours (the rows pair them, as the
+# other strikes' safeguards do). The safeguard means he cannot be killed, as the same row does
+# in the Founts (mission_rook), so the fight ends when he gets away at the end of his health
+# (the threshold is ours) and he leaves, not when he falls. The objectives of the bundle are
+# obj_wormway, obj_cabal and obj_taken, which are the phases' first three rounds here; which
+# squad answers which objective, and putting the boss in the locked_wormway phase, are ours. Not
+# written: the cheese guards (sq_harvester_cheese, sq_cabal_cheese, sq_cheese_gladiator, which
+# read as protection against skipping the fight), the eight Taken polyp squads and the blight
+# prefabs, the floor and ceiling thrall spawn machines, the cabal turret and doodad prefabs, the
+# locks and keys, the monitors and the kill volume. The doors and the lock devices are ordered
+# at the moments one run of the live capture has them: the outer door and the lock doors as the
+# strike starts, the locks' devices at 0.1 and the last three lock doors open as the scan
+# objective is shown, the inner door shut as the strike starts and open as the beacon and scan
+# phase starts (inferred: the capture opens it during the scan, and the earliest moment shuts
+# nobody out). The capture opens each lock's device to 1 as the party uses that lock; the locks
+# are not written here, so all three go to 1 when our scan is done (inferred). One run of the
+# live capture shuts the inner door again as the party leaves, and opens it two seconds later;
+# the shutting is not written, so that nobody is shut out.
 
 @activity_bundle("strike_kingpin_wormway")
 bool floor_done = false
@@ -59,6 +63,8 @@ squad_member sq_boss__knight
 device d_inner_door
 device d_outer_door
 static_array<device, 4> d_door_lock
+hop_on ho_boss_safeguard
+object_filter of_boss_safeguard
 trigger_volume tv_boss_intro
 player_trigger pt_boss_intro bind(tv_boss_intro)
 control_point_set ps_dropship_exit_path
@@ -116,6 +122,7 @@ strike_kingpin_squadwait cw_45
 strike_kingpin_squadwait cw_46
 strike_kingpin_squadwait cw_47
 strike_kingpin_squadwait cw_48
+strike_kingpin_squadwait cw_49
 
 # The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -217,6 +224,8 @@ def carry_mark(sq):
         cw_47.mark()
     if sq == sq_harvester_tank:
         cw_48.mark()
+    if sq == sq_boss:
+        cw_49.mark()
     pass
 
 def squad_gone(sq):
@@ -318,6 +327,8 @@ def squad_gone(sq):
         return cw_47.skip("sq_harvester")
     if sq == sq_harvester_tank:
         return cw_48.skip("sq_harvester_tank")
+    if sq == sq_boss:
+        return cw_49.gone(sq_boss, "sq_boss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
@@ -373,13 +384,14 @@ script carry_clock():
         held = cw_44.observe(sq_cabal_floor[1], "sq_cabal_floor[1]", false, "") or held
         held = cw_45.observe(sq_cabal_psions[0], "sq_cabal_psions[0]", false, "") or held
         held = cw_46.observe(sq_cabal_psions[1], "sq_cabal_psions[1]", false, "") or held
+        held = cw_49.observe(sq_boss, "sq_boss", true, "a boss") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_kingpin: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending():
-            if idle_after([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5], sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7], sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7], sq_exploders[0], sq_exploders[1], sq_door_ogre, sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5], sq_shrieker0, sq_shrieker1, sq_shrieker2, sq_shrieker3, sq_cabal_init_drop, sq_cabal_phalanx_drop, sq_cabal_phalanx, sq_cabal_gladiators, sq_cabal_upper[0], sq_cabal_upper[1], sq_cabal_upper[2], sq_cabal_upper[3], sq_cabal_floor[0], sq_cabal_floor[1], sq_cabal_psions[0], sq_cabal_psions[1]], []) > 0:
+            if idle_after([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5], sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7], sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7], sq_exploders[0], sq_exploders[1], sq_door_ogre, sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5], sq_shrieker0, sq_shrieker1, sq_shrieker2, sq_shrieker3, sq_cabal_init_drop, sq_cabal_phalanx_drop, sq_cabal_phalanx, sq_cabal_gladiators, sq_cabal_upper[0], sq_cabal_upper[1], sq_cabal_upper[2], sq_cabal_upper[3], sq_cabal_floor[0], sq_cabal_floor[1], sq_cabal_psions[0], sq_cabal_psions[1], sq_boss], []) > 0:
                 cw_0.give_up("sq_thrall[0]", sq_thrall[0], false)
                 cw_1.give_up("sq_thrall[1]", sq_thrall[1], false)
                 cw_2.give_up("sq_thrall[2]", sq_thrall[2], false)
@@ -427,7 +439,7 @@ script carry_clock():
                 cw_44.give_up("sq_cabal_floor[1]", sq_cabal_floor[1], false)
                 cw_45.give_up("sq_cabal_psions[0]", sq_cabal_psions[0], false)
                 cw_46.give_up("sq_cabal_psions[1]", sq_cabal_psions[1], false)
-            elif (cw_0.met(sq_thrall[0]) or cw_1.met(sq_thrall[1]) or cw_2.met(sq_thrall[2]) or cw_3.met(sq_thrall[3]) or cw_4.met(sq_thrall[4]) or cw_5.met(sq_thrall[5]) or cw_6.met(sq_floor_thrall[0]) or cw_7.met(sq_floor_thrall[1]) or cw_8.met(sq_floor_thrall[2]) or cw_9.met(sq_floor_thrall[3]) or cw_10.met(sq_floor_thrall[4]) or cw_11.met(sq_floor_thrall[5]) or cw_12.met(sq_floor_thrall[6]) or cw_13.met(sq_floor_thrall[7]) or cw_14.met(sq_ceiling_thrall[0]) or cw_15.met(sq_ceiling_thrall[1]) or cw_16.met(sq_ceiling_thrall[2]) or cw_17.met(sq_ceiling_thrall[3]) or cw_18.met(sq_ceiling_thrall[4]) or cw_19.met(sq_ceiling_thrall[5]) or cw_20.met(sq_ceiling_thrall[6]) or cw_21.met(sq_ceiling_thrall[7]) or cw_22.met(sq_exploders[0]) or cw_23.met(sq_exploders[1]) or cw_24.met(sq_door_ogre) or cw_25.met(sq_upper_anchor[0]) or cw_26.met(sq_upper_anchor[1]) or cw_27.met(sq_upper_anchor[2]) or cw_28.met(sq_upper_anchor[3]) or cw_29.met(sq_upper_anchor[4]) or cw_30.met(sq_upper_anchor[5]) or cw_31.met(sq_shrieker0) or cw_32.met(sq_shrieker1) or cw_33.met(sq_shrieker2) or cw_34.met(sq_shrieker3) or cw_35.met(sq_cabal_init_drop) or cw_36.met(sq_cabal_phalanx_drop) or cw_37.met(sq_cabal_phalanx) or cw_38.met(sq_cabal_gladiators) or cw_39.met(sq_cabal_upper[0]) or cw_40.met(sq_cabal_upper[1]) or cw_41.met(sq_cabal_upper[2]) or cw_42.met(sq_cabal_upper[3]) or cw_43.met(sq_cabal_floor[0]) or cw_44.met(sq_cabal_floor[1]) or cw_45.met(sq_cabal_psions[0]) or cw_46.met(sq_cabal_psions[1])) and fight_quiet([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5], sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7], sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7], sq_exploders[0], sq_exploders[1], sq_door_ogre, sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5], sq_shrieker0, sq_shrieker1, sq_shrieker2, sq_shrieker3, sq_cabal_init_drop, sq_cabal_phalanx_drop, sq_cabal_phalanx, sq_cabal_gladiators, sq_cabal_upper[0], sq_cabal_upper[1], sq_cabal_upper[2], sq_cabal_upper[3], sq_cabal_floor[0], sq_cabal_floor[1], sq_cabal_psions[0], sq_cabal_psions[1]]):
+            elif (cw_0.met(sq_thrall[0]) or cw_1.met(sq_thrall[1]) or cw_2.met(sq_thrall[2]) or cw_3.met(sq_thrall[3]) or cw_4.met(sq_thrall[4]) or cw_5.met(sq_thrall[5]) or cw_6.met(sq_floor_thrall[0]) or cw_7.met(sq_floor_thrall[1]) or cw_8.met(sq_floor_thrall[2]) or cw_9.met(sq_floor_thrall[3]) or cw_10.met(sq_floor_thrall[4]) or cw_11.met(sq_floor_thrall[5]) or cw_12.met(sq_floor_thrall[6]) or cw_13.met(sq_floor_thrall[7]) or cw_14.met(sq_ceiling_thrall[0]) or cw_15.met(sq_ceiling_thrall[1]) or cw_16.met(sq_ceiling_thrall[2]) or cw_17.met(sq_ceiling_thrall[3]) or cw_18.met(sq_ceiling_thrall[4]) or cw_19.met(sq_ceiling_thrall[5]) or cw_20.met(sq_ceiling_thrall[6]) or cw_21.met(sq_ceiling_thrall[7]) or cw_22.met(sq_exploders[0]) or cw_23.met(sq_exploders[1]) or cw_24.met(sq_door_ogre) or cw_25.met(sq_upper_anchor[0]) or cw_26.met(sq_upper_anchor[1]) or cw_27.met(sq_upper_anchor[2]) or cw_28.met(sq_upper_anchor[3]) or cw_29.met(sq_upper_anchor[4]) or cw_30.met(sq_upper_anchor[5]) or cw_31.met(sq_shrieker0) or cw_32.met(sq_shrieker1) or cw_33.met(sq_shrieker2) or cw_34.met(sq_shrieker3) or cw_35.met(sq_cabal_init_drop) or cw_36.met(sq_cabal_phalanx_drop) or cw_37.met(sq_cabal_phalanx) or cw_38.met(sq_cabal_gladiators) or cw_39.met(sq_cabal_upper[0]) or cw_40.met(sq_cabal_upper[1]) or cw_41.met(sq_cabal_upper[2]) or cw_42.met(sq_cabal_upper[3]) or cw_43.met(sq_cabal_floor[0]) or cw_44.met(sq_cabal_floor[1]) or cw_45.met(sq_cabal_psions[0]) or cw_46.met(sq_cabal_psions[1])) and fight_quiet([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5], sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7], sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7], sq_exploders[0], sq_exploders[1], sq_door_ogre, sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5], sq_shrieker0, sq_shrieker1, sq_shrieker2, sq_shrieker3, sq_cabal_init_drop, sq_cabal_phalanx_drop, sq_cabal_phalanx, sq_cabal_gladiators, sq_cabal_upper[0], sq_cabal_upper[1], sq_cabal_upper[2], sq_cabal_upper[3], sq_cabal_floor[0], sq_cabal_floor[1], sq_cabal_psions[0], sq_cabal_psions[1], sq_boss]):
                 cw_0.leave_out("sq_thrall[0]", sq_thrall[0])
                 cw_1.leave_out("sq_thrall[1]", sq_thrall[1])
                 cw_2.leave_out("sq_thrall[2]", sq_thrall[2])
@@ -497,6 +509,8 @@ def lone(sq):
     if sq == sq_cabal_upper[2]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_cabal_upper[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -607,6 +621,8 @@ def squad_still(sq):
         return cw_45.still_for()
     if sq == sq_cabal_psions[1]:
         return cw_46.still_for()
+    if sq == sq_boss:
+        return cw_49.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -781,8 +797,12 @@ def begin_boss():
 script sc_boss():
     pt_boss_intro.reset()
     sleep_until(pt_boss_intro.is_triggered())
+    of_boss_safeguard.add(sq_boss)
+    ho_boss_safeguard.set_filter(of_boss_safeguard)
     place_group([sq_boss])
-    wait_fall(sq_boss__knight)
+    sleep_until_timeout(sq_boss__knight.is_alive(), 30)  # open value: ours, as in wait_fall
+    sleep_until(sq_boss__knight.get_health_fraction() < 0.05 or group_dead([sq_boss]))  # he gets away: the safeguard (ho_boss_safeguard) means he cannot be killed, as the same row does in the Founts (mission_rook); the threshold is ours
+    sq_boss.remove()
     boss_done = true
 
 def boss_dead():

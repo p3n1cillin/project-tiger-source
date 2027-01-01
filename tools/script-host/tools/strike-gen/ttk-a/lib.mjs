@@ -66,7 +66,7 @@ export class Bundle {
   decls() {
     const lines = [];
     const arrays = new Set();
-    const T = { 1: "squad", 2: "squad_member", 4: "object", 22: "device", 56: "control_point_set" };
+    const T = { 1: "squad", 2: "squad_member", 4: "object", 22: "device", 24: "hop_on", 33: "object_filter", 56: "control_point_set" };
     for (const r of this.rows) {
       if (!this.used.has(r.name)) continue;
       const m = /^(.*)\[(\d+)\]$/.exec(r.name);

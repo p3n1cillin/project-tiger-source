@@ -234,7 +234,9 @@ static void poll_pad(PadState* s) {
             const char* fallback = getenv("D1_PAD_TRY_ALL");
             pad = d1_open_pad(ids, n, fallback, pSDL_OpenGamepad);
             if (pad) {
-                d1_log("[input] gamepad: %s", pSDL_GetGamepadName(pad));
+                // SDL has no name for some pads: never give d1_log a NULL %s
+                const char* name = pSDL_GetGamepadName(pad);
+                d1_log("[input] gamepad: %s", name ? name : "unnamed controller");
                 // Its buttons from the start, not only after its first press; a key or the mouse still switches back.
                 d1_prompts_input(1);
             }

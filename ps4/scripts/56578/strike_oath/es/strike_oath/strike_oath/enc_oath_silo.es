@@ -9,10 +9,12 @@
 # __korvik, and the blind ogre, sq_oath_boss_1 member __blind_ogre) with five add squads and
 # fifteen add shank squads, and the scan object. The _b set of each stage is the Hive variant and
 # is not written. Authored from the row names; which room goes with which silo stage is the number
-# in its name, and the order inside a stage is ours. Not written: the chains, the ogre's
-# invulnerability hop-on, the pheromone clouds, the seventeen doors (devices), the four boss
-# points, the quarantine volume, the ammo drops and the squad groups (the rows list no children).
-# The nanite colonies are made by objects.mjs.
+# in its name, and the order inside a stage is ours. The ogre's invulnerability hop-on
+# (ogre_invul, the bundle's only hop-on) goes on the ogre while the Ghost's scan waits and comes
+# off when the scan completes: the scan is the only ogre-named moment the rows give, and that the
+# protection covers the scan is the name's reading. Not written: the chains, the pheromone clouds,
+# the seventeen doors (devices), the four boss points, the quarantine volume, the ammo drops and
+# the squad groups (the rows list no children). The nanite colonies are made by objects.mjs.
 
 @activity_bundle("enc_oath_silo")
 bool silo_done = false
@@ -26,6 +28,8 @@ player_trigger pt_silo4 bind(tv_silo4)
 object o_scanogre
 squad_member sq_oath_boss__korvik
 squad_member sq_oath_boss_1__blind_ogre
+hop_on ogre_invul
+object_filter filter_ogre
 squad sq_oath_silo1
 squad sq_oath_silo1_1
 squad sq_oath_silo1_2
@@ -601,6 +605,9 @@ def silo_cleared():
 def arm_scan():
     o_scanogre.create()
     scan_use.enable_all_players()
+    # The ogre is invulnerable while the scan waits (the row's name): a party could otherwise skip the scan by shooting it.
+    filter_ogre.add(sq_oath_boss_1)
+    ogre_invul.set_filter(filter_ogre)
     sc_scan_end.wake()
 
 def scanned():
@@ -620,11 +627,12 @@ script sc_boss():
 def boss_cleared():
     return boss_done
 
-# The Ghost's scan ends: the object goes to 1 after the use.
+# The Ghost's scan ends: the object goes to 1 after the use, and the ogre's invulnerability (the row's name) with it.
 script sc_scan_end():
     sleep_until(scan_use.is_active())
     sleep(6)  # ours: the scan's length is not observed
     o_scanogre.set_device_position(1)
+    ogre_invul.clear_filter()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
