@@ -588,6 +588,12 @@ pub fn bundle_team(image: &[u8]) -> Option<i32> {
     (image.len() == PLAYER_BUNDLE_LEN).then(|| i32::from_le_bytes(image[0x38..0x3C].try_into().unwrap()))
 }
 
+/// A client's report (B) of its own player, `+0x0A`: it has no body and its Ghost stands in the world (56578 `0x409C48`; the
+/// Ghost is made at `0x413CF1`, where the player may respawn). Never set for a player with a body.
+pub fn ghost_waits(image: &[u8]) -> bool {
+    image.len() == PLAYER_BUNDLE_LEN && image[0x0A] & 1 != 0
+}
+
 /// The mission host's player bundle: `players[0]` is sub 5 of the world group (live, and A
 /// Guardian Rises' hand lists).
 pub const MISSION_PLAYER_SUB: i16 = 5;

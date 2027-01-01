@@ -2644,6 +2644,8 @@ struct Run {
     halted: Option<String>,
     /// `D1_AH_SCRIPTS_PLAYER_MONITOR`: the last count sent per monitor (group, index).
     monitor_counts: HashMap<(u32, i16), u32>,
+    /// The player rows whose game says it waits for its player with no body, only a Ghost ([`crate::row_encoders::ghost_waits`]).
+    ghosts_wait: std::collections::BTreeSet<i16>,
     /// The last 10 Hz stamp sent as a `tick`, and how many ticks have no `tick_done` yet.
     last_tick: Option<u32>,
     ticks_out: u64,
@@ -3960,6 +3962,12 @@ impl ScriptBridge {
         let group = run.activity.players_group();
         for r in rows.iter().filter(|r| r.group == group) {
             let Some(team) = re::bundle_team(&r.image) else { continue };
+            // Logged only: whether it is also set while an area loads has not been seen, so it starts no wipe.
+            let waits = re::ghost_waits(&r.image);
+            if waits != run.ghosts_wait.contains(&r.index) {
+                if waits { run.ghosts_wait.insert(r.index) } else { run.ghosts_wait.remove(&r.index) };
+                tracing::info!("script bridge: player row {}: {}", r.index, if waits { "no body, its Ghost waits" } else { "no Ghost waits any more" });
+            }
             let key = RowKey { group: r.group, kind: re::KIND_PLAYER_BUNDLE, index: r.index };
             let Some(mut row) = self.rows.get(&key).cloned() else { continue };
             let Some((re::TAG_PLAYER_BUNDLE, image)) = row.a.as_mut() else { continue };
@@ -5418,6 +5426,7 @@ impl ScriptBridge {
             started_at: None,
             halted: None,
             monitor_counts: HashMap::new(),
+            ghosts_wait: Default::default(),
             last_tick: None,
             ticks_out: 0,
             mission_phase: None,
@@ -10185,6 +10194,19 @@ pub(crate) mod tests {
             b.player_team_sensed(&rows);
         }
         assert_eq!(player_rows(&b), now);
+    }
+
+    #[test]
+    fn a_waiting_ghost_is_noted_and_kills_nobody() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        b.on_client_message(&join(7), 165, HOST, Instant::now());
+        let mut image = crate::row_encoders::player_bundle_image([0; 8], true);
+        for (waits, noted) in [(0, 0), (1, 1), (1, 1), (0, 0)] {
+            image[0x0A] = waits;
+            b.player_team_sensed(&[PlayerRowSense { group: GROUP, index: 5, image: image.clone() }]);
+            assert_eq!((b.run.as_ref().unwrap().ghosts_wait.len(), b.wipe_dead, b.wipe), (noted, 0, None));
+        }
     }
 
     /// Alone a dead player may come back at once; from two players on the client holds it for its teammates.
