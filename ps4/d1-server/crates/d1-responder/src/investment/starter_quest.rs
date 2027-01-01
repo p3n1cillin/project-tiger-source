@@ -2185,7 +2185,7 @@ mod tests {
 
     #[test]
     fn every_line_that_starts_by_itself_can_be_finished() {
-        with_knobs(|| for line in STARTS.iter().map(|l| &l.0).chain([&RISE_OF_IRON.0]) {
+        with_knobs(|| for line in STARTS.iter().map(|l| &l.0).chain([&RISE_OF_IRON.0]).chain(PATHS.iter().map(|p| &p.0)) {
             let mut s = as_class(1);
             let first = next_open(&s, *line, 0);
             crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
@@ -2201,6 +2201,18 @@ mod tests {
                     None if *line == HUSK_LINE && [0, 3].contains(&step) => {
                         let (instance, _) = held_line(&s, *line).unwrap();
                         swap(&mut s, *line, instance, step, &T).unwrap();
+                    }
+                    None if PATHS.iter().any(|p| p.0 == *line) && step == PATH_FULL => {
+                        let (instance, _) = held_line(&s, *line).unwrap();
+                        swap(&mut s, *line, instance, step, &T).unwrap();
+                    }
+                    // What it counts, each objective by a row of its own.
+                    None if visit_mask(*line, step) == 0 => {
+                        let (instance, content) = (held_line(&s, *line).unwrap().0, line_step(*line, step).unwrap());
+                        let goals = super::super::bounties::objectives(content).unwrap();
+                        assert!(goals.iter().all(|o| super::super::counts::is_listed(o.0)), "{line:#x} step {step}");
+                        let full = goals.iter().enumerate().map(|(slot, o)| (slot, o.1)).collect();
+                        counted(&mut s, &[(instance, content, full)], &T).unwrap().unwrap();
                     }
                     None => { talk(&mut s, *line); }
                 }

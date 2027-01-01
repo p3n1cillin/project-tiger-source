@@ -484,6 +484,8 @@ mod tests {
                     assert!(launches, "{} shows but its launch rule fails", r.name);
                     was_open.insert(r.name);
                     offered.push(r);
+                } else if r.open.is_empty() && r.open_values.is_empty() {
+                    offered.push(r); // its quest opens it, which a vendor offers
                 } else {
                     assert!(dropped.contains(&r.name), "{} is unlocked and not shown at {:?}", r.name, p.done);
                 }

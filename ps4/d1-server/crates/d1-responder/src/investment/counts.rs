@@ -178,6 +178,12 @@ fn rules() -> &'static [Rule] {
     })
 }
 
+/// Whether a row says what `objective` counts.
+#[cfg(test)]
+pub fn is_listed(objective: u32) -> bool {
+    rules().iter().any(|r| r.objective == objective)
+}
+
 /// Whether an objective counts the reputation of this progression.
 pub fn asks_for_reputation(name: &str) -> bool {
     on() && rules().iter().any(|r| r.event.strip_prefix("reputation:") == Some(name))
@@ -474,7 +480,7 @@ mod tests {
             assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
                 || asked == Some("")
                 || ["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event == "trials/ib" || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event == "trials/ib" || r.event.strip_prefix("reputation:").is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || asked.is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
@@ -500,7 +506,7 @@ mod tests {
     fn kills_and_patrols_count_where_they_were_made() {
         let three = [Kills { count: 3, of: vec![], playlist: 0 }];
         let (mut mars, mut moon) = (items(Event::Kills(&three), "Blood in the Garden"), items(Event::Kills(&three), "Patrol the Moon"));
-        let anywhere = |c: &u16| *c != 7772; // Queen's Champion takes any enemy anywhere
+        let anywhere = |c: &u16| ![7623, 7659, 7772].contains(c); // Fast Striker and Queen's Champion take any enemy anywhere
         mars.retain(anywhere);
         moon.retain(anywhere);
         assert!(!mars.is_empty() && !moon.is_empty() && !mars.iter().any(|c| moon.contains(c)), "{mars:?} {moon:?}");
