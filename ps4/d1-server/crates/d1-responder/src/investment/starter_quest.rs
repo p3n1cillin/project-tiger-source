@@ -1083,6 +1083,18 @@ pub fn on_equipped(instance: u64) {
 /// The Gunsmith's reputation for a Field Test weapon whose data is gathered: 250 (destinypedia, Banshee-44).
 const FIELD_TEST: (u32, u32) = (2335631936, 250);
 
+/// The attribute with the Gunsmith's week that the "Already Tested" marks are of.
+pub(crate) const TESTS_WEEK: &str = "investment.field_tests_week";
+
+/// The flag Petra's bounties are listed by, once her questline of The Taken War is done (its value, 958, is -1: each of the bounties asks
+/// for both). ⚠ OURS: what the original set 1763 for is not known.
+pub(crate) fn petras_bounties(profile: &[u8]) -> Option<u16> {
+    const VALUE: u16 = 958;
+    let line = quests().values.iter().find(|v| *v.1 == VALUE)?.0;
+    let at = PROFILE_VALUES + 4 * quests().slots.get(line)?;
+    (profile.get(at..at + 4)? == (-1i32).to_le_bytes()).then_some(1763)
+}
+
 /// The worn weapons that are Field Test weapons. (A kill names the kind of weapon, not the one: with it worn, that is it.)
 fn field_tests_worn(s: &Snapshot) -> Vec<(u16, u64)> {
     s.equipped().into_iter().filter_map(|i| Some((s.content_of(i)?, i))).filter(|i| crate::tables::tables().field_tests.contains_key(&i.0)).collect()
@@ -1116,6 +1128,10 @@ fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &
         s.set_element(*instance, e);
         if ends && crate::tables::tables().field_tests.contains_key(content) {
             notes.push(format!("{content} tested{}", super::bounties::pay_step(s, 0, &[FIELD_TEST], None)));
+            if let Some(sub) = crate::vendors::conditions::tested_sub(*content) {
+                s.set_completion(sub);
+                s.set_attribute(TESTS_WEEK, crate::vendors::armsday::week(crate::tables::tables(), d1_bap::modifier_weeks::now()).into());
+            }
         }
         let step = held_step(*content).filter(|(line, step)| ends && values_enabled() && visit_mask(*line, *step) == 0);
         if let Some((line, step)) = step {
@@ -1468,7 +1484,24 @@ mod tests {
             assert_eq!(s.reputation_grants, [("r1_s4_factions_gunsmith".to_string(), 250)]);
             assert_eq!(counted(&mut s, &[(0x501, RIFLE, gains)], &T).unwrap(), None, "full: nothing more");
             assert_eq!(s.reputation_grants.len(), 1);
+            // "Already Tested" until the Gunsmith's next week.
+            let sub = crate::vendors::conditions::tested_sub(RIFLE).unwrap();
+            assert_eq!(s.profile[crate::progression::layout::COMPLETIONS + sub], 2);
+            assert!(s.attribute(TESTS_WEEK).is_some());
+            assert!(crate::tables::tables().field_tests.keys().all(|c| crate::vendors::conditions::tested_sub(*c).is_some()));
+            crate::vendors::conditions::forget_tests(&mut s.profile);
+            assert_eq!(s.profile[crate::progression::layout::COMPLETIONS + sub], 0);
         });
+    }
+
+    #[test]
+    fn petras_bounties_open_when_her_questline_is_done() {
+        let line = quests().values.iter().find(|v| *v.1 == 958).unwrap().0;
+        let mut profile = as_class(0).profile;
+        assert_eq!(petras_bounties(&profile), None);
+        let at = PROFILE_VALUES + 4 * quests().slots[line];
+        profile[at..at + 4].copy_from_slice(&(-1i32).to_le_bytes());
+        assert_eq!(petras_bounties(&profile), Some(1763));
     }
 
     /// The Crux of Darkness starts with a year 3 Husk in hand, and its steps nobody turns in end by what was done.

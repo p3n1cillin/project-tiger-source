@@ -2310,27 +2310,38 @@ impl Store {
         true
     }
 
-    /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers).
-    pub fn end_allegiance_week_at_signon(&mut self, week: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
-        use crate::investment::allegiance::{forget, WEEK};
-        if self.chr().attributes.get(WEEK).and_then(Value::as_u64).is_none_or(|w| w >= week) {
+    /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers),
+    /// and the Gunsmith's weapons can be tested again.
+    pub fn end_weeks_at_signon(&mut self, now: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
+        let tests = crate::vendors::armsday::week(crate::tables::tables(), now as i64);
+        let weeks: [(&str, u64, fn(&mut [u8])); 2] = [
+            (crate::investment::allegiance::WEEK, crate::investment::allegiance::week_of(now), crate::investment::allegiance::forget),
+            (crate::investment::starter_quest::TESTS_WEEK, tests, crate::vendors::conditions::forget_tests),
+        ];
+        let over: Vec<_> = weeks.into_iter().filter(|w| self.chr().attributes.get(w.0).and_then(Value::as_u64).is_some_and(|kept| kept < w.1)).collect();
+        if over.is_empty() {
             return false;
         }
         let object = self.chr().profile_object.clone().map(Ok).or_else(|| self.chr().profile.as_deref().map(decode));
         let mut object = match object {
             Some(Ok(o)) if o.len() == layout::OBJECT_BYTES => o,
             Some(Err(e)) => {
-                tracing::warn!("      ⛔ player store: the stored profile did not decode for the week's allegiance ({e:#})");
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the new week ({e:#})");
                 return false;
             }
             _ => return false,
         };
-        forget(&mut object);
+        over.iter().for_each(|w| w.2(&mut object));
         let c = self.chr_mut();
-        c.attributes.remove(WEEK);
+        over.iter().for_each(|w| drop(c.attributes.remove(w.0)));
         c.profile_object = Some(object);
         c.profile_stale = true;
         true
+    }
+
+    /// The Gunsmith's orders this character placed, by their key ([`crate::vendors::armsday::ORDER_KEY`]).
+    pub fn armsday_orders(&self) -> Vec<(String, u64)> {
+        self.chr().attributes.iter().filter(|(k, _)| k.starts_with(crate::vendors::armsday::ORDER_KEY)).filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))).collect()
     }
 
     /// The sales without a price this character was given ([`crate::vendors::purchase::free_key`]).
@@ -2944,7 +2955,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                 s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass")), regrid_subclass);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
                 s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages")));
-                s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance")));
+                s.end_weeks_at_signon(unix_now(), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
                 s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks")));
                 if s.chr().profile_stale {
@@ -3149,7 +3160,7 @@ fn ready_profile(s: &mut Store, player: &str) -> usize {
     let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
     let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
     let unlocks = s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks-other")));
-    let week = s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
+    let week = s.end_weeks_at_signon(unix_now(), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
     let offers = s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages-other")));
     if light || slots || unlocks || week || offers {
         if let Err(e) = reencode(s) {
@@ -12403,10 +12414,11 @@ mod tests {
         s.chr_mut().profile_object.as_mut().unwrap()[at] = 2;
         s.chr_mut().attributes.insert(WEEK.into(), 7.into());
         s.chr_mut().profile_stale = false;
-        assert!(!s.end_allegiance_week_at_signon(7, |_| panic!("the same week")) && !s.chr().profile_stale);
-        assert!(s.end_allegiance_week_at_signon(8, |_| panic!("decoded already")) && s.chr().profile_stale);
+        let now = (0..).step_by(86_400).find(|t| crate::investment::allegiance::week_of(*t) == 7).unwrap();
+        assert!(!s.end_weeks_at_signon(now, |_| panic!("the same week")) && !s.chr().profile_stale);
+        assert!(s.end_weeks_at_signon(now + 7 * 86_400, |_| panic!("decoded already")) && s.chr().profile_stale);
         assert_eq!(s.chr().profile_object.as_ref().unwrap()[at], 0);
-        assert!(!s.end_allegiance_week_at_signon(9, |_| panic!("no week is kept")));
+        assert!(!s.end_weeks_at_signon(now + 14 * 86_400, |_| panic!("no week is kept")));
     }
 
     /// p1b/p2: a reputation saved while no profile object was decoded reaches the profile served

@@ -69,6 +69,14 @@ full build (`0x28DE90`) and in the short one (`0x28C4D0`, passes 12, 3, 1 and 0)
 pass 5) is no use for them: the short build leaves it out, and with the flags only there the game offered the expansions for sale
 (lab, 30 December 2026).
 
+## What vendors list their sales by
+
+A vendor's definition has conditions for when the client lists a sale at all, beside those for buying it. With `D1_SOCIAL=1` the
+frontier adds two such flags when there is room after the missions: 4146 (the Gunsmith's Foundry Orders, Wednesday to Sunday
+09:00 UTC, as in the client's calendar until June 2016) and 1763 (Petra's bounties, once The Taken War: Petra is done). Neither
+has been seen working in the game. Not served, as where the client keeps them is not known: 4791 and 3223 (the rank packages of
+Variks and Petra), 3285 (Petra's Etheric Light donation) and 776 (Xûr's one Exotic a slot; without it he lists all of them).
+
 ## The week's modifiers
 
 With `D1_MODIFIER_FLAGS=1` the responder adds the flags of the week's modifiers (Nightfall 3410 to 3435, 5766, 5767, 7161,

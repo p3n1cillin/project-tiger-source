@@ -97,6 +97,18 @@ fn decode_reputation(tier: u8) -> Option<u32> {
     [None, None, Some(5), Some(30), Some(75), Some(250)].get(usize::from(tier)).copied().flatten()
 }
 
+/// The Iron Engrams, held and opened: "Contains an Iron Banner armor piece."
+const IRON_ENGRAMS: [u32; 5] = [2_357_712_540, 2_357_712_541, 2_642_036_107, 3_199_063_640, 3_199_063_641];
+/// Lord Saladin in the Iron Temple.
+const IRON_BANNER: u8 = 123;
+
+/// What an Iron Engram holds for `class`. ⚠ OURS: the armour the Iron Banner's own vendor sells; the engram's list is in no data.
+fn iron_armour(t: &Tables, class: u8) -> Vec<u16> {
+    let sold = crate::investment::packages::sales().iter().filter(|(k, _)| k.0 == IRON_BANNER).map(|(_, s)| s.item);
+    let all: std::collections::BTreeSet<u16> = sold.filter(|c| t.items.get(c).is_some_and(|r| r.class == class && r.equippable())).collect();
+    all.into_iter().collect()
+}
+
 pub fn decode<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: CharacterId, vendor: u8, sale: u16, sold: &Sale) -> Result<Purchase, Refusal> {
     let c = super::purchase::character(s, chr)?;
     let Some(&(engram, q, eb)) = sold.costs.first() else {
@@ -135,13 +147,17 @@ pub fn open<S: PlayerStore + Clone>(
     let (instance, eslot) = held.unwrap_or((soid, 0));
     let tier = m.t.items.get(&opened).map(|r| r.tier).unwrap_or(0);
     let level = crate::player_store::level_now().unwrap_or(c.level);
-    let candidates = if engram_sources_on() { pool_for_engram(m.t, engram, bucket, tier, c.class, level) } else { pool(m.t, bucket, tier, c.class) };
+    let iron = crate::content::item_hash(opened).is_some_and(|h| IRON_ENGRAMS.contains(&h));
+    let candidates = if iron {
+        iron_armour(m.t, c.class)
+    } else if engram_sources_on() { pool_for_engram(m.t, engram, bucket, tier, c.class, level) } else { pool(m.t, bucket, tier, c.class) };
     let candidates = wearable(candidates, level);
     if candidates.is_empty() {
         return refuse(Status::UnknownError, format!("no tier-{tier} item for bucket {bucket:#x}, class {}", c.class));
     }
     let seed = instance ^ chr.rotate_left(17) ^ (u64::from(engram) << 40) ^ eslot;
     let content = candidates[super::pick(seed, candidates.len(), 1)[0]];
+    let bucket = if iron { m.t.items[&content].bucket } else { bucket };
     // Our stand-in Light (the 1:1 decode rules are a later change); the element carries it under D1_DROP_LIGHT.
     let mut light = work.slots(Owner::Character(chr), bucket).iter().flatten().map(|i| i.light).max().unwrap_or(0);
     // D1_DECODE_AT_GUARDIAN_LIGHT=1 (off by default): below level 40 the Light is the curve's value for the
@@ -204,6 +220,21 @@ mod tests {
         assert_eq!((r.bucket, r.tier), (0x03, 5), "a Legendary special weapon");
         assert_ne!(r.item_type, 8, "not an engram");
         assert_eq!(count(&s, Owner::Character(CHR), 0x03, 4739), 0);
+    }
+
+    #[test]
+    fn an_iron_engram_holds_the_iron_banners_armour() {
+        let m = market();
+        let mut s = crate::store::tests::memory();
+        give(&mut s, Owner::Character(CHR), 0x01, Item::stack(6470, 1), 0).unwrap();
+        let options = BuyOptions { check_stock: false, ..Default::default() };
+        let p = buy(&mut s, &m, CHR, 17, 51, Clock { unix: WEDNESDAY, stamp: 1 }, options).unwrap();
+        assert!(iron_armour(m.t, 0).contains(&p.item.content), "{}", p.what);
+        assert_eq!((p.bucket, count(&s, Owner::Character(CHR), 0x01, 6470)), (m.t.items[&p.item.content].bucket, 0));
+        for class in 0..3 {
+            let slots: std::collections::BTreeSet<u8> = iron_armour(m.t, class).iter().map(|c| m.t.items[c].bucket).collect();
+            assert_eq!(slots.len(), 5, "class {class}: {slots:?}");
+        }
     }
 
     /// #1513: no vendor sells an engram that can then not be decrypted: it opens as it is bought, or a Cryptarch takes it.

@@ -280,7 +280,7 @@ fn a_donation_takes_its_price_and_raises_the_faction() {
     use crate::store::tests::CHR;
     use crate::vendors::testing::{market, rich, WEDNESDAY};
     let m = market();
-    assert_eq!(m.t.donations.len(), 42);
+    assert_eq!(m.t.donations.len(), 45);
     let clock = Clock { unix: WEDNESDAY, stamp: 1 };
     for (&(vendor, sale), (progression, _)) in &m.t.donations {
         assert!(m.sales[&(vendor, sale)].bucket == store::TEMPORARY && m.t.progressions.contains_key(progression));

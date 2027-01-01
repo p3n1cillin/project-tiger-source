@@ -59,7 +59,7 @@ const QUEST_ITEMS: u8 = 0x0f;
 #[cfg(test)]
 pub(crate) const GEAR_BUCKETS: [u8; 8] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b];
 
-pub(super) fn sales() -> &'static std::collections::HashMap<(u8, u16), crate::vendor::Sale> {
+pub(crate) fn sales() -> &'static std::collections::HashMap<(u8, u16), crate::vendor::Sale> {
     static S: std::sync::OnceLock<std::collections::HashMap<(u8, u16), crate::vendor::Sale>> = std::sync::OnceLock::new();
     S.get_or_init(|| crate::vendor::parse_sales(include_str!("../../../../../fixtures/56578/vendor/vendor-sales.tsv")))
 }

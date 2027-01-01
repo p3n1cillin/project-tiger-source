@@ -72,6 +72,28 @@ pub fn rank_of(condition: &[Op]) -> Option<(u32, u32)> {
     flags().get(&(*operand as u16))?.steps.first().copied().filter(|s| s.0 != CHARACTER_LEVEL)
 }
 
+/// The completion bytes that say "Already Tested" of the Gunsmith's Field Test weapons, by the weapon: the flag its sale must not have.
+fn tested() -> impl Iterator<Item = (u16, usize)> {
+    let t = crate::tables::tables();
+    crate::investment::packages::sales().iter().filter(|(k, s)| k.0 == 25 && t.field_tests.contains_key(&s.item)).filter_map(|(k, s)| {
+        let [Op { op: OP_FLAG, operand }, Op { op: OP_NOT, .. }] = of(k.0, k.1).first()?.as_slice() else { return None };
+        flags().get(&(*operand as u16)).filter(|f| f.kind == 3).map(|f| (s.item, usize::from(f.sub)))
+    })
+}
+
+pub(crate) fn tested_sub(weapon: u16) -> Option<usize> {
+    tested().find(|t| t.0 == weapon).map(|t| t.1)
+}
+
+/// A new week: every weapon can be tested again.
+pub(crate) fn forget_tests(profile: &mut [u8]) {
+    for (_, sub) in tested() {
+        if let Some(b) = profile.get_mut(crate::progression::layout::COMPLETIONS + sub) {
+            *b = 0;
+        }
+    }
+}
+
 /// Whether a flag is set, where the server knows it.
 fn known<S: PlayerStore + ?Sized>(s: &S, c: &Character, flag: u16, served: &[u16]) -> Option<bool> {
     if served.contains(&flag) {
