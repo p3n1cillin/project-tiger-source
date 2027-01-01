@@ -17,7 +17,8 @@ void OnHostMouseMotion(float xrel, float yrel);
 
 /// Every event the window's loop receives, before the overlay can consume it. Off Windows (Linux,
 /// macOS) this keeps the pointer, buttons, keys and focus the D1 mouse layer reads, since SDL's own
-/// state getters are for the event thread; it does nothing on Windows. Call from the main thread.
+/// state getters are for the event thread. Everywhere it notes whether the keyboard and mouse or a
+/// controller was used last. Call from the main thread.
 void OnHostEvent(const SDL_Event& event);
 
 /// D1: raw counts from a play-trace replay (D1_PADREPLAY), fed in place of OnHostMouseMotion.

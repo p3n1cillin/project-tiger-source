@@ -830,6 +830,22 @@ std::array<Key, 21> ReplayKeys(u32 act) {
     return out;
 }
 
+// D1: the keys press the controller's buttons as the default layout has them, so another button
+// layout in the game's settings moved them: with Jumper the jump key threw the grenade (#1512).
+// 0x746830 picks the layout (r12: a bit for it, 1 the default one) and the swap of L1/L2 and R1/R2
+// (al) for every update. While the keyboard or mouse was used last it is the default, unswapped;
+// a controller keeps the player's choice. As on_gameplay_layout_flags in native/src/d1mouse.c.
+constexpr u64 LayoutSite = 0x746A81; // movzx ecx, bx; shl rcx, 0x10
+constexpr std::array<u8, 7> LayoutSpan = {0x0F, 0xB7, 0xCB, 0x48, 0xC1, 0xE1, 0x10};
+std::atomic<bool> g_keys_last{false};
+
+void PS4_SYSV_ABI DefaultLayout(D1DetourRegisters* regs, u64) {
+    if (g_keys_last.load(std::memory_order_relaxed)) {
+        regs->r12 = 1;
+        regs->rax &= ~0xFFull;
+    }
+}
+
 /// 01.29's ActionMerge: merge the mouse buttons into the selected pad's controls, keeping the pad.
 void PS4_SYSV_ABI MergeButtons(D1DetourRegisters*, u64) {
     static std::array<Key, 21> previous{};
@@ -1000,7 +1016,23 @@ void OnHostMouseMotion(float xrel, float yrel) {
 #endif
 }
 
-void OnHostEvent([[maybe_unused]] const SDL_Event& event) {
+void OnHostEvent(const SDL_Event& event) {
+    switch (event.type) {
+    case SDL_EVENT_KEY_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        g_keys_last.store(true, std::memory_order_relaxed);
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        g_keys_last.store(false, std::memory_order_relaxed);
+        break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        if (std::abs(static_cast<int>(event.gaxis.value)) > 12000) { // more than a stick's drift
+            g_keys_last.store(false, std::memory_order_relaxed);
+        }
+        break;
+    default:
+        break;
+    }
 #ifndef _WIN32
     // Focus is the keyboard focus; losing it releases everything held, so nothing sticks.
     const bool focus = SDL_GetKeyboardFocus() != nullptr;
@@ -1117,6 +1149,13 @@ void Install() {
             LOG_INFO(Input, "D1 KBM: the engine's own keyboard layer is fed and enabled");
         } else {
             LOG_ERROR(Input, "D1 KBM: the builder detour was refused");
+        }
+    }
+    if (pc_layout) {
+        if (InstallD1Detour(LayoutSite, LayoutSpan, DefaultLayout)) {
+            LOG_INFO(Input, "D1 keys: always the default button layout's");
+        } else {
+            LOG_ERROR(Input, "D1 keys: the layout detour was refused; they follow the game's");
         }
     }
     const bool buttons = pc_layout || EnvOn("D1_MOUSE_BUTTONS");
