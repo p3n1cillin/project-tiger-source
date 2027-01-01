@@ -1840,13 +1840,12 @@ impl Store {
     /// made while no object was decoded, are deltas on top of what the object already holds, so a
     /// seeded profile's own reputation is kept. Works on a copy, so a full progression table or an
     /// unrepresentable total changes nothing. Returns whether the object changed (it is then
-    /// stale). Without a decoded object nothing happens and pending grants keep waiting. Every faction has an entry, at zero
-    /// before its first reputation.
+    /// stale). Without a decoded object nothing happens and pending grants keep waiting.
     pub fn sync_reputation(&mut self) -> anyhow::Result<bool> {
         let Some(mut object) = self.chr().profile_object.clone() else { return Ok(false) };
-        // The client shows a faction the profile has no entry for as "Rank -1, MAX".
-        let factions: Vec<u16> = self.curves.0.iter().filter(|c| c.name.contains("faction")).filter_map(|c| c.runtime_index).collect();
-        progression::ensure_progressions(&mut object, &factions)?;
+        if self.chr().progress.is_empty() {
+            return Ok(false);
+        }
         let entries = progression::progressions(&object);
         let mut applied = Vec::new();
         for (name, saved) in &self.chr().progress {
@@ -2107,9 +2106,23 @@ impl Store {
         repaired.len()
     }
 
+    /// Every faction has an entry in the decoded profile, at zero before its first reputation: the client shows one without as
+    /// "Rank -1, MAX". Whether any was missing.
+    fn ensure_factions(&mut self) -> bool {
+        let Some(mut object) = self.chr().profile_object.clone() else { return false };
+        if let Err(e) = progression::ensure_progressions(&mut object, &progression::FACTION_PROGRESSIONS) {
+            tracing::warn!("      ⛔ player store: not every faction has an entry in the profile ({e:#})");
+            return false;
+        }
+        let changed = self.chr().profile_object.as_ref() != Some(&object);
+        let c = self.chr_mut();
+        c.profile_object = Some(object);
+        c.profile_stale |= changed;
+        changed
+    }
+
     /// Sign-on: the store holds only the served bytes (a reputation saved while no profile object
-    /// was decoded, p1b/p2), so [`Store::sync_reputation`] has nothing to work on. With reputation
-    /// progress or pending grants, decode the stored profile, fold the reputation in and serve the
+    /// was decoded, p1b/p2), so [`Store::sync_reputation`] has nothing to work on. Decode the stored profile, fold the reputation in and serve the
     /// re-encoded object. A decode or encode failure serves the stored bytes unchanged (⛔ logged,
     /// the sign-on never fails) and the pending grants stay pending. Returns whether the served
     /// profile changed; the caller saves the record.
@@ -2118,7 +2131,7 @@ impl Store {
         decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
         encode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
     ) -> bool {
-        if self.chr().profile_object.is_some() || (self.chr().progress.is_empty() && self.chr().reputation_pending.is_empty()) {
+        if self.chr().profile_object.is_some() {
             return false;
         }
         let Some(payload) = self.chr().profile.clone() else { return false };
@@ -2146,8 +2159,9 @@ impl Store {
             c.profile_stale = stale;
         };
         self.chr_mut().profile_object = Some(object);
+        let factions = self.ensure_factions();
         let changed = match self.sync_reputation() {
-            Ok(changed) => changed,
+            Ok(changed) => changed || factions,
             Err(e) => {
                 tracing::warn!("      ⛔ player store: reputation not folded into the stored profile ({e:#}); serving it as stored");
                 restore(self);
@@ -2802,6 +2816,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                     |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-profile-in")),
                     |o| crate::vendor::encode(&oracle, "0x80801743", o, &crate::vendor::unique_name("signon-profile-out")).map(|e| e.0),
                 );
+                s.ensure_factions();
                 if let Err(e) = s.sync_reputation() {
                     tracing::warn!("      ⛔ player store: reputation not folded into the profile ({e:#})");
                 }
@@ -5740,7 +5755,7 @@ pub fn write_look(object: &mut [u8], look: &[u8; d1_bap::character_lifecycle::LO
     }
 }
 
-/// A created Guardian's profile gets the completion progressions (117 character level, 118, 124,
+/// A created Guardian's profile gets the factions' (at zero) and the completion progressions (117 character level, 118, 124,
 /// 249, 250: `progression::COMPLETION_PROGRESSIONS`), each with zero progress when absent; entries
 /// already there are left as they are. The creation profile the store edits (the tutorial fixture,
 /// 20764 B) has an empty progression table, and the 56578 client's XP collector (eboot+0x573950,
@@ -5750,18 +5765,18 @@ pub fn write_look(object: &mut [u8], look: &[u8; d1_bap::character_lifecycle::LO
 /// progress is the level-1 state (the client accepted these ids at XP 0 in that set's
 /// activity-start profile push), and the ids are the ones the completion path reads.
 pub fn seed_created_progressions(obj: &mut [u8]) -> String {
-    use crate::progression::{ensure_progressions, layout, progressions, COMPLETION_PROGRESSIONS};
+    use crate::progression::{ensure_progressions, layout, progressions, COMPLETION_PROGRESSIONS, FACTION_PROGRESSIONS};
     if obj.len() != layout::OBJECT_BYTES {
         return format!("⛔ created profile: completion progressions not added (the object is {} bytes, not {})", obj.len(), layout::OBJECT_BYTES);
     }
     let before = progressions(obj).len();
-    match ensure_progressions(obj, &COMPLETION_PROGRESSIONS) {
+    match ensure_progressions(obj, &COMPLETION_PROGRESSIONS).and_then(|()| ensure_progressions(obj, &FACTION_PROGRESSIONS)) {
         Ok(()) => {
             let after = progressions(obj).len();
             if after > before {
-                format!("created profile: {} completion progression(s) added ({before} -> {after})", after - before)
+                format!("created profile: {} completion and faction progression(s) added ({before} -> {after})", after - before)
             } else {
-                format!("created profile: the completion progressions were already there ({after})")
+                format!("created profile: the completion and faction progressions were already there ({after})")
             }
         }
         Err(e) => format!("⛔ created profile: completion progressions not added ({e:#})"),
@@ -10180,25 +10195,25 @@ mod tests {
         assert!(!super::write_look(&mut vec![0u8; 0x20], &look), "too short: left alone");
     }
 
-    /// A created profile with an empty progression table gets the five completion progressions at
+    /// A created profile with an empty progression table gets the completion and faction progressions at
     /// zero; one that already has some keeps their values and gains only the missing ones.
     #[test]
     fn a_created_profile_gets_the_completion_progressions() {
         use crate::progression::{layout, progressions, set_progress, COMPLETION_PROGRESSIONS};
         let mut obj = vec![0u8; layout::OBJECT_BYTES];
         let msg = super::seed_created_progressions(&mut obj);
-        assert!(msg.contains("5 completion progression(s) added (0 -> 5)"), "{msg}");
+        assert!(msg.contains("17 completion and faction progression(s) added (0 -> 17)"), "{msg}");
         let p = progressions(&obj);
-        for id in COMPLETION_PROGRESSIONS {
+        for id in COMPLETION_PROGRESSIONS.into_iter().chain(crate::progression::FACTION_PROGRESSIONS) {
             assert_eq!(p.get(&id), Some(&(0, 0, 0)), "progression {id}");
         }
 
         let mut obj = vec![0u8; layout::OBJECT_BYTES];
         set_progress(&mut obj, 117, 4_000).unwrap();
         let msg = super::seed_created_progressions(&mut obj);
-        assert!(msg.contains("4 completion progression(s) added (1 -> 5)"), "{msg}");
+        assert!(msg.contains("16 completion and faction progression(s) added (1 -> 17)"), "{msg}");
         assert_eq!(progressions(&obj)[&117].0, 4_000, "existing progress kept");
-        assert!(super::seed_created_progressions(&mut obj).contains("already there (5)"));
+        assert!(super::seed_created_progressions(&mut obj).contains("already there (17)"));
 
         assert!(super::seed_created_progressions(&mut vec![0u8; 0x40]).starts_with("⛔"), "not a profile object");
     }
@@ -12124,8 +12139,7 @@ mod tests {
         );
         assert!(changed);
         assert_eq!(progression::progressions(&encoded_from.borrow()).get(&vanguard).map(|p| p.0), Some(5000));
-        let dead_orbit = s.curves.by_name("faction_pvp_dead_orbit").and_then(|c| c.runtime_index).unwrap();
-        assert_eq!(progression::progressions(&encoded_from.borrow()).get(&dead_orbit).map(|p| p.0), Some(0), "rank 0, not -1");
+        assert!(progression::FACTION_PROGRESSIONS.iter().filter(|&&f| f != vanguard).all(|&f| progress_at(&s, f) == Some(0)), "rank 0, not -1");
         assert_eq!(s.chr().profile.as_deref(), Some(&b"re-encoded"[..]), "the served profile is the re-encoded object");
         assert_eq!(progress_at(&s, vanguard), Some(5000));
         assert!(s.chr().reputation_pending.is_empty(), "cleared once applied");
