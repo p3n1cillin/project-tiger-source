@@ -81,9 +81,33 @@ pub fn area(world: &str, region: u32) -> Option<u32> {
     table().get(&(world, region.to_string().as_str())).copied()
 }
 
+const POINTS: &str = include_str!("../../../../fixtures/56578/worlds/insertion-points.tsv");
+const SETS: &str = include_str!("../../../../fixtures/56578/worlds/slice-sets.tsv");
+const DEFAULT: &str = "0x2ea8fb98"; // FNV-1 of `default`
+
+/// Whether slice set `region` has no spawn point of the name `point` and does have a `default`, which the client then has to
+/// be sent to unnamed: with the unknown name it picks another set (the bunker of Fallen S.A.B.E.R., entered as `0x1a528d50`:
+/// after a wipe at the boss the team stood outside his shut door, lab 1 Jan 2027). False for an area the packages don't list.
+pub fn is_no_point(world: &str, region: u32, point: u32) -> bool {
+    let rows = |t: &'static str| t.lines().filter(|l| !l.starts_with('#')).map(|l| l.split('\t').collect::<Vec<_>>());
+    let region = region.to_string();
+    let Some(set) = rows(SETS).find(|s| s.len() > 8 && s[0] == world && s[1] == region) else { return false };
+    let Some(area) = rows(POINTS).find(|p| p.len() > 2 && p[0] == set[7] && p[1] == set[8]) else { return false };
+    let has = |name: &str| area[2].split(',').any(|h| h.starts_with(name));
+    has(DEFAULT) && !has(&format!("{point:#010x}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_entrance_without_a_spawn_point_is_known() {
+        assert_eq!(format!("{:#010x}", fnv1("default")), DEFAULT);
+        assert!(is_no_point("strike_reliquary", 40, 0x1a52_8d50));
+        assert!(!is_no_point("strike_reliquary", 128, 0x63a8_0d62), "the way into Mind A is a spawn point");
+        assert!(!is_no_point("no_such_world", 40, 0x1a52_8d50));
+    }
 
     #[test]
     fn a_later_start_names_its_own_point() {
@@ -92,8 +116,6 @@ mod tests {
         assert!(parse_start_points("").is_empty());
     }
 
-    const POINTS: &str = include_str!("../../../../fixtures/56578/worlds/insertion-points.tsv");
-    const SETS: &str = include_str!("../../../../fixtures/56578/worlds/slice-sets.tsv");
     const ACTIVITIES: &str = include_str!("../../../../fixtures/56578/worlds/activities.tsv");
 
     fn rows(t: &'static str) -> impl Iterator<Item = Vec<&'static str>> {

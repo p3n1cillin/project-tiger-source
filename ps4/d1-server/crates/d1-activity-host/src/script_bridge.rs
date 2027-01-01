@@ -6453,7 +6453,7 @@ impl ScriptBridge {
         let named = |region| {
             let world = &run.activity.world;
             let phase = self.phase_name_hash().and_then(|p| crate::spawn_transitions::phase(world, p));
-            phase.or_else(|| crate::spawn_transitions::area(world, region)).or_else(|| self.entrances.get(&region).copied()).filter(|_| self.spawn_transitions)
+            phase.or_else(|| crate::spawn_transitions::area(world, region)).or_else(|| self.entrances.get(&region).copied().filter(|&e| !crate::spawn_transitions::is_no_point(world, region, e))).filter(|_| self.spawn_transitions)
         };
         run.respawn_point.flatten().or(run.phase_region.map(|r| (r, named(r).unwrap_or(crate::spawn_transitions::UNNAMED))))
     }
