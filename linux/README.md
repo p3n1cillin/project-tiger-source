@@ -279,8 +279,8 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   On This PC the game's own character creation always opens at
   sign-in until a Guardian exists (race, gender, class: Titan, Hunter or Warlock, and the look), and the Guardian is saved between sessions with its class's
   starting gear (the responder's `D1_CREATE_IF_NEW`, set by `d1-linux.sh` for every This PC run; the old "Guardian on This PC" choice and
-  `D1_CREATE_GUARDIAN` are gone). One Guardian is kept at a time: **Start over on This PC** puts the saved
-  Guardian aside (the folder the session's servers use, as `d1-linux.sh store-dir` (`d1-mac.sh store-dir`) says, with `.<time>` added; nothing is deleted) so creation is offered again, for another class. It refuses while a This PC session is running, whoever started it (`d1-linux.sh running`). **Tower characters** (on by default, `D1_LAUNCHER_TOWER_NPCS=0` turns it off) places the characters of all three Tower areas in a This PC Orbit session
+  `D1_CREATE_GUARDIAN` are gone). An account has up to three Guardians with one vault: **Start over on This PC** puts all of them
+  aside (the folder the session's servers use, as `d1-linux.sh store-dir` (`d1-mac.sh store-dir`) says, with `.<time>` added; nothing is deleted) so creation is offered again, for another class. It refuses while a This PC session is running, whoever started it (`d1-linux.sh running`). **Tower characters** (on by default, `D1_LAUNCHER_TOWER_NPCS=0` turns it off) places the characters of all three Tower areas in a This PC Orbit session
   (`tools/ps4_setup/d1-tower-npcs.py`; a failure costs only the extra characters), and **Start the item manager with the launcher** (`D1_LAUNCHER_START_ITEMS=1`, off by default)
   starts the item manager with a Test server Play on This PC, as on Windows, without opening the page (in the older window without the web screen: when the launcher opens). Advanced: the game and update folders and the developer options. There is no key-binding page on
   Linux yet.

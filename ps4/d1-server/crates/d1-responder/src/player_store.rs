@@ -1314,6 +1314,7 @@ impl Store {
             new.items.extend(old.items.into_iter().filter(|i| vault.contains(&i.soid)));
         }
         self.record.characters.insert(soid_key(soid), new);
+        crate::social_hooks::forget_side(soid); // of whoever had this place before
         self.play_as(soid);
         self.owe_all();
         self.pending_created = true;
@@ -6794,22 +6795,28 @@ pub fn choose_guardian(soid: u64) -> bool {
         tracing::warn!("      ⛔ character select: {e:#}");
         return false;
     }
+    another_plays(s, &format!("Guardian {soid:#x} chosen"));
+    true
+}
+
+/// Another Guardian of the current player's plays now: its profile is made ready and saved, and nothing that waited for
+/// the one before goes to the game.
+fn another_plays(mut s: std::sync::MutexGuard<Store>, what: &str) {
     let player = s.record.player.clone();
     ready_profile(&mut s, &player);
     if s.chr().profile_stale {
         if let Err(e) = reencode(&mut s) {
-            tracing::warn!("      ⛔ player store: the chosen Guardian's edited profile did not encode ({e:#}); serving the last encoding");
+            tracing::warn!("      ⛔ player store: {what}: the edited profile did not encode ({e:#}); serving the last encoding");
         }
     }
-    if let Err(e) = s.save(&format!("Guardian {soid:#x} chosen")) {
-        tracing::warn!("      ⛔ player store: the choice was not saved ({e:#})");
+    if let Err(e) = s.save(what) {
+        tracing::warn!("      ⛔ player store: {what}: not saved ({e:#})");
     }
     drop(s);
     drop_waiting_pushes();
     crate::players::note_activity(None);
     crate::players::card_changed(0);
     crate::players::card_changed(2);
-    true
 }
 
 /// What waits for the current player's connection was made for the Guardian who played: the new one's profile, account
@@ -6861,8 +6868,11 @@ pub fn begin_created() -> Option<u64> {
     if !create_if_new() {
         return None;
     }
-    let mut s = current_store()?.lock().unwrap_or_else(|e| e.into_inner());
-    (s.character_soid() != 0).then(|| {
+    let m = current_store()?;
+    let _turn = or_go_on(crate::vendor::save_turn(), "a new Guardian"); // a change under way is of the one before
+    let mut s = m.lock().unwrap_or_else(|e| e.into_inner());
+    let before = s.character_soid();
+    let begun = (before != 0).then(|| {
         let generation = s.begin_created(&Sources::for_created());
         let (oracle, tag, name) = (crate::vendor::oracle_path(), "0x80801743", "created-start-profile");
         s.seed_starting_progressions(
@@ -6870,7 +6880,13 @@ pub fn begin_created() -> Option<u64> {
             |o| Ok(crate::vendor::encode(&oracle, tag, o, &crate::vendor::unique_name(name))?.0),
         );
         generation
-    })
+    });
+    let another = s.character_soid() != before;
+    drop(s);
+    if another {
+        drop_waiting_pushes();
+    }
+    begun
 }
 
 /// 502 `login_delete_character` for this connection's player: the Guardian leaves the record (a copy
@@ -6881,7 +6897,9 @@ pub fn delete_character(soid: u64) -> bool {
         return false;
     }
     let Some(m) = current_store() else { return false };
+    let _turn = or_go_on(crate::vendor::save_turn(), "a deleted Guardian"); // a change under way may be theirs
     let mut s = m.lock().unwrap_or_else(|e| e.into_inner());
+    let played = s.character_soid() == soid;
     if !s.guardians().contains(&soid) {
         tracing::warn!("      ⛔ delete character {soid:#018x}: not this player's character, nothing changed");
         return false;
@@ -6893,7 +6911,14 @@ pub fn delete_character(soid: u64) -> bool {
     if let Err(e) = s.remove_guardian(soid, &Sources::from_env()) {
         tracing::warn!("      ⛔ delete character {soid:#018x}: the record was not saved ({e:#})");
     }
-    drop(s);
+    if played && s.any_created() {
+        another_plays(s, "the Guardian who plays after a deletion"); // the 504 that follows names them, which is no change
+    } else {
+        drop(s);
+        if played {
+            drop_waiting_pushes();
+        }
+    }
     if !crate::players::current_is_other() {
         crate::reset_created_state();
     }
@@ -9919,25 +9944,17 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
     let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
     // The profile object the character buckets are edited in: the store's (the one source of
     // truth for the current profile, integration review finding 3; the vendor state starts each op
-    // from it), else the vendor state's while the store has only its seed (never another player's), else decoded.
+    // from it), decoded first if need be, else the vendor state's while the store has none (never another player's).
     let vendor_on = crate::vendor::active();
-    let (have, payload) = {
-        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        (s.chr().profile_object.is_some(), s.chr().profile.clone())
-    };
-    let mut object = if !have && vendor_on && !crate::players::current_is_other() { crate::vendor::current_profile() } else { None };
-    if !have && object.is_none() {
-        if let Some(p) = payload {
-            match crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801743", &p, &crate::vendor::unique_name("store-grant-in")) {
-                Ok(o) => object = Some(o),
-                Err(e) => tracing::warn!("      ⚠ rewards: the served profile did not decode ({e:#}); character-bucket items stay in the overlay"),
-            }
-        }
-    }
+    // Under the ops' turn: the Guardian who plays can change before it, and has a profile of their own.
     let (summary, wallet, profile, items) = {
         let _ops = crate::vendor::between_ops();
+        if let Err(e) = ensure_profile_object(m) {
+            tracing::warn!("      ⚠ rewards: the served profile did not decode ({e:#}); character-bucket items stay in the overlay");
+        }
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        if let Some(o) = object.filter(|_| s.chr().profile_object.is_none()) {
+        let seed_only = s.chr().profile.is_none() && s.chr().profile_object.is_none() && vendor_on && !crate::players::current_is_other();
+        if let Some(o) = seed_only.then(crate::vendor::current_profile).flatten() {
             s.chr_mut().profile_object = Some(o);
         }
         let before = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
@@ -15400,6 +15417,185 @@ mod tests {
         assert!(delete_character(CHR) && !crate::serves_no_characters(CHR));
         assert_eq!((crate::effective_character_soid(CHR), listed()), (CHR3, vec![CHR3]));
         assert!(delete_character(CHR3) && crate::serves_no_characters(CHR), "creation is offered again");
+    }
+
+    /// D1_GUARDIANS put up and taken away again on an account that has one Guardian, then on one that has three.
+    #[test]
+    fn the_switch_on_and_off_again_costs_nobody_anything() {
+        let src = lab_sources();
+        let d = tempdir("switch");
+        let vaulted = 0xD100_0000_0002_0011u64;
+        let at = |allowed: u32| {
+            let mut s = open(&d.0, &src);
+            s.allowed = allowed as _;
+            s
+        };
+        let mut s = at(1);
+        made(&mut s, &src);
+        s.put_item(vaulted, b"vaulted");
+        s.record.account.slots.insert(20, (3598, 1));
+        s.record.account.slot_instances.insert(20, vaulted);
+        s.record.account.slots.insert(308, (869, 1500));
+        s.set_checkpoint(168, "step");
+        s.record_completion(164, 900, 2, 5);
+        s.save("played").unwrap();
+        let (account, first) = (s.record.account.clone(), s.chr().clone());
+        // On, a mission more, off.
+        let mut s = at(3);
+        assert_eq!((&s.record.account, s.chr(), s.next_guardian()), (&account, &first, Some(CHR2)));
+        s.record_completion(168, 900, 2, 6);
+        s.save("played").unwrap();
+        let first = s.chr().clone();
+        let mut s = at(1);
+        assert_eq!((&s.record.account, s.chr(), s.guardians(), s.next_guardian()), (&account, &first, vec![CHR], None));
+        // On, two more made, and off with the third one playing: all three stay, play, and share what is the account's.
+        s.allowed = 3;
+        assert_eq!((made(&mut s, &src), made(&mut s, &src)), (CHR2, CHR3));
+        s.record_completion(17, 900, 2, 7);
+        s.chr_mut().lockouts.entry(17).or_default().insert("chest".into(), 1);
+        s.chr_mut().progress.insert("vanguard".into(), 10);
+        s.record.account.slots.insert(308, (869, 1200));
+        s.save("spent").unwrap();
+        let mut s = at(1);
+        assert_eq!((s.guardians(), s.character_soid(), s.next_guardian()), (vec![CHR, CHR2, CHR3], CHR3, None));
+        for soid in [CHR2, CHR] {
+            s.choose(soid).unwrap();
+            let c = s.chr();
+            assert!(!c.completions.contains_key(&17) && !c.lockouts.contains_key(&17) && !c.progress.contains_key("vanguard"), "{soid:#x}: the third one's");
+            assert_eq!((holds(&s, soid, vaulted), s.record.account.slots[&308]), (1, (869, 1200)), "{soid:#x}: shared");
+        }
+        assert_eq!(whole(&s).completions, first.completions);
+        assert_eq!(s.chr().checkpoints, first.checkpoints);
+        // A server that stops before the choice is saved goes on with the one saved last.
+        drop(s);
+        let mut s = at(1);
+        assert_eq!((s.character_soid(), holds(&s, CHR3, vaulted)), (CHR3, 1));
+        // With the switch off one can still be deleted; its place is not given out.
+        s.remove_guardian(CHR2, &src).unwrap();
+        let s = at(1);
+        assert_eq!((s.guardians(), s.next_guardian(), holds(&s, CHR3, vaulted)), (vec![CHR, CHR3], None, 1));
+    }
+
+    /// An old connection of the account that still writes while the new one changes Guardians: nobody's item, mark or vault
+    /// ends up twice, nowhere, or with another one.
+    #[test]
+    fn two_connections_of_an_account_do_not_mix_its_guardians() {
+        let d = tempdir("two-connections");
+        let vaulted = 0xD100_0000_0002_0011u64;
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(two_guardians(&d.0, &[vaulted]))));
+        let _k = KnobOn::new(m);
+        let counts = |s: &Store| s.record.characters.values().map(|c| c.items.len()).sum::<usize>();
+        let before = counts(&m.lock().unwrap());
+        let old = std::thread::spawn(move || {
+            TEST_STORE.with(|t| t.set(Some(m)));
+            for n in 0..40u8 {
+                set_account_user_data(&[n]);
+                let _ = with_store_of_who_plays(m);
+            }
+        });
+        for n in 0..20 {
+            assert!(choose_guardian(if n % 2 == 0 { CHR } else { CHR2 }));
+        }
+        old.join().unwrap();
+        let s = open(&d.0, &lab_sources());
+        assert_eq!(s.guardians(), [CHR, CHR2]);
+        assert_eq!((counts(&s), holds(&s, s.character_soid(), vaulted), holds(&s, CHR2, OWN2), holds(&s, CHR, OWN2)), (before, 1, 1, 0));
+        for (soid, c) in &s.record.characters {
+            assert!(c.attributes.get("marked").is_none_or(|v| v == soid), "{soid} has {:?}", c.attributes.get("marked"));
+        }
+    }
+
+    /// One change of an op: read, a while, written under the save turn.
+    fn with_store_of_who_plays(m: &Mutex<Store>) -> anyhow::Result<()> {
+        let _ops = crate::vendor::between_ops();
+        let who = m.lock().unwrap().character_soid();
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let mut s = m.lock().unwrap();
+        s.set_character_attribute("marked", soid_key(who).into());
+        s.save("marked")
+    }
+
+    /// The one who plays deleted on the select screen: the next one is served whole, and what waited for the one before is gone.
+    #[test]
+    fn nothing_of_a_deleted_or_replaced_guardian_goes_to_the_next() {
+        let d = tempdir("deleted-pushes");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(two_guardians(&d.0, &[]))));
+        let _k = KnobOn::new(m);
+        let push = d.0.join("profile-push.bin");
+        let was = std::env::var_os("D1_PROFILE_PUSH_FILE");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let waiting = || {
+            std::fs::write(&push, b"of who plays").unwrap();
+            let mut side = crate::store::MemoryStore::new();
+            crate::store::PlayerStore::set_counter(&mut side, 1, "order", 7);
+            crate::social_hooks::keep_side(side);
+        };
+        waiting();
+        made(&mut m.lock().unwrap(), &lab_sources());
+        let other = (delete_character(CHR), push.exists());
+        let played = (delete_character(CHR3), push.exists(), m.lock().unwrap().character_soid());
+        waiting();
+        let last = (delete_character(CHR2), push.exists());
+        made(&mut m.lock().unwrap(), &lab_sources());
+        waiting();
+        let begun = (begin_created().is_some(), push.exists(), m.lock().unwrap().character_soid());
+        let kept = crate::social_hooks::has_side();
+        match was {
+            Some(v) => std::env::set_var("D1_PROFILE_PUSH_FILE", v),
+            None => std::env::remove_var("D1_PROFILE_PUSH_FILE"),
+        }
+        assert_eq!((other, played, last), ((true, true), (true, false, CHR2), (true, false)));
+        assert_eq!(begun, (true, false, CHR2));
+        assert!(!kept, "the side store of the one who had this place");
+    }
+
+    /// A reward that waited for its turn while the player picked another Guardian: it works on that one's own profile.
+    #[test]
+    fn a_grant_that_waited_never_gives_a_guardian_the_others_profile() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let d = tempdir("grant-waited");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(two_guardians(&d.0, &[]))));
+        let _k = KnobOn::new(m);
+        let rewards = std::env::var_os("D1_REWARDS");
+        std::env::set_var("D1_REWARDS", "1");
+        let who = {
+            let mut s = m.lock().unwrap();
+            // Two profiles that differ: the first Guardian's has 900 XP.
+            let p = s.record.characters[&soid_key(CHR)].profile.clone().unwrap();
+            let mut o = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801743", &p, "waited-in").unwrap();
+            crate::progression::ensure_progressions(&mut o, &crate::progression::COMPLETION_PROGRESSIONS).unwrap();
+            let p = crate::vendor::encode(&crate::vendor::oracle_path(), "0x80801743", &o, "waited-out").unwrap().0;
+            let c = s.record.characters.get_mut(&soid_key(CHR)).unwrap();
+            (c.profile, c.profile_object) = (Some(p), None);
+            s.chr_mut().profile_object = None;
+            assert_ne!(s.chr().profile, s.record.characters[&soid_key(CHR)].profile);
+            format!("{:#018x}", s.identity().character)
+        };
+        let turn = crate::vendor::between_ops();
+        let grant = std::thread::spawn(move || {
+            TEST_STORE.with(|t| t.set(Some(m)));
+            run_grant(m, &crate::rewards::remote::parse(&[&who, "0x00000000", "completed", "stacks=3159615086:50", "source=script"]).unwrap()).map(drop)
+        });
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        {
+            let mut s = m.lock().unwrap();
+            s.choose(CHR).unwrap();
+            s.chr_mut().profile_object = None;
+        }
+        drop(turn);
+        let done = grant.join().unwrap();
+        match rewards {
+            Some(v) => std::env::set_var("D1_REWARDS", v),
+            None => std::env::remove_var("D1_REWARDS"),
+        }
+        done.unwrap();
+        let s = m.lock().unwrap();
+        let own = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801743", s.chr().profile.as_ref().unwrap(), "waited-own").unwrap();
+        assert_eq!(s.chr().profile_object.as_ref().map(|o| crate::progression::progressions(o).len()), Some(crate::progression::progressions(&own).len()));
+        assert!(crate::progression::progressions(&own).len() >= crate::progression::COMPLETION_PROGRESSIONS.len());
     }
 
     /// The tutorial's rifle is one fixture item: a later Guardian gets it under an instance of its own.

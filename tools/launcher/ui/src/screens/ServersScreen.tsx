@@ -145,9 +145,9 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
                 <h3 id="sure" className="text-sm font-semibold">Start over on {where}?</h3>
                 <p id="sure-text" className="mb-3 mt-1 text-sm text-muted">
                   {guardian === "this-pc" ? (
-                    <>Your This PC Guardian (gear and progress) is set aside, and the next Play on This PC opens character creation. Nothing is deleted, and your Guardian on our servers stays as it is.</>
+                    <>Every Guardian you have on This PC, with the vault, is set aside, and the next Play on This PC opens character creation. Nothing is deleted, and what you have on our servers stays as it is.</>
                   ) : (
-                    <>Your Guardian's level, gear and progress on {where} start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.</>
+                    <>Your Guardians, their gear, progress and vault on {where} start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.</>
                   )}
                 </p>
                 <div className="flex flex-wrap gap-3">

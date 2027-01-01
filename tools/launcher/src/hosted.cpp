@@ -705,7 +705,7 @@ std::string guardianResetBody(bool test) { return test ? "{\"server\":\"test\"}"
 
 std::string guardianResetAsk(bool test) {
     const std::string where = test ? "the Test server" : "Our servers";
-    return "Your Guardian's level, gear and progress on " + where +
+    return "Your Guardians, their gear, progress and vault on " + where +
            " start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.";
 }
 

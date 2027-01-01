@@ -102,6 +102,8 @@ struct State {
     /// Stream I: the item instance of an account entry (the vault), written at entry `+8`. The
     /// player store keeps it (`VendorCommit.slot_instances`, the record's `slot_instances`).
     account_instances: BTreeMap<u16, u64>,
+    /// Whose profile this is, by the store ([`sync_from_store`]): a change is never published for another Guardian.
+    guardian: Option<u64>,
 }
 
 /// Account field [20] (`0x8080174F`, 6248 bytes): a u32, then 30 records of 208 bytes
@@ -267,7 +269,7 @@ fn load() -> anyhow::Result<State> {
     let refunds = seed.map(|s| s.refunds).unwrap_or_default();
     let oracle = oracle_path();
     tracing::warn!("      vendor purchases on: {} sales from {sales_path}, account {account:?}", sales.len());
-    Ok(State { sales, account, profile, template, next_soid, oracle, refunds, account_instances })
+    Ok(State { sales, account, profile, template, next_soid, oracle, refunds, account_instances, guardian: None })
 }
 
 /// `D1_ORACLE`, the client's codec.
@@ -579,9 +581,9 @@ fn apply(st: &mut State, vendor: u8, sale_index: u16) -> anyhow::Result<(String,
 /// rewards minted is never minted again. The store's profile object is used when it is decoded.
 fn sync_from_store(st: &mut State) -> anyhow::Result<()> {
     retake_save_turn();
-    let Some((object, payload, slots, instances, next, refunds)) = crate::player_store::view(|s| {
+    let Some((object, payload, slots, instances, next, refunds, guardian)) = crate::player_store::view(|s| {
         let a = &s.record.account;
-        (s.chr().profile_object.clone(), s.chr().profile.clone(), a.slots.clone(), a.slot_instances.clone(), a.next_item_soid, a.refunds.clone())
+        (s.chr().profile_object.clone(), s.chr().profile.clone(), a.slots.clone(), a.slot_instances.clone(), a.next_item_soid, a.refunds.clone(), s.character_soid())
     }) else {
         anyhow::ensure!(
             !crate::players::current_is_other(),
@@ -615,6 +617,7 @@ fn sync_from_store(st: &mut State) -> anyhow::Result<()> {
         st.next_soid = st.next_soid.max(n);
     }
     st.refunds = refunds;
+    st.guardian = Some(guardian);
     Ok(())
 }
 
@@ -649,6 +652,7 @@ fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, remo
         crate::player_store::clear_stat_override(&mut object);
     }
     let (profile, _) = encode(&st.oracle, "0x80801743", &object, "profile")?;
+    still_plays(st, what)?;
     // Stream O3: the player's own push files (player_store::player_file).
     if let Some(p) = crate::player_store::account_push_file() {
         static LAST: Mutex<BTreeMap<u64, Vec<u8>>> = Mutex::new(BTreeMap::new());
@@ -668,6 +672,13 @@ fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, remo
         mission_items,
         what: what.to_string(),
     });
+    Ok(())
+}
+
+/// A change of Guardian waits for an op's save turn, but not for ever: an op that took longer read another one's profile.
+fn still_plays(st: &State, what: &str) -> anyhow::Result<()> {
+    let plays = crate::player_store::view(|s| s.character_soid());
+    anyhow::ensure!(st.guardian.is_none() || plays == st.guardian, "{what}: another Guardian plays by now; nothing is changed");
     Ok(())
 }
 
@@ -1972,7 +1983,7 @@ fn mission_items_step() -> anyhow::Result<bool> {
 pub(crate) fn give_mission_items_now() -> anyhow::Result<bool> {
     give_mission_items(&mut State {
         sales: Default::default(), account: Default::default(), profile: vec![0; crate::progression::layout::OBJECT_BYTES], template: include_bytes!("../../../../fixtures/56578/vendor/vendor-item-template.obj").to_vec(),
-        next_soid: FIRST_PURCHASE_SOID, oracle: oracle_path(), refunds: Vec::new(), account_instances: Default::default(),
+        next_soid: FIRST_PURCHASE_SOID, oracle: oracle_path(), refunds: Vec::new(), account_instances: Default::default(), guardian: None,
     })
 }
 
@@ -2269,7 +2280,7 @@ mod tests {
         }
         let mut account = BTreeMap::new();
         account.insert(308, (869, glimmer));
-        State { sales: parse_sales(TSV), account, profile, template: vec![0; 184], next_soid: 0x601, oracle: String::new(), refunds: Vec::new(), account_instances: BTreeMap::new() }
+        State { sales: parse_sales(TSV), account, profile, template: vec![0; 184], next_soid: 0x601, oracle: String::new(), refunds: Vec::new(), account_instances: BTreeMap::new(), guardian: None }
     }
 
     fn with_rifle(s: &mut State, slot: usize, instance: u64, equipped: bool) {
@@ -2545,6 +2556,14 @@ mod tests {
         assert_eq!(&s.profile[PROFILE_SLOTS + 32 * 210..PROFILE_SLOTS + 32 * 210 + 2], &840u16.to_le_bytes());
         assert!(sidecar.is_some());
         publish(&s, sidecar, "test purchase", None).unwrap();
+    }
+
+    #[test]
+    fn a_change_begun_for_one_guardian_is_not_published_for_another() {
+        let mut s = st(0);
+        assert!(still_plays(&s, "no store").is_ok());
+        s.guardian = Some(0xD100_0000_0000_0111);
+        assert!(still_plays(&s, "another plays").is_err());
     }
 
     /// A new item without its element is caught, in the inventory and in the vault; an older one is none of this push's business.
