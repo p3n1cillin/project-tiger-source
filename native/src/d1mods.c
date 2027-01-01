@@ -81,6 +81,7 @@ static int h_picture(void* u, int ask, int value) {
         if (!d1_upscale_offered(value)) return 0;
         g_set.upscale = value;
         g_set.fsr = value != D1_UP_OFF;
+        d1_scene_again();
         d1_settings_save();
         return 1;
     case D1MOD_PICTURE_DRAW:

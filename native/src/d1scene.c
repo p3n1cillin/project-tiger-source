@@ -40,13 +40,17 @@ int d1_scene_height(void) {
     return d1_scene_small(&w, &h) ? (int)h : d1_render_height();
 }
 
+static atomic_int g_want;  // what was last asked for
+void d1_scene_again(void) { d1_scene_want(atomic_load_explicit(&g_want, memory_order_relaxed)); }
 // Not above the display's size: the game's surfaces are made for that when it starts
 void d1_scene_want(int height) {
     if (!g_ready) return;
+    atomic_store_explicit(&g_want, height, memory_order_relaxed);
     u32 dh = (u32)d1_render_height(), dw = (u32)d1_render_width(), h = (u32)height >= dh ? dh : (u32)height, w = h == dh ? dw : h * 16 / 9;
-    // Two lines less than the display, which nobody sees, and the scene goes to the upscaler in place of the game's anti-aliasing: it smooths the edges
-    // over several frames. The width stays, for the GPU's tiles.
-    if (h == dh && g_set.full_aa && d1_up_temporal(d1_upscale_kind())) h -= 2;
+    // Eight lines less than the display, which nobody sees, and the scene goes to the upscaler in place of the game's anti-aliasing: it smooths the edges
+    // over several frames. The width stays, for the GPU's tiles. Eight, so that the half, quarter and eighth of the scene
+    // are whole lines too: with two less, a tester's 4K picture had a strip of wrong pixels at the bottom edge (not seen on our own card).
+    if (h == dh && g_set.full_aa && d1_up_temporal(d1_upscale_kind())) h -= 8;
     u32 s = h == dh ? 0 : w << 16 | h;
     if (atomic_exchange(&g_scene, s) == s) return;
     u16 v[2] = {(u16)w, (u16)h};

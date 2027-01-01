@@ -68,10 +68,13 @@ int main(void) {
     assert(is(1920, 1080, 0));  // nothing here smooths over time
     g_kind = D1_UP_FSR3;
     d1_scene_want(1080);
-    assert(is(1920, 1078, 1));
-    const u16 lines[2] = {1920, 1078};
+    assert(is(1920, 1072, 1));
+    const u16 lines[2] = {1920, 1072};
     memcpy((void*)(EB + FRAME_W), lines, 4);
-    assert(d1_scene_frame(&fw, &fh) && fw == 1920 && fh == 1078);
+    assert(d1_scene_frame(&fw, &fh) && fw == 1920 && fh == 1072);
+    g_kind = D1_UP_OFF;
+    d1_scene_again();
+    assert(is(1920, 1080, 0));  // without an upscaler over time every line is drawn again
     d1_scene_want(720);
     assert(is(1280, 720, 1));
     puts("scene_test: PASS");

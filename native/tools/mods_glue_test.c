@@ -71,6 +71,7 @@ void d1_sparrow_frame(void) {}
 int d1_scene_height(void) { return 1080; }
 int d1_scene_ready(void) { return 1; }
 void d1_scene_want(int height) { (void)height; }
+void d1_scene_again(void) {}
 int d1_upscale_kind(void) { return D1_UP_FSR4; }
 int d1_upscale_offered(int kind) { return kind != D1_UP_FSR1; }
 int d1_camera_is_free(void) { return 0; }
