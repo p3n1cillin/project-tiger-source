@@ -228,7 +228,8 @@ describe("a door a step opens stands shut before it", () => {
   // (King's Fall: the ferry that comes to its dock)
   const NOT_DOORS = /ghost_cage|holo_control|terminal_cage|console_scan|spec_ops|sigil|chalice|^o_block$|^no_canal_cutter_/;
   // King's Fall only: the light the Warpriest stands in, a barrier that rises
-  const NOT_DOORS_IN = { raid_epiphany: /^(?:boss_spawner_object|barrier)$/ };
+  // The Iron Tomb: its doors stand open behind the party and then shut
+  const NOT_DOORS_IN = { raid_epiphany: /^(?:boss_spawner_object|barrier)$/, mission_mutt: /^door$/ };
 
   // made and opened together at the step: the recording has these first at 1, so none of them stood shut before
   const FIRST_AT_1 = new Set(["cosmo_portal_2:o_device_control_invisible", "mars_portal_3_com01:d_door_hypogeum",

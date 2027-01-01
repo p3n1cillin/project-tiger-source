@@ -2300,7 +2300,7 @@ impl RowEncoders {
                 }
                 let event = self.public_area;
                 let known = ["state", "navPoints", "progress", "banner", "patrol", "directive", "countdown", "tier", "progressItem"];
-                self.note_fields(kind, state, if event { &known } else { &known[..6] });
+                self.note_fields(kind, state, if event { &known } else { &known[..7] });
                 // PlayerObjectiveStage: None 0, Incoming 1, Active 2, Complete 3, Failed 4.
                 // 56578 mode 1 shows the NEW MISSION banner with the title, 3 the title alone
                 // (native divide16). Incoming → 1 and Active → 3 is our reading of those; the
@@ -2401,13 +2401,13 @@ impl RowEncoders {
                 if let Some(directive) = state.get("directive").and_then(Value::as_u64).and_then(|d| u32::try_from(d).ok()) {
                     put_u32(&mut image, OBJECTIVE_DIRECTIVE, directive);
                 }
+                if let Some(c) = state.get("countdown").filter(|c| !c.is_null() && image.len() > OBJECTIVE_TIMER_SHOWN) {
+                    put_objective_countdown(&mut image, c, ctx.stamp_tick);
+                }
                 if event {
                     // The same number the HUD has as the kind of patrol mission: with the notice of an event's end, its tier.
                     if let Some(tier) = state.get("tier").and_then(Value::as_u64) {
                         put_u32(&mut image, OBJECTIVE_PATROL, tier.min(3) as u32);
-                    }
-                    if let Some(c) = state.get("countdown").filter(|c| !c.is_null()) {
-                        put_objective_countdown(&mut image, c, ctx.stamp_tick);
                     }
                     // What it counts is an object's own: the HUD has that object fill in the bar (56578 `0x40b45d`). One to
                     // capture gives how full it is and how many players hold it (`0x3e6c60`).
@@ -5104,7 +5104,8 @@ mod tests {
         assert_eq!(said(true, counts.clone()), want);
         // A mission's objective is what it was.
         assert_eq!(said(false, counts), said(false, json!({"state": 2})));
-        assert_eq!(said(false, clock(45.0, true)), said(false, json!({"state": 2})));
+        // But for its countdown (the escape from the Iron Tomb).
+        assert_eq!(said(false, clock(45.0, true))[0x10..0x2D], runs[0x10..0x2D]);
         assert_eq!(said(false, json!({"state": 3, "tier": 3})), d1_oracle::sensor_objective::cleared());
 
         // On another clock: 25 stamps behind, then so far behind that it began 90 stamps before it (270 of its 1350 gone).

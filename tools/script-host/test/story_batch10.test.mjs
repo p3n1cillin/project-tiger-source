@@ -190,6 +190,9 @@ const STRIKES = [
   },
   {
     world: "mission_mutt",
+    // the doors shut only behind a party that is out: the replay's player stands there this many seconds after the countdown began
+    // (after the second enemy group at 15 s, before the lab assist ends the wait at 20 s)
+    exit: { after: 17, monitor: "mission_mutt_tomb_escape_phase.tomb_escape_monitor" },
     binder: 0x4786c0e0,
     title: "The Iron Tomb",
     phaseBundle: "mission_mutt",
@@ -445,10 +448,19 @@ for (const strike of STRIKES) {
 
       let completeAt;
       const phaseAt = [];
+      let exitAt;
       for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
+        if (exitAt && session.runtime.now >= exitAt) {
+          exitAt = undefined;
+          const group = bundles.bundles.find((b) => b.rows.some((r) => r.name === strike.exit.monitor));
+          const at = { bundle: group.bundle, type_index: group.rows.find((r) => r.name === strike.exit.monitor).typeIndex };
+          take(session.handle({ ...at, count: 1, type: "player_monitor" }));
+          take(session.handle({ ...at, all: true, type: "monitor_all" }));
+        }
         const out = session.handle({ now: tick, type: "tick" });
         take(out);
         for (const m of out) if (m.type === "phase") phaseAt.push(`${m.name} ${Math.round(session.runtime.now)}`);
+        if (strike.exit && out.some((m) => m.type === "log" && m.text.endsWith("countdown running"))) exitAt = session.runtime.now + strike.exit.after;
         if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) {
           completeAt = session.runtime.now;
         }
