@@ -355,6 +355,8 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     }
     // A quest step's turn-in; the sale it names is its reward, and has a price for some: 25 Hadium Flakes and 10 Motes of Light
     // for Lord Shaxx, 25 of a planet's material for a sword. A quest's own item (bucket 0x0f) goes with the quest.
+    // Seen live (1 January 2027): the Speaker's 25 Motes of Light, the only reward on the screen, came back as no sale.
+    let sale = if b == 0 && sale == -1 && q::values_enabled() { q::only_reward(v.index, a).unwrap_or(sale) } else { sale };
     let turn_in = q::values_enabled() && q::turn_in_offers(v.index, a, sale);
     if b == 0 && turn_in {
         let gifts = match u16::try_from(sale) {
@@ -461,6 +463,25 @@ mod tests {
         let what = interact(&mut s, 9, 31, 0, -1, &T).unwrap();
         std::env::remove_var(q::VALUES_KNOB);
         assert_eq!(q::held(&s, 0).map(|h| h.1), Some(2), "{what}");
+    }
+
+    #[test]
+    fn a_turn_in_with_one_reward_gives_it_when_the_answer_names_none() {
+        use super::super::starter_quest as q;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var(q::VALUES_KNOB, "1");
+        let mut s = snapshot();
+        s.minted = vec![0xD100_0000_0000_0901, 0xD100_0000_0000_0902, 0xD100_0000_0000_0903];
+        // The Crux of Darkness, "The Speaker Knows" (8593): its turn-in names sale 148, Motes of Light (889).
+        let (step, motes) = (s.give_instance(8593, T.to_vec()).unwrap(), s.quantity(889));
+        let got = interact(&mut s, 29, 12, 0, -1, &T);
+        let again = interact(&mut s.clone(), 29, 12, 0, -1, &T);
+        std::env::remove_var(q::VALUES_KNOB);
+        let what = got.unwrap();
+        assert_eq!(s.content_of(step), None, "{what}");
+        assert_eq!(s.instances_of(8594).len(), 1, "{what}");
+        assert!(s.quantity(889) > motes, "{what}");
+        assert_eq!(again.unwrap_err().status, Status::NotAvailable, "once");
     }
 
     /// Every sale without a price that quests give as a reward: with no such quest held, neither the turn-in's own
