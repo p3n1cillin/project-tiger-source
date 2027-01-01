@@ -10,7 +10,7 @@
 # reworked phase adds a fourth objective (pf_obj_taken_outpost_kill_majors), run last. The
 # phalanx filter (of_phalanx) is not used. STAND-INS (ours), so that no step is a
 # dead end: a console not used within 180 s of being offered counts as used, and
-# the loot is waited on for 180 s.
+# the loot is waited on for 30 s after the squads of the drop are dead.
 
 mars_portal_2_com01_objective_nav pf_obj_gatehouse_outer_outpost_interact
 mars_portal_2_com01_loot_objective_nav pf_obj_gatehouse_outer_loot
@@ -22,6 +22,9 @@ encounter_handle enc_tank_portal2_com01
 script init(): pass
 
 script complete(): pass
+
+def user_import():
+    pf_obj_gatehouse_outer_loot.bind_loot("0x2195C3B5")  # the identifier its squad row, a guard of the drop and two other guards carry
 
 trigger_volume tv_phalanx_objective
 player_trigger pt_phalanx_objective bind(tv_phalanx_objective)
@@ -42,8 +45,8 @@ script main():
     sleep_until(pt_cabal_outpost.is_triggered())
     pf_obj_gatehouse_outer_loot.announce()
     enc_gatehouse_outer_portal2_com01.begin_drop()
-    # the pickup is never sent (no known layout for loot rows): it counts as taken once the guards who carry it are down
     sleep_until(pf_obj_gatehouse_outer_loot.collected() or enc_gatehouse_outer_portal2_com01.drop_cleared() or enc_tank_portal2_com01.passed())
+    sleep_until_timeout(pf_obj_gatehouse_outer_loot.collected() or enc_tank_portal2_com01.passed(), 30)  # ours: the pickup may not be reported
     pf_obj_gatehouse_outer_loot.finish()
     sleep_until(enc_gatehouse_outer_portal2_com01.drop_cleared() or enc_tank_portal2_com01.passed())
     pf_obj_gatehouse_outer_kill_squad.announce()

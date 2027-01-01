@@ -17,6 +17,9 @@ sequence _completion_sequence
 loot _loot
 nav_point _nav_point
 
+def bind_loot(material):
+    _loot.import_only_bind(material)
+
 def announce():
     _incoming_sequence.start()
     _player_objective.set_incoming()

@@ -6,12 +6,12 @@
 # Phase 2, cosmo_m0_5_phase01_hangar: The hangar location trigger gates the opening encounter.
 # Both placed ambient squads must be reported alive by the client and then clear before the Ultra
 # arrives (a squad never reported alive is carried on 60 s after its placement, with a script
-# line). The travel objective clears as the Ultra appears. Stand-in: the loot objective waits for
-# the Ultra's death because the activity host has no Restoration pickup event for the sidecar. The
-# reference requires the loot pickup.
+# line). The travel objective clears as the Ultra appears. The loot objective is done when what
+# the Ultra drops is picked up, as the reference requires. Ours, for a pickup nobody reports: 30 s
+# after the Ultra's death.
 
 act_cosmo_m0_5_hangar_goto_area_nav obj_m0_5_goto_hangar
-act_cosmo_m0_5_hangar_objective_nav obj_m0_5_loot
+act_cosmo_m0_5_hangar_objective_loot_nav obj_m0_5_loot
 location hangar
 encounter_handle bundle_7556a7bb
 encounter_handle bundle_b41e2f1d
@@ -23,6 +23,7 @@ script complete(): pass
 
 def user_import():
     obj_m0_5_goto_hangar.bind_area(hangar)
+    obj_m0_5_loot.bind_loot("0x243999A0")
 
 script main():
     bundle_7556a7bb.reset_ambient_waits()
@@ -33,10 +34,12 @@ script main():
     bundle_0de80b0d.hangar_entered()
     bundle_7556a7bb.place_ambient()
     sleep_until(bundle_7556a7bb.ambient_cleared())
+    obj_m0_5_loot._loot.enable()  # before the Ultra comes, so that it cannot die first
     bundle_b41e2f1d.begin_reinforcements()
     sleep_until(bundle_b41e2f1d.ultra_seen())
     obj_m0_5_goto_hangar.finish()
     bundle_0de80b0d.announce_reinforcements()
     obj_m0_5_loot.announce()
-    sleep_until(bundle_b41e2f1d.ultra_dead())  # stand-in: the Ultra kill takes the place of the unsupported pickup
+    sleep_until(obj_m0_5_loot._loot.get_count() >= 1 or bundle_b41e2f1d.ultra_dead())
+    sleep_until_timeout(obj_m0_5_loot._loot.get_count() >= 1, 30)  # ours: the pickup may not be reported
     obj_m0_5_loot.finish()
