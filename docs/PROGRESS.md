@@ -14,8 +14,8 @@ The tables under each image carry the same numbers as the image.
 | --- | --- | --- | --- | --- |
 | works in game | 86 | 36.8 | 3 | 5.6 |
 | partial | 24 | 10.3 | 27 | 50 |
-| offline only | 61 | 26.1 | 12 | 22.2 |
-| stub | 63 | 26.9 | 12 | 22.2 |
+| offline only | 61 | 26.1 | 14 | 25.9 |
+| stub | 63 | 26.9 | 10 | 18.5 |
 | missing | 0 | 0 | 0 | 0 |
 | total | 234 | 100 | 54 | 100 |
 
@@ -49,7 +49,7 @@ Each square is one activity (all its difficulties and levels together), ordered 
 
 | Group | Systems | works in game | partial | offline only | stub | missing |
 | --- | --- | --- | --- | --- | --- | --- |
-| Game systems (`sys-*`) | 38 | 3 | 20 | 8 | 7 | 0 |
+| Game systems (`sys-*`) | 38 | 3 | 20 | 10 | 5 | 0 |
 | Activity systems (`act-*`) | 16 | 0 | 7 | 4 | 5 | 0 |
 
 ## History
@@ -77,7 +77,7 @@ One row per date, taken from ps4/status/progress-history.tsv. `A` columns count 
 | 2026-12-29 | Our servers | activities | 61 | 34 | 69 | 70 | 0 | 3 | 26 | 12 | 13 | 0 |
 | 2026-12-30 | #2441 | activities | 79 | 27 | 65 | 63 | 0 | 3 | 26 | 12 | 13 | 0 |
 | 2026-12-31 | Our servers | activities | 83 | 25 | 63 | 63 | 0 | 3 | 26 | 12 | 13 | 0 |
-| 2027-01-01 | Our servers | activities | 86 | 24 | 61 | 63 | 0 | 3 | 27 | 12 | 12 | 0 |
+| 2027-01-01 | Our servers | activities | 86 | 24 | 61 | 63 | 0 | 3 | 27 | 14 | 10 | 0 |
 
 ## What the states mean
 

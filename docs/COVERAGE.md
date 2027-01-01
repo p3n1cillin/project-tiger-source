@@ -472,7 +472,7 @@ The locally loaded restored scripts for 178, 187, 191, 198 and 209 have not yet 
 | act-xp | Activity systems: XP, Light and reputation | stub | placeholders (XP 900, Light 385) | XP curves and the Light sum from client data; below level 40 the HUD's experience bar is a float on the peer view (`+0xA38`), at 40 the profile's character_prestige entry | World server (holds characters and progression) | notes/d1-gdc2015-activity-hosts.md | ps4/d1-server/crates/d1-responder/src/progression.rs |
 | act-fireteam | Activity systems: fireteam, join in progress | offline only | fake clients only | a second emulated client (#486 harness) | Mission activity host (one per fireteam, in Bungie's data centre) | notes/d1-gdc2015-activity-hosts.md | ps4/d1-server/crates/d1-activity-host/src/fireteam.rs |
 
-System counts: works in game 3, partial 27, offline only 12, stub 12, missing 0. Total 54.
+System counts: works in game 3, partial 27, offline only 14, stub 10, missing 0. Total 54.
 
 ### 21.2 Activities by group
 
