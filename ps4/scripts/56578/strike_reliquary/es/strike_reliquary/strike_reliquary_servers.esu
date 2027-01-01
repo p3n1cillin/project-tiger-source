@@ -4,7 +4,7 @@
 # es\strike_reliquary\strike_reliquary_servers.esu
 #
 # The servers in the shaft under the strike room's floor (destructible_placement_mind_a): players destroy them. The object is made as
-# its area loads; the activity flag bound by its import identifier is what lets it be hurt (the 56578 reference notes). The client
+# the grille over it opens (when is ours; without it there was nothing in the shaft to hit); the activity flag bound by its import identifier is what lets it be hurt (the 56578 reference notes). The client
 # reports a destroyed object with the incident destructible_kill, which names no row: it is counted from arm() on, and the export has
 # no other destructible object in this world. As act_cosmo_m2_dome_c_interact_plain.esu; our name for the class.
 
@@ -17,6 +17,7 @@ def user_import():
     _activity_flag.import_only_bind(_object.import_identifier())
 
 def arm():
+    _object.create()
     _incident_listener.reset()
     _incident_listener.bind_incident_name_hash(_destructible_kill_hash)
     _activity_flag.activate()
@@ -25,4 +26,4 @@ def disarm():
     _activity_flag.clear()
 
 def destroyed():
-    return _incident_listener.get_count() > 0  # is_alive() is false for an object no script has made
+    return _incident_listener.get_count() > 0 or not _object.is_alive()

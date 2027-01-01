@@ -116,6 +116,11 @@ with the row's type; no member is "not a row".
   ours (the rows say none of it).
 - The war satellite's waves are Hive, Fallen or Taken, one of the three a run, as players of the original
   describe it. Even odds, and the ships' waves, are ours.
+- The arena's three stages (`sc_arena`): footage of two runs of the original shows coolers up from the start, gone at about two thirds of
+  the boss's health with protective plates about 6 s later, and at about one third lower covers, then the energy cores about 10 s later with
+  lightning between them. Which rows those are (`o_cover_stage1` to `3`, `o_capacitor_1` to `3`, `o_arc_*`) is inferred from their names,
+  and that position 1 is up from the recorded positions (0, then 1). That the two pillars and the middle light go with the second stage is
+  inferred from the recorded two minutes. Which arcs strike together, and their rhythm, are ours.
 - That `test_squad_anchor` (with the bundle's only ultra) is the crypt's boss: inferred from its actor, and open.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
@@ -130,7 +135,7 @@ blocker going up is not written, so nobody is shut out.
 |---|---|
 | `0x3e36929d` (`enc_hive_shore_reliquary`) | the Hive shore door and its rumble |
 | `0x31978f1d` (`enc_mind_a_reliquary`) | the story door, the two exits, the service tube door, the tubes, cores and arc lightning |
-| `0xd420fc29` (`enc_crypt_reliquary`) | the transition door and the arena lights |
+| `0xd420fc29` (`enc_crypt_reliquary`) | the transition door, the arena lights and the two pillars |
 
 ## Not written (open items)
 
@@ -138,7 +143,8 @@ blocker going up is not written, so nobody is shut out.
   sequences, monitor and cover objects), the blight and polyp prefabs, the Taken mines, the ammo crates.
 - The squad groups (`sqg_*`), the shank spawn machines, the firing areas, the kill volumes and the quarantine
   and spawn override volumes.
-- Mind A's arc fences and arc hallway objects; the crypt's covers, shank doors, capacitors, arcs and slide and freeze hop-ons.
+- Mind A's arc fence; the crypt's sliding and blind covers, shank doors and slide and freeze hop-ons. S.A.B.E.R.-2's own change of
+  weapon with its health: no script orders it, and how the content asks for it is not known.
 - The ghost scan (`ghost_scan_crypt`) and the pod door object (`o_pod_door`); the objectives' own object
   rows (encounter bindings), `pt_bubble` and the action points not used as waypoints. (Waypoints are
   written: an objective's own nav point where it has one, `ap_hiveshore_warsat` as the live capture

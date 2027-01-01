@@ -29,6 +29,13 @@ describe("script text", () => {
   });
 });
 
+describe("the servers in the shaft", () => {
+  it("are made before their destruction is waited on", () => {
+    const servers = readFileSync(join(SCRIPTS, SAB, "es", SAB, `${SAB}_servers.esu`), "utf8");
+    assert.match(servers, /def arm\(\):\n {4}_object\.create\(\)[^]*_activity_flag\.activate\(\)/);
+  });
+});
+
 describe("the bunker's hallway", () => {
   const mind = text(SAB, "enc_mind_a_reliquary.es");
   it("places the vents' Shanks and never waits for them", () => {
@@ -40,7 +47,7 @@ describe("the bunker's hallway", () => {
     const after = arcs.split("\n").filter((l) => /^ {4}\S/.test(l)).join("\n");
     for (const n of ["r_a", "r_b", "r_c", "l_a", "l_b", "l_c"]) {
       assert.match(arcs, new RegExp(`^ {8}o_arc_hallway_${n}\\.create\\(\\)$`, "m"));
-      assert.match(after, new RegExp(`o_arc_hallway_${n}\\.destroy\\(\\)`));
+      assert.match(after, new RegExp(`o_arc_hallway_${n}\\.delete_object\\(\\)`));
     }
   });
 });
