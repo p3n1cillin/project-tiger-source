@@ -2367,7 +2367,7 @@ impl Store {
     }
 
     /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers),
-    /// and the Gunsmith's weapons can be tested again.
+    /// the Gunsmith's weapons can be tested again, and the Prison of Elders' weekly arenas are open marks again.
     pub fn end_weeks_at_signon(&mut self, now: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
         let tests = crate::vendors::armsday::week(crate::tables::tables(), now as i64);
         let weeks: [(&str, u64, fn(&mut [u8])); 2] = [
@@ -2375,7 +2375,10 @@ impl Store {
             (crate::investment::starter_quest::TESTS_WEEK, tests, crate::vendors::conditions::forget_tests),
         ];
         let over: Vec<_> = weeks.into_iter().filter(|w| self.chr().attributes.get(w.0).and_then(Value::as_u64).is_some_and(|kept| kept < w.1)).collect();
-        if over.is_empty() {
+        // The marks of a save without the attribute are older than it.
+        let (prison, week) = (crate::frontier::PRISON_WEEK, crate::investment::allegiance::week_of(now));
+        let prison_over = self.chr().attributes.get(prison).and_then(Value::as_u64) != Some(week);
+        if over.is_empty() && !prison_over {
             return false;
         }
         let object = self.chr().profile_object.clone().map(Ok).or_else(|| self.chr().profile.as_deref().map(decode));
@@ -2388,7 +2391,12 @@ impl Store {
             _ => return false,
         };
         over.iter().for_each(|w| w.2(&mut object));
+        let marks = prison_over && crate::frontier::forget_prison(&mut object);
         let c = self.chr_mut();
+        c.attributes.insert(prison.into(), week.into());
+        if over.is_empty() && !marks {
+            return false;
+        }
         over.iter().for_each(|w| drop(c.attributes.remove(w.0)));
         c.profile_object = Some(object);
         c.profile_stale = true;
@@ -12636,6 +12644,25 @@ mod tests {
         assert!(s.end_weeks_at_signon(now + 7 * 86_400, |_| panic!("decoded already")) && s.chr().profile_stale);
         assert_eq!(s.chr().profile_object.as_ref().unwrap()[at], 0);
         assert!(!s.end_weeks_at_signon(now + 14 * 86_400, |_| panic!("no week is kept")));
+    }
+
+    #[test]
+    fn the_prisons_weekly_marks_last_one_week() {
+        let d = tempdir("prison-week");
+        let mut s = open(&d.0, &Sources::default());
+        s.set_profile(b"p1", "push");
+        s.adopt_object(b"p1", profile_object()).unwrap();
+        let finish = |s: &mut Store| [145, 722, 727].iter().for_each(|sub| s.chr_mut().profile_object.as_mut().unwrap()[layout::COMPLETIONS + sub] = 2);
+        let marks = |s: &Store| [145, 722, 727].map(|sub| s.chr().profile_object.as_ref().unwrap()[layout::COMPLETIONS + sub]);
+        let now = 1_800_000_000;
+        finish(&mut s);
+        assert!(s.end_weeks_at_signon(now, |_| panic!("decoded already")), "a save from before the weeks were kept");
+        assert_eq!(marks(&s), [2, 0, 0], "level 28 stays finished");
+        finish(&mut s);
+        assert!(!s.end_weeks_at_signon(now, |_| panic!("decoded already")));
+        assert_eq!(marks(&s), [2, 2, 2], "finished this week");
+        assert!(s.end_weeks_at_signon(now + 7 * 86_400, |_| panic!("decoded already")));
+        assert_eq!(marks(&s), [2, 0, 0]);
     }
 
     /// p1b/p2: a reputation saved while no profile object was decoded reaches the profile served
