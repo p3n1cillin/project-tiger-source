@@ -650,7 +650,7 @@ class Host(unittest.TestCase):
         self.assertEqual(calls, [(L.RELAY_API, None), ("https://ours.example/relay/v1", b'{"server": "ours"}'),
                                  ("https://test.example/relay/v1", b'{"server": "test"}')])
 
-    GAME = {"discord": True, "native": True, "towerNpcs": False, "noIdleKick": True, "ascendToLight": True, "startItems": True}
+    GAME = {"discord": True, "direct": False, "native": True, "towerNpcs": False, "noIdleKick": True, "ascendToLight": True, "startItems": True}
 
     def test_game_values_survive_the_settings_file_and_leave_the_other_lines(self):
         for key in B.GAME_KEYS:

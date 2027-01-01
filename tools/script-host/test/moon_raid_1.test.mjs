@@ -175,7 +175,7 @@ async function phaseRun(phaseIndex) {
   return { seen, send, wait, session, row: (name) => rows.get(name) };
 }
 
-const failures = (seen) => seen.logs.filter((t) => /thread \S+ failed|is not a row/.test(t));
+const failures = (seen) => seen.logs.filter((t) => /thread \S+ failed|is not a row/.test(t) && !/lua feed is not a row/.test(t)); // the feed only speaks
 
 describe("Crota's End's plates with the assist off", { skip: skipReplay }, () => {
   it("the Hellmouth: the pieces are hidden at the descent, powered one every 4 s from the plate and then raised", async () => {

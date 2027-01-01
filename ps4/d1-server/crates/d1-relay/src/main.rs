@@ -204,6 +204,8 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 status_file: std::env::var_os("D1_DISCORD_STATUS_FILE")
                     .filter(|p| !p.is_empty() && std::env::var("D1_DISCORD").as_deref() != Ok("0"))
                     .map(PathBuf::from),
+                // the launcher's setting, which tells the player what it does
+                direct: std::env::var("D1_DIRECT").as_deref() == Ok("1"),
             };
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ClientEvent>();
             tokio::spawn(async move {
@@ -292,6 +294,9 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
             let activities = activities.or_else(|| std::env::var_os("D1R_ACTIVITIES").filter(|v| !v.is_empty()).map(PathBuf::from));
             if let Some(f) = activities {
                 state = state.with_activities_file(f).map_err(anyhow::Error::msg)?;
+            }
+            if let Some(p) = std::env::var_os("D1R_DIRECT_FILE").filter(|v| !v.is_empty()) {
+                state = state.with_direct_file(p.into());
             }
             if let Some(p) = std::env::var_os("D1R_PAUSE_FILE").filter(|v| !v.is_empty()) {
                 state = state.with_pause_file(p.into());

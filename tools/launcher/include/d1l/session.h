@@ -159,6 +159,7 @@ struct LauncherSettings {
     bool startItems = false;          // D1_LAUNCHER_START_ITEMS=1: the item manager starts with the launcher (This PC only; off by default)
     bool autoReports = true;          // D1_LAUNCHER_AUTO_REPORTS: automatic crash and run reports while the tester terms are accepted ("0" = off; on by default)
     bool discord = true;              // D1_LAUNCHER_DISCORD: Discord rich presence ("0" = off; on by default). A legacy D1_DISCORD=0 also reads as off
+    bool direct = true;               // D1_LAUNCHER_DIRECT: straight connections between players' PCs ("0" = off; on by default)
 };
 LauncherSettings settingsFromKnobs(const std::map<std::string, std::string>& knobs);
 // The Display group of `s` (size, window mode, frame rate, guard, floor, counter, 60 Hz clock) written into `knobs`; every other key stays as
@@ -178,6 +179,7 @@ constexpr const char* kKnobNoIdleKick = "D1_LAUNCHER_NO_IDLE_KICK";
 constexpr const char* kKnobAscendToLight = "D1_LAUNCHER_ASCEND_TO_LIGHT";
 constexpr const char* kKnobStartItems = "D1_LAUNCHER_START_ITEMS";
 constexpr const char* kKnobDiscord = "D1_LAUNCHER_DISCORD";  // the automatic-reports key is kKnobAutoReports (d1l/upload.h)
+constexpr const char* kKnobDirect = "D1_LAUNCHER_DIRECT";
 constexpr const char* kKnobLanguage = "D1_LAUNCHER_LANGUAGE";  // the game language id (languageOk); written to the emulator's config.json for each session
 
 // Why a knob's value cannot be used ("" = fine): D1_FPS (0 or 10-1000), D1_FPS_FLOOR (10-60), D1_FPS_FAST_GUARD

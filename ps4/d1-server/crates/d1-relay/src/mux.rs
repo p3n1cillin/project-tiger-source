@@ -401,7 +401,7 @@ impl Mux {
         });
         match &mux.peer {
             Some(PeerLink::Server { n, .. }) => mux.out.counts.name(mux.short_id(), *n),
-            Some(PeerLink::Client(ps)) => mux.out.counts.name(mux.short_id(), ps.me),
+            Some(PeerLink::Client(ps, _)) => mux.out.counts.name(mux.short_id(), ps.me),
             None => {}
         }
         mux
@@ -724,6 +724,9 @@ impl Mux {
 
     /// Client: a datagram from this PC's game for player `dst`, sent from its port `sport` to `port`.
     pub fn client_peer(&self, dst: u8, sport: u16, port: u16, data: &[u8]) {
+        if matches!(&self.peer, Some(PeerLink::Client(_, Some(d))) if d.send(dst, sport, port, data)) {
+            return;
+        }
         // UDP is lossy: shed rather than wait
         let kept = if data.len() > MAX_PEER_DATA {
             Err("too big")
@@ -916,7 +919,7 @@ impl Mux {
             }
             (_, Frame::Peer { peer, sport, port, data }) => match (&self.side, &self.peer) {
                 (Side::Server(_), Some(PeerLink::Server { hub, n, token })) => hub.route(*n, *token, peer, sport, port, data),
-                (Side::Client, Some(PeerLink::Client(ps))) => self.out.counts.count(Dir::Received, ps.deliver(peer, sport, port, &data)),
+                (Side::Client, Some(PeerLink::Client(ps, _))) => self.out.counts.count(Dir::Received, ps.deliver(peer, sport, port, &data)),
                 _ => {}
             },
             (Side::Client, Frame::Status(json)) => {
@@ -924,7 +927,12 @@ impl Mux {
                     write(&json);
                 }
             }
-            (Side::Server(_), Frame::Status(_)) => return Err(End::Protocol("STATUS sent to a server".into())),
+            (Side::Client, Frame::Ways(json)) => {
+                if let (Some(PeerLink::Client(_, Some(d))), Ok(ways)) = (&self.peer, serde_json::from_slice(&json)) {
+                    d.ways(&ways);
+                }
+            }
+            (Side::Server(_), Frame::Status(_) | Frame::Ways(_)) => return Err(End::Protocol("STATUS or WAYS sent to a server".into())),
             (Side::Client, Frame::OpenTcp { .. }) => {
                 return Err(End::Protocol("OPEN_TCP sent to a client".into()))
             }

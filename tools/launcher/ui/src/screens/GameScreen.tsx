@@ -11,7 +11,7 @@ interface GameScreenProps {
 }
 
 function settingsOf(s: GameSettings): GameSettings {
-  return { discord: s.discord, native: s.native, towerNpcs: s.towerNpcs, noIdleKick: s.noIdleKick, ascendToLight: s.ascendToLight, startItems: s.startItems };
+  return { discord: s.discord, direct: s.direct, native: s.native, towerNpcs: s.towerNpcs, noIdleKick: s.noIdleKick, ascendToLight: s.ascendToLight, startItems: s.startItems };
 }
 
 export function GameScreen({ state, onAction, nav }: GameScreenProps) {
@@ -34,6 +34,12 @@ export function GameScreen({ state, onAction, nav }: GameScreenProps) {
             hint={'Discord rich presence: "Playing Project Tiger" with where you are (In orbit, The Tower, a mission). Discord\'s own activity sharing must be on too.'}
             checked={draft.discord}
             onChange={(discord) => change({ discord })}
+          />
+          <Toggle
+            title="Connect straight to other players"
+            hint="Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address."
+            checked={draft.direct}
+            onChange={(direct) => change({ direct })}
           />
           {can("native") ? (
             <Toggle

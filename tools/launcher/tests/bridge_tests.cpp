@@ -188,11 +188,11 @@ int main() {
 
         // the Game page
         EXPECT(parseClientAction(R"({"type":"settings/get-game"})").type == ActionType::GetGame);
-        a = parseClientAction(R"({"type":"settings/save-game","payload":{"discord":false,"native":true,"towerNpcs":false,"noIdleKick":true,"ascendToLight":true,"startItems":true}})");
-        EXPECT(a.type == ActionType::SaveGame && a.game.noIdleKick && a.game.ascendToLight && !a.game.discord && a.game.native && !a.game.towerNpcs && a.game.startItems);
-        EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":1,"native":true,"towerNpcs":false,"noIdleKick":true,"ascendToLight":true,"startItems":true}})").type == ActionType::Invalid);
-        EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":true,"native":true,"towerNpcs":false,"startItems":true}})").type == ActionType::Invalid);
-        EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":true,"native":true,"towerNpcs":false,"noIdleKick":true,"startItems":true}})").type == ActionType::Invalid);
+        a = parseClientAction(R"({"type":"settings/save-game","payload":{"discord":false,"direct":false,"native":true,"towerNpcs":false,"noIdleKick":true,"ascendToLight":true,"startItems":true}})");
+        EXPECT(a.type == ActionType::SaveGame && a.game.noIdleKick && a.game.ascendToLight && !a.game.discord && !a.game.direct && a.game.native && !a.game.towerNpcs && a.game.startItems);
+        EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":1,"direct":false,"native":true,"towerNpcs":false,"noIdleKick":true,"ascendToLight":true,"startItems":true}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":true,"direct":false,"native":true,"towerNpcs":false,"startItems":true}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":true,"direct":false,"native":true,"towerNpcs":false,"noIdleKick":true,"startItems":true}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"settings/save-game","payload":{"discord":true}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"settings/save-game"})").type == ActionType::Invalid);
         EXPECT(has(encodeGameMessage(a.game, false, true, ""), R"("unsupported":["native"])") && has(encodeGameMessage(a.game, false, true, ""), R"("native":true)"));

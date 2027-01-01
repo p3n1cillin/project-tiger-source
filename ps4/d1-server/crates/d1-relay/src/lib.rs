@@ -4,6 +4,7 @@
 //! TLS inside the game's own streams stays end to end; the relay only moves bytes.
 
 pub mod client;
+pub mod direct;
 pub mod frame;
 pub mod keys;
 pub mod mux;

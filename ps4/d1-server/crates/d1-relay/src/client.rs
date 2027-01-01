@@ -3,6 +3,7 @@
 //! Client mode: bind the game's local ports, then carry everything over one WebSocket.
 
 use crate::mux::{out_queue, End, Limits, Mux, Side};
+use crate::direct::Direct;
 use crate::peer::{PeerLink, PeerSockets, MAX_PEERS, PEER_PORTS};
 use crate::ports::Allowlist;
 use crate::ws::{pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_MESSAGE, SUBPROTOCOL};
@@ -58,6 +59,8 @@ pub struct ClientConfig {
     /// Where the player's Discord status is written (`D1_DISCORD_STATUS_FILE`). None: the server is
     /// not asked for it.
     pub status_file: Option<std::path::PathBuf>,
+    /// Reach the other players of the `together` session directly where that works (`crate::direct`).
+    pub direct: bool,
 }
 
 /// The address block the fork emulator's games talk to each other on.
@@ -116,6 +119,8 @@ pub enum ClientEvent {
     Items { port: u16 },
     /// This PC's game is player `n` of the shared set; the launcher starts it with D1_NET_SELF=10.78.0.<n>.
     PeerAddress { n: u8, player: String },
+    /// Player `n` is reached directly, or through the server again.
+    Way { n: u8, direct: bool },
     /// The server does not offer the items stream (said once, and again when it stops offering it after a reconnect).
     ItemsNotOffered,
     /// The server offers items but the local port could not be bound; the session goes on without them.
@@ -129,6 +134,7 @@ impl ClientEvent {
             ClientEvent::Ready { session, slot } => format!("d1-relay: ready session={session} slot={slot}"),
             ClientEvent::Reconnecting => "d1-relay: reconnecting".to_string(),
             ClientEvent::Moved { port, host } => format!("d1-relay: moved {port}={host}"),
+            ClientEvent::Way { n, direct } => format!("d1-relay: player {n} {}", if *direct { "direct" } else { "through the server" }),
             ClientEvent::PeerAddress { n, player } => format!("d1-relay: peer address=10.78.0.{n} player={player}"),
             ClientEvent::Items { port } => format!("d1-relay: items port={port}"),
             ClientEvent::ItemsNotOffered => "d1-relay: items not offered".to_string(),
@@ -514,7 +520,7 @@ enum Handshake {
     Failed(String),
 }
 
-async fn handshake(cfg: &ClientConfig, sink: &mut BoxSink, stream: &mut BoxStream) -> Handshake {
+async fn handshake(cfg: &ClientConfig, direct: Option<String>, sink: &mut BoxSink, stream: &mut BoxStream) -> Handshake {
     let hello = Hello {
         v: 1,
         session: cfg.session_name.clone(),
@@ -524,6 +530,7 @@ async fn handshake(cfg: &ClientConfig, sink: &mut BoxSink, stream: &mut BoxStrea
         release: cfg.release.clone(),
         activity: cfg.activity,
         status: cfg.status_file.is_some(),
+        direct,
     };
     if sink.send(WsOut::Text(serde_json::to_string(&hello).unwrap())).await.is_err() {
         return Handshake::Failed("send failed".into());
@@ -582,13 +589,19 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
     let mut busy_since: Option<tokio::time::Instant> = None;
     // one writer across reconnects, so an unchanged status is not rewritten
     let status = cfg.status_file.clone().map(crate::status::file_writer);
+    let direct = cfg.direct.then(|| {
+        let events = events.clone();
+        Direct::new(move |n, direct| {
+            let _ = events.send(ClientEvent::Way { n, direct });
+        })
+    });
     loop {
         let attempt = async {
             let (mut sink, mut stream) = match connect(&cfg.url).await {
                 Ok(x) => x,
                 Err(e) => return Attempt::Failed(e),
             };
-            match handshake(&cfg, &mut sink, &mut stream).await {
+            match handshake(&cfg, direct.as_ref().map(|d| d.key()), &mut sink, &mut stream).await {
                 Handshake::Ok { session, slot, items, peer, player } => Attempt::Up(sink, stream, session, slot, items, peer, player),
                 Handshake::Refused(e) => Attempt::Refused(e),
                 Handshake::Failed(e) => Attempt::Failed(e),
@@ -643,6 +656,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 }
                 if peers.as_ref().map(|p| p.me) != peer {
                     peers = peer.map(|n| bind_peers(&cfg, n, &cur_rx));
+                    if let Some(d) = &direct {
+                        d.sockets(peers.clone());
+                    }
                 }
                 let mux = Mux::with_peer(
                     Side::Client,
@@ -651,7 +667,7 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                     session.clone(),
                     Limits::default(),
                     advertised.then_some(0),
-                    peers.clone().map(PeerLink::Client),
+                    peers.clone().map(|p| PeerLink::Client(p, direct.clone())),
                 );
                 if let Some(write) = &status {
                     let _ = mux.on_status.set(write.clone());
@@ -816,6 +832,7 @@ mod tests {
             activity: None,
             items_port: None,
             peer_net: DEFAULT_PEER_NET,
+            direct: false,
             status_file: None,
         };
         (cfg, p)

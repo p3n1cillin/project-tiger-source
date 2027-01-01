@@ -11,27 +11,25 @@
 # Require a real defence fall to finish (ours, so silence alone cannot win). The 15 s limits
 # (ours) only bound objective lines.
 # The entrance: the bundle enc_entrance_m01 (slice set 64). Written: the Vex block prefab
-# (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live
-# capture shows activate, in that order (the first cloud and the three marching squads, the middle
-# snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive
-# centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth
-# cloud), and the three monitors of the defensive front. The Vex block network object
-# (o_vex_block_network_a) is made when the area first loads, as a recording of the original has it
-# (recorded_area.mjs), so the conflux's model stands there before its prompt. Not written: the
-# door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control
-# point paths, the spawn volumes and the action point, the squad groups (the rows list no
-# children), the candy objects and the loot: one run of the live capture does not show them change
-# and what places them is not in the rows.
+# (pf_vex_block: an object and its filter), the squads one run of the live capture shows activate,
+# in that order (the first cloud and the three marching squads, the middle snipers and goblins and
+# the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and
+# left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three
+# monitors of the defensive front. The Vex block network object (o_vex_block_network_a) is made
+# when the area first loads, as a recording of the original has it (recorded_area.mjs), so the
+# conflux's model stands there before its prompt. Not written: the door hack prefab, the minotaur,
+# the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and
+# the action point, the squad groups (the rows list no children), the candy objects and the loot:
+# one run of the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle("enc_entrance_m01")
 player_monitor pm_spawn02
 player_monitor pm_top_left
 player_monitor pm_top_right
 object o_vex_block_network_a
-squad sq_dummies
-objective obj_entrance_m01
 squad sq_cloud01
 squad sq_march01
+objective obj_entrance_m01
 squad sq_march02
 squad sq_march03
 squad sq_mid_snipers
@@ -51,6 +49,7 @@ squad sq_def_anchor01
 squad sq_def_anchor02
 squad sq_cloud04
 act_venus_m01_engineering_interact pf_vex_block
+squad sq_dummies
 static_array<object, 15> candy_dynamic_objects
 encounter_handle bundle_529d4bdc  # recorded sequences
 
@@ -115,9 +114,6 @@ def block_disarm():
 script sc_conflux_gone():
     sleep(0.8)
     o_vex_block_network_a.set_device_position(0)
-
-def begin_dummies():
-    place_squads([sq_dummies], [])
 
 def place_march1():
     arm_squad(sq_cloud01)
@@ -224,7 +220,7 @@ script sc_area():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(sq_dummies.area_entered())
+    sleep_until(sq_cloud01.area_entered())
     sleep(0.3)
     bundle_529d4bdc.md_vn01_020_30.cue_start()
 # end of recorded sequences

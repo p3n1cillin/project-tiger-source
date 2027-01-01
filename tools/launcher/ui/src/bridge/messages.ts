@@ -87,6 +87,7 @@ export interface ControlsState extends ControlsSettings {
 // The Game settings. The page sends the whole group back in settings/save-game.
 export interface GameSettings {
   discord: boolean;     // show what I'm playing in Discord
+  direct: boolean;      // connect straight to other players
   native: boolean;      // run without the emulator (experimental)
   towerNpcs: boolean;   // the characters of all three Tower areas on This PC
   noIdleKick: boolean;  // the servers on This PC never send an idle player back to orbit
@@ -249,7 +250,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     return flags && validStrings(payload, ["lookSens", "adsSens", "error"]) ? { type: "state/controls", payload: payload as unknown as ControlsState } : null;
   }
   if (message.type === "state/game") {
-    const flags = (["discord", "native", "towerNpcs", "noIdleKick", "ascendToLight", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    const flags = (["discord", "direct", "native", "towerNpcs", "noIdleKick", "ascendToLight", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
     const known = payload.unsupported === undefined ||
       (Array.isArray(payload.unsupported) && payload.unsupported.every((u) => (GAME_UNSUPPORTED as readonly unknown[]).includes(u)));
     return flags && known && typeof payload.error === "string" ? { type: "state/game", payload: payload as unknown as GameState } : null;

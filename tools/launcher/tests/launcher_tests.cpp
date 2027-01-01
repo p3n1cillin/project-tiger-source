@@ -222,6 +222,11 @@ int main() {
     // "Automatic reports" and "Show what I'm playing in Discord": on by default (empty value), "0" when off, read back; an older D1_DISCORD=0 reads as off.
     EXPECT(settingsFromKnobs({}).autoReports && settingsFromKnobs({}).discord);
     EXPECT(settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_AUTO_REPORTS").empty() && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_DISCORD").empty());
+    // "Connect straight to other players": the same.
+    EXPECT(settingsFromKnobs({}).direct && settingsToKnobs(LauncherSettings{}).at("D1_LAUNCHER_DIRECT").empty());
+    LauncherSettings apart;
+    apart.direct = false;
+    EXPECT(settingsToKnobs(apart).at("D1_LAUNCHER_DIRECT") == "0" && !settingsFromKnobs(settingsToKnobs(apart)).direct);
     LauncherSettings quiet;
     quiet.autoReports = false;
     quiet.discord = false;
@@ -442,8 +447,10 @@ int main() {
             g.native = true;
             EXPECT(!g.noIdleKick && !g.ascendToLight);
             g.noIdleKick = g.ascendToLight = true;
+            g.direct = false;
             setGameKnobs(file, g);
             EXPECT(file.at("D1_LAUNCHER_NO_IDLE_KICK") == "1" && settingsFromKnobs(file).noIdleKick);
+            EXPECT(file.at("D1_LAUNCHER_DIRECT") == "0");
             EXPECT(file.at("D1_LAUNCHER_ASCEND_TO_LIGHT") == "1" && settingsFromKnobs(file).ascendToLight);
             EXPECT(settingsFromKnobs(file).discord && settingsFromKnobs(file).native && settingsFromKnobs(file).towerNpcs && !file.count("D1_DISCORD"));
             EXPECT(file.at("D1_LAUNCHER_LANGUAGE") == "4" && file.at("D1_FPS") == "120" && !file.count("D1_PC_LAYOUT") && !file.count("D1_LAUNCHER_WIDTH"));

@@ -231,7 +231,7 @@ class Parity(unittest.TestCase):
         self.assertIn("D1_LAUNCHER_TOWER_NPCS", mac)
         self.assertIn('self.script_cmd("items-env")', ui)
         for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
-            for knob in ("D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_FPS60", "D1_LAUNCHER_WIDTH", "D1_LAUNCHER_HEIGHT"):
+            for knob in ("D1_LAUNCHER_DIRECT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_FPS60", "D1_LAUNCHER_WIDTH", "D1_LAUNCHER_HEIGHT"):
                 self.assertRegex(read(path), rf"\$\{{{knob}[:}}]", path)
 
     def test_unix_servers_get_the_games_packages(self):

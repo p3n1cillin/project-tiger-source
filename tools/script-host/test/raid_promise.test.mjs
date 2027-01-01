@@ -1381,7 +1381,7 @@ describe("Perfection Complex containment", { skip: skipReplay }, () => {
     advance(5);
     report(guard,"pt_intro","trigger",{key:"0"});
     advance(2);
-    clear(guard,["sq_intro","sq_fallen_spawn_points"]);
+    clear(guard,["sq_intro"]);
     assert.equal(session.hardWipeArmed,true);
     changes.length = 0;
     send({type:"hard_wipe"});
@@ -1391,7 +1391,7 @@ describe("Perfection Complex containment", { skip: skipReplay }, () => {
     assert.deepEqual(exposed(),[]);
     report(guard,"pt_intro","trigger",{key:"0"});
     advance(2);
-    clear(guard,["sq_intro","sq_fallen_spawn_points"]);
+    clear(guard,["sq_intro"]);
     assert.equal(!!last(root,"guard_phase.turret[0].o_generator")?.present, heroic);
     if (heroic) {
       clear(root,["guard_phase.turret[2].sq_turret"]);

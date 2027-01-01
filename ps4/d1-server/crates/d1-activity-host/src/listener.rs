@@ -756,6 +756,8 @@ fn log_event(peer: &str, e: &AhEvent, prefix: &str) {
             crate::protocol::name_or_unknown(*user_defined_type),
             if *truncated { " (TRUNCATED)" } else { "" }
         ),
+        // Every frame in and out: more than half of a server's log, and nothing reads them (`RUST_LOG=debug` shows them).
+        AhEvent::ClientNotification { .. } | AhEvent::WantsToPush { .. } => tracing::debug!("[{peer}] {prefix}{e:?}"),
         other => tracing::info!("[{peer}] {prefix}{other:?}"),
     }
 }

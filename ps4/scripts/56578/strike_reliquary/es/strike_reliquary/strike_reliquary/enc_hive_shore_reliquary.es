@@ -88,6 +88,16 @@ squad sq_fallen_warsat_wave3_1
 squad sq_fallen_warsat_wave3_anchor_1
 squad sq_fallen_warsat_wave3_2
 squad sq_fallen_warsat_wave3_anchor_2
+squad_member sq_warsat_cutter__cutter
+squad_member sq_warsat_cutter_1__cutter
+squad_member sq_warsat_skiff__skiff
+control_point_set cps_hiveshore_enter
+control_point_set cps_hiveshore_exit
+control_point_set cps_hiveshore_enter_1
+control_point_set cps_hiveshore_exit_1
+control_point_set cps_fallen_enter
+control_point_set cps_fallen_exit
+c_command_script __cs
 device device_hive_shore_door
 device device_door_rumble
 strike_reliquary_warsat pf_private_countdown_hive_shore
@@ -929,12 +939,17 @@ script sc_warsat():
     kind = enc_mind_a_reliquary.warsat_race()
     if kind == 0:
         fight([sq_warsat_wave1, sq_warsat_wave1_anchor, sq_warsat_wave1_1, sq_warsat_wave1_anchor_1, sq_warsat_wave1_2, sq_warsat_wave1_anchor_2])
-        fight([sq_warsat_wave2, sq_warsat_wave2_anchor, sq_warsat_wave2_1, sq_warsat_wave2_anchor_1, sq_warsat_wave2_2, sq_warsat_wave2_anchor_2, sq_warsat_cutter, sq_warsat_cutter_1])
+        sc_fly_sq_warsat_cutter.wake()
+        sc_fly_sq_warsat_cutter_1.wake()
+        place_group([sq_warsat_wave2, sq_warsat_wave2_anchor, sq_warsat_wave2_1, sq_warsat_wave2_anchor_1, sq_warsat_wave2_2, sq_warsat_wave2_anchor_2])
+        sleep_until(group_dead([sq_warsat_wave2, sq_warsat_wave2_anchor, sq_warsat_wave2_1, sq_warsat_wave2_anchor_1, sq_warsat_wave2_2, sq_warsat_wave2_anchor_2, sq_warsat_cutter, sq_warsat_cutter_1]))
         fight([sq_warsat_wave3, sq_warsat_wave3_anchor, sq_warsat_wave3_1, sq_warsat_wave3_anchor_1, sq_warsat_wave3_anchor_1_named, sq_warsat_wave3_2, sq_warsat_wave3_anchor_2])
     if kind == 1:
         fight([sq_fallen_warsat_wave1, sq_fallen_warsat_wave1_anchor, sq_fallen_warsat_wave1_1, sq_fallen_warsat_wave1_anchor_1, sq_fallen_warsat_wave1_2, sq_fallen_warsat_wave1_anchor_2])
         fight([sq_fallen_warsat_wave2, sq_fallen_warsat_wave2_anchor, sq_fallen_warsat_wave2_1, sq_fallen_warsat_wave2_anchor_1, sq_fallen_warsat_wave2_2, sq_fallen_warsat_wave2_anchor_2])
-        fight([sq_warsat_skiff, sq_fallen_warsat_wave3, sq_fallen_warsat_wave3_anchor, sq_fallen_warsat_wave3_1, sq_fallen_warsat_wave3_anchor_1, sq_fallen_warsat_wave3_2, sq_fallen_warsat_wave3_anchor_2])
+        sc_fly_sq_warsat_skiff.wake()
+        place_group([sq_fallen_warsat_wave3, sq_fallen_warsat_wave3_anchor, sq_fallen_warsat_wave3_1, sq_fallen_warsat_wave3_anchor_1, sq_fallen_warsat_wave3_2, sq_fallen_warsat_wave3_anchor_2])
+        sleep_until(group_dead([sq_warsat_skiff, sq_fallen_warsat_wave3, sq_fallen_warsat_wave3_anchor, sq_fallen_warsat_wave3_1, sq_fallen_warsat_wave3_anchor_1, sq_fallen_warsat_wave3_2, sq_fallen_warsat_wave3_anchor_2]))
     if kind == 2:
         fight([sq_taken_warsat_wave1, sq_taken_warsat_wave1_anchor, sq_taken_warsat_wave1_1, sq_taken_warsat_wave1_anchor_1, sq_taken_warsat_wave1_2, sq_taken_warsat_wave1_anchor_2])
         fight([sq_taken_warsat_wave2, sq_taken_warsat_wave2a, sq_taken_warsat_wave2_anchor, sq_taken_warsat_wave2_1, sq_taken_warsat_wave2_1a, sq_taken_warsat_wave2_anchor_1, sq_taken_warsat_wave2_anchor_1_named, sq_taken_warsat_wave2_2, sq_taken_warsat_wave2_2a, sq_taken_warsat_wave2_anchor_2])
@@ -962,3 +977,60 @@ def start_rumble():
 
 def stop_rumble():
     device_door_rumble.set_device_position(0)
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_warsat_cutter():
+    carry_mark(sq_warsat_cutter)
+    sq_warsat_cutter__cutter.place()
+    __cs.clear()
+    __cs.snap_to(cps_hiveshore_enter, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_warsat_cutter__cutter.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_warsat_cutter__cutter.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_hiveshore_exit, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_warsat_cutter__cutter.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_warsat_cutter__cutter.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_warsat_cutter__cutter.remove()
+
+script sc_fly_sq_warsat_cutter_1():
+    carry_mark(sq_warsat_cutter_1)
+    sq_warsat_cutter_1__cutter.place()
+    __cs.clear()
+    __cs.snap_to(cps_hiveshore_enter_1, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_warsat_cutter_1__cutter.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_warsat_cutter_1__cutter.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_hiveshore_exit_1, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_warsat_cutter_1__cutter.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_warsat_cutter_1__cutter.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_warsat_cutter_1__cutter.remove()
+
+script sc_fly_sq_warsat_skiff():
+    carry_mark(sq_warsat_skiff)
+    sq_warsat_skiff__skiff.place()
+    __cs.clear()
+    __cs.snap_to(cps_fallen_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_warsat_skiff__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_warsat_skiff__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_fallen_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_warsat_skiff__skiff.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_warsat_skiff__skiff.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_warsat_skiff__skiff.remove()

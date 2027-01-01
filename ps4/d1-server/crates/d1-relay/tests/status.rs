@@ -148,6 +148,7 @@ async fn start(url: String, lab: &str) -> (tokio::task::JoinHandle<client::Clien
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        direct: false,
         status_file: Some(file.clone()),
     };
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();

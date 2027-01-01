@@ -93,6 +93,8 @@ trigger_volume tv_defense_deathsquad_left
 player_monitor pm_defense_deathsquad_left bind(tv_defense_deathsquad_left)
 trigger_volume tv_defense_deathsquad_right
 player_monitor pm_defense_deathsquad_right bind(tv_defense_deathsquad_right)
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 int stages_done = 0
 bool fighting = false        # a stage is on (the Fanatics, the death squads and the visits follow it)
 bool conflux_lost = false
@@ -253,6 +255,7 @@ def right_rush():
     rush([sq_panic_right[0], sq_panic_right[1], sq_panic_right[2], sq_panic_right[3], sq_panic_right[4]], sq_panic_harpy_right)
 
 def legions():
+    feed.announce("0xD8EF6F45")  # The Templar summons its legions
     if stages_done == 0:
         enc_raid_music.legions()
     p_timer.reset(30)
