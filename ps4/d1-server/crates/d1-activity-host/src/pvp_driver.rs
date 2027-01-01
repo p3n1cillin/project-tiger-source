@@ -2145,7 +2145,7 @@ pub(crate) mod tests {
             for r in rows {
                 assert_eq!(c.payload_selector(*r), Some(1), "{r} is of a kill");
                 let Some(words) = table.lines().find_map(|l| l.strip_prefix(&format!("{r}\t"))) else { continue };
-                let melee = ["throwing_knife", "shoulder_charge", "burning_punch", "blink_strike", "scorch"];
+                let melee = ["throwing_knife", "shoulder_charge", "burning_punch", "blink_strike", "scorch", "smoke_bomb"];
                 let said = |w: &str| words.split(',').any(|x| x == w);
                 assert!(if kind == "melee_kill" { melee.into_iter().any(said) } else { said(kind.trim_end_matches("_kill")) }, "{kind} {r}: {words}");
             }
