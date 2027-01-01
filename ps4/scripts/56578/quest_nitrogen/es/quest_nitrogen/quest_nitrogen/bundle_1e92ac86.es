@@ -3,449 +3,69 @@
 #
 # es\quest_nitrogen\quest_nitrogen\bundle_1e92ac86.es
 #
-# The lower garden: the bundle 0x1e92ac86 (slice set 104; no name found for it). Written: the 25
-# praetorian, 25 vip and 25 goblin squads, the five reinforce spawner squads and the final boss,
-# and the door o_door_uppergarden_taken (placed, no order: at 1 its barrier is shut). The five
-# waves and their order are ours (inferred from the names). Not written: the squads' member rows,
-# the monitor pm_lowergarden, the teleport point, the lowergarden location, the AI objective and
-# the squad groups (the rows list no children), the firing areas and influencer sets.
+# The lower garden: the bundle 0x1e92ac86 (slice set 104; no name found for it). How it goes is
+# from a player guide (destinygamewiki.com, "Classified (Quest)", step 11): killing Vex angers the
+# Groundskeeper, about 2% for a goblin and 7 to 10% for a Minotaur, of which many come later; who
+# is too slow loses some of it; at 100% he appears, Minotaurs go on coming, and his death is the
+# end. Dying costs nothing. Ours: that the praetorians are those Minotaurs, 8% for one, how many
+# stand at once, from when there are more, how fast it drains, and that he stays once he is there
+# (in the guide he leaves below 100%: then the mission could go back and forth without an end).
+# Nobody has to kill any one squad: a fallen one makes room for the next of the 25. After 180 s in
+# which nothing fell he comes anyway (ours), so that Vex nobody can reach hold nothing. Not
+# written: the 25 sq_vip squads (one Minotaur each; no recording shows them arriving with the
+# goblins and praetorians, and nothing says what they are for), the five reinforce spawners (no
+# members: only the places the praetorians come in at), the squads' member rows, the monitor
+# pm_lowergarden, the teleport point, the lowergarden location and the squad groups (the rows list
+# no children), the firing areas and influencer sets.
 
 @activity_bundle(0x1e92ac86)
+bool boss_here = false
 bool garden_done = false
 static_array<squad, 25> sq_praetorians
-static_array<squad, 25> sq_vip
 squad sq_goblin0
-squad sq_goblin1
-squad sq_goblin2
-squad sq_goblin3
-squad sq_goblin4
-squad reinforce_spawners01
 squad sq_goblin5
-squad sq_goblin6
-squad sq_goblin7
-squad sq_goblin8
-squad sq_goblin9
-squad reinforce_spawners02
 squad sq_goblin10
-squad sq_goblin11
-squad sq_goblin12
-squad sq_goblin13
-squad sq_goblin14
-squad reinforce_spawners03
 squad sq_goblin15
-squad sq_goblin16
-squad sq_goblin17
-squad sq_goblin18
-squad sq_goblin19
-squad reinforce_spawners04
 squad sq_goblin20
+squad sq_goblin1
+squad sq_goblin6
+squad sq_goblin11
+squad sq_goblin16
 squad sq_goblin21
+squad sq_goblin2
+squad sq_goblin7
+squad sq_goblin12
+squad sq_goblin17
 squad sq_goblin22
+squad sq_goblin3
+squad sq_goblin8
+squad sq_goblin13
+squad sq_goblin18
 squad sq_goblin23
+squad sq_goblin4
+squad sq_goblin9
+squad sq_goblin14
+squad sq_goblin19
 squad sq_goblin24
-squad reinforce_spawners05
 squad sq_final_boss
 objective ai_objective_nitrogen
 object o_door_uppergarden_taken
+int anger = 0  # percent
+int quiet = 0  # seconds since the last Vex fell
 quest_nitrogen_squadwait cw_0
-quest_nitrogen_squadwait cw_1
-quest_nitrogen_squadwait cw_2
-quest_nitrogen_squadwait cw_3
-quest_nitrogen_squadwait cw_4
-quest_nitrogen_squadwait cw_5
-quest_nitrogen_squadwait cw_6
-quest_nitrogen_squadwait cw_7
-quest_nitrogen_squadwait cw_8
-quest_nitrogen_squadwait cw_9
-quest_nitrogen_squadwait cw_10
-quest_nitrogen_squadwait cw_11
-quest_nitrogen_squadwait cw_12
-quest_nitrogen_squadwait cw_13
-quest_nitrogen_squadwait cw_14
-quest_nitrogen_squadwait cw_15
-quest_nitrogen_squadwait cw_16
-quest_nitrogen_squadwait cw_17
-quest_nitrogen_squadwait cw_18
-quest_nitrogen_squadwait cw_19
-quest_nitrogen_squadwait cw_20
-quest_nitrogen_squadwait cw_21
-quest_nitrogen_squadwait cw_22
-quest_nitrogen_squadwait cw_23
-quest_nitrogen_squadwait cw_24
-quest_nitrogen_squadwait cw_25
-quest_nitrogen_squadwait cw_26
-quest_nitrogen_squadwait cw_27
-quest_nitrogen_squadwait cw_28
-quest_nitrogen_squadwait cw_29
-quest_nitrogen_squadwait cw_30
-quest_nitrogen_squadwait cw_31
-quest_nitrogen_squadwait cw_32
-quest_nitrogen_squadwait cw_33
-quest_nitrogen_squadwait cw_34
-quest_nitrogen_squadwait cw_35
-quest_nitrogen_squadwait cw_36
-quest_nitrogen_squadwait cw_37
-quest_nitrogen_squadwait cw_38
-quest_nitrogen_squadwait cw_39
-quest_nitrogen_squadwait cw_40
-quest_nitrogen_squadwait cw_41
-quest_nitrogen_squadwait cw_42
-quest_nitrogen_squadwait cw_43
-quest_nitrogen_squadwait cw_44
-quest_nitrogen_squadwait cw_45
-quest_nitrogen_squadwait cw_46
-quest_nitrogen_squadwait cw_47
-quest_nitrogen_squadwait cw_48
-quest_nitrogen_squadwait cw_49
-quest_nitrogen_squadwait cw_50
-quest_nitrogen_squadwait cw_51
-quest_nitrogen_squadwait cw_52
-quest_nitrogen_squadwait cw_53
-quest_nitrogen_squadwait cw_54
-quest_nitrogen_squadwait cw_55
-quest_nitrogen_squadwait cw_56
-quest_nitrogen_squadwait cw_57
-quest_nitrogen_squadwait cw_58
-quest_nitrogen_squadwait cw_59
-quest_nitrogen_squadwait cw_60
-quest_nitrogen_squadwait cw_61
-quest_nitrogen_squadwait cw_62
-quest_nitrogen_squadwait cw_63
-quest_nitrogen_squadwait cw_64
-quest_nitrogen_squadwait cw_65
-quest_nitrogen_squadwait cw_66
-quest_nitrogen_squadwait cw_67
-quest_nitrogen_squadwait cw_68
-quest_nitrogen_squadwait cw_69
-quest_nitrogen_squadwait cw_70
-quest_nitrogen_squadwait cw_71
-quest_nitrogen_squadwait cw_72
-quest_nitrogen_squadwait cw_73
-quest_nitrogen_squadwait cw_74
-quest_nitrogen_squadwait cw_75
 
 def arm_squad(sq):
     sq.set_objective(ai_objective_nitrogen)
 
 # The wait on a squad (ours, see quest_nitrogen_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_praetorians[0]:
-        cw_0.mark()
-    if sq == sq_praetorians[1]:
-        cw_1.mark()
-    if sq == sq_praetorians[2]:
-        cw_2.mark()
-    if sq == sq_praetorians[3]:
-        cw_3.mark()
-    if sq == sq_praetorians[4]:
-        cw_4.mark()
-    if sq == sq_vip[0]:
-        cw_5.mark()
-    if sq == sq_vip[1]:
-        cw_6.mark()
-    if sq == sq_vip[2]:
-        cw_7.mark()
-    if sq == sq_vip[3]:
-        cw_8.mark()
-    if sq == sq_vip[4]:
-        cw_9.mark()
-    if sq == sq_goblin0:
-        cw_10.mark()
-    if sq == sq_goblin1:
-        cw_11.mark()
-    if sq == sq_goblin2:
-        cw_12.mark()
-    if sq == sq_goblin3:
-        cw_13.mark()
-    if sq == sq_goblin4:
-        cw_14.mark()
-    if sq == sq_praetorians[5]:
-        cw_15.mark()
-    if sq == sq_praetorians[6]:
-        cw_16.mark()
-    if sq == sq_praetorians[7]:
-        cw_17.mark()
-    if sq == sq_praetorians[8]:
-        cw_18.mark()
-    if sq == sq_praetorians[9]:
-        cw_19.mark()
-    if sq == sq_vip[5]:
-        cw_20.mark()
-    if sq == sq_vip[6]:
-        cw_21.mark()
-    if sq == sq_vip[7]:
-        cw_22.mark()
-    if sq == sq_vip[8]:
-        cw_23.mark()
-    if sq == sq_vip[9]:
-        cw_24.mark()
-    if sq == sq_goblin5:
-        cw_25.mark()
-    if sq == sq_goblin6:
-        cw_26.mark()
-    if sq == sq_goblin7:
-        cw_27.mark()
-    if sq == sq_goblin8:
-        cw_28.mark()
-    if sq == sq_goblin9:
-        cw_29.mark()
-    if sq == sq_praetorians[10]:
-        cw_30.mark()
-    if sq == sq_praetorians[11]:
-        cw_31.mark()
-    if sq == sq_praetorians[12]:
-        cw_32.mark()
-    if sq == sq_praetorians[13]:
-        cw_33.mark()
-    if sq == sq_praetorians[14]:
-        cw_34.mark()
-    if sq == sq_vip[10]:
-        cw_35.mark()
-    if sq == sq_vip[11]:
-        cw_36.mark()
-    if sq == sq_vip[12]:
-        cw_37.mark()
-    if sq == sq_vip[13]:
-        cw_38.mark()
-    if sq == sq_vip[14]:
-        cw_39.mark()
-    if sq == sq_goblin10:
-        cw_40.mark()
-    if sq == sq_goblin11:
-        cw_41.mark()
-    if sq == sq_goblin12:
-        cw_42.mark()
-    if sq == sq_goblin13:
-        cw_43.mark()
-    if sq == sq_goblin14:
-        cw_44.mark()
-    if sq == sq_praetorians[15]:
-        cw_45.mark()
-    if sq == sq_praetorians[16]:
-        cw_46.mark()
-    if sq == sq_praetorians[17]:
-        cw_47.mark()
-    if sq == sq_praetorians[18]:
-        cw_48.mark()
-    if sq == sq_praetorians[19]:
-        cw_49.mark()
-    if sq == sq_vip[15]:
-        cw_50.mark()
-    if sq == sq_vip[16]:
-        cw_51.mark()
-    if sq == sq_vip[17]:
-        cw_52.mark()
-    if sq == sq_vip[18]:
-        cw_53.mark()
-    if sq == sq_vip[19]:
-        cw_54.mark()
-    if sq == sq_goblin15:
-        cw_55.mark()
-    if sq == sq_goblin16:
-        cw_56.mark()
-    if sq == sq_goblin17:
-        cw_57.mark()
-    if sq == sq_goblin18:
-        cw_58.mark()
-    if sq == sq_goblin19:
-        cw_59.mark()
-    if sq == sq_praetorians[20]:
-        cw_60.mark()
-    if sq == sq_praetorians[21]:
-        cw_61.mark()
-    if sq == sq_praetorians[22]:
-        cw_62.mark()
-    if sq == sq_praetorians[23]:
-        cw_63.mark()
-    if sq == sq_praetorians[24]:
-        cw_64.mark()
-    if sq == sq_vip[20]:
-        cw_65.mark()
-    if sq == sq_vip[21]:
-        cw_66.mark()
-    if sq == sq_vip[22]:
-        cw_67.mark()
-    if sq == sq_vip[23]:
-        cw_68.mark()
-    if sq == sq_vip[24]:
-        cw_69.mark()
-    if sq == sq_goblin20:
-        cw_70.mark()
-    if sq == sq_goblin21:
-        cw_71.mark()
-    if sq == sq_goblin22:
-        cw_72.mark()
-    if sq == sq_goblin23:
-        cw_73.mark()
-    if sq == sq_goblin24:
-        cw_74.mark()
     if sq == sq_final_boss:
-        cw_75.mark()
+        cw_0.mark()
     pass
 
 def squad_gone(sq):
-    if sq == reinforce_spawners01:
-        return true  # no members in the content: nothing to wait for
-    if sq == reinforce_spawners02:
-        return true  # no members in the content: nothing to wait for
-    if sq == reinforce_spawners03:
-        return true  # no members in the content: nothing to wait for
-    if sq == reinforce_spawners04:
-        return true  # no members in the content: nothing to wait for
-    if sq == reinforce_spawners05:
-        return true  # no members in the content: nothing to wait for
-    if sq == sq_praetorians[0]:
-        return cw_0.gone(sq_praetorians[0], "sq_praetorians[0]", false, "")
-    if sq == sq_praetorians[1]:
-        return cw_1.gone(sq_praetorians[1], "sq_praetorians[1]", false, "")
-    if sq == sq_praetorians[2]:
-        return cw_2.gone(sq_praetorians[2], "sq_praetorians[2]", false, "")
-    if sq == sq_praetorians[3]:
-        return cw_3.gone(sq_praetorians[3], "sq_praetorians[3]", false, "")
-    if sq == sq_praetorians[4]:
-        return cw_4.gone(sq_praetorians[4], "sq_praetorians[4]", false, "")
-    if sq == sq_vip[0]:
-        return cw_5.gone(sq_vip[0], "sq_vip[0]", false, "")
-    if sq == sq_vip[1]:
-        return cw_6.gone(sq_vip[1], "sq_vip[1]", false, "")
-    if sq == sq_vip[2]:
-        return cw_7.gone(sq_vip[2], "sq_vip[2]", false, "")
-    if sq == sq_vip[3]:
-        return cw_8.gone(sq_vip[3], "sq_vip[3]", false, "")
-    if sq == sq_vip[4]:
-        return cw_9.gone(sq_vip[4], "sq_vip[4]", false, "")
-    if sq == sq_goblin0:
-        return cw_10.gone(sq_goblin0, "sq_goblin0", false, "")
-    if sq == sq_goblin1:
-        return cw_11.gone(sq_goblin1, "sq_goblin1", false, "")
-    if sq == sq_goblin2:
-        return cw_12.gone(sq_goblin2, "sq_goblin2", false, "")
-    if sq == sq_goblin3:
-        return cw_13.gone(sq_goblin3, "sq_goblin3", false, "")
-    if sq == sq_goblin4:
-        return cw_14.gone(sq_goblin4, "sq_goblin4", false, "")
-    if sq == sq_praetorians[5]:
-        return cw_15.gone(sq_praetorians[5], "sq_praetorians[5]", false, "")
-    if sq == sq_praetorians[6]:
-        return cw_16.gone(sq_praetorians[6], "sq_praetorians[6]", false, "")
-    if sq == sq_praetorians[7]:
-        return cw_17.gone(sq_praetorians[7], "sq_praetorians[7]", false, "")
-    if sq == sq_praetorians[8]:
-        return cw_18.gone(sq_praetorians[8], "sq_praetorians[8]", false, "")
-    if sq == sq_praetorians[9]:
-        return cw_19.gone(sq_praetorians[9], "sq_praetorians[9]", false, "")
-    if sq == sq_vip[5]:
-        return cw_20.gone(sq_vip[5], "sq_vip[5]", false, "")
-    if sq == sq_vip[6]:
-        return cw_21.gone(sq_vip[6], "sq_vip[6]", false, "")
-    if sq == sq_vip[7]:
-        return cw_22.gone(sq_vip[7], "sq_vip[7]", false, "")
-    if sq == sq_vip[8]:
-        return cw_23.gone(sq_vip[8], "sq_vip[8]", false, "")
-    if sq == sq_vip[9]:
-        return cw_24.gone(sq_vip[9], "sq_vip[9]", false, "")
-    if sq == sq_goblin5:
-        return cw_25.gone(sq_goblin5, "sq_goblin5", false, "")
-    if sq == sq_goblin6:
-        return cw_26.gone(sq_goblin6, "sq_goblin6", false, "")
-    if sq == sq_goblin7:
-        return cw_27.gone(sq_goblin7, "sq_goblin7", false, "")
-    if sq == sq_goblin8:
-        return cw_28.gone(sq_goblin8, "sq_goblin8", false, "")
-    if sq == sq_goblin9:
-        return cw_29.gone(sq_goblin9, "sq_goblin9", false, "")
-    if sq == sq_praetorians[10]:
-        return cw_30.gone(sq_praetorians[10], "sq_praetorians[10]", false, "")
-    if sq == sq_praetorians[11]:
-        return cw_31.gone(sq_praetorians[11], "sq_praetorians[11]", false, "")
-    if sq == sq_praetorians[12]:
-        return cw_32.gone(sq_praetorians[12], "sq_praetorians[12]", false, "")
-    if sq == sq_praetorians[13]:
-        return cw_33.gone(sq_praetorians[13], "sq_praetorians[13]", false, "")
-    if sq == sq_praetorians[14]:
-        return cw_34.gone(sq_praetorians[14], "sq_praetorians[14]", false, "")
-    if sq == sq_vip[10]:
-        return cw_35.gone(sq_vip[10], "sq_vip[10]", false, "")
-    if sq == sq_vip[11]:
-        return cw_36.gone(sq_vip[11], "sq_vip[11]", false, "")
-    if sq == sq_vip[12]:
-        return cw_37.gone(sq_vip[12], "sq_vip[12]", false, "")
-    if sq == sq_vip[13]:
-        return cw_38.gone(sq_vip[13], "sq_vip[13]", false, "")
-    if sq == sq_vip[14]:
-        return cw_39.gone(sq_vip[14], "sq_vip[14]", false, "")
-    if sq == sq_goblin10:
-        return cw_40.gone(sq_goblin10, "sq_goblin10", false, "")
-    if sq == sq_goblin11:
-        return cw_41.gone(sq_goblin11, "sq_goblin11", false, "")
-    if sq == sq_goblin12:
-        return cw_42.gone(sq_goblin12, "sq_goblin12", false, "")
-    if sq == sq_goblin13:
-        return cw_43.gone(sq_goblin13, "sq_goblin13", false, "")
-    if sq == sq_goblin14:
-        return cw_44.gone(sq_goblin14, "sq_goblin14", false, "")
-    if sq == sq_praetorians[15]:
-        return cw_45.gone(sq_praetorians[15], "sq_praetorians[15]", false, "")
-    if sq == sq_praetorians[16]:
-        return cw_46.gone(sq_praetorians[16], "sq_praetorians[16]", false, "")
-    if sq == sq_praetorians[17]:
-        return cw_47.gone(sq_praetorians[17], "sq_praetorians[17]", false, "")
-    if sq == sq_praetorians[18]:
-        return cw_48.gone(sq_praetorians[18], "sq_praetorians[18]", false, "")
-    if sq == sq_praetorians[19]:
-        return cw_49.gone(sq_praetorians[19], "sq_praetorians[19]", false, "")
-    if sq == sq_vip[15]:
-        return cw_50.gone(sq_vip[15], "sq_vip[15]", false, "")
-    if sq == sq_vip[16]:
-        return cw_51.gone(sq_vip[16], "sq_vip[16]", false, "")
-    if sq == sq_vip[17]:
-        return cw_52.gone(sq_vip[17], "sq_vip[17]", false, "")
-    if sq == sq_vip[18]:
-        return cw_53.gone(sq_vip[18], "sq_vip[18]", false, "")
-    if sq == sq_vip[19]:
-        return cw_54.gone(sq_vip[19], "sq_vip[19]", false, "")
-    if sq == sq_goblin15:
-        return cw_55.gone(sq_goblin15, "sq_goblin15", false, "")
-    if sq == sq_goblin16:
-        return cw_56.gone(sq_goblin16, "sq_goblin16", false, "")
-    if sq == sq_goblin17:
-        return cw_57.gone(sq_goblin17, "sq_goblin17", false, "")
-    if sq == sq_goblin18:
-        return cw_58.gone(sq_goblin18, "sq_goblin18", false, "")
-    if sq == sq_goblin19:
-        return cw_59.gone(sq_goblin19, "sq_goblin19", false, "")
-    if sq == sq_praetorians[20]:
-        return cw_60.gone(sq_praetorians[20], "sq_praetorians[20]", true, "in the last fight of this world, before its end")
-    if sq == sq_praetorians[21]:
-        return cw_61.gone(sq_praetorians[21], "sq_praetorians[21]", true, "in the last fight of this world, before its end")
-    if sq == sq_praetorians[22]:
-        return cw_62.gone(sq_praetorians[22], "sq_praetorians[22]", true, "in the last fight of this world, before its end")
-    if sq == sq_praetorians[23]:
-        return cw_63.gone(sq_praetorians[23], "sq_praetorians[23]", true, "in the last fight of this world, before its end")
-    if sq == sq_praetorians[24]:
-        return cw_64.gone(sq_praetorians[24], "sq_praetorians[24]", true, "in the last fight of this world, before its end")
-    if sq == sq_vip[20]:
-        return cw_65.gone(sq_vip[20], "sq_vip[20]", true, "in the last fight of this world, before its end")
-    if sq == sq_vip[21]:
-        return cw_66.gone(sq_vip[21], "sq_vip[21]", true, "in the last fight of this world, before its end")
-    if sq == sq_vip[22]:
-        return cw_67.gone(sq_vip[22], "sq_vip[22]", true, "in the last fight of this world, before its end")
-    if sq == sq_vip[23]:
-        return cw_68.gone(sq_vip[23], "sq_vip[23]", true, "in the last fight of this world, before its end")
-    if sq == sq_vip[24]:
-        return cw_69.gone(sq_vip[24], "sq_vip[24]", true, "in the last fight of this world, before its end")
-    if sq == sq_goblin20:
-        return cw_70.gone(sq_goblin20, "sq_goblin20", true, "in the last fight of this world, before its end")
-    if sq == sq_goblin21:
-        return cw_71.gone(sq_goblin21, "sq_goblin21", true, "in the last fight of this world, before its end")
-    if sq == sq_goblin22:
-        return cw_72.gone(sq_goblin22, "sq_goblin22", true, "in the last fight of this world, before its end")
-    if sq == sq_goblin23:
-        return cw_73.gone(sq_goblin23, "sq_goblin23", true, "in the last fight of this world, before its end")
-    if sq == sq_goblin24:
-        return cw_74.gone(sq_goblin24, "sq_goblin24", true, "in the last fight of this world, before its end")
     if sq == sq_final_boss:
-        return cw_75.gone(sq_final_boss, "sq_final_boss", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_final_boss, "sq_final_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -454,498 +74,12 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_praetorians[0], "sq_praetorians[0]", false, "") or held
-        held = cw_1.observe(sq_praetorians[1], "sq_praetorians[1]", false, "") or held
-        held = cw_2.observe(sq_praetorians[2], "sq_praetorians[2]", false, "") or held
-        held = cw_3.observe(sq_praetorians[3], "sq_praetorians[3]", false, "") or held
-        held = cw_4.observe(sq_praetorians[4], "sq_praetorians[4]", false, "") or held
-        held = cw_5.observe(sq_vip[0], "sq_vip[0]", false, "") or held
-        held = cw_6.observe(sq_vip[1], "sq_vip[1]", false, "") or held
-        held = cw_7.observe(sq_vip[2], "sq_vip[2]", false, "") or held
-        held = cw_8.observe(sq_vip[3], "sq_vip[3]", false, "") or held
-        held = cw_9.observe(sq_vip[4], "sq_vip[4]", false, "") or held
-        held = cw_10.observe(sq_goblin0, "sq_goblin0", false, "") or held
-        held = cw_11.observe(sq_goblin1, "sq_goblin1", false, "") or held
-        held = cw_12.observe(sq_goblin2, "sq_goblin2", false, "") or held
-        held = cw_13.observe(sq_goblin3, "sq_goblin3", false, "") or held
-        held = cw_14.observe(sq_goblin4, "sq_goblin4", false, "") or held
-        held = cw_15.observe(sq_praetorians[5], "sq_praetorians[5]", false, "") or held
-        held = cw_16.observe(sq_praetorians[6], "sq_praetorians[6]", false, "") or held
-        held = cw_17.observe(sq_praetorians[7], "sq_praetorians[7]", false, "") or held
-        held = cw_18.observe(sq_praetorians[8], "sq_praetorians[8]", false, "") or held
-        held = cw_19.observe(sq_praetorians[9], "sq_praetorians[9]", false, "") or held
-        held = cw_20.observe(sq_vip[5], "sq_vip[5]", false, "") or held
-        held = cw_21.observe(sq_vip[6], "sq_vip[6]", false, "") or held
-        held = cw_22.observe(sq_vip[7], "sq_vip[7]", false, "") or held
-        held = cw_23.observe(sq_vip[8], "sq_vip[8]", false, "") or held
-        held = cw_24.observe(sq_vip[9], "sq_vip[9]", false, "") or held
-        held = cw_25.observe(sq_goblin5, "sq_goblin5", false, "") or held
-        held = cw_26.observe(sq_goblin6, "sq_goblin6", false, "") or held
-        held = cw_27.observe(sq_goblin7, "sq_goblin7", false, "") or held
-        held = cw_28.observe(sq_goblin8, "sq_goblin8", false, "") or held
-        held = cw_29.observe(sq_goblin9, "sq_goblin9", false, "") or held
-        held = cw_30.observe(sq_praetorians[10], "sq_praetorians[10]", false, "") or held
-        held = cw_31.observe(sq_praetorians[11], "sq_praetorians[11]", false, "") or held
-        held = cw_32.observe(sq_praetorians[12], "sq_praetorians[12]", false, "") or held
-        held = cw_33.observe(sq_praetorians[13], "sq_praetorians[13]", false, "") or held
-        held = cw_34.observe(sq_praetorians[14], "sq_praetorians[14]", false, "") or held
-        held = cw_35.observe(sq_vip[10], "sq_vip[10]", false, "") or held
-        held = cw_36.observe(sq_vip[11], "sq_vip[11]", false, "") or held
-        held = cw_37.observe(sq_vip[12], "sq_vip[12]", false, "") or held
-        held = cw_38.observe(sq_vip[13], "sq_vip[13]", false, "") or held
-        held = cw_39.observe(sq_vip[14], "sq_vip[14]", false, "") or held
-        held = cw_40.observe(sq_goblin10, "sq_goblin10", false, "") or held
-        held = cw_41.observe(sq_goblin11, "sq_goblin11", false, "") or held
-        held = cw_42.observe(sq_goblin12, "sq_goblin12", false, "") or held
-        held = cw_43.observe(sq_goblin13, "sq_goblin13", false, "") or held
-        held = cw_44.observe(sq_goblin14, "sq_goblin14", false, "") or held
-        held = cw_45.observe(sq_praetorians[15], "sq_praetorians[15]", false, "") or held
-        held = cw_46.observe(sq_praetorians[16], "sq_praetorians[16]", false, "") or held
-        held = cw_47.observe(sq_praetorians[17], "sq_praetorians[17]", false, "") or held
-        held = cw_48.observe(sq_praetorians[18], "sq_praetorians[18]", false, "") or held
-        held = cw_49.observe(sq_praetorians[19], "sq_praetorians[19]", false, "") or held
-        held = cw_50.observe(sq_vip[15], "sq_vip[15]", false, "") or held
-        held = cw_51.observe(sq_vip[16], "sq_vip[16]", false, "") or held
-        held = cw_52.observe(sq_vip[17], "sq_vip[17]", false, "") or held
-        held = cw_53.observe(sq_vip[18], "sq_vip[18]", false, "") or held
-        held = cw_54.observe(sq_vip[19], "sq_vip[19]", false, "") or held
-        held = cw_55.observe(sq_goblin15, "sq_goblin15", false, "") or held
-        held = cw_56.observe(sq_goblin16, "sq_goblin16", false, "") or held
-        held = cw_57.observe(sq_goblin17, "sq_goblin17", false, "") or held
-        held = cw_58.observe(sq_goblin18, "sq_goblin18", false, "") or held
-        held = cw_59.observe(sq_goblin19, "sq_goblin19", false, "") or held
-        held = cw_60.observe(sq_praetorians[20], "sq_praetorians[20]", true, "in the last fight of this world, before its end") or held
-        held = cw_61.observe(sq_praetorians[21], "sq_praetorians[21]", true, "in the last fight of this world, before its end") or held
-        held = cw_62.observe(sq_praetorians[22], "sq_praetorians[22]", true, "in the last fight of this world, before its end") or held
-        held = cw_63.observe(sq_praetorians[23], "sq_praetorians[23]", true, "in the last fight of this world, before its end") or held
-        held = cw_64.observe(sq_praetorians[24], "sq_praetorians[24]", true, "in the last fight of this world, before its end") or held
-        held = cw_65.observe(sq_vip[20], "sq_vip[20]", true, "in the last fight of this world, before its end") or held
-        held = cw_66.observe(sq_vip[21], "sq_vip[21]", true, "in the last fight of this world, before its end") or held
-        held = cw_67.observe(sq_vip[22], "sq_vip[22]", true, "in the last fight of this world, before its end") or held
-        held = cw_68.observe(sq_vip[23], "sq_vip[23]", true, "in the last fight of this world, before its end") or held
-        held = cw_69.observe(sq_vip[24], "sq_vip[24]", true, "in the last fight of this world, before its end") or held
-        held = cw_70.observe(sq_goblin20, "sq_goblin20", true, "in the last fight of this world, before its end") or held
-        held = cw_71.observe(sq_goblin21, "sq_goblin21", true, "in the last fight of this world, before its end") or held
-        held = cw_72.observe(sq_goblin22, "sq_goblin22", true, "in the last fight of this world, before its end") or held
-        held = cw_73.observe(sq_goblin23, "sq_goblin23", true, "in the last fight of this world, before its end") or held
-        held = cw_74.observe(sq_goblin24, "sq_goblin24", true, "in the last fight of this world, before its end") or held
-        held = cw_75.observe(sq_final_boss, "sq_final_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_final_boss, "sq_final_boss", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("quest_nitrogen: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_55.pending() or cw_56.pending() or cw_57.pending() or cw_58.pending() or cw_59.pending() or cw_60.pending() or cw_61.pending() or cw_62.pending() or cw_63.pending() or cw_64.pending() or cw_70.pending() or cw_71.pending() or cw_72.pending() or cw_73.pending() or cw_74.pending():
-            if idle_after([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, sq_final_boss], []) > 0:
-                cw_0.give_up("sq_praetorians[0]", sq_praetorians[0], true)
-                cw_1.give_up("sq_praetorians[1]", sq_praetorians[1], true)
-                cw_2.give_up("sq_praetorians[2]", sq_praetorians[2], true)
-                cw_3.give_up("sq_praetorians[3]", sq_praetorians[3], true)
-                cw_4.give_up("sq_praetorians[4]", sq_praetorians[4], true)
-                cw_10.give_up("sq_goblin0", sq_goblin0, false)
-                cw_11.give_up("sq_goblin1", sq_goblin1, false)
-                cw_12.give_up("sq_goblin2", sq_goblin2, false)
-                cw_13.give_up("sq_goblin3", sq_goblin3, false)
-                cw_14.give_up("sq_goblin4", sq_goblin4, false)
-                cw_15.give_up("sq_praetorians[5]", sq_praetorians[5], true)
-                cw_16.give_up("sq_praetorians[6]", sq_praetorians[6], true)
-                cw_17.give_up("sq_praetorians[7]", sq_praetorians[7], true)
-                cw_18.give_up("sq_praetorians[8]", sq_praetorians[8], true)
-                cw_19.give_up("sq_praetorians[9]", sq_praetorians[9], true)
-                cw_25.give_up("sq_goblin5", sq_goblin5, false)
-                cw_26.give_up("sq_goblin6", sq_goblin6, false)
-                cw_27.give_up("sq_goblin7", sq_goblin7, false)
-                cw_28.give_up("sq_goblin8", sq_goblin8, false)
-                cw_29.give_up("sq_goblin9", sq_goblin9, false)
-                cw_30.give_up("sq_praetorians[10]", sq_praetorians[10], true)
-                cw_31.give_up("sq_praetorians[11]", sq_praetorians[11], true)
-                cw_32.give_up("sq_praetorians[12]", sq_praetorians[12], true)
-                cw_33.give_up("sq_praetorians[13]", sq_praetorians[13], true)
-                cw_34.give_up("sq_praetorians[14]", sq_praetorians[14], true)
-                cw_40.give_up("sq_goblin10", sq_goblin10, false)
-                cw_41.give_up("sq_goblin11", sq_goblin11, false)
-                cw_42.give_up("sq_goblin12", sq_goblin12, false)
-                cw_43.give_up("sq_goblin13", sq_goblin13, false)
-                cw_44.give_up("sq_goblin14", sq_goblin14, false)
-                cw_45.give_up("sq_praetorians[15]", sq_praetorians[15], true)
-                cw_46.give_up("sq_praetorians[16]", sq_praetorians[16], true)
-                cw_47.give_up("sq_praetorians[17]", sq_praetorians[17], true)
-                cw_48.give_up("sq_praetorians[18]", sq_praetorians[18], true)
-                cw_49.give_up("sq_praetorians[19]", sq_praetorians[19], true)
-                cw_55.give_up("sq_goblin15", sq_goblin15, false)
-                cw_56.give_up("sq_goblin16", sq_goblin16, false)
-                cw_57.give_up("sq_goblin17", sq_goblin17, false)
-                cw_58.give_up("sq_goblin18", sq_goblin18, false)
-                cw_59.give_up("sq_goblin19", sq_goblin19, false)
-                cw_60.give_up("sq_praetorians[20]", sq_praetorians[20], true)
-                cw_61.give_up("sq_praetorians[21]", sq_praetorians[21], true)
-                cw_62.give_up("sq_praetorians[22]", sq_praetorians[22], true)
-                cw_63.give_up("sq_praetorians[23]", sq_praetorians[23], true)
-                cw_64.give_up("sq_praetorians[24]", sq_praetorians[24], true)
-                cw_70.give_up("sq_goblin20", sq_goblin20, false)
-                cw_71.give_up("sq_goblin21", sq_goblin21, false)
-                cw_72.give_up("sq_goblin22", sq_goblin22, false)
-                cw_73.give_up("sq_goblin23", sq_goblin23, false)
-                cw_74.give_up("sq_goblin24", sq_goblin24, false)
-            elif (cw_0.met(sq_praetorians[0]) or cw_1.met(sq_praetorians[1]) or cw_2.met(sq_praetorians[2]) or cw_3.met(sq_praetorians[3]) or cw_4.met(sq_praetorians[4]) or cw_10.met(sq_goblin0) or cw_11.met(sq_goblin1) or cw_12.met(sq_goblin2) or cw_13.met(sq_goblin3) or cw_14.met(sq_goblin4) or cw_15.met(sq_praetorians[5]) or cw_16.met(sq_praetorians[6]) or cw_17.met(sq_praetorians[7]) or cw_18.met(sq_praetorians[8]) or cw_19.met(sq_praetorians[9]) or cw_25.met(sq_goblin5) or cw_26.met(sq_goblin6) or cw_27.met(sq_goblin7) or cw_28.met(sq_goblin8) or cw_29.met(sq_goblin9) or cw_30.met(sq_praetorians[10]) or cw_31.met(sq_praetorians[11]) or cw_32.met(sq_praetorians[12]) or cw_33.met(sq_praetorians[13]) or cw_34.met(sq_praetorians[14]) or cw_40.met(sq_goblin10) or cw_41.met(sq_goblin11) or cw_42.met(sq_goblin12) or cw_43.met(sq_goblin13) or cw_44.met(sq_goblin14) or cw_45.met(sq_praetorians[15]) or cw_46.met(sq_praetorians[16]) or cw_47.met(sq_praetorians[17]) or cw_48.met(sq_praetorians[18]) or cw_49.met(sq_praetorians[19]) or cw_55.met(sq_goblin15) or cw_56.met(sq_goblin16) or cw_57.met(sq_goblin17) or cw_58.met(sq_goblin18) or cw_59.met(sq_goblin19) or cw_60.met(sq_praetorians[20]) or cw_61.met(sq_praetorians[21]) or cw_62.met(sq_praetorians[22]) or cw_63.met(sq_praetorians[23]) or cw_64.met(sq_praetorians[24]) or cw_70.met(sq_goblin20) or cw_71.met(sq_goblin21) or cw_72.met(sq_goblin22) or cw_73.met(sq_goblin23) or cw_74.met(sq_goblin24)) and fight_quiet([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, sq_final_boss]):
-                cw_0.leave_out("sq_praetorians[0]", sq_praetorians[0])
-                cw_1.leave_out("sq_praetorians[1]", sq_praetorians[1])
-                cw_2.leave_out("sq_praetorians[2]", sq_praetorians[2])
-                cw_3.leave_out("sq_praetorians[3]", sq_praetorians[3])
-                cw_4.leave_out("sq_praetorians[4]", sq_praetorians[4])
-                cw_10.leave_out("sq_goblin0", sq_goblin0)
-                cw_11.leave_out("sq_goblin1", sq_goblin1)
-                cw_12.leave_out("sq_goblin2", sq_goblin2)
-                cw_13.leave_out("sq_goblin3", sq_goblin3)
-                cw_14.leave_out("sq_goblin4", sq_goblin4)
-                cw_15.leave_out("sq_praetorians[5]", sq_praetorians[5])
-                cw_16.leave_out("sq_praetorians[6]", sq_praetorians[6])
-                cw_17.leave_out("sq_praetorians[7]", sq_praetorians[7])
-                cw_18.leave_out("sq_praetorians[8]", sq_praetorians[8])
-                cw_19.leave_out("sq_praetorians[9]", sq_praetorians[9])
-                cw_25.leave_out("sq_goblin5", sq_goblin5)
-                cw_26.leave_out("sq_goblin6", sq_goblin6)
-                cw_27.leave_out("sq_goblin7", sq_goblin7)
-                cw_28.leave_out("sq_goblin8", sq_goblin8)
-                cw_29.leave_out("sq_goblin9", sq_goblin9)
-                cw_30.leave_out("sq_praetorians[10]", sq_praetorians[10])
-                cw_31.leave_out("sq_praetorians[11]", sq_praetorians[11])
-                cw_32.leave_out("sq_praetorians[12]", sq_praetorians[12])
-                cw_33.leave_out("sq_praetorians[13]", sq_praetorians[13])
-                cw_34.leave_out("sq_praetorians[14]", sq_praetorians[14])
-                cw_40.leave_out("sq_goblin10", sq_goblin10)
-                cw_41.leave_out("sq_goblin11", sq_goblin11)
-                cw_42.leave_out("sq_goblin12", sq_goblin12)
-                cw_43.leave_out("sq_goblin13", sq_goblin13)
-                cw_44.leave_out("sq_goblin14", sq_goblin14)
-                cw_45.leave_out("sq_praetorians[15]", sq_praetorians[15])
-                cw_46.leave_out("sq_praetorians[16]", sq_praetorians[16])
-                cw_47.leave_out("sq_praetorians[17]", sq_praetorians[17])
-                cw_48.leave_out("sq_praetorians[18]", sq_praetorians[18])
-                cw_49.leave_out("sq_praetorians[19]", sq_praetorians[19])
-                cw_55.leave_out("sq_goblin15", sq_goblin15)
-                cw_56.leave_out("sq_goblin16", sq_goblin16)
-                cw_57.leave_out("sq_goblin17", sq_goblin17)
-                cw_58.leave_out("sq_goblin18", sq_goblin18)
-                cw_59.leave_out("sq_goblin19", sq_goblin19)
-                cw_60.leave_out("sq_praetorians[20]", sq_praetorians[20])
-                cw_61.leave_out("sq_praetorians[21]", sq_praetorians[21])
-                cw_62.leave_out("sq_praetorians[22]", sq_praetorians[22])
-                cw_63.leave_out("sq_praetorians[23]", sq_praetorians[23])
-                cw_64.leave_out("sq_praetorians[24]", sq_praetorians[24])
-                cw_70.leave_out("sq_goblin20", sq_goblin20)
-                cw_71.leave_out("sq_goblin21", sq_goblin21)
-                cw_72.leave_out("sq_goblin22", sq_goblin22)
-                cw_73.leave_out("sq_goblin23", sq_goblin23)
-                cw_74.leave_out("sq_goblin24", sq_goblin24)
-
-# Ours: a squad of one member, reported alive and still up, is never released by idle time
-def lone(sq):
-    if sq == sq_praetorians[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[3]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[4]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[3]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[4]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[5]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[6]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[7]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[8]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[9]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[5]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[6]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[7]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[8]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[9]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[10]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[11]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[12]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[13]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[14]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[10]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[11]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[12]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[13]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[14]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[15]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[16]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[17]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[18]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[19]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[15]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[16]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[17]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[18]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[19]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[20]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[21]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[22]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[23]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_praetorians[24]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[20]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[21]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[22]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[23]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_vip[24]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_final_boss:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    return false
-
-def lone_up(squads, groups):
-    for sq in squads:
-        if lone(sq):
-            return true
-    for group in groups:
-        for sq in group:
-            if lone(sq):
-                return true
-    return false
-
-# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
-# 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
-def squad_still(sq):
-    if sq == sq_praetorians[0]:
-        return cw_0.still_for()
-    if sq == sq_praetorians[1]:
-        return cw_1.still_for()
-    if sq == sq_praetorians[2]:
-        return cw_2.still_for()
-    if sq == sq_praetorians[3]:
-        return cw_3.still_for()
-    if sq == sq_praetorians[4]:
-        return cw_4.still_for()
-    if sq == sq_vip[0]:
-        return cw_5.still_for()
-    if sq == sq_vip[1]:
-        return cw_6.still_for()
-    if sq == sq_vip[2]:
-        return cw_7.still_for()
-    if sq == sq_vip[3]:
-        return cw_8.still_for()
-    if sq == sq_vip[4]:
-        return cw_9.still_for()
-    if sq == sq_goblin0:
-        return cw_10.still_for()
-    if sq == sq_goblin1:
-        return cw_11.still_for()
-    if sq == sq_goblin2:
-        return cw_12.still_for()
-    if sq == sq_goblin3:
-        return cw_13.still_for()
-    if sq == sq_goblin4:
-        return cw_14.still_for()
-    if sq == sq_praetorians[5]:
-        return cw_15.still_for()
-    if sq == sq_praetorians[6]:
-        return cw_16.still_for()
-    if sq == sq_praetorians[7]:
-        return cw_17.still_for()
-    if sq == sq_praetorians[8]:
-        return cw_18.still_for()
-    if sq == sq_praetorians[9]:
-        return cw_19.still_for()
-    if sq == sq_vip[5]:
-        return cw_20.still_for()
-    if sq == sq_vip[6]:
-        return cw_21.still_for()
-    if sq == sq_vip[7]:
-        return cw_22.still_for()
-    if sq == sq_vip[8]:
-        return cw_23.still_for()
-    if sq == sq_vip[9]:
-        return cw_24.still_for()
-    if sq == sq_goblin5:
-        return cw_25.still_for()
-    if sq == sq_goblin6:
-        return cw_26.still_for()
-    if sq == sq_goblin7:
-        return cw_27.still_for()
-    if sq == sq_goblin8:
-        return cw_28.still_for()
-    if sq == sq_goblin9:
-        return cw_29.still_for()
-    if sq == sq_praetorians[10]:
-        return cw_30.still_for()
-    if sq == sq_praetorians[11]:
-        return cw_31.still_for()
-    if sq == sq_praetorians[12]:
-        return cw_32.still_for()
-    if sq == sq_praetorians[13]:
-        return cw_33.still_for()
-    if sq == sq_praetorians[14]:
-        return cw_34.still_for()
-    if sq == sq_vip[10]:
-        return cw_35.still_for()
-    if sq == sq_vip[11]:
-        return cw_36.still_for()
-    if sq == sq_vip[12]:
-        return cw_37.still_for()
-    if sq == sq_vip[13]:
-        return cw_38.still_for()
-    if sq == sq_vip[14]:
-        return cw_39.still_for()
-    if sq == sq_goblin10:
-        return cw_40.still_for()
-    if sq == sq_goblin11:
-        return cw_41.still_for()
-    if sq == sq_goblin12:
-        return cw_42.still_for()
-    if sq == sq_goblin13:
-        return cw_43.still_for()
-    if sq == sq_goblin14:
-        return cw_44.still_for()
-    if sq == sq_praetorians[15]:
-        return cw_45.still_for()
-    if sq == sq_praetorians[16]:
-        return cw_46.still_for()
-    if sq == sq_praetorians[17]:
-        return cw_47.still_for()
-    if sq == sq_praetorians[18]:
-        return cw_48.still_for()
-    if sq == sq_praetorians[19]:
-        return cw_49.still_for()
-    if sq == sq_vip[15]:
-        return cw_50.still_for()
-    if sq == sq_vip[16]:
-        return cw_51.still_for()
-    if sq == sq_vip[17]:
-        return cw_52.still_for()
-    if sq == sq_vip[18]:
-        return cw_53.still_for()
-    if sq == sq_vip[19]:
-        return cw_54.still_for()
-    if sq == sq_goblin15:
-        return cw_55.still_for()
-    if sq == sq_goblin16:
-        return cw_56.still_for()
-    if sq == sq_goblin17:
-        return cw_57.still_for()
-    if sq == sq_goblin18:
-        return cw_58.still_for()
-    if sq == sq_goblin19:
-        return cw_59.still_for()
-    if sq == sq_praetorians[20]:
-        return cw_60.still_for()
-    if sq == sq_praetorians[21]:
-        return cw_61.still_for()
-    if sq == sq_praetorians[22]:
-        return cw_62.still_for()
-    if sq == sq_praetorians[23]:
-        return cw_63.still_for()
-    if sq == sq_praetorians[24]:
-        return cw_64.still_for()
-    if sq == sq_vip[20]:
-        return cw_65.still_for()
-    if sq == sq_vip[21]:
-        return cw_66.still_for()
-    if sq == sq_vip[22]:
-        return cw_67.still_for()
-    if sq == sq_vip[23]:
-        return cw_68.still_for()
-    if sq == sq_vip[24]:
-        return cw_69.still_for()
-    if sq == sq_goblin20:
-        return cw_70.still_for()
-    if sq == sq_goblin21:
-        return cw_71.still_for()
-    if sq == sq_goblin22:
-        return cw_72.still_for()
-    if sq == sq_goblin23:
-        return cw_73.still_for()
-    if sq == sq_goblin24:
-        return cw_74.still_for()
-    if sq == sq_final_boss:
-        return cw_75.still_for()
-    return -1
-
-# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
-def idle_after(squads, groups):
-    least = -1
-    left = 0
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and (least < 0 or v < least):
-            least = v
-        if v >= 0 and v < 180:
-            return 0
-        if v >= 0 and sq.was_reported_alive():
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            v = squad_still(sq)
-            if v >= 0 and (least < 0 or v < least):
-                least = v
-            if v >= 0 and v < 180:
-                return 0
-            if v >= 0 and sq.was_reported_alive():
-                left = left + sq.alive_count()
-    if left != 1 and least >= 180:
-        return 180
-    if least >= 240:
-        return 240
-    return 0
-
-# the same with the shorter time a squad the client never reported gets
-def fight_quiet(squads):
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and v < 60:
-            return false
-    return true
 
 def place_group(squads):
     for sq in squads:
@@ -1002,23 +136,92 @@ def open_doors():
 def begin_garden():
     sc_garden.wake()
 
-script sc_garden():
-    place_squads([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, reinforce_spawners01], [])
-    sleep_until(squads_dead([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, reinforce_spawners01], []))
-    place_squads([sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, reinforce_spawners02], [])
-    sleep_until(squads_dead([sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, reinforce_spawners02], []))
-    place_squads([sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, reinforce_spawners03], [])
-    sleep_until(squads_dead([sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, reinforce_spawners03], []))
-    place_squads([sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, reinforce_spawners04], [])
-    sleep_until(squads_dead([sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, reinforce_spawners04], []))
-    place_squads([sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, reinforce_spawners05], [])
-    sleep_until(squads_dead([sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, reinforce_spawners05], []))
-    place_squads([sq_final_boss], [])
-    sleep_until(squads_dead([sq_final_boss], []))
-    garden_done = true
+def anger_now():
+    return anger
 
 def garden_cleared():
     return garden_done
+
+# One look a second at the squads that are out: what fell counts, and what still stands is returned. One the game has not shown after 60 s is
+# taken back (ours). out: seconds since each was placed, 0: its place is free.
+def look(squads, out, worth):
+    standing = 0
+    i = 0
+    for sq in squads:
+        if out[i] > 0:
+            if sq.held_down(1):
+                out[i] = 0
+                quiet = 0
+                anger = anger + worth
+                if anger > 100:
+                    anger = 100
+            elif out[i] > 60 and not sq.was_reported_alive():
+                out[i] = 0
+                sq.remove()
+            else:
+                out[i] = out[i] + 1
+                standing = standing + 1
+        i = i + 1
+    return standing
+
+# The goblins' tasks are not set here: the host gives each the nearest. The sixth task of the objective, the one over the whole garden, is
+# taken to be the praetorians' and the boss's (ours): without one they stand where they came in.
+def send(squads, out, turn, roams):
+    i = 0
+    for sq in squads:
+        if i == turn and out[i] == 0:
+            if sq.was_reported_alive():
+                sq.remove()  # it comes again: place() alone brings nobody a second time
+            arm_squad(sq)
+            if roams:
+                sq.set_task("0x8AE2D549")
+            carry_mark(sq)
+            sq.place()
+            out[i] = 1
+        i = i + 1
+
+# Every number here is ours but the 2, which is the guide's (see above).
+script sc_vex():
+    goblin_squads = [sq_goblin0, sq_goblin5, sq_goblin10, sq_goblin15, sq_goblin20, sq_goblin1, sq_goblin6, sq_goblin11, sq_goblin16, sq_goblin21, sq_goblin2, sq_goblin7, sq_goblin12, sq_goblin17, sq_goblin22, sq_goblin3, sq_goblin8, sq_goblin13, sq_goblin18, sq_goblin23, sq_goblin4, sq_goblin9, sq_goblin14, sq_goblin19, sq_goblin24]
+    goblin_out = []
+    praetorian_out = []
+    for i in range(0, 25):
+        goblin_out[i] = 0
+        praetorian_out[i] = 0
+    turn = 0
+    while true:
+        sleep(1)
+        quiet = quiet + 1
+        goblins = look(goblin_squads, goblin_out, 2)
+        praetorians = look(sq_praetorians, praetorian_out, 8)
+        if not boss_here and quiet >= 180:
+            print("quest_nitrogen: no Vex fell for 180 s, the Groundskeeper comes")
+            anger = 100
+        elif not boss_here and quiet >= 10 and quiet % 5 == 0 and anger > 0 and anger < 100:
+            anger = anger - 1
+        most_goblins = 10
+        most_praetorians = 2
+        if anger >= 40:
+            most_praetorians = 5
+        if boss_here:
+            most_goblins = 5
+        if goblins < most_goblins:
+            send(goblin_squads, goblin_out, turn, false)
+        if praetorians < most_praetorians:
+            send(sq_praetorians, praetorian_out, turn, true)
+        turn = (turn + 1) % 25
+
+script sc_garden():
+    sc_vex.wake()
+    sleep_until(anger >= 100)
+    boss_here = true
+    arm_squad(sq_final_boss)
+    sq_final_boss.set_task("0x8AE2D549")
+    carry_mark(sq_final_boss)
+    sq_final_boss.place()
+    sleep_until(squads_dead([sq_final_boss], []))
+    sc_vex.kill()
+    garden_done = true
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
