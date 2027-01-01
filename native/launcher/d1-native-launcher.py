@@ -4937,19 +4937,8 @@ class Launcher(QMainWindow):
             self.enqueue(items)
 
     # ---------------------------------------------------------------- Play and Stop
-    def tell_direct(self):
-        """Once, before the first session that can connect this PC to other players' (D1_LAUNCHER_DIRECT)."""
-        env = read_env()
-        if env.get("D1_LAUNCHER_DIRECT") == "0" or env.get("D1_LAUNCHER_DIRECT_TOLD") == "1":
-            return
-        write_env({"D1_LAUNCHER_DIRECT_TOLD": "1"})
-        QMessageBox(QMessageBox.Icon.Information, "Straight connections between players", "Your game connects straight to the PCs of the players you play with: less delay. "
-                    "Your PC and theirs can then see each other's internet address. You can turn this off in Settings: \"Connect straight to other players\".", parent=self).open()
-
     def on_play(self):
         hosted = self.rb_hosted.isChecked()
-        if hosted:
-            self.tell_direct()
         session = self.session.currentData()
         self.qs.setValue("servers", "hosted" if hosted else "local")
         self.qs.setValue("play_start", session)

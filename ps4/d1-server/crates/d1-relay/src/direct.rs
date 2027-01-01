@@ -6,19 +6,21 @@
 //! client is older or has this off) goes through the relay server as before, so a PC that no direct path reaches loses nothing.
 //!
 //! Only keys the server named are let in, each only as the player it belongs to, and only while this PC's own game has something
-//! for that player: nobody learns a PC's address by being in the same set. The key is new with every start of the client.
+//! for that player: nobody learns a PC's address by being in the same set. The key is new with every start of the client, and
+//! nothing is opened on the network before the server has named somebody else.
 
 use crate::frame::Ways;
 use crate::peer::{PeerSockets, PEER_PORTS};
 use iroh::endpoint::{presets, Connection, VarInt};
 use iroh::{Endpoint, EndpointId, SecretKey};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 const ALPN: &[u8] = b"project-tiger/peer/1";
 /// How long a player no connection came about with is left alone.
-const TRY_AGAIN: Duration = Duration::from_secs(15);
+const TRY_AGAIN: Duration = Duration::from_secs(5);
 /// How long after the game's last datagram for a player that player may open a connection.
 const WANTED: Duration = Duration::from_secs(60);
 const OPEN_IN: Duration = Duration::from_secs(20);
@@ -41,7 +43,9 @@ struct State {
 }
 
 pub struct Direct {
-    ep: Endpoint,
+    key: SecretKey,
+    ep: OnceLock<Endpoint>,
+    binding: AtomicBool,
     state: Mutex<State>,
     say: Box<dyn Fn(u8, bool) + Send + Sync>,
 }
@@ -52,21 +56,20 @@ fn direct(c: &Connection) -> bool {
 
 impl Direct {
     /// `say(player, direct)`: a player is reached directly, or no longer.
-    pub async fn start(say: impl Fn(u8, bool) + Send + Sync + 'static) -> Option<Arc<Self>> {
-        Self::on(Endpoint::builder(presets::N0), say).await
+    pub fn new(say: impl Fn(u8, bool) + Send + Sync + 'static) -> Arc<Self> {
+        let key = SecretKey::generate();
+        Arc::new(Direct { key, ep: OnceLock::new(), binding: false.into(), state: Default::default(), say: Box::new(say) })
     }
 
-    async fn on(b: iroh::endpoint::Builder, say: impl Fn(u8, bool) + Send + Sync + 'static) -> Option<Arc<Self>> {
-        let ep = match b.secret_key(SecretKey::generate()).alpns(vec![ALPN.to_vec()]).bind().await {
+    async fn bind(self: Arc<Self>, b: iroh::endpoint::Builder) {
+        // `b` asks for any free port: on Windows a fixed one would bring up the firewall's question
+        let ep = match b.secret_key(self.key.clone()).alpns(vec![ALPN.to_vec()]).bind().await {
             Ok(ep) => ep,
-            Err(e) => {
-                tracing::warn!("no direct connections between players: {e}");
-                return None;
-            }
+            Err(e) => return tracing::warn!("no direct connections between players: {e}"),
         };
-        let d = Arc::new(Direct { ep, state: Default::default(), say: Box::new(say) });
-        let weak = Arc::downgrade(&d);
-        let ep = d.ep.clone();
+        let _ = self.ep.set(ep.clone());
+        let weak = Arc::downgrade(&self);
+        drop(self);
         tokio::spawn(async move {
             while let Some(incoming) = ep.accept().await {
                 let Some(d) = weak.upgrade() else { return };
@@ -84,12 +87,11 @@ impl Direct {
                 });
             }
         });
-        Some(d)
     }
 
     /// This client's public key, for the handshake.
     pub fn key(&self) -> String {
-        self.ep.id().to_string()
+        self.key.public().to_string()
     }
 
     pub fn sockets(&self, socks: Option<Arc<PeerSockets>>) {
@@ -97,10 +99,13 @@ impl Direct {
     }
 
     /// The set's players as the server names them. Whoever left or came back with another key loses the connection they had.
-    pub fn ways(&self, ways: &Ways) {
+    pub fn ways(self: &Arc<Self>, ways: &Ways) {
         let mut s = self.state.lock().unwrap();
-        let me = self.ep.id();
+        let me = self.key.public();
         s.ways = ways.iter().filter_map(|(n, k)| Some((*n, k.parse::<EndpointId>().ok().filter(|k| *k != me)?))).collect();
+        if !s.ways.is_empty() && !self.binding.swap(true, Ordering::Relaxed) {
+            tokio::spawn(self.clone().bind(Endpoint::builder(presets::N0)));
+        }
         let State { ways, links, tried, wanted, .. } = &mut *s;
         links.retain(|n, l| {
             let stays = ways.get(n) == Some(&l.c.remote_id());
@@ -133,14 +138,15 @@ impl Direct {
     fn open(self: &Arc<Self>, s: &mut State, to: u8) {
         let Some(&id) = s.ways.get(&to) else { return };
         s.wanted.insert(to, Instant::now());
+        let Some(ep) = self.ep.get().cloned() else { return };
         // both games send: the one with the smaller key opens, so that there is one connection and not two
-        if self.ep.id().as_bytes() > id.as_bytes() || s.tried.get(&to).is_some_and(|t| t.elapsed() < TRY_AGAIN) {
+        if self.key.public().as_bytes() > id.as_bytes() || s.tried.get(&to).is_some_and(|t| t.elapsed() < TRY_AGAIN) {
             return;
         }
         s.tried.insert(to, Instant::now());
         let d = self.clone();
         tokio::spawn(async move {
-            match tokio::time::timeout(OPEN_IN, d.ep.connect(id, ALPN)).await {
+            match tokio::time::timeout(OPEN_IN, ep.connect(id, ALPN)).await {
                 Ok(Ok(c)) => d.add(to, c),
                 _ => tracing::info!(player = to, "no direct connection"),
             }
@@ -206,7 +212,14 @@ mod tests {
 
     /// No outside service in a test: the two learn each other's address by hand.
     async fn alone() -> Arc<Direct> {
-        Direct::on(Endpoint::builder(presets::Minimal), |_, _| {}).await.unwrap()
+        let d = Direct::new(|_, _| {});
+        d.binding.store(true, Ordering::Relaxed);
+        d.clone().bind(Endpoint::builder(presets::Minimal)).await;
+        d
+    }
+
+    async fn open(from: &Direct, to: &Direct) -> Result<Connection, iroh::endpoint::ConnectError> {
+        from.ep.get().unwrap().connect(to.ep.get().unwrap().addr(), ALPN).await
     }
 
     async fn stand_in(net: u8, me: u8, other: u8) -> (Arc<PeerSockets>, UdpSocket) {
@@ -228,12 +241,12 @@ mod tests {
         a.ways(&ways);
         b.ways(&ways);
         // the smaller key opens; `connect` here takes the whole address, as there is no lookup in a test
-        let (small, n, big, m) = if a.ep.id().as_bytes() < b.ep.id().as_bytes() { (&a, 2, &b, 1) } else { (&b, 1, &a, 2) };
+        let (small, n, big, m) = if a.key.public().as_bytes() < b.key.public().as_bytes() { (&a, 2, &b, 1) } else { (&b, 1, &a, 2) };
         // the other game has nothing to say yet: not let in
-        let c = small.ep.connect(big.ep.addr(), ALPN).await.unwrap();
+        let c = open(small, big).await.unwrap();
         assert!(tokio::time::timeout(Duration::from_secs(5), c.closed()).await.is_ok());
         assert!(!big.send(m, 2001, 2001, b"x"));
-        small.clone().add(n, small.ep.connect(big.ep.addr(), ALPN).await.unwrap());
+        small.clone().add(n, open(small, big).await.unwrap());
         for _ in 0..100 {
             if small.send(n, 2001, 2001, b"hi") && big.send(m, 2001, 2001, b"yo") {
                 break;
@@ -247,11 +260,34 @@ mod tests {
         }
         assert!(!small.send(n, 2001, 2001, &[0; 2000]), "too big for one datagram: the relay's");
         // not named by the server: closed, and nothing of theirs is delivered
-        let c = stranger.ep.connect(a.ep.addr(), ALPN).await.unwrap();
+        let c = open(&stranger, &a).await.unwrap();
         let _ = c.send_datagram(vec![7, 0xd1, 7, 0xd1, 9].into());
         assert!(tokio::time::timeout(Duration::from_secs(5), c.closed()).await.is_ok());
         // who left is not reached any more
         small.ways(&vec![]);
         assert!(!small.send(n, 2001, 2001, b"x"));
+    }
+
+    /// By hand: `cargo test -p d1-relay -- --ignored find_each_other`.
+    #[cfg(target_os = "linux")]
+    #[ignore = "asks iroh's public lookup"]
+    #[tokio::test]
+    async fn two_players_find_each_other_by_their_keys_alone() {
+        let (a, b) = (Direct::new(|_, _| {}), Direct::new(|_, _| {}));
+        let ((sa, _ga), (sb, gb)) = (stand_in(93, 1, 2).await, stand_in(94, 2, 1).await);
+        a.sockets(Some(sa));
+        b.sockets(Some(sb));
+        let ways: Ways = vec![(1, a.key()), (2, b.key())];
+        a.ways(&ways);
+        b.ways(&ways);
+        let start = Instant::now();
+        while !(a.send(2, 2001, 2001, b"hi") & b.send(1, 2001, 2001, b"yo")) {
+            assert!(start.elapsed() < Duration::from_secs(60), "no direct path");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        println!("direct after {:?}", start.elapsed());
+        let mut buf = [0u8; 8];
+        let (len, _) = tokio::time::timeout(Duration::from_secs(5), gb.recv_from(&mut buf)).await.unwrap().unwrap();
+        assert_eq!(&buf[..len], b"hi");
     }
 }

@@ -589,15 +589,12 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
     let mut busy_since: Option<tokio::time::Instant> = None;
     // one writer across reconnects, so an unchanged status is not rewritten
     let status = cfg.status_file.clone().map(crate::status::file_writer);
-    let direct = if cfg.direct {
+    let direct = cfg.direct.then(|| {
         let events = events.clone();
-        Direct::start(move |n, direct| {
+        Direct::new(move |n, direct| {
             let _ = events.send(ClientEvent::Way { n, direct });
         })
-        .await
-    } else {
-        None
-    };
+    });
     loop {
         let attempt = async {
             let (mut sink, mut stream) = match connect(&cfg.url).await {

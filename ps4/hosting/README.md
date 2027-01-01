@@ -351,7 +351,8 @@ set imports a copy of each Guardian; their own stores are only read. Accounts ma
 store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
 It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
 and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
-store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too.
+store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
+its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
 
 ## Settings
 

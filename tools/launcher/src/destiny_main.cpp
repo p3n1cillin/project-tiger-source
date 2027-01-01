@@ -1028,18 +1028,6 @@ void stopOutsideJob() {
     if (!still.empty()) logEvent(L"could not be stopped: " + processList(still));
 }
 
-// Once, before the first session that can connect this PC to other players' (D1_LAUNCHER_DIRECT): what that shows them, and where it is turned off.
-void tellDirect() {
-    const std::wstring file = settingsFile();
-    auto knobs = d1l::parseKnobs(readFile(file));
-    if (file.empty() || !d1l::settingsFromKnobs(knobs).direct || knobs[d1l::kKnobDirectTold] == "1") return;
-    knobs[d1l::kKnobDirectTold] = "1";
-    std::error_code ec;
-    std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
-    d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
-    d1ui::modalShow("Straight connections between players", d1l::kDirectTold, {{"OK", 1, true}});
-}
-
 void stopEverything() {
     trackSession();
     app.watch.poll(false);
@@ -1684,7 +1672,6 @@ void start(d1l::Session s, int activity = 0) {
         }
     }
     if (app.hosted) {
-        tellDirect();
         // The tester key first: with none, the key box opens instead of a request.
         std::string key = d1_hosted::loadKey();
         if (key.empty() && app.friends.empty()) {  // (a friend's PC needs no key of ours)
@@ -2661,7 +2648,6 @@ void webUiMessage(const std::string& json) {
     switch (action.type) {
     case d1l::ActionType::UiReady:
         app.webUi->markUiReady();
-        tellDirect();
         postWebUiState();
         break;
     case d1l::ActionType::UpdateRetry:

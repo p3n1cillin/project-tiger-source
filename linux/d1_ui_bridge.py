@@ -416,11 +416,6 @@ def game_message(env, discord, has_native, saved=False, error=""):
                                   "ascendToLight": env.get("D1_LAUNCHER_ASCEND_TO_LIGHT") == "1", "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
 
 
-# Said once, before the first session that can connect this PC to other players' (kDirectTold in the Windows launcher)
-DIRECT_TOLD = ("Your game connects straight to the PCs of the players you play with: less delay. Your PC and theirs can then see each other's internet address. "
-               "You can turn this off in Settings, Game: \"Connect straight to other players\".")
-
-
 def game_to_env(p):
     """The settings file lines for a checked settings/save-game payload, less Discord's (discord_lines in d1-launcher.py); "" removes the line."""
     return {"D1_LAUNCHER_DIRECT": "" if p["direct"] else "0", "D1_LAUNCHER_NATIVE": "1" if p["native"] else "", "D1_LAUNCHER_TOWER_NPCS": "" if p["towerNpcs"] else "0",

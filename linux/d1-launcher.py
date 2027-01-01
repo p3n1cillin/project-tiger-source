@@ -3727,15 +3727,6 @@ class Launcher(QMainWindow):
             os._exit(0)                                        # no Qt teardown: a web page still loading can abort it
         self.ui_send(bridge.init_message(version_text(v) if v else "", self.release_text(), REL is not None, "local" if self.rb_local.isChecked() else "hosted"))
         self.ui_push()
-        self.tell_direct()
-
-    def tell_direct(self):
-        """Once, before the first session that can connect this PC to other players' (D1_LAUNCHER_DIRECT)."""
-        env = read_env()
-        if env.get("D1_LAUNCHER_DIRECT") == "0" or env.get("D1_LAUNCHER_DIRECT_TOLD") == "1":
-            return
-        write_env({"D1_LAUNCHER_DIRECT_TOLD": "1"})
-        QMessageBox(QMessageBox.Icon.Information, "Straight connections between players", bridge.DIRECT_TOLD, parent=self).open()
 
     # update/retry
     def ui_update_retry(self, act):
@@ -5450,8 +5441,6 @@ class Launcher(QMainWindow):
             session = "orbit"          # where a new Guardian starts is up to the game and the servers
         if shared and hosted:
             session = shared
-        if hosted:
-            self.tell_direct()
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))

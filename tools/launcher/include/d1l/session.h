@@ -180,9 +180,6 @@ constexpr const char* kKnobAscendToLight = "D1_LAUNCHER_ASCEND_TO_LIGHT";
 constexpr const char* kKnobStartItems = "D1_LAUNCHER_START_ITEMS";
 constexpr const char* kKnobDiscord = "D1_LAUNCHER_DISCORD";  // the automatic-reports key is kKnobAutoReports (d1l/upload.h)
 constexpr const char* kKnobDirect = "D1_LAUNCHER_DIRECT";
-constexpr const char* kKnobDirectTold = "D1_LAUNCHER_DIRECT_TOLD";  // "1": the player was told that it shows the PCs each other's address
-constexpr const char* kDirectTold =
-    "Your game connects straight to the PCs of the players you play with: less delay. Your PC and theirs can then see each other's internet address. You can turn this off in Settings, Game: \"Connect straight to other players\".";
 constexpr const char* kKnobLanguage = "D1_LAUNCHER_LANGUAGE";  // the game language id (languageOk); written to the emulator's config.json for each session
 
 // Why a knob's value cannot be used ("" = fine): D1_FPS (0 or 10-1000), D1_FPS_FLOOR (10-60), D1_FPS_FAST_GUARD
