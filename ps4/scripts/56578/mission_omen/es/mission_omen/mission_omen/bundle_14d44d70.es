@@ -376,3 +376,9 @@ script seq_cue_3():
     sleep(22)
     bundle_9368148a._seq_rocksteady_taken.cue_start()
 # end of recorded sequences
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_spawn_two_thrall_on_wall_entry.reset()
+    pt_start_rocksteady_retreat.reset()

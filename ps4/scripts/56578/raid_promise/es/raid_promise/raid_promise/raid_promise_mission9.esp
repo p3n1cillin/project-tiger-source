@@ -78,6 +78,7 @@ script main():
     o_alpha_strike_lights.create()
     o_boss_start.create()
     pt_boss_start.reset_for_new_entry()
+    pt_boss_start.reset()
     sleep_until(pt_boss_start.is_triggered())
     po_guard.finish()
 

@@ -20,8 +20,9 @@
 // wait on a trigger nobody armed never sees the party arrive. `armTriggerWaits` puts `<trigger>.reset()` on the line before the
 // first `sleep_until(...)` / `sleep_until_timeout(...)` that reads a trigger the file declares, once per trigger per file.
 //
-// Known gaps: a trigger read only inside a polled `def` (return pt.is_triggered(), e.g. ketch's pt_bottom and dark_within's
-// pt_upper_rush02_spawn) is left unarmed: a reset() there would re-arm on every poll. A trigger waited on in two threads of
+// A trigger read only inside a polled `def` is armed as the activity starts (`armPolledTriggers`).
+//
+// Known gap: a trigger waited on in two threads of
 // one file is armed only at its first textual wait.
 
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -67,7 +68,19 @@ export function armObjectiveClass(text) {
   return lines.join("\n");
 }
 
-export const armScript = (text) => armTriggerWaits(armObjectiveClass(text));
+// A trigger read only inside a `def` (`return pt.is_triggered()`), which the scripts poll: a reset() there would arm it again on
+// every poll, so a bundle arms it once, as the activity starts.
+export function armPolledTriggers(text) {
+  if (/^# es\\.*\.esu$/m.test(text)) return text; // a class: who uses it arms it
+  const armed = new Set([...text.matchAll(/^\s*(\w+)\.reset(?:_for_new_entry)?\(\)/gm)].map((m) => m[1]));
+  const code = text.replace(/#.*/g, "");
+  const names = [...text.matchAll(/^player_trigger[ \t]+(\w+)/gm)].map((m) => m[1])
+    .filter((n) => !armed.has(n) && n !== "_player_trigger" && new RegExp(`\\b${n}\\.is_triggered\\(\\)`).test(code));
+  if (!names.length) return text;
+  return `${text.replace(/\n*$/, "\n")}\n# read in a def, so armed once here\n@startup()\nscript arm_polled_triggers():\n${names.map((n) => `    ${n}.reset()\n`).join("")}`;
+}
+
+export const armScript = (text) => armPolledTriggers(armTriggerWaits(armObjectiveClass(text)));
 
 export const isScriptFile = (file) => /\.(es|esp|esu)$/.test(file);
 

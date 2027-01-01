@@ -567,3 +567,8 @@ script sc_minions():
     sleep_until(squads_dead([], [minion_wave_6_squads]) or echo_done)
     if echo_done:
         return
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    platform_trigger.reset()

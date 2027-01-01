@@ -13,6 +13,10 @@ squad sq_jump_scare
 trigger_volume tv_spawn_trigger
 player_trigger pt_spawn_trigger bind(tv_spawn_trigger)
 
+# Without this the game never reports that somebody walked in.
+def arm():
+    pt_spawn_trigger.reset()
+
 def sprung():
     return pt_spawn_trigger.is_triggered()
 

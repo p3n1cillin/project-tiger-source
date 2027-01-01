@@ -205,3 +205,9 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_hive_faction_spawn.reset()
+    pt_servitor_spawn.reset()

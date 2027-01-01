@@ -289,3 +289,10 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_cave_spawn.reset()
+    pt_cave_spawn_fallback.reset()
+    pt_fallen_cave_04_spawn.reset()

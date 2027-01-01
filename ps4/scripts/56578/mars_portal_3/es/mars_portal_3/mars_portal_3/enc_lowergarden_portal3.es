@@ -575,3 +575,8 @@ def lower_cleared():
 
 def at_gate():
     return pt_gate.is_triggered()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_gate.reset()

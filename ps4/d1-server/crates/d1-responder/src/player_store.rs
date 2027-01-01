@@ -149,14 +149,13 @@ impl Account {
     /// The serial of every slot of `slots`; one that is new or changed since the last call takes the next, so the vault too
     /// shows the newest first (`vendor::stamp_slot`). Several at once (a record from before) go by when their instances were made.
     fn stamp(&mut self, slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>) -> BTreeMap<u16, u32> {
-        let mut next = self.slot_serials.values().map(|s| s.serial + 1).max().unwrap_or(1);
+        let next = self.slot_serials.values().map(|s| s.serial + 1).max().unwrap_or(1);
         self.slot_serials.retain(|s, _| slots.contains_key(s));
         let mut changed: Vec<(u64, u16)> = slots.keys().map(|s| (instances.get(s).copied().unwrap_or(0), *s))
             .filter(|(i, s)| self.slot_serials.get(s).map(|k| (k.content, k.quantity, k.instance)) != Some((slots[s].0, slots[s].1, *i))).collect();
         changed.sort_unstable();
-        for (instance, s) in changed {
-            self.slot_serials.insert(s, SlotSerial { serial: next, content: slots[&s].0, quantity: slots[&s].1, instance });
-            next += 1;
+        for (serial, (instance, s)) in (next..).zip(changed) {
+            self.slot_serials.insert(s, SlotSerial { serial, content: slots[&s].0, quantity: slots[&s].1, instance });
         }
         self.slot_serials.iter().map(|(s, k)| (*s, k.serial)).collect()
     }

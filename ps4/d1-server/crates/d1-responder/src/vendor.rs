@@ -86,7 +86,7 @@ pub(crate) fn profile_entry(profile: &[u8], slot: u16) -> (u16, u32) {
 }
 
 /// The inventory's serial (`+0x30`, before the slots) and a slot's own (`+0x14`). The inventory screen sorts a bucket by the
-/// latter, newest first (56578 `0x9EE510`), so a slot that is filled or changed takes the next one, as the game's own
+/// latter (56578 `0x9EE510`; seen in the game: the newest last), so a slot that is filled or changed takes the next one, as the game's own
 /// updater does (01.24 `0x109CCAC`, notes/inventory-items-0124.md).
 const PROFILE_SERIAL: usize = PROFILE_SLOTS - 8;
 
@@ -2243,6 +2243,9 @@ mod tests {
         write_slot(&mut p, 1, 870, 0, 5);
         write_slot(&mut p, 0, 869, 0, 6);
         assert!(serial(&p, 0) > serial(&p, 1), "a stack that changes is the newest");
+        if std::env::var_os("D1_EBOOT").is_none() {
+            return; // the codec is the game's own
+        }
         // The client's codec carries both numbers.
         let sent = encode("", "0x80801743", &p, "serials").unwrap().0;
         let back = decode_object("", "0x80801743", &sent, "serials").unwrap();

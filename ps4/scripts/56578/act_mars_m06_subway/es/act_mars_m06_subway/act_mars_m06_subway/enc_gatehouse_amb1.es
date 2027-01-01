@@ -55,3 +55,8 @@ def wait_fall(boss):
 
 def lights_on():
     return pt_lights.is_triggered()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_lights.reset()

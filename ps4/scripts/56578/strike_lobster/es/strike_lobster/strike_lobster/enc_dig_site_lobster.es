@@ -391,3 +391,8 @@ def pad_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_strike01.area_passed()
+
+# read in a def, so armed once here
+@startup()
+script arm_polled_triggers():
+    pt_dig_site_music.reset()
