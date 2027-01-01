@@ -118,10 +118,17 @@ pub fn with_service(account: Vec<u8>) -> Vec<u8> {
     })
 }
 
+/// The clan's members this server knows, under the online ids it has for them. One who never played here is left out: looking
+/// them up must not file a Guardian for them.
+fn members_here(clan: &Clan, filed: &[(String, u64)]) -> Vec<(u64, String)> {
+    clan.members.iter().flat_map(|m| filed.iter().filter(move |(name, _)| same_player(m, name)))
+        .map(|(name, account)| (*account, name.clone())).take(MOST_MEMBERS).collect()
+}
+
 /// `account`'s social groups with its clan, or `None` when it is in none.
 pub fn groups(account: u64) -> Option<Vec<u8>> {
     let clan = clan_of(all()?, &crate::mp::name_of(account)?)?;
-    let members: Vec<u64> = clan.members.iter().filter_map(|m| crate::mp::account_named(m)).collect();
+    let members: Vec<u64> = members_here(&clan, &crate::player_store::filed_players()).into_iter().map(|(a, _)| a).collect();
     tracing::info!("      clans: {account:#018x} is in clan {} with {} member(s)", clan.id, members.len());
     groups_of(clan.id, &members).map_err(|e| tracing::warn!("      ⛔ clans: the Clan page stays empty: {e:#}")).ok()
 }
@@ -146,8 +153,8 @@ fn groups_of(clan: u64, members: &[u64]) -> anyhow::Result<Vec<u8>> {
 /// The answer to a translation the other way round (accounts to online ids) for the connection's player: the members of its
 /// own clan have theirs, any other account an empty one. Every account asked for has its row: the client's lists run side by side.
 pub fn online_ids(asker: u64, accounts: &[u64]) -> Vec<(u64, [u8; 36])> {
-    let members: Vec<(u64, String)> = all().and_then(|c| clan_of(c, &crate::mp::name_of(asker)?)).map(|c| c.members).unwrap_or_default()
-        .into_iter().filter_map(|m| Some((crate::mp::account_named(&m)?, m))).collect();
+    let clan = all().and_then(|c| clan_of(c, &crate::mp::name_of(asker)?));
+    let members = clan.map(|c| members_here(&c, &crate::player_store::filed_players())).unwrap_or_default();
     named(&members, accounts)
 }
 
@@ -169,6 +176,8 @@ mod tests {
         assert_eq!(clans.iter().map(|c| c.id).collect::<Vec<_>>(), [7, 9], "a line that says nothing is left out");
         assert_eq!(clan_of(clans.clone(), "owl_2").unwrap().id, 7);
         assert_eq!(clan_of(clans.clone(), "Panda-2").unwrap().id, 7, "a tester's second PC");
+        let filed = [("Owl_2".to_string(), 5), ("Wolf".into(), 6), ("owl_2-3".into(), 7)];
+        assert_eq!(members_here(&clans[0], &filed), [(5, "Owl_2".into()), (7, "owl_2-3".into())], "Panda never played here");
         assert_eq!(clan_of(clans, "Fox"), None);
     }
 
