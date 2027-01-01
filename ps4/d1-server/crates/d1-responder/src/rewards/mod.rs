@@ -236,7 +236,6 @@ pub const RULES: &[Rule] = &[
     // Currencies
     rule("currency.caps", "Wallet caps are each item's maxStackSize (Glimmer 25,000, Legendary Marks 200, Silver Dust 250, planetary materials 200)", "Manifest: maxStackSize", Verified),
     rule("currency.overflow", "Amounts over a cap are lost", "Community", Community),
-    rule("currency.marks_weekly_cap", "At most 100 Legendary Marks a week from activities (dismantling not counted)", "Placeholder: the Year 2 community figure, needs evidence for 2.6", Placeholder),
     rule("currency.scope.glimmer", "Glimmer is account-wide", "Client bucket table (vendor.rs BUCKETS: slot 308 scope 1)", Verified),
     rule("currency.scope", "Legendary Marks and Silver Dust are account-wide; materials and consumables are per character", "Community", Community),
     rule("currency.dismantle.silver", "Silver Dust engram items give 1 Silver Dust, Icy (Chroma) armour 5, Dusty Iron armour 1", "Patch notes 2.6.0 and 2.4.1.1", Verified),

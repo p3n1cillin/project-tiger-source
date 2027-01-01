@@ -40,9 +40,6 @@ pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
 pub const STRIKE_RARE_ENGRAMS: (u32, u32) = (2, 5);
 pub const STRIKE_LEGENDARY_ENGRAMS: usize = 3;
 
-/// `currency.marks_weekly_cap`: Legendary Marks a week from activities.
-pub const MARKS_WEEKLY_CAP: u32 = 100;
-
 /// `currency.dismantle.marks`: Legendary Marks for dismantling a Year 2/3 Legendary weapon, armour.
 /// **Live, not a placeholder** any more: 3 for both, in the 5 November Tower capture's legendary
 /// dismantles (`notes/d1-live-captures-patrol-tower-2026-11-06.md`, "Dismantle yields"); the same
@@ -115,7 +112,6 @@ pub const ALL: &[(&str, &str)] = &[
     ("loot.drop_chance", "Rare 400, Legendary 100, Exotic 10 per mille; level 15 or below: Uncommon 400 per mille (the Rare chance reused), nothing else"),
     ("loot.weekly_items", "once a week per character and activity"),
     ("arena.prize", "the chances and amounts by tier in rewards/arena.rs"),
-    ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
     ("kill.drops_low_level", "Common one kill in 12, Uncommon 46 in 2,046 (the engrams' rate above level 15, reused)"),

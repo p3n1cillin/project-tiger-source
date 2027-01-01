@@ -133,7 +133,6 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.per_player` | Each fireteam member rolls separately | D1's personal loot; `loot-and-rewards.md` design | community |
 | `currency.caps` | Wallet caps = `maxStackSize`: Glimmer 25,000, Legendary Marks 200, Silver Dust 250, planetary materials 200 | Manifest | verified |
 | `currency.overflow` | Amounts over a cap are lost | | community |
-| `currency.marks_weekly_cap` | 100 Legendary Marks a week from activities; dismantling isn't counted | The Year 2 figure; needs evidence for 2.6 | placeholder |
 | `currency.scope.glimmer` | Glimmer is account-wide | Client bucket table (slot 308, scope 1) | verified |
 | `currency.scope` | Marks and Silver Dust are account-wide; materials are per character | | community |
 | `currency.dismantle.silver` | Silver Dust engram items give 1 Silver Dust, Icy armour 5, Dusty Iron armour 1 | Patch notes 2.6.0, 2.4.1.1 (item sets from cryptarch-guide) | verified |
@@ -165,7 +164,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 Count:
 - 24 verified;
 - 21 community;
-- 27 placeholder.
+- 26 placeholder.
 
 ## Evidence needed, by rule
 
