@@ -25,6 +25,7 @@ bool glyphs_done = false
 bool glyphs_late = false
 bool center_done = false
 bool minions_done = false
+bool minions_begun = false
 bool center_placed = false
 bool kiosk_seen = false
 bool heart_door_done = false
@@ -595,8 +596,11 @@ def kiosk_disarm():
 def heart_door_opened():
     return heart_door_done
 
+# Also called by the phase after the cinematic: a team wipe there starts this bundle again, and nothing else would bring the waves back (ours).
 def begin_minions():
-    sc_minions.wake()
+    if not minions_begun:
+        minions_begun = true
+        sc_minions.wake()
 
 # The waves one run of the live capture shows activate in slice 105, in its order. The first two (minions_init) come one after the other, before the first
 # heart minotaur. The three others come one with each heart minotaur, in that order. That is inferred, from one recording: the harpies already drop again as

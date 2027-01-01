@@ -116,6 +116,10 @@ The client reports a trigger volume on entry, armed or not, and BullShcript forg
 trigger: a player who ran ahead had to walk back. With the knob, a trigger's first arm keeps an earlier report of any age; later arms, and
 triggers crossed before a hard wipe, ask for a new entry. Offline only so far.
 
+A trigger bound to a location asks for a player anywhere in that area. Where the client never reports it (after a team wipe, or when
+somebody joins inside), it counts as tripped once a client has been in the area for 30 s (ours) while it was armed
+(`src/location_arrivals.mjs`, always on). Offline only so far.
+
 ## Darkness zones (`D1_SCRIPTS_DARKNESS_ZONES=1`; on in ps4/profiles/full-game.env and on our servers, off when unset)
 
 `ps4/fixtures/56578/scripts/darkness-zones.tsv` names, per world, the phases the content flags as a darkness zone. In those the hard wipe

@@ -353,6 +353,7 @@ sp_specops_heart.leave_film()`,
       objectives: ["sp_objective_kill"],
       encs: [LOW],
       body: `sp_objective_kill.announce()
+${LOW}.begin_minions()
 sleep_until(${LOW}.minions_cleared())
 ${LOW}.place_mino_a()
 sleep_until(${LOW}.mino_a_dead())
@@ -553,7 +554,7 @@ def upper_cleared():
       header: `The lower garden: the bundle ${LOW} (slice sets 104 and 105). Written: the squads one run of the live capture shows activate, in that order (on the entry to 104 the foyer's goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart prefab sp_specops_heart; three of the five waves come with those here, see break_statue), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each behind a volume; read from the names, ours), the two glyphs (sp_placement_glyphs; their objects are recorded going from 0 to 1) and the kiosk placement. Written besides (the 56578 reference notes' values, order and timing; a glyph's devices follow its scan, as there): the two control devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are scanned, the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart (position 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a, o_glyph_b), which no recording shows made, the monitor and kill volumes, the minion objectives, the nav points and the boss row of type 62.`,
       extraDecls: [`${W}_interact sp_placement_kiosk`, `${W}_interact_pair sp_placement_glyphs`, `${W}_heart sp_specops_heart`, `${W}_door sp_specops_door`],
       body(e) {
-        e.bools.push("glyphs_done = false", "glyphs_late = false", "center_done = false", "minions_done = false", "center_placed = false", "kiosk_seen = false", "heart_door_done = false");
+        e.bools.push("glyphs_done = false", "glyphs_late = false", "center_done = false", "minions_done = false", "minions_begun = false", "center_placed = false", "kiosk_seen = false", "heart_door_done = false");
         e.obj("o_block", "o_east_ghost_cage", "o_west_ghost_cage", "o_device_control_east", "o_device_control_west");
         e.trig("pt_foyer", "pt_glyph_a", "pt_glyph_b", "pt_center");
         const glyphs = [...GLYPH_A, ...GLYPH_B];
@@ -687,8 +688,11 @@ def kiosk_disarm():
 def heart_door_opened():
     return heart_door_done
 
+# Also called by the phase after the cinematic: a team wipe there starts this bundle again, and nothing else would bring the waves back (ours).
 def begin_minions():
-    sc_minions.wake()
+    if not minions_begun:
+        minions_begun = true
+        sc_minions.wake()
 
 # The waves one run of the live capture shows activate in slice 105, in its order. The first two (minions_init) come one after the other, before the first
 # heart minotaur. The three others come one with each heart minotaur, in that order. That is inferred, from one recording: the harpies already drop again as
