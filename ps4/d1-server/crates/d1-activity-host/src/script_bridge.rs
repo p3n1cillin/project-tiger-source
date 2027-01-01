@@ -2977,6 +2977,9 @@ pub struct ScriptBridge {
     status: Option<crate::status_file::StatusFile>,
     /// `D1_AH_PUBLIC_AMBIENT`: this bridge runs a public instance's ambient world ([`Self::start_ambient_world`]).
     ambient: Option<AmbientRun>,
+    /// A mission's bridge where public areas run their own squads: its squads there count their generations from this, the time it
+    /// was made, which no area's run and no earlier mission's reaches ([`RowEncoders::set_squads_from`]).
+    beside_ambient: Option<u32>,
     /// The zone to capture a mission's scripts opened last, and the number of its last reset.
     mission_zone: Option<((u32, i16), u32)>,
 }
@@ -3435,6 +3438,9 @@ impl ScriptBridge {
             granted: crate::checkpoints::granted_file_from_env(),
             status: if ambient { None } else { crate::status_file::StatusFile::from_env(Instant::now()) },
             ambient: None,
+            beside_ambient: (!ambient && crate::state::public_ambient()).then(|| {
+                std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as u32 & 0x3FFF_FFFF)
+            }),
             mission_zone: None,
         }
     }
@@ -7440,6 +7446,8 @@ impl ScriptBridge {
             let stamp = zone.get("resetStamp").and_then(serde_json::Value::as_u64).unwrap_or(0);
             self.mission_zone = Some(((c.item.bundle, c.item.type_index), stamp as u32));
         }
+        let shared = self.ambient.is_none() && self.beside_ambient.is_some() && !self.rows.is_listed(&key);
+        self.encoders.set_squads_from(self.beside_ambient.filter(|_| shared).unwrap_or(0));
         match self.encoders.encode(key, &c.kind, &c.state, base.as_ref(), ctx, &map) {
             Encoded::Row(mut row) => {
                 // F52: a rule's prop carries the live host's device command (at rest until armed), unless the scripts order it.
@@ -13904,6 +13912,31 @@ pub(crate) mod tests {
         let (n, first, second, image) = flags_of(&p.take_routed_delta());
         assert_eq!((n, first, second), (0, 0, 0), "cleared with the objective");
         assert_eq!(image, before.1);
+    }
+
+    /// The area's own run may have placed the squad already: the mission's first placement has to differ from that one.
+    #[test]
+    fn a_missions_squad_in_a_public_area_counts_from_a_number_of_its_own() {
+        const MISSION: u64 = 0xD1A0_0000_0000_7F06;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t) = routing_bridge(&shared, MISSION, true);
+        b.encoders.set_squad_generation(true);
+        b.beside_ambient = Some(5_000);
+        let group = b.run.as_ref().expect("run").activity.group_of(PLACED);
+        let change = |index: i16, wave: u64| {
+            let mut c = placement_change();
+            c.kind = "squad".into();
+            (c.item.type_id, c.item.type_index) = (crate::row_encoders::KIND_SQUAD, index);
+            c.state = serde_json::json!({"wave": wave, "bodies": 1, "roster": [1], "placedAt": 10 + wave});
+            c
+        };
+        let listed = RowKey { group, kind: crate::row_encoders::KIND_SQUAD, index: 61 };
+        b.rows.list_for_test(listed);
+        b.apply(SidecarMsg::Rows { changes: vec![change(60, 0), change(61, 0)] }, t);
+        let of = |b: &ScriptBridge, index: i16| b.encoders.squad_wire(&RowKey { index, ..listed }).unwrap().generation;
+        assert_eq!((of(&b, 60), of(&b, 61)), (5_001, 1));
+        b.apply(SidecarMsg::Rows { changes: vec![change(60, 1)] }, t);
+        assert_eq!(of(&b, 60), 5_002, "the next wave is the next number");
     }
 
     #[test]

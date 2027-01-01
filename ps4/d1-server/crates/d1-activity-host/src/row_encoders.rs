@@ -364,6 +364,8 @@ pub struct SquadWire {
     /// Only where a squad just leaves ([`RowEncoders::leaves`]): the generations kills and removals made beside the wave's,
     /// and whether one still waits for its placement.
     pub bumps: u32,
+    /// What the generations count from ([`RowEncoders::set_squads_from`]).
+    from: u32,
     gone: bool,
     /// Per cell, who fell before the area was entered again ([`RowEncoders::fallen`]): the scripts' totals still hold them, `cells` does not.
     pub fallen: Vec<i64>,
@@ -391,9 +393,9 @@ impl SquadPlacement {
 }
 
 impl SquadWire {
-    fn first(p: SquadPlacement) -> Self {
+    fn first(p: SquadPlacement, from: u32) -> Self {
         Self {
-            generation: p.wave as u32 + 1,
+            generation: (p.wave as u32).wrapping_add(1).wrapping_add(from),
             policy: 0,
             empty: false,
             binding: u32::from(p.objective.is_some()),
@@ -404,6 +406,7 @@ impl SquadWire {
             wave: p.wave,
             placed_at: p.placed_at,
             killed: p.killed,
+            from,
             bumps: 0,
             gone: false,
             fallen: Vec::new(),
@@ -451,7 +454,7 @@ impl SquadWire {
             }
             self.empty = false;
         }
-        let generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.bumps);
+        let generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.from).wrapping_add(self.bumps);
         if generation != self.generation {
             self.lost.clear();
         }
@@ -1511,6 +1514,8 @@ pub struct RowEncoders {
     object_timers: HashMap<RowKey, (u32, ObjectTimer)>,
     /// Each object's device and each device row as last told.
     devices: HashMap<RowKey, DeviceWire>,
+    /// What the generation of the next squad to be placed first counts from ([`Self::set_squads_from`]).
+    squads_from: u32,
     /// Each placed squad row as last sent (`squad_generation`).
     squads: HashMap<RowKey, SquadWire>,
     /// Each named member's incarnation as last sent (`squad_generation`).
@@ -1576,6 +1581,7 @@ impl RowEncoders {
             carriers: false,
             carried: HashSet::new(),
             public_area: false,
+            squads_from: 0,
             public_uses: false,
             hop_ons: knob("D1_AH_SCRIPTS_HOP_ONS"),
             hard_wipe: false,
@@ -1624,6 +1630,12 @@ impl RowEncoders {
     #[cfg(test)]
     pub fn set_squads_leave(&mut self) {
         (self.squad_generation, self.rows_wanted.0) = (false, true);
+    }
+
+    /// Squads placed for the first time from here on count their generations from `n`. A mission's squad in a public area may be
+    /// one the area's own run placed as well: a first placement equal to that one would change nothing for the client.
+    pub fn set_squads_from(&mut self, n: u32) {
+        self.squads_from = n;
     }
 
     pub fn squad_generation(&self) -> bool {
@@ -2079,7 +2091,7 @@ impl RowEncoders {
                             if all { e.get_mut().step(placement) } else { e.get_mut().step_leaving(placement) }
                             e.into_mut()
                         }
-                        std::collections::hash_map::Entry::Vacant(e) => e.insert(SquadWire::first(placement)),
+                        std::collections::hash_map::Entry::Vacant(e) => e.insert(SquadWire::first(placement, self.squads_from)),
                     };
                     (emptied, widest) = (wire.empty, wire.widest);
                     fallen.clone_from(&wire.fallen);

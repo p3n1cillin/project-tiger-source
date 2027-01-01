@@ -306,6 +306,11 @@ impl RowTable {
         self.rows.get(key)
     }
 
+    #[cfg(test)]
+    pub fn list_for_test(&mut self, key: RowKey) {
+        self.listed.insert(key);
+    }
+
     pub fn is_listed(&self, key: &RowKey) -> bool {
         self.listed.contains(key)
     }
