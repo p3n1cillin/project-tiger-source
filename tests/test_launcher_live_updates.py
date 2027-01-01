@@ -569,6 +569,13 @@ class StagedUpdates(unittest.TestCase):
             self.assertIsNone(L.check_staged(t, (0, 1, 8)))
             self.assertFalse((Path(t) / L.STAGING).exists())
 
+    def test_a_mac_on_an_exfat_drive_moves_only_the_releases_files(self):
+        for launcher in SwapJournal.launchers:
+            with tempfile.TemporaryDirectory() as t:
+                tree = self.make(t, "v0.1.9", launcher=launcher) / "tree"
+                (tree / "bin" / "._tool").write_bytes(b"attributes")              # gone by the time its turn comes: macOS moved it with the file
+                self.assertEqual(launcher.tree_rels(tree), ["RELEASE.txt", "SHA256SUMS.txt", "bin/tool"])
+
     def test_staged_files_may_not_hold_user_files_or_links(self):
         with tempfile.TemporaryDirectory() as t:
             work = self.make(t, "v0.1.9")
