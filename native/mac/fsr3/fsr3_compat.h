@@ -8,18 +8,31 @@
 // SDK's default context size was tuned for the 2-byte build, so every TU of
 // the library gets the larger one from here.
 #ifdef __cplusplus
+#include <cmath>
 #include <cstddef>
+#include <cstdio>
+#include <cstring>
 #include <FidelityFX/host/ffx_types.h>
 // std::wstring_convert (ffx_vk.cpp) lives in <locale>, with <codecvt>
 #include <codecvt>
 #include <locale>
+// g++: without this lanczos2() calls C's int abs(int) and the history is blurred (the SDK's issue 205)
+using std::abs;
 
 #undef FFX_SDK_DEFAULT_CONTEXT_SIZE
 #define FFX_SDK_DEFAULT_CONTEXT_SIZE (1024 * 256)
 
 // the SDK marks its API entry points __declspec(dllexport); nothing to export here
-#if defined(__APPLE__) || !defined(_WIN32)
+#ifdef __APPLE__
 #define __declspec(x)
+#else
+#define __declspec(x) __attribute__((visibility("default")))
+#endif
+
+#ifdef __linux__  // g++
+#include <bit>  // std::popcount in ffx_util.h; the suffix below is in clang's -fms-extensions
+#pragma GCC diagnostic ignored "-Wliteral-suffix"
+constexpr unsigned long long operator""ui64(unsigned long long v) { return v; }
 #endif
 
 #ifndef _countof

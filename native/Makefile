@@ -339,8 +339,13 @@ build/swapchain_test: tools/swapchain_test.c src/vk.c src/vk_int.h src/d1.h src/
 fsr_test: tools/fsr_test.c src/fsr.c src/spirv.c src/fsr.h src/spirv.h
 	$(CC) $(CPPFLAGS) -O2 -g -std=gnu11 -Wall -Wextra -Wno-missing-field-initializers -o $@ tools/fsr_test.c src/fsr.c src/spirv.c -lvulkan -lm
 
+# AMD's FSR 3.1 for Linux, from AMD's source: needs the network and glslang-tools (fsr31/build.sh). d1native runs without it.
+.PHONY: fsr31
+fsr31:
+	bash fsr31/build.sh
+
 clean:
-	rm -rf build d1native d1native-dev gcndis gcnxlate xlate_vktest fsr_test
+	rm -rf build d1native d1native-dev gcndis gcnxlate xlate_vktest fsr_test libd1fsr3.so libd1fsr3.LICENSE.txt
 
 .PHONY: all clean
 
@@ -356,7 +361,7 @@ CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
 # clock_hooks_test, film_fov_test and scene_test need the executable's own addresses, which a test program on Windows doesn't get.
-CHECK_SKIP := longjmp_test upscale_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test clock_hooks_test film_fov_test scene_test staging_spill_test precomp_test $(DRAW_TESTS) $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
+CHECK_SKIP := longjmp_test upscale_test upscale_fsr_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test clock_hooks_test film_fov_test scene_test staging_spill_test precomp_test $(DRAW_TESTS) $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
 CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
@@ -491,6 +496,9 @@ build/check/cvars_test: src/settings.c src/settings.h
 build/check/fsr_test: CHECK_SOURCES := src/fsr.c src/spirv.c
 build/check/fsr_test: CHECK_LIBS := -lvulkan
 build/check/fsr_test: src/fsr.c src/spirv.c
+build/check/upscale_fsr_test: CHECK_SOURCES := src/upscale_xess.c
+build/check/upscale_fsr_test: CHECK_LIBS := -lvulkan -ldl
+build/check/upscale_fsr_test: src/upscale.c src/upscale.h src/ffx_api.h src/upscale_xess.c
 
 build/check/%$(CHECK_SUFFIX): tools/%.c
 	@mkdir -p build/check

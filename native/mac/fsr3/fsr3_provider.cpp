@@ -54,6 +54,25 @@ const ffxProvider* GetAssociatedProvider(ffxContext* context)
     return hdr->provider;
 }
 
+#ifdef __linux__
+// Graphics cards of every kind: does this one do what the shaders use (their OpCapability) and AMD's code takes for granted?
+#include <vulkan/vulkan.h>
+static bool runs_on(void* device)
+{
+    struct Device { VkDevice device; VkPhysicalDevice pd; PFN_vkGetDeviceProcAddr get; };  // VkDeviceContext in ../../src/ffx_api.h
+    VkPhysicalDevice pd = static_cast<Device*>(device)->pd;
+    VkPhysicalDeviceFeatures f = {};
+    VkPhysicalDeviceSubgroupProperties sub = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};
+    VkPhysicalDeviceProperties2 p = {VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &sub};
+    vkGetPhysicalDeviceFeatures(pd, &f);
+    vkGetPhysicalDeviceProperties2(pd, &p);
+    return f.shaderStorageImageExtendedFormats && f.shaderStorageImageWriteWithoutFormat &&
+           (sub.supportedStages & VK_SHADER_STAGE_COMPUTE_BIT) && (sub.supportedOperations & VK_SUBGROUP_FEATURE_QUAD_BIT);
+}
+#else
+static bool runs_on(void*) { return true; }
+#endif
+
 uint64_t GetProviderCount(ffxStructType_t descType, void* device)
 {
     return GetProviderVersions(descType, device, UINT64_MAX, nullptr, nullptr);
@@ -61,8 +80,9 @@ uint64_t GetProviderCount(ffxStructType_t descType, void* device)
 
 uint64_t GetProviderVersions(ffxStructType_t descType, void* device, uint64_t capacity, uint64_t* versionIds, const char** versionNames)
 {
-    (void)device;
     uint64_t count = 0;
+    if (device && !runs_on(device))
+        return 0;
     for (size_t i = 0; i < _countof(providers); ++i)
     {
         if (count >= capacity)

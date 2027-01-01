@@ -73,6 +73,8 @@ class Bootstrap(unittest.TestCase):
             (base / "native" / "Makefile").write_text("all:\n")
             (base / "RELEASE.txt").write_text(f"Project Tiger tester release 9.9.9\n\nSource commit (project-tiger-source): {'a' * 40}\n")
             built.write_bytes(b"native")
+            (t / "libd1fsr3.so").write_bytes(b"fsr")
+            (t / "libd1fsr3.LICENSE.txt").write_bytes(b"terms")
             def make(commit):
                 return subprocess.run(["bash", str(ROOT / "linux" / "make-linux-release.sh"), "--base", str(base), "--allow-missing",
                                        "--native", str(built), "--native-commit", commit, "--out", str(out)], capture_output=True, text=True)
@@ -85,6 +87,8 @@ class Bootstrap(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 top = z.namelist()[0].split("/")[0]
                 self.assertEqual(z.read(f"{top}/native/d1native"), b"native")
+                self.assertEqual(z.read(f"{top}/native/libd1fsr3.so"), b"fsr")
+                self.assertEqual(z.read(f"{top}/native/libd1fsr3.LICENSE.txt"), b"terms")
                 self.assertEqual(z.read(f"{top}/native/d1native.release").decode(), "a" * 40 + "\n")
                 self.assertEqual(z.getinfo(f"{top}/native/d1native").external_attr >> 16 & 0o777, 0o755)
 

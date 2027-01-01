@@ -5,6 +5,8 @@
 // there and never needed. The second one holds FSR 4 and FSR 3.1, and decides itself which of them runs on a card; the graphics driver may
 // offer a newer FSR 4 in its place. Nothing of that is overridden: what d1_up_can says is what AMD's own list says.
 //
+// On the Mac and on Linux it is one library, libd1fsr3, made from AMD's source of FSR 3.1.4, with the same functions.
+//
 // The DLL asks the card, not the device, what its shaders may use. So the device has to be made with those features on (d1_up_features).
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -12,9 +14,15 @@
 #undef near
 #undef far
 #endif
-#ifdef __APPLE__
+#ifndef _WIN32
 #include <dlfcn.h>
+#include <unistd.h>
+#ifdef __APPLE__
 #include <mach-o/dyld.h>
+#define LIB "libd1fsr3.dylib"
+#else
+#define LIB "libd1fsr3.so"
+#endif
 #endif
 #include "upscale.h"
 
@@ -84,31 +92,37 @@ static int load(void) {
     U.lib = m;
     return 1;
 }
-#elif defined(__APPLE__)
-static int load(void) {
-    if (U.tried) return U.lib != NULL;
-    U.tried = 1;
-    // only from the program's own folder: libd1fsr3.dylib, our build of the SDK's FSR 3.1
-    char dir[1024], path[1100];
-    uint32_t n = sizeof dir;
-    if (_NSGetExecutablePath(dir, &n) != 0) return 0;
-    char* last = strrchr(dir, '/');
-    if (!last) return 0;
-    last[1] = 0;
-    snprintf(path, sizeof path, "%slibd1fsr3.dylib", dir);
+#else
+static int load_from(const char* path) {
+    if (access(path, F_OK)) { d1_log("[up] " LIB " isn't beside the program: no FSR 3.1"); return 0; }
     void* m = dlopen(path, RTLD_NOW | RTLD_LOCAL);
-    if (!m) { d1_log("[up] libd1fsr3.dylib not loaded: %s", dlerror()); return 0; }
+    if (!m) { d1_log("[up] " LIB " not loaded: %s", dlerror()); return 0; }
     U.create = (PfnFfxCreateContext)(void*)dlsym(m, "ffxCreateContext");
     U.destroy = (PfnFfxDestroyContext)(void*)dlsym(m, "ffxDestroyContext");
     U.query = (PfnFfxQuery)(void*)dlsym(m, "ffxQuery");
     U.dispatch = (PfnFfxDispatch)(void*)dlsym(m, "ffxDispatch");
     U.set_vulkan = (void (*)(PFN_vkGetInstanceProcAddr, VkInstance))dlsym(m, "d1fsr3_set_vulkan");
-    if (!U.create || !U.destroy || !U.query || !U.dispatch || !U.set_vulkan) { d1_log("[up] libd1fsr3.dylib lacks a function: not used"); return 0; }
+    if (!U.create || !U.destroy || !U.query || !U.dispatch || !U.set_vulkan) { d1_log("[up] " LIB " lacks a function: not used"); return 0; }
     U.lib = m;
     return 1;
 }
+static int load(void) {
+    if (U.tried) return U.lib != NULL;
+    U.tried = 1;
+    // only from the program's own folder: our build of the SDK's FSR 3.1
+    char dir[1024] = "", path[1100];
+#ifdef __APPLE__
+    uint32_t n = sizeof dir;
+    if (_NSGetExecutablePath(dir, &n) != 0) return 0;
 #else
-static int load(void) { return 0; }  // AMD has them for Windows only
+    if (readlink("/proc/self/exe", dir, sizeof dir - 1) < 0) return 0;
+#endif
+    char* last = strrchr(dir, '/');
+    if (!last) return 0;
+    last[1] = 0;
+    snprintf(path, sizeof path, "%s" LIB, dir);
+    return load_from(path);
+}
 #endif
 int d1_up_present(void) { return load() + d1_xess_present(); }
 
@@ -125,6 +139,9 @@ uint32_t d1_up_features(VkPhysicalDevice pd, PFN_vkGetPhysicalDeviceFeatures2 ge
     VkPhysicalDeviceFeatures2 h = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &h11};
     int coop = has(have, nhave, "VK_KHR_cooperative_matrix"), f8 = has(have, nhave, "VK_EXT_shader_float8"), slopes = has(have, nhave, "VK_KHR_compute_shader_derivatives");
     int coop1 = has(have, nhave, "VK_EXT_cooperative_matrix_maintenance1");
+#ifdef __linux__
+    coop = f8 = slopes = coop1 = 0;  // for FSR 4
+#endif
     memset(f, 0, sizeof *f);
     f->coop.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR;
     f->float8.type = (VkStructureType)1000567000;
@@ -162,6 +179,9 @@ uint32_t d1_up_features(VkPhysicalDevice pd, PFN_vkGetPhysicalDeviceFeatures2 ge
     ON(e12, h12, descriptorBindingPartiallyBound);
     ON(e12, h12, runtimeDescriptorArray);
     ON(e12, h12, shaderStorageBufferArrayNonUniformIndexing);
+#ifdef __linux__
+    ON(e12, h12, separateDepthStencilLayouts);  // SDK 1.1.4 moves the depth of a depth and stencil image by itself
+#endif
     ON(e13, h13, subgroupSizeControl);
     ON(e13, h13, computeFullSubgroups);
     ON(e13, h13, synchronization2);
@@ -188,21 +208,19 @@ static int kind_of(uint64_t id) {
     uint32_t major = (uint32_t)(id & 0x7FFFFFFF) >> 22;
     return major == 4 ? D1_UP_FSR4 : major == 3 ? D1_UP_FSR3 : -1;
 }
-#ifdef __APPLE__
-// macOS: the library calls Vulkan by name through the game's instance (fsr3_vulkan.cpp), before the first ffxQuery/ffxCreateContext
+#ifndef _WIN32
+// macOS and Linux: the library calls Vulkan by name through the game's instance (fsr3_vulkan.cpp), before the first ffxQuery/ffxCreateContext
 void d1_up_set_vulkan(PFN_vkGetInstanceProcAddr get, VkInstance inst) { if (load() && U.set_vulkan) U.set_vulkan(get, inst); }
 #endif
 void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa) {
     d1_xess_start(inst, pd, dev, gdpa);
     for (int k = D1_UP_FSR3; k <= D1_UP_FSR4; k++) U.k[k].why = "amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll aren't beside the program";
-#ifdef __APPLE__
-    U.k[D1_UP_FSR3].why = "libd1fsr3.dylib isn't beside the program, or doesn't load";
+#ifndef _WIN32
+    U.k[D1_UP_FSR3].why = LIB " isn't beside the program, or doesn't load";
     U.k[D1_UP_FSR4].why = "AMD publishes FSR 4 for Windows only, with no source";
-#elif !defined(_WIN32)
-    for (int k = D1_UP_FSR3; k <= D1_UP_FSR4; k++) U.k[k].why = "AMD has it for Windows only";
 #endif
     if (!load()) return;
-#ifdef __APPLE__
+#ifndef _WIN32
     U.dev = (VkDeviceContext){dev, pd, NULL};  // the library answers the device's functions itself (fsr3_vulkan.cpp)
 #else
     U.dev = (VkDeviceContext){dev, pd, gdpa};
@@ -221,7 +239,7 @@ void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDe
     q.versionNames = name;
     r = U.query(NULL, &q.header);
     U.k[D1_UP_FSR3].why = "the FSR DLL has no FSR 3.1";
-#ifdef __APPLE__
+#ifndef _WIN32
     U.k[D1_UP_FSR4].why = "AMD publishes FSR 4 for Windows only, with no source";
 #else
     U.k[D1_UP_FSR4].why = "AMD's FSR 4 doesn't support this graphics card, or its driver is too old (AMD Radeon RX 6000 or later)";
@@ -300,13 +318,13 @@ static int make(int kind, const D1UpFrame* f) {
     const char* check = getenv("D1_UPSCALE_CHECK");
     int checked = check && !strcmp(check, "1");
     struct ffxOverrideVersion version = {{FFX_API_DESC_TYPE_OVERRIDE_VERSION, NULL}, U.k[kind].id};
-#ifndef __APPLE__
-    // the Mac's library (SDK 1.1.4) doesn't know the UPSCALE_VERSION description, so it is only in the chain elsewhere
+#ifdef _WIN32
+    // our own library (SDK 1.1.4) doesn't know the UPSCALE_VERSION description, so it is only in the chain on Windows
     struct ffxCreateContextDescUpscaleVersion built = {{FFX_API_CREATE_CONTEXT_DESC_TYPE_UPSCALE_VERSION, NULL}, FFX_UPSCALER_VERSION};
     version.header.pNext = &built.header;
 #endif
     struct ffxCreateBackendVKDesc backend = {{FFX_API_CREATE_CONTEXT_DESC_TYPE_BACKEND_VK, &version.header}, U.dev};
-#ifdef __APPLE__
+#ifndef _WIN32
     backend.header.type = 0x0000003u;  // SDK 1.1.4's number for it (2.4 changed it to 0x01000003u)
 #endif
     struct ffxCreateContextDescUpscale d = {
