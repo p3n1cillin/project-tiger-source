@@ -12169,10 +12169,12 @@ mod tests {
         assert_eq!(s.chr(), &before, "an encode failure puts the pending grant back");
         assert_eq!(s.chr().profile.as_deref(), Some(&b"stored"[..]));
         assert_eq!(s.chr().reputation_pending["faction_fotc_vanguard"], 5000);
-        // Nothing to fold: the codec is not even asked.
+        // Nothing to fold, and every faction there: the profile is served as it is.
         let mut none = open(&tempdir("signon-none").0, &Sources::default());
         none.set_profile(b"stored", "push");
-        assert!(!none.fold_reputation_at_signon(|_| panic!("no reputation, no decode"), |_| panic!("no encode")));
+        let mut all = profile_object();
+        progression::ensure_progressions(&mut all, &progression::FACTION_PROGRESSIONS).unwrap();
+        assert!(!none.fold_reputation_at_signon(|_| Ok(all), |_| panic!("no encode")));
     }
 
     #[test]
