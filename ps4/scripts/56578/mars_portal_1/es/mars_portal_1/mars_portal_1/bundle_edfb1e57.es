@@ -7,6 +7,7 @@
 
 @activity_bundle(0xedfb1e57)
 sequence cue_intro  # recorded sequences
+sequence cue1  # recorded sequences
 mars_portal_1_rec_mss01_010_020_trigger mss01_010_020_trigger  # recorded sequences
 mars_portal_1_rec_mss01_010_030_trigger mss01_010_030_trigger  # recorded sequences
 mars_portal_1_rec_mss01_020_020_trigger mss01_020_020_trigger  # recorded sequences

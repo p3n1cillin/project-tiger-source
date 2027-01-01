@@ -85,6 +85,7 @@ class CreationBlockTests(unittest.TestCase):
     def test_create_if_new_is_set_only_in_that_block(self):
         for script in (LINUX_SH, MAC_SH):
             text = script.read_text(encoding="utf-8")
+            text = re.sub(r"(?ms)^friends_env\(\).*?^}$", "", text)      # a host's servers make Guardians for the friends, as Our servers do
             code = [l for l in text.replace(creation_block(text), "").splitlines() if not l.lstrip().startswith("#")]
             self.assertFalse([l for l in code if "D1_CREATE_IF_NEW" in l], script.name)
 

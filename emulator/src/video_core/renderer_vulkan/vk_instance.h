@@ -6,6 +6,7 @@
 #include <span>
 #include <unordered_map>
 
+#include "video_core/amdgpu/regs.h"
 #include "video_core/renderer_vulkan/vk_platform.h"
 
 #define TRACY_VK_USE_SYMBOL_TABLE
@@ -160,6 +161,12 @@ public:
     /// Returns true when VK_EXT_depth_range_unrestricted is supported
     bool IsDepthRangeUnrestrictedSupported() const {
         return depth_range_unrestricted;
+    }
+
+    /// Clip space the pipeline and the viewport have to use for these registers.
+    AmdGpu::ClipSpace GetClipSpace(const AmdGpu::Regs& regs) const {
+        return IsDepthRangeUnrestrictedSupported() ? regs.clipper_control.clip_space
+                                                   : regs.RestrictedClipSpace();
     }
 
     /// Returns true when VK_EXT_extended_dynamic_state3 is supported

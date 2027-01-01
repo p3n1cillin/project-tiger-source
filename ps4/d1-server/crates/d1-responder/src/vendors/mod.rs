@@ -13,6 +13,7 @@
 //! `notes/ps4-56578-social-and-vendors-2026-11-05.md` lists them together.
 
 pub mod armsday;
+pub mod conditions;
 pub mod cryptarch;
 pub mod purchase;
 pub mod refund;

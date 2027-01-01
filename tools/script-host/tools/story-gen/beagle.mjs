@@ -3,6 +3,7 @@
 import { SCAN, SCANNER } from "./common.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { NO_CAPTURE, buildBatch10, sections } from "./batch10_common.mjs";
+import { voice } from "./voice.mjs";
 
 export const W = "mission_beagle";
 // The mission's own bundles (served in one slice set each; the other slice bundles are shared with the other Plaguelands worlds or public
@@ -11,6 +12,7 @@ const HIGHWAY = "bundle_d7bf1a45"; // slice 88 (highway)
 const BREACH = "bundle_e5211e7b"; // slice 16 (breach)
 const CUTTERS = "bundle_2abcc44b"; // slice 56 (graveyard)
 const ROCKETYARD = "bundle_9cf102d4"; // slice 112 (rocketyard)
+const VOICE = "bundle_df5c1ea0"; // every slice set: the voice lines and the music
 
 const OBJ = (name) => ({ objectives: [name] });
 
@@ -20,7 +22,7 @@ export const spec = {
   start: ["highway", "phase_highway_intro"],
   pad: 28,
   encountersComment: `The encounters are the mission's own bundles (each served in one slice set only); none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names and the slice sets the bundles are served in; see the README). The other slice bundles are shared with the other Plaguelands worlds or public and are not written.`,
-  rootComment: `The Walls Come Down (world ${W}; activities 389 and 390 and the activities that name the same world). The root starts nothing of its own: it declares the seven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("each phase's name says where it goes (highway, breach, graveyard, rocketyard) and each phase's objective rows name that place, and the mission's own bundles are served in the slice set of the same name")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
+  rootComment: `The Walls Come Down (world ${W}; activities 389 and 390 and the activities that name the same world). The root starts nothing of its own: it declares the seven phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("each phase's name says where it goes (highway, breach, graveyard, rocketyard) and each phase's objective rows name that place, and the mission's own bundles are served in the slice set of the same name")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's music, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: highway is slice set 88, breach 16, graveyard 56 and rocketyard 112). A phase's region is the slice set its first objective's destination or bundle is served in (inferred). The world's table has other slice sets whose bundles are shared with other worlds; they are not part of the script.`,
   sliceNote: "# slices: inferred from the row names (no capture); test targets, not constants",
   phases: [
@@ -28,7 +30,7 @@ export const spec = {
       name: "phase_highway_intro",
       region: "highway",
       short: "the highway intro (the start, inferred)",
-      comment: `the start (inferred from its name), so once the party is ready the activity goes live here. The phase has no objective or other row and ends at once; the intro's cinematic and dialogue are not written.`,
+      comment: `the start (inferred from its name), so once the party is ready the activity goes live here. The phase has no objective or other row and ends at once; the intro's cinematic is not written.`,
       objectives: [],
       body: READY,
     },
@@ -36,12 +38,23 @@ export const spec = {
       name: "phase_highway_gameplay",
       region: "highway",
       short: "go to the breach",
-      comment: `the highway. One objective, obj_goto_breach (a trigger of its own with no volume row, bound to the phase's breach location): done when its trigger has fired (inferred from the row names; trigger firing is never on the wire, so in game this wait would stall if the trigger never fires). The highway bundle (${HIGHWAY}, slice 88) places its squads as the objective starts, one after the other, not waited on (ours): the fodder squads, the sniper, the skiff and the two ketch squads. The phase's dialogue trigger is not written (no volume row of its own name is bound).`,
+      comment: `the highway. One objective, obj_goto_breach (a trigger of its own with no volume row, bound to the phase's breach location): done when its trigger has fired (inferred from the row names; trigger firing is never on the wire, so in game this wait would stall if the trigger never fires). The highway bundle (${HIGHWAY}, slice 88) places its squads as the objective starts, one after the other, not waited on (ours): the fodder squads, the sniper, the skiff and the two ketch squads. The phase's dialogue trigger (pt_dialog) and the highway's wall trigger (pt_approach_wall) are moments of the voice lines (${VOICE}).`,
       ...OBJ("obj_goto_breach"),
       areas: { obj_goto_breach: "breach" },
       decls: [["location", "breach"]],
+      trigs: ["pt_dialog"],
       encs: [HIGHWAY],
-      body: `obj_goto_breach.announce()
+      handles: [VOICE],
+      defs: `script sc_moments():
+    ${HIGHWAY}.pt_approach_wall.reset()
+    pt_dialog.reset()
+    sleep_until(${HIGHWAY}.pt_approach_wall.is_triggered() or pt_dialog.is_triggered())
+    ${VOICE}.reach(2)
+    sleep_until(pt_dialog.is_triggered())
+    ${VOICE}.reach(3)`,
+      body: `${VOICE}.reach(1)
+sc_moments.wake()
+obj_goto_breach.announce()
 ${HIGHWAY}.begin_highway()
 sleep_until(obj_goto_breach.reached())
 obj_goto_breach.finish()`,
@@ -50,13 +63,20 @@ obj_goto_breach.finish()`,
       name: "phase_goto_graveyard",
       region: "breach",
       short: "through the breach to the graveyard",
-      comment: `the breach. One objective, obj_goto_graveyard (a trigger of its own, bound to the phase's graveyard location): done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The breach bundle (${BREACH}, slice 16) places its squads as it starts (ours): the dropship and its dudes and the two garage Vandal squads. The phase's audio trigger (pt_audio_fallen) is declared and not waited on.`,
+      comment: `the breach. One objective, obj_goto_graveyard (a trigger of its own, bound to the phase's graveyard location): done when its trigger has fired (inferred; in game this wait would stall if the trigger never fires). The breach bundle (${BREACH}, slice 16) places its squads as it starts (ours): the dropship and its dudes and the two garage Vandal squads. The phase's audio trigger (pt_audio_fallen) is a moment of the voice lines (${VOICE}).`,
       ...OBJ("obj_goto_graveyard"),
       areas: { obj_goto_graveyard: "graveyard" },
       decls: [["location", "graveyard"]],
       trigs: ["pt_audio_fallen"],
       encs: [BREACH],
-      body: `obj_goto_graveyard.announce()
+      handles: [VOICE],
+      defs: `script sc_moments():
+    pt_audio_fallen.reset()
+    sleep_until(pt_audio_fallen.is_triggered())
+    ${VOICE}.reach(4)`,
+      body: `${VOICE}.reach(3)
+sc_moments.wake()
+obj_goto_graveyard.announce()
 ${BREACH}.begin_breach()
 sleep_until(obj_goto_graveyard.reached())
 obj_goto_graveyard.finish()`,
@@ -71,13 +91,17 @@ obj_goto_graveyard.finish()`,
       trigs: ["pt_scan_body"],
       instances: [SCANNER("il_scan")],
       encs: [CUTTERS],
-      body: `obj_scannables.announce()
+      handles: [VOICE],
+      body: `${VOICE}.reach(5)
+obj_scannables.announce()
 o_scan_body.create()
 o_invisible_ghost_hack.create()
 sleep_until(pt_scan_body.is_triggered())
 ${SCAN("il_scan", "0xE2277A66", "phase_scan_graveyard.gl_siva_stalk")}
+${VOICE}.reach(6)
 obj_scannables.finish()
-${CUTTERS}.begin_cutters()`,
+${CUTTERS}.begin_cutters()
+${VOICE}.reach(7)`,
     },
     {
       name: "phase_goto_rocketyard",
@@ -99,7 +123,13 @@ obj_goto_rocketyard.finish()`,
       comment: `the rocketyard. One objective, obj_kill_hive (no trigger of its own): the rocketyard bundle (${ROCKETYARD}, slice 112) places the initial Hive squads and then the other Hive squads (ours: the order of the names), and the objective is done once they are dead (inferred from the names).`,
       ...OBJ("obj_kill_hive"),
       encs: [ROCKETYARD],
-      body: `obj_kill_hive.announce()
+      handles: [VOICE],
+      defs: `script sc_moments():
+    ${ROCKETYARD}.pt_welderarea.reset()
+    sleep_until(${ROCKETYARD}.pt_welderarea.is_triggered())
+    ${VOICE}.reach(8)`,
+      body: `sc_moments.wake()
+obj_kill_hive.announce()
 ${ROCKETYARD}.begin_hive()
 sleep_until(${ROCKETYARD}.hive_cleared())
 obj_kill_hive.finish()`,
@@ -113,18 +143,61 @@ obj_kill_hive.finish()`,
       objectives: ["obj_sensor_grid", "obj_clear_out_hostiles"],
       instances: [SCANNER("il_scan")],
       encs: [ROCKETYARD],
-      body: `obj_sensor_grid.announce()
+      handles: [VOICE],
+      body: `${VOICE}.reach(9)
+obj_sensor_grid.announce()
 ${SCAN("il_scan", "0x9CF102D4", "gl_sensor_grid")}
+${VOICE}.reach(10)
 obj_sensor_grid.finish()
 obj_clear_out_hostiles.announce()
 ${ROCKETYARD}.begin_hostiles()
+${VOICE}.reach(11)
 sleep_until(${ROCKETYARD}.hostiles_cleared())
+${VOICE}.reach(12)
 obj_clear_out_hostiles.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
     },
   ],
   encounters: [
+    voice({
+      bundle: VOICE,
+      id: 0xdf5c1ea0,
+      title: "The Walls Come Down",
+      note: "The line on the cut metal is in neither transcript: it is given to the rocketyard's welder area by that trigger's name.",
+      left: "seq_bea_030_10, _030_20, _040_30 and _050_30 (no sound in the content), _040_50 (no speech in it), _040_40 (no subtitle, in neither transcript: nothing says when)",
+      moments: [
+        [1, "the party has landed"],
+        [2, "the wall comes near (pt_approach_wall)"],
+        [3, "at the way into the wall (pt_dialog), or already in the breach"],
+        [4, "through the breach (pt_audio_fallen)"],
+        [5, "the graveyard"],
+        [6, "the pattern is scanned"],
+        [7, "the Hive ships come"],
+        [8, "in the rocketyard (pt_welderarea)"],
+        [9, "the Hive are dead"],
+        [10, "the sensor grid is scanned"],
+        [11, "the Splicers come"],
+        [12, "the Splicers are dead"],
+      ],
+      lines: [
+        ["seq_bea_020_10", 1, 3, "the Ketch and the hole in the wall"],
+        ["seq_m0_018_gho", 2, 3, "through that wall"],
+        ["seq_bea_020_20", 3, 3, "the size of the force"],
+        ["seq_bea_050_10", 4, 4, "Fallen, but not the one they look for"],
+        ["seq_bea_040_10", 5, 5, "the pattern: a closer look"],
+        ["seq_bea_040_20", 6, 7, "what it is"],
+        ["seq_bea_050_20", 7, 7, "the Hive"],
+        ["seq_bea_050_40", 8, 8, "the cuts in the metal"],
+        ["seq_bea_060_10", 9, 9, "the grid is silent, there is a station"],
+        ["seq_bea_060_20", 10, 11, "past repair"],
+        ["seq_bea_060_25", 10, 11, "its logs will do"],
+        ["seq_bea_060_27", 11, 11, "something comes"],
+        ["seq_bea_060_30", 11, 11, "these are different"],
+        ["seq_bea_060_35", 11, 11, "one of three remarks on them", 5],
+        ["seq_bea_060_40", 12, 12, "the logs are saved, on to the temple"],
+      ],
+    }),
     {
       bundle: HIGHWAY,
       id: 0xd7bf1a45,

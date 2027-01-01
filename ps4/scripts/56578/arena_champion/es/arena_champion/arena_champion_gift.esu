@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\arena_champion\arena_champion_gift.esu
+#
+# Variks' gift (row wardens_gift.o_wardens_gift): the crate he leaves with a room's last wave. Our
+# name for the class; when it comes is Project Golden Age's reading.
+
+object o_wardens_gift
+
+def give():
+    o_wardens_gift.create()
+
+def take_away():
+    o_wardens_gift.delete_object()

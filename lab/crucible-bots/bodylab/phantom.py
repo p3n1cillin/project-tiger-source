@@ -12,7 +12,7 @@ definition, +0x644 biped handle, and the biped's position.
 """
 import os
 import struct, time
-import goto, looks, people, yourprompts
+import goto, growing, looks, people, yourprompts
 
 FLAG, COUNTER = 0x2F6AF40, 0x2F6AF44  # 56578 eboot address, unverified
 SEATS = 0x14                 # of them, as the client registers the block (below)
@@ -199,10 +199,10 @@ def names(game):
 
 
 def _cave(data, base, target):
-    """Once (state 1 -> 2 -> 3): rax = [data+0x10](edi=[data+4], rsi=[data+0x18], edx=[data+0x20]); [data+8] = eax.
+    """Once (state 1 -> 2 -> 3): rax = [data+0x10](edi=[data+4], rsi=[data+0x18], rdx=[data+0x20]); [data+8] = eax.
     Then jumps on to the hooked call's own target. rdi/rsi are kept for the hooked call; stack stays 16-aligned."""
     q = lambda v: struct.pack('<Q', v)
-    body = (b'\xC6\x00\x02' b'\x57\x56\x50' b'\x8B\x78\x04' b'\x48\x8B\x70\x18' b'\x8B\x50\x20'
+    body = (b'\xC6\x00\x02' b'\x57\x56\x50' b'\x8B\x78\x04' b'\x48\x8B\x70\x18' b'\x48\x8B\x50\x20'
             b'\x48\x8B\x48\x10' b'\xFF\xD1' b'\x59' b'\x89\x41\x08' b'\xC6\x01\x03' b'\x5E\x5F')
     return (b'\x48\xB8' + q(data) + b'\x80\x38\x01' + b'\x75' + bytes([len(body)]) + body
             + b'\x48\xB8' + q(base + target) + b'\xFF\xE0')
@@ -319,10 +319,11 @@ def write_dyes(blob, at, dyes):
 
 
 def arm(blob, start, guns):
-    """Put these guns (item hashes) into character data that begins at the record's +start, with their own stats, the Attack of the gun that was
-    there and no perks (those were that gun's). How many went in."""
+    """Put these guns (item hashes, or (item hash, Attack) for somebody whose own it is) into character data that begins at the record's +start, with
+    their own stats, the Attack of the gun that was there unless they have one, and no perks (those were that gun's). How many went in."""
     done = 0
-    for hash_ in guns or ():
+    for gun in guns or ():
+        hash_, attack = gun if isinstance(gun, tuple) else (gun, None)
         it = item(hash_)
         if it is None:
             continue
@@ -335,7 +336,7 @@ def arm(blob, start, guns):
         was = {blob[table + 8 * k]: struct.unpack_from('<I', blob, table + 8 * k + 4)[0] for k in range(16)}
         for k in range(16):
             stat, value = stats[k] if k < len(stats) else (0xFF, 0)
-            struct.pack_into('<BxxxI', blob, table + 8 * k, stat, was.get(stat, value) if stat == ATTACK else value)
+            struct.pack_into('<BxxxI', blob, table + 8 * k, stat, (was.get(stat, value) if attack is None else attack) if stat == ATTACK else value)
         done += 1
     return done
 
@@ -452,7 +453,7 @@ def dress_up(game, blob, start, index, say):
     if os.environ.get('CB_PEOPLE_LOOKS', '1') != '1' or not game.p.read(player0(game) + HAS_CHARACTER, 1)[0] & 2:
         return 0
     cls, gender = game.p.read(player0(game) + CLASS_AT, 2)          # (not from the copy: dress takes some of its words for pointers)
-    look = looks.outfits(people.seated(), cls, [worn(blob, start)]).get(index)
+    look = growing.clothed(people.seated().get(index), cls) or looks.outfits(people.seated(), cls, [worn(blob, start)]).get(index)
     mine = [model for entry, _, model, _ in clothes(look, cls) if entry != SHADER] if look else []
     try:
         models = find_models(game, mine, gender, say)
@@ -511,7 +512,8 @@ def dress(game, index, say):
             blob[o:o + 8] = mine[o:o + 8]
             kept += 1
     name = people.seated().get(index)
-    guns = arm(blob, lo, people.loadout(name)) if name and os.environ.get('CB_PEOPLE_GUNS', '1') == '1' else 0
+    bag = growing.carried(name)
+    guns = arm(blob, lo, people.loadout(name) if bag is None else bag) if name and os.environ.get('CB_PEOPLE_GUNS', '1') == '1' else 0
     pieces = dress_up(game, blob, lo, index, say) if name else 0
     with p.frozen():
         p.write(r1 + lo, bytes(blob))

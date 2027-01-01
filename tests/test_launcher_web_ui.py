@@ -47,7 +47,7 @@ class Contract(unittest.TestCase):
             self.assertTrue(callable(getattr(L.Launcher, method, None)), f"{kind}: Launcher.{method} is missing")
 
     def test_host_messages_have_the_fields_messages_ts_declares(self):
-        self.assertEqual(set(ts_union("HostMessage")), {"init", "state/update", "state/info", "state/display", "state/controls", "state/game", "state/keys", "state/servers", "state/friends"})
+        self.assertEqual(set(ts_union("HostMessage")), {"init", "state/update", "state/info", "state/display", "state/controls", "state/game", "state/keys", "state/servers", "state/friends", "state/clan"})
         got = {
             "InitState": json.loads(B.init_message("1.2.3", "Tester release 1.2.3", True, "hosted"))["payload"],
             "UpdateState": json.loads(B.update_message("updating", "download", 5, 10, "1.2.4"))["payload"],
@@ -76,7 +76,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(set(friends), ts_fields("FriendsUpdate"))
 
     def test_the_ts_enums_are_the_ones_the_host_accepts(self):
-        for ts, py in (("PlayMode", B.MODES), ("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS)):
+        for ts, py in (("PlayMode", B.MODES), ("TestSession", B.SESSIONS), ("FriendsOp", B.FRIEND_OPS), ("ClanOp", B.CLAN_OPS)):
             self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(rf"export type {ts} = (.*);", TS).group(1))), set(py), ts)
         self.assertEqual(set(re.findall(r'"([^"]+)"', re.search(r'target: ("discord".*?)\}', TS).group(1))), set(B.EXTERNAL))
 
@@ -96,6 +96,10 @@ class Actions(unittest.TestCase):
         self.assertEqual(self.ok(type="home/play", payload={"mode": "ours"})["mode"], "ours")
         self.assertEqual(self.ok(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 12})["activity"], 12)
         self.bad(type="home/play", payload={"mode": "other"})
+        self.ok(type="home/play", payload={"mode": "friends-host"})
+        self.ok(type="home/play", payload={"mode": "friends-join", "code": "tiger-" + "a" * 96})
+        for code in ("tiger-" + "a" * 95 + ";", "tiger-" + "a" * 97, "", None):
+            self.bad(type="home/play", payload={"mode": "friends-join", "code": code})
         self.bad(type="home/play", payload={"mode": "test", "session": "orbit", "activity": 3})
         self.bad(type="home/play", payload={"mode": "test", "session": "mission1", "activity": 70000})
         self.bad(type="home/play", payload={"mode": "test", "session": "nope"})
@@ -108,6 +112,10 @@ class Actions(unittest.TestCase):
         self.bad(type="friends/action", payload={"op": "request", "name": "x"})
         self.bad(type="friends/action", payload={"op": "request"})
         self.bad(type="friends/action", payload={"op": "block", "name": "Emerald_9"})
+        self.ok(type="clan/action", payload={"op": "create", "name": "Night Owls", "tag": "OWL"})
+        self.ok(type="clan/action", payload={"op": "leave"})
+        self.bad(type="clan/action", payload={"op": "../internal"})
+        self.bad(type="clan/action", payload={"op": "create", "name": "Night Owls", "tag": "OWLSX"})
         self.ok(type="open/external", payload={"target": "logs-folder"})
         self.bad(type="open/external", payload={"target": "https://example.invalid"})
         for t in ("ui/ready", "update/retry", "window/close", "tools/open-items"):
@@ -204,6 +212,12 @@ class Messages(unittest.TestCase):
         self.assertEqual(B.rotation_text('{"week_start":"2026-12-15T00:00","items":[]}'), "Rotation not published yet (week of 2026-12-15)")
         self.assertEqual(B.site_api_url("https://example.invalid/a/b?c", "/api/x", lambda u: True), "https://example.invalid/api/x")
         self.assertEqual(B.site_api_url("https://example.invalid/a", "/api/x", lambda u: False), "")
+
+    def test_clan_answers(self):
+        p = json.loads(B.clan_message(200, b'{"clan":null,"invites":[],"clans":[]}'))["payload"]
+        self.assertEqual(set(p), ts_fields("ClanUpdate"))
+        self.assertEqual(json.loads(B.clan_message(400, b'{"error":"You are in no clan."}'))["payload"], {"error": "You are in no clan."})
+        self.assertIn("no connection", json.loads(B.clan_message(0, b""))["payload"]["error"])
 
     def test_friends_answers(self):
         body = json.dumps({"friends": [{"name": "Emerald_9", "online": True}, {"name": "x", "online": True}], "incoming": ["Bob_12", "no way"], "outgoing": []})
@@ -636,7 +650,7 @@ class Host(unittest.TestCase):
         self.assertEqual(calls, [(L.RELAY_API, None), ("https://ours.example/relay/v1", b'{"server": "ours"}'),
                                  ("https://test.example/relay/v1", b'{"server": "test"}')])
 
-    GAME = {"discord": True, "native": True, "towerNpcs": False, "startItems": True}
+    GAME = {"discord": True, "direct": False, "native": True, "towerNpcs": False, "noIdleKick": True, "ascendToLight": True, "startItems": True}
 
     def test_game_values_survive_the_settings_file_and_leave_the_other_lines(self):
         for key in B.GAME_KEYS:
@@ -664,9 +678,10 @@ class Host(unittest.TestCase):
     def test_macos_leaves_out_the_switches_its_script_does_not_read(self):
         mac = (ROOT / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
         gone = json.loads(B.game_message({}, True, L.native_folder({}) is not None))["payload"]["unsupported"]
-        for what, name in (("native", "D1_LAUNCHER_NATIVE"), ("towerNpcs", "D1_LAUNCHER_TOWER_NPCS")):
+        for what, name in (("native", "D1_LAUNCHER_NATIVE"), ("towerNpcs", "D1_LAUNCHER_TOWER_NPCS"), ("noIdleKick", "D1_LAUNCHER_NO_IDLE_KICK"),
+                           ("ascendToLight", "D1_LAUNCHER_ASCEND_TO_LIGHT")):
             self.assertEqual(what in gone, name not in mac, what)
-        self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], [])
+        self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], ["noIdleKick", "ascendToLight"])
 
     def test_the_item_manager_starts_by_itself_only_with_a_test_server_play_on_this_pc(self):
         for mode, setting, running, want in (("test-this-pc", "1", False, True), ("test-this-pc", "", False, False), ("test-this-pc", "1", True, False),
@@ -810,6 +825,10 @@ class Host(unittest.TestCase):
         with patch.object(L, "read_key", return_value="KEY"):
             L.Launcher.ui_friends_action(w, {"op": "request", "name": "Emerald_9"})
         self.assertEqual(w.ui_call.call_args.args[:2], (L.friends_call, ("KEY", "request", "Emerald_9")))
+
+        with patch.object(L, "read_key", return_value="KEY"):
+            L.Launcher.ui_clan_action(w, {"op": "create", "name": "Night Owls", "tag": "OWL"})
+        self.assertEqual(w.ui_call.call_args.args[:2], (L.clan_call, ("KEY", "create", "Night Owls", "OWL")))
 
     def test_a_message_goes_through_the_dispatch_table(self):
         w = self.fake()

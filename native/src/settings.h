@@ -80,12 +80,15 @@ extern const D1Action d1_actions[D1_NACT];
 enum { SPARE_L2, SPARE_R2, SPARE_TRIANGLE };
 u16 d1_spare_key(int button);  // a key for a pad button that may have none (L2 and R2: in menus only); 0 when it is taken
 
-enum { D1_UP_OFF, D1_UP_FSR1, D1_UP_FSR3, D1_UP_FSR4, D1_UP_KINDS };
-int d1_up_kind(const char* name);  // off, fsr1, fsr3, fsr4; -1: none of them
+enum { D1_UP_OFF, D1_UP_FSR1, D1_UP_FSR3, D1_UP_FSR4, D1_UP_METALFX, D1_UP_XESS, D1_UP_KINDS };
+static inline int d1_up_temporal(int kind) { return kind == D1_UP_FSR3 || kind == D1_UP_FSR4 || kind == D1_UP_XESS; }
+int d1_up_kind(const char* name);  // off, fsr1, fsr3, fsr4, metalfx; -1: none of them
 const char* d1_up_name(int kind);
 typedef struct {
+    int bots;                     // which activities get bots (d1bots.h)
     int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 to 2 (D1_FPS_GUARD, d1rate.c)
     int interp;                   // interpolated rendering (d1interp.c), taken at start
+    int vsync;                    // 1: each picture waits for its own screen refresh (D1_PRESENT picks a mode instead, vk.c)
     int pace;                     // frame pacing: 0 off, 1 early, 2 deadline, 3 adaptive (D1_PRESENT_PACE, d1rate.c), taken at start
     int mouse_refresh;            // read the mouse again just before drawing (D1_MOUSE_REFRESH, d1interp.c), taken at start
     int fullscreen;               // -1 follows the launcher's window mode
@@ -93,6 +96,7 @@ typedef struct {
     int resolution;               // height the scene is drawn at: 720, 864, 1080, 1440 or 2160; more than the display's is taken at start (see d1_settings_resolution)
     int display;                  // height the interface is drawn for and the scene is scaled to: 0 as the scene's (1080 at least), 1080, 1440, 2160; taken at start
     int fsr;                      // FSR 1 when the window is larger than the picture
+    int full_aa;                  // 1: a scene of the display's size goes through the temporal upscaler too, for its anti-aliasing (d1_scene_want)
     int upscale;                  // D1_UP_*: what makes the display's picture of a smaller scene (d1upscale.c); 3.1 and 4 count only where they run
     float fsr_sharp;              // RCAS stops: 0 sharpest
     float fov;                    // degrees, 0 = the game's own
@@ -109,6 +113,7 @@ extern D1Settings g_set;
 
 void d1_settings_load(void);  // once at start (environment variables still win where set)
 int d1_settings_resolution(int* fixed);  // the scene's height; *fixed: D1_RESOLUTION (the launcher) says so, not F10
+void d1_settings_screen(int w, int h);  // the screen's size, before the first question for the display's: only where FSR 3.1 or 4 can be loaded
 int d1_settings_display(void);           // the height of the display buffers and the interface to start with: 1080, 1440 or 2160, never less than the scene's
 void d1_settings_save(void);  // writes settings.ini and Destiny 2 cvars.xml (called after each change)
 int d1_cvars_load(const char* path);     // reads Destiny 2 cvars.xml key_bindings into g_set.keys

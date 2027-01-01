@@ -691,12 +691,20 @@ def read_test_relay():
 
 
 def friends_call(key, op, name=""):
-    """GET (refresh) or POST <op> of the project's friends API with the tester key; (HTTP status, body), (0, b"") with no answer."""
+    return site_call(bridge.FRIENDS_URL, key, op, {"name": name})
+
+
+def clan_call(key, op, name="", tag=""):
+    return site_call(bridge.CLANS_URL, key, op, {"name": name, "tag": tag})
+
+
+def site_call(url, key, op, body):
+    """GET (refresh) or POST <op> of a project API with the tester key; (HTTP status, body), (0, b"") with no answer."""
     get = op == "refresh"
     headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"}
     if not get:
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(bridge.FRIENDS_URL + ("" if get else "/" + op), data=None if get else json.dumps({"name": name}).encode(),
+    req = urllib.request.Request(url + ("" if get else "/" + op), data=None if get else json.dumps(body).encode(),
                                  method="GET" if get else "POST", headers=headers)
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=15) as r:
@@ -3227,6 +3235,7 @@ class Launcher(QMainWindow):
         self.full_retries = 0
         self.drive_anyway = ""     # D1_DRIVE_ANYWAY: the full drives a Play was refused for; the next one starts anyway for them
         self.last_play = None
+        self.link_code, self.friends_code_file = "", None      # playing with friends (d1-link)
         self.scripts_off = ""      # why this start has no mission scripts (tools/ps4_setup/d1-this-pc-scripts.py)
         self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
@@ -3729,6 +3738,9 @@ class Launcher(QMainWindow):
         if self.proc is not None or self.ui_update:
             return
         mode = act["mode"]
+        if mode in bridge.FRIENDS_MODES:
+            self.play_with_friends(mode == "friends-host", act.get("code", ""))
+            return
         test = mode in bridge.TEST_MODES
         local = mode in bridge.LOCAL_MODES
         session, activity = (act.get("session", "orbit"), act.get("activity", 0)) if test else ("orbit", 0)
@@ -3757,6 +3769,36 @@ class Launcher(QMainWindow):
             self.on_play(shared=session)
         else:
             self.on_play()
+
+    def play_with_friends(self, host, code):
+        """The servers on a player's own PC: this one (d1-linux.sh host) or the friend's the code is from (join). No key of ours."""
+        if MAC:
+            QMessageBox.information(self, "Not on a Mac yet", "Playing on a friend's PC works on Windows and Linux so far.")
+            return
+        bl = self.blockers(False)
+        if bl:
+            QMessageBox.information(self, "Before we start", "\n".join(bl))
+            self.tabs.setCurrentIndex(1)
+            return
+        self.set_ui_mode("this-pc" if host else "ours")
+        self.player_name, self.activity, self.full_retries, self.hosted_items_port, self.hosted_run = "", 0, 0, 0, ""
+        self.link_code = code
+        self.friends_code_file = data_dir() / "friends" / "code.txt" if host else None
+        items = [("Free space check", self.script_cmd("pre-start"))] + self.plan(not host)
+        items.append(("Play: with friends, hosting" if host else "Play: with friends, joining", self.script_cmd("host" if host else "join")))
+        self.enqueue(items)
+
+    def show_friends_code(self):
+        try:
+            code = self.friends_code_file.read_text().strip()
+        except OSError:
+            return
+        self.friends_code_file = None
+        QGuiApplication.clipboard().setText(code)
+        box = QMessageBox(QMessageBox.Icon.Information, "Your friends can join", "This code is on your clipboard. Send it to your friends: they put it in the box on "
+                          "their own launcher's home screen and press Join. It works as long as you play.\n\n" + code, parent=self)
+        box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        box.open()
 
     # settings/set-language: D1_LAUNCHER_LANGUAGE, which d1-linux.sh / d1-mac.sh write to the emulator's config.json before each start
     def ui_set_language(self, act):
@@ -3956,6 +3998,13 @@ class Launcher(QMainWindow):
             self.ui_send(bridge.friends_message(0, b""))
             return
         self.ui_call(friends_call, (key, act["op"], act.get("name", "")), lambda r: self.ui_send(bridge.friends_message(*(r or (0, b"")))))
+
+    def ui_clan_action(self, act):
+        key = read_key()
+        if not key:
+            self.ui_send(bridge.clan_message(0, b""))
+            return
+        self.ui_call(clan_call, (key, act["op"], act.get("name", ""), act.get("tag", "")), lambda r: self.ui_send(bridge.clan_message(*(r or (0, b"")))))
 
     # window/close
     def ui_window_close(self, act):
@@ -4190,6 +4239,8 @@ class Launcher(QMainWindow):
             cl.addWidget(toggle_row("Show what I'm playing in Discord", "Discord rich presence: \"Playing Project Tiger\" with where you are "
                                     "(In orbit, The Tower, a mission). Discord's own activity sharing must be on too. On by default.",
                                     self.f["D1_LAUNCHER_DISCORD"]))
+            self.f["D1_LAUNCHER_DIRECT"] = Switch()
+            cl.addWidget(toggle_row("Connect straight to other players", "Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address. On by default.", self.f["D1_LAUNCHER_DIRECT"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
             cl.addWidget(toggle_row("Start the item manager with the launcher", "With a Test server Play on This PC, starts the item manager too "
                                     "(in this older window without the web screen: when the launcher starts). It ends when the launcher closes. Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
@@ -4564,7 +4615,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 w.setCurrentText(val)
             elif isinstance(w, QCheckBox):
-                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS") else val == "1")
+                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT") else val == "1")
         self.size_choice.set_value(f"{env.get('D1_LAUNCHER_WIDTH') or '1920'}x{env.get('D1_LAUNCHER_HEIGHT') or '1080'}")
         self.guard_changed()
         if not REL and (not self.f["D1_SRC"].text() or not self.f["D1_EMU"].text()):
@@ -4633,7 +4684,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 upd[k] = w.currentText().strip()
             elif isinstance(w, QCheckBox):
-                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS"):
+                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT"):
                     upd[k] = "" if w.isChecked() else "0"
                 else:
                     upd[k] = "1" if w.isChecked() else ""
@@ -4871,6 +4922,9 @@ class Launcher(QMainWindow):
             self.play_relay, self.test_relay = self.test_relay, ""     # kept for a "server full" retry of this same Play
         if self.player_name and label.startswith("Play: project's servers"):
             env.insert("D1_PLAYER_NAME", self.player_name)
+        env.remove("D1_LINK_CODE")
+        if label == "Play: with friends, joining":
+            env.insert("D1_LINK_CODE", self.link_code)
         env.remove("D1_LAUNCHER_ITEMS_PORT")
         if label.startswith("Play: project's servers"):
             self.hosted_run = ""                  # relay-items.txt of this start's run folder, once it says which one
@@ -4929,6 +4983,8 @@ class Launcher(QMainWindow):
                 self.problem = fm
                 if "Waiting and retrying" in fm[1]:
                     self.set_banner(f"{fm[0]} {fm[1]}", "warn")
+            if line.startswith("The code your friends join with") and self.friends_code_file:
+                self.show_friends_code()
             if line.startswith("Mission scripts: off"):
                 self.scripts_off = "  " + line        # stays beside every later step of this start
             pm = progress_for(line)

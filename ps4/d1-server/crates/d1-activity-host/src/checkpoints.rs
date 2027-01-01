@@ -325,6 +325,17 @@ pub fn store_class(path: &std::path::Path, identity: &[u8]) -> Option<u8> {
     known.first().copied().filter(|_| known.len() == 1)
 }
 
+/// Which of its Guardians the player with the character or profile SOID `character` plays, by the store's state file: the
+/// record's key of it. `character` itself when the file says nothing of it.
+pub fn store_guardian(path: &std::path::Path, character: CharacterId) -> CharacterId {
+    let read = || -> Option<CharacterId> {
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+        let key = v.get("guardians")?.get(format!("{character:#018x}"))?.as_str()?;
+        u64::from_str_radix(key.trim_start_matches("0x"), 16).ok()
+    };
+    read().unwrap_or(character)
+}
+
 /// The character the store's state file names (the signed-on one).
 pub fn store_character(path: &std::path::Path) -> Option<CharacterId> {
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
@@ -340,6 +351,8 @@ pub struct ControlFileCheckpointStore {
     index_of: HashMap<u32, u16>,
     mirror: MemoryCheckpointStore,
     others: Option<std::path::PathBuf>,
+    /// From the first line that could not be written at once, all go this way: it waits for the file, and keeps their order.
+    late: std::sync::OnceLock<crate::reward_forward::GrantForwarder>,
 }
 
 impl ControlFileCheckpointStore {
@@ -347,7 +360,7 @@ impl ControlFileCheckpointStore {
     pub fn new(path: impl Into<std::path::PathBuf>, character: CharacterId, index_of: HashMap<u32, u16>) -> Self {
         let path = path.into();
         let state = state_file_for(&path);
-        Self { path, state, character, index_of, mirror: MemoryCheckpointStore::new(), others: None }
+        Self { path, state, character, index_of, mirror: MemoryCheckpointStore::new(), others: None, late: Default::default() }
     }
 
     /// Keep the other players' in `file` ([`OTHERS_FILE`]), with what it holds already.
@@ -407,9 +420,21 @@ impl ControlFileCheckpointStore {
 
     fn send(&self, key: CheckpointKey, verb: &str, rest: &str) {
         let Some(index) = self.index(key) else { return };
-        if let Err(e) = crate::reward_forward::append_line(&self.path, &format!("{verb} {index} {rest}")) {
-            tracing::warn!("checkpoint: {}: {e}", self.path.display());
+        use crate::reward_forward::{append_line, AppendFailure, GrantForwarder};
+        let line = format!("{verb} {index} {rest}");
+        if self.late.get().is_none() {
+            match append_line(&self.path, &line) {
+                Ok(()) => return,
+                Err(AppendFailure::NotWritten(e)) => tracing::warn!("checkpoint: {}: {e}; trying again: {line}", self.path.display()),
+                Err(e) => return tracing::error!("checkpoint: {}: {e}: LOST: {line}", self.path.display()),
+            }
         }
+        let _ = self.late.get_or_init(|| GrantForwarder::new(&self.path)).send(line); // it logs what it can't take
+    }
+
+    /// `key` as the mirror keeps it: by the Guardian who plays, as an account has up to three and each has its own.
+    fn own(&self, key: CheckpointKey) -> CheckpointKey {
+        CheckpointKey { character: store_guardian(&self.state, key.character), ..key }
     }
 
     /// The store's state for this character (read each time: the responder rewrites it).
@@ -420,21 +445,21 @@ impl ControlFileCheckpointStore {
 
 impl CheckpointStore for ControlFileCheckpointStore {
     fn load(&self, key: CheckpointKey) -> Option<Checkpoint> {
-        if let Some(cp) = self.mirror.load(key) {
-            return Some(cp);
+        if let Some(cp) = self.mirror.load(self.own(key)) {
+            return Some(Checkpoint { key, ..cp });
         }
         let index = self.index(key)?;
         let (checkpoints, _) = self.stored()?;
         let (encounter_index, encounter_id, week) = parse_step(checkpoints.get(&index)?)?;
         let cp = Checkpoint { key, encounter_index, encounter_id, week };
-        self.mirror.save(cp.clone());
+        self.mirror.save(Checkpoint { key: self.own(key), ..cp.clone() });
         Some(cp)
     }
 
     fn save(&self, checkpoint: Checkpoint) {
         let key = checkpoint.key;
         self.send(key, "checkpoint", &format_step(&checkpoint));
-        self.mirror.save(checkpoint);
+        self.mirror.save(Checkpoint { key: self.own(key), ..checkpoint });
         self.keep(key);
     }
 
@@ -442,7 +467,7 @@ impl CheckpointStore for ControlFileCheckpointStore {
         if self.load(key).is_some() {
             self.send(key, "checkpoint", "-");
         }
-        self.mirror.clear(key);
+        self.mirror.clear(self.own(key));
         self.keep(key);
     }
 
@@ -450,12 +475,12 @@ impl CheckpointStore for ControlFileCheckpointStore {
         if !encounter_id.is_empty() && !encounter_id.chars().any(char::is_whitespace) {
             self.send(key, "lockout", &format!("{encounter_id} week={week}"));
         }
-        self.mirror.mark_looted(key, encounter_id, week);
+        self.mirror.mark_looted(self.own(key), encounter_id, week);
         self.keep(key);
     }
 
     fn is_looted(&self, key: CheckpointKey, encounter_id: &str, week: u64) -> bool {
-        if self.mirror.is_looted(key, encounter_id, week) {
+        if self.mirror.is_looted(self.own(key), encounter_id, week) {
             return true;
         }
         let Some(index) = self.index(key) else { return false };
@@ -583,6 +608,60 @@ mod tests {
         std::fs::remove_file(&path).unwrap();
         fresh.clear(KEY);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "checkpoint 15 -\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An account's Guardians share the ids the game names them by: what one was paid, and where it stopped, is not the next
+    /// one's, for the signed-on player and for any other in the set.
+    #[test]
+    fn each_guardian_of_a_player_has_its_own_lockouts_and_checkpoints() {
+        let dir = std::env::temp_dir().join(format!("d1-cp-guardians-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("store-control.txt");
+        let plays = |key: u64, guardian: u64| {
+            let state = format!(r#"{{"character":"0x0000000000000007","guardians":{{"{key:#018x}":"{guardian:#018x}"}}}}"#);
+            std::fs::write(state_file_for(&path), state).unwrap();
+        };
+        let store = ControlFileCheckpointStore::new(&path, 7, read_activity_table("index\thash\n15\t0x6d7cc3bc\n"));
+        for player in [7u64, 9] {
+            let key = CheckpointKey { character: player, ..KEY };
+            let at = Checkpoint { key, encounter_index: 1, encounter_id: "the-bridge".into(), week: 2965 };
+            plays(player, player);
+            store.mark_looted(key, "the-abyss", 2965);
+            store.save(at.clone());
+            assert!(store.is_looted(key, "the-abyss", 2965));
+            plays(player, player + 0x10);
+            assert!(!store.is_looted(key, "the-abyss", 2965) && store.load(key).is_none(), "player {player}: another Guardian");
+            plays(player, player);
+            assert!(store.is_looted(key, "the-abyss", 2965));
+            assert_eq!(store.load(key), Some(at), "and the first one again");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A lockout that is lost pays its encounter a second time that week.
+    #[test]
+    fn a_lockout_waits_for_the_stores_file() {
+        let dir = std::env::temp_dir().join(format!("d1-cp-late-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("store-control.txt");
+        std::fs::create_dir_all(&path).unwrap(); // a folder where the file belongs
+        let store = ControlFileCheckpointStore::new(&path, 7, read_activity_table("index\thash\n15\t0x6d7cc3bc\n"));
+        store.mark_looted(KEY, "the-abyss", 2965);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        std::fs::remove_dir(&path).unwrap();
+        store.clear(KEY); // nothing to clear, nothing sent
+        store.save(Checkpoint { key: KEY, encounter_index: 1, encounter_id: "the-bridge".into(), week: 2965 });
+        let want = "lockout 15 the-abyss week=2965\ncheckpoint 15 1 the-bridge week=2965\n";
+        let mut text = String::new();
+        for _ in 0..300 {
+            text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.len() >= want.len() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(text, want);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

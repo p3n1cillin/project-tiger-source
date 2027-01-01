@@ -573,8 +573,8 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_DRAW_STATS': 'emulator measurement knob',
         'D1_GPU_WAIT_YIELD': 'emulator experimental knob',
     }
-    # Full-game keys This PC sets to another value: a new Guardian plays A Guardian Rises, with Our servers' values.
-    NEW_GUARDIAN = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES')
+    # Full-game keys This PC sets to another value: the new-Guardian route and the local Lighthouse test access.
+    SESSION_OVERRIDES = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES', 'D1_UNLOCK_FLAGS')
     LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS',)   # the script bridge needs node, the tiger checkout and the bundle export
 
     def resolve(self, lay, profile):
@@ -606,9 +606,46 @@ class OrbitProfileParity(unittest.TestCase):
             with self.subTest(key=key):
                 if self.lab_only(key):
                     self.assertNotIn((section, key), orbit, f'{key} is lab-only but set in the orbit profile')
-                elif key not in self.NEW_GUARDIAN:
+                elif key not in self.SESSION_OVERRIDES:
                     self.assertEqual(orbit.get((section, key)), value,
                                      f'{key} (full-game.env) is neither inherited by session-base.env nor in LAB_ONLY')
+
+    def test_lighthouse_unlock_is_local_only(self):
+        tower_profile = REPO / 'tools' / 'launcher' / 'session-tower.env'
+        with tempfile.TemporaryDirectory() as tmp:
+            lay = Layout(tmp)
+            hosted = self.resolve(lay, self.FULL_GAME_PROFILE)
+            local = self.resolve(lay, SESSION_PROFILE)
+
+        hosted_flags = {int(flag) for flag in hosted['server', 'D1_UNLOCK_FLAGS'].split(',')}
+        local_flags = {int(flag) for flag in local['server', 'D1_UNLOCK_FLAGS'].split(',')}
+        self.assertNotIn(3914, hosted_flags, 'hosted/full-game profile keeps the flawless Trials gate')
+        self.assertIn(3914, local_flags, 'This PC may visit the Lighthouse without a Trials card')
+        self.assertIn(2161, local_flags, 'This PC may wear Heart of the Foundation without a code')
+        self.assertNotIn(2161, hosted_flags)
+        self.assertIn(162, {int(activity) for activity in local['server', 'D1_AH_TEAM0_ACTIVITIES'].split(',')})
+        self.assertEqual(local['server', 'D1_AH_WORLDS_ACTIVITIES'], 'all')
+        activities = REPO / 'ps4' / 'fixtures' / '56578' / 'worlds' / 'activities.tsv'
+        lighthouse = next(line.split('\t') for line in activities.read_text(encoding='utf-8').splitlines()
+                          if line.startswith('162\t'))
+        self.assertEqual(lighthouse[4:7], ['mercury_social', '8', 'native run'])
+
+        tower = tower_profile.read_text(encoding='utf-8')
+        self.assertRegex(tower, r'(?m)^\?D1_UNLOCK_FLAGS=[\d,]*\b3914(?:,|$)')
+        launcher = (REPO / 'tools' / 'launcher' / 'Start-D1Session.ps1').read_text(encoding='utf-8')
+        self.assertRegex(launcher, r"(?m)^.*server:D1_UNLOCK_FLAGS=[\d,]*\b3914\b[\d,]*'")
+
+    def test_lighthouse_settings_are_named_in_the_servers(self):
+        # The launcher drops a `?` knob whose name it cannot find in the built server.
+        source = ''.join(p.read_text(encoding='utf-8')
+                         for crate in ('d1-activity-host', 'd1-responder')
+                         for p in (REPO / 'ps4' / 'd1-server' / 'crates' / crate / 'src').rglob('*.rs'))
+        for name in ('session-base.env', 'session-tower.env'):
+            profile = (REPO / 'tools' / 'launcher' / name).read_text(encoding='utf-8')
+            knobs = re.findall(r'(?m)^\?(D1_(?:AH_LIGHTHOUSE_\w+|ITEM_LIGHT_BANDS))=', profile)
+            self.assertTrue(knobs)
+            for knob in knobs:
+                self.assertIn(f'"{knob}"', source, f'{name}: {knob}')
 
     def test_orbit_gives_a_new_guardian_the_hosted_mission_values(self):
         hosting = REPO / 'ps4' / 'hosting'
@@ -1094,13 +1131,14 @@ class EmulatorConfig(unittest.TestCase):
             self.assertEqual(got['Vulkan'], {"gpu_id": -1, "pipeline_cache_enabled": True})
             self.assertEqual(self.update(cfg).stdout.strip(), 'unchanged')
 
-    def test_a_file_that_is_not_json_is_left_alone(self):
+    def test_a_file_that_is_not_json_is_put_aside_and_written_anew(self):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = Path(tmp) / 'config.json'
             cfg.write_text('not json {', encoding='utf-8')
             r = self.update(cfg)
-            self.assertNotEqual(r.returncode, 0)
-            self.assertEqual(cfg.read_text(encoding='utf-8'), 'not json {')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(json.loads(cfg.read_text(encoding='utf-8')), D1_CONFIG)
+            self.assertEqual((cfg.parent / 'config.json.broken').read_text(encoding='utf-8'), 'not json {')
 
     def test_setup_check_reports_absent_partial_and_right(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -1208,6 +1246,12 @@ class DumpRegion(unittest.TestCase):
             c = {x['check']: x for x in (j for j in (json.loads(l) for l in r.stdout.splitlines() if l.startswith('{')) if 'check' in j)}
         self.assertFalse(c['eboot_pin']['ok'])
         self.assertNotIn('region', c['eboot_pin']['detail'])
+
+    def test_an_eboot_of_the_right_size_is_called_not_decrypted(self):
+        for eboot, said in ((bytes(len(EBOOT)), True), (b'some other build', False)):
+            with tempfile.TemporaryDirectory() as tmp:
+                r = pwsh(['-File', str(TESTER_SETUP), '-Json'], Layout(tmp, eboot=eboot).env())
+            self.assertEqual('probably not decrypted' in r.stdout, said, r.stdout)
 
     def test_unknown_title_is_refused(self):
         c = self.setup_checks(make_sfo(title_id='CUSA99999'))

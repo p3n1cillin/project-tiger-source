@@ -21,10 +21,12 @@
 pub mod currencies;
 pub mod enemy_drops;
 pub mod engrams;
+pub mod gold_chest;
 pub mod grimoire;
 pub mod item_instance;
 pub mod light;
 pub mod loot;
+pub mod mission_gear;
 pub mod mission_items;
 pub mod placeholders;
 pub mod player_store_adapter;
@@ -33,6 +35,7 @@ pub mod public_event;
 pub mod records;
 pub mod remote;
 pub mod store;
+pub mod strike_hoard;
 pub mod tables;
 pub mod talent_grid;
 
@@ -121,6 +124,24 @@ pub(crate) fn arcadia_already_held<'a>(
     false
 }
 
+const EMBLEM_BUCKET: u32 = 4_274_335_291;
+
+/// Whether `hash` is an emblem the character already has; a stored element that cannot be read counts as it.
+pub(crate) fn emblem_already_held<'a>(
+    hash: u32,
+    overlay_hashes: impl IntoIterator<Item = u32>,
+    stored: impl IntoIterator<Item = &'a [u8]>,
+) -> bool {
+    if !tables::tables().items.get(&hash).is_some_and(|d| d.bucket == EMBLEM_BUCKET) {
+        return false;
+    }
+    if overlay_hashes.into_iter().any(|h| h == hash) {
+        return true;
+    }
+    let content = crate::content::item_index(hash);
+    content.is_some_and(|ci| stored.into_iter().any(|e| element_content(e).map_or(true, |c| c == ci)))
+}
+
 /// "Sparrow S-10", the first Sparrow a Guardian gets: The Warmind gives it (Destiny Game Wiki, "Sparrow"; its walkthroughs have
 /// the Ghost unlock it in the shed at the Mothyards).
 pub(crate) const FIRST_SPARROW: u32 = 1_614_459_137;
@@ -139,6 +160,7 @@ pub const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_REWARDS", "0", "1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md)"),
     ("D1_REWARDS_SEED", "<time>", "fixed seed for every reward roll (decimal or 0x hex), so a grant can be replayed"),
     ("D1_RAID_LOOT_DRAWS", "0", "N = a raid encounter's loot list (an items= grant with source=encounter:) gives a Guardian N pieces of the gear its class can use and one of the other pieces (ship, Sparrow, shader, emblem), by a lot of its own for the week, and every stack; 0 = the whole list. Every other list is given whole"),
+    ("D1_ITEM_LIGHT_BANDS", "", "hash:min-max,... = an item granted by name rolls its Light in that range; for items the manifest gives none (the Year 2 Trials Adept weapons)"),
     ("D1_MISSION1_SHIP_GRANT", "0", "1 = award Arcadia Class Jumpship (2390487994) once per character on A Guardian Rises (0x6e0dae89) completion; skips if already owned or if an existing store item cannot be decoded. Off by default: the grant point is unsourced (notes/guardian-rises-acceptance.md lists it as open), and the This PC post-game watch (d1-agr-postgame-watch.ps1, mission1 route) pushes its own Arcadia, so enable only one of the two"),
 ];
 
@@ -200,8 +222,12 @@ pub const RULES: &[Rule] = &[
     rule("loot.display_map", "A reward display item stands for the stackable item of the same name", "Manifest: item names (reward_display.tsv)", Verified),
     rule("loot.weekly_bonus", "A '(Weekly Bonus Remaining: N)' marker limits the activity's bonus rewards to N a week, per account", "Manifest marker items; per-account scope from cryptarch-guide", Community),
     rule("loot.weekly_items", "An item a reward list names as itself (Armor Core, Etheric Light) is paid once a week per character and activity", "Manifest: DestinyActivityDefinition.rewards; the weekly limit is a placeholder, needs evidence", Placeholder),
+    rule("loot.strike_engrams", "The end of a strike leaves 2 to 5 finished Rare items, a Ghost or an artifact among them (up to level 15 Uncommon engrams), and up to 3 Legendary engrams, instead of one chance for each tier", "cryptarch-guide, the Boss Drop Rewards of every strike playlist (\"2-5 Rare Items\"), a player's memory that they came decrypted, and the items' own sources for which; the chances within those numbers are ours", Community),
+    rule("loot.elders_engram", "The first Challenge of the Elders of an account's week gives a Legendary engram for certain", "cryptarch-guide activityPageData: '(Guaranteed) Legendary Engram (Account Weekly Limit: 1)'; the activity's reward list in the manifest names one", Community),
     rule("loot.mark_limits", "Per-activity Legendary Mark grants and their daily/weekly limits", "cryptarch-guide activityPageData (mark_limits.tsv)", Community),
     rule("loot.drop_chance", "End-of-activity engram chances by tier: up to level 15 only Uncommon (Common dropped too in the original, but no Cryptarch sale we have opens one), above it only Rare and higher", "Level split: community, Destinypedia 'Engram', Destiny table (https://www.destinypedia.com/Engram). Chances: placeholder, needs evidence (not public)", Placeholder),
+    rule("loot.mission_gear", "The first clear of a mission of the first campaign gives a weapon and a piece of armour, Common below level 15, Uncommon from there on, instead of an engram roll", "Project Golden Age's recordings of eleven of the missions (progression/mission-gear.tsv); the level limit from recordings too; which piece is drawn: as likely as any other, not known", Community),
+    rule("loot.strike_key", "A strike of the SIVA Crisis or SIVA Crisis Heroic playlist gives a Skeleton Key one time in five", "One player's count after update 2.5.0: about one in 4.5 over 46 strikes in each playlist (video cpd2Q3-4DVw); a small sample", Community),
     rule("event.tier", "A public event pays Glimmer, XP, materials and, at gold, reputation, an engram and Motes by its tier", "Players' figures for the last version (public_event.rs); how often a 'chance of' comes is a placeholder", Community),
     rule("event.first_gold", "A character's first gold event since the daily reset pays the day's bundle instead", "Players' figures for the last version (public_event.rs); the Exotic Shard's chance is a placeholder", Community),
     rule("loot.per_player", "Each fireteam member's rewards are rolled separately", "Community (D1 personal loot); notes/loot-and-rewards.md design", Community),
@@ -222,8 +248,13 @@ pub const RULES: &[Rule] = &[
     rule("grid.random_roll", "Random nodes pick one of their steps uniformly when the instance is made", "Placeholder distribution, needs evidence", Placeholder),
     rule("grid.node_cost", "A node costs the requirement set its step names (four sets: the element's byte +0x86 picks); subclass nodes are free", "Client content: talent grid steps and the requirement table 0x80A5E242, equal to the manifest on every step", Verified),
     rule("grid.xp_share", "Every equipped item with a grid, and the subclass, gains the full XP the character earns", "Community (that they all gain); the split is a placeholder, needs evidence", Placeholder),
+    rule("kill.drops", "An enemy kill leaves a Rare engram 44 times in 2,046, a Legendary one twice (a Rare one while its gear is above the Guardian's level), and with D1_ENEMY_GEAR_DROPS, from level 16 to 39, an Uncommon weapon or piece of armour 4 times", "34 live sessions, 51539 (2,046 kills); that the finished gear was Uncommon and ends at 40: inferred, from the Tower capture's dismantles and patch notes 2.5.0", Community),
+    rule("kill.drops_low_level", "Up to level 15 a kill leaves an Uncommon engram or, with D1_ENEMY_GEAR_DROPS, a Common weapon or piece of armour (no Cryptarch opens a white engram: the pickup is the item)", "Levels: Destinypedia 'Engram', and the Common rows of the manifest's item sources end at level 15. How often: placeholder, needs evidence (a player's memory, #2043)", Placeholder),
     rule("kill.xp", "A kill pays by its enemy and its yellow bar (data/social/kill-xp.tsv), a boss 250, cut by how far the Guardian stands above the activity's level; the other equipped items gain it uncut; 20 (D1_KILL_XP) when the report names no enemy", "Measured in the original by Project Golden Age (the XP on screen and the public API); six live captures, 51539, have the same 20, 35 and 55. Ours, needs evidence: that all three weapons gain it", Placeholder),
     rule("husk.drop", "A Blade of Crota (a sword Knight) in Fist of Crota leaves the year 1 Husk of the Pit, an Ogre one of the three year 3 ones (level 40, 350 Light), one time in ten", "Where from: community (GameRant, destinygamewiki); that finished gear drops: live captures; how often: placeholder, needs evidence", Placeholder),
+    rule("coins.exotic", "A used Three of Coins gives an Exotic engram from the next Ultra defeated or Crucible match finished 5 times in 100, 5 more for each coin since the last Exotic", "What it waits for and that it stacks: the item's own text; that a miss raises the next chance and an Exotic starts it over: a guide of 2015; how often: placeholder, needs evidence (fitted to players' counts of about five coins for one)", Placeholder),
+    rule("husk.kills", "A year 3 Husk of the Pit is full after about 40 Knights, 20 Wizards or 500 Thrall, by its kind; the year 1 one after 500 Hive", "How long the bar is: 56578 content; what a kill is worth: placeholder, needs evidence (players' memories)", Placeholder),
+    rule("relic.drop", "One kill in a hundred leaves a relic of the Sleeper Simulant at any level, until all four are the Gunsmith's", "What: the items' own objectives and a public guide; how often: placeholder, needs evidence", Placeholder),
     rule("crux.drop", "Crota at level 33 gives a Crux of Crota one time in twenty", "Where from: manifest (the item's source line); how often: placeholder, needs evidence", Placeholder),
     rule("item.element_fields", "Element 0x80801732: SOID +0x00, level +0x18, content index +0x24, XP +0x38, progression ordinal +0x44, grid index +0x58, stat values +0x98", "Client reading (ps4/design/items-and-gear.md section 2)", Verified),
     rule("item.node_state", "Talent-grid node state (+0x5A, 36 bytes) and step selection (+0x7E)", "Client reading: 0 off; a fixed node counts its steps; an option node is 1, its option its +0x7E byte % options; a multi-step node is step + 1. Never seen served, needs evidence", Placeholder),
@@ -235,6 +266,7 @@ pub const RULES: &[Rule] = &[
     // Records and quests
     rule("records.complete", "A record completes when every objective reaches its completionValue", "Manifest: DestinyRecordDefinition objectives, DestinyObjectiveDefinition", Verified),
     rule("records.book_points", "Each completed record adds 1000 to its book's progression", "Placeholder, needs evidence", Placeholder),
+    rule("reputation.bonus", "A worn class item's Champion perk, and a reputation booster for two hours, each give 10 % more of their reputation", "The perks' and items' texts, which name no number; 10 % is a player's memory of the class items, needs evidence", Placeholder),
     rule("records.rewards", "Book rank rewards (rank, item, quantity), each claimed once", "Manifest: DestinyRecordBookDefinition rewards", Verified),
     rule("quests.advance", "A quest step completes when all its objectives do, and the next step in its questline replaces it", "Manifest: quest step objectives and questline setItemHashes order; semantics community", Community),
 ];

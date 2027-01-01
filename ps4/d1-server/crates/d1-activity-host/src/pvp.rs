@@ -19,9 +19,9 @@
 //!
 //! **The rules are data** (`ps4/fixtures/56578/activities/crucible.json`): modes, maps,
 //! playlists, Iron Banner and Trials. The game's own scoring lives in its content (the scoreboard
-//! definition's rules), which is not exported yet; until it is, each mode's scoring and limits are
-//! **stand-ins, labelled so**, written in the content's own rule shape so the export can replace
-//! them value for value.
+//! definition's rules), and what a match is won by and what a kill is worth in its mode records ([`RecordRules`]): a match
+//! plays by the record its playlist names. Each mode's own numbers here are **stand-ins, labelled so**, for what no record
+//! has a known option for (a Relic, a race).
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -44,6 +44,16 @@ pub fn fnv1(s: &str) -> u32 {
 pub fn score_hash() -> u32 {
     fnv1("score")
 }
+
+/// The round modes' own stats (scoreboard definition `0x80AAEC0C`): a team's 1 while it has won the round that is over, by which
+/// the client tells the winner (56578 `0x4005C0`), and a player's 1 while they stand.
+pub const ROUND_WON: &str = "round_won";
+pub const IS_ALIVE: &str = "is_alive";
+
+/// A player's kills in this life, and the most they had in one, whose name is not known: the definitions count the first with each
+/// kill, and keep the larger of the two in the second.
+pub const KILLING_SPREE: &str = "killing_spree";
+pub const BEST_SPREE: u32 = 0x925B_3DC8;
 
 // ---------------------------------------------------------------------------------------------
 // Data (crucible.json)
@@ -82,6 +92,8 @@ pub enum TieRule {
     SuddenDeath,
     /// Rounds: the team with more players alive takes the round.
     MostAlive,
+    /// Rounds: a zone opens, and the team that takes it takes the round ([`MatchPhase::SuddenDeath`]); if nobody does, as [`Self::MostAlive`].
+    Zone,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -93,6 +105,24 @@ pub struct RoundRules {
     /// Players respawn during a round (false: Elimination, revives only).
     #[serde(default)]
     pub respawn: bool,
+    /// From the record: deciseconds from a round's end until the world starts again (`quick_wipe_timer`), and the seconds
+    /// the client then shows the round's screen before it stands its player up (`hard_wipe_ui_seconds`, 56578 `0x3D5B10`).
+    #[serde(default)]
+    pub quick_wipe_timer: u32,
+    #[serde(default)]
+    pub hard_wipe_ui_seconds: f64,
+}
+
+impl RoundRules {
+    /// From a round's end until the world starts again.
+    pub fn wipe_ms(&self) -> Millis {
+        Millis::from(self.quick_wipe_timer) * 100
+    }
+
+    /// From then until the client stands its player up: its own second for the fade on top.
+    pub fn screen_ms(&self) -> Millis {
+        (self.hard_wipe_ui_seconds.max(0.0) * 1000.0) as Millis + 1_000
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -109,9 +139,9 @@ pub struct ModeDef {
     pub time_limit_s: Option<u32>,
     #[serde(default)]
     pub rounds: Option<RoundRules>,
-    /// A lead this large ends the match early.
+    /// The mercy rule, from the record ([`RecordRules::mercy`]).
     #[serde(default)]
-    pub mercy_lead: Option<f64>,
+    pub mercy: Option<[f64; 2]>,
     #[serde(default)]
     pub tie: TieRule,
     pub scoring: Vec<ScoringDef>,
@@ -124,12 +154,26 @@ pub struct ModeDef {
     /// The game's own mode records that play by this mode's rules, by name hash (`mode-records.tsv`).
     #[serde(default)]
     pub records: Vec<u32>,
+    /// How often holding a zone counts, from the record ([`RecordRules::zone_interval_s`]).
+    #[serde(default)]
+    pub zone_interval_s: u32,
+    /// The columns its scoreboard has beyond the common ones, from the record ([`RecordRules::board`]).
+    #[serde(default)]
+    pub board: Option<Board>,
+    /// The waits of what it plays for, from the record ([`RecordRules::delays`]).
+    #[serde(default)]
+    pub delays: BTreeMap<String, f64>,
     pub evidence: Evidence,
 }
 
 impl ModeDef {
     pub fn is_ffa(&self) -> bool {
         self.teams == 0
+    }
+
+    /// What wins the match, as the client's `score_to_win` has it: the score, or the rounds of a mode played in rounds.
+    pub fn goal(&self) -> Option<i32> {
+        self.rounds.as_ref().map(|r| f64::from(r.wins_needed)).or(self.score_limit).map(|v| v as i32)
     }
 
     /// The mode's scoring as scoreboard rules, in the content's own shape: `var + points`.
@@ -175,7 +219,159 @@ pub struct PlaylistDef {
     pub level_advantages: bool,
     #[serde(default)]
     pub matchmade: bool,
+    /// The game's own mode record it is played by ([`RecordRules`]).
+    #[serde(default)]
+    pub record: Option<u32>,
+    /// How many players its match holds (a Private Match of two sides: twelve in every mode).
+    #[serde(default)]
+    pub max_players: Option<u8>,
     pub evidence: Evidence,
+}
+
+/// Our names for a kill whose side holds one, two or three zones: what it brings on top (Control's records alone have it).
+pub const ZONE_KILLS: [&str; 3] = ["kill_with_1_zone", "kill_with_2_zones", "kill_with_3_zones"];
+
+/// Our names for a kill of a kind that brings something on top, and the incidents (56578) of which one is in the report of every such kill
+/// of a Guardian. Which they are is Project Golden Age's reading of the client's incident filters, taken over by the incidents' name hashes.
+/// Three of the melees that have a name of their own are in none of them.
+pub const KILL_KINDS: [(&str, &[u32]); 5] = [
+    ("precision_kill", &[624, 665, 1424, 2333, 2584, 2833, 3193, 3695]),
+    ("melee_kill", &[288, 428, 437, 594, 907, 1494, 2260, 2710, 3302, 3825]),
+    ("grenade_kill", &[523, 3662]),
+    ("super_kill", &[1707]),
+    ("heavy_kill", &[3549]),
+];
+
+/// The numbers one of the game's own mode records has in the content (`mode-records.tsv`, `mode-options.tsv`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RecordRules {
+    pub hash: u32,
+    /// The score that wins, or the rounds in a mode played in rounds.
+    pub score_to_win: f64,
+    /// Of the match, or of a round.
+    pub time_limit_s: u32,
+    /// The wait for the next life; below 0 nobody comes back.
+    pub respawn_s: f64,
+    /// How often `zone_held` counts; 0: the mode does not say.
+    #[serde(default)]
+    pub zone_interval_s: u32,
+    /// Of a mode played in rounds: see [`RoundRules`].
+    #[serde(default)]
+    pub quick_wipe_timer: u32,
+    #[serde(default)]
+    pub hard_wipe_ui_seconds: f64,
+    /// The scoreboard definition it plays by ([`Records::boards`]).
+    #[serde(default)]
+    pub board: u32,
+    /// The mercy rule, in a mode that has it: what of `score_to_win` the leader has at least and the other side at most.
+    #[serde(default)]
+    pub mercy: Option<[f64; 2]>,
+    /// How long what the mode plays for keeps its players waiting, in seconds.
+    #[serde(default)]
+    pub delays: BTreeMap<String, f64>,
+    /// What each incident of ours is worth.
+    pub points: BTreeMap<String, f64>,
+}
+
+impl RecordRules {
+    /// What counts for the side as well. The options do not say who gets what; in recorded matches a side's score is the sum of its
+    /// players' (notes/crucible-modes), and Clash ends at scores like 10145.
+    const FOR_THE_SIDE: [&'static str; 13] = ["player_kill", "zone_captured", "zone_neutralized", "zone_held", "zones_all", "spark_scored", "crest_collected", "relic_captured", "relic_salvaged", "probe_canceled", ZONE_KILLS[0], ZONE_KILLS[1], ZONE_KILLS[2]];
+
+    /// Put the record's numbers in place of `m`'s own.
+    fn apply(&self, m: &mut ModeDef) {
+        match m.rounds.as_mut() {
+            Some(r) => {
+                (r.wins_needed, r.time_limit_s) = (self.score_to_win as u32, Some(self.time_limit_s));
+                (r.quick_wipe_timer, r.hard_wipe_ui_seconds) = (self.quick_wipe_timer, self.hard_wipe_ui_seconds);
+            }
+            None => (m.score_limit, m.time_limit_s) = (Some(self.score_to_win), Some(self.time_limit_s)),
+        }
+        m.zone_interval_s = self.zone_interval_s;
+        m.mercy = self.mercy;
+        m.delays.clone_from(&self.delays);
+        m.scoring.retain(|s| s.stat != default_stat() || !self.points.contains_key(&s.incident));
+        // Every record has the kinds of kill and the assist, also where a kill itself is worth nothing. Nothing of the kind is paid there, and
+        // where Crests are counted no assist or revive either: they would be fifty Crests.
+        let kills_pay = self.points.get("player_kill").is_some_and(|p| *p > 0.0);
+        let crests = self.points.contains_key("crest_collected");
+        for (incident, &points) in self.points.iter().filter(|(_, p)| **p != 0.0) {
+            let kind = KILL_KINDS.iter().any(|(k, _)| k == incident);
+            if kind && !kills_pay || crests && ["player_assist", "player_revive"].contains(&incident.as_str()) {
+                continue;
+            }
+            // Where rounds are counted, the side's score is its rounds.
+            let side = m.rounds.is_none() && (kind || Self::FOR_THE_SIDE.contains(&incident.as_str()) || kills_pay && incident == "player_assist");
+            m.scoring.push(ScoringDef { incident: incident.clone(), points, stat: default_stat(), credit: if side { Credit::Both } else { Credit::Player } });
+        }
+    }
+}
+
+/// Whom a client's report counts for: the player it is about, or one of those a kill's or a Crest's names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CountsFor {
+    Player,
+    Killer,
+    Victim,
+    Picker,
+}
+
+/// One incident of the clients that counts one in a column of a player's.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BoardCount {
+    /// Its name's hash.
+    pub incident: u32,
+    pub stat: u32,
+    pub of: CountsFor,
+}
+
+/// What a mode's own scoreboard definition has beyond the columns they all begin with (`scoreboard-definitions.json`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Board {
+    pub tag: u32,
+    /// The stats of the columns after the common ones, by name hash, in their order.
+    pub stats: Vec<u32>,
+    pub counts: Vec<BoardCount>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Records {
+    pub rules: Vec<RecordRules>,
+    #[serde(default)]
+    pub boards: Vec<Board>,
+}
+
+/// What an option of a Private Match's lobby sets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LobbySets {
+    Score,
+    Rounds,
+    Time,
+    RoundTime,
+}
+
+/// One option of the lobby and the values it offers, in the content's order: the launch names both by their place.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LobbyOption {
+    pub option: u16,
+    pub sets: LobbySets,
+    pub values: Vec<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Lobby {
+    pub options: Vec<LobbyOption>,
+}
+
+/// What a launch says about its match beside the playlist.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Launched {
+    /// The mode record of the playlist's entry that is played ([`crate::playlist_entries`]).
+    pub record: Option<u32>,
+    /// What was chosen in the lobby of a Private Match: `(option, value)`, each a place in the content's lists.
+    pub options: Vec<(u16, u16)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -233,6 +429,10 @@ pub struct CrucibleData {
     pub iron_banner: IronBannerRules,
     pub trials: TrialsRules,
     pub rewards: RewardRules,
+    #[serde(default)]
+    pub records: Records,
+    #[serde(default)]
+    pub lobby: Lobby,
 }
 
 /// The modes the Crucible must have.
@@ -247,6 +447,36 @@ impl CrucibleData {
     /// The mode that plays the game's own mode record `hash`.
     pub fn mode_of_record(&self, hash: u32) -> Option<&ModeDef> {
         self.modes.iter().find(|m| m.records.contains(&hash))
+    }
+
+    /// The rules a match of `playlist` plays by: its mode record's, or its entry's, for as many players as it holds, with
+    /// what was chosen in the lobby.
+    pub fn rules(&self, playlist: &PlaylistDef, launched: &Launched) -> Option<ModeDef> {
+        let record = launched.record.or(playlist.record);
+        // Crimson Doubles is a Doubles by its name and plays rounds by its record.
+        let rounds = |m: &&ModeDef| m.rounds.is_some() && self.mode(&playlist.mode).is_some_and(|own| own.rounds.is_none());
+        let mut m = launched.record.and_then(|r| self.mode_of_record(r))
+            .or_else(|| playlist.record.and_then(|r| self.mode_of_record(r)).filter(rounds))
+            .or_else(|| self.mode(&playlist.mode))?.clone();
+        if let Some(n) = playlist.max_players.filter(|n| *n > 0 && n % m.teams.max(1) == 0) {
+            (m.max_players, m.team_size) = (n, n / m.teams.max(1));
+        }
+        if let Some(r) = self.records.rules.iter().find(|r| Some(r.hash) == record) {
+            r.apply(&mut m);
+            m.board = self.records.boards.iter().find(|b| b.tag == r.board).cloned();
+        }
+        for (option, value) in &launched.options {
+            let Some(o) = self.lobby.options.iter().find(|o| o.option == *option) else { continue };
+            let Some(&v) = o.values.get(usize::from(*value)) else { continue };
+            match (o.sets, m.rounds.as_mut()) {
+                (LobbySets::Score, None) => m.score_limit = Some(f64::from(v)),
+                (LobbySets::Time, None) => m.time_limit_s = Some(v),
+                (LobbySets::Rounds, Some(r)) => r.wins_needed = v,
+                (LobbySets::RoundTime, Some(r)) => r.time_limit_s = Some(v),
+                _ => {}
+            }
+        }
+        Some(m)
     }
 
     pub fn playlist(&self, hash: u32) -> Option<&PlaylistDef> {
@@ -483,6 +713,14 @@ impl Scoreboard {
         }
     }
 
+    pub fn set_player_stat(&mut self, player: CharacterId, name_hash: u32, value: f64) {
+        self.players.entry(player).or_default().insert(name_hash, value);
+    }
+
+    pub fn set_team_stat(&mut self, team: i32, name_hash: u32, value: f64) {
+        self.teams.entry(team).or_default().insert(name_hash, value);
+    }
+
     pub fn player_stat(&self, player: CharacterId, name_hash: u32) -> f64 {
         self.players.get(&player).and_then(|s| s.get(&name_hash)).copied().unwrap_or(0.0)
     }
@@ -561,7 +799,7 @@ pub enum MatchPhase {
     Playing { round: u32, ends_at: Option<Millis> },
     /// Rounds: between two rounds.
     RoundOver { round: u32, winner: Option<i32>, next_at: Millis },
-    /// The clock ran out level; the next point wins.
+    /// The clock ran out level; the next point wins, or in rounds the zone that opens then.
     SuddenDeath { round: u32 },
     Ended,
 }
@@ -575,6 +813,8 @@ pub enum MatchEvent {
     /// Any other scoring incident (a zone captured, a relic held, a spark scored, a crest taken).
     Incident { name: String, player: Option<CharacterId>, team: Option<i32> },
     Revive(CharacterId),
+    /// Rounds: every player's world has started again, so the next round begins.
+    WorldBack,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -617,20 +857,29 @@ pub enum MatchEffect {
     Phase(MatchPhase),
     Scoreboard(ScoreboardState),
     RoundWon { round: u32, team: Option<i32> },
+    /// The mercy rule: the clock has [`MERCY_MS`] left.
+    Mercy,
     Ended(MatchResult),
 }
+
+/// How long a match goes on once the mercy rule is active: in a recorded one the clock falls to 0:10 (notes/crucible-modes/salvage.md).
+pub const MERCY_MS: Millis = 10_000;
 
 /// Lobby and countdown timings (stand-ins: the client's own pregame timer is content).
 #[derive(Clone, Copy, Debug)]
 pub struct Timings {
     pub min_players: usize,
     pub countdown_ms: Millis,
+    /// The longest a round's end waits for [`MatchEvent::WorldBack`].
     pub round_break_ms: Millis,
+    /// Rounds: how long the zone that decides one stays open; 0: none opens. No option of the round modes' records names it. 30 s in
+    /// recorded matches of Trials and Crimson Doubles (notes/crucible-modes).
+    pub tiebreaker_ms: Millis,
 }
 
 impl Default for Timings {
     fn default() -> Self {
-        Self { min_players: 2, countdown_ms: 10_000, round_break_ms: 5_000 }
+        Self { min_players: 2, countdown_ms: 10_000, round_break_ms: 5_000, tiebreaker_ms: 30_000 }
     }
 }
 
@@ -651,6 +900,12 @@ pub struct CrucibleMatch {
     round_wins: BTreeMap<i32, u32>,
     now: Millis,
     result: Option<MatchResult>,
+    /// The countdown waits, however many are in the lobby ([`Self::hold`]).
+    held: bool,
+    /// The mercy rule is active.
+    mercy: bool,
+    /// Rounds: when the zone that decides this one closes.
+    tiebreaker_ends: Option<Millis>,
 }
 
 impl CrucibleMatch {
@@ -666,6 +921,24 @@ impl CrucibleMatch {
             round_wins: BTreeMap::new(),
             now,
             result: None,
+            held: false,
+            mercy: false,
+            tiebreaker_ends: None,
+        }
+    }
+
+    /// Hold the countdown back, or let it start.
+    pub fn hold(&mut self, on: bool) -> Vec<MatchEffect> {
+        self.held = on;
+        let mut fx = Vec::new();
+        self.count_down(&mut fx);
+        fx
+    }
+
+    fn count_down(&mut self, fx: &mut Vec<MatchEffect>) {
+        if self.phase == MatchPhase::Lobby && !self.held && self.players.len() >= self.timings.min_players {
+            let at = self.now + self.timings.countdown_ms;
+            self.set_phase(MatchPhase::Countdown { starts_at: at }, fx);
         }
     }
 
@@ -684,6 +957,13 @@ impl CrucibleMatch {
 
     pub fn team_of(&self, p: CharacterId) -> Option<i32> {
         self.players.get(&p).and_then(|s| s.team)
+    }
+
+    /// The one teammate alive, in play, of a player who is down.
+    pub fn only_living_mate(&self, p: CharacterId) -> Option<CharacterId> {
+        let down = self.players.get(&p).filter(|s| !s.alive && self.playing().is_some())?;
+        let mut mates = self.players.iter().filter(|(id, s)| **id != p && s.alive && s.team == down.team);
+        mates.next().map(|(id, _)| *id).filter(|_| mates.next().is_none())
     }
 
     pub fn round_wins(&self, team: i32) -> u32 {
@@ -708,6 +988,16 @@ impl CrucibleMatch {
         for s in self.players.values_mut() {
             s.alive = true;
         }
+        if self.mode.rounds.is_some() {
+            for p in self.players.keys().copied().collect::<Vec<_>>() {
+                self.scoreboard.set_player_stat(p, fnv1(IS_ALIVE), 1.0);
+                self.scoreboard.set_player_stat(p, fnv1(KILLING_SPREE), 0.0);
+            }
+            for t in self.teams() {
+                self.scoreboard.set_team_stat(t, fnv1(ROUND_WON), 0.0);
+            }
+            fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
+        }
         let limit = match &self.mode.rounds {
             Some(r) => r.time_limit_s,
             None => self.mode.time_limit_s,
@@ -729,7 +1019,7 @@ impl CrucibleMatch {
         }
     }
 
-    fn playing(&self) -> Option<u32> {
+    pub(crate) fn playing(&self) -> Option<u32> {
         match self.phase {
             MatchPhase::Playing { round, .. } | MatchPhase::SuddenDeath { round } => Some(round),
             _ => None,
@@ -749,13 +1039,10 @@ impl CrucibleMatch {
                     return fx;
                 }
                 // A player joining mid-round in a round mode waits for the next round.
-                let alive = self.mode.rounds.is_none() || !matches!(self.phase, MatchPhase::Playing { .. });
+                let alive = self.mode.rounds.is_none() || !matches!(self.phase, MatchPhase::Playing { .. } | MatchPhase::SuddenDeath { .. });
                 self.players.insert(player, Slot { team, alive });
                 self.scoreboard.set_team(player, team);
-                if self.phase == MatchPhase::Lobby && self.players.len() >= self.timings.min_players {
-                    let at = self.now + self.timings.countdown_ms;
-                    self.set_phase(MatchPhase::Countdown { starts_at: at }, &mut fx);
-                }
+                self.count_down(&mut fx);
             }
             MatchEvent::Leave(p) => {
                 self.players.remove(&p);
@@ -790,6 +1077,7 @@ impl CrucibleMatch {
                     }
                     MatchPhase::Playing { round, ends_at: Some(end) } if now >= end => self.time_up(round, &mut fx),
                     MatchPhase::RoundOver { round, next_at, .. } if now >= next_at => self.start_round(round + 1, &mut fx),
+                    MatchPhase::SuddenDeath { round } if self.tiebreaker_ends.is_some_and(|at| now >= at) => self.time_up(round, &mut fx),
                     _ => {}
                 }
             }
@@ -801,6 +1089,7 @@ impl CrucibleMatch {
                 if !respawns {
                     if let Some(s) = self.players.get_mut(&victim) {
                         s.alive = false;
+                        self.scoreboard.set_player_stat(victim, fnv1(IS_ALIVE), 0.0);
                     }
                 }
                 // A suicide or an environment kill scores no kill.
@@ -822,6 +1111,15 @@ impl CrucibleMatch {
                         s.alive = true;
                     }
                     self.score_incident("player_revive", &[p], None);
+                    if self.mode.rounds.is_some() {
+                        self.scoreboard.set_player_stat(p, fnv1(IS_ALIVE), 1.0);
+                        fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
+                    }
+                }
+            }
+            MatchEvent::WorldBack => {
+                if let MatchPhase::RoundOver { round, .. } = self.phase {
+                    self.start_round(round + 1, &mut fx);
                 }
             }
             MatchEvent::Incident { name, player, team } => {
@@ -829,6 +1127,10 @@ impl CrucibleMatch {
                     return fx;
                 }
                 let players: Vec<CharacterId> = player.into_iter().collect();
+                if let (MatchPhase::SuddenDeath { round }, "zone_captured", Some(t), Some(rules)) = (&self.phase, name.as_str(), team, self.mode.rounds.clone()) {
+                    self.round_over(*round, Some(t), &rules, &mut fx);
+                    return fx;
+                }
                 if self.score_incident(&name, &players, team) {
                     fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
                     self.check_limits(&mut fx);
@@ -838,6 +1140,19 @@ impl CrucibleMatch {
         fx
     }
 
+    /// Give `player` alone what `incident` is worth to a player: their team was credited without them.
+    pub fn credit(&mut self, incident: &str, player: CharacterId) {
+        let h = fnv1(incident);
+        for r in self.rules.iter().filter(|r| r.incident_name == h && r.flags & SCOPE_PLAYER != 0) {
+            self.scoreboard.apply_rule(&ScoreRule { flags: SCOPE_PLAYER, ..r.clone() }, &[player], None);
+        }
+    }
+
+    /// One more in the column `stat` of `player`'s.
+    pub fn count(&mut self, player: CharacterId, stat: u32) {
+        *self.scoreboard.players.entry(player).or_default().entry(stat).or_default() += 1.0;
+    }
+
     /// Apply every rule named `incident`; whether any matched.
     fn score_incident(&mut self, incident: &str, players: &[CharacterId], team: Option<i32>) -> bool {
         let h = fnv1(incident);
@@ -845,6 +1160,18 @@ impl CrucibleMatch {
         for r in self.rules.iter().filter(|r| r.incident_name == h) {
             self.scoreboard.apply_rule(r, players, team);
             any = true;
+        }
+        for &p in players {
+            match incident {
+                "player_kill" => {
+                    self.count(p, fnv1(KILLING_SPREE));
+                    let best = self.scoreboard.player_stat(p, BEST_SPREE).max(self.scoreboard.player_stat(p, fnv1(KILLING_SPREE)));
+                    self.scoreboard.set_player_stat(p, BEST_SPREE, best);
+                }
+                // Here with the death; the definitions, when the next life begins.
+                "player_death" => self.scoreboard.set_player_stat(p, fnv1(KILLING_SPREE), 0.0),
+                _ => {}
+            }
         }
         any
     }
@@ -897,11 +1224,13 @@ impl CrucibleMatch {
                 self.end(Some(t), false, fx);
                 return true;
             }
-            if let Some(m) = self.mode.mercy_lead {
-                let second = self.teams().into_iter().filter(|o| *o != t).map(|o| self.scoreboard.team_score(o)).fold(f64::MIN, f64::max);
-                if s - second >= m {
-                    self.end(Some(t), true, fx);
-                    return true;
+            if let (Some([leads, trails]), Some(limit), MatchPhase::Playing { ends_at, .. }, false) = (self.mode.mercy, self.mode.score_limit, &mut self.phase, self.mercy) {
+                let second = (0..i32::from(self.mode.teams)).filter(|o| *o != t).map(|o| self.scoreboard.team_score(o)).fold(f64::MIN, f64::max);
+                if s >= leads * limit && second <= trails * limit {
+                    let at = self.now + MERCY_MS;
+                    *ends_at = Some(ends_at.map_or(at, |e| e.min(at)));
+                    self.mercy = true;
+                    fx.push(MatchEffect::Mercy);
                 }
             }
         }
@@ -926,13 +1255,24 @@ impl CrucibleMatch {
         }
     }
 
+    /// When what is played now is over by the clock: the play, or the zone that decides a round.
+    pub fn ends_at(&self) -> Option<Millis> {
+        match self.phase {
+            MatchPhase::Playing { ends_at, .. } => ends_at,
+            MatchPhase::SuddenDeath { .. } => self.tiebreaker_ends,
+            _ => None,
+        }
+    }
+
     fn round_over(&mut self, round: u32, winner: Option<i32>, rules: &RoundRules, fx: &mut Vec<MatchEffect>) {
+        self.tiebreaker_ends = None;
         fx.push(MatchEffect::RoundWon { round, team: winner });
         if let Some(t) = winner {
             let w = self.round_wins.entry(t).or_default();
             *w += 1;
             // The team's round count is its score on the board.
             *self.scoreboard.teams.entry(t).or_default().entry(score_hash()).or_default() += 1.0;
+            self.scoreboard.set_team_stat(t, fnv1(ROUND_WON), 1.0);
             fx.push(MatchEffect::Scoreboard(self.scoreboard.state()));
             if *w >= rules.wins_needed {
                 self.end(Some(t), false, fx);
@@ -946,8 +1286,13 @@ impl CrucibleMatch {
     fn time_up(&mut self, round: u32, fx: &mut Vec<MatchEffect>) {
         if let Some(rules) = self.mode.rounds.clone() {
             let alive_of = |t: i32| self.players.values().filter(|s| s.team == Some(t) && s.alive).count();
+            if self.mode.tie == TieRule::Zone && self.timings.tiebreaker_ms > 0 && matches!(self.phase, MatchPhase::Playing { .. }) {
+                self.tiebreaker_ends = Some(self.now + self.timings.tiebreaker_ms);
+                self.set_phase(MatchPhase::SuddenDeath { round }, fx);
+                return;
+            }
             let winner = match self.mode.tie {
-                TieRule::MostAlive => {
+                TieRule::MostAlive | TieRule::Zone => {
                     let mut counts: Vec<(i32, usize)> = self.teams().into_iter().map(|t| (t, alive_of(t))).collect();
                     counts.sort_by(|a, b| b.1.cmp(&a.1));
                     (counts.len() >= 2 && counts[0].1 > counts[1].1).then(|| counts[0].0)
@@ -962,7 +1307,7 @@ impl CrucibleMatch {
             return;
         }
         match self.leader() {
-            Some((t, _)) => self.end(Some(t), false, fx),
+            Some((t, _)) => self.end(Some(t), self.mercy, fx),
             None if self.mode.tie == TieRule::SuddenDeath => self.set_phase(MatchPhase::SuddenDeath { round }, fx),
             None => self.end(None, false, fx),
         }
@@ -1087,12 +1432,15 @@ mod tests {
             score_limit: Some(300.0),
             time_limit_s: Some(600),
             rounds: None,
-            mercy_lead: Some(250.0),
+            mercy: None,
             tie: TieRule::SuddenDeath,
             scoring: kills(100.0),
             objective: None,
             type_hashes: vec![],
             records: vec![],
+            zone_interval_s: 0,
+            board: None,
+            delays: BTreeMap::new(),
             evidence: ev(),
         })
     }
@@ -1106,13 +1454,16 @@ mod tests {
             max_players: 4,
             score_limit: None,
             time_limit_s: None,
-            rounds: Some(RoundRules { wins_needed: 2, time_limit_s: Some(120), respawn: false }),
-            mercy_lead: None,
+            rounds: Some(RoundRules { wins_needed: 2, time_limit_s: Some(120), respawn: false, quick_wipe_timer: 20, hard_wipe_ui_seconds: 14.0 }),
+            mercy: None,
             tie: TieRule::MostAlive,
             scoring: kills(100.0),
             objective: None,
             type_hashes: vec![],
             records: vec![],
+            zone_interval_s: 0,
+            board: None,
+            delays: BTreeMap::new(),
             evidence: ev(),
         })
     }
@@ -1224,14 +1575,29 @@ mod tests {
     #[test]
     fn mercy_and_sudden_death() {
         let mut mode = (*clash()).clone();
-        mode.score_limit = Some(10_000.0);
+        mode.score_limit = Some(1_000.0);
+        mode.mercy = Some([0.6, 0.2]);
+        let kill = |m: &mut CrucibleMatch, killer, victim| m.handle(MatchEvent::Kill { killer: Some(killer), victim, assists: vec![] });
+        // 600 of 1000 to 200: ten more seconds, and who leads then wins. More kills do not start it again.
         let mut m = started(Arc::new(mode.clone()), &[1, 2]);
-        m.handle(MatchEvent::Kill { killer: Some(1), victim: 2, assists: vec![] });
-        m.handle(MatchEvent::Kill { killer: Some(1), victim: 2, assists: vec![] });
-        let fx = m.handle(MatchEvent::Kill { killer: Some(1), victim: 2, assists: vec![] });
-        assert!(matches!(fx.last(), Some(MatchEffect::Ended(r)) if r.mercy));
+        for (killer, victim) in [(2, 1), (2, 1), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2)] {
+            assert!(!kill(&mut m, killer, victim).contains(&MatchEffect::Mercy));
+        }
+        m.handle(MatchEvent::Tick(20_000));
+        assert!(kill(&mut m, 1, 2).contains(&MatchEffect::Mercy));
+        assert_eq!(m.ends_at(), Some(30_000));
+        m.handle(MatchEvent::Tick(25_000));
+        assert!(!kill(&mut m, 1, 2).contains(&MatchEffect::Mercy));
+        assert!(m.handle(MatchEvent::Tick(29_900)).is_empty());
+        let fx = m.handle(MatchEvent::Tick(30_000));
+        assert!(matches!(fx.last(), Some(MatchEffect::Ended(r)) if r.mercy && r.winning_team == m.team_of(1)));
+        // With 300 the other side is still in it.
+        let mut m = started(Arc::new(mode.clone()), &[1, 2]);
+        for (killer, victim) in [(2, 1), (2, 1), (2, 1), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2)] {
+            assert!(!kill(&mut m, killer, victim).contains(&MatchEffect::Mercy));
+        }
         // Level at the horn: sudden death, then the next kill wins.
-        mode.mercy_lead = None;
+        mode.mercy = None;
         let mut m = started(Arc::new(mode), &[1, 2]);
         m.handle(MatchEvent::Kill { killer: Some(1), victim: 2, assists: vec![] });
         m.handle(MatchEvent::Kill { killer: Some(2), victim: 1, assists: vec![] });
@@ -1252,7 +1618,11 @@ mod tests {
         assert!(fx.contains(&MatchEffect::RoundWon { round: 1, team: Some(a) }));
         assert_eq!(m.round_wins(a), 1);
         assert!(matches!(m.phase(), MatchPhase::RoundOver { round: 1, .. }));
+        let (won, alive) = (fnv1(ROUND_WON), fnv1(IS_ALIVE));
+        assert_eq!((m.scoreboard.team_stat(won, a), m.scoreboard.team_stat(won, 1 - a)), (1.0, 0.0), "who won is on the board");
+        assert_eq!((m.scoreboard.player_stat(1, alive), m.scoreboard.player_stat(foes[0], alive)), (1.0, 0.0));
         m.handle(MatchEvent::Tick(15_000));
+        assert_eq!((m.scoreboard.team_stat(won, a), m.scoreboard.player_stat(foes[0], alive)), (0.0, 1.0), "and gone with the next round");
         assert!(matches!(m.phase(), MatchPhase::Playing { round: 2, .. }));
         // Round 2: a revive keeps team b in it; the clock then runs out with b ahead on players.
         m.handle(MatchEvent::Kill { killer: Some(foes[0]), victim: 1, assists: vec![] });
@@ -1270,6 +1640,51 @@ mod tests {
         assert_eq!(m.scoreboard.team_score(a), 2.0 + 400.0, "round wins plus kill points");
     }
 
+    /// A round nobody has won when its time is over opens a zone: whoever takes it, or stands alone meanwhile, has the round; and
+    /// if nobody does, the side with more left. Level, it is drawn.
+    #[test]
+    fn a_zone_decides_a_round_whose_time_is_over() {
+        let zone = |team| MatchEvent::Incident { name: "zone_captured".into(), player: None, team: Some(team) };
+        let at_the_end = || {
+            let mode = ModeDef { tie: TieRule::Zone, ..(*elimination()).clone() };
+            let mut m = started(Arc::new(mode), &[1, 2, 3, 4]);
+            let MatchPhase::Playing { ends_at: Some(end), .. } = *m.phase() else { panic!("{:?}", m.phase()) };
+            m.handle(zone(1));
+            assert_eq!(m.round_wins(1), 0, "no zone is open before");
+            assert_eq!(m.ends_at(), Some(end));
+            assert_eq!(m.handle(MatchEvent::Tick(end)), [MatchEffect::Phase(MatchPhase::SuddenDeath { round: 1 })]);
+            assert_eq!(m.ends_at(), Some(end + 30_000), "the clock has the zone's time");
+            (m, end)
+        };
+        let won = |fx: &[MatchEffect]| fx.iter().find_map(|e| if let MatchEffect::RoundWon { team, .. } = e { Some(*team) } else { None });
+        let (mut m, _) = at_the_end();
+        assert_eq!(won(&m.handle(zone(1))), Some(Some(1)));
+        let (mut m, end) = at_the_end();
+        assert_eq!(won(&m.handle(MatchEvent::Tick(end + 29_000))), None);
+        assert_eq!(won(&m.handle(MatchEvent::Tick(end + 30_000))), Some(None), "level: drawn");
+        assert_eq!((m.round_wins(0), m.round_wins(1)), (0, 0));
+        let (mut m, end) = at_the_end();
+        let foe = *[1, 2, 3, 4].iter().find(|p| m.team_of(**p) == Some(1)).unwrap();
+        assert_eq!(won(&m.handle(MatchEvent::Kill { killer: None, victim: foe, assists: vec![] })), None);
+        assert_eq!(won(&m.handle(MatchEvent::Tick(end + 30_000))), Some(Some(0)), "more of them stand");
+        // Who joins while the zone is open waits for the next round, and doesn't tip a level one.
+        let mut m = started(Arc::new(ModeDef { tie: TieRule::Zone, max_players: 6, ..(*elimination()).clone() }), &[1, 2, 3, 4]);
+        let MatchPhase::Playing { ends_at: Some(end), .. } = *m.phase() else { panic!("{:?}", m.phase()) };
+        m.handle(MatchEvent::Tick(end));
+        m.handle(MatchEvent::Join { player: 5, team: Some(1) });
+        assert_eq!(m.team_of(5), Some(1));
+        assert_eq!(won(&m.handle(MatchEvent::Tick(end + 30_000))), Some(None), "still level");
+        // Without a zone to open the round is over with its time.
+        let mode = Arc::new(ModeDef { tie: TieRule::Zone, ..(*elimination()).clone() });
+        let mut m = CrucibleMatch::new(mode, Timings { tiebreaker_ms: 0, ..Timings::default() }, 0);
+        for player in [1, 2, 3, 4] {
+            m.handle(MatchEvent::Join { player, team: None });
+        }
+        m.handle(MatchEvent::Tick(10_000));
+        let MatchPhase::Playing { ends_at: Some(end), .. } = *m.phase() else { panic!("{:?}", m.phase()) };
+        assert_eq!(won(&m.handle(MatchEvent::Tick(end))), Some(None));
+    }
+
     #[test]
     fn a_team_that_leaves_forfeits() {
         let mut m = started(clash(), &[1, 2]);
@@ -1284,7 +1699,7 @@ mod tests {
         mode.teams = 0;
         mode.team_size = 6;
         mode.max_players = 6;
-        mode.mercy_lead = None;
+        mode.mercy = None;
         let mut m = started(Arc::new(mode), &[1, 2, 3, 4, 5]);
         assert_eq!(m.team_of(1), None);
         m.handle(MatchEvent::Kill { killer: Some(3), victim: 1, assists: vec![] });
@@ -1361,7 +1776,7 @@ mod tests {
             ffa_winning_places: 3,
             evidence: ev(),
         };
-        let mut pl = PlaylistDef { hash: 1, name: "Clash".into(), mode: "clash".into(), flavours: vec![], level_advantages: false, matchmade: true, evidence: ev() };
+        let mut pl = PlaylistDef { hash: 1, name: "Clash".into(), mode: "clash".into(), flavours: vec![], level_advantages: false, matchmade: true, record: None, max_players: None, evidence: ev() };
         assert_eq!(rewards_for(&r, 1, &pl, &rules).reputation.get("Crucible"), Some(&100));
         assert_eq!(rewards_for(&r, 2, &pl, &rules).reputation.get("Crucible"), Some(&75));
         pl.flavours.push("iron_banner".into());

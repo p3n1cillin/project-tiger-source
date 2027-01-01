@@ -75,6 +75,7 @@ act_mars_m03_penthouse_squadwait cw_8
 act_mars_m03_penthouse_squadwait cw_9
 act_mars_m03_penthouse_squadwait cw_10
 act_mars_m03_penthouse_squadwait cw_11
+encounter_handle bundle_c588d132  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m03_penthouse_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -495,3 +496,18 @@ def rooms_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_room0_support1.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_room3_wave1_support1.was_reported_alive())
+    sleep(1)
+    bundle_c588d132.seq_m_climax_s01.cue_mask(3)
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_room3_wave1_support1.was_reported_alive())
+    sleep_until(sq_room3_wave1_support1.alive_count() == 0)
+    sleep(2.2)
+    bundle_c588d132.seq_m_climax_s01.cue_mask(7)
+# end of recorded sequences

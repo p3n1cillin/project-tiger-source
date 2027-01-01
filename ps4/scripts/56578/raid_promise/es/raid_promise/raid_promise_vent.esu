@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+object o_exhaust_vent
+device d_exhaust_vent
+bool offered = false
+
+def expose():
+    offered = true
+    d_exhaust_vent.set_device_position(1)
+    o_exhaust_vent.create()
+
+def breached():
+    return not offered or not o_exhaust_vent.is_alive()
+
+def close():
+    if offered:
+        offered = false
+        d_exhaust_vent.set_device_position(0)
+        o_exhaust_vent.delete_object()

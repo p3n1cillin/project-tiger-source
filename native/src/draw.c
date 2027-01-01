@@ -11,6 +11,7 @@
 //  - Rect lists (full-screen passes) are expanded by a small generated geometry shader;
 //    quad lists are turned into triangle lists.
 #define _GNU_SOURCE
+#include <errno.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <pthread.h>
@@ -27,6 +28,7 @@
 #include "render_int.h"
 #include "recpool.h"
 #include "d1precomp.h"
+#include "d1scene.h"
 #include "spirv.h"
 #include "vk_int.h"
 #include "target_pick.h"
@@ -66,6 +68,7 @@ typedef struct {
     u64 stamp;         // last use; the newest shape at an address is the one textures see
     u64 gen;           // bumped by every draw into it
     u64 wstamp;        // when it was last drawn into (global order)
+    u64 sampled;       // the last draw that read it, + 1 (D.draws; see pass_reads)
     // a copy of the top-left corner, for textures that describe a smaller image than the target
     VkImage sub_img;
     VkDeviceMemory sub_mem;
@@ -117,6 +120,11 @@ _Static_assert(sizeof(PipeKey) % 8 == 0, "PipeKey is hashed as 64-bit words");
 
 typedef struct { VkImage img; VkDeviceMemory mem; VkImageView view; VkPipeline pipe; } Garbage;
 #define PAR_PASSES 64  // passes of a batch whose draws are recorded by the workers (see "Recording long passes")
+#ifdef __APPLE__
+u64 d1m_hitch_now(void);
+u64 d1m_gpu_ns(u64 ticks, double period);
+void d1m_hitch_gpu(char kind, u64 id, u64 rec, u64 q0, u64 q1, u64 g0, u64 g1, u64 draws);
+#endif
 typedef struct {
     VkCommandPool pool;
     VkCommandBuffer cb;
@@ -131,6 +139,7 @@ typedef struct {
     TexStageSlot tstage;   // texture staging ring watermark + spill pages owned by this batch
     VkQueryPool qp;        // GPU timestamps at the batch's start and end
     int timed;
+    u64 t_rec, t_q0, t_q1;  // CPU times for the late-frame recorder (mac/hitch.c): recording began, submit began and returned
     Garbage garbage[1024];  // released once this batch has finished
     int ngarbage;
     // for a report if the GPU gets stuck on this batch
@@ -144,6 +153,7 @@ static struct {
     VkDevice dev;
     pthread_mutex_t m;
     Slot slot[NSLOT];
+    u64 batch_t0;  // when the batch being recorded was begun
     int cur;
     VkCommandPool pool;  // current slot's
     VkCommandBuffer cb;
@@ -223,6 +233,7 @@ static struct {
     u64 tl_val, tl_waits;  // last value signalled by a submit
     // DMA_DATA copies and fills the GPU runs in a batch (in order); tl: the batch's timeline value
 #define MAX_DMA 8192
+#define MAX_LAB 256
     struct { u64 a, b, src, tl; u32 val; int fill; } dma[MAX_DMA];
     u64 dma_bd[1024], dma_ba[1024];  // 64 KiB pages pending copies write (bd) or touch at all (ba)
     int dma_big;                     // copies too large for the page bits: scan the list
@@ -240,7 +251,7 @@ static struct {
     u64 bar_sync, sync_skips;  // g_sync at the last full barrier; barriers left out
     struct { const Target* t; u64 sync; } pend[32];  // targets of the passes pass_pend is about, and g_sync when their writes began
     int npend;
-    struct { VkBuffer buf; u64 off, a; u32 len; u8 v[8]; } lab[64];  // fence labels waiting for the open pass to end
+    struct { VkBuffer buf; u64 off, a; u32 len; u8 v[8]; } lab[MAX_LAB];  // fence labels waiting for the open pass to end
     int nlab;
     u64 labels_waited;
     u64 pass_sync;                      // g_sync when the open pass began
@@ -366,12 +377,54 @@ static void count_end(const char* by) {
         return;
     }
 }
+// Copies between two ranges of memory recorded since the last full barrier (copy_run).
+static struct { u64 a, b; int write; } g_run_of[64];
+static int g_nrun;
+#ifdef __APPLE__
+static void cp_barrier_done(void);
+static void cp_collect(int slot);
+#endif
+// D1_VERTEX_OVERLAP (Apple's default; 0 turns it off): a barrier that only makes targets ready for a pixel shader lets the
+// next pass's vertices run while the pass before still shades (on a tile-based GPU, most of a pass's cost). Those targets
+// stay in g_vlate until a full barrier: a vertex shader that samples one asks for it. Vertices and constants come from game memory,
+// which passes don't write; whatever does (copies, labels) leaves g_vmem set until its full barrier.
+static const Target* g_vlate[64];
+static int g_nvlate, g_vmem = 1, g_light, g_light_pass, g_tex_vs, g_overlap_turn = 1;
+static u64 g_nlight;
+static int vertex_overlap(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("D1_VERTEX_OVERLAP");
+#ifdef __APPLE__
+        on = !e || strcmp(e, "0");
+#else
+        on = e && !strcmp(e, "1");
+#endif
+    }
+    return on && g_overlap_turn;
+}
 static void memory_barrier(void) {
+    int light = g_light && !g_vmem && !g_nrun && vertex_overlap() && g_nvlate + D.npend + 9 <= 64;
+    if (light) {
+        for (int i = 0; i < D.npend; i++) g_vlate[g_nvlate++] = D.pend[i].t;
+        if (g_light_pass) {  // the pass that just ended
+            for (int i = 0; i < 8; i++) if (D.pass_color[i]) g_vlate[g_nvlate++] = D.pass_color[i];
+            if (D.pass_depth) g_vlate[g_nvlate++] = D.pass_depth;
+        }
+        g_nlight++;
+    } else { g_nvlate = 0; g_vmem = 0; }
+    g_nrun = 0;
+#ifdef __APPLE__
+    cp_barrier_done();
+#endif
     D.pass_pend = 0;
     D.npend = 0;
     D.bar_sync = g_sync;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT};
-    vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+    vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+                         light ? VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT |
+                                 VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT
+                               : VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
     D.n_bar_mem++;
     D.bar_tail = 1;
 }
@@ -434,7 +487,7 @@ static u64 now_ns(void) {
 u64 d1_prof_xlat_ns, d1_prof_ce_ns;
 u64 d1_prof_now(void) {
     static int on = -1;
-    if (on < 0) on = d1_ftl_now() != 0;
+    if (on < 0) { const char* e = getenv("D1_FRAME_TIMELINE"); on = e && *e == '1'; }
     return on ? now_ns() : 0;
 }
 
@@ -453,13 +506,20 @@ static void hang_report(Slot* sl, const char* who) {
 // targets), 2 = the same with each pass's pipeline statistics (what it is bound by), 3 = per draw, summed by pixel
 // shader. A mark is a bottom-of-pipe timestamp; the time up to the next
 // mark belongs to its key. Overlapping work goes to whatever finishes last.
+#ifdef __APPLE__
+#define GP_MARKS 4096  // what a Metal counter heap takes
+#else
 #define GP_MARKS 16384
+#endif
 #define GP_KEYS 512
 #define GP_PASSQ 4096  // pipeline statistics: passes per batch
 #define GP_STATS 4     // input vertices, vertex shader runs, clipping output primitives, fragment shader runs (bit order)
 typedef struct { u64 id[4]; u32 w, h; VkFormat fmt, dfmt; int ncol; u64 ns, n, draws, idx, st[GP_STATS]; } GpKey;
 static struct {
-    int mode, nkey;
+    int mode, nkey;  // mode: of the batch being recorded
+    int want, every, off;  // D1_GPU_PASSES, D1_GPU_PASSES_EVERY; off: by D1_OFF_FILE or D1_AB
+    u64 batches;
+    u64 timed;
     VkQueryPool qp[NSLOT];
     u32 n[NSLOT];
     u16* key[NSLOT];
@@ -497,24 +557,29 @@ static void gp_stats_end(void) {
     g_gp.sopen = 0;
 }
 static void gp_collect(int slot) {
-    for (u32 i = 0; g_gp.mode == 2 && i < g_gp.sn[slot]; i++) {
+    for (u32 i = 0; g_gp.want == 2 && i < g_gp.sn[slot]; i++) {
         u64 v[GP_STATS];
         if (vkGetQueryPoolResults(D.dev, g_gp.sqp[slot], i, 1, sizeof v, v, sizeof v, VK_QUERY_RESULT_64_BIT)) continue;
         for (int j = 0; j < GP_STATS; j++) g_gp.k[g_gp.skey[slot][i]].st[j] += v[j];
     }
     u32 n = g_gp.n[slot];
-    if (!g_gp.mode || n < 2) return;
+    if (n < 2) return;
     if (vkGetQueryPoolResults(D.dev, g_gp.qp[slot], 0, n, n * 8ull, g_gp.ts, 8, VK_QUERY_RESULT_64_BIT)) return;
     for (u32 i = 0; i + 1 < n; i++) {
         GpKey* k = &g_gp.k[g_gp.key[slot][i]];
-        if (g_gp.ts[i + 1] > g_gp.ts[i]) k->ns += (u64)((g_gp.ts[i + 1] - g_gp.ts[i]) * D.ts_period);
+        double ns = g_gp.ts[i] && g_gp.ts[i + 1] > g_gp.ts[i] ? (g_gp.ts[i + 1] - g_gp.ts[i]) * D.ts_period : 0;
+        if (ns < 1e9) k->ns += (u64)ns;  // more: a mark the driver never wrote
         k->n++;
     }
 }
 // Copies between passes, by what they are for: the mark before one is its own, the next one is "outside" again.
 static const char* const g_gp_names[] = {"-", "the game's DMA", "inline write", "same memory, another format", "layers added", "target grown",
-                                         "corner of a target", "the game's copy_rect", "target as 3D", "target row as 1D", "texture upload", "stencil for reading", "target back to memory", "upscaling"};
+                                         "corner of a target", "the game's copy_rect", "target as 3D", "target row as 1D", "texture upload", "stencil for reading", "target back to memory", "upscaling",
+                                         "full-screen draws as compute"};
+static u64 g_between[16];  // times the first thing after a pass was this: each is a stop between two passes
+static int g_was_pass;
 static void gp_copy(int what) {
+    if (g_was_pass) { g_between[what & 15]++; g_was_pass = 0; }
     if (!g_gp.mode) return;
     GpKey q = {.id = {(u64)what, 0, ~0ull}};
     int k = gp_key(&q);
@@ -523,11 +588,21 @@ static void gp_copy(int what) {
 }
 static const char* vk_fmt_name(VkFormat f);
 static void gp_report(double secs) {
-    if (!g_gp.mode || secs <= 0) return;
+    if (!g_gp.want || secs <= 0) return;
+    if (g_gp.every > 1) {
+        if (g_gp.timed) {
+            double scale = (double)g_gp.batches / g_gp.timed;
+            d1_log("[gpupass] %lu of %lu batches timed, scaled up:", g_gp.timed, g_gp.batches);
+            secs /= scale;  // every figure below is divided by it
+        }
+        int none = !g_gp.timed;
+        g_gp.timed = g_gp.batches = 0;
+        if (none) return;
+    }
     u64 all = 0;
     for (int i = 0; i < g_gp.nkey; i++) all += g_gp.k[i].ns;
     d1_log("[gpupass] %.1f ms of GPU work a second, by %s (%d kinds, %lu marks lost):", all / 1e6 / secs,
-           g_gp.mode > 2 ? "pixel shader" : "render pass", g_gp.nkey - 1, g_gp.lost);
+           g_gp.want > 2 ? "pixel shader" : "render pass", g_gp.nkey - 1, g_gp.lost);
     for (int r = 0; r < 25; r++) {
         GpKey* b = NULL;
         for (int i = 0; i < g_gp.nkey; i++) if (g_gp.k[i].ns && (!b || g_gp.k[i].ns > b->ns)) b = &g_gp.k[i];
@@ -537,9 +612,9 @@ static void gp_report(double secs) {
             d1_log("[gpupass] %5.1f%% %7.2f ms/s %6.1f/s copy: %s", b->ns * 100.0 / all, b->ns / 1e6 / secs, b->draws / secs, g_gp_names[b->id[0]]);
         else
             d1_log("[gpupass] %5.1f%% %7.2f ms/s %6.1f/s, %.0f draws/s: %s%lx %ux%u, %d colour %s, depth %s 0x%lx", b->ns * 100.0 / all, b->ns / 1e6 / secs,
-                   b->n / secs, b->draws / secs, g_gp.mode > 2 ? "PS 0x" : "0x", b->id[0], b->w, b->h, b->ncol, vk_fmt_name(b->fmt),
+                   b->n / secs, b->draws / secs, g_gp.want > 2 ? "PS 0x" : "0x", b->id[0], b->w, b->h, b->ncol, vk_fmt_name(b->fmt),
                    b->dfmt ? vk_fmt_name(b->dfmt) : "-", b->id[1]);
-        if (b != g_gp.k && b->id[2] != ~0ull && g_gp.mode == 2)
+        if (b != g_gp.k && b->id[2] != ~0ull && g_gp.want == 2)
             d1_log("[gpupass]        M/s: %.2f indices drawn, %.2f input vertices, %.2f vertex shader runs, %.2f primitives after clipping, %.1f fragment shader runs",
                    b->idx / 1e6 / secs, b->st[0] / 1e6 / secs, b->st[1] / 1e6 / secs, b->st[2] / 1e6 / secs, b->st[3] / 1e6 / secs);
         b->ns = 0;
@@ -556,6 +631,16 @@ static void gp_report(double secs) {
     }
 }
 static int g_gp_pass;  // the key of the open pass
+static int g_turn, g_copy_turn = 1, g_meas_turn = 1;  // D1_AB, D1_OFF_FILE
+static const char* ab_what(void);
+// D1_GPU_PASSES_EVERY=N: only one batch in N is timed, the others carry no mark at all, and the log's figures are
+// scaled up to all of them. A batch is picked by a multiplicative hash of its number: a fixed step could always meet
+// the same part of the frame.
+static void gp_pick(void) {
+    g_gp.batches++;
+    g_gp.mode = !g_gp.off && (g_gp.every < 2 || (u32)((g_gp.batches * 0x9E3779B97F4A7C15ull) >> 40) % (u32)g_gp.every == 0) ? g_gp.want : 0;
+    g_gp.timed += g_gp.mode != 0;
+}
 
 // A batch's slot is reused only once the GPU has finished the batch that last used it.
 static void slot_retire(Slot* sl) {
@@ -571,6 +656,9 @@ static void slot_retire(Slot* sl) {
         if (vkGetQueryPoolResults(D.dev, sl->qp, 0, 2, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && ts[1] > ts[0])
             D.gpu_ns += (u64)((ts[1] - ts[0]) * D.ts_period);
         d1_ftl_gpu_time(sl->tl, (u64)((ts[1] - ts[0]) * D.ts_period));
+#ifdef __APPLE__
+        d1m_hitch_gpu('G', sl->tl, sl->t_rec, sl->t_q0, sl->t_q1, d1m_gpu_ns(ts[0], D.ts_period), d1m_gpu_ns(ts[1], D.ts_period), sl->ndraw);
+#endif
         gp_collect((int)(sl - D.slot));
     }
     if (r) {
@@ -583,6 +671,9 @@ static void slot_retire(Slot* sl) {
     for (int i = 0; i <= RP_THREADS; i++)
         if (sl->rec[i].used) { vkResetCommandPool(D.dev, sl->rec[i].pool, 0); sl->rec[i].used = 0; }
     vkResetDescriptorPool(D.dev, sl->dpool, 0);
+#ifdef __APPLE__
+    cp_collect((int)(sl - D.slot));
+#endif
     for (int i = 0; i < sl->ngarbage; i++) {
         if (sl->garbage[i].pipe) {
             if (vkDestroyPipeline) vkDestroyPipeline(D.dev, sl->garbage[i].pipe, NULL);
@@ -669,10 +760,13 @@ static int bind_cache(void) {
 DrawQ* d1_split;
 static _Atomic u64 g_signals;  // goes up before anything the game may take as "that memory is free": a batch (labels), ...
 void d1_split_signal(void) { atomic_fetch_add(&g_signals, 1); }  // ... an interrupt, a flip, a label written by the CPU
+__attribute__((unused)) static int g_early_off;  // for A/B while the game runs
 static void par_batch(void);
+static void ab_turn(void);
 static void begin_batch(void) {
     if (D.recording) return;
     u64 tb0 = now_ns();
+    D.batch_t0 = tb0;
     Slot* sl = &D.slot[D.cur];
     slot_retire(sl);
     D.cb = sl->cb; D.pool = sl->pool; D.fence = sl->fence; D.dpool = sl->dpool;
@@ -701,9 +795,16 @@ static void begin_batch(void) {
     memset(D.pass_color, 0, sizeof D.pass_color);
     D.pass_depth = NULL;
     sl->timed = D.tsok;
+#ifdef __APPLE__
+    sl->t_rec = d1m_hitch_now();
+#endif
     if (D.tsok) {
         vkCmdResetQueryPool(D.cb, sl->qp, 0, 2);
         vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, sl->qp, 0);
+        g_gp.n[D.cur] = g_gp.sn[D.cur] = 0;
+        ab_turn();
+        if (g_gp.want && !ab_what()) gp_pick();
+        else if (g_gp.want && g_gp.every > 1) { g_gp.off = !g_meas_turn; gp_pick(); }
         if (g_gp.mode) { vkCmdResetQueryPool(D.cb, g_gp.qp[D.cur], 0, GP_MARKS); g_gp.n[D.cur] = 0; gp_mark(0); }
         if (g_gp.mode == 2) { vkCmdResetQueryPool(D.cb, g_gp.sqp[D.cur], 0, GP_PASSQ); g_gp.sn[D.cur] = 0; }
     }
@@ -950,9 +1051,108 @@ static int label_defer(void) {
     if (on < 0) { const char* e = getenv("D1_LABEL_DEFER"); on = !e || strcmp(e, "0"); }
     return on && lazy_barrier() && game_sync();
 }
+// Apple's GPUs draw in tiles: a write between two passes stops drawing, starts a compute encoder and starts drawing
+// again, and the game sends about 250 labels a frame. There the labels wait for the batch's end instead: the CPU can't
+// see one before that anyway (the batch is submitted whole). A copy or write that touches a waiting label's memory
+// sends them all first (labels_before). D1_LABEL_BATCH=0/1 turns it off or on.
+static int g_lab_turn = 1;
+static int label_batch(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("D1_LABEL_BATCH");
+#ifdef __APPLE__
+        on = !e || strcmp(e, "0");
+#else
+        on = e && !strcmp(e, "1");
+#endif
+        if (on) d1_log("[draw] fence labels are written at the end of each batch");
+    }
+    return on && g_lab_turn && label_defer();
+}
+// D1_AB=labels, compute or copies: that one on and off in turns, one stats period each, to compare them in one run (with
+// D1_GPU_PASSES set, a third turn, on, times the passes).
+static int g_turn_gp;
+#ifdef __APPLE__
+static int g_cp_turn;
+#endif
+static const char* ab_what(void) {
+    static const char* e;
+    static int got;
+    if (!got) { got = 1; e = getenv("D1_AB"); if (e && !*e) e = NULL; }
+    return e;
+}
+#ifdef __APPLE__
+static int g_cp_turn, g_keep_turn = 1, g_far_turn;
+// D1_OFF_FILE: a file read once a second. The names in it (labels copies compute keep shadows measure overlap) are off while they are there.
+static void live_off(void) {
+    static const char* f;
+    static u64 next;
+    static char was[128];
+    if (!f && !(f = getenv("D1_OFF_FILE"))) f = "";
+    if (!*f || now_ns() < next) return;
+    next = now_ns() + 1000000000ull;
+    char b[128] = {0};
+    FILE* o = fopen(f, "r");
+    if (o) { b[fread(b, 1, sizeof b - 1, o)] = 0; fclose(o); }
+    if (!strcmp(b, was)) return;
+    strcpy(was, b);
+    g_lab_turn = !strstr(b, "labels"); g_copy_turn = !strstr(b, "copies"); g_cp_turn = !strstr(b, "compute");
+    g_keep_turn = !strstr(b, "keep"); g_far_turn = !strstr(b, "shadows"); g_gp.off = !!strstr(b, "measure"); g_overlap_turn = !strstr(b, "overlap");
+    extern int d1m_awake_off;
+    extern int d1_even_starts_off;
+    d1_even_starts_off = !!strstr(b, "starts");
+    g_early_off = !!strstr(b, "early");
+    d1m_awake_off = !!strstr(b, "awake");
+    extern int d1m_awake_all;
+    d1m_awake_all = !!strstr(b, "steady");
+    extern int d1m_hitch_off;
+    d1m_hitch_off = !!strstr(b, "hitch");
+    extern int d1_rect_turn, d1_before_turn;
+    d1_before_turn = !strstr(b, "before");
+    d1_rect_turn = !strstr(b, "rects");
+    d1_log("[draw] turned off now: %s", *b ? b : "nothing");
+}
+#endif
+// Between two batches: the turn the stats chose.
+static void ab_turn(void) {
+#ifdef __APPLE__
+    live_off();
+#endif
+    const char* w = ab_what();
+    if (!w) return;
+    if (!g_turn_gp) g_turn_gp = g_gp.want && g_gp.every < 2 ? g_gp.want : -1;
+    int on = g_turn != 1;
+    if (strstr(w, "labels")) g_lab_turn = on;
+    if (strstr(w, "copies")) g_copy_turn = on;
+    if (strstr(w, "measure")) g_meas_turn = on;
+#ifdef __APPLE__
+    if (strstr(w, "compute")) g_cp_turn = on;
+#endif
+    g_gp.mode = g_turn == 2 ? g_turn_gp : 0;
+}
+// Copies that don't touch each other's memory go one after the other with no barrier between; whatever comes next adds
+// it, as after a pass that ended without its own. D1_COPY_RUN=0/1 turns it off or on.
+static int copy_run(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("D1_COPY_RUN");
+#ifdef __APPLE__
+        on = !e || strcmp(e, "0");
+#else
+        on = e && !strcmp(e, "1");
+#endif
+    }
+    return on && g_copy_turn;
+}
+static int run_clash(u64 a, u64 n, int write) {
+    for (int i = 0; i < g_nrun; i++)
+        if ((write || g_run_of[i].write) && a < g_run_of[i].b && g_run_of[i].a < a + n) return 1;
+    return 0;
+}
 // Outside a render pass. The first barrier only orders: what came before has finished when the labels are written.
 static void labels_emit(void) {
     if (!D.nlab) return;
+    g_vmem = 1;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT};
     vkCmdPipelineBarrier(D.cb, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 0, NULL);
     int from = 0;  // the first write since the last barrier between writes
@@ -1074,15 +1274,49 @@ static int try_hoist_before_pass(const Target* tg, u64 tex_use_draw) {
     return 1;
 }
 
+// The open pass is still only queued here: what goes into D.cb now runs before it (D1_BEFORE_PASS=0, or the word "before"
+// in D1_OFF_FILE: never).
+int d1_before_turn = 1;
+enum { PASS_WAIT = 32 };  // draws a pass waits for: the small ones, which most are, wait until they end
+static int pass_wait_on(void) {
+#ifdef __APPLE__
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_BEFORE_PASS"); on = !e || strcmp(e, "0"); }
+    return on && d1_before_turn;
+#else
+    return 0;
+#endif
+}
+static int pass_waits(void) {
+#ifdef __APPLE__
+    return pass_wait_on() && (pass_start.pending || pass_start.held) && pass_start.output && !g_nwb && !g_cap_on && !g_gp.mode;
+#else
+    return 0;
+#endif
+}
+static __attribute__((unused)) int pass_reads(const Target* t) { return t->sampled > pass_start.start_draw; }
+static __attribute__((unused)) int pass_draws_to(u64 addr) {
+    if (D.pass_depth && (D.pass_depth->addr == addr || D.pass_depth->saddr == addr)) return 1;
+    for (int i = 0; i < 8; i++) if (D.pass_color[i] && D.pass_color[i]->addr == addr) return 1;
+    return 0;
+}
+
+// Something is about to read or write [a, a + n) in this batch: labels still waiting there go first.
+static void labels_before(u64 a, u64 n) {
+    for (int i = 0; i < D.nlab; i++)
+        if (a < D.lab[i].a + D.lab[i].len && D.lab[i].a < a + n) { labels_emit(); memory_barrier(); return; }
+}
 static void end_rendering_from(const char* by) {
     if (!D.rendering) { if (D.pass_pend) memory_barrier(); return; }
+    g_light_pass = g_light;
     count_end(by);
     close_pass();
     D.rendering = 0;
     pass_start.output = NULL;
     gp_stats_end();
-    labels_emit();
+    if (!label_batch()) labels_emit();
     memory_barrier();
+    g_light_pass = 0;
     gp_mark(0);
     dump_pass_targets();
 }
@@ -1094,7 +1328,20 @@ static void pend_add(const Target* t) {
     D.pend[D.npend++].sync = D.pass_sync;
 }
 // A draw is about to sample target t: does it need the full barrier that was left out?
+static void sample_sync_(const Target* t);
 static void sample_sync(const Target* t) {
+    if (g_tex_vs)
+        for (int i = 0; i < g_nvlate; i++)
+            if (g_vlate[i] == t) {
+                end_rendering();
+                if (g_nvlate) memory_barrier();
+                return;
+            }
+    g_light = !g_tex_vs;
+    sample_sync_(t);
+    g_light = 0;
+}
+static void sample_sync_(const Target* t) {
     if (!lazy_barrier()) return;
     int bound = target_in_pass(t);
     // the open pass's own target, flushed since the pass began. A draw to other targets leaves that pass still open
@@ -1105,16 +1352,27 @@ static void sample_sync(const Target* t) {
         if (D.pend[i].t == t) {
             if (D.pend[i].sync != g_sync) {
                 if (try_hoist_before_pass(t, 0)) memory_barrier();
+                // drawn to before the open pass, which waits: ordered there, and the pass goes on
+                else if (D.rendering && !bound && pass_waits()) memory_barrier();
                 else end_rendering();
             }
             return;
         }
     if (bound && D.bar_sync != g_sync) end_rendering();
 }
+// On the Mac, with D1_VERTEX_OVERLAP off, the next pass's vertices wait too; elsewhere they never did.
+static VkPipelineStageFlags exit_stages(VkPipelineStageFlags st) {
+#ifdef __APPLE__
+    if (!vertex_overlap()) st |= VK_PIPELINE_STAGE_VERTEX_SHADER_BIT;
+#endif
+    return st;
+}
 // The same when only another pass follows: without a game flush since the last full barrier, order the attachments only.
 static void end_pass(void) {
     if (!D.rendering || !game_sync() || (!lazy_barrier() && D.bar_sync != g_sync) || D.npend + 9 > 32 || g_cap_on) {
+        g_light = 1;  // another pass follows
         end_rendering();
+        g_light = 0;
         return;
     }
     count_end("another target, attachments ordered only");
@@ -1128,8 +1386,9 @@ static void end_pass(void) {
     VkAccessFlags wr = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
     VkMemoryBarrier mb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, wr, wr | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT};
     // The shader stages: a target this pass samples may be the next one's to draw to.
-    vkCmdPipelineBarrier(D.cb, st | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, st, 0, 1, &mb, 0, NULL, 0, NULL);
-    labels_emit();
+    vkCmdPipelineBarrier(D.cb, st | VK_PIPELINE_STAGE_VERTEX_SHADER_BIT | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+                         exit_stages(st), 0, 1, &mb, 0, NULL, 0, NULL);
+    if (!label_batch()) labels_emit();
     gp_mark(0);
     D.bar_tail = 0;
     D.pass_pend = 1;
@@ -1200,10 +1459,13 @@ static void flush_locked_mode(int wait) {
     D.fl_ns += now_ns() - t0;  // includes waiting for the GPU when asked to
 }
 static void par_finish(void);
+static void probes_collect(void);
 static void flush_locked_mode_(int wait) {
+    probes_collect();
     if (D.recording) {
         writeback_flush();
         end_rendering();
+        if (D.nlab) { labels_emit(); memory_barrier(); }  // those that waited for the batch's end
         memset(D.pass_color, 0, sizeof D.pass_color);
         D.pass_depth = NULL;
         Slot* sl = &D.slot[D.cur];
@@ -1248,7 +1510,13 @@ static void flush_locked_mode_(int wait) {
         VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, D.tl ? &tsi : NULL, 0, NULL, NULL, ncb, cbs, D.tl ? 1 : 0, D.tl ? &D.tl : NULL};
         pthread_mutex_lock(d1vk_lock());
         d1_split_signal();
+#ifdef __APPLE__
+        sl->t_q0 = d1m_hitch_now();
+#endif
         VkResult r = vkQueueSubmit(d1vk_queue(), 1, &si, sl->fence);
+#ifdef __APPLE__
+        sl->t_q1 = d1m_hitch_now();
+#endif
         if (!r && D.tl) D.tl_val = tv;
         sl->tl = tv;
         d1_ftl_qsubmit(tv);
@@ -1584,6 +1852,50 @@ static void didx_add(int k) {
         if (e->n < DIDX_N) e->n++;
     }
 }
+// The same index without anything to clear or to search in full: a node for each granule a dump touches, in a ring of nodes,
+// and each bucket's nodes as a chain, the newest first. A chain ends at the first dump that has left g_dumps: all behind it
+// are older. D1_DUMP_CHAINS=0: the index above, to compare.
+#define DNODES (1u << 14)  // about four times what NDUMPS dumps of a few hundred bytes take
+#define DCHAIN_BITS 13
+static struct { u64 gen, next; u32 g; } g_dnode[DNODES];  // next: the number of the node before it in the chain, 0: none
+static u64 g_dchain[1 << DCHAIN_BITS], g_dnodes;          // nodes are numbered from 1
+static u64 g_dnode_lost;                                  // the newest dump whose node another one took while it was still in g_dumps
+static int g_dump_chains = -1;
+static int dump_chains(void) {
+    if (g_dump_chains < 0) { const char* e = getenv("D1_DUMP_CHAINS"); g_dump_chains = !e || strcmp(e, "0"); }
+    return g_dump_chains;
+}
+// Dump number gen (from 1) is in g_dumps[(gen - 1) % NDUMPS] until NDUMPS more have been noted.
+static inline int dump_kept(u64 gen) { return gen && gen + NDUMPS > g_dump_gen; }
+static inline u64* dchain(u64 g) { return &g_dchain[(g * 0x9E3779B97F4A7C15ull) >> (64 - DCHAIN_BITS)]; }
+static void dchain_add(int k) {
+    for (u64 g = g_dumps[k].a >> 8; g <= (g_dumps[k].b - 1) >> 8; g++) {
+        u64 n = ++g_dnodes, *first = dchain(g);
+        typeof(g_dnode[0])* e = &g_dnode[n & (DNODES - 1)];
+        if (dump_kept(e->gen)) g_dnode_lost = e->gen;
+        *e = (typeof(g_dnode[0])){g_dumps[k].gen, *first, (u32)g};
+        *first = n;
+    }
+}
+static int dump_walk(u64 a) {
+    P.didx_walks++;
+    for (int j = 1; j <= g_ndumps; j++) {
+        int k = (g_dump_head - j + NDUMPS) % NDUMPS;
+        if (a >= g_dumps[k].a && a < g_dumps[k].b) return k;
+    }
+    return -1;
+}
+static int dchain_find(u64 a) {
+    for (u64 n = *dchain(a >> 8); n;) {
+        if (n + DNODES <= g_dnodes) return dump_kept(g_dnode_lost) ? dump_walk(a) : -1;  // another node has its place now
+        const typeof(g_dnode[0])* e = &g_dnode[n & (DNODES - 1)];
+        if (!dump_kept(e->gen)) return -1;
+        int k = (int)((e->gen - 1) % NDUMPS);
+        if (e->g == (u32)(a >> 8) && a >= g_dumps[k].a && a < g_dumps[k].b) { P.didx_hits++; return k; }
+        n = e->next;
+    }
+    return -1;
+}
 static void dump_note(u64 a, u64 len) {
     if (!len) return;
     int k = g_dump_head;
@@ -1592,6 +1904,7 @@ static void dump_note(u64 a, u64 len) {
     if (g_ndumps < NDUMPS) g_ndumps++;
     if (a < g_dlo) g_dlo = a;
     if (a + len > g_dhi) g_dhi = a + len;
+    if (dump_chains()) { dchain_add(k); return; }
     if (++g_dump_ins >= 4 * NDUMPS) {  // drop the bits (and index entries) of entries since overwritten
         g_dump_ins = 0;
         memset(g_dbloom, 0, sizeof g_dbloom);
@@ -1609,6 +1922,7 @@ static void dump_note(u64 a, u64 len) {
 // the newest dump holding a, or -1
 static int dump_find(u64 a) {
     if (a < g_dlo || a >= g_dhi) return -1;
+    if (dump_chains()) return dchain_find(a);
     { u32 x = gran_bit(a >> 8); if (!((g_dbloom[x >> 6] >> (x & 63)) & 1)) return -1; }
     u64 g = a >> 8;
     typeof(g_didx[0])* e = &g_didx[didx_bucket(g)];
@@ -1620,13 +1934,7 @@ static int dump_find(u64 a) {
         }
         walk = e->over;
     } else walk = e->evicted;
-    if (!walk) return -1;
-    P.didx_walks++;
-    for (int j = 1; j <= g_ndumps; j++) {
-        int k = (g_dump_head - j + NDUMPS) % NDUMPS;
-        if (a >= g_dumps[k].a && a < g_dumps[k].b) return k;
-    }
-    return -1;
+    return walk ? dump_walk(a) : -1;
 }
 // the newest dump holding a: its generation (0 if none) and end
 static u64 in_dump(u64 a, u64* end) {
@@ -1699,10 +2007,15 @@ int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
             if (addr < D.wr[i].b && addr + len > D.wr[i].a) clash = 1;
         VkBuffer buf; u64 off;
         // a label inside a pass waits for its end; linear targets waiting to be copied back must land before it
-        if (label && D.rendering && !g_nwb && D.nlab < 64 && len <= 8 && !(addr & 3) && !(len & 3) && label_defer() && !dma_overlap(addr, len) &&
+        // (at the batch's end both are true: nothing to wait for)
+        if (label && (label_batch() || (D.rendering && !g_nwb)) && D.nlab < MAX_LAB && len <= 8 && !(addr & 3) && !(len & 3) && label_defer() && !dma_overlap(addr, len) &&
             d1_vk_guest_buffer(addr, len, &buf, &off) == 0) {
-            D.lab[D.nlab].buf = buf; D.lab[D.nlab].off = off; D.lab[D.nlab].a = addr; D.lab[D.nlab].len = (u32)len;
-            memcpy(D.lab[D.nlab++].v, src, len);
+            int k = D.nlab - 1;  // the same label again: only its last value counts, if nothing written since overlaps it
+            while (k >= 0 && !(D.lab[k].a < addr + len && addr < D.lab[k].a + D.lab[k].len)) k--;
+            if (k < 0 || D.lab[k].a != addr || D.lab[k].len != len) k = D.nlab;
+            D.lab[k].buf = buf; D.lab[k].off = off; D.lab[k].a = addr; D.lab[k].len = (u32)len;
+            memcpy(D.lab[k].v, src, len);
+            D.nlab += k == D.nlab;
             D.deferring = 1;
             D.labels++;
             D.labels_waited++;
@@ -1710,6 +2023,8 @@ int d1_draw_cp_write(u64 addr, const void* src, u64 len, int label) {
         } else if (clash && !(addr & 3) && !(len & 3) && len <= 65536 && d1_vk_guest_buffer(addr, len, &buf, &off) == 0) {
             writeback_flush();
             end_rendering();
+            if (label) labels_emit();
+            else labels_before(addr, len);
             if (!label && (D.ndma & 511) == 511) dma_prune();
             if (!label && D.ndma < MAX_DMA && (u64)D.up_off + len <= D.up_end) {
                 // Through the upload ring, and noted like a DMA copy: the command processor's own
@@ -1874,6 +2189,14 @@ int d1_draw_dma_overlap(u64 a, u64 len) {
     return r;
 }
 
+static struct { u64 n, count; int fill; } g_dma_kinds[64];  // for the log: the sizes copied
+static void dma_kind(u64 n, int fill) {
+    for (int i = 0; i < 64; i++) {
+        if (g_dma_kinds[i].count && (g_dma_kinds[i].n != n || g_dma_kinds[i].fill != fill)) continue;
+        g_dma_kinds[i].n = n; g_dma_kinds[i].fill = fill; g_dma_kinds[i].count++;
+        return;
+    }
+}
 // Returns 1 when the copy (fill: src unused, every dword = val) went into the batch.
 int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
     d1_geo_drop(dst, n);  // whether the copy goes into the batch or the caller does it
@@ -1907,10 +2230,13 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
         D.dma_staged++;
     }
     writeback_flush();
-    end_rendering();
+    int run = copy_run(), joined = run && g_nrun && g_nrun < 62 && !D.rendering && !run_clash(dst, n, 1) && (fill || staged || !run_clash(src, n, 0));
+    if (!joined) end_rendering();
+    labels_before(dst, n);
+    if (!fill && !staged) labels_before(src, n);
     // A run of copies with nothing in between needs one barrier between each, not two: the one
     // after the previous copy already orders this one.
-    if (!D.bar_tail) memory_barrier();
+    if (!D.bar_tail && !(joined && g_nrun)) memory_barrier();
     else D.dma_bar_saved++;
     if (fill) { gp_copy(1); vkCmdFillBuffer(D.cb, db, doff, n, val); gp_mark(0); }
     else {
@@ -1919,13 +2245,20 @@ int d1_draw_dma(u64 dst, u64 src, u64 n, int fill, u32 val) {
         vkCmdCopyBuffer(D.cb, sb, db, 1, &c);
         gp_mark(0);
     }
-    memory_barrier();
+    if (run) {
+        g_vmem = 1;
+        g_run_of[g_nrun].a = dst; g_run_of[g_nrun].b = dst + n; g_run_of[g_nrun++].write = 1;
+        if (!fill && !staged) { g_run_of[g_nrun].a = src; g_run_of[g_nrun].b = src + n; g_run_of[g_nrun++].write = 0; }
+        D.pass_pend = 1;
+        D.bar_tail = 0;
+    } else memory_barrier();
     D.dma[D.ndma] = (typeof(D.dma[0])){dst, dst + n, csrc, D.tl_val + 1, val, fill};
     dma_note(&D.dma[D.ndma++]);
     // later command-processor writes to either range go into the batch after this copy
     // (dma_overlap in their clash checks)
     tex_note_write(dst, n);
     D.dma_gpu++;
+    dma_kind(n, fill);
     pthread_mutex_unlock(&D.m);
     return 1;
 }
@@ -2023,6 +2356,7 @@ void d1_draw_region(u32 r) {  // the recorder: no draw after this reads region r
     atomic_store(&g_region.free_at[r], D.tl_val);
     D.sh_from = D.sh_to = (r + 1) % NSLOT * SLOT_SHADOW;
 }
+u64 d1_draw_epoch(void) { return d1_split ? P.batch : 0; }
 // By the time a command buffer's memory comes back with new contents the game has been told it was free, so the
 // count has moved, and copies of the old contents are no longer used.
 static void split_epoch(void) {
@@ -2411,10 +2745,13 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
     if (layers < 1) layers = 1;
     if (layers > 64) layers = 64;
     if (!w || !h || w > 16384 || h > 16384 || fmt == VK_FORMAT_UNDEFINED) return NULL;
+    // A scene a few lines smaller than the display (anti-aliasing at full size): images of exactly its size, or every texture of it is a copy
+    u32 sw, sh;
+    int full_aa = d1_scene_frame(&sw, &sh) && sh * 20 >= (u32)d1_render_height() * 19;
     Target* newest = find_target(addr);
     for (int i = tg_at(addr, 0); i >= 0; i = tg_at(addr, i + 1)) {
         Target* t = &D.tg[i];
-        if (t->kw == w && t->kh == h && t->fmt == fmt && t->depth == depth) {
+        if (t->kw == w && t->kh == h && t->fmt == fmt && t->depth == depth && !(full_aa && target_other_scene(t->w, t->h, ew, eh))) {
             if (t->layers < layers) promote_layers(t, layers);
             if (ew > t->w || eh > t->h) grow_extent(t, ew, eh);
             if (newest && newest != t && newest->wstamp > t->wstamp) carry_alias(newest, t);
@@ -2533,7 +2870,7 @@ static Target* sampled_target(u64 base, const u32 t[8]) {
     Target* own = NULL;
     for (int i = tg_at(base, 0); i >= 0; i = tg_at(base, i + 1)) {
         Target* c = &D.tg[i];
-        if (c->kw == pitch && c->w == w && c->h == h && !c->fresh && (!own || c->stamp > own->stamp)) own = c;
+        if (target_own(c->kw, c->w, c->h, pitch, w, h) && !c->fresh && (!own || c->stamp > own->stamp)) own = c;
     }
     if (!own) return newest;
     static int said;
@@ -2734,6 +3071,8 @@ static VkShaderModule make_module(const uint32_t* code, size_t words) {
 static u64 hash_bytes(const void* data, size_t n) {
     u64 h = 1469598103934665603ull;
     const u8* p = (const u8*)data;
+    // Eight bytes at a time: a new shader is tens of KB, on the thread that records the frame. Only picks a bucket.
+    for (u64 v; n >= 8; p += 8, n -= 8) { memcpy(&v, p, 8); h = (h ^ v) * 1099511628211ull; h ^= h >> 32; }
     for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 1099511628211ull; }
     return h ^ (h >> 33);
 }
@@ -2807,6 +3146,39 @@ static VkShaderModule get_rect_gs(u32 mask) {
     D.ngs++;
     return mod;
 }
+
+#ifdef __APPLE__
+#include "../mac/rect_vertex.h"
+// Rect lists drawn as six vertices each, without the geometry shader Metal has not (D1_RECT_VERTEX=0, or the word "rects"
+// in D1_OFF_FILE: with it). VK_NULL_HANDLE: this shader has no such version.
+int d1_rect_turn = 1;
+static u64 g_rects, g_rects_gs, g_fans, g_strips[2];  // strips without a restart index: drawn as they are, rewritten
+static VkShaderModule rect_vertex_module(const ShaderEnt* e) {
+    static int on = -1;
+    if (on < 0) { const char* v = getenv("D1_RECT_VERTEX"); on = !v || strcmp(v, "0"); }
+    if (!on || !d1_rect_turn) return VK_NULL_HANDLE;
+    static struct RectVs { VkShaderModule from, to; } t[1024];  // by the module it is made from; those are never destroyed
+    static int n;
+    u32 i = (u32)((uintptr_t)e->module >> 4) * 2654435761u >> 22;
+    while (t[i].from && t[i].from != (VkShaderModule)e->module) i = (i + 1) & 1023;
+    if (t[i].from) return t[i].to;
+    if (n >= 900) return VK_NULL_HANDLE;
+    n++;
+    size_t words = 0;
+    u32* w = d1_rect_vertex(e->spirv, e->spirv_words, &words);
+    t[i].from = (VkShaderModule)e->module;
+    const char* dir = getenv("D1_RECT_DUMP");
+    if (w && dir) {
+        char path[600];
+        snprintf(path, sizeof path, "%s/rect_%03d.spv", dir, n);
+        FILE* o = fopen(path, "wb");
+        if (o) { fwrite(w, 4, words, o); fclose(o); }
+    }
+    t[i].to = w ? draw_module_owned(w, words) : VK_NULL_HANDLE;
+    if (!t[i].to) d1_log("[rect] vertex shader 0x%010lx: no version without a geometry shader", (unsigned long)e->addr);
+    return t[i].to;
+}
+#endif
 
 // ------------------------------------------------------------------------------------------
 // pipelines
@@ -3520,6 +3892,7 @@ static void pipe_finish_urgent(struct PipeJob* j, VkPipeline p) {
         pthread_cond_broadcast(&g_bg_c);
     pthread_mutex_unlock(&g_pj_m);
 }
+static _Atomic u64 g_pw_n[2], g_pw_ns[2];  // the workers' pipelines: [0] compiled, [1] found in the saved cache
 static void* pipe_worker(void* arg) {
     int wid = (int)(intptr_t)arg;
     int is_bg_worker = (wid >= g_urgent_workers);
@@ -3656,7 +4029,11 @@ static void* pipe_worker(void* arg) {
             continue;
         }
 #endif
-        create_pipeline(&j->key, 0, &p);
+        u64 t0 = now_ns();
+        int saved = d1vk_cache_control() && create_pipeline(&j->key, VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT, &p) == VK_SUCCESS && p;
+        if (!saved) create_pipeline(&j->key, 0, &p);
+        atomic_fetch_add_explicit(&g_pw_n[saved], 1, memory_order_relaxed);
+        atomic_fetch_add_explicit(&g_pw_ns[saved], now_ns() - t0, memory_order_relaxed);
         pipe_finish_urgent(j, p);
     }
     return NULL;
@@ -3877,7 +4254,18 @@ static VkPipeline get_pipeline(const PipeKey* k) {
     }
 #endif
     if (pipe_async()) {
-        if (d1vk_cache_control() && !(D.gpl_ok && !g_cap_on) &&
+        // On the Mac a pipeline found in the cache still goes through Metal's compiler, and asking waits for the cache's lock:
+        // both belong to the workers, not to the thread that records the frame (D1_PIPE_PROBE=1 asks here, as elsewhere).
+        static int probe = -1;
+        if (probe < 0) {
+            const char* e = getenv("D1_PIPE_PROBE");
+#ifdef __APPLE__
+            probe = e && *e == '1';
+#else
+            probe = !(e && *e == '0');
+#endif
+        }
+        if (probe && d1vk_cache_control() && !(D.gpl_ok && !g_cap_on) &&
             create_pipeline(k, VK_PIPELINE_CREATE_FAIL_ON_PIPELINE_COMPILE_REQUIRED_BIT, &slot->p) == VK_SUCCESS) {
             D.pipe_cached++;
             g_pipe_last_k = *k; g_pipe_last_p = slot->p;
@@ -4680,12 +5068,12 @@ static VkImageView tex_shown(Tex* x) {
     if (pic <= 0 || pic >= 256) return x->view;
     Tex* k = &shown[pic];
     if (k->view) { k->use_batch = D.flushes + 1; k->use_draw = D.draws; return k->view; }
-    enum { N = 84 };  // twice the game's 42
-    static u8 px[N * N * 4];
+    static u8 px[128 * 128 * 4];
+    const u32 N = (u32)d1_prompts_button_size(pic);
     u32 t[8] = {0, (10u << 20) | (x->key[1] & (0xfu << 26)), (N - 1) | (N - 1) << 14, 0xfac | 8u << 20 | 9u << 28, (N - 1) << 13};
     TexLayout L;
     if (tex_layout(t, 9, &L)) return x->view;
-    d1_prompts_button_draw(pic, px, N);
+    d1_prompts_button_draw(pic, px, (int)N);
     if (tex_upload(k, t, 9, &L, px)) return x->view;
     k->use_batch = D.flushes + 1;
     k->use_draw = D.draws;
@@ -4941,6 +5329,7 @@ static struct {
     D1UpMark aa;        // the last mark before the anti-aliasing; what 0: used up
     u64 from;           // reading this surface gets the large picture instead: the draw that scales it
     u64 to, small;      // the display's surface until something was drawn into it, and what is to be scaled
+    u32 w, h;           // the size of that
     int used;           // a draw has read the large picture
     D1UpResult big;
     VkImageView view;   // with a texture's channel selects
@@ -4969,8 +5358,7 @@ static VkImageView up_view(u32 d3, u32 swap) {
 }
 // The anti-aliasing's draw (its first target is where the mark said): a temporal upscaler gets the picture as it was before. 1: copied, and not drawn
 static int up_instead_of_aa(Target* to) {
-    u32 w, h;
-    if (!d1_scene_small(&w, &h)) return 0;
+    const u32 w = g_up.aa.size >> 16, h = g_up.aa.size & 0xFFFF;
     Target* from = up_target(g_up.aa.color, 0, w, h);
     if (!from || from == to || to->w < w || to->h < h) return 0;
     end_rendering();
@@ -4991,9 +5379,9 @@ static int up_instead_of_aa(Target* to) {
 }
 // The first draw into the display's surface was not the game's scaling (its shader is still being built, or isn't there: the console never needed it): done here
 static void up_to_display(Target* to) {
-    u32 w, h;
+    const u32 w = g_up.w, h = g_up.h;
     Target* from = up_target((u32)(g_up.small >> 8), 0, 1, 1);
-    if (!d1_scene_small(&w, &h) || (!g_up.from && !from)) return;
+    if (!w || !h || (!g_up.from && !from)) return;
     static int said;
     if (!said++) d1_log("[up] the game's own scaling pass didn't draw: done here, without its film grain");
     end_rendering();
@@ -5016,7 +5404,7 @@ static int up_bias(u32 w) {  // D1_UPSCALE_MIP: another number than AMD's, 0 for
 }
 void d1_draw_upscale(const D1UpMark* m) {
     if (!D.ok) return;
-    u32 w, h;
+    const u32 w = m->size >> 16, h = m->size & 0xFFFF;
     int kind = d1_upscale_kind();
     pthread_mutex_lock(&D.m);
     __atomic_store_n(&g_holder, thread_id(), __ATOMIC_RELAXED);
@@ -5033,11 +5421,13 @@ void d1_draw_upscale(const D1UpMark* m) {
     D1UpMark aa = g_up.aa;
     g_up.aa.what = 0;
     g_up_bias = 0;
-    if (m->what != D1_UP_SCALE || !d1_scene_small(&w, &h)) goto out;
+    if (m->what != D1_UP_SCALE || !w || !h) goto out;
     // (with nothing drawn where the anti-aliasing should have put it, the scene is still where it was before)
     u32 at = aa.what && aa.to == m->color && !g_up_aa_done ? aa.color : m->color;
     g_up.to = (u64)m->to << 8;
     g_up.small = (u64)at << 8;
+    g_up.w = w;
+    g_up.h = h;
     if (kind == D1_UP_OFF) goto out;
     begin_batch();
     if (!D.recording) goto out;
@@ -5046,12 +5436,12 @@ void d1_draw_upscale(const D1UpMark* m) {
     else {
         D1UpTarget c = {color->img, color->view, color->fmt, color->w, color->h}, z = {0};
         if (depth) z = (D1UpTarget){depth->img, depth->view, depth->fmt, depth->w, depth->h, depth->sview, D.ph_uview};
-        else if (kind >= D1_UP_FSR3) why = "the scene's depth isn't among what was drawn: FSR 1 for this frame";
+        else if (d1_up_temporal(kind)) why = "the scene's depth isn't among what was drawn: FSR 1 for this frame";
         end_rendering();
         memory_barrier();
         gp_copy(13);
         if (d1_up_picture(D.cb, kind, &c, depth ? &z : NULL, w, h, (u32)d1_render_width(), (u32)d1_render_height(), aa.cam, &g_up.big)) g_up.from = (u64)m->color << 8;
-        if (kind >= D1_UP_FSR3 && depth) g_up_bias = up_bias(w);
+        if (d1_up_temporal(kind) && depth) g_up_bias = up_bias(w);
         gp_mark(0);
         D.bar_tail = 0;
         memory_barrier();
@@ -5071,6 +5461,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
     if (ph == 1) {
         u64 base = ((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8;
         Target* tg = sampled_target(base, t);
+        if (tg) tg->sampled = D.draws + 1;
         if (g_up.from && base == g_up.from && (!tg || !tg->depth)) { g_up.used = 1; return up_view(t[3], tg ? tg->swap : 0); }
         if (tg && !tg->fresh) sample_sync(tg);
         if (tg && !tg->fresh) return target_swizzled(tg, target_region_view(tg, (t[2] & 0x3fff) + 1, ((t[2] >> 14) & 0x3fff) + 1), t[3]);
@@ -5078,6 +5469,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
     if (ph == 0 || ph == 4) {  // 1D (array) over a render target's memory
         u64 base = ((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8;
         Target* tg = find_target(base);
+        if (tg) tg->sampled = D.draws + 1;
         if (tg && !tg->fresh) {
             VkImageView v = target_row_view(tg, t, ph == 4);
             if (v) return v;
@@ -5086,6 +5478,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
     if (ph == 2) {
         u64 base = ((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8;
         Target* tg = find_target(base);
+        if (tg) tg->sampled = D.draws + 1;
         if (tg && !tg->fresh && !tg->depth && tg->layers > 1) {
             VkImageView v = target_volume_view(tg, (t[4] & 0x1fff) + 1);
             if (v) return v;
@@ -5100,6 +5493,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
             if (D.tg[i].depth && D.tg[i].saddr == base && D.tg[i].sview && !D.tg[i].fresh && r->is_int && (!best || D.tg[i].stamp > best->stamp))
                 best = &D.tg[i];
         if (best) {
+            best->sampled = D.draws + 1;
             sample_sync(best);
             VkImageView v = stencil_copy_view(best);
             return v ? v : best->sview;
@@ -5172,6 +5566,7 @@ static void plan_pass_start(Target* output, VkPipeline pipe, int load_clear) {
         output->split_pipe = VK_NULL_HANDLE;
         D.pass_prefixes++;
     }
+    if (pass_wait_on() && pass_start.limit < PASS_WAIT) pass_start.limit = PASS_WAIT;
     pass_start.pending = load_clear || pass_start.limit;
 }
 
@@ -5416,7 +5811,82 @@ typedef struct {
     int clear;  // not a draw: cl over cr
     VkClearAttachment cl;
     VkClearRect cr;
+    u32 probe;  // 1 + the query that counts its samples, 0: none
 } QueuedDraw;
+
+// Light probes. Before the game draws the flare of the sun or a lamp it draws a small disc at the light, asks for the number of
+// samples drawn before and after it, and some frames later grades the flare by the difference. Unanswered, there is no flare.
+// The counts are one u64 for each of the 8 render backends, 16 bytes apart, bit 63 = valid; "before" at a block, "after" at +8.
+// Here the first backend carries the whole count (method: Project Golden Age's occlusion queries).
+enum { PROBES = 256 };
+#define PROBE_VALID (1ull << 63)
+static struct {
+    VkQueryPool pool;
+    int tried;
+    u32 next;                 // the query to use next
+    u64 at[PROBES];           // where its count goes, 0: free, 1: nowhere any more
+    u64 block;                // the open probe
+    u32 used;                 // 1 + its query, once something was drawn
+    u64 asked, counted, seen, dropped;
+} g_probe;
+static void probes_collect(void) {
+    if (!g_probe.pool) return;
+    for (u32 q = 0; q < PROBES; q++) {
+        u64 n, a = g_probe.at[q];
+        if (!a) continue;
+        if (vkGetQueryPoolResults(D.dev, g_probe.pool, q, 1, 8, &n, 8, VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) continue;
+        g_probe.at[q] = 0;
+        vkResetQueryPool(D.dev, g_probe.pool, q, 1);
+        // The game clears the block once more after it has sent the commands, so the whole answer is written here. Not if the
+        // memory was given to something else meanwhile: then it holds more than cleared counts.
+        volatile u64* v = (volatile u64*)(a & ~15ull);
+        int ours = a != 1 && d1_mem_valid(a & ~15ull, 128);
+        for (int i = 0; ours && i < 16; i++) ours = !v[i] || v[i] == PROBE_VALID;
+        if (!ours) { g_probe.dropped++; continue; }
+        for (int i = 15; i >= 0; i--) v[i] = PROBE_VALID | (i == 1 ? n : 0);
+        g_probe.counted++;
+        g_probe.seen += n != 0;
+    }
+}
+void d1_draw_probe(u64 addr) {
+    pthread_mutex_lock(&D.m);
+    if (!g_probe.tried && D.ok) {
+        g_probe.tried = 1;
+        const char* e = getenv("D1_LIGHT_PROBES");
+        VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_OCCLUSION, PROBES};
+        if ((e && !strcmp(e, "0")) || !d1vk_sample_counts() || vkCreateQueryPool(D.dev, &qi, NULL, &g_probe.pool)) g_probe.pool = VK_NULL_HANDLE;
+        else vkResetQueryPool(D.dev, g_probe.pool, 0, PROBES);
+        d1_log("[draw] light probes: %s", g_probe.pool ? "counted" : "off (no flares)");
+    }
+    u64 block = addr & ~15ull;
+    if (!g_probe.pool || !d1_mem_valid(block, 128)) goto out;
+    volatile u64* v = (volatile u64*)block;
+    if (!(addr & 8)) {
+        for (u32 q = 0; q < PROBES; q++) if (g_probe.at[q] == block + 8) g_probe.at[q] = 1;  // asked again before the answer: not wanted
+        if (g_probe.block && g_probe.used) g_probe.at[g_probe.used - 1] = 1;  // the one before was never closed
+        for (int i = 0; i < 16; i += 2) v[i] = PROBE_VALID;
+        g_probe.block = block;
+        g_probe.used = 0;
+        g_probe.asked++;
+        probes_collect();
+    } else {
+        int open = g_probe.block == block;
+        for (int i = 3; i < 16; i += 2) v[i] = PROBE_VALID;
+        v[1] = open && g_probe.used ? 0 : PROBE_VALID;
+        if (open && g_probe.used) g_probe.at[g_probe.used - 1] = block + 8;
+        g_probe.block = 0;
+    }
+out:
+    pthread_mutex_unlock(&D.m);
+}
+// The query for the draw being recorded, 0 for most.
+static u32 probe_take(void) {
+    if (!g_probe.block || g_probe.used) return 0;
+    u32 q = g_probe.next;
+    if (g_probe.at[q]) return 0;  // the GPU is 256 probes behind: this one counts as hidden
+    g_probe.next = (q + 1) % PROBES;
+    return g_probe.used = q + 1;
+}
 typedef struct DrawRun {
     QueuedDraw q[DRAW_QUEUE_STEP];
     unsigned n;
@@ -5460,8 +5930,12 @@ static void record_run(Rec* r, const DrawRun* run) {
     for (unsigned i = 0; i < run->n; i++) {
         const QueuedDraw* q = &run->q[i];
         if (q->clear) vkCmdClearAttachments(r->cb, 1, &q->cl, 1, &q->cr);
-        else record_draw(r, q->pipe, q->set, q->push, q->push_size, &q->state,
-                         q->indexed, q->ibuf, q->ioff, q->itype, q->count, q->inst);
+        else {
+            if (q->probe) vkCmdBeginQuery(r->cb, g_probe.pool, q->probe - 1, VK_QUERY_CONTROL_PRECISE_BIT);
+            record_draw(r, q->pipe, q->set, q->push, q->push_size, &q->state,
+                        q->indexed, q->ibuf, q->ioff, q->itype, q->count, q->inst);
+            if (q->probe) vkCmdEndQuery(r->cb, g_probe.pool, q->probe - 1);
+        }
     }
 }
 static void drain_draws(void) {
@@ -5552,6 +6026,7 @@ static VkCommandBuffer piece_begin(void) {
 }
 // Ends the open pass, held or not. D.cb may be another one afterwards.
 static void close_pass(void) {
+    g_was_pass = 1;
     issue_pass_commands();
     if (pass_start.held && g_par.ncb != g_par.first) {
         par_send();
@@ -5633,6 +6108,7 @@ static void queue_draw(VkPipeline pipe, VkDescriptorSet set, const void* push, u
                        VkIndexType itype, u32 count, u32 inst) {
     QueuedDraw* q = &g_run->q[queued_draws++];
     q->clear = 0;
+    q->probe = probe_take();
     q->pipe = pipe;
     q->set = set;
     q->push_size = push_size;
@@ -5654,18 +6130,64 @@ static void queue_clear(const VkClearAttachment* cl, const VkClearRect* cr) {
     queue_check();
 }
 
+// Whether table_read would only copy [a, a+len) from game memory: it is mapped, and no DMA copy into it is still to run.
+static int table_plain(u64 a, u64 len) {
+    return d1_mem_valid(a, len) && !(d1_split ? pend_hit(a, len) : dma_dst_overlap(a, len));
+}
+static inline void copy_dwords(u32* to, u64 from, u32 n) {
+    const void* p = (const void*)(uintptr_t)from;
+    switch (n) {  // what scalar loads read: a fixed size needs no call
+    case 1: memcpy(to, p, 4); break;
+    case 2: memcpy(to, p, 8); break;
+    case 4: memcpy(to, p, 16); break;
+    case 8: memcpy(to, p, 32); break;
+    default: memcpy(to, p, n * 4ull);
+    }
+}
+static void flat_read(const GcnFlat* f, u64 p, int ok, u32* out) {
+    u64 a = p + f->ref.offs[f->ref.nlevels - 1];
+    if (ok && d1_mem_valid(a, f->dwords * 4ull)) table_read(a, out, f->dwords * 4ull);
+    else memset(out, 0, f->dwords * 4u);  // the GPU would have read the zero page
+}
+// D1_FLAT_GROUPS=0: each load by itself, to compare.
+static int g_flat_groups = -1;
+static int flat_groups(void) {
+    if (g_flat_groups < 0) { const char* e = getenv("D1_FLAT_GROUPS"); g_flat_groups = !e || strcmp(e, "0"); }
+    return g_flat_groups;
+}
+// The loads of e into blk, a group at a time: its pointers are followed once and its memory is checked once. Where that
+// does not say yes for the whole group, each load goes its own way as without groups.
+static void flat_read_groups(const ShaderEnt* e, const u32* user, u32* blk) {
+    for (int i = 0; i < e->ngroups; i++) {
+        const FlatGroup* g = &e->groups[i];
+        const GcnFlat *f = &e->flat[g->first], *end = f + g->n;
+        int last = f->ref.nlevels - 1, ok = 1;
+        u64 p = user[f->ref.user] | (u64)(user[f->ref.user + 1] & 0xff) << 32;
+        for (int l = 0; l < last; l++) {
+            u64 a = p + f->ref.offs[l], pv = 0;
+            if (!(ok = d1_mem_valid(a, 8))) break;
+            table_read(a, &pv, 8);
+            p = pv & 0xffffffffffull;
+        }
+        if (ok && table_plain(p + g->lo, g->hi - g->lo))
+            for (; f < end; f++) copy_dwords(blk + f->at, p + f->ref.offs[last], f->dwords);
+        else
+            for (; f < end; f++) flat_read(f, p, ok, blk + f->at);
+    }
+}
 static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     if (!e || !e->nflat || !D.sh_ok) return 0;
     u32 need = (e->flat_dwords * 4 + 63) & ~63u;
     if (e->flat_dwords > 4096) return 0;
     u32* blk = g_flat_tmp;  // the values are read here first
+    int grouped = e->ngroups && flat_groups();
+    if (grouped) flat_read_groups(e, user, blk);
     // Entries often reach different parts of the same table through the same pointers: the
     // pointers followed are remembered for the rest of this block (same memory, same moment).
     struct { const GcnFlat* f; u64 p; int ok; } chase[8];
     int nchase = 0;
-    for (int i = 0; i < e->nflat; i++) {
+    for (int i = 0; !grouped && i < e->nflat; i++) {
         const GcnFlat* f = &e->flat[i];
-        u32* out = blk + f->at;
         u64 p = user[f->ref.user] | (u64)(user[f->ref.user + 1] & 0xff) << 32;
         int ok = 1;
         if (f->ref.nlevels > 1) {
@@ -5688,9 +6210,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
                 if (nchase < 8) chase[nchase++] = (typeof(chase[0])){f, p, ok};
             }
         }
-        u64 a = p + f->ref.offs[f->ref.nlevels - 1];
-        if (ok && d1_mem_valid(a, f->dwords * 4ull)) table_read(a, out, f->dwords * 4ull);
-        else memset(out, 0, f->dwords * 4u);  // the GPU would have read the zero page
+        flat_read(f, p, ok, blk + f->at);
     }
     u32 h = (u32)(((uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 52);
     if (d1_split) for (int i = 0; i < e->nvsh; i++) msg_buf(blk + e->vsh[i], BUF_WB);
@@ -5909,6 +6429,38 @@ static int up_reads(const ShaderEnt* vs, const ShaderEnt* ps, const DrawMsg* m, 
     }
     return 0;
 }
+#ifdef __APPLE__
+static const char* cs_storage_usage(Target* tg);
+#include "../mac/compute_pass.h"
+#include "../mac/far_shadow.h"
+static u64 g_kept;
+static int keep_color(void) {  // D1_KEEP_COLOR=0: off
+    static int on = -1;
+    if (on < 0) { const char* e = getenv("D1_KEEP_COLOR"); on = !e || strcmp(e, "0"); }
+    return on && g_keep_turn && !g_cap_on;
+}
+#endif
+#ifdef __APPLE__
+// A batch leaves when the game asks for an interrupt or room runs out. When recording one takes long, the GPU has nothing
+// to do meanwhile and the frame is late by both. So where this draw starts another pass and the GPU has finished all it was
+// given, what is recorded goes now, as for want of room (d1_draw_flush_why 7), between two draws.
+// D1_EARLY_SUBMIT: microseconds a batch must have been recorded for (2000; 0: off).
+static u64 g_early_n;
+static void early_submit(const u32* ctx) {
+    static s64 after = -1;
+    static u32 color, depth;
+    if (after < 0) { const char* e = getenv("D1_EARLY_SUBMIT"); after = e && *e ? atoll(e) * 1000 : 2000000; }
+    int other = color != ctx[0x318] || depth != ctx[0x012];  // CB_COLOR0_BASE, DB_Z_WRITE_BASE
+    color = ctx[0x318]; depth = ctx[0x012];
+    if (!after || g_early_off || !D.tl || !D.recording || g_cap_on || (D.rendering && !other)) return;
+    if (D.now < D.batch_t0 + (u64)after || !D.slot[D.cur].ndraw) return;
+    u64 done = 0;
+    if (vkGetSemaphoreCounterValue(D.dev, D.tl, &done) != VK_SUCCESS || done < D.tl_val) return;
+    g_early_n++;
+    D.pass_same_targets = 0;
+    flush_locked_mode(0);
+}
+#endif
 static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img, const DrawMsg* m) {
     if (!D.ok) return;
     pthread_mutex_lock(&D.m);
@@ -5919,6 +6471,9 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     D.draws++;
     D.now = now_ns();
     spare_expire();
+#ifdef __APPLE__
+    if (m) early_submit(ctx);
+#endif
     begin_batch();
     if (!m && D.recording && (u64)P.off + ((vs ? vs->flat_dwords : 0) + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > P.end) {
         // this batch's copy space is nearly used up: run it and go on in a fresh one
@@ -5957,7 +6512,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     for (int i = 0; i < 8; i++) any_color |= col[i] != NULL;
     if (g_up.aa.what && !g_up.from && col[0] && col[0]->addr == (u64)g_up.aa.to << 8 && !g_up_aa_done) {
         g_up_aa_done = 1;
-        if (d1_upscale_kind() >= D1_UP_FSR3 && up_instead_of_aa(col[0])) goto out;
+        if (d1_up_temporal(d1_upscale_kind()) && up_instead_of_aa(col[0])) goto out;
     }
     if (g_up.from) for (int i = 0; i < 8; i++) if (col[i] && col[i]->addr == g_up.from) g_up.from = 0;  // its memory is something else's now
     Target* dep = NULL;
@@ -5991,6 +6546,23 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     if (keep_ps < 0) { const char* e = getenv("D1_DROP_IDLE_PS"); keep_ps = e && !strcmp(e, "0"); }
     if (!keep_ps && !any_color && ps && ps->status == ST_OK && !ps->kills && !ps->writes_depth) ps = NULL;
 
+    int kept = 0;
+#ifdef __APPLE__
+    // For every light the game marks the pixels it reaches in the stencil, then lights them. The mark writes no colour:
+    // the light's targets stay bound for it, unwritten, instead of each half having a pass of its own.
+    if (!any_color && keep_color() && D.rendering && D.pass_depth == dep && !(ctx[0x000] & 1) && (dctl & 6) != 6 && !stage_images(vs) && !stage_images(ps)) {
+        int same = 1;
+        for (int i = 0; i < 8; i++)
+            if (D.pass_color[i]) { kept = 1; same &= D.pass_color[i]->w == dep->w && D.pass_color[i]->h == dep->h; }
+        if ((kept &= same)) {
+            memcpy(col, D.pass_color, sizeof col);
+            memcpy(slice, D.pass_slice, sizeof slice);
+            for (int i = 0; i < 8; i++) if (col[i]) cfmt[i] = col[i]->fmt;
+            tmask = 0;
+            g_kept++;
+        }
+    }
+#endif
     if (!D.merge_passes) ensure_pass(col, slice, dep, NULL, VK_NULL_HANDLE);  // D1_NO_PASS_MERGE: opened before the bindings
 
     // depth / stencil clear through DB_RENDER_CONTROL: clear instead of drawing.
@@ -6029,6 +6601,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     // pipeline
     t_res = d1_prof_now();
     u32 prim = m ? m->prim : uc[0x242];
+    int fan = 0;    // a fan drawn as triangles
+    int rect6 = 0;  // a rect list drawn as triangles, six vertices a rectangle
     u32 topo_class = prim == 1 ? 0 : (prim == 2 || prim == 3) ? 1 : 2;
     VkPrimitiveTopology topo;
     switch (prim) {
@@ -6036,7 +6610,12 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     case 2: topo = VK_PRIMITIVE_TOPOLOGY_LINE_LIST; break;
     case 3: topo = VK_PRIMITIVE_TOPOLOGY_LINE_STRIP; break;
     case 4: case 17: case 19: topo = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; break;
-    case 5: topo = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN; break;
+    case 5:
+        topo = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN;
+#ifdef __APPLE__
+        if (d1_rect_turn) { fan = 1; topo = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; }  // Metal has no fans either
+#endif
+        break;
     case 6: topo = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP; break;
     default: skip("primitive type"); goto out;
     }
@@ -6051,8 +6630,13 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     k.vs = vm->module;
     k.ps = pm ? pm->module : NULL;
     if (prim == 17) {
-        k.gs = get_rect_gs(vs->outputs);
-        if (!k.gs) { skip("rect list"); goto out; }
+#ifdef __APPLE__
+        VkShaderModule rv = di->index_addr ? VK_NULL_HANDLE : rect_vertex_module(vm);
+        if (rv) { k.vs = rv; rect6 = 1; g_rects++; }
+        else g_rects_gs++;
+#endif
+        if (!rect6) k.gs = get_rect_gs(vs->outputs);
+        if (!rect6 && !k.gs) { skip("rect list"); goto out; }
     }
     memcpy(k.color, cfmt, sizeof cfmt);
     k.depth = dep ? dep->fmt : VK_FORMAT_UNDEFINED;
@@ -6105,6 +6689,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         ShaderEnt* e = stages[s];
         if (!e) continue;
         DescCtx dc = {users[s]};
+        g_tex_vs = s == 0;
         int sharper = g_up_bias && s == 1 && dep && col[0] && col[0]->h == (u32)d1_scene_height();  // the scene's materials
         for (int i = 0; i < e->nimages && i < STAGE_MAX_RES && nw < BIND_COUNT; i++) {
             const u32* t = m ? in : img->t[s][i];  // as read when the translation was chosen
@@ -6198,7 +6783,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     VkBuffer ibuf = VK_NULL_HANDLE;
     u64 ioff = 0;
     VkIndexType itype = di->index_size == 4 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16;
-    u32 count = di->count;
+    u32 count = rect6 ? di->count / 3 * 6 : di->count;
     int indexed = di->index_addr != 0;
     static void* ind_tmp; static u64 ind_tmp_len;
     u64 ind_cpu = di->index_addr;  // where the CPU reads indices (quads, restart rewrites)
@@ -6232,6 +6817,30 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         itype = VK_INDEX_TYPE_UINT32;
         count = n;
         indexed = 1;
+#ifdef __APPLE__
+    } else if (fan) {  // a fan -> triangles, with the same first vertex each (flat values come from it)
+        u32 max = count * 3, n = 0, first = 0, prev = 0, have = 0;
+        if ((u64)D.up_off + max * 4ull > D.up_end) { skip("fan too large"); goto out; }
+        u32* dst = (u32*)(D.up_map + D.up_off);
+        int marks = indexed && (ctx[0x2A5] & 1);
+        u32 mark = di->index_size == 4 ? ctx[0x103] : ctx[0x103] & 0xffff;
+        for (u32 i = 0; i < count; i++) {
+            u32 v = !indexed ? i : di->index_size == 4 ? ((const u32*)ind_cpu)[i] : ((const u16*)ind_cpu)[i];
+            if (marks && v == mark) { have = 0; continue; }
+            if (have >= 2) { dst[n] = prev; dst[n + 1] = v; dst[n + 2] = first; n += 3; }
+            else if (!have) first = v;
+            prev = v;
+            have++;
+        }
+        if (!n) goto out;
+        ibuf = D.up_buf;
+        ioff = D.up_off;
+        D.up_off = (D.up_off + n * 4 + 255) & ~255u;
+        itype = VK_INDEX_TYPE_UINT32;
+        count = n;
+        indexed = 1;
+        g_fans++;
+#endif
     } else if (indexed) {
         u64 ilen = (u64)count * di->index_size;
         if (!d1vk_mirror_index(di->index_addr, ilen, &ibuf, &ioff)) {
@@ -6248,7 +6857,18 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
     // Strips (and fans) restart at a marker index when VGT_MULTI_PRIM_IB_RESET_EN is set; the game
     // uses 0xFFFF. Vulkan's marker is always all ones, so any other marker is rewritten.
-    int restart = indexed && prim != 19 && (prim == 3 || prim == 5 || prim == 6) && (ctx[0x2A5] & 1);
+    int restart = indexed && prim != 19 && !fan && (prim == 3 || prim == 5 || prim == 6) && (ctx[0x2A5] & 1);
+#ifdef __APPLE__
+    // Metal's strips always restart at 0xFFFF, so the driver rewrites the indices of one that doesn't, with a compute pass
+    // in the middle of the render pass. Without that index in it there is nothing to rewrite.
+    if (indexed && !restart && d1_rect_turn && di->index_size == 2 && prim == 6) {
+        const u16* src = (const u16*)ind_cpu;
+        u32 found = 0;
+        for (u32 j = 0; j < count; j++) found |= src[j] == 0xffff;
+        restart = !found;
+        g_strips[!!found]++;
+    } else
+#endif
     if (restart) {
         u32 mark = ctx[0x103], ones = di->index_size == 4 ? 0xffffffffu : 0xffffu;
         if ((mark & ones) != ones) {
@@ -6310,6 +6930,24 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     }
     if ((t_emit = d1_prof_now())) D.res_ns += t_emit - t_res;
     D.pass_same_targets = 0;
+#ifdef __APPLE__
+    CpShape* cp = NULL;
+    if (ps && !dep && any_color && count <= 6 && di->instances <= 1 && !sclear && !pass_matches(col, slice, dep)) {
+        const u32 *tex[2 * STAGE_MAX_RES], *in = m ? m->data : NULL;
+        int ntex = 0, nvs = 0;
+        for (int s = 0; s < 2; s++) {
+            int ni = stage_images(stages[s]);
+            for (int i = 0; i < ni; i++) tex[ntex++] = in ? in + i * 8 : img->t[s][i];
+            if (!s) nvs = ntex;
+            if (in) in += ni * 8 + stage_samplers(stages[s]) * 4;
+        }
+        cp = cp_shape(ctx, prim, count, col, vs, ps, dyn_blend, tmask, tex, nvs, ntex);
+        if (cp && !cp_check_due(cp)) {
+            if (cp->passed >= CP_TRUST && cp_run(cp, col, slice, bind, dtype, ii, nw, push, tex, ntex)) goto drawn;
+            cp = NULL;
+        }
+    }
+#endif
     ensure_pass(col, slice, dep, NULL, pipe);
     prepare_pass_draw();
 
@@ -6438,7 +7076,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         g_gp.k[k].idx += (u64)count * inst;
         gp_mark(k);
     } else if (g_gp.mode) { g_gp.k[g_gp_pass].draws++; g_gp.k[g_gp_pass].idx += (u64)count * inst; }
-    if (pass_start.held || __builtin_expect(pass_start.pending || queued_draws, 0))
+    if (pass_start.held || __builtin_expect(pass_start.pending || queued_draws || g_probe.block, 0))
         queue_draw(pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
     else
         record_draw(&g_rec, pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
@@ -6455,7 +7093,12 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         }
         if (g_last_drawn >= c_lo && g_last_drawn <= c_hi) end_rendering();
     }
+#ifdef __APPLE__
+    if (cp) cp_check(cp, col, slice, bind, dtype, ii, nw, push);
+drawn:
+#endif
     D.wctr++;
+    if (kept) memset(col, 0, sizeof col);
     for (int i = 0; i < 8; i++)
         if (col[i]) { col[i]->gen++; col[i]->wstamp = D.wctr; }
     // linear (tile 8) colour targets are what the game reads back on the CPU: copy them into
@@ -6587,7 +7230,9 @@ static void pcache_open(void) {
     else if (home) snprintf(D.pcache_path, sizeof D.pcache_path, "%s/.cache/d1native", home);
     else { d1_log("[draw] pipeline cache: none (no HOME)"); return; }
 #endif
-    mkdir(D.pcache_path, 0755);
+    // The folders above it too: a home without .cache lost every shader at the end of each run, without a word.
+    for (char* p = D.pcache_path + 1; (p = strchr(p, '/')); p++) { *p = 0; mkdir(D.pcache_path, 0755); *p = '/'; }
+    if (mkdir(D.pcache_path, 0755) && errno != EEXIST) d1_log("[draw] pipeline cache: can't make %s (%s): shaders are built again at every start", D.pcache_path, strerror(errno));
     strncat(D.pcache_path, "/pipelines.bin", sizeof D.pcache_path - strlen(D.pcache_path) - 1);
     void* data = NULL;
     size_t len = 0;
@@ -6616,24 +7261,46 @@ static void* pcache_write(void* npipes) {
         char tmp[540];
         snprintf(tmp, sizeof tmp, "%s.tmp", D.pcache_path);
         FILE* f = fopen(tmp, "wb");
+        int ok = 0;
         if (f) {
-            int ok = fwrite(buf, 1, n, f) == n;
+            ok = fwrite(buf, 1, n, f) == n;
             ok &= fclose(f) == 0;
-            if (ok && !rename(tmp, D.pcache_path)) __atomic_store_n(&D.pipes_saved, (int)(intptr_t)npipes, __ATOMIC_RELAXED);
+            ok = ok && !rename(tmp, D.pcache_path);
+            if (ok) __atomic_store_n(&D.pipes_saved, (int)(intptr_t)npipes, __ATOMIC_RELAXED);
         }
+        static int said;
+        if (!ok && !said) said = 1, d1_log("[draw] pipeline cache: can't write %s (%s)", tmp, strerror(errno));
     }
     free(buf);
     __atomic_store_n(&pcache_busy, 0, __ATOMIC_RELEASE);
     return NULL;
 }
 // On a thread of its own: the file grows to tens of MB, and the caller records the frame.
+// The driver keeps the cache locked while it writes it out, so whoever builds a pipeline waits: in play once a minute, else
+// (loading, orbit) at each call.
 static void pcache_save(void) {
     int ver = D.npipes + (int)atomic_load_explicit(&D.gpl_lto_upgrades, memory_order_relaxed);
     if (!D.pcache || ver == __atomic_load_n(&D.pipes_saved, __ATOMIC_RELAXED)) return;
+#ifdef __APPLE__
+    static u64 last;
+    if (atomic_load_explicit(&g_frame_draws, memory_order_relaxed) >= 500 && last && now_ns() - last < 60000000000ull) return;
+    last = now_ns();
+#endif
     if (__atomic_exchange_n(&pcache_busy, 1, __ATOMIC_ACQUIRE)) return;
     pthread_t t;
     if (pthread_create(&t, NULL, pcache_write, (void*)(intptr_t)ver)) __atomic_store_n(&pcache_busy, 0, __ATOMIC_RELEASE);
     else pthread_detach(t);
+}
+
+// At the end of the run, on the caller's thread: what the last minute built.
+void d1_draw_save_pipelines(void) {
+    int ver = D.npipes + (int)atomic_load_explicit(&D.gpl_lto_upgrades, memory_order_relaxed);
+    if (!D.pcache || ver == __atomic_load_n(&D.pipes_saved, __ATOMIC_RELAXED)) return;
+    for (int i = 0; i < 200 && __atomic_exchange_n(&pcache_busy, 1, __ATOMIC_ACQUIRE); i++) {
+        if (i == 199) return;
+        usleep(10000);
+    }
+    pcache_write((void*)(intptr_t)ver);
 }
 
 int d1_draw_init(void) {
@@ -6678,10 +7345,12 @@ int d1_draw_init(void) {
         const char* gp = getenv("D1_GPU_PASSES");
         g_gp.mode = gp && D.tsok ? atoi(gp) : 0;
         g_gp.nkey = 1;
+        const char* ev = getenv("D1_GPU_PASSES_EVERY");
+        g_gp.every = ev ? atoi(ev) : 1;
         for (int i = 0; i < NSLOT && g_gp.mode; i++) {
             VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, GP_MARKS};
             g_gp.key[i] = malloc(GP_MARKS * sizeof *g_gp.key[i]);
-            if (!g_gp.key[i] || vkCreateQueryPool(D.dev, &qi, NULL, &g_gp.qp[i])) g_gp.mode = 0;
+            if (!g_gp.key[i] || vkCreateQueryPool(D.dev, &qi, NULL, &g_gp.qp[i])) { g_gp.mode = 0; d1_log("[gpupass] the driver has no room for %d timestamps: off", GP_MARKS); }
         }
         VkPhysicalDeviceFeatures2 ft = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         vkGetPhysicalDeviceFeatures2(d1vk_physical(), &ft);
@@ -6695,6 +7364,7 @@ int d1_draw_init(void) {
             g_gp.skey[i] = malloc(GP_PASSQ * sizeof *g_gp.skey[i]);
             if (!g_gp.skey[i] || vkCreateQueryPool(D.dev, &qi, NULL, &g_gp.sqp[i])) g_gp.mode = 1;
         }
+        g_gp.want = g_gp.mode;
         D.t_last = now_ns();
     }
     // one descriptor set layout: images at 0..31, samplers at 32..63 (vertex and pixel ranges)
@@ -6827,6 +7497,14 @@ void d1_draw_stats(void) {
     d1_log("[draw] command-processor writes put in order through the upload ring: %lu", D.cp_staged);
     d1_log("[draw] pipelines: %lu built on worker threads, %lu taken from the driver's cache at once, %lu built on the GPU thread; %lu draws skipped while theirs was being built",
            D.pipe_async, D.pipe_cached, D.pipe_sync, D.pipe_skips);
+#ifdef __APPLE__
+    d1_log("[draw] batches sent early to a GPU with nothing to do: %lu", g_early_n);
+#endif
+    u64 pn[2], pt[2];
+    for (int i = 0; i < 2; i++) pn[i] = atomic_load(&g_pw_n[i]), pt[i] = atomic_load(&g_pw_ns[i]);
+    if (pn[0] + pn[1])
+        d1_log("[draw] on the workers: %lu compiled (%.1f ms each), %lu found in the saved cache (%.1f ms each)",
+               pn[0], pn[0] ? pt[0] / 1e6 / pn[0] : 0.0, pn[1], pn[1] ? pt[1] / 1e6 / pn[1] : 0.0);
     if (D.gpl_ok || atomic_load_explicit(&D.gpl_fast_links, memory_order_relaxed) ||
         atomic_load_explicit(&D.gpl_lto_hits, memory_order_relaxed)) {
         u64 fl = atomic_load_explicit(&D.gpl_fast_links, memory_order_relaxed);
@@ -6888,6 +7566,54 @@ void d1_draw_stats(void) {
             d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)%s",
                    span / 1e9, D.wait_ns * pct, D.rec_ns * pct, split);
     }
+    if (!g_gp.want || g_gp.every > 1) {  // what ended the passes, all of them
+        char b[600]; int o = 0; u64 all = 0;
+        for (int i = 0; i < 24 && g_ends[i].by; i++) {
+            all += g_ends[i].n;
+            if (g_ends[i].n && o < 500) o += snprintf(b + o, sizeof b - o, "%s%lu %s", o ? ", " : "", g_ends[i].n, g_ends[i].by);
+            g_ends[i].n = 0;
+        }
+        if (all) d1_log("[pass] %lu passes; ended by: %s", all, b);
+    }
+    {
+        char b[600]; int o = 0;
+        for (int q = 0; q < 10; q++) {
+            int m = -1;
+            for (int i = 0; i < 64; i++) if (g_dma_kinds[i].count && (m < 0 || g_dma_kinds[i].count > g_dma_kinds[m].count)) m = i;
+            if (m < 0) break;
+            o += snprintf(b + o, sizeof b - o, "%s%lu of %lu bytes%s", o ? ", " : "", g_dma_kinds[m].count, g_dma_kinds[m].n, g_dma_kinds[m].fill ? " (fill)" : "");
+            g_dma_kinds[m].count = 0;
+        }
+        memset(g_dma_kinds, 0, sizeof g_dma_kinds);
+        if (o) d1_log("[pass] DMA copies: %s", b);
+    }
+#ifdef __APPLE__
+    cp_report();
+    far_shadow_report();
+    {
+        char b[400] = "";
+        int o = 0;
+        for (int i = 1; i < 15; i++)
+            if (g_between[i] && o < 350) { o += snprintf(b + o, sizeof b - o, "%s%lu %s", o ? ", " : "", g_between[i], g_gp_names[i]); g_between[i] = 0; }
+        if (o) d1_log("[pass] between two passes: %s", b);
+    }
+#ifdef __APPLE__
+    if (g_rects | g_rects_gs | g_fans | g_strips[0] | g_strips[1])
+        d1_log("[pass] rect lists: %lu drawn as triangles, %lu through a geometry shader; %lu fans; strips that never restart: %lu as they are, %lu rewritten",
+               g_rects, g_rects_gs, g_fans, g_strips[0], g_strips[1]);
+    g_rects = g_rects_gs = g_fans = g_strips[0] = g_strips[1] = 0;
+#endif
+    if (g_nlight) d1_log("[pass] %lu barriers let the next pass's vertices start early", g_nlight);
+    g_nlight = 0;
+    if (g_kept) d1_log("[pass] %lu draws without colour kept the pass open", g_kept);
+    g_kept = 0;
+#endif
+    if (ab_what()) {
+        d1_log("[ab] %s: %s%s; GPU busy %.1f ms/s", ab_what(), g_turn != 1 ? "on" : "off", g_turn == 2 ? ", passes timed (slower)" : "", D.gpu_ns / 1e6 / (span / 1e9));
+        g_turn = (g_turn + 1) % (g_turn_gp > 0 ? 3 : 2);
+    }
+    if (g_probe.asked) d1_log("[draw] light probes: %lu asked, %lu counted, %lu of them saw the light, %lu too late", g_probe.asked, g_probe.counted, g_probe.seen, g_probe.dropped);
+    g_probe.asked = g_probe.counted = g_probe.seen = g_probe.dropped = 0;
     gp_report(span / 1e9);
     d1vk_geo_stats(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
@@ -6898,6 +7624,9 @@ void d1_draw_stats(void) {
 }
 
 void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img) {
+#ifdef __APPLE__
+    if (far_shadow_skip(ctx, sh, vs, ps, di)) return;
+#endif
     if (d1_split) { draw_send(ctx, sh, uc, vs, ps, di, img); return; }
     u64 t0 = now_ns();
     draw_execute_inner(ctx, sh, uc, vs, ps, di, img, NULL);

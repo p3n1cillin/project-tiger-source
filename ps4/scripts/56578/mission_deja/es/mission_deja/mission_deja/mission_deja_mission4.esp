@@ -19,6 +19,7 @@
 player_objective dummy_objective
 encounter_handle bundle_72133705
 
+bool seq_at_ee90e826 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -28,6 +29,14 @@ script main():
     dummy_objective.set_active()
     sleep(30)  # ours: the lines after the crystal last 28.9 s (content), and one filmed run is quiet for about 30 s
     bundle_72133705.begin_oryx()
+    seq_at_ee90e826 = true  # recorded sequences
     sleep(10)  # ours: about 8 s in that run
     dummy_objective.set_complete()
     dummy_objective.clear()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_ee90e826)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x5f")
+# end of recorded sequences

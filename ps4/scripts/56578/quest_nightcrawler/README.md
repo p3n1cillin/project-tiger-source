@@ -84,6 +84,7 @@ The test also checks that every declared member (78 of them) is a row of its bun
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the pause before the end. Open value, ours.
 - The order of the squads, which trigger each hall waits for, that the halls run while the party goes to the ledge and that the arena, the deck and the captain's chamber follow one another are ours.
+- That the skiff on the deck also takes a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.
 
 ## Not observable (open)
 
@@ -95,7 +96,8 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The other eleven slice sets' bundles (slice sets 8 to 104 except 40: most of the world's 357 squad rows, among them the hellmouth, strength, upper citadel and wisdom slice sets): no phase plays in them, so nothing says what places them. They are not part of these scripts.
 - The mission's dialogue and music (`landing_dialog`, `lowercitadel_enter_dialog`, `mission_done_dialog`, `music_intro`, `music_outro`), the lower citadel's entry volume and location, the phase's ledge nav point and the two nav points of the objectives.
-- The squad groups, the enemy objectives, the ten dynamic objects, the loot monitor and filter, the strike front and bouncers triggers, the kill volumes, the firing areas and influencer sets, the dropships' paths, and the three prefab objectives, monitors and volumes.
+- The squad groups, the enemy objectives, the ten dynamic objects, the loot monitor and filter, the strike front and bouncers triggers, the kill volumes, the firing areas and influencer sets, and the three prefab objectives, monitors and volumes.
+- What the dropships of the four drop prefabs bring: they fly in, wait and leave (`strike-gen/ships.mjs`). From the content: the ways, which are each prefab's own, and that the wormway's two are Hive ships and the deck's two skiffs. Ours: the 12 s wait and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - Checkpoints and rewards: not in the rows.
 
 ## Running it

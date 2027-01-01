@@ -109,6 +109,9 @@ enum Mode {
         /// Lab address per slot; {slot} is replaced by 1..=max-sets.
         #[arg(long, default_value = "127.77.{slot}.2")]
         addr_template: String,
+        /// Connect everybody to servers that run already, LAB,LOOP (a player's PC that hosts friends): nothing is started or stopped, and nothing kept.
+        #[arg(long, value_delimiter = ',', num_args = 1, conflicts_with_all = ["launch_cmd", "stop_cmd"])]
+        set: Option<Vec<IpAddr>>,
         /// Loopback address per slot.
         #[arg(long, default_value = "127.77.{slot}.1")]
         loop_template: String,
@@ -201,6 +204,8 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 status_file: std::env::var_os("D1_DISCORD_STATUS_FILE")
                     .filter(|p| !p.is_empty() && std::env::var("D1_DISCORD").as_deref() != Ok("0"))
                     .map(PathBuf::from),
+                // the launcher's setting, which tells the player what it does
+                direct: std::env::var("D1_DIRECT").as_deref() == Ok("1"),
             };
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ClientEvent>();
             tokio::spawn(async move {
@@ -224,7 +229,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
         }
         Mode::Server {
             listen, keys, ports, max_sets, max_conns, max_sessions_per_tester, busy_wait, sentinel_addr, launch_cmd, stop_cmd, store_root, log_root, seat_dir, ready_timeout,
-            idle_stop, addr_template, loop_template, target_port_offset, admin_listen, admin_token_file,
+            idle_stop, addr_template, set, loop_template, target_port_offset, admin_listen, admin_token_file,
             session_map, activities, items_port,
         } => {
             let admin_cfg = match (admin_listen, admin_token_file) {
@@ -241,10 +246,17 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 }
             }
             let ports = Arc::new(load_ports(&ports)?);
+            let sets = if let Some(at) = set {
+                let [lab, lp] = at[..] else { anyhow::bail!("--set takes two addresses: LAB,LOOP") };
+                if !listen.ip().is_loopback() {
+                    anyhow::bail!("--set: --listen must be this PC's own address, what stands before it says who comes in");
+                }
+                Sets::Static { slot: 1, targets: d1_relay::mux::Targets { lab, loopback: lp, port_offset: target_port_offset } }
+            } else {
             if let Err(e) = d1_relay::sets::check_exposure(&ports, sentinel_addr).await {
                 anyhow::bail!("{e}");
             }
-            let sets = Manager::new(SetConfig {
+            Sets::Managed(Manager::new(SetConfig {
                 busy_wait: Duration::from_secs(busy_wait),
                 exposure: Some((ports.clone(), sentinel_addr)),
                 max_sets,
@@ -265,11 +277,12 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 check_failures: 3,
                 check_fail_delay: Duration::ZERO,
             })
-            .map_err(anyhow::Error::msg)?;
+            .map_err(anyhow::Error::msg)?)
+            };
             let mut state = ServerState::new(
                 KeyStore::open(keys)?,
                 ports,
-                Sets::Managed(sets),
+                sets,
                 ServerLimits { max_conns, max_sessions_per_tester, ..ServerLimits::default() },
             );
             if let Some(dir) = session_map {
@@ -281,6 +294,9 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
             let activities = activities.or_else(|| std::env::var_os("D1R_ACTIVITIES").filter(|v| !v.is_empty()).map(PathBuf::from));
             if let Some(f) = activities {
                 state = state.with_activities_file(f).map_err(anyhow::Error::msg)?;
+            }
+            if let Some(p) = std::env::var_os("D1R_DIRECT_FILE").filter(|v| !v.is_empty()) {
+                state = state.with_direct_file(p.into());
             }
             if let Some(p) = std::env::var_os("D1R_PAUSE_FILE").filter(|v| !v.is_empty()) {
                 state = state.with_pause_file(p.into());

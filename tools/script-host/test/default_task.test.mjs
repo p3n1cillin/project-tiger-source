@@ -69,15 +69,20 @@ describe("rule name", () => {
     assert.deepEqual(pickNameTask(tasks.slice(0, 2), "sq_knights_a1", hash), { index: 1, label: "knights" });
     assert.equal(pickNameTask(tasks, "sq_nothing", hash), undefined);
   });
+  it("reads a task's name by its influencer number, which skips some", () => {
+    const tasks = [task("a", 1), task("unused", 3), task("grunts", 4)];
+    assert.deepEqual(pickNameTask(tasks, "sq_grunts", hash), { index: 1, label: "grunts" });
+    assert.equal(pickNameTask(tasks, "sq_unused", hash), undefined);
+  });
   it("tries the plural only when no exact name is there", () => {
     assert.deepEqual(pickNameTask([task("hall_troopers")], "sq_hall_trooper_c", hash), { index: 0, label: "hall_troopers" });
     assert.deepEqual(pickNameTask([task("hall_trooper_as"), task("hall_troopers"), task("hall_trooper")], "sq_hall_trooper_a", hash), { index: 2, label: "hall_trooper" });
   });
   it("gives the squad that task and logs it", () => {
-    const { dt, logs } = make([task("a", 4, [opt(1)]), task("grunts", 7, [opt(2)])]);
+    const { dt, logs } = make([task("a", 1, [opt(1)]), task("grunts", 2, [opt(2)])]);
     const out = dt.apply(squadChange({ bodies: 3, objective: OBJ }));
     assert.equal(out.state.task, 1);
-    assert.equal(out.state.taskInfluencer, 7);
+    assert.equal(out.state.taskInfluencer, 2);
     assert.deepEqual(logs, [`default-task: sq_grunts -> task 1 "grunts" (name)`]);
   });
 });
@@ -126,7 +131,7 @@ describe("rule first", () => {
 });
 
 describe("without rule first (the session's setting)", () => {
-  const tasks = [task("a", 5, [opt(1)]), task("grunts", 6, [opt(2)])];
+  const tasks = [task("a", 1, [opt(1)]), task("grunts", 2, [opt(2)])];
   const build = (squadName, extra) => {
     const logs = [];
     const dt = new DefaultTask({ bundles: world(tasks, squadName), first: false, fnv1: hash, log: (l) => logs.push(l), types: TYPES, ...extra });
@@ -145,7 +150,7 @@ describe("without rule first (the session's setting)", () => {
   it("the name rule still applies", () => {
     const { dt } = build("sq_grunts", { objectiveMode: "1" });
     const out = dt.apply(squadChange({ bodies: 2 }));
-    assert.deepEqual([out.state.task, out.state.taskInfluencer, out.state.objective], [1, 6, OBJ]);
+    assert.deepEqual([out.state.task, out.state.taskInfluencer, out.state.objective], [1, 2, OBJ]);
   });
 });
 

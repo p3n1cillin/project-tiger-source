@@ -5,10 +5,11 @@
 #
 # Phase 7, mission_mutt_tomb_boss_phase: the boss. Three objectives in the order of their names
 # (ours): mutt_tomb_press_button_objective (a Ghost scans the replicator, replicator_ghost_link),
-# mutt_tomb_pick_up_axe_objective (the four axe artifact objects are created with it; what
-# completes it is an open value of ours) and mutt_tomb_boss_generic_objective (done once the three
-# Iron Lord squads and the three waves of adds, one wave after the other, each once the one before
-# is dead, are dead; inferred from the names).
+# mutt_tomb_pick_up_axe_objective (the four axe artifact objects are created with it; done once
+# somebody holds one, inferred from its name, or after 180 s, ours) and
+# mutt_tomb_boss_generic_objective (done once the three Iron Lord squads and the three waves of
+# adds, one wave after the other, each once the one before is dead, are dead; inferred from the
+# names).
 
 mission_mutt_objective_nav mutt_tomb_press_button_objective
 mission_mutt_objective mutt_tomb_pick_up_axe_objective
@@ -17,6 +18,7 @@ mission_mutt_objective mutt_tomb_boss_generic_objective
 nav_point mutt_tomb_boss_nav_point
 interactable_incident_listener il_scan
 encounter_handle bundle_eff29b22
+encounter_handle bundle_ebf366f3
 
 script init(): pass
 
@@ -28,16 +30,19 @@ script main():
     il_scan.start_scan()
     sleep_until_timeout(il_scan.is_scanned(), 300)  # open value: ours
     il_scan.stop_scan()
+    bundle_ebf366f3.reach(15)
     mutt_tomb_press_button_objective.finish()
     mutt_tomb_pick_up_axe_objective.announce()
     mutt_tomb_pick_up_axe_objective._player_objective.nav_point_activate(mutt_tomb_pick_up_axe_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.arm_axes()
-    sleep(10)  # open value: ours, nothing observed says what completes the pick-up of the axe
+    sleep_until_timeout(bundle_eff29b22.axe_taken(), 180)  # ours: read from the name; the limit is for a pickup the game does not report
     mutt_tomb_pick_up_axe_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_pick_up_axe_objective.finish()
     mutt_tomb_boss_generic_objective.announce()
     mutt_tomb_boss_generic_objective._player_objective.nav_point_activate(mutt_tomb_boss_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.begin_boss()
+    bundle_ebf366f3.reach(16)
     sleep_until(bundle_eff29b22.boss_cleared())
+    bundle_ebf366f3.reach(17)
     mutt_tomb_boss_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_boss_generic_objective.finish()

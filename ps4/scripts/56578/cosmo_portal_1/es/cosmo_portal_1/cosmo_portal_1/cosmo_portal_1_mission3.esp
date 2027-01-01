@@ -19,7 +19,9 @@ sequence m02_x30
 sequence m02_x40
 sequence m02_x50
 sequence m02_x60
+encounter_handle bundle_c65adeef  # recorded sequences
 
+bool seq_at_382f076b = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -46,7 +48,15 @@ script main():
     po_repel_fallen01.progress_update(3)
     po_repel_fallen01.nav_point_clear()  # waypoint: the live capture's
     po_repel_fallen01.set_complete()
+    seq_at_382f076b = true  # recorded sequences
     m02_x50.start()
     sleep_until_timeout(m02_x50.is_done(), 15)  # open value: ours
     m02_x60.start()
     po_repel_fallen01.clear()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_382f076b)
+    bundle_c65adeef.cue1.cue_stop()
+# end of recorded sequences

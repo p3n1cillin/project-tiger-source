@@ -13,6 +13,9 @@
  * with the last of the console's players, and the list's checksum covers it: `tell` has the seat say that while the message
  * is made (0xB82FB0), and only then.
  *
+ * The fireteam has a session of its own, in orbit too, with a list like that one. The roster shows whoever is on it as your
+ * fireteam (0x581770), by the platform id and the name in the entry, so somebody who is to be seen there has their own.
+ *
  * Build 56578. gcc -O2 -fPIC -ffreestanding -fno-stack-protector -mno-red-zone -fcf-protection=none -c together.c
  */
 typedef unsigned char u8;
@@ -26,6 +29,8 @@ typedef int i32;
 #define VIEWS 0x12A78              /* the views, VIEW_STRIDE each; +0x10 the session's handle */
 #define VIEW_STRIDE 0x18258
 #define SESSION_OF 0x75F130        /* (handle) -> the session */
+#define FIRETEAM_SESSION 0x772750  /* (0, &session) -> is there one */
+#define PLATFORM_ID 0x2B8580       /* (the id as the entries have it, the online id) */
 #define FIND_OR_ADD 0xB82670       /* (list, console, seat, &id, names, 5 x flag) -> player */
 #define SET_PROPERTIES 0xB82B60    /* (list, player, update, controller, which, properties, 0, -1, 16 bytes) */
 #define REMOVE 0xB82A40            /* (list, player) */
@@ -55,6 +60,11 @@ struct order {
     i32 why, players, console, me; /* the answer */
     i32 at[MOST];                  /* where each bot is, -1: nowhere */
     struct { u64 player, account, character; } id[MOST];
+    u32 which;                     /* ADD: the bots by their numbers, a bit each, instead of the first `count`; 0: those */
+    u32 fireteam;                  /* 1: in the fireteam's own session, 0: in the activity's */
+    struct { u8 id[20]; u16 name[17]; } who[MOST];  /* the online id and the name; without an id: those of the player at this console */
+    i32 renewed, spare;            /* the answer: how many bots had an old copy of what the player here has */
+    u64 list;                      /* the answer: where that player's entry can be read (together.copied) */
 };
 
 static inline __attribute__((always_inline)) int is_bot(u64 id) { return (id & 0xFFFF) == 1 && id >= BOT_ID && id < BOT_ID + ((u64)MOST << 16); }
@@ -112,10 +122,12 @@ static i32 find(u64 list, u64 id)
     return -1;
 }
 
-static u64 list_of(u64 base)
+static u64 list_of(u64 base, u32 fireteam)
 {
-    u64 world = AT(u64, base + WORLD), view, session;
+    u64 world = AT(u64, base + WORLD), view, session = 0;
     i32 k;
+    if (fireteam)
+        return ((u8(*)(i32, u64 *))(base + FIRETEAM_SESSION))(0, &session) && session ? session + LIST : 0;
     if (!world || (k = AT(i32, world + WORLD_SESSION)) == -1)
         return 0;
     view = world + VIEWS + (long long)k * VIEW_STRIDE;
@@ -123,11 +135,31 @@ static u64 list_of(u64 base)
     return session ? session + LIST : 0;
 }
 
+/* What the player at this console has, with the bot's own name, account and character: what a bot is put on the list with. */
+static inline __attribute__((always_inline)) void like_mine(u64 base, u64 me, struct order *o, i32 n, u64 *names, u8 *properties, u64 *last)
+{
+    for (int k = 0; k < 6; k++)
+        names[k] = AT(u64, me + E_NAMES + 8 * k);
+    for (int k = 0; k < 0x90; k++)
+        properties[k] = AT(u8, me + E_PROPERTIES + k);
+    if (o->who[n].id[0]) {
+        ((void (*)(u64 *, u8 *))(base + PLATFORM_ID))(names, o->who[n].id);
+        for (int k = 0; k < 6; k++)
+            AT(u64, properties + E_NAMES - E_PROPERTIES + 8 * k) = names[k];
+        for (int k = 0; k < 17; k++)
+            AT(u16, properties + 2 * k) = o->who[n].name[k];
+    }
+    AT(u64, properties + E_ACCOUNT - E_PROPERTIES) = o->id[n].account;
+    AT(u64, properties + E_CHARACTER - E_PROPERTIES) = o->id[n].character;
+    last[0] = AT(u64, me + E_LAST);
+    last[1] = AT(u64, me + E_LAST + 8);
+}
+
 /* Called by the hook: (unused, the order). */
 u32 together(u32 unused, struct order *o)
 {
     u64 base = o->base;
-    u64 list = list_of(base), me, session;
+    u64 list = list_of(base, o->fireteam), me, session;
     u8 properties[0x90] __attribute__((aligned(16)));
     u64 last[2], names[6];
     i32 seat;
@@ -140,11 +172,12 @@ u32 together(u32 unused, struct order *o)
         o->why = NO_SESSION;
         return o->why;
     }
+    o->list = list;
     session = list - LIST;
     o->console = AT(i32, list + ME);
     o->players = (i32)AT(u32, list + PLAYERS);
     o->me = mine(list, o->console);
-    o->why = 0;
+    o->why = o->renewed = 0;
     if (AT(i32, session + STATE) < 6 || AT(i32, session + STATE) > 9 || o->console < 0 || o->console >= MOST)
         o->why = NOT_OURS;
     else if (o->me < 0)
@@ -154,9 +187,22 @@ u32 together(u32 unused, struct order *o)
     me = entry(list, o->me);
     for (i32 n = 0; n < MOST; n++) {
         i32 i = find(list, o->id[n].player);
-        int want = o->what == ADD && (u32)n < o->count && n < BOTS;
+        int want = o->what == ADD && (o->which ? o->which >> n & 1 : (u32)n < o->count && n < BOTS);
         if (o->what == LOOK || !o->id[n].player || want == (i >= 0)) {
             o->at[n] = i;
+            /* In orbit the entry also says where its player is ready to go. The bot's is a copy from when it joined, so when the
+             * player here picks another destination, the game waits for the bot ("Synchronizing your Fireteam...") for good. */
+            if (o->fireteam && want && i >= 0) {
+                int old = 0;
+                like_mine(base, me, o, n, names, properties, last);
+                for (int k = 0; k < 0x90; k++)
+                    old |= AT(u8, entry(list, i) + E_PROPERTIES + k) != properties[k];
+                if (old || AT(u64, entry(list, i) + E_LAST) != last[0] || AT(u64, entry(list, i) + E_LAST + 8) != last[1]) {
+                    ((void (*)(u64, i32, i32, i32, u32, u8 *, u64, u64, u64 *))(base + SET_PROPERTIES))(
+                        list, i, AT(i32, me + E_UPDATE), 1 + n % 3, 0x1FF, properties, 0, 0xFFFFFFFF, last);
+                    o->renewed++;
+                }
+            }
             continue;
         }
         if (!want) {
@@ -168,15 +214,7 @@ u32 together(u32 unused, struct order *o)
             o->why = FULL;
             break;
         }
-        /* What the player at this console has, with the bot's own account and character. */
-        for (int k = 0; k < 6; k++)
-            names[k] = AT(u64, me + E_NAMES + 8 * k);
-        for (int k = 0; k < 0x90; k++)
-            properties[k] = AT(u8, me + E_PROPERTIES + k);
-        AT(u64, properties + E_ACCOUNT - E_PROPERTIES) = o->id[n].account;
-        AT(u64, properties + E_CHARACTER - E_PROPERTIES) = o->id[n].character;
-        last[0] = AT(u64, me + E_LAST);
-        last[1] = AT(u64, me + E_LAST + 8);
+        like_mine(base, me, o, n, names, properties, last);
         u16 bits = AT(u16, me + E_BITS);
         /* A seat that is taken loses its player to whoever is added there, so it is empty for a moment. */
         seat = AT(i32, list + SEAT + (u64)o->console * 0x168);

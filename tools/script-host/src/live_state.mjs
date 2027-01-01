@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // D1_SCRIPTS_STATE=<dir> (off when unset; the sidecar then never loads this file): where a running mission is, as
-// <dir>/<activity>.<process id>.json (two instances each have their own), for the mission sandbox's live view. It only listens to what goes into and out of the
+// <dir>/<activity>.<process id>.json, and .txt for the game (two instances each have their own), for the mission sandbox's live view. It only listens to what goes into and out of the
 // session. Written to a .tmp and renamed, at most twice a second and only when something changed; in between, the
 // file's time is touched once a second so a reader can tell a quiet mission from a stopped one. Script names, row keys
 // and counts only: nothing about who plays.
@@ -28,6 +28,17 @@ function indexOf(name) {
   }
 }
 
+// Lines of tab-separated words: the mission, its activity (-1: not known) and step, then the steps' names and the waits.
+export function forGame(state, phases) {
+  const word = (text) => String(text).replace(/\s+/g, " ");
+  return [
+    `mission\t${word(state.world)}\t${state.activity ?? -1}\t${state.phase.index}`,
+    ...phases.map((p) => `s\t${word(p.name)}`),
+    ...state.waits.map((w) => `w\t${word(w.on)}`),
+    "",
+  ].join("\n");
+}
+
 export class LiveState {
   constructor(dir, session, name, say, now = Date.now, rename = renameSync) {
     this.rename = rename;
@@ -38,6 +49,9 @@ export class LiveState {
     this.world = name;
     this.dir = dir;
     this.path = join(dir, `${name.replace(/\W/g, "_")}.${process.pid}.json`);
+    // The same in short for the native game's F10 page (native/src/d1mission.c). Not for an open area's own scripts: a
+    // Guardian on the way through one still plays the mission.
+    this.mission = name.startsWith("ambient_") ? undefined : this.path.replace(/json$/, "txt");
     this.activity = indexOf(name);
     this.rows = new Map(listRows(session).map((r) => [r.key, r]));
     this.squads = new Map();
@@ -153,22 +167,27 @@ export class LiveState {
       const text = JSON.stringify(state);
       if (text !== this.written) {
         mkdirSync(this.dir, { recursive: true });
-        const tmp = `${this.path}.tmp`;
-        writeFileSync(tmp, JSON.stringify({ v: 1, t: at, ...state }));
-        try {
-          this.rename(tmp, this.path);
-          this.busy = 0;
-        } catch (error) {
-          rmSync(tmp, { force: true });
-          throw error;
-        }
+        this.replace(this.path, JSON.stringify({ v: 1, t: at, ...state }));
+        if (this.mission) this.replace(this.mission, forGame(state, this.session.activity.phases));
         this.written = text;
         this.wrote = this.touched = at;
       } else if (at - this.touched >= 2 * EVERY) {
-        utimesSync(this.path, new Date(at), new Date(at));
+        for (const path of [this.path, this.mission]) if (path) utimesSync(path, new Date(at), new Date(at));
         this.touched = at;
       }
     });
+  }
+
+  replace(path, text) {
+    const tmp = `${path}.tmp`;
+    writeFileSync(tmp, text);
+    try {
+      this.rename(tmp, path);
+      this.busy = 0;
+    } catch (error) {
+      rmSync(tmp, { force: true });
+      throw error;
+    }
   }
 
   // Nothing here may stop the mission: the first failure is said once.

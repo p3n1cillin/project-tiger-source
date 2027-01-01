@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! 402 `inventory_perform_item_action` with action 1 on a bounty: the turn-in.
+//! 402 `inventory_perform_item_action` on a bounty: the turn-in.
 //!
 //! The live Tower capture (#328, 1113-1117 s) turned in three bounties this way: a 402
 //! `{I {flag 1, instance, content}, action 1}` on the bounty, then one family-4 push carrying **the
 //! bounty deleted, one 15-byte item update for each of the 10 equipped items** (their XP share) and
 //! the profile, then the reply, whose value is **0** (402's replies carry 0, unlike the others).
-//! Action 1 on gear is the dismantle; the action index is per item definition.
+//! Action 1 on gear is the dismantle; the action index is per item definition. Two finished Trials bounties (contents 7569 and
+//! 7795, build 56578) were claimed with action **0**, which also drops a bounty: so action 0 is the turn-in of one whose
+//! objectives are all met ([`is_finished`]), and drops any other.
 //!
 //! Served here (behind `D1_SOCIAL=1`, the player store on):
 //! - the item must be a held bounty or quest step (`tables::bounties`, stream I's manifest table);
@@ -29,8 +31,19 @@ use crate::tables::BountyRow;
 /// The action index a bounty's turn-in sends (#328).
 pub const TURN_IN: i32 = 1;
 
+/// `BountyRow::item_type` of a bounty; a quest step's is 12.
+const BOUNTY: u8 = 4;
+
 pub fn is_bounty(content: u16) -> bool {
     crate::tables::tables().bounties.contains_key(&content)
+}
+
+/// Whether a bounty's `element` has every objective at its completion value. A quest step is never dropped this way, nor claimed.
+pub fn is_finished(content: u16, element: &[u8]) -> bool {
+    crate::tables::tables().bounties.get(&content).is_some_and(|b| {
+        b.item_type == BOUNTY && element.len() == el::BYTES && (1..=el::OBJECTIVE_COUNT).contains(&b.objectives.len())
+            && b.objectives.iter().enumerate().all(|(i, &(_, need))| el::u32_at(element, el::OBJECTIVES + 4 * i) >= need)
+    })
 }
 
 /// The order of the live turn-in push: the deletion, the item updates, then the account and the profile.
@@ -43,12 +56,18 @@ pub(super) fn live_order(log: &mut [Touch]) {
     });
 }
 
+/// The objectives of a bounty, a quest step or a Field Test weapon: `(objective, completion value)`.
+pub(super) fn objectives(content: u16) -> Option<&'static Vec<(u32, u32)>> {
+    let t = crate::tables::tables();
+    t.bounties.get(&content).map(|b| &b.objectives).or_else(|| t.field_tests.get(&content))
+}
+
 /// The `objective` control command (#1228): objective `slot` of a bounty's or quest step's element set
 /// to `value` (absolute, at most its completion value). A refusal changes nothing.
 pub fn set_objective(content: u16, element: &mut [u8], slot: usize, value: u32) -> Result<(), String> {
-    let def = crate::tables::tables().bounties.get(&content).ok_or_else(|| format!("{content} is not a bounty or quest step"))?;
-    let &(_, need) = def.objectives.get(slot).filter(|_| slot < el::OBJECTIVE_COUNT)
-        .ok_or_else(|| format!("{content} has no objective {slot} ({} objectives)", def.objectives.len()))?;
+    let def = objectives(content).ok_or_else(|| format!("{content} is not a bounty, a quest step or a Field Test weapon"))?;
+    let &(_, need) = def.get(slot).filter(|_| slot < el::OBJECTIVE_COUNT)
+        .ok_or_else(|| format!("{content} has no objective {slot} ({} objectives)", def.len()))?;
     if value > need {
         return Err(format!("{value} is above objective {slot}'s completion value {need}"));
     }
@@ -83,24 +102,53 @@ fn character_xp(s: &mut Snapshot, amount: u32, curves: Option<&crate::progressio
     Ok(format!("+{amount} XP (level {} -> {})", g.level_before, g.level_after))
 }
 
-/// The equipped gear's share of `amount` experience.
-fn gear_xp(s: &mut Snapshot, amount: u32) {
-    let share = (u64::from(amount) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
+/// Per mille of a turned-in bounty's experience each equipped weapon and piece of armour gains; the subclass gains all of it.
+/// Measured in the original by Project Golden Age (2,500 gave 500).
+const BOUNTY_GEAR_PER_MILLE: u32 = 200;
+
+/// `amount` experience for the equipped subclass, `per_mille` of it for each other equipped item.
+fn gear_xp(s: &mut Snapshot, amount: u32, per_mille: u32) {
     for id in s.equipped() {
         let Some(mut e) = s.elements.get(&id).cloned() else { continue };
         if el::u16_at(&e, el::GRID) == 0xFFFF {
             continue;
         }
+        let subclass = crate::player_store::SUBCLASS_GRIDS.iter().any(|g| g.contains(&el::u16_at(&e, el::GRID)));
+        let share = if subclass { amount } else { (u64::from(amount) * u64::from(per_mille) / 1000) as u32 };
         let xp = el::u32_at(&e, el::XP).saturating_add(super::husk::element_gain(&e, share, &[]));
         el::set_i32(&mut e, el::XP, xp as i32);
         s.set_element(id, e);
     }
 }
 
+/// What an ended quest step pays: experience to the character and the subclass, none to the other gear, and reputation.
+pub(super) fn pay_step(s: &mut Snapshot, amount: u32, reputation: &[(u32, u32)], curves: Option<&crate::progression::Curves>) -> String {
+    let mut done = String::new();
+    for (p, n) in reputation {
+        if let Some(p) = crate::tables::tables().progressions.get(p) {
+            s.reputation_grants.push((p.name.clone(), *n));
+            done += &format!("; +{n} {}", p.name);
+        }
+    }
+    if amount == 0 {
+        return done;
+    }
+    done += &character_xp(s, amount, curves).map_or_else(|e| format!("; +{amount} XP not applied: {e}"), |d| format!("; {d}"));
+    for id in s.equipped() {
+        let Some(mut e) = s.elements.get(&id).cloned() else { continue };
+        if crate::player_store::SUBCLASS_GRIDS.iter().any(|g| g.contains(&el::u16_at(&e, el::GRID))) {
+            let xp = el::u32_at(&e, el::XP).saturating_add(amount);
+            el::set_i32(&mut e, el::XP, xp as i32);
+            s.set_element(id, e);
+        }
+    }
+    done
+}
+
 /// A Mote of Light's experience, for the character and the equipped gear. Refused (nothing changes) without curves.
 pub(super) fn mote_xp(s: &mut Snapshot, curves: Option<&crate::progression::Curves>) -> Result<String, Refusal> {
     let done = character_xp(s, super::MOTE_XP, curves).map_err(|e| Refusal::new(Status::NotAvailable, format!("no experience for it: {e}")))?;
-    gear_xp(s, super::MOTE_XP);
+    gear_xp(s, super::MOTE_XP, 1000);
     Ok(done)
 }
 
@@ -109,13 +157,16 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
     let t = crate::tables::tables();
     let mut room = true;
     for &(reward, amount) in rewards {
+        // "Legendary Marks" and other display items stand for the currency of that name.
+        let real = crate::content::item_hash(reward).and_then(|h| crate::rewards::tables::tables().reward_display.get(&h));
+        let reward = real.and_then(|h| crate::content::item_index(*h)).unwrap_or(reward);
         match reward_progression(t, reward) {
             Some(EXPERIENCE) => {
                 match character_xp(s, amount, curves) {
                     Ok(done) => notes.push(done),
                     Err(e) => notes.push(format!("+{amount} XP not applied: {e}")),
                 }
-                gear_xp(s, amount);
+                gear_xp(s, amount, BOUNTY_GEAR_PER_MILLE);
             }
             Some(p) if t.progressions.contains_key(&p) => {
                 s.reputation_grants.push((t.progressions[&p].name.clone(), amount));
@@ -124,8 +175,9 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
             Some(p) => notes.push(format!("progression {p}: no curve, skipped")),
             None => {
                 let instanced = super::talents::item_def(reward).is_some_and(|d| d.instanced);
-                // An amount of 0 on anything but an instanced item is a display entry: no empty stack.
-                if amount == 0 && !instanced {
+                // An amount of 0 on anything but an instanced item is a display entry: no empty stack. A Trials tier is a package:
+                // `bounty-gear.tsv` has what is in it, and nothing opens the item itself.
+                if (amount == 0 && !instanced) || TIERS.contains(&reward) {
                     continue;
                 }
                 let r = if instanced {
@@ -142,6 +194,9 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
     room
 }
 
+/// The Trials' Bronze, Silver and Gold Tier.
+const TIERS: [u16; 3] = [4806, 4807, 4808];
+
 /// The gear of a bounty whose reward the client only names ("Legendary Weapon", "Unknown Rewards"), from
 /// `bounty-gear.tsv`. Without room for it nothing is turned in, so the bounty can be tried again.
 fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], notes: &mut Vec<String>) -> Result<(), Refusal> {
@@ -154,9 +209,10 @@ fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], note
         let mut at = rng.range(1, of_pick.iter().map(|o| o.weight).sum());
         let Some(o) = of_pick.iter().find(|o| { let hit = at <= o.weight; at = at.saturating_sub(o.weight); hit }) else { continue };
         let mut items = if o.items.is_empty() { exotics() } else { o.items.clone() };
-        items.retain(|i| super::talents::item_def(*i).is_some_and(|d| d.class_type == 3 || d.class_type == s.class_type));
+        items.retain(|i| crate::tables::tables().items.get(i).is_some_and(|d| d.class == 3 || u32::from(d.class) == s.class_type));
+        items.retain(|i| crate::content::item_hash(*i) != Some(crate::frontier::JAGGED_PURPOSE) || s.quantity(*i) == 0);
         let Some(&item) = rng.pick(&items) else { continue };
-        if super::talents::item_def(item).is_some_and(|d| d.instanced) {
+        if crate::tables::tables().items.get(&item).is_some_and(|d| d.instanced()) {
             let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
             notes.push(format!("gear {item} as {soid:#x}"));
         } else {
@@ -208,6 +264,18 @@ mod tests {
     }
 
     #[test]
+    fn standings_and_marks_named_otherwise_are_paid_too() {
+        // Queen's Ambassador, one of Variks's, one of the Iron Banner's, and one that pays 25 "Legendary Marks".
+        for (content, standing, marks) in [(7768, Some(("r1_s3_factions_queen", 125)), 0), (7695, Some(("r1_s3_factions_fallen", 250)), 0),
+            (7716, Some(("faction_event_iron_banner", 750)), 25), (7563, None, 25)] {
+            let (mut s, mut notes) = (snapshot(), Vec::new());
+            pay(&mut s, &crate::tables::tables().bounties[&content].rewards, None, &|_| vec![0; el::BYTES], &mut notes);
+            assert_eq!(s.reputation_grants, standing.map(|(p, n)| (p.to_string(), n)).into_iter().collect::<Vec<_>>(), "{content}: {notes:?}");
+            assert_eq!(s.quantity(crate::content::item_index(crate::rewards::currencies::LEGENDARY_MARKS).unwrap()), marks, "{content}: {notes:?}");
+        }
+    }
+
+    #[test]
     fn a_weekly_bounty_pays_its_gear_and_waits_for_room() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         for (content, options) in &crate::tables::tables().bounty_gear {
@@ -238,6 +306,65 @@ mod tests {
         assert_eq!(kinds.len(), 3, "{kinds:?}");
     }
 
+    /// The two Trials bounties claimed with action 0 (56578): finished they are, an objective short they are not.
+    #[test]
+    fn only_a_finished_bounty_is_claimed_by_action_0() {
+        for content in [7569, 7795] {
+            let needs: Vec<u32> = crate::tables::tables().bounties[&content].objectives.iter().map(|o| o.1).collect();
+            let mut e = vec![0; el::BYTES];
+            for (i, need) in needs.iter().enumerate() {
+                assert!(!is_finished(content, &e), "{content}: objective {i} is open");
+                set_objective(content, &mut e, i, *need).unwrap();
+            }
+            assert!(is_finished(content, &e), "{content}");
+            assert!(!is_finished(content, &[]), "{content}: no element");
+        }
+        let (step, row) = crate::tables::tables().bounties.iter().find(|(_, b)| b.item_type == 12 && b.objectives.len() == 1).unwrap();
+        let mut e = vec![0; el::BYTES];
+        el::set_i32(&mut e, el::OBJECTIVES, row.objectives[0].1 as i32);
+        assert!(!is_finished(*step, &e), "a quest step");
+    }
+
+    /// Every Trials bounty that names gear or a tier pays from its pool: Year 3 for the gear, Year 2 in the tiers, for the class.
+    #[test]
+    fn a_trials_bounty_pays_its_gear_or_its_tier() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for (content, tier) in [(7559, 4806), (7560, 4806), (7561, 4806), (7562, 4806), (7568, 4807), (7569, 4808), (7794, 0), (7795, 0)] {
+            let mut gear = std::collections::BTreeSet::new();
+            for instance in 0x501..0x541u64 {
+                let mut s = snapshot();
+                s.minted = vec![0x900, 0x901, 0x902];
+                with_instance(&mut s, content, instance, vec![0; el::BYTES]);
+                let what = turn_in(&mut s, ItemSelector { instanced: true, instance, index: content as i16 }, None, &[0; el::BYTES]).unwrap();
+                assert!(tier == 0 || (s.quantity(3124) > 0 && s.quantity(889) > 0 && s.quantity(tier) == 0), "{content}: {what}");
+                let got: Vec<u16> = what.split("gear ").skip(1).map(|g| g.split(' ').next().unwrap().parse().unwrap()).collect();
+                assert!(got.len() <= 1 && (tier == 4806 || got.len() == 1), "{content}: {what}");
+                for g in got {
+                    let d = crate::investment::talents::item_def(g).unwrap();
+                    assert!(d.class_type == 3 || d.class_type == s.class_type, "{content}: {g}");
+                    gear.insert(g);
+                }
+            }
+            let years = if tier == 0 { 5700..6400 } else { 5100..5600 };
+            assert!(gear.len() > 2 && gear.iter().all(|g| years.contains(g)), "{content}: {gear:?}");
+        }
+    }
+
+    #[test]
+    fn shiros_bounties_give_one_jagged_purpose_and_eris_answers_it() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let shard = crate::content::item_index(crate::frontier::JAGGED_PURPOSE).unwrap();
+        let mut s = snapshot();
+        assert!(!crate::frontier::holds_purpose(&s.profile));
+        let given = (1..400u64).filter(|i| {
+            let mut notes = Vec::new();
+            pay_gear(&mut s, 7705 + (i % 11) as u16, *i, &[0; el::BYTES], &mut notes).unwrap();
+            !notes.is_empty()
+        }).count();
+        assert_eq!((given, s.quantity(shard)), (1, 1), "never a second while one is held");
+        assert!(crate::frontier::holds_purpose(&s.profile));
+    }
+
     #[test]
     fn a_turn_in_deletes_the_bounty_and_shares_its_xp_in_the_live_order() {
         // `snapshot`'s grid test sets D1_ENGRAM_SOURCES, which gives the grid-less item here a grid.
@@ -256,7 +383,7 @@ mod tests {
         let what = turn_in(&mut s, ItemSelector { instanced: true, instance: 0x501, index: content as i16 }, None, &[0; el::BYTES]).unwrap();
         assert!(what.contains("client's completion check"), "{what}");
         assert_eq!(s.locate(0x501), None);
-        assert_eq!(el::u32_at(&s.elements[&0x401], el::XP), xp, "the gridded item gains the share");
+        assert_eq!(el::u32_at(&s.elements[&0x401], el::XP), xp / 5, "the gridded item gains the share");
         assert_eq!(el::u32_at(&s.elements[&0x402], el::XP), 0, "an item with no grid does not");
         assert_eq!(s.log.first(), Some(&Touch::Deleted(0x501)));
         assert_eq!(s.log[1], Touch::Item(0x401));

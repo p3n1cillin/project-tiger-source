@@ -12,7 +12,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { inBox, listRows, rowKey, SimClient, walkMap } from "../src/sandbox_client.mjs";
 import { ScriptSet } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor } from "../src/session.mjs";
-import { createSandboxServer, headless, makeWorld, serverOptions } from "../tools/sandbox.mjs";
+import { createSandboxServer, headless, makeWorld, sandboxActivity, serverOptions, sidecarOptions } from "../tools/sandbox.mjs";
 import { SYNTHETIC_FILES } from "./synthetic.mjs";
 
 const TYPES = { Squad: 1, Actor: 2, Object: 4, Sequence: 5, Cinematic: 6, PlayerMonitor: 28, PlayerTrigger: 29, PlayerObjective: 32 };
@@ -185,12 +185,39 @@ describe("geometry", () => {
 });
 
 describe("the server options", () => {
+  it("keeps the selected Wrath difficulty and carrier reports in the sandbox", () => {
+    const entry = { world: "raid_promise", activity: "raid_promise", index: 380 };
+    for (const [index, hash] of [[undefined, 0x0f8af752], [381, 0x52bb19d0], [622, 0x19a3bc56], ["626", 0xc80c4bbf]]) {
+      const { activity, activityHash, knobs } = sandboxActivity(entry, index);
+      assert.equal(activity, entry.activity);
+      assert.equal(activityHash, hash);
+      for (const key of ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "ABILITIES", "CARRIERS"])
+        assert.equal(knobs["D1_AH_SCRIPTS_" + key], "1", key);
+    }
+    assert.throws(() => sandboxActivity(entry, 12), /invalid Wrath/);
+  });
+
   it("are the sidecar's script knobs of full-game.env, without paths", () => {
     const knobs = serverOptions();
     assert.equal(knobs.D1_AH_SCRIPTS_MEMBER_STATES, "1");
     assert.equal(knobs.D1_SCRIPTS_KILLS_FROM_ALIVE, "1");
     assert.equal(knobs.D1_SCRIPTS_DIR, undefined);
     assert.equal(knobs.D1_AH_SCRIPTS_SIDECAR, undefined);
+  });
+
+  it("are for one activity what the activity host gives its sidecar", () => {
+    const rows = ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES"];
+    const profile = ["[server]", "D1_AH_SCRIPTS_ROWS_ACTIVITIES=12,380", ...[...rows, "ABILITIES", "CARRIERS"].map((k) => `D1_AH_SCRIPTS_${k}=1`)].join("\n");
+    const of = (knobs, keys) => keys.map((k) => knobs[`D1_AH_SCRIPTS_${k}`]);
+    const beside = ["SQUAD_LEAVES", "ABILITIES", "CARRIERS"]; // never emptied: a squad a script removes leaves in every activity
+    const raid = sidecarOptions(380, profile);
+    assert.deepEqual([of(raid, rows), of(raid, beside)], [["1", "1", "1"], ["1", "1", "1"]]);
+    const story = sidecarOptions(214, profile);
+    assert.deepEqual([of(story, rows), of(story, beside)], [["", "", ""], ["1", "1", "1"]]);
+    const everywhere = sidecarOptions(214, `${profile}\nD1_AH_HARD_WIPE_EVERYWHERE=1\n`);
+    assert.deepEqual([of(everywhere, rows), of(everywhere, beside)], [["1", "1", "1"], ["1", "1", "1"]]);
+    // our servers' own profile, for a story mission
+    assert.deepEqual(of(sandboxActivity({ world: "mission_pursuit", activity: "mission_pursuit", index: 214 }).knobs, rows), ["1", "1", "1"]);
   });
 });
 

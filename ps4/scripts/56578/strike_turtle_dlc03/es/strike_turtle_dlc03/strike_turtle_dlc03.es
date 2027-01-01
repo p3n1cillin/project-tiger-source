@@ -48,8 +48,16 @@ strike_turtle_dlc03_mission3 phase02
 strike_turtle_dlc03_mission4 phase03
 strike_turtle_dlc03_mission5 phase04
 strike_turtle_dlc03_mission6 phase05
+encounter_handle bundle_8fe8b05f  # recorded sequences
 
 @startup()
 script ss_strike_turtle_dlc03():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_8fe8b05f.seq_music_ascent.cue_start()
+# end of recorded sequences

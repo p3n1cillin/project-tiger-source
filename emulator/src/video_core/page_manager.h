@@ -25,7 +25,7 @@ enum class PageOp : s8 {
 };
 
 class PageManager {
-    static constexpr size_t PM_PAGE_BITS = 12;
+    static constexpr size_t PM_PAGE_BITS = TRACKER_PAGE_BITS;
     static constexpr size_t PM_PAGE_SIZE = 1ULL << PM_PAGE_BITS;
 
 public:

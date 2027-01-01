@@ -10,8 +10,11 @@
 # D1_SCRIPTS_SKOLAS_CAPTURE is enabled, his squad has fallen. With capture enabled the 56578
 # performance starts at that health threshold and the Awoken ship comes with it (the moment is
 # ours, see the class). Not written: the boss's two stages, the stand-down after the capture, the
-# mid platform's cloud, the flights of the other three skiffs (the boss's two fly in, wait and
-# leave: ships.mjs), the captain's squads.
+# flights of the other three skiffs (the boss's two fly in, wait and leave: ships.mjs). The mid
+# platform's cloud comes with the mid shanks; then, 17 s apart, the captain's reinforcement, the
+# captain with his vandals, and the bottom shanks. That they come, and in this order, is from one
+# run of the live capture; the moments are ours, as is that the captain and his vandals have no
+# task of their own. Nothing waits for any of them, and no more come once the boss is taken.
 
 @activity_bundle(0x8a595800)
 bool boss_captured = false
@@ -37,7 +40,12 @@ squad sq_shanks_top
 squad cloud_bridge_squad
 squad cloud_neck_squad
 squad cloud_bend_squad
+squad cloud_mid_squad
 squad cloud_end_squad
+squad sq_cap_reinf01
+squad sq_captain
+squad sq_cap_vandals
+squad sq_shanks_btm
 squad_member sq_boss__ultra_captain
 performance boss_capture_performance
 squad_member sq_boss_skiff01__skiff
@@ -172,6 +180,7 @@ def begin_boss():
     begin_boss_2.wake()
     begin_boss_3.wake()
     begin_boss_4.wake()
+    begin_boss_5.wake()
 
 script begin_boss_0():
     cloud_end_squad.set_objective(obj_tower_m09)
@@ -240,6 +249,8 @@ script begin_boss_3():
 
 script begin_boss_4():
     sleep(32)
+    cloud_mid_squad.set_objective(obj_tower_m09)
+    cloud_mid_squad.place()
     sq_shanks_mid.set_objective(obj_tower_m09)
     sq_shanks_mid.set_task("0x832E5E40")
     sq_shanks_mid.place()
@@ -247,6 +258,28 @@ script begin_boss_4():
         sleep(17)
         if not boss_captured and sq_shanks_mid.was_reported_alive() and sq_shanks_mid.alive_count() == 0:
             sq_shanks_mid.respawn()
+
+script begin_boss_5():
+    sleep(32)
+    sleep(17)
+    if boss_captured:
+        return
+    sq_cap_reinf01.set_objective(obj_tower_m09)
+    sq_cap_reinf01.set_task("0x3995B69E")
+    sq_cap_reinf01.place()
+    sleep(17)
+    if boss_captured:
+        return
+    sq_captain.set_objective(obj_tower_m09)
+    sq_captain.place()
+    sq_cap_vandals.set_objective(obj_tower_m09)
+    sq_cap_vandals.place()
+    sleep(17)
+    if boss_captured:
+        return
+    sq_shanks_btm.set_objective(obj_tower_m09)
+    sq_shanks_btm.set_task("0x9630BAC9")
+    sq_shanks_btm.place()
 
 def is_boss_captured():
     return boss_captured

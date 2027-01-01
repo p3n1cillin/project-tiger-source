@@ -54,12 +54,23 @@ export function noteCinematicFinished(self: BoundInstance): void {
   );
 }
 
+const INCOMING_CARD_SECONDS = 2;
+
 // No blueprint: done at once. Otherwise host-timed off the definition's
 // duration; 0 is a music bed, never auto-done. A Cinematic waits for cinematic_finished.
 export function isDone(self: BoundInstance): boolean {
   if (self.row?.typeId === self.types.Sequence) {
     const hasSequence = self.rows.hasSequence?.(self.row);
     if (hasSequence === false) {
+      // An objective's incoming row has none in most missions; the original kept the NEW MISSION card about 2 s.
+      const played = sequenceStateOf(self).playedAt;
+      if (
+        self.path.endsWith("_incoming_sequence") &&
+        played !== undefined &&
+        self.context.time() < played + INCOMING_CARD_SECONDS
+      ) {
+        return false;
+      }
       self.writer.notePoll(
         `${self.path}:is_done`,
         `${self.path}:is_done() -> true (sequence, no blueprint authored)`
@@ -216,6 +227,7 @@ export function startRow(self: BoundInstance, target?: LuaValue): boolean {
     return timerRun(self, true);
   }
   if (self.rows.hasSequence?.(self.row) === false) {
+    sequenceStateOf(self).playedAt = self.context.time();
     self.writer.note(`${self.path}:start() (no sequence authored)`);
     return true;
   }
@@ -387,7 +399,8 @@ function endGame(self: BoundInstance, hold?: LuaValue): boolean {
   // true -> false with state 6, act_cosmo_m0_highway and cine_reveal).
   self.lifetime.joinFlag = false;
   self.lifetime.endGameAt = self.context.time() + seconds;
-  startLifetimeTimer(self, seconds);
+  // The original showed 10 s and ended after 30, in Crota's End 100 and 300.
+  startLifetimeTimer(self, seconds / 3);
   return pushLifetime(
     self,
     seconds > 0 ? `end_game (results, ${seconds} s)` : "end_game (results)"
@@ -415,7 +428,7 @@ function startLifetimeTimer(self: BoundInstance, seconds: number): void {
         },
       },
     },
-    "lifetime timer running (end_game)"
+    `lifetime timer running (end_game, ${seconds} s)`
   );
 }
 

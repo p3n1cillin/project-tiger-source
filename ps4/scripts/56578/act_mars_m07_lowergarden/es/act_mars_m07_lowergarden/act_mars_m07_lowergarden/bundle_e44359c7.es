@@ -18,3 +18,5 @@ sequence seq_dialog_valley_gate  # recorded sequences
 sequence seq_music_garden  # recorded sequences
 sequence seq_music_garden_ambience  # recorded sequences
 sequence seq_music_intro  # recorded sequences
+sequence seq_music_lowergarden  # recorded sequences
+sequence seq_music_outro  # recorded sequences

@@ -53,11 +53,17 @@ mission_traitor_mission4 phase_tower_find
 mission_traitor_mission5 phase_tower_kill
 mission_traitor_mission6 phase_tower_outro
 sequence citadel_exit_dialog  # recorded sequences
+sequence clouds_dialog  # recorded sequences
 encounter_handle bundle_253d3c66  # recorded sequences
 sequence grav_view_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
+sequence mission_done_dialog  # recorded sequences
+sequence music_cue1  # recorded sequences
 sequence music_intro  # recorded sequences
+sequence music_outro  # recorded sequences
 sequence ruins_exit_dialog  # recorded sequences
+encounter_handle bundle_8a595800  # recorded sequences
+sequence skolas_spawn_dialog  # recorded sequences
 
 @startup()
 script ss_mission_traitor():
@@ -70,6 +76,8 @@ script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     citadel_exit_dialog.cue_start()
     landing_dialog.cue_start()
+    music_cue1.cue_mask(1)
+    music_cue1.cue_start()
     music_intro.cue_start()
     ruins_exit_dialog.cue_start()
 
@@ -79,4 +87,15 @@ script seq_cue_2():
     sleep_until(bundle_253d3c66.sq_fallen_entrance.alive_count() == 0)
     sleep(0.5)
     grav_view_dialog.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    mission_done_dialog.cue_start()
+    music_outro.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(bundle_8a595800.sq_boss.was_reported_alive())
+    skolas_spawn_dialog.cue_start()
 # end of recorded sequences

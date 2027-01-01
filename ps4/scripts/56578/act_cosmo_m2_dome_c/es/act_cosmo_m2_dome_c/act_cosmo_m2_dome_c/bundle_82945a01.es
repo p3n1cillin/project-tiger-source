@@ -26,6 +26,7 @@ sequence seq_d_o2_s01  # recorded sequences
 sequence seq_d_o2_s03  # recorded sequences
 sequence seq_d_o2_s034  # recorded sequences
 sequence seq_d_o2_s04  # recorded sequences
+sequence seq_m_cue2  # recorded sequences
 sequence seq_m_intro  # recorded sequences
 sequence seq_cosmo2_rasputin  # recorded sequences
 sequence seq_d_o1_s016  # recorded sequences

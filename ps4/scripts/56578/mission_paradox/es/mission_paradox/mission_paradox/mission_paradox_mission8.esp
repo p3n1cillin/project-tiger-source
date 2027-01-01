@@ -3,19 +3,26 @@
 #
 # es\mission_paradox\mission_paradox\mission_paradox_mission8.esp
 #
-# Phase 8, buffer_phase: the end of the mission. Inferred: the phase row has no objective and no
-# other row, and nothing observable says what it does; it is placed last of the 259 path (the
-# throne phases belong to the secret variant). The phase waits a short time and completes the
-# activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage,
-# unverified).
+# Phase 8, throne_secret_phase: the secret path, played in activity 260 once Praedyth's three
+# Ghosts are found; otherwise the phase ends at once. The platforms to the time gate come and go,
+# the gate leads to the throne, and the Taken there and their Blighted Descendant have to fall.
+# The order gate, platforms, fight, chest is a recording's and the guides' (Kotaku, Gameranx,
+# Destinypedia); that the way starts with the phase and the fight at future_trigger is inferred
+# from the row names. After a wipe the party starts again where that recording did.
 
-
+mission_paradox_objective secret_objective
+encounter_handle bundle_ed748528
 
 script init(): pass
 
-script complete():
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
+script complete(): pass
 
 script main():
-    sleep(3)  # open value: ours
-    set_activity_complete()
+    if mission_paradox.secret_open():
+        c_lifetime_script_utilities.get_lifetime_sensor().set_respawn_point(144, "0xE93460E5")
+        bundle_ed748528.open_way()
+        secret_objective.announce()
+        sleep_until(bundle_ed748528.throne_entered())
+        bundle_ed748528.begin_fight()
+        sleep_until(bundle_ed748528.throne_cleared())
+        secret_objective.finish()

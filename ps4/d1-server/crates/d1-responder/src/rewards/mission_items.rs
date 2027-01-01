@@ -52,6 +52,12 @@ const FIRST_SPARROW: ([u16; 3], u32) = ([170, 171, 608], 1_614_459_137);
 /// usual way does not give it.
 const KETCH_SECRET: ([u16; 3], u32) = ([239, 537, 594], 3_227_022_822);
 
+/// Whether `content` is the Black Spindle and an element at item `level` is under the least Light it can have, as it was given until now:
+/// at the item template's level 40.
+pub fn spindle_too_weak(content: u16, level: i32) -> bool {
+    crate::content::item_index(KETCH_SECRET.1) == Some(content) && crate::content::level_primary(level).is_some_and(|l| l < crate::content::least_light(content))
+}
+
 /// The character attribute that keeps the quest missions played as far as the film that gives the subclass: `[index, ..]`.
 /// It is given there, before the last fight, also to a Guardian who then leaves.
 pub const ATTR_EARNED: &str = "rewards.subclass_earned";

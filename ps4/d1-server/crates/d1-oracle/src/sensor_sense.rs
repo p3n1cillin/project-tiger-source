@@ -129,6 +129,11 @@ impl SenseDecoder {
         })
     }
 
+    /// The host sent the client `image` for this row, and the client's next report says only what differs from it.
+    pub fn told(&mut self, name: SenseName, image: Vec<u8>) {
+        self.observations.images.insert(name, image);
+    }
+
     /// Decode transactionally. A bad packet does not commit any of its overlays.
     pub fn decode(&mut self, payload: &[u8]) -> Result<SenseFrame> {
         decode_frame(
@@ -214,8 +219,9 @@ fn decode_frame<C: SenseCodec>(
     if bits.read(1)? != 0 {
         return Err(OracleError::Shape("udt 6 reserved bit 9 is nonzero".into()));
     }
-    let mut pending = if observations.generation == Some(generation) {
-        observations.clone()
+    // (Before the first report there is only what the client was told.)
+    let mut pending = if observations.generation.is_none_or(|g| g == generation) {
+        Observations { generation: Some(generation), ..observations.clone() }
     } else {
         Observations {
             generation: Some(generation),

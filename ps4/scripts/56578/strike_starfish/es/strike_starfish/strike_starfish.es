@@ -54,8 +54,16 @@ strike_starfish_mission5 phase04
 strike_starfish_mission6 phase05
 strike_starfish_mission7 phase06
 strike_starfish_mission8 phase07
+encounter_handle bundle_85ecd423  # recorded sequences
 
 @startup()
 script ss_strike_starfish():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_85ecd423.seq_music_ascent.cue_start()
+# end of recorded sequences

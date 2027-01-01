@@ -230,8 +230,9 @@ int main() {
         std::map<std::string, std::string> untouched = {{"D1_FPS", "60"}};
         setKnobsFromPanel(untouched, 0, 0, -1);
         EXPECT(untouched.size() == 1 && untouched["D1_FPS"] == "60");
-        // A size that is not one of the three is ignored; so is an unchanged one.
-        EXPECT(panelKept("{\"D1Video\": {\"width\": 1280, \"height\": 720}}", start, k, err) && k.width == 0 && !k.any());
+        // A size of the slider is kept; one F10 does not offer is ignored, and so is an unchanged one.
+        EXPECT(panelKept("{\"D1Video\": {\"width\": 1280, \"height\": 720}}", start, k, err) && k.width == 1280 && k.height == 720);
+        EXPECT(panelKept("{\"D1Video\": {\"width\": 1300, \"height\": 720}}", start, k, err) && k.width == 0 && !k.any());
         EXPECT(panelKept(start, start, k, err) && !k.any() && k.summary.empty());
         // Invalid values (fps, sensitivity out of range, stats 5) are not carried.
         EXPECT(panelKept("{\"D1Video\": {\"fps\": 5, \"look_sensitivity\": 50, \"stats\": 5}}", start, k, err) && !k.any());

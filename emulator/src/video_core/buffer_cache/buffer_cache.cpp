@@ -7,6 +7,8 @@
 #include <xxhash.h>
 
 #include "common/alignment.h"
+#include "common/d1_switch.h"
+#include "common/d1_trace.h"
 #include "core/debug_state.h"
 #include "core/memory/kernel.h"
 #include "video_core/amdgpu/liverpool.h"
@@ -101,6 +103,22 @@ BufferCache::BufferCache(const Vulkan::Instance& instance_, Vulkan::Scheduler& s
                        reqs.memoryTypeBits)
             .value();
 
+    // D1_DIRECT_ARENA: on by default on Apple Silicon only (d1_switch.h): on unified memory the CPU
+    // writes guest data straight into the arena instead of into a staging buffer the GPU then
+    // copies, which ended the render pass.
+    static const bool d1_direct = Common::D1Switch("D1_DIRECT_ARENA");
+    constexpr auto unified =
+        vk::MemoryPropertyFlagBits::eDeviceLocal | vk::MemoryPropertyFlagBits::eHostVisible |
+        vk::MemoryPropertyFlagBits::eHostCoherent | vk::MemoryPropertyFlagBits::eHostCached;
+    if (d1_direct &&
+        (instance.GetMemoryProperties().memoryTypes[arena_memory_type_index].propertyFlags &
+         unified) == unified) {
+        // (address space for every block; only the pages in use take memory)
+        d1_block_ticks.reset(static_cast<u64*>(
+            std::calloc(u64{blocks_per_arena_page} * NUM_ARENA_PAGES, sizeof(u64))));
+        LOG_INFO(Render_Vulkan, "D1_DIRECT_ARENA: {}", d1_block_ticks ? "on" : "no address space");
+    }
+
     const u64 bda_pagetable_size =
         (blocks_per_arena_page * NUM_ARENA_PAGES) * sizeof(vk::DeviceAddress);
     fault_manager = std::make_unique<FaultManager>(instance, scheduler, *this, block_shift,
@@ -191,6 +209,7 @@ void BufferCache::DownloadMemory(const Buffer* arena, VAddr device_addr, u64 siz
         copy.dstOffset += download.offset;
     }
     runtime.CopyBuffer(arena, download.buffer, copies);
+    D1NoteUse(device_addr >> block_shift, (device_addr + size - 1) >> block_shift);
 
     const auto write_data = [this, arena_base, device_addr, size, download, async,
                              copies = std::move(copies)] {
@@ -219,15 +238,31 @@ void BufferCache::D1RetireCopies() {
     const auto* rec = scheduler.D1RecorderOrNull();
     if (!rec) {
         d1_pending_copies.clear();
+        d1_copy_pages.fill(0);
         return;
     }
     const u64 consumed = rec->Consumed();
     while (!d1_pending_copies.empty() && d1_pending_copies.front().end <= consumed) {
+        D1CountCopyPages(d1_pending_copies.front(), -1);
         d1_pending_copies.pop_front();
     }
 }
 
 bool BufferCache::D1CopiesPending(VAddr addr, u64 size) {
+    if (d1_pending_copies.empty() || size == 0) {
+        return false;
+    }
+    const u64 first_page = addr >> D1CopyPageBits;
+    const u64 last_page = (addr + size - 1) >> D1CopyPageBits;
+    if (last_page - first_page < 64) {
+        bool any = false;
+        for (u64 page = first_page; page <= last_page && !any; ++page) {
+            any = d1_copy_pages[page % d1_copy_pages.size()] != 0;
+        }
+        if (!any) {
+            return false;
+        }
+    }
     D1RetireCopies();
     for (const auto& copy : d1_pending_copies) {
         if (copy.addr < addr + size && addr < copy.addr + copy.size) {
@@ -267,8 +302,13 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
             };
             rec->Emit<Copy>(memory, device_addr, data, size, Vulkan::D1Undo::Instance().ExecSeq());
             rec->Publish();
-            D1RetireCopies();
+            // (one copy in 64: it reads a line the recording thread keeps writing, and
+            // D1CopiesPending does it before it answers)
+            if (++d1_copy_turn % 64 == 0) {
+                D1RetireCopies();
+            }
             d1_pending_copies.push_back({rec->Head(), device_addr, size});
+            D1CountCopyPages(d1_pending_copies.back(), 1);
         } else {
             memory->CopySparseMemory(device_addr, data, size);
             Vulkan::D1Undo::Instance().Patch(device_addr, data, size,
@@ -285,6 +325,7 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBuffer(VAddr device_addr, u32 s
         texture_cache.MarkAsMaybeGpuDirty(device_addr, size);
     }
     SynchronizeMemory(arena, device_addr, size, is_written, is_texel_buffer);
+    D1NoteUse(first_block, last_block);
     if (is_written) {
         gpu_modified_ranges.Add(device_addr, size);
     }
@@ -342,12 +383,19 @@ std::pair<const Buffer*, u64> BufferCache::ObtainBufferForImage(VAddr device_add
     // D1_ASYNC_UPLOAD: a large texture's copy runs on a worker; the staging range is not reused
     // before the GPU has run this submit, and submits and the game-visible points wait for it.
     if (Vulkan::D1Rec::AsyncUpload() && size >= 64_KB) {
-        Vulkan::D1Rec::UploadPool::Instance().Submit(
-            [memory = memory, device_addr, staging, seq = Vulkan::D1Undo::Instance().ExecSeq()] {
-                memory->CopySparseMemory(device_addr, staging.mapped, staging.size);
-                Vulkan::D1Undo::Instance().Patch(device_addr, staging.mapped, staging.size, seq);
-                staging.Flush();
-            });
+        // In pieces, so that a very large one is shared between the workers.
+        const u64 Piece = Common::D1AppleSilicon ? 1_MB : staging.size;
+        const u64 seq = Vulkan::D1Undo::Instance().ExecSeq();
+        for (u64 at = 0; at < staging.size; at += Piece) {
+            const u64 part = std::min<u64>(Piece, staging.size - at);
+            Vulkan::D1Rec::UploadPool::Instance().Submit(
+                device_addr + at, part, [memory = memory, device_addr, staging, seq, at, part] {
+                    memory->CopySparseMemory(device_addr + at, staging.mapped + at, part);
+                    Vulkan::D1Undo::Instance().Patch(device_addr + at, staging.mapped + at, part,
+                                                     seq);
+                    staging.Flush(); // (whole: the last piece done flushes every one)
+                });
+        }
         return {staging.buffer, staging.offset};
     }
     memory->CopySparseMemory(device_addr, staging.mapped, staging.size);
@@ -436,6 +484,44 @@ void BufferCache::SynchronizeDmaBuffers() {
         const u64 size = (range.end - range.start) << block_shift;
         SynchronizeMemory(address_space[page], device_addr, size, false, false);
     }
+    d1_dma_tick = scheduler.CurrentTick();
+}
+
+void BufferCache::D1NoteUse(u64 first_block, u64 last_block) {
+    if (d1_block_ticks) {
+        std::fill(d1_block_ticks.get() + first_block, d1_block_ticks.get() + last_block + 1,
+                  scheduler.CurrentTick());
+    }
+}
+
+bool BufferCache::D1WriteDirect(VAddr device_addr, u64 size) {
+    if (!d1_block_ticks || !scheduler.IsFree(d1_dma_tick)) {
+        return false;
+    }
+    const u64 first_block = device_addr >> block_shift;
+    const u64 last_block = (device_addr + size - 1) >> block_shift;
+    u64 last_tick = 0;
+    for (u64 block = first_block; block <= last_block; ++block) {
+        last_tick = std::max(last_tick, d1_block_ticks[block]);
+    }
+    if (!scheduler.IsFree(last_tick)) {
+        return false;
+    }
+    bool mapped = true;
+    resident_ranges.ForEachInRange(first_block, last_block + 1,
+                                   [&](const Backing& b) { mapped &= b.mapped != nullptr; });
+    if (!mapped) {
+        return false;
+    }
+    resident_ranges.ForEachInRange(first_block, last_block + 1, [&](const Backing& b) {
+        const u64 start = std::max<u64>(device_addr, b.start << block_shift);
+        const u64 end = std::min<u64>(device_addr + size, b.end << block_shift);
+        u8* dst = b.mapped + (b.offset << block_shift) + (start - (b.start << block_shift));
+        memory->CopySparseMemory(start, dst, end - start);
+        Vulkan::D1Undo::Instance().Patch(start, dst, end - start,
+                                         Vulkan::D1Undo::Instance().ExecSeq());
+    });
+    return true;
 }
 
 const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
@@ -529,6 +615,7 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
         return;
     }
 
+    D1Trace::SlowScope d1_trace{"arena_alloc", true};
     const bool has_bda = instance.IsBufferDeviceAddressSupported();
     const vk::MemoryAllocateFlagsInfo alloc_flags = {
         .flags = vk::MemoryAllocateFlagBits::eDeviceAddress,
@@ -539,6 +626,11 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
         .memoryTypeIndex = arena_memory_type_index,
     };
     const auto device_memory = Vulkan::Check(instance.GetDevice().allocateMemory(alloc_info));
+    u8* d1_mapped = nullptr;
+    if (d1_block_ticks) {
+        const auto [result, data] = instance.GetDevice().mapMemory(device_memory, 0, vk::WholeSize);
+        d1_mapped = result == vk::Result::eSuccess ? static_cast<u8*>(data) : nullptr;
+    }
 
     boost::container::small_vector<vk::BufferCopy, 8> copies;
     const auto staging =
@@ -554,6 +646,7 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
         backing.end = range.end;
         backing.memory = device_memory;
         backing.offset = memory_offset >> block_shift;
+        backing.mapped = d1_mapped;
         resident_ranges.Add(backing);
 
         LOG_INFO(Render, "Making range start={}, end={} resident", backing.start, backing.end);
@@ -585,12 +678,26 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
 
 bool BufferCache::SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 size,
                                     bool is_written, bool is_texel_buffer) {
+    D1Trace::SlowScope d1_trace{"buffer_sync"};
     boost::container::small_vector<vk::BufferCopy, 4> copies;
     size_t total_size_bytes{};
     memory_tracker->ForEachUploadRange(device_addr, size, is_written, [&](u64 addr, u64 size) {
         copies.emplace_back(total_size_bytes, addr, size);
         total_size_bytes += size;
     });
+    if (d1_block_ticks && !copies.empty()) {
+        // (after the walk: by now the pages are protected again, so no guest write is missed)
+        copies.erase(std::remove_if(copies.begin(), copies.end(),
+                                    [&](const vk::BufferCopy& copy) {
+                                        return D1WriteDirect(copy.dstOffset, copy.size);
+                                    }),
+                     copies.end());
+        total_size_bytes = 0;
+        for (auto& copy : copies) {
+            copy.srcOffset = total_size_bytes;
+            total_size_bytes += copy.size;
+        }
+    }
     if (!copies.empty()) {
         const auto staging = staging_pool.Request(total_size_bytes, MemoryType::HostUncached);
         for (auto& copy : copies) {
@@ -713,6 +820,10 @@ void BufferCache::SubmitPendingArenaBinds(Vulkan::SubmitInfo& info) {
     };
 
     info.AddWait(signal_sema, signal_tick);
+    std::unique_lock lock{Vulkan::Scheduler::submit_mutex, std::defer_lock};
+    if (info.d1_unlocked) {
+        lock.lock();
+    }
     auto submit_result = instance.GetGraphicsQueue().bindSparse(sparse_info);
     Vulkan::D1Fault::OnResult(submit_result, instance);
     ASSERT_MSG(submit_result != vk::Result::eErrorDeviceLost, "Device lost during submit");

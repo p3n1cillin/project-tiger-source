@@ -46,6 +46,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <utility>
 #include <chrono>
 #include <condition_variable>
 #include <cwchar>
@@ -109,7 +110,7 @@ constexpr int kIdOrbit = 101, kIdMission = 102, kIdTower = 105;  // WM_COMMAND i
 constexpr UINT_PTR kTimer = 1;
 constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
-constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
+constexpr UINT kMsgFriends = WM_APP + 4;  // a friends or clan request of the web home finished (siteReplies)
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
 constexpr UINT kMsgCleaning = WM_APP + 6;   // old session folders are being removed (wParam 1) or done (0)
 constexpr UINT kMsgReset = WM_APP + 7;      // a "start over" on a hosted server was answered (resetReply)
@@ -179,6 +180,9 @@ struct App {
     bool togetherRequested = false;  // and its "Play together": the next start() is the Test servers' shared set
     bool testTogether = false;       // this start is that set (-Session test-together)
     bool testPlay = false;         // this start plays on the test server (launcher.env D1_TEST_RELAY_URL), its own session choices, no shared set
+    std::string friends;           // this start is with friends on a player's own PC: "host" or "join" (Start-D1Session.ps1, d1-link); "" otherwise
+    std::string friendsAsked, linkCode;  // ... what the button asked for, and the code to join with
+    bool friendsCodeShown = false;
     bool localPlay = false;        // ... on the player's own local relay (launcher.env D1_LOCAL_RELAY_URL): reports of it are marked and never uploaded
     int itemsPort = 0;             // the local port chosen for the item manager of this hosted start (d1items::hostedBegin); 0: none
     std::string relayUrl;          // the address of this Play, kept for the 75 and 76 retries
@@ -219,6 +223,8 @@ struct App {
     d1ui::PickerState picker;
     d1ui::PickerAct pickerPending;
     bool retryUpdateAsked = false;
+    std::optional<d1_update::Config> update;  // an installed release: what "Check for updates" starts with
+    bool updateAsked = false;                 // by that button: Home says how it ended
     bool updatingRestart = false;
     bool autoReportSent = false;
     std::wstring reportNote;         // "Report sent (R-...)": shown on Home until reportNoteUntil (GetTickCount64)
@@ -1579,6 +1585,7 @@ void start(d1l::Session s, int activity = 0) {
     if (app.checking.load()) {  // a cancelled check is still running (a big clean-up can take a while): say so
         d1ui::modalShow("One moment", "Destiny is still finishing the last check (removing old session folders can take a while). Press Play again shortly.",
                         {{"OK", 1, true}});
+        app.friendsAsked.clear();
         invalidate();
         return;
     }
@@ -1592,13 +1599,19 @@ void start(d1l::Session s, int activity = 0) {
         invalidate();
         return;
     }
-    if (d1_hosted::underWine() && d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Local) {
+    if (d1_hosted::underWine() && d1l_wizard::testerMode() && (app.friendsAsked.empty() ? d1_hosted::servers(true) == d1l::Servers::Local : app.friendsAsked == "host")) {
+        app.friendsAsked.clear();
         logEvent(L"Play pressed: not started, This PC servers need Windows (Wine)");  // the saved choice cannot run here: say so instead of starting
         d1ui::modalShow("This PC needs Windows", d1l::kThisPcNeedsWindows, {{"OK", 1, true}});
         invalidate();
         return;
     }
-    app.hosted = d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted;
+    app.friends = std::exchange(app.friendsAsked, {});
+    app.friendsCodeShown = false;
+    // for every script of this start, the dry run too (Start-D1Session.ps1 reads them)
+    SetEnvironmentVariableW(L"D1_LAUNCHER_FRIENDS", app.friends.empty() ? nullptr : widen(app.friends).c_str());
+    SetEnvironmentVariableW(L"D1_LAUNCHER_LINK_CODE", app.friends == "join" ? widen(app.linkCode).c_str() : nullptr);
+    app.hosted = app.friends.empty() ? d1l_wizard::testerMode() && d1_hosted::servers(true) == d1l::Servers::Hosted : app.friends == "join";
     app.localPlay = false;
     app.testPlay = app.testRequested;
     app.testRequested = false;
@@ -1645,7 +1658,11 @@ void start(d1l::Session s, int activity = 0) {
     logEvent(std::wstring(L"Play pressed: session ") + widen(d1l::sessionWithActivity(s, app.activity)) + (app.testPlay ? (app.hosted ? L", the Test server" : L", This PC (test)") : app.hosted ? L", our servers" : L", This PC"));
     d1l::LocalRelay local;  // D1_LOCAL_RELAY_URL: Play goes to the tester's own relay, no request to the website for an address
     if (app.hosted) {
-        if (!app.testPlay) local = d1_hosted::localRelay();
+        if (app.friends == "join") {  // d1-link's port on this PC, which the start script opens
+            local.state = d1l::LocalRelay::State::Active;
+            local.url = "ws://127.0.0.1:47711/relay/v1";
+            local.hostPort = "a friend's PC";
+        } else if (!app.testPlay) local = d1_hosted::localRelay();
         if (local.state == d1l::LocalRelay::State::Rejected) {  // never a silent fall back to the hosted relay
             app.hosted = false;
             logEvent(L"Play pressed: not started, D1_LOCAL_RELAY_URL is not a local address: " + widen(local.reason));
@@ -1657,7 +1674,7 @@ void start(d1l::Session s, int activity = 0) {
     if (app.hosted) {
         // The tester key first: with none, the key box opens instead of a request.
         std::string key = d1_hosted::loadKey();
-        if (key.empty()) {
+        if (key.empty() && app.friends.empty()) {  // (a friend's PC needs no key of ours)
             app.hosted = false;
             logEvent(L"no saved credential for our servers: Setup opened at its entry box");
             d1l_wizard::open(app.window, app.root, app.pwsh, false, d1l::NextStep::EnterKey);
@@ -2138,6 +2155,17 @@ std::wstring lastLogLine() {
     return line;
 }
 
+// Hosting for friends: the code d1-link has written, once, in a window it can be copied from. Never logged.
+void showFriendsCode() {
+    if (app.friends != "host" || app.friendsCodeShown) return;
+    const std::string code = readFile(d1l::userFolder(d1lw::envVar(L"LOCALAPPDATA")) + L"\\friends\\code.txt");
+    if (code.empty() || GetTickCount64() - app.startedAt < 3000) return;  // (the start script takes an earlier hosting's away first)
+    app.friendsCodeShown = true;
+    d1ui::modalShow("Your friends can join", "Send them this code. They put it in the box on their own launcher's home screen and press Join. It works as long as you play.\n\n" + code,
+                    {{"OK", 1, true}}, d1ui::ModalKind::Info, true);
+    invalidate();
+}
+
 std::string startOverThisPc(std::string& error) {
     if (app.phase != Phase::Choose || d1items::isUp()) {
         error = "Close the game first. If you opened the item manager, close Destiny and open it again.";
@@ -2228,6 +2256,7 @@ void tick() {
         GetWindowTextW(game, title, static_cast<int>(std::size(title)));
         if (wcscmp(title, kTitle) != 0) SetWindowTextW(game, kTitle);
     } else if (!app.gameSeen) {
+        showFriendsCode();
         const ULONGLONG seconds = (GetTickCount64() - app.startedAt) / 1000;
         const std::wstring head = (emulators.empty() ? (app.hosted ? L"Connecting to our servers\x2026  " : L"Starting the local servers\x2026  ")
                                                      : L"Starting the game\x2026  ") +
@@ -2541,23 +2570,23 @@ d1l::InfoSnapshot webInfo() {
 }
 
 std::mutex friendsLock;
-std::string friendsReply;  // the newest state/friends message of the worker thread (friendsLock)
+std::vector<std::string> siteReplies;  // the state/friends and state/clan messages of the worker threads (friendsLock)
 
-// One friends request on a worker thread; the answer is posted to the web UI from the UI thread (kMsgFriends).
-void friendsRequest(const std::string& op, const std::string& name) {
+// One friends or clan request on a worker thread; the answer is posted to the web UI from the UI thread (kMsgFriends).
+void siteListRequest(const d1l::BridgeAction& action) {
     const HWND window = app.window;
     std::string key = d1_hosted::loadKey();
     if (key.empty()) {
-        if (app.webUi) app.webUi->postMessageJson(d1l::encodeFriendsMessage(0, "") );
+        if (app.webUi) app.webUi->postMessageJson(action.type == d1l::ActionType::Clan ? d1l::encodeClanMessage(0, "") : d1l::encodeFriendsMessage(0, ""));
         return;
     }
     try {
-        std::thread([window, op, name, key = std::move(key)]() mutable {
-            std::string message = d1_hosted::friendsMessage(key, op, name);
+        std::thread([window, clan = action.type == d1l::ActionType::Clan, op = action.target, name = action.name, tag = action.tag, key = std::move(key)]() mutable {
+            std::string message = clan ? d1_hosted::clanMessage(key, op, name, tag) : d1_hosted::friendsMessage(key, op, name);
             d1_hosted::wipe(key);
             {
                 std::lock_guard<std::mutex> g(friendsLock);
-                friendsReply = std::move(message);
+                siteReplies.push_back(std::move(message));
             }
             PostMessageW(window, kMsgFriends, 0, 0);
         }).detach();
@@ -2794,11 +2823,13 @@ void webUiMessage(const std::string& json) {
         break;
     }
     case d1l::ActionType::Friends:
-        friendsRequest(action.target, action.name);
+    case d1l::ActionType::Clan:
+        siteListRequest(action);
         break;
     case d1l::ActionType::Play: {
         if (app.phase != Phase::Choose || !webHomeShown()) break;
-        if (const d1l::NextStep step = webPendingStep(); step != d1l::NextStep::None) {  // a pending Setup step runs first, as on the ImGui home
+        const bool friends = action.target == "friends-host" || action.target == "friends-join";  // no key of ours, and the saved choice of servers stays
+        if (const d1l::NextStep step = webPendingStep(); step != d1l::NextStep::None && !(friends && step == d1l::NextStep::EnterKey)) {  // a pending Setup step runs first, as on the ImGui home
             d1ui::HomeAct act;
             act.kind = d1ui::HomeKind::OpenSetup;
             act.step = step;
@@ -2809,13 +2840,15 @@ void webUiMessage(const std::string& json) {
         // Our servers and This PC are one Play button: Orbit (hosted, that is the shared set; the game's own menus route from there). The test
         // server keeps the three sessions and an activity.
         std::string error;
-        if (!d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
+        if (!friends && !d1_hosted::saveServers(action.target == "this-pc" || action.target == "test-this-pc" ? d1l::Servers::Local : d1l::Servers::Hosted, error)) {
             d1ui::modalShow("Destiny could not save your choice", error, {{"OK", 1, true}});
             invalidate();
             break;
         }
         d1l_wizard::reloadServers();
         d1l::Session session = d1l::Session::Orbit;
+        app.friendsAsked = action.target == "friends-host" ? "host" : action.target == "friends-join" ? "join" : "";
+        app.linkCode = action.key;
         const bool testTarget = action.target == "test" || action.target == "test-this-pc";
         if (testTarget) {
             app.testRequested = true;
@@ -3020,6 +3053,8 @@ void renderFrame() {
             model.firstRun = firstRun;
         }
         model.releaseLabel = app.releaseLabel;
+        model.canUpdate = app.update.has_value();
+        model.updateReady = d1_update::state().ready;
         model.whatWorks = app.whatWorks;
         model.discordOn = app.discordOn;
         model.setup = d1l_wizard::summary();
@@ -3238,6 +3273,13 @@ void runPending() {
     case d1ui::HomeKind::KnownIssues:  // the project's page, in the default browser (a .md file has no reliable program to open it)
         ShellExecuteW(nullptr, L"open", L"https://github.com/p3n1cillin/project-tiger-source/blob/main/docs/KNOWN-ISSUES.md", nullptr, nullptr, SW_SHOWNORMAL);
         break;
+    case d1ui::HomeKind::CheckUpdates:  // the same check as at the start, on the same screen; it comes back here when there is nothing newer
+        if (!app.update || app.phase != Phase::Choose) return;
+        logEvent(L"Check for updates pressed");
+        app.phase = Phase::Updating;
+        app.updateAsked = true;
+        d1_update::start(*app.update);
+        break;
     case d1ui::HomeKind::None: return;
     }
     invalidate();  // something was done: draw its result
@@ -3287,12 +3329,12 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
 #ifdef D1L_WEBVIEW_UI
     case kMsgFriends: {
-        std::string message;
+        std::vector<std::string> messages;
         {
             std::lock_guard<std::mutex> g(friendsLock);
-            message.swap(friendsReply);
+            messages.swap(siteReplies);
         }
-        if (app.webUi && !message.empty()) app.webUi->postMessageJson(message);
+        if (app.webUi) for (const std::string& message : messages) app.webUi->postMessageJson(message);
         return 0;
     }
     case kMsgLanguages: {  // syncWebHome() sends the page the list
@@ -3337,6 +3379,10 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
 #endif
         if (st.phase == d1_update::Phase::Done && app.phase == Phase::Updating) {
             enterNormalStart();
+            if (std::exchange(app.updateAsked, false)) {
+                app.reportNote = widen(st.said);
+                app.reportNoteUntil = GetTickCount64() + 15000;
+            }
         } else if (st.phase == d1_update::Phase::Restarting) {
             app.updatingRestart = true;
             PostMessageW(w, WM_CLOSE, 0, 0);
@@ -3739,7 +3785,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     // While the launcher runs, a newer release is downloaded and verified into update-staging (never into the install); the next start applies it.
-    if (hasInstalled) d1_update::startBackground({app.window, installRoot, installedVer, rawArgs, logEvent});
+    if (hasInstalled) {
+        app.update = d1_update::Config{app.window, installRoot, installedVer, {}, logEvent};  // without this run's arguments: they were for its own start
+        d1_update::startBackground({app.window, installRoot, installedVer, rawArgs, logEvent});
+    }
 
     // Render on input, on the timer's changes and once a minute (the clock); about 30 frames a second while something moves.
     bool quit = false;

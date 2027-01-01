@@ -19,3 +19,10 @@ script main():
     pf_obj_northerntides_tvo.announce()
     sleep_until(pf_obj_northerntides_tvo.reached())
     pf_obj_northerntides_tvo.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_northerntides_tvo.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0c9a43ed", "ms_mission_music", "0x7")
+# end of recorded sequences

@@ -10,6 +10,7 @@
 strike_oyster_goto_nav depot_trigger_volume_objective
 object depot_entrance_door_object
 encounter_handle bundle_f35bc347
+encounter_handle strike_oyster  # recorded sequences
 
 script init(): pass
 
@@ -26,3 +27,10 @@ script main():
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
     sleep_until(depot_trigger_volume_objective.reached() or bundle_f35bc347.chase_cleared())
     depot_trigger_volume_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(depot_trigger_volume_objective.seq_is_up())
+    strike_oyster.music_cue1.cue_mask(1023)
+# end of recorded sequences

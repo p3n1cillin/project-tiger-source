@@ -7,8 +7,8 @@
 # with its lift, the spire, the Echo of Oryx. Which rows belong to which step and the order of the
 # waves are ours, inferred from the names and the slice membership. The tower (slice set 192). The
 # eight platforms of the climb are there for good: when each vanished in the original is not
-# known. Not written: their triggers, the Echo's teleport points, performance and shield, the
-# squad shade_anticheese_squad and the lure.
+# known. Not written: their triggers, the Echo's performance and shield, the squad
+# shade_anticheese_squad and the lure.
 
 @activity_bundle(0xc6348bb7)
 bool climb_done = false
@@ -31,6 +31,9 @@ static_array<squad, 2> minion_wave_4_squads
 static_array<squad, 1> minion_wave_5_squads
 static_array<squad, 2> minion_wave_6_squads
 static_array<object, 8> block_objects
+objective ai_objective
+squad_member shade_squad__shade
+action_point shade_teleport_points
 quest_catalyst_squadwait cw_0
 quest_catalyst_squadwait cw_1
 quest_catalyst_squadwait cw_2
@@ -498,6 +501,7 @@ def begin_echo():
 script sc_echo():
     place_squads([shade_squad], [])
     sc_minions.wake()
+    sc_places.wake()
     sleep_until(squads_dead([shade_squad], []))
     echo_done = true
 
@@ -506,6 +510,22 @@ def echo_cleared():
 
 def platform_reached():
     return platform_trigger.is_triggered()
+
+command_script cs_echo_to(place):
+    point_targeted_ability("teleport", "command_script", shade_teleport_points, place)
+
+# The Echo has six places, teleport_0 to teleport_5: the objective's tasks 14 down to 9 (a task's name goes by its influencer number, default_objective.mjs),
+# each one area. Without an order here it got the nearest one and stayed there (testers). It goes to the next as it loses a sixth: that health decides, and
+# that the points are in the same order, is ours.
+script sc_places():
+    shade_squad.set_objective(ai_objective)
+    for i in range(0, 6):
+        sleep_until(echo_done or (shade_squad.was_reported_alive() and shade_squad__shade.get_health_fraction() <= 1 - i / 6.0))
+        if echo_done:
+            return
+        shade_squad.set_task(14 - i)
+        shade_squad__shade.execute(cs_echo_to(i))
+        sleep(4)  # open value: ours, as Paradox's
 
 script sc_minions():
     place_squads([], [minion_wave_1_squads])

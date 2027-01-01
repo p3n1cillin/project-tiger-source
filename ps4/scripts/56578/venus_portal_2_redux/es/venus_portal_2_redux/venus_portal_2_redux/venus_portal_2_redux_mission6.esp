@@ -10,6 +10,7 @@ venus_portal_2_redux_objective pf_kill_fallen
 nav_point ap_technogod_obj
 venus_portal_2_redux_objective pf_kill_taken
 encounter_handle enc_technogod_portal2_redux
+encounter_handle bundle_da38da7b  # recorded sequences
 
 script init(): pass
 
@@ -26,3 +27,10 @@ script main():
     enc_technogod_portal2_redux.begin_taken()
     sleep_until(enc_technogod_portal2_redux.taken_cleared())
     pf_kill_taken.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_kill_taken.seq_is_done())
+    bundle_da38da7b.venus_portal2_music_cue2.cue_start()
+# end of recorded sequences

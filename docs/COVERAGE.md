@@ -158,8 +158,8 @@ exists but stream K's replay did not cover the world.
 | The Dreadnaught | 275, 276, 548, 599 | story | `mission_touchdown` | cross-checked | written | 4/6, no end | none |
 | The Promethean Code | 277, 278, 279, 549, 600 | story | `mission_turing` | cross-checked | none | – | none |
 | Pretender to the Throne | 339 | quest | `mission_rook` | generated | authored (story batch 14) | offline only, with the lab assist | none |
-| - | 382 | cinematic | `cinematic_peace` | generated | none (start-only stub) | – | none |
-| - | 384 | cinematic | `cinematic_fall` | generated | none (start-only stub) | – | none |
+| - (after The Iron Tomb) | 382 | cinematic | `cinematic_peace` | generated | step schedule | – | none |
+| - (after The Plaguelands) | 384 | cinematic | `cinematic_fall` | generated | step schedule | – | none |
 | King of the Mountain | 387, 388, 601 | story | `mission_pug` | generated | start seen in game (run kotm-b, 17 December) | – | none |
 | The Walls Come Down | 389, 390, 602 | story | `mission_beagle` | generated | none (start-only stub) | – | none |
 | The Plaguelands | 391, 392, 603 | story | `mission_hound` | generated | none (start-only stub) | – | none |
@@ -222,7 +222,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
-| Prison of Elders (and Prison of Elders: Taken) | partial | world verified (the client's table: `arena_champion`, Taken `arena_goldfish`); community (five rounds, the last a boss) | `D1_AH_ACTIVITY_FRAMEWORK` | #313, stream Q | unit | Waves and bosses need evidence. The two arena playlists (332, 333, 334) name no world. |
+| Prison of Elders (and Prison of Elders: Taken) | partial | world verified (the client's table: `arena_champion`, Taken `arena_goldfish`); community (five rounds, the last a boss) | `D1_AH_ACTIVITY_FRAMEWORK` | #313, stream Q | unit | Waves and bosses need evidence. Taken: `ps4/scripts/56578/arena_goldfish`, a made-up party plays it through offline; which faction, twist and boss a round has is drawn, and how is ours (the client's option list names none). The two arena playlists (332, 333, 334) name no world. |
 | Challenge arenas (Skolas's Revenge and the others) | partial | world verified (the client's table: `arena_champion`, Challenge of the Elders `arena_angelfish`); community | as above | #313, stream Q | unit | As above. |
 | Challenge of the Elders (scored rounds) | partial | script (`arena_angelfish`): rounds, bosses and weeks from the client's own lists, the order inside a round ours; score a placeholder (threshold 30,000) | as above | #313 | unit | Scoring needs evidence. |
 | Archon's Forge | partial | community, `needs-evidence` (no manifest row of its own) | as above | #313 | unit | The Plaguelands patrol (424) now has its world (`plaguelands_patrol`, the client's table). Rise of Iron was never on the 360, so no capture. Tiers, timer and SIVA offerings are unknown. |
@@ -231,14 +231,14 @@ one unnamed cinematic (233). They play a video or launch another activity.
 
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
-| Match flow (lobby, countdown, rounds, sudden death, mercy, results) | partial | placeholder (every limit); capture (how a client reports kills and deaths, PvE) | `D1_AH_CRUCIBLE` | #313, #326, stream R | unit (every mode plays to an end; whole Control and Elimination matches through fake clients) | Stream R drives the match from the clients' udt 18 and serves lifetime 1, 2, 3, 6, 7, 8 ([Crucible wire](../notes/ps4-56578-crucible-wire-2026-11-06.md)). Kills are credited to the reporting console (stand-in: the selector-1 body `0x80800AAB` does not decode yet). The countdown's 2, the round breaks and the 7 → 8 delay are unverified. Combat is peer to peer on a physics host, elected by `group.rs`. |
-| Modes (Control, Zone Control, Clash, Mayhem, Rumble, Skirmish, Doubles, Salvage, Rift, Supremacy, Rumble Supremacy, Elimination, Trials, Combined Arms, Sparrow Racing, Arsenal) | partial | verified: team and party sizes; placeholder: score limits, time limits, points, mercy, rounds | as above | #313, #326 | unit | The client reads only `score_to_win`; no matchmade playlist sets it in content, and `time_limit` is server-side ([limits](../notes/ps4-56578-strikes-raids-crucible-2026-11-05.md#needs-evidence)). A capture of a Crucible match settles it. |
-| Scoreboard (row 15) | partial | verified: layout, 23 exported scoreboard programs, three columns (kills, precision kills, deaths); placeholder: which program a mode uses, the other columns, the team score column | `D1_AH_CRUCIBLE_COLUMNS` (unset: the defaults) | #313, #322, stream R | unit; native RSAT encode with the eboot | Stream R writes every player, team, global and notification row. `score_to_win` can ride the lifetime's named-value list, but the int type tag is a candidate (`D1_AH_CRUCIBLE_SCORE_TO_WIN`, unset). |
-| Maps (36) | partial | verified (map rows); worlds: 35 of 60 activities bound by the client's table; the 24 Private Match modes and one unnamed row name none | `D1_AH_WORLDS_ACTIVITIES=all` | #314, stream Q | baseline native: `pvp_city_defense` (Twilight Gap) loaded and spawned armed (citydef, [14 Oct](../notes/ps4-56578-blockers-2026-10-14.md)); `pvp_moonbase` is the lab's boot world | The rotation is a stand-in (every map). |
-| Playlists and matchmaking (86) | partial | verified (manifest playlists); placeholder (`min_players`) | `D1_MP=1`, `D1_AH_ACTIVITY_FRAMEWORK` | #312, #313, #327 | unit | Teams are assigned peer-side. A match can form with one team empty (review 22). |
-| Private matches | partial | lab hand rows (First Light) | lab-base | earlier | none | – |
+| Match flow (lobby, countdown, rounds, sudden death, mercy, results) | partial | placeholder (every limit); capture (how a client reports kills and deaths, PvE) | `D1_AH_CRUCIBLE` | #313, #326, stream R | unit (every mode plays to an end; whole Control and Elimination matches through fake clients) | Stream R drives the match from the clients' udt 18 and serves lifetime 1, 2, 3, 6, 7, 8 ([Crucible wire](../notes/ps4-56578-crucible-wire-2026-11-06.md)). Kills are credited to the reporting console (stand-in: the selector-1 body `0x80800AAB` does not decode yet). The countdown's 2, the round breaks and the 7 → 8 delay are unverified. Combat is peer to peer on a physics host, elected by `group.rs`. Rounds start the world again as a raid's wipe does, with the mode records' own times; where nobody comes back the countdown waits for every player's game ([a round](../notes/ps4-56578-crucible-content-2026-12-28.md#a-round)); seen in the game with our own bots |
+| Modes (Control, Zone Control, Clash, Mayhem Clash, Mayhem Rumble, Rumble, Skirmish, Doubles, Crimson Doubles, Salvage, Rift, Supremacy, Rumble Supremacy, Elimination, Trials, Combined Arms, Sparrow Racing, Arsenal) | partial | verified: the game's own mode records (score or rounds to win, time, sides, most points, respawns, the mercy rule, points by the kind of kill: [the content's Crucible](../notes/ps4-56578-crucible-content-2026-12-28.md)), and [recorded matches](../notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md) end at the same limits; placeholder: a Relic, a race | `D1_AH_CRUCIBLE` | #313, #326 | unit | Clash, Skirmish and Rumble need nothing more. Supremacy counts the Crests the clients drop ([objectives](../notes/ps4-56578-crucible-objectives-2026-12-28.md)), not seen in the game yet; Salvage puts out its Relics and probes, seen in the game (The Anomaly, native, 30 December 2026) but for a probe that is stopped; Rift has no Spark yet; Sparrow Racing counts no gates. |
+| Scoreboard (row 15) | partial | verified: layout, the 23 scoreboard programs and which one a mode uses (`mode-records.tsv`), three columns (kills, precision kills, deaths), the columns a mode has of its own and what counts in them (`scoreboard-definitions.json`); placeholder: the other columns, the team score column | `D1_AH_CRUCIBLE_COLUMNS` (unset: the defaults) | #313, #322, stream R | unit; native RSAT encode with the eboot | Stream R writes every player, team, global and notification row. The client has its mode's own `score_to_win`; one chosen in a lobby goes with the activity's options. Nobody has looked at the modes' own columns in the game yet. |
+| Maps (36) | partial | verified (map rows); worlds: 35 of 60 activities bound by the client's table; the 24 Private Match modes and one unnamed row name none | `D1_AH_WORLDS_ACTIVITIES=all` | #314, stream Q | baseline native: `pvp_city_defense` (Twilight Gap) loaded and spawned armed (citydef, [14 Oct](../notes/ps4-56578-blockers-2026-10-14.md)); `pvp_moonbase` is the lab's boot world | Every map holds the rows of every mode (`scripts/crucible-rows.tsv`). |
+| Playlists and matchmaking (86) | partial | verified: each playlist's own list of maps and modes, with weights and the calendar of Trials (`playlist-entries.tsv`, `playlist-flags.tsv`); placeholder (`min_players`) | `D1_MP=1`, `D1_AH_CRUCIBLE` | #312, #313, #327 | unit | A playlist launched from the Director is served as one entry of its list, not run in the game yet. After October 2017 the calendar is ours: its last year again. Teams are assigned peer-side. A match can form with one team empty (review 22). |
+| Private matches | partial | verified: the lobby's options and what the launch names of them (`match-options.tsv`) | `D1_AH_CRUCIBLE` | #1034, #1198 | baseline native (Skirmish and Clash on The Anomaly) | Score and time come from the lobby; ammunition and the other options are not used yet. |
 | Iron Banner | partial | verified: level 40, level advantages, its progression | as above | #307, #313, stream R | unit (an Iron Banner match's grant: `faction_event_iron_banner`) | The Iron Banner Tower (`city_tower_iron_banner`) has no world. |
-| Trials of Osiris (cards, boons, the Lighthouse) | partial | community (nine wins, three losses, the boons); verified (passage progressions, fireteam of 3) | as above | #307, #313, stream R | unit (a card over nine matches through fake clients) | The Lighthouse (40) has its world (`mercury_social`, public slice sets only, so it starts public). Trials could form from one fireteam (review 22). The cards are kept in the host's memory; a new card replaces a finished one at the next match (stand-in). The Passage a player holds takes the match (wins, losses, the three perks), and a flawless one opens the Lighthouse ([the Passage](../notes/ps4-56578-trials-passage-2026-12-28.md)); not tried in the game yet |
+| Trials of Osiris (cards, boons, the Lighthouse) | partial | community (nine wins, three losses, the boons); verified (passage progressions, fireteam of 3) | as above | #307, #313, stream R | unit (a card over nine matches through fake clients) | The Lighthouse (40) has its world (`mercury_social`, public slice sets only, so it starts public); the This PC launcher also makes activity 162 selectable for local tests without a flawless Passage (flag 3914), while hosted sessions retain the Trials gate. Trials could form from one fireteam (review 22). The cards are kept in the host's memory; a new card replaces a finished one at the next match (stand-in). The Passage a player holds takes the match (wins, losses, the three perks), and a flawless one opens the Lighthouse ([the Passage](../notes/ps4-56578-trials-passage-2026-12-28.md)). Native: a This PC session (tester release 0.1.44, build 56578, emulator `3eebd332`, locally rebuilt Activity Host) loaded into the Lighthouse once it started in slice set 8; from set 0 it stayed on a black screen. Trials itself is not native-tested. This PC only: opening the Lighthouse chest grants a listed weapon, currency stacks, two one-time emblems and sometimes a rare item (`D1_AH_LIGHTHOUSE_*` in the session env files; amounts and rate are stand-ins; a This PC run opened the chest and paid it, build 56578, emulator `3eebd332`; the year switch and Year 2 Adepts are offline only) |
 | Crucible rewards | partial | verified (playlist reward items, faction progressions); placeholder (drop chances, reputation amounts) | `D1_REWARDS=1` | #311, #313, stream R | unit | One grant per player present at the results (`ActivityOutcome::Crucible`), its reputation as `rep=` tokens on the grant line. |
 | Skill matchmaking (BAP 34/35) | no | – | – | #308 (shape only) | none | Field meanings unknown. |
 
@@ -248,7 +248,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 |---|---|---|---|---|---|---|
 | Tower North | partial | memory read and capture (hand world table) | lab-base (`world-table-tower.txt`) | earlier, #328 (the full 252-record list) | baseline native: populated, vendors open ([evening](../notes/ps4-56578-tower-evening-2026-10-29.md)) | The plaza and hangar regions. The generated table starts in slice set 24 (the plaza); the hand table uses 0 and wins. |
 | Other Guardians in the Tower (shared social space) | partial | capture | `D1_AH_SHARED_INSTANCES=1`, `D1_AH_PUBLIC_HOST=1` | #312, #316 | unit | A join registers under the wrong host id (review 11, still open after #327). The cap is a placeholder (16); the live Tower showed at most 5 peers. |
-| Tower set pieces (the Fan, the Jukebox) | no | capture (client incidents only, #328) | – | – | none | No services message is involved. |
+| Tower set pieces (the Fan, the Jukebox) | partial | content (the jukebox's place, its eleven tracks of 25 s, their point); capture (client incidents only, #328) | – | #1903 (the object) | unit | The jukebox: its use starts a track for everybody in that Tower (`jukebox.rs`); which one is a stand-in. Not seen in game yet. The Fan: nothing. |
 | The Reef (Vestian Outpost) | partial | capture (world cross-checked, a reference list) | `D1_AH_WORLDS_ACTIVITIES=all` | #314, #316 | none | Never served. |
 | Felwinter Peak (Iron Temple, 398) | partial | world verified (the client's table: `social_observatory`; the Iron Banner and Festival copies `social_observatory_iron_banner`, `fotl_observatory`) | `D1_AH_WORLDS_ACTIVITIES=all` | stream Q | none | Never served; the start is a stand-in. 383 is the `cinematic_efrideet` cinematic row. |
 | Idle return to orbit | yes | verified (the client's own 15-minute limit) | lab-base (`D1_INACTIVITY_MS`) | earlier | baseline native | – |
@@ -257,18 +257,18 @@ one unnamed cinematic (233). They play a video or launch another activity.
 
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
-| Buying (901) | yes | verified (sales, costs, required levels); capture confirms nine prices (#328) | lab-base; `D1_SOCIAL=1` | earlier, #309, #327 | baseline native (an emblem from Eva, [30 Oct](../notes/ps4-56578-vendor-purchase-2026-10-30.md)); social path unit | Three live prices differ (Outfitter sale 71, the Speaker's 106, Gunsmith 374). |
+| Buying (901) | yes | verified (sales, costs, required levels, what else a sale asks for: rank, blueprint, badge); capture confirms nine prices (#328) | lab-base; `D1_SOCIAL=1` | earlier, #309, #327 | baseline native (an emblem from Eva, [30 Oct](../notes/ps4-56578-vendor-purchase-2026-10-30.md)); social path unit | Three live prices differ (Outfitter sale 71, the Speaker's 106, Gunsmith 374). Conditions the server can't check (class, add-ons owned, orders placed) are left to the client. |
 | Stock and resets | partial | verified (reset schedules, quantities); placeholder (which sales a refresh picks) | `D1_SOCIAL_STOCK=0` (off) | #307, #309 | unit | Not enforced: the client lists the whole catalogue and asks for no stock (#328). |
-| Xûr | partial | verified (Friday reset); placeholder (the 48-hour stay) | `D1_SOCIAL=1` | #309 | baseline native (placed in Tower North; on his weekend only since 24 December, not seen yet) | His weekly stock history is not public. |
+| Xûr | partial | verified (Friday reset); placeholder (the 48-hour stay) | `D1_SOCIAL=1` | #309 | baseline native (placed in Tower North); since then on his weekend only, each time at another of his seven places, not seen yet | His weekly stock history is not public. |
 | Eververse refunds (905, 15 minutes) | partial | verified (67 of 123 sales; per sale since #327) | `D1_REFUND_POLICIES` | #307, #309, #327 | unit | 905 is decoded, not applied. The 901 stamp's unit (seconds) is assumed. No screen has sent one. |
 | Silver purchases (Eververse) | no | – | – | – | none | Real-money currency; no store. |
 | Selling (903) | yes (D1 refused it) | verified (`Unsellable`) | `D1_SOCIAL=1` | #309 | unit | Never seen on the wire. |
 | Buyback (902) | partial | placeholder (read as "take back") | `D1_SOCIAL=1` | #309 | unit | No static sender of 902 in 56578: probably unused. |
 | Cryptarch decryption | partial | verified (a "Decode Engram" sale); community and placeholder (the outcome pool) | `D1_SOCIAL=1`, `D1_REWARDS=1` | #309, #311 | unit | #328's seven live decrypts give the push's shape. |
 | Bounties (pick-up, turn-in) | partial | verified (objectives, rewards); capture: turn-in is 402 action 1 with 10 item XP updates (#328) | `D1_SOCIAL=1`, `D1_STORE=1` | #309, #328, stream P | unit | The turn-in is served in the live order (the bounty deleted, each equipped grid item's XP, the profile; reply 0). Completion is checked only when the store keeps the bounty's progress. |
-| Faction and rank-up packages | partial | capture: 904 at the vendor, contents into the inventory (#328); placeholder: the gear pick, 500 Glimmer, 4 Motes for a faction | `D1_SOCIAL=1`, `D1_STORE=1` | #309, stream P | unit | 904 claims one package a rank, straight into the inventory (no longer Lost Items). The capture's fourth item ("material slot 6") is unnamed. A badge (allegiance) is a 904 with a price, sent after holding ✕ for 5 seconds: read in the client, not seen in game yet. |
+| Faction and rank-up packages | partial | capture: 904 at the vendor, contents into the inventory (#328); placeholder: the gear pick, 500 Glimmer, 4 Motes for a faction | `D1_SOCIAL=1`, `D1_STORE=1` | #309, stream P | unit | 904 claims one package a rank, straight into the inventory (no longer Lost Items). The capture's fourth item ("material slot 6") is unnamed. A vendor offers a package only while his flag is on (4915 to 4922, `packages.rs OFFERS`), which a new rank and sign-on set. A badge (allegiance) is a 904 with a price, sent after holding ✕ for 5 seconds; it can change once a week and shares the Vanguard's and the Crucible's reputation (how much is a stand-in: all of it). Read in the client, not seen in game yet. |
 | Reputation and ranks | partial | verified (curves and runtime indices) | `D1_STORE=1` | #307, #326 | unit | Whether the client shows the rank from the progress field alone. Daily and weekly fields are never reset. |
-| Gunsmith (Armsday orders, weapon tests) | partial | verified (5 of 25 orders, 2,500 Glimmer); placeholder (one order a week) | `D1_SOCIAL=1` | #309, stream P | unit | The weapon-test turn-in (904) gives its sale's item; which test weapon it consumes is open. |
+| Gunsmith (Armsday orders, weapon tests) | partial | verified (5 of 25 orders, 2,500 Glimmer); placeholder (one order a week) | `D1_SOCIAL=1` | #309, stream P | unit | A Field Test weapon counts its kills while it is worn and pays 250 reputation when full (from a community page); not seen in the game. |
 | Speaker's exchange, faction donations, Shipwright, Outfitter, kiosks | partial | verified (sale costs match the capture); capture (kiosks are free 901 sales) | `D1_SOCIAL=1` | #309 | unit | The Shipwright's freebie is a 904 with sale -1: refused until its item is known. |
 | Postmaster | partial | verified (vendor rows 20 and 36); placeholder (Lost Items is bucket 0x10) | `D1_SOCIAL=1` | #309 | unit | The claim path (601 or 405) is unknown. |
 
@@ -289,9 +289,10 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Completion rewards (the activity's reward list) | yes | verified (manifest) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #323, #327 | unit | Granted from scripted runs and `ActivityRun` only. Every item has a content index since #327. |
-| End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
-| Engrams from killed enemies | partial | capture (44 Rare and 2 Legendary in 2,046 kills, build 51539) | `D1_REWARDS=1`, `D1_ENEMY_DROPS=1` | #1641 | unit; native on This PC with `all` (drop, pickup, decode; also from patrol enemies) | Every enemy has the same chance; a teammate's kill drops nothing; one picked up with no engram slot free is lost at the next sign-in. Two players not seen. |
+| End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰); community (a strike: 2 to 5 Rare, up to 3 Legendary) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093, #1395 | unit | Rolls come from the time; the drop chances are placeholders. |
+| Engrams and gear from killed enemies | partial | capture (44 Rare and 2 Legendary engrams and 4 finished items in 2,046 kills, build 51539); placeholder (how often a Common item or an Uncommon engram drops up to level 15) | `D1_REWARDS=1`, `D1_ENEMY_DROPS=1`; finished gear also `D1_ENEMY_GEAR_DROPS=1` (off) | #1641, #2043 | unit; native on This PC with `all` (drop, pickup, decode; also from patrol enemies) | Finished gear has not been seen lying in the game. Every enemy has the same chance; a teammate's kill drops nothing; one picked up with no engram slot free is lost at the next sign-in. Two players not seen. |
 | Engram decryption | partial | verified (bucket, what a Common, Uncommon or Rare engram gives at each level, Uncommon → materials at 40); community (pools, class, minimum tier); placeholder (upgrade chance, fallback pool) | `D1_REWARDS=1` | #311 | unit | – |
+| Three of Coins | partial | verified (what it waits for: the item's text; five for seven Strange Coins at Xûr); community (a miss raises the next chance, an Exotic starts it over); placeholder (5% a coin) | `D1_SOCIAL=1`, `D1_STACK_ITEM_USE=1`, `D1_REWARDS=1`, `D1_ENEMY_DROPS=1` | – | unit | The player isn't shown that a coin waits. |
 | Drop Light | partial | verified (caps 400 and 385, at-or-above rule, Rare 365, Exotic 400); community (Legendary 390, the basis); placeholder (spread, slow zone) | `D1_REWARDS=1` | #311 | unit | – |
 | Character Light | partial | community (DIM's weights) | – | #311 | unit | Read the client's own sum (`0x265EF0`). The lab Guardian is Light 385 throughout. |
 | Infusion (804) | partial | verified (the client's refusal mask, formula and rates); placeholder (no cost, level rounding, talent quality taken as 0) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #318, #322, stream P | unit | Served; no reply or push was ever seen, so the push is by analogy. The category bits are not exported. |
@@ -348,6 +349,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 |---|---|---|---|---|---|---|
 | Player store (account, characters, inventory, currencies, completions, flags) | yes | Bungie's GDC 2021 design (save on important events, else every 5 minutes) | `D1_STORE=1`, `D1_STORE_DIR` | #307, #326, #327 | unit (crash safety included) | Character data has not been seen across a restart in game. One process owns the store since #327 (review 2). A refused social op loses the side store (review 12). |
 | Account user data (Settings choices, 701) | yes | verified (the schema layout of build 56578) | `D1_ACCOUNT_USER_DATA=1` (full-game; baseline off) | #387 | native: a Settings choice kept across a server and emulator restart on the same store (runs set2, set3, 12 Nov, emulator 1ac34e4; [notes](../notes/ps4-56578-account-settings-2026-11-12.md)) | Account user data only, and Subtitles is the one setting checked. With the store off it lasts the server process. |
+| One-time messages (the windows on the first arrival in orbit, the vendor banners) | yes | verified (client code and content of 56578) | Come once with `D1_ACCOUNT_USER_DATA=1` and `D1_CHARACTER_USER_DATA=1` (full-game); `D1_MESSAGES_SEEN=auto` (full-game; baseline off) starts the ready-made Guardian with them seen and a long-played one with those of the first day, `=1` every Guardian | #2251 | unit; native: with `=1` the account and the profile went out marked, and the game signed on and started a Nightfall (28 December) | `auto`, and which windows and banners still show, have not been looked at in the game. The messages are in [one-time-messages.tsv](../ps4/fixtures/56578/progression/one-time-messages.tsv). |
 | Reward overlay (instances, grids, Grimoire, objectives, counters) | yes | – | `D1_REWARDS=1`, `D1_STORE=1` | #327 | unit | – |
 | Raid checkpoints and loot lockouts | yes | community | `D1_STORE_CONTROL` | #313, #323 | unit | – |
 | Vault instances, refund records, vendor resets | yes | verified | `D1_STORE=1` | #307, #323 | unit | – |
@@ -444,7 +446,7 @@ The locally loaded restored scripts for 178, 187, 191, 198 and 209 have not yet 
 | sys-gear | Gear (infusion, upgrades, exotics, engrams, Cryptarch) | partial | inventory ops and loot tables unit-tested; starter rifle pickup seen | native infusion and engram decode | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-responder/src/inventory_ops.rs; ps4/d1-server/crates/d1-bap/src/investment_ops.rs, loot.rs |
 | sys-materials | Materials and currencies | partial | currency rows unit-tested; caps placeholder | native spend and cap checks | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-responder/src/inventory_ops.rs |
 | sys-mail | Mail (Postmaster) | partial | vendor rows decoded; the claim path unknown | a capture of a Postmaster claim | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-responder/src/inventory_ops.rs |
-| sys-clans | Clans | stub | D1_CLAN_STUB (#517, default off): d1-responder recognises and logs clan messages 44/45; no clan service, replies unchanged; unit-tested | unknown wire; needs a capture | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-responder/src/social_hooks.rs |
+| sys-clans | Clans | partial | clan name on the nameplate and the roster's Clan page with its members, seen in game on 1 Jan 2027 with one player (D1_CLANS, crates/d1-responder/src/clans.rs); made and joined on the website, in the launcher or with /clan | two players of one clan online at once; kind 2 of message 0x0017 answered for clan members only | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-responder/src/clans.rs |
 | sys-fireteams | Fireteams and the party | partial | fireteam code unit-tested; fireteam of N runs N script bridges | native two-client fireteam | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-mp/src/fireteam.rs |
 | sys-matchmaking | Matchmaking | offline only | playlists and queue unit-tested; skill matchmaking (BAP 34/35) fields unknown | native playlist match | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-bap/src/matchmaking.rs, d1-mp/src/matchmaking.rs |
 | sys-orbit | Orbit and the Director | works in game | orbit loads, Set Destination, Director launches (docs/COVERAGE.md section 3); the launch rules' unlock flags still read zero | keep the predictor in step with served flags | unknown (a Bungie-side service; the GDC note names only a world server for characters and progression) | unknown | ps4/d1-server/crates/d1-responder/src/director.rs |
@@ -469,7 +471,7 @@ The locally loaded restored scripts for 178, 187, 191, 198 and 209 have not yet 
 | act-xp | Activity systems: XP, Light and reputation | stub | placeholders (XP 900, Light 385) | XP curves and the Light sum from client data; below level 40 the HUD's experience bar is a float on the peer view (`+0xA38`), at 40 the profile's character_prestige entry | World server (holds characters and progression) | notes/d1-gdc2015-activity-hosts.md | ps4/d1-server/crates/d1-responder/src/progression.rs |
 | act-fireteam | Activity systems: fireteam, join in progress | offline only | fake clients only | a second emulated client (#486 harness) | Mission activity host (one per fireteam, in Bungie's data centre) | notes/d1-gdc2015-activity-hosts.md | ps4/d1-server/crates/d1-activity-host/src/fireteam.rs |
 
-System counts: works in game 3, partial 26, offline only 12, stub 13, missing 0. Total 54.
+System counts: works in game 3, partial 27, offline only 12, stub 12, missing 0. Total 54.
 
 ### 21.2 Activities by group
 
@@ -477,8 +479,8 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 
 | Group | Count | Indices |
 |---|---:|---|
-| arena / works in game | 1 | 27 |
-| arena / offline only | 15 | 28-38, 335-338 |
+| arena / works in game | 3 | 27, 335, 337 |
+| arena / offline only | 13 | 28-38, 336, 338 |
 | arena / stub | 3 | 332-334 |
 | cinematic / works in game | 3 | 165, 167, 186 |
 | cinematic / partial | 2 | 230, 234 |
@@ -491,27 +493,27 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | patrol / partial | 6 | 93-97, 424 |
 | patrol / offline only | 3 | 9-11 |
 | patrol / stub | 1 | 8 |
-| quest / works in game | 8 | 222, 225, 244, 247, 249, 258, 261, 265 |
-| quest / partial | 6 | 213, 226, 250, 457, 459-460 |
-| quest / offline only | 5 | 248, 251-252, 264, 458 |
-| quest / stub | 19 | 227-228, 237, 243, 245-246, 253, 256-257, 262-263, 266-267, 339, 535, 539, 541, 543-544 |
-| raid / works in game | 3 | 12, 15, 624 |
+| quest / works in game | 20 | 222, 225-227, 237, 244, 246-249, 252, 256, 258, 261, 263-266, 339, 459 |
+| quest / partial | 4 | 213, 250, 457, 460 |
+| quest / offline only | 2 | 251, 458 |
+| quest / stub | 12 | 228, 243, 245, 253, 257, 262, 267, 535, 539, 541, 543-544 |
+| raid / works in game | 6 | 12-13, 15-16, 620, 624 |
 | raid / partial | 2 | 160, 380 |
-| raid / offline only | 12 | 13-14, 16, 161, 381, 619-623, 625-626 |
-| social / partial | 3 | 0-1, 39 |
-| social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
-| story / works in game | 52 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 240-241, 254, 259-260, 270, 273, 275, 277, 387, 593, 599-600 |
-| story / partial | 7 | 164, 268, 389, 391, 393, 395, 606 |
-| story / offline only | 94 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 238-239, 242, 255, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 601-605, 607-618 |
+| raid / offline only | 9 | 14, 161, 381, 619, 621-623, 625-626 |
+| social / partial | 4 | 0-1, 39, 162 |
+| social / offline only | 16 | 2-7, 40, 383, 397-399, 550-554 |
+| story / works in game | 63 | 166, 168-170, 172-176, 178-180, 182-185, 187, 189-191, 193, 196, 198, 200, 202, 204, 207-212, 214-216, 218, 220, 223, 235, 238-242, 254, 259-260, 268, 270, 273-275, 277, 279, 387, 389-391, 395, 593, 599-601 |
+| story / partial | 3 | 164, 393, 606 |
+| story / offline only | 87 | 171, 177, 181, 188, 192, 194, 197, 199, 201, 203, 205, 217, 219, 221, 224, 236, 255, 269, 271-272, 276, 278, 388, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-598, 602-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / works in game | 8 | 302-303, 305-307, 309-310, 473 |
-| strike / partial | 21 | 21, 72, 74, 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
-| strike / offline only | 180 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 304, 308, 340-341, 426-456, 462-472, 474-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
+| strike / works in game | 12 | 294, 302-310, 473, 476 |
+| strike / partial | 20 | 21, 72, 74, 78-86, 90-92, 288, 291, 297, 555, 561 |
+| strike / offline only | 177 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 340-341, 426-456, 462-472, 474-475, 477-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
-| strike-playlist / works in game | 2 | 314, 318 |
-| strike-playlist / offline only | 31 | 280-287, 298-299, 301, 311-313, 315-317, 319-331, 342 |
+| strike-playlist / works in game | 4 | 282, 299, 314, 318 |
+| strike-playlist / offline only | 29 | 280-281, 283-287, 298, 301, 311-313, 315-317, 319-331, 342 |
 
-Activity counts: works in game 78, partial 47, offline only 394, stub 134, missing 0. Total 653.
+Activity counts: works in game 112, partial 41, offline only 373, stub 127, missing 0. Total 653.
 
 
 ## Summary counts
@@ -614,7 +616,7 @@ emulator build.
 | Grimoire card triggers, Record Book points | `rewards` | A capture of an account with Grimoire and Record Book progress, or the eboot's readers |
 | A Guardian Rises' 900 XP and the other stand-in completion rows | `progression/activity-rewards.tsv` | A capture of each mission's completion push (XP is in the profile's later fields, which need a 51539 executable's descriptors to read) |
 | The 901 stamp's unit | `player_store.rs` | #328 shows it rising about one a second: a run that buys twice, timed |
-| Which sales a stock refresh picks; one Armsday order a week; Xûr's 48 hours | `vendors/rotation.rs` | A history of vendor stock (community archives); the "Max Orders Placed" number from content |
+| Which sales a stock refresh picks; one Armsday order a week; Xûr's 48 hours, and which of his places a weekend has | `vendors/rotation.rs`, `d1-activity-host/src/xur.rs` | A history of vendor stock (community archives); the "Max Orders Placed" number from content |
 | 902 as "take back" | `social_hooks.rs` | Nothing sends it in 56578: drop it unless a sender is found |
 | Lost Items bucket (0x10 or 0x14), the Postmaster claim path | `inventory_ops.rs` | A capture or native run of a Postmaster claim |
 | The unequip replacement; the transfer direction | `inventory_ops.rs` | A native run of each from the character screen |

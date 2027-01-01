@@ -18,7 +18,14 @@ script complete(): pass
 
 script main():
     pf_objective_uppercitadel_kill.announce()
+    pf_objective_uppercitadel_kill._player_objective.progress_activate(0, 3)  # one recording: the three Swarm Princes are counted
     enc_uppercitadel_m4.begin_chainroom()
+    sleep_until(enc_uppercitadel_m4.princes() >= 1)
+    pf_objective_uppercitadel_kill._player_objective.progress_update(1)
+    sleep_until(enc_uppercitadel_m4.princes() >= 2)
+    pf_objective_uppercitadel_kill._player_objective.progress_update(2)
+    sleep_until(enc_uppercitadel_m4.princes() >= 3)
+    pf_objective_uppercitadel_kill._player_objective.progress_update(3)
     sleep_until(enc_uppercitadel_m4.chainroom_cleared())
     pf_objective_uppercitadel_kill.finish()
 

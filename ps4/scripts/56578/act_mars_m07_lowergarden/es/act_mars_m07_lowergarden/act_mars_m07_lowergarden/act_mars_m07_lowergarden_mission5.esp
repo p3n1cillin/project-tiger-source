@@ -26,12 +26,18 @@ script init(): pass
 
 script complete(): pass
 
+script sc_marks():
+    enc_lowergarden_m07.mark_glyphs(sp_objective_glyphs._player_objective)
+    sleep_until(enc_lowergarden_m07.one_glyph_scanned())
+    enc_lowergarden_m07.mark_glyphs(sp_objective_glyphs._player_objective)
+
 script main():
     sp_objective_goto.announce()
     sleep_until(sp_objective_goto.reached())
     sp_objective_goto.finish()
     sp_objective_glyphs.announce()
     enc_lowergarden_m07.begin_lower()
+    sc_marks.wake()
     sleep_until(enc_lowergarden_m07.glyphs_cleared())
     sleep_until_timeout(enc_lowergarden_m07.glyphs_scanned(), 180)  # ours: the mission goes on if nobody scans them
     enc_lowergarden_m07.glyphs_over()

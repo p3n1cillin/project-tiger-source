@@ -1,6 +1,6 @@
-# Contributor checkpoint — 20 December 2026
+# Contributor checkpoint
 
-Updated: 23 December 2026
+Updated: 1 January 2027
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -19,107 +19,73 @@ retained PS3 implementation targets BLES01857 01.24. **The complete game is not 
 The results below come from bounded local runs with privately supplied inputs, not from an installable
 release.
 
-## What works today (23 December 2026)
+## What works today
 
-For testers, in plain words:
+For testers, in plain words. The figures come from the [register](../ps4/status/coverage.tsv), which follows what testers finish on Our servers.
 
-- You can start the story missions from the launcher, on the Test server. Most of them load.
-- Twenty-three of them have been finished by testers (counted in the table below on 26 December), and so have two strikes: The Devils' Lair and The Summoning Pits (Our servers, 23 December, server log).
-- Most of the others stall at an early objective, or at the last one. The table below says where.
-- Eight missions used to crash as they loaded. They start now, and their waypoint markers are back since 0.1.29 (#1191). Seen in the game on 19 December for two of them (187 and The Coming War, hosted lab run, build 56578). A crash in The Coming War after a short walk was reported before this and has not been checked again.
-- Playing together (beta, 0.1.29): on Our servers players share one server, see each other in the roster, invite each other from the game's own menu and launch missions as a fireteam (#1180, #1187, #1189). Seen in the game on 19 December (build 56578, emulator 6b5caa71): two games, each through its own connection to the hosted server, both on one PC, played Restoration together. Not seen yet: two separate PCs, finishing a mission together, orbs, and meeting others in public areas or the Tower. Progress made there stays there.
-- Decided on 20 December, in progress (#1255), not done: Our servers are multiplayer only, with one shared set of servers and one Guardian, everything as in the original game. A separate test server will carry the tester features, with its own Guardian. The launcher is moving to one Play button for "Our servers" and for "Our servers, hosted on this PC", plus a test-server entry. The Play together switch is gone from the Windows, Linux and macOS launchers: every Play on Our servers joins the shared set (#1255; Linux and macOS offline tests only).
-- Merged on 20 December for playing together, offline tests only and not yet seen with several players: a kill counts for the player who made it (#1252, closes #1250); a player gets the activity they launched, not the last one anybody did (#1247); friends are found by the name the game shortens (#1248); a purchase delivers the whole bundle (#1253).
-- Strike playlists (SIVA Crisis, Vanguard Legacy, Taken War, Nightfall) pick one of their strikes instead of loading for ever (#1251, closes #1249; with `D1_AH_STRIKE_PLAYLISTS=1`, on in the full-game profile). Offline tests only; the choice among a strike's versions is a stand-in.
-- Sandbox commands for a running mission exist for lab and test use (#1244, `D1_SANDBOX=1`, off by default; see [TESTING.md](TESTING.md)).
-- Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
-- Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
-- On every mission, enemies do not spawn in public loads. Sparrows can be ridden since 18 December (#1158); they still jitter above 30 fps (#1235). Gold Destination Chests pay again since 23 December (#1665): seen in our lab on Earth, not yet on the other planets (#1321). The special and heavy weapon slots open once a weapon for them is held (#993).
-- Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
-- A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
-- A saved Guardian gets its ship and primary weapon back at sign-in on Our servers (#1041). Seen in the game on 15 December (hosted lab run, build 56578): the saved Guardian's ship drawn in orbit. The primary weapon: the server log of a real sign-in shows the repair; not yet seen in hand.
-- Setup finds a misplaced 1.33 update and checks the game's `modules` (#1042), and stops when the game copy lacks `libc.prx` or `libSceFios2.prx` in `sce_module` (#1047). Check run against a real working game copy: ok. Two tester crash reports were this cause.
-- You can run the same server set as Our servers on your own machine: the local servers kit in `ps4/hosting/` (#1043, #1044, #1046) and the launcher's `D1_LOCAL_RELAY_URL` loopback setting (#1045). The kit was run for real under Linux: the relay came up and sessions for Mission 1, orbit and the Tower reached ready; no game client connected. The launcher side has unit tests only and has not been seen in the launcher window.
-- The item manager on Our servers (hosted mode #1035, the launcher's Items button #1040, one item manager per session through the relay #1044): offline end to end under Linux through the relay client, with the page served and the guards working. Not switched on at Our servers; not seen in game.
-- Tester sessions of 14 and 15 December found more problems, kept in [KNOWN-ISSUES.md](KNOWN-ISSUES.md): a Moon mission (world `act_moon_m3_lowercitadel`) can complete when one rear squad falls, before its last fight is done (fix merged, #1053, not yet seen in game); a mission wait on a squad the game client never reports holds or is released by a cap, because the script host cannot yet tell "never reported" from "reported"; after "every player dead" nothing restarts the encounter (wipe handling is not wired for 56578; `D1_AH_HARD_WIPE` is off and its contract is from another build, untested); several story missions were left in early phases with no logged reason (`act_moon_m7_selection` waits on an objective trigger the client did not send in two sessions; `act_venus_m01_engineering` stops in its entrance phases). The rolling release of 15 December did not publish because its CI gate could not start CI (fixed, #1050; releases 0.1.29 to 0.1.31 published after it).
-- Reported by testers and not confirmed by us: Chamber of Night's final room, doors not opening in some missions, padlocked slots, "it's invisible".
+- **Story:** <!-- count:story -->42 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game. Some still have places where you can get stuck.
+- **Strikes, raids and Prison of Elders:** <!-- count:strike -->10 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
+- **Your Guardian:** all three classes can be created and are saved. Levels, Light, reputation, bounties, quests, vendors and engrams count. Deleting a Guardian does not work yet.
+- **Playing together (beta):** on Our servers you see each other, invite each other from the game's own menu, and play missions, strikes, raids and Crucible as a fireteam.
+- **Crucible (beta):** matches run with score, time limit and rewards. Trials of Osiris and Iron Banner are not open on Our servers yet.
+- **Without the emulator (experimental):** a native version runs on Windows, Linux and Apple Silicon Macs. It is a switch in the launcher's settings.
+- **AI players (experimental, off by default):** the native version can add AI teammates and opponents.
+- **What goes wrong:** the open problems are in Discord's #known-issues and [on GitHub](https://github.com/p3n1cillin/project-tiger-source/issues?q=is%3Aissue+is%3Aopen+label%3Atester-visible).
 
-**Status words.** These are the only words used for a mission's state, here and in the other status pages.
+## Every activity and its state
 
-| Word | Meaning |
-| --- | --- |
-| completes (played by a tester) | A tester played it from start to finish. |
-| completes with lab assist only (not a played mission) | Ran whole in a lab run in which a helper released the waits that only a player can satisfy. Nobody played it. It shows the script and the host work, not that a player can finish it. |
-| plays partly: stalls at <step> | A tester played it and it stops at the named step. |
-| loads only | It loads; nothing past the opening could be tried. |
-| crashes on load | The game crashes soon after it loads. |
-| not built | No script has been written. |
-| unknown | Not seen in game yet. |
+Works in game: finished by a tester, or seen in a lab run on build 56578; details can still differ from the original.
+Partial: only part of it, or only with a lab tool's help. Offline only: tested without the game. Stub: only a placeholder.
+An activity with several levels counts once, with its best state; the evidence is in the register.
 
-**Where "played by a tester" comes from.** It comes from the testers' mission notes, the same notes the Discord mission-status board shows (re-sent 14 December 2026, 01:28 UTC; 45 missions). A mission that is not in those notes has not been tested by a tester, whatever its row says elsewhere: it is lab-only or unknown.
+<!-- list:activities -->
 
-**Missions in the testers' notes** (activity index in brackets):
+### Story missions
 
-| Mission | State | Where it stops |
-| --- | --- | --- |
-| Fist of Crota (207) | completes (played by a tester) | Finishable with bugs: wrong spawn, no dialogue after the opening, the Blade of Crota is there from the start, Sardok appears as soon as the last objective starts, the "A Dark Burden" debuff and the darkness zone in the last area are missing. |
-| The Wakening (211) | completes (played by a tester) | Ends on Our servers (again on 23 December, server log). Doors in the Temple of Crota and The World's Grave stay shut; a tester teleported through them. Few enemies before the boss; some of the last fight's enemies could stay in their spawn room (changed in #1627, not yet seen in game). |
-| Restoration (166) | completes (played by a tester) | A tester finished it with the native Linux build in December. Before that, the player started in A Guardian Rises' boss area and "Mission Complete" came after two to three minutes whatever the player did. |
-| The Dark Within (168) | completes (played by a tester) | Ends after the final-room Wizard dies (tester, Our servers, 0.1.19, 14 December) since kills are passed on to the mission's steps (#891, #894). The tester's note on enemies spawning at wrong times or places stands. |
-| The Warmind (170) | completes (played by a tester) | Ends on Our servers (22 December, server log). The Fallen device can be shot again (#1914, seen in a lab run started at that step; not on Our servers yet). |
-| The Last Array (172) | completes (played by a tester) | Ends on Our servers (22 December, two runs; again on 23 December with the enemies and steps of #1548: all eight groups at Skywatch appeared and were beaten, server log, closes #924). |
-| The Dark Beyond (174) | completes (played by a tester) | Ends on Our servers (23 December, tester and server log): the first objective advances and all nine steps ran (#921). The great gate now stays shut until the Ghost has opened it (#1918, seen in a lab run started at that step; not on Our servers yet). |
-| The World's Grave (176) | completes (played by a tester) | Ends on Our servers (23 December, server log). Earlier notes: doors on the way stay shut (testers went through them) and the object to scan at the end was missing. |
-| The Sword of Crota (178) | completes (played by a tester) | Ended once on Our servers on 23 December (server log). On 24 December it stopped for another tester at "Slaughter the Hive": the enemies at the overlook appeared only after the player had run past. A fix is being made. |
-| Chamber of Night (180) | completes (played by a tester) | Ends on Our servers (23 December, server log). The earlier findings (enemies short of the room, the Ogre's door late, no objective after it) have not been checked again one by one. |
-| Shrine of Oryx (182) | completes (played by a tester) | Ends on Our servers since the server update of 23 December (tester). Earlier the same day the last fight stopped at a group that stood still. |
-| A Stranger's Call (184) | completes (played by a tester) | Ends on Our servers (24 December, tester and server log), after the console fix #1698. Earlier the conflux had no prompt. |
-| Ishtar Collective (187) | completes (played by a tester) | Ends on Our servers (23 December, server log), on the tester's third try. Three Fallen could stay in their spawn room. |
-| The Archive (189) | completes (played by a tester) | Ends on Our servers (24 December, tester and server log), after #1685 and #1698. Earlier the back group stood where it was placed. |
-| Eye of a Gate Lord (193) | completes (played by a tester) | Ends on Our servers (23 December, server log). Earlier notes: the first objectives complete on their own, and the boss comes as soon as the player steps on the plate. |
-| A Kell Rising (214) | completes (played by a tester) | Ends on Our servers (24 December, server log). Earlier notes: no heavy pike to ride, a spawn too far ahead. |
-| Queen's Ransom (218) | plays partly: stalls at skolas' capture | The Vex platforms work for a tester (23 December). The mission did not notice when Skolas was beaten; fixed in #1683 and seen in our lab (he is captured and the mission ends), not yet on Our servers. |
-| Wolves' Gambit (223) | completes (played by a tester) | Ends on Our servers (24 December, tester and server log). It could start in the wrong place until #1714. |
-| The Coming War (235) | plays partly: stalls at a closed door | Ended once on Our servers on 22 December (server log). On 24 December two players stood before a door near the start that did not open; the cause is not known. |
-| Scourge of Winter (191) | completes (played by a tester) | Ends on Our servers (26 December, tester and server log), in about eight minutes and with waypoint markers. It stalled in the thieves' den on 23 December; the groups got their recorded orders with #1686 and the markers with #1689. |
-| Exclusion Zone (196) | plays partly: stalls at the first door | No interact prompt. |
-| The Buried City (198) | completes (played by a tester) | Ends on Our servers (24 December, server log). |
-| The Garden's Spire (200) | completes (played by a tester) | Ends on Our servers (24 December, server log). Earlier the scan terminal had no prompt. |
-| A Rising Tide (202) | completes (played by a tester) | Ends on Our servers (24 December, tester). |
-| The Black Garden (204) | plays partly: stalls at the entrance | The portal never opens; no enemies in public loads. |
-| Siege of the Warmind (209) | completes (played by a tester) | Ends on Our servers (23 December, tester and server log). The bunker door opens since #1684. The last fight is not right yet: Omnigul stands there twice and both have to be killed; in the original there is one and she gets away (#928). |
-| The Ruling House (216) | completes (played by a tester) | Ends on Our servers (24 December, server log). Earlier the Wolf Servitor's kill did not count. |
-| The Silent Fang (220) | plays partly: stalls at a closed shutter | A large shutter in the dark hall stays shut, so the way on is closed. Fixed in #1751: walked through in our lab on 24 December, not yet on Our servers. |
-| Lost to Light (238) | loads only | Wrong place; Baxx spawns but is never taken; doors closed. |
-| Summoner's Circle (240) | loads only | Enemies are immune (the Missions & strikes Guardian is under-level). |
-| Cayde's Stash (241) | plays partly: stalls at the first objective | Wrong waypoint; the objective does not update. |
-| Enemy of My Enemy (254) | plays partly: stalls at weaken the cabal | Kills are not counted. |
-| Paradox (259) | plays partly: stalls at destroy the taken | None spawn. |
-| Last Rites (268) | loads only | Wrong place, no waypoints, nonfunctional (tester, 0.1.17). Changed since (#1660): it opens in the abyss, and the bridge there builds itself and carries the Guardian to the next area (seen in our lab on 23 December, build 56578, not a played mission). |
-| Outbound Signal (270) | plays partly: stalls at clear the ship | Kills are not counted. |
-| Regicide (273) | plays partly: stalls at fight to the rupture | Killing the enemies did not open it for the tester. With the change in #1516 it ran whole in the lab with the assist on 22 December; not yet played again. |
-| The Dreadnaught (275) | plays partly: stalls at disarm the weapon | The entities do not spawn. |
-| The Promethean Code (277) | plays partly: stalls in the final room of The Mine | No enemies spawn. |
-| King of the Mountain (387) | not started | Refused then: "You do not have access to this activity". Since 17 December it starts in the lab on our servers (run kotm-b: the cutscene, then in control at Vostok Observatory with its objective); nobody has played it through. |
-| The Walls Come Down (389), The Plaguelands (391), Download Complete (393), The Iron Tomb (395) | loads only | Enemies are immune; 389 and 393 also start in the wrong place. |
-| Fallen S.A.B.E.R. (288) | plays partly: stalls at decrypt access codes | The interact object does not spawn. |
-| Shield Brothers (294) | plays partly: stalls in the hold | Tester, 24 December: the tank never appears, because our script placed it only after other groups were dead. Fixed in #1758, not yet seen in game. |
+- **Works in game (42):** A Kell Rising, A Rising Tide, A Stranger's Call, Cayde's Stash, Chamber of Night, Enemy of My Enemy, Exclusion Zone, Eye of a Gate Lord, Fist of Crota, Ishtar Collective, King of the Mountain, Last Rites, Lost to Light, Outbound Signal, Paradox, Queen's Ransom, Regicide, Restoration, Scourge of Winter, Shrine of Oryx, Siege of the Warmind, Summoner's Circle, The Archive, The Black Garden, The Buried City, The Coming War, The Dark Beyond, The Dark Within, The Dreadnaught, The Garden's Spire, The Iron Tomb, The Last Array, The Plaguelands, The Promethean Code, The Ruling House, The Silent Fang, The Sword of Crota, The Wakening, The Walls Come Down, The Warmind, The World's Grave, Wolves' Gambit
+- **Partial (2):** A Guardian Rises, Download Complete
+- **Offline only (1):** Ritual of Sacrifice
+- **Stub (5):** Dark Champions, Earth and Moon, Mars and Venus, The Iron Lords, The Taken War
 
-Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a tester's Guardian made through the launcher played it to the Tower on 15 Dec, and each Guardian the same tester made from the in-game character screen got a black screen; since 17 December that way starts in the lab on our servers, up to the first rifle, run ng-f), Fear's Embrace, Bad Blood, Vestian Outpost (39, loads only in a lab run), the other strikes, and the raids. Where those ran whole it was in lab runs, completes with lab assist only (not a played mission).
+### Strikes
 
-**Server-side changes of 13 December (late), and what is seen in game:**
+- **Works in game (10):** Cerberus Vae III, Dust Palace, Shield Brothers, The Devils' Lair, The Nexus, The Shadow Thief, The Summoning Pits, The Undying Mind, The Will of Crota, Winter's Run
+- **Partial (7):** Echo Chamber, Fallen S.A.B.E.R., Sepiks Perfected, The Abomination Heist, The Sunless Cell, The Wretched Eye, Weekly Nightfall Strike
+- **Offline only (2):** Blighted Chalice, Weekly Heroic Strike
+- **Stub (3):** SIVA Crisis, SIVA Crisis Heroic, Vanguard Nightfall
 
-| Change | On Our servers | Seen in game |
-| --- | --- | --- |
-| Doors open and enemies get their orders (#862, 51 worlds) | Live | Not yet seen in game. |
-| Squad tracking for The Dark Within and The Warmind (#868) | Live | A lab run with assist only. Last Rites and Lost to Light are not covered by #868. |
-| Kills passed on to mission steps (#891, #894, #897) | Live on Our servers | Seen in game by testers on 14 December: The Dark Within ends after the Wizard, The World's Grave moves past the Knight. Groups sharing one counter (#897): offline replay only. On This PC from 0.1.40, with the mission scripts (not yet seen in game there). |
-| Enemies leaving their spawn (default task, #896) | Off | Cause seen in the lab on 14 December (build 56578, release 0.1.19, Our servers, lab key): a group whose row names no task stood still (0 to 7 m in seven minutes); with a default task the same eight groups moved 10 to 110 m. The choice of task is ours, not the original's. Most placed groups in strikes, patrols and many missions name no encounter at all and are not covered. |
-| Restoration start position (#876) | Live | Not yet seen in game. |
-| A host teleport request is held until the client arrives (#880, #883) | Live | Not yet seen in game. |
-| The eight missions that crashed on load (184, 187, 189, 193, 214, 218, 223, 235; #805) have their waypoint markers again | Since 0.1.29 | Seen in the game for two of them: 187 and 235 loaded and stayed up with the markers sent (19 December, hosted, trial 0.1.29). The other six had the same cause (the path hint, left out since #1073) and are not yet checked one by one. The Coming War (235) was also reported crashing after a short walk; that walk is not checked. |
+### Raids
+
+- **Works in game (2):** Crota's End, Vault of Glass
+- **Partial (2):** King's Fall, Wrath of the Machine
+
+### Patrols
+
+- **Partial (6):** Patrol Mars, Patrol Venus, Patrol the Cosmodrome, Patrol the Dreadnaught, Patrol the Moon, Patrol the Plaguelands
+- **Stub (1):** Patrol Cosmodrome
+
+### Social spaces
+
+- **Partial (3):** The Lighthouse, Tower, Vestian Outpost
+- **Offline only (1):** Iron Temple
+
+### Quests
+
+- **Works in game (20):** A March of Fire, A New Den, A Ranger Found, A Ranger Lost, A Spark in Shadow, A Symbol of Honor, Blighted Coven, Bottle the Arc, Bound by Fire, Dread Patrol, Entropy's Pinnacle, Fear's Embrace, Kings of Decay, Knock Knock, Pretender to the Throne, Shadows at Twilight, Tenebrous Tunnels, The Archon-Slayer, The First Firewall, The Prime's Path
+- **Partial (3):** Bad Blood, Beauty in Delivery, Ritual of Sacrifice
+- **Offline only (1):** A Khvostov Rising
+- **Stub (2):** Blood in the Garden, Shadow Call
+
+### Arenas
+
+- **Works in game (2):** Challenge of the Elders, Prison of Elders
+- **Offline only (7):** Broken Legion, Cult of the Worm, Machine Wrath, Prison of Elders: Taken, Skolas's Revenge, The Forever Eater, Urrox's Grudge
+
+<!-- /list -->
 
 ## Where the PS4 route stands
+
+The lab record, mostly from October to December 2026; each row says when. What testers finish is in the lists above.
 
 | Area | Observed | Still open |
 | --- | --- | --- |
@@ -136,7 +102,7 @@ Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a t
 | Account settings | A Settings choice (Accessibility subtitles) survived a restart of both servers and the emulator on the same store (runs set2 and set3, 12 November, build 56578, emulator 1ac34e4). `D1_ACCOUNT_USER_DATA=1`, #387 ([notes](../notes/ps4-56578-account-settings-2026-11-12.md)). | Account user data only. Subtitles are the one setting checked natively. Character persistence across restarts is not verified. |
 | Mission banners | Incoming objectives no longer repeat the NEW MISSION banner at each change (`D1_AH_OBJECTIVE_INCOMING_MODE=2`, #384). Seen in game: run gh51, build 56578, emulator 1ac34e4. Across 80 sampled frames from spawn to after the rifle pickup no NEW MISSION banner appeared, and ENTER THE WALL, FIND A WEAPON, GRAB THE RIFLE and FIGHT THROUGH THE WALL all did. | Sampled frames only. The mode was read from build 51539 traffic. |
 | The Ghost over the palm (F54) | **Fixed for a new Guardian, seen in game** (run ng-c, 17 December, VPS): A Guardian Rises starts with empty hands, as in the original. The empty weapon entries of our peer cards named object record 0, which is the Ghost, so the client built three Ghosts as weapons and held one ([notes](../notes/ps4-56578-ghost-palm-f54-2026-12-17.md)). | Still different from the original on the same screen: two ability icons at level 1 (the original shows none until the player picks a grenade at level 2). |
-| Tower North | Loads populated with the civilians in their authored places ([evening notes](../notes/ps4-56578-tower-evening-2026-10-29.md)). Changed since, not seen in the game yet: Xûr stands there from Friday to Sunday 09:00 UTC only, and four squads that no recording of the live Tower has are gone (the playtest vendor Patches, some Hunters, Xûr's two other places). The Guardian stays as long as there is input. The idle return to orbit is the client's own 15-minute limit, which the server can now raise at sign-on (`D1_INACTIVITY_MS`, [idle timer](../notes/ps4-56578-idle-timer-2026-10-31.md)). Published as the Tower's own activity, it now loads as the social space: its menus load, the Armsday objective shows, and vendors show an "Approach" prompt. That works once two served unlock flags (rows 308 and 3391), which the Tower's unlock rule requires to be clear, are no longer served. Vendor screens open (Executor Hideo, Eva Levante), and with Glimmer served an emblem can be bought: the purchase request goes out, and the Glimmer and the emblem arrive once pushed ([purchase notes](../notes/ps4-56578-vendor-purchase-2026-10-30.md)). Since 3 December, with `D1_AH_SENSOR_AUTHORITY=3,1,0`, Tower North's characters are drawn. The lab walker takes the Guardian, over chosen waypoints, into the plaza and down to the hangar level. The client changes area twice (slice sets 24 and 16), and the plaza's 18 and the hangar's 16 character squads go live (runs tc4 and tc5, emulator fork `d1` b5088541; [Tower areas](../notes/ps4-56578-tower-areas-2026-12-03.md)). | Selling (903 `vendor_sell_item`; the responder decodes and logs 903 requests, but no run has sent one yet). Dismantling items, which is how the game gives value back for gear (materials or Glimmer, depending on the item). Refunds were narrower: Eververse (Tess Everis) purchases could be returned for Silver within about 15 minutes (Bungie's FAQ, October 2015). That is what the client's refund request (905) and refund receipts are for. Ordinary vendors such as Eva show no refund option. Purchases priced in marks. The plaza and hangar characters were a stand-in list (`d1-tower-npcs.py`). Since 26 December 198 of the list's 247 records have their recorded value (`mission/tower-people.tsv`); Xûr's two rows do not, and no record of types 5, 6, 12, 15 to 17 or 39 has one. With these values, in a This PC session on lab emulator 481e51c2 with local changes (run 20261226-122729-tessrec), Tess Everis and the Postmaster stayed on their places (#1617). With the stand-in list, in the plaza Eris Morn, Arcite 99-40 and the Exotic Armor Blueprints kiosk have opened, but not Lord Shaxx (tc7 to tc15, emulator b5088541). The step from the reveal to Tower North works since 8 November (rev11, above). |
+| Tower North | Loads populated with the civilians in their authored places ([evening notes](../notes/ps4-56578-tower-evening-2026-10-29.md)). Changed since, not seen in the game yet: Xûr comes from Friday to Sunday 09:00 UTC only, each weekend to another of his seven places (six in the Tower, one in the Reef; which one is our pick), and two squads that no recording of the live Tower has are gone (the playtest vendor Patches, some Hunters). The Guardian stays as long as there is input. The idle return to orbit is the client's own 15-minute limit, which the server can now raise at sign-on (`D1_INACTIVITY_MS`, [idle timer](../notes/ps4-56578-idle-timer-2026-10-31.md)). Published as the Tower's own activity, it now loads as the social space: its menus load, the Armsday objective shows, and vendors show an "Approach" prompt. That works once two served unlock flags (rows 308 and 3391), which the Tower's unlock rule requires to be clear, are no longer served. Vendor screens open (Executor Hideo, Eva Levante), and with Glimmer served an emblem can be bought: the purchase request goes out, and the Glimmer and the emblem arrive once pushed ([purchase notes](../notes/ps4-56578-vendor-purchase-2026-10-30.md)). Since 3 December, with `D1_AH_SENSOR_AUTHORITY=3,1,0`, Tower North's characters are drawn. The lab walker takes the Guardian, over chosen waypoints, into the plaza and down to the hangar level. The client changes area twice (slice sets 24 and 16), and the plaza's 18 and the hangar's 16 character squads go live (runs tc4 and tc5, emulator fork `d1` b5088541; [Tower areas](../notes/ps4-56578-tower-areas-2026-12-03.md)). | Selling (903 `vendor_sell_item`; the responder decodes and logs 903 requests, but no run has sent one yet). Dismantling items, which is how the game gives value back for gear (materials or Glimmer, depending on the item). Refunds were narrower: Eververse (Tess Everis) purchases could be returned for Silver within about 15 minutes (Bungie's FAQ, October 2015). That is what the client's refund request (905) and refund receipts are for. Ordinary vendors such as Eva show no refund option. Purchases priced in marks. The plaza and hangar characters were a stand-in list (`d1-tower-npcs.py`). Since 26 December 198 of the list's 247 records have their recorded value (`mission/tower-people.tsv`); Xûr's two rows do not, and no record of types 5, 6, 12, 15 to 17 or 39 has one. With these values, in a This PC session on lab emulator 481e51c2 with local changes (run 20261226-122729-tessrec), Tess Everis and the Postmaster stayed on their places (#1617). With the stand-in list, in the plaza Eris Morn, Arcite 99-40 and the Exotic Armor Blueprints kiosk have opened, but not Lord Shaxx (tc7 to tc15, emulator b5088541). The step from the reveal to Tower North works since 8 November (rev11, above). |
 | Renderer | The fork's colour-LUT cache fix improves shadow detail and the lit Breach. | Wider scene coverage, characters, combined stability. |
 | Video settings | **Since 29 November, uncapped in the AGR hangar, one run:** about 110–120 fps sustained, 176 peak, at 1080p on the test PC (run vm3, emulator 8c12f69f on upstream 9e69bc0b, `D1_OUTER_CADENCE_FOLLOW=1` with the 60 Hz patch, whose fixed outer cadence had capped every rate at 60). 1440p and 4K render at their size (vd2, vd3, vd5). Before the rebase, heavy scenes ran 34–38 fps, limited by the emulator's per-draw cost ([#112](https://github.com/p3n1cillin/project-tiger-source/issues/112)); heavy scenes are not yet re-measured. What works is the plumbing: F10 and native Settings → Display select 30/60/100/144/240/uncapped targets live and save 1080p/1440p/4K for the next start. All six native rates saved. Fresh starts from native 1440p and 4K selections registered their requested render buffers and drew the full gameplay scene. Display retains Helmet. Full-hold jump peaks were within 9 mm of the 30 Hz baseline. Flat walking speed agreed within 0.01 m/s at 30/60/120. The Khvostov measured about 450 rounds per game minute at all six tested numeric targets. | The native label additions currently cover English. The test PC reached its hardware limit at higher gameplay targets. Short key holds vary with sampled input. A no-jump ledge drop and cadence on other weapons still need checks. [Native Settings](../notes/ps4-56578-native-video-settings-2026-11-03.md), [rate measurements](../notes/ps4-56578-frame-rate-2026-11-02.md). |
 | Live-server reference | A community member's 49 captures of D1 on Bungie's live servers (Xbox 360, build 51539, plaintext host traffic; private, not in this repository) decode with the 56578 client's own codecs (`tools/ps4_setup/d1-srcp.py`, read per activity-host id). A Guardian Rises' 352 served sensor records all appear in the live stream under the same names. The live client keeps its mission host (the PAH) connected all mission and runs each public region's instance beside it. The PAH advertises that instance by echoing what the client reports in udt 21. The notes tabulate every mission's hosts, slice sets and public regions. Twelve captures need only one host. The reveal cinematic (165), Restoration's public start (region records, matchmaking, the public host) and the entity-slot handover (udt 23-26) are read message by message ([live captures](../notes/d1-live-captures-2026-11-05.md)). With the live start region, the reveal cinematic's world (165) now loads and reaches in_world (cine-live8), but its cinematic does not start yet. In both live cinematic captures the host stepped the world's lifetime phase 0 → 1 → 4 and played each cinematic two ticks after phase 4; our host served phase 3 throughout. Served the same way (#292, [timeline](../notes/d1-live-speaker-timeline-2026-11-05.md)), **the reveal cinematic plays**: in run cine-live13 the client reported it started 1.4 s after the play, the frames show the jumpship and the Traveler over the City, it ended by itself 31 s later, and at phase 8 the client closed the activity and went to orbit ([cine-live13](../notes/ps4-56578-cine-live13-2026-11-05.md)). In retail a new Guardian went on to the Tower, and ours now does too (rev11). The live host also stamped every udt 5 with a 10 Hz tick that the client uses as its host clock (#295), where ours stamps 0. The client registers a cinematic's binding when its entity is placed, not when the play arrives (#294). The Speaker (167) and The Awoken (186) are known worlds with fixtures (#278, #281); both have since played end to end in the lab (see the cinematics row). 52 captures now. Served behind off-by-default knobs, none run in the lab as of 5 November (the 6 November full-game runs fg5b-fg7b then ran the public start and the ambassador path; [full-game test](../notes/ps4-56578-full-game-test-2026-11-06.md)):<br>• 165's cinematic records (`world-table-cine-live.txt`);<br>• the public region record (`D1_AH_PUBLIC_REGIONS`);<br>• matchmaking replies (`D1_MM_LIVE_REPLIES`);<br>• one host id per connection (`D1_AH_DISTINCT_HOST_IDS`);<br>• the slot handover (`D1_AH_SLOT_HANDOVER`).<br>The PAH's advertisement echo needs no knob. | The public instance's own world and sensor groups (plan step 4); the host's incidents 2426 and 2938, whose ids differ between the two builds and need a mapping. |

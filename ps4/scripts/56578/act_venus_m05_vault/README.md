@@ -50,7 +50,7 @@ Every group id of the export is the FNV-1 of a file name. Candidate names were h
 | `act_venus_m05_vault` | `0xfca39099` | the five phase rows (type 60), their objectives, interactions, triggers and volumes (78 rows) |
 | `enc_archive_m05` | `0x419dfb5d` | the Archive's interior (slice set 0): downstairs squads and shanks, upper sniper, vault anchors, back squad, firing areas (73 rows) |
 | `enc_vault_m05` | `0xc627cf0b` | the vault (slice set 208): five waves, two interior groups, six follow squads, the ambush volumes, firing areas (161 rows) |
-| `seq_venus_m05_vault` | `0xa7fdba00` | dialogue (`seq_vn05_*`), music and power sequences, with their volumes (49 rows, not scripted) |
+| `seq_venus_m05_vault` | `0xa7fdba00` | dialogue (`seq_vn05_*`), music and power sequences, with their volumes (49 rows): the recorded cues, and `seq_vn05_020_s020` from its own trigger |
 
 The phase bundle is the world's own name; the audio bundle is `seq_<world suffix>`; the encounters are `enc_<region>_<mission suffix>`. Each encounter bundle sits in the slice set of the region its name carries
 (archive 0, vault 208), which is the check that a match is not a hash coincidence.
@@ -80,6 +80,7 @@ The test also checks that every declared member (176 of them) is a row of its bu
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - The upper sniper spawns without holding the objective (ours, #1231). This change has not been seen in game.
 - The first waves come in the order their names give. wave4 comes after the two repairs: in recordings of the original the fight's music starts at the first repair and gains a part as wave4 falls, and the transcript of the mission on Destinypedia has the same order. The steps and pauses of the vault are those measured in one run of the original (Project Golden Age's notes, given on #2334): wave1_f4 and the defend objective about 19 s after the terminal's first use, wave2_f1 3 s after the first wave, its other squads 10.9 s later, the power out 4 s after the second wave with the first interior group, the first repair offered 9.1 s later, the second interior group at the first repair, wave4 at the second with its objective 15.3 s later, the power back 8.5 s after the fight and the terminal 1 s after that. Ours: wave1_f1 comes 3.5 s later than in that run, so the Ghost's line is not cut; wave4_f6 comes after 55.7 s or once the rest of wave4 is down; int1_f2, which the notes do not name, comes with its group; the follow squads, not named either, are still fought before the power comes back.
+- Two of the Ghost's and the computer's lines on the way to the vault core were started once the core had been used. `seq_vn05_020_s010` now starts when that objective comes up (ours): in the content the client holds it back (its mode is "postpone") until a player is in `tv_vn05_020_s010`, on the way down. `seq_vn05_020_s020` starts from the trigger of its own name (content; inferred that it is the cue), and `s030` 1.1 s after it ends (recorded). That a held line waits for its place is inferred, and none was heard in game.
 
 ## Not observable (open)
 

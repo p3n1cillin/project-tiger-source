@@ -395,6 +395,10 @@ impl AhConnection {
                                         tracing::info!("startup request: activity {} map {}, places held for {} peer(s) on host {:#018x}", s.activity, s.map, s.peers.len(), answer.1.ah_id);
                                         link.reserve_startup(answer.1.ah_id, &s.peers);
                                         link.launch(answer.1.ah_id, s.activity, s.map);
+                                        if !s.options.is_empty() {
+                                            tracing::info!("startup request: the lobby's options {:?}", s.options);
+                                        }
+                                        link.choose(answer.1.ah_id, s.options);
                                     }
                                     Err(e) => tracing::warn!("startup request: reservations not read ({e})"),
                                 }
@@ -520,7 +524,9 @@ impl AhConnection {
         if self.sense.as_ref().is_some_and(|s| s.epoch() != epoch) {
             self.sense = crate::sense::SenseWorker::from_env(epoch);
         }
+        let told = self.instance.take_told();
         if let Some(sense) = self.sense.as_mut() {
+            sense.told(told);
             for update in sense.drain() { self.instance.on_sense_update(update); }
             self.instance.set_sense_ready(sense.ready());
         } else {
@@ -615,7 +621,7 @@ impl AhConnection {
         // ⭐⭐ The udt-5 sensor frame, once the instance is Live. Armed only by `D1_AH_SENSOR_PHASE`;
         // driven from the tick as well as inbound traffic so it does not depend on the client
         // talking. Sent exactly once.
-        for push in self.instance.slot_orders() {
+        for push in self.instance.slot_orders(now) {
             events.push(AhEvent::WantsToPush {
                 user_defined_type: push.message.user_defined_type(),
             });
@@ -750,6 +756,8 @@ fn log_event(peer: &str, e: &AhEvent, prefix: &str) {
             crate::protocol::name_or_unknown(*user_defined_type),
             if *truncated { " (TRUNCATED)" } else { "" }
         ),
+        // Every frame in and out: more than half of a server's log, and nothing reads them (`RUST_LOG=debug` shows them).
+        AhEvent::ClientNotification { .. } | AhEvent::WantsToPush { .. } => tracing::debug!("[{peer}] {prefix}{e:?}"),
         other => tracing::info!("[{peer}] {prefix}{other:?}"),
     }
 }

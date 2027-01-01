@@ -6,7 +6,7 @@
 # A scan for one of the factions and shops (rows <name>._player_objective, ._nav_point and ._placement._object, what the Ghost
 # scans). Done once a player has used it. Incidents by name hash, read from the list of 56578: the taken ones of the missions stand
 # there in fours, and the done ones one by one, in the same order (kill, VIP, collect, these, survey); never recorded. 50 Vanguard reputation
-# as since the update of April 2016 (Game Informer, 3 April 2016). Ours: 250 XP. Not written: _nav_excl, _object,
+# as since the update of April 2016 (Game Informer, 3 April 2016). Ours: 300 XP (measured by Project Golden Age). Not written: _nav_excl, _object,
 # _placement._object_filter.
 # 250 Glimmer: what recordings of the original show most often for a patrol mission (14 payments); that this kind pays it: ours.
 
@@ -29,7 +29,7 @@ def run():
     _player_objective.set_active()
     sleep_until(_placement.used() or dropped)
     if not dropped:
-        pay_patrol_mission(50, 250, 250, 0xff9922d9)
+        pay_patrol_mission(50, 250, 300, 0xff9922d9)
         _player_objective.show_complete()
         sleep(5)  # as long as the game keeps it on the screen
     _placement.take_away()

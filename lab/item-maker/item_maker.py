@@ -171,6 +171,24 @@ def handler(maker):
             except Exception as e:
                 self._send(500, {'ok': False, 'error': f'{type(e).__name__}: {e}'})
 
+        def _refuse(self, size):
+            """Refused before its body was read: what was sent is read and dropped first (up to BODY_MAX, for at most a second), as in
+            tools/item_manager. Closing with it unread resets the connection, and the page can lose the answer (seen on Windows)."""
+            self.close_connection = True
+            left, before, until = min(size, BODY_MAX), self.connection.gettimeout(), time.monotonic() + 1
+            try:
+                while left > 0 and time.monotonic() < until:
+                    self.connection.settimeout(max(until - time.monotonic(), 0.01))
+                    got = self.rfile.read1(min(left, 65536))
+                    if not got:
+                        break
+                    left -= len(got)
+            except OSError:
+                pass  # nothing more came: answer anyway
+            finally:
+                self.connection.settimeout(before)
+            self._send(403, {'error': 'refused'})
+
         def do_GET(self):
             if not self._mine():
                 return self._send(403, {'error': 'local only'})
@@ -200,8 +218,7 @@ def handler(maker):
         def do_POST(self):
             size = int(self.headers.get('Content-Length') or 0)
             if not self._mine() or self.headers.get('Content-Type') != 'application/json' or size > BODY_MAX:
-                self.close_connection = True
-                return self._send(403, {'error': 'refused'})
+                return self._refuse(size)
             body = self.rfile.read(size)
             routes = {'/api/save': lambda b: maker.save(b['instance'], b['pick']), '/api/make': lambda b: maker.make(b['pick']),
                       '/api/reset': lambda b: maker.reset(b['instance']), '/api/switch': lambda b: maker.switch(b['on']),

@@ -122,6 +122,80 @@ static void test_session_result(void) {
     assert(g_told == 1 && !g_well && g_ends == 1 && g_counts[11] == 1);
 }
 
+// The game's own pass over a state's resources (0x1022D00): a list with room for one whose count says otherwise.
+typedef struct { s64 fields; u32 tag, size; u64 pad; s32 array, pad2; struct { u32 pad, at, bit, start; u8 kind, optional, pad2[2]; u32 child; u8 counted, pad3[3]; u32 pad4; s32 count_at, pad5; } f[3]; } Type;
+_Static_assert(sizeof(((Type*)0)->f[0]) == 40, "a field is 40 bytes");
+static int g_asked;
+static GAME_ABI u32 ask(void) { g_asked++; return 1; }
+static u32 ask_about(u8* code, Type* type, s32* state) {
+    u32 mask[8];
+    memset(mask, 0xFF, sizeof mask);
+    struct { void* mask; u32 pad, bit; void* state; void* extra; } about = {mask, 0, 0, state, NULL};
+    g_asked = 0;
+    return ((GAME_ABI u32 (*)(void*, void*))(code + 0x1022D00))(type, &about);
+}
+static void test_list_count(u8* code) {
+    static u64 canary = 0x4321;
+    static Type item = {.fields = 1, .f = {{.kind = 2}, {.kind = 0xF0}, {.kind = 0xF0}}};  // past the one field: nonsense
+    static Type list = {.fields = 2, .f = {{.kind = 5}, {.at = 4, .kind = 1, .counted = 1}}};
+    static Type lists = {.fields = 1, .array = 1, .f = {{.kind = 1, .counted = 1}}};
+    static struct { u8 pad[0x48]; u64 to_type; } row;
+    static struct { u8 pad[0x10]; void* rows; u8 pad2[0x18]; u32 row_size; s32 link; } classes = {.rows = &row};
+    static void* registry = &classes;
+    assert(!mprotect(code + 0x1022000, 2 * 4096, PROT_READ | PROT_EXEC));
+    row.to_type = (u64)&item - (u64)&row.to_type;
+    *(u64**)(code + 0x1A1F100) = &canary;
+    *(void**)(code + 0x1A238A0) = &registry;
+    for (int i = 0; i < 40; i++) ((void**)(code + 0x1912490))[i] = (void*)ask;
+    s32 state[8] = {1};
+    assert(ask_about(code, &list, state) == 1 && g_asked == 2 && state[0] == 1 && !g_counts[12]);
+    state[0] = 3;  // the crash
+    assert(ask_about(code, &list, state) == 1 && g_asked == 1 && state[0] == 0 && g_counts[12] == 1);
+    state[0] = 1;
+    assert(ask_about(code, &lists, state) == 1 && g_asked == 1 && state[0] == 1 && g_counts[12] == 1);
+    state[0] = 0x7FFFFFFF;
+    assert(ask_about(code, &lists, state) == 1 && g_asked == 0 && state[0] == 0 && g_counts[12] == 2);
+}
+
+// The game's own four walks that copy a state (0x1022740 and 0x1025DB0 from the layout whose offsets are second in a field, the others
+// from the first), on a list with room for one that is followed by memory the copy must not touch.
+static int g_copied;
+static GAME_ABI void copy4(s32* from, s32* to) { *to = *from; g_copied++; }
+static void test_copied_count(u8* code) {
+    static u64 canary = 0x5678;
+    static Type list = {.fields = 2, .f = {{.kind = 5}, {.pad = 4, .at = 4, .kind = 1, .counted = 1}}};
+    static Type items = {.fields = 1, .array = 1, .f = {{.pad = 4, .at = 4, .kind = 5}}};
+    static Type lists = {.fields = 1, .array = 1, .f = {{.kind = 1, .counted = 1}}};
+    static struct { u8 pad[0x48]; u64 to_type; } row;
+    static struct { u8 pad[0x10]; void* rows; u8 pad2[0x18]; u32 row_size; s32 link; } classes = {.rows = &row};
+    static void* registry = &classes;
+    static const u32 walk[] = {0x10221C0, 0x1022740, 0x1024790, 0x1025DB0};
+    assert(!mprotect(code + 0x1022000, 5 * 4096, PROT_READ | PROT_EXEC));
+    row.to_type = (u64)&items - (u64)&row.to_type;
+    *(u64**)(code + 0x1A1F100) = &canary;
+    *(void**)(code + 0x1A238A0) = &registry;
+    for (int i = 0; i < 42; i++) ((void**)(code + 0x19135A0 + 0x150))[i] = ((void**)(code + 0x19135A0 + 0x2A0))[i] = (void*)copy4;
+    u64 before = g_counts[13];
+    for (int w = 0; w < 4; w++) {
+        for (int kind = 0; kind < 2; kind++) {
+            static const s32 counts[] = {1, 0, 2, 0x7FFFFFFF};
+            for (int c = 0; c < 4; c++) {
+                s32 state[8] = {counts[c], 7, 8, 9}, copy[8] = {0, 0, 55, 55};
+                u32 mask[8];
+                struct { void *from, *over; void* mask; u32 a, b; void* to; void* extra; } about = {state, copy, mask, 0, 0, copy, NULL};
+                memset(mask, 0xFF, sizeof mask);
+                g_copied = 0;
+                ((GAME_ABI void (*)(void*, void*))(code + walk[w]))(kind ? &lists : &list, &about);
+                int bad = counts[c] > 1;
+                before += (u64)bad;
+                assert(g_counts[13] == before && copy[2] == 55 && copy[3] == 55);
+                assert(state[0] == (bad ? 0 : counts[c]) && (kind || copy[0] == state[0]));
+                assert(g_copied == !kind + (counts[c] == 1));
+            }
+        }
+    }
+}
+
 int main(void) {
     test_print_stack();
     const char* path = getenv("D1_EBOOT");
@@ -174,6 +248,7 @@ int main(void) {
     assert(g_counts && code[0x833411] == 0xE9);
     static const u32 null_site[] = {0xB5900E, 0xB58D43, 0xB58D48, 0xB593D6, 0xFF87B7, 0xFF8740};
     for (int i = 0; i < 6; i++) assert(code[null_site[i]] == 0xE9);
+    assert(code[0x274C4A] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
     static const struct { u32 site; int n; } door[] = {{0x5D18C4, 2}, {0x5D1924, 2}, {0x5D1984, 2}, {0x5D2CA6, 6}, {0x5D2E48, 2}, {0x5D2F4B, 6},
         {0x5D3DBA, 2}, {0x5D3E4A, 2}, {0x5D3EDA, 2}, {0x404178, 6}, {0x5D33CE, 6}};
@@ -220,6 +295,10 @@ int main(void) {
     assert(!out[1] && !out[2] && !out[3] && !out[4]);
     test_null_guards(code);
     test_session_result();
+    test_list_count(code);
+    test_copied_count(code);
+    puts("56578 copied list count passed: none of the four copies writes past a list's room");
+    puts("56578 list count passed: a count past the list's room empties the list instead of ending the game");
     puts("56578 null guards passed: absent entity in all three passes, two of four physics pairs without an object");
     puts("56578 session result passed: a good answer between two questions waits a tick, real failures are told at once");
     puts("56578 render guard passed: two live, one empty, two retired, one recycled, full loop completed");

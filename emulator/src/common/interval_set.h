@@ -64,6 +64,14 @@ public:
             return;
         }
 
+        if constexpr (std::same_as<IV, Interval>) {
+            // Plain ranges carry nothing but their bounds: one already covered changes nothing
+            // (the draw path adds the same few over and over).
+            if (const auto it = Find(value.start); it != intervals.end() && it->end >= value.end) {
+                return;
+            }
+        }
+
         IV out[3];
         std::size_t m = 0;
 

@@ -8,9 +8,8 @@
 # (sp_drop_a and sp_drop_b: each one squad and its dropship). The order is ours (inferred from the
 # names: the left and right squads first, the mid squads and the wizards next, the dropships
 # last). The door object is opened at the start (ours): without an order it stands shut in front
-# of the party. Not written: the prefabs' objectives, monitors, volumes and paths, the enemy
-# objective, the squad groups, the firing areas and influencer sets: nothing says what places
-# them.
+# of the party. Not written: the prefabs' objectives, monitors and volumes, the enemy objective,
+# the squad groups, the firing areas and influencer sets: nothing says what places them.
 
 @activity_bundle(0x94725a35)
 bool front_done = false
@@ -27,8 +26,8 @@ squad sq_mid_l_2_a
 squad sq_mid_r_2_a
 squad sq_wiz_l
 squad sq_wiz_r
-quest_nightcrawler_prefab1_ship sp_drop_a
-quest_nightcrawler_prefab1_ship sp_drop_b
+quest_nightcrawler_prefab1_hive_ship sp_drop_a
+quest_nightcrawler_prefab1_hive_ship sp_drop_b
 quest_nightcrawler_squadwait cw_0
 quest_nightcrawler_squadwait cw_1
 quest_nightcrawler_squadwait cw_2

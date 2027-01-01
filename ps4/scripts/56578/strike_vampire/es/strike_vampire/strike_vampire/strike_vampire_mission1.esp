@@ -55,6 +55,8 @@ script main():
 script seq_cue_1():
     sleep_until(kill_bowl_generic_objective.seq_is_up())
     strike_vampire.mns02_100_20.cue_start()
+    strike_vampire.music_cue1.cue_mask(1)
+    strike_vampire.music_cue1.cue_start()
     strike_vampire.music_intro.cue_start()
 
 @startup()

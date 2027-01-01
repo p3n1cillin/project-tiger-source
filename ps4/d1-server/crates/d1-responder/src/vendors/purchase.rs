@@ -15,12 +15,14 @@
 //! Checks, in order, each refusing with the game's own `VendorItemStatus`:
 //! 1. the sale exists, and the vendor is not a package or preview (`inhibitBuying`): NotAvailable. Nor
 //!    is it a quest's reward without a price, which the quest's turn-in gives (904): NotAvailable;
+//!    A sale without a price that the vendor's conversation gives, or that a package's preview lists, is not bought either, and one
+//!    that can be turned into materials is given once a character ([`free_refused`], [`pays_out`]): NotAvailable;
 //! 2. the vendor offers it now ([`super::rotation`]; Xûr off his weekend): OutsidePurchaseWindow;
-//! 3. the sale's `requiredLevel` (manifest) against the character's level: NoProgression. Not where it is
-//!    only the level to wear the item, nor for a sale that collects something already earned
-//!    ([`short_of_level`], which 904 shares);
-//!    A sale of a "Rank N" category against the rank in the vendor's progression: NoProgression too, where the
-//!    rank is known ([`rank_needed`]);
+//! 3. the sale's `requiredLevel` (manifest) and the level its own condition asks for against the character's
+//!    level: NoProgression. Not where the first is only the level to wear the item, nor for a sale that
+//!    collects something already earned ([`short_of_level`], which 904 shares);
+//!    Then what else the sale asks for, a rank, a blueprint found, a badge ([`super::conditions`]): NoProgression, NoUnlock or
+//!    AlreadyOwned, where the server knows that it is not met;
 //! 4. a priced "Collect" sale with no reward to grant (Reforge Weapons is not served): NotAvailable;
 //! 5. one at a time: a bounty already held (UniquenessViolation), a cosmetic already owned
 //!    (AlreadyOwned; Eva's emblem said "Can only hold one at a time", run sense69);
@@ -44,10 +46,51 @@ const HOLD_ONE: &[u8] = &[0x0c, 0x0d, 0x19, 0x1b, 0x1c, 0x1e];
 /// The bucket of mission items (`BUCKET_MISSION`).
 const MISSION: u8 = 0x0f;
 
+/// The bucket of the subclasses.
+const SUBCLASS: u8 = 0x06;
+
+/// Whether a sale costs nothing.
+fn is_free(sold: &Sale) -> bool {
+    sold.costs.iter().all(|c| c.1 == 0)
+}
+
+/// Whether a sale costs nothing and gives something that adds up: gear with materials in it, or a stack of consumables, materials
+/// or currency. The server gives such a sale once a character (#1773). shortcut: the original kept a flag for some of them (the
+/// conversation's "not taken yet") and chose the others' time itself; once a character is ours.
+pub(crate) fn pays_out(sold: &Sale) -> bool {
+    is_free(sold)
+        && if sold.instanced { !crate::social_hooks::yields_of(sold.item).is_empty() } else { matches!(sold.bucket, 0x01 | 0x05 | 0x1f..=0x23) }
+}
+
+/// The character's record that a free sale was given (`player_store`'s attributes).
+pub(crate) fn free_key(vendor: u8, sale: u16) -> String {
+    format!("{FREE_KEY}{vendor}.{sale}")
+}
+pub(crate) const FREE_KEY: &str = "investment.free.";
+
+/// Why a sale without a price is not given to who buys it: it is hidden from purchase (the vendor's conversation gives it, a 904),
+/// the vendor is a preview the manifest has no row for (78 to 95: what a bundle holds), or it was given already.
+/// Quests, bounties, missions and subclasses are held once each and left alone.
+fn free_refused<S: PlayerStore + ?Sized>(s: &S, m: &Market, vendor: u8, sale: u16, sold: &Sale) -> Option<String> {
+    if !is_free(sold) || [MISSION, SUBCLASS, store::BOUNTIES, store::QUESTS].contains(&sold.bucket) {
+        return None;
+    }
+    let hidden = || m.t.rules.get(&(vendor, sale)).and_then(|r| m.t.categories.get(&(vendor, r.category))).is_some_and(|c| c.hide);
+    if m.vendor(vendor).is_none() {
+        Some(format!("vendor {vendor} is a preview: its sale {sale} is not for taking"))
+    } else if hidden() {
+        Some(format!("sale {vendor}.{sale} is hidden from purchase: the vendor's conversation gives it"))
+    } else if pays_out(sold) && s.free_taken(vendor, sale) {
+        Some(format!("sale {vendor}.{sale} costs nothing and was given already"))
+    } else {
+        None
+    }
+}
+
 /// The level `sale` asks for, when a character of `level` is short of it. A level the item itself needs is about
 /// wearing it, not about buying it: the client shows it at the top of the item's card and still offers "Acquire"
 /// (56578, the Gunsmith's level 22 rifle, 27 December 2026; the item's own level or the one it is sold at), and a sale's own level by the price (the Shipwright's
-/// "Level 15"). Nothing already earned is held back by a level:
+/// "Level 15"). That one is a condition in the client's data and not in the manifest (`own_level`). Nothing already earned is held back by a level:
 /// - a price in a mission item (the first special and heavy weapons open their slots this way) or in
 ///   a bounty-slot item (exotic bounties);
 /// - an Armsday delivery (orders open at level 30, deliveries say 40);
@@ -64,16 +107,9 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
     // (a free one stays held to its level: nothing is paid for it; and a foundry's order is no gear yet)
     let order = t.category_title(vendor, sale) == armsday::FOUNDRY_ORDERS;
     let to_wear = || crate::content::level_to_wear(sold.item).max(u32::try_from(sold.item_level).unwrap_or(0));
-    (r.required_level > level && !claim && !(pays(&|_| true) && !order && r.required_level <= to_wear())).then_some(r.required_level)
-}
-
-/// The `(progression, rank)` a sale asks for: the manifest gives the sale a failure text and lists it under a
-/// category titled "Rank N" ("Crota's Bane Rank 5"), and the vendor's own progression is the one it counts in.
-pub(crate) fn rank_needed(t: &Tables, vendor: u8, sale: u16) -> Option<(u32, u32)> {
-    t.rules.get(&(vendor, sale)).filter(|r| r.failure_mask != 0)?;
-    let rank = t.category_title(vendor, sale).rsplit_once("Rank ")?.1.parse().ok()?;
-    let progression = t.vendors.get(&vendor)?.progression;
-    t.progressions.contains_key(&progression).then_some((progression, rank))
+    let worn = pays(&|_| true) && !order && r.required_level <= to_wear();
+    let need = r.own_level.max(if worn { 0 } else { r.required_level });
+    (need > level && !claim).then_some(need)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -138,6 +174,9 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
     if sold.costs.is_empty() && crate::investment::starter_quest::is_reward(vendor, sale) {
         return refuse(Status::NotAvailable, format!("sale {vendor}.{sale} is a quest's reward: its turn-in (904) gives it"));
     }
+    if let Some(why) = free_refused(s, m, vendor, sale, &sold) {
+        return refuse(Status::NotAvailable, why);
+    }
     if opts.check_stock && v.is_some() && !rotation::offered(m.t, vendor, clock.minutes()).contains(&sale) {
         let st = if m.kind(vendor) == Kind::Xur { Status::OutsidePurchaseWindow } else { Status::NotAvailable };
         return refuse(st, format!("vendor {vendor} does not offer sale {sale} this period"));
@@ -146,10 +185,8 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
     if let Some(need) = short_of_level(m.t, vendor, sale, &sold, c.level) {
         return refuse(Status::NoProgression, format!("sale {vendor}.{sale} requires level {need} (the character is {})", c.level));
     }
-    if let Some((progression, need)) = rank_needed(m.t, vendor, sale) {
-        if let Some(rank) = s.rank(chr, progression).filter(|r| *r < need) {
-            return refuse(Status::NoProgression, format!("sale {vendor}.{sale} requires rank {need} (the character's is {rank})"));
-        }
+    if let Some((status, why)) = super::conditions::unmet(s, &c, vendor, sale) {
+        return refuse(status, why);
     }
     if m.t.decode_sales.contains_key(&(vendor, sale)) {
         return cryptarch::decode(s, m, chr, vendor, sale, &sold);
@@ -167,6 +204,13 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
         let p = cryptarch::open(&mut work, m, &c, sealed, sold.item, sold.bucket, None)?;
         *s = work;
         return Ok(Purchase { what: format!("vendor {vendor} sale {sale}: bought for {:?}, {}", sold.costs, p.what), ..p });
+    }
+    if let Some(&(progression, points)) = m.t.donations.get(&(vendor, sale)) {
+        pay(&mut work, chr, &sold.costs)?;
+        work.add_progression(chr, progression, points);
+        *s = work;
+        return Ok(Purchase { item: Item::stack(sold.item, 1), bucket: sold.bucket, slot: 0, receipt: None,
+                             what: format!("vendor {vendor} sale {sale}: donated {:?}; +{points} of {progression}", sold.costs) });
     }
     // A temporary sale stores nothing: without a bounty's or quest's rewards the price buys nothing.
     let rewarded = sold.costs.iter().map(|c| c.0).chain([sold.item]).any(|ci| m.t.bounties.get(&ci).is_some_and(|b| !b.rewards.is_empty()));
@@ -216,6 +260,9 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
         }
         _ => None,
     };
+    if pays_out(&sold) {
+        work.take_free(vendor, sale);
+    }
     if m.kind(vendor) == Kind::Gunsmith {
         armsday::record(&mut work, m, chr, vendor, sale, &title, clock);
     }
@@ -225,6 +272,33 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
                       if receipt.is_some() { "; refundable" } else { "" }),
         item, bucket: sold.bucket, slot, receipt,
     })
+}
+
+#[cfg(test)]
+#[test]
+fn a_donation_takes_its_price_and_raises_the_faction() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, WEDNESDAY};
+    let m = market();
+    assert_eq!(m.t.donations.len(), 42);
+    let clock = Clock { unix: WEDNESDAY, stamp: 1 };
+    for (&(vendor, sale), (progression, _)) in &m.t.donations {
+        assert!(m.sales[&(vendor, sale)].bucket == store::TEMPORARY && m.t.progressions.contains_key(progression));
+    }
+    // Dead Orbit: 5 Motes of Light.
+    let (mote, price, bucket) = m.sales[&(13, 101)].costs[0];
+    let owner = store::owner_of(bucket, CHR);
+    let mut s = rich();
+    store::give(&mut s, store::owner_of(0x0f, CHR), 0x0f, Item::stack(4946, 1), 1).unwrap(); // the badge
+    store::give(&mut s, owner, bucket, Item::stack(mote, 5), 0).unwrap();
+    let held = store::count(&s, owner, bucket, mote);
+    buy_with_quantity(&mut s, &m, CHR, 13, 101, clock, BuyOptions::default(), true).unwrap();
+    assert_eq!((held - store::count(&s, owner, bucket, mote), s.progression(CHR, 2778795080)), (u64::from(price), 100));
+    // With too few nothing changes.
+    let left = store::count(&s, owner, bucket, mote);
+    store::take(&mut s, owner, bucket, mote, left as u32).unwrap();
+    assert!(buy_with_quantity(&mut s, &m, CHR, 13, 101, clock, BuyOptions::default(), true).is_err());
+    assert_eq!(s.progression(CHR, 2778795080), 100);
 }
 
 #[cfg(test)]
@@ -242,6 +316,49 @@ fn material_exchange_delivers_the_manifest_bundle_for_one_price() {
     let p = buy_with_quantity(&mut s, &m, CHR, 16, 36, clock, BuyOptions::default(), true).unwrap();
     assert_eq!(p.item.quantity, 20);
     assert_eq!(store::count(&s, owner, bucket, currency), before - u64::from(price));
+}
+
+/// Three of Coins: five for seven Strange Coins, on every weekend of Xûr's.
+#[cfg(test)]
+#[test]
+fn xur_sells_three_of_coins_every_weekend() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, SATURDAY};
+    let m = market();
+    let sold = &m.sales[&(5, 547)];
+    let (strange_coin, price, bucket) = sold.costs[0];
+    assert_eq!((sold.item, price), (4365, 7));
+    for week in 0..20 {
+        let clock = Clock { unix: SATURDAY + week * 7 * 86_400, stamp: 1 };
+        let mut s = rich();
+        store::give(&mut s, store::owner_of(bucket, CHR), bucket, Item::stack(strange_coin, 7), 0).unwrap();
+        let p = buy_with_quantity(&mut s, &m, CHR, 5, 547, clock, BuyOptions::default(), true).unwrap();
+        assert_eq!((p.item.content, p.item.quantity), (4365, 5));
+    }
+}
+
+/// Brother Vance's three card sales: one for Glimmer alone, two that take the finished card as well.
+#[cfg(test)]
+#[test]
+fn vance_sells_a_trials_passage_and_exchanges_a_held_one() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, WEDNESDAY};
+    const VANCE: u8 = 35;
+    let passage = crate::investment::trials::PASSAGE;
+    let m = market();
+    let clock = Clock { unix: WEDNESDAY, stamp: 1 };
+    let opts = BuyOptions { check_stock: false, refund_window: None };
+    let held = |s: &store::MemoryStore| store::count(s, store::owner_of(0x0f, CHR), 0x0f, passage);
+    for exchange in [32, 33] {
+        let mut s = rich();
+        assert!(buy(&mut s, &m, CHR, VANCE, exchange, clock, opts).is_err(), "no card to hand in");
+        let first = buy(&mut s, &m, CHR, VANCE, 31, clock, opts).unwrap();
+        assert!(first.item.content == passage && first.item.instance != 0 && held(&s) == 1);
+        let second = buy(&mut s, &m, CHR, VANCE, exchange, clock, opts).unwrap();
+        assert_ne!(second.item.instance, first.item.instance, "a new card");
+        assert_eq!(held(&s), 1, "the old one is gone");
+        assert_eq!(store::count(&s, store::owner_of(0x1f, CHR), 0x1f, 869), 25_000 - 1_000);
+    }
 }
 
 /// The one-at-a-time rules a new item meets, shared by a purchase and `give`: a bounty or quest
@@ -539,30 +656,6 @@ mod tests {
         assert_eq!(buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err().status, Status::NoProgression);
     }
 
-    /// Every sale of a "Rank N" category is refused one rank below it with nothing taken, and not for its rank at that
-    /// rank or where the rank is not known.
-    #[test]
-    fn a_ranks_sale_is_refused_below_the_rank() {
-        let (m, t) = (market(), crate::tables::tables());
-        let mut s = crate::store::tests::wire();
-        let mut by_vendor = std::collections::BTreeMap::new();
-        for &(v, k) in m.sales.keys().filter(|(v, k)| t.category_title(*v, *k).contains("Rank ")) {
-            let (progression, need) = rank_needed(t, v, k).unwrap_or_else(|| panic!("{v}.{k}: {}", t.category_title(v, k)));
-            *by_vendor.entry(v).or_insert(0) += 1;
-            s.ranks = [(progression, need - 1)].into();
-            let before = format!("{s:?}");
-            let e = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
-            assert!(e.status == Status::NoProgression && e.why.contains("requires rank"), "{v}.{k}: {e}");
-            assert_eq!(format!("{s:?}"), before, "{v}.{k}");
-            for ranks in [[(progression, need)].into(), Default::default()] {
-                s.ranks = ranks;
-                // This character owns nothing: the price is what is asked next.
-                assert_eq!(buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err().status, Status::NoFunds, "{v}.{k}");
-            }
-        }
-        assert_eq!(by_vendor, [(9, 20), (10, 20), (11, 20), (13, 46), (14, 46), (15, 46), (21, 52), (30, 9), (38, 11), (39, 7)].into());
-    }
-
     /// Every sale with a required level: level 40 is never short of it, a level 1 is refused all but
     /// the claims, and no bounty, engram decode or bounty hand-in is among the refused.
     #[test]
@@ -613,6 +706,31 @@ mod tests {
         assert!(e.why.contains("requires level 40"), "{}", e.why);
     }
 
+    /// The sales with a level of their own: refused one level below it with nothing taken, and not for the level at it.
+    #[test]
+    fn a_sales_own_level_is_enforced() {
+        let (m, t) = (market(), crate::tables::tables());
+        let mut levels = std::collections::BTreeMap::new();
+        for (&(v, k), r) in t.rules.iter().filter(|(_, r)| r.own_level > 0) {
+            *levels.entry((v, r.own_level)).or_insert(0) += 1;
+            let mut s = rich();
+            s.characters[0].level = r.own_level - 1;
+            let before = format!("{s:?}");
+            let e = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
+            assert!(e.status == Status::NoProgression && e.why.contains(&format!("requires level {}", r.own_level)), "{v}.{k}: {e}");
+            assert_eq!(format!("{s:?}"), before, "{v}.{k}");
+            s.characters[0].level = r.own_level;
+            let again = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK);
+            assert!(!matches!(&again, Err(e) if e.status == Status::NoProgression), "{v}.{k}: {again:?}");
+        }
+        // The Outfitter's shaders, the Crucible Handler, the Shipwright, three shaders of the collection, the Trials Passage and
+        // the Elders' Sigil.
+        assert_eq!(levels, [((6, 20), 15), ((21, 5), 1), ((21, 20), 1), ((22, 5), 18), ((22, 8), 9), ((22, 15), 9), ((22, 18), 9), ((31, 40), 3), ((35, 40), 1), ((38, 40), 1)].into());
+        let mut s = rich();
+        let sigil = buy(&mut s, &m, CHR, 38, 23, at(WEDNESDAY), ANY_STOCK).unwrap();
+        assert_eq!(crate::content::item_hash(sigil.item.content), Some(3_595_264_322), "the Elders' Sigil, at level 40");
+    }
+
     /// A quest's reward is given by its turn-in (904), never bought: the manifest hides each of these sales from purchase.
     #[test]
     fn a_quests_free_reward_is_not_for_sale() {
@@ -629,6 +747,34 @@ mod tests {
         assert_eq!(rewards, 245);
     }
 
+    /// Every sale without a price: whatever is given can't be had again for materials. Only Eris's five pieces are given at all, once
+    /// each; the rest that would pay out is hidden from purchase, in a preview, or asks for something.
+    #[test]
+    fn no_free_sale_can_be_repeated_for_materials() {
+        let m = market();
+        let mut keys: Vec<_> = m.sales.iter().filter(|(_, x)| pays_out(x)).map(|(k, _)| *k).collect();
+        keys.sort_unstable();
+        let mut given = Vec::new();
+        for &(v, k) in &keys {
+            let mut s = crate::store::tests::wire();
+            if buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).is_ok() {
+                given.push((v, k));
+                let before = format!("{s:?}");
+                let again = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
+                assert!(again.status == Status::NotAvailable && again.why.contains("given already"), "{v}.{k}: {again}");
+                assert_eq!(format!("{s:?}"), before, "{v}.{k}");
+            }
+        }
+        assert_eq!(given, (0..5).map(|k| (30, k)).collect::<Vec<_>>());
+        assert!(keys.len() > 250, "{}", keys.len());
+        // A preview gives nothing at all, and what is held once is still given.
+        for (&(v, k), _) in m.sales.iter().filter(|(k, _)| (78..=95).contains(&k.0)) {
+            assert_eq!(buy(&mut crate::store::tests::wire(), &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).map_err(|e| e.status), Err(Status::NotAvailable), "{v}.{k}");
+        }
+        let shell = buy(&mut crate::store::tests::wire(), &m, CHR, 29, 58, at(WEDNESDAY), ANY_STOCK).unwrap();
+        assert_eq!(shell.bucket, 0x0e, "the Speaker's Frontier Shell, which gives nothing back");
+    }
+
     /// Every priced sale that stores nothing either grants a bounty's rewards or is refused with
     /// nothing taken. Every other sale stores what it sells.
     #[test]
@@ -641,7 +787,7 @@ mod tests {
         for (v, k) in keys {
             let sold = &m.sales[&(v, k)];
             if sold.bucket != crate::store::TEMPORARY || !sold.costs.iter().any(|c| c.1 > 0)
-                || t.decode_sales.contains_key(&(v, k)) || t.sealed_engrams.contains_key(&sold.item)
+                || t.donations.contains_key(&(v, k)) || t.decode_sales.contains_key(&(v, k)) || t.sealed_engrams.contains_key(&sold.item)
                 || m.vendor(v).is_some_and(|x| x.inhibit_buying)
             {
                 continue;
@@ -650,6 +796,8 @@ mod tests {
                 .filter_map(|ci| t.bounties.get(&ci)).flat_map(|b| b.rewards.iter().map(|r| r.0)).collect();
             if rewards.is_empty() {
                 let mut s = rich();
+                // What the sale asks for besides is met: Vance's first-year wins (completion subs 447 to 453).
+                (447..=453).for_each(|sub| s.set_completion(CHR, sub, 2));
                 let before = format!("{s:?}");
                 let e = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
                 assert!(e.why.contains("grant nothing"), "{v}.{k}: {}", e.why);

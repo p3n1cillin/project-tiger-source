@@ -272,10 +272,10 @@ a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
 
-### Public events on the Test servers (`public-events-test.on`)
+### Public events (`public-events.on`, or `public-events-test.on` for the Test servers' set alone)
 
-Their patrols then run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1`). It counts from the
-set's next start. The shared set everybody plays in has no such flag: it follows the release's own settings.
+Patrols then run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1`). It counts from the
+set's next start.
 
 Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
 `<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
@@ -339,6 +339,15 @@ name, so they keep their Guardians; whoever takes a freed name starts their own.
 root, make the folder once: `install -d -o d1relay -g d1srv -m 0755 <D1H_STORE_ROOT>/.names`. A Guardian reset asked for
 under the old name and not applied yet is not carried over: ask again under the new one.
 
+### Guardians on the website
+
+`d1-guardians-sync` (`systemd/d1-guardians-sync.timer`, every five minutes) sends the website what a player's own page shows:
+class, level, Light, worn gear, faction ranks, quests and bounties held, finished raids and strikes, for each tester account
+whose save in `<store root>/together` changed. It only reads the saves, with the current release's `tools/item_manager`; it needs
+the public item names (`<D1H_PRIVATE>/item-names`) and no game file. It goes by the owner in `identities.json`, so a player whose
+owner the relay never wrote (`.names`, above) has no page. Remove `/var/lib/d1-guardians/sent.json` to send everything again.
+Switch it on once: `systemctl daemon-reload && systemctl enable --now d1-guardians-sync.timer`.
+
 ### Playing together
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`
@@ -351,7 +360,8 @@ set imports a copy of each Guardian; their own stores are only read. Accounts ma
 store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
 It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
 and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
-store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too.
+store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
+its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
 
 ## Settings
 
@@ -452,7 +462,7 @@ Host-side scripts of the hosted server, kept here so the host can deploy this fo
 - `d1-autodeploy`: every few minutes, builds the newest green commit on `main`, stages it, runs a headless canary, syncs
   `sessions/*.env`, flips `current`, then watches the next three sets and rolls back on a panic.
   `/etc/d1-autodeploy.mode` is `dry`, `live` or `off`. While `/etc/d1-autodeploy.scripts-sync` exists it also installs
-  the commit's slot scripts, `activities.allow` and the friends-sync and retention units (without it, the deploy feed
+  the commit's slot scripts, `activities.allow` and the friends-sync, guardians-sync and retention units (without it, the deploy feed
   only lists what differs). It replaces `d1-autodeploy`, `d1-deploy` and `d1-rollback` themselves only if that file
   has a line `self`.
 - `d1-deploy`: the same build and publish by hand, for one commit (`--dry-run` only resolves it).

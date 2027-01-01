@@ -49,9 +49,32 @@ sequence mns02_100_20  # recorded sequences
 sequence mns02_100_50  # recorded sequences
 sequence mns02_100_70  # recorded sequences
 sequence mns02_100_90  # recorded sequences
+sequence music_cue1  # recorded sequences
 sequence music_intro  # recorded sequences
+sequence music_outro  # recorded sequences
+encounter_handle bundle_9f24395b  # recorded sequences
 
 @startup()
 script ss_strike_vampire():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    music_outro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_9f24395b.sq_boss_left_sniper[2].was_reported_alive())
+    sleep_until(bundle_9f24395b.sq_boss_left_sniper[2].alive_count() == 0)
+    sleep(72)
+    music_cue1.cue_mask(4095)
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_9f24395b.sq_eye_boss.area_entered())
+    sleep(13.8)
+    music_cue1.cue_mask(63)
+# end of recorded sequences

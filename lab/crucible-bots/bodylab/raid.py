@@ -39,9 +39,9 @@ import eyes as eyes_
 import hands as hands_
 import sightmap
 
-WORLDS = ('venus_raid_1', 'moon_raid_1', 'raid_epiphany')
+WORLDS = ('venus_raid_1', 'moon_raid_1', 'raid_epiphany', 'raid_promise')
 POLL_S = 0.25
-STALE_S = 15.0           # the sidecar writes at least every 2 s while the raid runs
+STALE_S = 15.0           # the router writes at least every 2 s while the raid runs
 UNDER_M, UNDER_S = 5.0, 4.0     # m a bot is under its place (or over it) and s it stays there before it is put there
 SUNK_M, SUNK_S = 40.0, 3.0      # m under the lowest floor round about, and s it lives down there: out of the place it is in
 NOTES = ('do', 're', 'mi', 'fa', 'so', 'la', 'ti')
@@ -86,7 +86,7 @@ class Raid:
         """state: a function that returns the raid's state (tests); None reads raid.json."""
         self.B, self.say, self.world = brain_mod, say, world
         gen = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'content', 'generated')
-        self.file = os.path.join(gen, 'raid.json')
+        self.file = os.path.join(os.environ.get('D1_WRATH_STATE_DIR') or gen, 'raid.json')
         self.state = state
         if places is None:
             try:
@@ -256,8 +256,29 @@ class Raid:
 
     # ---- the clock -----------------------------------------------------------------------------------------------
     def news(self, now):
-        """Among the Gorgons the state's file is looked at twenty times a second: one that has seen somebody leaves ten."""
-        if self.state is not None or not self.on or self.part[0] != 'pit_phase00' or now - self.looked < 0.05:
+        """React promptly to sightings, powered generators and interaction windows."""
+        if not self.on or self.part[0] not in ('pit_phase00', 'guard_boss_phase', 'foundry_phase', 'horizon_phase',
+                                              'nest_boss_phase','nest_exit_phase','horizon_cinematic_phase'):
+            return False
+        if self.state is not None:
+            if self.part[0] == 'pit_phase00':
+                return False
+            current = self.state() or {}
+            # A stale deposit button can collect the first loose charge
+            # between polls, before the bot has seen its item handle.
+            if self.part[0] in ('nest_exit_phase','horizon_cinematic_phase'):
+                watch = ()
+            elif self.part[0] == 'nest_boss_phase':
+                if ('room_wipe_light_object' in current.get('objects',{})) != (
+                        'room_wipe_light_object' in self.st.get('objects',{})):
+                    return True
+                watch = ('den_open',)
+            elif self.part[0] == 'horizon_phase':
+                watch = ('held', 'rig_drops', 'rig_local')
+            else:
+                watch = ('doors','vosik_open') if self.part[0] == 'foundry_phase' else ('hop','empowered','guardian_empowered','preparing','aksis_final','squads')
+            return any(current.get(k) != self.st.get(k) for k in (*watch,'wipes','phase'))
+        if now - self.looked < 0.05:
             return False
         self.looked = now
         try:
@@ -270,6 +291,17 @@ class Raid:
             return
         self.t = self.now = now
         self.read(now)
+        if self.world == wrath_.WORLD and "wipes" in self.st:
+            attempt = self.st["wipes"]
+            if attempt != getattr(self,"wrath_attempt",attempt):
+                # A retry can request the same target from a different
+                # spawn before a cached path expires. Forget the previous
+                # body's route, airborne arc and carried item handles.
+                self.hands = hands_.Hands(self)
+                self.orders.clear()
+                self.lasts.clear()
+                self.last = None
+            self.wrath_attempt = attempt
         self.you = poses.get(0)
         if self.you is not None:
             self.last = tuple(self.you[:3])
@@ -284,14 +316,24 @@ class Raid:
         if part != self.part:
             if self.part is None or self.part[0] != phase:
                 self.say(f'raid: {phase}: {fn.__doc__.strip().splitlines()[0]}')
-            self.part, self.mem, self.shun = part, {'t0': now}, ()
-            for x in (self.hands.jobs, self.hands.has, self.hands.done, self.hands.air):
+            trail = wrath_.nest_entry(self.part, part, self.mem) if phase in ("nest_phase","nest_boss_phase","nest_exit_phase","horizon_cinematic_phase","horizon_phase") else {}
+            if phase=="guard_caves_phase" and self.part==("horizon_trench_phase",part[1]):
+                trail = {k:self.mem[k] for k in ("route","observed","jump") if k in self.mem}
+            if (phase=="horizon_trench_phase" and self.part==("horizon_phase",part[1])
+                    and "rig_drop" in self.mem):
+                trail = {"rig_drop":self.mem["rig_drop"]}
+            self.part, self.mem, self.shun = part, {'t0': now, **trail}, ()
+            for x in (self.hands.jobs, self.hands.has, self.hands.done):
                 x.clear()
+            if not trail:
+                self.hands.air.clear()
         self.on = True
         self.brains, self.game = brains, (brains[0].g if brains else None)
         self.crew = len(brains)
         self.live = [b for b in brains if poses.get(b.i)]
         self.pose = {b.i: poses[b.i] for b in self.live}
+        if self.world == wrath_.WORLD and self.hands.air:
+            wrath_.check_jump_continuity(self)
         self.lasts.update({i: tuple(p[:3]) for i, p in self.pose.items()})
         self.new = {}
         self.targets_up = {}
@@ -834,6 +876,7 @@ class Raid:
             return -200.0 if o.get('key') == eid else None      # (whose each one is: shooters())
         name = self.name_of(e)
         fn = BIAS.get(self.part[0])
+        self.eid = eid                                    # (which one it is, for a part that has picked one)
         bias = fn(self, b, o, name, e, me, d) if fn else 0.0
         if bias is None or (o.get('quiet') and bias > -60.0) or self.side(me) != self.side(e['pos']):
             return None
@@ -1066,6 +1109,8 @@ class Raid:
             return True
         if self.side(a) != self.side(b) or d2(a, b) > 160.0 or raid_of(self).apart(self, a, b):
             return False
+        if self.world == wrath_.WORLD:
+            return wrath_.revive_safe(self,a,b)
         return self.part[0] != 'throne_phase00' or abs(a[2] - b[2]) < 8.0
 
     def comes_back(self, i, you):
@@ -1111,6 +1156,12 @@ class Raid:
         """None: the brain's own catch-up; False: leave it where it is; a place: put it beside that now."""
         if not self.on:
             return None
+        if os.environ.get("D1_WRATH_STATE_DIR"):
+            return False
+        # The Aksis lanes are farther apart than the normal catch-up limit.
+        # A teammate across the room is still doing their assigned job.
+        if self.part and self.part[0] in ("guard_phase","guard_boss_phase"):
+            return False
         deep = self.mem.setdefault('sunk', {})
         if self.sunk(me):
             if now - deep.setdefault(i, now) < SUNK_S:               # (whoever falls to his death is dead by then)
@@ -2436,6 +2487,20 @@ BIAS.update(oryx_.BIAS)
 SHELTERED.update(oryx_.PARTS)
 STEER.update(oryx_.STEER)
 CARRIED |= oryx_.CARRIED
+
+import wrath as wrath_  # noqa: E402
+
+PARTS.update(wrath_.PARTS)
+
+
+def den_jobs(r):
+    """Handle the screens and safe rooms in the Den."""
+    wrath_.den(r, shooters)
+
+
+PARTS["nest_boss_phase"] = den_jobs
+BIAS.update(wrath_.BIAS)
+STEER.update(wrath_.STEER)
 
 
 def raid_of(r):

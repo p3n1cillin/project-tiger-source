@@ -21,7 +21,7 @@ It does the following:
 Where it is now: the game boots to orbit and plays (patrols and story missions on Project
 Tiger's servers, Our servers or This PC) through its own Vulkan renderer: the game's GCN
 shaders are translated to SPIR-V, textures are untiled and uploaded, and the picture can be
-upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
+upscaled (FSR 4, FSR 3.1, XeSS or MetalFX). Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
 F10 (unless you changed it) opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
 by default. F10 > Video raises the render size to 1440p or 4K (4K is not tried yet).
@@ -60,6 +60,13 @@ is not PM4 packet processing. The inline descriptor probe is not descriptor-set 
 No upload, Vulkan command recording, real driver latency, render result or mission FPS is measured.
 Use the same compiler, flags and machine for comparisons. `shader_reuse_test.c` builds with the
 same command after substituting the test's name for the benchmark's in both places.
+
+`reader_test bench` times what the reading thread does for table dumps and flattened loads, on made-up draws:
+
+```sh
+make CHECK_PLATFORM=linux build/check/reader_test
+./build/check/reader_test bench
+```
 
 **Ordering boundary:** Parallel preparation must not reorder a target's writes relative to reads
 or a pass boundary; image layout transitions, DMA and writebacks must stay ordered with accesses
@@ -176,6 +183,39 @@ make
 make clean && make NAMES=../emulator/src/core/aerolib/aerolib.inl
 ```
 
+## Build and run on Apple Silicon
+
+An arm64 program without Rosetta: the game's x86-64 code goes through the emulator's translator
+(`emulator/src/core/arm64`), and the picture through Vulkan on KosmicKrisp. Tried on one Mac only (MacBook Air M5,
+macOS 27.3). The translator uses instructions an M1 may lack (CSSC, FEAT_AFP) and does not check for them yet.
+
+Set up the emulator's native Apple Silicon build first, for its libraries and the KosmicKrisp driver, then:
+
+```sh
+cd native
+make CC=clang d1native    # EXTERNALS= and ZYDIS_LIBS= when the emulator was built elsewhere
+VK_DRIVER_FILES=/path/to/kosmickrisp_mesa_icd.json ./d1native <game-dir> [user-dir]
+```
+
+The first visit to a place is the slowest: the shaders it needs (`~/.cache/d1native/pipelines.bin`) and the game code
+it runs (`code-seen.bin` in the user dir) are listed then, and ready from the next start on.
+
+| Setting | Effect |
+|---|---|
+| `D1_TRANSLATE_AHEAD=0` | don't translate at the start what earlier runs needed; the list is still kept |
+| `D1_THREAD_CLASS=0` | leave the game's and the renderer's threads at the priority of any other |
+| `D1_EARLY_SUBMIT=N` | send a batch recorded for N microseconds when the GPU has nothing left to do (default 2000; 0: never) |
+| `D1_PIPE_PROBE=1` | look for saved pipelines on the recording thread, as on other systems |
+| `D1_COMPUTE_PASSES=0` | draw the small full-screen passes instead of computing them |
+| `D1_RECT_VERTEX=0` | leave rectangles to the driver's geometry stage |
+| `D1_LABEL_BATCH=0` | write each fence label on its own instead of at the batch's end |
+| `D1_SHADOW_MIN_TEXELS=N` | leave objects under N texels out of the far shadows (0: keep all) |
+| `D1_METALFX=0` | no MetalFX upscaling |
+| `D1_JIT_LINK=0\|1\|2` | how translated regions reach each other: through the table, straight (default), or straight later too |
+| `D1_GPU_AWAKE=1` | keep the GPU's clock up with a small endless job (no gain measured) |
+| `D1_HITCH=<folder>` | record what every thread did around late frames |
+| `D1_OFF_FILE=<file>` | words in this file turn savings off while the game runs, to compare |
+
 ## Run
 
 ```
@@ -208,17 +248,19 @@ Useful environment variables:
 | `D1_GEO_CACHE=<MB>` | Windows: how much of the GPU's memory keeps the pages draws read vertices and constants from, instead of fetching them from system memory every draw (default a fifth of it, at most 1024; `0`: off). Index buffers are bound from it too (`D1_GEO_INDEX=0`: from system memory). `[geo]` in the log every 10 s |
 | `D1_GPU_MIRROR=1` / `0` | Keep the game's largest map (the 2 GB the levels stream into) in the GPU's own memory instead of sharing it: the pages draws read are copied there before each batch. By default on Windows PCs with less than 12 GB of RAM and more than 5 GB of GPU memory, where the game's 3.4 GB don't fit in what Windows lets the GPU share. `[mirror]` in the log every 10 s |
 | `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
+| `D1_GPU_PASSES_EVERY=N` | time only one batch of draws in N and scale the figures up to all of them, so that the measure can stay on while playing (default 1: every batch) |
 | `D1_PROF=1` | (Windows) sample what the recording thread runs (`d1 GPU draws`; `d1 GPU` with `D1_DRAW_SPLIT=0`) and log the busiest places (`[prof]`); `2` also writes every sample to `prof.txt` in the data folder: `python tools/prof_report.py prof.txt d1native.exe` sums them per function, `--lines` per source line, `--last N` for the last N windows of 10 s |
-| `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, and the stage that limits the frame interval |
+| `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, the longest frame, and the stage that limits the frame interval; `2` leaves out the clocks inside each draw |
 | `D1_DRAW_SPLIT=0` | one thread instead of two between the game's command buffers and Vulkan. By default `d1 GPU` reads the command buffers, tables and shaders, `d1 GPU draws` records, submits and signals, in the same order. That helps when this work limits the frame rate (`[timeline]` names the GPU thread), not the graphics card. `[split]` in the log every 10 s says how often the first had to wait for the second |
 | `D1_DRAW_SPLIT_AB=1` | turn the second thread on and off every 20 s in one run, to compare: `[split]` logs the frame rate of each stretch, and `[timeline]` lines say `split on`, `split off` or `split changed` |
 | `D1_DRAW_SPLIT_CHECK=1` | with both threads: read every draw a second time the way it is read without the split, and count the ones that differ (`[split] compared ...`). Slow |
+| `D1_DUMP_CHAINS=0`, `D1_FLAT_GROUPS=0`, `D1_CODE_RECHECK=1` | each takes back one saving of the thread that reads the command buffers, to compare: table dumps are looked up in the older index, flattened loads are read one by one, and a shader's code is looked at again for every draw |
 | `D1_DRAW_RECORD_THREADS=N` | threads that record the draws of long render passes for the drawing thread (0 to 4). `0` or not set: it records everything itself. Worth a try (`1` or `2`) where the drawing thread holds the picture rate back. A pass of 128 draws or more is handed over in runs of 128; targets, barriers, uploads and reads of game memory stay on the drawing thread, in the same order. Off during a frame capture and with `D1_GPU_PASSES`. `[record]` in the log says how much was handed over and how long the drawing thread waited for it |
 | `D1_JOB_THREADS=6,2` | the game's own job threads: how many for its frame work and how many for loading. Its own numbers are `4,4`, of 8 at most, which leaves three threads for the picture work; `6,2` makes that five. Worth a try on a processor with 12 or more threads. `[jobs]` in the log says what it runs with |
 | `D1_DRAW_RECORD_AB=1` | turn those threads on and off every 20 s in one run, to compare: `[record] last ... s on` / `off` gives the frame rate and the drawing thread's CPU time for each draw |
 | `D1_COMPUTE=1` | run the game's compute shaders (experimental, off by default: none are run, only the SDK image copy). Each dispatch is waited for, so it is slow. A dispatch with anything not supported is not run at all and is named once in the log (`[compute]`) |
 | `D1_FEEDBACK_LOOP=1` | with `VK_EXT_attachment_feedback_loop_layout`: tell the driver when a draw samples a colour or depth buffer it also writes (experimental, off by default) |
-| `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
+| `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode, in place of the V-Sync switch in F10 (on: FIFO; off: mailbox, else immediate) |
 | `D1_PROMPTS_DEBUG=1` | show each button icon in the game's prompts as its code, e.g. `[E002]`, to find out which button it is |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
 | `D1_GAMEMODE=0` | Linux: `d1native-emu.sh` starts the game without `gamemoderun` (by default it asks for [GameMode](https://github.com/FeralInteractive/gamemode) when `gamemoderun` is installed) |
@@ -291,7 +333,7 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
 
 **F10** (by default) opens the settings panel (keys and mouse go to the panel while it is open):
 - **Video**: render size (from the next start; the launcher's, when it gives one), frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
-  Max), the frame-rate guard, "Interpolated rendering" (from the next launch), FSR 1 and
+  Max), the frame-rate guard, "Interpolated rendering" (from the next launch), upscaling and
   its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept, and films keep their own:
   `D1_FILM_FOV=0` widens them too, as before, for A/B).
 - **Mouse**: look sensitivity, the multiplier while aiming, menu cursor speed, invert vertical look,
@@ -304,7 +346,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   "Hold E to ..." and a left click for Select in menus, or the controller's icons. *Auto (last used)* follows
   whichever you touched last; prompts in menus change at once, ones in the world the next time they
   appear. The other two keep to the keyboard and mouse or to the controller.
-  Icons with no key of their own keep the controller's picture.
+  Icons with no key of their own keep the controller's picture. The picture of the D-pad ("Tracked items" beside the Ghost)
+  becomes the four emote keys, laid out as on the D-pad.
   The Project Tiger launcher's "Keyboard keys in the game's prompts" (Controls) decides when it starts
   d1native: off is the controller's buttons, on is the choice made here (*Auto (last used)* if that was the
   controller). `D1_KBM_PROMPTS=0` or `1` does the same by hand.
@@ -312,7 +355,11 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   ticks per second, the frame rate and a graph of the last 240 frame times (0 to 50 ms, with a line
   at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
   launcher set it with "Show the frame rate".
-- **Tester**: the Guardian's position; **Teleport forward** (1 to 30 m along the facing, also on
+- **Tester**: the mission and step you are in and what it waits for; the Guardian's position; **Copy position**; **Mark problem**
+  (writes where you are, the mission and the step to the log and takes a screenshot: press it when something is wrong). On This PC
+  also **Step back**, **Restart step**, **Next step**, **Clear enemies** and **Reload scripts** (your changed script files, without
+  leaving the mission; `D1_MISSION_STATE` and `D1_MISSION_CONTROL`, which the launcher sets). With teleport also **Save place**,
+  **Back to it**, **Enemies can't hurt me** and **One hit kills** (until the game closes). **Teleport forward** (1 to 30 m along the facing, also on
   **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
   has no Test server, so it has no teleport); **Open
@@ -334,7 +381,7 @@ F10 saves general choices in `<user dir>/settings.ini` and KBM keybindings in De
 that 0.1.37 and earlier builds do not read `key.26`+ or mouse bind codes from `settings.ini`).
 In cursor menus the arrow keys also move the cursor, unless you move with them, `F` dismantles,
 discards, or abandons items and bounties (Square), `Q` compares items (R2), Interact (`E`) shows
-damage types (L2), holding Shift for a moment locks or unlocks hovered items (R3, separate from in-world
+damage types (L2; not when it is on `F` or `Q`), holding Shift for a moment locks or unlocks hovered items (R3, separate from in-world
 Highlight Player), holding Ctrl toggles Hide Menu on Inspect screens (L3; neither when the key is another
 action's), and a hold-triangle prompt such as the results screen's Continue is held with
 the right mouse button. Sliders save on
@@ -383,6 +430,23 @@ option with which nothing is used up. The player's sprint gets that same option,
 the mod is off. No code of the game is changed; if one of those functions isn't the expected one, the log says
 `[sprint] unexpected code` and the cooldown stays. `[sprint]` lines say when it goes and when it is back.
 
+A mod can also take the wait off the player's own Sparrow, through `src/d1sparrow.c` (the Instant Sparrow mod). In Nav Mode the button that calls
+the Sparrow has to be held for a second. How long, a small program in the Sparrow's content says: 1.0 minus an input, most likely the perk Fast Enter. The mod
+makes that constant 0, and puts the 1.0 back when it is off, in the Crucible and in the Tower. The game would still lose a quick tap: the call starts
+about a tenth of a second after the press, and is given up if the button is up by then. So while the mod is on, a press in Nav Mode counts as held until the
+Sparrow is there, for a second at most, and only as long as the game has no reason against it. That is done right before the ability's tick, through a hook
+that does nothing while the mod is off. The prompt, the controller and the keys, the rules about where, the Ghost and the end of Nav Mode are the game's. If the
+code or the program there isn't the expected one, the log says so (`[sparrow]`) and the second stays. `[sparrow]` lines also say when it goes and when it is back.
+
+A mod can also change how hard hits are, through `src/d1damage.c` (the Easier enemies mod). The game works out a factor for each hit from
+the power of both sides; it is multiplied where it comes out, for a player's hit on an enemy and an enemy's on a player only. A `[damage]`
+line says what is set, or that the code there isn't what build 56578 has.
+
+A mod can also move the camera, through `src/d1camera.c` (the Free camera and Third person mods). Where the game has worked out its
+camera and is about to use it, the place and the way it looks are written over; in third person only the place, from the way ahead and
+up of that frame, so the Guardian still moves, aims and shoots, the mouse still goes to the game, and the HUD stays. Nothing else in
+the game knows. `[camera]` lines say when.
+
 A mod can also take the player from a social space or a patrol to an activity, through `src/d1travel.c` (the Tower travel mod). The game has no
 launch from there, but it does go from a mission to the next one by itself: the activity to come stands in a record, the fireteam's goal
 becomes orbit, and orbit launches what the record names at once. The same is done with the player's pick, with the game's own functions and only
@@ -429,6 +493,18 @@ The `[interp]` lines at start say which hooks went in. `make check-interp` runs 
 display-pacer, input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
+
+## Experiments without a new start (lab builds, Linux)
+
+`make clean; make LAB=1` builds a game that loads a library of your own, `D1_LAB_PLUGIN=/tmp/lab.so`, and loads it again whenever the
+file changes. `src/d1lab.h` is what it gets: the log, a check of an address, the Guardian's place, and hooks on the game's own code
+while it runs. `lab/walkabout.c` is an example (it goes where a file says), and `lab/watch.h` logs which code writes an address.
+
+```sh
+cc -shared -fPIC -O2 -Isrc -Ilab -o /tmp/new.so lab/walkabout.c -lm && mv /tmp/new.so /tmp/lab.so
+```
+
+A released game has none of this.
 
 ## Network (Project Tiger This PC servers)
 
@@ -539,7 +615,7 @@ Not yet tested in the game, or between two PCs.
 - `src/gcn.c`: GCN decoder and disassembler
 - `src/gcn_translate.c`, `src/spirv.c`: GCN to SPIR-V shader translator
 - `src/d1scene.c`: a scene smaller than the display, by the game's own switch for it. `src/d1upscale.c`: the jitter, the cameras, and marks in the command stream. `src/upscale_pass.c`: the
-  upscaling itself, recorded where the game scales its picture; `src/upscale.c`, `src/ffx_api.h`: AMD's FSR 3.1 and 4 (DLLs, optional); `src/upscale_motion.comp`:
+  upscaling itself, recorded where the game scales its picture; `src/upscale.c`, `src/ffx_api.h`: AMD's FSR 3.1 and 4 (DLLs, optional); `src/upscale_xess.c`: Intel's XeSS (a DLL, optional, for the cards of every maker); `src/upscale_motion.comp`:
   how each pixel moved (`tools/upscale_shader.sh` makes the `.h` of it)
 - `src/vk.c`: Vulkan device, window presentation, guest memory import
 - `src/render.c`: renderer front end (live shader translation, logging for the next steps)
@@ -591,6 +667,7 @@ Settings (environment variables):
     D1_NO_XLATE=1      skip live shader translation (and drawing)
 - `D1_LOADS_ONE_LOOKUP=0`: shaders read the page table twice and pick an address per word for every load of
   several words, instead of once when the words are on one page (for A/B).
+- `D1_LIGHT_PROBES=0`: the game's light probes stay unanswered: no sun flares and no glow round lamps (as before December 2026).
 - `D1_DROP_IDLE_PS=0`: depth-only draws keep a pixel shader that neither discards nor writes depth (for A/B).
 - `D1_NORM_EXACT=0`: vertex attributes stored as normalized integers are multiplied by a rounded reciprocal, as before
   (for A/B). That is one step off for half of the 8-bit values, and the fronds of some trees spin about the wrong point.
@@ -660,6 +737,7 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `<user dir>/captu
 - `D1_CRASH_GUARDS=0`: leave out the null-pointer guards in the entity-bucket update loop (eboot+0x4cd7ea, a mid-mission crash with fault address 0x8) and the two handle-slot lookups that share its pattern (eboot+0x336b67, eboot+0xd2348). With them on, a null entry is skipped the way the game skips an empty one; the log says `[guard] ... caught a null pointer` when one fires.
 - `D1_CRASH_GUARDS` also covers the render guards (the fork's): a stale node in the per-frame cull loop (eboot+0x935322), a stale id array when a world is left (eboot+0x7d6aa6), an unregistered slice set on loading (eboot+0x3458d3) and the game's call-stack capture following a bad link (eboot+0x5d2ef..0x6494e). A guard whose bytes do not match is left out and the `[guard] render guards` line says NOT FOUND.
 - `D1_CRASH_GUARDS` also covers the session result (eboot+0x2b6294): a new session whose good answer arrives while the game asks about it no longer counts as failed, which put the player back at the title. The log says `[guard] session result` when it happens.
+- `D1_CRASH_GUARDS` also covers list counts: a count larger than its list's room becomes 0 where the game checks a state's resources (eboot+0x1022d00) and where it copies a state (the four walks that call eboot+0x102e470). The log says `[guard] list count past its room` or `copied list count past its room` when it happens.
 - `D1_HITCH_HALT=1`: keep the game's own halt after a long pause. The game watches its jobs, and one that stood still for about 30 s made it write a report and stop itself (the thread `BLOCK_DETECT`, eboot+0xb40799). By default it writes the report and carries on, as the emulator does under the project's launchers. `D1_CRASH_GUARDS=0` keeps the halt too.
 - Ammo Synthesis (the fork's): using one fills that ammunition on your own Guardian; `[ammo]` in the log. `D1_AMMO_SYNTHESIS=0` turns it off.
 - Doors: an order also reaches a device the game holds as not active, and such a door opens for who comes near (the Exclusion Zone's garage door and the first door of The Coming War stayed shut); `D1_DEVICE_ORDERS_ALL=0` (or `D1_CRASH_GUARDS=0`) keeps the game's skip (eleven places from eboot+0x5d18c4 to +0x5d3eda, and +0x404178).
@@ -669,13 +747,14 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `<user dir>/captu
 - GPU memory in 2 MiB pages (only with `D1_DMEM=host`): the graphics driver re-checks every page of the game's GPU memory on each submission, so every minute the log reports how much of it sits in 2 MiB pages (`[mem] GPU memory: ...`). Below 80%, d1native gathers it into 2 MiB pages in the background (MADV_COLLAPSE, Linux 6.1+; at most every 5 minutes). `D1_NO_COLLAPSE=1` leaves it alone.
 - `D1_FPS=N` (30..240): the game's frame rate, set at boot. Without it the patch file decides (60 with the lab-orbit 60 Hz patch, 30 without). Above 60 the 60 Hz patch's 60 fps cap on the present deadline is undone. The log shows `[rate] frame rate N` at start and, every 10 s, `[rate] last 10 s: ... frames/s, the engine at N ticks/s took X a second, game time Y x real`: game time below 1.00x means the engine can't simulate that many ticks a second there and the game runs in slow motion.
 - `D1_TEST_PUSH=1` (lab): 40 s after the game registers its web API push callbacks, hands it a friend push and then a presence push from a made-up friend, to exercise those callbacks when nobody else is online.
-- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation; in F10 "Do nothing", "Lower the rate", "Follow the picture"). 1, the default: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2 (new, not yet the default): the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The launcher's switch is off (0) or on (1); F10 has all three.
-- Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, weapon shot intervals at rates that aren't multiples of 30, and the times in a grenade throw, which the game keeps in single bytes (at 144 the grenade never left the hand). The loading spinner and the menu cursor's smoothing follow real time too, with or without interpolation, and so does the cloth step (`D1_CLOTH_FIX=0` alone leaves that one). `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
+- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation; in F10 "Do nothing", "Lower the rate", "Follow the picture"). 1: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2, the default: the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The launcher's switch is off (0) or on (1); F10 has all three.
+- Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, weapon shot intervals at rates that aren't multiples of 30, a weapon's cycle and the recoil of each round (rounded to the PS4's 1/30 s), waits as long as an animation (at 60 they ended halfway), and the times in a grenade throw, which the game keeps in single bytes (at 144 the grenade never left the hand). The loading spinner and the menu cursor's smoothing follow real time too, with or without interpolation, and so does the cloth step (`D1_CLOTH_FIX=0` alone leaves that one). `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
 - `D1_CLOCK_CONTINUITY=0`: let a live frame-rate change (F10, the FPS guard) move the game's elapsed time, as it did before. By default time of day and the time already elapsed on running timers stay as they were. Timers the game stores as a deadline tick, or compares as raw tick counts, still run faster or slower after a change.
 - `D1_FLIP_IMMEDIATE=0`: present on a fixed 60 Hz timer as before. By default each frame is presented as it arrives, so the game's own pacing reaches the screen (the timer was 60.00 Hz against the game's 59.94, which dropped a frame every ~17 s, and capped every rate at 60).
-- Render size and upscaling: `D1_RESOLUTION=720p` or `864p` draws the scene smaller than the display, for a graphics card that is the limit. The interface keeps its full size (1080p, or `D1_DISPLAY=1440p` / `4k`, which is where the scene is upscaled to). The game has separate sizes for the two itself (src/d1scene.c). F10 > Video changes the scene's size at once, up to the display's.
-- `D1_UPSCALE=off|fsr1|fsr3|fsr4`: what makes the display's picture of a smaller scene. `off`: the game's own scaling, a smooth stretch. `fsr1` (the default): AMD FSR 1. `fsr3`: FSR 3.1, over several frames, for every graphics card. `fsr4`: FSR 4, for the cards AMD supports (Radeon RX 6000 and later). The last two need AMD's `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll` (FSR SDK 2.4.0, `Kits/FidelityFX/signedbin`) beside the program, so Windows only; without them they aren't offered and nothing else changes. The log's `[up]` lines say which versions run on this card, and why one doesn't. For trying: `D1_UPSCALE_MASK=0` (no mask for what moves by itself), `D1_UPSCALE_CHECK=1` (AMD's own checks of what it is given, in the log).
-- `D1_FSR=0`: turn off FSR 1 upscaling. By default, when the window (fullscreen on a 1440p monitor, say) is larger than the game's 1080p picture, the picture is upscaled with AMD FidelityFX Super Resolution 1 (EASU edge-aware upscale, then RCAS sharpening) instead of a plain smooth stretch. `D1_FSR_SHARPNESS` sets the sharpening in stops: 0 is sharpest, 0.25 the default, 1-2 softer. The log shows `[vk] swapchain WxH` and `[vk] FSR output WxH` when it is in use.
+- Render size and upscaling: `D1_RESOLUTION=720p` or `864p` draws the scene smaller than the display, for a graphics card that is the limit. The interface keeps its full size (1080p, or `D1_DISPLAY=1440p` / `4k`, which is where the scene is upscaled to). In fullscreen on a 1440p or 4K screen it takes the screen's size by itself when AMD's files are there, so that FSR 4 or 3.1 makes the large picture. The game has separate sizes for the two itself (src/d1scene.c). F10 > Video changes the scene's size at once, up to the display's.
+- `D1_UPSCALE=off|fsr1|fsr3|fsr4|xess`: what makes the display's picture of a smaller scene. `fsr4` (the default): FSR 4, for the cards AMD supports (Radeon RX 6000 and later). `fsr3`: FSR 3.1 for every other card; it takes over by itself where FSR 4 doesn't run. `off`: the game's own scaling, a smooth stretch. FSR 1 is only what is left where neither runs (Linux); a saved or given `fsr1` means the best there is. `xess`: Intel's XeSS 3, for the cards of every maker, with `libxess.dll` (XeSS SDK 3.0.2) beside the program; only when it is chosen. FSR 3.1 and 4 need AMD's `amd_fidelityfx_loader_vk.dll` and `amd_fidelityfx_upscaler_vk.dll` (FSR SDK 2.4.0, `Kits/FidelityFX/signedbin`) beside the program, so Windows only; without them they aren't offered. The log's `[up]` lines say which versions run on this card, and why one doesn't. For trying: `D1_UPSCALE_MASK=0` (no mask for what moves by itself), `D1_UPSCALE_CHECK=1` (AMD's own checks of what it is given, in the log).
+- F10 > Video, "Anti-aliasing at full size" (`full_aa = 1` in settings.ini, off by default): FSR 3.1, FSR 4 or XeSS also gets a scene of the display's size, in place of the game's own anti-aliasing, and smooths its edges over several frames (what NVIDIA calls DLAA). The scene is drawn two lines lower than the display for it, which is how the game hands it over.
+- `D1_FSR=0`: no upscaling at all. When the window (fullscreen on a 1440p monitor, say) is larger than the game's 1080p picture, the picture is upscaled with AMD FidelityFX Super Resolution 1 (EASU edge-aware upscale, then RCAS sharpening) instead of a plain smooth stretch. `D1_FSR_SHARPNESS` sets the sharpening in stops: 0 is sharpest, 0.25 the default, 1-2 softer. The log shows `[vk] swapchain WxH` and `[vk] FSR output WxH` when it is in use.
 - `D1_FULLSCREEN=1` (any value but 0/false/no/off/windowed, so the launcher's `borderless` works; `D1N_FULLSCREEN` is the same setting under its own name): start in fullscreen (borderless, at the desktop's resolution). **F11** in the
   window switches between fullscreen and a window at any time. The picture is scaled to the
   window, keeping its shape (black bars if the shapes differ).

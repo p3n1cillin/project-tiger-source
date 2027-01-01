@@ -1206,3 +1206,17 @@ script sc_fly_sq_skiff_tank_dropper_2():
     sleep(2)
     sleep_until_timeout(sq_skiff_tank_dropper_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     sq_skiff_tank_dropper_2__pilot.remove()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_spidertank_1.was_reported_alive())
+    sleep_until(sq_spidertank_1.alive_count() == 0)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x331a99c2", "music", "0x1f")
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_spidertank_2.was_reported_alive())
+    sleep_until(sq_spidertank_2.alive_count() == 0)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x331a99c2", "music", "0x1f")
+# end of recorded sequences

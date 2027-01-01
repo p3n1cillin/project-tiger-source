@@ -19,6 +19,8 @@
 #include <sys/time.h>
 
 #include "d1.h"
+#include "d1bots.h"
+#include "d1camera.h"
 #include "d1mods.h"
 #include "d1rules.h"
 #include "pad_map.h"
@@ -55,6 +57,7 @@ static s16 (*pSDL_GetGamepadAxis)(void*, int);
 static bool (*pSDL_GamepadConnected)(void*);
 static void (*pSDL_CloseGamepad)(void*);
 static bool (*pSDL_RumbleGamepad)(void*, u16, u16, u32);
+static bool (*pSDL_SetGamepadLED)(void*, u8, u8, u8);
 static void (*pSDL_free)(void*);
 static const char* (*pSDL_GetError)(void);
 static const char* (*pSDL_GetGamepadName)(void*);
@@ -88,6 +91,7 @@ static bool (*pSDL_SavePNG)(void*, const char*);  // SDL 3.4+
 static bool (*pSDL_SaveBMP)(void*, const char*);
 static int local_url_port(const char* e);
 static bool (*pSDL_OpenURL)(const char*);
+static bool (*pSDL_SetClipboardText)(const char*);
 static bool (*pSDL_StartTextInput)(void*);
 static bool (*pSDL_StopTextInput)(void*);
 static int fullscreen;
@@ -152,12 +156,14 @@ static int load_sdl(void) {
     pSDL_CreateSurfaceFrom = dlsym(sdl, "SDL_CreateSurfaceFrom");
     pSDL_DestroySurface = dlsym(sdl, "SDL_DestroySurface");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
+    pSDL_SetClipboardText = dlsym(sdl, "SDL_SetClipboardText");
     pSDL_StartTextInput = dlsym(sdl, "SDL_StartTextInput"); // SDL 3: typed characters are asked for
     pSDL_StopTextInput = dlsym(sdl, "SDL_StopTextInput");
     pSDL_SavePNG = dlsym(sdl, "SDL_SavePNG");
     pSDL_SaveBMP = dlsym(sdl, "SDL_SaveBMP");
     pSDL_WaitEventTimeout = dlsym(sdl, "SDL_WaitEventTimeout");
     pSDL_RumbleGamepad = dlsym(sdl, "SDL_RumbleGamepad");
+    pSDL_SetGamepadLED = dlsym(sdl, "SDL_SetGamepadLED");
     {
         const char* iu = getenv("D1_ITEMS_URL");
         if (local_url_port(iu)) d1_log("[ui] item manager: Our servers' relay on 127.0.0.1:%d (F10 > Tester)", local_url_port(iu));
@@ -193,12 +199,24 @@ void d1_input_rumble_stop(void) {
     if (pad && pSDL_RumbleGamepad) pSDL_RumbleGamepad(pad, 0, 0, 0);
 }
 
+// The light bar's colour, on its way like the vibration. Of a pad without one SDL says no, once.
+static atomic_uint g_light;  // 1 << 24 | red << 16 | green << 8 | blue; 0: the game gave none yet
+static u32 g_light_sent;
+void d1_input_light(u8 r, u8 g, u8 b) { atomic_store(&g_light, 1u << 24 | (u32)r << 16 | (u32)g << 8 | b); }
+static void send_light(void) {
+    u32 v = atomic_load(&g_light);
+    if (!pad || !pSDL_SetGamepadLED || v == g_light_sent) return;
+    g_light_sent = v;
+    pSDL_SetGamepadLED(pad, (u8)(v >> 16), (u8)(v >> 8), (u8)v);
+}
+
 static void poll_pad(PadState* s) {
     if (pad && !pSDL_GamepadConnected(pad)) {
         d1_log("[input] gamepad disconnected");
         pSDL_CloseGamepad(pad);
         pad = NULL;
         g_rumble_sent = 0;
+        g_light_sent = 0;
         g_pad_prev_btn = 0;
         g_pad_want_switch = 0;
         memset(g_pad_prev_stick, 0, sizeof g_pad_prev_stick);
@@ -759,8 +777,10 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
             continue;
         }
         if (ui_mode == D1_UI_MODE_CURSOR && a == D1_KEY_INTERACT) {
-            // Destiny 2 PC menu bind: Interact (E) holds L2 -> Show Damage Types.
-            ui_pad->buttons |= B_L2;
+            // Destiny 2 PC menu bind: Interact (E) holds L2 -> Show Damage Types. F and Q keep their own menu binds
+            // (Dismantle and Compare, below): with Interact on F, nothing could be dismantled.
+            u16 held = k0 && k0 < (u16)n && k[k0] ? k0 : k1;
+            if (held != 9 && held != 20) ui_pad->buttons |= B_L2;
             continue;
         }
         if (ui_mode == D1_UI_MODE_MODAL && (ac->axis == AX_LX || ac->axis == AX_LY)) {
@@ -813,7 +833,11 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
         if (!q_down) g_menu_compare_stale = 0;
         else if (!g_menu_compare_stale) { ui_pad->buttons |= B_R2; kbm_used = 1; }
     } else {
-        g_menu_dismantle_stale = k[9] ? 1 : 0;
+        // The ring a held Use fills is a pop-up of its own: an F held as it opens goes on, a new press does nothing there.
+        if (ui_mode == D1_UI_MODE_MODAL && g_set.mouse && k[9] && !d1_key_moves(9) && !g_menu_dismantle_stale) {
+            ui_pad->buttons |= B_SQUARE;
+            kbm_used = 1;
+        } else g_menu_dismantle_stale = (k[9] || ui_mode == D1_UI_MODE_MODAL) ? 1 : 0;
         g_menu_compare_stale = k[20] ? 1 : 0;
     }
     if (ui_mode != D1_UI_MODE_NONE) {
@@ -1106,6 +1130,7 @@ static void handle_event(const u8* ev) {
             float k = point_scale();
             d1_ui_mouse_move(f0 * k, f1 * k);
         } else if (d1_mods_captured()) {
+            if (g_focus && d1_camera_is_free()) d1_camera_turn(f2, f3);
             break;
         } else if (g_modal_ptr_active) {
             if (g_focus && (f2 != 0.0f || f3 != 0.0f))
@@ -1131,6 +1156,8 @@ static void handle_event(const u8* ev) {
             d1_ui_mouse_button(ub, down);
         } else if (d1_mods_captured()) {
             if (down) break;
+        } else if (b == 1 && down && g_focus && g_rel == 1 && (d1_mouse_cursor_norm(&f0, &f1), d1_ui_bots_click(f0, f1))) {
+            break;  // the strip's click isn't the game's
         } else if (g_modal_ptr_active && b == 1 && down) {
             u32 hit = d1_mouse_modal_hit_button();
             if (hit) {
@@ -1302,7 +1329,10 @@ void d1_input_check(void) {
 // Runs on the main thread until the game exits or the window is closed.
 // Returns 0 if no window could be made (the caller then just waits for the game).
 int d1_input_loop(volatile int* game_running) {
-    if (getenv("D1_NO_WINDOW")) return 0;
+    if (getenv("D1_NO_WINDOW")) {
+        if (getenv("D1_CAPTURE_DIR") && d1_vk_enabled()) d1_vk_init_hidden();
+        return 0;
+    }
     if (!load_sdl()) return 0;
     if (!pSDL_Init(0x20 | 0x2000 | 0x4000)) {
         d1_log("[input] SDL_Init failed: %s; running without input", pSDL_GetError());
@@ -1359,12 +1389,15 @@ shown:
             }
             handle_event(ev);
         }
+        d1_bots_poll();
         if (d1_ui_exit_requested()) { d1_log("[input] exit from the F10 panel"); d1_mods_stop(); d1_exit_summary(0); }
         sync_typing();  // a mod can take or give back the keyboard from the drawing thread
         if (d1_ui_take_fullscreen_request()) set_fullscreen(!fullscreen);
         {
             char url[256];
             if (d1_ui_take_url(url, sizeof url)) items_open();
+            char copy[1024];
+            if (d1_ui_take_copy(copy, sizeof copy) && pSDL_SetClipboardText) pSDL_SetClipboardText(copy);
         }
         d1_ui_note_fullscreen(fullscreen);
         update_relative();
@@ -1380,6 +1413,7 @@ shown:
         u32 kb = s.buttons;
         poll_pad(&s);
         send_rumble();
+        send_light();
         static int seen_kb, seen_pad;
         if ((kb || kbm.actions || kbm.move_fb != 0.0f || kbm.move_lr != 0.0f) && !seen_kb++)
             d1_log("[input] first keyboard/mouse input reached the game (ui %06x, gp %05x)", kb, kbm.actions);
@@ -1409,8 +1443,8 @@ shown:
             if (++frames == 1 || frames == 120)
                 d1_log("[input] info screen frame %d presented", frames);
         }
-        // with interpolation, mouse motion is taken as it arrives
-        if (d1_interp_enabled() && pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, 1);
+        // Mouse motion is taken as it arrives: read every 4 ms, a frame got 3 to 5 reads' worth and the view moved unevenly.
+        if (pSDL_WaitEventTimeout) pSDL_WaitEventTimeout(NULL, d1_interp_enabled() ? 1 : 4);
         else usleep(4000);
     }
     return 1;

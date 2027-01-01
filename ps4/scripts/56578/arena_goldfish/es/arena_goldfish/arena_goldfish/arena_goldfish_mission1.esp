@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\arena_goldfish\arena_goldfish\arena_goldfish_mission1.esp
+#
+# Phase 1, phase_prison_goldfish_intro: the opening film, once the party is ready, still in
+# pregame: going active first spawns the party, the film then fades the screen out and nothing in
+# this one-area world lifts the fade (seen in the Prison of Elders). Done once every player has
+# watched or skipped it, or after 180 s (ours). Not written: taken_intro, an object of the film's
+# phase.
+
+arena_goldfish_cutscene intro
+
+script init(): pass
+
+script complete(): pass
+
+script main():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    intro.play()
+    sleep_until_timeout(intro.done(), 180)  # open value: ours, for a client that never reports it done

@@ -38,6 +38,8 @@ quest_apollo_squadwait cw_10
 quest_apollo_squadwait cw_11
 quest_apollo_squadwait cw_12
 
+bool seq_at_d48ac0e3 = false  # recorded sequences
+bool seq_at_811fc066 = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(ai_objective)
 
@@ -299,8 +301,10 @@ script sc_garden():
     place_squads([], [wave_2_primary_squads, wave_2_assault_squads, wave_2_sniper_squads])
     sleep_until(squads_dead([], [wave_2_primary_squads, wave_2_assault_squads, wave_2_sniper_squads]))
     place_squads([], [wave_3_primary_squads, wave_3_sniper_squads])
+    seq_at_d48ac0e3 = true  # recorded sequences
     sleep_until(squads_dead([], [wave_3_primary_squads, wave_3_sniper_squads]))
     place_squads([boss_squad], [])
+    seq_at_811fc066 = true  # recorded sequences
     sleep_until(squads_dead([boss_squad], []))
     garden_done = true
 
@@ -310,3 +314,15 @@ def garden_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return shade_squad.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_d48ac0e3)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1364ecdd", "music", "0xff")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_811fc066)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x1364ecdd", "music", "0x2ff")
+# end of recorded sequences

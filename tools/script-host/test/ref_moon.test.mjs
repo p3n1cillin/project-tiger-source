@@ -150,6 +150,16 @@ describe("The Dark Beyond's script text", () => {
     for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
     for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(new RegExp(`^\\s+${sq}\\.place\\(\\)\\s*$`, "m").test(l) && l.includes(`${sq}.set_task("0x`), `${sq} is placed on a task`);
   });
+  // #1991: Hive stood before and behind the shut gate, and an earlier line of the Ghost's was said again after the film.
+  it("nobody stands at the gate before the film: only the bundle's squads with a recorded order are placed", () => {
+    const placed = [...new Set([...text(M1, LT).matchAll(/\bsq_\w+/g)].map(([n]) => n))].filter((n) => /^sq_(hp|tube|end)_/.test(n));
+    assert.deepEqual(placed, []);
+    assert.ok(!text(M1, `${M1}_mission5.esp`).includes("begin_helipad"), "the phase before the film places nobody");
+  });
+  it("the three lines said on the way to the gate are stopped as the button's objective ends, before the film", () => {
+    const m = text(M1, `${M1}_mission5.esp`);
+    inOrder(m, ["sleep_until(pf_objective_button_false.seq_is_done())", ...["s06", "s07", "s08"].map((s) => `bundle_d66ce681.seq_d_o2_${s}.cue_stop()`)]);
+  });
   it("the cinematic phase comes before the door phase, as the reference orders them", () => {
     const root = readFileSync(join(SCRIPTS, M1, "es", M1, `${M1}.es`), "utf8");
     assert.ok(root.indexOf("@phase(\"phase_4_launchtubes\"") < root.indexOf("@phase(\"phase_door_launchtubes\""));
@@ -178,6 +188,12 @@ describe("The Dark Beyond on the content export", { skip }, () => {
     assert.ok(Math.abs(gate - locks) < 0.5, "the gate opens with the locks");
     near(at(/^lua sq_gate_knights:set_task\(0x08537110\)/), m7 + 2, "the Knights go in 2 s into the door phase");
     near(at(/door_so t30#\d+ trigger group activate/), m7 + 4, "the trigger group comes on 4 s in");
+    const row = (name) => readBundlesFile(bundlesPathFor(M1, process.env)).bundles.find((b) => b.bundle >>> 0 === 0x43f9e8c0).rows.find((r) => r.name === name);
+    const recorded = new Set(readFileSync(new URL("../../../ps4/fixtures/56578/scripts/known-orders.tsv", import.meta.url), "utf8").split(/\r?\n/)
+      .map((l) => l.split("\t")).filter(([b]) => Number(b) === 0x43f9e8c0).map(([, squad]) => Number(squad)));
+    const squads = [...new Set([...text(M1, LT).matchAll(/^squad (\w+)$/gm)].map(([, n]) => n))];
+    assert.ok(squads.length > 5, `${squads}`);
+    assert.deepEqual(squads.filter((n) => !recorded.has(row(n).typeIndex)), [], "every squad of the launch tubes has a recorded order");
     near(at(/^lua sq_drop_initial:set_task\(0x81B1F773\)/) - at(/^lua sq_interior_front:set_task\(0x437C398D\)/), 2, "the first drop is 2 s after the front Fallen");
   });
 });

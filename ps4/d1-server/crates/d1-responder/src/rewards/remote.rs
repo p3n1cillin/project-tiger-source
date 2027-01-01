@@ -17,6 +17,8 @@
 //! * `OUTCOME`: `completed`, `incomplete` or `abandoned` (only `completed` grants anything, as
 //!   [`super::loot::grant_activity_rewards`] rules);
 //! * `chest=prison`: the Prison of Elders' large chest instead ([`super::prison_chest`]);
+//! * `chest=hoard:WORLD`: a Strike Hoard, which takes a Skeleton Key ([`super::strike_hoard`]);
+//! * `chest=gold:PLANET:CHEST`: what a gold chest gives beside its stacks ([`super::gold_chest`]);
 //! * `event=TIER[:MATERIAL]`: a public event's pay instead ([`super::public_event`]);
 //! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
@@ -147,6 +149,10 @@ pub enum NamedItem {
     Event(super::public_event::Event),
     /// `chest=prison`: what the Prison of Elders' large chest pays ([`super::prison_chest`]).
     PrisonChest,
+    /// `chest=hoard:WORLD`: a Strike Hoard, for a Skeleton Key ([`super::strike_hoard`]).
+    Hoard(String),
+    /// `chest=gold:PLANET:CHEST`: a gold chest's own reward ([`super::gold_chest`]).
+    GoldChest(&'static str, u16),
 }
 
 fn num64(s: &str) -> Result<u64> {
@@ -217,7 +223,12 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                     .collect::<Result<Vec<_>>>()?;
                 c.item = Some(NamedItem::List(hashes));
             }
-            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event= or chest=prison"),
+            Some(("chest", v)) if v.starts_with("hoard:") => c.item = Some(NamedItem::Hoard(v[6..].to_string())),
+            Some(("chest", v)) if v.starts_with("gold:") => {
+                let (planet, chest) = super::gold_chest::parse(&v[5..]).ok_or_else(|| anyhow!("{t:?}: chest=gold:PLANET:CHEST, a planet with gold chests and 276 to 295"))?;
+                c.item = Some(NamedItem::GoldChest(planet, chest));
+            }
+            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event=, chest=prison, chest=hoard:WORLD or chest=gold:PLANET:CHEST"),
         }
     }
     Ok(c)
@@ -253,6 +264,8 @@ pub fn format(c: &GrantCommand) -> String {
     match &c.item {
         Some(NamedItem::List(_) | NamedItem::Stacks(_)) => {}
         Some(NamedItem::PrisonChest) => line += " chest=prison",
+        Some(NamedItem::Hoard(world)) => line += &format!(" chest=hoard:{world}"),
+        Some(NamedItem::GoldChest(planet, chest)) => line += &format!(" chest=gold:{planet}:{chest}"),
         Some(NamedItem::Event(e)) => line += &format!(" event={}", e.word()),
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
@@ -638,6 +651,23 @@ fn drawn(items: &[u32], class_type: u32, draws: usize, rng: &mut super::Rng) -> 
     out
 }
 
+/// A seed for a roll the grant names none for.
+pub(crate) fn clock_seed() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64)
+}
+
+/// What a Trials match pays beside its own rewards ([`crate::investment::trials::Bonus`]): each kind by a chance of its own.
+pub(crate) fn trials_bonus(b: &crate::investment::trials::Bonus, class_type: u32, held: impl Fn(u32) -> bool, rng: &mut super::Rng) -> Vec<u32> {
+    let emblems: Vec<u32> = b.emblems.iter().copied().filter(|h| !held(*h)).collect();
+    let mut out = Vec::new();
+    for (per_cent, pool) in [(b.emblem_per_cent, &emblems), (b.armour_per_cent, &b.armour), (b.weapon_per_cent, &b.weapons)] {
+        if rng.range(0, 99) < per_cent {
+            out.extend(drawn(pool, class_type, 1, rng));
+        }
+    }
+    out
+}
+
 /// Place a raid's loot list for `character`: an instanced item becomes a new instance
 /// ([`super::loot::grant_item`], the path `item=` takes), any other known item one more in its
 /// stack ([`super::currencies::grant`], capped by the item's stack size). An item the manifest
@@ -716,6 +746,22 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         roll_engrams: cmd.engrams,
         seed: cmd.seed,
     };
+    // The Lighthouse's chest: once for each flawless Passage. Taken only after it is paid, below.
+    use crate::investment::trials;
+    let source = cmd.source.as_deref().filter(|_| outcome.completed);
+    let chest = source == Some(trials::CHEST);
+    let mut claim = None;
+    let mut first_flawless = None;
+    if chest {
+        let what = if matches!(cmd.item, Some(NamedItem::Stacks(_))) { trials::Chest::Stacks } else { trials::Chest::Items };
+        claim = trials::claimed(store.character_attribute(trials::FLAWLESS), what);
+        if claim.is_none() {
+            bail!("the Lighthouse's chest has paid its {what:?} for every flawless Trials Passage of this character");
+        }
+        if what == trials::Chest::Items {
+            first_flawless = trials::first_flawless(store);
+        }
+    }
     let kept: Vec<Option<Value>> = OVERLAY_ATTRIBUTES.iter().map(|k| store.character_attribute(k).cloned()).collect();
     let line = format(cmd);
     let (mut xp, mut reputation) = (cmd.xp, cmd.reputation.clone());
@@ -739,12 +785,31 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                         }
                         place_items(&mut a, own, &items, completed, Some(rng.next_u64()))
                     }
-                    _ => place_items(&mut a, own, items, completed, cmd.seed),
+                    _ => {
+                        let mut items = items.clone();
+                        if chest || source == Some(trials::BONUS) {
+                            items.extend(first_flawless);
+                            items.retain(|&h| {
+                                !super::emblem_already_held(
+                                    h,
+                                    a.overlay.instances.values().map(|inst| inst.item_hash),
+                                    a.store.items().iter().map(|it| it.element.as_slice()),
+                                )
+                            });
+                        }
+                        if chest {
+                            let mut rng = super::Rng::new(cmd.seed.unwrap_or_else(clock_seed));
+                            items.extend(trials_bonus(&trials::chest_bonus(), class_type, |_| false, &mut rng));
+                        }
+                        place_items(&mut a, own, &items, completed, cmd.seed)
+                    }
                 }
             }
             Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
-            Some(NamedItem::Event(_) | NamedItem::PrisonChest) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
+            Some(NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::Hoard(_) | NamedItem::GoldChest(..)) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
             Some(NamedItem::PrisonChest) => super::prison_chest::grant(&mut a, own, class_type, cmd.activity_hash, cmd.seed),
+            Some(NamedItem::Hoard(world)) => super::strike_hoard::grant(&mut a, own, class_type, world, cmd.seed),
+            Some(NamedItem::GoldChest(planet, chest)) => super::gold_chest::grant(&mut a, own, class_type, (*planet, *chest), cmd.seed),
             Some(NamedItem::Event(e)) => {
                 let (g, pays) = super::public_event::grant(&mut a, own, *e, cmd.seed);
                 xp += pays.xp;
@@ -758,6 +823,8 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                     .ok_or_else(|| anyhow!("class {class_type} has no tutorial special weapon"))?;
                 super::loot::grant_item(&mut a, own, h, cmd.seed)?
             }
+            // Experience and reputation alone, of no activity's list (a round of the Prison).
+            None if cmd.activity_hash == 0 && xp > 0 => super::loot::RewardGrant { character: own, ..Default::default() },
             None => super::grant_activity_rewards(&mut a, own, cmd.activity_hash, &outcome)?,
         };
         // Opt-in (`D1_MISSION1_SHIP_GRANT=1`, default off): award Arcadia Class Jumpship
@@ -804,6 +871,20 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 Err(err) => tracing::warn!("the first Sparrow was not given ({err:#})"),
             }
         }
+        // A Three of Coins waits for the end of a Crucible match as well, won or lost.
+        if outcome.completed && cmd.item.is_none() && cmd.source.as_deref().is_some_and(|s| s.starts_with("crucible:")) {
+            let mut rng = super::Rng::new(cmd.seed.unwrap_or_else(clock_seed));
+            let level = a.character_level(own);
+            if let Some(engram) = crate::investment::coins::spend(&mut *a.store, class_type, level, &mut rng).flatten() {
+                match super::loot::grant_item(&mut a, own, engram, cmd.seed) {
+                    Ok(one) => {
+                        g.items.extend(one.items);
+                        g.rules.push("coins.exotic");
+                    }
+                    Err(err) => tracing::warn!("the Three of Coins' engram was not given ({err:#})"),
+                }
+            }
+        }
         // The reward list's own reputation (House of Judgment), beside what the line names.
         for (display, value) in &g.for_progression {
             if let Some(name) = super::loot::reputation_of(*display).filter(|_| *value > 0) {
@@ -815,6 +896,13 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
     };
     for (k, v) in attributes {
         store.set_character_attribute(k, v);
+    }
+    // The same save as what was paid. Nothing delivered (an unknown item): the chest is still owed.
+    if let Some(v) = claim.filter(|_| !(g.items.is_empty() && g.currencies.is_empty())) {
+        store.set_character_attribute(trials::FLAWLESS, v);
+        if let Some(emblem) = first_flawless {
+            store.set_character_attribute(trials::FIRST_FLAWLESS, emblem.into());
+        }
     }
     let summary = GrantSummary {
         line,
@@ -831,11 +919,13 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
     // checks above refused another player's under D1_MP=1.
     let mut summary = summary;
     for (name, n) in &reputation {
-        let w = store.add_reputation(name, *n);
+        // A match's and the Prison's; the Vanguard's booster is for strikes, whose reputation the completion pays.
+        let n = if name == "faction_fotc_vanguard" { *n } else { crate::investment::reputation_boost::boosted(store, name, *n) };
+        let w = store.add_reputation(name, n);
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
-    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest)) {
+    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::GoldChest(..))) {
         kept.push(summary.json()); // an opened chest or a public event is no activity: it would push those out of the short list
     }
     let drop = kept.len().saturating_sub(GRANTS_KEPT);
@@ -897,19 +987,26 @@ mod tests {
         assert!(g.rules.contains(&"item.skipped"), "item 1 does not exist");
         assert_eq!(s.currency(869), before + 43);
         // A finished patrol mission's line (`patrol_line` there): reputation beside the stacks.
-        let line = format!("grant {:#018x} 0x00000000 completed rep=faction_fotc_vanguard:40 stacks=3159615086:50 xp=250 source=patrol", s.identity().character);
+        let line = format!("grant {:#018x} 0x00000000 completed rep=faction_fotc_vanguard:40 stacks=3159615086:50,1738186005:2 xp=250 source=patrol", s.identity().character);
         let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
         let had = s.chr().progress.get("faction_fotc_vanguard").copied().unwrap_or(0);
-        execute(&mut s, &c, &index, 0, true).unwrap();
+        let g = execute(&mut s, &c, &index, 0, true).unwrap();
+        assert_eq!(g.currencies, [(currencies::GLIMMER, 50), (currencies::STRANGE_COIN, 2)]);
         assert_eq!((s.currency(869), s.chr().progress["faction_fotc_vanguard"]), (before + 93, had + 40));
         assert_eq!(c.xp, 250, "the store pays it (`grant_for_player`)");
+        // A won round of the Prison (`prison_round_line` there).
+        let line = format!("grant {:#018x} 0x00000000 completed rep=r1_s3_factions_fallen:10 xp=200 source=prison-round", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        let had = s.chr().progress.get("r1_s3_factions_fallen").copied().unwrap_or(0);
+        execute(&mut s, &c, &index, 0, true).unwrap();
+        assert_eq!((s.chr().progress["r1_s3_factions_fallen"], c.xp), (had + 10, 200));
         // A public event's (`event_line` there), twice in a day.
         let line = format!("grant {:#018x} 0x00000000 completed source=public-event event=gold:2882093969", s.identity().character);
         let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
         assert_eq!(format(&c), line);
         let had = s.chr().progress["faction_fotc_vanguard"];
         let paid = [(); 2].map(|_| execute(&mut s, &c, &index, 0, true).unwrap());
-        assert_eq!(paid.each_ref().map(|g| (g.xp, g.items, g.rules[0])), [(4000, 1, "event.first_gold"), (1500, 1, "event.tier")]);
+        assert_eq!(paid.each_ref().map(|g| (g.xp, g.items, g.rules[0])), [(5500, 1, "event.first_gold"), (5500, 1, "event.tier")]);
         assert_eq!(s.chr().progress["faction_fotc_vanguard"], had + 50);
         assert_eq!(parse(&format(&c).split_whitespace().skip(1).collect::<Vec<_>>()).unwrap(), c);
         // The Prison's large chest (`prison_chest_line` there): the first one after Skolas's Revenge has its three extras, once.
@@ -918,7 +1015,24 @@ mod tests {
         assert_eq!(format(&c), line);
         let paid = [(); 2].map(|_| execute(&mut s, &c, &index, 0, true).unwrap());
         assert!((4..=6).contains(&paid[0].items) && (1..=3).contains(&paid[1].items), "{} {}", paid[0].items, paid[1].items);
+        // A Strike Hoard (`hoard_line` there): shut without a Skeleton Key, and one key for each opening.
+        let line = format!("grant {:#018x} 0x00000000 completed source=strike-hoard chest=hoard:strike_overlord", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        assert_eq!(format(&c), line);
+        assert_eq!(execute(&mut s, &c, &index, 0, true).unwrap().items, 0);
+        let key = parse(&["0xd100000000000101", "0", "completed", "stacks=614056762:2"]).unwrap();
+        execute(&mut s, &key, &index, 0, true).unwrap();
+        assert_eq!([(); 3].map(|_| execute(&mut s, &c, &index, 0, true).unwrap().items), [2, 2, 0]);
         assert!(parse(&["0x1", "0", "completed", "chest=vault"]).is_err());
+        // The gold chests (`gold_chest_line` there): the second of a planet gives the next thing, and one opened before nothing.
+        let opened = [276, 280, 276].map(|chest| {
+            let line = format!("grant {:#018x} 0x00000000 completed source=gold-chest chest=gold:earth:{chest}", s.identity().character);
+            let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+            assert_eq!(format(&c), line);
+            execute(&mut s, &c, &index, 0, true).unwrap().items
+        });
+        assert_eq!(opened, [1, 1, 0]);
+        assert!(parse(&["0x1", "0", "completed", "chest=gold:earth:300"]).is_err());
         assert!(parse(&["0x1", "0", "completed", "xp=10001"]).is_err());
     }
 
@@ -964,6 +1078,25 @@ mod tests {
         assert_eq!(dotted.reputation, vec![("r1_s4_tickets.pvp.trials_of_osiris.wins".to_string(), 2)]);
         assert!(parse(&["0x1", "0x2", "completed", "rep=faction_pvp"]).is_err());
         assert!(parse(&["0x1", "0x2", "completed", "rep=:5"]).is_err());
+    }
+
+    #[test]
+    fn a_three_of_coins_pays_at_the_end_of_a_crucible_match_once() {
+        const COINS: &str = "investment.three_of_coins";
+        let mut s = lab_store();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let (activity, _) = currency_activity().unwrap();
+        let ends = |s: &mut Store, source: &str| {
+            let line = format!("{:#018x} {activity:#010x} completed source={source}", s.identity().character);
+            let c = parse(&line.split_whitespace().collect::<Vec<_>>()).unwrap();
+            let paid = execute(s, &c, &index, 0, true).unwrap();
+            (paid.rules.contains(&"coins.exotic"), s.character_attribute(COINS).cloned())
+        };
+        assert_eq!(ends(&mut s, "crucible:won"), (false, None), "no coin was used");
+        s.set_character_attribute(COINS, serde_json::json!([20, true])); // the twentieth: certain
+        assert_eq!(ends(&mut s, "strike"), (false, Some(serde_json::json!([20, true]))), "a strike's end is no Ultra");
+        assert_eq!(ends(&mut s, "crucible:lost"), (true, Some(serde_json::json!([0, false]))));
+        assert!(!ends(&mut s, "crucible:won").0);
     }
 
     #[test]
@@ -1395,6 +1528,143 @@ mod tests {
         assert!(s.chr().profile_stale, "the profile is marked for the push the responder sends");
     }
 
+    /// The first flawless Passage's emblem is in the Lighthouse's chest, once for a character, and not on the reward screen.
+    #[test]
+    fn the_first_flawless_emblem_is_in_the_chest() {
+        const SOLAR_LABOR: u32 = 952_225_323;
+        const DRAUGHT_OF_NECTAR: u32 = 3_043_619_339;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::set_var("D1_TRIALS_FIRST_FLAWLESS_EMBLEM", SOLAR_LABOR.to_string());
+        let mut s = lab_store_with_profile();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let template = fixture("vendor-item-template.obj");
+        let who = s.identity().character;
+        let mut pays = |words: &str| {
+            let line = format!("{who:#018x} 0x00000000 completed {words}");
+            execute_with(&mut s, &parse(&line.split_whitespace().collect::<Vec<_>>()).unwrap(), &index, 0, false, Some(&template)).map(|g| g.items)
+        };
+        let chest = format!("items={DRAUGHT_OF_NECTAR} source=lighthouse");
+        let none = pays(&chest).is_err();
+        s.set_character_attribute("investment.trials.lighthouse", serde_json::json!({"cards": 2}));
+        let mut pays = |words: &str| {
+            let line = format!("{who:#018x} 0x00000000 completed {words}");
+            execute_with(&mut s, &parse(&line.split_whitespace().collect::<Vec<_>>()).unwrap(), &index, 0, false, Some(&template)).unwrap().items
+        };
+        let got = [pays(&chest), pays(&chest)];
+        std::env::remove_var("D1_TRIALS_FIRST_FLAWLESS_EMBLEM");
+        assert!(none, "no flawless Passage, no chest");
+        assert_eq!(got, [2, 1], "the first chest, the next card's");
+    }
+
+    /// A chest gives an emblem once; a ship or anything else it names is given each time.
+    #[test]
+    fn a_chest_does_not_give_an_emblem_already_held() {
+            const EYE_OF_OSIRIS: u32 = 3_017_621_399;
+        const DRAUGHT_OF_NECTAR: u32 = 3_043_619_339;
+        let mut s = lab_store_with_profile();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        // The line `d1-activity-host`'s `GrantForwarder::lighthouse_chest` writes.
+        let line = format!("{:#018x} 0x00000000 completed items={EYE_OF_OSIRIS},{DRAUGHT_OF_NECTAR} source=lighthouse", s.identity().character);
+        let cmd = parse(&line.split_whitespace().collect::<Vec<_>>()).unwrap();
+        let template = fixture("vendor-item-template.obj");
+        assert!(execute_with(&mut s, &cmd, &index, 0, false, Some(&template)).is_err(), "no flawless Passage, no chest");
+        s.set_character_attribute("investment.trials.lighthouse", serde_json::json!({"cards": 2}));
+        let first = execute_with(&mut s, &cmd, &index, 0, false, Some(&template)).unwrap();
+        assert_eq!(first.items, 2);
+        let again = execute_with(&mut s, &cmd, &index, 0, false, Some(&template)).unwrap();
+        assert_eq!(again.items, 1, "the ship only");
+        assert!(execute_with(&mut s, &cmd, &index, 0, false, Some(&template)).is_err(), "paid for both cards");
+        let stacks = GrantCommand { item: Some(NamedItem::Stacks(vec![(3_159_615_086, 5)])), ..cmd };
+        assert!(execute_with(&mut s, &stacks, &index, 0, false, None).is_ok(), "its stacks are a grant of their own");
+        // The Flawless Vigil Ornament, once more with each card.
+        const VIGIL: u32 = 2_601_212_255;
+        for n in 1..=2 {
+            s.set_character_attribute("investment.trials.lighthouse", serde_json::json!({"cards": 2 + n}));
+            let vigil = GrantCommand { item: Some(NamedItem::Stacks(vec![(VIGIL, 1)])), ..stacks.clone() };
+            let g = execute_with(&mut s, &vigil, &index, 0, false, None).unwrap();
+            assert_eq!((g.currencies, g.notes), (vec![(VIGIL, 1)], vec![]), "card {n}");
+        }
+    }
+
+
+    /// A chest that delivered nothing is still owed.
+    #[test]
+    fn a_chest_that_pays_nothing_takes_no_claim() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = lab_store_with_profile();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let owed = serde_json::json!({"cards": 1});
+        s.set_character_attribute("investment.trials.lighthouse", owed.clone());
+        // No item has the hash 1.
+        let line = format!("{:#018x} 0x00000000 completed items=1 source=lighthouse", s.identity().character);
+        let cmd = parse(&line.split_whitespace().collect::<Vec<_>>()).unwrap();
+        let paid = execute_with(&mut s, &cmd, &index, 0, false, Some(&fixture("vendor-item-template.obj")));
+        assert!(!paid.is_ok_and(|g| g.items > 0));
+        assert_eq!(s.character_attribute("investment.trials.lighthouse"), Some(&owed));
+    }
+
+    /// What the launcher's profiles offer after a Trials match: weapons of every slot and none of the Lighthouse's (Adept), armour
+    /// of every class, all of which the item table has and the client can be sent.
+    #[test]
+    fn the_profiles_trials_rewards_can_be_given() {
+        use d1_loadout::model::Tier;
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../tools/launcher");
+        {
+            let file = "session-base.env";
+            let text = std::fs::read_to_string(folder.join(file)).unwrap();
+            let list = |knob: &str| -> Vec<u32> {
+                let value = text.lines().find_map(|l| l.strip_prefix('?')?.strip_prefix(knob)?.strip_prefix('=')).unwrap_or_else(|| panic!("{file}: {knob}"));
+                value.split([',', ':']).filter_map(|h| h.trim().parse().ok()).collect()
+            };
+            let (weapons, armour) = (list("D1_TRIALS_WEAPONS"), list("D1_TRIALS_ARMOUR"));
+            let adept = [list("D1_AH_LIGHTHOUSE_CHEST_Y3"), list("D1_AH_LIGHTHOUSE_CHEST_Y2")].concat();
+            assert!(weapons.iter().all(|h| !adept.contains(h)), "{file}");
+            let def = |h: &u32| {
+                assert!(crate::content::item_index(*h).is_some(), "{file}: the client has no {h}");
+                tables().items.get(h).unwrap_or_else(|| panic!("{file}: {h}"))
+            };
+            assert!(weapons.iter().chain(&armour).all(|h| def(h).tier == Tier::Legendary && def(h).instanced && def(h).primary_max == 400), "{file}");
+            let slots = [1_498_876_634, 2_465_295_065, 953_998_645].map(|b| weapons.iter().filter(|h| def(h).bucket == b).count());
+            assert!(slots.iter().all(|n| *n > 0) && slots.iter().sum::<usize>() == weapons.len(), "{file}: primary, special and heavy {slots:?}");
+            assert_eq!([0, 1, 2].map(|c| armour.iter().filter(|h| def(h).class_type == c).count()), [5; 3], "{file}");
+            assert!(list("D1_TRIALS_NINE_EMBLEMS").iter().chain(&list("D1_TRIALS_FIRST_FLAWLESS_EMBLEM")).all(|h| def(h).instanced), "{file}");
+        }
+    }
+
+    /// What a Trials match may pay: an emblem not held yet, a piece for the class and a weapon, each on its own.
+    #[test]
+    fn a_trials_match_may_pay_more() {
+        use crate::investment::trials::Bonus;
+        const EMBLEMS: [u32; 2] = [664_737_061, 952_225_322];
+        // Burning Eye, and the helmets of the three classes.
+        let (weapons, armour) = (vec![3_490_124_917], vec![1_176_452_006, 380_709_696, 1_059_881_049]);
+        let b = Bonus { emblems: EMBLEMS.to_vec(), emblem_per_cent: 100, weapons, weapon_per_cent: 100, armour, armour_per_cent: 100 };
+        let mut rng = crate::rewards::Rng::new(7);
+        let mut seen = std::collections::BTreeSet::new();
+        for _ in 0..60 {
+            let got = trials_bonus(&b, 1, |h| h == EMBLEMS[0], &mut rng);
+            assert_eq!((got.len(), got[0]), (3, EMBLEMS[1]));
+            seen.extend(got[1..].to_vec());
+        }
+        assert_eq!(seen.into_iter().collect::<Vec<_>>(), [380_709_696, 3_490_124_917], "the Hunter's, and the weapon");
+        assert_eq!(trials_bonus(&b, 1, |_| true, &mut rng).len(), 2, "both emblems held");
+        assert!(trials_bonus(&Bonus { emblem_per_cent: 0, weapon_per_cent: 0, armour_per_cent: 0, ..b.clone() }, 1, |_| false, &mut rng).is_empty());
+        // The chest's: one piece of the armour at most, and nothing else.
+        let chest = Bonus { armour: b.armour.clone(), armour_per_cent: 50, ..Bonus::default() };
+        let rolls: Vec<_> = (0..1_000).map(|_| trials_bonus(&chest, 2, |_| false, &mut rng)).collect();
+        assert!(rolls.iter().all(|r| r.is_empty() || r[..] == [1_059_881_049]), "the Warlock's");
+        assert!((400..600).contains(&rolls.iter().filter(|r| !r.is_empty()).count()));
+        // Neither chance hangs on the other: a third and a tenth, and a thirtieth for both.
+        let b = Bonus { emblem_per_cent: 0, weapon_per_cent: 10, armour_per_cent: 33, ..b };
+        let (mut armour, mut weapon, mut both) = (0, 0, 0);
+        for _ in 0..10_000 {
+            let got = trials_bonus(&b, 1, |_| false, &mut rng);
+            let (a, w) = (got.contains(&380_709_696), got.contains(&3_490_124_917));
+            (armour, weapon, both) = (armour + u32::from(a), weapon + u32::from(w), both + u32::from(a && w));
+        }
+        assert!((3_100..3_500).contains(&armour) && (880..1_120).contains(&weapon) && (250..420).contains(&both), "{armour} {weapon} {both}");
+    }
+
     /// The loot lists of the activity host's definitions: `(activity hash, encounter id or "" for its chest, items)`.
     fn host_lists(file: &str) -> Vec<(u32, String, Vec<u32>)> {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/activities/definitions").join(file);
@@ -1621,8 +1891,8 @@ mod tests {
         };
         let warmind = crate::rewards::THE_WARMIND[0];
         assert_eq!(run(warmind, GrantOutcome::Incomplete), 0, "not finished");
-        assert_eq!(run(0xb9fc_cac5, GrantOutcome::Completed), 0, "Siege of the Warmind");
-        assert_eq!(run(warmind, GrantOutcome::Completed), 1);
+        assert_eq!(run(0xb9fc_cac5, GrantOutcome::Completed), 2, "Siege of the Warmind: its gear only");
+        assert_eq!(run(warmind, GrantOutcome::Completed), 3, "its gear and the Sparrow");
         assert_eq!(run(warmind, GrantOutcome::Completed), 0, "one is held");
         let sparrow = crate::content::item_index(crate::rewards::FIRST_SPARROW).unwrap();
         assert_eq!(crate::tables::tables().items[&sparrow].bucket, 0x0D);

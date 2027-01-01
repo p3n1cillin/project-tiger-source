@@ -19,5 +19,6 @@ sequence seq_d_o2_s07  # recorded sequences
 sequence seq_d_o2_s08  # recorded sequences
 sequence seq_d_o2_s11  # recorded sequences
 sequence seq_music_accelerator  # recorded sequences
+sequence seq_music_ascent  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_music_launchtubes  # recorded sequences

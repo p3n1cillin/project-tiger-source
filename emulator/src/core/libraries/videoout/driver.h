@@ -55,6 +55,12 @@ struct VideoOutPort {
         vo_cv.wait(lk, pred);
     }
 
+    /// D1: as WaitVoLabel, but returns after `limit` at the latest.
+    void WaitVoLabelFor(std::chrono::microseconds limit, auto&& pred) {
+        std::unique_lock lk{vo_mutex};
+        vo_cv.wait_for(lk, limit, pred);
+    }
+
     void SignalVoLabel() {
         std::scoped_lock lk{vo_mutex};
         vo_cv.notify_one();
@@ -115,6 +121,7 @@ private:
     VideoOutPort main_port{};
     std::jthread present_thread;
     std::queue<Request> requests;
+    std::condition_variable requests_cv; ///< D1: the present thread sleeps until a frame comes
 };
 
 } // namespace Libraries::VideoOut

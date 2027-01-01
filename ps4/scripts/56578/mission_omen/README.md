@@ -94,11 +94,11 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The dialogue and music sequences (`0x9368148a`) and the objectives' own incoming and completion lines beyond waiting on them.
+- The dialogue and music sequences (`0x9368148a`) and the objectives' own incoming and completion lines beyond waiting on them. The Wall bundle's own sequence row `seq_rupture_denial` (name hash 1986483010, in the content export) is not cued either: a recording of the original has the row, but no step of ours is its moment, so the scripts never play it.
 - The hold-to-breach and hold-to-wall door devices, the taken lure object and device, the music score, the nav points and action points, the open-breech-door trigger and volume (no phase prefix).
 - The ship's second-tier squads (`_t2`), the rearguard phalanx, the invulnerability and half-damage hop-ons and filters, the dropship's command scripts.
 - The hold's front-room psions and nook fodder, the mid room's catwalk anchor, the room triggers.
-- The Wall's gateway prefab's objects, the blight objects, the explosive thrall and the other Taken thralls, the cheese punish squads other than the one under the portal, the boss knights, the second-tier squads, the wall trigger, the Rocksteady's death trigger, the thrall trackers, the boss performance and the portal anchors' spawn information.
+- The Wall's gateway prefab's other objects (its device and object are written, and the push volumes a recording of the original has from the moment the wall's area loads: `_o_gateway_push_1`, `_o_gateway_push_2` and `_o_gateway_extended_push[0..3]`), the blight objects, the explosive thrall and the other Taken thralls, the cheese punish squads other than the one under the portal, the boss knights, the second-tier squads, the wall trigger, the Rocksteady's death trigger, the thrall trackers, the boss performance and the portal anchors' spawn information.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

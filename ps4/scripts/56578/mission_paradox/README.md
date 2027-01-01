@@ -71,7 +71,9 @@ Order is `capture` for the first four phases, inferred for the rest (above). The
 | 5 | `pit_chase_phase` | `raid_pit` (136) | none (inferred) | `bundle_f9440ab9` | starts the waves 1 to 3 one at a time (ours), then wave 4 at the chase trigger; ends as the boss is there |
 | 6 | `pit_boss_phase` | `raid_pit` (136) | kill the boss (inferred place) | `bundle_f9440ab9` | done once the waves and the boss squad are dead (ours) |
 | 7 | `pit_scan_phase` | `raid_pit` (136) | scan the remains (inferred place) | none | the ghost link's scan (seen in a lab game), or 300 s (open value, ours) |
-| 8 | `buffer_phase` | `raid_pit` (136) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 8 | `throne_secret_phase` | `raid_pit` (136) | the secret objective, in activity 260 only | `bundle_ed748528` | ends at once unless all three Ghosts are found; the throne's trigger, then its waves |
+| 9 | `throne_chest_phase` | `raid_pit` (136) | the secret chest objective, in activity 260 only | `bundle_ed748528` | ends at once likewise; the chest opened, or 180 s (open value, ours) |
+| 10 | `buffer_phase` | `raid_pit` (136) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice the phase is entered in in that run.
 
@@ -91,15 +93,15 @@ The test also checks that every declared member (77 of them) is a row of its bun
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: whether the vault's gate trigger is what opens the vault; whether the client shows and reports the ghost link; the secret path (the secret objective, the secret chest objective, the two throne phases, slice 144); the pit floor trigger (no phase prefix); the conditions of every trigger; the cinematics; the buffer phase.
+Open: whether the vault's gate trigger is what opens the vault; whether the client shows and reports the ghost link; whether the secret path plays as written (activity 260; not yet seen in a game); the pit floor trigger (no phase prefix); the conditions of every trigger; the cinematics; the buffer phase.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`), the memory objects and sequences, the objectives' own incoming and completion lines beyond waiting on them.
-- The secret objective and secret chest objective, the throne phases, the throne chest door, the pit floor trigger.
+- The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`), the objectives' own incoming and completion lines beyond waiting on them.
+- The pit floor trigger.
 - The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the monitor, the volumes and the AI objective (the vault's gate, the bridge door, the Taken area effect and the pit's door are ordered; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1); the vault's squads and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).
-- The pit's wave 2 to 4 boss and spawn squads, the shield generators and detain applicator, the shield hop-ons and filter, the blight spawners, the boss performance, look trigger and teleport and chase points, the AI objective.
+- The pit's wave 2 to 4 boss and spawn squads, the detain applicator, the weakness hop-on, the blight spawners, the boss performance, look trigger and chase points, the AI objective.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

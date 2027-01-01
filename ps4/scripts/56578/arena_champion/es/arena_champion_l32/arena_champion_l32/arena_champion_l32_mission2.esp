@@ -26,9 +26,9 @@
 
 @hard_wipe()
 arena_champion_l32_objective round_1_objective
-arena_champion_l32_objective round_2_objective
+arena_champion_l32_objective_count round_2_objective
 arena_champion_l32_objective round_3_objective
-arena_champion_l32_objective round_4_objective
+arena_champion_l32_objective_count round_4_objective
 arena_champion_l32_objective round_5_objective
 arena_champion_l32_objective airlock_objective
 trigger_volume airlock_trigger_volume
@@ -82,6 +82,7 @@ script main():
         arena_champion_l32_vex.r1_exit()
         round_1_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()
+        arena_champion_l32_sequences.pay_round()
         sleep_until(arena_champion_l32_sequences.done_seq_round_end())
     # ---- round 2: vex with the defend twist
     if arena_champion_l32_sequences.round_at() <= 2:
@@ -106,6 +107,7 @@ script main():
         sleep(10)
         arena_champion_l32_vex.r2_wave1()
         sleep_until(arena_champion_l32_vex.r2_wave1_down())
+        round_2_objective.count(1)
         arena_champion_l32_sequences.start_seq_wave_start_vex()
         sleep(4)
         arena_champion_l32_vex.r2_wave2()
@@ -114,11 +116,14 @@ script main():
         sleep_until(arena_champion_l32_vex.r2_twist_done())
         arena_champion_l32_sequences.start_seq_success()
         sleep_until(arena_champion_l32_vex.r2_wave2_down())
+        round_2_objective.count(2)
         arena_champion_l32_vex.r2_wave3()
         sleep_until(arena_champion_l32_vex.r2_wave3_down())
+        round_2_objective.count(3)
         arena_champion_l32_vex.r2_exit()
         round_2_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()
+        arena_champion_l32_sequences.pay_round()
         sleep_until(arena_champion_l32_sequences.done_seq_round_end())
     # ---- round 3: fallen boss (sq_boss)
     if arena_champion_l32_sequences.round_at() <= 3:
@@ -156,6 +161,7 @@ script main():
         arena_champion_l32_fallen.r3_exit()
         round_3_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()
+        arena_champion_l32_sequences.pay_round()
         sleep_until(arena_champion_l32_sequences.done_seq_round_end())
     # ---- round 4: vex with the vip twist
     if arena_champion_l32_sequences.round_at() <= 4:
@@ -180,6 +186,7 @@ script main():
         sleep(10)
         arena_champion_l32_vex.r4_wave1()
         sleep_until(arena_champion_l32_vex.r4_wave1_down())
+        round_4_objective.count(1)
         arena_champion_l32_sequences.start_seq_wave_start_vex()
         sleep(4)
         arena_champion_l32_vex.r4_wave2()
@@ -188,11 +195,14 @@ script main():
         sleep_until(arena_champion_l32_vex.r4_twist_done())
         arena_champion_l32_sequences.start_seq_success()
         sleep_until(arena_champion_l32_vex.r4_wave2_down())
+        round_4_objective.count(2)
         arena_champion_l32_vex.r4_wave3()
         sleep_until(arena_champion_l32_vex.r4_wave3_down())
+        round_4_objective.count(3)
         arena_champion_l32_vex.r4_exit()
         round_4_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()
+        arena_champion_l32_sequences.pay_round()
         sleep_until(arena_champion_l32_sequences.done_seq_round_end())
     # ---- round 5: vex boss (sq_boss_qodron), the last round
     if arena_champion_l32_sequences.round_at() <= 5:
@@ -224,6 +234,7 @@ script main():
         arena_champion_l32_vex.r5_exit()
         round_5_objective.finish()
         arena_champion_l32_sequences.start_seq_round_end()
+        arena_champion_l32_sequences.pay_round()
         sleep_until(arena_champion_l32_sequences.done_seq_round_end())
     # ---- the last airlock and the victory line
     airlock_objective.announce()

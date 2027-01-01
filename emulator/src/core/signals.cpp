@@ -19,6 +19,7 @@
 #include "common/path_util.h"
 #include "common/signal_context.h"
 #include "common/singleton.h"
+#include "core/arm64/guest_cpu.h"
 #include "core/cpu_patches.h" // Windows static guest red-zone protection
 #include "core/d1_playtrace.h"
 #include "core/libraries/kernel/kernel.h"
@@ -696,6 +697,11 @@ void SignalHandler(int sig, siginfo_t* info, void* raw_context) {
     auto* thread = g_curthread;
     const auto* signals = Signals::Instance();
 
+#ifdef ARCH_ARM64
+    if (Core::Arm64::HandleFault(sig, raw_context)) {
+        return;
+    }
+#endif
     auto* code_address = Common::GetRip(raw_context);
 
     Ucontext context{info, reinterpret_cast<ucontext_t*>(raw_context)};
@@ -716,9 +722,19 @@ void SignalHandler(int sig, siginfo_t* info, void* raw_context) {
         const bool is_write = Common::IsWriteError(raw_context);
         const bool is_exec = Common::IsExecuteError(raw_context);
         if (!signals->DispatchAccessViolation(raw_context, info->si_addr)) {
+#ifdef ARCH_ARM64
+            // The game's own handler swallows the fault: say where it was first.
+            static std::atomic<int> faults_logged{0};
+            if (faults_logged.fetch_add(1, std::memory_order_relaxed) < 8) {
+                Core::Arm64::LogFault(raw_context);
+            }
+#endif
             if (thread && thread->DispatchSignal(NativeToOrbisSignal(sig), info_p, context_p)) {
                 return;
             }
+#ifdef ARCH_ARM64
+            Core::Arm64::LogFault(raw_context);
+#endif
             D1PlayTrace::NoteCrash(static_cast<std::uint32_t>(sig), code_address); // D1
             UNREACHABLE_MSG("Unhandled access violation at code address {}: {} address {}",
                             fmt::ptr(code_address),

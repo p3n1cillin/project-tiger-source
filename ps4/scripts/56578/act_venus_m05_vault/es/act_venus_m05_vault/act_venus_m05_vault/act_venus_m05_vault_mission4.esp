@@ -91,54 +91,60 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(pf_po_vault_terminal.seq_is_done())
+    sleep(2.1)
+    bundle_a7fdba00.seq_act_venus_m5_outro_music.cue_start()
+
+@startup()
+script seq_cue_3():
     sleep_until(pf_defend_terminal.seq_is_up())
     bundle_a7fdba00.seq_vn05_020_s060.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(pf_ia_vault_repair1.used())
     sleep(1)
     bundle_a7fdba00.seq_vn05_020_s090.cue_start()
 
 @startup()
-script seq_cue_4():
+script seq_cue_5():
     sleep_until(pf_po_vault_repair1.seq_is_done())
     sleep(0.6)
     bundle_a7fdba00.seq_vn05_020_s100.cue_start()
 
 @startup()
-script seq_cue_5():
+script seq_cue_6():
     sleep_until(pf_ia_vault_repair2.used())
     sleep(1)
     bundle_a7fdba00.seq_vn05_020_s110.cue_start()
 
 @startup()
-script seq_cue_6():
+script seq_cue_7():
     sleep_until(bundle_a7fdba00.seq_vn05_020_s110.is_done())
     sleep(1.8)
     bundle_a7fdba00.seq_vn05_020_s125.cue_start()
 
 @startup()
-script seq_cue_7():
+script seq_cue_8():
     sleep_until(pf_po_kill.seq_is_done())
     sleep(8.5)
     bundle_a7fdba00.seq_vn05_020_s127.cue_start()
     bundle_a7fdba00.seq_act_venus_m5_cue2_music.cue_mask(15)
 
 @startup()
-script seq_cue_8():
+script seq_cue_9():
     sleep_until(pf_po_vault_terminal.seq_is_done())
     sleep(1.2)
     bundle_a7fdba00.seq_vn05_020_s130.cue_start()
 
 @startup()
-script seq_cue_9():
+script seq_cue_10():
     sleep_until(pf_ia_vault_repair2.used())
     sleep(0.7)
     bundle_a7fdba00.seq_act_venus_m5_cue2_music.cue_mask(3)
 
 @startup()
-script seq_cue_10():
+script seq_cue_11():
     sleep_until(pf_ia_vault_terminal.used())
     sleep(2.1)
     bundle_a7fdba00.seq_act_venus_m5_cue2_music.cue_stop()

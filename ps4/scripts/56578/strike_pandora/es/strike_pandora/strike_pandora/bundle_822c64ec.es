@@ -8,3 +8,4 @@
 @activity_bundle(0x822c64ec)
 sequence seq_hss_pan_010_20  # recorded sequences
 sequence seq_hss_pan_040_10  # recorded sequences
+sequence seq_hss_pan_040_20  # recorded sequences

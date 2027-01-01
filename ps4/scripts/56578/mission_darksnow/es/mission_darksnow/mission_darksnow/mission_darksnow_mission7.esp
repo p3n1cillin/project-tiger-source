@@ -8,10 +8,10 @@
 # airfield's second slice); which cinematic it is is not observed, so that this phase is that one
 # is inferred from its name and the type-60 order, and it is scripted last. The activity is
 # completed as the phase starts (that run shows the completion before the cinematic), then the
-# fade-out sequence plays (its order against the cinematic is inferred from the names), then the
-# cinematic bookend_159_sep_exit_cinematic. The lifetime then ends the game after the results (30
-# follows the #506 scripts' usage, unverified). What the cinematic shows is not written; playback
-# is never on the wire.
+# cinematic bookend_159_sep_exit_cinematic plays. The phase's fade-out sequence
+# (fade_out_sequence) is not started: its place was only inferred from the names. The lifetime
+# then ends the game after the results (30 follows the #506 scripts' usage, unverified). What the
+# cinematic shows is not written; playback is never on the wire.
 
 mission_darksnow_cutscene bookend_159_sep_exit_cinematic
 mission_darksnow_hovering_ship exfil_airfield_phase

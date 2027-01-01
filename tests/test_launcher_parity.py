@@ -66,7 +66,7 @@ def setting_surfaces():
 
 
 # Differences between these specific persistence surfaces, not blanket absence from the app.
-EXPECTED_WINDOWS_KEYS = set("D1_LAUNCHER_AUTO_REPORTS D1_MOUSE_BUTTONS D1_MOUSE_CURSOR D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_VIDEO".split())
+EXPECTED_WINDOWS_KEYS = set("D1_LAUNCHER_ASCEND_TO_LIGHT D1_LAUNCHER_AUTO_REPORTS D1_LAUNCHER_NO_IDLE_KICK D1_MOUSE_BUTTONS D1_MOUSE_CURSOR D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_VIDEO".split())
 EXPECTED_UNIX_KEYS = set("D1_CREATE_GUARDIAN D1_EMU D1_EMU_BIN D1_GAME D1_NO_UPDATE_CHECK D1_SRC D1_UPDATE D1_USE_OWN".split())
 
 
@@ -231,7 +231,7 @@ class Parity(unittest.TestCase):
         self.assertIn("D1_LAUNCHER_TOWER_NPCS", mac)
         self.assertIn('self.script_cmd("items-env")', ui)
         for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
-            for knob in ("D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_FPS60", "D1_LAUNCHER_WIDTH", "D1_LAUNCHER_HEIGHT"):
+            for knob in ("D1_LAUNCHER_DIRECT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_FPS60", "D1_LAUNCHER_WIDTH", "D1_LAUNCHER_HEIGHT"):
                 self.assertRegex(read(path), rf"\$\{{{knob}[:}}]", path)
 
     def test_unix_servers_get_the_games_packages(self):

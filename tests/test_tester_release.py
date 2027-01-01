@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "tools" / "release" / "New-TesterRelease.ps1"
 PWSH = shutil.which("pwsh")
-SERVERS = ["d1-responder", "d1-activity-host", "shadnet-server", "d1-oracle", "d1-pkg", "d1-relay"]
+SERVERS = ["d1-responder", "d1-activity-host", "shadnet-server", "d1-oracle", "d1-pkg", "d1-relay", "d1-link"]
 GIT_ENV = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.invalid",
            "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.invalid"}
 
@@ -299,6 +299,49 @@ class TesterRelease(unittest.TestCase):
             self.assertEqual(z.read("bin/native/mods/chat/main.js"), z.read("mods/chat/main.js"))
             self.assertIn("  bin/native/mods/chat/main.js", sums)
             self.assertNotIn("bin/native/mods/runtime/d1mod.h", names)
+            self.assertFalse([n for n in names if "fidelityfx" in n])
+
+        # AMD's two FSR files go beside the game, and only the pinned ones
+        fsr = self.tmp / "fsr"
+        fsr.mkdir()
+        files = {"amd_fidelityfx_loader_vk.dll": b"loader", "amd_fidelityfx_upscaler_vk.dll": b"upscaler"}
+        native = ("-NativeExe", str(exe), "-SdlZip", str(sdl), "-TestSdlSha256", hashlib.sha256(sdl.read_bytes()).hexdigest(), "-FsrDir", str(fsr))
+        pins = ("-TestFsrSha256", ",".join(hashlib.sha256(b).hexdigest() for b in files.values()))
+        (fsr / "amd_fidelityfx_loader_vk.dll").write_bytes(b"loader")
+        r = self.run_script(*native, *pins, "-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("has no amd_fidelityfx_upscaler_vk.dll", said(r))
+        (fsr / "amd_fidelityfx_upscaler_vk.dll").write_bytes(b"upscaler")
+        r = self.run_script(*native, "-DryRun")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("refusing amd_fidelityfx_loader_vk.dll", said(r))
+        r = self.run_script(*native, *pins)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            for name, data in files.items():
+                self.assertEqual(z.read(f"bin/native/{name}"), data)
+                self.assertIn(f"  bin/native/{name}", z.read("SHA256SUMS.txt").decode())
+            self.assertIn("AMD FSR SDK 2.4.0", z.read("RELEASE.txt").decode())
+            self.assertNotIn("bin/native/libxess.dll", z.namelist())
+
+        # and Intel's XeSS, with its licence beside it
+        xess = self.tmp / "xess"
+        xess.mkdir()
+        files = {"libxess.dll": b"xess", "XESS-LICENSE.txt": b"terms"}
+        native = native[:-2] + ("-XessDir", str(xess))
+        pins = ("-TestXessSha256", ",".join(hashlib.sha256(b).hexdigest() for b in files.values()))
+        (xess / "libxess.dll").write_bytes(b"xess")
+        r = self.run_script(*native, *pins, "-DryRun")
+        self.assertIn("has no XESS-LICENSE.txt", said(r))
+        (xess / "XESS-LICENSE.txt").write_bytes(b"terms")
+        r = self.run_script(*native, "-DryRun")
+        self.assertIn("refusing libxess.dll", said(r))
+        r = self.run_script(*native, *pins)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            for name, data in files.items():
+                self.assertEqual(z.read(f"bin/native/{name}"), data)
+            self.assertIn("Intel XeSS SDK 3.0.2", z.read("RELEASE.txt").decode())
 
     def test_tim_is_bundled_with_its_licences_and_under_the_same_rules(self):
         tim = self.out.parent / "tim"

@@ -68,6 +68,10 @@ export function ownTokens(top) {
 
 export const isTop = (o) => !o.name.includes(".") && !o.name.startsWith("pf_");
 
+// The name hash of tasks[i]. The content's list is task_names[influencer]; the export numbers it in a row (tasks[i].name =
+// task_names[i + 1]), which is another task's name wherever an influencer number is skipped. undefined: the export has cut it off.
+export const taskName = (tasks, i) => (tasks[i].influencer === undefined ? tasks[i] : tasks[tasks[i].influencer - 1])?.name;
+
 // objectives: the rows (typeId Objective, with a non-empty tasks) of the squad's bundle. mode: "1" | "base".
 // Returns { objective: row, rule, task?: index } or { open: "several" | "none" }.
 export function pickObjective({ objectives, rowName, fnv1, mode }) {
@@ -77,11 +81,11 @@ export function pickObjective({ objectives, rowName, fnv1, mode }) {
   // The exact names settle it when any objective has one; only then the plural, as pickNameTask.
   for (const cands of [stems, stems.map((c) => `${c}s`)]) {
     const hashes = cands.map((c) => fnv1(c) >>> 0);
-    const named = objectives.filter((o) => o.tasks.some((t) => hashes.includes(t.name >>> 0)));
+    const named = objectives.filter((o) => o.tasks.some((_, i) => hashes.includes(taskName(o.tasks, i) >>> 0)));
     if (named.length === 1) {
       const o = named[0];
       for (const h of hashes) {
-        const at = o.tasks.findIndex((t) => (t.name >>> 0) === h);
+        const at = o.tasks.findIndex((_, i) => (taskName(o.tasks, i) >>> 0) === h);
         if (at >= 0) return { label: cands[hashes.indexOf(h)], objective: o, rule: "task-name", task: at };
       }
     }

@@ -30,7 +30,9 @@
 //! ```
 //!
 //! It never waits: the line is queued to a writer thread (a disk stall must not hold the
-//! connection loop past the client's host-silence limit), so it returns at once. The host's one
+//! connection loop past the client's host-silence limit), so it returns at once. While the command file
+//! can't be opened or the disk is full, the lines wait there in their order ([`GIVE_UP`], [`QUEUE`]); one the store may
+//! have read a part of is never written again. A line that is lost is an error in the log, whole, to be given by hand. The host's one
 //! rewards trait, [`crate::rewards::ActivityRewards`] (stream K), is implemented here over it, for
 //! both of its callers: the script bridge (a `CharacterRef` holding the client's 40-byte identity)
 //! and stream G's open world (a `CharacterRef::from_key` holding the 8-byte key).
@@ -41,8 +43,9 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// Raid loot as unsolicited pushes (private capture analysis, build 51539: no client claim): encounter loot and the chest go to
 /// the store as `items=` grants. Default off.
@@ -174,6 +177,92 @@ pub fn kill_line(target: &GrantTarget, count: u32, of: &[u32]) -> Result<String,
     Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") } + &of_word(of))
 }
 
+/// `as CHARACTER discovered SUB`: a gold chest opened, or a Calcified Fragment found, for good.
+pub fn discovered_line(target: &GrantTarget, sub: u16) -> Result<String, String> {
+    Ok(format!("as {} discovered {sub}", target_word(target)?))
+}
+
+/// `as CHARACTER found SUB`: what the player's account found, by its byte in the account's field [10].
+pub fn found_line(target: &GrantTarget, sub: u16) -> Result<String, String> {
+    Ok(format!("as {} found {sub}", target_word(target)?))
+}
+
+/// `as CHARACTER medal NAME`: a strike medal or an Orb of Light, for the bounties that count them.
+pub fn medal_line(target: &GrantTarget, name: &str, playlist: u32) -> Result<String, String> {
+    let at = if playlist == 0 { String::new() } else { format!(" in={playlist:#010x}") };
+    Ok(format!("as {} medal {name}{at}", target_word(target)?))
+}
+
+/// The words of a kill's incidents, from the responder's table.
+pub fn kill_words(of: &[u32]) -> Vec<&'static str> {
+    static K: std::sync::OnceLock<std::collections::HashMap<u32, Vec<&'static str>>> = std::sync::OnceLock::new();
+    let kinds = K.get_or_init(|| {
+        include_str!("../../d1-responder/data/social/kill-kinds.tsv").lines()
+            .filter_map(|l| l.split_once('\t')).filter_map(|(i, words)| Some((i.parse().ok()?, words.split(',').collect()))).collect()
+    });
+    of.iter().filter_map(|i| kinds.get(i)).flatten().copied().collect()
+}
+
+/// What no report says of an enemy's defeat, as `of=` numbers beside the match's ([`crate::pvp_driver::kill_facts`]).
+pub mod streak_facts {
+    pub const THIRTIETH_IN_LIFE: u32 = 100_101;
+    /// The last of so many within three seconds, with a weapon of the slot or with anything.
+    pub const FIFTH_RAPID_HEAVY: u32 = 100_102;
+    pub const THIRD_RAPID_SPECIAL: u32 = 100_103;
+    pub const FIFTH_RAPID: u32 = 100_104;
+    pub const TENTH_RAPID: u32 = 100_105;
+}
+
+/// A player's kills of enemies since they last died, and when the last ones of each rapid streak fell.
+#[derive(Default)]
+struct Streaks {
+    life: u32,
+    at: [std::collections::VecDeque<Instant>; 4],
+}
+
+impl Streaks {
+    /// `(the word it has to have, how many, within so many seconds, the fact)`. The seconds are the bounties' own, but the last:
+    /// "within a short duration" is all its text says, and 10 is ours.
+    const RAPID: [(&'static str, usize, u64, u32); 4] = [
+        ("heavy", 5, 3, streak_facts::FIFTH_RAPID_HEAVY),
+        ("special", 3, 3, streak_facts::THIRD_RAPID_SPECIAL),
+        ("", 5, 3, streak_facts::FIFTH_RAPID),
+        ("", 10, 10, streak_facts::TENTH_RAPID),
+    ];
+
+    fn kill(&mut self, count: u32, words: &[&str], now: Instant) -> Vec<u32> {
+        let was = self.life;
+        self.life = was.saturating_add(count);
+        let mut facts = Vec::new();
+        if was < 30 && self.life >= 30 {
+            facts.push(streak_facts::THIRTIETH_IN_LIFE);
+        }
+        for (at, (word, many, within, fact)) in self.at.iter_mut().zip(Self::RAPID) {
+            if !word.is_empty() && !words.contains(&word) {
+                continue;
+            }
+            at.retain(|t| now.saturating_duration_since(*t).as_secs_f64() <= within as f64);
+            at.extend((0..count).map(|_| now));
+            if at.len() >= many {
+                at.clear();
+                facts.push(fact);
+            }
+        }
+        facts
+    }
+}
+
+/// Every player's [`Streaks`], for all the forwarders of the process.
+fn streaks() -> &'static Mutex<std::collections::HashMap<u64, Streaks>> {
+    static S: std::sync::OnceLock<Mutex<std::collections::HashMap<u64, Streaks>>> = std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// `kill CHARACTER in=PLAYLIST [of=N,N]`: another Guardian, defeated in a Crucible match.
+pub fn guardian_line(target: &GrantTarget, playlist: u32, of: &[u32]) -> Result<String, String> {
+    Ok(format!("kill {} in={playlist:#010x}{}", target_word(target)?, of_word(of)))
+}
+
 pub fn handoff_line(target: &GrantTarget, next_index: u16, from_hash: u32, next_hash: u32) -> Result<String, String> {
     Ok(format!("handoff {} {next_index} from={from_hash:#010x} hash={next_hash:#010x}", target_word(target)?))
 }
@@ -233,7 +322,9 @@ pub fn rolls_engrams(on: bool, outcome: &crate::rewards::ActivityOutcome) -> boo
 }
 
 /// ── stream R ── A Crucible outcome as one log word: `crucible:won` / `crucible:lost`, then
-/// `:mercy`, `:ib` (Iron Banner), `:place=N` and `:trials=W-L` (with `:flawless`, `:ended`).
+/// `:mercy`, `:ib` (Iron Banner), `:place=N`, `:top=N` (on the own team), `:score=N`, `:assists=N`, `:rounds=N`, `:fireteam`,
+/// `:kills=N:deaths=N:primary=N:best=N:podium=N` ([`crate::pvp_driver::CrucibleOutcome`]), in a mode with rounds
+/// what its bounties count (`:teamkills=N:revives=N:wlt=WON-LOST-TIED:row=N:streaks=N`, [`crate::pvp_driver::Tally`]) and `:trials=W-L` (with `:flawless`, `:ended`).
 pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     use crate::pvp_driver::{CardState, Faction};
     let mut s = format!("crucible:{}", if c.won { "won" } else { "lost" });
@@ -243,7 +334,14 @@ pub fn crucible_source(c: &crate::pvp_driver::CrucibleOutcome) -> String {
     if c.faction == Faction::IronBanner {
         s += ":ib";
     }
-    s += &format!(":place={}", c.place);
+    s += &format!(":place={}:top={}:score={}:assists={}:rounds={}", c.place, c.team_place, c.score, c.assists, c.rounds);
+    if c.fireteam {
+        s += ":fireteam";
+    }
+    s += &format!(":kills={}:deaths={}:primary={}:best={}:podium={}", c.kills, c.deaths, c.primary, c.fireteam_place, c.podium);
+    if let Some(t) = c.tally {
+        s += &format!(":teamkills={}:revives={}:wlt={}-{}-{}:row={}:streaks={}", t.team_kills, t.revives, t.won, t.lost, t.tied, t.row, t.streaks);
+    }
     if let Some(t) = c.trials {
         s += &format!(":trials={}-{}", t.wins, t.losses);
         match t.state {
@@ -280,34 +378,86 @@ fn open_append(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::OpenOptions::new().create(true).append(true).open(path)
 }
 
-/// Append one newline-terminated record without retrying delivery.
-pub fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
-    open_append(path)?.write_all(format!("{line}\n").as_bytes())
-}
+/// How long the lines wait in all while nothing gets through, and how many of them. Both ours: a full disk or a held file
+/// can be put right in that time, and a raid's kills fit.
+const GIVE_UP: Duration = Duration::from_secs(300);
+const QUEUE: usize = 4096;
 
-// Local worker policy, not a guarantee of store delivery. Never replay after opening.
-const OPEN_ATTEMPTS: usize = 3;
-const OPEN_DELAY: std::time::Duration = std::time::Duration::from_millis(25);
-
+/// Why a line is not in the command file.
 #[derive(Debug)]
-enum AppendFailure {
-    NotOpened(std::io::Error),
-    DeliveryUnknown(std::io::Error),
+pub enum AppendFailure {
+    /// Nothing of it is: it can be written again.
+    NotWritten(std::io::Error),
+    /// A part of it may be, and the store may have read that: written again it could pay twice.
+    Unknown(std::io::Error),
 }
 
-fn append_reward<W: Write>(
-    line: &str,
-    mut open: impl FnMut() -> std::io::Result<W>,
-    mut wait: impl FnMut(),
-) -> Result<(), AppendFailure> {
-    let mut attempts = 0;
-    loop {
-        attempts += 1;
-        match open() {
-            Ok(mut file) => return file.write_all(format!("{line}\n").as_bytes())
-                .map_err(AppendFailure::DeliveryUnknown),
-            Err(e) if attempts == OPEN_ATTEMPTS => return Err(AppendFailure::NotOpened(e)),
-            Err(_) => wait(),
+impl std::fmt::Display for AppendFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotWritten(e) => write!(f, "nothing written: {e}"),
+            Self::Unknown(e) => write!(f, "perhaps written in part: {e}"),
+        }
+    }
+}
+
+/// Append one line, once.
+pub fn append_line(path: &Path, line: &str) -> Result<(), AppendFailure> {
+    append_to(|| open_append(path), line)
+}
+
+fn append_to<W: Write>(open: impl FnOnce() -> std::io::Result<W>, line: &str) -> Result<(), AppendFailure> {
+    use std::io::ErrorKind::{Interrupted, QuotaExceeded, StorageFull, WriteZero};
+    let mut file = open().map_err(AppendFailure::NotWritten)?;
+    let text = format!("{line}\n");
+    let mut left = text.as_bytes();
+    while !left.is_empty() {
+        let e: std::io::Error = match file.write(left) {
+            Ok(n @ 1..) => {
+                left = &left[n..];
+                continue;
+            }
+            Ok(0) => WriteZero.into(),
+            Err(e) if e.kind() == Interrupted => continue,
+            Err(e) => e,
+        };
+        // A full disk took nothing. Any other failure may have come after some of it was written.
+        let nothing = left.len() == text.len() && matches!(e.kind(), StorageFull | QuotaExceeded);
+        return Err(if nothing { AppendFailure::NotWritten(e) } else { AppendFailure::Unknown(e) });
+    }
+    Ok(())
+}
+
+/// The writer's thread: each line once, in the order they came. While nothing gets through it tries the oldest again, for
+/// [`GIVE_UP`] in all; after that each line has one try, until one gets through.
+fn write_lines(lines: Receiver<String>, mut append: impl FnMut(&str) -> Result<(), AppendFailure>, mut wait: impl FnMut(Duration)) {
+    let mut waited = Duration::ZERO;
+    let mut torn = false;
+    for line in lines {
+        let mut pause = Duration::from_millis(25);
+        loop {
+            // After a line that broke off, this one starts on a line of its own.
+            let text = if torn { format!("\n{line}") } else { line.clone() };
+            match append(&text) {
+                Ok(()) => {
+                    tracing::info!("⭐ rewards: forwarded to the store: {line}");
+                    (waited, torn) = (Duration::ZERO, false);
+                    break;
+                }
+                Err(AppendFailure::NotWritten(e)) if waited < GIVE_UP => {
+                    if waited.is_zero() {
+                        tracing::warn!("⛔ rewards: the store's command file takes nothing ({e}); trying again: {line}");
+                    }
+                    wait(pause);
+                    waited += pause;
+                    pause = (pause * 2).min(Duration::from_secs(1));
+                }
+                Err(e) => {
+                    torn = torn || matches!(e, AppendFailure::Unknown(_));
+                    tracing::error!("⛔ rewards: {e}: LOST, to be given by hand: {line}");
+                    break;
+                }
+            }
         }
     }
 }
@@ -316,7 +466,7 @@ fn append_reward<W: Write>(
 #[derive(Clone)]
 pub struct GrantForwarder {
     path: PathBuf,
-    tx: Arc<Mutex<Sender<String>>>,
+    tx: Arc<Mutex<SyncSender<String>>>,
     /// `D1_KILL_XP` is on: enemy kills are forwarded.
     kill_xp: bool,
     /// `D1_ENEMY_DROPS` is on: kills are offered for a drop.
@@ -333,19 +483,11 @@ impl GrantForwarder {
     /// A forwarder writing to `path` (the responder's `D1_STORE_CONTROL`).
     pub fn new(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
-        let (tx, rx) = channel::<String>();
+        let (tx, rx) = sync_channel::<String>(QUEUE);
         let at = path.clone();
         std::thread::Builder::new()
             .name("grant-forward".into())
-            .spawn(move || {
-                for line in rx {
-                    match append_reward(&line, || open_append(&at), || std::thread::sleep(OPEN_DELAY)) {
-                        Ok(()) => tracing::info!("⭐ rewards: forwarded to the store: {line}"),
-                        Err(AppendFailure::NotOpened(e)) => tracing::warn!("⛔ rewards: command file not opened after {OPEN_ATTEMPTS} attempts: {e} - grant not written: {line}"),
-                        Err(AppendFailure::DeliveryUnknown(e)) => tracing::warn!("⛔ rewards: command write failed: {e}; delivery unknown, not retrying: {line}"),
-                    }
-                }
-            })
+            .spawn(move || write_lines(rx, |line| append_line(&at, line), std::thread::sleep))
             .expect("spawn the grant writer");
         Self { path, tx: Arc::new(Mutex::new(tx)), kill_xp: kill_xp_on(|k| std::env::var(k).ok()), drops: enemy_drops_on(|k| std::env::var(k).ok()) }
     }
@@ -414,9 +556,15 @@ impl GrantForwarder {
         self.send(line)
     }
 
-    /// Queue any control line (a grant, a hand-off) for the store; returns at once.
+    /// Queue any control line (a grant, a hand-off) for the store; returns at once, also when the queue is full.
     pub fn send(&self, line: String) -> Result<(), String> {
-        self.tx.lock().map_err(|_| "the grant writer is poisoned".to_string())?.send(line).map_err(|_| "the grant writer stopped".to_string())
+        let (line, why) = match self.tx.lock().map_err(|_| "the grant writer is poisoned".to_string())?.try_send(line) {
+            Ok(()) => return Ok(()),
+            Err(TrySendError::Full(line)) => (line, "too many wait for the store's command file"),
+            Err(TrySendError::Disconnected(line)) => (line, "the grant writer stopped"),
+        };
+        tracing::error!("⛔ rewards: {why}: LOST, to be given by hand: {line}");
+        Err(why.into())
     }
 }
 
@@ -500,6 +648,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         tracing::info!("rewards: {activity_hash:#010x} ended for {character:?}: the store resets the current activity");
         self.send(lifecycle_line("ended", &target_of(character), activity_hash)?)
     }
+    fn wrath_cache(&mut self, character: &crate::rewards::CharacterRef, activity_hash: u32) -> Result<(), String> {
+        self.send(lifecycle_line("wrath-cache", &target_of(character), activity_hash)?)
+    }
+
     fn subclass_earned(&mut self, character: &crate::rewards::CharacterRef, activity_hash: u32) -> Result<(), String> {
         tracing::info!("rewards: {activity_hash:#010x}: {character:?} has earned the subclass");
         self.send(lifecycle_line("subclass", &target_of(character), activity_hash)?)
@@ -512,7 +664,35 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         if !self.kill_xp {
             return Ok(());
         }
-        self.send(kill_line(&target_of(character), count.clamp(1, 100), of)?)
+        let count = count.clamp(1, 100);
+        let mut of = of.to_vec();
+        if let Ok(mut all) = streaks().lock() {
+            of.extend(all.entry(character.key()).or_default().kill(count, &kill_words(&of), Instant::now()));
+        }
+        self.send(kill_line(&target_of(character), count, &of)?)
+    }
+    fn discovered(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
+        self.send(discovered_line(&target_of(character), sub)?)
+    }
+    fn found(&mut self, character: &crate::rewards::CharacterRef, sub: u16) -> Result<(), String> {
+        self.send(found_line(&target_of(character), sub)?)
+    }
+    fn medal(&mut self, character: &crate::rewards::CharacterRef, name: &str, playlist: u32) -> Result<(), String> {
+        if !self.kill_xp {
+            return Ok(());
+        }
+        if name == "died" {
+            if let Ok(mut all) = streaks().lock() {
+                all.remove(&character.key());
+            }
+        }
+        self.send(medal_line(&target_of(character), name, playlist)?)
+    }
+    fn guardian_defeated(&mut self, character: &crate::rewards::CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
+        if !self.kill_xp {
+            return Ok(());
+        }
+        self.send(guardian_line(&target_of(character), playlist, of)?)
     }
     fn enemy_drop(&mut self, character: &crate::rewards::CharacterRef, serial: u32, id: u64, of: &[u32]) -> Result<(), String> {
         if !self.drops {
@@ -520,8 +700,8 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         }
         self.send(drop_line(&target_of(character), serial, id, of)?)
     }
-    fn patrol_mission(&mut self, character: &crate::rewards::CharacterRef, reputation: u32, glimmer: u32, xp: u32) -> Result<(), String> {
-        self.send(patrol_line(&target_of(character), reputation, glimmer, xp)?)
+    fn patrol_mission(&mut self, character: &crate::rewards::CharacterRef, reputation: u32, glimmer: u32, xp: u32, coins: u32) -> Result<(), String> {
+        self.send(patrol_line(&target_of(character), reputation, glimmer, xp, coins)?)
     }
 
     fn public_event(&mut self, character: &crate::rewards::CharacterRef, tier: crate::open_world::EventTier, material: Option<u32>) -> Result<(), String> {
@@ -532,23 +712,66 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         if stacks.is_empty() {
             return Ok(());
         }
-        self.send(stacks_line(&target_of(character), stacks)?)
+        self.send(stacks_line(&target_of(character), stacks, "gathered")?)
     }
 
     fn prison_chest(&mut self, character: &crate::rewards::CharacterRef, activity: u32) -> Result<(), String> {
         self.send(prison_chest_line(&target_of(character), activity)?)
     }
+
+    fn hoard(&mut self, character: &crate::rewards::CharacterRef, world: &str) -> Result<(), String> {
+        self.send(hoard_line(&target_of(character), world)?)
+    }
+
+    fn gold_chest(&mut self, character: &crate::rewards::CharacterRef, planet: crate::open_world::Destination, sub: u16) -> Result<(), String> {
+        gold_chest_line(&target_of(character), planet, sub)?.map_or(Ok(()), |line| self.send(line))
+    }
+
+    fn prison_round(&mut self, character: &crate::rewards::CharacterRef, round: u32) -> Result<(), String> {
+        self.send(prison_round_line(&target_of(character), round)?)
+    }
+
+    fn lighthouse_chest(&mut self, character: &crate::rewards::CharacterRef, items: &[u32], stacks: &[(u32, u32)]) -> Result<(), String> {
+        const SOURCE: &str = "lighthouse"; // `investment::trials::CHEST` in the responder
+        if !items.is_empty() {
+            let details = GrantDetails { items: items.to_vec(), source: Some(SOURCE.into()), ..GrantDetails::default() };
+            self.forward(target_of(character), 0, GrantOutcome::Completed, details)?;
+        }
+        if !stacks.is_empty() {
+            self.send(stacks_line(&target_of(character), stacks, SOURCE)?)?;
+        }
+        Ok(())
+    }
 }
 
-/// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=gathered`.
-pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)]) -> Result<String, String> {
+/// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=SOURCE`.
+pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)], source: &str) -> Result<String, String> {
     let list = stacks.iter().map(|(item, n)| format!("{item}:{n}")).collect::<Vec<_>>().join(",");
-    Ok(format!("grant {} 0x00000000 completed stacks={list} source=gathered", target_word(target)?))
+    Ok(format!("grant {} 0x00000000 completed stacks={list} source={source}", target_word(target)?))
 }
 
 /// The control line for the Prison's large chest: `grant CHARACTER ACTIVITY completed source=prison-chest chest=prison`.
 pub fn prison_chest_line(target: &GrantTarget, activity: u32) -> Result<String, String> {
     Ok(format!("grant {} {activity:#010x} completed source=prison-chest chest=prison", target_word(target)?))
+}
+
+/// The control line for a Strike Hoard: `grant CHARACTER 0x00000000 completed source=strike-hoard chest=hoard:WORLD`.
+pub fn hoard_line(target: &GrantTarget, world: &str) -> Result<String, String> {
+    Ok(format!("grant {} 0x00000000 completed source=strike-hoard chest=hoard:{world}", target_word(target)?))
+}
+
+/// The control line for a gold chest: `grant CHARACTER 0x00000000 completed source=gold-chest chest=gold:PLANET:SUB`. None for a
+/// planet without any.
+pub fn gold_chest_line(target: &GrantTarget, planet: crate::open_world::Destination, sub: u16) -> Result<Option<String>, String> {
+    use crate::open_world::Destination;
+    let planet = match planet {
+        Destination::Earth => "earth",
+        Destination::Moon => "moon",
+        Destination::Venus => "venus",
+        Destination::Mars => "mars",
+        Destination::Dreadnaught | Destination::Plaguelands => return Ok(None),
+    };
+    Ok(Some(format!("grant {} 0x00000000 completed source=gold-chest chest=gold:{planet}:{sub}", target_word(target)?)))
 }
 
 /// The control line for a public event: `grant CHARACTER 0x00000000 completed source=public-event event=TIER:MATERIAL`. What a
@@ -564,11 +787,22 @@ pub fn event_line(target: &GrantTarget, tier: crate::open_world::EventTier, mate
     Ok(format!("grant {} 0x00000000 completed source=public-event event={tier}{material}", target_word(target)?))
 }
 
+/// The control line for a won round of the Prison of Elders. The experience and Variks' reputation are Project Golden Age's
+/// readings of the original (rounds 2 to 5; the first is its own guess), flat for every level. Skolas' level has a sixth
+/// round, paid as the fifth: ours.
+pub fn prison_round_line(target: &GrantTarget, round: u32) -> Result<String, String> {
+    const XP: [u32; 5] = [100, 200, 400, 700, 1200];
+    let xp = XP[(round.max(1) as usize - 1).min(4)];
+    let reputation = if round >= 5 { 25 } else { 10 };
+    Ok(format!("grant {} 0x00000000 completed rep=r1_s3_factions_fallen:{reputation} xp={xp} source=prison-round", target_word(target)?))
+}
+
 /// The control line for a finished patrol mission: `grant CHARACTER 0x00000000 completed rep=faction_fotc_vanguard:N
-/// stacks=GLIMMER:N xp=N source=patrol`.
-pub fn patrol_line(target: &GrantTarget, reputation: u32, glimmer: u32, xp: u32) -> Result<String, String> {
+/// stacks=GLIMMER:N[,STRANGE_COIN:N] xp=N source=patrol`.
+pub fn patrol_line(target: &GrantTarget, reputation: u32, glimmer: u32, xp: u32, coins: u32) -> Result<String, String> {
+    let coins = if coins > 0 { format!(",{}:{coins}", crate::gather::STRANGE_COIN) } else { String::new() };
     Ok(format!(
-        "grant {} 0x00000000 completed rep=faction_fotc_vanguard:{reputation} stacks={}:{glimmer} xp={xp} source=patrol",
+        "grant {} 0x00000000 completed rep=faction_fotc_vanguard:{reputation} stacks={}:{glimmer}{coins} xp={xp} source=patrol",
         target_word(target)?,
         crate::gather::GLIMMER
     ))
@@ -592,56 +826,149 @@ mod tests {
         assert_eq!(event_line(&who, Gold, Some(2_882_093_969)).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=gold:2882093969");
         assert_eq!(event_line(&who, Bronze, None).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=bronze");
         assert_eq!(prison_chest_line(&who, 0x8aa7_cde7).unwrap(), "grant 0xd100000000000101 0x8aa7cde7 completed source=prison-chest chest=prison");
+        assert_eq!(hoard_line(&who, "strike_overlord").unwrap(), "grant 0xd100000000000101 0x00000000 completed source=strike-hoard chest=hoard:strike_overlord");
+        let gold = gold_chest_line(&who, crate::open_world::Destination::Earth, 276).unwrap().unwrap();
+        assert_eq!(gold, "grant 0xd100000000000101 0x00000000 completed source=gold-chest chest=gold:earth:276");
+        assert_eq!(gold_chest_line(&who, crate::open_world::Destination::Dreadnaught, 276).unwrap(), None);
+    }
+
+    #[test]
+    fn a_prison_round_pays_by_its_number() {
+        let line = |round| prison_round_line(&GrantTarget::Key(0xD100_0000_0000_0101), round).unwrap();
+        assert_eq!(line(2), "grant 0xd100000000000101 0x00000000 completed rep=r1_s3_factions_fallen:10 xp=200 source=prison-round");
+        assert!(line(5).contains("fallen:25 xp=1200 ") && line(6) == line(5) && line(0) == line(1));
     }
 
     #[test]
     fn a_patrol_mission_is_one_grant_line() {
         assert_eq!(
-            patrol_line(&GrantTarget::Key(0xD100_0000_0000_0101), 40, 50, 250).unwrap(),
+            patrol_line(&GrantTarget::Key(0xD100_0000_0000_0101), 40, 50, 250, 0).unwrap(),
             "grant 0xd100000000000101 0x00000000 completed rep=faction_fotc_vanguard:40 stacks=3159615086:50 xp=250 source=patrol"
         );
+        assert!(patrol_line(&GrantTarget::Key(1), 100, 500, 750, 2).unwrap().contains(" stacks=3159615086:500,1738186005:2 xp=750 "));
     }
 
-    #[test]
-    fn open_failure_retries_before_writing_one_complete_record() {
-        let (mut opens, mut waits, mut bytes) = (0, 0, Vec::new());
-        let mut sink = Some(&mut bytes);
-        append_reward("fixture", || {
-            opens += 1;
-            if opens == 1 { Err(std::io::ErrorKind::PermissionDenied.into()) }
-            else { Ok(sink.take().expect("writer should be opened only once")) }
-        }, || waits += 1).unwrap();
-        assert_eq!((opens, waits), (2, 1));
-        assert_eq!(bytes, b"fixture\n");
+    /// What the writer does with `lines` when `append` answers them: the tries it made, and how long it waited.
+    fn written(lines: &[&str], append: impl FnMut(&str) -> Result<(), AppendFailure>) -> Duration {
+        let (tx, rx) = sync_channel(lines.len());
+        lines.iter().for_each(|l| tx.send(l.to_string()).unwrap());
+        drop(tx);
+        let mut waited = Duration::ZERO;
+        write_lines(rx, append, |d| waited += d);
+        waited
     }
 
-    #[test]
-    fn persistent_open_failure_is_bounded_and_never_writes() {
-        let (mut opens, mut waits) = (0, 0);
-        let result = append_reward::<Vec<u8>>("fixture", || {
-            opens += 1;
-            Err(std::io::ErrorKind::NotFound.into())
-        }, || waits += 1);
-        assert!(matches!(result, Err(AppendFailure::NotOpened(_))));
-        assert_eq!((opens, waits), (OPEN_ATTEMPTS, OPEN_ATTEMPTS - 1));
+    /// A disk that is full `full` times, then takes what it is given.
+    struct Disk<'a> {
+        full: &'a mut u32,
+        file: &'a mut Vec<u8>,
     }
-
-    #[test]
-    fn partial_write_is_unknown_and_never_reopened() {
-        struct Partial(bool);
-        impl Write for Partial {
-            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-                if self.0 { return Err(std::io::ErrorKind::BrokenPipe.into()); }
-                self.0 = true;
-                Ok(1)
+    impl Write for Disk<'_> {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            if *self.full > 0 {
+                *self.full -= 1;
+                return Err(std::io::ErrorKind::StorageFull.into());
             }
-            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+            self.file.write(b)
         }
-        let mut opens = 0;
-        let result = append_reward("fixture", || { opens += 1; Ok(Partial(false)) },
-            || panic!("must not retry a write error"));
-        assert!(matches!(result, Err(AppendFailure::DeliveryUnknown(_))));
-        assert_eq!(opens, 1);
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_reward_that_cannot_be_written_the_first_time_arrives_exactly_once() {
+        let (mut held, mut full, mut file) = (3, 40, Vec::new());
+        written(&["one", "two"], |line| {
+            append_to(|| {
+                if held > 0 {
+                    held -= 1;
+                    return Err(std::io::ErrorKind::PermissionDenied.into());
+                }
+                Ok(Disk { full: &mut full, file: &mut file })
+            }, line)
+        });
+        assert_eq!((held, full), (0, 0), "the file was held by another program, then the disk was full");
+        assert_eq!(String::from_utf8(file).unwrap(), "one\ntwo\n");
+    }
+
+    /// The same with a real file, and through the forwarder: another program has a folder where the file belongs.
+    #[test]
+    fn the_forwarder_waits_for_its_file() {
+        let dir = std::env::temp_dir().join(format!("d1-forward-late-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("store-control.txt");
+        std::fs::create_dir_all(&path).unwrap();
+        let f = GrantForwarder::new(&path);
+        f.send("one".into()).unwrap();
+        f.send("two".into()).unwrap();
+        std::thread::sleep(Duration::from_millis(200)); // longer than the three quick tries it once had
+        std::fs::remove_dir(&path).unwrap();
+        assert_eq!(wait_for(&path, 2), "one\ntwo\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lines_are_given_up_in_the_end_and_the_next_that_gets_through_ends_it() {
+        let (mut tries, mut file) = (std::collections::BTreeMap::<String, u32>::new(), Vec::new());
+        let waited = written(&["one", "two", "three", "four"], |line| {
+            *tries.entry(line.into()).or_default() += 1;
+            if matches!(line, "one" | "two") {
+                return Err(AppendFailure::NotWritten(std::io::ErrorKind::NotFound.into()));
+            }
+            append_to(|| Ok(&mut file), line)
+        });
+        assert!(waited >= GIVE_UP && waited < GIVE_UP + Duration::from_secs(2), "{waited:?}");
+        assert!(tries["one"] > 100);
+        assert_eq!((tries["two"], tries["three"], tries["four"]), (1, 1, 1), "one try each when it has waited long enough");
+        assert_eq!(file, b"three\nfour\n");
+    }
+
+    #[test]
+    fn a_line_that_broke_off_is_never_written_again() {
+        struct Partial<'a>(&'a mut Vec<u8>, bool);
+        impl Write for Partial<'_> {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                if self.1 {
+                    return Err(std::io::ErrorKind::StorageFull.into());
+                }
+                self.1 = true;
+                self.0.write(&b[..2])
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (mut opens, mut file) = (0, Vec::new());
+        let waited = written(&["one", "two", "three"], |line| {
+            opens += 1;
+            if opens == 1 { append_to(|| Ok(Partial(&mut file, false)), line) } else { append_to(|| Ok(&mut file), line) }
+        });
+        assert_eq!((opens, waited), (3, Duration::ZERO));
+        assert_eq!(String::from_utf8(file).unwrap(), "on\ntwo\nthree\n", "and the next one is whole");
+        // An error that is no full disk says nothing about what was written.
+        struct Broken;
+        impl Write for Broken {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        assert!(matches!(append_to(|| Ok(Broken), "one"), Err(AppendFailure::Unknown(_))));
+    }
+
+    #[test]
+    fn a_full_queue_refuses_at_once() {
+        let (tx, rx) = sync_channel(1);
+        let f = GrantForwarder { path: PathBuf::new(), tx: Arc::new(Mutex::new(tx)), kill_xp: false, drops: false };
+        f.send("one".into()).unwrap();
+        assert!(f.send("two".into()).unwrap_err().contains("too many wait"));
+        assert_eq!(rx.recv().unwrap(), "one");
+        f.send("three".into()).unwrap();
+        drop(rx);
+        assert!(f.send("four".into()).unwrap_err().contains("stopped"));
     }
 
     use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef, EventTier};
@@ -649,8 +976,8 @@ mod tests {
     #[test]
     fn end_of_activity_engrams_follow_the_switch_and_skip_chests_nodes_and_unfinished_runs() {
         let crucible = ActivityOutcome::Crucible(crate::pvp_driver::CrucibleOutcome {
-            playlist: 0, won: false, mercy: false, place: 4, faction: crate::pvp_driver::Faction::Crucible,
-            reputation: 0, level_advantages: false, trials: None,
+            playlist: 0, won: false, mercy: false, place: 4, team_place: 1, fireteam: false, fireteam_place: 1, podium: 0, kills: 0, deaths: 0, primary: 0, score: 0, assists: 0, rounds: 0, faction: crate::pvp_driver::Faction::Crucible,
+            reputation: 0, level_advantages: false, trials: None, tally: None,
         });
         for o in [ActivityOutcome::Completed, ActivityOutcome::PatrolMission { beacon: 1 }, crucible,
                   ActivityOutcome::PublicEvent { event_id: 1, completed: true, tier: None }] {
@@ -711,14 +1038,17 @@ mod tests {
     fn a_crucible_outcome_goes_out_with_its_reputation_and_card() {
         use crate::pvp_driver::{CardState, CrucibleOutcome, Faction, TrialsCard};
         let card = TrialsCard { wins: 9, losses: 0, state: CardState::Complete { flawless: true }, wins_added: 1, losses_added: 0, rewards_reached: 3 };
-        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card) };
-        assert_eq!(crucible_source(&o), "crucible:won:place=2:trials=9-0:flawless");
+        let o = CrucibleOutcome { playlist: 0x1234, won: true, mercy: false, place: 2, team_place: 1, fireteam: true, fireteam_place: 1, podium: 2, score: 1500, kills: 12, deaths: 3, primary: 9, assists: 4, rounds: 5, faction: Faction::Crucible, reputation: 100, level_advantages: true, trials: Some(card), tally: None };
+        let tally = crate::pvp_driver::Tally { team_kills: 15, revives: 1, won: 5, lost: 2, tied: 0, row: 3, streaks: 2 };
+        let with = crucible_source(&CrucibleOutcome { tally: Some(tally), ..o });
+        assert!(with.ends_with(":rounds=5:fireteam:kills=12:deaths=3:primary=9:best=1:podium=2:teamkills=15:revives=1:wlt=5-2-0:row=3:streaks=2:trials=9-0:flawless"), "{with}");
+        assert_eq!(crucible_source(&o), "crucible:won:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:kills=12:deaths=3:primary=9:best=1:podium=2:trials=9-0:flawless");
         assert_eq!(
             crucible_reputation(&o),
             vec![("faction_pvp".to_string(), 100), ("r1_s4_tickets.pvp.trials_of_osiris.wins".to_string(), 1)]
         );
         let lost = CrucibleOutcome { won: false, mercy: true, faction: Faction::IronBanner, reputation: 0, trials: None, ..o };
-        assert_eq!(crucible_source(&lost), "crucible:lost:mercy:ib:place=2");
+        assert_eq!(crucible_source(&lost), "crucible:lost:mercy:ib:place=2:top=1:score=1500:assists=4:rounds=5:fireteam:kills=12:deaths=3:primary=9:best=1:podium=2");
         assert!(crucible_reputation(&lost).is_empty());
         assert_eq!(GrantOutcome::from(ActivityOutcome::Crucible(lost)), GrantOutcome::Completed, "played to the results");
     }
@@ -733,6 +1063,22 @@ mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
         std::fs::read_to_string(path).unwrap_or_default()
+    }
+
+    #[test]
+    fn rapid_kills_and_those_of_one_life_are_told() {
+        use streak_facts::*;
+        let (mut s, t0) = (Streaks::default(), Instant::now());
+        let at = |ms: u64| t0 + Duration::from_millis(ms);
+        let told: Vec<Vec<u32>> = (0..5).map(|n| s.kill(1, &["heavy"], at(500 * n))).collect();
+        assert_eq!((told[..4].concat().len(), &told[4]), (0, &vec![FIFTH_RAPID_HEAVY, FIFTH_RAPID]));
+        assert!(s.kill(1, &["heavy"], at(2_600)).is_empty(), "the next five count anew");
+        // Two seconds apart: no three within three seconds.
+        assert!((0..4).all(|n| s.kill(1, &["special"], at(20_000 + 2_000 * n)).is_empty()));
+        assert_eq!(s.kill(3, &["special"], at(60_000)), [THIRD_RAPID_SPECIAL]);
+        assert_eq!(s.kill(17, &[], at(90_000)), [THIRTIETH_IN_LIFE, FIFTH_RAPID, TENTH_RAPID]);
+        assert!(!s.kill(1, &[], at(120_000)).contains(&THIRTIETH_IN_LIFE), "once in a life");
+        assert!(kill_words(&[3549]).contains(&"heavy") && kill_words(&[1]).is_empty());
     }
 
     #[test]
@@ -793,9 +1139,13 @@ mod tests {
         assert!(f.activity_completed_aside(&c, 0x6E0D_AE89).is_ok());
         assert!(f.activity_started(&c, 0x6EAF_0959).is_ok());
         assert!(f.activity_ended(&c, 0x6EAF_0959).is_ok());
-        let text = wait_for(&path, 8);
+        f.wrath_cache(&c, 0x0F8A_F752).unwrap();
+        f.wrath_cache(&CharacterRef::from_key(0xD100_0000_0000_0101), 0xC80C_4BBF).unwrap();
+        let text = wait_for(&path, 10);
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 8, "{text}");
+        assert_eq!(lines.len(), 10, "{text}");
+        assert_eq!(lines[8], format!("wrath-cache {} 0x0f8af752", target_word(&target_of(&c)).unwrap()));
+        assert_eq!(lines[9], "wrath-cache 0xd100000000000101 0xc80c4bbf");
         assert!(lines[4].starts_with("completed id:0102030405060708") && lines[4].ends_with(" 0x6eaf0959"), "{}", lines[4]);
         assert!(lines[5].starts_with("completed id:") && lines[5].ends_with(" 0x6e0dae89 aside"), "{}", lines[5]);
         assert!(lines[6].starts_with("started id:") && lines[6].ends_with(" 0x6eaf0959"), "{}", lines[6]);

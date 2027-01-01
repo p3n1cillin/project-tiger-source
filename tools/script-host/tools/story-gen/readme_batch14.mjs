@@ -59,7 +59,7 @@ ${m.provenance}
 
 ${NOT_PUBLIC}
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+${m.community ?? "**No community source was consulted.**"} Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -181,7 +181,7 @@ ${JOIN(2487, "Hunter")}`,
   regionNote: "Regions: the world has 28 slice sets; the phases use two of them.",
   replay: "`phase_northerntides_goto` begins at 21 s, `phase_northerntides_track` 44, `phase_northerntides_kill` 66, `phase_northerntides_gate` 196, `activity_complete` at about 222 s with 10 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
   members: 38,
-  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the squad groups, which monitor the last ambush squad waits for, that the Ghost is used and that the objective waits on it are ours.\n",
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the squad groups, which monitor the last ambush squad waits for, that the Ghost is used and that the objective waits on it are ours.\n- That the last ambush squad also takes a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the track and goto triggers do; what completes the gate in the real mission; the conditions of every trigger and monitor.",
   notWritten: [
     "The dialogue bundle and the second bundle's sequences and triggers, the music, the objectives' own incoming and completion lines beyond waiting on them, the nav points.",
@@ -193,15 +193,18 @@ ${JOIN(2487, "Hunter")}`,
 
 const KHVOSTOV = {
   world: "mission_memory",
+  community: "**One community source was consulted**, a transcript of the original (destinypedia, A Khvostov Rising), for the order of the steps in the Breach and on the highway, and for the voice lines.",
   title: "A Khvostov Rising",
   activity: "458",
   spec: "memory.mjs",
   classes: "the objective classes",
   encCount: "four",
   startNote: "The world has 26 slice sets, each a region of its own (the four the phases use are `hangar`, 80, `graveyard`, 56, `breach`, 16 and `highway`, 88); our world table starts the world in slice set 0 (`ps4/fixtures/56578/scripts/activities.txt`, activity 458: `start=0`, a stand-in) and the script starts in `hangar`. Each encounter bundle is served in one slice set only. The world table is not changed in this change; with no capture, which slice set a party really starts in is not known.",
-  provenance: `**The phases** are the five type-60 rows (\`phase_hinthangar\`, \`phase_hintgraveyard\`, \`phase_hintbreach\`, \`phase_combatbreach\`, \`phase_hinthighway\`); the order is ours, inferred from the names and the mission's story order (hangar, graveyard, breach, combat, highway); it is not the export's row order, which is hintgraveyard, combatbreach, hinthangar, hinthighway, hintbreach. \`phase_combatbreach\` is placed in \`breach\` (inferred from its rows). There is no end phase row: the last phase completes the activity (ours). **The objectives** are \`pobj_hinthangar\`; \`pobj_gotograveyard\`, \`pobj_chasecaptain\`; \`pobj_goto_breach\`, \`pobj_hintbreach\`; \`pobj_combatbreach\`, \`pobj_stashbreach\`; \`pobj_gotorail\` and \`pobj_storm_ketch\` (each with an incoming and a completion line and no trigger of its own). The export lists the highway's two as storm_ketch and gotorail; their order here (gotorail first) is read from their names and is ours.
+  provenance: `**The phases** are the five type-60 rows (\`phase_hinthangar\`, \`phase_hintgraveyard\`, \`phase_hintbreach\`, \`phase_combatbreach\`, \`phase_hinthighway\`); the order is ours, inferred from the names and the mission's story order (hangar, graveyard, breach, combat, highway); it is not the export's row order, which is hintgraveyard, combatbreach, hinthangar, hinthighway, hintbreach. \`phase_combatbreach\` is placed in \`breach\` (inferred from its rows). There is no end phase row: the last phase completes the activity (ours). **The objectives** are \`pobj_hinthangar\`; \`pobj_gotograveyard\`, \`pobj_chasecaptain\`; \`pobj_goto_breach\`, \`pobj_hintbreach\`; \`pobj_combatbreach\`, \`pobj_stashbreach\`; \`pobj_storm_ketch\` and \`pobj_gotorail\` (each with an incoming and a completion line and no trigger of its own; the export's order).
 
-**The squads** are the four encounter bundles' (one per region, each served in its own slice set only): \`0x82e0ce44\` (the hangar: five squads), \`0xdc87362c\` (the graveyard: ten squads), \`0xd04b35d2\` (the breach: 25 squads written) and \`0x3d46de1e\` (the highway: 17 squads and two player triggers with volumes). Which squad belongs to which step is inferred from the names; the phases' own triggers (\`pt_breach_*\`, \`pt_rail\`) and the highway bundle's (\`pt_dropship\`, \`pt_gangplank\`) are waited on for the steps that carry their names. The order of the groups is ours.`,
+**The squads** are the four encounter bundles' (one per region, each served in its own slice set only): \`0x82e0ce44\` (the hangar: five squads), \`0xdc87362c\` (the graveyard: ten squads), \`0xd04b35d2\` (the breach: 25 squads written) and \`0x3d46de1e\` (the highway: 17 squads and two player triggers with volumes). Which squad belongs to which step is inferred from the names; the phases' own triggers (\`pt_breach_*\`, \`pt_rail\`) and the highway bundle's (\`pt_dropship\`, \`pt_gangplank\`) are waited on for the steps that carry their names. The order of the groups is ours.
+
+**The voice lines** are rows of the phases, all 17 are said. One thread of \`mission_memory.es\` says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (\`reach()\`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines, and \`s_thankyou\` as the last one, which the transcript does not have.`,
   names: "The phase bundle is the world's own name (`mission_memory`: the FNV-1 of that name is the bundle's group id); no name was found for the four encounter bundles, so each is a file named for its group id. The regions `hangar`, `graveyard`, `breach` and `highway` are the FNV-1 names of the region hashes.",
   bundles: [
     ["`mission_memory`", "`0xd1a3a8d1`", "the phase rows (type 60), the ten objectives, the objects, the sequences, the triggers and volumes (94 rows)"],
@@ -216,18 +219,18 @@ const KHVOSTOV = {
   phases: [
     ["1", "`phase_hinthangar`", "`hangar` (80, the start)", "`pobj_hinthangar`", "`bundle_82e0ce44`", "ready; the five hangar squads one after the other; the Ghost's pulse and the beacon (ours)"],
     ["2", "`phase_hintgraveyard`", "`graveyard` (56)", "`pobj_gotograveyard`, `pobj_chasecaptain`", "`bundle_dc87362c`", "the ruins, the street and the captain in groups (ours)"],
-    ["3", "`phase_hintbreach`", "`breach` (16)", "`pobj_goto_breach`, `pobj_hintbreach`", "`bundle_d04b35d2`", "the room trigger; the blood and boss triggers (inferred); the fake boss and the servitors"],
+    ["3", "`phase_hintbreach`", "`breach` (16)", "`pobj_goto_breach`, `pobj_hintbreach`", "`bundle_d04b35d2`", "the cloud at the way in and its scan; the boss trigger (inferred); the fake boss and the servitors"],
     ["4", "`phase_combatbreach`", "`breach`", "`pobj_combatbreach`, `pobj_stashbreach`", "`bundle_d04b35d2`", "the ambush in four waves and the captain; the stash and its trigger (inferred)"],
-    ["5", "`phase_hinthighway`", "`highway` (88)", "`pobj_gotorail`, `pobj_storm_ketch`", "`bundle_3d46de1e`", "the way to the rail and the rail trigger (inferred); the reinforcements and the ketch on their triggers (inferred); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+    ["5", "`phase_hinthighway`", "`highway` (88)", "`pobj_storm_ketch`, `pobj_gotorail`", "`bundle_3d46de1e`", "the way to the ship; the reinforcements and the ketch on their triggers (inferred); the rail's prompt or trigger (inferred); a 10 s wait (ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the world has 26 slice sets; the phases use four of them.",
-  replay: "`phase_hintgraveyard` begins at 106 s, `phase_hintbreach` 198, `phase_combatbreach` 265, `phase_hinthighway` 390, `activity_complete` at about 600 s with 30 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
-  members: 105,
-  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the squad groups and of the highway's two objectives, which trigger each step waits for, that the stash and the Siva scan follow the steps written, are ours.\n",
-  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the breach's three triggers, the stash trigger and the rail trigger do; the conditions of every trigger and monitor.",
+  replay: "`phase_hintgraveyard` begins at 133 s, `phase_hintbreach` 252, `phase_combatbreach` 328, `phase_hinthighway` 453, `activity_complete` at about 691 s with 32 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
+  members: 150,
+  openValues: "- 10 s: the pause before the end, so that the last lines are over when the game ends. Ours.\n- The order of the squad groups, which trigger each step waits for, that the stash and the Siva scan follow the steps written, are ours.\n",
+  openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the breach's boss trigger, the stash trigger and the rail trigger do; the conditions of every trigger and monitor.",
   notWritten: [
-    "The music bundle, the sequences of every phase (the Ghost's lines, the rail lean, the boss warnings), the objectives' own incoming and completion lines beyond waiting on them, the monitors and the nav points.",
-    "The interactable objects of the hangar, the graveyard, the Siva scan and the rail, the highway barrier, the eleven Siva areas of denial, the enemy objectives, the captain's boss actor, the escape timer, the ketch door device, the nanite swarm hop-on, the pilots and the dropship path points, the two test squads and the two trickle respawn squads.",
+    "The music bundle, the objectives' own incoming and completion lines beyond waiting on them, the monitors and the nav points.",
+    "The highway barrier, the eleven Siva areas of denial, the enemy objectives, the captain's boss actor, the escape timer, the ketch door device, the nanite swarm hop-on, the pilots and the dropship path points, the two test squads and the two trickle respawn squads.",
     "The firing areas and influencer sets, the squad groups (the rows list no children) and the globals.",
     COMMON_NOT_WRITTEN,
   ],
@@ -435,30 +438,30 @@ const FIREWALL = {
   encCount: "two",
   capture: CAPTURE,
   captureLabel: CAPTURE_LABEL,
-  startNote: "The world has 22 slice sets; the first phase is played in slice set 88, the capture's start slice (region hash `0xe9d33edc`, no name found, so the script writes the hash; the world table already starts the activity there). The ball phase is played in `ball` (8) and the last in `rasputin` (136).\n\nJoining it: the join rule was not read for this folder.",
-  provenance: "**The phases** are the three type-60 rows (`phase_radium_intro`, `phase_radium_main`, `phase_radium_boss`); the order is ours, read from the names and the objectives' (the export lists main, boss, intro).\n\n**The squads** are the two encounter bundles' (`0x8cde803a`, served in slice set 8: six squads of the ball; `0xc2348fd9`, served in 136: 36 minion squads in five waves a to e, and the doors). The groups and the waves' order are ours. The main phase's wait is its trigger OR the ball's squads dead (ours); the intro phase has no squad or other evidence, so its wait is the trigger alone (it would stall in game if the trigger never fires).",
-  names: "No name was found for the phase bundle (group `0x869be095`; the root names it by the id) or for the two encounter bundles, so each encounter is a file named for its group id. The regions `ball` and `rasputin` equal the region hashes of slice sets 8 and 136.",
+  startNote: "The world has 22 slice sets; the first phase is played in slice set 88, the capture's start slice (region hash `0xe9d33edc`, no name found, so the script writes the hash; the world table already starts the activity there), the second in 144 (`0xb909c7b2`, no name found) and the last in `rasputin` (136): the three slice sets the capture has an arrival in.\n\nJoining it: the join rule was not read for this folder.",
+  provenance: "**The phases** are the three type-60 rows (`phase_radium_intro`, `phase_radium_main`, `phase_radium_boss`); the order is inferred (the export lists main, boss, intro): the place of `phase_radium_main`'s objective is the bunker's entrance and that of `phase_radium_intro`'s is Rasputin's console inside (content), the capture has an arrival in 88 (outside), 144 (the hall) and 136 (his room), and Siege of the Warmind has the same places in this order in its own capture.\n\n**The squads** are the two encounter bundles' (`0x8cde803a`, served in slice set 8: six squads of the ball; `0xc2348fd9`, served in 136: 36 minion squads in five waves a to e, and the doors). The groups and the waves' order are ours. The main phase's wait is its trigger OR the ball's squads dead (ours); the intro phase waits for its trigger and then for the console (`sp_placement_console`), which stands at its objective's nav point (content).",
+  names: "No name was found for the phase bundle (group `0x869be095`; the root names it by the id) or for the two encounter bundles, so each encounter is a file named for its group id. The region `rasputin` equals the region hash of slice set 136.",
   bundles: [
     ["(`0x869be095`)", "`0x869be095`", "the phase rows (type 60), the three objectives, their triggers, volumes and nav points (27 rows)"],
     ["(`0x1a6154a3`)", "`0x1a6154a3`", "three music and light sequences, Rasputin's hall trigger and four volumes (9 rows); not written"],
     ["`bundle_8cde803a`", "`0x8cde803a`", "slice set 8: the ball, 6 squads, a monitor (21 rows)"],
     ["`bundle_c2348fd9`", "`0xc2348fd9`", "slice set 136: Rasputin, 36 minion squads, 14 spawner squads, doors, a console, nav points (187 rows)"],
   ],
-  regionCheck: "The regions `ball` (slice set 8) and `rasputin` (136) equal the region hashes of those slice sets.",
-  orderLabel: "the phase names and the objectives' names (not the export's row order)",
+  regionCheck: "The region `rasputin` (136) equals the region hash of that slice set.",
+  orderLabel: "the places of the objectives and the capture's slices (not the export's row order)",
   phases: [
-    ["1", "`phase_radium_intro`", "`0xe9d33edc` (88, the start)", "`sp_objective_goto_terminal`", "none", "ready; the objective's trigger and volume (inferred)"],
-    ["2", "`phase_radium_main`", "`ball` (8)", "`sp_objective_goto`", "`bundle_8cde803a`", "the gantry and staging squads, then the ball's; the trigger or the squads dead"],
-    ["3", "`phase_radium_boss`", "`rasputin` (136)", "`sp_objective_kill`", "`bundle_c2348fd9`", "five waves of minions (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+    ["1", "`phase_radium_main`", "`0xe9d33edc` (88, the start)", "`sp_objective_goto`", "`bundle_8cde803a`", "ready; the gantry and staging squads, then the ball's; the trigger, the squads dead or somebody in the hall behind the entrance (ours)"],
+    ["2", "`phase_radium_intro`", "`0xb909c7b2` (144)", "`sp_objective_goto_terminal`", "`bundle_c2348fd9`", "Rasputin's console used (inferred), or 180 s (ours) after the objective's trigger, which is waited for 300 s at most (ours)"],
+    ["3", "`phase_radium_boss`", "`rasputin` (136)", "`sp_objective_kill`", "`bundle_c2348fd9`", "the room's light goes to 0.5; five waves of minions (ours); the light goes to 1; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the world has 22 slice sets; the phases use three of them.",
   replay: "`phase_radium_main` begins at 23 s, `phase_radium_boss` 46, `activity_complete` at about 156 s with 9 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
   members: 62,
-  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the phases and waves, and what the console and Rasputin's core do, are ours.\n",
-  openList: "Open: everything about the order and the waves (the way to confirm it is a lab run); what the intro trigger does; what ends the real fight (the console is not written).",
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- 180 s: how long the console is waited for once its volume is reached, and 300 s: how long the volume itself is waited for from the start of the objective, longer than the walk down the hall. Both ours, so that the mission cannot stop there. Its object is recorded going from 0 to 1; that its use brings the fight is inferred.\n- The room's light (`o_core_lights`) is recorded at 0, 0.5 and 1; that 0.5 comes as the fight starts is ours, and that 1 comes after it is read from Siege of the Warmind.\n- The order of the waves is ours.\n",
+  openList: "Open: the waves (the way to confirm them is a lab run); what ends the real fight.",
   notWritten: [
     "The music and light sequences, the objectives' own incoming and completion lines beyond waiting on them, the nav points beyond announcing them.",
-    "The squad members, the 14 spawner squads, the 15 spawn objects, the console and its filter, the core lights, the controls, the wizard, boss and ogre spawn objects, the Hive announce sequence, the monitors, triggers and volumes, the AI objectives and squad groups.",
+    "The squad members, the 14 spawner squads, the 15 spawn objects, the controls, the wizard, boss and ogre spawn objects, the Hive announce sequence, the monitors, triggers and volumes, the AI objectives and squad groups.",
     "The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.",
     COMMON_NOT_WRITTEN,
   ],

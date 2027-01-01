@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
@@ -16,6 +17,7 @@
 #include <stb_image.h>
 
 #include "common/assert.h"
+#include "common/d1_trace.h"
 #include "common/elf_info.h"
 #include "common/io_file.h"
 #include "common/logging/formatter.h"
@@ -265,6 +267,13 @@ WindowSDL::WindowSDL(s32 width_, s32 height_, Input::GameControllers* controller
     // width/height as the windowed size to restore when leaving fullscreen.
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN,
                            EmulatorSettings.IsFullScreen());
+#ifdef __APPLE__
+    // D1: use every pixel of a Retina screen. Without this the picture is made at half the screen's
+    // width and height, then stretched by macOS. D1_RETINA=0 keeps that.
+    if (const char* v = std::getenv("D1_RETINA"); !v || std::string_view{v} != "0") {
+        SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIGH_PIXEL_DENSITY_BOOLEAN, true);
+    }
+#endif
     start_hidden = D1HiddenStartEnabled();
     SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_HIDDEN_BOOLEAN, start_hidden);
     window = SDL_CreateWindowWithProperties(props);
@@ -439,13 +448,21 @@ void WindowSDL::WaitEvent() {
         D1FocusGateOn()) {
         // D1: keyboard and mouse reach the game only while its window has focus. SDL releases
         // every held key and button on focus loss; those releases (and no presses) still pass.
-        LOG_INFO(Input, "D1 input: focus {}; keyboard and mouse {}",
+        LOG_INFO(Lib_VideoOut, "D1 input: focus {}; keyboard and mouse {}",
                  event.type == SDL_EVENT_WINDOW_FOCUS_GAINED ? "regained" : "lost",
                  event.type == SDL_EVENT_WINDOW_FOCUS_GAINED
                      ? "accepted again"
                      : "ignored until the game window is focused");
     }
     if (D1IsUnfocusedPress(window, event)) {
+#ifdef __APPLE__
+        // D1: macOS can leave the window without focus after a click in it (another app, such as
+        // the terminal that started the game, stays the active one). Ask for it.
+        if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+            LOG_INFO(Lib_VideoOut, "D1 input: click in the unfocused window, taking the focus");
+            SDL_RaiseWindow(window);
+        }
+#endif
         return;
     }
     const bool d1_video = Core::D1Video::IsEnabled();
@@ -475,6 +492,11 @@ void WindowSDL::WaitEvent() {
     // D1: pass keyboard/mouse gameplay inputs through passive ImGui overlays even when D1_VIDEO=0.
     if (!d1_video && ImGui::Core::ProcessEvent(&event) && !D1PassThroughOverlay(event)) {
         return;
+    }
+
+    if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST) {
+        // D1_FRAME_TRACE: macOS keeps the screen's images for a moment around some of these
+        D1Trace::Mark("window_event", event.type);
     }
 
     switch (event.type) {
@@ -635,6 +657,9 @@ void WindowSDL::ShowIfHidden() {
     }
     start_hidden = false;
     SDL_ShowWindow(window);
+#ifdef __APPLE__
+    SDL_RaiseWindow(window); // D1: started from a terminal, which otherwise can keep the focus
+#endif
     SDL_SyncWindow(window);
     OnResize();
 }

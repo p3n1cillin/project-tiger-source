@@ -135,6 +135,9 @@ waits (20 s each) where a player would be the real wait.
   `tools/script-host/tools/strike-gen/ships.mjs`), and the drop squads are placed directly. From the content: the ways and
   their markers. Inferred from the names: which way is whose. Ours: the 12 s wait and at most 40 s for a flight. The second
   skiff is never placed (`never-placed.tsv`).
+- What the Vex clouds bring (`sq_ledge_cloud` in the den, `sq_cloud01` to `03` in the dock): the waves are placed directly. A cloud
+  has no way in or out in the content; the scripts take it away 12 s after it came (ours, a ship's time). Left alone it
+  stays: in hosted runs of two other missions the client went on reporting a cloud alive. The fourth one is never placed (`never-placed.tsv`).
 - The dock's engagement volume (`pm_engagement`) only starts the waves; `pm_bottom` and `tv_bottom_hydra` of the
   den are not used (the hydra comes on `pt_bottom_hydra`).
 - The audio bundle (`0x989f44bc`, name unknown).

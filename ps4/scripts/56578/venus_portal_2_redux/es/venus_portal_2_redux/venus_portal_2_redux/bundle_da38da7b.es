@@ -14,3 +14,5 @@ sequence md_vns02_040_10  # recorded sequences
 sequence md_vns02_040_32a  # recorded sequences
 sequence venus_portal2_intro_music  # recorded sequences
 sequence venus_portal2_music_cue1  # recorded sequences
+sequence venus_portal2_music_cue2  # recorded sequences
+sequence venus_portal2_outro_music  # recorded sequences

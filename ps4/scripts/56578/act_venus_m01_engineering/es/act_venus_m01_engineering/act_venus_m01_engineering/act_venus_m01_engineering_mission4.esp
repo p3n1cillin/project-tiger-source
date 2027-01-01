@@ -5,14 +5,14 @@
 #
 # Phase 4, phase_entrance_vex_conflux: The scan completes on interaction, two lines play, the
 # fight starts with the second, and Kill the Vex is announced before the wait for conflux
-# clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex until use.
-# Sequential gates are ours: the encounter's clearance rules are not in our data. We use the
-# captured order, with march and middle for conflux and three defence groups for entrance (ours).
-# Open value, ours: clouds still spawn but never gate. In one observation (session ending 0041),
-# sq_cloud02 stayed alive at the middle wait. Ours: require 3 s at zero after a positive report to
-# filter brief dips. Allow 60 s per placement for the first positive, including zero-only reports.
-# Require a real defence fall to finish (ours, so silence alone cannot win). The 15 s limits
-# (ours) only bound objective lines.
+# clearance. Ours: the activity-flag filter and model, no Vex until use. Sequential gates are
+# ours: the encounter's clearance rules are not in our data. We use the captured order, with march
+# and middle for conflux and three defence groups for entrance (ours). Open value, ours: clouds
+# still spawn but never gate. In one observation (session ending 0041), sq_cloud02 stayed alive at
+# the middle wait. Ours: require 3 s at zero after a positive report to filter brief dips. Allow
+# 60 s per placement for the first positive, including zero-only reports. Require a real defence
+# fall to finish (ours, so silence alone cannot win). The 15 s limits (ours) only bound objective
+# lines.
 
 @hard_wipe()
 act_venus_m01_engineering_objective_nav pf_vex_block
@@ -82,7 +82,6 @@ script main():
     else:
         print("venus: released pf_vex_block incoming line at 15 s limit")
     enc_entrance_m01.arm_block()
-    enc_entrance_m01.begin_dummies()
     print("venus: waiting for pf_vex_block interaction")
     sleep_until(enc_entrance_m01.block_used())
     enc_entrance_m01.block_disarm()

@@ -8,3 +8,4 @@
 @activity_bundle(0xd1edbe7a)
 sequence seq_hss_ovr_020_65  # recorded sequences
 sequence seq_hss_ovr_020_70  # recorded sequences
+sequence seq_hss_ovr_040_30  # recorded sequences

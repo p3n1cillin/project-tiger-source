@@ -23,8 +23,9 @@ const WALK_S = 25; // seconds a member walks to its task (made up: the export ha
 export const T = { squad: 1, member: 2, objective: 3, object: 4, sequence: 5, timer: 17, hopOn: 24, monitor: 28, trigger: 29, filter: 33 };
 
 export class World {
-  constructor({ activity, file, log = false, seed = 1, players = ["a"] }) {
+  constructor({ activity, file, log = false, seed = 1, players = ["a"], hash = undefined }) {
     this.activity = activity;
+    this.hash = hash; // which version of it (normal, hard), as the host says it
     this.players = players;
     this.file = file;
     this.ex = JSON.parse(readFileSync(file, "utf8"));
@@ -60,7 +61,7 @@ export class World {
   say(what, text) { const line = `${this.t()} ${what.padEnd(46)} ${text}`; this.lines.push(line); if (this.logOn) console.log(line); }
   // area: the slice set the client is in from the start on; without one every bundle is active all along.
   async start(phaseIndex = 0, area = undefined) {
-    await this.sidecar.line(JSON.stringify({ type: "hello", proto: 1, build: "56578", activity: this.activity, bundles_path: this.file, scripts_dir: scriptsOf(this.activity), tick_hz: 10, phase_index: phaseIndex, seed: this.rand }));
+    await this.sidecar.line(JSON.stringify({ type: "hello", proto: 1, build: "56578", activity: this.activity, activity_hash: this.hash, bundles_path: this.file, scripts_dir: scriptsOf(this.activity), tick_hz: 10, phase_index: phaseIndex, seed: this.rand }));
     if (area !== undefined) await this.send(this.areaMessage(area));
     await this.send({ type: "start" });
     await this.send({ type: "players", players: this.players.map((key, slot) => ({ key, slot, ready: true })) });

@@ -34,6 +34,12 @@ pub const ACTIVITY_ENGRAM_PER_MILLE: &[(Tier, u32)] = &[(Tier::Rare, 400), (Tier
 /// Uncommon engram. ⚠ STAND-IN, ours: the Rare chance above reused; the source of the level rule states no rates.
 pub const LOW_LEVEL_ENGRAM_PER_MILLE: u32 = 400;
 
+/// `loot.strike_engrams`: how many Rare items the end of a strike leaves, at least and at most, and how many Legendary engrams at
+/// most, each of those at the chance above. The numbers are cryptarch-guide's for every strike playlist ("2-5 Rare Items",
+/// "(Possible) 0-3 Legendary Engrams"). ⚠ That 2 to 5 are equally likely is ours.
+pub const STRIKE_RARE_ENGRAMS: (u32, u32) = (2, 5);
+pub const STRIKE_LEGENDARY_ENGRAMS: usize = 3;
+
 /// `currency.marks_weekly_cap`: Legendary Marks a week from activities.
 pub const MARKS_WEEKLY_CAP: u32 = 100;
 
@@ -47,6 +53,10 @@ pub const DISMANTLE_MARKS_ARMOR: u32 = 3;
 /// `grid.xp_share`: per mille of the character's XP each equipped grid item gains.
 pub const XP_SHARE_PER_MILLE: u32 = 1000;
 
+/// `reputation.bonus`: how much more reputation a class item's Champion perk gives, and a reputation booster. ⚠ STAND-IN:
+/// both texts say "increases" and no number; 10 is what a player remembers of the class items, and is reused for the boosters.
+pub const REPUTATION_BONUS_PER_CENT: u32 = 10;
+
 /// `kill.xp`: the XP a kill pays whose report names no enemy (`D1_KILL_XP`, set to this in the full-game profile).
 /// ⚠ STAND-IN: the commonest amount of 1008 kills in six live captures (build 51539): 20 (353 kills),
 /// 35 (104), 55 (36), probably minor, major and ultra enemies. The enemy's rank is not readable from
@@ -56,15 +66,35 @@ pub const KILL_XP: u32 = 20;
 /// Enemy drops (`D1_ENEMY_DROPS`): the engrams one kill leaves, out of [`KILL_DROP_OF`] kills.
 /// Counted: 2,046 credited kills in 34 live sessions (build 51539) gave 44 Rare and 2 Legendary
 /// engrams; slots look even (Rare: chest 11, head 7, heavy 7, special 6, legs 5, primary 4, class 3,
-/// arms 1). Faction items (14) and finished gear (4) were seen too and are not dropped yet.
+/// arms 1). Finished gear came 4 times: it is dropped below level 40, where an Uncommon drop is worth its slot (level 40 turns
+/// it into materials, `engram.uncommon_convert`). Faction items (14) were seen too and are not dropped yet.
 pub const KILL_DROP_OF: u32 = 2046;
 pub const KILL_DROP_RARE: u32 = 44;
 pub const KILL_DROP_LEGENDARY: u32 = 2;
+pub const KILL_DROP_UNCOMMON: u32 = 4;
+
+/// The same up to level [`super::loot::LOW_LEVEL_MAX`]. ⚠ STAND-INS, ours: no capture has a Guardian of these levels. Common: one
+/// kill in 12 (a player remembers one in 10 to 15, #2043). Uncommon: the rate of the engrams above, reused.
+pub const LOW_KILL_DROP_COMMON: u32 = KILL_DROP_OF / 12;
+pub const LOW_KILL_DROP_UNCOMMON: u32 = KILL_DROP_RARE + KILL_DROP_LEGENDARY;
 
 /// `husk.drop`: the per cent of Blades of Crota (year 1) and of Ogres (year 3) that leave a Husk of the Pit, and
 /// `crux.drop`: the per cent of level 33 Crota kills that give the Crux. ⚠ OURS: players' memories, no count.
 pub const HUSK_DROP_PER_CENT: u32 = 10;
 pub const CRUX_DROP_PER_CENT: u32 = 5;
+
+/// `coins.exotic`: of 1000 Ultras or Crucible matches, those that give an Exotic engram after the first Three of Coins; twice as
+/// many after the second in a row that gave none, and so on. ⚠ OURS: it comes to one for 5.3 coins, where players counted about five.
+pub const COIN_PER_MILLE: u32 = 50;
+
+/// `husk.kills`: the steps a year 3 Husk gains for a kill of its kind, of 500 (Knights, Wizards) and 1000 (Thrall). ⚠ OURS:
+/// players remember about 40 Knights, 20 Wizards and 500 Thrall; no guide read gives a number.
+pub const HUSK_KNIGHT: u32 = 13;
+pub const HUSK_WIZARD: u32 = 25;
+pub const HUSK_THRALL: u32 = 2;
+
+/// `relic.drop`: of 1000 kills, those that leave a relic of the Sleeper Simulant. ⚠ OURS: "pretty common" in a guide.
+pub const RELIC_PER_MILLE: u32 = 10;
 
 /// `records.book_points`: Record Book progression per completed record.
 pub const BOOK_POINTS_PER_RECORD: u32 = 1000;
@@ -83,9 +113,14 @@ pub const ALL: &[(&str, &str)] = &[
     ("currency.marks_weekly_cap", "MARKS_WEEKLY_CAP = 100"),
     ("grid.random_roll", "uniform over the node's steps"),
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
+    ("kill.drops_low_level", "Common one kill in 12, Uncommon 46 in 2,046 (the engrams' rate above level 15, reused)"),
     ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; for a kill whose report names no enemy)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),
     ("husk.drop", "HUSK_DROP_PER_CENT = 10"),
+    ("coins.exotic", "COIN_PER_MILLE = 50, times the coins used since the last Exotic"),
+    ("husk.kills", "HUSK_KNIGHT = 13, HUSK_WIZARD = 25, HUSK_THRALL = 2"),
+    ("relic.drop", "RELIC_PER_MILLE = 10"),
     ("crux.drop", "CRUX_DROP_PER_CENT = 5"),
+    ("reputation.bonus", "REPUTATION_BONUS_PER_CENT = 10"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),
 ];

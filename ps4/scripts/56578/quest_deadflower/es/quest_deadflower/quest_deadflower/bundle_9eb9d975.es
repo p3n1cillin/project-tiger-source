@@ -13,8 +13,11 @@
 @activity_bundle(0x9eb9d975)
 bool first_done = false
 bool hunt_done = false
+bool ultra_up = false
 quest_deadflower_hunt taken_hunt_shroud
 quest_deadflower_ultra taken_hunt_shroud_ultra_group
+int kills = 0
+int standing = 0
 
 def place_group(squads):
     for sq in squads:
@@ -71,7 +74,10 @@ script sc_hunt():
     taken_hunt_shroud._blight_group[1].begin()
     sleep_until(taken_hunt_shroud._blight_group[1].dead())
     taken_hunt_shroud._blight_group[1].finish()
+    ultra_up = true
     taken_hunt_shroud_ultra_group.begin()
+    sleep(18.2)
+    taken_hunt_shroud_ultra_group.begin_last()
     sleep_until(taken_hunt_shroud_ultra_group.dead())
     taken_hunt_shroud_ultra_group.finish()
     taken_hunt_shroud._taken_area_fx.delete_object()
@@ -82,3 +88,20 @@ def first_cleared():
 
 def hunt_cleared():
     return hunt_done
+
+def champion_up():
+    return ultra_up
+
+# The card's count: every drop in the bodies of the two groups' squads (ours: how the original credits them is not known)
+def count_kills():
+    now = 0
+    for g in taken_hunt_shroud._blight_group:
+        for b in g._blight:
+            for sq in b._sq_taken:
+                now = now + sq.alive_count()
+    if now < standing:
+        kills = kills + standing - now
+    if kills > 20:
+        kills = 20
+    standing = now
+    return kills

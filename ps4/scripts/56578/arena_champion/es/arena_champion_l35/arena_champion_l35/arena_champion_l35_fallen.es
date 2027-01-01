@@ -547,16 +547,16 @@ def r4_wave1_down():
 
 def r4_wave2():
     seq_roar.start()
-    place_group([vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]])
+    place_group([dreg_squads[0], dreg_squads[1], dreg_squads[2], shank_squads[0], shank_squads[1], vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]])
 
 def r4_wave2_down():
-    return squads_dead([vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], shank_squads[0], shank_squads[1], vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]], [])
 
 def r4_wave3():
-    place_group([captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2]])
+    place_group([dreg_squads[0], dreg_squads[1], dreg_squads[2], shank_squads[0], shank_squads[1], captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2]])
 
 def r4_wave3_down():
-    return squads_dead([captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], shank_squads[0], shank_squads[1], captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2]], [])
 
 def r4_twist_begin():
     r4_twist.wake()

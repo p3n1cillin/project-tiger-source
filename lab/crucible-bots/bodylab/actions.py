@@ -217,7 +217,8 @@ class Actions:
 
     def ray_results(self, n, t0, timeout=0.5):
         """Wait until the cave has run the queued rays (count back to 0, tick past t0); [(hit, point, normal,
-        fraction, collider)] or None on timeout."""
+        fraction, collider, the word at +0x48, the word at +0x54)] or None on timeout. The last two (56578, unverified): who owns what was
+        met, and 0 where that word is an owner; the level has none (lidar.py)."""
         end = time.time() + timeout
         while time.time() < end:
             if self.p.u(self.ray_data, 'I') == 0 and self.p.u(self.ray_data + 8, 'I') != t0:
@@ -228,7 +229,7 @@ class Actions:
                     r = res[k * 0x60:(k + 1) * 0x60]
                     pt = struct.unpack_from('<3f', r, 0); nm = struct.unpack_from('<3f', r, 0x10)
                     fr = struct.unpack_from('<f', r, 0x28)[0]; col = struct.unpack_from('<I', r, 0x44)[0]
-                    out.append((bool(hits[k]), pt, nm, fr, col))
+                    out.append((bool(hits[k]), pt, nm, fr, col, struct.unpack_from('<I', r, 0x48)[0], struct.unpack_from('<I', r, 0x54)[0]))
                 return out
             time.sleep(0.005)
         return None

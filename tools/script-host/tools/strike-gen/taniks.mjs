@@ -10,7 +10,8 @@ import { LEAVES } from "./lib.mjs";
 
 // The cavern's phase (mt: its encounter): it ends for a party aboard, whatever it left standing on the ground.
 export const boarding = (mt) => `${mt}.arm_ketch()
-sleep_until(pt_to_moonthrone.is_triggered() or ${mt}.ketch_reached())
+# also for a party already past the threshold: its trigger is only set with the phase, and running on never trips it (testers)
+sleep_until(pt_to_moonthrone.is_triggered() or ${mt}.entered() or ${mt}.ketch_reached())
 ${mt}.begin_guard()
 ketch_trigger_volume_objective.announce()
 # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
@@ -34,7 +35,7 @@ export function cavern(e) {
     sc_guard.wake()
 
 script sc_guard():
-    sleep_until(pt_start.is_triggered())
+    sleep_until(pt_start.is_triggered() or entered())
     ${e.P(...crew)}
     sleep_until(${spent(e.D(...crew))})
     guard_done = true

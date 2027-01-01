@@ -298,13 +298,13 @@ def r1_wave1_down():
 
 def r1_wave2():
     seq_roar.start()
-    place_group([centurion_squads[1]])
+    place_group([legionary_squads[0], legionary_squads[1], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1], centurion_squads[1]])
 
 def r1_wave2_down():
-    return squads_dead([centurion_squads[1]], [])
+    return squads_dead([legionary_squads[0], legionary_squads[1], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1], centurion_squads[1]], [])
 
 def r1_wave3():
-    place_group([centurion_squads[2]])
+    place_group([legionary_squads[0], legionary_squads[1], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1], centurion_squads[2]])
 
 def r1_wave3_down():
-    return squads_dead([centurion_squads[2]], [])
+    return squads_dead([legionary_squads[0], legionary_squads[1], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_squads[1], centurion_squads[2]], [])

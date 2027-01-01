@@ -27,7 +27,7 @@ script complete(): pass
 script main():
     obj_m0_m04a.announce()
     bundle_062dd95d.begin_gating()
-    sleep_until_timeout(obj_m0_m04a.reached(), 180)  # ours: the waypoint is outside this volume
+    sleep_until_timeout(obj_m0_m04a.reached() or bundle_062dd95d.in_room(), 180)  # ours: the waypoint is outside this volume
     obj_m0_m04a.finish()
     obj_m0_m04b.announce()
     obj_m0_m04b._player_objective.nav_point_activate(ap_obj_m0_m04b)  # waypoint: the live capture's
@@ -42,4 +42,16 @@ script main():
 script seq_cue_1():
     sleep_until(obj_m0_m04a.seq_is_done())
     bundle_3c2f5ed5.seq_d_o5_20.cue_start()
+    bundle_3c2f5ed5.seq_m_cue2.cue_mask(7)
+
+@startup()
+script seq_cue_2():
+    sleep_until(obj_m0_m04a.seq_is_up())
+    bundle_3c2f5ed5.seq_m_cue2.cue_mask(3)
+    bundle_3c2f5ed5.seq_m_cue2.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(obj_m0_m04b.seq_is_done())
+    bundle_3c2f5ed5.seq_m_cue2.cue_stop()
 # end of recorded sequences

@@ -68,8 +68,9 @@ describe("The Warmind", () => {
     const e = text("act_cosmo_m2_dome_c", "enc_dome_c_m2.es");
     assert.match(e, /sq\.set_objective\(obj_fallen_dome_c_m2_piperoom\)/);
     assert.match(e, /sq\.set_objective\(obj_fallen_dome_c_m2_guards\)/);
-    inOrder(e, ["script run_pipe_room()", "o_basement_door01.set_device_position(1)", 'sq_fallen_piperoom02a.set_task("0x8F0587D9")', "script sc_guards_trigger01()", "sleep_until(pt_fallen_guards_spawn01.is_triggered())", "script sc_guards_trigger02()", 'sq_fallen_guards02a.set_task("0x8F0587DD")', "sleep_until(sq_fallen_guards02d.alive_count() > 0)", "sleep(1)", 'sq_fallen_guards01.set_task("0x92058C9E")',
+    inOrder(e, ["script run_pipe_room()", "o_basement_door01.set_device_position(1)", 'sq_fallen_piperoom02a.set_task("0x8F0587D9")', "script sc_guards_trigger01()", "sleep_until(pt_fallen_guards_spawn01.is_triggered())", "script sc_guards_trigger02()", 'sq_fallen_guards02a.set_task("0x8F0587DD")', "sleep_until(sq_fallen_guards02d.alive_count() > 0)", "sc_charge.wake()",
       "seq_fallen_wave_announce.start()", "script run_waves()", 'sq_fallen_wave01a.set_task("0x043EEF51")', 'sq_fallen_wave03b.set_task("0x2C9B98FD")', "sleep(13.3)"]);
+    inOrder(e, ["script sc_charge()", "sleep(26.4)", 'sq_fallen_guards01.set_task("0x92058C9E")']);
     assert.match(e, /place_squads\(\[sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c/);
     assert.match(e, /sq_t2_fallen_wave02a\.set_task\("0x043EEF53"\)/);
   });

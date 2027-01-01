@@ -9,6 +9,7 @@
 # centurion spawn trigger and the end music trigger. Authored from the row names.
 
 @activity_bundle(0x8c776dc2)
+bool crypt_left = false
 device device_turing_strikedoor_left
 device device_turing_strikedoor_right
 squad centurion_squad
@@ -62,7 +63,18 @@ def wait_fall(boss):
 
 def place_crypt():
     place_squads([centurion_squad, psion_squad], [])
+    sc_refill_psions.wake()
 
 def open_strike_doors():
     device_turing_strikedoor_left.set_device_position(1)
     device_turing_strikedoor_right.set_device_position(1)
+    crypt_left = true
+
+# one recording: a Psion comes back once one has died (counted as a loss of the squad's bodies; not once the doors open, ours)
+script sc_refill_psions():
+    left = 1
+    while left > 0 and not crypt_left:
+        sleep(1)
+        if psion_squad.was_reported_alive() and psion_squad.alive_count() < 3:
+            psion_squad.respawn()
+            left = left - 1

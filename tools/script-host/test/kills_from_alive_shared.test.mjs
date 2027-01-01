@@ -123,7 +123,7 @@ describe("unique-ident and no-ident rows are as before", () => {
     k.onAlive("1:25", 1);
     assert.deepEqual(calls, [["squad_kill", SHARED], ["kill"]]);
     assert.deepEqual(calls.at(-1), ["kill"]);
-    assert.deepEqual(minimalKillDetails(), { assists: [], killer: {}, victim: {} });
+    assert.deepEqual(minimalKillDetails(), { assists: [], incidentNames: [0x324e9a20, 0x790c2a95], killer: {}, victim: {} });
   });
 });
 

@@ -68,7 +68,7 @@ const STRIKES = [
       ["phase_southern_tides_outro", "southern_tides"],
     ],
     objectives: ["phase00.ch2m2_enter_bubble", "phase00.ch2m2_collect_loot", "phase_goto_tides.southern_tides_objective", "phase01.southern_tides_objective01", "phase01.pf_po_secure", "phase02.pf_po_analyze", "phase02.pf_po_defend", "phase02.pf_po_return"],
-    encounters: { enc_southern_tides_m02: 0x4e2c28e6 },
+    encounters: { bundle_b9d50318: 0xb9d50318, enc_southern_tides_m02: 0x4e2c28e6 },
     regions: { "0x8E80D8BE": 24, headlands: 80, southern_tides: 168 },
     minMembers: 60,
   },

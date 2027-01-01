@@ -55,8 +55,31 @@ strike_oyster_mission5 phase_moonbay_tank
 strike_oyster_mission6 phase_moonbay_chase
 strike_oyster_mission7 phase_moonbay_boss
 strike_oyster_mission8 phase_moonbay_end
+sequence music_cue1  # recorded sequences
+sequence music_intro  # recorded sequences
+sequence music_outro  # recorded sequences
+encounter_handle bundle_f35bc347  # recorded sequences
 
 @startup()
 script ss_strike_oyster():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    music_outro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_f35bc347.sq_boss_left_sniper[2].was_reported_alive())
+    sleep_until(bundle_f35bc347.sq_boss_left_sniper[2].alive_count() == 0)
+    sleep(72)
+    music_cue1.cue_mask(4095)
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_f35bc347.sq_eye_boss.area_entered())
+    music_cue1.cue_mask(63)
+# end of recorded sequences

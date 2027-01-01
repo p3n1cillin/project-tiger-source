@@ -31,10 +31,10 @@ bool placed_sq_preboss2 = false
 bool placed_sq_boss_intro = false
 bool placed_sq_boss = false
 bool placed_sq_boss_reinforce = false
-bool placed_sq_boss_wave_a = false
 bool placed_sq_dropship_c2 = false
-bool placed_sq_boss_wave_b = false
+bool placed_sq_boss_wave_a = false
 bool placed_sq_dropship_c1 = false
+bool placed_sq_boss_wave_b = false
 trigger_volume tv_hardpoint
 player_trigger pt_hardpoint bind(tv_hardpoint)
 trigger_volume tv_bridge_spawn
@@ -373,6 +373,8 @@ def bridge_cleared():
 
 # The boss comes about 40 s after the first button, once the key's own show has run (its objects are not written, so the wait stands for them); the intro
 # squad, the boss and its reinforcement 5 s later, then the two dropships, each with a wave placed beside it (the waves and the reinforcement are the capture's; which squads a ship brings is not known).
+# The boss is placed with its known task (known-orders.tsv: squad 25, task 8, 0xBD61B2C5 in the export). A tester says he runs in through the big door
+# in the original; without the task he stood where he was placed.
 def begin_boss():
     lane_boss.wake()
 
@@ -381,23 +383,42 @@ script lane_boss():
     sq_boss_intro.place()
     placed_sq_boss_intro = true
     sleep(5)
+    sq_boss.set_task("0xBD61B2C5")
     carry_mark(sq_boss)
     sq_boss.place()
     placed_sq_boss = true
-    sq_boss_reinforce.place()
-    placed_sq_boss_reinforce = true
-    sleep(10)
-    sq_boss_wave_a.place()
-    placed_sq_boss_wave_a = true
-    sc_fly_sq_dropship_c2.wake()
-    placed_sq_dropship_c2 = true
-    sleep(3)
-    sq_boss_wave_b.place()
-    placed_sq_boss_wave_b = true
-    sc_fly_sq_dropship_c1.wake()
-    placed_sq_dropship_c1 = true
+    boss_adds.wake()
     sleep_until(placed_sq_boss and squads_dead([sq_boss], []))
     boss_done = true
+
+# one recording: what comes on these clocks while Primus lives (the reinforcement's two later returns are refills, ours); none of it is waited on
+script boss_adds():
+    sleep(33.7)
+    if not boss_done:
+        sq_boss_reinforce.place()
+        placed_sq_boss_reinforce = true
+    sleep(2.9)
+    if not boss_done:
+        sc_fly_sq_dropship_c2.wake()
+        placed_sq_dropship_c2 = true
+    sleep(6.8)
+    if not boss_done:
+        sq_boss_wave_a.place()
+        placed_sq_boss_wave_a = true
+    sleep(31.2)
+    if not boss_done:
+        sc_fly_sq_dropship_c1.wake()
+        placed_sq_dropship_c1 = true
+    sleep(5.5)
+    if not boss_done:
+        sq_boss_wave_b.place()
+        placed_sq_boss_wave_b = true
+    sleep(2.3)
+    if not boss_done:
+        sq_boss_reinforce.respawn()
+    sleep(49.2)
+    if not boss_done:
+        sq_boss_reinforce.respawn()
 
 def boss_cleared():
     return boss_done

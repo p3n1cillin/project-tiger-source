@@ -42,6 +42,9 @@ pub mod layout {
     /// Field [11], one byte per completion flag (tools/ps4_setup/d1-profile-completions.py).
     pub const COMPLETIONS: usize = 0x53C0;
     pub const COMPLETION_BYTES: usize = 2200;
+    /// Field [13], 64 x u64: when the cooldown of a row of the content's list (tag 0x80A5E22B) ends, by the client's clock
+    /// (`0x26F150` reads it).
+    pub const COOLDOWNS: usize = 0x6DC0;
     /// Field [15]'s unlock list: a count, then `{i16 flag, u8 state}` every 4 bytes. The client lays it over its flags in both of
     /// its builds, the short one of what the account owns too (56578 `0x28BCB4`, pass 0 of `0x28BC60`); the account's own list
     /// (its field [12], pass 5) is missing in that one.
@@ -54,6 +57,10 @@ pub mod layout {
 /// 250 was accepted (runs sense47/sense48, notes/ps4-56578-postgame-2026-10-29.md). A client fact,
 /// not a reward rule.
 pub const COMPLETION_PROGRESSIONS: [u16; 5] = [117, 118, 124, 249, 250];
+
+/// The factions of the Progress screen and the vendors' pages (`progression-curves.tsv`): Cryptarch, Eris, Iron Banner, the
+/// Queen's event, Vanguard, Crucible, Dead Orbit, Future War Cult, New Monarchy, House of Judgment, Queen's Wrath, Gunsmith.
+pub const FACTION_PROGRESSIONS: [u16; 12] = [129, 130, 131, 132, 133, 134, 135, 136, 137, 191, 192, 193];
 pub const CHARACTER_LEVEL: &str = "character_level";
 /// Its runtime index, the key of its entry in a profile.
 pub const CHARACTER_LEVEL_INDEX: u16 = 117;

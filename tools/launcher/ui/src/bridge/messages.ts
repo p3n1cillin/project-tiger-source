@@ -87,12 +87,15 @@ export interface ControlsState extends ControlsSettings {
 // The Game settings. The page sends the whole group back in settings/save-game.
 export interface GameSettings {
   discord: boolean;     // show what I'm playing in Discord
+  direct: boolean;      // connect straight to other players
   native: boolean;      // run without the emulator (experimental)
   towerNpcs: boolean;   // the characters of all three Tower areas on This PC
+  noIdleKick: boolean;  // the servers on This PC never send an idle player back to orbit
+  ascendToLight: boolean;  // on This PC "Ascend" takes Year 1 gear to the Guardian's Light
   startItems: boolean;  // the item manager starts with a Test server Play on This PC
 }
-// What this install or system does not have: the page leaves those switches out (native without its files; on macOS also towerNpcs).
-export const GAME_UNSUPPORTED = ["native", "towerNpcs"] as const;
+// What this install or system does not have: the page leaves those switches out (native without its files; noIdleKick and ascendToLight on Linux and macOS, whose start scripts do not read them).
+export const GAME_UNSUPPORTED = ["native", "towerNpcs", "noIdleKick", "ascendToLight"] as const;
 export type GameUnsupported = (typeof GAME_UNSUPPORTED)[number];
 export interface GameState extends GameSettings {
   unsupported?: GameUnsupported[];  // absent: everything is there
@@ -135,7 +138,18 @@ export interface FriendsUpdate {
   error: string;
 }
 
+// The website's clans answer (worker/clans.mjs); on a failure only `error` is set and the UI keeps what it has.
+export interface Clan { name: string; tag: string; open: boolean; founder: boolean; members: { name: string; founder: boolean; online: boolean }[] }
+export interface ClanUpdate {
+  clan?: Clan | null;
+  invites?: string[];
+  clans?: { name: string; tag: string; open: boolean; members: number }[];
+  error: string;
+}
+export type ClanOp = "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close";
+
 export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
+export const JOIN_CODE = /^tiger-[0-9a-f]{96}$/;  // what d1-link prints for a host
 export type TestSession = "orbit" | "mission1" | "tower";
 export type FriendsOp = "refresh" | "request" | "accept" | "decline" | "remove";
 // The screens the old home's buttons opened. "activities" (Missions & strikes) is for the Test server only.
@@ -151,12 +165,14 @@ export type HostMessage =
   | { type: "state/game"; payload: GameState }
   | { type: "state/keys"; payload: KeysState }
   | { type: "state/servers"; payload: ServersState }
-  | { type: "state/friends"; payload: FriendsUpdate };
+  | { type: "state/friends"; payload: FriendsUpdate }
+  | { type: "state/clan"; payload: ClanUpdate };
 
 export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
   | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
+  | { type: "home/play"; payload: { mode: "friends-host" } | { mode: "friends-join"; code: string } }  // servers on a player's own PC
   | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "settings/get-display" }
@@ -176,6 +192,7 @@ export type ClientAction =
   | { type: "tools/open-items" }
   | { type: "tools/open-sandbox" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
+  | { type: "clan/action"; payload: { op: ClanOp; name?: string; tag?: string } }
   | { type: "window/close" }
   | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" } };
 
@@ -233,7 +250,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     return flags && validStrings(payload, ["lookSens", "adsSens", "error"]) ? { type: "state/controls", payload: payload as unknown as ControlsState } : null;
   }
   if (message.type === "state/game") {
-    const flags = (["discord", "native", "towerNpcs", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    const flags = (["discord", "direct", "native", "towerNpcs", "noIdleKick", "ascendToLight", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
     const known = payload.unsupported === undefined ||
       (Array.isArray(payload.unsupported) && payload.unsupported.every((u) => (GAME_UNSUPPORTED as readonly unknown[]).includes(u)));
     return flags && known && typeof payload.error === "string" ? { type: "state/game", payload: payload as unknown as GameState } : null;
@@ -261,6 +278,18 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     const ok = friends.every((f) => { const r = record(f); return r && typeof r.name === "string" && typeof r.online === "boolean"; }) &&
       lists.every((l) => Array.isArray(l) && l.every((n) => typeof n === "string"));
     return ok ? { type: "state/friends", payload: payload as unknown as FriendsUpdate } : null;
+  }
+  if (message.type === "state/clan") {
+    if (typeof payload.error !== "string") return null;
+    if (payload.clan === undefined) return { type: "state/clan", payload: { error: payload.error } };
+    const rows = (v: unknown, ok: (r: Record<string, unknown>) => boolean) => Array.isArray(v) && v.every((i) => { const r = record(i); return r !== null && ok(r); });
+    const named = (r: Record<string, unknown>) => validStrings(r, ["name", "tag"]) && typeof r.open === "boolean";
+    const own = record(payload.clan);
+    const ok = (payload.clan === null || (own !== null && named(own) && typeof own.founder === "boolean" &&
+        rows(own.members, (m) => typeof m.name === "string" && typeof m.founder === "boolean" && typeof m.online === "boolean"))) &&
+      Array.isArray(payload.invites) && payload.invites.every((n) => typeof n === "string") &&
+      rows(payload.clans, (c) => named(c) && typeof c.members === "number");
+    return ok ? { type: "state/clan", payload: payload as unknown as ClanUpdate } : null;
   }
   return null;
 }

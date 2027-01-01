@@ -74,6 +74,7 @@ object o_dummy_up_ele_door_sw
 object o_dummy_door1
 object o_dummy_door2
 encounter_handle bundle_edfb1e57  # recorded sequences
+bool seq_at_1e9f4cd0 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_office_cabal01:
         cw_0.mark()
@@ -455,6 +456,7 @@ def end_scan_door2():
 def open_door2():
     pf_io_door2._object.delete_object()
     o_dummy_door2.set_device_position(0)  # recorded: back to 0 right after this console, as the party goes on
+    seq_at_1e9f4cd0 = true  # recorded sequences
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_1():
@@ -502,4 +504,15 @@ script seq_cue_4():
 script seq_cue_5():
     sleep_until(bundle_edfb1e57.mss01_020_060_trigger._dialog_sequence.is_done())
     bundle_edfb1e57.mss01_020_040_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_6():
+    sleep_until(pf_io_door1._object.get_device_position() == 1)
+    sleep(0.6)
+    bundle_edfb1e57.cue1.cue_mask(3)
+
+@startup()
+script seq_cue_7():
+    sleep_until(seq_at_1e9f4cd0)
+    bundle_edfb1e57.cue1.cue_stop()
 # end of recorded sequences

@@ -30,14 +30,20 @@ that needs it. With it the Director also shows the Dreadnaught.
 | Flag | What it does |
 |---|---|
 | 98 | Needed by 78 activities (the Crucible maps and playlists among them). |
+| 418 | The game's first months. The client's own schedule (content 0x80a5e24f) turns it on on 29 August 2014 and off for good on 9 December 2014. 302 sales of twelve vendors ask for it: the first stock of Xûr, the Vanguard, the factions, the quartermasters. The Tower's Cryptarch (vendor 17) asks for it for the three mission items he takes, too (Graven Codex, Archival Files, Warmind Cell: sales 0 to 17). The Reef's Cryptarch (37) has the same sales without it, so that is where these three are handed in (#1984). Not in the list: with it all of that old stock would come back. Read from the content, not tried. |
 | 419, 440 | Needed by the Cosmodrome's first activities: A Guardian Rises, Patrol the Cosmodrome, Restoration, The Dark Within, The Devils' Lair (10 rows). |
 | 433 | No activity rule reads it; in the default list since October (notes/ps4-56578-blockers-2026-10-14.md). |
 | 435 | Needed by 83 activities, among them every Dreadnaught activity (Patrol the Dreadnaught, The Dreadnaught, Dread Patrol, the Taken King strikes and King's Fall). Without it the Dreadnaught is empty. | **Not in the default list since #726**: our servers add it (and 128 for Vault of Glass) only for a picked activity that needs it (tools/launcher/activities.tsv), because some of that content still crashes or stalls.
+| 418, 420, 430, 434 | The times of the game, turned on and off by the client's own calendar (content 0x80a5e24f): 418 from 29 August to 9 December 2014, 420 from then to 19 May 2015, 430 to 15 September 2015, and 434 from that day on, like 435. About 1,000 sales of the vendors ask for one of the first three, so the final build no longer makes them. One case players notice: Master Rahool took the Graven Codex, the Archival Files and the Warmind Cell only while 418 was on; the cryptarch at the Reef still takes them. Do not serve these. |
 | 830, 833, 834 | Read together by 116 activities' join rules (Crucible, the Dreadnaught's strikes and raids among them). The Director's Dark Below requirement reads 830 and 833; with them clear it is not met. |
 | 832 | The Director's Dark Below requirement. Without it The Dark Below shows "requires". |
 | 1761 | The Director's Vault of Glass (Venus) and Crota's End (Moon) nodes, and nothing else in the game's data: without it the Director only hints at them (node state 2, artwork and no marker), and they cannot be selected. 1761 alone is enough: with it, and without 1638, the Vault of Glass could be picked from orbit and launched (56578, one Guardian). The Vault of Glass node takes 1638, or its own completion flag, in place of 1761; that is only read, not tried. Read from the nodes' own state lists (0x264360, 56578). Whether the raid can then be launched is still its own rule (128 for the Vault of Glass). |
+| 1762 | The five challenge nodes of year 1's Prison of Elders on the Reef's map: without it they are shown and cannot be selected. Not in the list: the server adds it once level 28 is finished (completion 145, flag 291), with the four flags of the week's two arenas. |
+| 2984 to 3003 | A pair for each arena of level 32 and 34 (rows 28 to 37): the even one shows its node, the odd one is in its launch rule. The client's own schedule (content 0x80a5e24f) turned them on in a round of five weeks from 19 May 2015 to September 2016; the server goes on with that round (`frontier.rs prison_flags`). |
 | 2480 | The level-15 subclasses (Bladedancer, Defender, Sunsinger): each definition's unlock list reads it (opcode 1), next to its class flag (Hunter 2493, Titan 2515, Warlock 2522). Unset, they show "Requires level 15" at any level. Source: the contributor's reading of the subclass definitions (#788). A level-40 tester whose list lacked it was refused Defender (17 December). Served from level 15 with `D1_SUBCLASS_LEVELS=1`. The third subclasses (Sunbreaker, Nightstalker, Stormcaller) read only their class flag, as the starting ones do (read from their 56578 definitions, not tried in the game). |
-| 2539, 2549 | No activity rule reads them; in the default list since October. |
+| 2531 to 2570 | The character levels: every step of `character_level` names one (progressions, tag `0x80A5FFC4`), and the client sets those of the levels the Guardian has reached. Not in order: 2538 is level 15, 2544 level 20, 2566 level 40. Vendors' sales read them too (`ps4/fixtures/56578/vendor/vendor-sale-levels.tsv`). |
+| 2539, 2549 | Levels 16 and 25. No activity rule reads them; in the default list since October. |
+| 2566 | Level 40: the Elders' Sigil and the Trials Passage at their vendors, and the launch rules of the Trials, the Iron Banner and King of the Mountain (14 rows). The hosted lists and `lab-base.env` name it (King of the Mountain refused to start without it, #951); below level 40 the server leaves it out. |
 | 2667 | No activity rule reads it; served with 2669 in the tested set. |
 | 2668 | Needed by 146 activities: most story missions, strikes and patrols. |
 | 2669 | Needed by The Dark Below's activities (Crota's End, The Undying Mind, The Wakening, Siege of the Warmind, Fist of Crota, Ritual of Sacrifice; 9 rows) and by the Director's Dark Below requirement. |
@@ -47,6 +53,9 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 3912, 5436 | No activity rule reads them; part of the tested set (removing them together with 3389 left The Dark Below unowned in one test, but that test also changed 3389). |
 | 5015, 5987, 6018 | No activity rule reads them; part of the tested set. |
 | 5021 | Needed by 117 activities (the later story missions, strikes and patrols). |
+| 303 | Not in the list: byte 154 of the character's completion record, on for everybody since #2173. With it off, or with 2820 on (no item, vendor or investment table turns that one on), the Tower's node on the Director has its rewards marker. No item or vendor reads either. |
+| 4810, 4811, 4812 | Not in the list: this week's allegiance, to Dead Orbit, the Future War Cult and New Monarchy. Bytes 1066 to 1068 of the character's completion record; the badge offers read them (`investment/allegiance.rs`). |
+| 4915 to 4922 | Not in the list: a rank's package waits at the Cryptarch, Dead Orbit, Eris Morn, the Future War Cult, the Gunsmith, New Monarchy, the Vanguard, the Crucible. Bytes 1170 to 1177 of the same record; without its flag the vendor does not offer the package (`investment/packages.rs`). |
 | 5998, 6029 | Needed by about 70 activities each, among them Rise of Iron's (The Plaguelands, Blighted Chalice, A Khvostov Rising). |
 
 ## The list of 50 and the profile's list
@@ -81,6 +90,10 @@ its pair clear.
 | 3393, 310 | Strikes and strike playlists (25 rows) | strikes will not launch |
 | 3874 | The Crucible (78 rows) | Crucible ban |
 | 2838 | Read every frame by a settings check (0x546F20); when set, sign-in sends the Guardian into A Guardian Rises instead of orbit | |
+
+For local testing only, the launcher's This PC profiles also serve flag 3914, which makes The Lighthouse selectable without a flawless Trials Passage. The hosted-session flag lists do not include it; a flawless Passage still opens the Lighthouse there.
+
+The same profiles serve flag 2161, which the Heart of the Foundation emblem's own definition asks for (a redemption-code emblem; a This PC run let it be equipped). Hosted sessions do not.
 
 The launcher's new-Guardian route served 305 and 3389 (added in October so the Director's Earth page
 showed its nodes, before the patrol rule was read; see notes/ps4-56578-patrol-worlds-2026-12-07.md),

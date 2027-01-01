@@ -96,12 +96,17 @@ def begin_chamber():
     pt_phogoth_prox.reset()
     sc_chains.wake()
 
-# the chains let go when a player comes close, or after 90 s (ours)
+# The chains let go when a player comes close, once he is hurt (ours: a party that shoots from the door never comes close), or after
+# 90 s (ours).
 script sc_chains():
-    sleep_until_timeout(pt_phogoth_prox.is_triggered(), 90)  # open value: ours
+    sleep_until_timeout(pt_phogoth_prox.is_triggered() or phogoth_hurt(), 90)  # open value: ours
     sleep(1.6)
     phogoth_chains_seat.release()
     sq_bossbattle_boss01.deactivate_temperament("0x07882AA8")
+
+# He has lost a tenth of his health (the tenth is ours). Before the client reports him he counts as whole.
+def phogoth_hurt():
+    return sq_bossbattle_boss01.was_reported_alive() and sq_bossbattle_boss01__ogre.get_health_fraction() <= 0.9
 
 def begin_boss():
     o_door_dummy.set_device_position(1)

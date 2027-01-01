@@ -19,15 +19,17 @@ void d1_upscale_boot(void);            // before the game runs (loader.c)
 int d1_upscale_cam(u32 id, D1UpCam* out);
 int d1_upscale_kind(void);             // D1_UP_*: what the settings ask for and this graphics card can do
 int d1_upscale_ready(void);            // its hooks are in
+int d1_upscale_offered(int kind);      // a player can choose this one
 
 // What the command stream says at two places of a frame. The words after a NOP packet's header.
-enum { D1_UP_MARK = 0x50553144 /* "D1UP" */, D1_UP_MARK_WORDS = 6 };
+enum { D1_UP_MARK = 0x50553144 /* "D1UP" */, D1_UP_MARK_WORDS = 7 };
 enum { D1_UP_AA = 1, D1_UP_SCALE = 2 };
 typedef struct {
     u32 magic, what;
     u32 color, to;          // surfaces, as address >> 8. AA: the finished scene, and what the game's anti-aliasing puts it into. SCALE: that, and the display's
     u32 depth;              // the scene's; SCALE: 0, it is what AA said
     u32 cam;
+    u32 size;               // the scene's in this frame, width << 16 | height
 } D1UpMark;
 
 void d1_draw_upscale(const D1UpMark* m);  // draw.c: a mark, in the place where it stands among the draws

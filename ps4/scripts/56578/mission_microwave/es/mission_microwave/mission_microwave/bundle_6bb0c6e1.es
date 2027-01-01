@@ -75,6 +75,9 @@ mission_microwave_squadwait cw_25
 mission_microwave_squadwait cw_26
 mission_microwave_squadwait cw_27
 
+bool seq_at_1fbb2492 = false  # recorded sequences
+bool seq_at_cbc38317 = false  # recorded sequences
+bool seq_at_b7256313 = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -547,10 +550,13 @@ script sc_boss():
     shade_spawner_object.create()
     place_squads([boss_squad, boss_shadow_squad, boss_turret_squad, boss_ammo_spawn_owner_squad], [boss_minion_squads])
     place_squads([], [boss_wave_1_squads])
+    seq_at_1fbb2492 = true  # recorded sequences
     sleep_until(squads_dead([], [boss_wave_1_squads]))
     place_squads([], [boss_wave_2_squads])
+    seq_at_cbc38317 = true  # recorded sequences
     sleep_until(squads_dead([], [boss_wave_2_squads]))
     place_squads([boss_quest_squad], [boss_wave_3_squads])
+    seq_at_b7256313 = true  # recorded sequences
     sleep_until(squads_dead([boss_quest_squad], [boss_wave_3_squads]))
     sleep_until(squads_dead([boss_squad, boss_shadow_squad], [boss_minion_squads]))
     boss_done = true
@@ -561,3 +567,20 @@ def boss_cleared():
 
 def end_fx():
     taken_fx_object.set_device_position(0)  # one recording
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_1fbb2492)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0eaa3407", "music", "0xf")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_cbc38317)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0eaa3407", "music", "0x1f")
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_b7256313)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0eaa3407", "music", "0x3f")
+# end of recorded sequences

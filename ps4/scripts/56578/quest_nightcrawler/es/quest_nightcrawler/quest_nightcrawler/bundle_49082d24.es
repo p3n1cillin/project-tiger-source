@@ -9,8 +9,8 @@
 # and the skiff), the two dropship prefabs (sp_drop_a and sp_drop_b: each one squad and its
 # dropship) and the skiff's monitor with its volume (the skiff waits on it, inferred from the
 # names). The order, and that the deck comes before the captain's chamber, are ours. Not written:
-# the main objective, the prefabs' objectives, monitors, volumes and paths, the skiff's control
-# point, the squad groups, the firing areas and influencer sets: nothing says what places them.
+# the main objective, the prefabs' objectives, monitors and volumes, the skiff's control point,
+# the squad groups, the firing areas and influencer sets: nothing says what places them.
 
 @activity_bundle(0x49082d24)
 bool deck_done = false
@@ -347,7 +347,8 @@ script sc_deck():
     sleep_until(sp_drop_a.dead())
     sp_drop_b.place_all()
     sleep_until(sp_drop_b.dead())
-    sleep_until(pm_skiff.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_skiff.was_entered() or pm_skiff.test_any_inside())
     sc_fly_sq_skiff_a.wake()
     sleep_until(squads_dead([sq_skiff_a], []))
     deck_done = true

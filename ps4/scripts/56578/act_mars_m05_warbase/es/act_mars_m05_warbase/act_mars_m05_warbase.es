@@ -72,4 +72,9 @@ script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     bundle_3d68033c.seq_d_o1_s03.cue_start()
     bundle_3d68033c.seq_music_intro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_3d68033c.seq_music_ascent.cue_start()
 # end of recorded sequences

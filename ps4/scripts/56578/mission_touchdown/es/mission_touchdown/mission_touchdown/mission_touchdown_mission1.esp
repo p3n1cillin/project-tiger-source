@@ -13,6 +13,7 @@
 
 mission_touchdown_cutscene pf_cinematic_bookend
 encounter_handle bundle_02a9932b
+encounter_handle bundle_5476e5b1
 
 script init(): pass
 
@@ -24,3 +25,4 @@ script main():
     bundle_02a9932b.open_deck_doors()
     pf_cinematic_bookend.play()
     sleep_until(pf_cinematic_bookend.done())
+    bundle_5476e5b1.reach(1)

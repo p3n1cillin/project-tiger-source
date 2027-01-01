@@ -220,6 +220,13 @@ class SharedDefaults(unittest.TestCase):
                 if line.startswith(names):
                     self.assertTrue(line.endswith("=1"), f"{path.name}: {line}")
 
+    def test_the_first_ship_comes_to_a_saved_guardian_everywhere(self):
+        """#965: without a ship, Orbit and the flight to a place show none. The hosted sessions give it at sign-on; This PC too."""
+        for path in ('ps4/profiles/full-game.env', 'tools/launcher/session-base.env'):
+            self.assertEqual(read_profile(REPO / path)['D1_MISSION1_SHIP_GRANT'][1], '1', path)
+        hosted = (REPO / 'ps4/hosting/sessions/base.env').read_text(encoding='utf-8').splitlines()
+        self.assertIn('D1_MISSION1_SHIP_GRANT=1', hosted)
+
     def test_our_servers_have_every_script_setting_of_the_profile(self):
         section = (PROFILES / 'full-game.env').read_text(encoding='utf-8').split('\n[sidecar]\n')[1].split('\n[')[0]
         want = {line for line in section.splitlines() if re.fullmatch(r'D1_SCRIPTS_\w+=[^$]+', line)}

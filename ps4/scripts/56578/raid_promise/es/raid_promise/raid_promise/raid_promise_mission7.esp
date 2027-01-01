@@ -22,3 +22,10 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_complete_phase.is_triggered() or raid_promise_guard.entered())
     po_horizon_trench.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(po_horizon_trench.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x6faf")
+# end of recorded sequences

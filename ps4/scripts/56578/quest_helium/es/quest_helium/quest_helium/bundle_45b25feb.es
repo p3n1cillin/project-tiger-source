@@ -54,6 +54,7 @@ quest_helium_squadwait cw_16
 quest_helium_squadwait cw_17
 quest_helium_squadwait cw_18
 
+bool seq_at_61e22d62 = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(helium_ai_objective)
 
@@ -373,8 +374,16 @@ script sc_ball():
     device_taken_fx.set_device_position(0)
     sleep_until(squads_dead([sq_taken_thrall05, sq_taken_wizard04, sq_taken_wizard05], []))
     place_squads([sq_taken_thrall_boss, sq_hive_major_wizard_boss], [])
+    seq_at_61e22d62 = true  # recorded sequences
     sleep_until(squads_dead([sq_taken_thrall_boss, sq_hive_major_wizard_boss], []))
     ball_done = true
 
 def ball_cleared():
     return ball_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_61e22d62)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x683d842a", "music", "0x3")
+# end of recorded sequences

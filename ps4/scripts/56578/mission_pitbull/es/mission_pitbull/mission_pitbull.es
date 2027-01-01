@@ -13,8 +13,8 @@
 # door, get the data, defend it; then the end), and the mission's own bundles are served in one
 # slice set each); the way to confirm it is a lab run. Every start slice, objective order and
 # squad assignment here is ours or inferred.. It is not Bungie's script (see the README beside the
-# scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences
-# and checkpoints are not written.
+# scripts). The bundle lists the phases in no order. The mission's music and checkpoints are not
+# written.
 #
 #   mission_pitbull_mission1.esp  pitbull_penthouse_goto_phase       go to the penthouse (the start)
 #   mission_pitbull_mission2.esp  pitbull_penthouse_interact_phase   the interactable, the terminal
@@ -26,8 +26,8 @@
 # The encounters are the mission's own bundles (each served in one slice set only); none has a
 # name found, so each is a file named for its group id. Which phase and objective a squad belongs
 # to is ours (inferred from the row names and the slice sets the bundles are served in; see the
-# README). The other slice bundles are shared with other worlds or public and are not written. The
-# bundle of the mission's dialogue and music sequences (0x3c1908b9) is not written.
+# README). The other slice bundles are shared with other worlds or public and are not written. Of
+# the mission's dialogue and music bundle (0x3c1908b9) the voice lines are written, not the music.
 
 @activity_bundle(0xaf720cf5)
 # The regions are the slice sets' own (FNV-1 of the name equals the region hash: penthouse is
@@ -58,3 +58,10 @@ mission_pitbull_mission6 pitbull_end_phase
 script ss_mission_pitbull():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x3c1908b9", "mission_pitbull_music", "0x1")
+# end of recorded sequences

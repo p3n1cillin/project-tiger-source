@@ -32,6 +32,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use d1_eboot::descriptors::object_start;
 use d1_eboot::descriptors::{self, Index, LEAF};
 use d1_eboot::image::Image;
 
@@ -47,22 +48,6 @@ pub fn tag_slot(tag: u32) -> (u32, u32) {
     let esi = eax >> 13; // arithmetic
     let edx = ((esi as u32) >> 0x12) | 0x3FF;
     (((edx as i32) & esi) as u32, tag & 0x1FFF)
-}
-
-/// Registry-object start `O` for a descriptor anchor. Unique candidate, or `None`.
-pub fn object_start(image: &Image, anchor: u64, span: u64) -> Option<u64> {
-    let mut hits = Vec::new();
-    for o in anchor.saturating_sub(span)..anchor {
-        if let Ok(v) = image.u64(o + 0x48) {
-            if o.wrapping_add(0x48).wrapping_add(v) == anchor + 8 {
-                hits.push(o);
-                if hits.len() > 1 {
-                    return None;
-                }
-            }
-        }
-    }
-    hits.first().copied()
 }
 
 /// Transitive closure of child tags from `root`.

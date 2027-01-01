@@ -88,6 +88,7 @@ The test also checks that every declared member (103 of them) is a row of its bu
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - Which phase announces which objective, the order of the encounters and the grouping of the squads are ours.
 - 15 s: the incoming and completion lines of each objective. Open value, ours.
+- `dialog_20_20_sequence` is started when the first objective comes up, not when it is done as in the recording: ours. In the content the client holds it back (its mode is "postpone") until a player is in `dialog_20_20_volume`, at the last squad before the base. That a held line waits for its place is inferred, and it was not heard in game.
 
 ## Not observable (open)
 

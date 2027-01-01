@@ -259,8 +259,8 @@ const STRIKES = [
       "phase_hintbreach.pobj_hintbreach",
       "phase_combatbreach.pobj_combatbreach",
       "phase_combatbreach.pobj_stashbreach",
-      "phase_hinthighway.pobj_gotorail",
       "phase_hinthighway.pobj_storm_ketch",
+      "phase_hinthighway.pobj_gotorail",
     ],
     encounters: { bundle_82e0ce44: 0x82e0ce44, bundle_dc87362c: 0xdc87362c, bundle_d04b35d2: 0xd04b35d2, bundle_3d46de1e: 0x3d46de1e },
     regions: { hangar: [80], graveyard: [56], breach: [16], highway: [88] },
@@ -432,20 +432,20 @@ const STRIKES = [
     binder: 0x4786c0e0,
     title: "The First Firewall",
     phaseBundle: 0x869be095,
-    start: ["0xe9d33edc", "phase_radium_intro"],
+    start: ["0xe9d33edc", "phase_radium_main"],
     startSlice: 88,
     phases: [
-      ["phase_radium_intro", "0xe9d33edc"],
-      ["phase_radium_main", "ball"],
+      ["phase_radium_main", "0xe9d33edc"],
+      ["phase_radium_intro", "0xb909c7b2"],
       ["phase_radium_boss", "rasputin"],
     ],
     objectives: [
-      "phase_radium_intro.sp_objective_goto_terminal",
       "phase_radium_main.sp_objective_goto",
+      "phase_radium_intro.sp_objective_goto_terminal",
       "phase_radium_boss.sp_objective_kill",
     ],
     encounters: { bundle_8cde803a: 0x8cde803a, bundle_c2348fd9: 0xc2348fd9 },
-    regions: { "0xe9d33edc": [88], ball: [8], rasputin: [136] },
+    regions: { "0xe9d33edc": [88], "0xb909c7b2": [144], rasputin: [136] },
     minMembers: 10,
   },
 ];
@@ -497,7 +497,7 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle, ba
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
-        if (type === "c_command_script") continue; // a ship's flight orders: the script's own
+        if (["c_command_script", "command_script"].includes(type)) continue; // a ship's flight orders: the script's own
         // a listener is the script's own; a scan gives it its ghost link by bundle and name (src/ghost_scans.mjs)
         if (type === "interactable_incident_listener") continue;
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;

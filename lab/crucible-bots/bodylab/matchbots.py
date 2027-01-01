@@ -11,7 +11,8 @@ until the client leaves the world (the brains stop themselves when it does). The
     matchbots.py [once] [keys] [people]
         once    handles one match and exits (tests); without it, it runs for the session
         keys    gives each bot a key of its own: the match host credits and scores each of them
-        people  makes each bot somebody (people.py), who comes back another day; with keys
+        people  makes each bot somebody (people.py), who comes back another day; with keys. With mod.json "friends" some of them are in the
+                game's own friends list, and come when you invite them (friends.py)
 Env: CB_MAX_BOTS (cap, default 11), CB_HUMANS (players who are people, default 1).
 Log: bodylab/matchbots.txt
 
@@ -31,7 +32,14 @@ APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.j
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
 CRUCIBLE = os.path.join(APP, 'ps4', 'fixtures', '56578', 'activities', 'crucible.json')
 OUT = os.path.join(HERE, 'matchbots.txt')
-PEOPLE = ['people'] if 'people' in sys.argv[1:] else []      # every bot is somebody (people.py), with a key of its own
+# The native game starts this with its settings.ini: the bits of "bots" there (native/src/d1bots.h) say which activities get bots
+SETTINGS = next((a[9:] for a in sys.argv[1:] if a.startswith('settings=')), None)
+BOT_BITS = ('crucible', 'strike', 'raid', 'arena', 'story', 'patrol')
+# Every bot is somebody (people.py), with a key of its own. Always when the game starts them: a bot with your key dies your death to the
+# game, and 11 of them in a Clash gave you 115 deaths and a respawn countdown that began again with each. (30 Dec, 56578.)
+PEOPLE = ['people'] if 'people' in sys.argv[1:] or SETTINGS else []
+FRIENDS = [None]                                             # the game's friends list (friends.Keeper), with `people` and mod.json "friends"
+sys.path.insert(0, HERE)                    # (the release's Python does not look beside the script by itself)
 sys.path.insert(0, os.path.join(MOD, 'lab'))
 sys.path.insert(0, os.path.join(MOD, 'director'))
 import guest  # noqa: E402
@@ -170,6 +178,16 @@ def map_follow(state):
     say(f'map follow: launch {h:#010x} (index {mode}) on map {m} = {t[m][1]} ({t[m][2]}); copies {dict(votes)}')
 
 
+def chosen_kinds(path):
+    """The kinds of activity the player wants bots in, from the game's settings.ini as it is now."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            m = re.search(r'^bots = (\d+)$', f.read(), re.M)
+    except OSError:
+        return set()
+    return {k for i, k in enumerate(BOT_BITS) if m and int(m[1]) >> i & 1}
+
+
 def lobby_watch(state):
     """While the client is in orbit (the Private Match lobby is an orbit screen), read the lobby settings every 15 s and
     keep each game type's clear map choice, for map_follow at the launch."""
@@ -239,6 +257,28 @@ def mode_for(hash_):
     return next((m for m in d['modes'] if m['id'] == pl['mode']), None)
 
 
+def bots_play(hash_):
+    """Trials of Osiris and Iron Banner are for people, and the bots cannot race."""
+    d = json.load(open(CRUCIBLE, encoding='utf-8'))
+    name = next((p['name'] for p in d['playlists'] if p['hash'] == hash_), '')
+    return not name.startswith(('Trials', 'Iron Banner', 'Sparrow Racing'))
+
+
+def past_team_pick(follow, since):
+    """Once per search: into the match although the game's team pick refuses one player (see hold_team0)."""
+    follow['mm_done'] = True
+    import threading
+    stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
+    def hold_(g):
+        th = threading.Thread(target=lambda: say(f'team 0 held: {hold_team0(g, stop_)} write(s)'), daemon=True)
+        th.start(); time.sleep(0.5)
+    ok = solo_launch(team0_hold=hold_)
+    follow['mm_ok'] = time.time()
+    say(f'matchmaking: the game would not pick teams for you alone ({time.time() - since:.0f} s in): '
+        + ('told it matchmaking is done and holding you on team 0 until you are in; the bots join once the map loads'
+           if ok else 'could not tell the game (see above); Circle cancels, Private Match always works'))
+
+
 def py(*a, env=None, timeout=None):
     r = subprocess.run([sys.executable, os.path.join(HERE, a[0]), *a[1:]], cwd=MOD, env=env, capture_output=True, text=True,
                        timeout=timeout, **NO_WINDOW)
@@ -275,20 +315,52 @@ def bot_join_lines(n, ffa):
 
 
 def invite(env, n, mode, team_of):
-    """With `people`: who the n bots of this match are, told to the programs that add and play them (people.seated)."""
+    """With `people`: who the n bots of this match are, told to the programs that add and play them (people.seated). Whoever is in your fireteam because
+    you invited them in the game (friends.py) comes first."""
     if not PEOPLE or n < 1:
         return
     import people
-    who = people.Roster(people.home()).cast(range(1, n + 1), team_of, mode)
+    invited = FRIENDS[0].fireteam() if FRIENDS[0] else []
+    who = people.Roster(people.home()).cast(range(1, n + 1), team_of, mode, invited=invited)
+    env['CB_BOT_KEYS'] = '1'
     env['CB_PEOPLE'] = ','.join(who[i].p.name if i in who else '' for i in range(1, n + 1))
-    say('people: ' + ', '.join(f'{p.p.name} ({p.p.kind})' for _, p in sorted(who.items())))
+    say('people: ' + ', '.join(f'{p.p.name} ({p.p.kind}{", invited" if p.p.name in invited else ""})' for _, p in sorted(who.items())))
+    if mod_cfg().get('growing'):                   # whoever is on your side has a level and gear of their own, and gets better with you
+        import growing
+        os.environ['CB_GROWING_OF'] = growing.whose()      # (asked for here, and in the programs this one starts)
+        env['CB_GROWING'], env['CB_GROWING_OF'] = '1', os.environ['CB_GROWING_OF']
+        for line in growing.set_out([p.p.name for i, p in sorted(who.items()) if team_of(i) == team_of(0)]):
+            say(f'growing: {line}')
+    if FRIENDS[0]:
+        FRIENDS[0].playing([p.p.name for p in who.values()], activity_index())
+
+
+def activity_index():
+    """The launched activity's row in the game's table (what a friend's card names), or None."""
+    try:
+        import session
+        hash_, index, _ = session.launched()
+        return index if index is not None else next((r[0] for r in session.world_table() if r[1] == hash_), None)
+    except Exception:  # noqa: BLE001 (their card then names no activity)
+        return None
+
+
+def with_friends(play, *a):
+    """play(*a): an activity, during which nobody leaves your fireteam."""
+    if FRIENDS[0]:
+        FRIENDS[0].playing(())
+    try:
+        return play(*a)
+    finally:
+        if FRIENDS[0]:
+            FRIENDS[0].playing(None)
 
 
 def one_match(world):
     h = launched()
-    mode = mode_for(h) if h is not None else None
+    mode = mode_for(h) if h is not None and bots_play(h) else None
     if mode is None:
-        say(f'in {world}: launched {h if h is None else hex(h)} is not a Crucible playlist; no bots')
+        say(f'in {world}: launched {h if h is None else hex(h)} is not a Crucible playlist bots play in; no bots')
         return
     humans = int(os.environ.get('CB_HUMANS', '1'))
     n = max(0, min(int(mode['max_players']) - humans, int(os.environ.get('CB_MAX_BOTS', '11'))))
@@ -296,17 +368,30 @@ def one_match(world):
     key = 'default' if world == 'pvp_factory' else world          # Rusted Lands kept its old key (navmesh-factory.json)
     env = dict(os.environ, CB_MAP_KEY=key, CB_TEAM_MODE='ffa' if ffa else 'two')
     env.update(mode_env(mode))                     # 16 Dec: revives by mode; zone play only in Control
-    if 'keys' in sys.argv[1:] or PEOPLE:
+    if 'keys' in sys.argv[1:]:
         env['CB_BOT_KEYS'] = '1'
-    # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key; off: bots stopped fighting with it (14 Dec 11:20)
+    # CB_BOT_KEYS=1 (phantom.build_record) gives each bot its own scoreboard key
     invite(env, n, 'pvp', (lambda i: i) if ffa else (lambda i: i % 2))
     say(f'{mode["name"]} on {world}: {mode["max_players"]} players ({"free-for-all" if ffa else str(mode["teams"]) + " teams of " + str(mode["team_size"])}), '
         f'{n} bots')
     ensure_mesh(world, key)
+    ensure_places(world, key)                      # the zones, and in every mode where a team can stand up (spawnmap.py)
     if os.environ.get('CB_NOAFK', '1') == '1':             # a solo test leaves the player idle: no inactivity kick
         rc, out = py('noafk.py', timeout=120)
         say(f'inactivity kick off ({rc})')
     crucible_join_and_run(world, key, n, ffa, env, mode)
+
+
+def ensure_places(world, key):
+    """Where the map's own things stand: places-<key>.json if kept, else read from your packages (modeplaces.py, about 3 s). Without it the bots make zones up, and until
+    they have seen some of the map both teams stand up where you have been."""
+    if os.path.exists(os.path.join(HERE, f'places-{key}.json')):
+        return
+    try:
+        out = py('modeplaces.py', world, key, timeout=60)[1]
+        say('zones: ' + (out.strip().splitlines() or ['nothing said'])[-1][:200])
+    except subprocess.TimeoutExpired:
+        say('zones: reading them took longer than a minute, the match goes on without them')
 
 
 def ensure_mesh(world, key):
@@ -342,43 +427,67 @@ def ensure_mesh(world, key):
                 open(none_, 'w').write(time.strftime('%Y-%m-%d %H:%M:%S') + ' navscan found no nav mesh layers\n')
 
 
+# What the match's host writes into its log (ps4/d1-server: pvp_driver.rs, pvp_wire.rs): a new match, its play, and who of the bots is in it.
+def host_said(log, since=0):
+    """The log from that byte on."""
+    with open(log, 'rb') as f:
+        f.seek(since)
+        return f.read()
+
+
+def plays(said):
+    """Has the play of the log's last match begun?"""
+    return said.rfind(b'crucible: play started') > said.rfind(b' lifetime 0 -> 1') >= 0
+
+
+def all_joined(said, n):
+    """Has the host taken in bots 1 to n?"""
+    return n > 0 and all(b'crucible: bot %#x joins host' % (BOT_CHARACTER | i) in said for i in range(1, n + 1))
+
+
 def crucible_join_and_run(world, key, n, ffa, env, mode):
     # 14 Dec 21:20: the match starts (and you get a body) only once enough players joined, while bodylab waits for your
     # body before it adds bots - so it waited 3 min, added one bot and gave up. The bots join the host FIRST (as
     # brain.match_join writes it), then bodylab places them once you are in.
+    ah_, at_ = '', 0
     try:
         import lab
-        cf = lab.run_folder()[1]
+        run_, cf = lab.run_folder()
         import session
+        ah_ = next((f for f in (os.path.join(run_, 'boot', 'activity-host.log'), os.path.join(run_, 'activity-host.log')) if os.path.isfile(f)), '')
+        at_ = os.path.getsize(ah_) if ah_ else 0
         session.order(cf, ''.join(bot_join_lines(n, ffa)))
         say(f'{n} bots joined the match before placement (the match starts once they have)')
     except BaseException as e:  # noqa: BLE001
         say(f'early bot join failed ({e})')
     # the match starts a few seconds after the joins, and bodies built
     # before that were wiped with you at play start (the last body and "play started" came in the same second). Wait
-    # for the activity host's "play started" (up to 45 s) and build the bodies after it.
+    # for the activity host's "play started" (up to 45 s) and build the bodies after it. A Private Match starts with one player, so it
+    # may be under way when they join: then there is nothing to wait for.
     try:
-        import lab
-        run_ = lab.run_folder()[0]
-        ah_ = next((f for f in (os.path.join(run_, 'boot', 'activity-host.log'), os.path.join(run_, 'activity-host.log')) if os.path.isfile(f)), '')
-        n0_ = os.path.getsize(ah_)
         t0_ = time.time()
-        while time.time() - t0_ < 45:
-            with open(ah_, 'rb') as f_:
-                f_.seek(n0_)
-                if b'play started' in f_.read():
+        if plays(host_said(ah_)):
+            say('the match runs already: placing the bots now')
+        else:
+            while time.time() - t0_ < 45:
+                if plays(host_said(ah_)):
                     say(f'the match started ({time.time() - t0_:.0f} s after the joins): placing the bots now')
                     time.sleep(3)
                     break
-            time.sleep(1)
-        else:
-            say('no "play started" from the match host in 45 s: placing the bots anyway')
+                time.sleep(1)
+            else:
+                say('no "play started" from the match host in 45 s: placing the bots anyway')
+        t0_ = time.time()
+        while not all_joined(host_said(ah_, at_), n) and time.time() - t0_ < 3:
+            time.sleep(0.25)
+        if all_joined(host_said(ah_, at_), n):
+            env = dict(env, CB_JOINED='1')           # (brain.match_join)
     except BaseException as e:  # noqa: BLE001
         say(f'could not watch for the match start ({e}); placing the bots now')
     rc, out = py('bodylab.py', '--attach', '--do', f'bots:{n}', env=env, timeout=900)
     say(f'bots placed: {out.strip().splitlines()[-1][:200] if out.strip() else rc}')
     secs = int(mode.get('time_limit_s') or 900) + 600       # the brains stop by themselves when the world goes
-    rc, out = py('brainsrun.py', str(secs), 'localallies', f'map={key}', *PEOPLE, env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
+    rc, out = py('brainsrun.py', str(secs), f'map={key}', *PEOPLE, env=env)   # 17:40: lock-on (godaim) on; CB_GOD=0 turns it off
     say(ended(rc, out))
 
 
@@ -638,6 +747,9 @@ def keep_going(wait_s=5.0):
 
 def main():
     newest_watcher(claim=True)
+    if 'server-fill' in sys.argv[1:]:
+        import server_fill
+        return server_fill.watch(sys.modules[__name__])
     once = 'once' in sys.argv[1:]
     if not once:
         end_leftovers()
@@ -651,7 +763,13 @@ def main():
     team_gap = cfg.get('team_gap', False) and not solo_on and os.environ.get('CB_NO_TEAM_GAP') != '1'
     team_gap_after = float(cfg.get('team_gap_after_s', 20))     # only if the refusal line is not seen first
     say('matchbots: watching for Crucible matches' + (f' and {", ".join(sorted(pve_kinds))} activities' if pve_on else ''))
+    wish = lambda what: os.environ['CB_' + what.upper()] == '1' if 'CB_' + what.upper() in os.environ else cfg.get(what)      # CB_FRIENDS=1: for one run
+    if PEOPLE and wish('friends') and not once and FRIENDS[0] is None:
+        import friends
+        orbit = friends.in_the_game(say, shad_log, lambda: GAME['client']) if wish('friends_in_orbit') else None
+        FRIENDS[0] = friends.run(say, orbit=orbit)
     last = None
+    seen = time.time()
     follow = {}
     try:
         import lab
@@ -663,27 +781,21 @@ def main():
             say('matchbots: a newer watcher is running: this one quits')
             return
         if not running():
-            if once:
+            if once or (SETTINGS and time.time() - seen > 60):      # (the game that started this is gone)
                 return
             time.sleep(10); continue
+        seen = time.time()
+        if SETTINGS:
+            pve_kinds = chosen_kinds(SETTINGS)
+            pve_on, team_gap = True, 'crucible' in pve_kinds
         st, world = client()
         came = worlds()
         # a matchmade search with nobody to find. With "solo_matchmaking" (prepare.py) the game starts it by itself
         # within seconds; solo_launch (off) was the old memory skip. A search still running after 45 s is worth a line.
         if st == 'setup:matchmaking':
             since = follow.setdefault('mm_since', time.time())
-            if team_gap and not follow.get('mm_done') and (team_pick_refused() or time.time() - since >= team_gap_after):
-                follow['mm_done'] = True
-                import threading
-                stop_ = lambda: client()[0] == 'activity:in_world' and time.time() - follow.get('mm_ok', time.time()) > 5
-                def hold_(g):
-                    th = threading.Thread(target=lambda: say(f'team 0 held: {hold_team0(g, stop_)} write(s)'), daemon=True)
-                    th.start(); time.sleep(0.5)
-                ok = solo_launch(team0_hold=hold_)
-                follow['mm_ok'] = time.time()
-                say(f'matchmaking: the game would not pick teams for you alone ({time.time() - since:.0f} s in): '
-                    + ('told it matchmaking is done and holding you on team 0 until you are in; the bots join once the map loads'
-                       if ok else 'could not tell the game (see above); Circle cancels, Private Match always works'))
+            if team_gap and not follow.get('mm_done') and (team_pick_refused() or time.time() - since >= team_gap_after) and bots_play(launched()):
+                past_team_pick(follow, since)
             elif solo_on and not follow.get('mm_done') and time.time() - since >= solo_after:
                 follow['mm_done'] = True
                 ok = solo_launch()
@@ -697,15 +809,16 @@ def main():
         else:
             for k_ in ('mm_since', 'mm_done', 'mm_note'):
                 follow.pop(k_, None)
-        if os.environ.get('CB_MAP_FOLLOW', '1') == '1':
+        if not SETTINGS and os.environ.get('CB_MAP_FOLLOW', '1') == '1':
             map_follow(follow)
             # (not while matchmaking: the lobby scan takes ~10 s, which held up the solo launch; the Private Match
             # lobby it reads is an orbit screen)
             if st and st.startswith('setup:') and st != 'setup:matchmaking':
                 lobby_watch(follow)
         if st == 'activity:in_world' and last != 'activity:in_world' and world and world.startswith('pvp_'):
-            time.sleep(5)               # the spawn settles; bodylab waits for your body too
-            one_match(world)
+            if not SETTINGS or 'crucible' in pve_kinds:
+                time.sleep(5)           # the spawn settles; bodylab waits for your body too
+                with_friends(one_match, world)
             if once:
                 return
             st, world = client()
@@ -721,7 +834,7 @@ def main():
             if kind in pve_kinds:
                 time.sleep(5)
                 try:
-                    one_pve(world, kind, h_launch)
+                    with_friends(one_pve, world, kind, h_launch)
                 except Exception as e:  # noqa: BLE001
                     say(f'{world}: the bots did not start ({e!r})')
                 if once:

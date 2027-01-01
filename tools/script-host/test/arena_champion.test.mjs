@@ -37,7 +37,7 @@ const TWIST_INSTANCE = {
 };
 const TWIST_SEQ = { destroy: "seq_destroy_twist", defend: "seq_defend_twist", vip: "seq_vip_twist" };
 
-// The four levels, as the contract names them. The rounds are written out here, independent of the generator's spec: f is the faction,
+// The captured levels, as the contract names them, then the three no capture shows (their rounds 1 to 4 are ours). The rounds are written out here, independent of the generator's spec: f is the faction,
 // twist the twist, boss the boss round with its intro cinematic and line, final that the round opens with seq_round_final. A round with
 // a boss and a twist (boss.twist) has the twist late in the fight.
 const LEVELS = [
@@ -80,6 +80,36 @@ const LEVELS = [
       { f: "fallen", twist: "vip" },
       { f: "fallen", final: true, boss: { cin: "fallen_intro", seq: "seq_fallen_boss" } },
       { f: "fallen", bare: true, boss: { cin: "skolas_intro", seq: "seq_skolas", twist: "defend" } },
+    ],
+  },
+  {
+    dest: "arena_champion_legion", title: "Broken Legion", row: 30, level: 32,
+    rounds: [
+      { f: "hive" },
+      { f: "vex", twist: "destroy" },
+      { f: "fallen", twist: "vip" },
+      { f: "cabal", twist: "defend" },
+      { f: "cabal", final: true, boss: { cin: "cabal_intro", seq: "seq_centurion_boss" } },
+    ],
+  },
+  {
+    dest: "arena_champion_worm", title: "Cult of the Worm", row: 34, level: 32,
+    rounds: [
+      { f: "cabal" },
+      { f: "vex", twist: "vip" },
+      { f: "fallen", twist: "defend" },
+      { f: "hive", twist: "destroy" },
+      { f: "hive", final: true, boss: { cin: "gulrot_intro", seq: "seq_ogre_boss" } },
+    ],
+  },
+  {
+    dest: "arena_champion_urrox", title: "Urrox's Grudge", row: 36, level: 32,
+    rounds: [
+      { f: "fallen" },
+      { f: "cabal", twist: "destroy" },
+      { f: "vex", twist: "defend" },
+      { f: "hive", twist: "vip" },
+      { f: "hive", final: true, boss: { cin: "hive_intro", seq: "seq_knight_boss" } },
     ],
   },
 ];
@@ -126,7 +156,7 @@ function sourceFiles(dir) {
 // One replay of a level: its messages, the tokens it shows (with the script second of each), the squads it places per round window.
 // filmAfter: the client's report that a film is over comes that many seconds after its start (boss films only; the intro's at once),
 // instead of the assist's; Infinity: a boss film is never reported.
-async function replay(level, { wipeAt, filmAfter } = {}) {
+async function replay(level, { wipeAt, filmAfter, seed = 144, tickHz, walkIn = false } = {}) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesFile);
   const names = new Map();
@@ -135,6 +165,8 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
   assert.deepEqual(synth.notes, ["synthesised a lifetime binder for bundle 0x24c67333"], "only the world's group needs one");
   const session = await ActivitySession.create({
     activity: level.dest,
+    // Seed 144 selects the recorded level 28 route for the capture assertions.
+    seed, tickHz,
     assist: { kinds: new Set(["squad", "trigger", "interactable", "ready", ...(filmAfter === undefined ? ["cinematic"] : [])]), seconds: ASSIST_SECONDS },
     bs,
     bundles,
@@ -153,6 +185,11 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
   const standIn = []; // { at, bundle, type_index, done? }: the stand-in player's disarms (see take)
   const films = []; // { at, name, bundle, type_index, over, done? }: each film's start and when the client reports it over
   const tempers = []; // { at, name, temperaments }: a squad's behaviour as it goes out, when it changes
+  const travel = [];
+  let destination, crossings = 0;
+  const monitors = bundles.bundles.flatMap(b => b.rows.filter(r =>
+    /^(pm_(hive|fallen|vex|cabal)|phase_prison_main.airlock_player_monitor)$/.test(r.name))
+    .map(r => ({ name: r.name, bundle: b.bundle, type_index: r.typeIndex })));
   const playing = new Map(); // sequence row -> the id it plays; a part change sends the same id again
   const take = (out) => {
     messages.push(...out);
@@ -161,6 +198,13 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
       for (const c of m.changes) {
         const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeId}:${c.item.typeIndex}`) ?? "?";
         const at = session.runtime.now;
+        if (walkIn && c.state.device?.position === 1 && /^(hive|fallen|vex|cabal)_door$/.test(name)) {
+          // Each inner door opens twice per round, first into the arena and then back to the airlock.
+          destination = crossings++ % 2 ? "phase_prison_main.airlock_player_monitor" : "pm_" + name.split("_")[0];
+        }
+        if (["hopOn", "objectFilter"].includes(c.kind) || name.endsWith("_dome") || /^teleport_\d$/.test(name)) {
+          travel.push({ at, name, ...c });
+        }
         if (c.kind === "cinematic" && c.state.playing && filmAfter !== undefined) {
           films.push({ at, name, bundle: c.item.bundle, type_index: c.item.typeIndex, over: at + (/phase_prison_intro/.test(name) ? 0 : filmAfter) });
         }
@@ -174,7 +218,8 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
         else if (c.kind === "playerObjective" && c.state.state === 2) {
           // A twist's progress update sends its active objective again: one token per objective step.
           const token = `obj:${name.replace(/^phase_prison_(main|treasure_room)\./, "").replace(/\._player_objective(_vip)?$/, "")}`;
-          if (tokens.at(-1)?.token !== token) tokens.push({ at, token });
+          // so does a round's wave counter, between its other lines
+          if (tokens.at(-1)?.token !== token && !(/^obj:round_/.test(token) && (c.state.progress?.min ?? 0) > 0)) tokens.push({ at, token });
         } else if (c.kind === "squad" && c.state.placedAt !== undefined) {
           if (c.state.bodies !== 0) placed.push({ at, name, objective: c.state.objective, task: c.state.task, placedAt: c.state.placedAt });
         } else if (c.kind === "object" && c.state.present === true && (/\.o_twist_disarm_[a-z]$/.test(name) || /destroy[a-z_]*\._objects\[\d+\]$/.test(name))) {
@@ -211,12 +256,19 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
       f.done = true;
       take(session.handle({ type: "cinematic_finished", bundle: f.bundle, type_index: f.type_index }));
     }
+    if (destination) {
+      for (const { name, ...row } of monitors) {
+        take(session.handle({ type: "player_monitor", ...row, count: Number(name === destination) }));
+        take(session.handle({ type: "monitor_all", ...row, all: name === destination }));
+      }
+      destination = undefined;
+    }
     const out = session.handle({ now: tick, type: "tick" });
     take(out);
     if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) completeAt = session.runtime.now;
-    if (messages.some((m) => m.type === "ended")) break;
+    if (out.some((m) => m.type === "ended")) break;
   }
-  return { messages, tokens, placed, films, tempers, completeAt, session, wipe };
+  return { messages, tokens, placed, films, tempers, completeAt, session, wipe, travel, crossings };
 }
 
 // The squads each round places, in order, from the spec (the generator's own spec: the capture's waves).
@@ -283,6 +335,7 @@ for (const level of LEVELS) {
       assert.ok(completeAt !== undefined, "activity_complete");
       assert.ok(completeAt <= LIMIT_SECONDS, `activity_complete within ${LIMIT_SECONDS} script seconds (at ${completeAt})`);
       assert.ok(messages.some((m) => m.type === "ended"), "the lifetime ends the game");
+      assert.deepEqual(messages.filter((m) => m.type === "prison_round").map((m) => m.round), level.rounds.map((_, i) => i + 1), "each round is paid once, in order");
       const got = seen.map((s) => s.token);
       assert.deepEqual(got, tokens, "the rounds, their lines, twists and bosses, in the captured order");
       const starts = seen.filter((s) => /^obj:round_\d+_objective$/.test(s.token)).map((s) => Math.round(s.at));
@@ -386,7 +439,7 @@ describe("the boss films of Prison of Elders", { skip: skipReplay }, () => {
           near(adds, Math.max(t0 + (b.addsAt ?? 11), over), `${where}: adds at their time, never before the film is over`, 2.2);
         }
       }
-      assert.equal(count, 7, "all boss films");
+      assert.equal(count, 10, "all boss films");
     });
   }
 
@@ -422,7 +475,7 @@ describe("a hard wipe after a boss film's start", { skip: skipReplay }, () => {
         }
       }
     }
-    assert.equal(runs, 21, "7 films, 3 moments");
+    assert.equal(runs, 30, "10 films, 3 moments");
     assert.deepEqual(stuck, []);
   });
 });
@@ -449,4 +502,59 @@ describe("a hard wipe in Prison of Elders", { skip: skipReplay }, () => {
     const first = expectedPlacements(SPECS.find((s) => s.dest === level.dest))[2];
     assert.deepEqual(again.slice(0, first.length), first, "round 3's squads are placed again in the same order");
   });
+});
+
+describe("level 28 rotation and transfers", { skip: skipReplay }, () => {
+  it("leaves an on-time solo player in place at all ten crossings", async () => {
+    const prior = process.env.D1_AH_SCRIPTS_OBJECT_STATES;
+    process.env.D1_AH_SCRIPTS_OBJECT_STATES = "1";
+    try {
+      const run = await replay(LEVELS[0], { tickHz: 2, walkIn: true });
+      assert.ok(run.completeAt);
+      assert.equal(run.crossings, 10);
+      assert.deepEqual(run.travel.filter(c => c.kind === "hopOn" && c.state.once), []);
+    } finally {
+      if (prior === undefined) delete process.env.D1_AH_SCRIPTS_OBJECT_STATES;
+      else process.env.D1_AH_SCRIPTS_OBJECT_STATES = prior;
+    }
+  });
+
+  for (const [seed, boss] of [[17, "hive"], [19, "vex"], [1, "cabal"], [12, "fallen"]]) {
+    it(`seed ${seed} reaches the ${boss} film after entry and clears its dome`, async () => {
+      const run = await replay(LEVELS[0], { seed, tickHz: 2, filmAfter: 12 });
+      assert.ok(run.completeAt, "reached the treasure room and completed");
+      const lines = run.tokens.map(t => t.token);
+      const rooms = lines.filter(t => t.startsWith("seq:seq_wave_start_")).map(t => t.slice("seq:seq_wave_start_".length));
+      assert.deepEqual([...rooms].sort(), ["cabal", "fallen", "hive", "vex"]);
+      const tasks = lines.filter(t => t.endsWith("_twist") && t.startsWith("seq:"));
+      assert.deepEqual([...tasks].sort(), ["seq:seq_defend_twist", "seq:seq_destroy_twist", "seq:seq_vip_twist"]);
+      assert.ok(lines.indexOf(tasks[0]) > lines.indexOf("obj:round_2_objective"));
+      const film = run.films.at(-1);
+      assert.equal(film.name, `${boss}_intro._cinematic`);
+      const domes = run.travel.filter(c => c.name.endsWith("_dome"));
+      assert.deepEqual([...new Set(domes.map(c => c.name))], [`${boss}_dome`]);
+      assert.ok(domes[0].at > run.tokens.find(t => t.token === "obj:round_5_objective").at);
+      assert.deepEqual(domes.filter(c => c.state.present && c.state.device).map(c => c.state.device.position), [0, 1]);
+      assert.equal(domes.find(c => c.state.device?.position === 1).at, film.at);
+      assert.equal(domes.at(-1).state.present, false);
+      assert.ok(domes.at(-1).at >= film.over);
+      const moves = run.travel.filter(c => c.kind === "hopOn" && c.state.once);
+      assert.deepEqual(moves.map(c => c.name), [...rooms, boss].flatMap(f =>
+        [`ho_teleport_${f}`, "phase_prison_main.ho_center_teleport"]));
+      assert.ok(moves[8].at < film.at);
+      for (const move of moves) {
+        const filter = run.travel.findLast(c => c.at <= move.at && c.kind === "objectFilter" &&
+          c.item.bundle === move.state.filter.bundle && c.item.typeIndex === move.state.filter.typeIndex);
+        assert.deepEqual(filter.state.predicates.map(p => p.kind), ["allPlayers", "volume"]);
+        assert.equal(filter.state.predicates[1].remove, true);
+        assert.equal(filter.state.predicates[1].inside, true);
+      }
+      // A room's hop-on row names no place: the four objects it brings people to stand when it is used, and no other room's.
+      for (const move of moves.filter(c => c.name.startsWith("ho_teleport_"))) {
+        const places = new Map(run.travel.filter(c => c.at <= move.at && /^teleport_\d$/.test(c.name))
+          .map(c => [`${c.item.bundle}/${c.name}`, c.state.present]));
+        assert.deepEqual([...places].filter(([, stands]) => stands).map(([p]) => p).sort(), [2, 3, 4, 5].map(n => `${move.item.bundle}/teleport_${n}`), move.name);
+      }
+    });
+  }
 });

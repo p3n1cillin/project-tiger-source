@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <array>
 #include "common/types.h"
 #include "shader_recompiler/ir/type.h"
 #include "video_core/amdgpu/resource.h"
@@ -138,6 +139,11 @@ struct ImageResource {
     MipStorageFallbackMode mip_fallback_mode{};
     SharpFetchPostOp post_op{};
     u32 post_op_dw1_mask{};
+    // D1_LOCAL_READ: every use of the image samples it at FragCoord.xy times two constants, read
+    // from these dwords of one constant buffer.
+    bool own_pixel{};
+    u16 own_pixel_buffer{};
+    std::array<u16, 2> own_pixel_dwords{};
 
     constexpr AmdGpu::Image GetSharp(const auto& info) const noexcept {
         AmdGpu::Image image{};
@@ -176,10 +182,11 @@ struct ImageResource {
     }
 
     u32 NumBindings(const auto& info) const {
+        if (mip_fallback_mode != MipStorageFallbackMode::DynamicIndex) {
+            return 1;
+        }
         const AmdGpu::Image tsharp = GetSharp(info);
-        return (mip_fallback_mode == MipStorageFallbackMode::DynamicIndex)
-                   ? (tsharp.last_level - tsharp.base_level + 1)
-                   : 1;
+        return tsharp.last_level - tsharp.base_level + 1;
     }
 };
 using ImageResourceList = boost::container::static_vector<ImageResource, NUM_IMAGES>;

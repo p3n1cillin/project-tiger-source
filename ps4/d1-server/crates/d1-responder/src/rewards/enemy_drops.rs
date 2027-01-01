@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Enemy drops (`D1_ENEMY_DROPS`): what one kill leaves, and its pending-loot record in the killer's
 //! profile object. The client draws the item of a record where the enemy of the record's kill report
-//! died, and claims it (601, source kind 5) when the Guardian walks onto it.
+//! died, and claims it (601, source kind 5) when the Guardian walks onto it. The item is an engram or
+//! finished gear: the captured sessions had both in these records.
 
-use d1_loadout::model::{Slot, Tier};
+use d1_loadout::model::Tier;
 
-use super::{engrams::engram_for, loot::LOW_LEVEL_MAX, placeholders as ph, Rng};
+use super::{engrams::{dropped_gear, engram_for, wearable_at, SLOTS}, loot::LOW_LEVEL_MAX, placeholders as ph, Rng};
 
 /// The record's source kind of a kill's drop.
 pub const SOURCE_KIND: u8 = 5;
@@ -84,20 +85,36 @@ pub fn clear(obj: &mut [u8]) -> bool {
 
 /// An engram of `tier` for one of the eight gear slots.
 pub fn engram(rng: &mut Rng, tier: Tier) -> Option<u32> {
-    let slots = [Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem];
-    engram_for(tier, rng.pick(&slots)?.bucket_hash())
+    engram_for(tier, rng.pick(&SLOTS)?.bucket_hash())
 }
 
-/// What one kill of a Guardian at `level` drops (the counts in [`ph::KILL_DROP_OF`]).
-pub fn roll(rng: &mut Rng, level: u32) -> Option<u32> {
-    let n = rng.range(0, ph::KILL_DROP_OF - 1);
-    let tier = match n {
-        n if n >= ph::KILL_DROP_LEGENDARY + ph::KILL_DROP_RARE => return None,
-        _ if level <= LOW_LEVEL_MAX => Tier::Uncommon,
-        n if n < ph::KILL_DROP_LEGENDARY => Tier::Legendary,
-        _ => Tier::Rare,
+/// `D1_ENEMY_GEAR_DROPS`: on with `1` (unset, empty or `0`: off).
+pub fn gear_on() -> bool {
+    std::env::var("D1_ENEMY_GEAR_DROPS").is_ok_and(|v| v.trim() == "1")
+}
+
+/// What one kill of a Guardian of `class_type` at `level` drops (`kill.drops`, `kill.drops_low_level`: counts out of
+/// [`ph::KILL_DROP_OF`]). `gear`: finished weapons and armour too, not only engrams ([`gear_on`]). `certain` (the lab's
+/// `all`): something, in the same shares.
+pub fn roll(rng: &mut Rng, level: u32, class_type: u32, gear: bool, certain: bool) -> Option<u32> {
+    let counts: &[(Tier, u32)] = match level {
+        ..=LOW_LEVEL_MAX => &[(Tier::Uncommon, ph::LOW_KILL_DROP_UNCOMMON), (Tier::Common, ph::LOW_KILL_DROP_COMMON)],
+        level if level < 40 => &[(Tier::Legendary, ph::KILL_DROP_LEGENDARY), (Tier::Rare, ph::KILL_DROP_RARE), (Tier::Uncommon, ph::KILL_DROP_UNCOMMON)],
+        _ => &[(Tier::Legendary, ph::KILL_DROP_LEGENDARY), (Tier::Rare, ph::KILL_DROP_RARE)],
     };
-    engram(rng, tier)
+    // No Cryptarch opens a white engram, and above level 15 a green one opens as it is picked up.
+    let finished = |tier| tier == Tier::Common || tier == Tier::Uncommon && level > LOW_LEVEL_MAX;
+    let drops = || counts.iter().filter(|d| gear || !finished(d.0));
+    let of = if certain { drops().map(|d| d.1).sum() } else { ph::KILL_DROP_OF };
+    let mut n = rng.range(0, of - 1);
+    let tier = drops().find(|(_, count)| { let hit = n < *count; n = n.saturating_sub(*count); hit })?.0;
+    if finished(tier) {
+        return dropped_gear(rng, tier, class_type, level);
+    }
+    let slot = rng.pick(&SLOTS)?.bucket_hash();
+    // #1395: no Legendary one whose gear all needs a higher level.
+    let tier = if tier == Tier::Legendary && !wearable_at(tier, slot, class_type, level) { Tier::Rare } else { tier };
+    engram_for(tier, slot)
 }
 
 #[cfg(test)]
@@ -158,22 +175,47 @@ mod tests {
     }
 
     #[test]
-    fn kills_drop_at_the_counted_rate() {
+    fn kills_drop_at_the_counted_rate_and_by_level() {
         let mut rng = Rng::new(1);
-        let kills = 2046 * 100;
-        let (mut rare, mut legendary) = (0u32, 0u32);
-        for _ in 0..kills {
-            if let Some(h) = roll(&mut rng, 40) {
-                match tables().items[&h].tier {
-                    Tier::Rare => rare += 1,
-                    Tier::Legendary => legendary += 1,
-                    t => panic!("{t:?}"),
+        // (rarity, whether it is an engram) -> how many, out of 20 times the counted kills.
+        let mut of = |level: u32, gear: bool| {
+            let mut n = std::collections::BTreeMap::new();
+            for i in 0..2046 * 20u32 {
+                let class = i % 3;
+                let Some(h) = roll(&mut rng, level, class, gear, false) else { continue };
+                let d = &tables().items[&h];
+                assert!(d.fits_class(class) && crate::content::item_index(h).and_then(crate::content::bucket_of).is_some(), "{h}");
+                if !d.is_engram() {
+                    let band = |b: &&crate::rewards::tables::DropBand| b.strike && b.required_level <= level;
+                    assert!(tables().drop_bands[&h].iter().any(|b| band(&b)), "level {level}: {h} does not drop yet");
                 }
+                *n.entry((d.tier as u32, d.is_engram())).or_insert(0u32) += 1;
             }
+            n
+        };
+        let (common, uncommon, rare, legendary) = (Tier::Common as u32, Tier::Uncommon as u32, Tier::Rare as u32, Tier::Legendary as u32);
+        let near = |n: Option<&u32>, count: u32| n.is_some_and(|n| n.abs_diff(count * 20) < count * 3 + 30);
+        let high = of(40, true);
+        assert!(high.len() == 2 && near(high.get(&(rare, true)), 44) && near(high.get(&(legendary, true)), 2), "{high:?}");
+        let middle = of(39, true);
+        assert!(middle.len() == 3 && near(middle.get(&(uncommon, false)), 4) && near(middle.get(&(legendary, true)), 2), "{middle:?}");
+        // #1395: what a Legendary engram opens into needs level 20 at the least.
+        let early = of(19, true);
+        assert!(!early.contains_key(&(legendary, true)) && near(early.get(&(rare, true)), 46), "{early:?}");
+        let twenty = of(20, true);
+        assert!(near(twenty.get(&(legendary, true)), 2) && twenty[&(legendary, true)] > 15 && near(twenty.get(&(rare, true)), 44), "{twenty:?}");
+        // #2043: white drops come as the item, green ones as an engram.
+        for level in [2, 8, LOW_LEVEL_MAX] {
+            let low = of(level, true);
+            assert!(low.len() == 2 && near(low.get(&(common, false)), 170) && near(low.get(&(uncommon, true)), 46), "level {level}: {low:?}");
         }
-        assert!((4100..4700).contains(&rare), "{rare}");
-        assert!((150..260).contains(&legendary), "{legendary}");
-        let low: Vec<Tier> = (0..kills).filter_map(|_| roll(&mut rng, LOW_LEVEL_MAX)).map(|h| tables().items[&h].tier).collect();
-        assert!((4250..4950).contains(&low.len()) && low.iter().all(|t| *t == Tier::Uncommon), "{}", low.len());
+        for (level, engrams) in [(LOW_LEVEL_MAX, 1), (39, 2), (40, 2)] {
+            let without = of(level, false);
+            assert!(without.len() == engrams && without.keys().all(|k| k.1), "without D1_ENEMY_GEAR_DROPS, level {level}: {without:?}");
+        }
+        assert!(tables().items.values().filter(|d| d.tier == Tier::Common).any(|d| d.is_engram()), "the game has white engrams");
+        for _ in 0..100 {
+            assert!([(40, false), (5, true), (5, false), (20, true)].iter().all(|(level, gear)| roll(&mut rng, *level, 2, *gear, true).is_some()), "the lab's `all`");
+        }
     }
 }

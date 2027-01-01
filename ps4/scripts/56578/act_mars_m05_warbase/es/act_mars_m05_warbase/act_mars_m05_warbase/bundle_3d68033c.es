@@ -22,5 +22,6 @@ sequence seq_d_o3_s06  # recorded sequences
 sequence seq_d_o3_s07  # recorded sequences
 sequence seq_d_o3_s08  # recorded sequences
 sequence seq_d_o3_s12  # recorded sequences
+sequence seq_music_ascent  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_music_warbase  # recorded sequences

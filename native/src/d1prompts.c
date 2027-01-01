@@ -100,6 +100,8 @@ enum {
     IC_CUTOUT_LIGHT = 0x40,
     IC_CUTOUT_DARK  = 0x80,
     IC_CUTOUT_MASK  = 0xC0,
+    // A picture of the whole D-pad: this and what its four arms look like (dpad_arm), past every value above
+    IC_DPAD = 0x90, IC_DPAD_END = IC_DPAD + 81,
 };
 // actions in settings.c
 enum { A_FWD = D1_KEY_FWD, A_BACK = D1_KEY_BACK, A_LEFT = D1_KEY_LEFT, A_RIGHT = D1_KEY_RIGHT,
@@ -157,13 +159,14 @@ static int prompts_key_moves(u16 sc) {
     return 0;
 }
 
-// The name for button icon U+E000+ic; "" leaves the icon. lone: the text is this icon alone (L1 and R1: a menu's tab mark).
+// The name for button icon U+E000+ic; "" leaves the icon. lone: L1 or R1 is a menu's own key here (a tab's mark, a hint).
 static void icon_label(u32 ic, int lone, char* out, size_t n) {
     out[0] = 0;
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
     int menu = d1_mouse_menu();
     int cursor_menu = g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
-    int tabs = lone && cursor_menu;
+    // (a tab's marks are made while the menu still opens: no menu yet)
+    int tabs = lone && g_set.mouse && (cursor_menu || d1_mouse_ui_mode() == D1_UI_MODE_NONE);
     int in_veh = !menu && d1_mouse_in_vehicle && d1_mouse_in_vehicle();
     int in_sword = !menu && !in_veh && d1_mouse_in_sword && d1_mouse_in_sword();
     switch (ic) {
@@ -229,6 +232,12 @@ static void icon_label(u32 ic, int lone, char* out, size_t n) {
         } else action_label(in_sword ? D1_KEY_SWORD_LIGHT : A_MELEE, 0, out, n);
         break;
     case IC_OPTIONS: action_label(A_MENU, 0, out, n); break;
+    case IC_TOUCHPAD: case IC_TOUCHPAD2: action_label(D1_KEY_GHOST, 0, out, n); break;
+    case IC_UP: case IC_RIGHT: case IC_DOWN: case IC_LEFT: {  // not in menus with a cursor: the arrows move it there (input.c)
+        static const int k[4] = {D1_KEY_EMOTE_UP, D1_KEY_EMOTE_RT, D1_KEY_EMOTE_DN, D1_KEY_EMOTE_LT};
+        if (!cursor_menu) action_label(k[ic - IC_UP], 0, out, n);
+        break;
+    }
     case IC_RSTICK: if (g_set.mouse) snprintf(out, n, "Mouse"); break;
     case IC_R3:  // the keys work in menus with a cursor only
         if (d1_mouse_ui_mode() == D1_UI_MODE_CURSOR) snprintf(out, n, "Shift");
@@ -446,6 +455,35 @@ static void note_unmapped(int ic) {
     d1_log("[prompts] button icon U+%04X has nothing to show in its place: left as the game's", 0xE000 + ic);
 }
 
+static int blank_part(const Part* p) {
+    if (!p->chars || !p->bytes) return 1;
+    if ((p->flags & 3) || !p->text || p->shift) return 0;
+    const u8* t = (const u8*)p + 8 + p->text;
+    for (u32 k = 0; k < p->bytes; k++) if (t[k] && t[k] != ' ' && t[k] != '\n') return 0;
+    return 1;
+}
+// A key's name beside a few words, "(L1) Activity report", at the start or the end of a short text: in a menu it is what the
+// key does there. Inside a sentence ("Press (L1) to throw a grenade") it is the key in play.
+static int menu_hint(const Part* p, u32 n, u32 at) {
+    u32 bytes = 0;
+    int before = 0, after = 0;
+    for (u32 i = 0; i < n; i++) {
+        if (i == at || icon_of(&p[i]) >= 0 || blank_part(&p[i])) continue;
+        bytes += p[i].bytes;
+        if (i < at) before = 1;
+        else after = 1;
+    }
+    return bytes <= 40 && !(before && after);
+}
+// What L1 and R1 were shown as, once for each way they came: a wrong key beside the menus' tabs is told by these lines.
+static void note_tab_mark(int ic, u32 n, int others, const char* name) {
+    static atomic_ullong told;
+    int mode = (int)d1_mouse_ui_mode();
+    u32 bit = (u32)(ic == IC_R1) | (n > 1 ? (others == 1 ? 2u : 4u) : 0u) | ((u32)mode & 3) << 3;
+    if (atomic_fetch_or(&told, 1ull << bit) >> bit & 1) return;
+    d1_log("[prompts] %s in a text of %u parts, %d not blank, menu mode %d: shown as %s", ic == IC_R1 ? "R1" : "L1", n, others, mode, name);
+}
+
 // The record to show for rec: itself, or our copy with names for its icons.
 static u64 swap(u64 rec) {
     int by = rec ? shown_by() : BY_GAME;
@@ -459,6 +497,9 @@ static u64 swap(u64 rec) {
     if (i == n) return rec;  // no icons: nearly every string
 
     // built here first (offsets as addresses), then written to a ring entry unless that one is the same already
+    // a tab's mark can come with blank parts around its icon: it is alone all the same
+    int others = 0;
+    for (i = 0; i < n; i++) others += !is_disc(icon_of(&p[i])) && !blank_part(&p[i]);
     struct { Part p[MAX_PARTS]; char label[MAX_PARTS][LABEL]; } b;
     u32 out = 0;
     int named = 0;
@@ -475,7 +516,8 @@ static u64 swap(u64 rec) {
                 // Keep R3/L3 raw in string records so d1mouse.c's Button Layout scan sees them;
                 // on_char() -> loose_icon() substitutes the PC keycap at glyph lookup instead.
             } else {
-                label_by(by, (u32)ic, n == 1, name, sizeof name);
+                label_by(by, (u32)ic, others == 1 || menu_hint(p, n, i), name, sizeof name);
+                if (ic == IC_L1 || ic == IC_R1) note_tab_mark(ic, n, others, name);
                 if (!name[0]) note_unmapped(ic);
             }
         }
@@ -708,6 +750,36 @@ static float outline_dist(int k, int x0, int y0, int x1, int y1, const u8* mask,
     return (sum_px / (float)in + sum_line / (float)steps) / (float)(w * h);
 }
 
+// A picture of the whole D-pad ("Tracked items" beside the Ghost): four arms, each a third of the picture wide and pointed at the
+// middle, where nothing is. The game's are white and 63 wide. An arm is a dim outline, a white outline, or white all over.
+enum { ARM_DIM, ARM_WHITE, ARM_FULL };
+static int dpad_arm(int icon, int arm) {  // arm: 0 up, 1 right, 2 down, 3 left, as IC_UP to IC_LEFT
+    static const int worth[4] = {1, 3, 9, 27};
+    return (icon - IC_DPAD) / worth[arm] % 3;
+}
+static int classify_dpad(const u8* p, int n) {
+    int arms = 0;
+    if (p[(n / 2 * n + n / 2) * 4 + 3] > 32) return -1;
+    for (int arm = 3; arm >= 0; arm--) {
+        int rim = 0, rim_n = 0, rim_light = 0, in = 0, in_n = 0, in_light = 0;
+        for (int i = 0; i < n * 3 / 10; i++)  // from the arm's outer end towards the middle, up to where it narrows
+            for (int j = 0; j < n; j++) {     // and across it
+                int x = arm == 1 ? n - 1 - i : arm == 3 ? i : j, y = arm == 0 ? i : arm == 2 ? n - 1 - i : j;
+                const u8* q = p + (y * n + x) * 4;
+                float end = ((float)i + 0.5f) / (float)n, off = fabsf(((float)j + 0.5f) / (float)n - 0.5f);
+                int seen = q[3] > 32, light = q[3] * (q[0] + q[1] + q[2]) / 765;
+                if (seen && (spread(q) > 24 || off > 0.18f)) return -1;  // a colour, or something beside the arm
+                if (off < 0.155f && (end < 0.035f || off > 0.13f)) { rim_n++; rim += seen; rim_light += light; }
+                else if (off < 0.10f && end > 0.07f) { in_n++; in += seen; in_light += light; }
+            }
+        if (!rim_n || !in_n || rim * 100 < rim_n * 95 || rim_light < 32 * rim_n) return -1;
+        int full = in * 100 > in_n * 95, white = rim_light > 160 * rim_n;
+        if (full ? !white || in_light < 160 * in_n : in * 100 > in_n * 5) return -1;
+        arms = arms * 3 + (full ? ARM_FULL : white ? ARM_WHITE : ARM_DIM);
+    }
+    return IC_DPAD + arms;
+}
+
 static int classify_cutout(const u8* p, int n, int* out_in, int* out_luma) {
     // Corners must be transparent (circular disc silhouette).
     if (p[3] > 64 || p[(n - 1) * 4 + 3] > 64 ||
@@ -811,7 +883,12 @@ int d1_prompts_classify(const u8* p, int n) {
     if (!in) {
         int hole_n = 0, luma = 0;
         int cut = classify_cutout(p, n, &hole_n, &luma);
-        if (cut < 0) return -1;
+        if (cut < 0) {
+            static atomic_int told;
+            int pad = classify_dpad(p, n);
+            if (pad >= 0 && !atomic_exchange_explicit(&told, 1, memory_order_relaxed)) d1_log("[prompts] D-pad picture %dx%d", n, n);
+            return pad;
+        }
         u64 it = (u64)hole_n << 32 | (u32)n << 24 | (u32)luma << 16 | (u32)luma << 8 | (u32)luma;
         for (int i = 0; i < nsaid; i++) if (said[i] == it) return cut;
         if (nsaid < 64) {
@@ -851,10 +928,59 @@ int d1_prompts_classify(const u8* p, int n) {
         d1_log("[prompts] no button, by its colour: %dx%d picture, colour %d %d %d, shape %dx%d at %d,%d, %d pixels", n, n, R, G, B, w, h, x0, y0, in);
     return best;
 }
+// The four keys that do the D-pad's work, in its arrangement. The label has what is drawn: DPAD_LABEL, the arms and each arm's key.
+#define DPAD_LABEL 3
+static int dpad_keys(int icon) {
+    if (!g_on || g_debug || shown_by() != BY_KEYS || (g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR)) return -1;  // (the arrows move the cursor there)
+    static const int act[4] = {D1_KEY_EMOTE_UP, D1_KEY_EMOTE_RT, D1_KEY_EMOTE_DN, D1_KEY_EMOTE_LT};
+    u16 k[4];
+    for (int i = 0; i < 4; i++) k[i] = g_set.keys[act[i]][0] ? g_set.keys[act[i]][0] : g_set.keys[act[i]][1];
+    for (int i = 0; i < 4; i++) if (!k[i] && dpad_arm(icon, i) != ARM_DIM) return -1;  // an arm in use has no key
+    char label[LABEL];
+    snprintf(label, sizeof label, "%c%02x%04x%04x%04x%04x", DPAD_LABEL, (u8)icon, k[0], k[1], k[2], k[3]);
+    return pic_of(label);
+}
+static void dpad_draw(const char* l, u8* out, int n) {
+    static const s8 at[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    float N = (float)n, third = N / 3, half = third * 0.45f, line = fmaxf(N * 0.018f, 1);
+    u8* text = calloc((size_t)n * n, 1);
+    unsigned icon = 0, k[4] = {0};
+    sscanf(l + 1, "%2x%4x%4x%4x%4x", &icon, &k[0], &k[1], &k[2], &k[3]);
+    memset(out, 0, (size_t)n * n * 4);
+    for (int i = 0; i < 4; i++) {
+        float cx = N / 2 + (float)at[i][0] * third, cy = N / 2 + (float)at[i][1] * third;
+        int arm = dpad_arm((int)icon, i), arrow = k[i] >= 79 && k[i] <= 82;  // the arrow keys have an arrow on them
+        char name[LABEL];
+        key_label((u16)k[i], name, sizeof name);
+        if (text && !arrow && name[0]) {
+            float em = third * 0.62f, w = d1_ui_label_width(name, em), most = half * 1.6f;
+            if (w > most) { em *= most / w; w = most; }
+            memset(text, 0, (size_t)n * n);
+            d1_ui_label_draw(name, em, cx - w / 2, cy + em * 0.36f, text, n, n);
+        }
+        for (int y = (int)(cy - third / 2); y < (int)(cy + third / 2); y++)
+            for (int x = (int)(cx - third / 2); x < (int)(cx + third / 2); x++) {
+                float px = (float)x + 0.5f - cx, py = (float)y + 0.5f - cy, d = rbox(px, py, half, half, third * 0.16f);
+                float sign = text && !arrow && name[0] ? (float)text[y * n + x] / 255.0f : 0;
+                if (arrow) {  // a triangle; along: how far towards its tip
+                    float along = k[i] == 79 ? px : k[i] == 80 ? -px : k[i] == 81 ? py : -py, across = k[i] <= 80 ? py : px, r = third * 0.19f;
+                    sign = cover(fmaxf(-along - r * 0.7f, (along - r) * 0.707f + fabsf(across) * 0.707f + r * 0.1f));
+                }
+                float edge = cover(fabsf(d + line) - line), a = arm == ARM_FULL ? cover(d) : fmaxf(edge, sign);
+                if (arm == ARM_DIM) a *= 0.27f;  // as the game's
+                u8* q = out + (y * n + x) * 4;
+                q[0] = q[1] = q[2] = (u8)lrintf(arm == ARM_FULL ? 236 - sign * 200 : 236);
+                q[3] = (u8)lrintf(a * 255.0f);
+            }
+    }
+    free(text);
+}
+
 // The picture to show for that button now, or -1 for the game's own.
 // Always records live hold-prompt visibility (for Interact vs Reload & Return to Orbit) even under gamepad.
 int d1_prompts_button(int button) {
     if (button < 0) return -1;
+    if (button >= IC_DPAD && button < IC_DPAD_END) return dpad_keys(button);
     int base = button & ~IC_CUTOUT_MASK;
     int cutout = button & IC_CUTOUT_MASK;
     if (base == IC_SQUARE && !d1_mouse_menu())
@@ -873,12 +999,14 @@ int d1_prompts_button(int button) {
     }
     return pic_of(name);
 }
+int d1_prompts_button_size(int pic) { return g_pic[pic][0] == DPAD_LABEL ? 126 : 84; }  // twice the game's 63 and 42
 // Draws it, n*n RGBA: another controller's button, a light key with a dark name, a mouse, or a matching cutout pulse/dark
 // overlay ('+' / '-' prefix) so hold-button blink animations pulse the PC keycap rather than
 // flashing a PS4 face-button silhouette over it.
 void d1_prompts_button_draw(int pic, u8* out, int n) {
     const char* l = g_pic[pic];
     int cutout = 0;
+    if (l[0] == DPAD_LABEL) { dpad_draw(l, out, n); return; }
     if (l[0] == '+') { cutout = 1; l++; }
     else if (l[0] == '-') { cutout = 2; l++; }
     if (is_pad(l)) { d1_padart_button(pad_of(l), n, cutout == 1 ? PA_PRESSED : cutout ? PA_OFF : PA_READY, out); return; }
@@ -944,7 +1072,7 @@ static void on_font_upload(u64* r, float* x) {
 void d1_prompts_install(void) {
     const char* e = getenv("D1_PROMPTS_DEBUG");
     g_debug = e && *e == '1';
-    if (!d1_module_by_addr(0x400000 + 0x8D5212)) return;
+    if (!d1_module_by_addr(D1_EBOOT + 0x8D5212)) return;
     static const u8 up[] = {0x48, 0x83, 0xC4, 0x18, 0x5B};  // add rsp, 0x18; pop rbx: the only way out of 0x8BE050
     if (!d1_detour(0x8BE13B, up, sizeof up, on_font_upload)) d1_log("[text] new glyphs may show late: the font upload isn't what build 56578 has");
     g_copy = calloc(NCOPY, sizeof *g_copy);

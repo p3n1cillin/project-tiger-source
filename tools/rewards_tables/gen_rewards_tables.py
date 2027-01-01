@@ -53,6 +53,15 @@ HELD_ITEMS = {491180618}
 # Armour stats an instance rolls: STAT_INTELLECT, STAT_DISCIPLINE, STAT_STRENGTH.
 ROLLED_STATS = (144602215, 1735777505, 4244567218)
 QUEST_BUCKET = 1801258597
+# The perks whose text says that they increase the reputation earned ("Increases your Vanguard reputation gains.").
+REPUTATION_PERKS = {
+    3669655943: 'faction_fotc_vanguard',  # Vanguard Champion
+    1257014586: 'faction_pvp',  # Crucible Champion
+    3388395086: 'faction_pvp_dead_orbit',  # Dead Orbit Champion
+    661319946: 'faction_pvp_future_war_cult',  # Future War Cult Champion
+    3598336611: 'faction_pvp_new_monarchy',  # New Monarchy Champion
+    4060987422: 'd15.winter.racing',  # SRL Champion
+}
 
 
 def sha256(path):
@@ -110,12 +119,12 @@ STRIKE, CRUCIBLE = 3602080346, 1111209135
 
 
 def drop_bands_table(m):
-    """From which character level Strike and Crucible drop each Common, Uncommon and Rare weapon and piece of armour, and
+    """From which character level Strike and Crucible drop each Common, Uncommon and Rare weapon, piece of armour, Ghost and artifact, and
     with what Attack or Defense: the rows of the item's own `sources` that name one of the two, as
     `requiredLevel:min:max:strike` (strike 1: the row names Strike). Of two rows of one level the later item level counts."""
     rows = []
     for v in m['DestinyInventoryItemDefinition'].values():
-        if v.get('tierType') not in (2, 3, 4) or v.get('bucketTypeHash') not in WEAPON_BUCKETS | ARMOR_BUCKETS \
+        if v.get('tierType') not in (2, 3, 4) or v.get('bucketTypeHash') not in WEAPON_BUCKETS | ARMOR_BUCKETS | {GHOSTS, ARTIFACTS} \
                 or not v.get('instanced') or not v.get('equippable') or v.get('itemType') == ITEM_TYPE_ENGRAM:
             continue
         bands = {}
@@ -144,6 +153,7 @@ def progressions_table(m):
 
 WEAPON_BUCKETS = {1498876634, 2465295065, 953998645}  # primary, special, heavy
 ARMOR_BUCKETS = {3448274439, 3551918588, 14239492, 20886954, 1585787867}  # helmet to class item
+GHOSTS, ARTIFACTS = 4023194814, 434908299
 
 
 def lit_from_start(n):
@@ -187,6 +197,13 @@ def grids_table(m, wanted, weapons, armour):
         rows.append((v['gridHash'], v.get('progressionHash', 0) or 0, v.get('maxGridLevel', 0), joined(nodes, ';')))
     rows.sort()
     return rows
+
+
+def reputation_perks_table(m):
+    """The talent nodes with a perk of REPUTATION_PERKS, and the progression it adds to."""
+    return sorted((g['gridHash'], n['nodeIndex'], REPUTATION_PERKS[p])
+                  for g in m['DestinyTalentGridDefinition'].values() for n in g.get('nodes') or []
+                  for p in {p for s in n.get('steps') or [] for p in s.get('perkHashes') or []} & REPUTATION_PERKS.keys())
 
 
 def activities_table(m):
@@ -395,11 +412,17 @@ def main():
           drop_bands_table(m))
     write(a.out, 'progressions.tsv', [src, gen, 'hash\tscope\trepeatLastStep\tstepCosts'], progressions_table(m))
     wanted = {r[7] for r in items if r[7]}
+    weapon_grids = {r[7] for r in items if r[2] in WEAPON_BUCKETS}
+    write(a.out, 'weapon_damage.tsv', [src, gen, 'grid\tnode\tdamageType per step'],
+          sorted((g['gridHash'], n['nodeIndex'], ''.join(str(step.get('damageType', 0)) for step in n['steps']))
+                 for g in m['DestinyTalentGridDefinition'].values() if g['gridHash'] in weapon_grids
+                 for n in g.get('nodes') or [] if any(step.get('damageType', 0) > 1 for step in n.get('steps') or [])))
     write(a.out, 'talent_grids.tsv', [src, gen, 'grid\tprogression\tmaxGridLevel\tnodes (index:row:column:'
                                       'gridLevel:flags:steps:prereqs:exclusiveWith; flags 1 auto 2 random '
                                       '4 lastStepRepeats 8 randomRepurchasable 16 damage 32 lit from the start)'],
           grids_table(m, wanted, {r[7] for r in items if r[2] in WEAPON_BUCKETS},
                       {r[7] for r in items if r[2] in ARMOR_BUCKETS}))
+    write(a.out, 'reputation_perks.tsv', [src, gen, 'grid\tnode\tprogression its perk adds reputation to'], reputation_perks_table(m))
     write(a.out, 'activities.tsv', [src, gen, 'hash\tactivityLevel\tactivityPower\ttier\tactivityType'
                                     '\trewards (displayItem:value)'], activities_table(m))
     write(a.out, 'reward_display.tsv', [src, 'strings: d1-manifest-strings-en.json.gz sha256 ' + sha256(strings),

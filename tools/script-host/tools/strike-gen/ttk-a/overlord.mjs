@@ -169,7 +169,7 @@ def deck_cleared():
   const [mortar, melee] = B.pick(2, "sq_boss_mortar__boss_mortar", "sq_boss_melee__boss_melee");
   const ctl = B.obj("o_device_control_[1-6]");
   encounter(W, "enc_crux_overlord", "0xFE74A4D7", `The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set 80, region crux; its name was not found, so the file name is ours). Valus Mau'ual (sq_boss_melee) fights until half his health, then Valus Tlu'urn (sq_boss_mortar) in the same way, then both again; the groups and their times are those of Project Golden Age's version, from recordings of the original. The recording of ours has the same order in the squads' reports, and moves the six device controls (o_device_control_1 to 6) together at each of these steps: no player uses them. That a boss leaves at once is ours. Not written: the central pillar, the ammo squads and crates, the boss machines and safeguards, the slippery and ultra-health hop-ons, the scan ghost.`,
-    B.decls().replace(/^/, "bool bosses_done = false\n"), `
+    B.decls().replace(/^/, "bool bosses_done = false\nhop_on ho_ultra_health\nobject_filter of_ultra_health\n"), `
 def begin_bosses():
     sc_bosses.wake()
 
@@ -201,6 +201,10 @@ script sc_bosses():
     place_group([sq_enforcers_heavy01, sq_enforcers_anchor02])
     sleep(53)
     move_controls()
+    # Both come back worn: the bundle's effect takes the part of their health that is gone (Project Golden Age's notes on the original).
+    of_ultra_health.add(sq_boss_melee)
+    of_ultra_health.add(sq_boss_mortar)
+    ho_ultra_health.set_filter(of_ultra_health)
     place_group([sq_boss_melee, sq_boss_mortar])
     sc_wave5.wake()
     sleep_until(group_dead([sq_boss_melee]) or group_dead([sq_boss_mortar]))

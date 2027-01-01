@@ -32,7 +32,7 @@ try:
             if r is None:
                 out = None; break
             raw = a.p.read(a.ray_data + 0x1000, len(ch) * 0x60)
-            for k, (q, (hit, pt, nm, fr, col)) in enumerate(zip(ch, r)):
+            for k, (q, (hit, pt, nm, fr, *_)) in enumerate(zip(ch, r)):
                 out[q] = (round(pt[2], 2), struct.unpack_from('<I', raw, k * 0x60 + 0x4C)[0]) if hit else None
         if out is not None:
             series.append((round(t1 - t_start, 2), out))

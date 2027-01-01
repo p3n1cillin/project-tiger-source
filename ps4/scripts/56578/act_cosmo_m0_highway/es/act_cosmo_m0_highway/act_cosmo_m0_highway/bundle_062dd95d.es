@@ -17,6 +17,7 @@
 @activity_bundle(0x062dd95d)
 bool fallen_done = false
 bool inside = false
+bool waves_placed = false
 object o_ship
 object o_ship_wires
 trigger_volume tv_main_room
@@ -37,6 +38,7 @@ act_cosmo_m0_highway_squadwait cw_1
 act_cosmo_m0_highway_squadwait cw_2
 act_cosmo_m0_highway_squadwait cw_3
 act_cosmo_m0_highway_squadwait cw_4
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 # The wait on a squad (ours, see act_cosmo_m0_highway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -231,17 +233,21 @@ script sc_main_room():
     pt_main_room.reset()
     sleep_until(pt_main_room.is_triggered() or inside)
     sleep_until_timeout(pt_main_room.is_triggered(), 6)
-    place_squads([sq_m0_fallen_1], [])
+    place_squads([sq_m0_fallen_1, sq_m0_fallen_2], [])
+    waves_placed = true
     for sq in [sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3]:
         sq.set_task("0x3FA9362E")
-    sleep(13.1)
-    place_squads([sq_m0_fallen_2], [])
+
+
+def in_room():
+    return pt_main_room.is_triggered() or pt_fallen_ship.is_triggered()
 
 def begin_fallen():
     inside = true
     sc_fallen.wake()
 
 script sc_fallen():
+    sleep_until(waves_placed)
     sleep_until(squads_dead([sq_ch1_fallen_on_playership_1, sq_ch1_fallen_on_playership_2, sq_ch1_fallen_on_playership_3, sq_m0_fallen_1, sq_m0_fallen_2], []))
     fallen_done = true
 
@@ -255,3 +261,12 @@ def put_ship_away():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_m0_fallen_gating.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_ch1_fallen_on_playership_1.was_reported_alive())
+    sleep_until(sq_ch1_fallen_on_playership_1.alive_count() == 0)
+    sleep(1.5)
+    bundle_3c2f5ed5.seq_m_cue2.cue_stop()
+# end of recorded sequences

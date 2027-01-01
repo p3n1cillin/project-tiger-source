@@ -21,8 +21,9 @@ say() { printf '%s\n' "$*"; }
 pause() { read -r -p "Press Return to go back to the menu. " _; }
 
 if [[ "$(uname -s)" != Darwin ]]; then say "This starter is for macOS."; exit 1; fi
-# the emulator is an x86_64 program, so it runs through Rosetta 2 (an Intel Mac passes this test; d1-mac.sh refuses it at Play)
-if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+# An x86_64 emulator runs through Rosetta 2; an arm64 one does not need it (an Intel Mac passes this test; d1-mac.sh refuses it at Play)
+EMU="$ROOT/bin/macos/shadps4"
+if ! lipo -archs "$EMU" 2>/dev/null | grep -qw arm64 && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
     say "Installing Rosetta 2 (the emulator needs it; it asks for your password once)..."
     softwareupdate --install-rosetta --agree-to-license || say "Rosetta 2 did not install. Later: softwareupdate --install-rosetta --agree-to-license"
 fi

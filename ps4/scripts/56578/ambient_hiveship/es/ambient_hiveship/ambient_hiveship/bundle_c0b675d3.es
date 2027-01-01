@@ -16,7 +16,6 @@ trigger_volume pit_high_spawn_override_volume
 trigger_group pit_high_spawn_override_toggle bind(pit_high_spawn_override_volume)
 trigger_volume pit_low_spawn_override_volume
 trigger_group pit_low_spawn_override_toggle bind(pit_low_spawn_override_volume)
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded():
     gateway.gateway_device.create()
     gateway.gateway_device.set_device_position(1)

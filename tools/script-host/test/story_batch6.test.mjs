@@ -124,14 +124,16 @@ const STRIKES = [
       ["pit_chase_phase", "raid_pit"],
       ["pit_boss_phase", "raid_pit"],
       ["pit_scan_phase", "raid_pit"],
+      ["throne_secret_phase", "raid_pit"], // these two end at once outside the Daily Heroic
+      ["throne_chest_phase", "raid_pit"],
       ["buffer_phase", "raid_pit"],
     ],
     objectives: [
-      "goto_baby_ruins_phase.open_vault_objective", "goto_baby_ruins_phase.explore_vault_objective", "bridge_phase.destroy_taken_objective",
-      "pit_boss_phase.kill_boss_objective", "pit_scan_phase.scan_remains_objective",
+      "goto_baby_ruins_phase.open_vault_objective", "goto_baby_ruins_phase.explore_vault_objective", "bridge_phase.destroy_taken_objective", "bridge_phase.explore_vault_objective",
+      "pit_boss_phase.kill_boss_objective", "pit_scan_phase.scan_remains_objective", "throne_secret_phase.secret_objective", "throne_chest_phase.secret_chest_objective",
     ],
     // objective rows with no phase prefix: the host binds each phase member under the phase's name and then bare
-    bare: ["open_vault_objective", "explore_vault_objective", "destroy_taken_objective", "kill_boss_objective", "scan_remains_objective", "gate_nav_point"],
+    bare: ["open_vault_objective", "explore_vault_objective", "destroy_taken_objective", "kill_boss_objective", "scan_remains_objective", "secret_objective", "secret_chest_objective", "gate_nav_point"],
     encounters: { bundle_f93d2241: 0xf93d2241, bundle_f9440ab9: 0xf9440ab9, bundle_795379bc: 0x795379bc },
     regions: { "0x4623E38F": [224], baby_ruins: [16], raid_bridge: [128], raid_pit: [136] },
     minMembers: 10,
@@ -348,7 +350,7 @@ for (const strike of STRIKES) {
 
       // a bare-named objective row must really be the one the script drives: its row changes go out
       const group = bs.api.fnv1(typeof strike.phaseBundle === "number" ? "" : strike.phaseBundle) >>> 0;
-      for (const name of (strike.bare ?? []).filter((n) => !n.endsWith("_nav_point"))) {
+      for (const name of (strike.bare ?? []).filter((n) => !n.endsWith("_nav_point") && !n.startsWith("secret_"))) {
         const row = bundles.bundles.find((b) => b.bundle >>> 0 === group).rows.find((r) => r.name === `${name}._player_objective`);
         const driven = messages.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "playerObjective" && c.item.bundle >>> 0 === group && c.item.typeIndex === row.typeIndex));
         assert.ok(driven, `${name} is driven (its row changes)`);
@@ -379,7 +381,7 @@ describe("Paradox: the vault and the scan wait on the player", () => {
 
   it("the scan waits for a Ghost at the ghost link, capped", () => {
     assert.ok(read(7).includes('il_remains.bind_scan("0x36F21793", "pit_scan_phase.remains_ghost_link")'));
-    assert.match(read(7), /start_scan\(\)\n +sleep_until_timeout\(il_remains\.is_scanned\(\), 300\)[^\n]*\n +il_remains\.stop_scan\(\)\n[^\n]*\n? *scan_remains_objective\.finish\(\)/);
+    assert.match(read(7), /else:\n +sleep_until_timeout\(il_remains\.is_scanned\(\), 300\)[^\n]*\n +il_remains\.stop_scan\(\)\n[^]*scan_remains_objective\.finish\(\)/);
   });
 });
 
@@ -413,6 +415,34 @@ describe("Paradox: the vault and the scan on the content export", { skip: skipCo
     session.handle({ bundle: vault.bundle, type: "trigger", type_index: gate.typeIndex });
     run(5);
     assert.ok(finished(), "the report finishes the vault objective");
+  });
+
+  it("the Ghosts lie out in their order, in the Daily Heroic only", async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(paradoxBundles);
+    const ghosts = [0, 1, 2].map((i) => bundles.bundles.flatMap((b) => b.rows.map((r) => ({ bundle: b.bundle, ...r }))).find((r) => r.name === `memory_objects[${i}]`));
+    const before = process.env.D1_SCRIPT_ACTIVITY_INDEX;
+    try {
+      for (const [index, expected] of [["259", []], ["260", [0]]]) {
+        process.env.D1_SCRIPT_ACTIVITY_INDEX = index;
+        const session = await ActivitySession.create({
+          activity: "mission_paradox",
+          bs,
+          bundles,
+          emit: () => undefined,
+          incidents: IncidentTable.load(),
+          phaseIndex: 1,
+          scripts: synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "mission_paradox")), bundles).scripts,
+        });
+        const out = [...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })];
+        for (let now = 1; now <= 5 * session.tickHz; now++) out.push(...session.handle({ now, type: "tick" }));
+        const placed = out.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "object");
+        assert.deepEqual([0, 1, 2].filter((i) => placed.some((c) => c.item.bundle >>> 0 === ghosts[i].bundle >>> 0 && c.item.typeIndex === ghosts[i].typeIndex)), expected, `activity ${index}`);
+      }
+    } finally {
+      if (before === undefined) delete process.env.D1_SCRIPT_ACTIVITY_INDEX;
+      else process.env.D1_SCRIPT_ACTIVITY_INDEX = before;
+    }
   });
 
   it("finishes on a scan of the ghost link, and not before", async () => {

@@ -137,7 +137,7 @@ if 'unlimited' in sys.argv[2:]:    # every gun topped up, heavy too
 if 'nosynth' in sys.argv[2:]:   # bots' shots and melee never write enemy health; any enemy that
     brain.SYNTH_PVE = False       # dies was killed by the game's own damage (a real shot or your weapon)
 g = lab.Game()
-log = open(os.path.join(HERE, 'brainsrun.txt'), 'a')
+log = open(os.path.join(os.environ.get('D1_WRATH_STATE_DIR') or HERE, 'brainsrun.txt'), 'a')
 def say(m):
     line = time.strftime('%H:%M:%S ') + m
     print(line); log.write(line + '\n'); log.flush()
@@ -182,9 +182,11 @@ for a_ in sys.argv[2:]:
         BOTS = [int(v) for v in a_[5:].split(',')]
 # a bot with YOUR identity shooting you is the local player
 # shooting himself, which the game likely ignores; and your identity is why their medals/supers are yours.
-#   nolocal     no bot gets your identity
-#   localallies only your teammates do (bot-vs-bot damage was thought to need a local attacker or victim)
-LOCAL_MODE = 'none' if 'nolocal' in sys.argv[2:] else 'allies' if 'localallies' in sys.argv[2:] else 'all'
+# No bot gets it unless asked: bots damage each other without it (30 Dec, 56578: a Clash went on with both teams
+# scoring), and ability_swap lends it for a grenade or melee.
+#   localallies your teammates get your identity
+#   alllocal    every bot does
+LOCAL_MODE = 'allies' if 'localallies' in sys.argv[2:] else 'all' if 'alllocal' in sys.argv[2:] else 'none'
 for i in BOTS:
     if LOCAL_MODE == 'none' or (LOCAL_MODE == 'allies' and brain.team_of(i) != brain.team_of(0)):
         continue
@@ -197,7 +199,7 @@ say(f'bots {BOTS}')
 if os.environ.get('CB_AIMLOG') == '1' and ('pveonly' in sys.argv[2:] or brain.PVE):
     try:
         import gzip
-        _al = os.path.join(os.path.dirname(HERE), '_private', 'tmp', time.strftime('aimlog-%m%d-%H%M%S.csv.gz'))
+        _al = os.path.join(os.environ.get('D1_WRATH_STATE_DIR') or os.path.join(os.path.dirname(HERE), '_private', 'tmp'), time.strftime('aimlog-%m%d-%H%M%S.csv.gz'))
         os.makedirs(os.path.dirname(_al), exist_ok=True)
         brain.AIMLOG[0] = gzip.open(_al, 'wt', compresslevel=1, encoding='ascii', errors='replace', newline='')
         brain.AIMLOG[0].write('t,bot,enemy,squad,m,off_side,off_up,held,mag,gun,state,x,y,z,shots\n')
@@ -217,3 +219,8 @@ try:
 finally:
     if ROSTER is not None:
         ROSTER.remember(brain.WHO, brain.team_of)
+        if os.environ.get('CB_GROWING') == '1':
+            import growing
+            yours = {who.p.name: sum(brain.KILLED.get(i, {}).values()) for i, who in sorted(brain.WHO.items()) if brain.team_of(i) == brain.team_of(0)}
+            for line in growing.came_home(list(yours), not brain.PVE_ONLY, kills=yours):
+                say(f'growing: {line}')

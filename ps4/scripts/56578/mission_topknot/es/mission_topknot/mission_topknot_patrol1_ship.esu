@@ -4,14 +4,41 @@
 # es\mission_topknot\mission_topknot_patrol1_ship.esu
 #
 # A patrol prefab as the bundle keeps it (rows <name>._squad[0..0] and <name>._dropship_squad).
-# The script places the squads; the prefab's objective, monitor and the dropship's pilot are not
-# written. Our name for the class.
+# The script places the squads; the prefab's objective and monitor are not written. Our name for
+# the class. Its ship flies in, waits and leaves (strike-gen/ships.mjs); the squad is placed
+# beside it as before (ours).
 
 static_array<squad, 1> _squad
 squad _dropship_squad
+squad_member _dropship_squad__pilot
+control_point_set _dropship_entry_path
+control_point_set _dropship_exit_path
+c_command_script __cs
 
 def place_squad():
     _squad[0].place()
 
 def place_dropship():
-    _dropship_squad.place()
+    sc_fly__dropship_squad.wake()
+
+script sc_fly__dropship_squad():
+    _dropship_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(_dropship_entry_path, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(_dropship_entry_path, 1, true)
+    _dropship_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(_dropship_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(_dropship_exit_path, 0, false)
+    __cs.move_to(_dropship_exit_path, 1, false)
+    __cs.move_to(_dropship_exit_path, 2, false)
+    __cs.move_to(_dropship_exit_path, 3, false)
+    __cs.move_to(_dropship_exit_path, 4, false)
+    __cs.ability("dropship", "exit_25")
+    _dropship_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(_dropship_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    _dropship_squad__pilot.remove()

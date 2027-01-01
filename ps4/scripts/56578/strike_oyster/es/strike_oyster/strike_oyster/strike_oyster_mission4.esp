@@ -12,6 +12,7 @@ object bay_entrance_door_object
 object bay_exit_door_object
 object depot_entrance_door_object
 encounter_handle bundle_f35bc347
+encounter_handle strike_oyster  # recorded sequences
 
 script init(): pass
 
@@ -30,3 +31,15 @@ script main():
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
     sleep_until(bay_trigger_volume_objective.reached() or bundle_f35bc347.bay_cleared())
     bay_trigger_volume_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(bay_trigger_volume_objective.seq_is_up())
+    strike_oyster.music_cue1.cue_mask(127)
+
+@startup()
+script seq_cue_2():
+    sleep_until(bay_trigger_volume_objective.seq_is_done())
+    strike_oyster.music_cue1.cue_mask(255)
+# end of recorded sequences

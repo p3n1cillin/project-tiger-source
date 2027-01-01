@@ -7,14 +7,13 @@
 # of throne_phase01 and throne_phase02 besides their own, in the bundle
 # enc_raid_throne. The door, the throne's glass, two pillars and the four time
 # gates they open: a and b of the past, a and b of the future. At the Gatekeepers,
-# while the way to the past is open, a Praetorian comes for the pillar that opened
+# while the way to a time is open, a Praetorian comes for the pillar that opened
 # it, again and again; if it gets to stand there the gates shut, and the pillar has
 # to be turned once more.
 #
-# From the rows: the pillars, the gates, the Praetorian's squad and the pillar's
-# objective, whose one place is the plate. That the Praetorian shuts the gates is
-# the community's (Destinypedia, unverified). The seconds, and that only the
-# past's pillar is attacked, are ours: open values. Not written: the present's two
+# From the rows: the pillars, the gates, the Praetorians' squads, one a side (the future's
+# is Project Golden Age's finding), and the pillars' objectives, whose one place is the plate. That the Praetorian shuts the gates is
+# the community's (Destinypedia, unverified). The seconds are ours: open values. Not written: the present's two
 # Oracles, the Praetorians' shields, the at_p8 timers, the monitor of the present,
 # the effects on who is left behind.
 
@@ -31,6 +30,7 @@ venus_raid_1_time_gate vex_raid_time_gate_past_b
 venus_raid_1_time_gate vex_raid_time_gate_future_a
 venus_raid_1_time_gate vex_raid_time_gate_future_b
 static_array<squad, 1> sq_p_past_minotaur
+static_array<squad, 1> sq_p_future_minotaur
 int attacker_after = 3     # open value: seconds from the gates to the first Praetorian
 int attacker_again = 7     # open value: from one's death to the next
 bool furnished = false
@@ -112,6 +112,8 @@ def finish(side):
         sq_p_past_minotaur[0].remove()
     else:
         sc_future.kill()
+        sc_future_attacker.kill()
+        sq_p_future_minotaur[0].remove()
     gates(side)[0].close()
     pillar(side).disarm()
 
@@ -130,22 +132,32 @@ script sc_past():
         close_gates(0)
 
 script sc_future():
-    sleep_until(future_pillar.turned, 0.5)
-    open_gates(1)
+    while true:
+        sleep_until(future_pillar.turned, 0.5)
+        open_gates(1)
+        if attacked:
+            sc_future_attacker.wake()
+        sleep_until(not future_pillar.turned, 0.5)
+        close_gates(1)
 
 script sc_attacker():
+    attack(past_pillar, sq_p_past_minotaur[0])
+
+script sc_future_attacker():
+    attack(future_pillar, sq_p_future_minotaur[0])
+
+def attack(at, sq):
     sleep(attacker_after)
-    sq = sq_p_past_minotaur[0]
-    past_pillar.march(sq)
+    at.march(sq)
     for name in ["temper_combat_no_teleport_path", "0x61902440", "0xE41EE95C"]:
         sq.activate_temperament(name)
     while true:
         sq.respawn()
         sleep_until_timeout(sq.alive_count() > 0, 15)
         while sq.alive_count() > 0:
-            past_pillar.seize(sq.count_at_firing_area() > 0)
+            at.seize(sq.count_at_firing_area() > 0)
             sleep(1)
-        past_pillar.seize(false)
+        at.seize(false)
         sleep(attacker_again)
 
 # Atheon's entrance: the glass turns, he takes shape behind it.

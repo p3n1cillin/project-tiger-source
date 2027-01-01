@@ -12,6 +12,9 @@
 #include <atomic>
 #include <windows.h>
 #else
+#ifdef __APPLE__
+#include <atomic>
+#endif
 #include <mutex>
 #endif
 
@@ -45,6 +48,15 @@ public:
 
         return try_lock_until(abs_time);
 #else
+#ifdef __APPLE__
+        if (fast) {
+            if (rel_time > std::chrono::hours{24 * 365}) { // the deadline could overflow
+                lock();
+                return true;
+            }
+            return try_lock_until(std::chrono::steady_clock::now() + rel_time);
+        }
+#endif
         return mtx.try_lock_for(rel_time);
 #endif
     }
@@ -84,6 +96,28 @@ public:
             }
         }
 #else
+#ifdef __APPLE__
+        if (fast) {
+            if (try_lock()) {
+                return true;
+            }
+            for (;;) {
+                // Always tried again before giving up: the wake-up may have been for this thread.
+                if (state.exchange(Contended, std::memory_order_acq_rel) == Free) {
+                    return true;
+                }
+                const auto now = Clock::now();
+                if (abs_time <= now) {
+                    return false;
+                }
+                // (by the minute at most, to follow a change of the system clock)
+                const auto left = abs_time - now;
+                Wait(left < std::chrono::minutes{1}
+                         ? std::chrono::ceil<std::chrono::nanoseconds>(left).count()
+                         : 60'000'000'000);
+            }
+        }
+#endif
         return mtx.try_lock_until(abs_time);
 #endif
     }
@@ -99,6 +133,13 @@ private:
     std::atomic<u32> state{Free};
     HANDLE mtx{};
 #else
+#ifdef __APPLE__
+    // D1_FAST_LOCKS=1: the same, with os_sync_wait_on_address.
+    static constexpr u32 Free = 0, Locked = 1, Contended = 2;
+    void Wait(u64 timeout_ns); ///< 0: no limit
+    const bool fast;
+    std::atomic<u32> state{Free};
+#endif
     std::timed_mutex mtx;
 #endif
 };

@@ -1,0 +1,41 @@
+// SPDX-FileCopyrightText: Copyright 2026 shadPS4 Emulator Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+// Counts the texels where a compute pass and the draw it replaces differ (d1_native_pass.cpp).
+
+#version 450
+#extension GL_EXT_samplerless_texture_functions : require
+
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(set = 0, binding = 0) uniform texture2D drawn;
+layout(set = 0, binding = 1) uniform texture2D computed;
+layout(set = 0, binding = 2, std430) buffer Result {
+    uint compared;
+    uint different;
+} result;
+
+layout(push_constant) uniform Push {
+    uint width;
+    uint height;
+    float absolute; // one step of a normalised format
+    float relative; // one step of a float format's mantissa
+} push;
+
+bool Same(float a, float b) {
+    return a == b || (isnan(a) && isnan(b)) ||
+           abs(a - b) <= push.absolute + push.relative * max(abs(a), abs(b));
+}
+
+void main() {
+    const uvec2 at = gl_GlobalInvocationID.xy;
+    if (at.x >= push.width || at.y >= push.height) {
+        return;
+    }
+    const vec4 a = texelFetch(drawn, ivec2(at), 0);
+    const vec4 b = texelFetch(computed, ivec2(at), 0);
+    atomicAdd(result.compared, 1u);
+    if (!(Same(a.x, b.x) && Same(a.y, b.y) && Same(a.z, b.z) && Same(a.w, b.w))) {
+        atomicAdd(result.different, 1u);
+    }
+}

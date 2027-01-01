@@ -85,7 +85,7 @@ void _thread_cleanupspecific() {
                  * destructor:
                  */
                 lk.unlock();
-                destructor(data);
+                Core::CallGuest(destructor, data);
                 lk.lock();
             }
         }

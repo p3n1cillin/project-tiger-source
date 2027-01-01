@@ -62,9 +62,9 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `phase_complex_scan_node` | `0x8E80D8BE` (24, the start) | Vex node scan | none | ready, then a wait (open value, ours) |
-| 2 | `phase_southern_tides_goto` | `complex` (32) | goto the Northern Tides | `enc_south_tides_m07` | the pocket squads behind their triggers, then the goto |
+| 2 | `phase_southern_tides_goto` | `complex` (32) | goto the Northern Tides | `enc_south_tides_m07` | the six warp gates, the pocket squads behind their triggers, then the goto |
 | 3 | `phase_northern_tides_ascend_steps` | `southern_tides` (168) | ascend the steps | `enc_north_tides_m07` | the transition squad and the hills; the phase's trigger (`pt_top_stairs`) |
-| 4 | `phase_northern_tides_boss` | `northern_tides` (104) | summon, kill the Gatekeeper | `enc_north_tides_m07` | the altar and a wait (open value, ours); the boss, adds and hobgoblins, done once the boss is dead (ours); the warpgate |
+| 4 | `phase_northern_tides_boss` | `northern_tides` (104) | summon, kill the Gatekeeper | `enc_north_tides_m07` | the altar and a wait (open value, ours); the boss, adds and hobgoblins, done once the boss is dead (ours); the big gate, open from the boss on |
 | 5 | `phase_northern_tides_outro` | `northern_tides` (104) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run.
@@ -72,7 +72,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 ## Offline replay against the content export (synthetic, the lab assist's 20 s release; script seconds)
 
 `phase_complex_scan_node` begins at 0 s, `phase_southern_tides_goto` 13, `phase_northern_tides_ascend_steps` 36, `phase_northern_tides_boss` 58, `phase_northern_tides_outro` 95, `activity_complete` at about 98 s with 9 assists. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (73 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
+The test also checks that every declared member (190 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
@@ -83,6 +83,7 @@ The test also checks that every declared member (73 of them) is a row of its bun
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, which trigger starts which group, and what kills the Gatekeeper are ours.
 - 14 s: how long the Gatekeeper is invincible as he comes (`ho_invincible` on the filter `of_boss`). One run of the live capture shows the hop-on near the boss; that it ends as his adds come is ours. It ends on the clock alone, also after a team wipe.
+- The seven Vex gates (six in the pocket and the big one the Gatekeeper comes out of): recordings of the original place each with no order (`known-orders.tsv`). That the six stand from the start and that the big one opens as he comes is ours.
 
 ## Not observable (open)
 
@@ -95,8 +96,8 @@ Everything the scripts do about them is ours and labelled so above.
 - The mission's dialogue and music sequences (the sequence bundle `3854b365`), the roar sequence and the objectives' own incoming and completion lines beyond waiting on them.
 - The Vex node's scan positions (its object is not moved when it is used), and those of the doors of mars_portal_1 and mars_portal_1_com01.
 - The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the nav points and action points.
-- The clear filter (`of_clear`), the warpgate's squad and its member, the minotaur roar object, the kill volumes, the candy objects.
-- The squads that run does not show change: the pocket and gate snipers and reinforcements, the north tides snipers and hydra and the warp gate prefabs; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.
+- The clear filter (`of_clear`), the minotaur roar object, the kill volumes, the candy objects.
+- The squads that run does not show change: the gate reinforcements; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

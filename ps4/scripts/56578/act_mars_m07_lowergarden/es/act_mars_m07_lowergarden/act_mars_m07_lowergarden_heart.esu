@@ -67,7 +67,7 @@ def door_control_done():
     o_dumpling_control.set_device_position(0)
     o_dumpling_control_notrans.set_device_position(1)
 
-# one recording: a statue ends at 0.3 as the minotaur of its letter falls (its smaller steps before that are not written)
+# one recording: a statue ends at 0.3 as the minotaur of its letter falls (its smaller steps come before the minotaur: break_statue in the lower garden)
 def light_statue_a():
     o_statue_a.set_device_position(0.3)
 

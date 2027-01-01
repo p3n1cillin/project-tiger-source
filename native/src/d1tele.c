@@ -24,11 +24,15 @@
 
 #include "d1.h"
 #include "d1rules.h"
+#ifdef D1_LAB
+#include "d1lab.h"
+#endif
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 
 static atomic_int g_tele_pending;
 static atomic_uint g_tele_metres_bits;
+static float g_tele_place[3];  // under g_tele_status_m
 static atomic_int g_tele_hooked;
 static pthread_mutex_t g_tele_status_m = PTHREAD_MUTEX_INITIALIZER;
 static char g_tele_last_status[160];
@@ -54,11 +58,13 @@ static int object(u32 handle, u64* out) {
 }
 
 // The player at this machine in [[eboot+0x273EA80]+8] (16 entries, 0x2AF0 apart): +0x34 is 0 for it and -1 for the
-// others. A lone player's can be -1 too (local servers): then the only Guardian in the table is ours.
+// others. A lone player's can be -1 too (local servers): then the only Guardian in the table is ours, and among several the one the
+// game's own [eboot+0x273EB28]+0x1C0 names.
 static int local_player(u64* out) {
-    u64 pool, data, only = 0;
-    u32 count = 0;
+    u64 pool, data, only = 0, own, named = 0;
+    u32 count = 0, mine = 0;
     if (!RD(EB + 0x273EA80, pool) || !pool || !RD(pool + 8, data) || !data) return 0;
+    if (!RD(EB + 0x273EB28, own) || !own || !RD(own + 0x1C0, mine) || mine == 0xFFFFFFFF) mine = 0;
     for (u64 i = 0; i < 16; i++) {
         u64 player = data + i * 0x2AF0;
         s32 controller;
@@ -66,9 +72,10 @@ static int local_player(u64* out) {
         if (!RD(player + 0x34, controller) || !RD(player + 0x644, unit)) return 0;
         if (!controller && unit) { *out = player; return 1; }
         if (unit && unit != 0xFFFFFFFF) { only = player; count++; }
+        if (mine && unit == mine) named = player;
     }
-    *out = only;
-    return count == 1;
+    *out = count == 1 ? only : named;
+    return *out != 0;
 }
 
 int d1_object(u32 handle, u64* at) { return handle && handle != 0xFFFFFFFF && object(handle, at); }
@@ -145,6 +152,37 @@ int d1_tele_status(char* out, int n) {
 
 int d1_teleport_on(void) { return d1_teleport_allowed(getenv("D1_TELEPORT")); }
 
+// To a place of this world the Guardian has stood at before (F10 > Tester's saved place).
+static void tele_place_now(char* status, int n) {
+    u64 unit, tr, rb;
+    V3 from, to, zero = {0, 0, 0};
+    pthread_mutex_lock(&g_tele_status_m);
+    memcpy(&to, g_tele_place, sizeof to);
+    pthread_mutex_unlock(&g_tele_status_m);
+    const char* why = find(&unit, &tr, &rb);
+    if (!why && !RD(rb + 0x1C0, from)) why = "position unreadable";
+    if (!why && (!d1_mem_valid(tr + 0xC0, 12) || !d1_mem_valid(tr + 0xE0, 12) || !d1_mem_valid(rb + 0x230, 12))) why = "not writable";
+    if (why) {
+        snprintf(status, (size_t)n, "Not moved: %s", why);
+        return;
+    }
+    V3 d = {to.x - from.x, to.y - from.y, to.z - from.z + 0.3f};
+    add3(rb + 0x1C0, d);
+    add3(tr + 0xC0, d);
+    add3(tr + 0xE0, d);
+    memcpy((void*)(rb + 0x230), &zero, 12);
+    snprintf(status, (size_t)n, "Moved to (%.1f, %.1f, %.1f)", to.x, to.y, to.z);
+    d1_log("[teleport] to (%.2f, %.2f, %.2f) from (%.2f, %.2f, %.2f)", to.x, to.y, to.z, from.x, from.y, from.z);
+}
+
+void d1_teleport_to(const float pos[3]) {
+    if (!d1_teleport_on() || !isfinite(pos[0]) || !isfinite(pos[1]) || !isfinite(pos[2])) return;
+    pthread_mutex_lock(&g_tele_status_m);
+    memcpy(g_tele_place, pos, sizeof g_tele_place);
+    pthread_mutex_unlock(&g_tele_status_m);
+    atomic_store_explicit(&g_tele_pending, 2, memory_order_release);
+}
+
 // Applies the teleport on Game:Main at a simulation tick boundary.
 static void tele_apply_now(float metres, char* status, int n) {
     u64 unit, tr, rb;
@@ -201,13 +239,18 @@ void d1_teleport(float metres, char* status, int n) {
 
 // Called on Game:Main at a tick/hook boundary; applies any queued teleport safely.
 int d1_tele_tick(void) {
+#ifdef D1_LAB
+    d1_lab_tick();
+#endif
     if (!atomic_load_explicit(&g_tele_pending, memory_order_acquire)) return 0;
-    if (!atomic_exchange_explicit(&g_tele_pending, 0, memory_order_acq_rel)) return 0;
+    int what = atomic_exchange_explicit(&g_tele_pending, 0, memory_order_acq_rel);
+    if (!what) return 0;
     u32 bits = atomic_load_explicit(&g_tele_metres_bits, memory_order_relaxed);
     float metres = 0.0f;
     memcpy(&metres, &bits, 4);
     char msg[160];
-    tele_apply_now(metres, msg, sizeof msg);
+    if (what == 2) tele_place_now(msg, sizeof msg);
+    else tele_apply_now(metres, msg, sizeof msg);
     publish_status(msg);
     return 1;
 }

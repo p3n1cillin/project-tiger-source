@@ -1,0 +1,12 @@
+# A short session for modrun:  modrun mods/picture-quality mods/picture-quality/events.txt
+where orbit
+frame
+key f8
+frame
+key left
+key down
+key right
+key right
+frame
+key escape
+frame

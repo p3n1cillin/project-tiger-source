@@ -84,12 +84,20 @@ describe("sandbox commands on synthetic scripts", { skip }, () => {
     assert.ok(s.runtime.debugSnapshot().reports.triggersFired.length > 0);
   });
 
+  it("event is reported as a client's own", async () => {
+    const s = await start();
+    const got = [];
+    s.runtime.reportClientIncident = (hash) => got.push(hash);
+    assert.match(logs(sandbox(s, "event", "0x06FBB745")).join(), /0x06FBB745 reported/);
+    assert.deepEqual(got, [0x06fbb745]);
+  });
+
   it("bad input changes nothing and says why, one line each", async () => {
     const s = await start();
     const bad = [
       ["phase", "7"], ["phase", "x"], ["phase"], ["place", "nope"], ["place"], ["place", "sq_guard", "0"],
       ["place", "sq_guard", "-1"], ["place", "sq_guard", "x"], ["place", "sq_guard", "1", "2"], ["clear", "nope"], ["clear"], ["kill"],
-      ["trigger", "nope"], ["trigger"], ["frobnicate"], [],
+      ["trigger", "nope"], ["trigger"], ["event"], ["event", "no such event"], ["frobnicate"], [],
     ];
     for (const args of bad) {
       const out = sandbox(s, ...args);

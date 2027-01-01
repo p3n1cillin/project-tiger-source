@@ -20,6 +20,7 @@
 @activity_bundle(0x31978F1D)
 bool fodder_done = false
 bool fallen_done = false
+int shore_race = -1
 strike_reliquary_servers destructible_placement_mind_a
 strike_reliquary_carry specops_carry_seraph
 object o_arc_hallway_r_a
@@ -547,6 +548,13 @@ def entered():
     return sq_mind_a_fodder.area_entered()
 
 # Every player of the party has been here (with one player: it has been here).
+# Who comes to the war satellite on the shore: 0 Hive, 1 Fallen, 2 Taken; even odds are ours. Drawn once a mission: a wipe keeps
+# them (players of the original), and starts the shore's own encounter anew but not this one, which has written nothing by then.
+def warsat_race():
+    if shore_race < 0:
+        shore_race = mathlib.random_int_never_highest_value(0, 3)
+    return shore_race
+
 def passed():
     return sq_mind_a_fodder.area_passed()
 

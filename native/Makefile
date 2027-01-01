@@ -15,14 +15,19 @@ CFLAGS ?= -O3 -g
 CFLAGS += -fPIE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -Wno-missing-field-initializers -mstackrealign -fno-omit-frame-pointer -Ibuild -Isrc
 LDFLAGS += -pthread -pie -ldl -lm
 NAMES ?=
-SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_pass.c src/d1upscale.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
+SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_xess.c src/upscale_pass.c src/d1upscale.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1mission.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
-SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1discord.c src/d1travel.c
+SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1sparrow.c src/d1damage.c src/d1camera.c src/d1discord.c src/d1travel.c src/d1bots.c
+# A lab build loads a library of your own again while the game runs (src/d1lab.h). `make clean` when you switch.
+ifdef LAB
+SRCS += src/d1lab.c
+CFLAGS += -DD1_LAB
+endif
 
 # mods (../mods/runtime, C with quickjs-ng): linked into the game; the rules are at the end
 MODS := ../mods/runtime
-QJS := $(MODS)/third_party/quickjs-ng
+QJS ?= $(MODS)/third_party/quickjs-ng
 MOD_OBJS := build/mods/d1mod.o build/mods/d1mod_os.o build/mods/quickjs.o
 CFLAGS += -I$(MODS)
 
@@ -155,10 +160,51 @@ $(OBJS) $(DEV_OBJS): | build/hle_table.c
 	@mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(NATIVE_OPT) -MMD -MP -c -o $@ $<
 
-OBJS += build/obj/hle_table.o build/obj/nid_names.o build/obj/stub.o
-DEV_OBJS += build/dev/hle_table.o build/dev/nid_names.o build/dev/stub.o
+ifeq ($(shell uname -s),Darwin)
+# Apple Silicon: the game's code goes through the emulator's translator, which takes the place of stub.S. Its libraries
+# are the emulator's (EXTERNALS; build ZYDIS_LIBS there first, or point them elsewhere).
+EXTERNALS ?= ../emulator/externals
+ZYDIS_LIBS ?= ../emulator/build-arm64/externals/zydis/libZydis.a ../emulator/build-arm64/externals/zydis/zycore/libZycore.a
+LTO := -flto=thin
+CFLAGS := $(filter-out -mstackrealign -fPIE,$(CFLAGS)) -include mac/mac_compat.h -Imac -Imac/include -isystem $(EXTERNALS)/vulkan-headers/include -Wno-format -Wno-unused-const-variable
+LDFLAGS := -lc++ -framework CoreFoundation -framework Foundation -framework Metal $(ZYDIS_LIBS)
+MAC_CXXFLAGS := -std=c++23 -O2 -g -fno-omit-frame-pointer -Imac/shim -I../emulator/src -isystem $(EXTERNALS)/fmt/include -isystem $(EXTERNALS)/zydis/include \
+	-isystem $(EXTERNALS)/zydis/dependencies/zycore/include -DFMT_HEADER_ONLY -Wall -Wno-bitwise-op-parentheses
+MAC_OBJS := build/mac/jit_glue.o build/mac/guest_cpu.o build/mac/mac_sys.o build/mac/pixel_to_compute.o build/mac/rect_vertex.o build/mac/gpu_awake.o build/mac/hitch.o build/mac/bots_port.o
+build/mac/guest_cpu.o: ../emulator/src/core/arm64/guest_cpu.cpp $(wildcard ../emulator/src/core/arm64/*)
+build/mac/jit_glue.o: mac/jit_glue.cpp ../emulator/src/core/arm64/guest_cpu.h
+build/mac/guest_cpu.o build/mac/jit_glue.o:
+	@mkdir -p $(@D)
+	$(CXX) $(MAC_CXXFLAGS) -c -o $@ $(filter %.cpp,$^)
+build/mac/rect_vertex.o: mac/rect_vertex.cpp mac/rect_vertex.h
+build/mac/pixel_to_compute.o: mac/pixel_to_compute.cpp mac/pixel_to_compute.h
+build/mac/rect_vertex.o build/mac/pixel_to_compute.o:
+	@mkdir -p $(@D)
+	$(CXX) -std=c++23 -O2 -g -Wall -isystem $(EXTERNALS)/sirit/externals/SPIRV-Headers/include -c -o $@ $(filter %.cpp,$^)
+build/mac/mac_sys.o: mac/mac_sys.c mac/mac_compat.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+build/mac/bots_port.o: mac/bots_port.c mac/mac_compat.h mac/mac_jit.h
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) -c -o $@ $<
+build/mac/hitch.o: mac/hitch.c
+	@mkdir -p $(@D)
+	clang -O2 -g -std=gnu11 -Wall -c -o $@ $<
+build/mac/gpu_awake.o: mac/gpu_awake.m
+	@mkdir -p $(@D)
+	clang -fobjc-arc -O2 -g -Wall -c -o $@ $<
+$(OBJS) $(DEV_OBJS): mac/mac_compat.h
+OBJS += $(MAC_OBJS)
+DEV_OBJS += $(MAC_OBJS)
+else
+OBJS += build/obj/stub.o
+DEV_OBJS += build/dev/stub.o
+endif
+
+OBJS += build/obj/hle_table.o build/obj/nid_names.o
+DEV_OBJS += build/dev/hle_table.o build/dev/nid_names.o
 NATIVE_OPT = $(LTO) $(PGOFLAGS)
-$(DEV_OBJS) d1native-dev: private NATIVE_OPT := -Og
+$(DEV_OBJS) d1native-dev: NATIVE_OPT := -Og
 
 build/obj/hle_table.o build/dev/hle_table.o: build/hle_table.c  # no LTO: it only takes addresses (declared loosely)
 	@mkdir -p $(@D)
@@ -194,9 +240,9 @@ check-settings: build/settings_test
 	done
 	bash tools/gamemode_test.sh
 
-build/settings_test: tools/settings_test.c src/settings.c src/ui.c src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
+build/settings_test: tools/settings_test.c src/settings.c src/d1mission.c src/d1mission.h src/ui.c src/d1bots.h src/settings.h src/ui.h src/d1.h $(MOD_OBJS)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c $(MOD_OBJS) $(LDFLAGS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/settings.c src/d1mission.c $(MOD_OBJS) $(LDFLAGS)
 
 # needs the Vulkan headers/loader (Fedora: vulkan-loader-devel)
 xlate_vktest: tools/xlate_vktest.c $(XLATE) src/gcn_translate.h src/spirv.h src/gcn.h
@@ -206,7 +252,7 @@ build/controls_replay_test: tools/controls_replay_test.c src/input.c src/d1mouse
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
 
-build/mods_glue_test: tools/mods_glue_test.c src/input.c src/d1mouse.c src/settings.c src/d1mods.c src/d1mods.h src/d1abilities.c src/d1abilities.h src/d1sprint.h src/d1rules.h src/d1travel.c src/d1travel.h src/ui.h $(MOD_OBJS)
+build/mods_glue_test: tools/mods_glue_test.c src/input.c src/d1mouse.c src/settings.c src/d1mods.c src/d1mods.h src/d1abilities.c src/d1abilities.h src/d1sprint.h src/d1sparrow.h src/d1rules.h src/d1travel.c src/d1travel.h src/ui.h $(MOD_OBJS)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -DD1MOD_DEV -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< $(MOD_OBJS) -pthread -ldl -lm
 
@@ -233,9 +279,9 @@ clean:
 
 # Discover offline programs by convention. New standalone tests need no registration;
 # add a build rule for extra sources or a run rule for a special fixture. longjmp_test
-# requires a private libc.prx. lock_test and udp_reset_test check Win32 semantics.
+# requires a private libc.prx. lock_test, low_room_test and udp_reset_test check Win32 semantics.
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
-DRAW_TESTS := pass_merge_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
+DRAW_TESTS := pass_merge_test reader_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test display_pacer_test earlyz_test event_queue_test input_latency_test interp_test \
     kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test sysevent_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
@@ -248,7 +294,7 @@ CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
 else ifeq ($(CHECK_PLATFORM),linux)
-CHECK_SKIP := longjmp_test lock_test udp_reset_test $(CHECK_INTERP)
+CHECK_SKIP := longjmp_test lock_test udp_reset_test low_room_test $(CHECK_INTERP)
 else
 $(error unsupported CHECK_PLATFORM=$(CHECK_PLATFORM))
 endif
@@ -318,7 +364,7 @@ build/check/button_picture_test build/check/http_body_test build/check/net_bind_
 $(DRAW_CHECKS): CHECK_SOURCES := src/recpool.c
 $(DRAW_CHECKS): CHECK_LIBS := -pthread
 # the flat loads take 40-bit pointers: the test's tables must lie low
-build/check/direct_vsharp_test: CHECK_EXTRA += -fno-pie -no-pie
+build/check/direct_vsharp_test build/check/reader_test: CHECK_EXTRA += -fno-pie -no-pie
 build/check/film_fov_test$(CHECK_SUFFIX): src/d1mouse.c src/d1.h src/settings.h src/ui.h
 build/check/film_fov_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections
 build/check/film_fov_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm
@@ -327,8 +373,12 @@ build/check/jobs_test$(CHECK_SUFFIX): src/d1jobs.c src/d1.h
 build/check/jobs_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 build/check/abilities_test$(CHECK_SUFFIX): src/d1abilities.c src/d1abilities.h src/d1mods.h src/d1.h
 build/check/abilities_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
-build/check/sprint_test$(CHECK_SUFFIX): src/d1sprint.c src/d1sprint.h src/d1.h
+build/check/sprint_test$(CHECK_SUFFIX): src/d1sprint.c src/d1sprint.h src/d1content.h src/d1.h
 build/check/sprint_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
+build/check/sparrow_test$(CHECK_SUFFIX): src/d1sparrow.c src/d1sparrow.h src/d1content.h src/d1.h
+build/check/sparrow_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
+build/check/damage_test$(CHECK_SUFFIX): src/d1damage.c src/d1damage.h src/d1.h
+build/check/damage_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 build/check/travel_test$(CHECK_SUFFIX): src/d1travel.c src/d1travel.h src/d1.h
 build/check/travel_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 # gcc 16 stops here as gcc 15 does on win_compat_test: an internal error (choose_baseaddr), see there
@@ -406,5 +456,9 @@ run-mods: $(MODS_TEST) $(MODRUN)
 	./$(MODRUN) ../mods/chat ../mods/chat/events.txt > build/mods/chat-session.txt
 	./$(MODRUN) ../mods/ability-colours ../mods/ability-colours/events.txt > build/mods/ability-colours-session.txt
 	./$(MODRUN) ../mods/no-sprint-cooldown ../mods/no-sprint-cooldown/events.txt > build/mods/no-sprint-cooldown-session.txt
+	./$(MODRUN) ../mods/instant-sparrow ../mods/instant-sparrow/events.txt > build/mods/instant-sparrow-session.txt
+	./$(MODRUN) ../mods/easier-enemies ../mods/easier-enemies/events.txt > build/mods/easier-enemies-session.txt
+	./$(MODRUN) ../mods/free-camera ../mods/free-camera/events.txt > build/mods/free-camera-session.txt
 	./$(MODRUN) ../mods/tower-travel ../mods/tower-travel/events.txt > build/mods/tower-travel-session.txt
+	./$(MODRUN) ../mods/picture-quality ../mods/picture-quality/events.txt > build/mods/picture-quality-session.txt
 check: run-mods

@@ -63,3 +63,10 @@ script ss_strike_overlord():
     player2_activity_flag.import_only_bind("0x4413DDF2")
     player2_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xd1edbe7a", "ms_overlord", "0x1")
+# end of recorded sequences

@@ -8,17 +8,21 @@
 # Fallen squad; the first two thrall squads of the first spawner; the third Fallen squad; the
 # second dropship squad; the first and second Fallen squads; the first three thrall squads of the
 # three other spawners (each its spawner's t00 to t02) and then the same with the _x suffix;
-# Omnigul's squad. The plain squads are placed one after the other and the spawners' squads
-# together by spawner (ours: the grouping is not observed). Omnigul's squad waits for the start
-# trigger (pt_omnigul_start, declared with its volume; that it gates her is inferred from the
-# name: in game this wait would stall if the trigger never fires); she is put in the filter
+# Omnigul's squad. Omnigul's squad waits for the start trigger (pt_omnigul_start; its volume holds
+# the party's start, so she is there from the beginning); she is put in the filter
 # of_omnigul_invulnerable with the hop-on ho_invulnerable on before she is placed, so she cannot
-# be hurt (that the two rows are meant for this squad is read from their names); her laugh then
-# plays, and the leave trigger (pt_omnigul_leave) takes her out with remove() (a tester report:
-# she never left). Not written: the first, second and third Hive squads, the fifth and sixth
-# Fallen squads, the first dropship squad, the spawners' other squads (t03 to t05), their effect
-# objects and sequences, the hive announce sequence, the spawn object and the kill volume: one run
-# of the live capture does not show them change and what places them is not in the rows.
+# be hurt (that the two rows are meant for this squad is read from their names). Recorded, in one
+# run: her scream 6.2 s after the mission begins, and the sound of the three other spawners 3.7 s
+# after the leave trigger (pt_omnigul_leave) is armed. Inferred from that, from the order of the
+# squads and from two published guides of the original (she calls Thrall, and is gone once the
+# party is through them): the three spawners burst after her scream and not as the mission begins,
+# and she leaves at the leave trigger, whose volume is the ground they come out of. Ours: that the
+# trigger is armed and the smoke rises right after the scream, the second Thrall (_x, on the same
+# places) once the first are down or after 10 s, and remove() for her leaving (no kill, no drop).
+# Not written: the first dropship squad, the spawners' other squads (t03 to t05) and their
+# sequences (they loop, and no stop of them is recorded), the hive announce sequence, the spawn
+# object and the kill volume: one run of the live capture does not show them change and what
+# places them is not in the rows.
 
 @activity_bundle(0xb94fb2d7)
 trigger_volume tv_omnigul_start
@@ -97,7 +101,7 @@ def wait_fall(boss):
 def begin_blast():
     sc_blast.wake()
 
-# The order is the one run of the live capture shows; the grouping of the spawners' squads is ours.
+# The order is the one run of the live capture shows.
 script sc_blast():
     place_squads([sq_bonzo_blast_fallen04], [])
     hive_crota_thrall_spawn.place_all()
@@ -105,12 +109,6 @@ script sc_blast():
     sc_fly_dropship_squad02.wake()
     place_squads([sq_bonzo_blast_fallen01], [])
     place_squads([sq_bonzo_blast_fallen02], [])
-    hive_crota_thrall_spawn_1.place_main()
-    hive_crota_thrall_spawn_2.place_main()
-    hive_crota_thrall_spawn_3.place_main()
-    hive_crota_thrall_spawn_1.place_x()
-    hive_crota_thrall_spawn_2.place_x()
-    hive_crota_thrall_spawn_3.place_x()
     pt_omnigul_start.reset()
     sleep_until(pt_omnigul_start.is_triggered())
     of_omnigul_invulnerable.clear()
@@ -119,10 +117,22 @@ script sc_blast():
     arm_squad(sq_omnigul)
     sq_omnigul.set_task("0x12D2AD5E")  # ours (name match)
     sq_omnigul.place()
-    # The Witch (Omnigul) shows herself and leaves: the bundle names her laugh and a leave trigger, and testers
-    # report she never left. remove() takes her out of the game without a death (no kill, no drop).
+    # The Witch (Omnigul) stands above the Hive, screams once the party is there to hear it, and calls her Thrall.
+    sleep(6)  # one recording: 6.2 s after the mission begins
     seq_sfx_omnigul_laugh.start()
     pt_omnigul_leave.reset()
+    hive_crota_thrall_spawn_1.smoke()
+    hive_crota_thrall_spawn_2.smoke()
+    hive_crota_thrall_spawn_3.smoke()
+    sleep(3.7)  # one recording
+    hive_crota_thrall_spawn_1.place_main()
+    hive_crota_thrall_spawn_2.place_main()
+    hive_crota_thrall_spawn_3.place_main()
+    sleep_until_timeout(hive_crota_thrall_spawn_1.main_down() and hive_crota_thrall_spawn_2.main_down() and hive_crota_thrall_spawn_3.main_down(), 10)  # ours
+    hive_crota_thrall_spawn_1.place_x()
+    hive_crota_thrall_spawn_2.place_x()
+    hive_crota_thrall_spawn_3.place_x()
+    # She leaves as the party reaches their ground. remove() takes her out of the game without a death (no kill, no drop).
     sleep_until(pt_omnigul_leave.is_triggered())
     sq_omnigul.remove()
 

@@ -183,8 +183,9 @@ bool parseObject(std::string_view text, Json& root, std::string& error) {
     return true;
 }
 
+// The sizes F10 offers (emulator/src/core/d1_video.cpp): its list, and its slider's steps of 72 lines from 1024 x 576 to 2560 x 1440.
 bool validSize(long long w, long long h) {
-    return (w == 1920 && h == 1080) || (w == 2560 && h == 1440) || (w == 3840 && h == 2160);
+    return (w == 3840 && h == 2160) || (h >= 576 && h <= 1440 && h % 72 == 0 && w == h / 9 * 16);
 }
 }  // namespace
 

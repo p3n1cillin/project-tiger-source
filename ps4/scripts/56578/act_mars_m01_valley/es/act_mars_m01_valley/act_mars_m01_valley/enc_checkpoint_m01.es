@@ -304,7 +304,7 @@ script lane_cage():
     o_checkpoint_ghost_cage.set_device_position(1)
 
 # the boss's dropship, its escort, the psions, then the boss and his two guards (the 56578 reference notes' gaps; the squads stand on the ground, ours).
-# The capture has the guards activate after the boss; that they come in his step is ours. Only his death ends the fight (ours).
+# The capture has the guards activate after the boss (lane_guards). Only his death ends the fight (ours).
 script lane_boss():
     sleep(14)
     sc_fly_sq_dropship_boss.wake()
@@ -339,14 +339,20 @@ script lane_boss():
     carry_mark(sq_boss)
     sq_boss.place()
     placed_sq_boss = true
-    sq_boss_legionary_a.set_task("0x9DC7DA06")
-    sq_boss_legionary_a.place()
-    placed_sq_boss_legionary_a = true
-    sq_boss_legionary_b.set_task("0x9DC7DA06")
-    sq_boss_legionary_b.place()
-    placed_sq_boss_legionary_b = true
+    lane_guards.wake()
     sleep_until(placed_sq_boss and squads_dead([sq_boss], []))
     boss_done = true
+
+# one recording: his two guards come 24 s after him, if he still stands
+script lane_guards():
+    sleep(24)
+    if not boss_done:
+        sq_boss_legionary_a.set_task("0x9DC7DA06")
+        sq_boss_legionary_a.place()
+        placed_sq_boss_legionary_a = true
+        sq_boss_legionary_b.set_task("0x9DC7DA06")
+        sq_boss_legionary_b.place()
+        placed_sq_boss_legionary_b = true
 
 # the psions are down to two once the client reported one of them and the count shows a loss
 def psions_thinned():

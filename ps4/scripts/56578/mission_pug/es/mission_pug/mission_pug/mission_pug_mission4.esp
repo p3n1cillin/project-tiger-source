@@ -7,8 +7,9 @@
 # own trigger): done when its trigger has fired (inferred; in game this wait would stall if the
 # trigger never fires). The four campfire squads are placed as it starts, one after the other, not
 # waited on, and the climb dropship squad of the other bundle (bundle_85519f31) once its trigger
-# (pt_climb_dropship) has fired (ours: inferred from the names). The phase's campsite, climbing
-# and dialogue triggers are declared and not waited on.
+# (pt_climb_dropship) has fired (ours: inferred from the names). The phase's campsite and climbing
+# triggers and pt_climb_040_25 are declared and not waited on; pt_climb_050_30 is a moment of the
+# voice lines (bundle_67755624).
 
 mission_pug_goto_nav obj_ascend_mountain
 squad sq_campfire_0
@@ -16,6 +17,7 @@ squad sq_campfire_1
 squad sq_campfire_2
 squad sq_campfire_3
 encounter_handle bundle_85519f31
+encounter_handle bundle_67755624
 trigger_volume tv_campsite
 player_trigger pt_campsite bind(tv_campsite)
 trigger_volume tv_climbing
@@ -71,10 +73,24 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+script sc_moments():
+    pt_climb_050_30.reset()
+    sleep_until(pt_climb_050_30.is_triggered())
+    bundle_67755624.reach(7)
+
 script main():
+    bundle_67755624.reach(6)
+    sc_moments.wake()
     obj_ascend_mountain.announce()
     place_group([sq_campfire_0, sq_campfire_1])
     place_group([sq_campfire_2, sq_campfire_3])
     bundle_85519f31.begin_climb()
     sleep_until(obj_ascend_mountain.reached())
     obj_ascend_mountain.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_ascend_mountain.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x67755624", "music", "0x1f")
+# end of recorded sequences

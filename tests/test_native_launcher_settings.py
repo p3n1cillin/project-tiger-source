@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """F10 and the Linux native launcher share settings.ini. No Qt, servers or game needed."""
+import io
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock
@@ -52,6 +54,16 @@ class NativeSettingsTests(unittest.TestCase):
         self.assertEqual(save(key), "Ada_1")            # the same key again
         self.assertIsNone(save(key[:-1] + "8"))
         self.assertEqual(app.scrub("Ada_1 joined"), "(hidden) joined")
+
+    def test_the_maintenance_notice_reaches_the_game_while_it_runs(self):
+        app = self.app
+        app.NOTICE_FILE = app.CONF_DIR / "d1native" / "notice.txt"
+        start = int(time.time()) + 600
+        for body, expected in ((f'{{"version": 1, "start": {start}, "message": "Back soon."}}', f"v1\n{start}\nBack soon.\n"), ("", "")):
+            app.http_open = Mock(return_value=io.BytesIO(body.encode()))
+            app.keep_notice(Mock(side_effect=[True, False, False]), every=1)
+            self.assertEqual(app.NOTICE_FILE.read_text(encoding="utf-8"), expected)
+        self.assertTrue(app.http_open.call_args[0][0].endswith("/api/notice"))
 
     def test_reopen_refreshes_f10_choices_and_save_only_writes_edits(self):
         self.app.write_ini({"fps": "60", "stats": "0", "key.1": "12 0"})

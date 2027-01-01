@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mission_paradox\mission_paradox\mission_paradox_mission9.esp
+#
+# Phase 9, throne_chest_phase: the chest of the secret path: the door
+# (throne_chest_phase.door_device) opens and the chest stands behind it. The mission ends once it
+# is opened, or after 180 s (ours).
+
+device door_device
+mission_paradox_objective secret_chest_objective
+encounter_handle bundle_ed748528
+
+script init(): pass
+
+script complete(): pass
+
+script main():
+    if mission_paradox.secret_open():
+        bundle_ed748528.place_chest()
+        door_device.set_device_position(1)
+        secret_chest_objective.announce()
+        sleep_until_timeout(bundle_ed748528.chest_opened(), 180)  # open value: ours
+        secret_chest_objective.finish()

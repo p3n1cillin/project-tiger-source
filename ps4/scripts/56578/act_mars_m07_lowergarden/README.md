@@ -71,10 +71,10 @@ Order is `capture` except the two phases marked inferred (above). The objectives
 | 3 | `phase_catacombs` | `valley` (208, then 32) | goto the catacombs | none | the goto |
 | 4 | `phase_uppergarden` | `catacombs` (32, then 200) | pit, kill | `enc_catacombs_m07`, `enc_uppergarden_m07` | the start trigger; the catacombs' squads behind their triggers and the pit; the upper garden's squads, dead (ours) |
 | 5 | `phase_lowergarden` | `uppergarden` (200, then 104) | goto, glyphs, kiosk, heart goto | `enc_lowergarden_m07` | the goto; the foyer and glyph squads behind their triggers; the two glyphs scanned, or 180 s after the glyph squads are dead (ours); the kiosk placement, used once; the heart goto |
-| 6 | `phase_lowergarden_cinematic` | `lowergarden` (105) | none | `enc_lowergarden_m07` | the cutscene with the phase's own heart, statues and heart squads, taken away when it is done (ours: when); the five minion waves one after the other (ours) |
-| 7 | `phase_lowergarden_hopdown` | `lowergarden` (104) | kill (inferred activation) | `enc_lowergarden_m07` | the waves dead, then the first heart minotaur dead (ours) |
-| 8 | `phase_lowergarden_darkness` | `lowergarden` (104) | kill (inferred activation) | `enc_lowergarden_m07` | the boss trigger, then the second heart minotaur dead (ours) |
-| 9 | `phase_lowergarden_climax` | `lowergarden` (104) | kill (inferred activation) | `enc_lowergarden_m07` | the third heart minotaur dead (ours) |
+| 6 | `phase_lowergarden_cinematic` | `lowergarden` (105) | none | `enc_lowergarden_m07` | the cutscene with the phase's own heart, statues and heart squads, taken away when it is done (ours: when); the first two minion waves one after the other (ours) |
+| 7 | `phase_lowergarden_hopdown` | `lowergarden` (104) | kill (inferred activation) | `enc_lowergarden_m07` | the two waves dead, then the first statue breaks; its heart minotaur, with the harpies, dead (ours) |
+| 8 | `phase_lowergarden_darkness` | `lowergarden` (104) | kill (inferred activation) | `enc_lowergarden_m07` | the boss trigger, then the second statue breaks; its heart minotaur, with the hobgoblins and goblins, dead (ours) |
+| 9 | `phase_lowergarden_climax` | `lowergarden` (104) | kill (inferred activation) | `enc_lowergarden_m07` | the minotaurs and goblins, then the third statue breaks; its heart minotaur dead (ours) |
 | 10 | `phase_lowergarden_final` | `lowergarden` (104) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run; the three final kills never show active there, so their region is the lower garden's by inference.
@@ -82,7 +82,7 @@ Regions: a phase's region is the slice its first objective is served in in that 
 ## Offline replay against the content export (synthetic, the lab assist's 20 s release; script seconds)
 
 `phase_plains` begins at 0 s, `phase_valley` 4, `phase_catacombs` 72, `phase_uppergarden` 96, `phase_lowergarden` 248, `phase_lowergarden_cinematic` 413, `phase_lowergarden_hopdown` 433, `phase_lowergarden_darkness` 534, `phase_lowergarden_climax` 576, `phase_lowergarden_final` 598, `activity_complete` at about 601 s with 38 assists. Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (194 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
+The test also checks that every declared member (268 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
@@ -91,6 +91,8 @@ The test also checks that every declared member (194 of them) is a row of its bu
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.
 - 3 s (twice): the first phase's wait and the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, which trigger starts which group, and which wave and heart squad belongs to which final kill are ours.
+- 3 s for each of a statue's steps 0.05, 0.1 and 0.2 before its heart minotaur comes: the positions are recorded, the moments are ours.
+- The order of the three heart minotaurs (a, b, c) is ours: in one recording the fight's music changes at the statues a and c and never at b, so the second may have been c.
 
 ## Not observable (open)
 

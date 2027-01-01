@@ -108,6 +108,8 @@ cosmo_portal_1_squadwait cw_28
 cosmo_portal_1_squadwait cw_29
 encounter_handle bundle_c65adeef  # recorded sequences
 
+bool seq_at_6eb82e63 = false  # recorded sequences
+bool seq_at_78e27968 = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -655,6 +657,7 @@ script sc_waves():
     o_laserweb_nutblock0102.delete_object()
     o_laserweb_behavior0102.delete_object()
     waves = 1
+    seq_at_6eb82e63 = true  # recorded sequences
     sq_objective_fallen02b.set_objective(obj_refinery_objective)
     sq_objective_fallen02b.set_task("0x54B63915")
     carry_mark(sq_objective_fallen02b)
@@ -674,6 +677,7 @@ script sc_waves():
     sleep_until(squads_spent([sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []))
     sleep(3)
     o_laserweb02.delete_object()
+    seq_at_78e27968 = true  # recorded sequences
     o_laserweb_nutblock0201.delete_object()
     o_laserweb_behavior0201.delete_object()
     o_laserweb_nutblock0202.delete_object()
@@ -744,8 +748,34 @@ def entered():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sp_placement_array.used())
+    sleep(0.9)
+    bundle_c65adeef.cue1.cue_mask(1)
+    bundle_c65adeef.cue1.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(sq_playfight_hive01.was_reported_alive())
     sleep_until(sq_playfight_hive01.alive_count() == 0)
     sleep(0.8)
     bundle_c65adeef.s01_xx45.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_6eb82e63)
+    sleep(5)
+    bundle_c65adeef.cue1.cue_mask(2)
+
+@startup()
+script seq_cue_4():
+    sleep_until(seq_at_78e27968)
+    sleep(1.5)
+    bundle_c65adeef.cue1.cue_mask(4)
+
+@startup()
+script seq_cue_5():
+    sleep_until(sq_objective_fallen03c.was_reported_alive())
+    sleep_until(sq_objective_fallen03c.alive_count() == 0)
+    sleep(1.9)
+    bundle_c65adeef.cue1.cue_stop()
 # end of recorded sequences

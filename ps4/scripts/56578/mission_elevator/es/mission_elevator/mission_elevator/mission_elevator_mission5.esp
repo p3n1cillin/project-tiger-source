@@ -14,7 +14,9 @@
 mission_elevator_objective_nav pf_objective_button_loot
 mission_elevator_interact pf_placement_button_loot
 encounter_handle bundle_9d6d5f70
+encounter_handle bundle_1142d37d  # recorded sequences
 
+bool seq_at_41c54a2 = false  # recorded sequences
 script init(): pass
 
 script complete():
@@ -25,8 +27,23 @@ script main():
     pf_placement_button_loot.arm()
     sleep_until_timeout(pf_placement_button_loot.used(), 180)  # stand-in, ours: an unreported use never stops the mission
     pf_placement_button_loot.disarm()
+    seq_at_41c54a2 = true  # recorded sequences
     bundle_9d6d5f70.ride_elevator()  # for a start at this phase
     bundle_9d6d5f70.open_crate()  # one run of the live capture shows it once the loot button has been used
     pf_objective_button_loot.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_41c54a2)
+    sleep(5.4)
+    bundle_1142d37d.cdm_ele_010_170_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_1142d37d.cdm_ele_010_170_dialogue_sequence.is_done())
+    sleep(0.4)
+    bundle_1142d37d.cdm_ele_010_180_dialogue_sequence.cue_start()
+# end of recorded sequences

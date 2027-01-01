@@ -29,9 +29,11 @@ script main():
     obj_m5_multi_interact.announce()
     obj_m5_multi_interact._player_objective.progress_activate(0, 2)
     bundle_bb01bfea.arm_scans()
+    bundle_bb01bfea.mark(obj_m5_multi_interact._player_objective)
     sleep_until_timeout(bundle_bb01bfea.one_scanned(), 180)  # stand-in, ours: an unreported scan never stops the mission
     if bundle_bb01bfea.one_scanned():
         obj_m5_multi_interact._player_objective.progress_update(1)
+        bundle_bb01bfea.mark(obj_m5_multi_interact._player_objective)
         bundle_f385d0ca.first_scanned()
         sleep_until_timeout(bundle_bb01bfea.both_scanned(), 180)  # stand-in, ours
         if bundle_bb01bfea.both_scanned():

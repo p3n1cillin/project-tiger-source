@@ -65,7 +65,7 @@ Order is `capture` except the first phase, which is inferred (above). The object
 | 3 | `phase_wisdom` | `wisdom` (104) | goto, exit | `enc_wisdom_m6` | goto (bound to the phase's location row), then the exit volume. The squads come at their own volumes; no kill is waited on |
 | 4 | `phase_reactor` | `reactor` (72) | goto, kill, button | `enc_reactor_m6` | goto (volume), kill: the entry squads from the start, the foyer and storage squads each at its own volume in any order; the button (an interaction) |
 | 5 | `phase_reactor_darkness` | `reactor` (72) | boss | `enc_reactor_m6` | the chamber's troopers, the minions and the knight ultra |
-| 6 | `phase_reactor_final` | `reactor` (72) | destroy | `enc_reactor_m6` | the reactor prefab placed, a 10 s wait (open value), then `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 6 | `phase_reactor_final` | `reactor` (72) | destroy | `enc_reactor_m6` | the reactor prefab placed, the core broken by the players or 180 s (ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's `@phase` region is the slice its name carries, `hellmouth` for the first phase (the start, slice 16) and `reactor` for the three reactor phases. A goto objective plays one slice before its destination in the capture (the first goto is active in 16, the wisdom goto in 40); the script does not model that, the phase's region is where the phase's main part plays.
 
@@ -79,7 +79,7 @@ The test also checks that every declared member (145 of them) is a row of its bu
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 30 s: the longest the boss phase waits for the chamber's volume; the party may already stand in it. Ours.
-- 10 s: how long the destroy objective waits before it is done (`phase_reactor_final`): nothing in the rows or the capture says what destroys the reactor's core. Open value, placeholder of ours.
+- 180 s: how long the destroy objective waits for the players to break the core (`phase_reactor_final`), for a core that never reports its end. Ours.
 - The order of the squads inside an encounter and the volume each comes at are ours (the rows list neither); the minions come with the boss.
 - The Hall of Wisdom's and the reactor's doors stand shut until the exit and the boss objective are announced, as one run of the live capture shows them.
 - The other route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.

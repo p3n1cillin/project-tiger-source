@@ -10,6 +10,7 @@
 mission_rook_objective objective_empty_block
 mission_rook_objective objective_destroy_malok
 encounter_handle bundle_bdff5892
+encounter_handle bundle_e4fea749
 
 script init(): pass
 
@@ -18,10 +19,24 @@ script complete(): pass
 script main():
     objective_empty_block.announce()
     bundle_bdff5892.begin_block()
+    bundle_e4fea749.begin_block_lines()
     sleep_until(bundle_bdff5892.block_cleared())
     objective_empty_block.finish()
     objective_destroy_malok.announce()
     bundle_bdff5892.begin_malok()
+    bundle_e4fea749.begin_malok_lines()
     bundle_bdff5892.begin_waves()
     sleep_until(bundle_bdff5892.malok_cleared())
     objective_destroy_malok.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(objective_destroy_malok.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xe4fea749", "music", "0x7")
+
+@startup()
+script seq_cue_2():
+    sleep_until(objective_destroy_malok.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xe4fea749", "music", "0xf")
+# end of recorded sequences

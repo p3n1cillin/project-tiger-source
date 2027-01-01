@@ -87,4 +87,11 @@ script seq_cue_1():
     bundle_28edd4dd.dialog_10_sequence.cue_start()
     bundle_28edd4dd.dialog_30_sequence.cue_start()
     bundle_28edd4dd.dialog_33_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x7")
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    sleep(2)
+    bundle_28edd4dd.dialog_20_sequence.cue_start()
 # end of recorded sequences

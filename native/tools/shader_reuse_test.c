@@ -20,6 +20,8 @@ int d1_vk_enabled(void) { return 0; }
 int d1vk_min_lod(void) { return 1; }
 int d1vk_vs_features(void) { return vs_features; }
 void d1_draw_dma_read(u64 a, void* out, u64 n) { (void)a; (void)out; (void)n; abort(); }
+static u64 epoch;
+u64 d1_draw_epoch(void) { return epoch; }
 
 static ShaderEnt* get(size_t index) {
     const u32 user[16] = {0}, cntl[32] = {0};
@@ -196,6 +198,51 @@ static void check_ps_num_interp(void) {
     assert(e_n1 && e_n1 != e_n0a && e_n1->link != e_n0a->link);
 }
 
+// Within an epoch the code is looked at once; in the next one a change is seen. Without epochs, at every draw.
+static void check_epochs(void) {
+    const u32 user[16] = {0}, cntl[32] = {0}, code[] = {(45u << 25) | 256, 0xf8000c1f, 0, 0xbf810000};
+    u32 t[STAGE_MAX_RES][8];
+    u32* c = program[0] + 40;
+    memcpy(c, code, sizeof code);
+#define DRAWN() translate((uintptr_t)c, 0, GCN_STAGE_PS, user, 0, 0, cntl, 0, 4, 0, t)
+    epoch = 7;
+    ShaderEnt* e = DRAWN();
+    assert(e && e->status == ST_OK && DRAWN() == e && e->looked == 7);
+    c[1] = 0xf800000f;  // the game never does this while draws with the code are still to run
+    assert(DRAWN() == e && !e->dead);
+    epoch = 8;
+    ShaderEnt* other = DRAWN();
+    assert(other && other != e && e->dead && DRAWN() == other);
+    // The same code at another address: a look at the first one says nothing about the second.
+    u32* c2 = program[1] + 40;
+    memcpy(c2, c, sizeof code);
+    ShaderEnt* alias = translate((uintptr_t)c2, 0, GCN_STAGE_PS, user, 0, 0, cntl, 0, 4, 0, t);
+    assert(alias && alias->canon == other && !alias->looked);
+    epoch = 0;
+    c[1] = 0xf8000c1f;
+    ShaderEnt* third = DRAWN();
+    assert(third && third != other && other->dead);
+    c[1] = 0xf800000f;
+    assert(DRAWN() != third && third->dead);
+#undef DRAWN
+}
+
+// Loads through the same pointer come to lie together, each still at its own place in the block.
+static void check_flat_groups(void) {
+    const u32 user[16] = {0};
+    // s_load_dwordx4 s[4:7], s[0:1], 0; s_load_dwordx2 s[8:9], s[2:3], 4; s_load_dwordx2 s[10:11], s[0:1], 8; s_endpgm
+    const u32 code[] = {0xC0000000u | 2u << 22 | 4u << 15 | 0u << 9 | 1u << 8, 0xC0000000u | 1u << 22 | 8u << 15 | 1u << 9 | 1u << 8 | 4,
+                        0xC0000000u | 1u << 22 | 10u << 15 | 0u << 9 | 1u << 8 | 8, 0xbf810000};
+    memcpy(program[0] + 48, code, sizeof code);
+    flatten_on = 1;
+    ShaderEnt* e = translate_one((uintptr_t)(program[0] + 48), 0, GCN_STAGE_VS, user, 0, 0, NULL, 0, 0, 0, ~0ull);
+    flatten_on = 0;
+    assert(e && e->nflat == 3 && e->flat_dwords == 8 && e->ngroups == 2);
+    assert(e->groups[0].first == 0 && e->groups[0].n == 2 && e->groups[0].lo == 0 && e->groups[0].hi == 40);
+    assert(e->groups[1].first == 2 && e->groups[1].n == 1 && e->groups[1].lo == 16 && e->groups[1].hi == 24);
+    assert(e->flat[0].at == 0 && e->flat[1].at == 6 && e->flat[1].ref.offs[0] == 32 && e->flat[2].at == 4 && e->flat[2].ref.user == 2);
+}
+
 int main(void) {
     check_shader_in();
     check_compute_switch();
@@ -257,6 +304,8 @@ int main(void) {
     assert(dual && dual != first && !dual->canon && dual->link != first->link && get(0) == back);
     check_signatures();
     check_ps_num_interp();
+    check_epochs();
+    check_flat_groups();
     printf("shader_reuse_test: PASS (%zu bytes an entry)\n", sizeof(ShaderEnt));
     return 0;
 }

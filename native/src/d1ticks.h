@@ -20,3 +20,14 @@ static inline uint32_t d1_steps_passed(uint32_t clock_tick, uint32_t ticks, uint
     uint32_t n = d1_step_ticks(rate);
     return clock_tick / n - (clock_tick - ticks) / n;
 }
+
+// A weapon's cycle (0x7007C0), counted in whole ticks: all of it (`seconds`) and its first phase (less `share` of it). With one
+// phase (both the same) the next round leaves a tick after the count ends, with two in the tick that ends it. The PS4 rounds to whole
+// ticks of 1/30 s, and here a cycle is made to last as long as there (finding: Project Golden Age).
+static inline void d1_weapon_cycle(int32_t* all, int32_t* first, float seconds, float share, uint32_t rate) {
+    if (rate <= 30 || *all <= 0) return;  // 0: the game wants none
+    int32_t a = (int32_t)(seconds * 30.0f), b = (int32_t)(seconds * (1.0f - share) * 30.0f);
+    int one = a == b && b;
+    *all = (int32_t)lroundf((float)(a + one) * (float)rate / 30.0f) - one;
+    *first = one ? *all : (int32_t)lroundf((float)b * (float)rate / 30.0f);
+}

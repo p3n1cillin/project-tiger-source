@@ -20,7 +20,9 @@ encounter_handle bundle_f3b33635
 encounter_handle bundle_96e58c53
 encounter_handle bundle_d502800f
 encounter_handle bundle_d1250fdc
+encounter_handle bundle_28edd4dd  # recorded sequences
 
+bool seq_at_70ae0809 = false  # recorded sequences
 script init(): pass
 
 script complete():
@@ -61,9 +63,39 @@ script main():
         set_activity_complete()
         return
     bundle_f3b33635.begin_f()
+    seq_at_70ae0809 = true  # recorded sequences
     # the party is at the way out: the original ends about 20 s from here with nothing left to kill (footage); the 30 s are ours
     moonbay_trigger.reset()
     sleep_until_timeout(bundle_f3b33635.f_cleared() or moonbay_trigger.is_triggered(), 30)
     escape_objective.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_70ae0809)
+    bundle_28edd4dd.dialog_145_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_28edd4dd.dialog_145_sequence.is_done())
+    sleep(1.5)
+    bundle_28edd4dd.dialog_150_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(explore_ketch_objective.seq_is_done())
+    sleep(0.5)
+    bundle_28edd4dd.dialog_170_sequence.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(escape_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0xe7df")
+
+@startup()
+script seq_cue_5():
+    sleep_until(clear_ketch_objective.seq_is_done())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xff0bf112", "music", "0x10e7df")
+# end of recorded sequences

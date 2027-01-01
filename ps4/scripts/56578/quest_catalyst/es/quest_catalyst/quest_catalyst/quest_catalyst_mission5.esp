@@ -28,4 +28,10 @@ script main():
 script seq_cue_1():
     sleep_until(kill_shade_objective.seq_is_done())
     quest_catalyst.dialog_30_10_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xab4edcdd", "music", "0xfb")
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_shade_objective.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xab4edcdd", "music", "0x7b")
 # end of recorded sequences

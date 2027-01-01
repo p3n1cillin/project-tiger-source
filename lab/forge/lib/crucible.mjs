@@ -83,7 +83,10 @@ export function matchRules(dir, c, { alone = false } = {}) {
     cpSync(join(FIXTURES, "activities"), dir, { recursive: true });
     const path = join(dir, "crucible.json"), all = JSON.parse(text(path)), m = c.match, own = MODES[m.mode], rounds = own.rounds ? m.rounds || own.rounds : 0, base = alone ? "rumble" : own.base, mode = all.modes.find(x => x.id === base), points = { ...own.points, ...m.points };
     if (!mode) throw new Error(`The project's match host does not know the mode ${base}.`);
-    if (alone) Object.assign(mode, { teams: 0, team_size: 1, max_players: 1, score_limit: null, time_limit_s: null, rounds: null, mercy_lead: null });
+    // The creation's own numbers count, not those of the game's mode record.
+    all.records = { rules: [] };
+    for (const p of all.playlists) { delete p.record; delete p.max_players; }
+    if (alone) Object.assign(mode, { teams: 0, team_size: 1, max_players: 1, score_limit: null, time_limit_s: null, rounds: null });
     else {
         mode.name = c.title;
         // A Private Match takes six a side in every mode of two sides, also where the playlist of that name takes fewer.
@@ -92,7 +95,6 @@ export function matchRules(dir, c, { alone = false } = {}) {
         mode.score_limit = rounds ? null : m.score || null;
         mode.time_limit_s = rounds ? null : m.minutes ? Math.round(m.minutes * 60) : null;
         mode.rounds = rounds ? { wins_needed: rounds, time_limit_s: Math.round((m.minutes || own.minutes) * 60), respawn: false } : null;
-        mode.mercy_lead = null;
         const names = { kill: ["player_kill", "both"], assist: ["player_assist", "player"], zone: ["zone_captured", "both"], revive: ["player_revive", "both"], fall: ["player_death", "both"] };
         mode.scoring = mode.scoring.filter(s => s.stat !== "score" || !Object.values(names).some(([n]) => n === s.incident));
         for (const [k, [incident, credit]] of Object.entries(names)) if (points[k]) mode.scoring.push({ incident, points: points[k], stat: "score", credit: rounds ? "player" : credit });       // the board shows a side's rounds

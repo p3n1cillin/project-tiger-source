@@ -252,9 +252,9 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
   it("The Black Garden's Heart stands from the start and moves at the fight's steps", async () => {
     const { events } = await replay(await loadBullshcript(), "act_mars_m07_lowergarden", 3600, 0, true);
     const of = (n) => events.filter((e) => e.name === `sp_specops_heart.o_${n}` && e.state.present);
-    // a create without a position stands at 0: the positions ordered after it, without repeats
+    // a create without a position stands at 0: the positions ordered after it, without repeats (a statue's 0.05 is rounded to its 0.1)
     const steps = (n) => of(n).map((e) => Math.round((e.state.device?.position ?? 0) * 10) / 10).filter((p, i, all) => p !== all[i - 1]);
-    for (const [n, want] of [["heart", [0, 1]], ["spectacle", [0, 1]], ["collar_illum", [0, 1]], ["statue_a", [0, 0.3]], ["statue_b", [0, 0.3]], ["statue_c", [0, 0.3]],
+    for (const [n, want] of [["heart", [0, 1]], ["spectacle", [0, 1]], ["collar_illum", [0, 1]], ["statue_a", [0, 0.1, 0.2, 0.3]], ["statue_b", [0, 0.1, 0.2, 0.3]], ["statue_c", [0, 0.1, 0.2, 0.3]],
       ["dumpling_control", [0, 1, 0]], ["dumpling_control_notrans", [0, 1, 0]]]) {
       assert.ok(of(n)[0]?.t < 1, `${n} from the start: ${of(n)[0]?.t}`);
       assert.deepEqual(steps(n), want, n);

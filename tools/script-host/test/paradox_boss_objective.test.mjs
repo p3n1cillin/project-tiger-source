@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Paradox (mission_paradox), offline: "destroy the blighted mind" is up as the boss is there, while his waves still come.
+// Paradox (mission_paradox), offline: "destroy the blighted mind" is up as the boss is there, while his waves still come, and he is behind his shield in his fourth place.
 
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -29,6 +29,8 @@ describe("Paradox: the boss (replay, assist off)", { skip }, () => {
     const bodies = new Map();
     const done = [];
     const logs = [];
+    const lights = new Set();
+    let shield = false;
     const take = (out) => {
       for (const m of out) {
         if (m.type === "activity_complete") done.push(m);
@@ -36,6 +38,10 @@ describe("Paradox: the boss (replay, assist off)", { skip }, () => {
         for (const c of m.type === "rows" ? m.changes : []) {
           const row = c.kind === "squad" && c.item.bundle >>> 0 === PIT && pit.find((r) => r.typeIndex === c.item.typeIndex);
           if (row) bodies.set(row.name, c.state.bodies ?? 0);
+          if (c.item.bundle >>> 0 !== PIT) continue;
+          const name = pit.find((r) => r.typeIndex === c.item.typeIndex)?.name ?? "";
+          if (/^shield_generator_objects/.test(name) && c.state.exists !== false) lights.add(name);
+          if (name === "wave_4_shield_hop_on") shield = JSON.stringify(c.state);
         }
       }
     };
@@ -54,12 +60,12 @@ describe("Paradox: the boss (replay, assist off)", { skip }, () => {
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "0", type: "player_spawned" }));
     wait(20);
-    return { bodies, kill, logs, stand, tell: (type, n) => tell(type, of(n)), wait, wipe: () => take(session.handle({ type: "hard_wipe" })) };
+    return { bodies, kill, lights, logs, shield: () => shield, stand, tell: (type, n, more) => tell(type, of(n), more), wait, wipe: () => take(session.handle({ type: "hard_wipe" })) };
   };
 
   const said = (s, what) => s.logs.some((l) => l.includes("kill_boss_objective._player_objective") && l.endsWith(`player objective ${what}`));
 
-  it("the objective is up as the boss is there, with his first enemies standing, and done once the waves and he are dead", async () => {
+  it("the objective is up as the boss is there, with his first enemies standing, and done once he is dead", async () => {
     const s = await open(4);
     assert.ok(s.bodies.get("boss_squad") > 0, "the boss has come");
     assert.ok(!said(s, "active"), "not before he is reported");
@@ -78,6 +84,41 @@ describe("Paradox: the boss (replay, assist off)", { skip }, () => {
     s.kill("boss_squad");
     s.wait(20);
     assert.ok(said(s, "complete"), "done");
+  });
+
+  it("he alone ends it, and what is left of his waves comes no more", async () => {
+    const s = await open(4);
+    s.stand("boss_squad");
+    s.stand("wave_1_forward_squads[0]");
+    s.wait(8);
+    s.kill("boss_squad");
+    s.wait(20);
+    assert.ok(said(s, "complete"));
+    for (const n of ["wave_1_forward_squads[0]", "wave_1_forward_squads[1]", "wave_1_rear_squads[0]", "wave_1_rear_squads[1]"]) s.kill(n);
+    s.wait(20);
+    assert.ok(!(s.bodies.get("wave_2_forward_assault_squad") > 0), "no second wave");
+  });
+
+  it("hurt three times he is behind his shield, until his four lights are out", async () => {
+    const s = await open(4);
+    s.stand("boss_squad");
+    s.wait(8);
+    for (const fraction of [0.7, 0.45]) { s.tell("actor_health", "boss_squad__boss", { fraction }); s.wait(8); }
+    assert.equal(s.lights.size, 0, "no lights in his second and third place");
+    const before = s.shield();
+    s.tell("actor_health", "boss_squad__boss", { fraction: 0.2 });
+    s.wait(8);
+    assert.equal(s.lights.size, 4);
+    const up = s.shield();
+    assert.notEqual(up, before, "the shield is up");
+    for (const n of s.lights) s.tell("object_alive", n, { alive: true });
+    s.wait(4);
+    for (const n of [...s.lights].slice(0, 3)) s.tell("object_alive", n, { alive: false });
+    s.wait(25);
+    assert.equal(s.shield(), up, "one light is left");
+    s.tell("object_alive", [...s.lights][3], { alive: false });
+    s.wait(4);
+    assert.notEqual(s.shield(), up, "the shield is gone");
   });
 
   it("a boss nobody reports does not hold the objective back", async () => {

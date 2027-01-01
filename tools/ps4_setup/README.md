@@ -280,9 +280,9 @@ copy of `world-table-tower.txt` whose Tower rows name the new list (keep both fi
 Every record that `mission/tower-people.tsv` names then gets the value the live Tower's host held for it (from the
 project's own recordings, carried to 56578 by row name): the squads, the vendor or civilian each one places, the idle
 performances, objects and objectives. A squad with no row there keeps a **diagnostic stand-in, not the original
-servers' values** (one member wanted in the first two variants, generation 2, no encounter); today that is Xûr's squad
-alone. Ported from xpbeats00-sudo's `New-TowerNpcList.ps1` (Platinum Banner), with their approval. Tests are in
-`tests/test_tower_npcs.py`.
+servers' values** (one member wanted in the first two variants, generation 2, no encounter). Xûr's squads hold nobody
+in this list: the activity host puts him at one of his places on his weekend (`xur.rs`). Ported from
+xpbeats00-sudo's `New-TowerNpcList.ps1` (Platinum Banner), with their approval. Tests are in `tests/test_tower_npcs.py`.
 
 ```sh
 python tools/ps4_setup/d1-tower-npcs.py --out <dir>/sensor-clients-city_tower_all-areas.txt --world-table <dir>/world-table-tower.txt

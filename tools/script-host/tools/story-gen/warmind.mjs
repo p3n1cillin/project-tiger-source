@@ -116,16 +116,19 @@ obj_m2_o1.finish()`,
 sleep_until(obj_m2_o2a.reached())
 obj_m2_o2a.finish()
 obj_m2_o2b.announce()
+obj_m2_o2b._player_objective.progress_activate(0, 2)  # one recording: the two amplifiers are counted
 ${SEA}.place_cages()
 ${SEA}.arm_arrays()
+${SEA}.mark_arrays(obj_m2_o2b._player_objective)
 ${LINES}.shore_reached()
 sleep_until_timeout(${SEA}.one_array_used(), 180)  # stand-in, ours: an unreported use never stops the mission
 if ${SEA}.one_array_used():
-    if ${SEA}.marked_array_used():
-        obj_m2_o2b._player_objective.nav_point_clear()
+    obj_m2_o2b._player_objective.progress_update(1)
+    ${SEA}.mark_arrays(obj_m2_o2b._player_objective)
     ${LINES}.first_scanned()
     sleep_until_timeout(${SEA}.arrays_used(), 180)  # stand-in, ours
     if ${SEA}.arrays_used():
+        obj_m2_o2b._player_objective.progress_update(2)
         ${LINES}.second_scanned()
 ${SEA}.disarm_arrays()
 sleep(2)  # one run of the live capture: the objective ends 2 s after the second use
@@ -257,11 +260,15 @@ script sc_guards_trigger02():
       0.8, ["bring", ["sq_fallen_guards02d", "0x8F0587DD"]],
     ])}
 
-# the first group charges once the last of the hall is in
+# one recording: the first group charges 26.4 s after the last of the hall is in
+script sc_charge():
+    ${beats(e, [26.4, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]]])}
+
+# the hall's end, once the last of it is in
 script sc_guards():
     sleep_until(sq_fallen_guards02d.alive_count() > 0)
     ${beats(e, [
-      1, ["tasks", ["sq_fallen_guards01", "0x92058C9E"]],
+      ["raw", "sc_charge.wake()"],
       ["down", "sq_fallen_guards02b"], 8.9, ["raw", "seq_fallen_wave_announce.start()"],
     ])}
     pipe_done = true
@@ -280,10 +287,11 @@ def begin_waves():
 
 script run_waves():
     ${beats(e, [
-      ["place", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c", "sq_fallen_wave02a", "sq_fallen_wave02b"],
+      ["place", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c"],
       ["down", "sq_fallen_wave01a"], 0.7,
       ["tasks", ["sq_fallen_wave01a", "0x043EEF51"], ["sq_fallen_wave01b", "0x043EEF51"], ["sq_fallen_wave01c", "0x043EEF51"]], 4.5,
-      ["tasks", ["sq_fallen_wave01a", "0x043EEF52"], ["sq_fallen_wave01b", "0x043EEF52"], ["sq_fallen_wave01c", "0x043EEF52"]], 1.8,
+      ["tasks", ["sq_fallen_wave01a", "0x043EEF52"], ["sq_fallen_wave01b", "0x043EEF52"], ["sq_fallen_wave01c", "0x043EEF52"]],
+      ["down", "sq_fallen_wave01a", "sq_fallen_wave01b", "sq_fallen_wave01c"], 3, ["place", "sq_fallen_wave02a", "sq_fallen_wave02b"],  // one recording: the second wave 3 s after the first is dead
       ["tasks", ["sq_fallen_wave02a", "0x043EEF53"], ["sq_t2_fallen_wave02a", "0x043EEF53"]], 6.1, ["tasks", ["sq_fallen_wave02c", "0xB4CD5448"]], 2.7, ["tasks", ["sq_fallen_wave02a", "0x52670312"], ["sq_t2_fallen_wave02a", "0x52670312"], ["sq_fallen_wave02b", "0x52670312"], ["sq_t2_fallen_wave02b", "0x52670312"]],
       0.2, ["tasks", ["sq_fallen_wave02d", "0xB4CD5448"]], 0.3, ["tasks", ["sq_fallen_wave02a", "0x92058C93"], ["sq_t2_fallen_wave02a", "0x92058C93"]], 2.8, ["tasks", ["sq_fallen_wave02e", "0xB4CD5448"]],
       ["down", "sq_fallen_wave02b"], 0.9, ["bring", ["sq_fallen_wave03a", "0x91058B21"]], 2.7, ["bring", ["sq_fallen_wave03b", "0x2C9B98FD"]], ["tasks", ["sq_fallen_wave03c", "0x2C9B98FD"]],
@@ -392,8 +400,8 @@ ${[0, 1].map((i) => `script sc_array${i}():
     obj_m2_o2b_placement._objects[${i}].set_device_position(1)
     o_m02_antenna${i + 1}_cage.set_device_position(1)`).join("\n\n")}
 
-def marked_array_used():
-    return obj_m2_o2b_placement.used_first()
+def mark_arrays(objective):
+    obj_m2_o2b_placement.mark(objective)
 
 def one_array_used():
     return obj_m2_o2b_placement.one_used()

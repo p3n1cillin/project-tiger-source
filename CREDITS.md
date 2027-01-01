@@ -26,8 +26,26 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 
 - `ps4/fixtures/56578/scripts/squad-sizes.tsv`: how many enemies the original sent with a squad, from its mission scripts.
 - `ps4/d1-server/crates/d1-responder/data/social/bounty-gear.tsv`: what the weekly bounties pay.
+- `ps4/fixtures/56578/vendor/quest-xp.tsv`, `ps4/d1-server/crates/d1-responder/data/social/donations.tsv`: what quest steps and
+  donations pay. The reputation of strikes, the Prison of Elders and decoded engrams is its as well.
+- `ps4/d1-server/crates/d1-responder/src/investment/packages.rs`: what the Gunsmith's package gives, and that his test weapons pay reputation.
+- `ps4/d1-server/crates/d1-responder/data/social/objective-counts.tsv` and `kill-kinds.tsv`: what many bounties count, and how to read a kill.
+- `ps4/fixtures/56578/progression/mission-gear.tsv`: the weapon and armour a campaign mission gives the first time.
+- `ps4/d1-server/crates/d1-responder/src/investment/bounties.rs`, `src/rewards/public_event.rs` and the patrol scripts in `ps4/scripts/56578/`:
+  the experience of a bounty on gear, of a gold public event, of a patrol mission and of a round of the Prison of Elders.
+- `native/src/draw.c` (`d1_draw_probe`): how the game's light probes work and are answered, from its native client.
+- `ps4/d1-server/crates/d1-activity-host/src/gather.rs` (`gold_chest_sub`): that a gold chest names a flag which takes it away once opened.
 - `native/src/d1jobs.c`: the number of the game's job threads, from its native client.
+- Mission and raid scripts in `ps4/scripts/56578/`: when groups refill, how long waves wait and how activities end, from its recordings;
+  the script engine's mission card and results timer (`tools/script-host/third_party/tiger`).
+- `native/src/hle_av.c`: the pacing of the sound output by a steady clock, from its native client.
+- `ps4/d1-server/crates/d1-responder/src/rewards/strike_hoard.rs`: what each strike's Strike Hoard holds.
 - `ps4/fixtures/56578/scripts/darkness-zones.tsv`: what the content's phase flags mean, from its notes on the darkness zones.
+
+## T
+
+**T** contributed the Trials of Osiris weekends, Brother Vance's card sales, the Lighthouse chest and match rewards, the Trials bounties, extra
+local Guardians on This PC and the no-idle-kick setting, with in-game testing of the version the port comes from.
 
 ## Emulators
 
@@ -164,6 +182,7 @@ AGPL projects are not used and not read ([licensing](ps4/design/licensing.md)). 
   lifetime phases, the activity-complete message, public instances and much of the server's
   timing. The recordings themselves stay private
   ([notes/d1-live-captures-2026-11-05.md](notes/d1-live-captures-2026-11-05.md)).
+- **ssaelithh**: the way into the Lighthouse and what its chest gives on This PC, with the testing in the game.
 - **Dependabot**: dependency updates.
 - **AI assistance:** much of the code and documentation was written with AI assistants, under the
   maintainer's direction:

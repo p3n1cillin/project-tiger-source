@@ -214,7 +214,7 @@ At each release the script names any earlier or current cloud still reported sta
 
 | Wait | Release | Placed without gating |
 |---|---|---|
-| Scan | Player uses \`pf_vex_block\` | \`sq_dummies\` |
+| Scan | Player uses \`pf_vex_block\` | none (\`sq_dummies\` is not placed: no recording shows it, and it fought before the scan) |
 | Ghost after use | \`md_vn01_020_60\` finishes, then \`md_vn01_020_70\` finishes alongside the first march | |
 | March 1 | \`sq_march01\` | \`sq_cloud01\` |
 | March 2 | \`sq_march02\` | |
@@ -249,7 +249,7 @@ Look for \`venus: waiting\`, the per-squad reason, \`still standing\` for any li
     ["1", "`phase_shattered_coast_intro`", "`shattered_coast` (161, the start)", "none", "none", "ready, then the intro cinematic until it is done (inferred first)"],
     ["2", "`phase_shattered_coast_sensors`", "`0x8E80D8BE` (24)", "sensor 1, sensor 2", "`bundle_22859cf8`", "each terminal is armed as its objective is announced and the objective waits for a player to use it (the interact prompt; the activity-flag filter form, as the conflux), then the Ghost's scan (the object at 0.3, then 1 after 18 s and 11 s; the sensor's cage opens 2 s later; one run of the live capture; stand-in: whether the player must stay is not observed), then the objective's completion line"],
     ["3", "`phase_entrance_goto`", "`shattered_coast` (160)", "enter the academy", "none", "the phase's trigger (`pt_entrance`)"],
-    ["4", "`phase_entrance_vex_conflux`", "`entrance` (64)", "Vex block, Kill the Vex", "`enc_entrance_m01`", "Place the model and dummies with the scan. Use starts the two lines and the fight. Announce Kill the Vex after the second line and keep it active into defence."],
+    ["4", "`phase_entrance_vex_conflux`", "`entrance` (64)", "Vex block, Kill the Vex", "`enc_entrance_m01`", "Place the model with the scan. Use starts the two lines and the fight. Announce Kill the Vex after the second line and keep it active into defence."],
     ["5", "`phase_entrance_resist_vex`", "`entrance` (64)", "Resist the Vex", "`enc_entrance_m01`", "Start the objective with the first defensive group. Finish both combat objectives after clearance, then play the closing dialogue."],
     ["6", "`phase_engineering_outro`", "`entrance` (65)", "none (inferred)", "none", "the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
@@ -291,22 +291,22 @@ const EYE = {
   orderLabel: "`capture` except the last phase, which is inferred (above)",
   phases: [
     ["1", "`phase_complex_scan_node`", "`0x8E80D8BE` (24, the start)", "Vex node scan", "none", "ready, then a wait (open value, ours)"],
-    ["2", "`phase_southern_tides_goto`", "`complex` (32)", "goto the Northern Tides", "`enc_south_tides_m07`", "the pocket squads behind their triggers, then the goto"],
+    ["2", "`phase_southern_tides_goto`", "`complex` (32)", "goto the Northern Tides", "`enc_south_tides_m07`", "the six warp gates, the pocket squads behind their triggers, then the goto"],
     ["3", "`phase_northern_tides_ascend_steps`", "`southern_tides` (168)", "ascend the steps", "`enc_north_tides_m07`", "the transition squad and the hills; the phase's trigger (`pt_top_stairs`)"],
-    ["4", "`phase_northern_tides_boss`", "`northern_tides` (104)", "summon, kill the Gatekeeper", "`enc_north_tides_m07`", "the altar and a wait (open value, ours); the boss, adds and hobgoblins, done once the boss is dead (ours); the warpgate"],
+    ["4", "`phase_northern_tides_boss`", "`northern_tides` (104)", "summon, kill the Gatekeeper", "`enc_north_tides_m07`", "the altar and a wait (open value, ours); the boss, adds and hobgoblins, done once the boss is dead (ours); the big gate, open from the boss on"],
     ["5", "`phase_northern_tides_outro`", "`northern_tides` (104)", "none (inferred)", "none", "a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_complex_scan_node` begins at 0 s, `phase_southern_tides_goto` 13, `phase_northern_tides_ascend_steps` 36, `phase_northern_tides_boss` 58, `phase_northern_tides_outro` 95, `activity_complete` at about 98 s with 9 assists",
-  members: 73,
-  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 10 s (twice): the Vex node scan and the summon of the Gatekeeper: nothing in the rows or the capture says what completes them. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what kills the Gatekeeper are ours.\n- 14 s: how long the Gatekeeper is invincible as he comes (`ho_invincible` on the filter `of_boss`). One run of the live capture shows the hop-on near the boss; that it ends as his adds come is ours. It ends on the clock alone, also after a team wipe.\n",
+  members: 190,
+  openValues: "- Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.\n- 10 s (twice): the Vex node scan and the summon of the Gatekeeper: nothing in the rows or the capture says what completes them. Open value, placeholder of ours.\n- 3 s: the wait before the activity completes. Open value, ours.\n- Which squads each objective counts, which trigger starts which group, and what kills the Gatekeeper are ours.\n- 14 s: how long the Gatekeeper is invincible as he comes (`ho_invincible` on the filter `of_boss`). One run of the live capture shows the hop-on near the boss; that it ends as his adds come is ours. It ends on the clock alone, also after a team wipe.\n- The seven Vex gates (six in the pocket and the big one the Gatekeeper comes out of): recordings of the original place each with no order (`known-orders.tsv`). That the six stand from the start and that the big one opens as he comes is ours.\n",
   openList: "Open: what a scan needs; what summons the Gatekeeper; when his invincibility ends; whether he roars (that run shows neither the roar sequence nor its object); the squads that run does not show change.",
   notWritten: [
     "The mission's dialogue and music sequences (the sequence bundle `3854b365`), the roar sequence and the objectives' own incoming and completion lines beyond waiting on them.",
     "The Vex node's scan positions (its object is not moved when it is used), and those of the doors of mars_portal_1 and mars_portal_1_com01.",
     "The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the nav points and action points.",
-    "The clear filter (`of_clear`), the warpgate's squad and its member, the minotaur roar object, the kill volumes, the candy objects.",
-    "The squads that run does not show change: the pocket and gate snipers and reinforcements, the north tides snipers and hydra and the warp gate prefabs; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.",
+    "The clear filter (`of_clear`), the minotaur roar object, the kill volumes, the candy objects.",
+    "The squads that run does not show change: the gate reinforcements; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

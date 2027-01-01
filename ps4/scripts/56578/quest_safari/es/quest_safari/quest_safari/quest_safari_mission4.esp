@@ -33,6 +33,7 @@ script seq_cue_1():
     sleep_until(kill_all_generic_objective.seq_is_done())
     sleep(1.6)
     quest_safari.mission_done_dialog.cue_start()
+    quest_safari.music_outro.cue_start()
     quest_safari.headlands_exit_dialog.cue_stop()
     quest_safari.raid_bridge_enter_dialog.cue_stop()
     quest_safari.warp_ruins_enter_dialog.cue_stop()

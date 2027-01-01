@@ -382,7 +382,7 @@ script sc_guard():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_start.reset()
     pt_player_advanced.reset()
-    sleep_until(pt_start.is_triggered())
+    sleep_until(pt_start.is_triggered() or entered())
     place_squads([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
     sleep_until(squads_spent([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], []))
     guard_done = true

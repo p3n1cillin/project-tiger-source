@@ -76,6 +76,9 @@ script sc_scan1():
     obj_m5_multi_placement.disarm_used()
     obj_m5_multi_placement._objects[1].set_device_position(1)
 
+def mark(objective):
+    obj_m5_multi_placement.mark(objective)
+
 def one_scanned():
     return obj_m5_multi_placement.one_used()
 

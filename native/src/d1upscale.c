@@ -21,7 +21,7 @@
 #include "settings.h"
 #include "upscale.h"
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 static int g_hooked;
 int d1_upscale_ready(void) { return g_hooked; }
 enum {
@@ -66,11 +66,19 @@ static void shift(float m[16], const float px[2], u32 w, u32 h) {
 }
 
 int d1_upscale_kind(void) {
-    int k = g_set.upscale > D1_UP_FSR1 ? g_set.upscale : g_set.fsr ? g_set.upscale : D1_UP_OFF;
-    if (k == D1_UP_FSR4 && !d1_up_can(k)) k = D1_UP_FSR3;
-    return d1_up_can(k) ? k : D1_UP_FSR1;
+    // what was chosen, or the next that runs on this card
+    static const int next[D1_UP_KINDS] = {[D1_UP_XESS] = D1_UP_FSR4, [D1_UP_FSR4] = D1_UP_FSR3, [D1_UP_FSR3] = D1_UP_METALFX, [D1_UP_METALFX] = D1_UP_FSR1, [D1_UP_FSR1] = D1_UP_FSR1};
+    int k = g_set.fsr ? g_set.upscale : D1_UP_OFF;
+    while (k > D1_UP_FSR1 && !d1_up_can(k)) k = next[k];
+    return k;
 }
-static int jittered(void) { return g_hooked && d1_upscale_kind() >= D1_UP_FSR3; }
+// What a player can choose: only what runs on this card, and FSR 1 only where nothing newer does
+int d1_upscale_offered(int kind) {
+    if (d1_up_temporal(kind) && !g_hooked) return 0;
+    if (kind == D1_UP_FSR1 && (d1_up_can(D1_UP_METALFX) || (g_hooked && (d1_up_can(D1_UP_FSR3) || d1_up_can(D1_UP_FSR4) || d1_up_can(D1_UP_XESS))))) return 0;
+    return d1_up_can(kind);
+}
+static int jittered(void) { return g_hooked && d1_up_temporal(d1_upscale_kind()); }
 static __thread struct { float world[16], held[16]; int on, second[2]; } tl_was;  // the projections as the game made them
 static void put_projection(u64 view, const float m[16], int second) {
     memcpy((void*)(view + VIEW_PROJ), m, 64);
@@ -140,7 +148,7 @@ static void mark(u64 pass, const D1UpMark* m) {
     if (c[2] > c[1] || c[1] - c[2] > 1ull << 32 || (c[2] & 3)) return;
     if ((c[1] - c[2]) / 4 < n) {
         PS4_SYSV_ABI u8 (*room)(u64*, u32, u64) = (void*)c[3];
-        if (!d1_module_by_addr(c[3]) || !room(c, n, c[4]) || (c[1] - c[2]) / 4 < n) return;
+        if (!d1_module_by_addr(c[3]) || !D1_GAME(u8, room, c, n, c[4]) || (c[1] - c[2]) / 4 < n) return;
     }
     u32* p = (u32*)c[2];
     p[0] = 0xC0000000u | (D1_UP_MARK_WORDS - 1) << 16 | 0x10 << 8;
@@ -151,10 +159,10 @@ static void mark(u64 pass, const D1UpMark* m) {
 static void on_aa(u64* r, float* x) {
     (void)x;
     u32 w, h, depth;
-    if (!g_hooked || !d1_scene_small(&w, &h)) return;
+    if (!g_hooked || !d1_scene_frame(&w, &h)) return;
     const u32* stack = (const u32*)((const u8*)(r + 16) + 128);
     memcpy(&depth, (const void*)(r[3] + CTX_DEPTH), 4);
-    D1UpMark m = {D1_UP_MARK, D1_UP_AA, surface((u32)r[12]), surface(stack[2]), surface(depth), cam_of(r[10])};
+    D1UpMark m = {D1_UP_MARK, D1_UP_AA, surface((u32)r[12]), surface(stack[2]), surface(depth), cam_of(r[10]), w << 16 | h};
     if (m.color && m.to) mark(r[9], &m);
 }
 // 0x7EE310: rdi = the pass, esi = from, edx = to
@@ -162,9 +170,9 @@ static void on_scale(u64* r, float* x) {
     (void)x;
     u32 w, h;
     u64 packet;
-    if (!g_hooked || !d1_scene_small(&w, &h)) return;
+    if (!g_hooked || !d1_scene_frame(&w, &h)) return;
     memcpy(&packet, (const void*)(EB + FRAME_PACKET), 8);
-    D1UpMark m = {D1_UP_MARK, D1_UP_SCALE, surface((u32)r[10]), surface((u32)r[13]), 0, cam_of(packet)};
+    D1UpMark m = {D1_UP_MARK, D1_UP_SCALE, surface((u32)r[10]), surface((u32)r[13]), 0, cam_of(packet), w << 16 | h};
     if (m.color) mark(r[9], &m);
 }
 

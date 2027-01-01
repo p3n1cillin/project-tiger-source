@@ -59,6 +59,28 @@ function sourceFiles(dir) {
   return out;
 }
 
+// A tester, 31 Dec: the Totem's harm killed the party although somebody was back at its foot.
+describe("the Annihilator Totems", { skip: skipReplay }, () => {
+  it("their harm goes as somebody comes back to the foot, and the bar fills anew", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const w = new World({ activity: "raid_epiphany", file: bundlesFile, seed: 1 });
+    await w.start(PHASES.indexOf("control_phase"));
+    const harm = () => [...w.hopOns.values()].some((h) => /crystal_dark\.ho_wipe$/.test(h.row?.name ?? "") && h.state?.players);
+    const at = []; // the harm came, went, came again
+    const party = () => {
+      if (w.now >= 150) w.monitor("control_phase.pm_door_to_control", 6, true);
+      if (w.now >= 220) w.monitor("control_phase.pm_quarantine_control", 6, true);
+      if (harm() !== (at.length % 2 === 1)) at.push(w.now);
+      w.monitor("control_phase.epiphany_control_crystal_light.pm_sentinel", 1);
+      w.monitor("control_phase.epiphany_control_crystal_dark.pm_sentinel", at.length === 1 && w.now >= at[0] + 20 || at.length === 2 && w.now < at[1] + 50 ? 1 : 0);
+    };
+    await w.run(LIMIT_SECONDS, party, (world) => at.length === 3 || world.errors.length > 0 || world.wiped > 0);
+    assert.deepEqual([w.errors, w.wiped, at.length], [[], 0, 3], `at ${w.now / 10} s: ${at}`);
+    assert.ok(at[1] - at[0] >= 20 && at[1] - at[0] <= 25, `off ${(at[1] - at[0]) / 10} s after it came, somebody back after 2 s`);
+    assert.ok(at[2] - at[1] >= 140, `again ${(at[2] - at[1]) / 10} s later, 5 s of it with somebody there`);
+  });
+});
+
 describe("the King's Fall script folder", () => {
   it("carries the licence header in every script", () => {
     const files = sourceFiles(FOLDER);
@@ -102,9 +124,9 @@ describe("the King's Fall replay on the content export", { skip: skipReplay }, (
     assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, [2, 3].map((n) => `epiphany_statue_lock[0]._clock[${n}]`), "every member binds to a row of the content");
   });
 
-  const play = async (from, party, until, { seed = 1, limit = LIMIT_SECONDS } = {}) => {
+  const play = async (from, party, until, { seed = 1, limit = LIMIT_SECONDS, hash } = {}) => {
     const { World } = await import("./raid_client.mjs");
-    const w = new World({ activity: "raid_epiphany", file: bundlesFile, players: SIX, seed });
+    const w = new World({ activity: "raid_epiphany", file: bundlesFile, players: SIX, seed, hash });
     await w.start(PHASES.indexOf(from), AREAS[PHASES.indexOf(from)]);
     await w.run(limit, party, (world) => until(world) || world.errors.length > 0 || world.wiped > 3);
     assert.deepEqual(w.errors, [], `no script thread failed (phase ${w.phase}, at ${w.now / 10} s)`);
@@ -185,6 +207,90 @@ describe("the King's Fall replay on the content export", { skip: skipReplay }, (
       assert.ok(most <= 40, `${most} stood at once`);
     });
   }
+
+  // The raid's versions: normal, hard, and the two of the Age of Triumph, which the content gives the hard one's options.
+  const [NORMAL, ...HARD] = [0x6753fa21, 0xd2ad6ded, 0x3c98ff0b, 0xed28f628];
+
+  // corner by corner, how often something was put there: an Ogre's death, and a Knight who comes
+  const oryxWith = async (hash, options) => {
+    const P = await import("./raid_epiphany_parties.mjs");
+    const party = P.oryx(options), fell = [], came = [], stood = [], gens = new Map();
+    let most = 0;
+    const w = await play("oryx_boss_phase", (world) => {
+      party(world);
+      most = Math.max(most, world.alive().reduce((n, s) => n + s.alive.length, 0));
+      for (const s of world.squads.values()) {
+        const at = /^sq_(bomb_ogre|berserker_knight)\[(\d)\]$/.exec(s.row.name);
+        if (!at) continue;
+        const n = Number(at[2]), up = s.alive.length > 0;
+        if (at[1] === "bomb_ogre") { if (stood[n] && !up) fell.push({ n, at: world.now }); stood[n] = up; }
+        else if (up && gens.get(n) !== s.gen) { gens.set(n, s.gen); came.push({ n, at: world.now, task: s.task }); }
+      }
+    }, (world) => world.complete, { hash });
+    return { came, fell, most, w };
+  };
+
+  for (const hash of HARD) {
+    it(`the hard raid (${hash.toString(16)}): a Light-Eater Knight for each Ogre, sent to its light`, async () => {
+      const { came, fell, most, w } = await oryxWith(hash, {});
+      assert.ok(w.complete && w.wiped === 0, `at ${w.now / 10} s`);
+      assert.ok(came.length >= 4, `${came.length} came`);
+      for (const k of came) {
+        const ogre = fell.findLast((o) => o.at < k.at && o.n === k.n);
+        assert.ok(ogre && k.at - ogre.at <= 50, `Knight ${k.n} at ${k.at / 10} s: ${JSON.stringify(fell)}`);
+        assert.equal(k.task, ogre.n);
+      }
+      assert.ok(most <= 40, `${most} stood at once`);
+    });
+  }
+
+  it("the hard raid's Oryx keeps within the client's 40 units when hardly anything is shot", async () => {
+    const { came, most, w } = await oryxWith(HARD[0], { kps: 0.05, lights: 2 });
+    assert.ok(w.complete && came.length >= 4 && most <= 40, `${came.length} came, ${most} stood at once`);
+  });
+
+  for (const hash of [NORMAL, undefined]) {
+    it(`no Light-Eater Knight comes in the normal raid${hash ? "" : ", nor when nobody says which it is"}`, async () => {
+      const { came, w } = await oryxWith(hash, {});
+      assert.ok(w.complete);
+      assert.deepEqual(came, []);
+    });
+  }
+
+  // The secret room of the Transept: the spikes by their numbers, and what they set going.
+  for (const [name, spikes, opens] of [
+    ["1, 6, 5, 2, 4, 3", [1, 6, 5, 2, 4, 3], true],
+    ["4, 1, 6, 5, 2, 3", [4, 1, 6, 5, 2, 3], true],
+    ["a wrong row and then the right one", [1, 6, 2, 1, 6, 5, 2, 4, 3], true],
+    ["one by one", [1, 2, 3, 4, 5, 6], false],
+    ["without the fourth", [1, 6, 5, 2, 3], false],
+  ]) {
+    it(`the Transept's spikes, ${name}: the rod beside the entrance ${opens ? "comes out, and the platforms with the first one over" : "stays in"}`, async () => {
+      const P = await import("./raid_epiphany_parties.mjs");
+      const stats = {};
+      await play("traps_phase", P.transept({ walk: 400, spikes, stats }), () => false, { limit: 80 });
+      assert.deepEqual([stats.rod > 0, stats.platforms], [opens, opens ? 6 : 0]);
+      if (opens) assert.ok(stats.rod >= 5 + 4 * (spikes.length - 1), `not before the last spike (${stats.rod} s)`);
+    });
+  }
+
+  it("six Relics in the secret room's statue make whoever is in there faster for 20 seconds, and it can be done again", async () => {
+    const P = await import("./raid_epiphany_parties.mjs");
+    const stats = {}, runes = [], fast = [];
+    const party = P.transept({ walk: 400, spikes: [1, 6, 5, 2, 4, 3], relics: 7, drop: 1, stats });
+    const w = await play("traps_phase", (world) => {
+      party(world);
+      const lit = [0, 1, 2, 3, 4, 5].filter((i) => world.up(`dark_artifact_scoreboard.o_rune[${i}]`)?.dev === 1).length;
+      if (lit !== runes.at(-1)) runes.push(lit);
+      const on = world.hopOns.get(world.row(24, "ho_haste").key)?.state?.volume;
+      if (!!on !== !!fast.at(-1)?.on) fast.push({ on, at: world.now });
+    }, () => stats.put === 7 && runes.at(-1) === 1 && fast.length === 2, { limit: 300 });
+    assert.equal(stats.free, false, "the statue is open to nobody who carries no Relic");
+    assert.deepEqual([stats.lost, stats.put], [1, 7]);
+    assert.deepEqual(runes, [0, 1, 2, 3, 4, 5, 6, 0, 1]);
+    assert.equal(w.byKey.get(`${fast[0].on.bundle >>> 0}:${fast[0].on.typeIndex}`).name, "tv_bball");
+    assert.ok(Math.abs(fast[1].at - fast[0].at - 200) <= 5, `${(fast[1].at - fast[0].at) / 10} s`);
+  });
 
   // What goes wrong for a party, and what the raid makes of it.
   for (const [name, part, phase, options, check] of [

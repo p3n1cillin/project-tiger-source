@@ -104,6 +104,27 @@ Ucontext::Ucontext(siginfo_t const* inf, ucontext_t* raw_context) {
     uc_mcontext.mc_rip = regs[REG_RIP];
     uc_mcontext.mc_addr = reinterpret_cast<uint64_t>(inf->si_addr);
 #endif
+#elif defined(__APPLE__) && defined(ARCH_ARM64)
+    // Translated guest code keeps rax..r15 in x0..x15.
+    // TODO(arm64): map the host pc back to the guest rip.
+    const auto& regs = raw_context->uc_mcontext->__ss;
+    uc_mcontext.mc_rax = regs.__x[0];
+    uc_mcontext.mc_rcx = regs.__x[1];
+    uc_mcontext.mc_rdx = regs.__x[2];
+    uc_mcontext.mc_rbx = regs.__x[3];
+    uc_mcontext.mc_rsp = regs.__x[4];
+    uc_mcontext.mc_rbp = regs.__x[5];
+    uc_mcontext.mc_rsi = regs.__x[6];
+    uc_mcontext.mc_rdi = regs.__x[7];
+    uc_mcontext.mc_r8 = regs.__x[8];
+    uc_mcontext.mc_r9 = regs.__x[9];
+    uc_mcontext.mc_r10 = regs.__x[10];
+    uc_mcontext.mc_r11 = regs.__x[11];
+    uc_mcontext.mc_r12 = regs.__x[12];
+    uc_mcontext.mc_r13 = regs.__x[13];
+    uc_mcontext.mc_r14 = regs.__x[14];
+    uc_mcontext.mc_r15 = regs.__x[15];
+    uc_mcontext.mc_addr = reinterpret_cast<uint64_t>(inf->si_addr);
 #else
 #error "ucontext_t conversion not implemented for current architecture."
 #endif
@@ -227,6 +248,25 @@ void Ucontext::SyncHostFromGuest() {
     // regs[REG_CSGSFS] |= (greg_t{uc_mcontext.mc_gs} << 16);
     regs[REG_RIP] = uc_mcontext.mc_rip;
 #endif
+#elif defined(__APPLE__) && defined(ARCH_ARM64)
+    // TODO(arm64): a changed guest rip has to go through the translator.
+    auto& regs = s_current_host_context->uc_mcontext->__ss;
+    regs.__x[0] = uc_mcontext.mc_rax;
+    regs.__x[1] = uc_mcontext.mc_rcx;
+    regs.__x[2] = uc_mcontext.mc_rdx;
+    regs.__x[3] = uc_mcontext.mc_rbx;
+    regs.__x[4] = uc_mcontext.mc_rsp;
+    regs.__x[5] = uc_mcontext.mc_rbp;
+    regs.__x[6] = uc_mcontext.mc_rsi;
+    regs.__x[7] = uc_mcontext.mc_rdi;
+    regs.__x[8] = uc_mcontext.mc_r8;
+    regs.__x[9] = uc_mcontext.mc_r9;
+    regs.__x[10] = uc_mcontext.mc_r10;
+    regs.__x[11] = uc_mcontext.mc_r11;
+    regs.__x[12] = uc_mcontext.mc_r12;
+    regs.__x[13] = uc_mcontext.mc_r13;
+    regs.__x[14] = uc_mcontext.mc_r14;
+    regs.__x[15] = uc_mcontext.mc_r15;
 #else
 #error "ucontext_t conversion not implemented for current architecture."
 #endif

@@ -11,16 +11,21 @@
 # den's own flee trigger has fired (a content row; that it sends him off is inferred from its
 # name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's
 # captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end
-# of the mesa objective). Unknown: the cue of the den's flee performance, so it is not driven.
+# of the mesa objective). At the trigger he runs first, as on the cliff (the same performance and
+# the same five seconds). begin_mesa() is for the phase after the ledge: once the whole team has
+# died there, this bundle starts again and only the mesa and the pit are wanted, not Skolas
+# (ours).
 
 @activity_bundle(0xa4930efa)
 bool skolas_flee_crossed = false
 bool mesa_cleared = false
 bool pit_cleared = false
+bool den_begun = false
 trigger_volume intro_spawn_trigger_volume
 player_trigger intro_spawn_player_trigger bind(intro_spawn_trigger_volume)
 trigger_volume skolas_flee_trigger_volume
 player_trigger skolas_flee_player_trigger bind(skolas_flee_trigger_volume)
+performance skolas_flee_performance
 objective main_objective
 squad skolas_squad
 squad ledge_skiff_squad
@@ -372,6 +377,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_den():
+    den_begun = true
     begin_den_0.wake()
     begin_den_1.wake()
     begin_den_2.wake()
@@ -401,6 +407,9 @@ script begin_den_1():
     ledge_dreg_squads[0].set_task("0x44FC63DF")
     ledge_dreg_squads[0].place()
     sleep_until(skolas_flee_crossed or mesa_cleared)
+    if skolas_flee_crossed:
+        skolas_flee_performance.start_performance("0xD5B8056C")
+        sleep(5)  # ours: the time he has to run
     skolas_squad.remove()
 
 script begin_den_2():
@@ -526,6 +535,13 @@ def is_mesa_cleared():
 
 def is_pit_cleared():
     return pit_cleared
+
+# The mesa and the pit alone, unless they are on already: a wake() of a thread that waits would end its wait.
+def begin_mesa():
+    if not den_begun:
+        den_begun = true
+        begin_den_0.wake()
+        begin_den_3.wake()
 
 # The ships (ours: ships.mjs): in, their squads out, off again.
 script sc_fly_ledge_skiff_squad():

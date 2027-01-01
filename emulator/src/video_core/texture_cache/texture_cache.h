@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include <array>
 #include <atomic>
 
 #include <mutex>
 #include <optional>
+#include <source_location>
 #include <thread>
 #include <unordered_set>
 #include <absl/container/flat_hash_map.h>
@@ -89,6 +91,7 @@ public:
         Sync = 1 << 0,
         Priority = 1 << 1,
         DiscardBufferCache = 1 << 2,
+        D1Save = 1 << 3, ///< only if nothing was drawn in the image since
     };
 
     struct ImageDesc {
@@ -153,10 +156,20 @@ public:
         return d1_generation.load(std::memory_order_acquire);
     }
 
+    /// The same for one address: changes when an image that starts there is registered or
+    /// unregistered (or, now and then, one at another address). An exact match only depends on
+    /// those images.
+    [[nodiscard]] u64 D1Generation(VAddr address) const noexcept {
+        return d1_address_generations[D1AddressSlot(address)].load(std::memory_order_acquire);
+    }
+
     /// D1_TEX_MEMO: what FindImage does to the image it returns, for a remembered lookup.
     void D1MarkFound(ImageId image_id);
 
     /// Retrieves image whose address matches provided
+    /// True when any image touches one of the range's pages.
+    [[nodiscard]] bool D1AnyImageOnPages(VAddr address, size_t size);
+
     [[nodiscard]] ImageId FindImageFromRange(VAddr address, size_t size, bool ensure_valid = true);
 
     /// Retrieves an image view with the properties of the specified image id.
@@ -205,6 +218,10 @@ public:
 
     /// Reuploads image contents.
     void RefreshImage(Image& image);
+
+    /// D1_UPLOAD_EARLY: uploads an image nothing has used yet ahead of the commands recorded so
+    /// far, so that the render pass goes on. False: it has to be uploaded in order.
+    bool D1UploadEarly(Image& image, std::span<vk::BufferImageCopy> copies);
 
     /// Retrieves the sampler that matches the provided S# descriptor.
     [[nodiscard]] vk::Sampler GetSampler(const AmdGpu::Sampler& sampler,
@@ -294,6 +311,7 @@ public:
         auto it = surface_metas.find(address);
         if (it != surface_metas.end()) {
             it->second.clear_mask = u32(-1);
+            d1_generation.fetch_add(1, std::memory_order_acq_rel); // D1_DRAW_REPEAT: a draw clears
             return true;
         }
         return false;
@@ -305,6 +323,7 @@ public:
         if (it != surface_metas.end()) {
             if (is_clear) {
                 it->second.clear_mask |= 1u << slice;
+                d1_generation.fetch_add(1, std::memory_order_acq_rel); // D1_DRAW_REPEAT
             } else {
                 it->second.clear_mask &= ~(1u << slice);
             }
@@ -384,9 +403,22 @@ private:
         }
     }
 
+    /// Copies an image back to guest memory without waiting, for a later cleaning to free it.
+    bool D1SaveForCleaning(Image& image);
+    /// Guest memory holds all that the GPU drew in the image.
+    bool D1Saved(const Image& image) const;
+
     /// Copies image memory back to CPU.
     void DownloadImageMemory(ImageId image_id,
                              DownloadMemoryFlags flags = DownloadMemoryFlags::None);
+
+    /// D1_LOT3_STATS: what becomes of the images and what uploads them (see d1_lot3_stats.h).
+    void D1NoteFreed(const Image& image, u32 line);
+    void D1NoteCleaned(const Image& image);
+    void D1NoteUpload(Image& image, u32 dirty);
+    void D1NoteFirstUse(Image& image, const ImageDesc& desc);
+    /// A hash of samples of the image's guest memory; 0 if the GPU wrote there since.
+    u64 D1SampleContent(const Image& image);
 
     /// Register image in the page table
     void RegisterImage(ImageId image);
@@ -417,7 +449,9 @@ private:
     void TouchImage(Image& image);
 
     /// Removes image from the cache and schedules it for deletion.
-    void FreeImage(ImageId image_id) {
+    void FreeImage(ImageId image_id,
+                   std::source_location d1_where = std::source_location::current()) {
+        D1NoteFreed(slot_images[image_id], d1_where.line());
         {
             std::scoped_lock lk{slot_images[image_id].mutex};
             UntrackImage(image_id);
@@ -459,6 +493,15 @@ private:
     std::mutex download_images_mutex;
     absl::flat_hash_map<VAddr, MetaDataInfo> surface_metas;
     std::atomic<u64> d1_generation{1}; ///< D1_TEX_MEMO, see D1Generation()
+    static constexpr size_t D1AddressSlots = 8192;
+    std::array<std::atomic<u64>, D1AddressSlots> d1_address_generations{};
+    static size_t D1AddressSlot(VAddr address) noexcept {
+        return ((address >> 8) * 0x9e3779b97f4a7c15ULL) >> 51; // (the top 13 bits)
+    }
+    void D1ImagesChanged(VAddr address) noexcept {
+        d1_generation.fetch_add(1, std::memory_order_acq_rel);
+        d1_address_generations[D1AddressSlot(address)].fetch_add(1, std::memory_order_acq_rel);
+    }
 };
 DECLARE_ENUM_FLAG_OPERATORS(TextureCache::DownloadMemoryFlags)
 

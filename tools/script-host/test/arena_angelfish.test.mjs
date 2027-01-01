@@ -17,6 +17,7 @@ import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+import { Sidecar } from "../src/sidecar.mjs";
 import { FACTIONS, OURS, PHASES, WORLD } from "../tools/arena-gen/elders.mjs";
 import { weeks } from "../tools/arena-gen/elder-weeks.mjs";
 import { fnv1 } from "../tools/strike-gen/h.mjs";
@@ -32,7 +33,7 @@ const ADD_LIVES = 6;
 
 // One run. The party stands in the airlock 5 s after it is asked to, watches every film for `film` seconds (Infinity: the client never
 // says it is over), kills a boss 45 s and any other squad 6 s after the client has it alive. wipe: seconds after round 2's boss came.
-async function play({ seed = 1, film = 12, wipe } = {}) {
+async function play({ seed = 1, film = 12, week, wipe } = {}) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesFile);
   const name = new Map(), at = new Map();
@@ -41,7 +42,7 @@ async function play({ seed = 1, film = 12, wipe } = {}) {
     at.set(r.name, { bundle: b.bundle, type_index: r.typeIndex });
   }
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-  const session = await ActivitySession.create({ activity: WORLD, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts, seed });
+  const session = await ActivitySession.create({ activity: WORLD, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts, seed, week });
   assert.deepEqual(session.loaded().compile_errors, []);
   const run = { phases: [], events: [], logs: [], completeAt: undefined, ended: false, wipedAt: undefined };
   const due = [];
@@ -177,6 +178,27 @@ describe("Challenge of the Elders: a party plays it", { skip: skipReplay }, () =
       assert.ok(run.events.some((e) => e.row === "seq_victory"));
     }
     assert.ok(seen.size >= 4, `weeks ${[...seen]}`);
+  });
+
+  it("with the week the host names, whatever the seed", async () => {
+    for (const [week, seed] of [[0, 1], [5, 7], [15, 7]]) {
+      const run = await play({ seed, week });
+      assert.ok(run.completeAt && run.ended, `week ${week}: it ends`);
+      const { factions, bosses } = weeks()[week];
+      assert.deepEqual(run.bosses.map((b) => [factionOf(b.bundle), Number(b.row.at(-1))]), factions.map((f, i) => [f, bosses[i]]), `week ${week}`);
+    }
+  });
+
+  it("the week comes with the host's hello", async () => {
+    const said = [];
+    const sidecar = new Sidecar({ write: (m) => said.push(m), logLua: true });
+    const say = (m) => sidecar.line(JSON.stringify(m));
+    await say({ type: "hello", proto: 1, build: "56578", activity: WORLD, bundles_path: bundlesFile, scripts_dir: FOLDER, tick_hz: 10, phase_index: 1, seed: 1, week: 5 });
+    await say({ type: "start" });
+    await say({ type: "player_spawned", key: "0" });
+    for (let now = 1; now <= 100; now++) await say({ type: "tick", now });
+    const weeksSaid = said.filter((m) => m.type === "log" && /arena_angelfish: week/.test(m.text)).map((m) => Number(m.text.match(/week\D+(\d+)/)[1]));
+    assert.deepEqual(weeksSaid, [5]);
   });
 
   it("also when the client never says that a film is over, or it is skipped at once", async () => {

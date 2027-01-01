@@ -17,8 +17,9 @@
 //   task       among scores within 0.5 m of the best, the one whose mean area centre is nearest the spawn centroid. No
 //              line when the best is over 25 m away, or 60 m on an objective the name rules gave: enemies that come out of a hole
 //              or a side room start that far from their fight (The Archon Slayer's first room; they stood in the rock).
-// Left out: a squad whose cells are all named actors (the scripts drive those themselves), turrets and snipers (by row name:
-// they hold where they spawn), ships (strike-gen's transportTest(), or a row name with dropship or skiff), and the activities
+// Left out: a squad whose cells are all named actors (the scripts drive those themselves), turrets (by row name: they hold
+// where they spawn; snipers do not: all 149 sniper squads of known-orders.tsv have a task, and without one Winter's Run's
+// stood behind his own door and the fight never ended), ships (strike-gen's transportTest(), or a row name with dropship or skiff), and the activities
 // in PLAYS_RIGHT. A boss (boss or ultra as a word in its name, but no part of his fight's waves: add, wave, tier) gets a task only
 // within 5 m of its spawn. Every class is read from all parts of the dotted row name. The session uses a line only for a squad that
 // would get no task without it.
@@ -62,7 +63,7 @@ export function squadClass(row) {
   const name = String(row.name);
   const parts = name.split(".");
   if (row.cells?.length > 0 && row.cells.every((n) => n === 0)) return { no: "named actors only" };
-  if (/turret|sniper/i.test(name)) return { no: "turret or sniper" };
+  if (/turret/i.test(name)) return { no: "turret" };
   if (/dropship|skiff/i.test(name) || parts.some((part) => transportTest()({ ...row, name: part }))) return { no: "ship" };
   const boss = parts.some((part) => /(^|_)(mini|m)?(boss|ultra)(?![a-z])/i.test(part) && !/cloud|trash|add|minion|wave|tier/i.test(part));
   return { tooFar: boss ? BOSS_TOO_FAR : TOO_FAR };

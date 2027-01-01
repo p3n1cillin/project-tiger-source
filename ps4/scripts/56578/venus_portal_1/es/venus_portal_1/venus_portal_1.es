@@ -34,8 +34,17 @@ venus_portal_1_mission2 engineering_trans_phase
 venus_portal_1_mission3 dig_site_phase
 venus_portal_1_mission4 ruins_phase
 venus_portal_1_mission5 end_phase
+encounter_handle bundle_a8608b10  # recorded sequences
 
 @startup()
 script ss_venus_portal_1():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_a8608b10.ascent.cue_start()
+    bundle_a8608b10.music01.cue_stop()
+# end of recorded sequences

@@ -296,4 +296,14 @@ script seq_cue_1():
     sleep_until(trigger_volume_ruins.seq_is_done())
     sleep(1.2)
     bundle_a8608b10.md_s1_m3_d010_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(trigger_volume_ruins.seq_is_up())
+    bundle_a8608b10.music01.cue_mask(1)
+
+@startup()
+script seq_cue_3():
+    sleep_until(warpstorm03__storm.is_alive())
+    bundle_a8608b10.music01.cue_mask(7)
 # end of recorded sequences

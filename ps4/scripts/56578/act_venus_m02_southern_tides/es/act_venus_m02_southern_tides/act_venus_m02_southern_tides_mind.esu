@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\act_venus_m02_southern_tides\act_venus_m02_southern_tides_mind.esu
+#
+# The Cyclops that carries the mind core, as the headlands' bundle keeps it (rows
+# vex_dropship_m2_cyclops._squad[0], ._objective and ._dropship_squad__pilot). That it is the one
+# is the content's: the loot objective's squad row and this squad share one identifier. A Vex
+# cloud lowers it and goes; the seconds and the longest wait for the drop (12 s) are ours, as in
+# Venus patrol. Our name for the class.
+
+static_array<squad, 1> _squad
+objective _objective
+squad_member _dropship_squad__pilot
+
+def start():
+    _squad[0].set_objective(_objective)
+    _dropship_squad__pilot.place()
+    sleep(1)
+    _dropship_squad__pilot.drop_squad(_squad[0])
+    sleep_until_timeout(not _dropship_squad__pilot.is_dropping(), 12)
+    sleep(1)
+    _dropship_squad__pilot.remove()
+
+# The game reported it alive and then gone for 3 s, as in the shared wait on a squad. Not its count: for a squad with an
+# identifier that one follows the kill incidents.
+def is_down():
+    return _squad[0].was_reported_alive() and _squad[0].held_down(3)

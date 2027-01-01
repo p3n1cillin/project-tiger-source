@@ -143,12 +143,12 @@ fn cast_frames(
 }
 
 /// One `D1_AH_WORLD_TABLE` line: `index world sensor_group sensor_file [start_region]`. With `xur` the
-/// world as it is on Xûr's weekend, `None` when that is no different.
+/// world with him at that place, `None` when it has no such place.
 fn hand_row(
     path: &str,
     line: &str,
     params: &d1_oracle::sensor::SensorPhaseUpdate,
-    xur: bool,
+    xur: Option<&d1_activity_host::xur::Place>,
 ) -> anyhow::Result<Option<(u16, d1_activity_host::state::ServedWorld)>> {
     let f: Vec<&str> = line.split_whitespace().collect();
     if f.len() != 4 && f.len() != 5 {
@@ -167,11 +167,12 @@ fn hand_row(
         .ok_or_else(|| anyhow::anyhow!("D1_AH_WORLD_TABLE: bad sensor group {:?}", f[2]))?;
     let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(path, f[3]))
         .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
-    let list = if xur {
-        let Some(list) = d1_activity_host::sensor_list::for_xur(&list) else { return Ok(None) };
-        list
-    } else {
-        list
+    let list = match xur {
+        Some(place) => {
+            let Some(list) = place.stand(&list) else { return Ok(None) };
+            list
+        }
+        None => list,
     };
     let mut world_params = params.clone();
     if world_params.authority.is_none() {
@@ -183,10 +184,12 @@ fn hand_row(
         Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
     };
     let (team0, team_minus1) = (build(0)?, build(-1)?);
-    tracing::info!(
-        "⭐ world table: index {index} -> {} ({} sensor clients, group {group:#010x})",
-        known.name, d1_activity_host::sensor_list::params_for_list(params, group, 0, &list)?.clients.len()
-    );
+    if xur.is_none() {
+        tracing::info!(
+            "⭐ world table: index {index} -> {} ({} sensor clients, group {group:#010x})",
+            known.name, d1_activity_host::sensor_list::params_for_list(params, group, 0, &list)?.clients.len()
+        );
+    }
     let cast = cast_frames(known.name, &world_params, group, &list, |bare| d1_activity_host::generated::named_frames(bare, group, &list))?;
     let world = d1_activity_host::state::ServedWorld {
         name: known.name.to_string(),
@@ -199,6 +202,7 @@ fn hand_row(
         team_minus1,
         personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
         cast,
+        pregame: None,
     };
     Ok(Some((index, world)))
 }
@@ -755,8 +759,8 @@ fn main() -> anyhow::Result<()> {
             let mut sensor_phase_file = None;
             let mut sensor_team_frames: Option<(Vec<u8>, Vec<u8>, std::collections::HashSet<u16>)> = None;
             let mut world_table: std::collections::HashMap<u16, d1_activity_host::state::ServedWorld> = std::collections::HashMap::new();
-            // The worlds of the table that are different while Xûr is there.
-            let mut xur_worlds = world_table.clone();
+            // The table's worlds with Xûr in them, by the name of the place he stands at.
+            let mut xur_worlds: std::collections::HashMap<&str, std::collections::HashMap<u16, d1_activity_host::state::ServedWorld>> = Default::default();
             let mut mission_steps: std::collections::HashMap<u16, Vec<d1_activity_host::state::MissionStep>> = std::collections::HashMap::new();
             let mut control_builder: Option<d1_activity_host::state::ControlBuilder> = None;
             let mut script_config: Option<std::sync::Arc<d1_activity_host::script_bridge::ScriptConfig>> = None;
@@ -886,8 +890,10 @@ fn main() -> anyhow::Result<()> {
                         let text = std::fs::read_to_string(&path)
                             .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {path}: {e}"))?;
                         for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
-                            world_table.extend(hand_row(&path, line, &params, false)?);
-                            xur_worlds.extend(hand_row(&path, line, &params, true)?);
+                            world_table.extend(hand_row(&path, line, &params, None)?);
+                            for place in &d1_activity_host::xur::TOWER {
+                                xur_worlds.entry(place.name).or_default().extend(hand_row(&path, line, &params, Some(place))?);
+                            }
                         }
                     }
                     // ⭐ D1_AH_WORLDS=<folder>: the generated world tables (ps4/fixtures/56578/worlds,
@@ -954,6 +960,10 @@ fn main() -> anyhow::Result<()> {
                             // valued on the world's lowest kind-12 lifetime-group record; the frames
                             // are rebuilt per join (state.rs) with that client's key.
                             let personal = d1_activity_host::generated::personal_frames(player_bundle, &p.world.name, &world_params, p.group, &p.list);
+                            let pregame = p.world.name.starts_with("pvp_").then(|| {
+                                let before = d1_oracle::sensor::SensorPhaseUpdate { phase: 1, ..world_params.clone() };
+                                d1_activity_host::generated::personal_frames(player_bundle, &p.world.name, &before, p.group, &p.list)
+                            }).flatten();
                             world_table.insert(p.index, d1_activity_host::state::ServedWorld {
                                 name: p.world.name.clone(),
                                 checksum: p.world.checksum,
@@ -965,6 +975,7 @@ fn main() -> anyhow::Result<()> {
                                 team_minus1,
                                 personal,
                                 cast,
+                                pregame,
                             });
                             added += 1;
                         }
@@ -1313,6 +1324,7 @@ fn main() -> anyhow::Result<()> {
                             let worlds = d1_activity_host::generated::GeneratedWorlds::load(std::path::Path::new(&dir))
                                 .map_err(|e| anyhow::anyhow!("D1_AH_PUBLIC_GROW: D1_AH_WORLDS {dir}: {e:#}"))?;
                             let added = d1_activity_host::public_host::add_unrecorded(&mut lists, &worlds);
+                            d1_activity_host::public_host::add_lighthouse(&mut lists, &worlds);
                             let n = d1_activity_host::public_host::attach_grown(&mut lists, &worlds);
                             tracing::info!("⭐ D1_AH_PUBLIC_GROW=1 - {n} public lists have a grown list, {added} more are the world tables' own");
                         }
@@ -1417,7 +1429,7 @@ fn main() -> anyhow::Result<()> {
                             use d1_activity_host::{open_world::Destination, public_host::ambient_world_of, world_loot};
                             let set = |k: &str| std::env::var(k).ok().filter(|d| !d.trim().is_empty());
                             let dir = set("D1_AH_PUBLIC_PATROL_CONTENT").or_else(|| set("D1_BUNDLES_DIR")).unwrap_or_default();
-                            let worlds: Vec<_> = Destination::ALL.into_iter().filter_map(ambient_world_of).collect();
+                            let worlds: Vec<_> = Destination::ALL.into_iter().map(ambient_world_of).collect();
                             let sites = world_loot::load(std::path::Path::new(&dir), &worlds).unwrap_or_else(|e| {
                                 tracing::warn!("⚠ no chests or material nodes in the public areas: {e}");
                                 Default::default()
@@ -1472,9 +1484,8 @@ fn main() -> anyhow::Result<()> {
                             i.set_sensor_team_frames(a, b, set);
                         }
                         let mut worlds = world_table.clone();
-                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-                        if now.is_ok_and(|t| d1_activity_host::sensor_list::xur_present(t.as_secs())) {
-                            worlds.extend(xur_worlds.clone());
+                        if let Some(his) = d1_activity_host::xur::now().and_then(|place| xur_worlds.get(place.name)) {
+                            worlds.extend(his.clone());
                         }
                         i.set_world_table(worlds);
                         i.set_mission_steps(mission_steps.clone());
@@ -1583,7 +1594,7 @@ mod tests {
             if ![0, 1, 165].contains(&index) {
                 continue;
             }
-            let (index, world) = hand_row(path, line, &params, false).unwrap().unwrap();
+            let (index, world) = hand_row(path, line, &params, None).unwrap().unwrap();
             assert_eq!(world.cast.is_some(), index != 165, "activity {index}");
             if let Some(cast) = world.cast {
                 assert_ne!(cast.team_minus1, world.team_minus1, "without the table");

@@ -816,4 +816,5 @@ script seq_cue_3():
     sleep_until(sq_objective_major00.alive_count() == 0)
     sleep(1.5)
     bundle_63a7c9c8.md_020_10.cue_start()
+    bundle_63a7c9c8.music_cue1.cue_stop()
 # end of recorded sequences

@@ -2,9 +2,8 @@
 // d1native: keyboard-and-mouse play, CUI modal focus/click routing, direct KBM action slots,
 // explicit active-device tracking, and the custom field of view (build 56578).
 //
-// Without interpolation (the default) the mouse's counts are added to the look rates at 0x91C7DC
-// (+0x2CC yaw, +0x2D4 pitch), scaled by the frame's time: 0.00025 s of the stick's full rate per
-// count. With interpolation (D1_NATIVE_INTERP=1) the game's own keyboard-and-mouse look is used instead:
+// The mouse goes through the game's own keyboard-and-mouse look, with interpolation or without: not through
+// the stick's look, whose curve, limit and target assist make it feel like a controller.
 //
 // Engine seams (build 56578, verified against eboot.bin and Project Tiger's d1_native_mouse):
 //   CUI update      0x980635 mov dword [r15+0x8EC],0: runs once per frame on Game:Main right after
@@ -60,12 +59,17 @@
 
 #include "d1.h"
 #include "d1abilities.h"
+#include "d1camera.h"
+#include "d1sparrow.h"
 #include "d1sprint.h"
 #include "d1travel.h"
 #include "settings.h"
 #include "ui.h"
+#ifdef __APPLE__
+#include "mac_jit.h"
+#endif
 
-#define EB 0x400000ull
+#define EB D1_EBOOT
 
 // Build 56578 player 0, CUI manager, and look addresses/constants
 enum {
@@ -128,10 +132,12 @@ static float g_zoom_yaw = 1.0f, g_zoom_pitch = 1.0f;
 static int g_last_aiming;
 static u64 g_cursor_ms;       // last frame the active menu cursor update ran
 static u64 g_cui_ms;          // last frame c_cui_manager::update ran
+static atomic_int g_cui_top_type = -1;    // the top screen's CUI_SCREEN_TYPE, published with it
 static atomic_int g_cui_ui_mode;          // D1MouseUiMode published on Game:Main
 static atomic_int g_active_input_dev;     // explicit active input device (D1InputDevice)
 static atomic_int g_on_controller_layout; // 1 while Settings -> Button Layout screen is active
 static atomic_int g_vehicle_ctx;          // build 56578 0x746830 context mask (bx: 0x02..0x20 seated vehicle, 0x80 sword/relic)
+static atomic_int g_hammer;               // the sword context is a Sunbreaker's hammer: it is thrown with Fire (R2), not Light attack (R1)
 static _Atomic u64 g_vehicle_ctx_ms;      // timestamp of last 0x746A81 observation
 static u64 g_last_look_ms;    // last time player 0's look pass ran outside menus
 static int g_installed;
@@ -220,7 +226,7 @@ int d1_mouse_in_vehicle(void) {
 
 int d1_mouse_in_sword(void) {
     int ctx = d1_mouse_vehicle_ctx();
-    return (ctx & D1_VEH_CTX_MASK) == 0 && (ctx & D1_SWORD_CTX_MASK) != 0;
+    return (ctx & D1_VEH_CTX_MASK) == 0 && (ctx & D1_SWORD_CTX_MASK) != 0 && !atomic_load_explicit(&g_hammer, memory_order_relaxed);
 }
 
 static int kbm_active(void) {
@@ -341,7 +347,7 @@ static int cui_window_has_live_screen(u64 head, u64 target) {
 
 static void cui_set_visible_eboot(u64 widget, int visible) {
     if (!widget || !g_cui_vis_ok) return;
-    ((PS4_SYSV_ABI void (*)(u64, u32))(EB + 0x98D150ull))(widget, visible ? 1u : 0u);
+    D1_GAMEV((PS4_SYSV_ABI void (*)(u64, u32))(EB + 0x98D150ull), widget, visible ? 1u : 0u);
 }
 
 int d1_cui_show(u64 widget, int on) {
@@ -564,6 +570,11 @@ D1MouseUiMode d1_mouse_ui_mode(void) {
     }
     u64 t = __atomic_load_n(&g_cursor_ms, __ATOMIC_RELAXED);
     return (g_installed && t && now_ms() - t < 100) ? D1_UI_MODE_CURSOR : D1_UI_MODE_NONE;
+}
+
+int d1_mouse_director(void) {
+    enum { TYPE_DIRECTOR = 0x20 };  // d1travel.c CLASS_DIRECTOR
+    return d1_mouse_ui_mode() == D1_UI_MODE_CURSOR && atomic_load_explicit(&g_cui_top_type, memory_order_relaxed) == TYPE_DIRECTOR;
 }
 
 // Any blocking UI (cursor menu or modal dialog) currently owns input.
@@ -903,9 +914,9 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     }
     float cw = cui_widget_prop(top, 3);
     float ch = cui_widget_prop(top, 4);
-    // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the 1920x1080 PS4 display canvas.
-    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = 1920.0f;
-    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = 1080.0f;
+    // Build 56578 0x987888: when prop 3/4 are 0, CUI falls back to the display canvas: 1920x1080 on a PS4, here what the interface is drawn at.
+    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_height() * 16.0f / 9.0f;
+    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = (float)d1_render_height();
     float ox = cui_widget_prop(top, 1);
     float oy = cui_widget_prop(top, 2);
 
@@ -928,8 +939,11 @@ static void cui_update_modal_buttons(u64 top, u64 scan_root, D1MouseUiMode mode,
     if (sc.n > 0) memcpy(g_modal_btns, sc.btns, (size_t)sc.n * sizeof *sc.btns);
     pthread_mutex_unlock(&g_modal_mu);
 
-    if (allow_log && g_logged_modal_screen != root) {
+    // once as it comes up, and once more when its buttons have their text
+    static int logged_n;
+    if (allow_log && (g_logged_modal_screen != root || (sc.n && !logged_n))) {
         g_logged_modal_screen = root;
+        logged_n = sc.n;
         char desc[256] = "";
         int pos = 0;
         for (int i = 0; i < sc.n && pos < (int)sizeof desc - 48; i++) {
@@ -1220,12 +1234,17 @@ static void on_cui_update(u64* r, float* x) {
     }
 
     refresh_ctrl_layout_flag(mgr, top);
+    u32 type = ~0u;
+    if (top && d1_mem_valid(top + CUI_SCREEN_TYPE, 4)) memcpy(&type, (const void*)(top + CUI_SCREEN_TYPE), 4);
+    atomic_store_explicit(&g_cui_top_type, (int)type, memory_order_relaxed);
     atomic_store_explicit(&g_cui_ui_mode, (int)mode, memory_order_relaxed);
     __atomic_store_n(&g_cui_ms, now_ms(), __ATOMIC_RELAXED);
     if (mode == D1_UI_MODE_MODAL || mode == D1_UI_MODE_PROMPT)
         clear_motion();
     d1_abilities_frame(mgr);
+    d1_camera_frame(mgr);
     d1_sprint_frame();
+    d1_sparrow_frame();
     d1_travel_frame();
 }
 
@@ -1414,6 +1433,16 @@ static void on_kbm_gameplay_update(u64* r, float* x) {
     }
 }
 
+// A Super's own weapon is the fourth of the Guardian's weapon holder (0 to 2: primary, special, heavy, so a sword is the third):
+// 12 bytes each from +0x1F4, the handle and then 1 while it is in hand. The hook's function has the holder's data at [rbp-0x148].
+static int super_weapon_in_hand(u64 rbp) {
+    u64 data = 0;
+    u32 slot[2] = {0xFFFFFFFFu, 0};
+    if (rbp) memcpy(&data, (const void*)(rbp - 0x148), 8);
+    if (data && d1_mem_valid(data + 0x218, sizeof slot)) memcpy(slot, (const void*)(data + 0x218), sizeof slot);
+    return slot[0] != 0xFFFFFFFFu && slot[1] == 1;
+}
+
 // 0x746A81: return value packer of 0x746830 (live gameplay action-binding table selector).
 // Captures the live 16-bit context mask (bx: 0x01 on-foot, 0x02..0x20 seated vehicle, 0x80 sword/relic)
 // so KBM vehicle/Sparrow and sword/relic controls follow Destiny 1's own live mode cleanly. Forces
@@ -1425,6 +1454,8 @@ static void on_gameplay_layout_flags(u64* r, float* x) {
     int ctx = (int)(r[12] & 0xFFFFu);
     int prev = atomic_exchange_explicit(&g_vehicle_ctx, ctx, memory_order_relaxed);
     atomic_store_explicit(&g_vehicle_ctx_ms, now_ms(), memory_order_relaxed);
+    int hammer = (ctx & D1_SWORD_CTX_MASK) && d1_abilities_sunbreaker() && super_weapon_in_hand(r[11]);
+    if (atomic_exchange_explicit(&g_hammer, hammer, memory_order_relaxed) != hammer && hammer) d1_log("[input] the hammer is out: Fire throws it");
     // Log transitions of gameplay control context (masking out 0x0040 social and 0x0100 UI bits).
     int prev_mode = prev & ~0x0140;
     int cur_mode = ctx & ~0x0140;
@@ -1660,34 +1691,6 @@ static void on_pitch_spring(u64* r, float* x) {
     memcpy((void*)(rbp - 0x260), &zero, 4);
 }
 
-// Without interpolation: the counts are added to the stick's look rates
-static void on_look_rates(u64* r, float* x) {
-    (void)x;
-    u64 r13 = r[3], rbp = r[11];
-    if (r13 != EB + 0x273EFE0) return;
-    if (!g_set.mouse || d1_mouse_menu()) { clear_motion(); return; }
-    float dt;
-    memcpy(&dt, (void*)(rbp - 0x2DC), 4);
-    if (!(dt > 0.0001f && dt <= 0.25f)) return;  // the counts wait for the next frame
-    pthread_mutex_lock(&g_mm);
-    float dx = g_dx, dy = g_dy;
-    g_dx = g_dy = 0.0f;
-    pthread_mutex_unlock(&g_mm);
-    if (dx == 0 && dy == 0) return;  // an idle mouse leaves the stick's look alone
-    const float lim = 16384;
-    if (dx > lim) dx = lim;
-    if (dx < -lim) dx = -lim;
-    if (dy > lim) dy = lim;
-    if (dy < -lim) dy = -lim;
-    int aiming = !d1_mouse_in_vehicle() && !d1_mouse_in_sword() && (((u8*)r13)[2] != 0);
-    float sens = g_set.look_sens * (aiming ? g_set.ads_mult : 1.0f);
-    float gain = 0.00025f * sens / dt;
-    float* yaw = (float*)(r13 + 0x2CC);
-    float* pitch = (float*)(r13 + 0x2D4);
-    float ny = *yaw - dx * gain, np = *pitch + (g_set.invert_y ? -dy : dy) * gain;
-    if (isfinite(ny) && isfinite(np)) { *yaw = ny; *pitch = np; }
-}
-
 // ---- field of view ----
 static int g_fov_ok;
 static float g_last_written = -1, g_last_ratio = 1, g_last_default;
@@ -1722,6 +1725,10 @@ static const u8* camera_settings(void) {
 }
 
 static void fov_jne(int nop) {
+#ifdef __APPLE__
+    __atomic_store_n(&g_jne_nopped, nop, __ATOMIC_RELAXED);  // read at the jump (d1m_jne_off)
+    return;
+#endif
     u8* at = (u8*)(EB + 0x8F0308);
     if (nop && !g_jne_nopped && !memcmp(at, k_jne, 2)) { d1_code_poke((u64)at, k_nops, 2); g_jne_nopped = 1; }
     if (!nop && g_jne_nopped) { d1_code_poke((u64)at, k_jne, 2); g_jne_nopped = 0; }
@@ -1762,8 +1769,7 @@ static void on_cameras(u64* r, float* x) {
     if (g_jne_nopped) *(float*)(EB + 0x18DCA70) = -1;
 }
 
-static void on_fov(u64* r, float* x) {
-    (void)x;
+static void on_fov_own(u64* r) {
     float custom = g_set.fov;
     float* slot = (float*)(EB + 0x18DCA70);
     u64 r13 = r[3], view;
@@ -1816,6 +1822,23 @@ static void on_fov(u64* r, float* x) {
     *slot = custom * ratio;
 }
 
+// 0x814BA0(view, ...) sets the frame's views up: view + 0x100 is 0 with the weapon in the player's hands, 2 behind its sights.
+static void on_view(u64* r, float* x) {
+    (void)x;
+    if (d1_camera_away()) *(u32*)(uintptr_t)(r[9] + 0x100) = 1;
+}
+
+static void on_fov(u64* r, float* x) {
+    (void)x;
+    float fov = 0;
+    on_fov_own(r);
+    d1_camera_apply(r[3], d1_detour_stack(r), &fov);
+    if (!(fov > 0)) return;
+    fov_jne(1);
+    *(float*)(EB + 0x18DCA70) = fov;
+    g_last_written = fov * 0.017453292f;  // so that the next frame doesn't take it for the game's
+}
+
 void d1_mouse_install(void) {
     static const u8 s_cui[11]     = {0x41, 0xC7, 0x87, 0xEC, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
     static const u8 s_kbm_sv[7]   = {0x31, 0xDB, 0x88, 0xC1, 0x4C, 0x89, 0xE0};
@@ -1846,16 +1869,13 @@ void d1_mouse_install(void) {
                    memcmp((const void*)(EB + 0x98D150ull), s_set_vis, sizeof s_set_vis) == 0;
     g_cui_set_visible_fn = g_cui_vis_ok ? cui_set_visible_eboot : NULL;
     g_kbm_gp_ok = kg && gpl;
+    static const u8 s_view[13] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x53};
+    d1_detour(0x814BA0, s_view, sizeof s_view, on_view);
     g_fov_ok = !memcmp((void*)(EB + 0x8F0308), k_jne, 2) && d1_detour(0x8E3290, s_cameras, 11, on_cameras) &&
                d1_detour(0x8F0300, s_fov, 8, on_fov);
-    if (!d1_interp_enabled()) {
-        int rates = d1_detour(0x91C7DC, s_look, 7, on_look_rates);
-        g_installed = c && rates;
-        d1_log("[mouse] menu cursor %s (CUI focus %s, kbm-gp %d/%d/%d), mouse look %s, custom field of view %s",
-               c ? "on" : "NOT FOUND", u ? "on" : "off", ks, kg, gpl, rates ? "on" : "NOT FOUND",
-               g_fov_ok ? "available" : "NOT FOUND");
-        return;
-    }
+#ifdef __APPLE__
+    if (g_fov_ok) d1m_jne_off(EB + 0x8F0308, &g_jne_nopped);
+#endif
     int l = d1_detour(0x91C7DC, s_look, 7, on_look);
     int r = d1_detour(0x91D447, s_restore, 10, on_restore_look);
     int z = d1_detour(0x91D540, s_zoom, 5, on_zoom_scale);

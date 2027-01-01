@@ -48,10 +48,10 @@ sleep_until_timeout(${bundle}.console_used(), ${cap})  # stand-in, ours: an unre
 ${bundle}.disarm_console()`;
 
 // The same for a console at a place the phase used to end on. Nothing finishes while nobody is there: the wait for the place
-// (or an early use) has no limit; once there, the use is waited on 45 s at most.
+// (or an early use) has no limit; once there, the use is waited on 180 s at most, as at the other consoles.
 export const consoleAtPlace = (bundle, place) => `${bundle}.arm_console()
 sleep_until(${bundle}.console_used() or ${place})
-sleep_until_timeout(${bundle}.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
+sleep_until_timeout(${bundle}.console_used(), 180)  # stand-in, ours: at most this long when no prompt shows
 ${bundle}.disarm_console()`;
 
 // The members and the methods of the Ghost's scan, for this class and for a world's own interaction class.
@@ -174,6 +174,18 @@ def used():
 
 def one_used():
     return _use0.is_active() or _use1.is_active()
+
+# a waypoint on each that nobody has used yet: the objective's own binding rows (<objective>._objects) name both
+def mark(objective):
+    if one_used():
+        if not _use0.is_active():
+            objective.nav_point_activate(_objects[0])
+        elif not _use1.is_active():
+            objective.nav_point_activate(_objects[1])
+        else:
+            objective.nav_point_clear()
+    else:
+        objective.nav_points_activate(_objects[0], _objects[1])
 `;
 
 // The lines of a step a Ghost's scan completes (src/ghost_scans.mjs); `il` is an interactable_incident_listener il_* of the file. The

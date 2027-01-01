@@ -81,7 +81,7 @@ The test also checks that every declared member (46 of them) is a row of its bun
 ## Not observable (open)
 
 Dialogue, music and cinematics (playback and state), trigger conditions and firing, counters, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: the activity table's private start (8, never seen); what completes `obj_m1_o1b` (the placement's use is ours); whether the original's ending stops (three lines and music cues) are needed here (not written); the `phase_end` row's place (inferred last); the sequences.
+Open: the activity table's private start (8, never seen); what completes `obj_m1_o1b` (the placement's use is ours); whether the original's other ending stops (a line that ends by itself; the music cue is stopped) are needed here; the `phase_end` row's place (inferred last); the sequences.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written

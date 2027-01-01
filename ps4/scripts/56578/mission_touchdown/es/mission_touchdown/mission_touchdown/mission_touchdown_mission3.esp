@@ -34,6 +34,8 @@ trigger_volume fallback_volume
 trigger_volume breech_node_capture_volume
 trigger_volume passage_node_capture_volume
 trigger_volume wall_node_capture_volume
+nav_point passage_node_navpoint
+nav_point wall_node_navpoint
 object passage_shell
 object wall_shell
 object breech_shell
@@ -57,8 +59,14 @@ interactable_incident_listener il_breech
 encounter_handle bundle_45de78dc
 encounter_handle bundle_9e7d3c02
 encounter_handle bundle_4612a11e
-encounter_handle bundle_5476e5b1  # recorded sequences
+encounter_handle bundle_5476e5b1
 
+bool seq_at_4652e486 = false  # recorded sequences
+bool seq_at_8660c = false  # recorded sequences
+bool seq_at_8a054e2c = false  # recorded sequences
+bool seq_at_cdd64024 = false  # recorded sequences
+bool seq_at_148b87d6 = false  # recorded sequences
+bool seq_at_b744fcf6 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -66,6 +74,14 @@ script complete(): pass
 bool passage_done = false
 bool wall_done = false
 bool breech_done = false
+int channels_down = 0
+
+# What is said goes by how many of the channels are down, not by which: a party takes them in any order. The recorded run has the lines
+# 2 to 3 s after a conduit goes out.
+def say_channel_down():
+    sleep(2)
+    channels_down = channels_down + 1
+    bundle_5476e5b1.reach(6 + channels_down)
 
 script sc_passage_node():
     il_passage.bind_scan("0x368A1501", "phase_touchdown_disable_core.passage_node_ghost_link")
@@ -75,11 +91,14 @@ script sc_passage_node():
     il_passage.stop_scan()
     bundle_9e7d3c02.after_passage()
     passage_shell_device.set_device_position(1)
+    seq_at_cdd64024 = true  # recorded sequences
     sleep(18)
     passage_shell.delete_object()
+    seq_at_4652e486 = true  # recorded sequences
     passage_light_device.set_device_position(1)
     passage_conduit_device.set_device_position(0)
     passage_done = true
+    say_channel_down()
 
 script sc_wall_node():
     il_wall.bind_scan("0x368A1501", "phase_touchdown_disable_core.wall_node_ghost_link")
@@ -88,11 +107,14 @@ script sc_wall_node():
     sleep_until_timeout(il_wall.is_scanned(), 300)  # open value: ours
     il_wall.stop_scan()
     wall_shell_device.set_device_position(1)
+    seq_at_148b87d6 = true  # recorded sequences
     sleep(12)  # capture, one run
     wall_shell.delete_object()
+    seq_at_8660c = true  # recorded sequences
     wall_light_device.set_device_position(1)
     wall_conduit_device.set_device_position(0)
     wall_done = true
+    say_channel_down()
 
 script sc_breech_node():
     il_breech.bind_scan("0x368A1501", "phase_touchdown_disable_core.breech_node_ghost_link")
@@ -102,11 +124,14 @@ script sc_breech_node():
     il_breech.stop_scan()
     bundle_9e7d3c02.after_breech_node()
     breech_shell_device.set_device_position(1)
+    seq_at_b744fcf6 = true  # recorded sequences
     sleep(47)
     breech_shell.delete_object()
+    seq_at_8a054e2c = true  # recorded sequences
     breech_light_device.set_device_position(1)
     breech_conduit_device.set_device_position(0)
     breech_done = true
+    say_channel_down()
 
 script main():
     bundle_4612a11e.close_breech_door()
@@ -134,6 +159,7 @@ script main():
     goto_core._player_objective.nav_point_clear()  # waypoint: the live capture's
     goto_core.finish()
     goto_core_fallback.finish()
+    bundle_5476e5b1.reach(6)
     disable_shroud.announce()
     # armed together: a trigger stays fired until reset, so a node reached early still counts
     passage_node_capture_trigger.reset()
@@ -143,22 +169,76 @@ script main():
     sc_passage_node.wake()
     sc_wall_node.wake()
     sc_breech_node.wake()
-    sleep_until(passage_done and wall_done and breech_done)
+    # one waypoint, at a node that still stands; the order of the three is ours (an objective has room for one)
+    disable_shroud._player_objective.nav_point_activate(passage_node_navpoint)
+    sleep_until(passage_done)
+    disable_shroud._player_objective.nav_point_activate(wall_node_navpoint)
+    sleep_until(wall_done)
+    disable_shroud._player_objective.nav_point_activate(breech_node_navpoint)
+    sleep_until(breech_done)
+    disable_shroud._player_objective.nav_point_clear()
     sleep(1)
     bundle_9e7d3c02.core_falls()
     sleep(3)
     bundle_4612a11e.open_breech_door()
     disable_shroud.finish()
+    bundle_5476e5b1.reach(10)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(goto_core_fallback.seq_is_done())
-    bundle_5476e5b1.tch0060_ghost_dialogue.cue_start()
+    sleep_until(passage_shell_device.get_device_position() == 1)
+    bundle_5476e5b1.tch0064_ghost_dialogue.cue_start()
 
 @startup()
 script seq_cue_2():
-    sleep_until(disable_shroud.seq_is_done())
-    sleep(1.9)
-    bundle_5476e5b1.tch0101_ghost_dialogue.cue_start()
+    sleep_until(goto_core.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x1")
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_4652e486)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x3")
+
+@startup()
+script seq_cue_4():
+    sleep_until(seq_at_8660c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x3")
+
+@startup()
+script seq_cue_5():
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x3")
+
+@startup()
+script seq_cue_6():
+    sleep_until(seq_at_4652e486)
+    sleep_until(seq_at_8660c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7")
+
+@startup()
+script seq_cue_7():
+    sleep_until(seq_at_4652e486)
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7")
+
+@startup()
+script seq_cue_8():
+    sleep_until(seq_at_8660c)
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7")
+
+@startup()
+script seq_cue_9():
+    sleep_until(seq_at_cdd64024)
+    sleep_until(seq_at_148b87d6)
+    sleep_until(seq_at_b744fcf6)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0xf")
+
+@startup()
+script seq_cue_10():
+    sleep_until(seq_at_4652e486)
+    sleep_until(seq_at_8660c)
+    sleep_until(seq_at_8a054e2c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x1f")
 # end of recorded sequences

@@ -64,4 +64,10 @@ script seq_cue_1():
     sleep_until(orb_outter_door_device.get_device_position() == 1)
     sleep(2.6)
     bundle_a8d24bcb.top0145_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(orb_outter_door_device.get_device_position() == 1)
+    sleep(18.6)
+    bundle_a8d24bcb.top0147_dialogue.cue_start()
 # end of recorded sequences

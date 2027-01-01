@@ -7,9 +7,13 @@
 
 static_array<quest_deadflower_blight_champion, 3> _blight
 
+# one recording: the third blight comes 18.2 s after the first two
 def begin():
-    for b in _blight:
-        b.begin()
+    _blight[0].begin()
+    _blight[1].begin()
+
+def begin_last():
+    _blight[2].begin()
 
 def dead():
     return _blight[0].dead() and _blight[1].dead() and _blight[2].dead()

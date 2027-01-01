@@ -3,6 +3,7 @@
 "game" (only the few bytes guest.py recognises it by), runs a function of it in a loop on some threads and sleeps in the kernel on others. No game needed.
 With D1_NATIVE_PID set to a running d1native the read-only part is tried on the real program too."""
 import contextlib
+import importlib.util
 import os
 from pathlib import Path
 import struct
@@ -200,12 +201,50 @@ class Names(unittest.TestCase):
         p.patch.assert_called_once_with(5, b'x')
 
 
+class MacWithoutTheEmulator(unittest.TestCase):
+    """What of it can be tried without a Mac and without the game (native/mac/bots_port.c is the other end)."""
+    def test_code_goes_through_the_translator_and_data_does_not(self):
+        p = guest.MacNative.__new__(guest.MacNative)
+        p._ask = mock.Mock(return_value=1)
+        with mock.patch.object(guest.MacProc, 'write') as plain:
+            p.write(0x40C000010, b'x' * 5000)       # a page of code of the bots' own
+            plain.assert_not_called()
+            self.assertEqual([c.args for c in p._ask.call_args_list], [(2, 4096, 0x40C000010, b'x' * 4096), (2, 904, 0x40C001010, b'x' * 904)])
+            p.write(0x400500000, b'y')
+            plain.assert_called_once_with(0x400500000, b'y')
+        p.alloc(4096, code=True)
+        self.assertEqual(p._ask.call_args.args, (1, 4096))
+
+    def test_the_translators_own_memory_is_never_looked_through(self):
+        p = guest.MacNative.__new__(guest.MacNative)
+        whole = lambda self, lo=0, hi=0, writable=False: [guest.Region(0x300000000, 0x600000000, True)]
+        with mock.patch.object(guest.MacProc, 'regions', whole):
+            got = [(r.start, r.start + r.size) for r in p.regions()]
+        self.assertEqual(got, [(0x400000000, 0x410000000), (0x4C0000000, 0x800000000)])
+
+    def test_both_ends_agree_on_the_question(self):
+        text = (ROOT / 'native' / 'mac' / 'bots_port.c').read_text(encoding='utf-8')
+        self.assertIn('PAGE_OF_CODE = 1, PATCH = 2', text)
+        self.assertIn(f'u8 bytes[{guest.MacNative.CHUNK}];', text)
+
+    def test_the_team_tool_loads_on_every_system(self):
+        spec = importlib.util.spec_from_file_location('d1_teams', ROOT / 'tools/ps4_setup/d1-teams.py')
+        teams = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(teams)
+        self.assertEqual(teams.team_byte(0x1000, 1), 0x1000 + 0xE8 + 0x1D08)
+
+    def test_the_mac_script_offers_them_on_this_pc_and_plays_the_servers_elsewhere(self):
+        text = (ROOT / 'macos' / 'd1-mac.sh').read_text(encoding='utf-8')
+        own, hosted, fill = (text.index(x) for x in ('export D1_BOTS_PYTHON=', 'start_emulator_hosted() {', 'D1_BOTS_SERVER_FILL=1'))
+        self.assertTrue(own < hosted < fill)
+
+
 @unittest.skipUnless(os.environ.get('D1_NATIVE_PID'), 'D1_NATIVE_PID is not set: no running d1native to look at')
 class Native(unittest.TestCase):
     def test_the_real_program(self):
         pid = int(os.environ['D1_NATIVE_PID'])
         p, base = guest.attach(guest.Client(pid, 'd1native', True))
-        self.assertEqual(base, guest.NATIVE_BASE)
+        self.assertIn(base, guest.NATIVE_BASES)
         self.assertTrue(p.alive())
 
 

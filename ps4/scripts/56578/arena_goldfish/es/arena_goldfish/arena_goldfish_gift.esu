@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\arena_goldfish\arena_goldfish_gift.esu
+#
+# Variks' gift (row wardens_gift.o_wardens_gift): the crate he leaves with a room's last wave, as
+# in the Prison of Elders. Our name for the class.
+
+object o_wardens_gift
+
+def give():
+    o_wardens_gift.create()
+
+def take_away():
+    o_wardens_gift.delete_object()

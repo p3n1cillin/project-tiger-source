@@ -49,6 +49,7 @@ squad sq_floor_thrall_c
 object o_gate_intro
 object o_gate_blocker
 object o_gate_exit
+encounter_handle bundle_995fbd7f  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_launchtubes_m7)
@@ -144,3 +145,12 @@ script sc_inner():
     sleep_until(sq_floor_thrall_a.area_entered())
     sleep_until(pt_floor_inner.is_triggered())
     place_squads([sq_floor_thrall_a, sq_floor_thrall_b, sq_floor_thrall_c], [])
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_tube_trooper_b.was_reported_alive())
+    sleep_until(sq_tube_trooper_b.alive_count() == 0)
+    sleep(4.5)
+    bundle_995fbd7f.seq_dialog_selection_eris_roar_1.cue_start()
+# end of recorded sequences

@@ -29,7 +29,7 @@ export const spec = {
       name: "phase_prep",
       region: REGION,
       short: "the preparations: console to defence (the start)",
-      comment: `the start (inferred from its name, prep), so once the party is ready the activity goes live here. Five objectives in the order of the export's rows (ours): pobj_console (the library console, gl_library_console: the game has no place for that scan point, nor for gl_turret_billboard, so these two end by themselves after 30 s, ours), pobj_library (done when the phase's trigger pt_library has fired, bound to tv_library; inferred from the names; or after 180 s, ours: its waypoint, itself ours, is 1.3 m outside that volume, so the trigger may never fire), pobj_workshop (a Ghost scans the weapons table, gl_weapons_table), pobj_activate_turrets (the five turret objects are raised; a Ghost scans gl_turret_billboard) and pobj_defend (the ambush: it starts when pt_ambush has fired, bound to tv_ambush, inferred, and is done when the ambush squads are dead). Each objective has an incoming and a completion line and no trigger of its own. The launcher shell object is raised with the first. The ambush's three waves of squads, the hawk and the three skiffs are the encounter bundle's (${LAB}), placed in the order of their names (ours). The glyphs, the sequences, and the second and third library and workshop lines are not written.`,
+      comment: `the start (inferred from its name, prep), so once the party is ready the activity goes live here. Five objectives in the order of the export's rows (ours): pobj_console (the library console, gl_library_console: the game has no place for that scan point, so this one ends by itself after 30 s, ours), pobj_library (done when the phase's trigger pt_library has fired, bound to tv_library; inferred from the names; or after 180 s, ours: its waypoint, itself ours, is 1.3 m outside that volume, so the trigger may never fire), pobj_workshop (a Ghost scans the weapons table, gl_weapons_table), pobj_activate_turrets (the five turret objects are raised; a Ghost scans gl_turret_billboard) and pobj_defend (the ambush: it starts when pt_ambush has fired, bound to tv_ambush, inferred, and is done when the ambush squads are dead). Each objective has an incoming and a completion line and no trigger of its own. The launcher shell object is raised with the first. The ambush's three waves of squads, the hawk and the three skiffs are the encounter bundle's (${LAB}), placed in the order of their names (ours). The glyphs, the sequences, and the second and third library and workshop lines are not written.`,
       objectives: ["pobj_console", "pobj_library", "pobj_workshop", "pobj_activate_turrets", "pobj_defend"],
       decls: [["object", "o_launcher_shell"]],
       instances: [SCANNER("il_scan")],
@@ -48,7 +48,7 @@ ${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_weapons_table")}
 pobj_workshop.finish()
 pobj_activate_turrets.announce()
 ${LAB}.raise_turrets()
-${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_turret_billboard", UNPLACED)}
+${SCAN("il_scan", "0x89C2DAB7", "phase_prep.gl_turret_billboard", "180)  # ours: a player has been seen to scan it, 28 s after it came up")}
 pobj_activate_turrets.finish()
 pobj_defend.announce()
 sleep_until(pt_ambush.is_triggered())
@@ -118,7 +118,7 @@ set_activity_complete()`,
     {
       bundle: LAB,
       id: 0xc7ffb218,
-      header: `The research lab: the bundle 0xc7ffb218 (the world's one slice set; no name found for it). Written: the five turret objects, the two salvage bombs and the alarm, and the squads in groups by their names (the ambush: three waves, the first hawk and three skiffs; the first bomb: the left side and two skiffs; the second bomb: the right side and two skiffs; the boss: the boss, four fodder and the second hawk). The groups, the order and which phase places which are ours (inferred from the names). Not written: the four enemy objectives (ambush, left, right and boss), the squad members (pilots and the boss), the path points of the hawks (cps_hawk_*), the squad group, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The research lab: the bundle 0xc7ffb218 (the world's one slice set; no name found for it). Written: the five turret objects, the two salvage bombs and the alarm, and the squads in groups by their names (the ambush: three waves, the first hawk and three skiffs; the first bomb: the left side and two skiffs; the second bomb: the right side and two skiffs; the boss: the boss, four fodder and the second hawk). The groups, the order and which phase places which are ours (inferred from the names). Not written: the four enemy objectives (ambush, left, right and boss), the squad members (pilots and the boss), the squad group, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         e.obj("o_turret_1", "o_turret_2", "o_turret_3", "o_turret_4", "o_turret_5");
         const side = (side, n) => [

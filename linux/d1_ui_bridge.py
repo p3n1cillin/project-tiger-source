@@ -45,15 +45,19 @@ HANDLERS = {
     "tools/open-items": "ui_tools_open_items",
     "tools/open-sandbox": "ui_tools_open_sandbox",
     "friends/action": "ui_friends_action",
+    "clan/action": "ui_clan_action",
     "window/close": "ui_window_close",
     "open/external": "ui_open_external",
 }
 MODES = ("ours", "this-pc", "test", "test-this-pc")
+FRIENDS_MODES = ("friends-host", "friends-join")      # servers on a player's own PC (d1-link)
+JOIN_CODE = re.compile(r"tiger-[0-9a-f]{96}")
 TEST_MODES = ("test", "test-this-pc")      # every test feature (session picker, activities, teleport, items, lab toggles) is for these only
 LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
 GUARDIANS = ("this-pc", "ours", "test")      # whose Guardian "Start over" can set aside
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
+CLAN_OPS = ("refresh", "create", "join", "leave", "invite", "kick", "open", "close")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
 HOME_TARGETS = ("settings", "setup", "report-send", "report-save", "activities", "known-issues")      # "activities" is test-only
 LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 shipped (emulator General console_language); 1 = English
@@ -61,7 +65,7 @@ LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 ship
 # estate (ps4/d1-server/crates/d1-pkg/src/manifest.rs LANGUAGES: en fr it de sp jpn pt). Locale 0 is language-independent.
 PACKAGE_LOCALES = {1: 1, 2: 2, 3: 5, 4: 4, 5: 3, 6: 0, 7: 17}
 INFO_MAX = 16 * 1024
-PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends"
+PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL, CLANS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends", "https://d1reimagined.com/api/clans"
 NOTICE_PATH = "/api/notice"
 
 
@@ -98,7 +102,9 @@ def parse_action(text):
     if kind == "home/open" and p.get("target") not in HOME_TARGETS:
         return None, "unknown home target"
     if kind == "home/play":
-        if p.get("mode") not in MODES:
+        if p.get("mode") == "friends-join" and not (isinstance(p.get("code"), str) and JOIN_CODE.fullmatch(p["code"])):
+            return None, "friends-join requires a whole join code"
+        if p.get("mode") not in MODES + FRIENDS_MODES:
             return None, "home/play requires payload.mode of ours, this-pc, test or test-this-pc"
         if p.get("mode") in TEST_MODES and "session" in p:
             # "test-together" (the Test servers' shared set) is the hosted Test server's own button: never This PC, no activity
@@ -134,6 +140,11 @@ def parse_action(text):
             return None, "unknown friends op"
         if p["op"] != "refresh" and not name_ok(p.get("name")):
             return None, "friends/action requires a valid payload.name"
+    if kind == "clan/action":
+        if p.get("op") not in CLAN_OPS:
+            return None, "unknown clan op"
+        if any(not isinstance(p.get(k, ""), str) or len(p.get(k, "")) > most for k, most in (("name", 26), ("tag", 4))):
+            return None, "clan/action has a bad name or tag"
     return {**p, "type": kind}, ""
 
 
@@ -183,7 +194,7 @@ def display_to_env(p):
             "D1_OVERLAY": "1" if p["showFps"] else "", "D1_LAUNCHER_FPS60": "1" if p["fps60"] else ""}
 
 
-GAME_KEYS = ("discord", "native", "towerNpcs", "startItems")
+GAME_KEYS = ("discord", "direct", "native", "towerNpcs", "noIdleKick", "ascendToLight", "startItems")
 
 
 def sensitivity_ok(v):
@@ -398,16 +409,18 @@ def controls_message(env, saved=False, error=""):
 
 def game_message(env, discord, has_native, saved=False, error=""):
     """The state/game message, as display_message. `discord`: the switch as the start scripts read it (discord_on in d1-launcher.py). The page
-    leaves out what is not there: d1native without its files."""
-    gone = [] if has_native else ["native"]
-    return message("state/game", {"discord": bool(discord), "native": env.get("D1_LAUNCHER_NATIVE") == "1", "towerNpcs": env.get("D1_LAUNCHER_TOWER_NPCS") != "0",
-                                  "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
+    leaves out what is not there: d1native without its files, and noIdleKick and ascendToLight, which only Start-D1Session.ps1 reads."""
+    gone = ([] if has_native else ["native"]) + ["noIdleKick", "ascendToLight"]
+    return message("state/game", {"discord": bool(discord), "direct": env.get("D1_LAUNCHER_DIRECT") != "0", "native": env.get("D1_LAUNCHER_NATIVE") == "1", "towerNpcs": env.get("D1_LAUNCHER_TOWER_NPCS") != "0",
+                                  "noIdleKick": env.get("D1_LAUNCHER_NO_IDLE_KICK") == "1",
+                                  "ascendToLight": env.get("D1_LAUNCHER_ASCEND_TO_LIGHT") == "1", "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
 
 
 def game_to_env(p):
     """The settings file lines for a checked settings/save-game payload, less Discord's (discord_lines in d1-launcher.py); "" removes the line."""
-    return {"D1_LAUNCHER_NATIVE": "1" if p["native"] else "", "D1_LAUNCHER_TOWER_NPCS": "" if p["towerNpcs"] else "0",
-            "D1_LAUNCHER_START_ITEMS": "1" if p["startItems"] else ""}
+    return {"D1_LAUNCHER_DIRECT": "" if p["direct"] else "0", "D1_LAUNCHER_NATIVE": "1" if p["native"] else "", "D1_LAUNCHER_TOWER_NPCS": "" if p["towerNpcs"] else "0",
+            "D1_LAUNCHER_NO_IDLE_KICK": "1" if p["noIdleKick"] else "",
+            "D1_LAUNCHER_ASCEND_TO_LIGHT": "1" if p["ascendToLight"] else "", "D1_LAUNCHER_START_ITEMS": "1" if p["startItems"] else ""}
 
 
 # The key bindings: the launcher keeps them in <its folder>/input/ (KEY_FILES) and a start lends them to the emulator (lend_keys below). The
@@ -719,11 +732,22 @@ def friends_message(status, body):
             friends = [{"name": f["name"], "online": f.get("online") is True} for f in fr if isinstance(f, dict) and name_ok(f.get("name"))]
             return message("state/friends", {"friends": friends, "incoming": names(inc), "outgoing": names(out), "error": ""})
         err = "Friends gave an answer Destiny does not understand."
-    elif status == 0:
-        err = "Friends are not available right now (no connection)."
-    elif doc is not None and isinstance(doc.get("error"), str) and 400 <= status < 500:
-        err = sanitize(doc["error"])
-    return message("state/friends", {"error": err or f"Friends are not available right now (status {status})."})
+    return message("state/friends", {"error": err or _site_error("Friends", status, doc)})
+
+
+def _site_error(what, status, doc):
+    if status == 0:
+        return f"{what} are not available right now (no connection)."
+    said = sanitize(doc["error"]) if doc is not None and isinstance(doc.get("error"), str) and 400 <= status < 500 else ""
+    return said or f"{what} are not available right now (status {status})."
+
+
+def clan_message(status, body):
+    """The state/clan message for GET/POST <site>/api/clans: the website's own shape (website/worker/clans.mjs), which the page checks."""
+    doc = _json_object(body) if status else None
+    if status == 200 and doc is not None:
+        return message("state/clan", {**doc, "error": ""})
+    return message("state/clan", {"error": _site_error("Clans", status, doc)})
 
 
 # ---------------------------------------------------------------- the page: the built files over loopback, and the window.chrome.webview shim

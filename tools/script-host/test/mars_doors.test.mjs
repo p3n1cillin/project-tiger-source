@@ -42,7 +42,7 @@ describe("script text", () => {
   it("Exclusion Zone places the boss's two guards after him and waits only for him", () => {
     const c = text(M01, "enc_checkpoint_m01.es");
     const lane = c.slice(c.indexOf("script lane_boss():"), c.indexOf("def psions_thinned"));
-    const order = ["sq_boss.place()", "sq_boss_legionary_a.place()", "sq_boss_legionary_b.place()", "squads_dead([sq_boss], [])", "boss_done = true"].map((s) => lane.indexOf(s));
+    const order = ["sq_boss.place()", "lane_guards.wake()", "squads_dead([sq_boss], [])", "boss_done = true", "sq_boss_legionary_a.place()", "sq_boss_legionary_b.place()"].map((s) => lane.indexOf(s));
     assert.ok(order.every((i) => i >= 0), `every step is there: ${order}`);
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
   });
@@ -223,7 +223,7 @@ describe("The Black Garden's doors on the content export", { skip }, () => {
     // the controls and the heart's door stand shut from the start of the lower garden
     near(one(e, "o_device_control_east", "pos", 0), one(e, "o_device_control_west", "pos", 0), "created together");
     const heartDoor = "sp_specops_door.o_door";
-    assert.ok(one(e, heartDoor, "make") <= incoming(logs, "phase_lowergarden.sp_objective_glyphs") + 1.5);
+    assert.ok(one(e, heartDoor, "make") <= incoming(logs, "phase_lowergarden.sp_objective_glyphs") + 2.5); // its card stays 2 s
     // the west glyph: cage, 4 s, control 1, 2 s, scaffolding and eye, cage 1, 1 s, cage gone
     const cageW = one(e, "o_west_ghost_cage", "make");
     near(one(e, "o_device_control_west", "pos", 1), cageW + 4, "the west control 4 s after its cage");

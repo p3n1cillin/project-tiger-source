@@ -7,7 +7,7 @@
 //! The tables are compiled in and parsed once ([`tables`]). A malformed row is a generator bug, so
 //! parsing panics with the file and line rather than skipping it silently.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use d1_loadout::model::Tier;
@@ -53,6 +53,9 @@ const GEAR_STATS: [u32; 2] = [368_428_387, 3_897_883_278];
 const SHIP_BUCKET: u32 = 284_967_655;
 /// The manifest's two activity types of a raid: Crota's End has one of its own.
 const RAID_TYPES: [u32; 2] = [2_043_403_989, 837_773_392];
+
+/// Those of a strike: alone, in a playlist, as a Nightfall or as an old weekly heroic.
+const STRIKE_TYPES: [u32; 6] = [4_110_605_575, 2_374_845_592, 2_889_152_536, 344_644_403, 575_572_995, 4_164_571_395];
 
 impl ItemDef {
     pub fn is_engram(&self) -> bool {
@@ -154,6 +157,10 @@ impl ActivityDef {
     pub fn is_raid(&self) -> bool {
         RAID_TYPES.contains(&self.activity_type)
     }
+
+    pub fn is_strike(&self) -> bool {
+        STRIKE_TYPES.contains(&self.activity_type)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -228,6 +235,8 @@ pub struct Tables {
     pub reward_display: HashMap<u32, u32>,
     /// `(Weekly Bonus Remaining: N)` marker item -> N.
     pub weekly_bonus: HashMap<u32, u32>,
+    /// The talent nodes that raise a reputation: the grid's content index, the node, the progression.
+    pub reputation_perks: HashSet<(u16, usize, &'static str)>,
     pub record_books: HashMap<u32, RecordBookDef>,
     pub records: HashMap<u32, Vec<u32>>,
     pub objectives: HashMap<u32, ObjectiveDef>,
@@ -244,6 +253,7 @@ const DROP_BANDS: &str = include_str!("tables/drop_bands.tsv");
 const PROGRESSIONS: &str = include_str!("tables/progressions.tsv");
 const GRIDS: &str = include_str!("tables/talent_grids.tsv");
 const ROLLS: &str = include_str!("../../../../../fixtures/56578/items/talent-grid-nodes.tsv");
+const REPUTATION_PERKS: &str = include_str!("tables/reputation_perks.tsv");
 const ACTIVITIES: &str = include_str!("tables/activities.tsv");
 const REWARD_DISPLAY: &str = include_str!("tables/reward_display.tsv");
 const WEEKLY_BONUS: &str = include_str!("tables/weekly_bonus.tsv");
@@ -422,6 +432,9 @@ fn parse_all() -> Tables {
     };
     let reward_display = pairs("reward_display.tsv", REWARD_DISPLAY);
     let weekly_bonus = pairs("weekly_bonus.tsv", WEEKLY_BONUS);
+    let reputation_perks = rows("reputation_perks.tsv", REPUTATION_PERKS, 3)
+        .filter_map(|(n, f)| Some((crate::content::grid_index(num("reputation_perks.tsv", n, f[0]))?, num::<usize>("reputation_perks.tsv", n, f[1]), f[2])))
+        .collect();
 
     let mut record_books = HashMap::new();
     for (n, f) in rows("record_books.tsv", RECORD_BOOKS, 6) {
@@ -540,6 +553,7 @@ fn parse_all() -> Tables {
         activities,
         reward_display,
         weekly_bonus,
+        reputation_perks,
         record_books,
         records,
         objectives,
@@ -610,7 +624,7 @@ mod tests {
     #[test]
     fn every_table_header_cites_its_source() {
         for (name, text) in [
-            ("items", ITEMS), ("drop_bands", DROP_BANDS), ("progressions", PROGRESSIONS), ("grids", GRIDS), ("activities", ACTIVITIES),
+            ("items", ITEMS), ("drop_bands", DROP_BANDS), ("progressions", PROGRESSIONS), ("grids", GRIDS), ("reputation_perks", REPUTATION_PERKS), ("activities", ACTIVITIES),
             ("reward_display", REWARD_DISPLAY), ("weekly_bonus", WEEKLY_BONUS), ("record_books", RECORD_BOOKS),
             ("records", RECORDS), ("objectives", OBJECTIVES), ("quests", QUESTS), ("grimoire", GRIMOIRE),
             ("engram_pools", ENGRAM_POOLS), ("mark_limits", MARK_LIMITS),

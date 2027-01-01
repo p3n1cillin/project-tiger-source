@@ -16,6 +16,8 @@ use super::Rng;
 /// Out of 1000 (open values, ours).
 pub const CHANCE: u32 = 500;
 pub const EXOTIC_SHARD_CHANCE: u32 = 20;
+/// A gold event's experience: measured twice in the original by Project Golden Age. The other tiers' stay the players' figures.
+const GOLD_XP: u32 = 5500;
 /// The daily counter of a character's gold events.
 const GOLD_TODAY: &str = "public_event.gold";
 
@@ -89,13 +91,13 @@ pub fn payout(event: Event, first: bool, level: u32, rng: &mut Rng) -> Payout {
             stack(event.material, 15);
             stack(Some(MOTE_OF_LIGHT), 5);
             stack(Some(EXOTIC_SHARD), u32::from(rng.chance(EXOTIC_SHARD_CHANCE)));
-            (p.xp, p.reputation) = (4000, 25);
+            (p.xp, p.reputation) = (GOLD_XP, 25);
         }
         Tier::Gold => {
             stack(Some(GLIMMER), 200);
             stack(event.material, some(2, 5));
             stack(Some(MOTE_OF_LIGHT), some(1, 2));
-            (p.xp, p.reputation) = (1500, 25);
+            (p.xp, p.reputation) = (GOLD_XP, 25);
         }
     }
     p.stacks.retain(|(_, n)| *n > 0);
@@ -159,15 +161,15 @@ mod tests {
         let word = format!("gold:{IRON}");
         pay(&mut s, "silver", 1); // no gold one: the bundle is still open
         let (g, first) = pay(&mut s, &word, 2);
-        assert_eq!((first.xp, first.reputation, first.engram, g.items.len()), (4000, 25, Some(Quality::Legendary), 1));
+        assert_eq!((first.xp, first.reputation, first.engram, g.items.len()), (GOLD_XP, 25, Some(Quality::Legendary), 1));
         for (item, n) in [(LEGENDARY_MARKS, 15), (IRON, 15), (MOTE_OF_LIGHT, 5)] {
             assert!(first.stacks.contains(&(item, n)), "{first:?}");
         }
         let (_, second) = pay(&mut s, &word, 3);
-        assert_eq!((second.xp, second.reputation), (1500, 25));
+        assert_eq!((second.xp, second.reputation), (GOLD_XP, 25));
         assert!(second.stacks.contains(&(GLIMMER, 200)) && second.engram != Some(Quality::Legendary), "{second:?}");
         s.now += 12 * 3600;
-        assert_eq!(pay(&mut s, &word, 4).1.xp, 4000, "after 09:00 UTC");
+        assert_eq!(pay(&mut s, &word, 4).1.engram, Some(Quality::Legendary), "after 09:00 UTC");
     }
 
     #[test]

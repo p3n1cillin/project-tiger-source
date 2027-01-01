@@ -685,6 +685,16 @@ class SetRunDryRun(unittest.TestCase):
         env, _, _ = self.run_set('together', flags=['together-fresh.on'])
         self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
 
+    def test_crucible_fill_can_be_limited_to_the_test_servers(self):
+        for session, flags, expected in (
+            ('together', [], None), ('test-together', ['pvp-bots-test.on'], '1'),
+            ('together', ['pvp-bots-test.on'], None), ('orbit', ['pvp-bots.on'], None),
+            ('together', ['pvp-bots.on'], '1'), ('test-together', ['pvp-bots.on'], '1'),
+        ):
+            env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
+            self.assertEqual(env.get('D1_PVP_BOT_FILL'), expected, (session, flags))
+            self.assertEqual(env.get('D1_BOT_CARDS'), expected, (session, flags))
+
     def test_chat_is_in_the_shared_sets_only_behind_its_flag(self):
         for session in ('together', 'test-together'):
             env, _, out = self.run_set(session, tester=session, tier='tester')
@@ -702,9 +712,10 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('D1_CHAT', env)
         self.assertNotIn('--seat-bind', out)
 
-    def test_public_events_can_be_on_for_the_test_servers_alone(self):
+    def test_public_events_can_be_on_for_both_shared_sets_or_the_test_servers_alone(self):
         for session, flags, on in (('test-together', [], None), ('test-together', ['public-events-test.on'], '1'),
-                                   ('together', ['public-events-test.on'], None)):
+                                   ('together', ['public-events-test.on'], None), ('together', ['public-events.on'], '1'),
+                                   ('test-together', ['public-events.on'], '1'), ('orbit', ['public-events.on'], None)):
             env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
             self.assertEqual(env.get('D1_AH_PUBLIC_AMBIENT'), on, (session, flags))
             self.assertNotIn('D1_AH_PUBLIC_PATROL_CONTENT', env)
@@ -738,6 +749,7 @@ class SetRunDryRun(unittest.TestCase):
         env, log, out = self.run_set('mission1', flags=['store-lab.on'])
         self.assertEqual(env['D1_STORE'], '1')
         self.assertEqual(env['D1_CREATE_IF_NEW'], '1')
+        self.assertEqual(env['D1_REWARDS'], '1')
         self.assertEqual(env['D1_STORE_PLAYER'], 'talice')
         self.assertEqual(env['D1_MP_ONE_PLAYER'], '1')   # their save whatever name their game reports
         self.assertIn('store: on dir=', log)

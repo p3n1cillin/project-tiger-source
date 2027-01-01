@@ -8,7 +8,7 @@
 # entrance, go to the objective's entrance (the gate guards are woken by their volume on the way)
 # and use the door (done when its console, pf_i_door_placement, is used; the gate behind it stands
 # shut from the citadel's entrance on, where the overlook's Hive are placed; a console not used
-# counts as used 45 s after the door's trigger, pt_objective_door; ours). The dialogue triggers
+# counts as used 180 s after the door's trigger, pt_objective_door; ours). The dialogue triggers
 # (pt_dialog120_played, pt_play_m02_10t) and the respiration points are not used. The launch
 # tubes' squads (the gate guards, the court, the tubes) are in a bundle with no name found and are
 # not written.
@@ -22,6 +22,7 @@ trigger_volume tv_spawn_gate_guards
 player_trigger pt_spawn_gate_guards bind(tv_spawn_gate_guards)
 trigger_volume tv_objective_door
 player_trigger pt_objective_door bind(tv_objective_door)
+encounter_handle bundle_8fe8b05f  # recorded sequences
 
 script init(): pass
 
@@ -44,6 +45,13 @@ script main():
     pt_objective_door.reset()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(enc_turtle_uppercitadel_dlc03.console_used() or pt_objective_door.is_triggered() or enc_turtle_lowercitadel_dlc03.passed())
-    sleep_until_timeout(enc_turtle_uppercitadel_dlc03.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
+    sleep_until_timeout(enc_turtle_uppercitadel_dlc03.console_used() or enc_turtle_lowercitadel_dlc03.passed(), 180)  # stand-in, ours: at most this long when no prompt shows
     enc_turtle_uppercitadel_dlc03.disarm_console()
     pf_i_door.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_tv_uppercitadel_entrance.seq_is_up())
+    bundle_8fe8b05f.cue_intro.cue_start()
+# end of recorded sequences

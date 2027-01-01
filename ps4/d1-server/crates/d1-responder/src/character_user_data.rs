@@ -19,6 +19,7 @@
 //! ⚠ Build 56578 values: `ps4/fixtures/56578/rtti/services.tsv` row 702, `schemas.tsv`, `fields.tsv`.
 //! [`check_schemas`] compares them with the loaded schemas and refuses (one warning) on a mismatch.
 
+use crate::messages_seen::{self, newly_seen, Marks, Scope, SEEN_BYTES};
 use d1_rsat::{Decoder, Schemas};
 use std::collections::BTreeSet;
 use std::sync::Mutex;
@@ -34,6 +35,9 @@ pub const CHARACTER_TAG: u32 = 0x8080_1714;
 pub const CHARACTER_FIELD: usize = 7;
 /// Field [7]'s offset in `0x80801714`, which is at +0 of the profile object `0x80801743`.
 pub const PROFILE_OFFSET: usize = 11_328;
+/// The image's one-time messages already seen (fields.tsv `0x8080179e` field 1; the client reads it at
+/// +0xC, `0x54DAE8`), see [`crate::messages_seen`].
+const SEEN_OFFSET: usize = 12;
 /// The profile object.
 pub const PROFILE_TAG: u32 = 0x8080_1743;
 
@@ -91,6 +95,11 @@ pub fn note_702(body: &[u8]) {
     match extract(body) {
         Ok(image) => {
             let set = image.iter().filter(|b| **b != 0).count();
+            let before = crate::player_store::view(|s| s.chr().character_user_data.clone()).flatten();
+            let shown = newly_seen(before.as_deref().and_then(seen), seen(&image).unwrap_or(&[]), Scope::Character);
+            if !shown.is_empty() {
+                warn!("      💾 D1_CHARACTER_USER_DATA: one-time messages seen: {}", shown.join(", "));
+            }
             match crate::player_store::set_character_user_data(&image) {
                 Some(true) => warn_once(&format!("kept {set}"), format!("      💾 D1_CHARACTER_USER_DATA: kept the character user data (702, {set} non-zero bytes)")),
                 Some(false) => {}
@@ -99,6 +108,41 @@ pub fn note_702(body: &[u8]) {
         }
         Err(e) => warn_once(&format!("702 {e}"), format!("      ⛔ D1_CHARACTER_USER_DATA: a 702 body ({} B) is not kept: {e:#}", body.len())),
     }
+}
+
+fn seen(image: &[u8]) -> Option<&[u8]> {
+    image.get(SEEN_OFFSET..SEEN_OFFSET + SEEN_BYTES)
+}
+
+/// The profile bytes to put on the wire: `profile` with the character's one-time messages seen as
+/// [`messages_seen::marks`] says. Without marks, or on any failure (warned once per cause), `profile`
+/// unchanged. The kept image is already in it ([`apply`]).
+pub fn serve(profile: Vec<u8>, marks: Marks) -> Vec<u8> {
+    if marks == Marks::None {
+        return profile;
+    }
+    match with_marks(&profile, marks) {
+        Ok(p) => {
+            warn_once("marked", "      ⭐ D1_MESSAGES_SEEN: the character goes out with its one-time messages seen".into());
+            p
+        }
+        Err(e) => {
+            warn_once(&format!("marked {e}"), format!("      ⛔ D1_MESSAGES_SEEN: the profile is served unchanged: {e:#}"));
+            profile
+        }
+    }
+}
+
+fn with_marks(profile: &[u8], marks: Marks) -> anyhow::Result<Vec<u8>> {
+    check_schemas()?;
+    let mut object = d1_rsat::decode(PROFILE_TAG, profile)?.object;
+    // A field that is absent on the wire keeps the client's default; encoding it again would send zero.
+    anyhow::ensure!(d1_rsat::encode(PROFILE_TAG, &object)?.payload == profile, "not a profile with every field present");
+    let at = PROFILE_OFFSET + SEEN_OFFSET;
+    messages_seen::mark(&mut object[at..at + SEEN_BYTES], Scope::Character, marks);
+    let out = d1_rsat::encode(PROFILE_TAG, &object)?.payload;
+    anyhow::ensure!(d1_rsat::decode(PROFILE_TAG, &out)?.object == object, "the marked profile does not read back");
+    Ok(out)
 }
 
 /// Write `image` into a decoded profile object. True when the object changed.

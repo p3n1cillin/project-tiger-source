@@ -22,15 +22,16 @@ import { makeRaidState } from "./raid_state.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GEN = process.env.CB_GENERATED_DIR ?? join(HERE, "..", "content", "generated");
+const RUN = process.env.D1_WRATH_STATE_DIR || GEN;
 const SIDECAR = resolve(HERE, "../../../tools/script-host/src/sidecar.mjs");
 const GIVE_UP_S = 30;          // ours: so long somebody may be on the way to the player who is down
 const AWAY_S = 75;             // ours: the same, when every bot that stands is in another time
 const BRAINS_BACK_S = 60;      // ours: so long the brains may be silent (a restart) before the scripts' own word counts again
 
 const note = (text) => process.stderr.write(`crucible-bots: ${text}\n`);
-const raid = makeRaidState({ file: join(GEN, "raid.json"), note });
-const people = makePeople({ note });
 const hands = makeHands({ note });
+const raid = makeRaidState({ file: join(RUN, "raid.json"), note, hands });
+const people = makePeople({ note });
 
 const read = { at: 0, poses: undefined };
 // What the brains last wrote (bot-poses.json), read at most four times a second; undefined while they are not running.
@@ -38,7 +39,7 @@ function poses() {
     const now = Date.now();
     if (now - read.at >= 250) {
         read.at = now;
-        try { read.poses = JSON.parse(readFileSync(join(GEN, "bot-poses.json"), "utf8")); } catch { read.poses = undefined; }
+        try { read.poses = JSON.parse(readFileSync(join(RUN, "bot-poses.json"), "utf8")); } catch { read.poses = undefined; }
     }
     return read.poses && now / 1000 - (read.poses.t ?? 0) <= 3 ? read.poses : undefined;
 }
@@ -54,7 +55,7 @@ function withBots() {
     if (poses()) botsUntil = Date.now() + BRAINS_BACK_S * 1000;
     if (Date.now() < botsUntil) return true;
     // the bots are being put into the game (bodylab/floorspot.py): one can fall before the brains' first line
-    try { return Date.now() / 1000 < (JSON.parse(readFileSync(join(GEN, "bots-coming.json"), "utf8")).until ?? 0); } catch { return false; }
+    try { return Date.now() / 1000 < (JSON.parse(readFileSync(join(RUN, "bots-coming.json"), "utf8")).until ?? 0); } catch { return false; }
 }
 
 const party = { dead: false, help: false };
@@ -94,6 +95,7 @@ function main() {
                 raid.wipeIs(m.dead);
             }
             if (m.type === "tick_done") {
+                hands.observeRelay(poses());
                 raid.write();
                 const word = partyWord();
                 if (word) { toHost(word); if (word.type === "all_dead") raid.wipeIs(word.dead); }

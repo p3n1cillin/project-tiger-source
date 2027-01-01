@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import types
 import unittest
 from http.server import ThreadingHTTPServer
@@ -270,6 +271,29 @@ class Page(unittest.TestCase):
         self.running, self.sent[:] = False, []
         self.assertTrue(self.ask('/api/switch', {'on': True})[1]['ok'])
         self.assertEqual(self.sent, [], 'no game, nothing to tell')
+
+    def test_a_refused_request_is_read_so_its_answer_arrives(self):
+        """Closed with the body unread, the connection is reset, and the answer can be lost (seen on Windows)."""
+        left, handler = [], self.server.RequestHandlerClass
+        finish = handler.finish
+
+        def look(h):
+            h.connection.setblocking(False)
+            try:
+                left.append(len(h.rfile.read1(65536) or b''))
+            except OSError:
+                left.append(0)
+            h.connection.setblocking(True)
+            finish(h)
+
+        with mock.patch.object(handler, 'finish', look):
+            for head in ({'Origin': 'https://example.com'}, {'Content-Type': 'text/plain'}):
+                self.assertEqual(self.ask('/api/switch', {'on': True, 'more': 'x' * 4096}, **head)[0], 403)
+            for _ in range(200):  # the server is done with the connection a moment after its answer
+                if len(left) == 2:
+                    break
+                time.sleep(0.01)
+        self.assertEqual(left, [0, 0], 'nothing is left unread when the connection closes')
 
     def test_save_make_share_and_back_to_the_original(self):
         making.switch(self.tmp.name, True)

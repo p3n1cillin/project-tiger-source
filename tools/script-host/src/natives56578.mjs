@@ -46,7 +46,7 @@ function memberDied(state, member, squad) {
 export function bindSquadReports(runtime, reports, itemKey, assistReports, waitState) {
   const { writer } = runtime;
   reportsByWriter.set(writer, reports);
-  if (waitState) waitStateByWriter.set(writer, { ...waitState, now: () => runtime.now });
+  if (waitState) waitStateByWriter.set(writer, { ...waitState, world: runtime.world, now: () => runtime.now });
   if (assistReports) assistByWriter.set(writer, assistReports);
   // The emitted state only stamps placedAt when bodies increase. Observe this
   // writer's placement calls so a second place() of the same roster resets too.
@@ -189,13 +189,16 @@ export function bindDeviceReset(runtime) {
 // as already sent: a hard wipe does not count the cue's script among those that wrote (no encounter is built again because of
 // one), and the line is not made again. A looping piece whose stop has run is not started: the two hang on different events,
 // and it would never end. A cue's thread is not paused with its bundle, so an event is followed when it happens.
+const MUSIC_ROW = 11;
 const CUE_THREAD = /(^|\.)seq_cue_\d+$/;
 const cuesByWriter = new WeakMap();
 
-export function bindCues(runtime) {
+export function bindCues(runtime, bundles = runtime.bundles) {
   const { journal, writer } = runtime;
   const cues = {
+    bundles,
     done: new Set(),
+    sections: new Map(), // score row -> the sections enabled so far, 0 once it has ended
     quietly(call) {
       const note = journal.note;
       journal.note = (change) => journal.noteRestored(change);
@@ -326,6 +329,17 @@ export function installNatives56578(bs, log) {
         return bs.nativeRegistry.lookup("set_public_event_tier")(self, [self.objective.tier ?? 0], "set_public_event_tier");
       }
     );
+    // <player_objective>.nav_points_activate(a, b, ...): a waypoint on each. BullShcript has one, the client's objective ten (56578
+    // 0x3d87b0, records of 64 bytes). The first goes BullShcript's way, session.mjs puts the rest behind it (markers).
+    bs.nativeRegistry.rowVerb((self) => self.row?.typeId === self.types.PlayerObjective, (self, method, args) => {
+      const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+      if (method.startsWith("nav_point_")) waitStateByWriter.get(self.writer)?.markers?.delete(key); // one again, or none
+      if (method !== "nav_points_activate") return undefined;
+      const refs = args.map((a) => bs.boundObjectOf(a)?.row).filter(Boolean)
+        .map(({ bundle, typeId, typeIndex }) => ({ ref: { bundle, typeId, typeIndex } }));
+      waitStateByWriter.get(self.writer)?.markers?.set(key, refs);
+      return bs.nativeRegistry.lookup("nav_point_activate")(self, [args[0]], "nav_point_activate");
+    });
     // #945 (D1_AH_SCRIPTS_DEVICE_ROWS): BullShcript writes a device command only to an Object row. On a device row the position
     // goes out as that row's own change, its stamp one up per command; snap_device_position() is there at once, without moving
     // to it. Off, or on any other row, the shared verb answers.
@@ -338,8 +352,9 @@ export function installNatives56578(bs, log) {
         bs.nativeRegistry.lookup("get_device_position")(self, [], "get_device_position");
         const state = self.context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
         state.devicePosition = Number(args[0]) || 0;
-        // shortcut: ignores a client-reported stamp; take the newer of the two once the host sends a device sense.
-        state.deviceRevision += 1;
+        // One past the newer of ours and the client's, as BullShcript does for an object: a device counts on by itself too.
+        const reported = self.context.reports.deviceSense?.(bs.api.itemKey(bundle, typeIndex))?.positionStamp ?? 0;
+        state.deviceRevision = Math.max(state.deviceRevision, reported) + 1;
         const { devicePosition: position, deviceRevision: revision } = state;
         const change = method === "snap_device_position" ? { position, revision, snap: true } : { position, revision };
         self.writer.set(self.row, { kind: "device", state: change }, `device position ${position} stamp ${revision}`);
@@ -367,6 +382,25 @@ export function installNatives56578(bs, log) {
         return true;
       });
     }
+    // cue_music(bundle, row name, sections) on any member: an activity's own score, a row of type 11 (from The Taken King on), of which no script
+    // type names one. `sections` is a mask as text (a script's own numbers are too coarse), a bit for each section of the content's list. The
+    // client plays the highest section that is enabled and begun; one with a volume begins as the player enters it (56578 0x402210, 0x40e050).
+    // So sections are only added, whatever order the events come in; 0 ends the score for good.
+    if (!bs.nativeRegistry.lookup("cue_music")) {
+      bs.nativeRegistry.verb("cue_music", (self, args) => {
+        const cues = cuesByWriter.get(self.writer);
+        const [bundle, name, mask] = [Number(args[0]) >>> 0, String(args[1]), Number(args[2]) >>> 0];
+        const row = cues?.bundles?.find((b) => b.bundle >>> 0 === bundle)?.rows.find((r) => r.typeId === MUSIC_ROW && r.name === name);
+        if (!row) return true;
+        const key = `${bundle}:${row.typeIndex}`;
+        const before = cues.sections.get(key);
+        const sections = mask === 0 ? 0 : ((before ?? 0) | mask) >>> 0;
+        if (before === 0 || before === sections) return true;
+        cues.sections.set(key, sections);
+        cues.quietly(() => self.writer.set({ bundle, name, typeId: row.typeId, typeIndex: row.typeIndex }, { kind: "music", state: { sections } }, `music sections ${sections}`));
+        return true;
+      });
+    }
     // is_over() of the lifetime: a script called end_game(), so the activity shows its results (state 5) or has ended.
     if (!bs.nativeRegistry.lookup("is_over")) {
       bs.nativeRegistry.verb("is_over", (self) => self.row?.typeId === self.types.Lifetime && self.lifetime.state >= 5);
@@ -374,6 +408,10 @@ export function installNatives56578(bs, log) {
     // #1290 Queen's Ransom can capture the captain while his squad still stands.
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
+    }
+    // is_activity(n): the activity being played is number n of the activity table, for worlds that several share. False when the host says none.
+    if (!bs.nativeRegistry.lookup("is_activity")) {
+      bs.nativeRegistry.verb("is_activity", (_self, [index]) => process.env.D1_SCRIPT_ACTIVITY_INDEX === String(index));
     }
     // was_away(): more than AWAY_SECONDS passed since this script last asked about this squad. Only the threads of bundles in a slice set
     // some present player is in run (active_bundles), so a pause means nobody was in the squad's area.
@@ -389,6 +427,12 @@ export function installNatives56578(bs, log) {
         return last !== undefined && state.now() - last > AWAY_SECONDS;
       });
     }
+    // noticed_nobody(): the client said of this squad that it has seen no player. False when it said nothing (row_reports.mjs has is_engaged() only in
+    // the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES, and its false can mean either).
+    if (!bs.nativeRegistry.lookup("noticed_nobody")) {
+      bs.nativeRegistry.verb("noticed_nobody", (self) =>
+        self.row?.typeId === self.types.Squad && waitStateByWriter.get(self.writer)?.engaged?.get(bs.api.itemKey(self.row.bundle, self.row.typeIndex)) === false);
+    }
     if (!bs.nativeRegistry.lookup("disable_all_players")) {
       // enable_all_players() undone: nobody can use it any more. That it was used stays known, unlike after clear().
       bs.nativeRegistry.verb("disable_all_players", (self) => {
@@ -398,6 +442,34 @@ export function installNatives56578(bs, log) {
         bs.nativeRegistry.lookup("clear")(self, [], "clear");
         self.objectRow.interacted = used;
         return true;
+      });
+    }
+    // Keep the selected edition local to this writer, including simultaneous runs.
+    if (!bs.nativeRegistry.lookup("is_activity_hash")) {
+      bs.nativeRegistry.verb("is_activity_hash", (self, args) => {
+        const hash = waitStateByWriter.get(self.writer)?.activityHash;
+        // Script numbers are f32 and round large identifiers. Require an exact hex string.
+        return Number.isInteger(hash) && hash > 0 && typeof args[0] === "string" &&
+          /^0x[0-9a-f]{8}$/i.test(args[0]) && hash === Number(args[0]);
+      });
+    }
+    // An initial zero can be an unshielded body. Count actual falls only.
+    if (!bs.nativeRegistry.lookup("get_shield_break_count")) {
+      bs.nativeRegistry.verb("get_shield_break_count", (self) => {
+        if (self.row?.typeId !== self.types.Actor) return 0;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        return waitStateByWriter.get(self.writer)?.shieldBreaks?.get(key) ?? 0;
+      });
+    }
+    // Repeated encounter windows need a new entry. Normal reset() keeps a recent
+    // crossing (or any early crossing on first arm) for traversal triggers.
+    if (!bs.nativeRegistry.lookup("reset_for_new_entry")) {
+      bs.nativeRegistry.verb("reset_for_new_entry", (self) => {
+        if (self.row?.typeId !== self.types.PlayerTrigger) return false;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        const record = waitStateByWriter.get(self.writer)?.world.at(key);
+        if (record) record.triggerFiredAt = undefined;
+        return bs.nativeRegistry.lookup("reset")(self, [], "reset");
       });
     }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`

@@ -25,6 +25,16 @@ class ProgressCharts(unittest.TestCase):
                  if not p.exists() or p.read_bytes().replace(b"\r\n", b"\n") != data]
         self.assertEqual(stale, [], "run: python tools/progress/d1-progress.py")
 
+    def test_marked_figures_follow_the_register(self):
+        acts = [dict(kind="raid", name=n, state=s) for n, s in (("A", "works in game"), ("B", "stub"))]
+        page = ("Updated 1 May 2020.\n<!-- count:raid -->9 of 9<!-- /count --> raids\n"
+                "<!-- list:activities -->\nold\n<!-- /list -->\n")
+        text = prog.fill_page(page, acts, [], [{"date": "2026-12-05"}])
+        self.assertIn("Updated 5 December 2026.\n<!-- count:raid -->1 of 2<!-- /count --> raids", text)
+        self.assertIn("- **Works in game (1):** A\n- **Stub (1):** B", text)
+        self.assertNotIn("old", text)
+        self.assertEqual(prog.fill_page(text, acts, [], [{"date": "2026-12-05"}]), text)
+
     def test_last_history_row_equals_current_counts(self):
         rows = prog.load_history()
         self.assertTrue(rows)

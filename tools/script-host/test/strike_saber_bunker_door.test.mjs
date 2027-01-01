@@ -146,3 +146,29 @@ describe("Fallen S.A.B.E.R. with the assist off", { skip }, () => {
     assert.deepEqual(whole.logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), []);
   });
 });
+
+// The reported bad run: the client was already in the next area (128) when the door's scans were offered, so the offer went out
+// while it was still taking the area's rows and the client never scanned. With the client silent, the offer goes out once more a
+// cushion after the arrival (the host's D1_AH_SCRIPTS_ARRIVAL_CUSHION, script_bridge.rs DEFAULT_ARRIVAL_CUSHION_S) and never a
+// third time. The "client" sends only its area report and nothing else.
+describe("the door's scans offered while the client changes area", { skip }, () => {
+  it("go out once more after the arrival cushion when the client says nothing of the number", async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesPathFor(SAB, process.env));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, SAB)), bundles);
+    const session = await ActivitySession.create({ activity: SAB, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts });
+    const sent = [];
+    const take = (out) => {
+      for (const m of out) if (m.type === "rows") for (const c of m.changes) if (c.kind === "ghostLink") sent.push([c.item.typeIndex, c.state.enabled, c.state.epoch]);
+    };
+    // As the host does at an area report (the sidecar's arrived() has no area of its own): the door's bundle before the start,
+    // and the offer the phase script makes as soon as it runs.
+    take(session.handle({ type: "active_bundles", bundles: [...new Set(bundles.bundles.filter((b) => b.rows.some((r) => /gl_hive_door_[rl]$/.test(r.name))).map((b) => b.bundle))] }));
+    take(session.handle({ type: "start" }));
+    take(session.handle({ key: "0", type: "player_spawned" }));
+    for (let tick = 1; tick <= 30 * session.tickHz; tick++) take(session.handle({ now: tick, type: "tick" }));
+    const byLink = new Map();
+    for (const [typeIndex, enabled, epoch] of sent) byLink.set(typeIndex, [...(byLink.get(typeIndex) ?? []), [enabled, epoch]]);
+    assert.deepEqual([...byLink.values()], [[[true, 1], [true, 2]], [[true, 1], [true, 2]]], `the offer and one repeat per side: ${JSON.stringify(sent)}`);
+  });
+});

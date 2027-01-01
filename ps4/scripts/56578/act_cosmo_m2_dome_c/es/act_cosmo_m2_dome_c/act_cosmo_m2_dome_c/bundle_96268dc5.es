@@ -97,8 +97,8 @@ script sc_array1():
     obj_m2_o2b_placement._objects[1].set_device_position(1)
     o_m02_antenna2_cage.set_device_position(1)
 
-def marked_array_used():
-    return obj_m2_o2b_placement.used_first()
+def mark_arrays(objective):
+    obj_m2_o2b_placement.mark(objective)
 
 def one_array_used():
     return obj_m2_o2b_placement.one_used()

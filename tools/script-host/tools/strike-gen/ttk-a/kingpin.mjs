@@ -39,6 +39,37 @@ write(`${OUT}/${W}/es/${W}/${W}_lock.esu`, HDR + `#
 device lock_device
 `);
 
+write(`${OUT}/${W}/es/${W}/${W}_fallen_dropship_ship.esu`, HDR + `#
+# es${BS}${W}${BS}${W}_fallen_dropship_ship.esu
+#
+` + wrapComment(`A Fallen dropship prefab as the lower citadel keeps it (rows pf_fallen_dropship[0..1].*). The script flies its ship in, waits and leaves (ships.mjs); the prefab's cargo squad (_squad[0]), objective, monitor and trigger volume are not written. Our name for the class.`) + `
+squad _dropship_squad
+squad_member _dropship_squad__pilot
+control_point_set _dropship_entry_path
+control_point_set _dropship_exit_path
+c_command_script __cs
+
+def fly():
+    sc_fly__dropship_squad.wake()
+
+script sc_fly__dropship_squad():
+    _dropship_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(_dropship_entry_path, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    _dropship_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(_dropship_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, the cargo squad is not written
+    __cs.clear()
+    __cs.move_to(_dropship_exit_path, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    _dropship_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(_dropship_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    _dropship_squad__pilot.remove()
+`);
+
 write(`${OUT}/${W}/es/${W}/${W}_miasma.esu`, HDR + `#
 # es${BS}${W}${BS}${W}_miasma.esu
 #
@@ -67,13 +98,15 @@ def call(i):
   const t1 = B.sq("sq_taken.[01].");
   const t2 = B.sq("sq_taken.[23].");
   B.one("pt_lc_enter");
-  encounter(W, "strike_kingpin_lowercitadel", `"strike_kingpin_lowercitadel"`, `The lower citadel: the encounter of goto_lowercitadel, in the bundle strike_kingpin_lowercitadel (group id 0x6795a4ee, slice set 40, region lowercitadel). The Taken landing squad and the four Taken squads, at the volume the party enters by (pt_lc_enter). The bundle holds a Hive twin of the squads (sq_hive, sq_hive_landing) and a second objective for it (obj_hive_lowercitadel): only the Taken ones are placed, which of the two the strike plays is open. Authored from the row names; the order of the squads is ours. Not written: the two Fallen dropship prefabs (their pilots and objectives), the five blight prefabs, the Taken effect object and the kill volumes.`,
-    B.decls().replace(/^/, "bool fight_done = false\n"), `
+  encounter(W, "strike_kingpin_lowercitadel", `"strike_kingpin_lowercitadel"`, `The lower citadel: the encounter of goto_lowercitadel, in the bundle strike_kingpin_lowercitadel (group id 0x6795a4ee, slice set 40, region lowercitadel). The Taken landing squad and the four Taken squads, at the volume the party enters by (pt_lc_enter), and the two Fallen dropship prefabs, whose ships fly in, wait and leave (strike-gen/ships.mjs). The bundle holds a Hive twin of the squads (sq_hive, sq_hive_landing) and a second objective for it (obj_hive_lowercitadel): only the Taken ones are placed, which of the two the strike plays is open. Authored from the row names; the order of the squads is ours. Not written: the prefabs' cargo squads (each _squad[0]), objectives, monitors and trigger volumes, the five blight prefabs, the Taken effect object and the kill volumes.`,
+    B.decls().replace(/^/, "bool fight_done = false\n") + "static_array<strike_kingpin_fallen_dropship_ship, 2> pf_fallen_dropship\n", `
 def begin_fight():
     sc_fight.wake()
 
 script sc_fight():
     sleep_until(pt_lc_enter.is_triggered())
+    pf_fallen_dropship[0].fly()
+    pf_fallen_dropship[1].fly()
     fight(${L(landing)})
     fight(${L(t1)})
     fight(${L(t2)})

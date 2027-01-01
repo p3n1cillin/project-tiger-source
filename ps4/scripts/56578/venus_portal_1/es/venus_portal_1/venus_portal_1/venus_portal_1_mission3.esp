@@ -29,4 +29,5 @@ script main():
 script seq_cue_1():
     sleep_until(trigger_volume_dig_site.seq_is_done())
     bundle_a8608b10.md_s1_m2_d010.cue_start()
+    bundle_a8608b10.music01.cue_start()
 # end of recorded sequences

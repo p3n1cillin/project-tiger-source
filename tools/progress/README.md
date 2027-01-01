@@ -45,3 +45,7 @@ steps above.
 It also reads the testers' mission notes table (the notes behind #mission-status: per mission, the build, the
 date and how many checks passed and failed) from `MISSION_NOTES_URL`. All checks passing makes an activity
 "works in game"; some passing makes it at least "partial".
+
+It also fills the marked figures (`<!-- count:raid -->`, `<!-- list:activities -->`) and the `Updated` date in `README.md`,
+`docs/STATUS.md` and `ps4/status/ROADMAP.md`. The website and the Discord server read those files and the register from
+main, so everything follows from one place: `.github/workflows/progress-update.yml` runs this every day.

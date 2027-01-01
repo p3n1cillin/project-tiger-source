@@ -262,6 +262,9 @@ cmd_prepare() { # $1 = hosted: only the client patch
     say "ok: client patch $PATCH ($(grep -c "AppVer=\"$APPVER\"" "$PATCH") sections)"
 }
 
+# shellcheck source=macos/voices.sh
+source "$(dirname "${BASH_SOURCE[0]}")/voices.sh"
+
 hosts_names() { awk '/^[[:space:]]*127\.0\.0\.1[[:space:]]/ {print $2}' "$D1_SRC/tools/ps4_setup/d1-hosts.txt" | awk '!seen[$0]++'; }
 
 write_hosts() { # $1 = target address, or empty to remove the block
@@ -507,6 +510,7 @@ cmd_run() {
     local bin; bin="$(bin_dir)"
     local want="${1:-orbit}"      # the session, for export_discord_knobs (the relay loop below reuses $1)
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-mac.sh prepare"; done
+    voice_manifest
     for s in shadnet-server d1-responder; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cargo build --release"; done
     has_lab || die "$LAB_IP is not on lo0: run d1-mac.sh net-up"
     has_hosts || die "hosts redirects missing: run d1-mac.sh net-up"
@@ -598,9 +602,13 @@ EOF
         export D1_CREATE_IF_NEW=1
         # The Mission 1 session has no player store: it gets the Orbit session's store knobs (ps4/profiles/full-game.env)
         if [[ "${1:-orbit}" == mission1 ]]; then
-            export D1_STORE=1 D1_CREATION_FLAGS=content D1_STORE_CONTROL="$out/store-control.txt" D1_CHARACTER_USER_DATA=1 D1_QUEST_STARTER=1 D1_QUEST_VALUES=1 D1_BOUNTY_COUNTS=1 D1_STORY_FRONTIER=1 D1_PROFILE_UNLOCKS=1
+            export D1_STORE=1 D1_REWARDS=1 D1_CREATION_FLAGS=content D1_STORE_CONTROL="$out/store-control.txt" D1_CHARACTER_USER_DATA=1 D1_QUEST_STARTER=1 D1_QUEST_VALUES=1 D1_BOUNTY_COUNTS=1 D1_STORY_FRONTIER=1 D1_PROFILE_UNLOCKS=1
             [[ -f "$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv" ]] && export D1_STARTING_KIT="$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv"
         fi
+    fi
+    # A ready-made Guardian needs a session-local store for the tutorial cache too.
+    if [[ "${1:-orbit}" == mission1 && "${D1_CREATE_GUARDIAN:-}" != 1 ]]; then
+        export D1_STORE=1 D1_REWARDS=1 D1_STORE_CONTROL="$out/store-control.txt" D1_STORE_DIR="${D1_STORE_DIR:-$out/tutorial-store}"
     fi
     # Settings "Tower characters" (on unless D1_LAUNCHER_TOWER_NPCS=0): the characters of all three Tower areas in an Orbit or Mission 1 session, as the
     # Windows launcher does (tools/launcher/Start-D1Session.ps1). A copy of the mission folder gets a list made by d1-tower-npcs.py and
@@ -686,8 +694,16 @@ EOF
       # macOS: read gamepads as HID devices (needs Terminal in Input Monitoring); Apple's Game Controller
       # framework registered an Xbox Elite Series 2 but passed none of its input. Override with SDL_JOYSTICK_MFI=1.
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"
+      native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
       echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
+      # Mods that are not for our servers (mod.json "servers") may run here: these servers are This PC's
+      export D1_MODS_SERVER=this-pc
+      # Bots: the client without the emulator starts them itself (native/src/d1bots.c)
+      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT D1_BOTS_SERVER_FILL
+      if emu_has D1_BOTS_SCRIPT; then
+          export D1_BOTS_PYTHON=python3 D1_BOTS_SCRIPT="$D1_SRC/lab/crucible-bots/bodylab/matchbots.py" D1_SHAD_LOG="$out/emulator.log"
+      fi
       env | grep -E '^(D1_|VK_)' | sort > "$out/emulator-environment.txt"
       D1_GUEST_IP="$LAB_IP" exec ./shadps4 --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$out/emulator.log" 2>&1 & local emu=$!; pids+=($emu)
@@ -749,6 +765,13 @@ print(f"render resolution: {gpu.get('internal_screen_width')}x{gpu.get('internal
       f"(window {gpu.get('window_width')}x{gpu.get('window_height')}); present mode {gpu.get('present_mode', 'Mailbox')}")
 print(f"pipeline cache: {cfg.get('Vulkan', {}).get('pipeline_cache_enabled')}")
 PY
+}
+
+# An arm64 emulator (no Rosetta) wants these on top of the profile's settings: effects compiled beside the game instead of in its way,
+# a frame that is ready early held for its turn, and a wait for the GPU that gives the core away. D1_MAC_EMU_ENV comes after and wins.
+native_emu_env() {
+    lipo -archs "$D1_EMU/shadps4" 2>/dev/null | grep -qw arm64 || return 0
+    export D1_ASYNC_PIPELINES=1 D1_ASYNC_PIPELINES_THREADS=4 D1_PRESENT_HOLD=1 D1_GPU_WAIT_YIELD=1
 }
 
 # -- hosted: d1-relay stands in for the servers ------------------------------------------------------
@@ -941,11 +964,12 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # A port another program holds: the relay opens a free one instead, for an emulator that can be told. Not beside the socat
     # relays: they forward to the fixed 20080 and 20443.
     if [[ "$NET" == contained ]] && (( ! RELAY80 )) && emu_has D1_NET_MOVED_PORTS; then _d1_relay_args+=(--move-taken-ports); fi
-    # The Discord status of a hosted session: the relay writes it into the file the emulator reads (the Settings switch off: none).
+    # The Discord status of a hosted session: the relay writes it into the file the emulator reads. Written with the Settings switch off too: the Crucible bots read it, and the game then tells Discord nothing (D1_DISCORD=0).
     local statusfile; statusfile="$(sed -n 's/^D1_DISCORD_STATUS_FILE=//p' "$out/profile/emulator.env" | tail -n 1)"
-    [[ "${D1_LAUNCHER_DISCORD:-}" != 0 ]] || statusfile=""
     # The address is on d1-relay's own command line and nowhere else.
-    D1_DISCORD_STATUS_FILE="$statusfile" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
+    # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
+    local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
+    D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     if (( RELAY80 )); then
         local r specs=()
@@ -1084,7 +1108,13 @@ start_emulator_hosted() {
       apply_emu_env "$envfile"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"   # see run: gamepads as HID devices
+      native_emu_env
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
+      # On hosted servers it only plays the bots the server puts in a Crucible match (native/src/d1bots.c)
+      unset D1_BOTS_PYTHON D1_BOTS_SCRIPT
+      if emu_has D1_BOTS_SCRIPT; then
+          export D1_BOTS_PYTHON=python3 D1_BOTS_SCRIPT="$D1_SRC/lab/crucible-bots/bodylab/matchbots.py" D1_BOTS_SERVER_FILL=1 D1_SHAD_LOG="$run/emulator.log"
+      fi
       export D1_GUEST_IP="$LAB_IP"
       if [[ "$NET" == contained ]]; then
           # The emulator reads D1_NET_HOSTS as a plain path; it fails closed (refuses everything) on a bad value.

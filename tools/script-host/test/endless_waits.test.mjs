@@ -29,9 +29,14 @@ const OWN_WAITS = {
   "enc_tank_portal2:boss_gone": "a boss: the ultra gladiator",
   "arena_champion_defend:_disarm": "an object (a mine), not a squad; the twist has a limit of its own",
   "arena_champion_destroy:_one": "an object, not a squad; the twist has a limit of its own",
+  "arena_goldfish_defend:_disarm": "an object (a mine), not a squad; the twist has a limit of its own",
+  "arena_goldfish_destroy:_one": "an object, not a squad; the twist has a limit of its own",
   "quest_paper_mission5:group_dead": "in the last fight of this world, before its end",
   "quest_paper_mission5:arrays_dead": "in the last fight of this world, before its end",
   // the raids: bosses, gate keepers, sword bearers and whatever a mechanic counts
+  "raid_promise_guard_boss:defeated": "Aksis is a boss. Final stand also handles a missing initial squad report.",
+  "raid_promise_nest_boss:defeated": "Vosik is a boss. A missing squad report must not award the Den chest.",
+  "raid_promise_horizon:sc_war_rig": "Meksis guards the rig. The repair fallback starts only after the captain falls.",
   "raid1_lens_bridge:sc_last": "bosses",
   "raid1_lens_council:roused": "gate keepers: either one waking or falling starts the fight, as do the halls",
   "raid1_lens_council:sc_fight": "the boss",
@@ -49,11 +54,10 @@ const OWN_WAITS = {
   "strike_reliquary_carry:carried": "an object (the core), not a squad",
   "strike_tracker_carry:carried": "an object (the charge or the relic), not a squad",
   "raid_epiphany_statue_lock:bring": "an object (the Relic), not a squad",
+  "raid_epiphany_slam_dunk:sc_relic": "an object (the Relic), not a squad",
   "enc_raid_bridge_oracle:sc_minotaurs": "raid mechanic: one Minotaur at a time; it holds only its own next one",
   "enc_raid_throne_relic:sc_future": "a gate keeper and his guards",
 };
-
-const NO_MEMBERS = new Set(["raid_promise:sq_fallen_spawn_points"]);
 
 const files = readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => /\.es[pu]?$/.test(f) && !/_squadwait\.esu$/.test(f)).map((f) => {
   const lines = readFileSync(join(SCRIPTS, f), "utf8").split(/\r?\n/).map((l) => (l.trimStart().startsWith("#") ? "" : l.replace(/\s+#[^"]*$/, "")));
@@ -182,7 +186,7 @@ describe("no script waits for ever on a squad", () => {
       for (const squad of namedInWaits(file)) {
         checked += 1;
         // a squad the export gives no member archetype is not tracked (carry.mjs hasMembers())
-        if (!slots.has(squad) && !NO_MEMBERS.has(`${file.world}:${squad}`)) problems.push(`${file.path}: ${squad}`);
+        if (!slots.has(squad)) problems.push(`${file.path}: ${squad}`);
       }
     }
     assert.ok(checked > 2000, `many squads checked (${checked})`);

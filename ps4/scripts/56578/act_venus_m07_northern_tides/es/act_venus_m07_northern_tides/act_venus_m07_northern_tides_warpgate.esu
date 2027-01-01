@@ -6,10 +6,15 @@
 # The mega warpgate prefab as the bundle keeps it (rows vex_mega_warpgate.warpgate_large_animated,
 # and the gate's squad vex_mega_warpgate.sq_vex_warpgate_large): the animated gate object, which
 # one run of the live capture shows change just before the mission completes. The script places
-# the object; the animation, the gate's squad and its member are not written. Our name for the
-# class.
+# the object, and the gate's squad, the portal the Gatelord comes out of: recordings of the
+# original place it with no order, and light its member (tools/script-host/src/gate_glow.mjs);
+# when they place it is not in our notes. The animation is not written. Our name for the class.
 
 object warpgate_large_animated
+squad sq_vex_warpgate_large
+
+def open_portal():
+    sq_vex_warpgate_large.place()
 
 def arm():
     warpgate_large_animated.set_device_position(1)  # one run of the live capture takes it from 0 to 1 just after the boss

@@ -18,7 +18,7 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
 
 script main():
-    enc_lowergarden_m07.open_heart()  # ours: the recording's last wave is placed before the minotaurs here, so the fight ends with them
+    enc_lowergarden_m07.open_heart()  # ours: with the last heart minotaur; the recording has it as the last wave falls, but nobody left behind may hold the end
     sleep(15)  # the 56578 reference notes' timing
     enc_lowergarden_m07.show_spectacle()
     sleep(4)  # the 56578 reference notes' timing

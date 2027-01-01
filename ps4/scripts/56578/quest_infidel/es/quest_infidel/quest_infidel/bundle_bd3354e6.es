@@ -9,21 +9,27 @@
 # drop bounce prefab's two squads and dropship; the drop B prefab's five squads and dropship; the
 # drop C prefab's three squads and dropship. Which objective each belongs to and that they are
 # placed one after the other, each once the one before is dead, are ours. Not written: the intro A
-# prefab's other two squads, the captain's squad, the dreg squads, the skiff pilots' paths and the
-# skiff placement trigger, the prefabs' objectives, monitors and volumes, the kill volumes and the
-# main objective: one run of the live capture does not show them change and what places them is
-# not in the rows.
+# prefab's other two squads, the captain's squad, the dreg squads, the skiff placement trigger,
+# the prefabs' objectives, monitors and volumes, the kill volumes and the main objective: one run
+# of the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xbd3354e6)
 bool assault_done = false
 bool final_done = false
 squad sq_skiffs
 objective main_objective
+squad_member sq_skiffs__pilot_a
+squad_member sq_skiffs__pilot_b
+squad_member sq_skiffs__pilot_c
+control_point_set skiff_a
+control_point_set skiff_b
+control_point_set skiff_c
 quest_infidel_prefab2 enc_fa_intro_a
 quest_infidel_prefab4_ship enc_fa_drop_a
 quest_infidel_prefab2_ship enc_fa_drop_bounce
 quest_infidel_prefab5_ship enc_fa_drop_b
 quest_infidel_prefab3_ship enc_fa_drop_c
+c_command_script __cs
 
 def arm_squad(sq):
     sq.set_objective(main_objective)
@@ -74,7 +80,7 @@ def begin_assault():
     sc_assault.wake()
 
 script sc_assault():
-    place_squads([sq_skiffs], [])
+    sc_fly_sq_skiffs.wake()
     enc_fa_intro_a.place_all()
     sleep_until(enc_fa_intro_a.dead())
     enc_fa_drop_a.place_all()
@@ -100,6 +106,38 @@ script sc_final():
 
 def final_cleared():
     return final_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiffs():
+    sq_skiffs__pilot_a.place()
+    __cs.clear()
+    __cs.snap_to(skiff_a, 0)
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(skiff_a, 1, false)
+    __cs.move_to(skiff_a, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiffs__pilot_a.execute(__cs)
+    sq_skiffs__pilot_b.place()
+    __cs.clear()
+    __cs.snap_to(skiff_b, 0)
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(skiff_b, 1, false)
+    __cs.move_to(skiff_b, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiffs__pilot_b.execute(__cs)
+    sq_skiffs__pilot_c.place()
+    __cs.clear()
+    __cs.snap_to(skiff_c, 0)
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(skiff_c, 1, false)
+    __cs.move_to(skiff_c, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiffs__pilot_c.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiffs__pilot_a.get_command_script_state() != e_command_script_state.executing and sq_skiffs__pilot_b.get_command_script_state() != e_command_script_state.executing and sq_skiffs__pilot_c.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiffs__pilot_a.remove()
+    sq_skiffs__pilot_b.remove()
+    sq_skiffs__pilot_c.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

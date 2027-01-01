@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <set>
+#include <tuple>
 
 #include "d1l/account.h"
 #include "d1l/bindings.h"
@@ -378,8 +379,11 @@ std::string encodeControlsMessage(const LauncherSettings& s, bool saved, std::st
 std::string encodeGameMessage(const LauncherSettings& s, bool hasNative, bool saved, std::string_view error) {
     Json payload = Json::object();
     payload["discord"] = Json::boolean(s.discord);
+    payload["direct"] = Json::boolean(s.direct);
     payload["native"] = Json::boolean(s.native);
     payload["towerNpcs"] = Json::boolean(s.towerNpcs);
+    payload["noIdleKick"] = Json::boolean(s.noIdleKick);
+    payload["ascendToLight"] = Json::boolean(s.ascendToLight);
     payload["startItems"] = Json::boolean(s.startItems);
     if (!hasNative) {
         Json list;
@@ -452,7 +456,7 @@ std::string gameFromJson(const Json* p, LauncherSettings& out) {
         to = v->asBool();
         return true;
     };
-    if (!p || !p->isObject() || !flag("discord", out.discord) || !flag("native", out.native) || !flag("towerNpcs", out.towerNpcs) || !flag("startItems", out.startItems)) {
+    if (!p || !p->isObject() || !flag("discord", out.discord) || !flag("direct", out.direct) || !flag("native", out.native) || !flag("towerNpcs", out.towerNpcs) || !flag("noIdleKick", out.noIdleKick) || !flag("ascendToLight", out.ascendToLight) || !flag("startItems", out.startItems)) {
         return "settings/save-game requires every Game setting";
     }
     return {};
@@ -525,6 +529,20 @@ bool nameList(const Json* v, std::string& out) {
 }
 }  // namespace
 
+// The message of a site answer that is no list: `error`, or what the status and the site's own words say.
+static std::string siteErrorMessage(const char* type, const std::string& what, int status, const Json* doc, std::string error) {
+    const Json* said = doc && status >= 400 && status < 500 ? doc->find("error") : nullptr;
+    if (status == 0) error = what + " are not available right now (no connection).";
+    else if (said && said->isString()) error = sanitizeBridgeText(said->asString());
+    if (error.empty()) error = what + " are not available right now (status " + std::to_string(status) + ").";
+    Json payload = Json::object();
+    payload["error"] = Json::string(error);
+    Json msg = Json::object();
+    msg["type"] = Json::string(type);
+    msg["payload"] = std::move(payload);
+    return msg.dump(0);
+}
+
 std::string encodeFriendsMessage(int status, std::string_view body) {
     std::string error;
     std::string friends = "[", incoming, outgoing;
@@ -546,22 +564,28 @@ std::string encodeFriendsMessage(int status, std::string_view body) {
                    ",\"error\":\"\"}}";
         }
         error = "Friends gave an answer Destiny does not understand.";
-    } else if (status == 0) {
-        error = "Friends are not available right now (no connection).";
-    } else if (parsed && doc.find("error") && doc.find("error")->isString() && status >= 400 && status < 500) {
-        error = sanitizeBridgeText(doc.find("error")->asString());
     }
-    if (error.empty()) error = "Friends are not available right now (status " + std::to_string(status) + ").";
-    Json payload = Json::object();
-    payload["error"] = Json::string(error);
-    Json msg = Json::object();
-    msg["type"] = Json::string("state/friends");
-    msg["payload"] = std::move(payload);
-    return msg.dump(0);
+    return siteErrorMessage("state/friends", "Friends", status, parsed ? &doc : nullptr, std::move(error));
 }
 
 std::string friendsRequestBody(std::string_view name) {
     return "{\"name\":" + Json::string(std::string(name)).dump(0) + "}";
+}
+
+std::string encodeClanMessage(int status, std::string_view body) {
+    Json doc;
+    std::string err;
+    const bool parsed = body.size() <= kRelayBodyMax && Json::parse(body, doc, err) && doc.isObject();
+    if (status != 200 || !parsed) return siteErrorMessage("state/clan", "Clans", status, parsed ? &doc : nullptr, {});
+    doc["error"] = Json::string("");
+    Json msg = Json::object();
+    msg["type"] = Json::string("state/clan");
+    msg["payload"] = std::move(doc);
+    return msg.dump(0);
+}
+
+std::string clanRequestBody(std::string_view name, std::string_view tag) {
+    return "{\"name\":" + Json::string(std::string(name)).dump(0) + ",\"tag\":" + Json::string(std::string(tag)).dump(0) + "}";
 }
 
 BridgeAction parseClientAction(std::string_view jsonText) {
@@ -609,6 +633,20 @@ BridgeAction parseClientAction(std::string_view jsonText) {
     if (kind == "home/play") {
         const Json* payload = doc.find("payload");
         const Json* mode = payload ? payload->find("mode") : nullptr;
+        if (mode && mode->isString() && (mode->asString() == "friends-host" || mode->asString() == "friends-join")) {
+            act.target = mode->asString();
+            if (act.target == "friends-join") {  // it goes into the start script's environment: nothing but what d1-link prints
+                const Json* code = payload->find("code");
+                const std::string c = code && code->isString() ? code->asString() : std::string();
+                if (c.size() != 102 || c.compare(0, 6, "tiger-") != 0 || c.find_first_not_of("0123456789abcdef", 6) != std::string::npos) {
+                    act.error = "friends-join requires a whole join code";
+                    return act;
+                }
+                act.key = c;
+            }
+            act.type = ActionType::Play;
+            return act;
+        }
         if (!mode || !mode->isString() || (mode->asString() != "ours" && mode->asString() != "this-pc" && mode->asString() != "test" && mode->asString() != "test-this-pc")) {
             act.error = "home/play requires payload.mode of ours, this-pc, test or test-this-pc";
             return act;
@@ -816,6 +854,27 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         }
         act.type = ActionType::Friends;
         act.target = o;
+        return act;
+    }
+    if (kind == "clan/action") {
+        const Json* payload = doc.find("payload");
+        const Json* op = payload ? payload->find("op") : nullptr;
+        static const std::set<std::string> ops = {"refresh", "create", "join", "leave", "invite", "kick", "open", "close"};
+        if (!op || !op->isString() || !ops.count(op->asString())) {
+            act.error = "unknown clan op";
+            return act;
+        }
+        for (const auto& [field, to, most] : {std::tuple{"name", &act.name, 26u}, std::tuple{"tag", &act.tag, 4u}}) {
+            const Json* v = payload->find(field);
+            if (!v) continue;
+            if (!v->isString() || v->asString().size() > most) {
+                act.error = "clan/action has a bad name or tag";
+                return act;
+            }
+            *to = v->asString();
+        }
+        act.type = ActionType::Clan;
+        act.target = op->asString();
         return act;
     }
     act.error = "unknown action type: " + kind;

@@ -82,7 +82,7 @@ static int load(void) {
 #else
 static int load(void) { return 0; }  // AMD has them for Windows only
 #endif
-int d1_up_present(void) { return load(); }
+int d1_up_present(void) { return load() + d1_xess_present(); }
 
 static int has(const VkExtensionProperties* e, uint32_t n, const char* name) {
     for (uint32_t i = 0; i < n; i++) if (!strcmp(e[i].extensionName, name)) return 1;
@@ -160,7 +160,8 @@ static int kind_of(uint64_t id) {
     uint32_t major = (uint32_t)(id & 0x7FFFFFFF) >> 22;
     return major == 4 ? D1_UP_FSR4 : major == 3 ? D1_UP_FSR3 : -1;
 }
-void d1_up_start(VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa) {
+void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa) {
+    d1_xess_start(inst, pd, dev, gdpa);
     for (int k = D1_UP_FSR3; k <= D1_UP_FSR4; k++) U.k[k].why = "amd_fidelityfx_loader_vk.dll and amd_fidelityfx_upscaler_vk.dll aren't beside the program";
 #ifndef _WIN32
     for (int k = D1_UP_FSR3; k <= D1_UP_FSR4; k++) U.k[k].why = "AMD has it for Windows only";
@@ -195,9 +196,37 @@ void d1_up_start(VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa
     d1_log("[up] FSR for this graphics card: %s", *all ? all : "none");
     if (U.k[D1_UP_FSR4].why) d1_log("[up] FSR 4 is not offered: %s", U.k[D1_UP_FSR4].why);
 }
-int d1_up_can(int kind) { return kind == D1_UP_OFF || kind == D1_UP_FSR1 || (kind > 0 && kind < D1_UP_KINDS && U.k[kind].id); }
-const char* d1_up_why(int kind) { return kind > 0 && kind < D1_UP_KINDS && U.k[kind].why ? U.k[kind].why : ""; }
-const char* d1_up_version(int kind) { return kind > 0 && kind < D1_UP_KINDS ? U.k[kind].version : ""; }
+#ifdef __APPLE__
+#include <dlfcn.h>
+#include <mach-o/dyld.h>
+// Vulkan has no extension for MetalFX: our build of the KosmicKrisp driver exports a function for it
+// (../emulator/patches/kosmickrisp-metalfx.patch). The Vulkan loader opened the driver, so it is looked up among the loaded images.
+static D1MetalFx g_metalfx;
+D1MetalFx d1_up_metalfx(void) {
+    static int tried;
+    if (tried) return g_metalfx;
+    const char* e = getenv("D1_METALFX");
+    if (!e || strcmp(e, "0"))
+        for (uint32_t i = 0; i < _dyld_image_count() && !g_metalfx; i++) {
+            const char *p = _dyld_get_image_name(i), *n = p ? strrchr(p, '/') : NULL;
+            void* lib = n && !strcmp(n, "/libvulkan_kosmickrisp.dylib") ? dlopen(p, RTLD_LAZY | RTLD_NOLOAD) : NULL;
+            if (lib) g_metalfx = (D1MetalFx)dlsym(lib, "kk_metalfx_upscale");
+        }
+    tried = 1;
+    d1_log("[up] MetalFX: %s", g_metalfx ? "ready" : "not in this Vulkan driver");
+    return g_metalfx;
+}
+void d1_up_metalfx_failed(void) {
+    if (g_metalfx) d1_log("[up] MetalFX refused the picture: FSR 1 from here on");
+    g_metalfx = NULL;
+}
+#else
+D1MetalFx d1_up_metalfx(void) { return NULL; }
+void d1_up_metalfx_failed(void) {}
+#endif
+int d1_up_can(int kind) { return kind == D1_UP_OFF || (kind == D1_UP_XESS && d1_xess_can()) || kind == D1_UP_FSR1 || (kind == D1_UP_METALFX && d1_up_metalfx()) || (kind > 0 && kind < D1_UP_KINDS && U.k[kind].id); }
+const char* d1_up_why(int kind) { return kind == D1_UP_XESS ? d1_xess_why() : kind > 0 && kind < D1_UP_KINDS && U.k[kind].why ? U.k[kind].why : ""; }
+const char* d1_up_version(int kind) { return kind == D1_UP_XESS ? d1_xess_version() : kind > 0 && kind < D1_UP_KINDS ? U.k[kind].version : ""; }
 
 static void message(uint32_t type, const wchar_t* m) {
     static int lines;
@@ -280,6 +309,7 @@ static struct FfxApiResource image(const D1UpImage* i, int write) {
 }
 
 int d1_up_run(int kind, VkCommandBuffer cb, const D1UpFrame* f) {
+    if (kind == D1_UP_XESS) return d1_xess_run(cb, f);
     if ((kind != D1_UP_FSR3 && kind != D1_UP_FSR4) || !d1_up_can(kind)) return 0;
     U.frame++;
     expire(8);
@@ -324,6 +354,7 @@ int d1_up_run(int kind, VkCommandBuffer cb, const D1UpFrame* f) {
 }
 
 void d1_up_stop(void) {
+    d1_xess_stop();
     drop();
     expire(0);
 }

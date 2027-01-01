@@ -6,7 +6,6 @@
 // silent sink paced by the clock.
 #define _GNU_SOURCE
 #include <dlfcn.h>
-#include <errno.h>
 #include <pthread.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -25,14 +24,11 @@ typedef struct {
     int refs;
     int init_once;
     pthread_mutex_t io_lock;
-    pthread_mutex_t pace_lock;
-    pthread_cond_t pace_cond;
     pthread_cond_t drain_cond;
-    u64 cb_gen;
-    int waiting;
-    int has_cb;
     u32 len, freq, param;
     struct timespec next;
+    s64 adjust;  // ns added to each buffer's time, to keep the sound device's queue level
+    int low, count;  // the lowest queue level of this window, and its buffers so far
     void* stream;  // SDL_AudioStream*, NULL = silent
     int tried, ch;
     float vol[8];
@@ -43,13 +39,11 @@ static pthread_mutex_t ports_lock = PTHREAD_MUTEX_INITIALIZER;
 
 // SDL3 audio, loaded on first use
 typedef struct { int format, channels, freq; } SdlSpec;
-typedef void (*SdlAudioStreamCb)(void* userdata, void* stream, int additional_amount, int total_amount);
 static bool (*aSDL_InitSubSystem)(u32);
 static void* (*aSDL_OpenAudioDeviceStream)(u32, const SdlSpec*, void*, void*);
 static bool (*aSDL_ResumeAudioStreamDevice)(void*);
 static bool (*aSDL_PutAudioStreamData)(void*, const void*, int);
 static int (*aSDL_GetAudioStreamQueued)(void*);
-static bool (*aSDL_SetAudioStreamGetCallback)(void*, SdlAudioStreamCb, void*);
 static void (*aSDL_DestroyAudioStream)(void*);
 static const char* (*aSDL_GetError)(void);
 static const char* (*aSDL_GetCurrentAudioDriver)(void);
@@ -70,7 +64,7 @@ static int audio_init(void) {
         if (h) {
 #define A(n) a##n = dlsym(h, #n);
             A(SDL_InitSubSystem) A(SDL_OpenAudioDeviceStream) A(SDL_ResumeAudioStreamDevice) A(SDL_PutAudioStreamData)
-            A(SDL_GetAudioStreamQueued) A(SDL_SetAudioStreamGetCallback) A(SDL_DestroyAudioStream) A(SDL_GetError)
+            A(SDL_GetAudioStreamQueued) A(SDL_DestroyAudioStream) A(SDL_GetError)
             A(SDL_GetCurrentAudioDriver)
 #undef A
             if (!aSDL_InitSubSystem || !aSDL_OpenAudioDeviceStream || !aSDL_PutAudioStreamData || !aSDL_GetAudioStreamQueued)
@@ -86,17 +80,6 @@ static int audio_init(void) {
     int r = sdl_audio;
     pthread_mutex_unlock(&sdl_lock);
     return r;
-}
-
-// Invoked from SDL3's audio device thread whenever the playback device pulls samples from the
-// stream. Never take ports_lock or io_lock here to avoid lock inversion with SDL's stream lock.
-static void audio_get_cb(void* userdata, void* stream, int additional_amount, int total_amount) {
-    (void)stream; (void)additional_amount; (void)total_amount;
-    Port* p = userdata;
-    pthread_mutex_lock(&p->pace_lock);
-    p->cb_gen++;
-    if (p->waiting) pthread_cond_broadcast(&p->pace_cond);
-    pthread_mutex_unlock(&p->pace_lock);
 }
 
 // PS4 sample formats: 0 s16 mono, 1 s16 stereo, 2 s16 8ch, 3 float mono, 4 float stereo,
@@ -116,11 +99,8 @@ static void port_open_stream(Port* p) {
         p->stream = NULL;
         return;
     }
-    if (aSDL_SetAudioStreamGetCallback && aSDL_SetAudioStreamGetCallback(p->stream, audio_get_cb, p))
-        p->has_cb = 1;
     if (aSDL_ResumeAudioStreamDevice) aSDL_ResumeAudioStreamDevice(p->stream);
-    d1_log("[audio] port %ld playing: %u Hz, %d channel%s%s", (long)(p - ports), p->freq, p->ch,
-           p->ch > 1 ? "s" : "", p->has_cb ? " (callback paced)" : "");
+    d1_log("[audio] port %ld playing: %u Hz, %d channel%s", (long)(p - ports), p->freq, p->ch, p->ch > 1 ? "s" : "");
 }
 
 static Port* port_acquire(int h) {
@@ -156,21 +136,14 @@ s32 sceAudioOutOpen(s32 user, s32 type, s32 index, u32 len, u32 freq, u32 param)
         Port* p = &ports[h];
         if (!p->init_once) {
             pthread_mutex_init(&p->io_lock, NULL);
-            pthread_mutex_init(&p->pace_lock, NULL);
-            pthread_condattr_t ca;
-            pthread_condattr_init(&ca);
-            pthread_condattr_setclock(&ca, CLOCK_MONOTONIC);
-            pthread_cond_init(&p->pace_cond, &ca);
-            pthread_condattr_destroy(&ca);
             pthread_cond_init(&p->drain_cond, NULL);
             p->init_once = 1;
         }
         p->used = 1;
         p->closing = 0;
         p->refs = 0;
-        p->cb_gen = 0;
-        p->waiting = 0;
-        p->has_cb = 0;
+        p->adjust = 0;
+        p->count = 0;
         p->len = len;
         p->freq = freq ? freq : 48000;
         p->param = param;
@@ -186,106 +159,76 @@ s32 sceAudioOutOpen(s32 user, s32 type, s32 index, u32 len, u32 freq, u32 param)
     return h ? h : (s32)0x8026000A; // PORT_FULL
 }
 
-// When this buffer has been played, for a port without a sound device.
-static struct timespec pace_clock(Port* p) {
-    u64 ns = (u64)p->len * 1000000000ull / p->freq;
+// How long until the game may bring the next buffer: one buffer's time after the last, as on the console. Its mixer thread
+// overwrites the ring this reads from; let on in bursts, as a sound device pulls, it plays parts of the ring twice (a click).
+static s64 pace_clock(Port* p) {
+    u64 ns = (u64)p->len * 1000000000ull / p->freq + p->adjust;
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);
     s64 behind = (now.tv_sec - p->next.tv_sec) * 1000000000ll + (now.tv_nsec - p->next.tv_nsec);
     if (behind > 100000000) p->next = now; // more than 100 ms late: resync instead of bursting
     p->next.tv_nsec += ns;
     while (p->next.tv_nsec >= 1000000000) { p->next.tv_nsec -= 1000000000; p->next.tv_sec++; }
-    return p->next;
+    return (p->next.tv_sec - now.tv_sec) * 1000000000ll + (p->next.tv_nsec - now.tv_nsec);
 }
 
-static void output(int h, const void* data) {
+// The queue's level goes up and down with the device's pulls; the lowest of 32 buffers is held at 2 to 4 buffers,
+// by 3 % on the clock, which takes up the difference between the device's clock and ours too. Called under io_lock.
+static void hold_level(Port* p, int bytes) {
+    int queued = aSDL_GetAudioStreamQueued(p->stream);
+    if (queued < bytes) {  // ran dry, or the first one
+        float* silence = calloc(1, bytes);
+        if (silence) aSDL_PutAudioStreamData(p->stream, silence, bytes);
+        free(silence);
+        queued += bytes;
+    }
+    if (!p->count || queued < p->low) p->low = queued;
+    if (++p->count == 32) {
+        s64 step = (s64)p->len * 1000000000ll / p->freq / 32;
+        p->adjust = p->low > 4 * bytes ? step : p->low < 2 * bytes ? -step : 0;
+        p->count = 0;
+    }
+}
+
+// `pace`: wait for this port's next time.
+static void output(int h, const void* data, bool pace) {
     Port* p = port_acquire(h);
     if (!p) return;
 
     pthread_mutex_lock(&p->io_lock);
     if (!p->tried) port_open_stream(p);
-    if (!p->stream || !p->buf) {
-        struct timespec until = data ? pace_clock(p) : (struct timespec){0};
-        pthread_mutex_unlock(&p->io_lock);
-        if (until.tv_sec) {
-            pthread_mutex_lock(&p->pace_lock);
-            while (!__atomic_load_n(&p->closing, __ATOMIC_ACQUIRE)) {
-                p->waiting++;
-                int wr = pthread_cond_timedwait(&p->pace_cond, &p->pace_lock, &until);
-                p->waiting--;
-                if (wr == ETIMEDOUT) break;
+    if (p->stream && p->buf) {
+        u32 f = p->param & 0xff, n = p->len * p->ch;
+        if (!data) memset(p->buf, 0, n * sizeof(float));
+        else if (f <= 2 || f == 6) {
+            const s16* s = data;
+            for (u32 i = 0; i < n; i++) p->buf[i] = s[i] * (1.0f / 32768.0f);
+        } else memcpy(p->buf, data, n * sizeof(float));
+        if (p->ch == 8 && (f == 6 || f == 7))
+            for (u32 i = 0; i < p->len; i++) {
+                float* fr = p->buf + i * 8, a = fr[4], b = fr[5];
+                fr[4] = fr[6]; fr[5] = fr[7]; fr[6] = a; fr[7] = b;
             }
-            pthread_mutex_unlock(&p->pace_lock);
-        }
-        port_release(p);
-        return;
-    }
-    u32 f = p->param & 0xff, n = p->len * p->ch;
-    if (!data) memset(p->buf, 0, n * sizeof(float));
-    else if (f <= 2 || f == 6) {
-        const s16* s = data;
-        for (u32 i = 0; i < n; i++) p->buf[i] = s[i] * (1.0f / 32768.0f);
-    } else memcpy(p->buf, data, n * sizeof(float));
-    if (p->ch == 8 && (f == 6 || f == 7))
-        for (u32 i = 0; i < p->len; i++) {
-            float* fr = p->buf + i * 8, a = fr[4], b = fr[5];
-            fr[4] = fr[6]; fr[5] = fr[7]; fr[6] = a; fr[7] = b;
-        }
-    float master = g_set.volume / 100.0f;  // the F10 panel's volume
-    for (u32 i = 0; i < n; i++) p->buf[i] *= p->vol[i % p->ch] * master;
-    aSDL_PutAudioStreamData(p->stream, p->buf, (int)(n * sizeof(float)));
-    void* stream = p->stream;
-    int has_cb = p->has_cb;
+        float master = g_set.volume / 100.0f;  // the F10 panel's volume
+        for (u32 i = 0; i < n; i++) p->buf[i] *= p->vol[i % p->ch] * master;
+        hold_level(p, (int)(n * sizeof(float)));
+        aSDL_PutAudioStreamData(p->stream, p->buf, (int)(n * sizeof(float)));
+    } else if (!data) pace = false;
+    s64 wait = pace ? pace_clock(p) : 0;
     pthread_mutex_unlock(&p->io_lock);
-
-    // Block while more than ~3 buffers wait to be played: the audio device sets the pace.
-    // p->stream stays alive until port_release(p) drops p->refs to 0.
-    int limit = (int)(n * sizeof(float)) * 3;
-    if (has_cb) {
-        struct timespec deadline;
-        clock_gettime(CLOCK_MONOTONIC, &deadline);
-        deadline.tv_nsec += 300000000L; // 300 ms safety bound
-        if (deadline.tv_nsec >= 1000000000L) { deadline.tv_sec++; deadline.tv_nsec -= 1000000000L; }
-        for (;;) {
-            pthread_mutex_lock(&p->pace_lock);
-            u64 gen = p->cb_gen;
-            int closing = __atomic_load_n(&p->closing, __ATOMIC_ACQUIRE);
-            pthread_mutex_unlock(&p->pace_lock);
-            if (closing || aSDL_GetAudioStreamQueued(stream) <= limit) break;
-            pthread_mutex_lock(&p->pace_lock);
-            if (__atomic_load_n(&p->closing, __ATOMIC_ACQUIRE)) {
-                pthread_mutex_unlock(&p->pace_lock);
-                break;
-            }
-            if (p->cb_gen == gen) {
-                p->waiting++;
-                int wr = pthread_cond_timedwait(&p->pace_cond, &p->pace_lock, &deadline);
-                p->waiting--;
-                pthread_mutex_unlock(&p->pace_lock);
-                if (wr == ETIMEDOUT) break;
-            } else {
-                pthread_mutex_unlock(&p->pace_lock);
-            }
-        }
-    } else {
-        for (int i = 0; i < 300 && !__atomic_load_n(&p->closing, __ATOMIC_ACQUIRE) &&
-                        aSDL_GetAudioStreamQueued(stream) > limit; i++) {
-            struct timespec ts = {0, 1000000};
-            nanosleep(&ts, NULL);
-        }
-    }
+    if (wait > 0) nanosleep(&(struct timespec){wait / 1000000000, wait % 1000000000}, NULL);
     port_release(p);
 }
 
 HLE(libSceAudioOut)
 s32 sceAudioOutOutput(s32 h, const void* data) {
-    output(h, data);
+    output(h, data, true);
     return 0;
 }
 typedef struct { s32 handle; u32 pad; const void* ptr; } OutputParam;
 HLE(libSceAudioOut)
 s32 sceAudioOutOutputs(const OutputParam* p, u32 num) {
-    for (u32 i = 0; i < num; i++) output(p[i].handle, p[i].ptr);
+    for (u32 i = 0; i < num; i++) output(p[i].handle, p[i].ptr, i == 0);  // one buffer's time for all of them together
     return 0;
 }
 HLE(libSceAudioOut)
@@ -310,9 +253,6 @@ s32 sceAudioOutClose(s32 h) {
         return 0;
     }
     __atomic_store_n(&p->closing, 1, __ATOMIC_RELEASE);
-    pthread_mutex_lock(&p->pace_lock);
-    pthread_cond_broadcast(&p->pace_cond);
-    pthread_mutex_unlock(&p->pace_lock);
     while (p->refs > 0)
         pthread_cond_wait(&p->drain_cond, &ports_lock);
     void* stream = p->stream;
@@ -322,7 +262,6 @@ s32 sceAudioOutClose(s32 h) {
     pthread_mutex_unlock(&ports_lock);
 
     if (stream) {
-        if (aSDL_SetAudioStreamGetCallback) aSDL_SetAudioStreamGetCallback(stream, NULL, NULL);
         if (aSDL_DestroyAudioStream) aSDL_DestroyAudioStream(stream);
     }
     free(buf);

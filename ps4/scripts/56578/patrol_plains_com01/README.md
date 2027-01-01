@@ -34,7 +34,7 @@ Taken and scan missions and surveys.
 | Which lines are the Overcharge offer's | a guess from their places in the client's list; heard in the game |
 | That nobody says anything when a hunt's boss comes | capture (one hunt, which may not have had one): no incident with a line there |
 | The hidden mission: that it starts by itself 18 seconds after another, three steps in a row, its lines and `bounty_complete`'s companion | capture (one: orbs, precision kills, an emote) |
-| Its steps: kills, orbs made and emotes, in any order; how many, that a sixth mission brings it at the latest, 100 reputation, 500 Glimmer, 750 XP | ours |
+| Its steps: kills, orbs made and emotes, in any order; how many, that a sixth mission brings it at the latest, 100 reputation, 500 Glimmer, 750 XP, 2 Strange Coins (a placeholder: that it pays some is known, how many is not) | ours |
 | Its text gets readable with progress, and by itself after some minutes | destiny.fandom.com ("Patrol"); the twelve texts are the row's, their order is read from their names' hashes; three minutes: ours |
 | Who speaks for a scan mission: `announcer_` of the faction or shop in the mission's name | an inference from the names |
 | 40 Vanguard reputation for a kill or collect mission, 50 for the others but a race, 40 | the update of April 2016 (Game Informer, 3 April 2016); half as much for a faction is not written |

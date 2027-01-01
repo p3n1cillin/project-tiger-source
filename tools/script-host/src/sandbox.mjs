@@ -119,6 +119,14 @@ export function runSandbox(session, args) {
         r.reportTriggerFired(item);
         return say(`trigger ${row.name} fired`);
       }
+      case "event": {
+        // As if a client had reported it: what an incident_listener counts (Voltage delivered, a shield broken).
+        if (rest.length < 1 || rest.length > 2) return say("event wants a name or 0x hash, and maybe the object it came from");
+        const hash = /^0x[0-9a-f]{1,8}$/i.test(rest[0]);
+        if (!hash && session.incidents.idOf(rest[0]) === undefined) return say(`no event is called "${rest[0]}"`);
+        session.handle({ type: "incident", key: "0", ...(hash ? { name_hash: rest[0] } : { name: rest[0] }), ...(rest[1] ? { source_object: rest[1] } : {}) });
+        return say(`event ${rest.join(" from ")} reported`);
+      }
       case "list": {
         const phases = session.activity.phases.map((p, i) => `${i}=${p.name}`);
         say(`phases (running: ${r.phaseIndex}): ${phases.join(" ")}`);
@@ -130,7 +138,7 @@ export function runSandbox(session, args) {
         return undefined;
       }
       default:
-        return say(`unknown command ${cmd ?? "(none)"} (want phase, place, clear, kill, trigger, scale or list)`);
+        return say(`unknown command ${cmd ?? "(none)"} (want phase, place, clear, kill, trigger, event, scale or list)`);
     }
   } catch (error) {
     return say(`${args.join(" ")} failed: ${error?.message ?? error}`);

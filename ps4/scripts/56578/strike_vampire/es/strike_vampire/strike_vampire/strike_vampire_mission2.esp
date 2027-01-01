@@ -22,7 +22,8 @@ script complete(): pass
 script main():
     bundle_b4046ff3.arm_ketch()
     pt_to_moonthrone.reset()
-    sleep_until(pt_to_moonthrone.is_triggered() or bundle_b4046ff3.ketch_reached())
+    # also for a party already past the threshold: its trigger is only set with the phase, and running on never trips it (testers)
+    sleep_until(pt_to_moonthrone.is_triggered() or bundle_b4046ff3.entered() or bundle_b4046ff3.ketch_reached())
     bundle_b4046ff3.begin_guard()
     ketch_trigger_volume_objective.announce()
     # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
@@ -38,4 +39,10 @@ script main():
 script seq_cue_1():
     sleep_until(ketch_trigger_volume_objective.seq_is_done())
     strike_vampire.mns02_100_70.cue_start()
+    strike_vampire.music_cue1.cue_mask(31)
+
+@startup()
+script seq_cue_2():
+    sleep_until(ketch_trigger_volume_objective.seq_is_up())
+    strike_vampire.music_cue1.cue_mask(3)
 # end of recorded sequences

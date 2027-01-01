@@ -8,12 +8,16 @@ import { DROP, FLIGHT } from "../story-gen/ambient.mjs";
 
 const SKIFF = { path: ["enter_45", "exit_25"], place: ["enter_45_stop", "0x63C56F3B"], doors: true };
 const HARVESTER = { ...SKIFF, doors: false };
+// the abilities its own content names: it has no way to stop at, no exit_25 and no doors
+const HAWK = { path: ["enter_45", "exit_45"], doors: false };
 const TOMB_SHIP = { path: ["enter_1", "exit_1"], place: ["enter_1", "exit_1"], doors: false };
 // ship, [way in, its last marker], [way out, its last marker], the squads it brings; a way the content lacks: the ship starts or leaves
 // where it is placed.
 const fly = (kind, enter, exit, ...cargo) => ({ kind, enter, exit, cargo });
 // a ship that only leaves: it stands at the start of its way out and goes at once
 const flee = (kind, exit) => ({ kind, enter: null, exit, cargo: [], flees: true });
+// one squad of several ships that only leave, each pilot on a way of its own
+const fleet = (kind, ways) => ({ kind, enter: null, exit: null, cargo: [], fleet: ways });
 export const SHIPS = {
   "66bd8c9f": { sq_cabal_dropship: fly(HARVESTER, ["_seq_cabal_dropship_entry", 3], ["_seq_cabal_dropship_exit", 2], "sq_cabal_drop_troops") },
   "5a332d63": {
@@ -54,8 +58,8 @@ export const SHIPS = {
   "6d57825c": { pool_skiff_squad: fly(SKIFF, ["pool_skiff_enter_point_sequence", 0], ["pool_skiff_exit_point_sequence", 0]) },
   "53a9d3d7": { cliff_skiff_squad: fly(SKIFF, ["cliff_skiff_enter_point_sequence", 0], ["cliff_skiff_exit_point_sequence", 0]) },
   a4930efa: { ledge_skiff_squad: fly(SKIFF, ["ledge_skiff_enter_point_sequence", 0], ["ledge_skiff_exit_point_sequence", 0]) },
-  c7ffb218: Object.fromEntries(["skiff_front", "skiff_front2", "skiff_back", "skiff_bomb1", "skiff2_bomb1", "skiff_bomb2", "skiff2_bomb2"].map((n) =>
-    [`sq_${n}`, fly(SKIFF, [`cps_${n}_entry`, 0], [`cps_${n}_exit`, 0])])),
+  c7ffb218: Object.fromEntries([...[1, 2].map((n) => [`sq_hawk_${n}`, fly(HAWK, [`cps_hawk_${n}`, 2], null)]), ...["skiff_front", "skiff_front2", "skiff_back", "skiff_bomb1", "skiff2_bomb1", "skiff_bomb2", "skiff2_bomb2"].map((n) =>
+    [`sq_${n}`, fly(SKIFF, [`cps_${n}_entry`, 0], [`cps_${n}_exit`, 0])])]),
   "7af7ed6c": { sq_dropship: fly(TOMB_SHIP, ["cps_dropship_enter", 1], ["cps_dropship_exit", 1], "sq_hive_surprise") },
   ead3eaca: {
     sq_dropship_back: fly(SKIFF, ["cps_dropship_back_enter", 2], ["cps_dropship_back_exit", 3]),
@@ -140,6 +144,20 @@ export const SHIPS = {
     ...Object.fromEntries([1, 2, 3].map((n) => [`fleeing_dropship0${n}_squad`, flee(SKIFF, [`fleeing_dropship0${n}_command`, 0])])),
     waiting_dropship01_squad: fly(SKIFF, ["waiting_dropship01_enter_command", 0], ["waiting_dropship01_exit_command", 0]),
   },
+  // The Will of Crota, year 3: the hill. It has one skiff, and its three commands are places over one spot (the one for its bombs is not used).
+  f4ebf7bc: { sq_hill_fallen_skiff: fly(SKIFF, ["cmd_skiff_idle", 0], ["cmd_skiff_exit", 0]) },
+  // Wrath of the Machine: the two skiffs over the wall, written by hand like the raid. The other skiffs there carry what the fight is about: not here.
+  "89ee93a7": Object.fromEntries([["left", 3], ["right", 4]].map(([n, last]) => [`sq_p1_skiff_${n}`, fly(SKIFF, [`cps_p1_skiff_${n}`, last], null)])),
+  // S.A.B.E.R.: the Warsat's two Hive ships and its skiff. The third way of each kind has no ship. How many markers a way has was not read: each ship
+  // comes to the first one (ours); like the others, it is gone again after that, and no two share a place.
+  "3e36929d": {
+    ...Object.fromEntries(["", "_1"].map((n) => [`sq_warsat_cutter${n}`, fly(TOMB_SHIP, [`cps_hiveshore_enter${n}`, 0], [`cps_hiveshore_exit${n}`, 0])])),
+    sq_warsat_skiff: fly(SKIFF, ["cps_fallen_enter", 0], ["cps_fallen_exit", 0]),
+  },
+  // The Sunless Cell: the tower's four Hive ships, one way each. Which way is whose is the order of their numbers (ours), the markers as above.
+  "36befb56": Object.fromEntries(["", "_1", "_2", "_3"].map((n, i) => [`sq_cutter${n}`, fly(TOMB_SHIP, [`cps_cutter${i + 1}`, 0], null)])),
+  // The highway: three skiffs of one squad, which appear on their ways
+  bd3354e6: { sq_skiffs: fleet(SKIFF, { pilot_a: ["skiff_a", 2], pilot_b: ["skiff_b", 2], pilot_c: ["skiff_c", 2] }) },
   "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
   "9243dffb": {
     sq_fallen_dropship_1: fly(SKIFF, ["cp_dropship_enter_1", 1], ["cp_dropship_exit_1", 0], "sq_fallen_m0_drop_1"),
@@ -158,12 +176,44 @@ export const SHIPS = {
   },
 };
 
+// Ships whose rows a phase holds: the phase's generator wakes them itself. King of the Mountain's top (pug.mjs)
+const PHASE_SHIPS = {
+  "898e3eb8": Object.fromEntries([1, 2, 3, 4].map((n) => [`sq_dropship_top_${n}`, fly(SKIFF, [`cps_mountain_top_${n}`, n === 1 ? 2 : 0], [`cps_mountain_top_exit_${n}`, 0])])),
+};
+// The ships of the prefabs that keep one of their own (rows <name>._dropship_squad, ._dropship_entry_path, ._dropship_exit_path): the last
+// marker of its way in and of its way out, one class each (story-gen/batch9_common.mjs, topknot.mjs). In the wormway it is a Hive ship.
+const prefab = (kind, comes, goes) => fly(kind, ["_dropship_entry_path", comes], ["_dropship_exit_path", goes]);
+export const PREFAB_SHIPS = {
+  quest_infidel: { prefab2: prefab(SKIFF, 1, 1), prefab3: prefab(SKIFF, 2, 2), prefab4: prefab(SKIFF, 1, 2), prefab5: prefab(SKIFF, 2, 2) },
+  quest_nightcrawler: { prefab1: prefab(SKIFF, 0, 0), prefab1_hive: prefab(TOMB_SHIP, 0, 0) },
+  mission_topknot: { patrol1: prefab(HARVESTER, 1, 4) },
+  // Blighted Chalice: the lower citadel's two Fallen dropship prefabs. Each way is the one marker at the prefab itself, so the ships are ordered the place variant. Their cargo squads are not written.
+  strike_kingpin: { fallen_dropship: prefab(HARVESTER, 0, 0) },
+};
+export const PREFAB_DECLS = "squad_member _dropship_squad__pilot\ncontrol_point_set _dropship_entry_path\ncontrol_point_set _dropship_exit_path\nc_command_script __cs\n";
+// The flight of a prefab's ship; `mark` is the class's own line that marks its wait, if it has one.
+export const prefabFlight = (ship, mark = "") => flight("_dropship_squad", "_dropship_squad__pilot", ship).trim().replace(/^ *carry_mark\(_dropship_squad\)\n/m, mark);
+
 const hops = (path, from, last, stop) => Array.from({ length: Math.max(0, last - from + 1) }, (_, i) => `    __cs.move_to(${path}, ${from + i}, ${stop && from + i === last})\n`).join("");
 
 // The ship's one member, by the name the content gives it.
-const pilotOf = (enc, ship) => `${ship}__${["dropship", "skiff"].find((m) => enc.rows?.has(`${ship}__${m}`)) ?? "pilot"}`;
+const pilotOf = (enc, ship) => `${ship}__${["dropship", "skiff", "cutter"].find((m) => enc.rows?.has(`${ship}__${m}`)) ?? "pilot"}`;
 
-function flight(ship, pilot, { kind, enter, exit, cargo, flees }) {
+function flight(ship, pilot, { kind, enter, exit, cargo, flees, fleet: ways }) {
+  if (ways) {
+    const pilots = Object.keys(ways).map((m) => `${ship}__${m}`);
+    return `
+script sc_fly_${ship}():
+    carry_mark(${ship})
+${Object.values(ways).map(([way, last], i) => `    ${pilots[i]}.place()
+    __cs.clear()
+    __cs.snap_to(${way}, 0)
+${kind.doors ? '    __cs.set_channel_scalar("doors", 0)\n' : ""}${hops(way, 1, last, false)}    __cs.ability("dropship", "${kind.path[1]}")
+    ${pilots[i]}.execute(__cs)
+`).join("")}    sleep(2)
+    sleep_until_timeout(${pilots.map((p) => `${p}.get_command_script_state() != e_command_script_state.executing`).join(" and ")}, ${FLIGHT})
+${pilots.map((p) => `    ${p}.remove()\n`).join("")}`;
+  }
   const [comes, goes] = enter?.[1] || exit?.[1] ? kind.path : kind.place;
   const flown = `    sleep(2)\n    sleep_until_timeout(${pilot}.get_command_script_state() != e_command_script_state.executing, ${FLIGHT})\n`;
   return `
@@ -202,13 +252,30 @@ export function flyShips(enc, id, body) {
 
 // The flights of these ships, for a generator that places its squads in its own words (ttk-a): it wakes them itself.
 export function flights(enc, id, ships) {
-  const known = SHIPS[(id >>> 0).toString(16).padStart(8, "0")];
+  const key = (id >>> 0).toString(16).padStart(8, "0");
+  const known = SHIPS[key] ?? PHASE_SHIPS[key];
   for (const s of ships) {
-    enc.member(pilotOf(enc, s));
-    for (const way of [known[s].enter, known[s].exit]) if (way) enc.decl("control_point_set", way[0]);
+    for (const pilot of known[s].fleet ? Object.keys(known[s].fleet).map((m) => `${s}__${m}`) : [pilotOf(enc, s)]) enc.member(pilot);
+    for (const way of [known[s].enter, known[s].exit, ...Object.values(known[s].fleet ?? {})]) if (way) enc.decl("control_point_set", way[0]);
   }
   const text = ships.map((s) => flight(s, pilotOf(enc, s), known[s])).join("").trimStart();
   return `# The ships (ours: ships.mjs): in, their squads out, off again.\n${text}`;
+}
+
+// The same for a finished script whose place_group() and fight() take one list (ttk-a). The waits still name the ships; they skip a ship.
+export function flyPlaced(text, id, rows) {
+  const members = [];
+  const ways = [];
+  const ships = Object.keys(SHIPS[(id >>> 0).toString(16).padStart(8, "0")]);
+  const flown = flights({ rows, member: (n) => members.push(n), decl: (_type, n) => ways.push(n) }, id, ships);
+  const body = text.replace(/^( *)(place_group|fight)\(\[([^\]]*)\]\)\n/gm, (line, ind, fn, list) => {
+    const names = list.split(", ");
+    const gone = ships.filter((s) => names.includes(s));
+    if (!gone.length) return line;
+    return `${gone.map((s) => `${ind}sc_fly_${s}.wake()\n`).join("")}${ind}place_group([${names.filter((n) => !gone.includes(n)).join(", ")}])\n${fn === "fight" ? `${ind}sleep_until(group_dead([${list}]))\n` : ""}`;
+  });
+  const decls = [...members.map((n) => `squad_member ${n}\n`), ...ways.map((n) => `control_point_set ${n}\n`), "c_command_script __cs\n"].join("");
+  return `${body.replace(/^squad .*\n(?!squad )/m, (last) => `${last}${decls}`).trimEnd()}\n\n${flown}`;
 }
 
 // __cs is the one order sheet all flights write and hand over at once.

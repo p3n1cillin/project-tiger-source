@@ -7,7 +7,9 @@
 # Mausoleum to the Founts, the Taken there, then Malok, who gets away. That Malok comes once the
 # first group is dead, and the other groups during his fight, is what footage of the original
 # shows (one run). Which rows those groups are and what calls the second and the third are ours,
-# inferred from the names.
+# inferred from the names. All eight of the dialogue bundle's lines play now: four at their
+# recorded cues (tools/strike-gen/sequences.tsv), four as helpers the block's phase calls (the two
+# nudges of the fight and two on Malok's music).
 #
 #   mission_rook_mission1.esp  phase_rook_goto_block        investigate the Taken threat (the start)
 #   mission_rook_mission2.esp  phase_block_malok            eliminate the Taken, subdue Malok
@@ -17,7 +19,9 @@
 # Mausoleum to the Founts, the Taken there, then Malok, who gets away. That Malok comes once the
 # first group is dead, and the other groups during his fight, is what footage of the original
 # shows (one run). Which rows those groups are and what calls the second and the third are ours,
-# inferred from the names.
+# inferred from the names. All eight of the dialogue bundle's lines play now: four at their
+# recorded cues (tools/strike-gen/sequences.tsv), four as helpers the block's phase calls (the two
+# nudges of the fight and two on Malok's music).
 
 @activity_bundle("mission_rook")
 # The region hashes and the start slice are the world table's: slice set 152 is the start, block
@@ -43,6 +47,7 @@ script ss_mission_rook():
 script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     bundle_e4fea749.seq_hsm_rok_010_20.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xe4fea749", "music", "0x1")
 
 @startup()
 script seq_cue_2():

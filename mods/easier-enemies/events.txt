@@ -1,0 +1,5 @@
+# A short session for modrun:  modrun mods/easier-enemies mods/easier-enemies/events.txt
+where orbit
+frame
+where world
+frame

@@ -7,6 +7,7 @@
 
 @activity_bundle(0x62b032e4)
 sequence cue_intro  # recorded sequences
+sequence cue1  # recorded sequences
 sequence cue2  # recorded sequences
 moon_portal_2_rec_mns01_020_010_trigger mns01_020_010_trigger  # recorded sequences
 moon_portal_2_rec_mns01_020_020_trigger mns01_020_020_trigger  # recorded sequences

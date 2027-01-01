@@ -6,8 +6,8 @@
 # The shroud door: the bundle 0xefe9269e (slice set 128; no name found for it). Written: the three
 # door minions one run of the live capture shows change after the party enters slice 128. The five
 # bridge objects are ordered as that run orders them. Not written: the door defenders, the Taken
-# effect object, the shroud objective and the triggers: one run of the live capture does not show
-# them change and what places them is not in the rows.
+# effect object, the shroud objective and the other triggers: one run of the live capture does not
+# show them change and what places them is not in the rows.
 
 @activity_bundle(0xefe9269e)
 object bridge00
@@ -15,6 +15,10 @@ object bridge01
 object bridge02
 object bridge03
 object bridge04
+trigger_volume door_platform_volume
+player_trigger door_platform_trigger bind(door_platform_volume)
+trigger_volume door_fallback_volume
+player_trigger door_fallback_trigger bind(door_fallback_volume)
 squad door_minion1_squad
 squad door_minion2_squad
 squad door_minion3_squad
@@ -67,6 +71,18 @@ def wait_fall(boss):
 
 def place_door():
     place_squads([door_minion1_squad, door_minion2_squad, door_minion3_squad], [])
+
+# The platform before the door, beyond the bridge; and the bigger volume round it, which begins on the near side: a party can walk past
+# the bridge's kickoff volume, not past this one.
+def watch_the_door():
+    door_platform_trigger.reset()
+    door_fallback_trigger.reset()
+
+def near_the_bridge():
+    return door_fallback_trigger.is_triggered() or at_the_door()
+
+def at_the_door():
+    return door_platform_trigger.is_triggered()
 
 def raise_bridge():
     sc_bridge.wake()

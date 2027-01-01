@@ -74,11 +74,11 @@ jobs:
         working-directory: ps4/d1-server
         env:
           RUSTFLAGS: "-C link-arg=-latomic"
-        run: cargo build --locked --release -p d1-activity-host -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
+        run: cargo build --locked --release -p d1-activity-host -p d1-link -p d1-oracle -p d1-pkg -p d1-relay -p d1-responder -p shadnet-server
       - name: Collect server binaries
         run: |
           mkdir -p linux-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
+          for b in d1-activity-host d1-link d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             install -m 755 "ps4/d1-server/target/release/$b" linux-servers/
           done
       - name: Build the native game (d1native), so that players need no compiler

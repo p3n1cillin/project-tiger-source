@@ -9,7 +9,8 @@
 # five escape infantry squads), in the order of the names, and the four axe artifact objects.
 # Which phase each group belongs to and that the groups are waited on are ours. Not written: the
 # doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the
-# escape audio, the seven triggers and the six objectives: nothing says what places them.
+# escape audio, the triggers but for the hallway's (seraph_giant_door2_trigger, a moment of the
+# voice lines) and the six objectives: nothing says what places them.
 
 @activity_bundle(0xeff29b22)
 bool hvac_done = false
@@ -20,6 +21,9 @@ object axe_artifact_object
 object axe_artifact2_object
 object axe_artifact3_object
 object axe_artifact4_object
+static_array<object, 6> urn_object
+trigger_volume seraph_giant_door2_volume
+player_trigger seraph_giant_door2_trigger bind(seraph_giant_door2_volume)
 sequence iron_lord1_intro_aoe_sequence
 sequence iron_lord2_intro_aoe_sequence
 sequence iron_lord3_intro_aoe_sequence
@@ -590,11 +594,20 @@ def console_used():
 def disarm_console():
     mutt_tomb_start_destruct_placement.disarm()
 
+# The client says who holds an axe only when it is made as one that can be carried. The six urns light a burnt-out axe again: without
+# them the Iron Lords cannot be hurt once every axe is used.
 def arm_axes():
-    axe_artifact_object.create()
-    axe_artifact2_object.create()
-    axe_artifact3_object.create()
-    axe_artifact4_object.create()
+    for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
+        axe.make_carryable()
+        axe.create()
+    for urn in urn_object:
+        urn.create()
+
+def axe_taken():
+    for axe in [axe_artifact_object, axe_artifact2_object, axe_artifact3_object, axe_artifact4_object]:
+        if axe.is_held():
+            return true
+    return false
 
 def begin_hvac():
     sc_hvac.wake()

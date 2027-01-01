@@ -61,6 +61,7 @@ sequence landing_dialog  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
 sequence music_cue1  # recorded sequences
 sequence music_intro  # recorded sequences
+sequence music_outro  # recorded sequences
 sequence raid_bridge_enter_dialog  # recorded sequences
 sequence warp_ruins_enter_dialog  # recorded sequences
 sequence warp_ruins_exit_dialog  # recorded sequences

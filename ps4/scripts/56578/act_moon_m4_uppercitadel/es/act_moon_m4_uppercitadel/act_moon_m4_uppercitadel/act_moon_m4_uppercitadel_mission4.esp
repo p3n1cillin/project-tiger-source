@@ -10,8 +10,8 @@
 # volume is reached and the chain room's anchor comes at pt_chainroom_pool_approach. Ours: clear
 # ends once all of these squads have fallen, and a party that never crosses the pool approach gets
 # the anchor once the others are down. The relic (the sword prefab is placed; the capture shows
-# its rows change with this objective). What completes the relic objective is not observed: the 10
-# s wait is an open value, a placeholder of ours.
+# its rows change with this objective). It is done a second after somebody takes the sword (one
+# run of the live capture), or after 180 s (ours: a pickup nobody reports).
 
 act_moon_m4_uppercitadel_goto_nav pf_objective_uppercitadel_trigger
 act_moon_m4_uppercitadel_objective pf_objective_uppercitadel_clear
@@ -39,7 +39,7 @@ script main():
     pf_objective_uppercitadel_relic.announce()
     pf_objective_uppercitadel_relic._player_objective.nav_point_activate(ap_uppercitadel_sword)  # waypoint: the live capture's
     enc_uppercitadel_m4.arm_relic()
-    sleep_until_timeout(enc_uppercitadel_m4.relic_held(), 10)  # one run of the original ends it about 1 s after the pickup; the 10 s cap is ours (an unreported pickup)
+    sleep_until_timeout(enc_uppercitadel_m4.relic_held(), 180)  # one run of the original ends it about 1 s after the pickup; the 180 s cap is ours (an unreported pickup)
     if enc_uppercitadel_m4.relic_held():
         sleep(1)
     pf_objective_uppercitadel_relic._player_objective.nav_point_clear()  # waypoint: the live capture's

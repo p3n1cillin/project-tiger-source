@@ -278,12 +278,26 @@ export const golgoroth = ({ kps = 1.5, first = 8, ready = 14, health = 34, chain
 
 // The Transept: they go by its triggers one after the other, `gap` seconds apart, stand on the first plate from `plate` to `plate` + 8, and are all on the other
 // side `walk` seconds after the start. away=n: n of them never are.
-export const transept = ({ walk = 70, gap = 4, plate = 20, away = 0, stats = {} } = {}) => {
-  const WAY = [["pt_lure[0]", 2], ["pt_lure[1]", 5], ["pt_start_ram_rod_a", 5], ["pt_start_ram_rod_b", 24], ["pt_start_ram_rod_d", 44], ["pt_start_notch_boss", 58], ["pt_lure[2]", 62]]; let began; const past = new Set();
+// spikes: one of them stays behind and steps up to these (their numbers, 1 to 6), four seconds from one to the next; when the rod beside the entrance comes out he is thrown
+// over and stands at the secret room's door three seconds later. There he takes the Relic and puts it into the statue, `relics` times; the first one he loses once if drop=1.
+export const transept = ({ walk = 70, gap = 4, plate = 20, away = 0, spikes = [], relics = 0, drop = 0, stats = {} } = {}) => {
+  const WAY = [["pt_lure[0]", 2], ["pt_lure[1]", 5], ["pt_start_ram_rod_a", 5], ["pt_start_ram_rod_b", 24], ["pt_start_ram_rod_d", 44], ["pt_start_notch_boss", 58], ["pt_lure[2]", 62]]; let began, out, there0, next = 0; const past = new Set(), RELIC = "slam_dunk.o_light[0]", STATUE = "slam_dunk.o_interactable[0]";
+  Object.assign(stats, { put: 0, platforms: 0 });
   return (w) => {
     if (w.phase !== "traps_phase") return;
     began ??= w.now; const t = (w.now - began) / 10;
     if (t >= 1) w.area(144);
+    w.gone = /slam_dunk/;
+    spikes.forEach((n, k) => { const at = 5 + 4 * k; if (t >= at && t < at + 4) for (let i = 0; i < 6; i++) w.monitor(`pm_spine[${i}]`, i === n - 1 && t < at + 2 ? 1 : 0); });
+    if (!out && w.up("o_secret_ram_rod")?.dev === 1) { out = w.now; stats.rod = t; }
+    if (out && w.now - out >= 30 && !there0) { there0 = w.now; w.monitor("pm_secret_door_1", 1); }
+    stats.platforms = [0, 1, 2, 3, 4, 5].filter((i) => w.up(`o_secret_platform[${i}]`)?.dev === 1).length;
+    if (there0 && stats.put < relics && w.now - there0 >= 50 && w.now >= next) {
+      const o = w.up(RELIC);
+      if (o && !o.held) { stats.free = w.opens(STATUE, "e"); w.hold(RELIC, true, "e"); next = w.now + 20; }
+      else if (o && drop && !stats.lost) { stats.lost = 1; w.hold(RELIC, false); next = w.now + 20; }
+      else if (o && w.use(STATUE, "e")) { stats.put += 1; next = w.now + 20; }
+    }
     w.players.forEach((key, k) => { for (const [name, at] of WAY) if (t >= at + k * gap && !past.has(`${name}/${k}`)) { past.add(`${name}/${k}`); w.trigger(name, key); } });
     w.monitor("pm_ziggurat_0", t >= plate && t < plate + 8 ? 1 : 0);
     const there = Math.min(w.players.length - away, Math.max(0, Math.floor((t - walk) / gap) + 1));

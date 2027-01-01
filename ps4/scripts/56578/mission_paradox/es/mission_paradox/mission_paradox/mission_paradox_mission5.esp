@@ -17,11 +17,20 @@
 
 encounter_handle bundle_f9440ab9
 
+bool seq_at_5f57bbd2 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
 
 script main():
     bundle_f9440ab9.close_door()
+    seq_at_5f57bbd2 = true  # recorded sequences
     bundle_f9440ab9.begin_waves()
     sleep_until_timeout(bundle_f9440ab9.boss_seen(), 30)  # open value: ours, a boss nobody reports does not hold the objective back
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_5f57bbd2)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x36f21793", "music", "0x3f")
+# end of recorded sequences

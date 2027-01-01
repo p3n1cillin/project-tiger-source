@@ -53,6 +53,13 @@ pub struct Observations {
     images: HashMap<SenseName, Vec<u8>>,
 }
 
+impl Observations {
+    /// The host sent the client `image` for this row, and the client's next report says only what differs from it.
+    pub fn told(&mut self, name: SenseName, image: Vec<u8>) {
+        self.images.insert(name, image);
+    }
+}
+
 /// Codec operations used by [`decode_frame_with`].
 pub trait SenseCodec {
     fn name(&mut self, payload: &[u8]) -> Result<Decoded>;
@@ -184,8 +191,9 @@ pub fn decode_frame_with<C: SenseCodec>(
     if read_u64(&mut r, 1)? != 0 {
         return Err(RsatError::Frame("udt 6 reserved bit 9 is nonzero".into()));
     }
-    let mut pending = if observations.generation == Some(generation) {
-        observations.clone()
+    // (Before the first report there is only what the client was told.)
+    let mut pending = if observations.generation.is_none_or(|g| g == generation) {
+        Observations { generation: Some(generation), ..observations.clone() }
     } else {
         Observations {
             generation: Some(generation),

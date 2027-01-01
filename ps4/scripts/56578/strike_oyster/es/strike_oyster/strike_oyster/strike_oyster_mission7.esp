@@ -14,6 +14,7 @@
 strike_oyster_objective kill_bay_generic_objective
 object depot_entrance_door_object
 encounter_handle bundle_f35bc347
+encounter_handle strike_oyster  # recorded sequences
 
 script init(): pass
 
@@ -26,3 +27,15 @@ script main():
     bundle_f35bc347.begin_boss()
     sleep_until(bundle_f35bc347.boss_cleared())
     kill_bay_generic_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_bay_generic_objective.seq_is_up())
+    strike_oyster.music_cue1.cue_mask(2047)
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_bay_generic_objective.seq_is_done())
+    strike_oyster.music_cue1.cue_stop()
+# end of recorded sequences

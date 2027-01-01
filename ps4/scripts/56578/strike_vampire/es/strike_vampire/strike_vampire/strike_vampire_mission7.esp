@@ -28,4 +28,10 @@ script main():
 script seq_cue_1():
     sleep_until(kill_bay_generic_objective.seq_is_done())
     strike_vampire.mns02_100_120.cue_start()
+    strike_vampire.music_cue1.cue_stop()
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_bay_generic_objective.seq_is_up())
+    strike_vampire.music_cue1.cue_mask(2047)
 # end of recorded sequences

@@ -9,7 +9,7 @@ lost on the next run. It is not Bungie's script. Replayed offline only so far.
 |---|---|
 | The rounds, each a phase | the phase rows |
 | The faction and the boss of each round, 26 weeks | the client's option lists (`tools/script-host/tools/arena-gen/elder-weeks.tsv`); weekly reports of 2016 agree for three of them |
-| Which week a run plays | ours: one at random. In the original the unlock flags 5452 to 5477 name it |
+| Which week a run plays | the client's calendar (12 April to 1 August 2016, flags 5452 to 5467), over again after its sixteen weeks, as a player's guide to the sixteenth says. The modifiers follow the same weeks. Without a week from the host: one at random |
 | Which squads belong to a boss | the rows: they carry his number |
 | His squads coming again until he falls, and the 4 s before that | ours |
 | Doors, airlock, film and the boss held still | as in the Prison of Elders (`arena_champion`), the same arena |

@@ -1,0 +1,48 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\arena_goldfish\arena_goldfish\arena_goldfish_mission3.esp
+#
+# Phase 3, phase_prison_goldfish_treasure_room: the treasure room, as in the Prison of Elders: its
+# floor door opens, the chests are there, and the room ends when a player stands in it or uses the
+# chest (ours, a stand-in); the activity is then complete. Not written: ending_volume_toggle, a
+# volume no recording of this world has switched on.
+
+arena_goldfish_objective treasure_room
+object o_chest
+object o_chest_1
+object o_chest_2
+object o_chest_controller
+object lighting_controller
+object floor_door_object
+trigger_volume tv_treasure_room
+player_monitor pm_treasure_room bind(tv_treasure_room)
+interactable chest_use
+encounter_handle arena_goldfish_sequences
+
+script init(): pass
+
+script complete():
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # as in the Prison of Elders
+
+def user_import():
+    chest_use.import_only_bind(o_chest)
+
+script main():
+    lighting_controller.create()
+    lighting_controller.set_device_position(1)
+    o_chest_controller.create()
+    o_chest_controller.set_device_position(1)
+    floor_door_object.create()
+    treasure_room.announce()
+    sleep(3.6)
+    floor_door_object.set_device_position(1)
+    o_chest.create()
+    o_chest_1.create()
+    o_chest_2.create()
+    chest_use.enable_all_players()
+    arena_goldfish_sequences.say_treasure_room()
+    sleep_until(pm_treasure_room.test_any_inside() or chest_use.is_active())  # ours: a stand-in for what completes the treasure room
+    treasure_room.finish()
+    sleep(3)
+    set_activity_complete()

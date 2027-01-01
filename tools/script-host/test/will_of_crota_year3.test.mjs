@@ -17,8 +17,8 @@ const content = bundlesPathFor(W, process.env);
 const skip = !findBullshcript() ? "no built BullShcript checkout" : !content ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# The Will of Crota, year 3 version skipped: ${skip}`);
 
-// A replay from one phase on: every trigger the script switches on is passed at once, enemies only do what a test tells.
-async function replay(phaseIndex) {
+// A replay from one phase on: every trigger the script switches on is passed at once (not with `walks` false), enemies only do what a test tells.
+async function replay(phaseIndex, walks = true) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(content);
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, W)), bundles);
@@ -26,13 +26,15 @@ async function replay(phaseIndex) {
   const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
   const bodies = new Map();
   const orders = new Map();
+  const doors = new Map();
   const take = (out) => {
     for (const c of out.filter((m) => m.type === "rows").flatMap((m) => m.changes)) {
       const row = rows.find((r) => r.bundle === c.item.bundle && r.typeIndex === c.item.typeIndex);
       if (c.kind === "squad") bodies.set(row.name, c.state.bodies ?? 0);
+      if (c.kind === "object" && c.state.device) doors.set(row.name, c.state.device.position);
       const o = c.kind === "squad" && c.state.objective;
       if (o) orders.set(row.name, rows.find((r) => r.bundle === o.bundle && r.typeId === o.typeId && r.typeIndex === o.typeIndex).name);
-      if (c.kind === "playerTrigger" && c.state.enabled) take(session.handle({ type: "trigger", bundle: c.item.bundle, type_index: c.item.typeIndex }));
+      if (walks && c.kind === "playerTrigger" && c.state.enabled) take(session.handle({ type: "trigger", bundle: c.item.bundle, type_index: c.item.typeIndex }));
     }
   };
   const tell = (type, name, more) => {
@@ -49,10 +51,17 @@ async function replay(phaseIndex) {
   };
   take(session.handle({ type: "start" }));
   take(session.handle({ key: "0", type: "player_spawned" }));
-  return { bodies, fall, orders, stand, tell, wait };
+  return { bodies, doors, fall, orders, stand, tell, wait };
 }
 
 describe("The Will of Crota, year 3 version (replay, assist off)", { skip }, () => {
+  it("the door into the Terrestrial Complex stands open before anybody is through it", async () => {
+    const { bodies, doors, wait } = await replay(1, false); // the first trigger of this step lies behind the door
+    wait(5);
+    assert.equal(doors.get("o_basement_door01"), 1);
+    assert.ok(!bodies.get("sq_fallen_initial01"), "the first fight has not begun");
+  });
+
   it("Omnigul stays above half health, leaves at it, and fights alone in her room while the waves come", async () => {
     const { bodies, fall, orders, stand, tell, wait } = await replay(7);
     wait(5);

@@ -16,7 +16,7 @@ RUNNER = REPO / 'lab' / 'script-runner'
 sys.path.insert(0, str(RUNNER))
 from d1script import lang as L  # noqa: E402
 from d1script.interp import Env, fnv1  # noqa: E402
-from d1script.natives import Actor, Object, PlayerObjective, Row, Squad  # noqa: E402
+from d1script.natives import Actor, Object, PlayerObjective, Row, Sequence, Squad  # noqa: E402
 from d1script.runtime import SCRIPT_EXT, Runtime  # noqa: E402
 
 
@@ -1105,6 +1105,13 @@ script sc_area():
                 rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': activity, 'tick_hz': 10}, [str(Path(t) / activity)])
                 rt.handle({'type': 'start'}, [])
                 self.assertEqual(rt.root.fields['bound'], bound, activity)
+
+    def test_a_script_reads_the_week_the_host_names(self):
+        for said, week in (({'week': 5}, 5), ({}, -1)):
+            with tempfile.TemporaryDirectory() as t:
+                rt = Runtime(lambda m: None, lambda line: None)
+                rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': 'arena_x', 'tick_hz': 10, **said}, [t])
+                self.assertEqual(Sequence(rt, 1, 'seq_welcome', (5, 0)).call('calendar_week', []), week)
 
     def test_devils_lair_plays_to_its_end_against_a_simulated_game(self):
         bundles = os.environ.get('D1_BUNDLES_DIR')

@@ -2087,7 +2087,7 @@
       }
      ],
      "checkpoint": true,
-     "darkness": true,
+     "darkness": false,
      "boss": null,
      "evidence": {
       "kind": "stand-in",
@@ -2197,7 +2197,7 @@
        "script_phase": "guard_caves_phase"
       }
      ],
-     "checkpoint": false,
+     "checkpoint": true,
      "darkness": true,
      "boss": null,
      "evidence": {

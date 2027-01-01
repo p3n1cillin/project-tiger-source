@@ -6,11 +6,10 @@
 # The Moon, slice set 48: ambient bundle 0xc4e501ec, 19 groups, 20 squads, 4 patrol beacons.
 # Generated (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad
 # counts. Inferred from the row names: a group's squads take its objective and its monitor opens
-# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 120 s (a
-# group with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's
-# script. The beacons are there from the start, as the original's were in recorded missions of
-# these areas (act_mars_m01_valley). They are the posts alone: what a player uses at one is the
-# patrol's own (patrol_*).
+# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 10 s,
+# also with a player near. Open: both numbers. Not Bungie's script. The beacons are there from the
+# start, as the original's were in recorded missions of these areas (act_mars_m01_valley). They
+# are the posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0xc4e501ec)
 ambient_moon_group_1_skiff_1_1 sp_dropship_tower
@@ -120,7 +119,7 @@ script sc_sp_dropship_tower():
         sleep_until(not held)
     sp_dropship_tower.start()
     while true:
-        sleep_until(not held and sp_dropship_tower.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_dropship_tower.back())  # dead 10 s (open value, ours)
         sp_dropship_tower.start()
 
 script sc_sp_simple_commtower_main():
@@ -129,7 +128,7 @@ script sc_sp_simple_commtower_main():
         sleep_until(not held)
     sp_simple_commtower_main.start()
     while true:
-        sleep_until(not held and sp_simple_commtower_main.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_commtower_main.back())  # dead 10 s (open value, ours)
         sp_simple_commtower_main.start()
 
 script sc_sp_simple_crossroads_big():
@@ -138,7 +137,7 @@ script sc_sp_simple_crossroads_big():
         sleep_until(not held)
     sp_simple_crossroads_big.start()
     while true:
-        sleep_until(not held and sp_simple_crossroads_big.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_crossroads_big.back())  # dead 10 s (open value, ours)
         sp_simple_crossroads_big.start()
 
 script sc_sp_simple_crossroads_small():
@@ -147,7 +146,7 @@ script sc_sp_simple_crossroads_small():
         sleep_until(not held)
     sp_simple_crossroads_small.start()
     while true:
-        sleep_until(not held and sp_simple_crossroads_small.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_crossroads_small.back())  # dead 10 s (open value, ours)
         sp_simple_crossroads_small.start()
 
 script sc_sp_simple_defense_large():
@@ -156,7 +155,7 @@ script sc_sp_simple_defense_large():
         sleep_until(not held)
     sp_simple_defense_large.start()
     while true:
-        sleep_until(not held and sp_simple_defense_large.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_defense_large.back())  # dead 10 s (open value, ours)
         sp_simple_defense_large.start()
 
 script sc_sp_simple_defense_small():
@@ -165,7 +164,7 @@ script sc_sp_simple_defense_small():
         sleep_until(not held)
     sp_simple_defense_small.start()
     while true:
-        sleep_until(not held and sp_simple_defense_small.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_defense_small.back())  # dead 10 s (open value, ours)
         sp_simple_defense_small.start()
 
 script sc_sp_simple_dome():
@@ -174,7 +173,7 @@ script sc_sp_simple_dome():
         sleep_until(not held)
     sp_simple_dome.start()
     while true:
-        sleep_until(not held and sp_simple_dome.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_dome.back())  # dead 10 s (open value, ours)
         sp_simple_dome.start()
 
 script sc_sp_simple_edge():
@@ -183,7 +182,7 @@ script sc_sp_simple_edge():
         sleep_until(not held)
     sp_simple_edge.start()
     while true:
-        sleep_until(not held and sp_simple_edge.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_edge.back())  # dead 10 s (open value, ours)
         sp_simple_edge.start()
 
 script sc_sp_simple_hab_1f():
@@ -192,7 +191,7 @@ script sc_sp_simple_hab_1f():
         sleep_until(not held)
     sp_simple_hab_1f.start()
     while true:
-        sleep_until(not held and sp_simple_hab_1f.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_hab_1f.back())  # dead 10 s (open value, ours)
         sp_simple_hab_1f.start()
 
 script sc_sp_simple_hab_2f():
@@ -201,7 +200,7 @@ script sc_sp_simple_hab_2f():
         sleep_until(not held)
     sp_simple_hab_2f.start()
     while true:
-        sleep_until(not held and sp_simple_hab_2f.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_hab_2f.back())  # dead 10 s (open value, ours)
         sp_simple_hab_2f.start()
 
 script sc_sp_simple_hab_outer():
@@ -210,7 +209,7 @@ script sc_sp_simple_hab_outer():
         sleep_until(not held)
     sp_simple_hab_outer.start()
     while true:
-        sleep_until(not held and sp_simple_hab_outer.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_hab_outer.back())  # dead 10 s (open value, ours)
         sp_simple_hab_outer.start()
 
 script sc_sp_simple_hab_support():
@@ -219,7 +218,7 @@ script sc_sp_simple_hab_support():
         sleep_until(not held)
     sp_simple_hab_support.start()
     while true:
-        sleep_until(not held and sp_simple_hab_support.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_hab_support.back())  # dead 10 s (open value, ours)
         sp_simple_hab_support.start()
 
 script sc_sp_simple_loot_hab():
@@ -228,7 +227,7 @@ script sc_sp_simple_loot_hab():
         sleep_until(not held)
     sp_simple_loot_hab.start()
     while true:
-        sleep_until(not held and sp_simple_loot_hab.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_loot_hab.back())  # dead 10 s (open value, ours)
         sp_simple_loot_hab.start()
 
 script sc_sp_simple_loot_tower():
@@ -237,7 +236,7 @@ script sc_sp_simple_loot_tower():
         sleep_until(not held)
     sp_simple_loot_tower.start()
     while true:
-        sleep_until(not held and sp_simple_loot_tower.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_loot_tower.back())  # dead 10 s (open value, ours)
         sp_simple_loot_tower.start()
 
 script sc_sp_simple_lz_lurkers():
@@ -246,7 +245,7 @@ script sc_sp_simple_lz_lurkers():
         sleep_until(not held)
     sp_simple_lz_lurkers.start()
     while true:
-        sleep_until(not held and sp_simple_lz_lurkers.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_lz_lurkers.back())  # dead 10 s (open value, ours)
         sp_simple_lz_lurkers.start()
 
 script sc_sp_simple_tower_hill():
@@ -255,7 +254,7 @@ script sc_sp_simple_tower_hill():
         sleep_until(not held)
     sp_simple_tower_hill.start()
     while true:
-        sleep_until(not held and sp_simple_tower_hill.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_tower_hill.back())  # dead 10 s (open value, ours)
         sp_simple_tower_hill.start()
 
 script sc_sp_simple_tower_large():
@@ -264,7 +263,7 @@ script sc_sp_simple_tower_large():
         sleep_until(not held)
     sp_simple_tower_large.start()
     while true:
-        sleep_until(not held and sp_simple_tower_large.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_tower_large.back())  # dead 10 s (open value, ours)
         sp_simple_tower_large.start()
 
 script sc_sp_simple_tower_small():
@@ -273,7 +272,7 @@ script sc_sp_simple_tower_small():
         sleep_until(not held)
     sp_simple_tower_small.start()
     while true:
-        sleep_until(not held and sp_simple_tower_small.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_tower_small.back())  # dead 10 s (open value, ours)
         sp_simple_tower_small.start()
 
 script sc_sp_simple_tower_sniper():
@@ -282,5 +281,5 @@ script sc_sp_simple_tower_sniper():
         sleep_until(not held)
     sp_simple_tower_sniper.start()
     while true:
-        sleep_until(not held and sp_simple_tower_sniper.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and sp_simple_tower_sniper.back())  # dead 10 s (open value, ours)
         sp_simple_tower_sniper.start()

@@ -141,7 +141,7 @@ pf_objective_uppercitadel_goto.finish()`,
       name: "phase_m4_uppercitadel",
       region: "uppercitadel",
       short: "trigger, clear, the relic",
-      comment: `the Upper Citadel. Three objectives in the capture's order: trigger (a volume with its own trigger), clear and the relic. From one run of the live capture: the overlook's and the chain room's squads are placed with the trigger objective, before its volume is reached, so a party that runs ahead finds them in place; clear is announced when the volume is reached and the chain room's anchor comes at pt_chainroom_pool_approach. Ours: clear ends once all of these squads have fallen, and a party that never crosses the pool approach gets the anchor once the others are down. The relic (the sword prefab is placed; the capture shows its rows change with this objective). What completes the relic objective is not observed: the 10 s wait is an open value, a placeholder of ours.`,
+      comment: `the Upper Citadel. Three objectives in the capture's order: trigger (a volume with its own trigger), clear and the relic. From one run of the live capture: the overlook's and the chain room's squads are placed with the trigger objective, before its volume is reached, so a party that runs ahead finds them in place; clear is announced when the volume is reached and the chain room's anchor comes at pt_chainroom_pool_approach. Ours: clear ends once all of these squads have fallen, and a party that never crosses the pool approach gets the anchor once the others are down. The relic (the sword prefab is placed; the capture shows its rows change with this objective). It is done a second after somebody takes the sword (one run of the live capture), or after 180 s (ours: a pickup nobody reports).`,
       objectives: ["pf_objective_uppercitadel_trigger", "pf_objective_uppercitadel_clear", "pf_objective_uppercitadel_relic"],
       encs: [UC],
       body: `${UC}.begin_overlook()  # the capture places these with the announcement
@@ -154,7 +154,7 @@ sleep_until(${UC}.overlook_cleared())
 pf_objective_uppercitadel_clear.finish()
 pf_objective_uppercitadel_relic.announce()
 ${UC}.arm_relic()
-sleep_until_timeout(${UC}.relic_held(), 10)  # one run of the original ends it about 1 s after the pickup; the 10 s cap is ours (an unreported pickup)
+sleep_until_timeout(${UC}.relic_held(), 180)  # one run of the original ends it about 1 s after the pickup; the 180 s cap is ours (an unreported pickup)
 if ${UC}.relic_held():
     sleep(1)
 pf_objective_uppercitadel_relic.finish()`,
@@ -167,7 +167,14 @@ pf_objective_uppercitadel_relic.finish()`,
       objectives: ["pf_objective_uppercitadel_kill"],
       encs: [UC],
       body: `pf_objective_uppercitadel_kill.announce()
+pf_objective_uppercitadel_kill._player_objective.progress_activate(0, 3)  # one recording: the three Swarm Princes are counted
 ${UC}.begin_chainroom()
+sleep_until(${UC}.princes() >= 1)
+pf_objective_uppercitadel_kill._player_objective.progress_update(1)
+sleep_until(${UC}.princes() >= 2)
+pf_objective_uppercitadel_kill._player_objective.progress_update(2)
+sleep_until(${UC}.princes() >= 3)
+pf_objective_uppercitadel_kill._player_objective.progress_update(3)
 sleep_until(${UC}.chainroom_cleared())
 pf_objective_uppercitadel_kill.finish()`,
     },
@@ -229,7 +236,7 @@ script carry_clock():
     {
       bundle: UC,
       header: `The Upper Citadel: the encounter of phase_m4_uppercitadel and phase_m4_uppercitadel_darkness, in the bundle ${UC} (slice set 96). The overlook's anchor (with a knight) and supports, the chain room's anchor (with a wizard), melee and support squads and its four waves, and the sword prefab (sp_shared_uppercitadel_simple and the encounter's AI objectives are not written). The overlook's and the chain room's own squads, their tasks and when they are placed are from one run of the live capture (Xbox 360, build 51539); sq_overlook_support4, which that run never places, is not placed. The waves are authored from the row names, and their order is ours (the rows say none). Not written: the doors and gate locks (objects), the relic container (om_relic_container and its volume), the wizard's spawn performance, the kill volumes, the squad groups (the rows list no children), the overlook exit volume and the sword's shatter hop-on.`,
-      extraDecls: [`${W}_relic pf_sword_relic`],
+      extraDecls: [`${W}_relic pf_sword_relic`, "int princes_down = 0"],
       clockAfter: { flag: "clear_announced", squads: CHAINROOM },
       body(e) {
         e.bools.push("overlook_done = false", "chainroom_done = false", "clear_announced = false");
@@ -295,15 +302,22 @@ def relic_held():
 def begin_chainroom():
     sc_chainroom.wake()
 
+# waves 1 to 3 each hold one major: the counter goes up as each of them has fallen (ours)
+def princes():
+    return princes_down
+
 # The four waves, one after the other, each on its own objective.
 script sc_chainroom():
     ${wave(0, "melee1 0x94721D5B", "melee2 0x94721D5B", "melee3 0x94721D5B", 4.8, "melee1 > 0", "melee3 > 0", "dead",
       "support1 0x8B260D77", "support2 0x8B260D77", 4.7, "support1 > 4", "support2 > 4", "dead",
       "melee4 0xA0A802A4", "melee5 0xA0A802A4", "support3 0x8B260D75", "support4 0x8B260D72", 3.9, "melee4 > 2", 11.3, "support3 > 6", "dead")}
     ${wave(1, "melee2 0xF269C0B9", "melee3 0xF269C0B9", 2, "melee1 0xF269C0B9", 2, "major1 0x88745F06", 2.2, "melee1 > 2", "melee3 > 2", 2.7, "major1 > 0", "dead")}
+    princes_down = 1
     ${wave(2, "support1 0x6EA47128", "support2 0x6EA47128", 2, "support3 0x6EA47128", 1, "major1 0x06E8163B", 2.9, "support1 > 2", "support2 > 5", 0.9, "support2 > 1", "major1 > 1", 5.5, "support1 > 1", "dead")}
+    princes_down = 2
     ${wave(3, "support1 0x28DB7ABD", "support2 0x28DB7ABD", "support3 0x28DB7ABD", 3, "melee1 0x104C355F", "melee2 0x104C355F", 2, "melee3 0x104C355F", 2, "major1 0x42BC5A30",
       2.9, "support1 > 5", "support2 > 2", 4.1, "melee1 > 3", "melee3 > 3", 3, "support1 > 2", "support2 > 1", "major1 > 1", "dead")}
+    princes_down = 3
     chainroom_done = true
 
 def chainroom_cleared():

@@ -26,6 +26,8 @@
 
 #include "vk_int.h"
 #include "d1mods.h"
+#include "d1scene.h"
+#include "d1upscale.h"
 #include "d1pacer.h"
 #include "fsr.h"
 #include "upscale.h"
@@ -144,6 +146,12 @@ static int shot_every(void) {
     if (n < 0) { const char* e = getenv("D1_SHOT_EVERY"); n = e && atoi(e) > 0 ? atoi(e) : 0; }
     return n;
 }
+// V-Sync (F10): on, each picture waits for its own screen refresh (FIFO, which every window offers); off, the window's
+// freest mode. D1_PRESENT picks one for good.
+static VkPresentModeKHR g_free_mode = VK_PRESENT_MODE_FIFO_KHR;
+static int g_mode_forced;
+static VkPresentModeKHR wanted_mode(void) { return g_set.vsync ? VK_PRESENT_MODE_FIFO_KHR : g_free_mode; }
+
 static int make_swapchain(void) {
     VkSurfaceCapabilitiesKHR caps;
     CK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps));
@@ -1108,6 +1116,7 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
+static int g_sample_counts;
 static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_clamp, g_depth_copy, g_dual_src, g_min_lod, g_vs_features, g_storage_write, g_feedback_loop;
 static int g_eds3, g_gpl;
 #ifdef VK_EXT_extended_dynamic_state3
@@ -1124,6 +1133,7 @@ void d1vk_eds3_fns(D1VkEds3Fns* out) {
 }
 #endif
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
+int d1vk_sample_counts(void) { return g_sample_counts; }
 int d1vk_depth_clamp(void) { return g_depth_clamp; }
 int d1vk_cache_control(void) { return g_cache_control; }
 int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
@@ -1203,7 +1213,7 @@ static int dev_init(void) {
     static VkExtensionProperties iext[256];
     u32 niext = 256;
     if (!enum_iext || enum_iext(NULL, &niext, iext) < 0) niext = 0;
-    static const char* want_ext[] = {"VK_KHR_surface", "VK_KHR_wayland_surface", "VK_KHR_xlib_surface", "VK_KHR_xcb_surface", "VK_KHR_win32_surface",
+    static const char* want_ext[] = {"VK_KHR_surface", "VK_KHR_wayland_surface", "VK_KHR_xlib_surface", "VK_KHR_xcb_surface", "VK_KHR_win32_surface", "VK_EXT_metal_surface",
                                      "VK_KHR_get_surface_capabilities2", "VK_EXT_swapchain_colorspace"};
     const char* wext[8];
     u32 nwext = 0;
@@ -1270,9 +1280,11 @@ static int dev_init(void) {
     VkPhysicalDeviceVulkan13Features e13 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES, .dynamicRendering = 1,
                                             .pipelineCreationCacheControl = f13.pipelineCreationCacheControl};
     g_cache_control = f13.pipelineCreationCacheControl;
-    VkPhysicalDeviceVulkan12Features e12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13, .bufferDeviceAddress = 1, .timelineSemaphore = f12.timelineSemaphore};
+    VkPhysicalDeviceVulkan12Features e12 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES, .pNext = &e13, .bufferDeviceAddress = 1, .timelineSemaphore = f12.timelineSemaphore, .hostQueryReset = f12.hostQueryReset};
     VkPhysicalDeviceFeatures2 en = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &e12};
     en.features.shaderInt64 = 1;
+    en.features.occlusionQueryPrecise = have.features.occlusionQueryPrecise;
+    g_sample_counts = f12.hostQueryReset && have.features.occlusionQueryPrecise;
     en.features.shaderImageGatherExtended = have.features.shaderImageGatherExtended;
     en.features.samplerAnisotropy = have.features.samplerAnisotropy;
     en.features.independentBlend = have.features.independentBlend;
@@ -1294,7 +1306,11 @@ static int dev_init(void) {
     en.features.largePoints = have.features.largePoints;
     g_vs_features = (have.features.shaderClipDistance ? GCN_VS_CLIP : 0) | (have.features.shaderCullDistance ? GCN_VS_CULL : 0) |
                     (have.features.largePoints ? GCN_VS_PSIZE : 0);
+#ifdef __APPLE__
+    g_storage_write = have.features.shaderStorageImageWriteWithoutFormat;  // full-screen draws as compute, too
+#else
     g_storage_write = d1_switch("D1_COMPUTE") && have.features.shaderStorageImageWriteWithoutFormat;
+#endif
     en.features.shaderStorageImageWriteWithoutFormat = g_storage_write;
     en.features.pipelineStatisticsQuery = have.features.pipelineStatisticsQuery;  // D1_GPU_PASSES=2
     g_eds3 = 0;
@@ -1314,7 +1330,7 @@ static int dev_init(void) {
         .graphicsPipelineLibrary = VK_TRUE,
     };
 #endif
-    const char* dext[16] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
+    const char* dext[32] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
     u32 ndext = 2;
     {   // GPU memory the driver owns, mapped into the game's address space (see d1vk_dmem_back)
         static VkExtensionProperties dx[512];
@@ -1408,6 +1424,7 @@ static int dev_init(void) {
         e11.pNext = en.pNext;
         en.pNext = &e11;
         ndext += d1_up_features(vk.pd, vkGetPhysicalDeviceFeatures2, dx, ndx, &en, &e11, &e12, &e13, &up, dext + ndext, (u32)(sizeof dext / sizeof *dext) - ndext);
+        ndext += d1_xess_device(vk.inst, vk.pd, dx, ndx, &en, dext, ndext, (u32)(sizeof dext / sizeof *dext));
     }
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, vk.qfam, 1, &prio};
@@ -1431,7 +1448,8 @@ static int dev_init(void) {
         g_eds3 = 0;
     }
 #endif
-    d1_up_start(vk.dev, vk.pd, gdpa);
+    d1_up_start(vk.inst, vk.dev, vk.pd, gdpa);
+    { int fixed; d1_scene_want(d1_settings_resolution(&fixed)); }  // whether the scene goes through an upscaler is known from here
     vk.timeline = f12.timelineSemaphore;
     vkGetDeviceQueue(vk.dev, vk.qfam, 0, &vk.q);
 
@@ -1498,10 +1516,13 @@ static int win_init(void) {
     vk.present_mode = VK_PRESENT_MODE_FIFO_KHR;
     for (u32 i = 0; i < npm; i++) if (pm[i] == VK_PRESENT_MODE_IMMEDIATE_KHR) vk.present_mode = pm[i];
     for (u32 i = 0; i < npm; i++) if (pm[i] == VK_PRESENT_MODE_MAILBOX_KHR) vk.present_mode = pm[i];
+    g_free_mode = vk.present_mode;
     {   // D1_PRESENT=immediate|fifo|mailbox picks one (an A/B test); a mode the window doesn't offer is ignored
         const char* e = getenv("D1_PRESENT");
         VkPresentModeKHR want = !e ? vk.present_mode : e[0] == 'i' ? VK_PRESENT_MODE_IMMEDIATE_KHR : e[0] == 'f' ? VK_PRESENT_MODE_FIFO_KHR : VK_PRESENT_MODE_MAILBOX_KHR;
         for (u32 i = 0; i < npm; i++) if (pm[i] == want) vk.present_mode = want;
+        g_mode_forced = e != NULL;
+        if (!g_mode_forced) vk.present_mode = wanted_mode();
     }
     if (make_swapchain() < 0) return -1;
 
@@ -1539,6 +1560,10 @@ int d1_vk_init(void* window) {
     __atomic_store_n(&vk.ready, 1, __ATOMIC_RELEASE);
     return 0;
 }
+// D1_NO_WINDOW with D1_CAPTURE_DIR: the game's draws still run, so captured frames have their pictures.
+void d1_vk_init_hidden(void) {
+    if (d1_vk_device_early() && d1_draw_init() == 0) d1_log("[vk] %s: drawing without a window", vk.name);
+}
 int d1_vk_ready(void) { return __atomic_load_n(&vk.ready, __ATOMIC_ACQUIRE); }
 
 static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImageLayout to, VkAccessFlags sa, VkAccessFlags da) {
@@ -1552,6 +1577,31 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // image, RCAS sharpening into a second, then a plain copy into the swapchain image. Used when
 // the window is larger than the game's picture. D1_FSR=0 turns it off (a smooth stretch, as
 // before); D1_FSR_SHARPNESS is the RCAS amount in stops (0 = sharpest, default 0.25).
+// MetalFX to the window's size (upscale.c), into one image. Not where the scene is upscaled as well: the driver keeps one scaler, and
+// making it anew twice a frame would cost far more than it brings.
+static struct { VkImage img; VkDeviceMemory mem; u32 w, h; } mfx;
+static int mfx_run(VkCommandBuffer cb, VkImage src, u32 w, u32 h) {
+    D1MetalFx run = d1_upscale_kind() == D1_UP_METALFX && d1_scene_height() == d1_render_height() ? d1_up_metalfx() : NULL;
+    if (!run) return -1;
+    if (!mfx.img || mfx.w != w || mfx.h != h) {
+        if (mfx.img) { vkDeviceWaitIdle(vk.dev); vkDestroyImage(vk.dev, mfx.img, NULL); vkFreeMemory(vk.dev, mfx.mem, NULL); mfx.img = VK_NULL_HANDLE; mfx.mem = VK_NULL_HANDLE; }
+        VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R8G8B8A8_UNORM, {w, h, 1}, 1, 1, VK_SAMPLE_COUNT_1_BIT,
+                                VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+                                VK_SHARING_MODE_EXCLUSIVE, 0, NULL, VK_IMAGE_LAYOUT_UNDEFINED};
+        VkMemoryRequirements mr;
+        if (vkCreateImage(vk.dev, &ii, NULL, &mfx.img)) { mfx.img = VK_NULL_HANDLE; d1_up_metalfx_failed(); return -1; }
+        vkGetImageMemoryRequirements(vk.dev, mfx.img, &mr);
+        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
+        if (vkAllocateMemory(vk.dev, &ai, NULL, &mfx.mem) || vkBindImageMemory(vk.dev, mfx.img, mfx.mem, 0)) { d1_up_metalfx_failed(); return -1; }
+        mfx.w = w; mfx.h = h;
+        d1_log("[vk] MetalFX output %ux%u", w, h);
+    }
+    barrier(cb, mfx.img, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_MEMORY_WRITE_BIT);
+    if (!run(cb, src, mfx.img)) { d1_up_metalfx_failed(); return -1; }
+    barrier(cb, mfx.img, VK_IMAGE_LAYOUT_GENERAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_MEMORY_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT);
+    return 0;
+}
+
 static struct {
     int state;  // 0 not tried, 1 ready, -1 off or failed
     float sharp;
@@ -2342,11 +2392,16 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timi
 static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame, every, key; } shot = {.frame = -1};
 // The F12 screenshot: one at a time, from the press until its file is written.
 enum { SHOT_IDLE, SHOT_ASKED, SHOT_BUSY };
-static atomic_int g_shot_key;
+static atomic_int g_shot_key, g_shot_square;
 void d1_shot_request(void) {
     int idle = SHOT_IDLE;
     atomic_compare_exchange_strong(&g_shot_key, &idle, SHOT_ASKED);
 }
+void d1_shot_square(void) {
+    atomic_store(&g_shot_square, 1);
+    d1_shot_request();
+}
+int d1_shot_busy(void) { return atomic_load(&g_shot_key) != SHOT_IDLE; }
 static void shot_unavailable(void) {
     static int told;
     if (!told++) d1_log("[shot] screenshots aren't available with this window's picture format");
@@ -2364,6 +2419,11 @@ typedef struct { u32 w, h; int bgra; u8 px[]; } ShotCopy;
 // <user folder>/screenshots/<date>_<time>[-n].png, written aside first so a half file never has that name
 static void* shot_write(void* arg) {
     ShotCopy* s = arg;
+    if (atomic_exchange(&g_shot_square, 0) && s->w > s->h) {
+        u32 left = (s->w - s->h) / 2;
+        for (u32 y = 0; y < s->h; y++) memmove(s->px + (size_t)y * s->h * 4, s->px + ((size_t)y * s->w + left) * 4, (size_t)s->h * 4);
+        s->w = s->h;
+    }
     shot_rgb(s->px, s->px, (size_t)s->w * s->h, s->bgra);
     char dir[600], stamp[32], path[700], tmp[704];
     snprintf(dir, sizeof dir, "%s/screenshots", g_userdir ? g_userdir : ".");
@@ -2463,6 +2523,41 @@ static void shot_save(int f) {  // the GPU is through with frame slot f
     free(line);
     fclose(o);
 }
+#ifdef __APPLE__
+// GPU start and end of each present, for the late-frame recorder (mac/hitch.c)
+u64 d1m_hitch_now(void);
+u64 d1m_gpu_ns(u64 ticks, double period);
+void d1m_hitch_gpu(char kind, u64 id, u64 rec, u64 q0, u64 q1, u64 g0, u64 g1, u64 draws);
+static struct { VkQueryPool qp; int ok; int set[2]; double period; u64 rec[2], q0[2], q1[2], n; } g_pm;
+static void pmark(VkCommandBuffer cb, int f, int end) {
+    if (!end) {
+        g_pm.set[f] = 0;
+        g_pm.rec[f] = d1m_hitch_now();
+        if (!g_pm.rec[f]) return;
+        if (!g_pm.ok) {
+            VkPhysicalDeviceProperties pp;
+            vkGetPhysicalDeviceProperties(vk.pd, &pp);
+            g_pm.period = pp.limits.timestampPeriod;
+            VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_TIMESTAMP, 4, 0};
+            g_pm.ok = vkCreateQueryPool(vk.dev, &qi, NULL, &g_pm.qp) ? -1 : 1;
+        }
+        if (g_pm.ok < 0) return;
+        vkCmdResetQueryPool(cb, g_pm.qp, f * 2, 2);
+        vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g_pm.qp, f * 2);
+        g_pm.set[f] = 1;
+    } else if (g_pm.set[f]) {
+        vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, g_pm.qp, f * 2 + 1);
+        g_pm.set[f] = 2;
+    }
+}
+static void pmark_read(int f) {  // after the present's fence
+    u64 ts[2];
+    if (g_pm.set[f] != 2) return;
+    g_pm.set[f] = 0;
+    if (!vkGetQueryPoolResults(vk.dev, g_pm.qp, f * 2, 2, sizeof ts, ts, 8, VK_QUERY_RESULT_64_BIT))
+        d1m_hitch_gpu('P', ++g_pm.n, g_pm.rec[f], g_pm.q0[f], g_pm.q1[f], d1m_gpu_ns(ts[0], g_pm.period), d1m_gpu_ns(ts[1], g_pm.period), 0);
+}
+#endif
 static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing) {
     u64 q0 = pns();
     // Waiting for the previous present and for a swapchain image happens before taking the
@@ -2470,6 +2565,9 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
     // (Only this thread uses the swapchain, the present fences and the acquire semaphores.)
     int f = vk.frame++ & 1;
     vkWaitForFences(vk.dev, 1, &vk.fence[f], 1, UINT64_MAX);
+#ifdef __APPLE__
+    pmark_read(f);
+#endif
     shot_save(f);
     int resize = 0;
     {   // the window changed size (fullscreen, a resize): Wayland doesn't say so through the
@@ -2485,6 +2583,12 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
                 resize = 1;
             }
         }
+    }
+    if (!g_mode_forced && vk.sc && vk.present_mode != wanted_mode()) {  // V-Sync switched in F10
+        vk.present_mode = wanted_mode();
+        d1_log("[vk] V-Sync %s", vk.present_mode == VK_PRESENT_MODE_FIFO_KHR ? "on" : "off");
+        rebuild_for_present();
+        resize = 1;
     }
     if (!vk.sc) return -1;
     u64 q1 = pns();
@@ -2520,6 +2624,9 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
     vkResetCommandBuffer(cb, 0);
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vkBeginCommandBuffer(cb, &bi);
+#ifdef __APPLE__
+    pmark(cb, f, 0);
+#endif
     VkImage sc = vk.sc_img[idx];
     barrier(cb, sc, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 0, VK_ACCESS_TRANSFER_WRITE_BIT);
     VkBuffer gb;
@@ -2561,7 +2668,13 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
         VkClearColorValue black = {{0, 0, 0, 1}};
         VkImageSubresourceRange rr = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
         vkCmdClearColorImage(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, &black, 1, &rr);
-        if (drawn && g_set.fsr && (dw > w || dh > h) && fsr_run(cb, f, drawn_view, w, h, dw, dh, gamma) == 0) {
+        // the clear ends before the picture is copied over it: unordered, parts of it can land last and stay black
+        barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+        if (drawn && gamma == 1.0f && (dw > w || dh > h) && mfx_run(cb, drawn, dw, dh) == 0) {
+            VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(s32)dw, (s32)dh, 1}},
+                              {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{x0, y0, 0}, {x0 + (s32)dw, y0 + (s32)dh, 1}}};
+            vkCmdBlitImage(cb, mfx.img, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &bl, VK_FILTER_NEAREST);
+        } else if (drawn && g_set.fsr && (dw > w || dh > h) && fsr_run(cb, f, drawn_view, w, h, dw, dh, gamma) == 0) {
             // FSR made the window-sized picture: copy it in (1:1; the blit converts the format)
             VkImageBlit bl = {{VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{0, 0, 0}, {(s32)dw, (s32)dh, 1}},
                               {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {{x0, y0, 0}, {x0 + (s32)dw, y0 + (s32)dh, 1}}};
@@ -2594,11 +2707,20 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
     }
     shot_record(cb, f, sc);
     barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, VK_ACCESS_TRANSFER_WRITE_BIT, 0);
+#ifdef __APPLE__
+    pmark(cb, f, 1);
+#endif
     vkEndCommandBuffer(cb);
     d1_ui_frame_presented();
     VkPipelineStageFlags ws = VK_PIPELINE_STAGE_TRANSFER_BIT;
     VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 1, &vk.acquired[f], &ws, 1, &cb, 1, &vk.sc_done[idx]};
+#ifdef __APPLE__
+    g_pm.q0[f] = d1m_hitch_now();
+#endif
     r = vkQueueSubmit(vk.q, 1, &si, vk.fence[f]);
+#ifdef __APPLE__
+    g_pm.q1[f] = d1m_hitch_now();
+#endif
     if (r) d1_gpu_gone("submitting the picture for the screen", r);  // its fence would never signal
     VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &vk.sc_done[idx], 1, &vk.sc, &idx, NULL};
     q4 = pns();

@@ -6,6 +6,7 @@
 // moves only on `tick`, one script tick per message, so the same messages
 // replay to the same outputs.
 
+import { FarmBridge } from "./server_farm.mjs";
 import { applySizes } from "./squad_sizes.mjs";
 import { StillWaiting } from "./still_waiting.mjs";
 import { pathToFileURL } from "node:url";
@@ -97,7 +98,7 @@ export function stopKilledThreads(scheduler) {
 
 export class ActivitySession {
   // options: { bs, scripts, incidents, activity, bundles?, extraBundles?,
-  //   tickHz?, seed?, phaseIndex?, emit(msg), strict? }
+  //   tickHz?, seed?, week?, phaseIndex?, emit(msg), strict? }
   static async create(options) {
     const Runtime = await sharedRuntimeClass(options.bs);
     const session = new ActivitySession(options, Runtime);
@@ -133,6 +134,7 @@ export class ActivitySession {
     this.players = undefined;
     this.soloKey = undefined;
     this.skips = new Map();
+    this.viewers = new Map();
     this.changes = [];
     // Match acknowledgements to the command and incarnation this session actually issued.
     this.actorCommands = new Map();
@@ -147,6 +149,7 @@ export class ActivitySession {
     this.hardWipeArmed = false;
     this.allDead = false;
     this.activeBundles = undefined;
+    this.interactionPlaces = options.interactionPlaces;
 
     if (options.bundles) {
       this.bundles = parseBundles(options.bundles);
@@ -238,8 +241,10 @@ export class ActivitySession {
     // the world began (a hard wipe starts it again). Only incoming squad_alive messages set them, never the assist.
     this.squadDown = new Map();
     this.squadLost = new Map(); // of a public event's squads: how many each lost since its placement
+    this.squadEngaged = new Map(); // whether a squad has noticed a player, as the game said last (noticed_nobody())
     this.eventCalls = { due: null }; // the public event the host wants to begin (public_event), until its script hears of it
     this.eventSaid = new Map(); // `objective:incident` -> how often the game said it while a public event was on (event_incident)
+    this.shieldBreaks = new Map(); // confirmed positive-to-zero transitions per named body
     this.bodyReports = new Set(); // named members (item keys) the client has said something of
     this.placedBodies = new Map(); // squad or member -> its last placement (forgetBody)
     this.reportFlow = { on: false };
@@ -277,6 +282,8 @@ export class ActivitySession {
     this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
     // With the generations off no member row may go out that did not before.
     this.gateGlow = comeAndGo() ? new GateGlow(this.bundles, this.types) : undefined;
+    this.bundleArea = areasOf(options.bundles?.slices);
+    this.markers = new Map(); // by objective row, the waypoints of nav_points_activate
     this.runtime = new Runtime({
       bundles: this.bundles.map((t) => this.pointsAtObjects(t)),
       clock: { activityTicks: () => this.now },
@@ -293,6 +300,7 @@ export class ActivitySession {
       onItemChange: (change) => {
         if (change.kind === "passenger" && memberStates()) change = this.passengerChange(change);
         if (change.kind === "squad") change = splitSquad(change, this.cells?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex)));
+        if (change.kind === "playerObjective") change = this.withMarkers(change);
         change = this.rowReports?.outgoing(change) ?? change;
         if (change.kind === "squad") {
           const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
@@ -392,22 +400,45 @@ export class ActivitySession {
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     this.doors = this.standIn || process.env.D1_AH_SCRIPTS_DEVICE_ROWS !== "1" ? undefined
       : new DoorOpens(bs, this.runtime, this.bundles, this.types, this.activity.name, (line) => this.log(line));
+    this.runtime.bundles = this.bundles; // bindCues finds an activity's own score in them
     this.spawnFrom = spawnPlaces(this.api.itemKey, this.types.Squad); // squad key -> the squad whose spawn places it uses
     this.objectPlaces = new Map(); // object key -> which of its places in content it stands at (set_object_place)
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
+      activityHash: options.activityHash, shieldBreaks: this.shieldBreaks,
       spawnFrom: this.spawnFrom, objectPlaces: this.objectPlaces,
-      down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
+      down: this.squadDown, lost: this.squadLost, engaged: this.squadEngaged, said: this.eventSaid, calls: this.eventCalls, markers: this.markers, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
       publicArea: /^ambient_/.test(this.activity.name),
     });
     bindDeviceReset(this.runtime);
     bindCues(this.runtime);
+    this.recentUses = new Map();
     this.who = new Players({
       itemKey: this.api.itemKey,
-      keys: () => this.playerList().map((p) => p.characterKey),
+      keys: () => {
+        const keys = this.playerList().map(p => p.characterKey);
+        return this.wrathDepartures?.size ? keys.filter(k => !this.wrathDepartures.has(k)) : keys;
+      },
       out: (message) => this.out.push(message),
       runtime: this.runtime,
       types: this.types,
+      week: options.week,
     });
+    this.localWrathTeam = options.activity === "raid_promise" && !this.standIn && options.localFarmTeam === true;
+    if (options.activity === "raid_promise" && options.farmLayout && !this.standIn) {
+      try {
+        this.who.farm = new FarmBridge(options.farmLayout, this.runtime, this.bundles, this.types,
+          line => this.log(line), options.farmRandom);
+        this.localFarmTeam = options.localFarmTeam === true;
+        const places = {...this.interactionPlaces};
+        for (const name of ["o_boss_room_monitor","o_nest_exit_monitor","o_horizon_monitor","o_guard_monitor","o_meta_chest"]) {
+          const p = options.farmLayout.targets?.[name];
+          if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) places[name] ??= p;
+        }
+        this.interactionPlaces = places;
+      } catch (error) {
+        this.log("Server Farm layout unavailable: "+error.message);
+      }
+    }
     this.scans = new GhostScans(this.runtime, this.bundles, this.api.itemKey);
     // Only in the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES: what the client reports of a row beyond what BullShcript keeps,
     // a killed thread that runs no more, and a player who lives again (lives()).
@@ -497,6 +528,37 @@ export class ActivitySession {
   }
 
   // Reply to hello: what will run.
+  // A reloaded mission (sidecar.mjs `reload`) goes on from what the old scripts had asked of the rows: the squads' waves, the
+  // flags and the clock. A squad or an object placed under a number the client has already seen would not appear.
+  takeOver(old) {
+    const [mine, was] = [this.runtime, old.runtime];
+    const { flags, sequences, squads } = was.itemState.snapshot();
+    const item = (key) => {
+      const [bundle, typeIndex] = key.split(":").map(Number);
+      return { bundle, typeIndex };
+    };
+    for (const [key, state] of squads) mine.itemState.setSquad(item(key), state);
+    for (const [key, state] of sequences) Object.assign(mine.itemState.sequence(item(key)), state);
+    for (const flag of flags) mine.itemState.setActivityFlag(flag, true);
+    for (const [key, state] of was.context.objectStates) mine.context.objectStates.set(key, { ...state });
+    mine.now = was.now;
+    mine.ticks = was.ticks;
+    this.now = old.now;
+    this.lifetime = old.lifetime;
+  }
+
+  // The same for what a script's own handle counts, once the new scripts have their handles.
+  countOnFrom(old) {
+    const counters = [["actor", "incarnation"], ["actor", "healthIncarnation"], ["actor", "killEpoch"], ["actor", "scriptCookie"],
+      ["squad", "behaviourIncarnation"], ["loot", "epoch"], ["objective", "generation"]];
+    const id = ({ bundle, typeId, typeIndex }) => `${bundle}:${typeId}:${typeIndex}`;
+    const had = new Map(old.runtime.objects.filter((o) => o.row).map((o) => [id(o.row), o]));
+    for (const o of this.runtime.objects) {
+      const was = o.row && had.get(id(o.row));
+      if (was) for (const [part, name] of counters) o[part][name] = Math.max(o[part][name], was[part][name]);
+    }
+  }
+
   loaded() {
     const a = this.activity;
     return {
@@ -538,6 +600,8 @@ export class ActivitySession {
     // the steps the content makes a darkness zone, whatever the script says
     const zones = process.env.D1_SCRIPTS_DARKNESS_ZONES === "1" ? darknessZones(this.activity.name) : [];
     for (const p of this.runtime.phases) if (zones.includes(this.phaseRowOf.get(p.declName) ?? p.declName)) p.hardWipe = true;
+    // the step that already runs (the first, or the one a raid's checkpoint begins at) was started before it was made one
+    if (this.runtime.hardWipeArmed) this.runtime.setHardWipeArmed(true);
     this.assist?.scan();
     this.collect();
     this.out.unshift({
@@ -574,6 +638,8 @@ export class ActivitySession {
     const name = this.phaseRowOf.get(decl) ?? decl;
     const authored = this.activity.phases.find((p) => p.name === name);
     this.doors?.phase(name);
+    if (this.activity.name === "raid_promise" && this.who) this.who.raidPhase = name;
+    this.who?.farm?.phase(name);
     this.out.push({
       decl,
       index: this.runtime.phaseIndex,
@@ -589,6 +655,9 @@ export class ActivitySession {
   }
 
   activityComplete() {
+    // The activity host stops forwarding Wrath rewards at this event.
+    // A late roster refresh can still expose the chest during results.
+    if (this.activity.name === "raid_promise") this.wrathCacheClosed = true;
     const known = this.incidents.byName.get("activity_complete");
     this.out.push({
       id: known?.id,
@@ -605,6 +674,19 @@ export class ActivitySession {
     const rows = tag.rows.map((r) => (r.typeId !== this.types.Object || r.objectPosition ? r
       : { ...r, objectPosition: { ref: { bundle, typeId: r.typeId, typeIndex: r.typeIndex } } }));
     return { ...tag, rows };
+  }
+
+  // An objective with more than one waypoint (nav_points_activate): the others stand behind the first. One on an object also says
+  // which area that is in, if its bundle belongs to one alone (row_encoders.rs `waypoint_area`).
+  withMarkers(change) {
+    const first = change.state.navPoints?.[0];
+    if (!first) return change;
+    const all = this.markers.get(this.api.itemKey(change.item.bundle, change.item.typeIndex)) ?? [];
+    const navPoints = [first, ...all.slice(1)].map((p) => {
+      const area = p.ref?.typeId === this.types.Object ? this.bundleArea.get(p.ref.bundle) : undefined;
+      return area === undefined ? p : { ...p, area };
+    });
+    return { ...change, state: { ...change.state, navPoints } };
   }
 
   // The runtime sends seat/release actions. Build 56578 applies a fresh generation for each.
@@ -822,6 +904,8 @@ export class ActivitySession {
         this.rowReports?.lateTimers();
         this.consoles?.tick(this.endedSent || r.activityEnded);
         this.doors?.tick();
+        this.scans.tick();
+        this.who.farm?.update();
         this.assist?.scan();
         this.stillWaiting.tick();
         this.ticks += 1;
@@ -847,31 +931,71 @@ export class ActivitySession {
         // the host's word of now, not a sum; a message without `passed` speaks of a lone client: where it is, everybody is
         this.passed.clear();
         for (const b of msg.passed ?? msg.bundles ?? []) this.passed.add(Number(b) >>> 0);
+        // The client has arrived in an area: a Ghost link it was moving when the offer was made is wiped by the full
+        // row list it takes with the move, so one nobody's Ghost has said anything of yet is offered again.
+        this.scans.arrived();
         break;
       case "event_start":
       case "event_stop":
         this.publicEvent(msg);
         break;
       case "players":
-        this.players = (msg.players ?? []).map((p) => ({
+        this.farmRosterPending = false;
+        if (this.who.raidPhase || this.who.farm?.target || this.recentUses.size) {
+          const present = new Set((msg.players ?? []).map(p => String(p.key)));
+          this.refreshFarmGuests(present);
+          for (const {characterKey} of this.playerList()) {
+            if (present.has(characterKey)) continue;
+            if (this.who.raidPhase) (this.wrathDepartures ??= new Set()).add(characterKey);
+            if (this.who.farm?.target) this.who.farm.interrupt(characterKey);
+            this.recentUses.delete(characterKey);
+          }
+          for (const key of present) this.wrathDepartures?.delete(key);
+        }
+        // A local pose sample belongs only to the solo Guardian who
+        // was present when it arrived. A readiness refresh is harmless.
+        if (this.who.companions && (msg.players?.length !== 1 ||
+            String(msg.players[0].key) !== this.who.companions.guardian))
+          this.who.companions = undefined;
+        this.players = (msg.players ?? []).map(p => ({
           characterKey: String(p.key),
           powerLevel: p.power,
           ready: p.ready ?? false,
           teamIndex: p.team,
         }));
+        this.checkViewers();
         break;
       case "player_joined":
+        if (this.wrathDepartures?.delete(String(msg.key))) this.who.companions = undefined;
+        if (this.localFarmTeam && !this.who.keys().includes(String(msg.key))) {
+          // The join can precede the roster. Do not attach another
+          // guest sample to the old solo operator in the meantime.
+          this.farmRosterPending = true;
+          this.refreshFarmGuests(new Set([...this.who.keys(),String(msg.key)]));
+        }
         r.notePlayerJoined(String(msg.key));
         break;
       case "player_left":
+        // Some transports deliver the departure before the next roster.
+        // Keep the roster for a matching join, but immediately exclude
+        // the departed key from Wrath mechanics and drop its guest poses.
+        if (this.who.raidPhase && this.who.keys().includes(String(msg.key))) {
+          (this.wrathDepartures ??= new Set()).add(String(msg.key));
+          this.who.companions = undefined;
+        }
+        this.recentUses.delete(String(msg.key));
         r.notePlayerLeft(String(msg.key));
+        if (this.localFarmTeam) this.refreshFarmGuests(new Set(this.who.keys()));
+        this.who.farm?.interrupt(String(msg.key));
         break;
       case "player_spawned":
         this.spawned(msg.key === undefined ? undefined : String(msg.key));
         break;
       case "player_died":
         r.reportPlayerDied(String(msg.key));
+        this.recentUses.delete(String(msg.key));
         this.who.died(msg.key);
+        this.who.farm?.interrupt(String(msg.key));
         break;
       case "player_respawned":
         r.reportPlayerRespawned(String(msg.key));
@@ -883,10 +1007,10 @@ export class ActivitySession {
         r.reportTriggerFired(item(msg));
         break;
       case "cinematic_finished":
-        r.reportCinematicFinished(item(msg));
+        this.cinematicReport(msg, false);
         break;
       case "cinematic_skipped":
-        this.skipped(msg);
+        this.cinematicReport(msg, true);
         break;
       case "incident":
         this.incident(msg);
@@ -977,6 +1101,7 @@ export class ActivitySession {
         r.reportKill(msg.details ?? {});
         break;
       case "object_alive":
+        if (msg.alive) this.who.lostSince.delete(this.api.itemKey(msg.bundle,msg.type_index));
         r.reportObjectAlive(item(msg), Boolean(msg.alive));
         break;
       case "ghost_scan":
@@ -984,12 +1109,38 @@ export class ActivitySession {
         break;
       case "squad_at_area":
       case "squad_engaged":
+        if (msg.type === "squad_engaged") this.squadEngaged.set(this.api.itemKey(item(msg).bundle, item(msg).typeIndex), Boolean(msg.engaged));
+      // falls through
       case "hop_on":
       case "object_held":
       case "monitor_all":
       case "actor_events":
       case "actor_shield":
-        if (msg.type === "object_held") this.who.holds(msg, item(msg));
+        if (msg.type === "actor_shield" && this.rowReports) {
+          const row = item(msg);
+          const key = this.api.itemKey(row.bundle, row.typeIndex);
+          this.bodyReports.add(key);
+          if (this.rowReports.shields.get(key) > 0 && msg.fraction === 0) {
+            this.shieldBreaks.set(key, (this.shieldBreaks.get(key) ?? 0) + 1);
+          }
+        }
+        // A late pickup from a departed carrier must not cancel a
+        // lost part's recovery timer. Still accept releases and guests
+        // that were never listed as joined Guardians.
+        if (msg.type === "object_held" && msg.held && this.who.raidPhase === "horizon_phase" &&
+            this.wrathDepartures?.has(String(msg.key))) break;
+        if (msg.type === "object_held" && this.activity.name === "raid_promise") {
+          // Ignore delayed carry reports while the Siege Engine parts
+          // are absent. Their row addresses survive a checkpoint reset.
+          const row = item(msg);
+          const key = this.api.itemKey(row.bundle,row.typeIndex);
+          if (!this.who.objects.get(key)?.state.present) {
+            const group = this.bundles.find(b => (b.bundle >>> 0) === (row.bundle >>> 0));
+            const object = group?.rows.find(r => r.typeId === this.types.Object && r.typeIndex === row.typeIndex);
+            if (/^o_carry_object_[abc]_hard$/.test(object?.name)) break;
+          }
+        }
+        if (msg.type === "object_held" && !this.who.holds(msg, item(msg))) break;
         this.rowReports?.take(msg, item(msg));
         break;
       case "player_monitor":
@@ -1106,9 +1257,34 @@ export class ActivitySession {
       case "safe_zone":
         r.reportSafeZone(item(msg), Number(msg.inside));
         break;
+      case "wrath_companions": {
+        if (!this.localWrathTeam || this.who.raidPhase !== "guard_boss_phase" ||
+            !Number.isFinite(msg.sample) || msg.sample <= (this.lastCompanionSample ?? -Infinity) ||
+            !Array.isArray(msg.keys) || msg.keys.length > 5 ||
+            !msg.keys.every(k => typeof k === "string" && /^0[1-5]00000000000bcb$/.test(k))) break;
+        this.lastCompanionSample = msg.sample;
+        const roster = this.who.keys();
+        this.who.companions = roster.length === 1
+          ? {at:r.now,guardian:roster[0],keys:[...new Set(msg.keys)].sort()}
+          : undefined;
+        break;
+      }
+      case "farm_positions": {
+        const farm = this.who.farm;
+        if (!farm?.active || !farm.target || !Number.isFinite(msg.sample) ||
+            msg.sample <= (this.lastFarmSample ?? -Infinity)) break;
+        this.lastFarmSample = msg.sample;
+        const roster = new Set(this.who.keys());
+        const guests = this.localFarmTeam && !this.farmRosterPending &&
+          roster.size === 1 && roster.has(farm.operator);
+        const poses = new Map(Object.entries(msg.poses ?? {}).filter(([key]) =>
+          (roster.has(key) || (guests && /^0[1-5]00000000000bcb$/.test(key))) && !this.who.fallen.has(key)));
+        farm.sample(r.now, poses, msg.sample);
+        break;
+      }
       case "interaction": {
         const names = new Set((msg.names ?? []).map((n) => Number(n) >>> 0));
-        this.interaction(names, this.who.who(msg.key));
+        this.interaction(names, this.who.who(msg.key), msg.at);
         const report = () => r.reportInteraction((n) => names.has(n >>> 0));
         if (this.consoles) this.consoles.interaction(report);
         else report();
@@ -1121,6 +1297,8 @@ export class ActivitySession {
       }
       case "hard_wipe": {
         const fallen = this.fallenBefore();
+        this.who.companions = undefined;
+        this.viewers.clear();
         this.actorCommands.clear();
         for (const command of this.passengerCommands.values()) command.reported = true;
         this.squadReports.clear();
@@ -1137,12 +1315,22 @@ export class ActivitySession {
         this.squadStates.clear();
         this.zeros.clear();
         this.reportFlow.on = false;
+        // A row reset deliberately retains occupancy. A Wrath hard wipe
+        // moves the party back to the checkpoint, away from those volumes.
+        if (this.activity.name === "raid_promise") {
+          for (const record of r.world.records.values()) {
+            delete record.monitorCount;
+            delete record.safeZoneInside;
+          }
+          this.rowReports?.all.clear();
+        }
         this.entered.clear();
         this.areas.clear(); // everyone respawns behind; an area counts again when the host next reports it
         this.passed.clear();
         this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
         this.consoles?.forget();
+        this.recentUses.clear();
         this.who.wiped();
         for (const key of this.bodyReports) this.forgetBody(key);
         this.rowReports?.members.clear(); // a member that fell before the wipe is not down for good
@@ -1177,6 +1365,7 @@ export class ActivitySession {
       delete record.actorBound;
     }
     this.rowReports?.shields.delete(key);
+    this.shieldBreaks.delete(key);
   }
 
   // A squad placed again, or a named member with a new incarnation.
@@ -1247,6 +1436,48 @@ export class ActivitySession {
     }
   }
 
+  // Wrath can mix natural finishes and skip requests.
+  // A roster update can remove the final holdout. Never carry a vote across
+  // a departure or apply it to a later playback of the same row.
+  checkViewers() {
+    if (!this.viewers.size) return;
+    const present = new Set(this.playerList().map(p => p.characterKey));
+    for (const [id, vote] of this.viewers) {
+      const playing = this.runtime.journal.last("cinematic", vote.at)?.state.playing;
+      if (!playing || playing.startedAt !== vote.start) {
+        this.viewers.delete(id);
+        continue;
+      }
+      for (const key of vote.keys) if (!present.has(key)) vote.keys.delete(key);
+      if (!vote.keys.size) this.viewers.delete(id);
+      else if (vote.keys.size === present.size) {
+        this.viewers.delete(id);
+        this.runtime.reportCinematicFinished(vote.at);
+      }
+    }
+  }
+
+  cinematicReport(msg, skip) {
+    const at = {...item(msg), typeId:this.types.Cinematic};
+    const id = this.api.itemKey(at.bundle,at.typeIndex);
+    const shared = this.activity.name === "raid_promise";
+    if (!shared || (!skip && msg.key == null)) {
+      // Protocol 1 also allows the host to finish a film for the whole party.
+      if (skip) return this.skipped(msg);
+      this.viewers.delete(id);
+      return this.runtime.reportCinematicFinished(at);
+    }
+    const playing = this.runtime.journal.last("cinematic",at)?.state.playing;
+    const players = this.playerList();
+    const key = msg.key == null && players.length === 1 ? players[0].characterKey : String(msg.key);
+    if (!playing || !players.some(p => p.characterKey === key)) return;
+    const old = this.viewers.get(id);
+    const vote = old && old.start === playing.startedAt ? old : {at,start:playing.startedAt,keys:new Set()};
+    vote.keys.add(key);
+    this.viewers.set(id,vote);
+    this.checkViewers();
+  }
+
   // A skip request ends the cinematic once every player present asked (one
   // player: at once). The host may decide otherwise and send
   // cinematic_finished itself.
@@ -1269,13 +1500,86 @@ export class ActivitySession {
     return !rows.find((r) => r.typeId === this.types.Object && r.typeIndex === typeIndex)?.importIdent;
   }
 
+  refreshFarmGuests(roster) {
+    const farm = this.who.farm;
+    if (!this.localFarmTeam || !farm?.target || (roster.size === 1 && roster.has(farm.operator))) return;
+    // A local body belongs to the solo operator. Even a roster change
+    // between samples breaks its hold. Real roster members keep theirs.
+    for (let i = 1; i <= 5; i++) {
+      const key = "0"+i+"00000000000bcb";
+      if (!roster.has(key)) farm.interrupt(key);
+    }
+  }
+
   // Somebody used an object: by its name, or, where it has none, the one that is open to him (its row's name joins `names`).
-  interaction(names, player) {
-    const rows = this.bundles.flatMap((t) =>
-      t.rows
-        .filter((r) => r.typeId === this.types.Object && (names.has(r.importIdent >>> 0) || names.has(r.nameHash >>> 0)))
-        .map((r) => this.api.itemKey(t.bundle, r.typeIndex))
-    );
+  interaction(names, player, at) {
+    // The native report carries the used object's position even when its
+    // import identifier is empty. Only use fixed, active targets that the
+    // script watches. A station interaction by itself awards no charge.
+    const foundry = this.who.reports.has(0x06fbb745);
+    const raidScreens = !!this.who.raidPhase;
+    if (!names.size && (foundry || raidScreens || this.who.actorWindows.size) && this.interactionPlaces &&
+        Array.isArray(at) && at.length === 3 && at.every(Number.isFinite)) {
+      const watched = new Set([...this.who.actorWindows.values()].map(w => w.plate));
+      const near = this.bundles.filter(t => this.bundleActive(t.bundle)).flatMap(t => t.rows.filter(r => {
+        if (r.typeId !== this.types.Object || r.importIdent || !r.nameHash) return false;
+        if (!watched.has(this.api.itemKey(t.bundle, r.typeIndex)) &&
+            !(foundry && /^station\[[012]\]$/.test(r.name)) &&
+            !(raidScreens && ["o_boss_room_monitor","o_nest_exit_monitor","o_horizon_monitor","o_guard_monitor","o_meta_chest"].includes(r.name))) return false;
+        const p = this.interactionPlaces[r.name];
+        return Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) &&
+          Math.hypot(p[0]-at[0], p[1]-at[1], p[2]-at[2]) <= 1;
+      }));
+      if (near.length === 1) names.add(near[0].nameHash >>> 0);
+    }
+    const matches = this.bundles.flatMap(t => t.rows
+      .filter(r => r.typeId === this.types.Object && (names.has(r.importIdent >>> 0) || names.has(r.nameHash >>> 0)))
+      .map(r => ({ key: this.api.itemKey(t.bundle, r.typeIndex), name: r.name })));
+    if (!matches.length && names.size && this.who.actorWindows.size && !this.who.fallen.has(player)) {
+      const actors = this.bundles.filter(t => this.bundleActive(t.bundle)).flatMap(t => t.rows
+        .filter(r => r.typeId === this.types.Actor && [r.importIdent, r.nameHash].some(n => n && names.has(n >>> 0)))
+        .map(r => this.api.itemKey(t.bundle, r.typeIndex)));
+      const window = actors.length === 1 && this.who.actorWindows.get(actors[0]);
+      if (window && !window.user && window.allowed.has(player) && this.who.interruptKeys().includes(player)) window.user = player;
+    }
+    // Preserve report order even when both inputs arrive in a single tick.
+    // Never promote inferred or ambiguous object uses into a plate slam.
+    if (matches.length === 1 && this.who.actorWindows.size && !this.who.fallen.has(player) && this.who.interruptKeys().includes(player)) {
+      const windows = [...this.who.actorWindows.values()].filter(w => w.plate === matches[0].key);
+      const window = windows.length === 1 && windows[0];
+      if (window && !window.user && !window.plateUser && window.allowed.has(player)) {
+        window.plateUser = player;
+        if (this.localWrathTeam) this.log("Wrath plate accepted");
+      }
+    }
+    if (this.who.raidPhase && !this.who.fallen.has(player) && this.who.keys().includes(player) && matches.length === 1) {
+      const {key,name} = matches[0];
+      const allowed = {
+        o_boss_room_monitor:["nest_boss_phase","nest_exit_phase"],
+        o_nest_exit_monitor:["nest_exit_phase","horizon_cinematic_phase"],
+        o_horizon_monitor:["horizon_phase","horizon_trench_phase"],
+        o_guard_monitor:["guard_boss_phase"],
+        o_meta_chest:["guard_boss_phase"],
+      };
+      const object = this.who.objects.get(key);
+      if (Object.hasOwn(allowed,name) && allowed[name].includes(this.who.raidPhase) &&
+          object && this.who.opened(object,player) && player && player !== "?") {
+        if (name === "o_meta_chest") {
+          if (!this.wrathCacheClosed && !this.who.raidCacheUsers.has(player)) {
+            this.who.raidCacheUsers.add(player);
+            this.out.push({type:"wrath_cache",player});
+          }
+        } else this.who.raidMonitors.add(name);
+      }
+    }
+    if (this.who.farm?.active && !this.who.fallen.has(player) && this.who.keys().includes(player)) {
+      if (!names.size) this.who.farm.activate(undefined, at, player, this.runtime.now);
+      else if (matches.length === 1) this.who.farm.activate(matches[0].name, undefined, player, this.runtime.now);
+      if (this.who.farm.centerUsed) this.who.raidMonitors.add("o_binary_monitor");
+    }
+    const rows = matches.map(r => r.key);
+    this.recentUses.delete(player);
+    if (matches.length === 1 && player !== "?") this.recentUses.set(player, { name: matches[0].name, at: this.now });
     if (names.size === 0) {
       // Whose object it was is only known where the scripts open them to single players; else it is the only one that is open.
       const used = (this.rowReports && this.who.usedBy(player)) || this.who.onlyOpen(player, (item) => this.nameless(item));
@@ -1307,20 +1611,31 @@ export class ActivitySession {
         break;
       case "cinematic_finished":
         if (msg.bundle !== undefined) {
-          this.runtime.reportCinematicFinished(item(msg));
+          this.cinematicReport(msg, false);
           return;
         }
         break;
       case "cinematic_skip":
         if (msg.bundle !== undefined) {
-          this.skipped(msg);
+          this.cinematicReport(msg, true);
           return;
         }
         break;
       default:
         break;
     }
-    this.who.incident(found.hash >>> 0, msg.key);
+    let source = "";
+    if (this.who.reports.has(found.hash >>> 0)) {
+      const player = this.who.who(msg.key);
+      const use = this.recentUses.get(player);
+      // A simultaneous use of another object must not mask a valid
+      // dispenser identified by the router for this delivery.
+      if (use && this.now - use.at <= this.tickHz &&
+          ((found.hash >>> 0) !== 0x06fbb745 || /^station\[[012]\]$/.test(use.name))) source = use.name;
+      if (typeof msg.source_object === "string" && !source) source = msg.source_object;
+      this.recentUses.delete(player);
+    }
+    this.who.incident(found.hash >>> 0, msg.key, source);
     this.arena?.incident(found.name);
     if (found.name === "kill") this.kills?.onKillIncident(this.now / this.tickHz);
     this.runtime.reportClientIncident(found.hash >>> 0);
@@ -1359,8 +1674,27 @@ export class ActivitySession {
   }
 }
 
+// Optional sibling geometry from the same local raid export.
+export function raidPlaces(path) {
+  if (!path || !/raid_promise[.]json$/i.test(path)) return;
+  const file = path.slice(0, -5) + ".places.json";
+  if (!existsSync(file)) return;
+  try { return JSON.parse(readFileSync(file, "utf8")).objects; }
+  catch { return undefined; }
+}
+
 // Reads a content export file (the private ActivityBundleTag[] JSON, or
 // tools/export-bundles.mjs's per-world document).
+// The area (slice set by eight) of each bundle that belongs to one area alone.
+function areasOf(slices = []) {
+  const areas = new Map();
+  for (const { slice_set, bundles } of slices) {
+    const area = Math.floor(slice_set / 8);
+    for (const b of bundles) areas.set(b, areas.has(b) && areas.get(b) !== area ? undefined : area);
+  }
+  return areas;
+}
+
 export function readBundlesFile(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }

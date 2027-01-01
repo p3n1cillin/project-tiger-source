@@ -9,6 +9,7 @@
 strike_vampire_goto_nav depot_trigger_volume_objective
 object depot_entrance_door_object
 encounter_handle bundle_9f24395b
+encounter_handle strike_vampire  # recorded sequences
 
 script init(): pass
 
@@ -22,3 +23,10 @@ script main():
     depot_entrance_door_object.set_device_position(1)
     sleep_until(depot_trigger_volume_objective.reached())
     depot_trigger_volume_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(depot_trigger_volume_objective.seq_is_up())
+    strike_vampire.music_cue1.cue_mask(1023)
+# end of recorded sequences

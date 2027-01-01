@@ -12,8 +12,8 @@
 # the places of the first phase (phase_touchdown_cinematic_landing) and the last
 # (phase_touchdown_outro) are inferred; the flow inside a phase is read from row names and is ours
 # or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts).
-# The bundle lists the phases in no order. The mission's dialogue and music sequences, its other
-# cinematics and checkpoints are not written.
+# The bundle lists the phases in no order. The voice lines are said in order by their own bundle
+# (bundle_5476e5b1). The mission's other cinematics and checkpoints are not written.
 #
 #   mission_touchdown_mission1.esp  phase_touchdown_cinematic_landing  the landing cinematic (inferred first)
 #   mission_touchdown_mission2.esp  phase_touchdown_infiltrate_shroud  goto the core, find a path

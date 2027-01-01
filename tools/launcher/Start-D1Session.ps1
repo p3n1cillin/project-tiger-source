@@ -179,8 +179,9 @@ if (-not $testServer) { foreach ($k in $testOnlyKnobs) { $knobs[$k] = '' } }
 $knobs['D1_VIDEO'] = '1'
 # d1native's button prompts have a setting of their own (F10), so the switch being off must be said: nothing set means that one decides.
 if ($nativeRun -and -not $knobs['D1_KBM_PROMPTS']) { $knobs['D1_KBM_PROMPTS'] = '0' }
-# Its game language: the Settings one (the emulator reads it from config.json), passed under the launcher's own name as on Linux.
-if ($nativeRun -and $own['D1_LAUNCHER_LANGUAGE']) { $knobs['D1_LAUNCHER_LANGUAGE'] = $own['D1_LAUNCHER_LANGUAGE'] }
+# The Settings' game language, under the launcher's own name as on Linux: for d1native (the emulator reads it from config.json) and for the
+# voices of This PC's servers (Start-D1ContainedBoot.ps1 Get-D1VoiceManifest).
+if ($own['D1_LAUNCHER_LANGUAGE']) { $knobs['D1_LAUNCHER_LANGUAGE'] = $own['D1_LAUNCHER_LANGUAGE'] }
 # Its render size: the Settings one, under d1native's own name (the emulator reads it from config.json).
 if ($nativeRun -and -not $knobs['D1_RESOLUTION']) { $knobs['D1_RESOLUTION'] = if ($own['D1_LAUNCHER_WIDTH'] -and $own['D1_LAUNCHER_HEIGHT']) { "$($own['D1_LAUNCHER_WIDTH'])x$($own['D1_LAUNCHER_HEIGHT'])" } else { '1920x1080' } }
 # Discord rich presence ("Destiny 1 Reimagined", with the session as its state line): on unless the settings say
@@ -188,6 +189,8 @@ if ($nativeRun -and -not $knobs['D1_RESOLUTION']) { $knobs['D1_RESOLUTION'] = if
 # The Settings switch "Show what I'm playing in Discord" is D1_LAUNCHER_DISCORD (0 = off; the launcher's own key, so it is in $own).
 if ($own['D1_LAUNCHER_DISCORD'] -eq '0') { $knobs['D1_DISCORD'] = '0' }
 elseif (-not $knobs.Contains('D1_DISCORD') -or $knobs['D1_DISCORD'] -eq '') { $knobs['D1_DISCORD'] = '1' }
+# The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, 0 = off): the relay client reads D1_DIRECT, the same way.
+$knobs['D1_DIRECT'] = if ($own['D1_LAUNCHER_DIRECT'] -eq '0') { '0' } else { '1' }
 # Hosted servers: the relay client writes the live status into the emulator's D1_DISCORD_STATUS_FILE; it gets both knobs by
 # inheriting the boot's environment (Start-D1ContainedBoot.ps1), so nothing is passed to it here.
 if (-not $knobs.Contains('D1_DISCORD_STATE')) {
@@ -227,7 +230,18 @@ function Resolve-Profile([string]$Wanted) {
 # Where the servers run (see the hosted-servers block below for the rule). Decided here because the Tower on our servers is Mission 1's
 # own start (the hosted set plays Mission 1, then goes on to the Tower): it takes Mission 1's branch and profile, with the relay session 'tower'.
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
+# Playing on a friend's PC, or having friends on this one (d1-link; the launcher sets D1_LAUNCHER_FRIENDS for this script only). A host runs This PC's
+# servers; a friend connects as to Our servers, through d1-link's port on this PC. The boot does the rest.
+$friends = [string]$env:D1_LAUNCHER_FRIENDS
+if ($friends -notin '', 'host', 'join') { throw "D1_LAUNCHER_FRIENDS is 'host' or 'join', not '$friends'" }
+if ($friends) {
+    if ($Session -ne 'orbit' -or $Activity -ne 0) { throw 'Playing with friends starts in orbit.' }
+    $Hosted = $friends -eq 'join'
+    if ($Hosted) { $Session = 'together' }
+}
 # The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
+$noIdleKick = -not $Hosted -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -ne '0'
+$ascendToLight = -not $Hosted -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -ne '0'
 $testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
@@ -292,7 +306,8 @@ function Get-D1LocalRelayProblem([string]$Url) {
     if ($Matches[2] -and ([int]$Matches[2] -lt 1 -or [int]$Matches[2] -gt 65535)) { return 'the port is not valid' }
     ''
 }
-if ($Hosted -and $hosting['D1_LOCAL_RELAY_URL']) {
+if ($friends -eq 'join') { $relayUrl = 'ws://127.0.0.1:47711/relay/v1' }   # d1-link's port (Start-D1ContainedBoot.ps1)
+elseif ($Hosted -and $hosting['D1_LOCAL_RELAY_URL']) {
     $relayUrl = $hosting['D1_LOCAL_RELAY_URL']
     $why = Get-D1LocalRelayProblem $relayUrl
     if ($why) { throw "D1_LOCAL_RELAY_URL in launcher.env is not a local address: $why" }
@@ -324,14 +339,19 @@ function Get-D1ReleaseVersion([string]$ReleaseFile) {
     $first = @(Get-Content -LiteralPath $ReleaseFile -TotalCount 1)[0]
     if ($first -match 'tester release (\S+)') { $Matches[1] } else { '' }
 }
+if ($friends) {
+    $env:D1_LAUNCHER_FRIENDS_DIR = Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'friends'
+    $env:D1_LAUNCHER_FRIENDS_RELEASE = Get-D1ReleaseVersion (Join-Path $Repo 'RELEASE.txt')
+    if (-not $DryRun) { New-Item -ItemType Directory -Force $env:D1_LAUNCHER_FRIENDS_DIR | Out-Null }
+}
 $relay = $null
 if ($Hosted) {
     if (-not $relayUrl) { throw 'Hosted servers: no relay address set.' }
     $appData = Get-D1UserFolder $env:LOCALAPPDATA
-    $keyFile = Join-Path $appData 'tester-key.txt'
+    $keyFile = if ($friends) { Join-Path $env:D1_LAUNCHER_FRIENDS_DIR 'key.txt' } else { Join-Path $appData 'tester-key.txt' }
     # The key is only checked for being there; it is never printed, logged or copied, and the relay gets the file's path.
     $keyLine = if (Test-Path -LiteralPath $keyFile -PathType Leaf) { @(Get-Content -LiteralPath $keyFile -TotalCount 1)[0] } else { '' }
-    if (-not $keyLine -or -not $keyLine.Trim()) { throw 'Hosted servers: no tester key. Get one with /tester-key in the Discord.' }
+    if (-not $friends -and (-not $keyLine -or -not $keyLine.Trim())) { throw 'Hosted servers: no tester key. Get one with /tester-key in the Discord.' }
     $relay = [ordered]@{
         KeyFile = $keyFile; Session = $Session
         InstallId = (Get-D1InstallId (Join-Path $appData 'install-id.txt') -NoWrite:$DryRun)
@@ -403,7 +423,7 @@ if (-not $DryRun) {
     try { $ownFolders += Get-D1Path ShadPS4 } catch { }
     try { $sb = Get-D1ServerBin; if ($sb) { $ownFolders += $sb } else { $ownFolders += Get-D1Path Workspace 'd1-server\target\release' } } catch { }
     $ownNames = @('shadPS4', 'd1-activity-host', 'd1-responder', 'shadnet-server')
-    if ($Hosted) { $ownNames += 'd1-relay' }
+    if ($Hosted -or $friends) { $ownNames += 'd1-relay', 'd1-link' }
     $running = @(Get-D1OwnRunningProcess $ownNames $ownFolders)
     if ($running.Count) { throw (Get-D1OwnRunningText $running -FoldersUnknown:(-not $ownFolders.Count)) }
 }
@@ -503,7 +523,18 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             "launch:RELAY_INSTALL_ID=$($relay.InstallId)", "launch:RELAY_RELEASE=$($relay.Release)", "launch:RELAY_SESSION=$($relay.Session)")
         if ($ItemsPort -gt 0) { $set += "launch:RELAY_ITEMS_PORT=$ItemsPort" }   # d1-full-game.ps1 -> the boot's -RelayItemsPort (the relay client's --items-port)
     }
+    # Settings "Never kick for inactivity": both idle limits at the most the client's signed milliseconds hold, 24 days.
+    if ($noIdleKick) { $set += @("server:D1_INACTIVITY_MS=$([int]::MaxValue)", "server:D1_SOCIAL_INACTIVITY_MS=$([int]::MaxValue)") }
+    # Settings "Year 1 gear can reach your Light": the responder's switch for "Ascend".
+    if ($ascendToLight) { $set += 'server:D1_ASCEND_TO_LIGHT=1' }
     if (-not $Hosted) { $set += 'launch:LOCAL_CONTAINED=1' }   # This PC changes nothing in Windows: the boot's -LocalContained
+    # This PC only: an address of its own, and new players start as a copy of yours, so the games of Add-LocalGuardians.ps1 can join.
+    if (-not $Hosted) {
+        $import = Join-Path $Repo 'tools\launcher\.generated\local-guardians.tsv'
+        # in a dry run too: the launcher makes one before every start, and its check wants the file to be there
+        if (-not (Test-Path -LiteralPath $import)) { New-Item -ItemType Directory -Force (Split-Path $import) | Out-Null; [IO.File]::WriteAllLines($import, [string[]]@('# player name<TAB>store folder to copy')) }
+        $set += @('emulator:D1_NET_SELF=10.78.0.1', "server:D1_STORE_IMPORT=$import")
+    }
     $planned = @()   # what a dry run says it would write
 
     if (($Session -eq 'orbit' -or $shared) -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
@@ -573,7 +604,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             "server:D1_PROFILE_FILE=$C/profile-tutorial-t.bin",
             "server:D1_INVENTORY=$C/inventory-tutorial",
             "server:D1_ROSTER_DIR=$C/rosters-f0-tutorial",
-            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,2566'
+            'server:D1_UNLOCK_FLAGS=98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029,2566,3914,2161'
         )
         if (-not $DryRun) {
             New-Item -ItemType Directory -Force $stage | Out-Null
@@ -636,6 +667,19 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             & $pwsh @fullArgs -DryRun
             exit $LASTEXITCODE
         }
+        # The native game offers bots on This PC; on hosted servers it only plays those the server puts in a Crucible match.
+        # It starts them itself (native/src/d1bots.c).
+        $env:D1_BOTS_PYTHON = $env:D1_BOTS_SCRIPT = $null
+        $env:D1_BOTS_SERVER_FILL = $(if ($Hosted) { '1' })
+        $python = Join-Path $Repo 'bin\python\python.exe'
+        if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }
+        if ($nativeRun -and $python) {
+            $env:D1_BOTS_PYTHON = $python
+            $env:D1_BOTS_SCRIPT = Join-Path $Repo 'lab\crucible-bots\bodylab\matchbots.py'
+        }
+        # The voices of This PC's servers follow the game language (Start-D1ContainedBoot.ps1 Get-D1VoiceManifest). d1-full-game.ps1
+        # drops an optional [emulator] knob the game's program does not name, and shadPS4 (unlike d1native) does not name this one.
+        if ($lang = $own['D1_LAUNCHER_LANGUAGE']) { $env:D1_LAUNCHER_LANGUAGE = $lang }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE
         # A Guardian Rises' post-game screens in an Orbit session on This PC. The store is on, so this is the store-aware
@@ -703,7 +747,7 @@ $extra = @(
     'D1_AH_WORLD_PERIOD_MS=33.333333',
     'D1_AH_SENSE_SCHEMAS=1:0x80800357,2:0x808005D9,3:0x80800830,4:0x80800387,8:0x80802068,0xC:0x80802C30,0xE:0x80802884,0x13:0x80800F32,0x16:0x80803167,0x18:0x8080048A,0x19:0x808010CB,0x1A:0x808029A9,0x1B:0x8080077E,0x1C:0x808005C3,0x25:0x8080228D,0x27:0x80802B18,0x3F:0x8080315E',
     "D1_PROFILE_PUSH_FILE=$S\profile-push.bin",
-    'D1_INACTIVITY_MS=86400000',
+    "D1_INACTIVITY_MS=$(if ($noIdleKick) { [int]::MaxValue } else { 86400000 })",
     "D1_AH_SENSOR_CACHE=$S\sensor-cache",
     # #317 The activity host encodes the mission's 36 step lists before the game can start. Through the client's own codec that is
     # about 12 s each, so the first start (no cache yet) took 7 minutes and more. The native encoder writes the same 78 frames in
@@ -712,7 +756,16 @@ $extra = @(
 )
 # The story and quest knobs of the Orbit session (full-game.env). The responder acts on them only with a player store (D1_STORE).
 $extra += @('D1_QUEST_STARTER=1', 'D1_QUEST_VALUES=1', 'D1_BOUNTY_COUNTS=1', 'D1_STORY_FRONTIER=1', 'D1_PROFILE_UNLOCKS=1')
+if ($noIdleKick) { $extra += "D1_SOCIAL_INACTIVITY_MS=$([int]::MaxValue)" }
+if ($ascendToLight) { $extra += 'D1_ASCEND_TO_LIGHT=1' }
 if ($statusFilePath) { $extra += "D1_DISCORD_STATUS_FILE=$statusFilePath" }
+# The cache pays through the responder's store control file. Keep a fresh
+# tutorial run independent of the player's Orbit inventory.
+if (!$Hosted -and $Session -eq 'mission1' -and !$Activity) {
+    $tutorialRun = Join-Path $S $Name
+    $tutorialStore = Join-Path $tutorialRun 'tutorial-store'
+    $extra += @('D1_STORE=1', 'D1_REWARDS=1', "D1_STORE_DIR=$tutorialStore", "D1_STORE_CONTROL=$tutorialRun\store-control.txt")
+}
 if ($missionTower) { $extra += 'D1_AH_HOLD_STEPS_IN_SLICE_LOAD=1' }   # as the hosted tower session (#625)
 # #966 D1_LAUNCHER_MISSION_GEAR=1 (off by default): a picked mission's shared Guardian wears a full set (special, heavy, artifact, the
 # Khvostov, armour, class item, Ghost) at the tutorial fixtures' Light (385), with the tutorial's own
@@ -749,6 +802,12 @@ if ($fps60) { $agr += @('-ClientPatch', (Join-Path $Repo 'ps4\patches\CUSA00219-
 if (-not $Hosted) { $agr += '-LocalContained' }   # This PC changes nothing in Windows: the boot's -LocalContained
 if (Test-D1TesterMode) { $agr += '-NoAutoSkip' }   # tester sessions: cutscenes play and the player skips (the lab keeps auto-skipping)
 $watch = @($pwsh, '-NoProfile', '-File', (Join-Path $SetupRun 'd1-agr-postgame-watch.ps1'), '-Name', $Name)
+
+if (!$Hosted -and $Session -eq 'mission1' -and !$Activity) {
+    $watchPython = Join-Path $Repo 'bin\python\python.exe'
+    if (!(Test-Path -LiteralPath $watchPython)) { $watchPython = (Get-Command python -CommandType Application -ErrorAction Stop).Source }
+    $watch += @('-StorePython', $watchPython, '-StoreControl', (Join-Path $tutorialRun 'store-control.txt'))
+}
 
 # The emulator's knobs: the profile's, then the settings' (an empty value unsets).
 $env_ = [ordered]@{}

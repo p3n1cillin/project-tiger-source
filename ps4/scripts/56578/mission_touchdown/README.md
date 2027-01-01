@@ -39,13 +39,13 @@ an arrangement we chose; **inferred** = a reading of ours with the way to confir
 
 **The fallback objectives are ours.** One run of the live capture shows each `_fallback` objective after its main one (order only). What brings it, whether a timer or the phase's `objective_fallback_trigger` is not observed: the scripts hold the main objective up to 60 s (open value: ours) and then announce the fallback.
 
-**The squads are the ones one run of the live capture serves; their phase is ours.** The caves' two squads (`0x9405a5b0`) and the courtyard's door sentries and first summoner (`0x9e35e180`) go to the infiltrate phase; the three guards (`0x45de78dc`) to the disable-core phase; the breech task's squads (`0x9e7d3c02`) to the goto-breech phase; the ten Cabal squads of the assault bundle (`0x0c6ea3a4`, served to the end) to the secure phase, where `eliminate_cabal` is done once they are dead. When each is served is `capture`; which phase and objective it belongs to is ours. The bundles `0x9e5c0663`, `0x4612a11e`, `0x3a56a729`, `0xabd45f37` and `0xe57d6be6` hold no squad (objects, devices, a trigger) and are not scripted; the ghost dialogue sequences (`0x5476e5b1`) are not written.
+**The squads are the ones one run of the live capture serves; their phase is ours.** The caves' two squads (`0x9405a5b0`) and the courtyard's door sentries and first summoner (`0x9e35e180`) go to the infiltrate phase; the three guards (`0x45de78dc`) to the disable-core phase; the breech task's squads (`0x9e7d3c02`) to the goto-breech phase; the ten Cabal squads of the assault bundle (`0x0c6ea3a4`, served to the end) to the secure phase, where `eliminate_cabal` is done once they are dead. When each is served is `capture`; which phase and objective it belongs to is ours. The bundles `0x9e5c0663`, `0x4612a11e`, `0x3a56a729`, `0xabd45f37` and `0xe57d6be6` hold no squad (objects, devices, a trigger) and are not scripted; the ghost dialogue sequences (`0x5476e5b1`) are the voice lines, said in order by `bundle_5476e5b1`.
 
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name (`mission_touchdown`); the five encounter bundles scripted hold no name found, so each is a file named for its group id.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name (`mission_touchdown`); the encounter bundles scripted and the voice lines hold no name found, so each is a file named for its group id.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -55,6 +55,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 | `bundle_45de78dc` | `0x45de78dc` | the ambient guards, officers, champions (178 rows; no name found) |
 | `bundle_9e7d3c02` | `0x9e7d3c02` | the breech defence: gateway, passage, wall, breech and transept squads (378 rows; no name found) |
 | `bundle_0c6ea3a4` | `0x0c6ea3a4` | the assault: Cabal waves, Hive waves, cutters, the goliath (191 rows; no name found) |
+| `bundle_5476e5b1` | `0x5476e5b1` | the voice lines and the music, in every slice set (33 rows; no name found) |
 
 The regions `shroud` (slices 128 and 129), `core` 72 and `breech` 8 each equal the region hash of that slice set.
 
@@ -67,8 +68,8 @@ Order is `capture` except the first and last phases, which are inferred (above).
 | 1 | `phase_touchdown_cinematic_landing` | `shroud` (129, the start) | none | none | ready, then the landing cinematic until it is done (inferred first) |
 | 2 | `phase_touchdown_infiltrate_shroud` | `shroud` | goto_core, find_path, goto_core, goto_core_fallback | `bundle_9405a5b0`, `bundle_9e35e180` | find_path at its trigger, goto_core again, a wait (open value), the fallback at its trigger |
 | 3 | `phase_touchdown_disable_core` | `core` (72) | goto_core, goto_core_fallback, disable_shroud | `bundle_45de78dc` | the view trigger (a wait of 60 s first, open value), the fallback, then a Ghost's scan of each of the three nodes, in any order (300 s after its capture trigger at the latest, ours), each node's shell removed once scanned |
-| 4 | `phase_touchdown_goto_breech` | `breech` (8) | investigate_cabal, deploy_link | `bundle_9e7d3c02` | investigate at its trigger, deploy_link once the deploy link placement is used (inferred) or after 90 s |
-| 5 | `phase_touchdown_secure_breech` | `breech` (8) | eliminate_cabal | `bundle_0c6ea3a4` | the ten Cabal squads, done once they are dead (ours) |
+| 4 | `phase_touchdown_goto_breech` | `breech` (8) | investigate_cabal, deploy_link | `bundle_9e7d3c02` | investigate at its trigger, deploy_link once the deploy link placement is used (inferred) or after 180 s |
+| 5 | `phase_touchdown_secure_breech` | `breech` (8) | eliminate_cabal | `bundle_0c6ea3a4` | the three heavy caches created as the phase starts (ours), the ten Cabal squads, done once they are dead (ours) |
 | 6 | `phase_touchdown_outro` | `breech` (8) | none | none | a 3 s wait (ours), then `set_activity_complete()` and the lifetime's `end_game(30)` (inferred last) |
 
 Regions: the first two phases play in `shroud`, the disable-core phase in `core` (72) and the last three in `breech` (8).
@@ -82,11 +83,12 @@ The test also checks that every declared member (175 of them) is a row of its bu
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
+- 1 s: the pause between two voice lines. They are said by one thread, in the order of two transcripts of the original; the lines on the channels go by how many are down, not by which (inferred).
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). A wait on a trigger or a health reading that could hang is capped (the caps are ours). Not seen in game yet.
 - 60 s: how long a main objective is held before its fallback follows (infiltrate and disable-core phases). Open value, ours.
 - 300 s: how long a party at a node is waited on for the Ghost's scan before the node goes on by itself. Open value, ours.
 - 18 s and 47 s: how long after the passage and breech nodes are scanned their shells go: the 56578 reference notes' holds. The wall's goes after 12 s (one run of the live capture).
-- 90 s: how long the deploy link placement is waited on before the mission goes on (ours).
+- 180 s: how long the deploy link placement is waited on before the mission goes on (ours).
 - 3 s: the wait before the activity completes. Ours.
 
 ## Not observable (open)
@@ -97,8 +99,9 @@ Everything the scripts do about them is ours and labelled so above.
 
 ## Not written
 
-- The mission's dialogue (the ghost dialogue sequences) and the objectives' own incoming and completion lines beyond waiting on them; the secure phase's dustoff cinematic.
-- The infiltrate phase's other triggers and volumes (platforms, caves, exploring, the ghost prompt), the ghost link `invisible_highlight1_ghostlink`, turret squads, stun hop-on and filter, look triggers and loot, the breech phases' caches, every nav point and the deck's other doors (the doors, bridges, shells, lights and conduits that one run of the live capture orders are ordered as device rows, D1_AH_SCRIPTS_DEVICE_ROWS=1).
+- Two voice lines nothing gives a moment for and the two at the portal (see `bundle_5476e5b1.es`), and the objectives' own incoming and completion lines beyond waiting on them; the secure phase's dustoff cinematic.
+- The scene at the portal in the Hall of Souls, which both rows and one transcript have (somebody steps out of it and goes again): the one recording has the portal standing at position 0 from the moment the area loads, as here, and none of the scene.
+- The infiltrate phase's other triggers and volumes (platforms, caves, exploring, the ghost prompt), the ghost link `invisible_highlight1_ghostlink`, turret squads, stun hop-on and filter, look triggers and loot, every nav point and the deck's other doors (the doors, bridges, shells, lights and conduits that one run of the live capture orders are ordered as device rows, D1_AH_SCRIPTS_DEVICE_ROWS=1).
 - The rest of the five scripted encounter bundles (the courtyard's mezzanine, shard and blight squads, the breech defence's gateway, passage, wall and transept squads, the assault's Hive squads, cutters and goliath), the squadless bundles and the other slice bundles.
 - Checkpoints and rewards: not in the rows.
 

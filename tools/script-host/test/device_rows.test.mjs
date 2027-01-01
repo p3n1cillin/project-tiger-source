@@ -88,5 +88,9 @@ describe("the Coming War's Taken doors are device rows", { skip }, () => {
     assert.deepEqual(stateOf(36), { position: 0.3, revision: 4, snap: true });
     verb(36, "set_device_position", 1);
     assert.deepEqual(stateOf(36), { position: 1, revision: 5 });
+    // The client counts on by itself (somebody walked through the door): the next order goes above that.
+    session.handle({ bundle: 0x0e747941, position: 0, position_stamp: 9, type: "device", type_index: 36 });
+    verb(36, "set_device_position", 1);
+    assert.deepEqual(stateOf(36), { position: 1, revision: 10 });
   });
 });

@@ -4,6 +4,7 @@
 #include <ctime>
 #include <thread>
 
+#include "common/arch.h"
 #include "common/assert.h"
 #include "common/d1_trace.h"
 #include "common/native_clock.h"
@@ -69,7 +70,15 @@ u64 PS4_SYSV_ABI sceKernelGetProcessTimeCounterFrequency() {
 }
 
 u64 PS4_SYSV_ABI sceKernelReadTsc() {
+#ifdef ARCH_ARM64
+    // clock->GetUptime() without its second isb: the first keeps successive reads in order, and
+    // the guest's own rdtsc never held back what follows it.
+    u64 ticks;
+    asm volatile("isb\n\tmrs %0, cntvct_el0" : "=r"(ticks)::"memory");
+    return Core::ScaleHostTsc(ticks);
+#else
     return Core::ScaleHostTsc(clock->GetUptime());
+#endif
 }
 
 static s32 posix_nanosleep_impl(const OrbisKernelTimespec* rqtp, OrbisKernelTimespec* rmtp,

@@ -37,18 +37,19 @@ squad sq_fallen09
 squad sq_fallen07
 squad sq_fallen06
 squad sq_wave1_v1
-squad sq_wave1_v2
 squad sq_wave1_v3
 squad sq_wave1_v4
+squad sq_wave1_v2
 squad sq_wave1_v5
 squad sq_wave2_v1
-squad sq_wave2_v2
-squad sq_wave2_v3
-squad sq_wave2_v4
-squad sq_wave2_v5
 squad sq_wave2_v6
 squad sq_wave2_v7
+squad sq_wave2_v3
+squad sq_wave2_v4
+squad sq_wave2_v2
+squad sq_wave2_v5
 squad sq_wave2_v8
+squad sq_wave4_v2
 squad sq_wave3_v1
 squad sq_wave3_v2
 squad sq_wave3_v3
@@ -57,11 +58,10 @@ squad sq_wave3_v5
 squad sq_wave3_v6
 squad sq_wave3_v7
 squad sq_wave3_v8
+squad sq_wave4_v5
 squad sq_wave4_v1
-squad sq_wave4_v2
 squad sq_wave4_v3
 squad sq_wave4_v4
-squad sq_wave4_v5
 squad sq_wave4_v6
 act_venus_m02_southern_tides_squadwait cw_0
 act_venus_m02_southern_tides_squadwait cw_1
@@ -165,11 +165,11 @@ def squad_gone(sq):
     if sq == sq_fallen07:
         return cw_8.gone(sq_fallen07, "sq_fallen07", false, "")
     if sq == sq_wave1_v1:
-        return cw_9.gone(sq_wave1_v1, "sq_wave1_v1", true, "in the last fight of this world, before its end")
+        return cw_9.gone(sq_wave1_v1, "sq_wave1_v1", false, "")
     if sq == sq_wave1_v3:
-        return cw_11.gone(sq_wave1_v3, "sq_wave1_v3", true, "in the last fight of this world, before its end")
+        return cw_11.gone(sq_wave1_v3, "sq_wave1_v3", false, "")
     if sq == sq_wave1_v4:
-        return cw_12.gone(sq_wave1_v4, "sq_wave1_v4", true, "in the last fight of this world, before its end")
+        return cw_12.gone(sq_wave1_v4, "sq_wave1_v4", false, "")
     if sq == sq_wave2_v1:
         return cw_14.gone(sq_wave2_v1, "sq_wave2_v1", true, "in the last fight of this world, before its end")
     if sq == sq_wave2_v3:
@@ -211,9 +211,9 @@ script carry_clock():
         held = cw_6.observe(sq_fallen09, "sq_fallen09", false, "") or held
         held = cw_7.observe(sq_fallen06, "sq_fallen06", false, "") or held
         held = cw_8.observe(sq_fallen07, "sq_fallen07", false, "") or held
-        held = cw_9.observe(sq_wave1_v1, "sq_wave1_v1", true, "in the last fight of this world, before its end") or held
-        held = cw_11.observe(sq_wave1_v3, "sq_wave1_v3", true, "in the last fight of this world, before its end") or held
-        held = cw_12.observe(sq_wave1_v4, "sq_wave1_v4", true, "in the last fight of this world, before its end") or held
+        held = cw_9.observe(sq_wave1_v1, "sq_wave1_v1", false, "") or held
+        held = cw_11.observe(sq_wave1_v3, "sq_wave1_v3", false, "") or held
+        held = cw_12.observe(sq_wave1_v4, "sq_wave1_v4", false, "") or held
         held = cw_14.observe(sq_wave2_v1, "sq_wave2_v1", true, "in the last fight of this world, before its end") or held
         held = cw_16.observe(sq_wave2_v3, "sq_wave2_v3", true, "in the last fight of this world, before its end") or held
         held = cw_17.observe(sq_wave2_v4, "sq_wave2_v4", true, "in the last fight of this world, before its end") or held
@@ -496,11 +496,26 @@ def secured():
 def begin_defend():
     sc_defend.wake()
 
+# one recording: three waves, each squad on these clocks, the next 11 s after the last kill (ours: the groups may be picked at random there)
 script sc_defend():
-    fight([sq_wave1_v1, sq_wave1_v3, sq_wave1_v4], [])
-    fight([sq_wave2_v1, sq_wave2_v3, sq_wave2_v4, sq_wave2_v6, sq_wave2_v7], [])
-    fight([sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5], [])
-    fight([sq_wave4_v2, sq_wave4_v5], [])
+    place_squads([sq_wave1_v1], [])
+    sleep(9.8)
+    place_squads([sq_wave1_v3], [])
+    sleep(4.3)
+    place_squads([sq_wave1_v4], [])
+    sleep_until(squads_dead([sq_wave1_v1, sq_wave1_v3, sq_wave1_v4], []))
+    sleep(11)
+    place_squads([sq_wave2_v1], [])
+    sleep(9.7)
+    place_squads([sq_wave2_v6, sq_wave2_v7], [])
+    sleep(9.4)
+    place_squads([sq_wave2_v3, sq_wave2_v4], [])
+    sleep_until(squads_dead([sq_wave2_v1, sq_wave2_v3, sq_wave2_v4, sq_wave2_v6, sq_wave2_v7], []))
+    sleep(11)
+    place_squads([sq_wave4_v2], [])
+    sleep(18)
+    place_squads([sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5, sq_wave4_v5], [])
+    sleep_until(squads_dead([sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5, sq_wave4_v2, sq_wave4_v5], []))
     defend_done = true
 
 def defended():

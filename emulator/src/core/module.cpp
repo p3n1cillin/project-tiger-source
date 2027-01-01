@@ -127,7 +127,7 @@ Module::~Module() = default;
 s32 Module::Start(u64 args, const void* argp, void* param) {
     LOG_INFO(Core_Linker, "Module started : {}", name);
     const VAddr addr = dynamic_info.init_virtual_addr + GetBaseAddress();
-    return reinterpret_cast<EntryFunc>(addr)(args, argp, param);
+    return CallGuest(reinterpret_cast<EntryFunc>(addr), args, argp, param);
 }
 
 void Module::LoadModuleToMemory(u32& max_tls_index, bool is_dynamic) {
@@ -149,6 +149,13 @@ void Module::LoadModuleToMemory(u32& max_tls_index, bool is_dynamic) {
         base_virtual_addr =
             mod_info.budget_ptype == BudgetPtype::System ? 0x800000000ULL : 0x80000000ULL;
     }
+#ifdef ARCH_ARM64
+    // All guest code has to be in the translator's window.
+    base_virtual_addr = Arm64::WindowBase;
+    if (is_dynamic) {
+        base_virtual_addr += mod_info.budget_ptype == BudgetPtype::System ? 0x8000000 : 0x4000000;
+    }
+#endif
     s32 result = vm_map.MapMemory(&base_virtual_addr, aligned_base_size + TrampolineSize,
                                   MemoryProt::NoAccess, MemoryProt::NoAccess, MemoryMapFlags::Void,
                                   nullptr, 0, name);
@@ -459,15 +466,16 @@ void Module::LoadModuleToMemory(u32& max_tls_index, bool is_dynamic) {
                     total.unsupported_cpu_patch_instruction_count);
             }
         } else {
-            LOG_INFO(Core_Linker,
-                     "Static CPU patching for {}: {} functions, {} instructions patched in place, "
-                     "{}/{} short instructions relocated ({} left to the exception handler); "
-                     "outside functions: {} patched in place, {} left to the exception handler",
-                     name, total.function_count, total.inplace_cpu_patch_instruction_count,
-                     total.patched_cpu_patch_instruction_count, total.cpu_patch_instruction_count,
-                     total.unsupported_cpu_patch_instruction_count,
-                     total.uncovered_inplace_cpu_patch_instruction_count,
-                     total.uncovered_unsupported_cpu_patch_instruction_count);
+            LOG_WARNING(
+                Core_Linker,
+                "Static CPU patching for {}: {} functions, {} instructions patched in place, "
+                "{}/{} short instructions relocated ({} left to the exception handler); "
+                "outside functions: {} patched in place, {} left to the exception handler",
+                name, total.function_count, total.inplace_cpu_patch_instruction_count,
+                total.patched_cpu_patch_instruction_count, total.cpu_patch_instruction_count,
+                total.unsupported_cpu_patch_instruction_count,
+                total.uncovered_inplace_cpu_patch_instruction_count,
+                total.uncovered_unsupported_cpu_patch_instruction_count);
         }
     } else {
         for (const auto& [segment_addr, segment_size] : executable_segments) {

@@ -25,8 +25,8 @@ const DOORS = {
     phase_topknot_goto_tower: ["entrance_lure_device=1"],
     phase_topknot_assault_tower: ["encounter_lure_device=1", "tower_arena_door_device=1"],
     phase_topknot_henchmen_tower: ["tower_arena_door_device=1", "tower_gateway.gateway_device=0", "tower_gateway.gateway_device=1", "tower_gateway.gateway_device=0", "tower_gateway.gateway_device=1"],
-    phase_topknot_goto_shroud: ["tower_gateway.gateway_device=0", "orb_outter_door_device=1"],
-    phase_topknot_goto_orb: ["orb_flame_door_device=0.1", "orb_inner_door_device=1", "orb_outter_door_device=1"],
+    phase_topknot_goto_shroud: ["tower_gateway.gateway_device=0"],
+    phase_topknot_goto_orb: ["orb_flame_door_device=0.1", "orb_outter_door_device=1", "orb_inner_door_device=1"],
     phase_topknot_deadking_opening_orb: ["orb_inner_door_device=1"],
   },
   mission_toaster: {
@@ -72,7 +72,8 @@ const DOORS = {
 // gateway at 0 is one the party may walk through (at 1 the henchmen come out).
 const MAY_CLOSE = /lure|\.d_elevator$|_gateway\.gateway_device$/;
 
-async function ordered(world) {
+// arm: a row whose object's own changes are wanted too, as "made" and "=position"
+async function ordered(world, arm) {
   process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1";
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
@@ -93,8 +94,9 @@ async function ordered(world) {
       if (m.type === "activity_complete") done = true;
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
-        if (c.kind !== "device") continue;
         const key = `${c.item.bundle >>> 0}:${c.item.typeId}:${c.item.typeIndex}`;
+        if (names.get(key) === arm && c.state.present) (out.arm ??= []).push([phase, c.state.device?.position ?? "made"]);
+        if (c.kind !== "device") continue;
         (out[phase] ??= []).push(`${names.get(key)}=${Math.round(c.state.position * 100) / 100}`);
       }
     }
@@ -139,21 +141,44 @@ for (const [world, expected] of Object.entries(DOORS)) {
 const LIFT = "mission_elevator";
 const liftSkip = !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" : !bundlesPathFor(LIFT, process.env) ? `no content export of ${LIFT} (set D1_BUNDLES_DIR)` : false;
 
-async function lift() {
+// Made and opened in one go the gantry would be down at once; the original has its switch at 0 long before.
+describe("Cayde's Stash's gantry", { skip: liftSkip }, () => {
+  it("is there from the start and comes down with the climb", async () => {
+    const { arm } = await ordered(LIFT, "climb_ball_phase.o_gantry_arm");
+    assert.deepEqual(arm.map(([phase, at]) => `${phase} ${at}`), ["goto_ship_phase made", "climb_ball_phase 1"]);
+  });
+});
+
+// #2103: this scan used to be over after 10 s by itself.
+describe("Cayde's Stash's last scan", { skip: liftSkip }, () => {
+  it("waits for the player, and the mission ends once it is done", async () => {
+    const { completeAt, stash, tell, wait } = await lift(4);
+    wait(60);
+    assert.equal(completeAt(), undefined, "nobody has scanned yet");
+    tell({ type: "interactable", ...stash, used: true, used_stamp: 1 });
+    wait(60);
+    assert.ok(completeAt() > 60, `complete at ${completeAt()} s`);
+  });
+});
+
+async function lift(phaseIndex = 1) {
   process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1";
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(LIFT, process.env));
   const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, LIFT)), bundles);
   const session = await ActivitySession.create({
     activity: LIFT, assist: { kinds: new Set(), seconds: 20 }, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(),
-    phaseIndex: 1, scripts: synth.scripts,
+    phaseIndex, scripts: synth.scripts,
   });
+  const button = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 }))).find((r) => r.name === "get_item_ball_phase.pf_placement_button_loot._object");
   const ball = bundles.bundles.find((b) => b.rows.some((r) => r.name === "specops_ball_elevator_b.d_elevator"));
   const row = (name) => ball.rows.find((r) => r.name === `specops_ball_elevator_b.${name}`);
   const log = []; // "row=position"
   let tick = 0;
+  let complete;
   const take = (messages) => {
     for (const m of messages) {
+      if (m.type === "activity_complete") complete ??= tick / session.tickHz;
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
         if (c.kind !== "device" || c.item.bundle >>> 0 !== ball.bundle >>> 0) continue;
@@ -170,7 +195,7 @@ async function lift() {
   };
   const stand = (monitor, count) => take(session.handle({ type: "player_monitor", bundle: ball.bundle >>> 0, typeIndex: row(monitor).typeIndex, count }));
   wait(2);
-  return { log, stand, wait };
+  return { completeAt: () => complete, log, stand, stash: { bundle: button.bundle, type_index: button.typeIndex }, tell: (message) => take(session.handle(message)), wait };
 }
 
 describe("Cayde's Stash's lift", { skip: liftSkip }, () => {

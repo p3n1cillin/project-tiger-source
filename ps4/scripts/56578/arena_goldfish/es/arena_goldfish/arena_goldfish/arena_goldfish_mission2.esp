@@ -1,0 +1,395 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\arena_goldfish\arena_goldfish\arena_goldfish_mission2.esp
+#
+# Phase 2, phase_prison_goldfish_main: the 5 rounds and the last airlock, one after the other as
+# in the Prison of Elders. A round of a faction: its objective, which counts the waves, its lines,
+# Variks' Servitor out of the way, the door, everybody inside, wave 1, then wave 2 with the
+# round's twist, then wave 3 with Variks' gift, its pay, and the way back to the airlock. The last
+# is a Taken boss: his film once everybody is inside, he held still until it is over, his adds,
+# killed as he falls. What a round has the sequences script drew; it also knows the round the
+# party is in, which a hard wipe starts again. Who is not inside 30 s after a door opened is
+# brought in, as in level 28 (rotation.mjs). The waits are those of the Prison of Elders
+# (build.mjs, OURS; steps.mjs), so ours or measured there. Not written: the sixth round's
+# objective and the bonus round's line (nothing says when there is one), the skulls
+# (script_skulls), o_taken_fx, the music (the row music, type 11) and the kill volumes.
+
+@hard_wipe()
+arena_goldfish_objective_count round_1_objective
+arena_goldfish_objective_count round_2_objective
+arena_goldfish_objective_count round_3_objective
+arena_goldfish_objective_count round_4_objective
+arena_goldfish_objective round_5_objective
+arena_goldfish_objective airlock_objective
+nav_point airlock_nav_point
+trigger_volume airlock_trigger_volume
+player_monitor airlock_player_monitor bind(airlock_trigger_volume)
+object_filter of_center_teleport
+hop_on ho_center_teleport
+trigger_volume field_spawn_override_volume
+trigger_group field_spawn_override_volume_toggle bind(field_spawn_override_volume)
+encounter_handle arena_goldfish_fallen
+encounter_handle arena_goldfish_vex
+encounter_handle arena_goldfish_hive
+encounter_handle arena_goldfish_cabal
+encounter_handle arena_goldfish_sequences
+
+script init(): pass
+
+script complete(): pass
+
+def objectives():
+    return [round_1_objective, round_2_objective, round_3_objective, round_4_objective, round_5_objective]
+
+def waves_done(n):
+    if arena_goldfish_sequences.entered() == 1:
+        round_1_objective.count(n)
+    if arena_goldfish_sequences.entered() == 2:
+        round_2_objective.count(n)
+    if arena_goldfish_sequences.entered() == 3:
+        round_3_objective.count(n)
+    if arena_goldfish_sequences.entered() == 4:
+        round_4_objective.count(n)
+
+def open_field(f, boss):
+    if f == 1:
+        arena_goldfish_fallen.open_field(boss)
+    if f == 2:
+        arena_goldfish_vex.open_field(boss)
+    if f == 3:
+        arena_goldfish_hive.open_field(boss)
+    if f == 4:
+        arena_goldfish_cabal.open_field(boss)
+
+def clear_way(f):
+    if f == 1:
+        arena_goldfish_fallen.clear_way()
+    if f == 2:
+        arena_goldfish_vex.clear_way()
+    if f == 3:
+        arena_goldfish_hive.clear_way()
+    if f == 4:
+        arena_goldfish_cabal.clear_way()
+
+def enter_field(f):
+    if f == 1:
+        arena_goldfish_fallen.enter_field()
+    if f == 2:
+        arena_goldfish_vex.enter_field()
+    if f == 3:
+        arena_goldfish_hive.enter_field()
+    if f == 4:
+        arena_goldfish_cabal.enter_field()
+
+def open_hatch(f):
+    if f == 1:
+        arena_goldfish_fallen.open_hatch()
+    if f == 2:
+        arena_goldfish_vex.open_hatch()
+    if f == 3:
+        arena_goldfish_hive.open_hatch()
+    if f == 4:
+        arena_goldfish_cabal.open_hatch()
+
+def clear_hatch(f):
+    if f == 1:
+        arena_goldfish_fallen.clear_hatch()
+    if f == 2:
+        arena_goldfish_vex.clear_hatch()
+    if f == 3:
+        arena_goldfish_hive.clear_hatch()
+    if f == 4:
+        arena_goldfish_cabal.clear_hatch()
+
+def give_gift(f):
+    if f == 1:
+        arena_goldfish_fallen.give_gift()
+    if f == 2:
+        arena_goldfish_vex.give_gift()
+    if f == 3:
+        arena_goldfish_hive.give_gift()
+    if f == 4:
+        arena_goldfish_cabal.give_gift()
+
+def return_door(f):
+    if f == 1:
+        arena_goldfish_fallen.return_door()
+    if f == 2:
+        arena_goldfish_vex.return_door()
+    if f == 3:
+        arena_goldfish_hive.return_door()
+    if f == 4:
+        arena_goldfish_cabal.return_door()
+
+def close_field(f):
+    if f == 1:
+        arena_goldfish_fallen.close_field()
+    if f == 2:
+        arena_goldfish_vex.close_field()
+    if f == 3:
+        arena_goldfish_hive.close_field()
+    if f == 4:
+        arena_goldfish_cabal.close_field()
+
+def early(f):
+    if f == 1:
+        arena_goldfish_fallen.early()
+    if f == 2:
+        arena_goldfish_vex.early()
+    if f == 3:
+        arena_goldfish_hive.early()
+    if f == 4:
+        arena_goldfish_cabal.early()
+
+def wave(f, n):
+    if f == 1:
+        arena_goldfish_fallen.wave(n)
+    if f == 2:
+        arena_goldfish_vex.wave(n)
+    if f == 3:
+        arena_goldfish_hive.wave(n)
+    if f == 4:
+        arena_goldfish_cabal.wave(n)
+
+def wave_down(f, n):
+    if f == 1:
+        return arena_goldfish_fallen.wave_down(n)
+    if f == 2:
+        return arena_goldfish_vex.wave_down(n)
+    if f == 3:
+        return arena_goldfish_hive.wave_down(n)
+    if f == 4:
+        return arena_goldfish_cabal.wave_down(n)
+    return true
+
+def twist_begin(f, which):
+    if f == 1:
+        arena_goldfish_fallen.twist_begin(which)
+    if f == 2:
+        arena_goldfish_vex.twist_begin(which)
+    if f == 3:
+        arena_goldfish_hive.twist_begin(which)
+    if f == 4:
+        arena_goldfish_cabal.twist_begin(which)
+
+def twist_done(f):
+    if f == 1:
+        return arena_goldfish_fallen.twist_done()
+    if f == 2:
+        return arena_goldfish_vex.twist_done()
+    if f == 3:
+        return arena_goldfish_hive.twist_done()
+    if f == 4:
+        return arena_goldfish_cabal.twist_done()
+    return true
+
+def start_film(f):
+    if f == 1:
+        arena_goldfish_fallen.start_film()
+    if f == 2:
+        arena_goldfish_vex.start_film()
+    if f == 3:
+        arena_goldfish_hive.start_film()
+    if f == 4:
+        arena_goldfish_cabal.start_film()
+
+def film_over(f):
+    if f == 1:
+        return arena_goldfish_fallen.film_over()
+    if f == 2:
+        return arena_goldfish_vex.film_over()
+    if f == 3:
+        return arena_goldfish_hive.film_over()
+    if f == 4:
+        return arena_goldfish_cabal.film_over()
+    return true
+
+def adds_time(f):
+    if f == 1:
+        return arena_goldfish_fallen.adds_time()
+    if f == 2:
+        return arena_goldfish_vex.adds_time()
+    if f == 3:
+        return arena_goldfish_hive.adds_time()
+    if f == 4:
+        return arena_goldfish_cabal.adds_time()
+    return true
+
+def place_boss(f):
+    if f == 1:
+        arena_goldfish_fallen.place_boss()
+    if f == 2:
+        arena_goldfish_vex.place_boss()
+    if f == 3:
+        arena_goldfish_hive.place_boss()
+    if f == 4:
+        arena_goldfish_cabal.place_boss()
+
+def hold_boss(f):
+    if f == 1:
+        arena_goldfish_fallen.hold_boss()
+    if f == 2:
+        arena_goldfish_vex.hold_boss()
+    if f == 3:
+        arena_goldfish_hive.hold_boss()
+    if f == 4:
+        arena_goldfish_cabal.hold_boss()
+
+def free_boss(f):
+    if f == 1:
+        arena_goldfish_fallen.free_boss()
+    if f == 2:
+        arena_goldfish_vex.free_boss()
+    if f == 3:
+        arena_goldfish_hive.free_boss()
+    if f == 4:
+        arena_goldfish_cabal.free_boss()
+
+def boss_down(f):
+    if f == 1:
+        return arena_goldfish_fallen.boss_down()
+    if f == 2:
+        return arena_goldfish_vex.boss_down()
+    if f == 3:
+        return arena_goldfish_hive.boss_down()
+    if f == 4:
+        return arena_goldfish_cabal.boss_down()
+    return true
+
+def bring_adds(f):
+    if f == 1:
+        arena_goldfish_fallen.bring_adds()
+    if f == 2:
+        arena_goldfish_vex.bring_adds()
+    if f == 3:
+        arena_goldfish_hive.bring_adds()
+    if f == 4:
+        arena_goldfish_cabal.bring_adds()
+
+def adds_down(f):
+    if f == 1:
+        return arena_goldfish_fallen.adds_down()
+    if f == 2:
+        return arena_goldfish_vex.adds_down()
+    if f == 3:
+        return arena_goldfish_hive.adds_down()
+    if f == 4:
+        return arena_goldfish_cabal.adds_down()
+    return true
+
+def kill_adds(f):
+    if f == 1:
+        arena_goldfish_fallen.kill_adds()
+    if f == 2:
+        arena_goldfish_vex.kill_adds()
+    if f == 3:
+        arena_goldfish_hive.kill_adds()
+    if f == 4:
+        arena_goldfish_cabal.kill_adds()
+
+def airlock():
+    airlock_objective.announce()
+    airlock_objective._player_objective.nav_point_activate(airlock_nav_point)  # ours: by the row's name
+    arena_goldfish_sequences.say_airlock()
+    sleep_until_timeout(airlock_player_monitor.test_any_inside() and airlock_player_monitor.test_all_inside(), 30)
+    if not airlock_player_monitor.test_any_inside() or not airlock_player_monitor.test_all_inside():
+        of_center_teleport.clear()
+        of_center_teleport.add_all_players()
+        of_center_teleport.leave_out(airlock_trigger_volume)
+        ho_center_teleport.set_filter_once(of_center_teleport)
+        sleep(2)
+        ho_center_teleport.clear_filter()
+        sleep_until(airlock_player_monitor.test_any_inside())
+    airlock_objective._player_objective.nav_point_clear()
+    airlock_objective.finish()
+
+def waves(f, twist):
+    sleep(2.5)
+    early(f)
+    sleep(7.5)
+    wave(f, 1)
+    sleep_until(wave_down(f, 1))
+    waves_done(1)
+    arena_goldfish_sequences.say_wave_start(f)
+    sleep(4)
+    wave(f, 2)
+    if twist > 0:
+        arena_goldfish_sequences.say_twist(twist)
+        twist_begin(f, twist)
+        sleep_until(twist_done(f))
+        arena_goldfish_sequences.say_success()
+    sleep_until(wave_down(f, 2))
+    waves_done(2)
+    wave(f, 3)
+    give_gift(f)
+    sleep_until(wave_down(f, 3))
+    waves_done(3)
+
+def boss_fight(f):
+    start_film(f)
+    arena_goldfish_sequences.say_boss(f)
+    open_hatch(f)
+    sleep(4.5)
+    place_boss(f)
+    sleep(3.1)
+    hold_boss(f)
+    sleep_until_timeout(film_over(f), 60)  # open value: ours, for a client that never reports it over
+    free_boss(f)
+    clear_hatch(f)
+    sleep_until(adds_time(f))
+    bring_adds(f)
+    sleep_until(boss_down(f))
+    kill_adds(f)
+    sleep_until_timeout(adds_down(f), 120)  # open value: ours, for a kill() that does not reach the client
+    sleep(0.8)  # ours
+
+def play_round(round):
+    f = arena_goldfish_sequences.faction(round)
+    last = round == 5
+    fresh = arena_goldfish_sequences.entered() < round
+    arena_goldfish_sequences.enter(round)
+    objectives()[round - 1].announce()
+    if round == 1:
+        insertion_point()
+    sleep(8.2)  # open value: ours
+    if round == 1 and fresh:
+        arena_goldfish_sequences.play_welcome()
+    open_field(f, last)
+    arena_goldfish_sequences.play_round(round)
+    if not last:
+        arena_goldfish_sequences.say_faction(f)
+        arena_goldfish_sequences.play_salutation()
+        clear_way(f)
+        sleep(7)  # open value: ours
+    else:
+        clear_way(f)
+    enter_field(f)
+    if last:
+        boss_fight(f)
+    else:
+        waves(f, arena_goldfish_sequences.twist(round))
+    objectives()[round - 1].finish()
+    return_door(f)
+    arena_goldfish_sequences.say_round_end()
+    arena_goldfish_sequences.pay_round()
+    sleep_until_timeout(arena_goldfish_sequences.round_end_said(), 30)  # open value: ours
+    airlock()
+    close_field(f)
+
+script main():
+    field_spawn_override_volume_toggle.deactivate()
+    # the intro ran in pregame: the rounds run active, and going active spawns the party
+    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    arena_goldfish_fallen.world_up()
+    arena_goldfish_vex.world_up()
+    arena_goldfish_hive.world_up()
+    arena_goldfish_cabal.world_up()
+    arena_goldfish_sequences.begin()
+    round = arena_goldfish_sequences.entered()
+    if round < 1:
+        round = 1
+    while round <= 5:
+        play_round(round)
+        round = round + 1
+    arena_goldfish_sequences.play_victory()

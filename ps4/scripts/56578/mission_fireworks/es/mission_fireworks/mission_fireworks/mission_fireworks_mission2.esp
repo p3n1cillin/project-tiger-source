@@ -26,6 +26,7 @@ encounter_handle bundle_5a332d63
 trigger_volume tv_locate
 player_trigger pt_locate bind(tv_locate)
 
+bool seq_at_5fd4869 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -55,5 +56,13 @@ script main():
     o_countdown_hill.create()
     bundle_5a332d63.raise_heavy()
     bundle_5a332d63.begin_defend()
+    seq_at_5fd4869 = true  # recorded sequences
     sleep_until(bundle_5a332d63.defend_cleared())
     pobj_defend.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_5fd4869)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x331a99c2", "music", "0x7")
+# end of recorded sequences

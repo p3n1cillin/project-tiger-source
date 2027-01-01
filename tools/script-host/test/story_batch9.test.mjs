@@ -69,6 +69,7 @@ const STRIKES = [
     // objectives that are rows of their own (the host's show/done helpers of the phase drive them)
     shown: ["kill_bonzo_phase01.po_approach", "kill_bonzo_phase01.po_fight"],
     encounters: { bundle_b94fb2d7: 0xb94fb2d7, bundle_478ee338: 0x478ee338, bundle_02136f70: 0x02136f70 },
+    areas: [16, 152], // slice sets the party has been in: the waves of the refinery wait for it
     regions: { blast: [16], refinery: [152], hive_shore: [120] },
     minMembers: 10,
   },
@@ -304,6 +305,7 @@ for (const strike of STRIKES) {
       const messages = [];
       const take = (out) => messages.push(...out);
       take(session.handle({ type: "start" }));
+      if (strike.areas) take(session.handle({ type: "active_bundles", bundles: bundles.slices.filter((s) => strike.areas.includes(s.slice_set)).flatMap((s) => s.bundles) }));
       take(session.handle({ key: "0", type: "player_spawned" }));
       const ready = messages.find((m) => m.type === "ready");
       assert.deepEqual(ready.unresolved, [], "every member binds to a row of the content");
@@ -378,7 +380,7 @@ for (const strike of STRIKES) {
           const one = /^(?:squad|object) (\S+)$/.exec(line);
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
           const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
-          if (one) assert.ok(rows.includes(one[1]) || text.includes(`${one[1]}__pilot.place()`), `${name}: ${one[1]} is placed`);
+          if (one) assert.ok(rows.includes(one[1]) || new RegExp(`\\b${one[1]}__pilot(?:_\\w+)?\\.place\\(\\)`).test(text), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a prefab instance is checked by any of its rows: the patrol prefabs
           // hold rows the script does not place on purpose)
           else if (many) for (let i = 0; i < Number(many[1]); i++) assert.ok(rows.includes(`${many[2]}[${i}]`), `${name}: ${many[2]}[${i}] is placed`);
@@ -389,7 +391,7 @@ for (const strike of STRIKES) {
             for (const l of cls.split(/\r?\n/)) {
               const m1 = /^(?:squad|object) (\w+)$/.exec(l);
               const m2 = /^static_array<(?:squad|object), (\d+)> (\w+)$/.exec(l);
-              if (m1) { members += 1; assert.ok(rows.includes(`${prefab[2]}.${m1[1]}`), `${name}: ${prefab[2]}.${m1[1]} is placed`); }
+              if (m1) { members += 1; assert.ok(rows.includes(`${prefab[2]}.${m1[1]}`) || rows.includes(`${prefab[2]}.${m1[1]}__pilot`), `${name}: ${prefab[2]}.${m1[1]} is placed`); }
               else if (m2) for (let i = 0; i < Number(m2[1]); i++) { members += 1; assert.ok(rows.includes(`${prefab[2]}.${m2[2]}[${i}]`), `${name}: ${prefab[2]}.${m2[2]}[${i}] is placed`); }
             }
             assert.ok(members > 0, `${name}: the class of ${prefab[2]} declares members`);

@@ -43,25 +43,36 @@ pub const OP_CONSTANT: u8 = 11;
 /// 7 Nand, 8 Equal, 9 NotEqual, 10 UnlockValue, 11 Constant, 12–15 comparisons, 16–20 arithmetic,
 /// 21 Negate. `None` for a malformed expression (stack underflow, unknown op, division by zero).
 pub fn eval(ops: &[Op], flag: &dyn Fn(u16) -> u8, value: &dyn Fn(u16) -> i64) -> Option<bool> {
-    let mut st: Vec<i64> = Vec::new();
+    eval_known(ops, &|f| Some(flag(f)), &|v| Some(value(v))).flatten()
+}
+
+/// [`eval`] where not every flag and value is known (`None`): `Some(None)` when the verdict hangs on one that is not.
+pub fn eval_known(ops: &[Op], flag: &dyn Fn(u16) -> Option<u8>, value: &dyn Fn(u16) -> Option<i64>) -> Option<Option<bool>> {
+    let mut st: Vec<Option<i64>> = Vec::new();
     for o in ops {
         match o.op {
-            OP_FLAG => st.push(i64::from(flag(o.operand as u16) == 2)),
+            OP_FLAG => st.push(flag(o.operand as u16).map(|f| i64::from(f == 2))),
             OP_UNLOCK_VALUE => st.push(value(o.operand as u16)),
-            OP_CONSTANT => st.push(i64::from(o.operand as i32)),
+            OP_CONSTANT => st.push(Some(i64::from(o.operand as i32))),
             OP_NOT => {
                 let a = st.pop()?;
-                st.push(i64::from(a == 0));
+                st.push(a.map(|a| i64::from(a == 0)));
             }
             21 => {
                 let a = st.pop()?;
-                st.push(-a);
+                st.push(a.map(|a| -a));
             }
             3..=9 | 12..=20 => {
                 let b = st.pop()?;
                 let a = st.pop()?;
+                let (Some(a), Some(b)) = (a, b) else {
+                    // One side that is set decides an Or, one that is clear an And.
+                    let decided = |x: i64| (o.op == OP_OR && x != 0) || (o.op == OP_AND && x == 0);
+                    st.push(a.or(b).filter(|x| decided(*x)).map(|x| i64::from(x != 0)));
+                    continue;
+                };
                 let (x, y) = (a != 0, b != 0);
-                st.push(match o.op {
+                st.push(Some(match o.op {
                     3 => i64::from(x || y),
                     4 => i64::from(x && y),
                     5 => i64::from(!(x || y)),
@@ -78,12 +89,12 @@ pub fn eval(ops: &[Op], flag: &dyn Fn(u16) -> u8, value: &dyn Fn(u16) -> i64) ->
                     18 => a.wrapping_mul(b),
                     19 => a.checked_div(b)?,
                     _ => a.checked_rem(b)?,
-                });
+                }));
             }
             _ => return None,
         }
     }
-    (st.len() == 1).then(|| st[0] != 0)
+    (st.len() == 1).then(|| st[0].map(|x| x != 0))
 }
 
 /// An activity's rule: every expression must be true.
@@ -218,6 +229,13 @@ mod tests {
         let ge = [Op { op: OP_UNLOCK_VALUE, operand: 3 }, Op { op: OP_CONSTANT, operand: 25 }, Op { op: 13, operand: 0 }];
         assert_eq!(eval(&ge, &flags, &vals), Some(true), "value[3] = 30 >= 25");
         assert_eq!(eval(&[OR], &flags, &vals), None, "underflow");
+        // Flag 7 is set, 8 is clear, 9 is not known.
+        let some = |r: u16| (r != 9).then(|| flags(r));
+        let and = Op { op: OP_AND, operand: 0 };
+        for (ops, verdict) in [(vec![f(9)], None), (vec![f(9), NOT], None), (vec![f(9), f(7), OR], Some(true)), (vec![f(8), f(9), OR], None),
+                               (vec![f(8), f(9), and], Some(false)), (vec![f(9), f(7), and], None), (vec![f(9), f(9), OR], None)] {
+            assert_eq!(eval_known(&ops, &some, &|_| None), Some(verdict), "{ops:?}");
+        }
         assert_eq!(eval(&[Op { op: OP_CONSTANT, operand: 1 }, Op { op: OP_CONSTANT, operand: 0 }, Op { op: 19, operand: 0 }], &flags, &vals), None);
     }
 

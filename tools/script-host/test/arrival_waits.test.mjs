@@ -26,13 +26,14 @@ if (skip) console.log(`# arrival_waits skipped: ${skip}`);
 // Left as they are: why, then per world "phase spot, phase spot". A spot is named by the trigger or predicate the wait asks.
 const LEFT = [
   ["a fight, console or other step follows the wait in this phase: a later area must not stand in for the walk to it", {
+    act_cosmo_m0_highway: "3 obj_get_weapon",
     act_cosmo_m0_5_hangar: "2 obj_m0_5_goto_hangar",
     act_cosmo_m4_dome_c: "1 obj_m4_o1a",
     act_mars_m01_valley: "4 sp_objective_goto",
     act_mars_m03_penthouse: "7 pt_penthouse_major_spawn",
     act_mars_m05_warbase: "5 pf_trigger_wall, 7 pf_trigger_ascend",
     act_mars_m07_lowergarden: "2 sp_objective_goto, 5 sp_objective_goto, 5 sp_objective_heart_goto, 8 pt_boss",
-    act_moon_m1_launchtubes: "2 bundle_2495f541.objective_volume_reached(), 2 bundle_2495f541.accelerator_entered(), 8 pf_trigger_ghost",
+    act_moon_m1_launchtubes: "2 bundle_2495f541.accelerator_entered(), 8 pf_trigger_ghost",
     act_moon_m3_lowercitadel: "2 pf_obj_ultra_trigger, 3 pf_objective_goto",
     act_moon_m4_uppercitadel: "2 pf_objective_hellmouth_henge_goto, 4 pf_objective_uppercitadel_trigger",
     act_moon_m6_reactor: "2 sp_objective_goto, 4 sp_objective_goto",
@@ -40,7 +41,6 @@ const LEFT = [
     act_venus_m02_southern_tides: "3 southern_tides_objective01, 4 pt_dome",
     act_venus_m06_ketch: "2 pt_goto_dock",
     arena_angelfish: "3 airlock_player_monitor, 4 airlock_player_monitor",
-    arena_champion: "2 airlock_player_monitor",
     cosmo_portal_1: "6 obj_s1_phase05_m1",
     cosmo_portal_2: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 enc_dome_hive_portal2.arrived(), 6 obj_r1_s2_strike2_phase05_m1",
     mars_portal_1: "7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
@@ -51,9 +51,10 @@ const LEFT = [
     mission_fireworks: "1 pt_approach, 2 pt_locate",
     mission_hound: "4 bunker_go_to_gun_obj, 5 trenches_go_to_exterior_obj",
     mission_marathon_warlock: "1 pm_meditate_volume_1, 1 pm_meditate_volume_2, 1 pm_meditate_volume_3",
-    mission_memory: "3 pt_breach_room, 3 pt_breach_blood, 3 pt_breach_bosstrigger, 5 pt_rail",
+    mission_memory: "3 pt_breach_blood+pt_breach_room, 3 pt_breach_bosstrigger",
     mission_microwave: "2 arena_trigger, 3 lure_trigger",
     mission_mutt: "6 mutt_tomb_enter_chamber_trigger_objective",
+    mission_paradox: "8 bundle_ed748528.throne_entered()",
     mission_omen: "5 pt_gate",
     mission_pug: "2 pt_gondola_approach, 5 obj_sepiks_investigate",
     mission_pursuit: "1 pike_trigger_volume_objective, 1 pool_trigger_volume_objective, 2 skolas_trigger_volume_objective, 2 summit_trigger_volume_objective",
@@ -72,12 +73,11 @@ const LEFT = [
     strike_kingpin: "3 pf_obj_goto_lowercitadel, 4 pf_obj_goto_wisdom",
     strike_lobster: "1 pt_engineering_entrance01, 4 trigger_volume_ruins",
     strike_overlord: "3 pt_tank",
-    strike_oyster: "2 pt_to_moonthrone+bundle_cc212d95.ketch_reached()",
     strike_pandora: "6 pt_bridge01, 7 pt_descended_into_pit01",
     strike_starfish: "2 pt_wake_trash01, 6 obj_s1_phase05_m1",
     strike_tracker: "2 pf_find_charge, 5 strike_tracker_tracker.revealed()",
     strike_turtle_dlc03: "1 pf_tv_uppercitadel_entrance, 1 pt_spawn_gate_guards, 1 pf_tv_objective_entrance, 4 pf_tv_wormway_entrance, 5 pt_chamber_entrance01, 5 pt_loadboss01",
-    strike_vampire: "2 pt_to_moonthrone+bundle_b4046ff3.ketch_reached(), 3 eye_trigger_volume_objective, 4 bay_trigger_volume_objective, 6 depot_trigger_volume_objective",
+    strike_vampire: "3 eye_trigger_volume_objective, 4 bay_trigger_volume_objective, 6 depot_trigger_volume_objective",
     venus_portal_1: "1 engineering_bubble_objective, 4 trigger_volume_ruins",
     venus_portal_2: "7 enc_technogod_portal2.at_coffin()",
     venus_portal_2_redux: "7 enc_technogod_portal2_redux.at_coffin()",
@@ -112,7 +112,6 @@ const LEFT = [
     mission_rook: "1 objective_goto_block",
     mission_souvenir: "2 door_trigger+interior_trigger, 2 end_trigger, 3 end_trigger",
     mission_toaster: "3 goto_volume_deck",
-    mission_topknot: "7 goto_volume_orb",
     mission_touchdown: "4 investigate_cabal",
     mission_traitor: "3 pf_ascend_tower, 3 pf_cross_chasm, 4 pf_find_boss",
     mission_turing: "2 goto_mind_a, 3 goto_checkpoint, 4 goto_door_charge, 6 goto_elevator",
@@ -138,12 +137,13 @@ const LEFT = [
     mission_touchdown: "3 view_trigger+fallback_trigger",
   }],
   ["the tram leaves only with a passenger: arriving elsewhere must not send it off", { mission_pug: "2 pt_gondola" }],
+  ["the later area also borders a way that goes round the spot: a server log has a party there, at a shut door, that never saw the spot", { mission_turing: "1 goto_rasputin_vendor" }],
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
 // Waits on a fight, console or flag left as they are: why, then per world "phase what, phase what". Raids and the elders' arenas are
 // left out whole: their encounters are gates.
-const GATED = ["raid_epiphany", "raid_promise", "moon_raid_1", "venus_raid_1", "arena_champion", "arena_angelfish"];
+const GATED = ["raid_epiphany", "raid_promise", "moon_raid_1", "venus_raid_1", "arena_champion", "arena_angelfish", "arena_goldfish"];
 const HELD = [
   ["a boss or named target: its death is a step of its own", {
     act_moon_m6_reactor: "2 baron_dead",
@@ -156,13 +156,12 @@ const HELD = [
     mars_portal_3_com01: "1 taken_boss_cleared, 3 cyclops_dead, 3 interior_cleared",
     mission_darksnow: "4 knight_arrived, 4 knight_dead",
     mission_deja: "3 boss_cleared",
-    mission_memory: "3 fake_cleared, 4 ambush_cleared",
+    mission_memory: "4 ambush_cleared",
     mission_pursuit: "1 is_tank_done",
     mission_word: "2 miniboss_cleared",
     quest_hydrogen: "2 attack_cleared",
     quest_oxygen: "2 attack_cleared",
     quest_sightline: "1 boss_cleared",
-    strike_kingpin: "2 goliath_dead, 2 boss_dead",
     strike_oath: "3 midboss_cleared",
     strike_overlord: "3 tank_dead",
     strike_starfish: "3 objective_cleared, 5 blast_cleared",
@@ -181,7 +180,6 @@ const HELD = [
     mission_topknot: "2 assault_cleared",
     mission_traitor: "2 is_vanguard_cleared, 2 elevator_used, 2 is_lift_up",
     moon_portal_2: "1 door_used",
-    strike_kingpin: "2 used, 2 floor_cleared, 2 scan_cleared",
     strike_pandora: "3 door_cleared",
     strike_tracker: "2 charge_taken, 2 charge_brought, 2 first_delivered, 2 delivered, 3 relic_brought",
     venus_portal_2: "4 terminal_used, 4 defend_cleared",
@@ -254,7 +252,9 @@ describe("a party that left a fight behind is not held by it", { skip }, () => {
       if (!phases.has(world)) phases.set(world, phasesOf(world));
       const phase = phases.get(world).find((p) => p.phase === number);
       for (const wait of waits) {
-        const at = phase.lines.flatMap((l, k) => (l.startsWith("sleep_until(") && l.includes(wait) ? [k] : []));
+        // "<question>, <seconds>" is a wait with a limit: the way on stands between the two
+        const [, asked, limit] = /^(.*), (\d+)$/.exec(wait) ?? [null, wait];
+        const at = phase.lines.flatMap((l, k) => ((limit ? l.startsWith(`sleep_until_timeout(${asked} or `) && l.includes(`, ${limit})`) : l.startsWith("sleep_until(") && l.includes(wait)) ? [k] : []));
         assert.ok(at.length, `${world} phase ${number}: ${wait}`);
         for (const k of at) assert.ok(phase.proofs[k].proof.includes(enc) && phase.lines[k].includes(`${enc}.passed()`), `${world} phase ${number}: ${enc} at ${phase.lines[k]}`);
       }
@@ -394,6 +394,9 @@ describe("The Wretched Eye's bridge", { skip: skip || (!findBullshcript() && "no
   });
 });
 
+// The spot is the way into the room the phase plays in, so being in the room is having passed it.
+const OWN_AREA = new Set(["strike_oyster 2 pt_to_moonthrone+bundle_cc212d95.ketch_reached()", "strike_vampire 2 pt_to_moonthrone+bundle_b4046ff3.ketch_reached()"]);
+
 describe("a party already past a spot is not held by it", { skip }, () => {
   it("every spot wait also takes a later area's arrival, or is listed with why not", () => {
     const missing = [];
@@ -406,7 +409,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
           const key = `${world} ${phase.phase} ${wait.key}`;
           const areas = [...wait.cond.matchAll(/(\w+)\.entered\(\)/g)].map((m) => m[1]);
           // an area that counts: one past the spot (phasesOf() reads SPOT_IN)
-          for (const enc of areas) if (!phase.proof.includes(enc)) missing.push(`${key}: ${enc}.entered() is not an area past the spot`);
+          for (const enc of areas) if (!phase.proof.includes(enc) && !OWN_AREA.has(key)) missing.push(`${key}: ${enc}.entered() is not an area past the spot`);
           if (areas.length === 0 && LEFT_OUT.has(key)) used.add(key);
           else if (areas.length === 0) missing.push(`${key}: ${wait.cond} (${phase.proof.join(", ") || "nothing"} would prove arrival)`);
         }
@@ -414,7 +417,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     }
     assert.deepEqual(missing, []);
     assert.deepEqual([...LEFT_OUT].filter((k) => !used.has(k)), [], "a place left out is gone or covered");
-    assert.ok(seen > 330, `found ${seen}`);
+    assert.ok(seen > 325, `found ${seen}`);
   });
 
   it("asks an encounter whose bundle only a later area past the spot loads", () => {

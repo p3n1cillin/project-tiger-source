@@ -4,8 +4,7 @@
 # es\ambient_moon\ambient_moon.es
 #
 # The ambient world of the Moon, run by a public instance when D1_AH_PUBLIC_AMBIENT is on
-# (public_host.rs ambient_world_of; it names no world for the Plaguelands yet). The root starts
-# nothing and has no phases: each bundle file beside this one starts itself. Generated; not
-# Bungie's script.
+# (public_host.rs ambient_world_of). The root starts nothing and has no phases: each bundle file
+# beside this one starts itself. Generated; not Bungie's script.
 
 @activity("ambient_moon")

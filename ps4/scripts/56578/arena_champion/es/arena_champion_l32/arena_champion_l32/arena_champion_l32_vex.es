@@ -565,16 +565,16 @@ def r2_wave1_down():
 
 def r2_wave2():
     seq_roar.start()
-    place_group([hobgoblin_squads[1], hobgoblin_major_squads[0], hobgoblin_major_squads[1], hobgoblin_major_squads[2]])
+    place_group([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], harpy_squads[0], harpy_squads[1], hobgoblin_squads[1], hobgoblin_major_squads[0], hobgoblin_major_squads[1], hobgoblin_major_squads[2]])
 
 def r2_wave2_down():
-    return squads_dead([hobgoblin_squads[1], hobgoblin_major_squads[0], hobgoblin_major_squads[1], hobgoblin_major_squads[2]], [])
+    return squads_dead([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], harpy_squads[0], harpy_squads[1], hobgoblin_squads[1], hobgoblin_major_squads[0], hobgoblin_major_squads[1], hobgoblin_major_squads[2]], [])
 
 def r2_wave3():
-    place_group([harpy_major_squads[0], harpy_major_squads[1], harpy_major_squads[2], hobgoblin_sniper_squads[2]])
+    place_group([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], harpy_squads[0], harpy_squads[1], harpy_major_squads[0], harpy_major_squads[1], harpy_major_squads[2], hobgoblin_sniper_squads[2]])
 
 def r2_wave3_down():
-    return squads_dead([harpy_major_squads[0], harpy_major_squads[1], harpy_major_squads[2], hobgoblin_sniper_squads[2]], [])
+    return squads_dead([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], harpy_squads[0], harpy_squads[1], harpy_major_squads[0], harpy_major_squads[1], harpy_major_squads[2], hobgoblin_sniper_squads[2]], [])
 
 def r2_twist_begin():
     r2_twist.wake()
@@ -604,16 +604,16 @@ def r4_wave1_down():
 
 def r4_wave2():
     seq_roar.start()
-    place_group([minotaur_major_squads[0]])
+    place_group([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], hobgoblin_squads[1], minotaur_major_squads[0]])
 
 def r4_wave2_down():
-    return squads_dead([minotaur_major_squads[0]], [])
+    return squads_dead([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], hobgoblin_squads[1], minotaur_major_squads[0]], [])
 
 def r4_wave3():
-    place_group([minotaur_major_squads[1], harpy_squads[0]])
+    place_group([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], hobgoblin_squads[1], minotaur_major_squads[1], harpy_squads[0]])
 
 def r4_wave3_down():
-    return squads_dead([minotaur_major_squads[1], harpy_squads[0]], [])
+    return squads_dead([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], hobgoblin_squads[1], minotaur_major_squads[1], harpy_squads[0]], [])
 
 def r4_twist_begin():
     r4_twist.wake()

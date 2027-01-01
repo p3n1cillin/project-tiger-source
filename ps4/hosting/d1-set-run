@@ -223,7 +223,7 @@ fi
 # acts only while 164 is the running activity.
 new_guardian_env() {
   local fx=$CUR/repo/ps4/fixtures/56578
-  printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229 D1R_POSTGAME=1 \
+  printf '%s\n' "D1_CREATED_FIXTURES=$fx/characters" D1_AH_SCRIPTS_SKIP=164 D1_AH_SENSOR_AUTHORITY_ACTIVITIES=164,0,1,165,167,186,195,206,229,382,384 D1R_POSTGAME=1 \
     > "$RUN/new-guardian.env"
   python3 "$D1H_SLOTS_DIR/d1-render-env" mission1 RUN="$RUN" STAGING="$RUN/staging" LOGS="$LOGS" STORE="$D1R_STORE_DIR" \
     CACHE="$D1H_CACHE_ROOT" REPO="$CUR/repo" FIXTURES="$fx" BIN="$CUR/bin" PRIVATE="$D1H_PRIVATE" \
@@ -238,6 +238,10 @@ if [[ -n $storemode ]]; then
   fi
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" "D1_STORE_PLAYER=${D1R_ACCOUNT:-$D1R_TESTER}" ${create:+"$create"} \
     "D1_STORE_CONTROL=$RUN/store-control.txt" D1_CHARACTER_SELECT=1 > "$RUN/store.env"
+  # Enable the tutorial cache only when the host has enabled a store.
+  if [[ $D1R_SESSION == mission1 && ${D1R_ACTIVITY:-164} == 164 ]]; then
+    echo D1_REWARDS=1 >> "$RUN/store.env"
+  fi
   # #704: a returning account stops at character select.
   CHARSEL=1
   merge_env "$RUN/store.env"
@@ -346,15 +350,23 @@ if [[ $together == 1 ]]; then
   printf '%s\n' D1_STORE=1 "D1_STORE_DIR=$D1R_STORE_DIR" D1_STORE_PLAYER=together-host "D1_STORE_CONTROL=$RUN/store-control.txt" \
     "D1_STORE_IMPORT=$D1H_ENV_DIR/$slot.players.tsv" D1_MP=1 D1_MP_ONE_PLAYER=0 D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 \
     D1_SOCIAL=1 D1_SOCIAL_STOCK=0 "D1_SHADNET_PUSH=$D1R_LOOP_ADDR:31316" D1_MM_MIN_PLAYERS= D1_MM_START_WAIT_S= > "$RUN/together.env"
+  # Optional per-match Crucible fill. The relay delivers each player's assignment.
+  # Leave the shared matchmaking parameters alone for social spaces and PvE.
+  if d1h_flag pvp-bots.on || { [[ $testset == 1 ]] && d1h_flag pvp-bots-test.on; }; then
+    printf '%s\n' D1_PVP_BOT_FILL=1 D1_BOT_CARDS=1 >> "$RUN/together.env"
+    log "Crucible bot fill enabled after 60 seconds in a shared match"
+  fi
   # friends.on: the roster lists each player's friends (the website's list, written by d1-friends-sync), not everyone. Off
   # until players can add friends from the launcher, or every roster would be empty.
   if d1h_flag friends.on && [[ -f $D1H_PRIVATE/friends.tsv ]]; then printf '%s\n' "D1_MP_FRIENDS=$D1H_PRIVATE/friends.tsv" >> "$RUN/together.env"; fi
+  # The players' clans (the website's list, written by d1-friends-sync): the name on their cards and the roster's Clan page.
+  if [[ -f $D1H_PRIVATE/clans.tsv ]]; then printf '%s\n' "D1_CLANS=$D1H_PRIVATE/clans.tsv" >> "$RUN/together.env"; fi
   # together-fresh.on: Our servers keep their own Guardians, so a new player starts with a new Guardian here instead of
   # a copy of the one their key's own store has (that one is the Test server's, with its test gear).
   if [[ $testset == 0 ]] && d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
-  # public-events-test.on: the Test servers' patrols run their public events and moving enemies (#1065); d1-orbit-env has
-  # already listed the ambient_* scripts.
-  if [[ $testset == 1 ]] && d1h_flag public-events-test.on; then
+  # public-events.on, public-events-test.on: patrols run their public events and moving enemies (#1065), in both shared sets
+  # or the Test servers' alone; d1-orbit-env has already listed the ambient_* scripts.
+  if d1h_flag public-events.on || { [[ $testset == 1 ]] && d1h_flag public-events-test.on; }; then
     echo D1_AH_PUBLIC_AMBIENT=1 >> "$RUN/together.env"
     # the patrols' beacons, chests and nodes: lab/script-runner/tools/worldexport.py's folder
     if [[ -d $D1H_PRIVATE/patrol-56578 ]]; then echo "D1_AH_PUBLIC_PATROL_CONTENT=$D1H_PRIVATE/patrol-56578" >> "$RUN/together.env"; fi

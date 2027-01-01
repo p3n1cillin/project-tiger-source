@@ -2,7 +2,7 @@
 # servers, read by d1-tower-npcs.py. Source: the project's own live recordings of the Tower, 5 to 29 November 2026, build
 # 51539, carried to 56578 by row name (the plaza has three more rows in 51539). The values are observations (test targets),
 # not constants: where recordings differ, the value most of them show. Left out: Xûr's squad and member (Tower North 38 and
-# 39), whom the list's "#xur" stand-in brings on his weekends; no recording used here has him.
+# 39), whom the activity host places on his weekends (xur.rs); no recording used here has him.
 # Columns: group, record type, index, row name, value type, value, recordings showing this value, recordings naming the row.
 0x8d3f1166	0x3	0	obj_patrol_lower	0x808004FA	05050500000000000000000000000000000000000000000005000000	1	2
 0x8d3f1166	0x3	1	obj_patrol_upper	0x808004FA	02020200000000000000000000000000000000000000000002000000	2	2

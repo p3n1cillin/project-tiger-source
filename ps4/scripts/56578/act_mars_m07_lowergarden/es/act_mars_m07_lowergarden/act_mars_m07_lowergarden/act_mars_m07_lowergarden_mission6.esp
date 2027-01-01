@@ -12,8 +12,9 @@
 # (ours: when, within the film's area). The phase ends when the cutscene is done (a player
 # watching or skipping it). The waves of enc_lowergarden_m07 that run shows served in 105 (the
 # goblins, the hobgoblins and the cloud, the harpies, the second hobgoblins and goblins, the
-# minotaurs and goblins, in that order) are placed as the cutscene starts, each once the one
-# before is dead (ours).
+# minotaurs and goblins, in that order) begin as the cutscene starts: the goblins, then the
+# hobgoblins once those are dead (ours). The other three come with the heart minotaurs, in the
+# next phases.
 
 act_mars_m07_lowergarden_cutscene sp_cinematic_bookend
 act_mars_m07_lowergarden_heart sp_specops_heart

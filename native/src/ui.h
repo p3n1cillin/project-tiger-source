@@ -17,6 +17,7 @@ void d1_ui_frame_presented(void);
 int d1_ui_showing(void);
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max);
 void d1_ui_text(const char* utf8);         // typed text while the panel is open
+int d1_ui_bots_click(float nx, float ny); // a click in the Director (0 to 1 across the window): 1 when it was the bots strip's
 int d1_ui_typing(void);                    // one of the panel's text boxes has the keyboard
 // What the mods draw (d1mods.c). The drawing thread fills the list between mod_begin and
 // mod_bounds, then paints the pixels it covers as premultiplied RGBA bytes.
@@ -54,10 +55,12 @@ float d1_ui_teleport_distance(void);
 void d1_ui_teleport_status(const char* s);
 void d1_ui_items_status(const char* s);
 int d1_ui_take_url(char* out, int n);
+int d1_ui_take_copy(char* out, int n);     // text for the clipboard (empty: none)
 // d1tele.c
 int d1_player_pos(float pos[3]);
 int d1_teleport_on(void);   // D1_TELEPORT=1
 void d1_teleport(float metres, char* status, int n);
+void d1_teleport_to(const float pos[3]);
 int d1_ui_invite_key(int key, int down); // 'y' / 'n' while a fireteam invitation shows; 1 when taken
 void d1_ui_invite_poll(void);
 float d1_ui_label_width(const char* s, float em);  // the panel's font, for the keys in the game's prompts

@@ -278,15 +278,21 @@ def begin_boss():
 ${lane(e, "lane_cage", [11, ["prop", "o_checkpoint_ghost_cage", "create"], 4, ["prop", "o_checkpoint_ghost_cage", 1]])}
 
 # the boss's dropship, its escort, the psions, then the boss and his two guards (the 56578 reference notes' gaps; the squads stand on the ground, ours).
-# The capture has the guards activate after the boss; that they come in his step is ours. Only his death ends the fight (ours).
+# The capture has the guards activate after the boss (lane_guards). Only his death ends the fight (ours).
 ${lane(e, "lane_boss", [
   14, ["place", "sq_dropship_boss"], 13,
   ["place", L("sq_boss_phalanx_a", "boss_legionaries"), L("sq_boss_phalanx_b", "boss_legionaries"), L("sq_boss_phalanx_c", "boss_legionaries")],
   ["down", ...BOSS_ADDS[0]], 2,
   ["place", L("sq_boss_psion_a", "bunker_main"), L("sq_boss_psion_b", "bunker_main"), L("sq_boss_psion_c", "bunker_main")],
   ["raw", "sleep_until(psions_thinned())"], 3,
-  ["place", L("sq_boss", "0x05F280F0"), L("sq_boss_legionary_a", "0x9DC7DA06"), L("sq_boss_legionary_b", "0x9DC7DA06")], ["down", "sq_boss"], ["flag", "boss_done"],
+  ["place", L("sq_boss", "0x05F280F0")], ["wake", "lane_guards"], ["down", "sq_boss"], ["flag", "boss_done"],
 ])}
+
+# one recording: his two guards come 24 s after him, if he still stands
+script lane_guards():
+    sleep(24)
+    if not boss_done:
+        ${beats(e, [["place", L("sq_boss_legionary_a", "0x9DC7DA06"), L("sq_boss_legionary_b", "0x9DC7DA06")]], "        ")}
 
 # the psions are down to two once the client reported one of them and the count shows a loss
 def psions_thinned():

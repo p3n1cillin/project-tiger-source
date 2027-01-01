@@ -35,9 +35,44 @@ class Pieces(unittest.TestCase):
         page = bytearray(together.order(0x400000, together.ADD, 2))
         self.assertEqual(struct.unpack_from('<QII', page), (0x400000, together.ADD, 2))
         self.assertEqual(struct.unpack_from('<3Q', page, 32 + 4 * together.MOST), together.bot_ids(0))
+        self.assertEqual(struct.unpack_from('<II', page, 32 + 28 * together.MOST), (0, 0), 'the first two, in the activity')
         struct.pack_into('<iIii', page, 16, 0, 0b1101, 0, 0)
         struct.pack_into('<2i', page, 32, 2, 3)
-        self.assertEqual(together.answer(bytes(page)), {'why': 0, 'players': 0b1101, 'console': 0, 'me': 0, 'bots': [2, 3]})
+        struct.pack_into('<i4xQ', page, len(page) - 16, 2, 0x7000)
+        self.assertEqual(together.answer(bytes(page)), {'why': 0, 'players': 0b1101, 'console': 0, 'me': 0, 'bots': [2, 3], 'renewed': 2, 'list': 0x7000})
+
+    def test_an_order_for_the_fireteams_own_session_names_whom_it_is_for(self):
+        page = together.order(0x400000, together.ADD, 0, {8: 'Ann', 11: 'A_Sixteen_Letter'})
+        after = 32 + 28 * together.MOST
+        self.assertEqual(struct.unpack_from('<II', page, after), (1 << 8 | 1 << 11, 1))
+        self.assertEqual(struct.unpack_from('<20s34s', page, after + 8 + 54 * 8), (b'Ann'.ljust(20, b'\0'), 'Ann'.encode('utf-16-le').ljust(34, b'\0')))
+        self.assertEqual(page[after + 8 + 54 * 11:][:54], b'A_Sixteen_Letter\0\0\0\0' + 'A_Sixteen_Letter\0'.encode('utf-16-le'))
+        self.assertEqual(page[after + 8:after + 8 + 54], bytes(54), 'nobody has number 0')
+        self.assertLessEqual(len(page), 0x1000)
+        self.assertEqual(together.named(['Ann=8', 'Bo=9']), {8: 'Ann', 9: 'Bo'})
+        self.assertEqual(together.named([]), {})
+        for wrong in ('Ann', 'Ann=x', 'Ann=20', '=3', 'A_Name_Of_17_Long=3'):
+            self.assertIsNone(together.named([wrong]), wrong)
+
+    def test_in_orbit_only_for_a_player_who_is_alone(self):
+        for players, bots, fine in ((0b1, [], True), (0b111, [1, 2], True), (0b11, [], False), (0b111, [2], False)):
+            asked = []
+
+            class Fake:
+                def __init__(self, *a):
+                    pass
+
+                def ask(self, what, count=0, who=None):
+                    asked.append((what, who))
+                    return {'why': 0, 'players': players, 'console': 0, 'me': 0, 'bots': bots}
+            with mock.patch.object(together, 'Together', Fake):
+                if fine:
+                    together.in_orbit(None, {8: 'Ann'}, say=lambda s: None)
+                    together.in_orbit(None, {}, say=lambda s: None)
+                    self.assertEqual(asked, [(together.LOOK, {}), (together.ADD, {8: 'Ann'}), (together.LOOK, {}), (together.OUT, {})])
+                else:
+                    self.assertRaises(OSError, together.in_orbit, None, {8: 'Ann'}, lambda s: None)
+                    self.assertEqual(asked, [(together.LOOK, {})])
 
     def test_the_code_is_the_source_compiled(self):
         """Where the compiler is the one it was built with; another one writes the same thing in other words."""
@@ -125,6 +160,7 @@ def play():
     libc = C.CDLL(None)
     libc.mmap.restype, libc.mmap.argtypes = C.c_void_p, [C.c_void_p, C.c_size_t, C.c_int, C.c_int, C.c_int, C.c_long]
     base, held = libc.mmap(None, 0x3000000, 7, 0x22, -1, 0), []
+    sizes = []
     phoff, phn = struct.unpack_from('<Q', raw, 0x20)[0], struct.unpack_from('<H', raw, 0x38)[0]
     heads = [struct.unpack_from('<IIQQQQQQ', raw, phoff + 56 * i) for i in range(phn)]
     for kind, _, off, va, _, size, _, _ in heads:
@@ -137,9 +173,12 @@ def play():
         if info & 0xFFFFFFFF == 8:
             C.memmove(base + off, struct.pack('<Q', base + add), 8)
 
+    room = libc.mmap(None, 0x4000000, 3, 0x22, -1, 0)  # not the heap: what the game writes behind the end of something here stays between the pieces
+
     def alloc(n):
-        held.append(C.create_string_buffer(n + 64))
-        return (C.addressof(held[-1]) + 63) & ~63
+        held.append(room + sum(sizes))
+        sizes.append((n + 0x1000 + 63) & ~63)
+        return held[-1]
 
     def put(at, fmt, *v):
         C.memmove(at, struct.pack(fmt, *v), struct.calcsize(fmt))
@@ -172,8 +211,8 @@ def play():
     wrong = alloc(64)
     C.memmove(base + 0xB849E2, b'\x48\xb8' + struct.pack('<Q', wrong) + b'\xc6\x00\x01' + b'\x30\xc0', 15)
 
-    def session(local, state):
-        s = alloc(0xA000)
+    def session(local, state, s=0):
+        s = s or alloc(0xA000)
         m = s + 0x620
         put(m, '<Qi', s, 0), put(s + 0x8C48, '<i', state), put(s + 0x632C, '<i', local), put(s + 0x9808, '<i', -1)
         for p in range(20):
@@ -193,7 +232,7 @@ def play():
         """The list goes to `to`, which has `known` of it (0: nothing); over the wire it is packed and unpacked. Do both have the same then?"""
         msg = alloc(0x4000)
         if code:
-            call(code + 0x800, host, host + 8, known, msg, absolute=True)
+            call(code + 0xC00, host, host + 8, known, msg, absolute=True)
         else:
             call(0xB82FB0, host, host + 8, known, msg)
         if wire:
@@ -218,7 +257,7 @@ def play():
     world, code = alloc(0x100000), libc.mmap(None, 0x2000, 7, 0x22, -1, 0)
     C.memmove(code, together.CODE, len(together.CODE))
     way = together.way(code, base + together.MAKE, True)
-    C.memmove(code + 0x800, way, len(way))
+    C.memmove(code + 0xC00, way, len(way))
     put(base + 0x2801518, '<Q', world), gives(0x75F130, host - 0x620)
 
     def ask(what, count):
@@ -241,9 +280,54 @@ def play():
     put(host - 0x620 + 0x8C48, '<i', 5)
     print('not the host', ask(together.ADD, 2)['why'])
 
+    # In orbit: the fireteam's own session, the player alone in it. What the game's roster makes of it (0x581770, 2: who is in the fireteam) is
+    # its list of contacts: 0x68 each, the id and the name at +8 and +0x40, where they are from at +0x62. Whom it tells about them is not part of this.
+    net, roster = alloc(0x40000), alloc(0x6000)
+    put(base + 0x26CA4E0, '<Q', net), put(net, '<B', 1)
+    team = session(HOST, 7, net + 0x10)
+    put(team + 0x28, '<iI', 1, 0b1)
+    add(team, HOST, 0x111)
+    put(team + 0x1C5C + 0x1C, '<34s', 'Me'.encode('utf-16-le')), put(team + 0x1C5C + 0x44, '<20s', b'Me')
+    put(roster + 0x14, '<Q', 1)
+    gives(0x12330E0, 77)                            # the number the platform's library makes of an online id
+    for f in (0x582CB0, 0x582CC0, 0x582CD0, 0x56B310, 0x56B2A0, 0x56B370, 0x543F70):
+        gives(f, 0)
+    C.memmove(base + 0x12AAAB0, b'\x48\xb8' + struct.pack('<Q', C.cast(libc.memmove, C.c_void_p).value) + b'\xff\xe0', 12)
+    C.memmove(base + 0x12AAB10, b'\x48\xb8' + struct.pack('<Q', base + 0x65980) + b'\xff\xe0', 12)      # wcsncmp: the game's own (two bytes a letter)
+
+    def order(what, who):
+        page, blank = alloc(0x1000), together.order(base, what, 0, who)
+        C.memmove(page, blank, len(blank))
+        update = get(team + 8)
+        call(code + together.ENTRY, 0, page, absolute=True)
+        got = together.answer(C.string_at(page, len(blank)))
+        call(0x581770, roster, 0, 2)
+        seen = []
+        for i in range(get(roster + 0x20)):
+            c = C.string_at(roster + 0x28 + 0x68 * i, 0x68)
+            if struct.unpack_from('<H', c, 0x62)[0] & 4:
+                seen.append(c[8:28].rstrip(b'\0').decode() + '/' + c[0x40:0x62].decode('utf-16-le').split('\0')[0])
+        print('orbit', got['why'], 'players', bin(got['players']), 'me', got['me'], 'news', get(team + 8) != update, 'the roster', sorted(seen))
+
+    before = C.string_at(host, 0x5000)
+    order(together.LOOK, {})
+    order(together.ADD, {8: 'Ann', 11: 'A_Sixteen_Letter'})
+    order(together.ADD, {8: 'Ann', 11: 'A_Sixteen_Letter'})
+    put(team + 0x1C5C + 0x98, '<I', 0x51515151)     # the player here picks a destination: part of what the entry says
+    order(together.ADD, {8: 'Ann', 11: 'A_Sixteen_Letter'})
+    print('they have picked it too', [get(team + 0x1C5C + 0xE8 * i + 0x98) == 0x51515151 for i in range(20) if get(team + 0x1C54) >> i & 1])
+    order(together.ADD, {8: 'Ann', 11: 'A_Sixteen_Letter'})
+    order(together.ADD, {11: 'A_Sixteen_Letter', 9: 'Bo'})
+    accounts = [struct.unpack('<QQ', C.string_at(team + 0x1C5C + 0xE8 * i + 0x84, 16)) for i in range(20) if get(team + 0x1C54) >> i & 1]
+    print('their accounts', sorted(accounts[1:]) == [together.bot_ids(n)[1:] for n in (9, 11)])
+    order(together.OUT, {})
+    print('the activity is left alone', C.string_at(host, 0x5000) == before)
+    put(net, '<B', 0)
+    order(together.ADD, {8: 'Ann'})
+
 
 class GamesOwnCode(unittest.TestCase):
-    def test_every_console_has_the_same_list(self):
+    def test_every_console_has_the_same_list_and_the_roster_shows_who_is_with_you(self):
         eboot = os.environ.get('D1_EBOOT')
         if not NATIVE or not eboot or not os.path.isfile(eboot):
             self.skipTest('needs the plain 56578 executable (D1_EBOOT) on Linux x86-64')
@@ -260,7 +344,18 @@ class GamesOwnCode(unittest.TestCase):
             'order 1 1 0 1 friend True late True me 0 players 3 controllers [0, 1]',
             'order 1 3 0 3 friend True late True me 0 players 5 controllers [0, 1, 2, 3]',
             'order 2 0 0 0 friend True late True me 0 players 2 controllers [0]',
-            'not the host 2'])
+            'not the host 2',
+            "orbit 0 players 0b1 me 0 news False the roster ['Me/Me']",
+            "orbit 0 players 0b111 me 0 news True the roster ['A_Sixteen_Letter/A_Sixteen_Letter', 'Ann/Ann', 'Me/Me']",
+            "orbit 0 players 0b111 me 0 news False the roster ['A_Sixteen_Letter/A_Sixteen_Letter', 'Ann/Ann', 'Me/Me']",
+            "orbit 0 players 0b111 me 0 news True the roster ['A_Sixteen_Letter/A_Sixteen_Letter', 'Ann/Ann', 'Me/Me']",
+            'they have picked it too [True, True, True]',
+            "orbit 0 players 0b111 me 0 news False the roster ['A_Sixteen_Letter/A_Sixteen_Letter', 'Ann/Ann', 'Me/Me']",
+            "orbit 0 players 0b111 me 0 news True the roster ['A_Sixteen_Letter/A_Sixteen_Letter', 'Bo/Bo', 'Me/Me']",
+            'their accounts True',
+            "orbit 0 players 0b1 me 0 news True the roster ['Me/Me']",
+            'the activity is left alone True',
+            f"orbit 1 players 0b{'1' * 32} me -1 news False the roster []"])
 
 
 if __name__ == '__main__':

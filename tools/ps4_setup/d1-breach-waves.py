@@ -58,14 +58,18 @@ WAVES = (
     (114, (44,)),          # pt_corr_spawn_b: dropdown f
     (115, (47, 49)),       # pt_corr_spawn_b_melee: floor f, wall r f
     (116, (51, 53, 55)),   # pt_corr_spawn_b_rear: dropdown g, wall l g, h
-    (106, (72, 74, 68)),   # pt_fallen_vandal_spawn: the garage vandals and melee
+    (106, (72, 74, 68, 64)),  # garage vandals, melee and objective squad
     (107, (76,)),          # pt_fallen_3_spawn: garage exit
     (119, ()),             # pt_exit: a line
 )
-# The Ghost's line a trigger starts: rows of the dialogue bundle, played at once and kept in the later lists.
+# The Ghost or encounter sound a trigger starts: rows of the dialogue bundle, played at once and kept in the later lists.
 DIALOGUE = '0x3c2f5ed5'
 SAID = '0x808029A1 ffffff3f01' + '00' * 27
 LINES = {
+    108: 36,   # seq_fallen_above
+    110: 38,   # seq_fallen_around_corner
+    112: 40,   # seq_ambush_hallway
+    106: 41,   # seq_ambush_garage
     113: 21,   # seq_d_o3_10, "There's more ahead! Keep it up!"
     119: 22,   # seq_d_o3_20, "The Fallen have a tighter hold on this place than I thought. ..."
 }
@@ -75,6 +79,7 @@ MOVED = {104: tuple(range(13, 20)) + (11, 12)}
 # Squads whose script gives @member_counts: their bodies, summed over the cells (variant 0 here).
 MEMBER_COUNTS = {
     21: 1,   # first vandal {vandal: 1}
+    64: 3,   # garage objective group, three named dregs in the bundle
     55: 2,   # h {dreg: 1, dreg_1: 1}
     76: 3,   # garage exit {dregs: 1, dregs_1: 1, vandal: 1}
 }
@@ -116,6 +121,21 @@ def moved(image):
     return image.hex()
 
 
+# 56578 obj_breach_fallen01 task and influencer from the squad map.
+# The named entry animation alone gives the actor no firing area.
+GARAGE = {64: (1, 2), 68: (2, 4), 72: (4, 6), 74: (4, 6), 76: (0, 1)}
+
+
+def assigned(index, state):
+    if index not in GARAGE:
+        return state
+    task, influencer = GARAGE[index]
+    image = bytearray(state)
+    struct.pack_into('<IHH', image, 0, int(BREACH, 16), 3, 20)
+    struct.pack_into('<II', image, 104, influencer, task)
+    return image
+
+
 def render(base_lines, squads, triggers, members=None, lines=(), props=()):
     """BASE with `squads` {index: state}, `triggers` {index: hex} and `members` {index: state}
     applied to the Breach rows, the dialogue rows `lines` started and the Breach objects `props` moved."""
@@ -129,8 +149,13 @@ def render(base_lines, squads, triggers, members=None, lines=(), props=()):
         if len(p) >= 5 and p[0].lower() == BREACH:
             kind, index = p[1].lower(), int(p[2])
             if kind == '0x1' and index in squads:
-                line = ' '.join(p[:5] + ['0x8080071E', squads[index].hex()]) + '\n'
+                line = ' '.join(p[:5] + ['0x8080071E', assigned(index, squads[index]).hex()]) + '\n'
                 hit.add(('squad', index))
+            elif kind == '0x3' and index == 20 and GARAGE.keys() & squads.keys():
+                revisions = bytearray(28)
+                for n in GARAGE.keys() & squads.keys():
+                    revisions[GARAGE[n][0]] = 1
+                line = ' '.join(p[:5] + ['0x808004fa', revisions.hex()]) + '\n'
             elif kind == '0x1d' and index in triggers:
                 line = ' '.join(p[:5] + ['0x80800463', triggers[index]]) + '\n'
                 hit.add(('trigger', index))
@@ -171,6 +196,9 @@ def build(base_lines, gen=2, count=1, entrances=True):
     squads = {i: live() for i in OPENING}
     members = {}
     triggers = {t: ARMED for t, _ in WAVES}
+    # 118 is the early vandal fallback near 110. It cannot establish
+    # garage arrival and must never fast-forward the intervening waves.
+    triggers.update({117: ARMED, 118: UNARMED})
     lines, props = [], []
     lists = [('agr-bw-armed.txt', render(base_lines, squads, triggers, members))]
     for trigger, placed in WAVES:
@@ -184,15 +212,26 @@ def build(base_lines, gen=2, count=1, entrances=True):
             else:
                 squads[i] = live()
         triggers[trigger] = UNARMED
+        if trigger == 107:
+            triggers[117] = UNARMED
         lines += [LINES[trigger]] if trigger in LINES else []
         props += MOVED.get(trigger, ())
         lists.append((f'agr-bw-{trigger}.txt', render(base_lines, squads, triggers, members, lines, props)))
     return lists
 
 
-def steps(timeout, activity=164, hash_='0x4786c0e0'):
+def steps(timeout=None, activity=164, hash_='0x4786c0e0'):
     lines = [f'{activity} +2 {hash_} agr-bw-armed.txt']
-    lines += [f'{activity} ^{BREACH}/0x1d/{t}|{timeout} {hash_} agr-bw-{t}.txt' for t, _ in WAVES]
+    for t, _ in WAVES:
+        trigger = f'{BREACH}/0x1d/{t}'
+        if timeout is None:
+            alternate = {107: 117}.get(t)
+            if alternate:
+                trigger += f',{BREACH}/0x1d/{alternate}'
+            trigger += '>96|hold'
+        else:
+            trigger += f'|{timeout}'
+        lines.append(f'{activity} ^{trigger} {hash_} agr-bw-{t}.txt')
     return '\n'.join(lines) + '\n'
 
 
@@ -202,9 +241,7 @@ def main():
     ap.add_argument('out_dir')
     ap.add_argument('--gen', type=int, default=2, help='generation for every Breach squad (default 2)')
     ap.add_argument('--count', type=int, default=1, help='desired members per squad (default 1)')
-    # 900: fighting each stretch, sense108 took over five minutes from one wave trigger to the next,
-    # and 300 s served the corridor's waves on their timeouts before the Guardian got there.
-    ap.add_argument('--timeout', type=int, default=900, help='seconds each wave waits for its trigger')
+    ap.add_argument('--timeout', type=int, help='lab override in seconds, default waits for player progress')
     ap.add_argument('--overlay', help='a list whose differences from BASE every list carries (e.g. the garage door)')
     ap.add_argument('--no-entrances', action='store_true', help='squads only: no enter() command scripts')
     a = ap.parse_args()

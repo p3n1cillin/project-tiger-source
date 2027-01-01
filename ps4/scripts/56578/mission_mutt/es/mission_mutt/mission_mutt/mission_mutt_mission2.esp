@@ -12,19 +12,31 @@
 
 mission_mutt_objective mutt_tanker_destroy_generic_objective
 encounter_handle bundle_5ea85051
+encounter_handle bundle_ebf366f3
 encounter_handle bundle_87934d52
 
 script init(): pass
 
 script complete(): pass
 
+script sc_moments():
+    # armed in the phase before, which may end short of it
+    sleep_until(bundle_ebf366f3.cdm_mut_040_010_start_trigger.is_triggered() or bundle_5ea85051.engines_fallen_spawn_trigger.is_triggered() or bundle_5ea85051.cells_in() > 0)
+    bundle_ebf366f3.reach(2)
+    sleep_until(bundle_5ea85051.engines_fallen_spawn_trigger.is_triggered() or bundle_5ea85051.cells_in() > 0)
+    bundle_ebf366f3.reach(3)
+    sleep_until(bundle_5ea85051.cells_in() > 0)
+    bundle_ebf366f3.reach(4)
+
 script main():
     mutt_tanker_destroy_generic_objective.announce()
     bundle_5ea85051.begin_ship()
+    sc_moments.wake()
     mutt_tanker_destroy_generic_objective._player_objective.progress_activate(0, 2)
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(bundle_5ea85051.cells_in() > 0 or bundle_5ea85051.ship_cleared() or bundle_87934d52.passed())
     mutt_tanker_destroy_generic_objective._player_objective.progress_update(1)
     sleep_until(bundle_5ea85051.ship_cleared() or bundle_87934d52.passed())
     mutt_tanker_destroy_generic_objective._player_objective.progress_update(2)
+    bundle_ebf366f3.reach(5)
     mutt_tanker_destroy_generic_objective.finish()

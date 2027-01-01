@@ -8,6 +8,12 @@
 //! field [10]): the store remembers those of everything its Guardians ever held, and they are served with the account.
 //! They stay when the item goes. Those of the character's profile (kind 3) are not set here.
 //!
+//! An emote from Eververse sets none and asks for one instead ("Requires Eververse License", #1990). Here holding it is the
+//! license: its row in the table is the flag it asks for.
+//!
+//! What is found once in the open world, a dead Ghost for one, sets such a flag too: the one with the name of the incident the
+//! client reports (`progression/found-flags.tsv`, #2090). The activity host passes it on (`found SUB`).
+//!
 //! The store always remembers them; the game is told with `D1_COLLECTIONS=1`.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,6 +46,18 @@ fn table() -> &'static BTreeMap<u16, u16> {
 /// The account flags of items with these content indices.
 pub fn flags(contents: impl IntoIterator<Item = u16>) -> BTreeSet<u16> {
     contents.into_iter().filter_map(|c| table().get(&c).copied()).collect()
+}
+
+/// Whether an account flag is one that an item sets when it is acquired.
+pub fn is_items(sub: u16) -> bool {
+    static T: OnceLock<BTreeSet<u16>> = OnceLock::new();
+    T.get_or_init(|| table().values().copied().collect()).contains(&sub)
+}
+
+/// Whether `sub` is the account flag of something found in the open world.
+pub fn can_be_found(sub: u16) -> bool {
+    include_str!("../../../../fixtures/56578/progression/found-flags.tsv").lines()
+        .any(|l| l.split('\t').nth(2).and_then(|s| s.parse().ok()) == Some(sub))
 }
 
 /// The field's struct with `flags` set.
@@ -99,6 +117,18 @@ mod tests {
             .filter_map(|l| l.split('\t').nth(3)?.parse().ok()).filter(|c| *c != UNKNOWN_BLUEPRINT).collect();
         let without: Vec<u16> = sold.iter().copied().filter(|c| !table().contains_key(c)).collect();
         assert!(sold.len() > 150 && without.len() < 10, "{} sold, without: {without:?}", sold.len());
+    }
+
+    /// The Strange Dance out of a Treasure of Ages (4506) asks for the flag that the other one (5591) sets.
+    #[test]
+    fn an_emote_brings_the_license_it_asks_for() {
+        assert_eq!(flags([4506]), flags([5591]));
+        assert_eq!(flags([4506]), BTreeSet::from([1968]));
+        // Every emote of the two lists such a Treasure gives from (vendor rows 67 and 68).
+        let sales = include_str!("../../../../fixtures/56578/vendor/vendor-sales.tsv");
+        let given = sales.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|f| matches!(f[0], "67" | "68") && f.get(4) == Some(&"0x1c"));
+        let given: Vec<u16> = given.map(|f| f[3].parse().unwrap()).collect();
+        assert!(given.len() > 60 && given.iter().all(|c| table().contains_key(c)), "{given:?}");
     }
 
     /// The placeholder the kiosks show for a blueprint not found yet.

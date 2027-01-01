@@ -90,4 +90,9 @@ script seq_cue_2():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     sleep(0.3)
     bundle_e44359c7.seq_dialog_valley_gate.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_e44359c7.seq_music_outro.cue_start()
 # end of recorded sequences

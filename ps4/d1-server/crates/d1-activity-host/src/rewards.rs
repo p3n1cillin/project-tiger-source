@@ -202,6 +202,11 @@ pub trait ActivityRewards {
     fn activity_ended(&mut self, _character: &CharacterRef, _activity_hash: u32) -> Result<(), String> {
         Ok(())
     }
+    /// The named player opened the optional Wrath cache after the five screens.
+    fn wrath_cache(&mut self, _character: &CharacterRef, _activity_hash: u32) -> Result<(), String> {
+        Ok(())
+    }
+
     /// F49: the client opened A Guardian Rises' loot cache (`tutorial_weapon_special`): the
     /// character's class's special weapon goes into its inventory, pushed, as the live host's answer
     /// did (live capture, 685 s). The default does nothing.
@@ -218,6 +223,25 @@ pub trait ActivityRewards {
     fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32, _of: &[u32]) -> Result<(), String> {
         Ok(())
     }
+    /// The character opened a chest or found a fragment that stays gone for them: the progress byte `sub` is set. The default does nothing.
+    fn discovered(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
+        Ok(())
+    }
+    /// The character found something the account keeps for good, a dead Ghost for one: the account's flag byte `sub`. The default does nothing.
+    fn found(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
+        Ok(())
+    }
+    /// A strike medal the character earned or an Orb of Light they made (`crate::script_bridge::MEDALS`), or something else a goal
+    /// asks for and no grant says: `died`, a kind of patrol mission, or in a match of `playlist` (0: none) a zone, a Crest, a
+    /// teammate's kill (`crate::pvp_driver`). The default does nothing.
+    fn medal(&mut self, _character: &CharacterRef, _name: &str, _playlist: u32) -> Result<(), String> {
+        Ok(())
+    }
+    /// Another Guardian the character defeated in a match of `playlist`; `of` as in [`Self::enemy_killed`], with what the match
+    /// knows of it (`crate::pvp_driver::kill_facts`). The default does nothing.
+    fn guardian_defeated(&mut self, _character: &CharacterRef, _playlist: u32, _of: &[u32]) -> Result<(), String> {
+        Ok(())
+    }
     /// One enemy the character killed and itself reported: the report's `serial`
     /// ([`crate::state::incident_serial`]) and the killer's u64 `id` as the report has it. The store may
     /// owe a drop (`D1_ENEMY_DROPS`). The default does nothing.
@@ -225,7 +249,7 @@ pub trait ActivityRewards {
         Ok(())
     }
     /// The character's fireteam finished a patrol mission. The default does nothing.
-    fn patrol_mission(&mut self, _character: &CharacterRef, _reputation: u32, _glimmer: u32, _xp: u32) -> Result<(), String> {
+    fn patrol_mission(&mut self, _character: &CharacterRef, _reputation: u32, _glimmer: u32, _xp: u32, _coins: u32) -> Result<(), String> {
         Ok(())
     }
     /// A public event the character took part in ended at `tier`; `material`: its planet's. The default does nothing.
@@ -236,8 +260,26 @@ pub trait ActivityRewards {
     fn prison_chest(&mut self, _character: &CharacterRef, _activity: u32) -> Result<(), String> {
         Ok(())
     }
+    /// The character opened the Strike Hoard of this world. The default does nothing.
+    fn hoard(&mut self, _character: &CharacterRef, _world: &str) -> Result<(), String> {
+        Ok(())
+    }
+    /// The character opened a gold chest: `planet`'s, with the progress byte `sub` ([`Self::discovered`]). What it gives beside its
+    /// stacks is the store's to say. The default does nothing.
+    fn gold_chest(&mut self, _character: &CharacterRef, _planet: crate::open_world::Destination, _sub: u16) -> Result<(), String> {
+        Ok(())
+    }
+    /// The character's fireteam won this round of the Prison of Elders. The default does nothing.
+    fn prison_round(&mut self, _character: &CharacterRef, _round: u32) -> Result<(), String> {
+        Ok(())
+    }
     /// `(item, count)` stacks from a chest or a node the character opened. The default does nothing.
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
+        Ok(())
+    }
+    /// The character opened the Lighthouse's chest (`D1_AH_LIGHTHOUSE_*`): its items and its `(item, count)` stacks. The store
+    /// pays them once for each flawless Trials Passage. The default does nothing.
+    fn lighthouse_chest(&mut self, _character: &CharacterRef, _items: &[u32], _stacks: &[(u32, u32)]) -> Result<(), String> {
         Ok(())
     }
 }
@@ -252,6 +294,9 @@ pub type NoRewards = LoggedRewards;
 
 impl ActivityRewards for LoggedRewards {
     fn gathered(&mut self, _character: &CharacterRef, _stacks: &[(u32, u32)]) -> Result<(), String> {
+        Err("no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL): nothing is paid".into())
+    }
+    fn lighthouse_chest(&mut self, _character: &CharacterRef, _items: &[u32], _stacks: &[(u32, u32)]) -> Result<(), String> {
         Err("no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL): nothing is paid".into())
     }
     fn grant_activity_rewards(
@@ -280,6 +325,10 @@ impl ActivityRewards for LoggedRewards {
 /// Records every grant and hand-off, for tests and for a host run with no progression service.
 #[derive(Debug, Default)]
 pub struct RecordingRewards {
+    /// The medals: (who, which one, playlist).
+    pub medals: Vec<(CharacterRef, String, u32)>,
+    /// The Guardians defeated: (killer, playlist, what is known of it).
+    pub guardians: Vec<(CharacterRef, u32, Vec<u32>)>,
     /// `(character key, activity hash, outcome)`.
     pub grants: Vec<(u64, u32, ActivityOutcome)>,
     /// The identities granted, in the same order.
@@ -295,6 +344,14 @@ pub struct RecordingRewards {
 }
 
 impl ActivityRewards for RecordingRewards {
+    fn medal(&mut self, character: &CharacterRef, name: &str, playlist: u32) -> Result<(), String> {
+        self.medals.push((character.clone(), name.to_string(), playlist));
+        Ok(())
+    }
+    fn guardian_defeated(&mut self, character: &CharacterRef, playlist: u32, of: &[u32]) -> Result<(), String> {
+        self.guardians.push((character.clone(), playlist, of.to_vec()));
+        Ok(())
+    }
     fn grant_activity_rewards(
         &mut self,
         character: &CharacterRef,

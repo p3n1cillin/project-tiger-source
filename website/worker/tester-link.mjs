@@ -5,6 +5,7 @@
 //   POST /api/tester/link             -> 200 {code,link,poll,interval,expires_in} | 429 rate_limited | 503 paused
 //   GET  /api/tester/link/open?c=     -> 302 to Discord's sign-in (scope identify)
 //   GET  /api/tester/link/callback    <- Discord; checks server membership, then asks "Give a key to the launcher showing CODE?"
+//                                        (a browser signing in to the website comes back here too: web-session.mjs)
 //   POST /api/tester/link/confirm     <- that page's form (same origin only)
 //   GET  /api/tester/link/poll        Bearer <poll> -> 202 pending | 200 {key} once | 403 role_missing/declined | 410 expired
 //                                      | 429 limited (3 keys a day) or rate_limited (Retry-After) | 503 paused
@@ -14,17 +15,18 @@
 import {sha256,issueKey} from './tester-keys.mjs';
 import {overLimit,scoutRole} from './tester-relay.mjs';
 
-const ORIGIN='https://d1reimagined.com',LIFE=600,INTERVAL=3;
+export const ORIGIN='https://d1reimagined.com';
+const LIFE=600,INTERVAL=3;
 const CODE_ABC='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const b64url=n=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+export const b64url=n=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const newCode=()=>{const b=crypto.getRandomValues(new Uint8Array(8));const s=[...b].map(x=>CODE_ABC[x&31]).join('');return s.slice(0,4)+'-'+s.slice(4);};
 const TOKEN=/^[A-Za-z0-9_-]{22,43}$/;
-const callback=()=>ORIGIN+'/api/tester/link/callback';
+export const callback=()=>ORIGIN+'/api/tester/link/callback';
 
 const answer=(status,body,headers={})=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...headers}});
-const page=(status,title,body)=>new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} | Project Tiger</title><link rel="stylesheet" href="/assets/site.css"></head><body><main class="page"><section class="section"><h1>${title}</h1>${body}</section></main></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
+export const page=(status,title,body)=>new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${title} | Project Tiger</title><link rel="stylesheet" href="/assets/site.css"></head><body><main class="page"><section class="section"><h1>${title}</h1>${body}</section></main></body></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
 const note=outcome=>console.log(JSON.stringify({event:'tester_link',outcome}));// never a token, key, IP or Discord id
-const enabled=env=>env.TESTER_HOSTED_ENABLED==='1'&&!!env.DISCORD_CLIENT_ID&&!!env.DISCORD_CLIENT_SECRET;
+export const enabled=env=>env.TESTER_HOSTED_ENABLED==='1'&&!!env.DISCORD_CLIENT_ID&&!!env.DISCORD_CLIENT_SECRET;
 const fresh=(row,now)=>row&&now-Date.parse(row.created_at)<=LIFE*1000;
 
 async function start(request,env,now){
@@ -52,7 +54,7 @@ async function open(url,env,now){
  return new Response(null,{status:302,headers:{Location:'https://discord.com/oauth2/authorize?'+q,'Cache-Control':'no-store'}});
 }
 
-async function discordUser(env,code,load){
+export async function discordUser(env,code,load){
  try{
   const t=await load('https://discord.com/api/v10/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},
    body:new URLSearchParams({grant_type:'authorization_code',code,redirect_uri:callback(),client_id:env.DISCORD_CLIENT_ID,client_secret:env.DISCORD_CLIENT_SECRET}),signal:AbortSignal.timeout(5000)});

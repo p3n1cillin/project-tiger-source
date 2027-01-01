@@ -28,4 +28,10 @@ script main():
 script seq_cue_1():
     sleep_until(hydrogen_boss_warbase_objective.seq_is_done())
     bundle_2c728a67.msm_hyd_020_030_seq.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xc1b68494", "music", "0x1f")
+
+@startup()
+script seq_cue_2():
+    sleep_until(hydrogen_boss_warbase_objective.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xc1b68494", "music", "0x7")
 # end of recorded sequences

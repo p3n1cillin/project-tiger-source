@@ -3,12 +3,14 @@
 
 #pragma once
 
+#include <atomic>
 #include <memory>
 #include "common/recursive_lock.h"
 #include "common/sx_lock.h"
 #include "video_core/buffer_cache/buffer_cache.h"
 #include "video_core/page_manager.h"
 #include "video_core/renderer_vulkan/d1_draw_perf.h"
+#include "video_core/renderer_vulkan/d1_native_pass.h"
 #include "video_core/renderer_vulkan/d1_undo.h"
 #include "video_core/renderer_vulkan/host_passes/fsr2_pass.h"
 #include "video_core/renderer_vulkan/vk_pipeline_cache.h"
@@ -77,6 +79,15 @@ public:
 
     void Draw(bool is_indexed, u32 index_offset = 0, const D1AheadDraw* d1_ahead = nullptr);
 
+    /// D1_SHADOW_AHEAD: on the decoder: whether the draw on `regs` is one the execution thread
+    /// would leave out (D1_SHADOW_MIN_TEXELS). `patch` corrects what is read from guest memory.
+    using D1PatchRead = bool (*)(void* context, u64 address, u32* data, u64 dwords);
+    bool D1FarShadowAhead(const AmdGpu::Regs& regs, D1PatchRead patch, void* context);
+    /// (execution thread) the next draw was found to be one, and was sent on as a check
+    void D1ExpectFarShadow() {
+        d1_far_expected_next = true;
+    }
+
     /// D1_PIPELINE_AHEAD: on the GPU command decoder, looks up the draw's pipeline on `regs`.
     std::unique_ptr<D1AheadDraw> D1PrepareAhead(const AmdGpu::Regs& regs);
     void D1PrepareAheadInto(const AmdGpu::Regs& regs, D1AheadDraw& out);
@@ -109,6 +120,8 @@ public:
     bool ReadMemory(VAddr addr, u64 size, bool assume_locks = false);
     bool IsMapped(VAddr addr, u64 size);
     u64 MappedSize(VAddr addr, u64 size);
+    /// The same for a caller that holds mapped_ranges_mutex.
+    u64 MappedSizeLocked(VAddr addr, u64 size) const;
     void MapMemory(VAddr addr, u64 size);
     void RegisterMemory(VAddr addr, u64 size);
     void UnmapMemory(VAddr addr, u64 size);
@@ -183,6 +196,7 @@ private:
                                   bool feedback_loop) const;
 
     bool FilterDraw();
+    void D1CopyGuestMemory(VAddr dst, VAddr src, u32 num_bytes);
     bool D1DepthShared(const VideoCore::Image& image) const;
     bool D1TransitDepthShared(VideoCore::Image& image, const VideoCore::SubresourceRange& range);
 
@@ -204,6 +218,9 @@ private:
 
     void BindGraphicsPipeline(const GraphicsPipeline* pipeline);
     void BindVertexBuffers(const GraphicsPipeline* pipeline);
+    static constexpr u32 MaxQuadsPerDraw = 16383; // 16 bit indices, without the restart index
+    void BindQuadIndexBuffer();
+    std::unique_ptr<VideoCore::Buffer> quad_index_buffer;
     void BindIndexBuffer(u32 index_offset = 0, bool is_indirect = false);
 
     void ResetBindings(bool is_compute);
@@ -274,6 +291,8 @@ private:
         Shader::PushData push_data;
         bool attachment_feedback_loop{};
         bool needs_barrier{};
+        u32 local_read_image{};      ///< D1_LOCAL_READ: the pipeline's
+        u32 local_read_binding{~0u}; ///< D1_LOCAL_READ: its index in image_bindings
         std::pair<float, float> d1_viewport_offset{}; // FSR 2
         // D1_PIPELINE_AHEAD
         std::unordered_map<const Shader::Info*, std::unique_ptr<D1StageClone>> d1_clones;
@@ -293,8 +312,7 @@ private:
 #else
     [[gnu::always_inline]] inline
 #endif
-        static DrawScratch&
-        Scratch() {
+        static DrawScratch& Scratch() {
         // A plain pointer: constant-initialised, so no per-use guard check (a thread_local object
         // with a constructor is checked on every access).
         thread_local DrawScratch* scratch = nullptr;
@@ -304,13 +322,67 @@ private:
         return *scratch;
     }
 
+    struct D1FarShadow;
+    std::unique_ptr<D1FarShadow> d1_far_shadow;             ///< set once by the execution thread
+    std::atomic<D1FarShadow*> d1_far_shadow_ready{nullptr}; ///< for the decoder
+    bool d1_far_expected_next = false;
+    bool d1_far_expected = false; ///< this draw should be left out
+    void D1PublishFarShadow(const GraphicsPipeline& pipeline);
+    bool D1SkipShadow(const GraphicsPipeline& pipeline, const AmdGpu::Regs& regs);
+
+    /// D1_DRAW_REPEAT: draws what differs from the last draw in its own data only. False when the
+    /// draw must go the whole way.
+    bool D1DrawRepeat(bool is_indexed, u32 index_offset);
+    /// D1_SAMPLE_AHEAD: this target is read next, make it readable before a pass opens.
+    void D1WillSample(VideoCore::ImageId image_id);
+    /// D1_SKIP_EMPTY: true when the draw has no target and nothing else to write.
+    bool D1SkipEmpty(const GraphicsPipeline& pipeline);
+    void D1NoteSmallDraw(const GraphicsPipeline& pipeline);
+    /// D1_NATIVE_PASSES: runs this draw as a compute pass (after BindResources). False when it must
+    /// be drawn; d1_native_check is then set if the result is to be compared.
+    bool D1DrawNative(const GraphicsPipeline& pipeline);
+    void D1CheckNative();
+    std::shared_ptr<D1NativePass> d1_native;
+    D1NativePass::Shape* d1_native_check{};
+    /// D1_SAMPLE_AHEAD: makes the targets drawn before ready to be sampled, when this draw opens a
+    /// render pass anyway.
+    void D1SampleAhead(const RenderState& state);
+    std::vector<VideoCore::ImageId> d1_drawn_targets;
+    u64 d1_drawn_tick{};
+    void D1RememberDraw(const GraphicsPipeline* pipeline, const RenderState& state,
+                        bool is_indexed);
+
+    struct D1Repeat {
+        const GraphicsPipeline* pipeline{};
+        RenderState state;
+        u64 epoch{};        ///< Liverpool::D1StateEpoch
+        u64 pass{};         ///< Scheduler::D1Pass
+        u64 state_serial{}; ///< Scheduler::d1_state_serial when a repeat last asked for `state`
+        u64 generation{};   ///< TextureCache::D1Generation
+        bool is_indexed{};
+        bool valid{};
+        bool checking{}; ///< this draw could have been repeated: compare the whole way with it
+        bool off{};      ///< a check failed
+        u32 count{};
+        u32 refused{}; ///< why the last draw was not remembered (D1RememberDraw)
+        boost::container::static_vector<VideoCore::ImageId, AmdGpu::NUM_COLOR_BUFFERS + 1> targets;
+    };
+    D1Repeat d1_repeat;
+    u32 d1_pending_turn{}; ///< draws since the start, for PopPendingOperations
+
     // D1_TEX_MEMO: render target lookups remembered for one texture cache generation.
     struct D1Found {
         VideoCore::ImageId id;
         VideoCore::TextureCache::ImageDesc desc;
+        u64 address_generation; ///< TextureCache::D1Generation(desc.info.guest_address)
     };
     using D1TargetKey = D1DrawPerf::MemoKey<16>;
     std::unique_ptr<D1DrawPerf::GenerationMemo<D1TargetKey, D1Found, 32>> d1_target_memo;
+    /// The same for the textures shaders read (D1_TEX_LOOKUP_MEMO=0: off).
+    using D1TextureKey = D1DrawPerf::MemoKey<4>;
+    std::unique_ptr<D1DrawPerf::GenerationMemo<D1TextureKey, D1Found, 4096>> d1_texture_memo;
+    u32 d1_texture_checks{};
+    u64 d1_memo_lookups{}, d1_memo_hits{}, d1_memo_kept{}; ///< for the log
     /// FindImage through the memo: `make` builds the ImageDesc when the key is not remembered.
     template <typename Key, std::size_t N, typename Make>
     VideoCore::ImageId D1FindImage(D1DrawPerf::GenerationMemo<Key, D1Found, N>* memo,
@@ -348,6 +420,13 @@ public:
         D1Undo::Instance().RecorderCaughtUp(); // D1_PIPELINE_AHEAD
     }
 
+    /// D1_DRAW_HOLD: gives the recording thread the draws held back so far.
+    void D1PublishHeld() {
+        if (auto* rec = scheduler.D1RecorderOrNull()) {
+            rec->PublishHeld();
+        }
+    }
+
     /// D1_LABEL_DEFER=1 (with D1_RECORD_COPIES): runs `fn` on the recording thread after
     /// everything queued there so far (its copies of guest memory included), instead of the
     /// caller waiting for the recording thread first. False (nothing queued) when off or before
@@ -358,6 +437,10 @@ public:
             return v && v[0] == '1';
         }();
         return enabled;
+    }
+    /// D1_SUBMIT_DEFER: a flip need not wait for the recording thread (it is queued there too).
+    bool D1DefersFlips() const {
+        return D1LabelDefer() && scheduler.D1DefersSubmits();
     }
     template <typename F>
     bool D1AfterRecorded(F&& fn) {
@@ -390,7 +473,7 @@ public:
             scheduler.D1Sync();
         }
         if (D1Rec::AsyncUpload()) {
-            D1Rec::UploadPool::Instance().Wait(); // D1_ASYNC_UPLOAD
+            D1Rec::UploadPool::Instance().WaitFor(addr, size); // D1_ASYNC_UPLOAD
         }
     }
 

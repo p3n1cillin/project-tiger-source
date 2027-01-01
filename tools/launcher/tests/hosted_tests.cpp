@@ -360,7 +360,7 @@ int main() {
         EXPECT(plainCheckLabel(kKeyCheckId) == "Your tester key");
         EXPECT(plainCheckLabel("something_new") == "something_new");
         EXPECT(!plainProblem("relay").empty() && !plainProblem(kKeyCheckId).empty());
-        EXPECT(fixActionFor("relay") == FixAction::None && fixActionFor(kKeyCheckId) == FixAction::None);
+        EXPECT(fixActionFor("relay") == FixAction::None && fixActionFor(kKeyCheckId) == FixAction::SignIn);
         // The script's first line names the mode; the checks after it are as before.
         const std::string out = "{\"servers\":\"hosted\"}\n{\"check\":\"pwsh\",\"ok\":true,\"detail\":\"7\",\"fix\":\"\"}\n"
                                 "{\"check\":\"relay\",\"ok\":false,\"detail\":\"missing\",\"fix\":\"download again\"}\n";

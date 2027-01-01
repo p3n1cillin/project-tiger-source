@@ -17,3 +17,4 @@ sequence seq_dialog_uppercitadel_lowercitadel_transition  # recorded sequences
 sequence seq_dialog_uppercitadel_tunnel  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_music_outro  # recorded sequences
+sequence seq_music_reactor  # recorded sequences

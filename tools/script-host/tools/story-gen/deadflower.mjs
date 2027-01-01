@@ -153,9 +153,13 @@ def finish():
 ${place}`),
     cls("ultra", "The champion's group: three blights, one squad each, none given up on. Not written, as on patrol: the second squad of two of them.", `static_array<${world}_blight_champion, 3> _blight
 
+# one recording: the third blight comes 18.2 s after the first two
 def begin():
-    for b in _blight:
-        b.begin()
+    _blight[0].begin()
+    _blight[1].begin()
+
+def begin_last():
+    _blight[2].begin()
 
 def dead():
     return _blight[0].dead() and _blight[1].dead() and _blight[2].dead()
@@ -227,10 +231,22 @@ ${plant("plant_beacon2")}`,
       encs: [SHROUD],
       body: `patrol_taken_hunt_shroud.announce()
 patrol_taken_hunt_shroud._player_objective.nav_point_activate(${SHROUD}.place_of(0))
+patrol_taken_hunt_shroud._player_objective.progress_activate(0, 20)  # one recording: 0/20, then 0/1 for the champion's blights
 ${SHROUD}.begin_hunt()
-sleep_until(${SHROUD}.first_cleared())
-patrol_taken_hunt_shroud._player_objective.nav_point_activate(${SHROUD}.place_of(1))
+shown = 0
+second = false
+while not ${SHROUD}.champion_up():
+    sleep(1)
+    n = ${SHROUD}.count_kills()
+    if n != shown:
+        shown = n
+        patrol_taken_hunt_shroud._player_objective.progress_update(n)
+    if not second and ${SHROUD}.first_cleared():
+        second = true
+        patrol_taken_hunt_shroud._player_objective.nav_point_activate(${SHROUD}.place_of(1))
+patrol_taken_hunt_shroud._player_objective.progress_activate(0, 1)
 sleep_until(${SHROUD}.hunt_cleared())
+patrol_taken_hunt_shroud._player_objective.progress_update(1)
 patrol_taken_hunt_shroud._player_objective.nav_point_clear()
 patrol_taken_hunt_shroud.finish()
 sleep(3)  # ours, as in other quests
@@ -246,9 +262,9 @@ set_activity_complete()`,
       bundle: SHROUD,
       id: 0x9eb9d975,
       header: `${note} The Trenchway (slice set 128): the prefabs taken_hunt_shroud and taken_hunt_shroud_ultra_group. That the single squad of the second is the champion is ours. Not written: the summoned troopers and wizards, the objectives of the enemies.`,
-      extraDecls: [`${world}_hunt taken_hunt_shroud`, `${world}_ultra taken_hunt_shroud_ultra_group`],
+      extraDecls: [`${world}_hunt taken_hunt_shroud`, `${world}_ultra taken_hunt_shroud_ultra_group`, "int kills = 0", "int standing = 0"],
       body(e) {
-        e.bools.push("first_done = false", "hunt_done = false");
+        e.bools.push("first_done = false", "hunt_done = false", "ultra_up = false");
         return `def place_of(n):
     return taken_hunt_shroud._blight_group[n].place_of()
 
@@ -264,7 +280,10 @@ script sc_hunt():
     taken_hunt_shroud._blight_group[1].begin()
     sleep_until(taken_hunt_shroud._blight_group[1].dead())
     taken_hunt_shroud._blight_group[1].finish()
+    ultra_up = true
     taken_hunt_shroud_ultra_group.begin()
+    sleep(18.2)
+    taken_hunt_shroud_ultra_group.begin_last()
     sleep_until(taken_hunt_shroud_ultra_group.dead())
     taken_hunt_shroud_ultra_group.finish()
     taken_hunt_shroud._taken_area_fx.delete_object()
@@ -274,7 +293,24 @@ def first_cleared():
     return first_done
 
 def hunt_cleared():
-    return hunt_done`;
+    return hunt_done
+
+def champion_up():
+    return ultra_up
+
+# The card's count: every drop in the bodies of the two groups' squads (ours: how the original credits them is not known)
+def count_kills():
+    now = 0
+    for g in taken_hunt_shroud._blight_group:
+        for b in g._blight:
+            for sq in b._sq_taken:
+                now = now + sq.alive_count()
+    if now < standing:
+        kills = kills + standing - now
+    if kills > 20:
+        kills = 20
+    standing = now
+    return kills`;
       },
     },
   ],

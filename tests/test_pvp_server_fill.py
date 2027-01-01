@@ -1,0 +1,78 @@
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Offline checks for the companion. No client, network or local character required."""
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import Mock, patch
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location('server_fill', ROOT / 'lab/crucible-bots/bodylab/server_fill.py')
+fill = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(fill)
+
+
+class Assignment(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads((ROOT / 'ps4/fixtures/56578/activities/crucible.json').read_text(encoding='utf8'))
+        self.modes = self.data['modes']
+
+    def test_every_playlist_and_migration(self):
+        for playlist in self.data['playlists']:
+            mode = next(m for m in self.modes if m['id'] == playlist['mode'])
+            n = mode['max_players'] - 1
+            row = dict(mode=mode['id'], count=n, leader=True, round_id=1)
+            self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, n))
+            row['leader'] = False
+            self.assertEqual(fill.assignment({'pvp_fill': row}, self.modes), (1, mode, 0))
+
+    def test_watcher_starts_once_then_yields_to_new_leader(self):
+        mode = next(m for m in self.modes if m['id'] == 'trials')
+        lead, follow = (4, mode, 5), (4, mode, 0)
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json',
+                   MOD='.', HERE='.', NO_WINDOW={})
+        app.newest_watcher.side_effect = [True] * 5 + [False]
+        app.client.return_value = ('activity:in_world', 'pvp_factory')
+        app.mode_env.return_value = {'CB_MODE': mode['id']}
+        app.py.return_value = (0, '')
+        with patch.object(fill.time, 'sleep'), patch.object(fill.subprocess, 'Popen') as start, \
+                patch.object(fill, 'current', side_effect=[None, lead, lead, lead, follow, None]):
+            start.return_value.poll.return_value = None
+            fill.watch(app)
+        start.assert_called_once()
+        start.return_value.terminate.assert_called_once()
+        self.assertEqual([call.args for call in app.py.call_args_list], [
+            ('together.py', 'join'), ('bodylab.py', '--attach', '--do', 'bots:5'),
+            ('together.py', 'release'), ('together.py', 'join')])
+
+    def test_a_lone_player_gets_past_the_team_pick_once(self):
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
+        app.newest_watcher.side_effect = [True] * 5 + [False]
+        app.client.return_value = ('setup:matchmaking', None)
+        app.team_pick_refused.side_effect = [False, True]
+        app.past_team_pick.side_effect = lambda search, since: search.update(mm_done=True)
+        clock = iter([0, 2, 2, 2, 20, 20, 20, 31, 31, 31, 33, 33, 33, 35, 35, 35])
+        with patch.object(fill.time, 'sleep'), patch.object(fill.time, 'time', lambda: next(clock)), patch.object(fill, 'current', return_value=None):
+            fill.watch(app)
+        app.past_team_pick.assert_called_once()
+        self.assertEqual(app.team_pick_refused.call_count, 2)     # not asked in the first 30 s, nor once it is done
+
+    def test_it_ends_with_the_game(self):
+        app = Mock(CRUCIBLE=ROOT / 'ps4/fixtures/56578/activities/crucible.json')
+        app.running.return_value = False
+        with patch.object(fill.time, 'sleep'), patch.object(fill.time, 'time', side_effect=[0, 30, 61]):
+            fill.watch(app)
+        self.assertEqual(app.running.call_count, 2)
+
+    def test_invalid_and_legacy_status_never_start_bots(self):
+        row = dict(mode='trials', count=5, leader=True, round_id=4)
+        for status in (None, {}, [], {'pvp_fill': 1}):
+            self.assertIsNone(fill.assignment(status, self.modes))
+        for bad in (dict(mode='unknown'), dict(leader=1), dict(count=True), dict(count=6),
+                    dict(count=-1), dict(count='2'), dict(round_id=None)):
+            self.assertIsNone(fill.assignment({'pvp_fill': row | bad}, self.modes))
+
+
+if __name__ == '__main__':
+    unittest.main()

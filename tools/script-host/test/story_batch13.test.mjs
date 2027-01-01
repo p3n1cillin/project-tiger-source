@@ -13,7 +13,9 @@
 // Offline: no emulator, no client, no player. Nothing here says a mission works in game.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -32,6 +34,21 @@ const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
 // each is its bundle name) and the slice sets each region name must be. There is no capture of either: the start slices, slice
 // sets, regions and orders below are inferred from the row names and the world table: test targets, not constants.
 const SOURCE = (what) => `the ${what} the world table and the row names give (no live capture exists for these worlds)`;
+
+describe("The Archon-Slayer as the generator writes it", { skip: bundlesPathFor("quest_nightcrawler") ? false : "D1_BUNDLES_DIR is not set to the content export" }, () => {
+  it("its squads keep the bundle's objective, although its ships are ordered too", () => {
+    const out = mkdtempSync(join(tmpdir(), "d1-nightcrawler-"));
+    try {
+      execFileSync(process.execPath, [join(HERE, "../tools/story-gen/nightcrawler.mjs")], { env: { ...process.env, D1_STRIKE_GEN_OUT: out }, stdio: "ignore" });
+      const text = (name) => readFileSync(join(out, `quest_nightcrawler/es/quest_nightcrawler/quest_nightcrawler/${name}.es`), "utf8");
+      for (const [name, objective] of [["bundle_94725a35", "main_objective"], ["bundle_651ac41f", "obj_lowercitadel_amb1"], ["bundle_49082d24", "main_objective"]]) {
+        assert.match(text(name), new RegExp(`^def arm_squad\\(sq\\):\\r?\\n {4}sq\\.set_objective\\(${objective}\\)$`, "m"), name);
+      }
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});
 
 const STRIKES = [
   {
@@ -350,7 +367,7 @@ for (const strike of STRIKES) {
           for (const l of cls.split(/\r?\n/)) {
             const m1 = /^(?:squad|object) (\w+)$/.exec(l);
             const m2 = /^static_array<(?:squad|object), (\d+)> (\w+)$/.exec(l);
-            if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`), `${name}: ${inst}.${m1[1]} is placed`); }
+            if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`) || rows.includes(`${inst}.${m1[1]}__pilot`), `${name}: ${inst}.${m1[1]} is placed`); }
             else if (m2) for (let i = 0; i < Number(m2[1]); i++) { members += 1; assert.ok(rows.includes(`${inst}.${m2[2]}[${i}]`), `${name}: ${inst}.${m2[2]}[${i}] is placed`); }
           }
           assert.ok(members > 0, `${name}: the class of ${inst} declares members`);

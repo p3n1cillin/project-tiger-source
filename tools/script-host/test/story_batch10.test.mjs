@@ -492,7 +492,8 @@ for (const strike of STRIKES) {
         for (const name of declared) {
           const row = phaseRows.find((r) => r.name === `${phase}.${name}`);
           assert.ok(row, `${phase}.${name} is a row of the phase bundle`);
-          assert.ok(phaseChanged.has(row.typeIndex), `${phase}: ${name} is placed`);
+          const pilot = phaseRows.find((r) => r.name === `${phase}.${name}__pilot`); // a ship is placed by its pilot
+          assert.ok(phaseChanged.has(row.typeIndex) || phaseChanged.has(pilot?.typeIndex), `${phase}: ${name} is placed`);
           phaseDeclared += 1;
         }
       });

@@ -38,7 +38,7 @@ describe("the warp gates read their squad's death", { skip }, () => {
       const main = () => s.runtime.debugSnapshot().threads.find((t) => t.name === "main")?.waitingOn;
       s.handle({ type: "start" });
       s.handle({ key: "0", type: "player_spawned" });
-      run(2);
+      run(5); // the mission's card stays 2 s before the gates are placed
       const gates = [1, 2, 3, 4, 5].map((n) => `pf_warp_gate${n}._squad`);
       for (const g of gates) {
         if (g !== gates[4]) tell("actor_state", `${g}__gate`, { generation: 1, cookie: 0, pc: 0, heartbeat: 0, failed: false });
@@ -47,7 +47,7 @@ describe("the warp gates read their squad's death", { skip }, () => {
       }
       tell("squad_state", gates[4], { state: 2 });
       tell("trigger", "pt_warpgate3and4and5");
-      run(90);
+      run(130); // gate 4's second support comes 42 s after the trigger, and is carried on 60 s after that if never reported
       assert.match(main(), /gates_cleared/, "held while the gates stand");
       for (const g of gates) {
         if (g !== gates[4]) tell("actor_state", `${g}__gate`, { generation: 1, cookie: 0, pc: 0, heartbeat: 0, failed: true });

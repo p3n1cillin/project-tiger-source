@@ -77,6 +77,7 @@ control_point_set cps_boss_skiff_2_enter
 control_point_set cps_boss_skiff_2_exit
 squad_member sq_boss_dropship_3__pilot
 squad_member sq_boss_dropship_4__pilot
+encounter_handle bundle_67755624
 c_command_script __cs
 mission_pug_squadwait cw_0
 mission_pug_squadwait cw_1
@@ -382,15 +383,19 @@ script sc_boss_calls():
     sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= 0.8)
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:
         place_squads([sq_boss_reinforce_1, sq_boss_reinforce_1b], [])
+        bundle_67755624.reach(12)
     sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= 0.6)
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:
         place_squads([sq_boss_reinforce_2, sq_boss_reinforce_2b], [])
+        bundle_67755624.reach(13)
     sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= 0.4)
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:
         place_squads([sq_boss_reinforce_3, sq_boss_reinforce_3b], [])
+        bundle_67755624.reach(14)
     sleep_until(boss_done or sq_sepiks_final__sepiks.get_health_fraction() <= 0.2)
     if not boss_done and sq_sepiks_final__sepiks.get_health_fraction() > 0:
         place_squads([sq_boss_reinforce_4, sq_boss_reinforce_4b], [])
+        bundle_67755624.reach(15)
 
 def boss_cleared():
     return boss_done

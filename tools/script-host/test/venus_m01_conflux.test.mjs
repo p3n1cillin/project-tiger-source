@@ -110,7 +110,7 @@ describe("A Stranger's Call sensors and conflux follow the reference", () => {
       const { bundles, messages } = await replay(["squad", "trigger", "interactable", "cinematic", "ready"], 3600);
       const names = nameIndex(bundles);
       const nameOf = (item) => names.get(`${item.bundle}:${item.typeIndex}`);
-      const VEX = /^sq_(?!dummies$)/;
+      const VEX = /^sq_/;
       // The ordered events: objective states, and squads placed (bodies in the world).
       const events = [];
       for (const m of messages) {

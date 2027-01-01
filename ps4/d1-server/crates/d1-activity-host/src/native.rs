@@ -50,6 +50,9 @@ pub struct Startup {
     /// (410 Skirmish) and names the chosen map here (131 The Anomaly).
     pub activity: u16,
     pub map: u16,
+    /// What was chosen in the lobby of a Private Match, as `(option, value)`: places in the content's own lists
+    /// (`ps4/fixtures/56578/activities/match-options.tsv`).
+    pub options: Vec<(u16, u16)>,
 }
 
 /// Read a startup request.
@@ -65,12 +68,19 @@ pub fn startup_request(bitstream: &[u8]) -> Result<Startup, String> {
         peers: crate::group::identities(&image, STARTUP_RESERVATIONS, STARTUP_RESERVATIONS + 8),
         activity: index(STARTUP_ACTIVITY),
         map: index(STARTUP_MAP),
+        options: (0..(index(STARTUP_OPTIONS) as usize).min(STARTUP_OPTION_CAPACITY))
+            .map(|i| STARTUP_OPTIONS + 4 + 4 * i)
+            .map(|at| (index(at), index(at + 2)))
+            .collect(),
     })
 }
 
 const STARTUP_RESERVATIONS: usize = 0x698;
 const STARTUP_ACTIVITY: usize = 0x0E;
 const STARTUP_MAP: usize = 0x12;
+/// `0x8080032B` in the activity selection (`0x8080198E`, at `+0xC`): a count, then 4 bytes for each option.
+const STARTUP_OPTIONS: usize = 0x14;
+const STARTUP_OPTION_CAPACITY: usize = 32;
 
 /// Say once per (udt, direction) that it is on the client's codec, and why.
 fn note_oracle(udt: u32, dir: &str, why: &str) {
@@ -384,13 +394,15 @@ mod tests {
         assert_eq!(image.len(), 0x9D8, "the size 0x29A0D0 sends");
         image[STARTUP_RESERVATIONS] = 2;
         (image[STARTUP_ACTIVITY], image[STARTUP_ACTIVITY + 1], image[STARTUP_MAP]) = (0x9A, 1, 131);
+        // A Skirmish to 5000 (option 4, its second value) in 600 s (option 17, its third).
+        image[STARTUP_OPTIONS..STARTUP_OPTIONS + 12].copy_from_slice(&[2, 0, 0, 0, 4, 0, 1, 0, 17, 0, 2, 0]);
         let peers: Vec<crate::group::Identity> = [1u8, 2].map(|n| std::array::from_fn(|i| n * 16 + (i % 8) as u8)).to_vec();
         for (i, p) in peers.iter().enumerate() {
             let at = STARTUP_RESERVATIONS + 8 + i * p.len();
             image[at..at + p.len()].copy_from_slice(p);
         }
         let wire = d1_rsat::Encoder::new(s).encode(tag, &image).unwrap().payload;
-        assert_eq!(startup_request(&wire).unwrap(), Startup { peers, activity: 410, map: 131 });
+        assert_eq!(startup_request(&wire).unwrap(), Startup { peers, activity: 410, map: 131, options: vec![(4, 1), (17, 2)] });
     }
 
     /// The audited lifetime frame natively is the frame the oracle builds, and its stamp offset is

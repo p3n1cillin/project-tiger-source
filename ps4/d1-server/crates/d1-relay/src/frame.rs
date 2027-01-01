@@ -20,7 +20,10 @@ pub const T_PONG: u8 = 0x21;
 /// Server to client only, and only to a client whose Hello asked (`status`): the player's Discord
 /// status as JSON (`d1_status::Status`), id 0.
 pub const T_STATUS: u8 = 0x30;
-/// Largest STATUS payload.
+/// Server to client only, and only to a client whose Hello named its key (`direct`): who of the shared set can be reached directly,
+/// as JSON (`Ways`), id 0. Sent whenever it changes.
+pub const T_WAYS: u8 = 0x31;
+/// Largest STATUS or WAYS payload.
 pub const MAX_STATUS: usize = 2048;
 
 /// Largest DATA payload in one frame.
@@ -34,6 +37,9 @@ pub const ST_FAILED: u8 = 1;
 pub const ST_NOT_ALLOWED: u8 = 2;
 pub const ST_TOO_MANY: u8 = 3;
 
+/// Player numbers and their public keys (`crate::direct`).
+pub type Ways = Vec<(u8, String)>;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Frame {
     OpenTcp { id: u32, role: u8, port: u16 },
@@ -46,6 +52,7 @@ pub enum Frame {
     Ping(u64),
     Pong(u64),
     Status(Vec<u8>),
+    Ways(Vec<u8>),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,8 +127,9 @@ impl Frame {
                 v.extend_from_slice(&n.to_be_bytes());
                 v
             }
-            Frame::Status(json) => {
-                let mut v = head(T_STATUS, 0, json.len());
+            Frame::Status(json) | Frame::Ways(json) => {
+                let t = if matches!(self, Frame::Ways(_)) { T_WAYS } else { T_STATUS };
+                let mut v = head(t, 0, json.len());
                 v.extend_from_slice(json);
                 v
             }
@@ -196,11 +204,11 @@ impl Frame {
                 let n = if p.is_empty() { 0 } else { u64::from_be_bytes(p.try_into().unwrap()) };
                 Ok(if t == T_PING { Frame::Ping(n) } else { Frame::Pong(n) })
             }
-            T_STATUS => {
+            T_STATUS | T_WAYS => {
                 if p.len() > MAX_STATUS {
-                    return Err(FrameError::BadLength("STATUS"));
+                    return Err(FrameError::BadLength("STATUS or WAYS"));
                 }
-                Ok(Frame::Status(p.to_vec()))
+                Ok(if t == T_WAYS { Frame::Ways(p.to_vec()) } else { Frame::Status(p.to_vec()) })
             }
             other => Err(FrameError::UnknownType(other)),
         }

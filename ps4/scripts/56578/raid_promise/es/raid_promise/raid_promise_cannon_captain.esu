@@ -20,5 +20,12 @@ def place_set(objective_row):
         sq.set_objective(objective_row)
         sq.place()
 
+def down(sq):
+    return sq.was_reported_alive() and sq.held_down(3) and sq.alive_count() == 0
+
 def all_down():
-    return sq_captain_arc.alive_count() == 0 and sq_captain_solar.alive_count() == 0 and sq_captain_void.alive_count() == 0
+    return down(sq_captain_arc) and down(sq_captain_solar) and down(sq_captain_void)
+
+def retire():
+    for sq in [sq_captain_arc, sq_captain_solar, sq_captain_void]:
+        sq.remove()

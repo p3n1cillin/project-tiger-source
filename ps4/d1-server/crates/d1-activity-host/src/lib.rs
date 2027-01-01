@@ -105,6 +105,7 @@ pub mod public_registry;
 pub mod push;
 pub mod pvp;
 pub mod pvp_driver; // stream R: Crucible matches driven by the clients' reports
+pub mod pvp_objectives;
 pub mod pvp_wire; // stream R: a Crucible match on each client's udt 5
 pub mod registry;
 pub mod reward_forward; // stream O: grants to the responder's store
@@ -116,6 +117,7 @@ pub mod script_bridge;
 pub mod sense;
 pub mod sensor_list;
 pub mod slot_handover; // the replication epoch and the entity slots of a shared instance
+pub mod jukebox; // the jukebox of the Tower's hangar lounge (#1860)
 pub mod social_ambient; // D1: the Reef's ambient life (idles, patrols, flybys, the servitor)
 pub mod shared_scripts; // stream O3: one script bridge per shared instance
 pub mod discord_status; // D1_DISCORD_STATUS_FILE: what the player is doing, for the emulator's Discord presence
@@ -123,6 +125,7 @@ pub mod spawn_transitions; // D1_AH_SPAWN_TRANSITIONS: the spawn point a start o
 pub mod state;
 pub mod status_file; // D1_AH_STATUS_FILE: the live mission state as JSON, for the lab bot
 pub mod worlds;
+pub mod xur; // which of his places Xûr stands at on his weekend
 
 pub use codec::{AhWireCodec, RawStructCodec, SchemaCodec};
 pub use entity::{EntitySlotMask, ENTITY_INDEX_COUNT, ENTITY_MASK_BYTES};

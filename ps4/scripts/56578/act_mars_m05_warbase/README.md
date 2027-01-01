@@ -69,7 +69,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | 5 | `phase_6_gatehouse` | `gatehouse` (72) | wall, ambush, door button | `enc_gatehouse_m05` | the wall trigger; the waves and mini-boss, dead (ours); the door placement, used once |
 | 6 | `phase_7_warbase_goto` | `gatehouse` (72, then 224) | goto the warbase | none | the goto |
 | 7 | `phase_7_5_warbase` | `warbase` (224) | ascend, clear | `enc_warbase_m05` | the ascend trigger with the bridge squads behind theirs; the clear once the bridge squads are dead (ours) |
-| 8 | `phase_8_warbase` | `warbase` (224) | button b, kill the boss, button c | `enc_warbase_m05` | the two button placements, used once each; the boss steps behind the pre-boss and boss triggers, done once the boss is dead (ours) |
+| 8 | `phase_8_warbase` | `warbase` (224) | button b, kill the boss, button c | `enc_warbase_m05` | the two button placements, used once each; the boss steps behind the pre-boss and boss triggers, done once the boss is dead (ours); the boss placed with its known task (`known-orders.tsv`, squad 25, task 8) |
 | 9 | `phase_warbase_complete` | `warbase` (224) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run.

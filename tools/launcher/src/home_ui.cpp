@@ -146,6 +146,14 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
         x += textWidth(fonts.sg600, 19, "Project Tiger") + S(16);
         const float h = S(28);
         drawPill(dl, ImVec2(x, barCy - h * 0.5f), h, m.releaseLabel.c_str(), Icon::None, pill::neutral(), 12.5f);
+        if (m.canUpdate) {
+            x += pillWidth(m.releaseLabel.c_str(), Icon::None, 12.5f) + S(12);
+            const std::string label = m.updateReady.empty() ? "Check for updates" : "Install " + m.updateReady + " now";
+            const float w = buttonWidth(label.c_str(), S(32));
+            if (button("Check for updates", ImVec2(x, barCy - S(16)), ImVec2(w, S(32)), label.c_str(), m.updateReady.empty() ? ButtonKind::Ghost : ButtonKind::Primary, true).pressed) {
+                act.kind = HomeKind::CheckUpdates;
+            }
+        }
     }
     char clockBuf[8];
     clock(clockBuf, sizeof clockBuf);

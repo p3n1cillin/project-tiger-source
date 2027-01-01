@@ -176,6 +176,10 @@ pub fn init(npid: &str, account: u64) {
                         Some((Ok(text), p)) => match d1_mp::matchmaking::parse_playlists(&text) {
                             Ok(list) => {
                                 let n = list.len();
+                                if std::env::var("D1_PVP_BOT_FILL").as_deref() == Ok("1") {
+                                    s.directory.start_alone = list.iter()
+                                        .filter(|p| matches!(p.kind, d1_mp::matchmaking::PlaylistKind::Versus { .. })).map(|p| p.hash).collect();
+                                }
                                 for pl in list {
                                     s.matchmaker.add_playlist(pl);
                                 }
@@ -222,7 +226,7 @@ pub fn enabled() -> bool {
     SERVICES.get().is_some_and(Option::is_some)
 }
 
-fn with<R>(f: impl FnOnce(&mut Services) -> R) -> Option<R> {
+pub(crate) fn with<R>(f: impl FnOnce(&mut Services) -> R) -> Option<R> {
     let m = SERVICES.get()?.as_ref()?;
     let mut s = m.lock().unwrap_or_else(|e| e.into_inner());
     Some(f(&mut s))
@@ -249,6 +253,11 @@ impl Drop for ConnGuard {
 /// Whether `account` is one this server has given a player (a family may be rooted at other ids).
 pub fn is_account(account: u64) -> bool {
     with(|s| s.identity.online_id_of(d1_mp::identity::AccountSoid(account)).is_some()).unwrap_or(false)
+}
+
+/// The online id of a player this server knows.
+pub fn name_of(account: u64) -> Option<String> {
+    with(|s| s.identity.online_id_of(d1_mp::identity::AccountSoid(account)).map(|n| n.as_str().to_owned())).flatten()
 }
 
 /// The online id a world server request 503 (the account sign-in) carries: `000a`, the sequence, `01f7`,
@@ -478,6 +487,7 @@ async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response
     with(|s| match s.sessions.leave(&id, &npid) {
         Ok(ended) => {
             proofs(|p| p.left(&id, &npid));
+            crate::bot_friends::removed(&npid);
             warn!("<-- 204 MP: {npid} left session {id}{}", if ended { " (ended)" } else { "" });
             StatusCode::NO_CONTENT.into_response()
         }
@@ -526,14 +536,19 @@ const CARD_ACTIVITY: [std::ops::Range<usize>; 2] = [0x08..0x0A, 0x0A..0x0C];
 /// The stored card has neither, so to every reader the fireteam is full and its own. A player whose game is closed
 /// ([`crate::players::is_off`]) has a fireteam of their own with no slot open, in no activity. Unchanged when MP is off.
 pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
-    let activity = crate::players::activity_of(account);
-    let off = crate::players::is_off(account);
+    let friend = crate::bot_friends::doing(account);
+    let activity = friend.map_or_else(|| crate::players::activity_of(account), |f| f.activity);
+    let off = friend.map_or_else(|| crate::players::is_off(account), |f| !f.online);
     let Some(Some((size, owner, cap))) = with(|s| {
         if off {
             return Some((0, account, 0));
         }
         let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.clone();
         let cap = s.fireteams.rules().max_cap;
+        // Nobody can join a friend nobody plays: their fireteam is full.
+        if friend.is_some_and(|f| !f.together) {
+            return Some((cap, account, cap));
+        }
         let Some((party, _)) = s.sessions.party_of(npid.as_str()) else { return Some((1, account, cap)) };
         let (size, owner) = (party.members.len(), party.owner.clone());
         let owner = d1_mp::identity::OnlineId::new(&owner).map_or(account, |o| s.identity.account_for(&o).0);
@@ -597,6 +612,9 @@ const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600)
 /// `--push-bind`), the only connection the server can reach a console on. The emulator shows the
 /// invitation from the extended data alone; `data` is an empty object, as what PSN put there is not known.
 pub(crate) fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
+    if crate::bot_friends::invited(session, invitation, from, to) {
+        return;
+    }
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let until = (now + INVITATION_TTL).as_millis().to_string(); // ms since the epoch
     push("sessionInvitation", "np:service:invitation", from, to,
@@ -605,7 +623,7 @@ pub(crate) fn push_invitation(session: &str, invitation: &str, from: &str, to: &
 
 /// Tell the other players' consoles that `npid`'s presence changed, with the events the game listens for:
 /// without them its roster keeps what it read when it loaded, and a friend who signs in later stays offline.
-fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str, online_changed: bool) {
+pub(crate) fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str, online_changed: bool) {
     for to in sessions.friends_of(npid) {
         if online_changed {
             push("", "np:service:friendlist:friend", npid, to, &[]);
@@ -640,6 +658,17 @@ pub(crate) fn push_mod(to: &str, json: &[u8]) {
 /// The fireteam of `npid`, as far as it is proven ([`Proofs`]).
 pub(crate) fn chat_party(npid: &str) -> Option<crate::chat::Party> {
     with(|s| proofs(|p| p.party(&s.sessions, npid)))?
+}
+
+/// The others in the current player's fireteam, as far as it is proven.
+pub(crate) fn fireteam_of_current() -> Vec<crate::player_store::Identity> {
+    use d1_mp::identity::AccountSoid;
+    let Some(me) = crate::players::current() else { return Vec::new() };
+    let Some(Some(npid)) = with(|s| Some(s.identity.online_id_of(AccountSoid(me.account))?.to_string())) else { return Vec::new() };
+    let others = chat_party(&npid).map_or_else(Vec::new, |p| p.members);
+    others.iter().filter(|m| **m != npid)
+        .filter_map(|m| Some(crate::players::identity_for(m, with(|s| Some(s.identity.account_for(&OnlineId::new(m)?).0))??)))
+        .collect()
 }
 
 /// The activity `npid` is in ([`crate::players::activity_of`]).

@@ -553,6 +553,7 @@ fn apply(st: &mut State, vendor: u8, sale_index: u16) -> anyhow::Result<(String,
             let mut item = st.template.clone();
             item[0..8].copy_from_slice(&soid.to_le_bytes());
             item[0x24..0x26].copy_from_slice(&sale.item.to_le_bytes());
+            crate::investment::trials::blank(sale.item, &mut item);
             sidecar = Some((soid, encode(&st.oracle, "0x80801732", &item, "item")?.0));
         }
         profile[e..e + 2].copy_from_slice(&sale.item.to_le_bytes());
@@ -633,6 +634,14 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
 
 /// [`publish`], marking `mission_items` given in the same save.
 fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Option<u64>, mission_items: Vec<u32>) -> anyhow::Result<()> {
+    let sent = sidecar.as_ref().map(|s| s.0);
+    let bare = crate::player_store::view(|s| {
+        let has = |soid| Some(soid) == sent || s.chr().items.iter().any(|i| i.soid == soid);
+        without_element(st, s.record.account.next_item_soid?..st.next_soid, has)
+    });
+    if let Some(soid) = bare.flatten() {
+        anyhow::bail!("{what}: new item {soid:#x} is listed without its element, which empties the client's Director");
+    }
     let account = account_payload(&st.oracle, &st.account, &st.account_instances, &st.refunds)?;
     // D1_LIGHT_FROM_GEAR: the pushed profile carries no stat override (Light follows the gear).
     let mut object = st.profile.clone();
@@ -660,6 +669,17 @@ fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, remo
         what: what.to_string(),
     });
     Ok(())
+}
+
+/// A listed item whose instance is one of the `new` ones and which `has` no element.
+fn without_element(st: &State, new: std::ops::Range<u64>, has: impl Fn(u64) -> bool) -> Option<u64> {
+    use crate::progression::layout::{ITEM_SLOTS, ITEM_SLOT_COUNT, ITEM_SLOT_STRIDE};
+    let slots = (0..ITEM_SLOT_COUNT).filter_map(|i| {
+        let at = ITEM_SLOTS + ITEM_SLOT_STRIDE * i;
+        let slot = st.profile.get(at..at + 16)?;
+        (slot[..2] != [0xFF, 0xFF]).then(|| u64::from_le_bytes(slot[8..].try_into().unwrap()))
+    });
+    slots.chain(st.account_instances.values().copied()).find(|soid| new.contains(soid) && !has(*soid))
 }
 
 /// An equip changes no account field: a payload equal to the last one written for this account
@@ -724,12 +744,18 @@ fn account_ids() -> [u64; 3] {
 /// Everything [`account_payload`] encodes. The ids are part of it: new players hold the same wallet, and
 /// a client that is sent another player's account drops the connection at every sign-in.
 fn account_key(slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> String {
-    format!("{:x?}|{slots:?}|{instances:?}|{refunds:?}", account_ids())
+    format!("{:x?}|{:x?}|{slots:?}|{instances:?}|{refunds:?}", account_ids(), listed_guardians())
+}
+
+/// The characters the account lists: with a store, all the player's Guardians.
+fn listed_guardians() -> Vec<u64> {
+    let own = account_ids()[1];
+    crate::player_store::playing(own).map_or_else(|| vec![own], crate::player_store::guardian_list)
 }
 
 fn account_payload_uncached(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>, refunds: &[RefundRecord]) -> anyhow::Result<Vec<u8>> {
     let (bits, n) = encode(oracle, "0x80800fe6", &account_inventory(slots, instances), &unique_name("account-inventory"))?;
-    let [acct, chr, prof] = account_ids();
+    let [acct, _, prof] = account_ids();
     let refunds = if refunds.is_empty() {
         None
     } else {
@@ -739,7 +765,7 @@ fn account_payload_uncached(oracle: &str, slots: &BTreeMap<u16, (u16, u32)>, ins
     if let Some((rb, rn)) = &refunds {
         fields.push((20, rb, *rn));
     }
-    Ok(d1_bap::account_rsat_with_fields(acct, &[chr], prof, &fields))
+    Ok(d1_bap::account_rsat_with_fields(acct, &listed_guardians(), prof, &fields))
 }
 
 /// Whether the vendor state is on (`D1_VENDOR_SALES` and its inputs loaded).
@@ -841,7 +867,7 @@ pub fn on_buy(req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
-        let _own = between_ops();
+        let own = between_ops();
         let mut guard = match state().lock() {
             Ok(g) => g,
             Err(_) => return,
@@ -875,12 +901,18 @@ pub fn on_buy(req: Vec<u8>) {
             publish(st, sidecar, &format!("purchase: {what}"), None)?;
             Ok(format!("{what}; {note}"))
         })();
-        if result.is_ok() {
+        let bought = result.is_ok();
+        if bought {
             hand_out_mission_items(crate::players::current());
         }
         match result {
             Ok(what) => tracing::warn!("      ⭐⭐ VENDOR PURCHASE APPLIED: {what}; pushes written"),
             Err(e) => tracing::warn!("      ⛔ vendor purchase NOT applied: {e}"),
+        }
+        drop(guard);
+        drop(own);
+        if bought {
+            crate::investment::starter_quest::on_bought();
         }
     });
 }
@@ -1237,7 +1269,7 @@ pub fn on_item_action(req: Vec<u8>) {
         return;
     }
     spawn_as_player(move || {
-        let _own = between_ops();
+        let own = between_ops();
         let Ok(mut guard) = state().lock() else { return };
         let Some(st) = guard.as_mut() else { return };
         if let Err(e) = sync_from_store(st) {
@@ -1251,7 +1283,13 @@ pub fn on_item_action(req: Vec<u8>) {
         })();
         match result {
             Ok(what) => tracing::warn!("      ⭐⭐ DISMANTLE APPLIED: {what}; pushes written"),
-            Err(e) => tracing::warn!("      ⛔ dismantle NOT applied: {e}"),
+            Err(e) => return tracing::warn!("      ⛔ dismantle NOT applied: {e}"),
+        }
+        drop(guard);
+        drop(own);
+        let module = decode_item_action(&req).ok().and_then(|(_, _, content, _)| crate::investment::sleeper::on_dismantled(content));
+        if let Some(what) = module {
+            tracing::warn!("      ⭐ {what}");
         }
     });
 }
@@ -1348,6 +1386,16 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         None
     };
     publish(st, sidecar.map(|s| with_perks(p.item.content, s)), &format!("purchase: {}", p.what), None)?;
+    if st.sales.get(&(vendor, sale)).is_some_and(crate::vendors::purchase::pays_out) {
+        // Free and given once: on the character's record, so that it holds after a restart too.
+        let noted = crate::player_store::with_store(|s| {
+            s.set_character_attribute(&crate::vendors::purchase::free_key(vendor, sale), true.into());
+            s.save_now("a free sale was given")
+        });
+        if let Some(Err(e)) = noted {
+            tracing::warn!("      ⛔ vendor {vendor} sale {sale} was given for nothing and is NOT on the record: {e:#}");
+        }
+    }
     crate::social_hooks::bridge_progressions();
     Ok(p.what)
 }
@@ -1405,6 +1453,7 @@ pub(crate) fn item_sidecar_lit(template: &[u8], soid: u64, content: u16, light: 
     anyhow::ensure!(item.len() >= 0x26, "the item template is {} bytes", item.len());
     item[0..8].copy_from_slice(&soid.to_le_bytes());
     item[0x24..0x26].copy_from_slice(&content.to_le_bytes());
+    crate::investment::trials::blank(content, &mut item);
     if drop_light {
         if let Some(level) = crate::content::level_for_drop_light(light) {
             item[0x18..0x1C].copy_from_slice(&level.to_le_bytes());
@@ -1908,6 +1957,11 @@ pub(crate) fn give_mission_items_now() -> anyhow::Result<bool> {
     })
 }
 
+/// Whether the current player's record has `activity` completed.
+fn completed(activity: u16) -> bool {
+    crate::player_store::view(|s| s.chr().completions.contains_key(&activity)).unwrap_or(false)
+}
+
 /// Give what is due from `st`, and publish it with its marks. A push carries one item element: whether another item with one
 /// waits for the next.
 fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
@@ -1916,7 +1970,7 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
     // Read again under the lock: another run may have given them meanwhile.
     let due = mission_items_due();
     let before = Snapshot::of(st);
-    let (mut marked, mut new, mut element, mut waits) = (Vec::new(), 0, None, false);
+    let (mut marked, mut new, mut element, mut waits, mut worn) = (Vec::new(), 0, None, false, None);
     for token in due {
         if let Some((content, class)) = crate::content::item_index(token).and_then(|c| Some((c, crate::player_store::subclass_class(c)?))) {
             if crate::player_store::guardian_class(Some(&st.profile)) != Some(class) {
@@ -1929,6 +1983,11 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
                 Ok(added) => {
                     marked.push(token);
                     new += usize::from(added.is_some());
+                    // Its mission is still on: the last fight is played with it. One owed from before stays in the bag.
+                    if let Some(i) = added.as_ref().map(|a| a.0).filter(|_| !crate::rewards::mission_items::midway_due(completed, &[]).contains(&token)) {
+                        apply_equip(&mut st.profile, i)?;
+                        worn = Some(i);
+                    }
                     element = added.or(element);
                 }
                 Err(e) => tracing::warn!("      subclass {token} waits: {e:#}"),
@@ -1950,7 +2009,8 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
                 new += usize::from(gave.is_some());
                 // Without its element the client waits for the item forever: the Director stays empty.
                 if let Some(item) = gave.map(|p| p.item).filter(|i| i.instance != 0) {
-                    match item_sidecar(&st.template, item.instance, item.content, |e| Ok(encode(&st.oracle, "0x80801732", e, "item")?.0)) {
+                    let light = crate::content::least_light(item.content);
+                    match item_sidecar_lit(&st.template, item.instance, item.content, light, crate::content::drop_light_enabled(), |e| Ok(encode(&st.oracle, "0x80801732", e, "item")?.0)) {
                         Ok(built) => element = Some(with_perks(item.content, built)),
                         Err(e) => {
                             before.restore(st);
@@ -1972,6 +2032,9 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
             return Err(e);
         }
         tracing::warn!("      ⭐⭐ mission items given: {new} ({marked:?})");
+        if let Some(item) = worn.and_then(|i| worn_entry(&st.profile, i)) {
+            follow(vec![item]);
+        }
     } else {
         let store = crate::player_store::current_store().ok_or_else(|| anyhow::anyhow!("the player store went away"))?;
         let mut s = store.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -2463,6 +2526,20 @@ mod tests {
         assert_eq!(&s.profile[PROFILE_SLOTS + 32 * 210..PROFILE_SLOTS + 32 * 210 + 2], &840u16.to_le_bytes());
         assert!(sidecar.is_some());
         publish(&s, sidecar, "test purchase", None).unwrap();
+    }
+
+    /// A new item without its element is caught, in the inventory and in the vault; an older one is none of this push's business.
+    #[test]
+    fn a_new_item_is_not_listed_without_its_element() {
+        let mut s = st(0);
+        let at = PROFILE_SLOTS + 32 * 7;
+        s.profile[at..at + 2].copy_from_slice(&3529u16.to_le_bytes());
+        s.profile[at + 8..at + 16].copy_from_slice(&0x905u64.to_le_bytes());
+        assert_eq!(without_element(&s, 0x905..0x906, |_| false), Some(0x905));
+        assert_eq!(without_element(&s, 0x905..0x906, |soid| soid == 0x905), None);
+        assert_eq!(without_element(&s, 0x906..0x907, |_| false), None);
+        s.account_instances.insert(3, 0x906);
+        assert_eq!(without_element(&s, 0x906..0x907, |_| false), Some(0x906));
     }
 
     /// A price paid in a character-held material comes out of the profile's slots of its bucket,

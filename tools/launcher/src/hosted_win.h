@@ -68,6 +68,8 @@ d1l::ResetResult resetGuardian(const std::string& key, bool test);
 // Friends on our servers (blocking; use a worker thread; the same request rules as fetchRelay). `op` is "refresh" (GET) or request / accept /
 // decline / remove (POST {"name"}). The result is the "state/friends" bridge message (d1l::encodeFriendsMessage), never an empty string.
 std::string friendsMessage(const std::string& key, const std::string& op, const std::string& name);
+// The same for clans: "refresh" (GET) or an action of website/worker/clans.mjs (POST). The result is the "state/clan" message.
+std::string clanMessage(const std::string& key, const std::string& op, const std::string& name, const std::string& tag);
 
 // The account on our servers (blocking; use a worker thread; the same request rules as fetchRelay). GET never changes anything. PUT creates the
 // account (`start` "fresh" or "geared") or renames it (`start` empty). The key is sent as a Bearer token and appears nowhere else.

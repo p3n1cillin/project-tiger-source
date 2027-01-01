@@ -32,7 +32,7 @@ enum {
 #define BOX_READY  0xD6B3CCB0u
 #define BOX_CHARGE 0x4CF26890u
 
-static u64 g_eboot = 0x400000;  // the tests have their own
+static u64 g_eboot = D1_EBOOT;  // the tests have their own
 
 // The subclasses' content indexes (ps4/fixtures/56578/items/subclass-grid.tsv; a test holds the two together)
 enum { ARC = 1, SOLAR, VOID };
@@ -43,11 +43,13 @@ static const struct { u16 item; u8 element; } k_subclass[] = {
     {4324, SOLAR}, {4325, SOLAR}, {4326, ARC},  {4327, ARC},                  // Sunbreaker, Stormcaller
 };
 
+static atomic_int g_sunbreaker;
 static atomic_int g_element, g_wanted = -1;  // g_wanted: 0xRRGGBB, -1: the game's own
 #define GAME_BLUE 0x4887BA
 static int g_given[8], g_given_count;        // the colours boxes were given, the latest last (Game:Main)
 
 const char* d1_abilities_element(void) { return k_element[atomic_load_explicit(&g_element, memory_order_relaxed)]; }
+int d1_abilities_sunbreaker(void) { return atomic_load_explicit(&g_sunbreaker, memory_order_relaxed); }
 void d1_abilities_colour(int rgb) { atomic_store_explicit(&g_wanted, rgb, memory_order_relaxed); }
 
 static int read_at(u64 at, void* out, u64 n) {
@@ -70,7 +72,10 @@ static int worn_element(void) {
         for (size_t k = 0; k < sizeof k_subclass / sizeof *k_subclass; k++) {
             if (k_subclass[k].item != item) continue;
             for (int w = 0; w < WORN_COUNT; w++)
-                if (worn[w] == instance) return k_subclass[k].element;
+                if (worn[w] == instance) {
+                    atomic_store_explicit(&g_sunbreaker, item == 4324 || item == 4325, memory_order_relaxed);
+                    return k_subclass[k].element;
+                }
         }
     }
     return 0;
@@ -138,17 +143,26 @@ static void paint(u64 widget, int depth, Paint* p) {
     }
 }
 
-static void each_box(u64 manager, Paint* p) {
+static void each_hud(u64 manager, void (*with)(u64 screen, void* arg), void* arg) {
     u64 node, head = manager + WINDOW_SCREENS;
     if (!read_at(head, &node, 8)) return;
     for (int i = 0; i < 64 && node > SCREEN_NODE && node != head; i++) {
         u64 next;
         u32 name;
-        if (read_at(node - SCREEN_NODE + WIDGET_NAME, &name, 4) && name == HUD_SCREEN) paint(node - SCREEN_NODE, 0, p);
+        if (read_at(node - SCREEN_NODE + WIDGET_NAME, &name, 4) && name == HUD_SCREEN) with(node - SCREEN_NODE, arg);
         if (!read_at(node, &next, 8) || next == node) break;
         node = next;
     }
 }
+
+static void paint_screen(u64 screen, void* p) { paint(screen, 0, p); }
+static void each_box(u64 manager, Paint* p) { each_hud(manager, paint_screen, p); }
+
+static void show_screen(u64 screen, void* on) {
+    u32 flags;
+    if (read_at(screen + WIDGET_FLAGS, &flags, 4) && ((flags & 3) != 0) != *(int*)on) d1_cui_show(screen, *(int*)on);
+}
+void d1_hud_show(u64 manager, int on) { each_hud(manager, show_screen, &on); }
 
 static void paint_boxes(u64 manager, int rgb) {
     Paint p = {.show = 0};

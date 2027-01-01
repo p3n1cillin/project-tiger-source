@@ -6,11 +6,10 @@
 # Mars, slice set 208: ambient bundle 0x866b68df, 5 groups, 11 squads, 3 patrol beacons. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
-# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
-# The beacons are there from the start, as the original's were in recorded missions of these areas
-# (act_mars_m01_valley). They are the posts alone: what a player uses at one is the patrol's own
-# (patrol_*).
+# place on a player or after 20 s, and again once the whole group has been dead 10 s, also with a
+# player near. Open: both numbers. Not Bungie's script. The beacons are there from the start, as
+# the original's were in recorded missions of these areas (act_mars_m01_valley). They are the
+# posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0x866b68df)
 ambient_mars_group_1 scp_simple_outpost_back
@@ -43,33 +42,33 @@ script sc_scp_simple_outpost_back():
     sleep_until_timeout(scp_simple_outpost_back.reached(), 20)  # open value, ours
     scp_simple_outpost_back.start()
     while true:
-        sleep_until(scp_simple_outpost_back.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(scp_simple_outpost_back.back())  # dead 10 s (open value, ours)
         scp_simple_outpost_back.start()
 
 script sc_scp_simple_outpost_back2():
     sleep_until_timeout(scp_simple_outpost_back2.reached(), 20)  # open value, ours
     scp_simple_outpost_back2.start()
     while true:
-        sleep_until(scp_simple_outpost_back2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(scp_simple_outpost_back2.back())  # dead 10 s (open value, ours)
         scp_simple_outpost_back2.start()
 
 script sc_scp_simple_outpost_front():
     sleep_until_timeout(scp_simple_outpost_front.reached(), 20)  # open value, ours
     scp_simple_outpost_front.start()
     while true:
-        sleep_until(scp_simple_outpost_front.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(scp_simple_outpost_front.back())  # dead 10 s (open value, ours)
         scp_simple_outpost_front.start()
 
 script sc_scp_simple_outpost_left():
     sleep_until_timeout(scp_simple_outpost_left.reached(), 20)  # open value, ours
     scp_simple_outpost_left.start()
     while true:
-        sleep_until(scp_simple_outpost_left.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(scp_simple_outpost_left.back())  # dead 10 s (open value, ours)
         scp_simple_outpost_left.start()
 
 script sc_scp_vexcloud_gate():
     sleep_until_timeout(scp_vexcloud_gate.reached(), 20)  # open value, ours
     scp_vexcloud_gate.start()
     while true:
-        sleep_until(scp_vexcloud_gate.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(scp_vexcloud_gate.back())  # dead 10 s (open value, ours)
         scp_vexcloud_gate.start()

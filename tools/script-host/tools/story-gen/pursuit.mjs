@@ -13,6 +13,9 @@ const CLIFF = "bundle_53a9d3d7";
 const DEN = "bundle_a4930efa";
 
 const MAIN = "main_objective";
+// Skolas runs: the key the content gives captain_rifle_ultra_escape, the one escape among the performances of the actor he has in both his
+// squads here. Queen's Ransom's capture (0xEF912B79) is a key of the same list, for the same actor. How long it takes is not known: 5 s, ours.
+const FLEE = ["if skolas_flee_crossed:", '    skolas_flee_performance.start_performance("0xD5B8056C")', "    sleep(5)  # ours: the time he has to run", "skolas_squad.remove()"];
 const G = (o) => `${o}.announce()\nsleep_until(${o}.reached())\n${o}.finish()`;
 
 export const spec = {
@@ -44,7 +47,7 @@ kill_tank_generic_objective.finish()`,
       name: "phase_dock_main",
       region: START,
       short: "Skolas, the summit",
-      comment: `the dock. Four objectives: the Skolas goto, damage Skolas, the summit goto and kill the summit. The phase makes its fallen door shut (device position 0) and starts the dock table of the cliff bundle (${CLIFF}); reaching Skolas opens the door (position 1) and starts the chase table, and once Skolas is counted as gone the summit objectives follow; kill-summit ends when the summit's captain is dead, which takes the laser web down. The Ghost's lines, the music and Skolas's performances are not written (the performance rows are declared only). Skolas counts as gone once his flee trigger fires or he is dead.`,
+      comment: `the dock. Four objectives: the Skolas goto, damage Skolas, the summit goto and kill the summit. The phase makes its fallen door shut (device position 0) and starts the dock table of the cliff bundle (${CLIFF}); reaching Skolas opens the door (position 1) and starts the chase table, and once Skolas is counted as gone the summit objectives follow; kill-summit ends when the summit's captain is dead, which takes the laser web down. The Ghost's lines and the music are not written. Skolas counts as gone once his flee trigger fires or he is dead.`,
       objectives: ["skolas_trigger_volume_objective", "damage_skolas_generic_objective", "summit_trigger_volume_objective", "kill_summit_generic_objective"],
       decls: [["object", "fallen_door_object"]],
       encs: [CLIFF],
@@ -67,7 +70,7 @@ kill_summit_generic_objective.finish()`,
       name: "phase_thieves_den_main",
       region: "dock",
       short: "the ledge, Skolas flees",
-      comment: `the ledge. One objective, ledge_trigger_volume_objective (a goto), active in slice 48 and then 184. The den's bundle (${DEN}, served on the entry to slice 184) holds the ledge squads, in the order that run shows them: Skolas's squad, the ledge skiff and the first ledge Dreg. They are placed once the bundle's intro-spawn trigger has fired (inferred from the row name); the phase waits only for its own goto. Skolas's squad is not waited on: he flees, and the den's bundle takes him away (see there). The flee performance is not written.`,
+      comment: `the ledge. One objective, ledge_trigger_volume_objective (a goto), active in slice 48 and then 184. The den's bundle (${DEN}, served on the entry to slice 184) holds the ledge squads, in the order that run shows them: Skolas's squad, the ledge skiff and the first ledge Dreg. They are placed once the bundle's intro-spawn trigger has fired (inferred from the row name); the phase waits only for its own goto. Skolas's squad is not waited on: he flees, and the den's bundle takes him away (see there).`,
       objectives: ["ledge_trigger_volume_objective"],
       encs: [DEN],
       body: `${DEN}.begin_den()
@@ -78,10 +81,11 @@ ${G("ledge_trigger_volume_objective")}
       name: "phase_thieves_den_boss",
       region: "thieves_den",
       short: "kill the mesa, kill the pit",
-      comment: `the den. Two objectives, kill_mesa_generic_objective and kill_pit_generic_objective. One run of the live capture shows both active together in slice 184 and both staying active until the activity completes, the mesa first; here they run one after the other (sequential, in that order: ours; the overlap is not written). The den's bundle holds their squads. The mesa objective places the mesa captain and the two mesa Dregs and is done once they are dead (ours). The pit objective places the pit's three waves in the order that run shows them (the sniper, Dreg, Vandal and captain squads; then the exploder Shanks, the stealth Vandal and the servitor; then the turret Shanks, the major Vandals and the spear captain), each wave once the one before is dead (ours). In that run the pit's squads change before the mesa's; here the mesa's come first, following the objective order (open: which squads each objective counts is ours). The den trigger volume of the phase is not written.`,
+      comment: `the den. Two objectives, kill_mesa_generic_objective and kill_pit_generic_objective. One run of the live capture shows both active together in slice 184 and both staying active until the activity completes, the mesa first; here they run one after the other (sequential, in that order: ours; the overlap is not written). The den's bundle holds their squads. The mesa objective places the mesa captain and the two mesa Dregs and is done once they are dead (ours). The pit objective places the pit's three waves in the order that run shows them (the sniper, Dreg, Vandal and captain squads; then the exploder Shanks, the stealth Vandal and the servitor; then the turret Shanks, the major Vandals and the spear captain), each wave once the one before is dead (ours). In that run the pit's squads change before the mesa's; here the mesa's come first, following the objective order (open: which squads each objective counts is ours). begin_mesa() does nothing here unless the whole team died in this phase: that starts the den's bundle again, and nothing else would bring the captain back (ours). The den trigger volume of the phase is not written.`,
       objectives: ["kill_mesa_generic_objective", "kill_pit_generic_objective"],
       encs: [DEN],
       body: `kill_mesa_generic_objective.announce()
+${DEN}.begin_mesa()
 sleep_until(${DEN}.is_mesa_cleared())
 kill_mesa_generic_objective.finish()
 kill_pit_generic_objective.announce()
@@ -126,7 +130,7 @@ set_activity_complete()`,
     {
       bundle: CLIFF,
       id: 0x53a9d3d7,
-      header: `The cliff: the bundle 0x53a9d3d7 (slice set 48; no name found for it). begin_dock() puts Skolas, the flat's dregs, the cliff snipers and the summit's vandals and captain on their tasks, makes the laser web and takes it down once the summit's captain is dead; the exploder volume and the skiff volume each have a lane of their own. The flee trigger is armed there too, so a party that crosses it early still counts. begin_skolas() is the chase: the pushers go, and once the flee trigger has fired (inferred from its name) or Skolas is dead, whichever is first, his squad is removed and he counts as gone. Unknown: the cue the flee performance is started with (the export holds only the row's name, so it is not driven), and whether the client takes a standing Skolas out of the world on the removal (not seen in game). Not written: the teleport point sequence, the skiff's flight.`,
+      header: `The cliff: the bundle 0x53a9d3d7 (slice set 48; no name found for it). begin_dock() puts Skolas, the flat's dregs, the cliff snipers and the summit's vandals and captain on their tasks, makes the laser web and takes it down once the summit's captain is dead; the exploder volume and the skiff volume each have a lane of their own. The flee trigger is armed there too, so a party that crosses it early still counts. begin_skolas() is the chase: the pushers go, and once the flee trigger has fired (inferred from its name) or Skolas is dead, whichever is first, he counts as gone. At the trigger he runs: his flee performance starts, and five seconds later (ours) his squad is removed; a dead Skolas is removed at once. The performance's key is the content's, for the only escape in the list of the actor he has; that the row is meant to play this one is inferred from the names. Not seen in game: the escape, and whether the client takes a standing Skolas out of the world on the removal. Not written: the teleport point sequence, the skiff's flight.`,
       body(e) {
         e.trig(
           "cliff_shank_exploder_player_trigger:cliff_shank_exploder_trigger_volume",
@@ -157,7 +161,7 @@ set_activity_complete()`,
           entry: "begin_skolas",
           objective: MAIN,
           lanes: [["laserweb_pusher_1_object.delete_object()", "laserweb_pusher_2_object.delete_object()", 
-            "sleep_until(skolas_flee_crossed or squads_dead([skolas_squad], []))", "skolas_squad.remove()", { mark: "skolas_fled" }]],
+            "sleep_until(skolas_flee_crossed or squads_dead([skolas_squad], []))", { mark: "skolas_fled" }, ...FLEE]],
         });
         return `${dock}\n\n${chase}`;
       },
@@ -165,9 +169,10 @@ set_activity_complete()`,
     {
       bundle: DEN,
       id: 0xa4930efa,
-      header: `The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs four lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A round is sent as a group and the next one starts two seconds after the last of it is dead; the dregs and majors that come in more than one round are re-placed. Skolas is taken away once the den's own flee trigger has fired (a content row; that it sends him off is inferred from its name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end of the mesa objective). Unknown: the cue of the den's flee performance, so it is not driven.`,
+      header: `The thieves' den: the bundle 0xa4930efa (slice set 184; no name found for it). begin_den() runs four lanes: the mesa's standing squads, the ledge arrival (Skolas, the ledge skiff and dreg) at the intro trigger, and the pit, which opens in three rounds once the mesa's captain is dead. A round is sent as a group and the next one starts two seconds after the last of it is dead; the dregs and majors that come in more than one round are re-placed. Skolas is taken away once the den's own flee trigger has fired (a content row; that it sends him off is inferred from its name; armed from the start, so crossing it early counts) or, whichever is first, once the mesa's captain is dead (ours: Petra's line that he is gone, played from the recording, follows the end of the mesa objective). At the trigger he runs first, as on the cliff (the same performance and the same five seconds). begin_mesa() is for the phase after the ledge: once the whole team has died there, this bundle starts again and only the mesa and the pit are wanted, not Skolas (ours).`,
       body(e) {
         e.trig("intro_spawn_player_trigger:intro_spawn_trigger_volume", "skolas_flee_player_trigger:skolas_flee_trigger_volume");
+        e.decl("performance", "skolas_flee_performance");
         e.decl("objective", MAIN);
         e.sq("skolas_squad", "ledge_skiff_squad", "mesa_captain_spear_squad");
         const A = (b) => arr(e, b);
@@ -177,13 +182,13 @@ set_activity_complete()`,
         const sniper = A("pit_shank_sniper_squads"), vandal = A("pit_vandal_squads"), blade = A("pit_captain_blade_squads");
         const exploder = A("pit_shank_exploder_squads"), stealth = A("pit_vandal_stealth_squads");
         const turret = A("pit_shank_turret_squads"), vmajor = A("pit_vandal_major_squads"), spear = A("pit_captain_spear_squads");
-        return flow(e, {
+        const den = flow(e, {
           entry: "begin_den",
           objective: MAIN,
           lanes: [
             [{ put: ["mesa_captain_spear_squad"], task: "mesa_captain_spear_task" }, { put: A("mesa_dreg_squads"), task: "mesa_dreg_task" }],
             [{ on: "intro_spawn_player_trigger" }, { put: ["skolas_squad"], task: "skolas_task" }, { put: ["ledge_skiff_squad"], task: null }, { put: A("ledge_dreg_squads"), task: "ledge_dreg_task" },
-              "sleep_until(skolas_flee_crossed or mesa_cleared)", "skolas_squad.remove()"],
+              "sleep_until(skolas_flee_crossed or mesa_cleared)", ...FLEE],
             [{ on: "skolas_flee_player_trigger" }, { mark: "skolas_flee_crossed" }],
             [{ dead: ["mesa_captain_spear_squad"] }, { mark: "mesa_cleared" }, 2,
               { put: [...sniper, ...dregsP, ...vandal], task: "pit_fodder_task" }, { put: blade, task: "pit_melee_task" }, { put: majors, task: "pit_anchor_task" },
@@ -194,6 +199,15 @@ set_activity_complete()`,
               { dead: [...turret, ...dregsP, ...vmajor, ...servitor, ...majors, ...spear] }, { mark: "pit_cleared" }],
           ],
         });
+        e.bools.push("den_begun = false");
+        return `${den.replace("def begin_den():\n", "def begin_den():\n    den_begun = true\n")}
+
+# The mesa and the pit alone, unless they are on already: a wake() of a thread that waits would end its wait.
+def begin_mesa():
+    if not den_begun:
+        den_begun = true
+        begin_den_0.wake()
+        begin_den_3.wake()`;
       },
     },
   ],

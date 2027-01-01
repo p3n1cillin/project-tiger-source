@@ -68,7 +68,8 @@ static SIDE: Mutex<std::collections::BTreeMap<u64, MemoryStore>> = Mutex::new(st
 
 /// The character whose side store the current work uses (the connection's own under `D1_MP=1`).
 fn side_key() -> u64 {
-    crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101)
+    let own = crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101);
+    crate::player_store::playing(own).unwrap_or(own)
 }
 
 /// The served character: `D1_CHARACTER_SOID`, class `D1_CHARACTER_CLASS` (default 0, the served
@@ -91,13 +92,12 @@ pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMa
     character.class = crate::player_store::guardian_class(Some(&profile)).unwrap_or(character.class);
     // The level too: the knob's 40 let every Guardian buy what it was too low for (#1229).
     // A profile with no level entry says nothing about the level (it would read as 1).
-    let level = crate::player_store::current_store().and_then(|m| {
-        let s = m.lock().ok()?;
-        s.chr().summary.as_ref().filter(|m| m.progressions.contains_key(&crate::progression::CHARACTER_LEVEL_INDEX)).map(|m| m.level)
-    });
+    let level = crate::player_store::view(crate::player_store::known_level).flatten();
     character.level = level.unwrap_or(character.level);
     let ranks = crate::player_store::view(|s| s.ranks(&profile)).unwrap_or_default();
-    WireStore { character, account, account_instances, profile, next_soid, ranks, side }
+    let acquired = crate::player_store::view(|s| s.acquired().clone());
+    let free_taken = crate::player_store::view(|s| s.free_taken()).unwrap_or_default();
+    WireStore { character, account, account_instances, profile, next_soid, ranks, acquired, free_taken, side }
 }
 
 pub fn keep_side(side: MemoryStore) {
@@ -154,7 +154,7 @@ pub fn placeholder_yields(content: u16) -> Option<Vec<(u16, u32, u8)>> {
 /// What an item gives back: `(content, quantity, bucket)`. Nothing for an engram, which is decrypted. Gear and Silver Dust items by
 /// [`crate::rewards::currencies::dismantle_yield`], which goes by the item's tier when its own reward set
 /// has no row (most Year 1 and event gear); anything else by its set's row alone.
-fn yields_of(content: u16) -> Vec<(u16, u32, u8)> {
+pub(crate) fn yields_of(content: u16) -> Vec<(u16, u32, u8)> {
     let items = &crate::tables::tables().items;
     if items.get(&content).is_some_and(|r| r.action == crate::tables::ItemAction::Decrypt) {
         return Vec::new();
@@ -352,7 +352,7 @@ mod tests {
         let t = crate::tables::tables();
         let &(vendor, sale) = t.rules.iter()
             .filter(|(k, r)| r.required_level <= 40 && sales.get(k).is_some_and(|s| s.costs.iter().any(|c| c.1 > 0) && crate::vendors::purchase::short_of_level(t, k.0, k.1, s, 5).is_some()))
-            .filter(|(k, _)| crate::vendors::purchase::rank_needed(t, k.0, k.1).is_none())
+            .filter(|(k, _)| crate::vendors::conditions::of(k.0, k.1).iter().all(|e| crate::vendors::conditions::rank_of(e).is_none()))
             .min_by_key(|(k, _)| **k).unwrap().0;
         let id = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
         let store: &'static _ = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &Default::default()))));
@@ -369,6 +369,20 @@ mod tests {
             let e = crate::vendors::purchase::buy(&mut w, &m, chr, vendor, sale, clock(1), opts).unwrap_err();
             assert_eq!(e.status, status, "{}", e.why);
         }
+        TEST_STORE.with(|s| s.set(None));
+    }
+
+    /// A free sale once given is on the character's record, and the next purchase knows it (Eris Morn's Titan mark).
+    #[test]
+    fn a_free_sale_given_is_remembered_by_the_player_store() {
+        use crate::player_store::{Identity, PlayerStore as _, Store, TEST_STORE};
+        let id = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
+        let store: &'static _ = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &Default::default()))));
+        TEST_STORE.with(|s| s.set(Some(store)));
+        let wire = || wire_store(Default::default(), Default::default(), vec![0; 0x10000], 1);
+        assert!(wire().free_taken.is_empty());
+        store.lock().unwrap().set_character_attribute(&crate::vendors::purchase::free_key(30, 1), true.into());
+        assert_eq!(wire().free_taken, [(30, 1)].into());
         TEST_STORE.with(|s| s.set(None));
     }
 

@@ -100,6 +100,10 @@ pub struct Progress {
     pub level: Option<u32>,
     /// 0 Titan, 1 Hunter, 2 Warlock; None skips the class rows.
     pub class: Option<u8>,
+    /// Completion flags of the missions a held quest step asks for: finished or not, they stay open.
+    pub wanted: BTreeSet<u16>,
+    /// Places of the list that the missions kept for replay leave free.
+    pub spare: usize,
 }
 
 impl Row {
@@ -128,8 +132,13 @@ fn reached(level: Option<u32>, p: &Progress) -> bool {
 
 /// Adds what `list` lacks of `new`, all of it or nothing, never past [`LIST_MAX`].
 fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
+    hold_of(LIST_MAX, list, new)
+}
+
+/// [`hold`] for a list of at most `max`.
+fn hold_of(max: usize, list: &mut Vec<u16>, new: &[u16]) -> bool {
     let new: Vec<u16> = new.iter().copied().filter(|f| !list.contains(f)).collect();
-    let fits = new.is_empty() || list.len() + new.len() <= LIST_MAX;
+    let fits = new.is_empty() || list.len() + new.len() <= max;
     if fits {
         list.extend(new);
     }
@@ -141,7 +150,8 @@ fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
 ///
 /// Every unfinished row holds its places in table order, locked or not, and the first that does not
 /// fit ends the holding: a row's places only depend on the unfinished rows before it, so a mission
-/// that is open never closes later. Finished rows (kept for replay) fill what is left.
+/// that is open never closes later. Finished rows (kept for replay) fill what is left,
+/// those a held quest asks for first.
 pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>) {
     let live = || rows().iter().filter(|r| r.class_of(p) && !reached(r.flags_until, p));
     let (mut held, mut out, mut dropped, mut full) = (base.clone(), base, Vec::new(), false);
@@ -160,8 +170,11 @@ pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>)
             hold(&mut out, &r.open);
         }
     }
-    for r in live().filter(|r| r.is_done(p)) {
-        if r.needs.iter().all(|f| held.contains(f)) && hold(&mut held, &r.open) {
+    let wanted = |r: &&Row| r.done.iter().any(|f| p.wanted.contains(f));
+    let done = || live().filter(|r| r.is_done(p));
+    let replays = done().filter(wanted).map(|r| (r, LIST_MAX)).chain(done().filter(|r| !wanted(r)).map(|r| (r, LIST_MAX - p.spare)));
+    for (r, max) in replays {
+        if r.needs.iter().all(|f| held.contains(f)) && hold_of(max, &mut held, &r.open) {
             hold(&mut out, &r.open);
         }
     }
@@ -190,16 +203,18 @@ fn enabled() -> bool {
 fn progress(s: &Store) -> Progress {
     let c = s.chr();
     let subs = c.summary.as_ref().map(|m| &m.completion_subs);
-    let done = crate::tables::tables()
-        .activities
-        .values()
-        .filter_map(|a| match a.completion {
-            Some((row, 3, sub)) => (c.completions.contains_key(&a.index) || subs.is_some_and(|m| m.get(&sub) == Some(&2))).then_some(row),
+    let marks = || {
+        crate::tables::tables().activities.values().filter_map(|a| match a.completion {
+            Some((row, 3, sub)) => Some((a.index, row, sub)),
             _ => None,
         })
-        .collect();
+    };
+    let done = marks().filter(|(index, _, sub)| c.completions.contains_key(index) || subs.is_some_and(|m| m.get(sub) == Some(&2)));
+    let asked = c.profile_object.as_deref().map(crate::investment::starter_quest::asked_missions).unwrap_or_default();
     Progress {
-        done,
+        done: done.map(|m| m.1).collect(),
+        wanted: marks().filter(|(index, ..)| asked.contains(index)).map(|m| m.1).collect(),
+        spare: 0,
         level: c.summary.as_ref().map(|m| m.level),
         class: crate::player_store::guardian_class(c.profile_object.as_deref()),
     }
@@ -240,6 +255,16 @@ fn profile_unlocks(object: &[u8]) -> Vec<u16> {
         .map(|e| u16::from_le_bytes([e[0], e[1]])).collect()
 }
 
+/// Jagged Purpose, and the flag Eris's offer of A Light in the Dark asks for (vendor 30's interaction 36: 6096 and not 6937).
+pub const JAGGED_PURPOSE: u32 = 246897088;
+const THORN_OFFER: u16 = 6096;
+
+/// Whether the profile holds a Jagged Purpose, in any of its slots.
+pub(crate) fn holds_purpose(profile: &[u8]) -> bool {
+    let s = crate::investment::snapshot::Snapshot { profile: profile.to_vec(), ..Default::default() };
+    crate::content::item_index(JAGGED_PURPOSE).is_some_and(|c| s.quantity(c) > 0)
+}
+
 /// The served unlock list of `s`'s character; `list` unchanged with the knob off.
 pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if !enabled() {
@@ -249,11 +274,43 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         let held = s.chr().profile_object.as_deref().map(profile_unlocks).unwrap_or_default();
         list.retain(|f| !held.contains(f));
     }
-    let (out, dropped) = open_flags(list, &progress(s));
+    if s.chr().profile_object.as_deref().is_some_and(holds_purpose) && !list.contains(&THORN_OFFER) && list.len() < LIST_MAX {
+        list.push(THORN_OFFER);
+    }
+    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default() {
+        if !list.contains(&f) && list.len() < LIST_MAX {
+            list.push(f);
+        }
+    }
+    let prison = s.chr().profile_object.as_deref().map(|p| prison_flags(p, d1_bap::modifier_weeks::now())).unwrap_or_default();
+    let (mut out, dropped) = open_flags(list, &Progress { spare: prison.len(), ..progress(s) });
     if !dropped.is_empty() {
         tracing::warn!("      ⛔ {KNOB}: the unlock list is full ({LIST_MAX}); not yet open: {}", dropped.join(", "));
     }
+    if out.len() + prison.len() <= LIST_MAX {
+        out.extend(prison);
+    } else {
+        tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", out.len());
+    }
     out
+}
+
+/// The Prison of Elders' challenges, for who has finished its level 28 (completion [`PRISON_DONE`]; the arenas' rules ask for the same
+/// flag, 291). [`PRISON_OPEN`] opens their nodes on the Reef's map, and each has a pair of flags for its week: one its node reads, one
+/// its rule. The client's own schedule (content 0x80a5e24f) turns the pairs on in a round of five weeks, one arena of level 32 and one
+/// of level 34 each, from 19 May 2015 without a gap to September 2016. This goes on with that round. Skolas's Revenge stays on by itself.
+fn prison_flags(profile: &[u8], now: i64) -> Vec<u16> {
+    const PRISON_DONE: usize = 145;
+    const PRISON_OPEN: u16 = 1762;
+    const FIRST: i64 = 1_432_026_000; // Tuesday 19 May 2015, 09:00 UTC
+    // Broken Legion and Urrox's Grudge, Urrox's Grudge and The Forever Eater, The Forever Eater and Machine Wrath,
+    // Machine Wrath and Cult of the Worm, Cult of the Worm and Broken Legion.
+    const WEEKS: [[u16; 2]; 5] = [[2984, 3002], [3000, 2990], [2988, 2994], [2992, 2998], [2996, 2986]];
+    if profile.get(layout::COMPLETIONS + PRISON_DONE) != Some(&2) {
+        return Vec::new();
+    }
+    let week = WEEKS[(now - FIRST).div_euclid(7 * 86_400).rem_euclid(5) as usize];
+    std::iter::once(PRISON_OPEN).chain(week.into_iter().flat_map(|f| [f, f + 1])).collect()
 }
 
 /// Add the frontier's unlock values for the playing character to `values`. Where a held quest already
@@ -280,6 +337,29 @@ fn further(values: &mut Vec<(u16, u32)>, more: Vec<(u16, u32)>) {
 mod tests {
     use super::*;
     use crate::director::{eval, rules, Op, Rule};
+
+    /// Each week opens one arena of level 32 and one of level 34, and in five weeks each of the ten comes once: by the
+    /// content's own launch rules, for who has finished level 28.
+    #[test]
+    fn the_prisons_challenges_come_round_in_five_weeks() {
+        let mut profile = vec![0u8; layout::OBJECT_BYTES];
+        let start = 1_432_026_000;
+        assert!(prison_flags(&profile, start).is_empty(), "level 28 first");
+        profile[layout::COMPLETIONS + 145] = 2;
+        let mut seen = Vec::new();
+        for week in 0..5 {
+            let mut on = prison_flags(&profile, start + week * 7 * 86_400);
+            assert_eq!(on, prison_flags(&profile, start + (week + 71 * 5) * 7 * 86_400), "the round goes on");
+            on.extend([291, 834, 2668, 2670]);
+            let flag = |f: u16| if on.contains(&f) { 2 } else { 0 };
+            let open: Vec<u16> = (28..=37).filter(|i| rules()[i].iter().all(|e| eval(e, &flag, &|_| 0) == Some(true))).collect();
+            assert_eq!(open.len(), 2, "week {week}: {open:?}");
+            assert_eq!(open.iter().filter(|i| [28, 30, 32, 34, 36].contains(*i)).count(), 1, "one of level 32: {open:?}");
+            seen.extend(open);
+        }
+        seen.sort_unstable();
+        assert_eq!(seen, (28..=37).collect::<Vec<u16>>());
+    }
 
     const NODES: &str = include_str!("../../../../fixtures/56578/progression/story-nodes.tsv");
     const PROFILE: &str = include_str!("../../../../profiles/lab-base.env");
@@ -377,7 +457,7 @@ mod tests {
     /// each time. Returns the longest served list and what never fitted while open.
     fn walk(base: &[u16], class: u8, level: u32, last_first: bool) -> (usize, BTreeSet<&'static str>) {
         let (nodes, row_nodes, rules) = (nodes(), row_nodes(), rules());
-        let mut p = Progress { done: BTreeSet::new(), level: Some(1), class: Some(class) };
+        let mut p = Progress { done: BTreeSet::new(), level: Some(1), class: Some(class), ..Default::default() };
         assert_eq!(open_flags(base.to_vec(), &p).0, base, "a new Guardian is served the list as it is");
         assert!(open_values(&p).is_empty());
         // 131: A Guardian Rises, which every Guardian this far has done.
@@ -431,7 +511,7 @@ mod tests {
         for class in 0..3 {
             for one in std::iter::once(None).chain(all.iter().map(|f| Some(*f))) {
                 for done in [all.iter().copied().filter(|f| Some(*f) != one).collect(), one.into_iter().collect(), BTreeSet::from_iter([3849].into_iter().chain(one))] {
-                    let p = Progress { done, level: Some(40), class: Some(class) };
+                    let p = Progress { done, level: Some(40), class: Some(class), ..Default::default() };
                     let (_, dropped) = open_flags(base.clone(), &p);
                     assert!(dropped.is_empty(), "{dropped:?}");
                     short |= !open_flags(list.clone(), &p).1.is_empty();
@@ -469,7 +549,7 @@ mod tests {
         for (level, class) in (1..=40).flat_map(|l| (0..3).map(move |c| (l, c))) {
             // Nothing of the campaign past The Coming War (or not even that) is ever finished.
             for coming_war in [None, Some(3823)] {
-                let mut p = Progress { done: [131, BLACK_GARDEN].into(), level: Some(level), class: Some(class) };
+                let mut p = Progress { done: [131, BLACK_GARDEN].into(), level: Some(level), class: Some(class), ..Default::default() };
                 p.done.extend(coming_war);
                 loop {
                     let served = open_flags(b.clone(), &p).0;
@@ -487,7 +567,7 @@ mod tests {
     #[test]
     fn a_level_passes_a_mission_that_cannot_be_finished() {
         // Nothing past The Black Garden done: at level 40 the whole chain is unlocked.
-        let p = Progress { done: [BLACK_GARDEN].into(), level: Some(40), class: Some(0) };
+        let p = Progress { done: [BLACK_GARDEN].into(), level: Some(40), class: Some(0), ..Default::default() };
         for r in rows().iter().filter(|r| r.class_of(&p)) {
             let inside = matches!(r.name, "A Ranger Found" | "Bound by Fire" | "Patrol the Dreadnaught" | "Fear's Embrace");
             assert!(inside || !r.after.iter().any(|c| c.contains(&Need::Done(3849))) || r.unlocked(&p), "{}", r.name);
@@ -499,16 +579,32 @@ mod tests {
     #[test]
     fn without_room_for_its_prerequisites_a_row_adds_nothing() {
         let full: Vec<u16> = (6001..6001 + LIST_MAX as u16 - 1).collect();
-        let p = Progress { done: [BLACK_GARDEN].into(), level: Some(25), class: Some(0) };
+        let p = Progress { done: [BLACK_GARDEN].into(), level: Some(25), class: Some(0), ..Default::default() };
         let served = open_flags(full.clone(), &p).0;
         assert!(served.iter().all(|f| full.contains(f) || matches!(f, 5701..=5704)), "{served:?}");
+    }
+
+    /// The Sleeper Stirs needs The First Firewall, which many have finished before they held it (a tester's report, 1 January 2027).
+    #[test]
+    fn a_finished_mission_a_held_quest_asks_for_is_open_before_other_replays() {
+        for class in 0..3 {
+            let done: BTreeSet<u16> = rows().iter().flat_map(|r| r.done.iter().copied()).collect();
+            let p = Progress { done, level: Some(40), class: Some(class), spare: 5, ..Default::default() };
+            let firewall = |p: &Progress| {
+                let served = open_flags(base(), p).0;
+                assert!(served.len() + p.spare <= LIST_MAX, "the Prison's flags fit: {}", served.len());
+                [3409, 4821].iter().all(|f| served.contains(f))
+            };
+            assert!(!firewall(&p), "the list is full before its row");
+            assert!(firewall(&Progress { wanted: [3843].into(), ..p }));
+        }
     }
 
     #[test]
     fn a_mission_finished_out_of_order_opens_what_follows_it() {
         let (nodes, rules) = (nodes(), rules());
         // The Dreadnaught picked from the launcher, nothing before it.
-        let p = Progress { done: [3850].into(), level: Some(10), class: Some(1) };
+        let p = Progress { done: [3850].into(), level: Some(10), class: Some(1), ..Default::default() };
         let w = World::of(&p);
         assert!(w.selectable(&nodes, &[0x13bc_934c]), "The Coming War");
         assert!(w.selectable(&nodes, &[0xbb66_2928]), "Enemy of My Enemy");
@@ -520,7 +616,7 @@ mod tests {
 
     #[test]
     fn finished_quest_lines_are_served_as_minus_one() {
-        let p = Progress { done: [3849, 3825, 5715].into(), level: Some(40), class: None };
+        let p = Progress { done: [3849, 3825, 5715].into(), level: Some(40), class: None, ..Default::default() };
         let v = open_values(&p);
         for index in [951, 982, 1473] {
             assert!(v.contains(&(index, u32::MAX)), "{index}: {v:?}");

@@ -22,6 +22,7 @@ object o_gate_exit_screen
 encounter_handle bundle_6e792092
 encounter_handle bundle_26f3186d
 encounter_handle bundle_cc212d95
+encounter_handle strike_oyster  # recorded sequences
 
 script init(): pass
 
@@ -48,3 +49,12 @@ script main():
     kill_bowl_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_bowl_generic_objective.finish()
     sleep_until(bundle_6e792092.exit_reached() or bundle_cc212d95.entered())
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_bowl_generic_objective.seq_is_up())
+    strike_oyster.music_cue1.cue_mask(1)
+    strike_oyster.music_cue1.cue_start()
+    strike_oyster.music_intro.cue_start()
+# end of recorded sequences

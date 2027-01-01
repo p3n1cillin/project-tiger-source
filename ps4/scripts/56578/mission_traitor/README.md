@@ -66,7 +66,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | 2 | `phase_lower_tower_elevator` | `lower_tower` (96) | eliminate the vanguard, then the tower elevator | `bundle_253d3c66` | the Vex and Fallen squads, then the Vex and cloud squads, each done once dead (ours) |
 | 3 | `phase_tower_cross` | `lower_tower` (96, then 192) | ascend the tower (goto), cross the chasm (goto) | `bundle_253d3c66`, `bundle_8a595800`, `bundle_4c527387` | the major Vandal squad; the chasm squads; the platforms over the chasm; the two triggers |
 | 4 | `phase_tower_find` | `tower` (192) | find the boss (goto) | `bundle_8a595800` | the boss and end cloud squads; the trigger |
-| 5 | `phase_tower_kill` | `tower` (192) | kill the boss | `bundle_8a595800` | below 5% health starts capture with D1_SCRIPTS_SKOLAS_CAPTURE=1 (#1290). Otherwise the squad must also fall |
+| 5 | `phase_tower_kill` | `tower` (192) | kill the boss | `bundle_8a595800` | below 5% health starts capture with D1_SCRIPTS_SKOLAS_CAPTURE=1 (#1290). Otherwise the squad must also fall. The mid platform's cloud, the captain's reinforcement, the captain with his vandals and the bottom shanks come during the fight (below) |
 | 6 | `phase_tower_outro` | `tower` (192) | none | none | `set_activity_complete()` after a short wait (open value), the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run.
@@ -83,6 +83,7 @@ The test also checks that every declared member (99 of them) is a row of its bun
 - Squad tasks, their triggers and the gaps between steps follow the 56578 reference notes (values and order only; the code and words are ours). No wait on a trigger, a health reading or the party is capped; the reference's are not. Not seen in game yet.
 - The platforms' cycle and offsets follow the 56578 reference notes, one source; not observed.
 - The Awoken ship at the capture (`awoken_escort_prefab`): that its two objects are made at device position 0 and go to 0.3 (`o_escort_c`) and 1 (`o_scanline`) is recorded, with no moment. That a ship comes once he has fallen and before Petra's closing lines is from a community transcript (Destinypedia). Ours: both start with the capture performance, 0.5 s after they are made, and only when the capture is on. Not seen in game yet.
+- The last squads of the tower (`cloud_mid_squad`, `sq_cap_reinf01`, `sq_captain` with `sq_cap_vandals`, `sq_shanks_btm`): that they come, and in this order, is from one run of the live capture; it gives no moment. From the content: their places, the cloud's being where the mid Shanks come, and a task named after the reinforcement (`cap_reinf`) and one named after the bottom Shanks (`shanks_btm`). Inferred: that they go to those tasks. Ours: the moments (the cloud with the mid Shanks, the others 17, 34 and 51 s after them), and that the captain and his vandals get no task. Nothing waits for them, and none comes once the boss is taken. Not proof: no recorded order names them, and the bundle also names a captain in what belongs to Skolas himself, so whether every difficulty has them is open. Not seen in game yet.
 - 3 s: the wait before the activity completes. Open value, ours.
 - Which squads each objective counts, that the kill-boss steps are sequential and that the boss squad is what the kill counts are ours.
 

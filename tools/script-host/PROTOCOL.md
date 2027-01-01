@@ -63,9 +63,9 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `player_spawned` | `key?` | client incident `player_spawned` | marks the player ready; the scripts start waiting on players. `key`: whom the report names, a guest too; else who sent it |
 | `player_died` / `player_respawned` | `key` | client incident `player_died` / player sense | dead players, for a hard wipe and for `is_down()`. `key`: as with `player_spawned` |
 | `trigger` | `bundle, type_index, key?` | incident 3403 (`player_trigger`) | the player trigger fired; `key`: who tripped it (`<player_trigger>.tripped_by()`) |
-| `cinematic_finished` | `bundle, type_index` | incident 891, with the row from its body | the cinematic row is done |
+| `cinematic_finished` | `bundle, type_index, key?` | incident 891 | In Wrath, a keyed finish counts alongside skips once per current player for the active playback. Leaving removes the player and their vote. An unkeyed finish remains authoritative for older hosts. |
 | `cinematic_skipped` | `bundle, type_index, key` | incident 1726 | counted per player; the cinematic finishes once every listed player asked (one player: at once). The host may instead decide and send `cinematic_finished` |
-| `incident` | `id` or `name_hash` or `name`; `bundle`/`type_index`/`key` where the name needs them | any other client incident | translated through the 56578 catalogue (below); `player_spawned`, `cinematic_finished` and `cinematic_skip` with a row go where the messages above go, and anything else goes to the scripts' incident listeners by name hash |
+| `incident` | `id` or `name_hash` or `name`; `bundle`/`type_index`/`key` where the name needs them | any other client incident (the bot router may annotate a real delivery with an optional `source_object` row name) | translated through the 56578 catalogue (below); `player_spawned`, `cinematic_finished` and `cinematic_skip` with a row go where the messages above go, and anything else goes to the scripts' incident listeners by name hash |
 | `squad_alive` | `bundle, type_index, count` | udt 6, squad live count (`sense.rs`) | `alive_count()` |
 | `squad_state` | `bundle, type_index, state` | udt 6, the squad record's state byte (B image `+0x19`) on a decoded change | only for a squad that never sent `squad_alive`: a `1` after a `2` or `3` counts as reported alive then at 0 (`held_down()`); a `2`/`3` after that stands it back up. Meaning of the states not established: one tester run (15 Dec). `<squad>.is_fighting()` is the state 3 |
 | `squad_combat` | `…, count` | udt 6 | in-combat count |
@@ -85,6 +85,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `safe_zone` | `bundle, type_index, inside` | udt 6 kind 0x1B (B tag 0x8080077E), i32 at image +0, on a change (`D1_AH_SCRIPTS_OBJECT_STATES`) | `any_objects_are_inside()`: how many objects of its filter stand in the zone; `<safe_zone>.count_inside()` |
 | `monitor_all` | `bundle, type_index, all` | udt 6 kind 0x1C (B tag 0x808005C3), bool at image +1, on a change (`D1_AH_SCRIPTS_OBJECT_STATES`) | `pm_*.test_all_inside()`: every player stands in the volume |
 | `player_monitor` | `bundle, type_index, count` | udt 6 kind 0x1C (B tag 0x808005C3), count at image +4, on a decoded change only (`D1_AH_SCRIPTS_PLAYER_MONITOR`) | `pm_*.get_count()` / `test_any_inside()` |
+| `farm_positions` | `sample, poses` | Optional local position adapter. The stock hosted bridge does not supply this stream. | Each complete snapshot maps roster keys to finite `[x,y,z]` positions. Use increasing capture times in seconds from one clock. Duplicate or older reports are ignored. A gap over 0.8 seconds in capture or script time interrupts a hold. Missing runners must leave and enter again. If a lone runner is on the target without a valid outside observation, the host logs `Server Farm reenter section N` once while that runner remains alone there. A local adapter can increment `farm_retry` for the matching display so the assigned bot repeats the jump. The deadline stays fixed. Guest keys outside the roster count only for the original solo operator in local bot mode. |
 | `actor_state` | `bundle, type_index, generation, cookie, pc, heartbeat?, failed` | udt 6 kind 2 (B tag 0x808005D9) on a decoded change (`D1_AH_SCRIPTS_MEMBER_STATES`): the incarnation the member applied (+0), its command script's current order (+0xC; the order count once the script ended), the cookie it took (+0x10), creation failed (+0x44); `heartbeat` (+0x14, up every few seconds while an order runs) only where the row settings are on | a named member's command script progress (covers the planned `actor_command_script`) |
 | `passenger_state` | `bundle, type_index, generation, passenger` | udt 6 kind 0x25 (B tag 0x8080228D) on a decoded change (`D1_AH_SCRIPTS_MEMBER_STATES`): the generation the seat committed and who it holds (`null`: none) | a seat's rider is aboard / dropped |
 | `health` | `…, current, max` | udt 6 (later) | |
@@ -98,15 +99,15 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `actor_command_script` | `…, cookie_running?, heartbeat?, pc_reached?` | udt 6 (later) | |
 | `actor_state` | `bundle, type_index, generation, cookie, pc, failed` | named member report, when enabled by the host | updates command progress only when generation and cookie match a command issued to the current actor, creation succeeded and the program counter is in range |
 | `passenger_state` | `bundle, type_index, generation, passenger` | seat report, when enabled by the host | logs a matching acknowledgement for the current seat/release generation. No script wait reads this report yet |
-| `device` | `…, position, position_stamp` | udt 6 (later) | |
+| `device` | `bundle, type_index, position, position_stamp` | udt 6 kind 0x16 (B tag 0x80803167: position +0, counter +4) and kind 4 (the component 0x80802A74 in B), on a new counter or an end reached (`D1_AH_SCRIPTS_DEVICE_ROWS`) | the next `set_device_position()` on the row goes above the counter the client holds: a door that opens by itself, a used switch and the other devices of a group count on too |
 | `interactable` | `…, used, used_stamp` | udt 6 (later) | |
 | `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | a mission's run: incident 1338 (`capture`), for the zone its scripts unlocked last, once. A public area's run: incident 1338 while its event is on, for the object the event's objective counts (`progressItem`), full (`progressTenths` 10), its owner not said (-1), `resetStamp` the scripts' last one; udt 6 later | `<capturable>.is_captured()` |
 | `faction` | `…, faction` | udt 6 (later) | |
 | `safe_zone` | `…, inside` | udt 6 (later) | |
-| `interaction` | `names[]` (hashes), `key?`, `at?`, `class?` (the user's: 0 Titan, 1 Hunter, 2 Warlock) | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
+| `interaction` | `names[]` (hashes), `key?`, `at?`, `class?` (the user's: 0 Titan, 1 Hunter, 2 Warlock) | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`). Wrath also accepts an unnamed plate report within one metre of a single watched plate in the sibling `raid_promise.places.json`. Only an explicit identifier matching a single active actor can stun the boss. Public instances preserve the reported position and player for Wrath. The local Wrath team receives a `Wrath plate accepted` log when the host records the first valid plate activation in an open Aksis window. The router clears `plate_accepted` on window close, phase change or wipe. |
 | `loot` | `materials[]` (hashes) | gather incidents | |
 | `hard_wipe` | none | the membership hard-wipe handshake completed | the running phase resets (`resetCurrentPhase`) |
-| `sandbox` | `args[]` (the words after `sandbox` in a control line) | `D1_SANDBOX=1` (#1150): `phase N`, `place SQUAD [COUNT]`, `clear SQUAD\|all`, `trigger NAME`, `list` | the named step, through BullShcript's own phase jump and row actions; a bad word logs one `sandbox:` line and changes nothing (`scale` stays in the host) |
+| `sandbox` | `args[]` (the words after `sandbox` in a control line) | `D1_SANDBOX=1` (#1150): `phase N`, `place SQUAD [COUNT]`, `clear SQUAD\|all`, `kill SQUAD`, `trigger NAME`, `event NAME [OBJECT]`, `reload [N]`, `list` | the named step, through BullShcript's own phase jump and row actions; a bad word logs one `sandbox:` line and changes nothing (`scale` stays in the host) |
 | `snapshot` | none | debugging | answers `snapshot` with BullShcript's `debugSnapshot()` |
 | `end` | none | the instance closes | answers `bye`; the process exits |
 
@@ -125,6 +126,7 @@ The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_K
 |---|---|---|
 | `proto` | 1 | must be 1 |
 | `build` | `"56578"` | must be 56578 |
+| `wrath_cache` | false | the host accepts per-character Wrath cache reports for `raid_promise` |
 | `activity` | required | the `@activity` name (`cine_reveal`, `act_cosmo_m0_highway`, …) |
 | `scripts_dir` | `D1_SCRIPTS_DIR` | the 56578 script folder (Fukugen Daihon `v56578_17_04_12_1251_evil`) |
 | `tiger_dir` / `bullshcript_dir` | `D1_TIGER_DIR` / `D1_BULLSHCRIPT_DIR`, then `../third-party/Blam-Network_tiger` and `../../third-party/Blam-Network_tiger` beside the repository | the built BullShcript checkout |
@@ -134,6 +136,7 @@ The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_K
 | `phase_index` | 0 | start at a later phase (resume, debugging) |
 | `tick_hz` | 10 | script ticks per second |
 | `seed` | 1 | the scripts' random seed. The host sends a new one for each run and logs it (`random seed N`) |
+| `week` | none | the week the content's calendar has for this activity, for the one that differs by it (Challenge of the Elders, 0 to 15): a script asks with `<member>.calendar_week()`, -1 without it |
 | `log` | none | `"lua"` sends every Lua note as `log` |
 
 **The content export.** `tools/export-bundles.mjs` writes one file per world into a private
@@ -179,9 +182,10 @@ encounters (`enc_*`) are separate bundles, and only content lists which ones an 
 | `activity_flag` | `hash`, `active`, `player?` | the player rows' flags; `player`: that player's only |
 | `announce` | `name_hash`, `player?` | the host says the incident itself, to everybody: a line in the feed, an effect that waits for it (`<incident_listener>.announce(name[, player])`; a public area's goes to every member who is in it, and without a player alone) |
 | `event` | `bundle`, `event_id`, `state` (`started`, `stopped` or `refused`), `reason?` | the answer to `event_start` / `event_stop`; `refused` when the activity loads no such bundle |
+| `wrath_cache` | `player` (character key) | once per character after opening the optional cache, only if negotiated in hello. The host resolves a unique roster member during the final phase. The script stops recording claims at `activity_complete`, even if the chest is still visible or a character rejoins during results. A configured responder starts the first quest step if still due. |
 | `activity_complete` | `id` (965), `name: "activity_complete"`, `name_hash` (`0x42660690`) | send host incident 965 (udt 18): the host sends the completion envelope (965 → 3235 → 2937 → 2009 → 614) with its `0x80800595` body, decoded in #318 (`d1-activity-host/src/completion.rs`) |
 | `ended` | none; sent once | stop ticking; BAP completion through d1-responder |
-| `hard_wipe_armed` | `armed` | whether a hard wipe may start |
+| `hard_wipe_armed` | `armed` | Whether a hard wipe may start. Wrath disarms this and the client globals row when a fight clears, even while its reward phase is still running. A later fight can arm again. |
 | `all_dead` | `dead` | with `armed`, start the membership hard-wipe handshake |
 | `tick_done` | `now`, `ticks`, `time` (script seconds), `threads?` | the barrier for one tick |
 | `log` | `text`, `stub?`, `missing?` | tracing. Lines starting `⚠ ASSIST (lab, synthetic):` (the lab assist, below) are always sent, and the host counts them in the status file. `stub` names a 56578 stub that ran; `missing` names a native nothing answered. Both are always sent; other Lua notes only with `log: "lua"` |
@@ -221,6 +225,7 @@ BullShcript's scheduler is left as it is.
 | `machine` | `performance`, `cues[]` | `start_performance(name, over)`, `cue_performance(name[, of])`, `stop_performance()` | `{generation, name, override}`: a performance by name and the one that is to follow it, and the cues given since |
 | `objectFilter` | `predicates[]` | `add_player`, `add_status`, `leave_out_status`, `leave_out(volume)`, `keep_in(volume)` | besides BullShcript's: `{kind: "player", item: {player}}`, `{kind: "status", statusNameHash, remove}`, `{kind: "volume", item, inside, remove}`, applied one after the other |
 | `hopOn` | `players`, `volume`, `once` | `set_all_players()`, `keep_all_players()`, `set_volume(volume)`, `set_filter_once(filter)` | whom the effect goes on besides what a filter names; `once`: the client does not put it back on whoever has lost it |
+| `music` | `sections` | `cue_music()` | an activity's own score (row type 11): the mask of the sections that may play (`D1_AH_SCRIPTS_MUSIC_ROWS`) |
 | `ghostLink` | `enabled`, `epoch` | `start_scan()`, `stop_scan()` | what a Ghost scans: `epoch` is the number of the scan, one more with each start |
 | `lifetime` | `quarantine` | `set_quarantine(slice_set, volume, name)`, `clear_quarantine()` | `{sliceSet, volume, name}`: where the party has to be; the client puts whoever stays out of the volume at the spawn points of that name. `null` = nowhere again; absent = as it was |
 | `lifetime` | `respawnPoint` | `set_respawn_point(slice_set, name)`, `clear_respawn_point()` | `{sliceSet, name}`: the named spawn points the party comes back at. `null` = none again; absent = as it was |

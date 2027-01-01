@@ -27,6 +27,8 @@ script main():
     po_nest_boss.announce()
     raid_promise_nest_boss.begin()
     sleep_until(raid_promise_nest_boss.cleared())
+    pt_complete_phase.raid_encounter_cleared("nest_boss_phase")
+    pt_complete_phase.monitor_ready()
     chest_rewards.reveal()
     pt_complete_phase.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

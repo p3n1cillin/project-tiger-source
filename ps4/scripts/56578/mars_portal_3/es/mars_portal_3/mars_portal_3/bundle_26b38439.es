@@ -11,3 +11,4 @@ mars_portal_3_rec_mss03_020_020_trigger mss03_020_020_trigger  # recorded sequen
 mars_portal_3_rec_mss03_030_070_trigger mss03_030_070_trigger  # recorded sequences
 sequence seq_mars_portal3_cue1  # recorded sequences
 sequence seq_mars_portal3_cue2  # recorded sequences
+sequence seq_music_ascent  # recorded sequences

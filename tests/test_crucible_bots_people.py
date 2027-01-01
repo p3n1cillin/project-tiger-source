@@ -269,6 +269,12 @@ class Seats(unittest.TestCase):
             for lo, hi in ((at + 8, at + 14), (at + 0x28, at + 64), (table, table + 128), (perks, perks + 32)):
                 blob[lo:hi] = was[lo:hi]
         self.assertEqual(bytes(blob), was, 'and nothing else')
+        self.assertEqual(phantom.arm(blob, start, [(g, 33 + k) for k, g in enumerate(guns)]), 3)
+        for n, g in enumerate(guns):
+            table = 0x14E0 - start + 128 * n
+            got = dict(struct.unpack_from('<BxxxI', blob, table + 8 * k) for k in range(16))
+            self.assertEqual(got[11], 33 + n, 'who has a gun of their own hits as hard as that one')
+        blob[:] = was
         self.assertEqual(phantom.arm(blob, start, None), 0)
         self.assertEqual(phantom.arm(blob, start, (1,)), 0)
 

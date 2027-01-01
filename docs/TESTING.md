@@ -72,10 +72,12 @@ run on your own machine with one command. It is for people who change the server
 2. Run `Destiny.exe`. The home screen shows **Play** when your game and your key are already fine. The first time, the Setup
    window opens by itself ("Let's get your game ready") and shows three steps: **Find your game**, **Your tester key** and
    **Check everything**.
-3. **Find your game.** Destiny looks for your dump by itself the first time (press **Set up everything** to look again; see "Finding your dump" below). One
+3. **Find your game.** The first time, Destiny looks for your dump, checks it and prepares what is missing by itself. It does not rename a
+   folder, ask for administrator rights or open your browser until you press something (press **Set up everything** to look again; see "Finding your dump" below). One
    supported dump is filled in for you. If several are found, pick one from **Games found** (**Use this**). If it finds none,
    press **Browse...** and choose the dump folder yourself.
-4. **Your tester key.** In Discord, type `/tester-key` in our server and copy the key it gives you. In Setup, press **Paste**
+4. **Your tester key.** Press **Sign in with Discord** (**Set up everything** does it for you once your game is fine): your browser
+   opens, and the key saves itself. Or do it by hand: in Discord, type `/tester-key` in our server and copy the key it gives you. In Setup, press **Paste**
    (or click the box and press Ctrl+V). If the key is still on your clipboard when you come back to the launcher, Destiny takes it by itself and says so; a clipboard that is not a key is left alone. Spaces, quotes and capital letters do not matter. A text that is not a key is refused at
    once, and nothing is sent. The key is kept on this PC, for your Windows user only, and shown with all but its last four
    characters hidden; **Change key** replaces it (also in **Settings**, on the **Servers** tab). Never post your key.
@@ -144,7 +146,8 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
 4. If a check fails, the **Checks** panel on the right lists the failing rows first. Each row has one plain sentence,
    one button that fixes it where the launcher can (**Install PowerShell 7**, **Find my game**, **Choose folder**,
    **Prepare**, **Set up**) and **Details**, which shows what the script found and its fix text (**Copy** copies
-   it). Passing rows are listed below, one line each. Press **Check again** after a fix of your own.
+   it). Passing rows are listed below, one line each. Press **Check again** after a fix of your own (with
+   something wrong in the game's files, Setup also checks again when you come back to its window).
 5. The manual route still works. Under the big button are the boxes **Game dump** (the CUSA00219 folder, or the
    folder that holds it) and **Data folder** (where game data and run files are kept), each with **Browse...**, and
    single-step buttons: **Find my game**, **Prepare data**, **Set up network** (older emulator only) and **Check again**. Use them if
@@ -184,6 +187,21 @@ is still open) and show from the next launch. `python tools/item_manager/item_ma
 
 **Settings** (the gear at the top right, or **Options**) is a screen inside the launcher; besides Servers it has three tabs: Display,
 Controls and Keys. **Save** keeps your changes and **Cancel** leaves without saving.
+
+## Playing with friends without our servers
+
+New, and being tested. One of you hosts: the servers run on that PC, and the others play on them. Our servers can be down or full.
+
+1. The host presses **Host** under "With friends, without our servers". When the servers are up, the launcher shows a code. Send it to your friends.
+2. A friend puts the code in the box beside it and presses **Join**.
+
+- Everybody makes a Guardian on the host's PC, kept there for the next time. Your Guardian on Our servers and the one on This PC are neither used nor changed.
+- It lasts as long as the host plays. The code is a new one each time.
+- Everybody needs the same version of Project Tiger, and the host needs what This PC needs. Friends need no tester key.
+- What goes between you is encrypted. Your PC and your friend's see each other's internet address, so only give the code to people you know. When there is no direct
+  way between you, a public forwarder ([iroh](https://www.iroh.computer/)'s) passes on what it can't read.
+- Windows may ask whether `d1-link.exe` may use the network. It works either way; allowing it more often gives you the direct, faster way.
+- Not on a Mac yet. On Linux without the launcher: `d1-linux.sh host`, and `D1_LINK_CODE=... d1-linux.sh join`.
 
 ## Playing on your own local servers
 
@@ -527,10 +545,17 @@ second; write each command on its own line. With the knob off a `sandbox` line i
 | `sandbox place SQUAD [COUNT]` | Places the squad, optionally with COUNT members (1 or more, at most what the squad row holds, 32767). |
 | `sandbox clear SQUAD\|all` | Removes the named squad, or every placed squad. |
 | `sandbox kill SQUAD` | Reports the squad going down, as its client does when the party kills it, so the script's waits on it move on. A squad the client can see keeps reporting its own count, which wins. |
+| `sandbox reload [N]` | Reads the mission's script files again and starts phase N (or the running one) with them, without leaving the mission. Files that do not compile change nothing: the old scripts go on. |
+| `sandbox event NAME [OBJECT]` | Reports one of the game's events (a name, or a `0x…` hash) to the script as a client would, for example Voltage brought to a foundry: `sandbox event 0x06FBB745 station[1]`. |
 | `sandbox trigger NAME` | Fires a player trigger as if the player had crossed it. |
 | `sandbox scale X` | Squads placed from now on get their member counts times X (0.25 to 4, rounded, at least 1 where they had members); 1 = off. |
 
 `SQUAD` and `NAME` are the names `list` shows (`PHASE.NAME`); the bare name works when only one row has it.
+`D1_AH_LAB_START=<file>` (off in every profile) starts any mission from any other's place on the map: the file holds `FROM INDEX
+[PHASE REGION]`, for example `304 180 0 16`, and is read at every join. An empty file changes nothing.
+
+On **This PC** the launcher turns the sandbox on, and **F10 > Tester** has the same as buttons (native/README.md).
+
 A bad name or number changes nothing and logs one line (`sandbox: ...`) saying why. These checks run offline in
 `cargo test -p d1-activity-host` and `tools/script-host/test/sandbox.test.mjs`; what the client does with the
 rows is shown only by a lab run.

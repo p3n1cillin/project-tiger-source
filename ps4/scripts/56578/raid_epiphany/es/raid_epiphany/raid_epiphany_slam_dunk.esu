@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\raid_epiphany\raid_epiphany_slam_dunk.esu
+#
+# The secret room's Relic and the statue it is thrown into (rows slam_dunk.* in the Transept's bundle).
+# From the content: Relic, statue and place are the same three objects as at the statues of the Hall of
+# Souls, so they are handled as there (raid_epiphany_statue_lock): only who carries the Relic can use
+# the statue, and who drops it or dies finds it where it lay. Ours: that the next Relic lies there half
+# a second after the last one was put in. fil_light_holder has a second row that nothing here uses.
+
+static_array<object, 1> o_interactable
+static_array<object, 1> o_light
+static_array<object, 1> o_receptacle_start
+static_array<object_filter, 2> fil_light_holder
+static_array<interactable, 1> _place
+int _in = 0                    # how often a Relic was put in
+
+def user_import():
+    _place[0].import_only_bind(o_interactable[0])
+
+def begin():
+    fil_light_holder[0].clear()
+    _place[0].set_enabled_player_filter(fil_light_holder[0])
+    o_interactable[0].create()
+    sc_relic.restart()
+
+def count():
+    return _in
+
+script sc_relic():
+    while true:
+        o_receptacle_start[0].snap_device_position(0.5)
+        o_receptacle_start[0].create()
+        o_light[0].make_carryable()
+        o_light[0].create()
+        sleep_until(o_light[0].holder() != "" or not o_light[0].is_alive(), 0.1)
+        bearer = o_light[0].holder()
+        if bearer != "":
+            o_interactable[0].next_user()          # what was used before is not his
+            fil_light_holder[0].add_player(bearer)
+            o_receptacle_start[0].snap_device_position(0.1)
+            if is_put_in(bearer):
+                _in = _in + 1
+            fil_light_holder[0].clear()
+        o_light[0].delete_object()
+        sleep(0.5)
+
+# True once he has put it into the statue, false when he has it no more.
+def is_put_in(bearer):
+    while o_light[0].holder() == bearer and o_light[0].is_alive():
+        if o_interactable[0].next_user() != "":
+            return true
+        sleep(0.1)
+    return o_interactable[0].next_user() != ""

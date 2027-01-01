@@ -7,10 +7,9 @@
    "teams": 2,
    "team_size": 6,
    "max_players": 12,
-   "score_limit": 15000,
+   "score_limit": 20000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -57,7 +56,7 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 20,000 points, 12:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -69,7 +68,6 @@
    "score_limit": 15000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -130,9 +128,8 @@
    "team_size": 6,
    "max_players": 12,
    "score_limit": 10000,
-   "time_limit_s": 600,
+   "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -177,7 +174,7 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 10,000 points, 12:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -186,15 +183,14 @@
    "teams": 2,
    "team_size": 6,
    "max_players": 12,
-   "score_limit": 20000,
-   "time_limit_s": 720,
+   "score_limit": 110000,
+   "time_limit_s": 420,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
      "incident": "player_kill",
-     "points": 100,
+     "points": 1000,
      "stat": "score",
      "credit": "both"
     },
@@ -229,7 +225,55 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; about 110,000 points, 7:00, 1,000 a kill (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+   }
+  },
+  {
+   "id": "mayhem_rumble",
+   "name": "Mayhem Rumble",
+   "teams": 0,
+   "team_size": 6,
+   "max_players": 6,
+   "score_limit": 25000,
+   "time_limit_s": 420,
+   "rounds": null,
+   "tie": "draw",
+   "scoring": [
+    {
+     "incident": "player_kill",
+     "points": 1000,
+     "stat": "score",
+     "credit": "both"
+    },
+    {
+     "incident": "player_kill",
+     "points": 1,
+     "stat": "kills",
+     "credit": "player"
+    },
+    {
+     "incident": "player_death",
+     "points": 1,
+     "stat": "deaths",
+     "credit": "player"
+    },
+    {
+     "incident": "player_assist",
+     "points": 1,
+     "stat": "assists",
+     "credit": "player"
+    }
+   ],
+   "objective": null,
+   "type_hashes": [
+    976536573
+   ],
+   "records": [
+    3247626453
+   ],
+   "evidence": {
+    "kind": "stand-in",
+    "source": "team sizes: the playlists' manifest maxPlayers; 25,000 points, 7:00, 1,000 a kill (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -238,10 +282,9 @@
    "teams": 0,
    "team_size": 6,
    "max_players": 6,
-   "score_limit": 2000,
+   "score_limit": 2500,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -272,19 +315,17 @@
    "objective": null,
    "type_hashes": [
     55476966,
-    976536573,
     3597531865,
     3695721985
    ],
    "records": [
     619644387,
     1500510289,
-    3247626453,
     3272747891
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 2,500 points, 10:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -294,9 +335,8 @@
    "team_size": 3,
    "max_players": 6,
    "score_limit": 5000,
-   "time_limit_s": 600,
+   "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -339,7 +379,7 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 5,000 points, 12:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -348,10 +388,9 @@
    "teams": 2,
    "team_size": 2,
    "max_players": 4,
-   "score_limit": 3000,
-   "time_limit_s": 600,
+   "score_limit": 3500,
+   "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -382,7 +421,6 @@
    "objective": null,
    "type_hashes": [
     3433065842,
-    3828541881,
     3957072814
    ],
    "records": [
@@ -391,7 +429,65 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 3,500 points, 12:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+   }
+  },
+  {
+   "id": "crimson_doubles",
+   "name": "Crimson Doubles",
+   "teams": 2,
+   "team_size": 2,
+   "max_players": 4,
+   "score_limit": null,
+   "time_limit_s": null,
+   "rounds": {
+    "wins_needed": 5,
+    "time_limit_s": 120,
+    "respawn": false
+   },
+   "tie": "zone",
+   "scoring": [
+    {
+     "incident": "player_kill",
+     "points": 100,
+     "stat": "score",
+     "credit": "both"
+    },
+    {
+     "incident": "player_kill",
+     "points": 1,
+     "stat": "kills",
+     "credit": "player"
+    },
+    {
+     "incident": "player_death",
+     "points": 1,
+     "stat": "deaths",
+     "credit": "player"
+    },
+    {
+     "incident": "player_assist",
+     "points": 1,
+     "stat": "assists",
+     "credit": "player"
+    },
+    {
+     "incident": "player_revive",
+     "points": 0,
+     "stat": "revives",
+     "credit": "player"
+    }
+   ],
+   "objective": null,
+   "type_hashes": [
+    3828541881
+   ],
+   "records": [
+    3828541881
+   ],
+   "evidence": {
+    "kind": "stand-in",
+    "source": "team sizes: the playlists' manifest maxPlayers; rounds of 2:00, five wins (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -401,9 +497,8 @@
    "team_size": 3,
    "max_players": 6,
    "score_limit": 5000,
-   "time_limit_s": 600,
+   "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -450,7 +545,7 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 12:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -459,10 +554,9 @@
    "teams": 2,
    "team_size": 6,
    "max_players": 12,
-   "score_limit": 10000,
+   "score_limit": 20000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -510,7 +604,7 @@
    ],
    "evidence": {
     "kind": "stand-in",
-    "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
+    "source": "team sizes: the playlists' manifest maxPlayers; 20,000 points, 12:00 (seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos-2026-12-30.md); the rest: limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
    }
   },
   {
@@ -522,7 +616,6 @@
    "score_limit": 10000,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -583,7 +676,6 @@
    "score_limit": 2000,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -642,8 +734,7 @@
     "time_limit_s": 120,
     "respawn": false
    },
-   "mercy_lead": null,
-   "tie": "most_alive",
+   "tie": "zone",
    "scoring": [
     {
      "incident": "player_kill",
@@ -684,8 +775,7 @@
    "records": [
     39921727,
     1628759807,
-    1685787560,
-    3828541881
+    1685787560
    ],
    "evidence": {
     "kind": "stand-in",
@@ -705,8 +795,7 @@
     "time_limit_s": 120,
     "respawn": false
    },
-   "mercy_lead": null,
-   "tie": "most_alive",
+   "tie": "zone",
    "scoring": [
     {
      "incident": "player_kill",
@@ -760,7 +849,6 @@
    "score_limit": 15000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -815,7 +903,6 @@
    "score_limit": null,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -870,7 +957,6 @@
    "score_limit": 2000,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -1427,6 +1513,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3832998222,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Rumble Supremacy; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -1446,6 +1534,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 1799056417,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Control; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1466,6 +1556,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Classic 6v6; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1483,6 +1575,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3272747891,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Rumble; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -1503,6 +1597,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Classic 3v3; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -1522,6 +1618,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 126790154,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Supremacy; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1543,6 +1641,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 3245950115,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Rift; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1560,6 +1660,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3272747891,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Rumble; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -1579,6 +1681,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3272747891,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Classic Free-For-All; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -1596,6 +1700,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1523443663,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Salvage; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1615,6 +1721,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3697757517,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Combined Arms; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1628,12 +1736,14 @@
   {
    "hash": 492319725,
    "name": "Mayhem Rumble",
-   "mode": "rumble",
+   "mode": "mayhem_rumble",
    "flavours": [
     "mayhem"
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3247626453,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Rumble; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -1651,6 +1761,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1846333087,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Sparrow Racing; level 1; party 1-6, 6 players; mode and flavour mapping is ours"
@@ -1672,6 +1784,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 305249296,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Supremacy; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1689,6 +1803,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1860850614,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Supremacy; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1708,6 +1824,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 256097247,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Clash; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1727,6 +1845,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 687969703,
+   "max_players": 4,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Doubles; level 1; party 1-12, 4 players; mode and flavour mapping is ours"
@@ -1748,6 +1868,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 505628776,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Skirmish; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -1767,6 +1889,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 619644387,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Rumble; level 1; party 1-12, 6 players; mode and flavour mapping is ours"
@@ -1788,6 +1912,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1132662376,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Zone Control; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1809,6 +1935,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 619644387,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Rumble; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -1826,6 +1954,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3954711135,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Clash; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1843,6 +1973,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3954711135,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Clash; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -1862,6 +1994,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 643069839,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Salvage; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1881,6 +2015,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3832998222,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Rumble Supremacy; level 1; party 1-12, 6 players; mode and flavour mapping is ours"
@@ -1902,6 +2038,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 505628776,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Skirmish; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1923,6 +2061,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3229030169,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Rift; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1944,6 +2084,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1628759807,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Elimination; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1963,6 +2105,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1877318273,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Rift; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -1982,6 +2126,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 39921727,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Elimination; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -1995,12 +2141,14 @@
   {
    "hash": 1443271657,
    "name": "Crimson Doubles",
-   "mode": "doubles",
+   "mode": "crimson_doubles",
    "flavours": [
     "crimson"
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3828541881,
+   "max_players": 4,
    "evidence": {
     "kind": "manifest",
     "source": "type Crimson Doubles; level 1; party 2-2, 4 players; mode and flavour mapping is ours"
@@ -2021,6 +2169,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 1641689243,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Mayhem Clash; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2038,6 +2188,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 579151588,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Zone Control; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2060,6 +2212,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3770653811,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno 6v6; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2077,6 +2231,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1846333087,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Sparrow Racing; level 1; party 1-6, 6 players; mode and flavour mapping is ours"
@@ -2096,6 +2252,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1482525111,
+   "max_players": 4,
    "evidence": {
     "kind": "manifest",
     "source": "type Doubles; level 1; party 1-2, 4 players; mode and flavour mapping is ours"
@@ -2116,6 +2274,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 505628776,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno 3v3; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2133,6 +2293,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3272747891,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Rumble; level 1; party 1-12, 6 players; mode and flavour mapping is ours"
@@ -2154,6 +2316,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3547232662,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Supremacy; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2171,6 +2335,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3954711135,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Clash; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2192,6 +2358,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 256097247,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Clash; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2213,6 +2381,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3770653811,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Control; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2230,6 +2400,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 579151588,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Zone Control; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2247,6 +2419,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 39921727,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Elimination; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2268,6 +2442,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3547232662,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Supremacy; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2289,6 +2465,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3891958345,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Clash; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2308,6 +2486,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3272747891,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Classic Free-For-All; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2325,6 +2505,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Control; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2342,6 +2524,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 39921727,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Elimination; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2361,6 +2545,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3770653811,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Control; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2380,6 +2566,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1877318273,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Rift; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2400,6 +2588,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Classic 6v6; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2420,6 +2610,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Freelance 3v3; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -2440,6 +2632,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Freelance 6v6; level 1; party 1-1, 12 players; mode and flavour mapping is ours"
@@ -2453,12 +2647,14 @@
   {
    "hash": 2586575560,
    "name": "Mayhem Rumble",
-   "mode": "rumble",
+   "mode": "mayhem_rumble",
    "flavours": [
     "mayhem"
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3247626453,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Rumble; level 1; party 1-12, 6 players; mode and flavour mapping is ours"
@@ -2481,6 +2677,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Freelance 3v3; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -2501,6 +2699,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Classic 3v3; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2518,6 +2718,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Skirmish; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2531,12 +2733,14 @@
   {
    "hash": 2877811433,
    "name": "Mayhem Rumble",
-   "mode": "rumble",
+   "mode": "mayhem_rumble",
    "flavours": [
     "mayhem"
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3247626453,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Rumble; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2554,6 +2758,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 2054289110,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Arsenal; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2574,6 +2780,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Freelance 6v6; level 1; party 1-1, 12 players; mode and flavour mapping is ours"
@@ -2593,6 +2801,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 687969703,
+   "max_players": 4,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Doubles; level 1; party 1-2, 4 players; mode and flavour mapping is ours"
@@ -2610,6 +2820,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1523443663,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Salvage; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2629,6 +2841,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 39921727,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Trials of Osiris; level 42; party 3-3, 6 players; mode and flavour mapping is ours"
@@ -2646,6 +2860,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1482525111,
+   "max_players": 4,
    "evidence": {
     "kind": "manifest",
     "source": "type Doubles; level 1; party 1-2, 4 players; mode and flavour mapping is ours"
@@ -2665,6 +2881,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 1799056417,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Control; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2682,6 +2900,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1860850614,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Supremacy; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2703,6 +2923,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3891958345,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Clash; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2722,6 +2944,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Skirmish; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2741,6 +2965,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 126790154,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Supremacy; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2760,6 +2986,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3891958345,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Mayhem Clash; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2777,6 +3005,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1523443663,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Salvage; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2794,6 +3024,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Control; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -2815,6 +3047,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 39921727,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Trials of Osiris; level 42; party 3-3, 6 players; mode and flavour mapping is ours"
@@ -2832,6 +3066,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 579151588,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Zone Control; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2851,6 +3087,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 3245950115,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Rift; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2871,6 +3109,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 505628776,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno 3v3; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2888,6 +3128,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1877318273,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Rift; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2907,6 +3149,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 643069839,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Salvage; level 1; party 1-3, 6 players; mode and flavour mapping is ours"
@@ -2926,6 +3170,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 1299692341,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Clash; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2946,6 +3192,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3770653811,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno 6v6; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -2965,6 +3213,8 @@
    ],
    "level_advantages": false,
    "matchmade": true,
+   "record": 619644387,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Inferno Rumble; level 1; party 1-1, 6 players; mode and flavour mapping is ours"
@@ -2982,6 +3232,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 3506446564,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Skirmish; level 1; party 1-12, 12 players; mode and flavour mapping is ours"
@@ -3001,6 +3253,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 1846333087,
+   "max_players": 6,
    "evidence": {
     "kind": "manifest",
     "source": "type Sparrow Racing; level 1; party 1-6, 6 players; mode and flavour mapping is ours"
@@ -3018,6 +3272,8 @@
    "flavours": [],
    "level_advantages": false,
    "matchmade": true,
+   "record": 7525123,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Control; level 1; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -3037,6 +3293,8 @@
    ],
    "level_advantages": true,
    "matchmade": true,
+   "record": 1299692341,
+   "max_players": 12,
    "evidence": {
     "kind": "manifest",
     "source": "type Iron Banner Clash; level 40; party 1-6, 12 players; mode and flavour mapping is ours"
@@ -3106,6 +3364,2171 @@
   "evidence": {
    "kind": "stand-in",
    "source": "reputation amounts: placeholder so the framework runs; the authority is the content (the scoreboard definition's rules, the activity's own tags), not exported yet; drop items: the playlists' manifest rewards (Legendary Marks, Treasure of Ages); free-for-all top three win: D1 knowledge"
+  }
+ },
+ "records": {
+  "rules": [
+   {
+    "hash": 7525123,
+    "score_to_win": 20000.0,
+    "time_limit_s": 720,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640879,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 75.0,
+     "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
+    }
+   },
+   {
+    "hash": 39921727,
+    "score_to_win": 5.0,
+    "time_limit_s": 90,
+    "respawn_s": -1.0,
+    "zone_interval_s": 0,
+    "board": 2158685196,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 126790154,
+    "score_to_win": 100.0,
+    "time_limit_s": 540,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "crest_collected": 1.0
+    }
+   },
+   {
+    "hash": 256097247,
+    "score_to_win": 7500.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 305249296,
+    "score_to_win": 120.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "crest_collected": 1.0
+    }
+   },
+   {
+    "hash": 505628776,
+    "score_to_win": 3500.0,
+    "time_limit_s": 600,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 579151588,
+    "score_to_win": 1500.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 5,
+    "board": 2170906014,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 0.0,
+     "zone_neutralized": 0.0,
+     "zone_held": 10.0,
+     "zones_all": 300.0,
+     "zone_defense_kill": 0.0,
+     "zone_offense_kill": 0.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "kill_with_1_zone": 0.0,
+     "kill_with_2_zones": 0.0,
+     "kill_with_3_zones": 0.0
+    }
+   },
+   {
+    "hash": 594581272,
+    "score_to_win": 5000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
+    }
+   },
+   {
+    "hash": 619644387,
+    "score_to_win": 1500.0,
+    "time_limit_s": 480,
+    "respawn_s": 5.0,
+    "zone_interval_s": 0,
+    "board": 2158640876,
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 25.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 643069839,
+    "score_to_win": 5000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
+    }
+   },
+   {
+    "hash": 687969703,
+    "score_to_win": 3500.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 964120289,
+    "score_to_win": 10000.0,
+    "time_limit_s": 720,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1132662376,
+    "score_to_win": 1500.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 5,
+    "board": 2170906014,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 0.0,
+     "zone_neutralized": 0.0,
+     "zone_held": 10.0,
+     "zones_all": 300.0,
+     "zone_defense_kill": 0.0,
+     "zone_offense_kill": 0.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "kill_with_1_zone": 0.0,
+     "kill_with_2_zones": 0.0,
+     "kill_with_3_zones": 0.0
+    }
+   },
+   {
+    "hash": 1242093861,
+    "score_to_win": 7500.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
+    }
+   },
+   {
+    "hash": 1299692341,
+    "score_to_win": 10000.0,
+    "time_limit_s": 720,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1482525111,
+    "score_to_win": 3500.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1500510289,
+    "score_to_win": 2500.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640876,
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 25.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1523443663,
+    "score_to_win": 7500.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
+    }
+   },
+   {
+    "hash": 1628759807,
+    "score_to_win": 5.0,
+    "time_limit_s": 90,
+    "respawn_s": -1.0,
+    "zone_interval_s": 0,
+    "board": 2158685196,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1641689243,
+    "score_to_win": 110000.0,
+    "time_limit_s": 420,
+    "respawn_s": 0.0,
+    "zone_interval_s": 0,
+    "board": 2170906013,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 1000.0,
+     "player_assist": 500.0,
+     "player_revive": 500.0,
+     "zone_captured": 1000.0,
+     "zone_neutralized": 500.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0
+    }
+   },
+   {
+    "hash": 1685787560,
+    "score_to_win": 5.0,
+    "time_limit_s": 90,
+    "respawn_s": -1.0,
+    "zone_interval_s": 0,
+    "board": 2158685196,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1799056417,
+    "score_to_win": 20000.0,
+    "time_limit_s": 720,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640879,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 75.0,
+     "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
+    }
+   },
+   {
+    "hash": 1846333087,
+    "score_to_win": 10000.0,
+    "time_limit_s": 900,
+    "respawn_s": 1.0,
+    "zone_interval_s": 0,
+    "board": 2170906915,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 1860850614,
+    "score_to_win": 120.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "crest_collected": 1.0
+    }
+   },
+   {
+    "hash": 1877318273,
+    "score_to_win": 20000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 2047484954,
+    "score_to_win": 5000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 2054289110,
+    "score_to_win": 5000.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906005,
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 25.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 2855001473,
+    "score_to_win": 5.0,
+    "time_limit_s": 90,
+    "respawn_s": -1.0,
+    "zone_interval_s": 0,
+    "board": 2158685196,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3229030169,
+    "score_to_win": 20000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3245950115,
+    "score_to_win": 20000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3247626453,
+    "score_to_win": 25000.0,
+    "time_limit_s": 420,
+    "respawn_s": 0.0,
+    "zone_interval_s": 0,
+    "board": 2170906013,
+    "points": {
+     "player_kill": 1000.0,
+     "player_assist": 250.0,
+     "player_revive": 500.0,
+     "zone_captured": 1000.0,
+     "zone_neutralized": 500.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0
+    }
+   },
+   {
+    "hash": 3272747891,
+    "score_to_win": 2500.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640876,
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 25.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3378668485,
+    "score_to_win": 200000.0,
+    "time_limit_s": 420,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906013,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 1000.0,
+     "player_assist": 500.0,
+     "player_revive": 500.0,
+     "zone_captured": 750.0,
+     "zone_neutralized": 250.0,
+     "zone_defense_kill": 250.0,
+     "zone_offense_kill": 250.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0,
+     "kill_with_1_zone": 500.0,
+     "kill_with_2_zones": 1000.0,
+     "kill_with_3_zones": 2000.0
+    }
+   },
+   {
+    "hash": 3506446564,
+    "score_to_win": 5000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3509094521,
+    "score_to_win": 15000.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906005,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3547232662,
+    "score_to_win": 70.0,
+    "time_limit_s": 420,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "crest_collected": 1.0
+    }
+   },
+   {
+    "hash": 3697757517,
+    "score_to_win": 15000.0,
+    "time_limit_s": 720,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906914,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 75.0,
+     "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
+    }
+   },
+   {
+    "hash": 3744422445,
+    "score_to_win": 10000.0,
+    "time_limit_s": 600,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2170906005,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3770653811,
+    "score_to_win": 15000.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640879,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 75.0,
+     "zone_neutralized": 25.0,
+     "zone_defense_kill": 25.0,
+     "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "kill_with_1_zone": 50.0,
+     "kill_with_2_zones": 100.0,
+     "kill_with_3_zones": 200.0
+    }
+   },
+   {
+    "hash": 3828541881,
+    "score_to_win": 5.0,
+    "time_limit_s": 90,
+    "respawn_s": -1.0,
+    "zone_interval_s": 0,
+    "board": 2158685196,
+    "quick_wipe_timer": 20,
+    "hard_wipe_ui_seconds": 14.0,
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 3832998222,
+    "score_to_win": 40.0,
+    "time_limit_s": 600,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2170906925,
+    "points": {
+     "player_kill": 0.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
+     "crest_collected": 1.0
+    }
+   },
+   {
+    "hash": 3891958345,
+    "score_to_win": 110000.0,
+    "time_limit_s": 420,
+    "respawn_s": 0.0,
+    "zone_interval_s": 0,
+    "board": 2170906013,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 1000.0,
+     "player_assist": 500.0,
+     "player_revive": 500.0,
+     "zone_captured": 1000.0,
+     "zone_neutralized": 500.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0
+    }
+   },
+   {
+    "hash": 3954711135,
+    "score_to_win": 10000.0,
+    "time_limit_s": 720,
+    "respawn_s": 3.5,
+    "zone_interval_s": 0,
+    "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   },
+   {
+    "hash": 4004432842,
+    "score_to_win": 10000.0,
+    "time_limit_s": 720,
+    "respawn_s": 7.0,
+    "zone_interval_s": 0,
+    "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
+    "points": {
+     "player_kill": 100.0,
+     "player_assist": 50.0,
+     "player_revive": 50.0,
+     "zone_captured": 100.0,
+     "zone_neutralized": 50.0,
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
+    }
+   }
+  ],
+  "evidence": {
+   "kind": "content",
+   "source": "mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit, mercy_rule_* and base_*_score. Kills, assists and objectives count for the side too, as in recorded matches"
+  },
+  "boards": [
+   {
+    "tag": 2158640874,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2158640876,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1627953657
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2158640878,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1693114805
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2158640879,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2158640880,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     3685153447,
+     2753991402,
+     3982735171
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3556184597,
+      "stat": 3685153447,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 4246287118,
+      "stat": 2753991402,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2158685196,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1875336057,
+     2383783143,
+     874307667,
+     2618648001,
+     1693114805,
+     2050698679,
+     255363842
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3406343853,
+      "stat": 1875336057,
+      "of": "killer"
+     },
+     {
+      "incident": 2295196519,
+      "stat": 2383783143,
+      "of": "victim"
+     },
+     {
+      "incident": 660996749,
+      "stat": 255363842,
+      "of": "victim"
+     }
+    ]
+   },
+   {
+    "tag": 2170906005,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     893164272,
+     4043135106,
+     3811453492,
+     4060621740,
+     3424072991,
+     1542806211,
+     912348261,
+     4026744138,
+     3236941185,
+     1943612227,
+     1294066653
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 996562923,
+      "stat": 893164272,
+      "of": "killer"
+     },
+     {
+      "incident": 1597741926,
+      "stat": 4043135106,
+      "of": "player"
+     },
+     {
+      "incident": 942548086,
+      "stat": 4060621740,
+      "of": "killer"
+     },
+     {
+      "incident": 157134611,
+      "stat": 1542806211,
+      "of": "killer"
+     },
+     {
+      "incident": 314813216,
+      "stat": 912348261,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906006,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1674820503,
+     2788501011,
+     858521185,
+     3517478877,
+     3808072105,
+     1108946134,
+     990671167
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3244620438,
+      "stat": 2788501011,
+      "of": "player"
+     },
+     {
+      "incident": 2686189,
+      "stat": 1674820503,
+      "of": "player"
+     },
+     {
+      "incident": 780116549,
+      "stat": 3517478877,
+      "of": "player"
+     },
+     {
+      "incident": 45939386,
+      "stat": 3808072105,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906013,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906014,
+    "stats": [
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     }
+    ]
+   },
+   {
+    "tag": 2170906914,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     559827428,
+     3982735171,
+     1645419775,
+     1759300789,
+     2816297454,
+     4058433572,
+     3458922621
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 889029763,
+      "stat": 559827428,
+      "of": "player"
+     },
+     {
+      "incident": 374881543,
+      "stat": 3982735171,
+      "of": "killer"
+     },
+     {
+      "incident": 712142430,
+      "stat": 1645419775,
+      "of": "player"
+     },
+     {
+      "incident": 645414892,
+      "stat": 1759300789,
+      "of": "player"
+     },
+     {
+      "incident": 1532464130,
+      "stat": 2816297454,
+      "of": "player"
+     },
+     {
+      "incident": 2218470922,
+      "stat": 4058433572,
+      "of": "killer"
+     },
+     {
+      "incident": 2533018030,
+      "stat": 3458922621,
+      "of": "killer"
+     },
+     {
+      "incident": 1227236605,
+      "stat": 3458922621,
+      "of": "killer"
+     },
+     {
+      "incident": 2474257761,
+      "stat": 3458922621,
+      "of": "killer"
+     },
+     {
+      "incident": 2533018030,
+      "stat": 3458922621,
+      "of": "killer"
+     }
+    ]
+   },
+   {
+    "tag": 2170906915,
+    "stats": [],
+    "counts": []
+   },
+   {
+    "tag": 2170906925,
+    "stats": [
+     4244086340,
+     246313506,
+     47643139,
+     3842281727,
+     938674581,
+     1266132225,
+     2978931120,
+     1710093565,
+     2711348840,
+     2166406137,
+     1329033955,
+     1191938981,
+     173861285,
+     3709027179,
+     3446165941,
+     4068214272
+    ],
+    "counts": [
+     {
+      "incident": 2295196519,
+      "stat": 47643139,
+      "of": "victim"
+     },
+     {
+      "incident": 3499382550,
+      "stat": 1266132225,
+      "of": "killer"
+     },
+     {
+      "incident": 759744449,
+      "stat": 2978931120,
+      "of": "killer"
+     },
+     {
+      "incident": 1338587926,
+      "stat": 1710093565,
+      "of": "killer"
+     },
+     {
+      "incident": 275085669,
+      "stat": 2711348840,
+      "of": "killer"
+     },
+     {
+      "incident": 3069493750,
+      "stat": 1329033955,
+      "of": "picker"
+     },
+     {
+      "incident": 3217413945,
+      "stat": 1191938981,
+      "of": "picker"
+     },
+     {
+      "incident": 725108382,
+      "stat": 173861285,
+      "of": "killer"
+     },
+     {
+      "incident": 371464682,
+      "stat": 3709027179,
+      "of": "picker"
+     },
+     {
+      "incident": 3069493750,
+      "stat": 3446165941,
+      "of": "victim"
+     }
+    ]
+   }
+  ]
+ },
+ "lobby": {
+  "options": [
+   {
+    "option": 0,
+    "sets": "score",
+    "values": [
+     2500,
+     5000,
+     10000,
+     15000,
+     20000,
+     30000
+    ]
+   },
+   {
+    "option": 1,
+    "sets": "score",
+    "values": [
+     2500,
+     5000,
+     10000,
+     15000,
+     20000,
+     30000
+    ]
+   },
+   {
+    "option": 2,
+    "sets": "score",
+    "values": [
+     2500,
+     5000,
+     10000,
+     15000,
+     20000,
+     30000
+    ]
+   },
+   {
+    "option": 3,
+    "sets": "score",
+    "values": [
+     2500,
+     5000,
+     7500,
+     10000,
+     15000,
+     20000
+    ]
+   },
+   {
+    "option": 4,
+    "sets": "score",
+    "values": [
+     2500,
+     5000,
+     7500,
+     10000,
+     15000,
+     20000
+    ]
+   },
+   {
+    "option": 5,
+    "sets": "score",
+    "values": [
+     25,
+     50,
+     100,
+     150,
+     200,
+     300
+    ]
+   },
+   {
+    "option": 6,
+    "sets": "score",
+    "values": [
+     25,
+     50,
+     100,
+     150,
+     200,
+     300
+    ]
+   },
+   {
+    "option": 7,
+    "sets": "score",
+    "values": [
+     1000,
+     1500,
+     2500,
+     3000,
+     5000
+    ]
+   },
+   {
+    "option": 8,
+    "sets": "score",
+    "values": [
+     750,
+     1000,
+     1500,
+     2000,
+     3000,
+     5000
+    ]
+   },
+   {
+    "option": 9,
+    "sets": "score",
+    "values": [
+     50000,
+     100000,
+     200000,
+     300000,
+     500000
+    ]
+   },
+   {
+    "option": 10,
+    "sets": "score",
+    "values": [
+     50000,
+     100000,
+     200000,
+     300000,
+     500000
+    ]
+   },
+   {
+    "option": 11,
+    "sets": "rounds",
+    "values": [
+     3,
+     5,
+     7,
+     10
+    ]
+   },
+   {
+    "option": 12,
+    "sets": "round_time",
+    "values": [
+     60,
+     90,
+     120,
+     180,
+     300,
+     420
+    ]
+   },
+   {
+    "option": 13,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 14,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 15,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 16,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 17,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 18,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 48,
+    "sets": "time",
+    "values": [
+     300,
+     420,
+     600,
+     720,
+     900,
+     1800
+    ]
+   },
+   {
+    "option": 50,
+    "sets": "score",
+    "values": [
+     2500,
+     5000,
+     10000,
+     15000,
+     20000,
+     30000
+    ]
+   }
+  ],
+  "evidence": {
+   "kind": "content",
+   "source": "match-options.tsv (d1-oracle content-tables): the captions are matched to what they set by their values, which are the preset tags' own"
   }
  },
  "content_limits": {

@@ -26,7 +26,7 @@ class ResponderNpid(unittest.TestCase):
         starts = [l for l in self.lines if "'d1-responder.exe'" in l and 'Start-D1Server' in l]
         self.assertGreaterEqual(len(starts), 2, 'the lab and loopback responders')
         for line in starts:
-            self.assertIn("'--npid', $npid", line)
+            self.assertRegex(line, r"'--npid', (\$npid|\$\(if \(\$friends\) \{ 'together-host' \} else \{ \$npid \}\))")
 
     def test_the_npid_is_set_once_before_the_servers_start(self):
         defs = [i for i, l in enumerate(self.lines) if re.match(r'\s*\$npid\s*=', l)]

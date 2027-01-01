@@ -28,7 +28,9 @@ trigger_volume buzzby_volume
 player_trigger buzzby_trigger bind(buzzby_volume)
 trigger_volume tv_cabal_crawler3
 player_trigger pt_cabal_crawler3 bind(tv_cabal_crawler3)
+encounter_handle bundle_1702136e  # recorded sequences
 
+bool seq_at_fda131a3 = false  # recorded sequences
 def place_group(squads):
     for sq in squads:
         sq.place()
@@ -102,6 +104,7 @@ script lane_anchor():
     sleep_until(mid_anchor_trigger.is_triggered())
     sleep(1.1)
     takeoff_object.set_device_position(1)
+    seq_at_fda131a3 = true  # recorded sequences
     sleep(0.5)
     stronghold_strobelight_object.set_device_position(1)
 
@@ -114,3 +117,11 @@ script lane_buzzby():
     sleep_until(pt_cabal_crawler3.is_triggered())
     sleep(1.4)
     buzzby_object.delete_object()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_fda131a3)
+    sleep(0.4)
+    bundle_1702136e.phm_dks_990_020_dialogue_sequence.cue_start()
+# end of recorded sequences

@@ -13,8 +13,9 @@
 # after a report of its first lock): that run is film, then gate; ours is gate, then film, because
 # the film moves the party to a slice set without the gate's bundle, and the client then ignores
 # orders to what it already has. The encounter bundle bundle_43f9e8c0 wakes on entering slice 25
-# (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours: the
-# reference does not script them).
+# (capture); its helipad squads (sq_hp_*) stay out: the recorded orders name the gate's and the
+# court's squads of the bundle and none of these, which would stand on both sides of the shut
+# gate.
 
 act_moon_m1_launchtubes_objective pf_gen_obj_find_guardian
 nav_point ap_find_guardian
@@ -36,7 +37,6 @@ script main():
     pf_gen_obj_find_guardian.announce()
     pf_gen_obj_find_guardian._player_objective.nav_point_activate(ap_find_guardian)  # waypoint: the live capture's
     bundle_43f9e8c0.open_doors()  # stand-in (ours): opened when the area's objective starts
-    bundle_43f9e8c0.begin_helipad()
     bundle_43f9e8c0.shut_gate()
     pt_guardian_down.reset()
     sleep_until(pt_guardian_down.is_triggered())
@@ -63,12 +63,19 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(pf_objective_button_false.seq_is_done())
+    bundle_d66ce681.seq_d_o2_s06.cue_stop()
+    bundle_d66ce681.seq_d_o2_s07.cue_stop()
+    bundle_d66ce681.seq_d_o2_s08.cue_stop()
+
+@startup()
+script seq_cue_3():
     sleep_until(pf_gen_obj_find_guardian.seq_is_done())
     sleep(1.7)
     bundle_d66ce681.seq_music_launchtubes.cue_mask(3)
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(pf_placement_button_false.used())
     sleep(1.2)
     bundle_d66ce681.seq_music_launchtubes.cue_mask(7)

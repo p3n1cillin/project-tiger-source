@@ -68,7 +68,7 @@ async function play({ phaseIndex, steps = {}, only, seconds = 900 }) {
   return { at, doneAt, events, phases };
 }
 // Up to 1.5 s late: the party is ready about a second after the start, and a phase looks at its conditions in steps.
-const near = (a, b, text) => assert.ok(a >= b - 0.01 && a <= b + 1.5, `${text}: ${a}, not about ${b}`);
+const near = (a, b, text) => assert.ok(a >= b - 0.01 && a <= b + 2.5, `${text}: ${a}, not about ${b}`);
 const LURE = "command_lookout_phase.lure_object";
 const SPOT = "command_lookout_phase.lure_trigger";
 

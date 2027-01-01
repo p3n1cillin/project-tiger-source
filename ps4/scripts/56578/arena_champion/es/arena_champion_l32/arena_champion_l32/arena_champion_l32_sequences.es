@@ -101,6 +101,10 @@ def start_seq_round_4():
 def done_seq_round_4():
     return seq_round_4.is_done()
 
+# every player's experience and reputation for the round that ends
+def pay_round():
+    seq_round_end.round_won(at)
+
 def start_seq_round_end():
     seq_round_end.start()
 

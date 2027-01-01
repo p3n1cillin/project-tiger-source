@@ -9,6 +9,7 @@ strike_vampire_objective kill_tank_generic_objective
 object bay_entrance_door_object
 object bay_exit_door_object
 encounter_handle bundle_9f24395b
+encounter_handle strike_vampire  # recorded sequences
 
 script init(): pass
 
@@ -23,3 +24,10 @@ script main():
     sleep_until(bundle_9f24395b.tank_cleared())
     kill_tank_generic_objective.finish()
     bay_exit_door_object.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_tank_generic_objective.seq_is_done())
+    strike_vampire.music_cue1.cue_mask(511)
+# end of recorded sequences

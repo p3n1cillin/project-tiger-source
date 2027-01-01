@@ -8,8 +8,8 @@
 # the dock table of the cliff bundle (bundle_53a9d3d7); reaching Skolas opens the door (position
 # 1) and starts the chase table, and once Skolas is counted as gone the summit objectives follow;
 # kill-summit ends when the summit's captain is dead, which takes the laser web down. The Ghost's
-# lines, the music and Skolas's performances are not written (the performance rows are declared
-# only). Skolas counts as gone once his flee trigger fires or he is dead.
+# lines and the music are not written. Skolas counts as gone once his flee trigger fires or he is
+# dead.
 
 mission_pursuit_goto_nav skolas_trigger_volume_objective
 mission_pursuit_objective damage_skolas_generic_objective
@@ -21,6 +21,7 @@ object fallen_door_object
 encounter_handle bundle_53a9d3d7
 encounter_handle mission_pursuit  # recorded sequences
 
+bool seq_at_288da241 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -35,6 +36,7 @@ script main():
     damage_skolas_generic_objective.announce()
     damage_skolas_generic_objective._player_objective.nav_point_activate(skolas_nav_point)  # waypoint: by analogy (ours)
     bundle_53a9d3d7.begin_skolas()
+    seq_at_288da241 = true  # recorded sequences
     sleep_until(bundle_53a9d3d7.is_skolas_fled())
     damage_skolas_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     damage_skolas_generic_objective.finish()
@@ -50,12 +52,30 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(kill_summit_generic_objective.seq_is_done())
+    mission_pursuit.dock_exit_dialog.cue_start()
+    mission_pursuit.skolas_ambush_dialog.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_288da241)
+    mission_pursuit.music_cue3.cue_mask(1)
+    mission_pursuit.music_cue3.cue_start()
+
+@startup()
+script seq_cue_3():
     sleep_until(damage_skolas_generic_objective.seq_is_done())
     sleep(2.6)
     mission_pursuit.skolas_intro_dialog.cue_start()
 
 @startup()
-script seq_cue_2():
+script seq_cue_4():
     sleep_until(fallen_door_object.get_device_position() == 1)
     mission_pursuit.music_cue2.cue_stop()
+
+@startup()
+script seq_cue_5():
+    sleep_until(kill_summit_generic_objective.seq_is_done())
+    sleep(0.3)
+    mission_pursuit.music_cue3.cue_mask(3)
 # end of recorded sequences

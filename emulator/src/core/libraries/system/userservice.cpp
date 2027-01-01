@@ -137,7 +137,7 @@ void AddUserServiceEvent(const OrbisUserServiceEvent e) {
     }
     for (const auto& cb : callbacks) {
         if (cb.func != nullptr) {
-            cb.func(&e, cb.userdata);
+            Core::CallGuest(cb.func, &e, cb.userdata);
         }
     }
 }

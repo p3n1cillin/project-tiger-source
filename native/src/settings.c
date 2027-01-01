@@ -646,7 +646,7 @@ enum { E_FPS, E_FPS_GUARD, E_INTERP, E_PACE, E_MOUSE_REFRESH, E_FSR, E_UPSCALE, 
 static const struct { const char *name, *env, *env2; size_t at; int real; } k_env[E_N] = {
 #define F(f) offsetof(D1Settings, f)
     [E_FPS] = {"fps", "D1_FPS", NULL, F(fps), 0},
-    [E_FPS_GUARD] = {"fps_guard", "D1_FPS_GUARD", NULL, F(fps_guard), 0},
+    [E_FPS_GUARD] = {"fps_rule", "D1_FPS_GUARD", NULL, F(fps_guard), 0},
     // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
     [E_INTERP] = {"interp", "D1_NATIVE_INTERP", NULL, F(interp), 0},
     [E_PACE] = {"pace", "D1_PRESENT_PACE", NULL, F(pace), 0},
@@ -672,7 +672,13 @@ static void put_setting(D1Settings* s, int i, float v) {
     char* p = (char*)s + k_env[i].at;
     if (k_env[i].real) *(float*)p = v; else *(int*)p = (int)v;
 }
-static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4"};
+// What a new installation gets; where it doesn't run, the next best does (d1_upscale_kind)
+#ifdef __APPLE__
+enum { UP_BEST = D1_UP_METALFX };
+#else
+enum { UP_BEST = D1_UP_FSR4 };
+#endif
+static const char* const k_up[D1_UP_KINDS] = {"off", "fsr1", "fsr3", "fsr4", "metalfx", "xess"};
 const char* d1_up_name(int kind) { return kind >= 0 && kind < D1_UP_KINDS ? k_up[kind] : "?"; }
 int d1_up_kind(const char* name) {
     for (int i = 0; name && i < D1_UP_KINDS; i++) if (!strcasecmp(name, k_up[i])) return i;
@@ -702,19 +708,25 @@ void d1_settings_load(void) {
     g_cvars_stamp_valid = 0;
     g_keys_newer = 0;
     g_set.fps = 60;
-    g_set.fps_guard = 1;
+    g_set.fps_guard = 2;
     g_set.pace = g_set.mouse_refresh = 0;
+#ifdef __APPLE__
+    g_set.vsync = 1;  // Metal offers no mailbox: without it pictures are lost and others shown twice
+#else
+    g_set.vsync = 0;
+#endif
     g_set.fullscreen = -1;
     g_set.teleport_distance = 8;
     g_set.resolution = 1080;
     g_set.display = 0;
     g_set.fsr = 1;
-    g_set.upscale = D1_UP_FSR1;
+    g_set.upscale = UP_BEST;
     g_set.fsr_sharp = 0.25f;
     g_set.fov = 0;
     g_set.volume = 100;
     g_set.stats = 0;
     g_set.prompts = 0;
+    g_set.bots = 0;
     d1_settings_default_mouse();
     d1_settings_default_keys();
     memset(g_env, 0, sizeof g_env);
@@ -736,8 +748,11 @@ void d1_settings_load(void) {
                 else if (!strncmp(k, "was.", 4) && !strcmp(k + 4, k_env[i].name)) g_env[i].was = (float)atof(v);
             }
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
-            else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
+            else if (!strcmp(k, "bots")) g_set.bots = atoi(v);
+            else if (!strcmp(k, "fps_rule")) g_set.fps_guard = atoi(v);
+            else if (!strcmp(k, "fps_guard")) { if (atoi(v) != 1) g_set.fps_guard = atoi(v); }  // up to 0.1.44, where 1 was the default
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
+            else if (!strcmp(k, "vsync")) g_set.vsync = atoi(v) != 0;
             else if (!strcmp(k, "pace") && v[0] >= '0' && v[0] <= '3' && v[1] <= ' ') g_set.pace = v[0] - '0';
             else if (!strcmp(k, "mouse_refresh")) g_set.mouse_refresh = atoi(v) != 0;
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
@@ -746,6 +761,7 @@ void d1_settings_load(void) {
             else if (!strcmp(k, "display")) g_set.display = atoi(v);
             else if (!strcmp(k, "fsr")) g_set.fsr = atoi(v);
             else if (!strcmp(k, "upscale")) { int u = d1_up_kind(v); if (u >= 0) g_set.upscale = u; }
+            else if (!strcmp(k, "full_aa")) g_set.full_aa = atoi(v) == 1;
             else if (!strcmp(k, "fsr_sharpness")) g_set.fsr_sharp = (float)atof(v);
             else if (!strcmp(k, "fov")) g_set.fov = (float)atof(v);
             else if (!strcmp(k, "mouse")) g_set.mouse = atoi(v);
@@ -856,7 +872,8 @@ void d1_settings_load(void) {
     if (!(g_set.teleport_distance >= 1 && g_set.teleport_distance <= 30)) g_set.teleport_distance = 8;
     if (g_set.resolution != 720 && g_set.resolution != 864 && g_set.resolution != 1440 && g_set.resolution != 2160) g_set.resolution = 1080;
     if (g_set.display != 1080 && g_set.display != 1440 && g_set.display != 2160) g_set.display = 0;
-    if (g_set.upscale < 0 || g_set.upscale >= D1_UP_KINDS) g_set.upscale = D1_UP_FSR1;
+    // FSR 1 isn't a choice any more, only what is left where nothing newer runs. Up to 0.1.45 it was the default and stands in every saved file.
+    if (g_set.upscale < 0 || g_set.upscale >= D1_UP_KINDS || g_set.upscale == D1_UP_FSR1) g_set.upscale = UP_BEST;
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
     if (g_set.prompts < 0 || g_set.prompts > 2) g_set.prompts = 0;
@@ -882,9 +899,15 @@ int d1_settings_resolution(int* fixed) {
     if (!said++) d1_log("[res] D1_RESOLUTION=%s: use 720p, 864p, 1080p, 1440p or 4k", e);
     return 1080;
 }
-// D1_DISPLAY: 1080p, 1440p or 4k, for a scene smaller than the display. Without it the display is as large as the scene, but not under 1080p.
+// D1_DISPLAY: 1080p, 1440p or 4k, for a scene smaller than the display. Without it, and without a choice in F10, the display is as large as the screen
+// when FSR 3.1 or 4 can bring the scene up to that (d1_settings_screen), else as large as the scene, but not under 1080p.
+static int g_screen;
+void d1_settings_screen(int w, int h) {
+    if (h > w * 9 / 16) h = w * 9 / 16;
+    g_screen = !g_set.fsr || !d1_up_temporal(g_set.upscale) || g_set.fullscreen <= 0 ? 0 : h >= 2160 ? 2160 : h >= 1440 ? 1440 : 0;
+}
 int d1_settings_display(void) {
-    int fixed, scene = d1_settings_resolution(&fixed), h = g_set.display;
+    int fixed, scene = d1_settings_resolution(&fixed), h = g_set.display ? g_set.display : g_screen;
     const char* e = envs("D1_DISPLAY", NULL);
     if (e) h = !strcasecmp(e, "1440p") ? 1440 : !strcasecmp(e, "4k") || !strcasecmp(e, "2160p") ? 2160 : 1080;
     if (h < scene) h = scene;
@@ -908,12 +931,14 @@ static void write_ini(void) {
     if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
     if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
     if (g_set.interp) fprintf(f, "interp = 1\n");
+    fprintf(f, "vsync = %d\n", g_set.vsync);
     fprintf(f, "pace = %d\nmouse_refresh = %d\n", g_set.pace, g_set.mouse_refresh);
     fprintf(f, "teleport_distance = %.3f\nresolution = %d\ndisplay = %d\n", g_set.teleport_distance, g_set.resolution, g_set.display);
-    fprintf(f, "fps_guard = %d\nfsr = %d\nupscale = %s\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, d1_up_name(g_set.upscale), g_set.fsr_sharp, g_set.fov);
+    fprintf(f, "fps_rule = %d\nfsr = %d\nupscale = %s\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, d1_up_name(g_set.upscale), g_set.fsr_sharp, g_set.fov);
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
             g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
     fprintf(f, "volume = %d\nstats = %d\nprompts = %d\n", g_set.volume, g_set.stats, g_set.prompts);
+    fprintf(f, "bots = %d\nfull_aa = %d\n", g_set.bots, g_set.full_aa);
     if (g_keys_newer) fprintf(f, "keys_newer = 1\n");
     // Keep writing key.N lines to settings.ini as a fallback/mirror (protects against read-only
     // or damaged cvars.xml and lets older builds read bindings back).

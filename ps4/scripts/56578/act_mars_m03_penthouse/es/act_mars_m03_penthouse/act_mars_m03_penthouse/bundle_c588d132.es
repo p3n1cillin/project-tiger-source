@@ -10,6 +10,7 @@ sequence seq_d_atrium_to_penthouse_s01  # recorded sequences
 sequence seq_d_atrium_to_penthouse_sfx01  # recorded sequences
 sequence seq_d_atrium_vex_s01  # recorded sequences
 sequence seq_d_downtown_obj_s01  # recorded sequences
+sequence seq_d_downtown_obj_s02  # recorded sequences
 sequence seq_d_downtown_to_atrium_s01  # recorded sequences
 sequence seq_d_downtown_travel_s01  # recorded sequences
 sequence seq_d_downtown_travel_s02  # recorded sequences
@@ -18,5 +19,6 @@ sequence seq_d_penthouse_obj_s03  # recorded sequences
 sequence seq_d_penthouse_sfx01  # recorded sequences
 sequence seq_d_penthouse_travel_s01  # recorded sequences
 sequence seq_d_plains_lz_s01  # recorded sequences
+sequence seq_m_ascent_s01  # recorded sequences
+sequence seq_m_climax_s01  # recorded sequences
 sequence seq_m_intro_s01  # recorded sequences
-sequence seq_d_downtown_obj_s02  # recorded sequences

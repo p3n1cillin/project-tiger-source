@@ -339,7 +339,8 @@ def begin_ambush():
 script sc_ambush():
     fight([sq_ambush01, sq_ambush02, sq_ambush03, sq_ambush04, sq_ambush_cloud01, sq_ambush_cloud02, sq_ambush_cloud03, sq_ambush_cloud04], [])
     fight([sq_ambush05, sq_ambush_cloud05], [])
-    sleep_until(pm_ambush06_spawn.test_any_inside())
+    # or somebody has been there already: who ran through before this wait is not asked to come back (ours)
+    sleep_until(pm_ambush06_spawn.was_entered() or pm_ambush06_spawn.test_any_inside())
     fight([sq_ambush06, sq_ambush_cloud06], [])
     ambush_done = true
 

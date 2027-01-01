@@ -2293,6 +2293,39 @@ class UpdateCheckThread(QThread):
             self.done.emit(None, None, f"{e.__class__.__name__}: {e}")
 
 
+NOTICE_FILE = D1N_DATA / "notice.txt"
+
+
+def keep_notice(playing, every=60):
+    """While playing() is true: the server's maintenance notice in the file the game shows it from (D1_NOTICE_FILE). Reading and wording
+    are the Linux launcher's (linux/d1_ui_bridge.py). Runs in a daemon thread."""
+    sys.path.insert(0, str(HERE.parents[1] / "linux"))
+    try:
+        import d1_ui_bridge as bridge
+    except ImportError:                         # a copy of native/ kept apart from the source tree
+        return
+    url = bridge.site_api_url(os.environ.get(UPDATE_ENV) or UPDATE_URL, bridge.NOTICE_PATH, url_allowed)
+    tmp = NOTICE_FILE.with_suffix(".tmp")
+    try:
+        while playing():
+            body = ""
+            try:
+                with http_open(url, "application/json", 8, same_host=True) as answer:
+                    body = answer.read(bridge.INFO_MAX + 1).decode("utf-8", "replace")
+            except (UpdateError, OSError, ValueError):
+                pass
+            text = bridge.notice_file_text(bridge.parse_notice(body), time.time())
+            NOTICE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(text, encoding="utf-8", newline="\n")
+            tmp.replace(NOTICE_FILE)
+            for _ in range(every):
+                if not playing():
+                    break
+                time.sleep(1)
+    except OSError:
+        pass                                    # no notice, never no game
+
+
 class MissionStatusThread(QObject):
     """The one status fetch at startup. A daemon thread, not a QThread: closing the launcher never waits for it and cannot abort on it, and
     an answer that lands after close is dropped."""
@@ -3669,7 +3702,7 @@ class Launcher(QMainWindow):
             form.setVerticalSpacing(14)
             form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
             self.nf = {}                      # d1native's settings.ini: key -> control
-            self.nf["fps"] = PillChoice([(str(n), str(n)) for n in (30, 60, 72, 120, 144)])
+            self.nf["fps"] = PillChoice([(str(n), str(n)) for n in (30, 40, 60, 72, 120, 144)])
             label_row(form, "Frame rate", self.nf["fps"], "72 is half of a 144 Hz screen: frame generation at 2x fills it evenly.")
             self.nf["fullscreen"] = PillChoice([("Default", ""), ("Windowed", "0"), ("Fullscreen", "1")])
             label_row(form, "Window", self.nf["fullscreen"], "The fullscreen key (F11 unless you changed it) switches for this session. The settings panel saves the window mode.")
@@ -3698,6 +3731,8 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_TOWER_NPCS"] = Switch()
             cl.addWidget(toggle_row("Tower characters", "On This PC, an Orbit session places the characters of all three Tower areas (the Cryptarch, "
                                     "the Postmaster, the Gunsmith...), not only Tower North's. On by default.", self.f["D1_LAUNCHER_TOWER_NPCS"]))
+            self.f["D1_LAUNCHER_DIRECT"] = Switch()
+            cl.addWidget(toggle_row("Connect straight to other players", "Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address. On by default.", self.f["D1_LAUNCHER_DIRECT"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
@@ -4034,7 +4069,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 w.setCurrentText(val)
             elif isinstance(w, QCheckBox):
-                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS") else val == "1")
+                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT") else val == "1")
         self.load_native_settings()
         self.tiger_edit.setText(str(tiger_dir() or read_native().get("D1N_TIGER", "")))
         self.validate_paths()
@@ -4115,7 +4150,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 upd[k] = w.currentText().strip()
             elif isinstance(w, QCheckBox):
-                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS"):
+                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT"):
                     upd[k] = "" if w.isChecked() else "0"
                 else:
                     upd[k] = "1" if w.isChecked() else ""
@@ -4372,6 +4407,9 @@ class Launcher(QMainWindow):
             self.hosted_run = ""                  # relay-items.txt of this start's run folder, once it says which one
             if self.hosted_items_port:
                 env.insert("D1_LAUNCHER_ITEMS_PORT", str(self.hosted_items_port))
+        hosted = label.startswith("Play: project's servers")
+        if hosted and os.environ.get("D1_NO_NOTICE") != "1":
+            env.insert("D1_NOTICE_FILE", str(NOTICE_FILE))
         env.insert("PATH", f"{Path.home()}/.cargo/bin:" + env.value("PATH") + ":/usr/sbin:/sbin")
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(str(self.script.parent))
@@ -4381,6 +4419,8 @@ class Launcher(QMainWindow):
         p.errorOccurred.connect(lambda e: self.say(f"could not start: {e}"))
         self.proc = p
         p.start(argv[0], argv[1:])
+        if hosted and os.environ.get("D1_NO_NOTICE") != "1":
+            threading.Thread(target=keep_notice, args=(lambda: self.proc is p,), daemon=True).start()
         self.refresh_all()
 
     def on_output(self):

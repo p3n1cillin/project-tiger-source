@@ -6,11 +6,10 @@
 # Mars, slice set 48: ambient bundle 0x4b13d95c, 12 groups, 15 squads, 2 patrol beacons. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
-# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
-# The beacons are there from the start, as the original's were in recorded missions of these areas
-# (act_mars_m01_valley). They are the posts alone: what a player uses at one is the patrol's own
-# (patrol_*).
+# place on a player or after 20 s, and again once the whole group has been dead 10 s, also with a
+# player near. Open: both numbers. Not Bungie's script. The beacons are there from the start, as
+# the original's were in recorded missions of these areas (act_mars_m01_valley). They are the
+# posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0x4b13d95c)
 ambient_mars_group_1_harvester_2_3 pf_encounter_dropship_bunker
@@ -97,7 +96,7 @@ script sc_pf_encounter_dropship_bunker():
         sleep_until(not held)
     pf_encounter_dropship_bunker.start()
     while true:
-        sleep_until(not held and pf_encounter_dropship_bunker.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_dropship_bunker.back())  # dead 10 s (open value, ours)
         pf_encounter_dropship_bunker.start()
 
 script sc_pf_encounter_simple_crossroad():
@@ -106,7 +105,7 @@ script sc_pf_encounter_simple_crossroad():
         sleep_until(not held)
     pf_encounter_simple_crossroad.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_crossroad.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_crossroad.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_crossroad.start()
 
 script sc_pf_encounter_simple_deck_a():
@@ -115,7 +114,7 @@ script sc_pf_encounter_simple_deck_a():
         sleep_until(not held)
     pf_encounter_simple_deck_a.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_deck_a.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_deck_a.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_deck_a.start()
 
 script sc_pf_encounter_simple_deck_b():
@@ -124,7 +123,7 @@ script sc_pf_encounter_simple_deck_b():
         sleep_until(not held)
     pf_encounter_simple_deck_b.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_deck_b.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_deck_b.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_deck_b.start()
 
 script sc_pf_encounter_simple_overlook():
@@ -133,7 +132,7 @@ script sc_pf_encounter_simple_overlook():
         sleep_until(not held)
     pf_encounter_simple_overlook.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_overlook.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_overlook.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_overlook.start()
 
 script sc_pf_encounter_simple_path():
@@ -142,7 +141,7 @@ script sc_pf_encounter_simple_path():
         sleep_until(not held)
     pf_encounter_simple_path.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_path.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_path.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_path.start()
 
 script sc_pf_encounter_simple_perch():
@@ -151,7 +150,7 @@ script sc_pf_encounter_simple_perch():
         sleep_until(not held)
     pf_encounter_simple_perch.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_perch.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_perch.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_perch.start()
 
 script sc_pf_encounter_simple_pit():
@@ -160,7 +159,7 @@ script sc_pf_encounter_simple_pit():
         sleep_until(not held)
     pf_encounter_simple_pit.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_pit.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_pit.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_pit.start()
 
 script sc_pf_encounter_simple_roof():
@@ -169,7 +168,7 @@ script sc_pf_encounter_simple_roof():
         sleep_until(not held)
     pf_encounter_simple_roof.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_roof.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_roof.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_roof.start()
 
 script sc_pf_encounter_simple_skybridge():
@@ -178,7 +177,7 @@ script sc_pf_encounter_simple_skybridge():
         sleep_until(not held)
     pf_encounter_simple_skybridge.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_skybridge.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_skybridge.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_skybridge.start()
 
 script sc_pf_encounter_simple_tower_anchor():
@@ -187,7 +186,7 @@ script sc_pf_encounter_simple_tower_anchor():
         sleep_until(not held)
     pf_encounter_simple_tower_anchor.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_tower_anchor.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_tower_anchor.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_tower_anchor.start()
 
 script sc_pf_encounter_simple_tower_support():
@@ -196,5 +195,5 @@ script sc_pf_encounter_simple_tower_support():
         sleep_until(not held)
     pf_encounter_simple_tower_support.start()
     while true:
-        sleep_until(not held and pf_encounter_simple_tower_support.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pf_encounter_simple_tower_support.back())  # dead 10 s (open value, ours)
         pf_encounter_simple_tower_support.start()

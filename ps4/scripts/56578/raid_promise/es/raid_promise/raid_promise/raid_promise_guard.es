@@ -3,15 +3,8 @@
 #
 # es\raid_promise\raid_promise\raid_promise_guard.es
 #
-# The Server Farm's approach: the encounter of guard_phase, in bundle 3307148441
-# (fnv1("raid_promise_guard")). Fallen waves in three lanes before the way to
-# Aksis opens. Authored from the row names; community (Destinypedia), unverified,
-# only for the idea of lane waves. Ours, not data: the party's walk-in trigger
-# (pt_intro) wakes the intro squad and a roar; the three lanes then send three
-# infantry squads each, one a round, and the dregs of each lane join in the
-# second round; the four shank squads come last. Not written: the cannons'
-# objectives, the exhaust vents, the servitor plates, the shields and wipe
-# hooks and the squad groups (README, open items).
+# Phase one of the Perfection Complex. The guards and seven vent pairs
+# belong here. The second encounter owns the shared elemental squads.
 
 @activity_bundle("raid_promise_guard")
 objective obj_infantry
@@ -28,7 +21,9 @@ static_array<squad, 4> sq_shanks
 sequence s_roar
 trigger_volume tv_intro
 player_trigger pt_intro bind(tv_intro)
-bool lanes_done = false
+bool ready = false
+static_array<object, 3> o_servitor_plate
+raid_promise_vent_controller exhaust_vent_controller
 raid_promise_squadwait cw_0
 raid_promise_squadwait cw_1
 raid_promise_squadwait cw_2
@@ -48,6 +43,7 @@ raid_promise_squadwait cw_15
 raid_promise_squadwait cw_16
 
 # The wait on a squad (ours, see raid_promise_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_c5835f84 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_intro:
         cw_0.mark()
@@ -179,18 +175,53 @@ script sc_guard():
     pt_intro.reset()
     sleep_until(pt_intro.is_triggered())
     s_roar.start()
-    place_group([sq_fallen_spawn_points, sq_intro], obj_infantry)
-    sleep_until(group_dead([sq_fallen_spawn_points, sq_intro]))
-    for round in range(0, 3):
-        place_group(lane_round(round), obj_infantry)
-        sleep_until(group_dead(lane_round(round)))
-    place_group(shank_squads(), obj_shanks)
-    sleep_until(group_dead(shank_squads()))
-    lanes_done = true
+    seq_at_c5835f84 = true  # recorded sequences
+    # sq_fallen_spawn_points has no body in the rows: waiting for it only cost the minute until the wait gave up (Project Golden Age's finding)
+    place_group([sq_intro], obj_infantry)
+    sleep_until(group_dead([sq_intro]))
+    for plate in o_servitor_plate:
+        plate.create()
+    ready = true
 
-def cleared():
-    return lanes_done
+def started():
+    return ready
+
+def wave(round):
+    place_group(lane_round(round), obj_infantry)
+
+def wave_down(round):
+    return group_dead(lane_round(round))
+
+def expose(round):
+    exhaust_vent_controller.expose(round)
+
+def breached():
+    return exhaust_vent_controller.breached()
+
+def close():
+    exhaust_vent_controller.close()
+
+def intermission_squads(round):
+    if round == 0:
+        return [sq_shanks[0], sq_shanks[1]]
+    return [sq_shanks[2], sq_shanks[3]]
+
+def intermission(round):
+    place_group(intermission_squads(round), obj_shanks)
+
+def intermission_done(round):
+    return group_dead(intermission_squads(round))
+
+def heroic():
+    return obj_infantry.is_activity_hash("0x52bb19d0") or obj_infantry.is_activity_hash("0x19a3bc56") or obj_infantry.is_activity_hash("0xc80c4bbf")
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_intro.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_c5835f84)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x7efaf")
+# end of recorded sequences

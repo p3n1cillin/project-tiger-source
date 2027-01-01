@@ -16,13 +16,15 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "d1damage.h"
 #include "d1.h"
+#include "d1bots.h"
 #include "d1mod.h"
 #include "d1mods.h"
 #include "d1scene.h"
 #include "settings.h"
 #include "d1upscale.h"
-int d1_up_can(int kind);  // upscale.c
+#include "d1mission.h"
 #include "ui.h"
 
 #pragma GCC diagnostic push
@@ -647,13 +649,13 @@ int d1_rate_current(void);
 void d1_rate_stats(float* ticks, float* speed);
 int d1_fov_available(void);
 
-static const int k_rates[] = {30, 60, 72, 120, 144, 240, 0};
-static const char* const k_rate_names[] = {"30", "60", "72", "120", "144", "240", "Max"};
+static const int k_rates[] = {30, 40, 60, 72, 120, 144, 240, 0};
+static const char* const k_rate_names[] = {"30", "40", "60", "72", "120", "144", "240", "Max"};
 
 static void tab_video(void) {
     heading("Frame rate");
     int cur = d1_rate_current(), idx = -1;
-    int n = d1_interp_enabled() ? 7 : 5;  // 240 and Max come with interpolation
+    int n = d1_interp_enabled() ? 8 : 6;  // 240 and Max come with interpolation
     for (int i = 0; i < n; i++) if (k_rates[i] == cur) idx = i;
     int pick = idx;
     if (options(NULL, k_rate_names, n, &pick) && pick >= 0) { g_set.fps = k_rates[pick]; d1_rate_set(g_set.fps); }
@@ -669,6 +671,7 @@ static void tab_video(void) {
         static const char* const rules[] = {"Do nothing", "Lower the rate", "Follow the picture"};
         options("When the game can't keep real time", rules, 3, &g_set.fps_guard);
     }
+    checkbox("V-Sync: each picture waits for the screen", &g_set.vsync);
     checkbox("Interpolated rendering: the game simulates at 30 Hz, the picture runs faster", &g_set.interp);
     if (g_set.interp != d1_interp_enabled())
         label(g_set.interp ? "Starts with the next launch (if it still says so then, the log says why)." : "Stops with the next launch.", COL_DIM);
@@ -693,7 +696,7 @@ static void tab_video(void) {
         int pick = 2;
         for (int i = 0; i < 5; i++) if (heights[i] == res) pick = i;
         if (options("Render size", names, 5, &pick)) d1_scene_want(g_set.resolution = heights[pick]);
-        if (g_set.resolution != d1_scene_height()) label("Starts with the next launch.", COL_DIM);
+        if (d1_scene_ready() ? g_set.resolution > d1_render_height() : g_set.resolution != d1_scene_height()) label("Starts with the next launch.", COL_DIM);
     }
     if (d1_scene_ready()) {
         static const char* const outs[] = {"1080p", "1440p", "4K"};
@@ -701,18 +704,22 @@ static void tab_video(void) {
         if (!getenv("D1_DISPLAY") && options("Interface and output size", outs, 3, &o)) g_set.display = o == 2 ? 2160 : o ? 1440 : 1080;
         if (d1_settings_display() != d1_render_height()) label("Starts with the next launch.", COL_DIM);
     }
-    // FSR 3.1 and 4 only where they run (upscale.c); FSR 1 also brings the picture to a larger window
-    static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4"};
+    static const char* const ups[] = {"Off", "FSR 1", "FSR 3.1", "FSR 4", "MetalFX", "XeSS"};
     const char* name[D1_UP_KINDS];
     int kind[D1_UP_KINDS], nk = 0, at = 0;
     for (int i = 0; i < D1_UP_KINDS; i++) {
-        if (i > D1_UP_FSR1 && (!d1_upscale_ready() || !d1_up_can(i))) continue;
+        if (!d1_upscale_offered(i)) continue;
         if (i == d1_upscale_kind()) at = nk;
         name[nk] = ups[i];
         kind[nk++] = i;
     }
-    if (options("Upscaling", name, nk, &at)) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
-    if (g_set.fsr && d1_scene_height() == d1_render_height()) label("Now only for a window larger than the picture. A smaller render size is upscaled as well.", COL_DIM);
+    int again = options("Upscaling", name, nk, &at);
+    if (again) { g_set.upscale = kind[at]; g_set.fsr = kind[at] != D1_UP_OFF; }
+    if (g_set.fsr && res >= d1_render_height()) {
+        if (d1_scene_ready() && d1_up_temporal(d1_upscale_kind())) again |= checkbox("Anti-aliasing at full size (smoother edges, costs some speed)", &g_set.full_aa);
+        else label("Upscales when the render size is smaller than the interface and output size.", COL_DIM);
+    }
+    if (again) d1_scene_want(d1_settings_resolution(&fixed));
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
     int fs = g_fullscreen;
     if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
@@ -813,6 +820,13 @@ static void tab_overlay(void) {
     static const char* const names[] = {"Off", "FPS", "Full"};
     options(NULL, names, 3, &g_set.stats);
     label("Shown in the top-right corner, also while this panel is closed. Full adds a graph of the frame times.", COL_DIM);
+    if (!d1_bots_available()) return;
+    heading("Bots (experimental)");
+    for (int i = 0; i < D1_BOTS_N; i++) {
+        int on = g_set.bots >> i & 1;
+        if (checkbox(d1_bots_names[i], &on)) g_set.bots ^= 1 << i;
+    }
+    label("They fill your fireteam, or both teams of a match, from the next start of such an activity on. The Director has the same switches.", COL_DIM);
 }
 
 // ---- Mods (../../mods): each with its switch; one unfolded to what it says and its settings ----
@@ -888,9 +902,10 @@ static void tab_mods(void) {
 // ---- Tester: position, teleport, item manager ----
 int d1_player_pos(float pos[3]);
 void d1_teleport(float metres, char* status, int n);
+void d1_teleport_to(const float pos[3]);
 int d1_teleport_on(void);
 static char g_tele_status[160], g_items_status[256];
-static char g_url_request[256];
+static char g_url_request[256], g_copy_request[1024], g_tester_status[200];
 float d1_ui_teleport_distance(void) { return g_set.teleport_distance; }
 void d1_ui_teleport_status(const char* s) {
     pthread_mutex_lock(&g_um);
@@ -910,17 +925,94 @@ int d1_ui_take_url(char* out, int n) {
     pthread_mutex_unlock(&g_um);
     return have;
 }
+int d1_ui_take_copy(char* out, int n) {
+    pthread_mutex_lock(&g_um);
+    int have = g_copy_request[0] != 0;
+    if (have) { snprintf(out, n, "%s", g_copy_request); g_copy_request[0] = 0; }
+    pthread_mutex_unlock(&g_um);
+    return have;
+}
 // the item manager's address: d1native's input thread works it out when the button is pressed
 // (input.c items_open: D1_ITEMS_URL, the hosted run's relay-items.txt, or This PC's 8777)
 static void fireteam_section(void);
+// a row of buttons; the one that was clicked, else -1
+static int buttons(const char* const* names, int n) {
+    int gap = U(6), w = (cw - gap * (n - 1)) / n, h = g_line + U(6), hit = -1;
+    for (int i = 0; i < n; i++)
+        if (button_at(cx + i * (w + gap), cy, w, h, names[i], 0)) hit = i;
+    cy += h + U(12);
+    return hit;
+}
+// the mission of this PC's own servers: where its scripts are, and moving them on
+static void mission_section(const D1Mission* m) {
+    char b[200];
+    heading("Mission (This PC)");
+    snprintf(b, sizeof b, "%s, step %d of %d: %s", m->world, m->step + 1, m->steps, m->name[m->step]);
+    label_wrap(b, COL_TXT);
+    cy += U(4);
+    static const char* const names[] = {"Step back", "Restart step", "Next step", "Clear enemies", "Reload scripts"};
+    int hit = buttons(names, 5), step = m->step + hit - 1, ok = 1;
+    // below the buttons: the list grows and shrinks, and they must not move under the mouse
+    for (int i = 0; i < m->waits; i++) {
+        snprintf(b, sizeof b, "waits for %s", m->wait[i]);
+        label_wrap(b, COL_DIM);
+    }
+    if (hit < 0) return;
+    if (hit < 3 && (step < 0 || step >= m->steps)) {
+        snprintf(g_tester_status, sizeof g_tester_status, "There is no step %s this one.", step < 0 ? "before" : "after");
+        return;
+    }
+    if (hit < 3) {
+        snprintf(b, sizeof b, "phase %d", step);
+        ok = d1_mission_ask(b);
+    } else ok = d1_mission_ask(hit == 3 ? "clear all" : "reload");
+    snprintf(g_tester_status, sizeof g_tester_status, "%s: %s", names[hit], ok ? "asked for. Your Guardian stays where they are." : "the servers couldn't be reached.");
+}
+// what a report needs, in one line of text
+static void where_am_i(const float* p, const D1Mission* m, char* out, size_t n) {
+    char at[96] = "no position";
+    if (p) snprintf(at, sizeof at, "x %.2f y %.2f z %.2f", p[0], p[1], p[2]);
+    if (m) snprintf(out, n, "%s, step %d (%s), %s", m->world, m->step, m->name[m->step], at);
+    else snprintf(out, n, "%s", at);
+}
 static void tab_tester(void) {
-    heading("Position");
+    static D1Mission m;
+    static float saved[3];
+    static int have_saved, marks;
     float p[3];
-    char b[160];
-    if (d1_player_pos(p)) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
+    char b[400];
+    int here = d1_player_pos(p), mission = d1_mission_now(&m);
+    heading("Position");
+    if (here) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
     else snprintf(b, sizeof b, "Not available right now (loading, or not in a world)");
     label(b, COL_TXT);
+    static const char* const names[] = {"Mark problem", "Copy position", "Save place", "Back to it"};
+    int hit = buttons(names, d1_teleport_on() ? 4 : 2);
+    where_am_i(here ? p : NULL, mission ? &m : NULL, b, sizeof b);
+    if (hit == 0) {
+        d1_log("[mark] %d: %s", ++marks, b);
+        d1_shot_request();
+        snprintf(g_tester_status, sizeof g_tester_status, "Problem %d marked. Copy report in the launcher sends the place along; a screenshot is in your screenshots folder.", marks);
+        close_panel();
+    } else if (hit == 1) {
+        snprintf(g_copy_request, sizeof g_copy_request, "%s", b);
+        snprintf(g_tester_status, sizeof g_tester_status, "Copied.");
+    } else if (hit == 2 && here) {
+        memcpy(saved, p, sizeof saved);
+        have_saved = 1;
+        snprintf(g_tester_status, sizeof g_tester_status, "Saved. It is a place of this world only.");
+    } else if (hit == 3) {
+        if (have_saved) d1_teleport_to(saved);
+        snprintf(g_tester_status, sizeof g_tester_status, have_saved ? "Going back." : "No place saved yet.");
+    }
+    if (mission) mission_section(&m);
+    if (g_tester_status[0]) label_wrap(g_tester_status, COL_DIM);
     if (d1_teleport_on()) {
+        static int unhurt, one_hit;
+        heading("Fighting (testing)");
+        int changed = checkbox("Enemies can't hurt me", &unhurt);
+        changed |= checkbox("One hit kills", &one_hit);
+        if (changed) d1_damage_testing(unhurt, one_hit);
         heading("Teleport (testing)");
         slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
         if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);
@@ -1057,6 +1149,44 @@ static int maint_current(char msg[201], char* when, int n) {
     pthread_mutex_unlock(&g_maint_m);
     return msg[0] && d1_maint_when(start, (long long)time(NULL), when, n);
 }
+// The bots' switches while the Director is open. The game's own cursor points at them.
+static float g_bots_box[D1_BOTS_N][4];  // as drawn last, 0 to 1 across the window
+static int bots_showing(void) { return !d1_ui_open() && d1_bots_available() && d1_mouse_director(); }
+static int draw_bots(int w, int x0, int y0, int win_w, int win_h) {
+    int h = g_line + U(16), x = U(12), bh = g_line + U(4);
+    fill(0, 0, w, h, COL_BG);
+    fill(0, 0, w, U(2), COL_ACC);
+    text(x, U(8), "Bots (experimental)", COL_DIM);
+    x += text_w("Bots (experimental)") + U(12);
+    float nx, ny;  // the strip covers the game's cursor: the switch under it lights up instead
+    d1_mouse_cursor_norm(&nx, &ny);
+    mx = (int)(nx * win_w) - x0; my = (int)(ny * win_h) - y0;
+    press0 = 0;
+    for (int i = 0; i < D1_BOTS_N; i++) {
+        int bw = text_w(d1_bots_names[i]) + U(20);
+        button_at(x, U(7), bw, bh, d1_bots_names[i], g_set.bots >> i & 1);
+        g_bots_box[i][0] = (float)(x0 + x) / win_w;      g_bots_box[i][1] = (float)(y0 + U(7)) / win_h;
+        g_bots_box[i][2] = (float)(x0 + x + bw) / win_w; g_bots_box[i][3] = (float)(y0 + U(7) + bh) / win_h;
+        x += bw + U(6);
+    }
+    return h;
+}
+static int bots_width(void) {
+    int w = U(18) + text_w("Bots (experimental)") + U(12);
+    for (int i = 0; i < D1_BOTS_N; i++) w += text_w(d1_bots_names[i]) + U(26);
+    return w;
+}
+int d1_ui_bots_click(float nx, float ny) {
+    if (!bots_showing()) return 0;
+    for (int i = 0; i < D1_BOTS_N; i++) {
+        const float* b = g_bots_box[i];
+        if (nx < b[0] || nx >= b[2] || ny < b[1] || ny >= b[3]) continue;
+        g_set.bots ^= 1 << i;
+        d1_settings_save();
+        return 1;
+    }
+    return 0;
+}
 static int draw_maint(int w, int h, const char* msg, const char* when) {
     fill(0, 0, w, h, COL_BG);
     fill(0, 0, w, U(3), COL_ACC);
@@ -1159,7 +1289,7 @@ static int draw_stats(int w) {
 int d1_ui_showing(void) {
     D1Invite inv;
     char msg[201], when[32];
-    return d1_ui_open() || g_set.stats || notice_current(&inv) || maint_current(msg, when, sizeof when);
+    return d1_ui_open() || g_set.stats || notice_current(&inv) || maint_current(msg, when, sizeof when) || bots_showing();
 }
 // A tab drawn into its own strip of the panel, height pixels from the layout cursor on: what does not fit is
 // reached with the wheel, and nothing is drawn or clicked outside the strip.
@@ -1195,8 +1325,8 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     D1Invite inv;
     int notice = !open && notice_current(&inv);
     char mmsg[201], mwhen[32];
-    int maint = maint_current(mmsg, mwhen, sizeof mwhen);
-    if ((!open && !g_set.stats && !notice && !maint) || win_w < 320 || win_h < 240 || max < 4) return 0;
+    int maint = maint_current(mmsg, mwhen, sizeof mwhen), bots = bots_showing();
+    if ((!open && !g_set.stats && !notice && !maint && !bots) || win_w < 320 || win_h < 240 || max < 4) return 0;
     S = win_h / 1080.0f;
     if (S < 0.7f) S = 0.7f;
     font_bake((int)(19 * S + 0.5f));
@@ -1221,6 +1351,16 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
             int h = draw_notice(nw, &inv);
             out[nr++] = (UiRect){U(16), U(16), nw, h, off};
             off += ((u64)nw * h * 4 + 255) & ~255ull;
+        }
+    }
+    if (bots) {
+        int bw = bots_width(), bh = g_line + U(16);
+        if (bw <= win_w && off + (u64)bw * bh * 4 <= cap) {
+            C = (u32*)(buf + off); CW = bw; CH = bh;
+            int x = (win_w - bw) / 2, y = win_h - bh - U(64);  // above the Director's row of buttons
+            draw_bots(bw, x, y, win_w, win_h);
+            out[nr++] = (UiRect){x, y, bw, bh, off};
+            off += ((u64)bw * bh * 4 + 255) & ~255ull;
         }
     }
     if (maint && !open) {

@@ -34,4 +34,14 @@ script seq_cue_1():
     sleep_until(obj_m2_o4a.seq_is_done())
     sleep(0.9)
     bundle_82945a01.seq_d_o2_s03.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(obj_m2_o4a.seq_is_up())
+    bundle_82945a01.seq_m_cue2.cue_mask(3)
+
+@startup()
+script seq_cue_3():
+    sleep_until(obj_m2_o4a.seq_is_done())
+    bundle_82945a01.seq_m_cue2.cue_stop()
 # end of recorded sequences

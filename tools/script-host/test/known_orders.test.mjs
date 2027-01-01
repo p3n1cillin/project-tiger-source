@@ -10,7 +10,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
-import { DefaultTask, KNOWN_ORDERS_TABLE, knownOrdersEnv, parseOrders, readOrders } from "../src/default_task.mjs";
+import { DefaultTask, KNOWN_ORDERS_TABLE, pickNameTask, knownOrdersEnv, parseOrders, readOrders } from "../src/default_task.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
@@ -19,7 +19,7 @@ import { Sidecar } from "../src/sidecar.mjs";
 const TYPES = { Objective: 3, Squad: 1 };
 const hash = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 // Both objectives have a task named for sq_grunts' stem at index 0, so the name rule would answer.
-const tasks = () => [{ name: hash("grunts"), influencer: 10 }, { name: hash("y"), influencer: 11 }];
+const tasks = () => [{ name: hash("grunts"), influencer: 1 }, { name: hash("y"), influencer: 2 }];
 const BUNDLES = [{
   bundle: 9,
   rows: [
@@ -46,7 +46,7 @@ describe("known orders", () => {
   });
 
   it("beats the name and nearest rules, and needs no other knob", () => {
-    const want = { objective: ref(7), task: 1, taskInfluencer: 11 };
+    const want = { objective: ref(7), task: 1, taskInfluencer: 2 };
     assert.deepEqual(sent(all(table(7, 1)), squad()), want);
     assert.deepEqual(sent(all(table(7, 1)), squad({ objective: ref(7) })), want);
     const alone = new DefaultTask({ bundles: BUNDLES, fnv1: hash, types: TYPES, tasks: false, first: false, known: table(7, 1) });
@@ -57,7 +57,7 @@ describe("known orders", () => {
     const bare = squad();
     assert.equal(all(table(-1, -1)).apply(bare), bare);
     // Placed with no orders, then given an objective by the script: the rules below choose the task on it.
-    assert.deepEqual(sent(all(table(-1, -1)), squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 10 });
+    assert.deepEqual(sent(all(table(-1, -1)), squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 1 });
     assert.deepEqual(sent(all(table(7, -1)), squad()), { objective: ref(7), task: undefined, taskInfluencer: undefined });
     const change = squad({ objective: ref(7) });
     assert.equal(all(table(7, -1)).apply(change), change);
@@ -66,7 +66,7 @@ describe("known orders", () => {
   it("keeps the nearest table away from a squad placed with none, also on the script's objective", () => {
     const nearest = (known) => new DefaultTask({ bundles: BUNDLES, fnv1: hash, types: TYPES, tasks: false, first: false, orders: parseOrders("0x9\t5\t6\t0\n"), known });
     const change = squad({ objective: ref(6) });
-    assert.deepEqual(sent(nearest(undefined), change), { objective: ref(6), task: 0, taskInfluencer: 10 });
+    assert.deepEqual(sent(nearest(undefined), change), { objective: ref(6), task: 0, taskInfluencer: 1 });
     assert.equal(nearest(table(-1, -1)).apply(change), change);
   });
 
@@ -74,10 +74,10 @@ describe("known orders", () => {
     const change = squad({ objective: ref(6), task: 1 });
     assert.equal(all(table(-1, -1)).apply(change), change);
     // Another objective than the table's: the script's stays and the rules below choose on it.
-    assert.deepEqual(sent(all(table(7, 1)), squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 10 });
+    assert.deepEqual(sent(all(table(7, 1)), squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 1 });
     const dt = all(table(7, 1));
     dt.apply(squad());
-    assert.deepEqual(sent(dt, squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 10 });
+    assert.deepEqual(sent(dt, squad({ objective: ref(6) })), { objective: ref(6), task: 0, taskInfluencer: 1 });
   });
 
   it("changes nothing for a squad the table does not list, or with the knob off", () => {
@@ -127,6 +127,30 @@ describe("the committed known-orders table against an export", () => {
 
 const WORLD = "act_venus_m05_vault";
 const noWorld = bundlesPathFor(WORLD, process.env) ? false : "no content export (set D1_BUNDLES_DIR)";
+describe("the name rule against the known orders", () => {
+  it("agrees with four in five of them", { skip: !(exports && existsSync(exports)) && "set D1_BUNDLES_DIR to the 56578 export" }, () => {
+    const table = readOrders(KNOWN_ORDERS_TABLE);
+    const fnv1 = (s) => [...Buffer.from(s)].reduce((h, c) => (Math.imul(h, 0x01000193) ^ c) >>> 0, 0x811c9dc5);
+    const said = new Map();
+    for (const file of readdirSync(exports).filter((f) => f.endsWith(".json") && f !== "index.json")) {
+      for (const b of JSON.parse(readFileSync(join(exports, file))).bundles) {
+        for (const row of b.rows) {
+          const key = `${b.bundle >>> 0}:${row.typeIndex}`;
+          if (row.typeId !== TYPES.Squad || said.has(key)) continue;
+          for (const [objective, task] of table.get(key) ?? []) {
+            const tasks = b.rows.find((r) => r.typeId === TYPES.Objective && r.typeIndex === objective)?.tasks;
+            const hit = task >= 0 && tasks ? pickNameTask(tasks, row.name, fnv1) : undefined;
+            if (hit) said.set(key, hit.index === task);
+          }
+        }
+      }
+    }
+    const right = [...said.values()].filter(Boolean).length;
+    console.log(`# the name rule: ${right} of ${said.size}`);
+    assert.ok(said.size > 200 && right / said.size > 0.8, `${right} of ${said.size}`);
+  });
+});
+
 describe("a replay with the committed known-orders table", { skip: noWorld }, () => {
   it("logs a listed squad's order as it is placed", async () => {
     const bs = await loadBullshcript();

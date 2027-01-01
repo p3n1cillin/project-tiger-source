@@ -11,6 +11,7 @@ player_trigger tower_trigger
 encounter_handle bundle_588daa41
 encounter_handle bundle_c6348bb7
 
+bool seq_at_da898373 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -20,5 +21,13 @@ def user_import():
 
 script main():
     bundle_588daa41.begin_waves()
+    seq_at_da898373 = true  # recorded sequences
     tower_trigger.reset()
     sleep_until(tower_trigger.is_triggered() or bundle_c6348bb7.platform_reached())
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_da898373)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xab4edcdd", "music", "0xb")
+# end of recorded sequences

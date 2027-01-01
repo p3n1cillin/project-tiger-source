@@ -146,8 +146,13 @@ they change at are `capture` (one run); tying a moment inside a phase to our eve
   `tools/script-host/tools/strike-gen/ships.mjs`) as the goliath is placed, and it and the Cabal drop squads are placed directly, as before.
   From the content: the ways and their markers. Inferred: which way is whose, from the names and from where the ways meet. Ours: the
   12 s wait and at most 40 s for a flight. The seat `harvester_passenger` is not used.
+- The two dropship prefabs of the lower citadel (`pf_fallen_dropship[0]` and `[1]`): their ships fly in, wait and leave with the
+  Taken there (`strike_kingpin_fallen_dropship_ship.esu`, the flight of `tools/script-host/tools/strike-gen/ships.mjs`). From the
+  content: the ways (each one marker, at the prefab itself, so the ships are ordered the place variant), the pilots and the seats.
+  Inferred: that they come with the fight, at the volume the party enters by. Ours: the 12 s wait and at most 40 s for a flight.
+  What each ship brings (`_squad[0]`), its objective, monitor and trigger volume are not written.
 - The Hive twins of the lower citadel's, the Hall of Wisdom's and the reactor's squads and their objectives
-  (`obj_hive_*`); the blight and polyp prefabs, the Fallen dropship prefabs and their pilots, the rest of the miasma
+  (`obj_hive_*`); the blight and polyp prefabs, the rest of the miasma
   prefab, the capacitor monitors and volumes, the cabal turret and transmat prefabs, the locks' objects and keys, the miasma prefab's floor
   doors and the launch tubes' gates.
 - `pt_outer_goop` of the reactor bundle (a player trigger with no volume row).
@@ -189,7 +194,7 @@ Ours: phases 1, 3, 4 ended on a spot on the way out. That wait now also ends whe
 
 ## A fight already left behind (ours)
 
-Ours: in phases 2, 3, 4 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
+Ours: in phases 2, 3, 4 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Phase 2 is covered whole, its goliath and knight too: the outer door is ordered open at the start and the inner one as the phase begins, the knight comes only when the party walks back to the start (`tv_boss_intro`) while no objective is up. Inferred, not shown: that the original has none of these fights; what we took from its one recording names no beacon, Cabal, goliath or knight here. Offline results only: nothing here says how it plays in game.
 
 ## Opening orders taken from a recording of the original
 
