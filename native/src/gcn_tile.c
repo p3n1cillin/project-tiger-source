@@ -297,7 +297,7 @@ static void all_rows(const Untile* u) {
     if (!n) { rows(u, 0, u->h); return; }
     Band band[16];
     u32 k = bytes / BAND_BYTES < 16 ? (u32)(bytes / BAND_BYTES) : 16;
-    u32 step = (u->h / k + 7) & ~7u;  // whole tiles
+    u32 step = ((u->h + k - 1) / k + 7) & ~7u;  // whole tiles, at most k bands
     k = 0;
     for (u32 y = 0; y < u->h; y += step, k++) {
         band[k] = (Band){u, y, u->h - y < step ? u->h : y + step};
