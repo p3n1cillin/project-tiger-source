@@ -825,6 +825,12 @@ const FatalEntry kFatal[] = {
     // ones are known here.
     {"Assertion Failed!\nInsufficient system resources", kNoMemoryText, true},
     {"Assertion Failed!\nThe paging file is too small", kNoMemoryText, true},
+    // The native game runs at one fixed address; it has already tried a fresh process that asks Windows to keep clear of it (native/src/win32/room.h).
+    {"d1native: fatal: cannot map eboot.bin",
+     "Something else is in the place in memory where the game has to be, so it could not start. Restart the PC and press Play again. If it keeps "
+     "happening, open Windows Security > App & browser control > Exploit protection settings, set \"Randomize memory allocations (Bottom-up ASLR)\" "
+     "and \"High-entropy ASLR\" to on, and restart the PC.",
+     true},
     {"the guest's own fatal-error ud2: it ended itself", "The game stopped itself after an error.", false},
     {"mnemonic: ud2", "The game stopped itself after an error.", false},
 };
