@@ -1840,12 +1840,13 @@ impl Store {
     /// made while no object was decoded, are deltas on top of what the object already holds, so a
     /// seeded profile's own reputation is kept. Works on a copy, so a full progression table or an
     /// unrepresentable total changes nothing. Returns whether the object changed (it is then
-    /// stale). Without a decoded object nothing happens and pending grants keep waiting.
+    /// stale). Without a decoded object nothing happens and pending grants keep waiting. Every faction has an entry, at zero
+    /// before its first reputation.
     pub fn sync_reputation(&mut self) -> anyhow::Result<bool> {
         let Some(mut object) = self.chr().profile_object.clone() else { return Ok(false) };
-        if self.chr().progress.is_empty() {
-            return Ok(false);
-        }
+        // The client shows a faction the profile has no entry for as "Rank -1, MAX".
+        let factions: Vec<u16> = self.curves.0.iter().filter(|c| c.name.contains("faction")).filter_map(|c| c.runtime_index).collect();
+        progression::ensure_progressions(&mut object, &factions)?;
         let entries = progression::progressions(&object);
         let mut applied = Vec::new();
         for (name, saved) in &self.chr().progress {
@@ -12123,6 +12124,8 @@ mod tests {
         );
         assert!(changed);
         assert_eq!(progression::progressions(&encoded_from.borrow()).get(&vanguard).map(|p| p.0), Some(5000));
+        let dead_orbit = s.curves.by_name("faction_pvp_dead_orbit").and_then(|c| c.runtime_index).unwrap();
+        assert_eq!(progression::progressions(&encoded_from.borrow()).get(&dead_orbit).map(|p| p.0), Some(0), "rank 0, not -1");
         assert_eq!(s.chr().profile.as_deref(), Some(&b"re-encoded"[..]), "the served profile is the re-encoded object");
         assert_eq!(progress_at(&s, vanguard), Some(5000));
         assert!(s.chr().reputation_pending.is_empty(), "cleared once applied");
