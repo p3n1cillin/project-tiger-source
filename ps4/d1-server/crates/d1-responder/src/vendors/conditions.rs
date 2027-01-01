@@ -50,12 +50,15 @@ fn flags() -> &'static HashMap<u16, Flag> {
 
 fn sales() -> &'static HashMap<(u8, u16), Rule> {
     static T: OnceLock<HashMap<(u8, u16), Rule>> = OnceLock::new();
-    T.get_or_init(|| {
-        crate::tables::rows(include_str!("../../../../../fixtures/56578/vendor/vendor-sale-conditions.tsv")).filter_map(|r| {
-            let (sale, rule) = crate::director::parse_rules(&format!("{}\t{}", r[1], r.get(2)?)).pop_first()?;
-            Some(((r[0].parse().ok()?, sale), rule))
-        }).collect()
-    })
+    T.get_or_init(|| parse(include_str!("../../../../../fixtures/56578/vendor/vendor-sale-conditions.tsv")))
+}
+
+/// A table of `vendor sale condition`.
+pub(crate) fn parse(text: &'static str) -> HashMap<(u8, u16), Rule> {
+    crate::tables::rows(text).filter_map(|r| {
+        let (sale, rule) = crate::director::parse_rules(&format!("{}\t{}", r[1], r.get(2)?)).pop_first()?;
+        Some(((r[0].parse().ok()?, sale), rule))
+    }).collect()
 }
 
 /// The conditions of a sale, all of which must hold; none for most.
