@@ -687,10 +687,16 @@ def begin_floor():
     sc_floor.wake()
 
 script sc_floor():
-    # of the six squads of this wave the record has the order of five; without one the last was sent to the nearest task and stayed
-    # in its corner (seen in the game)
+    # five of the six squads of the first wave have a recorded order, and it is the same one. The others have none: sent to the task nearest to each,
+    # they stayed on a patch of their own, and the wave waited for them (seen in the game). So all of these waves have that one (ours)
     sq_thrall[5].set_objective(obj_wormway)
     sq_thrall[5].set_task(6)
+    for sq in sq_floor_thrall:
+        sq.set_objective(obj_wormway)
+        sq.set_task(6)
+    for sq in sq_ceiling_thrall:
+        sq.set_objective(obj_wormway)
+        sq.set_task(6)
     fight([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5]])
     fight([sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7]])
     fight([sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7]])
