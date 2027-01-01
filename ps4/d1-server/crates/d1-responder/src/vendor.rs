@@ -2003,7 +2003,8 @@ fn give_mission_items(st: &mut State) -> anyhow::Result<bool> {
                 new += usize::from(gave.is_some());
                 // Without its element the client waits for the item forever: the Director stays empty.
                 if let Some(item) = gave.map(|p| p.item).filter(|i| i.instance != 0) {
-                    match item_sidecar(&st.template, item.instance, item.content, |e| Ok(encode(&st.oracle, "0x80801732", e, "item")?.0)) {
+                    let light = crate::content::least_light(item.content);
+                    match item_sidecar_lit(&st.template, item.instance, item.content, light, crate::content::drop_light_enabled(), |e| Ok(encode(&st.oracle, "0x80801732", e, "item")?.0)) {
                         Ok(built) => element = Some(with_perks(item.content, built)),
                         Err(e) => {
                             before.restore(st);

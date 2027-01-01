@@ -371,6 +371,11 @@ pub fn band_drop_light(content: u16, light: u32, character_level: u32, gear_ligh
     }
 }
 
+/// The least Light `content` can have in the manifest; 0 for an item with no Light of its own.
+pub fn least_light(content: u16) -> u32 {
+    item_hash(content).and_then(|h| crate::rewards::tables::tables().items.get(&h)).map_or(0, |d| d.primary_min.min(d.primary_max))
+}
+
 /// The element level (`+0x18`, with curve offset `+0x20` = 0) for an item created at `light`: the
 /// smallest whole level whose Light-curve (index 0) value is at least `light`. This is the exact
 /// inverse of the curve's integer sampling ([`StatCurve::primary`]); [`level_for_light`] is the

@@ -6307,6 +6307,14 @@ pub fn items_matching_profile(
                     let had = u16::from_le_bytes([item[ITEM_CONTENT], item[ITEM_CONTENT + 1]]);
                     let id = u64::from_le_bytes(item[0..8].try_into().unwrap());
                     if had == content && id == soid {
+                        use crate::investment::snapshot::element as el;
+                        if item.len() == el::BYTES && crate::content::drop_light_enabled() && crate::rewards::mission_items::spindle_too_weak(content, el::i32_at(&item, el::LEVEL)) {
+                            let light = crate::content::least_light(content);
+                            let level = crate::content::level_for_drop_light(light).ok_or_else(|| anyhow::anyhow!("no level for Light {light}"))?;
+                            el::set_i32(&mut item, el::LEVEL, level);
+                            item[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].fill(0);
+                            return Ok(Some((encode_item(&item)?, format!("the Black Spindle was under its least Light: now {light}"))));
+                        }
                         return Ok(None);
                     }
                     // The old element's grid and stats belong to the other item (possibly another
@@ -13100,6 +13108,64 @@ mod tests {
         assert_eq!(m.lock().unwrap().chr().completions.keys().copied().collect::<Vec<_>>(), [164, 165]);
         let saved = Store::open(&d.0, id.account, id.character, id.profile, &lab_sources()).unwrap();
         assert!(!arrival_unrecorded(&saved.chr().completions), "kept");
+    }
+
+    /// The Black Spindle of Lost to Light comes at the least Light the manifest gives it, and one given at the item template's level 40
+    /// (Light 200) is raised as its player signs on. One that was infused stays as it is.
+    #[test]
+    fn the_black_spindle_has_its_least_light_and_a_weaker_one_is_raised() {
+        use crate::investment::snapshot::element as el;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        if d1_rsat::schemas().is_err() {
+            eprintln!("SKIP: the selected executable is absent; set D1_EBOOT to an owned image");
+            return;
+        }
+        let knobs = ["D1_VENDOR_ITEM_TEMPLATE", "D1_DROP_LIGHT"].map(|k| (k, std::env::var_os(k)));
+        std::env::set_var(knobs[0].0, concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/vendor/vendor-item-template.obj"));
+        std::env::set_var(knobs[1].0, "1");
+        let spindle = crate::content::item_index(3_227_022_822).unwrap();
+        let least = crate::content::least_light(spindle);
+        let oracle = crate::vendor::oracle_path();
+        let d = tempdir("spindle");
+        let id = Identity { account: 0xD101_0000_0AAA_0004, character: 0xD101_0000_0AAA_0104, profile: 0xD101_0000_0AAA_0204 };
+        let id = identity_for(&d.0, "ketch", id).unwrap();
+        let mut s = Store::open(&d.0, id.account, id.character, id.profile, &lab_sources()).unwrap();
+        s.chr_mut().profile_object = Some(profile_object());
+        s.chr_mut().attributes.insert(crate::rewards::mission_items::ATTR_EARNED.to_string(), serde_json::json!([239]));
+        let held = |s: &Store| s.chr().items.iter().find_map(|i| {
+            let e = crate::vendor::decode_object(&oracle, "0x80801732", &i.element, "spindle-test").ok()?;
+            (el::u16_at(&e, el::CONTENT) == spindle).then_some((i.soid, e))
+        }).expect("the Black Spindle is held");
+        let light = |e: &[u8]| crate::content::level_primary(el::i32_at(e, el::LEVEL)).unwrap();
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let given = crate::vendor::give_mission_items_now();
+        TEST_STORE.with(|t| t.set(None));
+        assert!(!given.unwrap(), "nothing waits");
+        let mut s = m.lock().unwrap();
+        let (soid, element) = held(&s);
+        assert!(least > 200 && light(&element) >= least, "{} of {least}", light(&element));
+
+        let high = crate::content::level_for_drop_light(least + 50).unwrap();
+        for (level, want) in [(40, light(&element)), (high, crate::content::level_primary(high).unwrap())] {
+            let mut e = element.clone();
+            el::set_i32(&mut e, el::LEVEL, level);
+            let wire = crate::vendor::encode(&oracle, "0x80801732", &e, "spindle-test").unwrap().0;
+            s.put_item(soid, &wire);
+            s.match_items_to_profile_at_signon(
+                |p| crate::vendor::decode_object(&oracle, "0x80801743", p, "spindle-test"),
+                |e| crate::vendor::decode_object(&oracle, "0x80801732", e, "spindle-test"),
+                |o| Ok(crate::vendor::encode(&oracle, "0x80801732", o, "spindle-test")?.0),
+                None,
+            );
+            assert_eq!(light(&held(&s).1), want, "item level {level}");
+        }
+        for (k, was) in knobs {
+            match was {
+                Some(v) => std::env::set_var(k, v),
+                None => std::env::remove_var(k),
+            }
+        }
     }
 
     /// A listed item without its element empties the client's Director. The Sparrow of The Warmind comes with its own, and a
