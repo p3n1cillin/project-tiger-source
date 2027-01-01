@@ -482,8 +482,9 @@ XLATE_TESTS := build/check/shader_reuse_test build/check/gcn_features_test$(CHEC
 $(XLATE_TESTS): CHECK_SOURCES := $(TEST_XLATE)
 $(XLATE_TESTS): src/gcn.h src/gcn_translate.h src/spirv.h $(TEST_XLATE)
 build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_EXTRA := -DGCN_TILE_REFERENCE
-build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_SOURCES := src/gcn_tile.c
-build/check/gcn_tile_test$(CHECK_SUFFIX): src/gcn_tile.c src/gcn_tile.h
+build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_SOURCES := src/gcn_tile.c src/recpool.c
+build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread
+build/check/gcn_tile_test$(CHECK_SUFFIX): src/gcn_tile.c src/gcn_tile.h src/recpool.c src/recpool.h
 # gcc 15 stops with an internal error (choose_baseaddr) on this one's realigned stack plus unwind tables (build-win.ps1)
 build/check/win_compat_test.exe: CHECK_EXTRA := -fno-asynchronous-unwind-tables
 build/check/udp_reset_test.exe: CHECK_SOURCES := src/win_net.c

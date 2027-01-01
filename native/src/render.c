@@ -29,7 +29,7 @@ static u32 g_frame;
 static struct { u64 h; ShaderEnt* e; } g_content[CONTENT];
 static u32 g_ncontent;
 static int g_ncache;
-static u64 g_ms_x1000;  // translation time, microseconds
+static u64 g_ms_x1000, g_us_worst;  // translation time, microseconds; and the most in one frame since the last report
 static u64 g_counts[3][3];  // by stage
 static char g_gaps[1024];
 static u64 g_unflat_shaders, g_flat_shaders;
@@ -685,6 +685,9 @@ void d1_render_frame(void) {
     g_last_draws = g_frame_draws;
     g_last_drawable = g_frame_drawable;
     g_frame_draws = g_frame_drawable = 0;
+    static u64 us;
+    if (g_ms_x1000 - us > g_us_worst) g_us_worst = g_ms_x1000 - us;
+    us = g_ms_x1000;
     sweep_shaders();
     static time_t last;
     time_t now = time(NULL);
@@ -768,9 +771,10 @@ void d1_render_summary(void) {
     if (!enabled()) return;
     pthread_mutex_lock(&g_lock);
     d1_log("[render] shaders translated: VS %lu ok / %lu with gaps / %lu failed, PS %lu / %lu / %lu "
-           "(%.1f ms total); last frame %lu draws, %lu with both shaders translated",
+           "(%.1f ms total, %.1f ms in the worst frame of late); last frame %lu draws, %lu with both shaders translated",
            g_counts[0][0], g_counts[0][1], g_counts[0][2], g_counts[1][0], g_counts[1][1], g_counts[1][2],
-           g_ms_x1000 / 1000.0, g_last_draws, g_last_drawable);
+           g_ms_x1000 / 1000.0, g_us_worst / 1000.0, g_last_draws, g_last_drawable);
+    g_us_worst = 0;
     d1_log("[render] shader cache: %d entries (%lu texture-type variants made); %lu reused the translation of the same code seen at another address; %lu replaced because a different shader was loaded at the same address, %lu dropped after long disuse, %lu not made (cache full)",
            g_ncache, g_variants, g_shared, g_stale, g_swept, g_cache_full);
     if (d1_draw_flatten())

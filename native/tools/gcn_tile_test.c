@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Checks src/gcn_tile.c: every tile mode's address is a one-to-one map over the padded level, the
 // fast untiler agrees with the plain address functions, and those agree with shadPS4's.
-//   gcc -O2 -DGCN_TILE_REFERENCE -Isrc -o /tmp/gcn_tile_test tools/gcn_tile_test.c src/gcn_tile.c && /tmp/gcn_tile_test
+//   gcc -O2 -DGCN_TILE_REFERENCE -Isrc -o /tmp/gcn_tile_test tools/gcn_tile_test.c src/gcn_tile.c src/recpool.c -pthread && /tmp/gcn_tile_test
 #include "gcn_tile.h"
 #include <stdio.h>
 #include <stdlib.h>

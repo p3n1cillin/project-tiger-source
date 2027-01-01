@@ -237,6 +237,7 @@ static struct {
     // timing since the last report (ns)
     double ts_period;   // ns per GPU timestamp tick
     u64 gpu_ns, wait_ns, rec_ns, t_last, bb_ns, tu_ns, fl_ns;
+    u64 tu_frame, tu_worst, tu_worst_bytes;  // texture uploads: this frame, and the frame with most of them
     u64 res_ns, emit_ns;  // D1_FRAME_TIMELINE: parts of rec_ns
     VkSemaphore tl;      // timeline semaphore: value n = the n-th batch submitted has finished
     u64 tl_val, tl_waits;  // last value signalled by a submit
@@ -2997,6 +2998,10 @@ static void pipe_bg_note_frame_draws(u64 cur_d);
 int d1_draw_display_image(u64 addr, VkImage* img, VkImageView* view, u32* w, u32* h) {
     if (!D.ok) return -1;
     pipe_bg_note_frame_draws(D.draws);
+    static u64 bytes;
+    if (D.tu_frame > D.tu_worst) { D.tu_worst = D.tu_frame; D.tu_worst_bytes = D.tex_upload_bytes - bytes; }
+    D.tu_frame = 0;
+    bytes = D.tex_upload_bytes;
     if (D.ts.spill_free) tex_stage_reap(&D.ts, now_ns(), STAGE_SPILL_IDLE_NS);
     Target* t = find_target(addr);
     if (t && !t->depth && !t->fresh) { *img = t->img; *view = t->layers > 1 ? VK_NULL_HANDLE : t->view; *w = t->w; *h = t->h; return 0; }
@@ -5003,7 +5008,9 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
 static int tex_upload(Tex* x, const u32 t[8], u32 type, const TexLayout* L, const u8* src) {
     u64 t0 = now_ns();
     int r = tex_upload_(x, t, type, L, src);
-    D.tu_ns += now_ns() - t0;
+    u64 dt = now_ns() - t0;
+    D.tu_ns += dt;
+    D.tu_frame += dt;
     return r;
 }
 static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, const u8* src) {
@@ -7685,7 +7692,8 @@ void d1_draw_stats(void) {
     g_probe.asked = g_probe.counted = g_probe.seen = g_probe.dropped = 0;
     gp_report(span / 1e9);
     d1vk_geo_stats(span / 1e9);
-    D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
+    if (D.tu_worst) d1_log("[time] the frame with most new textures spent %.1f ms on %.1f MB", D.tu_worst / 1e6, D.tu_worst_bytes / 1048576.0);
+    D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = D.tu_worst = 0;
     D.res_ns = D.emit_ns = d1_prof_xlat_ns = d1_prof_ce_ns = 0;
     D.w_slot = D.w_dma = D.w_tex = D.w_draw = P.n_snap = P.n_snapcopy = P.snap_bytes = 0;
     D.t_last = t;
