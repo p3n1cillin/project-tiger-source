@@ -40,6 +40,10 @@
 //                  buffer; at 60 a 100-200 ms press jumped 15-19% higher than on PS4
 //   ground window  0x4DABCB / 0x4DAC1B (<= 4 ticks after leaving the ground), 0x4D3D61 (starts 16)
 //   weapons        0x6FEF7D: whole-tick shot intervals at rates that are not multiples of 30
+//   weapon cycle   0x7007C0 and the recoil of each round 0x7048BF: whole ticks, so up to one of 1/60 s off the
+//                  PS4's (d1ticks.h)
+//   animations     0x491F47, 0x492FA6: a wait "as long as this animation" counts its frames, which are 1/30 s, as
+//                  ticks: at 60 it was over at half the animation, and an arriving ship went on past its stop
 //   grenade throw  0x37D250..0x380DE8 (action_impl_grenade): its ticks are signed bytes, too small above
 //                  60; counted in steps of at most 30 a second (d1ticks.h)
 //   loading spin   0x7E2CB0: both the boot heartbeat (28 ms loop) and main-loop overlay (per-frame
@@ -173,6 +177,51 @@ static void weapon_gate(u64* r, float* x) {
     if (!t30 || fabs(at30 - (double)t30) > 1e-5) return;
     u64 scaled = t30 * rate, frac = scaled % 30, n = (u64)shots;
     x[1 * 8] = (float)(scaled / 30 + (n * frac + 29) / 30 - ((n - 1) * frac + 29) / 30);
+}
+
+// 0x7007C0 begins: xmm0 = the cycle's seconds, [r13+rbx+0x65C] = the share its second phase has of them
+static __thread float t_cycle, t_share;
+static void weapon_seconds(u64* r, float* x) {
+    t_cycle = x[0];
+    t_share = *(const float*)(r[3] + r[12] + 0x65C);
+}
+// and ends: [r15] = the whole cycle in ticks, [r14] = its first phase
+static void weapon_cycle(u64* r, float* x) {
+    (void)x;
+    d1_weapon_cycle((s32*)r[1], (s32*)r[2], t_cycle, t_share, clock_rate());
+}
+// a round's recoil: xmm0 = the whole ticks until the next one, which the game multiplies by the tick length;
+// [rbp-0x30] = rounds a second, and below the game's own limit it takes no time
+static void weapon_recoil(u64* r, float* x) {
+    u32 rate = clock_rate();
+    float rounds = *(const float*)(r[11] - 0x30);
+    if (rate > 30 && rounds >= *(const float*)(EB + 0x1648074)) x[0] = ceilf(30.0f / rounds) * (float)rate / 30.0f;
+}
+
+// a wait as long as an animation: xmm0 = its length x 30, about to be rounded down to ticks
+static void animation_ticks(u64* r, float* x) {
+    (void)r;
+    x[0] /= step_scale();
+}
+// the same in first person: the frames at [rax+0x128], less one. rax isn't used again, so it may point at ours
+static void animation_frames(u64* r, float* x) {
+    (void)x;
+    static __thread s16 t_frames;
+    s16 frames = *(const s16*)(r[15] + 0x128);
+    if (frames <= 1) return;
+    s32 n = ticks_for(frames - 1, step_scale()) + 1;
+    t_frames = (s16)(n < 0x7FFF ? n : 0x7FFF);
+    r[15] = (u64)&t_frames - 0x128;
+}
+static void install_cycles(void) {
+    static const u8 s_cycle[5] = {0x48, 0x83, 0xC4, 0x08, 0x5B};                    // add rsp, 8; pop rbx
+    static const u8 s_store[5] = {0xC5, 0xFA, 0x11, 0x45, 0xD4};                    // vmovss [rbp-0x2C], xmm0
+    static const u8 s_length[6] = {0xC4, 0xE3, 0x79, 0x0A, 0xC0, 0x01};             // vroundss xmm0, xmm0, xmm0, 1
+    static const u8 s_frames[8] = {0x44, 0x0F, 0xBF, 0xA0, 0x28, 0x01, 0x00, 0x00};  // movsx r12d, word [rax+0x128]
+    d1_log(d1_detour(0x700855, s_store, 5, weapon_seconds) && d1_detour(0x7008BA, s_cycle, 5, weapon_cycle) && d1_detour(0x7048BF, s_store, 5, weapon_recoil)
+               ? "[rate] weapon cycles and each round's recoil last as on PS4" : "[rate] weapon cycles not installed: unexpected code");
+    d1_log(d1_detour(0x491F47, s_length, 6, animation_ticks) && d1_detour(0x492FA6, s_frames, 8, animation_frames)
+               ? "[rate] what waits for an animation waits for all of it" : "[rate] animation waits not installed: unexpected code");
 }
 
 // grenade throw: rax (r[15]) holds a time in ticks about to be stored in a byte
@@ -409,6 +458,7 @@ static void install_rules(void) {
     } else d1_log("[rate] jump rule not installed: unexpected code");
     if (code_is(0x6FEF7D, s_gate, 6) && d1_detour(0x6FEF7D, s_gate, 6, weapon_gate))
         d1_log("[rate] weapon intervals keep whole PS4 ticks at any rate");
+    install_cycles();
     install_grenade();
 }
 
