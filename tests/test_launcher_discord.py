@@ -100,7 +100,7 @@ class HostedStatus(unittest.TestCase):
             before = "\n".join(lines[start - 8:start])
             self.assertIn("s/^D1_DISCORD_STATUS_FILE=//p", before, script)
             self.assertIn('"$out/profile/emulator.env"', before, script)
-            self.assertIn('[[ "${D1_LAUNCHER_DISCORD:-}" != 0 ]] || statusfile=""', before, script)
+            self.assertNotIn('D1_LAUNCHER_DISCORD', before, script)  # switched off, the Crucible bots still need the file
             self.assertIn('local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0', before, script)
 
     def test_windows_hands_it_down_in_the_environment(self):
