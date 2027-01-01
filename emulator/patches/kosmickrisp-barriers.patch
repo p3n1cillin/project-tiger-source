@@ -1,3 +1,7 @@
+SPDX-FileCopyrightText: Copyright 2026 Project Golden Age contributors
+SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+
 diff --git a/src/kosmickrisp/vulkan/kk_cmd_buffer.c b/src/kosmickrisp/vulkan/kk_cmd_buffer.c
 index dce3bbb..f98cece 100644
 --- a/src/kosmickrisp/vulkan/kk_cmd_buffer.c
