@@ -356,6 +356,21 @@ static void test_last_used(void) {
     d1_prompts_input(0);
     assert(says("Press @P@2, @Q@5", "Press <E>, @Q@5"));
     assert(d1_prompts_pad(NULL) && says("Press @P@2, @Q@5", "Press <E>, @Q@5"));
+    // the subclass menu names the keys in play, the menus' own hints the keys that change the page
+    start(NULL);
+    d1_prompts_input(0);
+    menu_open = g_set.mouse = g_font = 1;
+    g_set.keys[D1_KEY_LEFT][0] = 4;      // A
+    g_set.keys[D1_KEY_RIGHT][0] = 7;     // D
+    g_set.keys[D1_KEY_GRENADE][0] = 20;  // Q
+    g_set.keys[D1_KEY_MELEE][0] = 6;     // C
+    g_set.keys[D1_KEY_SUPER][0] = 9;     // F
+    g_set.keys[D1_KEY_JUMP][0] = 21;     // R
+    assert(says("@8 Activity report", "<A> Activity report") && says("Progress @9", "Progress <D>") && says("@P@0 Select", "<LMB> Select"));
+    assert(says("Binds to @P@0", "Binds to <R>") && says("Binds to @8", "Binds to <Q>") && says("Binds to @9", "Binds to <C>"));
+    assert(says("Binds to @8 + @9", "Binds to <F>") && says("Press @8 + @9 to cast", "Press <F> to cast"));
+    assert(says("Touche @9", "Touche <D>") && says("Touche @8", "Touche <Q>") && says("Touche @9", "Touche <C>"));
+    menu_open = g_set.mouse = 0;
     start("PS3");
     g_debug = 1;
     assert(says("@P@2", "[E020][E002]"));
