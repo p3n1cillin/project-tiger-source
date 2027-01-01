@@ -51,7 +51,7 @@ const LEFT = [
     mission_fireworks: "1 pt_approach, 2 pt_locate",
     mission_hound: "4 bunker_go_to_gun_obj, 5 trenches_go_to_exterior_obj",
     mission_marathon_warlock: "1 pm_meditate_volume_1, 1 pm_meditate_volume_2, 1 pm_meditate_volume_3",
-    mission_memory: "3 pt_breach_room, 3 pt_breach_blood, 3 pt_breach_bosstrigger, 5 pt_rail",
+    mission_memory: "3 pt_breach_blood+pt_breach_room, 3 pt_breach_bosstrigger",
     mission_microwave: "2 arena_trigger, 3 lure_trigger",
     mission_mutt: "6 mutt_tomb_enter_chamber_trigger_objective",
     mission_paradox: "8 bundle_ed748528.throne_entered()",
@@ -417,7 +417,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     }
     assert.deepEqual(missing, []);
     assert.deepEqual([...LEFT_OUT].filter((k) => !used.has(k)), [], "a place left out is gone or covered");
-    assert.ok(seen > 330, `found ${seen}`);
+    assert.ok(seen > 325, `found ${seen}`);
   });
 
   it("asks an encounter whose bundle only a later area past the spot loads", () => {

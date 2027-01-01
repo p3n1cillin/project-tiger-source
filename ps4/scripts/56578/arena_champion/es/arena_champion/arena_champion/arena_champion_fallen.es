@@ -448,14 +448,6 @@ def world_up():
         fallen_door.create()
     if fallen_dome.is_alive():
         fallen_dome.delete_object()
-    if not teleport_2.is_alive():
-        teleport_2.create()
-    if not teleport_3.is_alive():
-        teleport_3.create()
-    if not teleport_4.is_alive():
-        teleport_4.create()
-    if not teleport_5.is_alive():
-        teleport_5.create()
 
 def open_field(final):
     if final:
@@ -466,6 +458,10 @@ def open_field(final):
     o_door_block.create()
     o_door_block_1.create()
     field_1_door_object.set_device_position(1)
+    teleport_2.create()
+    teleport_3.create()
+    teleport_4.create()
+    teleport_5.create()
 
 def give_gift():
     wardens_gift.give()
@@ -500,6 +496,10 @@ def return_door():
 
 def close_field():
     wardens_gift.take_away()
+    teleport_2.delete_object()
+    teleport_3.delete_object()
+    teleport_4.delete_object()
+    teleport_5.delete_object()
     o_warden.delete_object()
     o_door_block.delete_object()
     o_door_block_1.delete_object()

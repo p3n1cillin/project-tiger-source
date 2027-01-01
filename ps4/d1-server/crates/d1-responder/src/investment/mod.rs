@@ -30,6 +30,7 @@
 //! apart is open (every live reply was status 0), so one stand-in value is sent for every refusal;
 //! the client checks each request itself before sending it, so a refusal should be rare.
 
+pub mod allegiance;
 pub mod bounties;
 pub mod coins;
 pub mod counts;

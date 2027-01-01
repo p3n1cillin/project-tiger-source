@@ -19,7 +19,8 @@ const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/s
 
 // world, the bundle of its lines, how many it says, how many seconds a slow party takes for each step (`slow`), and what it does on
 // the way that no step waits for: phase -> [seconds after it begins, "<bundle>:<row>"], a trigger crossed, a ghost link scanned,
-// an object destroyed (or what the third says: taken, used); or the slice set it enters
+// an object destroyed (or what the third says: taken, used); or the slice set it enters. `root`: the lines are rows of the phases, said
+// from the activity's own file and bundle
 const MISSIONS = [
   {
     world: "mission_beagle", voice: "bundle_df5c1ea0", count: 15, slow: 45,
@@ -83,22 +84,36 @@ const MISSIONS = [
       ],
     },
   },
+  {
+    world: "mission_memory", voice: "mission_memory", root: 0xd1a3a8d1, count: 17, slow: 40,
+    walk: {
+      phase_hintgraveyard: [[0, 56]],
+      phase_hintbreach: [[0, 16], [100, "d1a3a8d1:phase_hintbreach.pt_breach_room"]],
+      phase_hinthighway: [[0, 88]],
+    },
+  },
 ];
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r/g, "");
 const folder = (world) => join(SCRIPTS, world, "es", world, world);
-const said = ({ world, voice }) => [...read(join(folder(world), `${voice}.es`)).matchAll(/^ {4}say(?:_one)?\((\w+), (\d+), (\d+)(?:, (\d+))?\)/gm)]
+const own = ({ world, voice, root }) => read(root ? join(dirname(folder(world)), `${world}.es`) : join(folder(world), `${voice}.es`));
+const bundleOf = ({ voice, root }) => root ?? parseInt(voice.slice(7), 16);
+const said = (m) => [...own(m).matchAll(/^ {4}say(?:_one)?\(([\w.]+), (\d+), (\d+)(?:, (\d+))?\)/gm)]
   .map(([, row, first, last, longest]) => ({ row, first: Number(first), last: Number(last), longest: longest && Number(longest) }));
 
 for (const m of MISSIONS) {
   describe(`${m.world}: the script of its voice lines`, () => {
     const lines = said(m);
     const others = readdirSync(folder(m.world)).filter((f) => f !== `${m.voice}.es`).map((f) => read(join(folder(m.world), f))).join("\n");
-    const own = read(join(folder(m.world), `${m.voice}.es`));
 
     it("says each line it declares once, in the order of the mission", () => {
       assert.equal(lines.length, m.count);
-      assert.deepEqual(lines.map((l) => l.row), [...own.matchAll(/^sequence (\w+)/gm)].map((x) => x[1]));
+      if (!m.root) assert.deepEqual(lines.map((l) => l.row), [...own(m).matchAll(/^sequence (\w+)/gm)].map((x) => x[1]));
+      else {
+        const phase = (row) => new RegExp(`^(\\w+) ${row.split(".")[0]}$`, "m").exec(own(m))[1];
+        for (const { row } of lines) assert.match(read(join(folder(m.world), `${phase(row)}.esp`)), new RegExp(`^sequence ${row.split(".")[1]}$`, "m"));
+        assert.equal([...others.matchAll(/^sequence s_/gm)].length, lines.length);
+      }
       assert.equal(new Set(lines.map((l) => l.row)).size, lines.length);
       lines.forEach((l, i) => {
         assert.ok(l.last >= l.first, l.row);
@@ -109,19 +124,19 @@ for (const m of MISSIONS) {
     it("every moment a line waits for is reached by a script, and no other script plays a line", () => {
       const reached = new Set([...others.matchAll(new RegExp(`${m.voice}\\.reach\\((\\d+)\\)`, "g"))].map((x) => Number(x[1])));
       for (const l of lines) assert.ok(l.first === 0 || reached.has(l.first), `moment ${l.first} of ${l.row}`);
-      for (const l of lines) assert.ok(!new RegExp(`\\b${l.row}\\b`).test(others), l.row);
+      for (const l of lines) assert.ok(!new RegExp(m.root ? `\\b${l.row.split(".")[1]}\\.` : `\\b${l.row}\\b`).test(others), l.row);
     });
   });
 }
 
 // The mission from its first step with every wait released after `every` seconds: the lines as { row, t, end }, and when it completes.
-async function replay({ world, voice, walk }, { every, seconds, wipeAt }) {
+async function replay({ world, voice, root, walk }, { every, seconds, wipeAt }) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
   const kinds = new Set(["squad", "trigger", "interactable", "cinematic", "ready"]);
   const session = await ActivitySession.create({ activity: world, assist: { kinds, seconds: every }, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts });
-  const id = parseInt(voice.slice(7), 16);
+  const id = bundleOf({ voice, root });
   const rows = new Map((bundles.bundles ?? bundles).find((b) => b.bundle >>> 0 === id).rows.map((r) => [r.typeIndex, r]));
   const { slices } = JSON.parse(readFileSync(bundlesPathFor(world, process.env), "utf8"));
   const been = new Set(); // the bundles of every slice set entered so far, as the host sends them
@@ -183,7 +198,7 @@ for (const m of MISSIONS) {
 
     it("a row without a length is said by say_one, and only such a row", () => {
       const rows = readBundlesFile(bundlesPathFor(m.world, process.env));
-      const mine = (rows.bundles ?? rows).find((b) => b.bundle >>> 0 === parseInt(m.voice.slice(7), 16)).rows;
+      const mine = (rows.bundles ?? rows).find((b) => b.bundle >>> 0 === bundleOf(m)).rows;
       for (const l of said(m)) assert.equal(!l.longest, mine.find((r) => r.name === l.row).sequenceDurationSeconds > 0, l.row);
     });
 

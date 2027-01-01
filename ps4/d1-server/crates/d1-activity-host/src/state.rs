@@ -1672,7 +1672,7 @@ impl ActivityInstance {
     /// `D1_AH_GATHER_REWARDS`: a chest or a material node the joined player opened. One the host put there itself
     /// (`crate::world_loot`) pays each player once, every time it is back; any other once for each place and join.
     fn pay_gathered(&mut self, image: &[u8], types: &[u32], now: Instant) {
-        if self.pay_lighthouse_chest(image, types) {
+        if self.pay_lighthouse_chest(image, types) || self.keep_fragment(image, types) || self.keep_found(image, types) {
             return;
         }
         if let Some(says) = self.opened_world_loot(image, types, now) {
@@ -1714,23 +1714,63 @@ impl ActivityInstance {
 
     /// A gold chest this player opened gives its own reward, and is gone for their character from now on.
     fn keep_gold_chest(&self, types: &[u32]) {
-        let (Some(sub), Some(id)) = (crate::gather::gold_chest_sub(types), self.joined_identity().map(<[u8]>::to_vec)) else { return };
-        let who = crate::rewards::CharacterRef { identity: id };
+        let Some(sub) = crate::gather::gold_chest_sub(types) else { return };
         let planet = crate::open_world::Destination::from_world_name(&self.activity_name);
-        let tell = |r: &mut dyn crate::rewards::ActivityRewards| {
-            planet.map_or(Ok(()), |planet| r.gold_chest(&who, planet, sub)).and_then(|()| r.discovered(&who, sub))
-        };
+        self.keep("gold chest", sub, |r, who| {
+            planet.map_or(Ok(()), |planet| r.gold_chest(who, planet, sub)).and_then(|()| r.discovered(who, sub))
+        });
+    }
+
+    /// A Calcified Fragment this player picked up on the Dreadnaught is gone for their character from now on. The client reports it as
+    /// any other thing used (`interaction`), with the place it lies at. True when the report was a fragment's, whoever it names.
+    fn keep_fragment(&mut self, image: &[u8], types: &[u32]) -> bool {
+        use crate::open_world::Destination;
+        if !types.contains(&INCIDENT_INTERACTION) || Destination::from_world_name(&self.activity_name) != Some(Destination::Dreadnaught) {
+            return false;
+        }
+        let Some(place) = interaction_place(image) else { return false };
+        let Some(sub) = crate::gather::fragment_sub(place) else { return false };
+        let own = self.joined_identity().and_then(crate::row_encoders::player_key_of_identity);
+        if own.is_none() || incident_player(image) != own {
+            tracing::info!("gathered: Calcified Fragment {sub} at {place:?}: another player's report; nothing is kept");
+        } else if self.gathered.len() < crate::gather::PLACES_MAX && self.gathered.insert(place.map(f32::to_bits)) {
+            self.keep("Calcified Fragment", sub, |r, who| r.discovered(who, sub));
+        }
+        true
+    }
+
+    /// Something found once, a dead Ghost for one, that this player picked up themselves: their account keeps it, and it pays nothing.
+    /// True when the report was one of these, whoever it names.
+    fn keep_found(&mut self, image: &[u8], types: &[u32]) -> bool {
+        let Some(sub) = crate::gather::found(types) else { return false };
+        let own = self.joined_identity().and_then(crate::row_encoders::player_key_of_identity);
+        match crate::gather::report(image) {
+            Some((finder, place)) if Some(finder) == own => {
+                // A repeated report is told once a visit.
+                if self.gathered.len() < crate::gather::PLACES_MAX && self.gathered.insert(place) {
+                    self.keep("found", sub, |r, who| r.found(who, sub));
+                }
+            }
+            _ => tracing::info!("gathered: found {sub}: the report names another player or no place; nothing is kept"),
+        }
+        true
+    }
+
+    /// Tell the player store what the joined player keeps for good.
+    fn keep(&self, what: &str, sub: u16, tell: impl FnOnce(&mut dyn crate::rewards::ActivityRewards, &crate::rewards::CharacterRef) -> Result<(), String>) {
+        let Some(id) = self.joined_identity().map(<[u8]>::to_vec) else { return };
+        let who = crate::rewards::CharacterRef { identity: id };
         let sent = if let Some(cfg) = &self.script_config {
-            cfg.rewards.lock().map(|mut r| tell(&mut *r)).map_err(drop)
+            cfg.rewards.lock().map(|mut r| tell(&mut *r, &who)).map_err(drop)
         } else if let Some(forwarder) = &self.step_forwarder {
-            forwarder.lock().map(|mut r| tell(&mut *r)).map_err(drop)
+            forwarder.lock().map(|mut r| tell(&mut *r, &who)).map_err(drop)
         } else {
             return;
         };
         match sent {
-            Ok(Ok(())) => tracing::info!("gathered: gold chest {sub}: gone for this character"),
-            Ok(Err(e)) => tracing::warn!("gathered: gold chest {sub}: {e}"),
-            Err(()) => tracing::warn!("gathered: gold chest {sub}: the rewards service lock is poisoned"),
+            Ok(Ok(())) => tracing::info!("gathered: {what} {sub}: kept for good"),
+            Ok(Err(e)) => tracing::warn!("gathered: {what} {sub}: {e}"),
+            Err(()) => tracing::warn!("gathered: {what} {sub}: the rewards service lock is poisoned"),
         }
     }
 
@@ -5394,28 +5434,72 @@ mod tests {
             report(&[1851, 3123], OWN, chest, 74),
             report(&[1851, 3123], OWN, chest, 74), // again
             report(&[1851, 3418], OWN, [123.27, -624.87, 12.0], 74),
+            report(&[1851, 2501], OWN.swap_bytes(), [5.0, 5.0, 5.0], 74), // a dead Ghost another player found
+            report(&[1851, 2501], OWN, [5.0, 5.0, 5.0], 74),
+            report(&[1851, 2501], OWN, [5.0, 5.0, 5.0], 74), // again
         ] {
             i.on_client_message(&r, now);
         }
-        assert_eq!(i.gathered.len(), 2);
+        assert_eq!(i.gathered.len(), 3);
         i.activity_name = "venus_raid_1".into();
         i.on_client_message(&report(&[1851, 2402], OWN, [1.0, 2.0, 3.0], 74), now);
-        assert_eq!(i.gathered.len(), 2, "a raid's chest is the raid's to pay");
+        assert_eq!(i.gathered.len(), 3, "a raid's chest is the raid's to pay");
         i.on_client_message(&join, now);
         assert!(i.gathered.is_empty(), "a new join is a new visit");
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            if text.matches('\n').count() == 4 { break text; }
+            if text.matches('\n').count() == 5 { break text; }
             assert!(Instant::now() < until, "{text:?}");
             std::thread::sleep(Duration::from_millis(5));
         };
         std::fs::remove_file(path).unwrap();
-        let [chest, gold, gone, node] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        let [chest, gold, gone, node, ghost] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
         assert!(gold.ends_with(" source=gold-chest chest=gold:earth:276"), "{gold}");
         assert!(gone.ends_with(" discovered 276"), "{gone}");
+        assert!(ghost.starts_with("as ") && ghost.ends_with(" found 1225"), "{ghost}");
         assert!(chest.contains(" 0x00000000 completed stacks=3159615086:") && chest.contains(",2882093969:"), "{chest}");
         assert!(node.ends_with(" stacks=2882093969:1 source=gathered"), "{node}");
+    }
+
+    /// #2090: from the client's `interaction` report to the line the store gets. A chest, a console or a fragment's place elsewhere is none.
+    #[test]
+    fn a_fragment_picked_up_is_told_to_the_store_once() {
+        const OWN: u64 = 0x0807_0605_0403_0201; // the key's bytes stand reversed in the join
+        let (mut i, now) = instance();
+        let mut image = vec![0; 0x100];
+        image[0x28..0x30].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        i.on_client_message(&ClientMessage::JoinRequest { struct_image: image }, now);
+        i.gather_rewards = true;
+        let path = std::env::temp_dir().join(format!("d1-fragment-{}-{}", std::process::id(), now.elapsed().as_nanos()));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        let report = |who: u64, place: [f32; 3]| {
+            let mut body = vec![0u8; 64];
+            for (at, bits, v) in [(INCIDENT_PLAYER_AT, 64, who), (INCIDENT_PLAYER_END, 32, 0x811C_9DC5)].into_iter()
+                .chain((0..3).map(|k| (INCIDENT_PLAYER_END + 32 + 32 * k, 32, u64::from(place[k].to_bits())))) {
+                for k in 0..bits {
+                    body[(at + k) / 8] |= (((v >> (bits - 1 - k)) & 1) as u8) << (7 - (at + k) % 8);
+                }
+            }
+            ClientMessage::Other { user_defined_type: 18, struct_image: incident_image(INCIDENT_INTERACTION, &body) }
+        };
+        let fragment = [284.87, 161.13, 27.35]; // number 20: byte 1094
+        i.activity_name = "patrol_deltas_com01".into();
+        i.on_client_message(&report(OWN, fragment), now); // the same place in the Cosmodrome
+        i.activity_name = "hiveship_patrols_1".into();
+        for r in [report(OWN.swap_bytes(), fragment), report(OWN, [0.0; 3]), report(OWN, fragment), report(OWN, fragment)] {
+            i.on_client_message(&r, now);
+        }
+        assert_eq!(i.gathered.len(), 1);
+        let until = Instant::now() + Duration::from_secs(5);
+        let text = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.ends_with('\n') { break text; }
+            assert!(Instant::now() < until, "{text:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        std::fs::remove_file(path).unwrap();
+        assert!(text.starts_with("as ") && text.trim_end().ends_with(" discovered 1094") && text.lines().count() == 1, "{text}");
     }
 
     #[test]
