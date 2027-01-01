@@ -667,7 +667,8 @@ def one_pve(world, kind, h):
         route, why = None, 'a raid: no route, they stay with you and hold what the script needs held'
     say(f'{kind} {name} on {world}: fireteam of {size}, {n} bot(s); '
         + (f'they lead along your route {route} ({why})' if route else f'they follow you ({why})'))
-    env = dict(os.environ, CB_MAP_KEY=world, **({'CB_SHARED_BOTS': '1'} if shared else {}))
+    # Their own keys (phantom.build_record): with yours, a bot's death is reported as yours, and alone with bots that is everybody dead: a wipe.
+    env = dict(os.environ, CB_MAP_KEY=world, CB_BOT_KEYS='1', **({'CB_SHARED_BOTS': '1'} if shared else {}))
     invite(env, n, 'pve', lambda i: 0)
     ensure_mesh(world, world)
     rec = None

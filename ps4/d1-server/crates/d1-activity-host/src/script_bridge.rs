@@ -4170,10 +4170,10 @@ impl ScriptBridge {
         self.name_later_players();
     }
 
-    /// Somebody who plays along and is no member: a lab bot that joined ([`Self::guest_joins`]), or a fireteam bot, known by its
+    /// Somebody who plays along and is no member: a lab bot (one that joined, [`Self::guest_joins`], or by its key), or a fireteam bot, known by its
     /// key ([`crate::group::InstanceGroup::compose`] lists those).
     fn is_guest(&self, key: [u8; 8]) -> bool {
-        self.guests.contains(&key) || d1_mp::identity::is_bot_key(key)
+        self.guests.contains(&key) || d1_mp::identity::is_bot_key(key) || key.starts_with(&LAB_BOT_KEY)
     }
 
     /// How the sidecar knows the player with this key: a member by [`player_key`], a guest by the key as it lies in his client's
@@ -7955,6 +7955,9 @@ pub fn hard_wipe_by_scripts_knob() -> bool {
 /// `player_spawned_initial` 2014 are [`known`]): with them, the end of a wipe.
 const INCIDENT_PLAYER_RESURRECTED: u32 = 3615;
 
+/// The first bytes of a lab bot's key, the last is its number (`lab/crucible-bots/bodylab/phantom.py`, `build_record`).
+const LAB_BOT_KEY: [u8; 7] = [0xCB, 0x0B, 0, 0, 0, 0, 0];
+
 /// Wipe contract: every incident body carries an 8-byte key that stayed constant for a whole live run.
 /// Whose id it is (host, session or member) is unknown, so ours is derived from this host's id: constant
 /// for the run, as observed. The captured value is NOT used: it may identify a live session or player.
@@ -10066,6 +10069,8 @@ pub(crate) mod tests {
         for n in 0..5 {
             rig.b.on_client_message(&died(d1_mp::identity::bot_ids(n)[2].to_be_bytes()), 165, HOST, t);
         }
+        // A lab bot nobody asked a bundle for (in a strike) too.
+        rig.b.on_client_message(&died(0xCB0B_0000_0000_0001u64.to_be_bytes()), 165, HOST, t);
         assert_eq!((rig.b.wipe_dead, rig.b.wipe, deaths(&rig.b)), (0, None, 0));
         rig.b.on_client_message(&died([7; 8]), 165, HOST, t);
         assert_eq!(deaths(&rig.b), 1);
