@@ -84,4 +84,5 @@ script ss_mission_topknot():
 script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     bundle_a8d24bcb.top0010_dialogue.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xa8d24bcb", "music", "0x1")
 # end of recorded sequences
