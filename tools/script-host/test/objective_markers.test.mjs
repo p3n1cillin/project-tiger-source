@@ -132,8 +132,10 @@ describe("a marked objective's waypoint is cleared wherever a phase ends it", { 
             const ref = refs.find((r) => [`${r}.finish(`, `${r}.set_complete(`, `done(${r})`].some((call) => line.startsWith(call)));
             if (!ref) return;
             ends++;
-            const before = file.lines[i - 1];
-            if (![`${ref}._player_objective.nav_point_clear()`, `${ref}.nav_point_clear()`].some((c) => before.startsWith(c))) bad.push(`${world} ${key}: ${file.phase} ends it without a clear`);
+            // its last marker call before the end, in the same script: a clear (it may go before the objective does)
+            const upTo = file.lines.slice(0, i), from = upTo.findLastIndex((l) => /^(script|def|command_script) /.test(l));
+            const last = upTo.slice(from + 1).findLast((l) => [`${ref}._player_objective.nav_point_`, `${ref}.nav_point_`].some((c) => l.startsWith(c)));
+            if (!last?.includes(".nav_point_clear()")) bad.push(`${world} ${key}: ${file.phase} ends it without a clear`);
           });
         }
         if (!ends) bad.push(`${world} ${key}: nothing ends it`);
