@@ -224,13 +224,13 @@ def main():
     for h, ci in sorted(content.items(), key=lambda kv: kv[1]):
         vi = row_of.get((I.get(str(h)) or {}).get('derivedItemVendorHash'))
         kind = IS.get(str(h), {}).get('itemTypeName')
-        if vi is not None and kind in (None, 'Mystery Bag'):
-            packs.append((ci, vi, int(kind == 'Mystery Bag')))
+        if vi is not None and kind in (None, 'Mystery Bag', 'Package', 'Armor Package'):
+            packs.append((ci, vi, int(kind in ('Mystery Bag', 'Armor Package'))))
     check(any(r[1] == 77 and r[2] for r in packs), 'the Treasure of Ages previews client vendor 77')
     write(a.out, 'packages.tsv',
           [f'sources: {src_manifest} (derivedItemVendorHash, itemTypeName), the client item and vendor tables.',
            'vendor: the client vendor row whose sales are what the item can give;',
-           'bag: 1 a Mystery Bag opened from the inventory, 0 a group listed inside one.'],
+           'bag: 1 a Mystery Bag or a record book\'s box, opened from the inventory; 0 a group listed inside one, or a rank\'s package.'],
           ['content', 'vendor', 'bag'], packs)
     write_bundles(a.out, IS, content, set(client_sales[23].values()))
 

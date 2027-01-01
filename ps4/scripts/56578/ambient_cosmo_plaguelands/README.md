@@ -12,8 +12,8 @@ A run starts in every region: one without a recorded public list has the list th
 | The groups, their bundles, slice sets and squad counts | row |
 | Each group's squads take the group's objective; a player in its volume (monitor) opens it | inferred from row names |
 | Placing a group on a player or after 20 seconds; a group with no monitor row only after the wait | ours |
-| Placing a group again once every squad has been reported dead for 120 seconds (a group with a monitor row: and no player is in its volume) | ours |
-| 20 and 120 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
+| Placing a group again once every squad has been reported dead for 10 seconds, also with a player near | ours, after the 10 seconds Project Golden Age's notes have for the game's own waves |
+| 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | The patrol beacons (`patrol_beacons[..]`), there from the start | row; the original created them so in recorded missions of these areas |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (`patrol_*`) |
 | Firing areas, squad groups, the transports of sp_fa_dropship, sp_fa_drop_arena_a, sp_fa_drop_smelter_e_a, sp_fa_drop_smelter_n_a, sp_fa_drop_smelter_w_a, amb_dropship_hanger_1, amb_dropship_tankyard_1, amb_dropship_tankyard_2, amb_dropship_upper_dock_1, amb_dropship_upper_dock_2, respawn timer rows | not written |

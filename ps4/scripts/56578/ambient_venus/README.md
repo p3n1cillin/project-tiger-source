@@ -12,8 +12,8 @@ A run starts in every region: one without a recorded public list has the list th
 | The groups, their bundles, slice sets and squad counts | row |
 | Each group's squads take the group's objective; a player in its volume (monitor) opens it | inferred from row names |
 | Placing a group on a player or after 20 seconds; a group with no monitor row only after the wait | ours |
-| Placing a group again once every squad has been reported dead for 120 seconds (a group with a monitor row: and no player is in its volume) | ours |
-| 20 and 120 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
+| Placing a group again once every squad has been reported dead for 10 seconds, also with a player near | ours, after the 10 seconds Project Golden Age's notes have for the game's own waves |
+| 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | While a public event is on, the groups with a player near them stay, and of the others as many as make 5 squads; the rest go, and nobody comes back before it is over | ours: the game has 40 enemies out at a time in an area (seen in the game), and the groups ask for more than that |
 | The patrol beacons (`patrol_beacons[..]`), there from the start | row; the original created them so in recorded missions of these areas |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (`patrol_*`) |

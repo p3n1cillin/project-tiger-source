@@ -6,11 +6,10 @@
 # The Cosmodrome, slice set 56: ambient bundle 0xd7f68da0, 13 groups, 14 squads, 3 patrol beacons.
 # Generated (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad
 # counts. Inferred from the row names: a group's squads take its objective and its monitor opens
-# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 120 s (a
-# group with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's
-# script. The beacons are there from the start, as the original's were in recorded missions of
-# these areas (act_mars_m01_valley). They are the posts alone: what a player uses at one is the
-# patrol's own (patrol_*).
+# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 10 s,
+# also with a player near. Open: both numbers. Not Bungie's script. The beacons are there from the
+# start, as the original's were in recorded missions of these areas (act_mars_m01_valley). They
+# are the posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0xd7f68da0)
 ambient_cosmo_group_1 amb_ambush_cablehive01
@@ -101,7 +100,7 @@ script sc_amb_ambush_cablehive01():
         sleep_until(not held)
     amb_ambush_cablehive01.start()
     while true:
-        sleep_until(not held and amb_ambush_cablehive01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_ambush_cablehive01.back())  # dead 10 s (open value, ours)
         amb_ambush_cablehive01.start()
 
 script sc_amb_ambush_comms01():
@@ -110,7 +109,7 @@ script sc_amb_ambush_comms01():
         sleep_until(not held)
     amb_ambush_comms01.start()
     while true:
-        sleep_until(not held and amb_ambush_comms01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_ambush_comms01.back())  # dead 10 s (open value, ours)
         amb_ambush_comms01.start()
 
 script sc_amb_dropship_crashedship_1():
@@ -119,7 +118,7 @@ script sc_amb_dropship_crashedship_1():
         sleep_until(not held)
     amb_dropship_crashedship_1.start()
     while true:
-        sleep_until(not held and amb_dropship_crashedship_1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_dropship_crashedship_1.back())  # dead 10 s (open value, ours)
         amb_dropship_crashedship_1.start()
 
 script sc_amb_dropship_hangar_1():
@@ -128,7 +127,7 @@ script sc_amb_dropship_hangar_1():
         sleep_until(not held)
     amb_dropship_hangar_1.start()
     while true:
-        sleep_until(not held and amb_dropship_hangar_1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_dropship_hangar_1.back())  # dead 10 s (open value, ours)
         amb_dropship_hangar_1.start()
 
 script sc_amb_dropship_shack_1():
@@ -137,7 +136,7 @@ script sc_amb_dropship_shack_1():
         sleep_until(not held)
     amb_dropship_shack_1.start()
     while true:
-        sleep_until(not held and amb_dropship_shack_1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_dropship_shack_1.back())  # dead 10 s (open value, ours)
         amb_dropship_shack_1.start()
 
 script sc_amb_ptrl_smpl_road01():
@@ -146,7 +145,7 @@ script sc_amb_ptrl_smpl_road01():
         sleep_until(not held)
     amb_ptrl_smpl_road01.start()
     while true:
-        sleep_until(not held and amb_ptrl_smpl_road01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_ptrl_smpl_road01.back())  # dead 10 s (open value, ours)
         amb_ptrl_smpl_road01.start()
 
 script sc_amb_ptrl_smpl_south01():
@@ -155,7 +154,7 @@ script sc_amb_ptrl_smpl_south01():
         sleep_until(not held)
     amb_ptrl_smpl_south01.start()
     while true:
-        sleep_until(not held and amb_ptrl_smpl_south01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_ptrl_smpl_south01.back())  # dead 10 s (open value, ours)
         amb_ptrl_smpl_south01.start()
 
 script sc_amb_smpl_cliffshack01():
@@ -164,7 +163,7 @@ script sc_amb_smpl_cliffshack01():
         sleep_until(not held)
     amb_smpl_cliffshack01.start()
     while true:
-        sleep_until(not held and amb_smpl_cliffshack01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_smpl_cliffshack01.back())  # dead 10 s (open value, ours)
         amb_smpl_cliffshack01.start()
 
 script sc_amb_smpl_comms01():
@@ -173,7 +172,7 @@ script sc_amb_smpl_comms01():
         sleep_until(not held)
     amb_smpl_comms01.start()
     while true:
-        sleep_until(not held and amb_smpl_comms01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_smpl_comms01.back())  # dead 10 s (open value, ours)
         amb_smpl_comms01.start()
 
 script sc_amb_smpl_crashedship01():
@@ -182,7 +181,7 @@ script sc_amb_smpl_crashedship01():
         sleep_until(not held)
     amb_smpl_crashedship01.start()
     while true:
-        sleep_until(not held and amb_smpl_crashedship01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_smpl_crashedship01.back())  # dead 10 s (open value, ours)
         amb_smpl_crashedship01.start()
 
 script sc_amb_smpl_overpass01():
@@ -191,7 +190,7 @@ script sc_amb_smpl_overpass01():
         sleep_until(not held)
     amb_smpl_overpass01.start()
     while true:
-        sleep_until(not held and amb_smpl_overpass01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_smpl_overpass01.back())  # dead 10 s (open value, ours)
         amb_smpl_overpass01.start()
 
 script sc_amb_smpl_shack01():
@@ -200,7 +199,7 @@ script sc_amb_smpl_shack01():
         sleep_until(not held)
     amb_smpl_shack01.start()
     while true:
-        sleep_until(not held and amb_smpl_shack01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_smpl_shack01.back())  # dead 10 s (open value, ours)
         amb_smpl_shack01.start()
 
 script sc_amb_smpl_transit01():
@@ -209,5 +208,5 @@ script sc_amb_smpl_transit01():
         sleep_until(not held)
     amb_smpl_transit01.start()
     while true:
-        sleep_until(not held and amb_smpl_transit01.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and amb_smpl_transit01.back())  # dead 10 s (open value, ours)
         amb_smpl_transit01.start()

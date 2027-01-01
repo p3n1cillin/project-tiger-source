@@ -274,8 +274,8 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
             Job::Request(r) => wants(r),
             // Its gear, a cosmetic item and the questline's next step.
             Job::TurnIn(i) => (vec![i.instance], 3),
-            // A package gives at most one instanced item.
-            Job::Consume(_) => (Vec::new(), 1),
+            // A package gives at most three instanced items (a piece for each class).
+            Job::Consume(_) => (Vec::new(), 3),
         };
         let before = store_io::load(&ids, mint).map_err(|e| Refusal::new(Status::NotFound, format!("{e:#}")))?;
         let template = store_io::template();

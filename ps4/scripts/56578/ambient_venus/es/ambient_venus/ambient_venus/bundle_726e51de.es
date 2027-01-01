@@ -6,11 +6,10 @@
 # Venus, slice set 224: ambient bundle 0x726e51de, 6 groups, 6 squads, 2 patrol beacons. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
-# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
-# The beacons are there from the start, as the original's were in recorded missions of these areas
-# (act_mars_m01_valley). They are the posts alone: what a player uses at one is the patrol's own
-# (patrol_*).
+# place on a player or after 20 s, and again once the whole group has been dead 10 s, also with a
+# player near. Open: both numbers. Not Bungie's script. The beacons are there from the start, as
+# the original's were in recorded missions of these areas (act_mars_m01_valley). They are the
+# posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0x726e51de)
 ambient_venus_group_1 simple_encounter_1
@@ -45,40 +44,40 @@ script sc_simple_encounter_1():
     sleep_until_timeout(simple_encounter_1.reached(), 20)  # open value, ours
     simple_encounter_1.start()
     while true:
-        sleep_until(simple_encounter_1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(simple_encounter_1.back())  # dead 10 s (open value, ours)
         simple_encounter_1.start()
 
 script sc_simple_encounter_2():
     sleep_until_timeout(simple_encounter_2.reached(), 20)  # open value, ours
     simple_encounter_2.start()
     while true:
-        sleep_until(simple_encounter_2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(simple_encounter_2.back())  # dead 10 s (open value, ours)
         simple_encounter_2.start()
 
 script sc_simple_encounter_3():
     sleep_until_timeout(simple_encounter_3.reached(), 20)  # open value, ours
     simple_encounter_3.start()
     while true:
-        sleep_until(simple_encounter_3.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(simple_encounter_3.back())  # dead 10 s (open value, ours)
         simple_encounter_3.start()
 
 script sc_simple_encounter_4():
     sleep_until_timeout(simple_encounter_4.reached(), 20)  # open value, ours
     simple_encounter_4.start()
     while true:
-        sleep_until(simple_encounter_4.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(simple_encounter_4.back())  # dead 10 s (open value, ours)
         simple_encounter_4.start()
 
 script sc_simple_encounter_5():
     sleep_until_timeout(simple_encounter_5.reached(), 20)  # open value, ours
     simple_encounter_5.start()
     while true:
-        sleep_until(simple_encounter_5.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(simple_encounter_5.back())  # dead 10 s (open value, ours)
         simple_encounter_5.start()
 
 script sc_simple_encounter_6():
     sleep_until_timeout(simple_encounter_6.reached(), 20)  # open value, ours
     simple_encounter_6.start()
     while true:
-        sleep_until(simple_encounter_6.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(simple_encounter_6.back())  # dead 10 s (open value, ours)
         simple_encounter_6.start()
