@@ -264,6 +264,7 @@ static void test_cui_focus_and_modals(void) {
     on_cui_update(r_cui, xmm);
     assert(d1_mouse_ui_mode() == D1_UI_MODE_MODAL);
     assert(d1_mouse_menu() == 1);
+    assert(d1_mouse_modal_bare());  // no button found on it: a click is its LMB prompt
     d1_mouse_add(40.0f, 30.0f);
     on_cursor(r_settings, xmm);
     assert(*(float*)(s_settings + 0x350) == 112.0f);
@@ -376,6 +377,7 @@ static void test_cui_focus_and_modals(void) {
     d1_mouse_modal_set_cursor(320.0f / 1280.0f, 578.0f / 720.0f); // over Confirm
     assert(d1_mouse_modal_cursor(&mcx, &mcy) == 1 && fabsf(mcx - 320.0f / 1280.0f) < 1e-4f);
     assert(d1_mouse_modal_hit_button() == 0x4000u);
+    assert(!d1_mouse_modal_bare());
     assert(d1_mouse_modal_hover_rect(&hx0, &hy0, &hx1, &hy1, &hfade, &hkey) == 1 && hkey != 0 && hfade >= 0.0f && hfade <= 1.0f);
     // Hover rect and modal chevron cursor suppressed while Gamepad is active
     force_dev(D1_INPUT_DEV_GAMEPAD);

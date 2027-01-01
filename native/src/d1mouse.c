@@ -1031,6 +1031,15 @@ u32 d1_mouse_modal_hit_button(void) {
     return btn;
 }
 
+// A pop-up with none of its buttons found on it: its button is a picture, or one of our keys' names (d1prompts.c).
+int d1_mouse_modal_bare(void) {
+    if (d1_mouse_ui_mode() != D1_UI_MODE_MODAL) return 0;
+    pthread_mutex_lock(&g_modal_mu);
+    int bare = g_modal_nbtns == 0;
+    pthread_mutex_unlock(&g_modal_mu);
+    return bare;
+}
+
 int d1_mouse_modal_hover_rect(float* x0, float* y0, float* x1, float* y1, float* fade_out, u64* key_out) {
     if (d1_mouse_ui_mode() != D1_UI_MODE_MODAL ||
         d1_input_active_device() == D1_INPUT_DEV_GAMEPAD) {
@@ -1236,7 +1245,10 @@ static void on_cui_update(u64* r, float* x) {
     refresh_ctrl_layout_flag(mgr, top);
     u32 type = ~0u;
     if (top && d1_mem_valid(top + CUI_SCREEN_TYPE, 4)) memcpy(&type, (const void*)(top + CUI_SCREEN_TYPE), 4);
-    atomic_store_explicit(&g_cui_top_type, (int)type, memory_order_relaxed);
+    // for a screen that keys and mouse can't close: what it is and how its input is read
+    static int told;
+    if (atomic_exchange_explicit(&g_cui_top_type, (int)type, memory_order_relaxed) != (int)type && top && mode != D1_UI_MODE_CURSOR && told < 64 && ++told)
+        d1_log("[input] a screen of class %u without a cursor takes input (menu mode %d)", type, (int)mode);
     atomic_store_explicit(&g_cui_ui_mode, (int)mode, memory_order_relaxed);
     __atomic_store_n(&g_cui_ms, now_ms(), __ATOMIC_RELAXED);
     if (mode == D1_UI_MODE_MODAL || mode == D1_UI_MODE_PROMPT)
