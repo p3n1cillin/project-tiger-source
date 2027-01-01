@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "d1.h"
+#include "d1again.h"
 #include "d1mods.h"
 #include "d1rules.h"
 #include "guest_time.h"
@@ -61,7 +62,7 @@ int li_vsnprintf(char* b, size_t n, const char* f, GuestVaList ap) {
 HLE(libSceLibcInternal, vprintf)
 int li_vprintf(const char* f, GuestVaList ap) {
 #ifndef OWN_FORMAT
-    if (d1_mods_on()) { // the game's state names go to the mods too
+    if (d1_mods_on() || d1_again_on()) { // the game's state names go to the mods too
         char seen[1024];
         va_list copy;
         va_copy(copy, ap);
@@ -206,6 +207,9 @@ s32 sceSystemServiceParamGetInt(int id, int* value) {
 static void fill_pad(u8* d) {
     PadState ps;
     d1_input_get(&ps);
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    ps.buttons |= d1_again_buttons(t.tv_sec * 1000ull + t.tv_nsec / 1000000);
     memset(d, 0, 120);
     memcpy(d, &ps.buttons, 4);
     d[4] = ps.lx; d[5] = ps.ly; d[6] = ps.rx; d[7] = ps.ry;
@@ -213,8 +217,6 @@ static void fill_pad(u8* d) {
     float one = 1.0f;
     memcpy(d + 24, &one, 4);                // orientation quaternion w
     d[76] = 1;                              // connected
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
     u64 us = t.tv_sec * 1000000ull + t.tv_nsec / 1000;
     memcpy(d + 80, &us, 8);                 // timestamp
     d[104] = 1;                             // connectedCount

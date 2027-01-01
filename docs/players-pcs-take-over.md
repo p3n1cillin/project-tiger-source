@@ -22,6 +22,8 @@ clients are told of nobody, and nobody takes over. A player's own switch is the 
 - **One host.** Each PC votes for the best it sees; one hosts only with the votes of all it sees, after they stayed the same for 6 seconds
   (18 when it sees nobody). Two groups that can't see each other can each have a host; when they meet, the lesser one ends, unless somebody
   else plays on it. When the host goes, the same vote picks the next.
+- **In again by itself.** The game shows its error box and then the title. d1native makes the two presses itself (`native/src/d1again.c`), only
+  after a lost connection and only once the relay client has somewhere to go (its file `moved`). In the emulator the player presses.
 - **Back.** Three good tries in a row, then each client connects to Our servers first and leaves the host only after they said yes, and only
   in orbit or the Tower. The host goes last.
 

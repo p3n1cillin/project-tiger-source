@@ -283,7 +283,7 @@ serve_ready() { # says where they are, and waits until the client wants them no 
 # What d1-relay is told about it, in TAKEOVER: no words to start the servers with when this copy has none or isn't prepared for them yet. That is
 # then done beside this session, for the next one.
 takeover_env() {
-    local s; TAKEOVER=(D1_TAKEOVER_DIR="$TAKEOVER_DIR")
+    local s; TAKEOVER=()
     for s in shadnet-server d1-responder d1-activity-host d1-pkg; do [[ -x "$(bin_dir)/$s" ]] || return 0; done
     if [[ ! -f "$ELF" || ! -f "$MANIFEST" ]]; then
         [[ -d "$D1_UPDATE" ]] || return 0
@@ -1379,7 +1379,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # The address is on d1-relay's own command line and nowhere else.
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
-    local TAKEOVER=(); [[ "$session" != together || -n "$FRIENDS" ]] || takeover_env
+    local TAKEOVER=(); [[ "$session" != together || -n "$FRIENDS" ]] || { takeover_env; rm -f "$TAKEOVER_DIR/moved"; export D1_TAKEOVER_DIR="$TAKEOVER_DIR"; }   # the native game reads it too
     env "${TAKEOVER[@]}" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" "${_d1_relay_args[@]}" </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     say "connecting to our servers (the first start of a session can take a few minutes)..."

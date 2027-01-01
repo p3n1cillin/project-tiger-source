@@ -18,7 +18,7 @@ NAMES ?=
 SRCS := src/loader.c src/fsr.c src/d1scene.c src/upscale.c src/upscale_xess.c src/upscale_pass.c src/d1upscale.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1mission.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
-SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1sparrow.c src/d1damage.c src/d1camera.c src/d1discord.c src/d1travel.c src/d1bots.c
+SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1sparrow.c src/d1damage.c src/d1camera.c src/d1discord.c src/d1travel.c src/d1bots.c src/d1again.c
 # A lab build loads a library of your own again while the game runs (src/d1lab.h). `make clean` when you switch.
 ifdef LAB
 SRCS += src/d1lab.c
@@ -36,7 +36,8 @@ all: d1native gcndis gcnxlate
 d1native d1native-dev: src/d1preview.h src/input_timing.h src/d1pacer.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_pacer_test build/display_cap_test build/normalized_test build/event_queue_test build/kernel_hle_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/sysevent_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test build/mouse_device_test build/win_compat_test build/wx_trampoline_test build/mods_glue_test
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_pacer_test build/display_cap_test build/normalized_test build/event_queue_test build/kernel_hle_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/sysevent_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test build/mouse_device_test build/win_compat_test build/wx_trampoline_test build/mods_glue_test build/again_test
+	./build/again_test
 	./build/win_compat_test
 	./build/wx_trampoline_test
 	./build/controls_replay_test
@@ -86,6 +87,10 @@ build/kernel_hle_test: tools/kernel_hle_test.c src/hle_kernel.c src/d1.h src/gue
 build/np_id_test: tools/np_id_test.c src/hle_net.c src/d1.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
+
+build/again_test: tools/again_test.c src/d1again.c src/d1again.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $< -pthread
 
 build/sysevent_test: tools/sysevent_test.c src/hle_system.c src/d1.h
 	@mkdir -p build
@@ -252,7 +257,7 @@ build/controls_replay_test: tools/controls_replay_test.c src/input.c src/d1mouse
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
 
-build/mods_glue_test: tools/mods_glue_test.c src/input.c src/d1mouse.c src/settings.c src/d1mods.c src/d1mods.h src/d1abilities.c src/d1abilities.h src/d1sprint.h src/d1sparrow.h src/d1rules.h src/d1travel.c src/d1travel.h src/ui.h $(MOD_OBJS)
+build/mods_glue_test: tools/mods_glue_test.c src/input.c src/d1mouse.c src/settings.c src/d1mods.c src/d1mods.h src/d1abilities.c src/d1abilities.h src/d1sprint.h src/d1sparrow.h src/d1rules.h src/d1travel.c src/d1travel.h src/d1again.c src/d1again.h src/ui.h $(MOD_OBJS)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -DD1MOD_DEV -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< $(MOD_OBJS) -pthread -ldl -lm
 
@@ -284,7 +289,7 @@ CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
 DRAW_TESTS := pass_merge_test reader_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test display_pacer_test earlyz_test event_queue_test input_latency_test interp_test \
-    kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test sysevent_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
+    again_test kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test sysevent_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
 CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.

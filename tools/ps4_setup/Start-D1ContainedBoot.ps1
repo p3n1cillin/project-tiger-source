@@ -109,7 +109,8 @@ Remove-Item -Path env:D1_LAUNCHER_RELAY_URL -ErrorAction SilentlyContinue
 # Friends play on a friend's PC (d1-link): 'host' or 'join', from Start-D1Session.ps1. The code is taken out here too: only d1-link gets it.
 $friends = [string]$env:D1_LAUNCHER_FRIENDS; $friendsDir = [string]$env:D1_LAUNCHER_FRIENDS_DIR; $friendsRelease = [string]$env:D1_LAUNCHER_FRIENDS_RELEASE
 $linkCode = [string]$env:D1_LAUNCHER_LINK_CODE
-Remove-Item -Path env:D1_LAUNCHER_FRIENDS, env:D1_LAUNCHER_LINK_CODE -ErrorAction SilentlyContinue
+$servePid = [int]$env:D1_LAUNCHER_SERVE_PID
+Remove-Item -Path env:D1_LAUNCHER_FRIENDS, env:D1_LAUNCHER_LINK_CODE, env:D1_LAUNCHER_SERVE_PID -ErrorAction SilentlyContinue
 $FriendsPortOffset = 22000   # free of 80 and 443, which moved are 20080 and 20443, and of the ports Get-D1ServerPorts hands out
 $statusFile = [string]$env:D1_LAUNCHER_STATUS_FILE
 Remove-Item -Path env:D1_LAUNCHER_STATUS_FILE -ErrorAction SilentlyContinue
@@ -254,7 +255,7 @@ function Test-D1PlainWsAllowed([string]$Url) {
 if ($Hosted -and $RelayUrl -match '^(?i)ws://' -and -not (Test-D1PlainWsAllowed $RelayUrl)) { throw 'Hosted servers: a plain ws:// relay address must be 127.0.0.1, localhost or [::1].' }
 if ($RelayActivity -gt 0 -and (-not $Hosted -or $RelaySession -ne 'mission1')) { throw '-RelayActivity needs -Hosted and -RelaySession mission1' }
 if ($RelayItemsPort -gt 0 -and -not $Hosted) { throw '-RelayItemsPort needs -Hosted' }
-if ($friends -and (-not $friendsDir -or $NoServers -or $NoEmulator -or ($Hosted -ne ($friends -eq 'join')))) { throw 'Playing with friends needs a start from the launcher.' }
+if ($friends -and (-not $friendsDir -or $NoServers -or $NoEmulator -ne ($friends -eq 'serve') -or ($Hosted -ne ($friends -eq 'join')))) { throw 'Playing with friends needs a start from the launcher.' }
 if ($Hosted -and ($NoServers -or -not $RelayKeyFile -or -not $RelayInstallId -or -not $RelaySession)) { throw '-Hosted needs -RelayKeyFile, -RelayInstallId and -RelaySession, and excludes -NoServers' }
 if (($NoEmulator -or $NoServers -or $ServerBin) -and -not $LabIp) { throw '-NoEmulator, -NoServers and -ServerBin need -LabIp (the Windows servers)' }
 if ($ServerEnvFile) {
@@ -503,7 +504,7 @@ foreach ($hostName in $wanted | Where-Object { $missing -notcontains $_ }) {
 $autoPatches = @(Get-ChildItem -LiteralPath (Join-Path (Split-Path $exe) 'user\patches') -Recurse -File -ErrorAction SilentlyContinue)
 Check 'emulator automatic patch folder empty' ($autoPatches.Count -eq 0) $autoPatches.Count
 $running = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -match '^shadps4$|^rpcs3$' })
-Check 'no emulator already running' ($running.Count -eq 0) (@($running.Id) -join ' ')
+Check 'no emulator already running' ($running.Count -eq 0 -or $friends -eq 'serve') (@($running.Id) -join ' ')
 
 # -- inputs ---------------------------------------------------------------------------------------
 if ($Tester -and $dumpInfo.Kind -eq 'update-only') { Check 'base folder found for the update' $false $dumpInfo.Error }
@@ -946,7 +947,7 @@ if ($NoServers) {
     if (-not (Test-Path -LiteralPath (Join-Path $out 'tls.key'))) { throw 'Lab certificate generation failed (pwsh 7.3 or newer writes it itself; older needs Git openssl)' }
     # Servers and emulator of one start only: a later emulator-only start would not know where they moved.
     $serverPorts = Get-D1ServerPorts $LowPortOffset ($MovePorts -and -not $NoEmulator) @((Get-D1TcpListen).LocalPort)
-    if ($friends -eq 'host') { $serverPorts = Get-D1ServerPorts 0 $false @(); foreach ($p in @($serverPorts.Host.Keys)) { $serverPorts.Host[$p] = $p + $FriendsPortOffset } }
+    if ($friends -in 'host', 'serve') { $serverPorts = Get-D1ServerPorts 0 $false @(); foreach ($p in @($serverPorts.Host.Keys)) { $serverPorts.Host[$p] = $p + $FriendsPortOffset } }
     $port = $serverPorts.Host
     foreach ($m in $serverPorts.Moved) { $from, $to = $m -split '='; Write-Host "port $from is used by another program; Destiny uses $to instead" }
     Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or ($ActivityHost -and $MovePorts -and -not $NoEmulator) } | ForEach-Object { $port[$_] })
@@ -991,7 +992,7 @@ if ($NoServers) {
         if ($kv -notmatch '^(D1_[A-Z0-9_]+)=(.*)$') { throw "ExtraServerEnv entry is not D1_KEY=VALUE: $kv" }
         $serverEnv[$Matches[1]] = $Matches[2]
     }
-    if ($friends -eq 'host') {
+    if ($friends -in 'host', 'serve') {
         # As the set of Our servers (ps4/hosting/d1-set-run, together): everybody in one world, each under their own name. The Guardians are kept
         # beside This PC's own, never in them.
         foreach ($kv in 'D1_STORE=1', "D1_STORE_DIR=$(Join-Path $friendsDir 'store')", 'D1_STORE_PLAYER=together-host', "D1_STORE_CONTROL=$(Join-Path $out 'store-control.txt')", 'D1_STORE_IMPORT=',
@@ -1182,7 +1183,7 @@ if ($NoEmulator) {
     $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $out 'receipt.json') -Encoding utf8
     "Servers up (pids $(@($winServers.Id) -join ' ')); create $(Join-Path $out 'stop') to stop them"
     $end = if ($Minutes -gt 0) { (Get-Date).AddMinutes($Minutes) } else { [DateTime]::MaxValue }
-    while ((Get-Date) -lt $end -and -not (Test-Path -LiteralPath (Join-Path $out 'stop')) -and
+    while ((Get-Date) -lt $end -and ($friends -ne 'serve' -or (Get-Process -Id $servePid -ErrorAction SilentlyContinue)) -and -not (Test-Path -LiteralPath (Join-Path $out 'stop')) -and
         -not @($winServers | Where-Object HasExited).Count) { Start-Sleep -Seconds 1 }
     $receipt.serversExitedByThemselves = @($winServers | Where-Object HasExited | ForEach-Object { $_.Id })
     Stop-WinServers

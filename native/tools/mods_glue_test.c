@@ -13,6 +13,7 @@
 #include "../src/d1mods.c"
 #include "../src/d1abilities.c"
 #include "../src/d1travel.c"
+#include "../src/d1again.c"
 
 static bool keys[512];
 static int panel, shown, typing_on, typing_off;

@@ -246,6 +246,12 @@ impl TakeOver {
         Ok(Arc::new(TakeOver { plan: watch::channel(Plan::Wait).0, node: Default::default(), me: key.public().to_string(), key, score, cfg, st: Mutex::new(State { company, word, ..Default::default() }) }))
     }
 
+    /// For the game (native/src/d1again.c): its servers are at another place now; not while there are none.
+    pub fn moved(&self, somewhere: bool) {
+        let f = self.cfg.dir.join("moved");
+        let _ = if somewhere { std::fs::write(f, "") } else { std::fs::remove_file(f) };
+    }
+
     pub fn offer(&self) -> Offer {
         Offer { key: self.me.clone(), score: self.score }
     }
@@ -263,7 +269,11 @@ impl TakeOver {
         self.st.lock().unwrap().company = c;
         if others {
             let t = self.clone();
-            tokio::spawn(async move { t.open().await });
+            // the Windows start checks what this program listens on, right after it is ready: nothing but this PC's own addresses then
+            tokio::spawn(async move {
+                tokio::time::sleep(t.cfg.pace * 15).await;
+                t.open().await
+            });
         }
     }
 
