@@ -1,0 +1,132 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_turret_ogre.esu
+#
+# Kagoor (rows ring_of_blood_turret_ogre.*): a Taken Wizard whom nothing hurts while her great Ogre
+# stands. Eyes about the ring give whoever kills one "Ogre's Fury": three steps, 11, 16 and 21 s, and with
+# it 2, 4 and 6 times the damage to an Ogre (content; "Strike when your Fury is at its peak.", the row's
+# text). With the Ogre dead her shield breaks; then she calls him back. Both effects are the
+# game's, put on the Eyes and on the Ogres by the script.
+#
+# Rows: who comes and where, the orders, the platform's volume. Content: her "summon", the 31 s until her
+# shield is back, and that it takes damage of kind 4 only. A sequence of hers deals just that, 500 of it
+# (break_shield), and nothing in her own behaviour starts it. Inferred: that kinds 0 to 3 are what weapons
+# deal (kinetic, Arc, Solar, Void), and that a script orders the sequence. Ours: the other seconds and the three smaller Ogres' turns. Our name for
+# the class. Not written: shadow_thrall_squad (it has no place of its own).
+
+squad boss_squad
+squad_member boss_squad__boss
+ambient_hiveship_court_spawner ultra_ogre_spawner
+ambient_hiveship_court_spawner ogre_spawner_left
+ambient_hiveship_court_spawner ogre_spawner_mid
+ambient_hiveship_court_spawner ogre_spawner_right
+static_array<squad, 5> taken_turrets
+hop_on ogre_damage_hopon
+object_filter ogre_damage_filter
+hop_on turret_fury_applier_hopon
+object_filter turret_fury_applier_filter
+trigger_volume boss_area_trigger_volume
+player_monitor boss_area_player_monitor bind(boss_area_trigger_volume)
+objective _objective
+player_objective _player_objective
+int calls_him_after = 28       # and 3 s of calling: her shield's 31
+
+def arm(everywhere):
+    boss_squad.set_objective(_objective)
+    boss_squad.set_task(0)
+    ultra_ogre_spawner._squad.set_objective(_objective)
+    ultra_ogre_spawner._squad.set_task("ogre_front_task")
+    for ogre in [ogre_spawner_left, ogre_spawner_mid, ogre_spawner_right]:
+        ogre._squad.set_objective(_objective)
+        ogre._squad.set_task("fodder_task")
+        ogre_damage_filter.add(ogre._squad)
+    ogre_damage_filter.add(ultra_ogre_spawner._squad)
+    for eye in taken_turrets:
+        eye.set_objective(everywhere)
+        eye.set_task(0)
+        turret_fury_applier_filter.add(eye)
+
+def begin():
+    ogre_damage_hopon.set_filter(ogre_damage_filter)
+    turret_fury_applier_hopon.set_filter(turret_fury_applier_filter)
+    boss_squad__boss.place()
+    ultra_ogre_spawner.comes()
+    sc_ogre.restart()
+    sc_ogre_place.restart()
+    sc_eyes.restart()
+    sc_ogres.restart()
+
+command_script cs_summons():
+    ability("spell_casting", "summon")
+
+command_script cs_shield_breaks():
+    scripted_sequence("break_shield")
+
+script sc_ogre():
+    while true:
+        sleep(4)
+        sleep_until(ultra_ogre_spawner.is_down(), 0.5)
+        boss_squad__boss.execute(cs_shield_breaks())
+        sleep(calls_him_after)
+        boss_squad__boss.execute(cs_summons())
+        sleep(3)
+        ultra_ogre_spawner.is_gone()
+        ultra_ogre_spawner.comes()
+
+# He steps back from whoever comes up to the platform.
+script sc_ogre_place():
+    while true:
+        sleep_until(boss_area_player_monitor.test_any_inside(), 1)
+        ultra_ogre_spawner._squad.set_task("ogre_back_task")
+        sleep_until(not boss_area_player_monitor.test_any_inside(), 1)
+        ultra_ogre_spawner._squad.set_task("ogre_front_task")
+
+script sc_eyes():
+    while true:
+        sleep(5)
+        for eye in taken_turrets:
+            if eye.held_down(1) or not eye.was_reported_alive():
+                eye.remove()
+                eye.place(1)
+        sleep(15)
+
+script sc_ogres():
+    ogres = [ogre_spawner_left, ogre_spawner_mid, ogre_spawner_right]
+    turn = 0
+    sleep(20)
+    while true:
+        ogres[turn].comes()
+        sleep(4)
+        sleep_until(ogres[turn].is_down(), 1)
+        ogres[turn].is_gone()
+        turn = (turn + 1) % 3
+        sleep(20)
+
+def is_beaten():
+    return boss_squad__boss.get_health_fraction() <= 0
+
+def mark():
+    if ultra_ogre_spawner.is_down():
+        return boss_squad__boss
+    return ultra_ogre_spawner._squad__hive
+
+def goes():
+    for thread in [sc_ogre, sc_ogre_place, sc_eyes, sc_ogres]:
+        thread.kill()
+    ogre_damage_hopon.clear_filter()
+    turret_fury_applier_hopon.clear_filter()
+    for ogre in [ultra_ogre_spawner, ogre_spawner_left, ogre_spawner_mid, ogre_spawner_right]:
+        ogre.goes()
+    boss_squad.activate_temperament("temper_despawn")
+    for eye in taken_turrets:
+        eye.activate_temperament("temper_despawn")
+
+def is_gone():
+    for ogre in [ultra_ogre_spawner, ogre_spawner_left, ogre_spawner_mid, ogre_spawner_right]:
+        ogre.is_gone()
+    boss_squad__boss.remove()
+    boss_squad.deactivate_temperament("temper_despawn")
+    for eye in taken_turrets:
+        eye.remove()
+        eye.deactivate_temperament("temper_despawn")

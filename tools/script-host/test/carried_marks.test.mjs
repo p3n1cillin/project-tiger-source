@@ -21,9 +21,9 @@ import { drive } from "../tools/mission-player.mjs";
 import { worldsIn } from "../tools/replay-generated.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
-// The synthetic client gets to no drop in these: their waits want more of a game than it is. (The Plaguelands' only drops are their
+// The synthetic client gets to no drop in these: their waits want more of a game than it is (on the Dreadnaught, that somebody presents a rune). (The Plaguelands' only drops are their
 // public events', which the host starts; ambient_cosmo.test.mjs plays those.)
-const NOT_REACHED = ["act_cosmo_m0_highway", "act_moon_m1_launchtubes", "ambient_cosmo_plaguelands", "raid_epiphany", "strike_starfish", "strike_turtle_dlc03", "venus_portal_1"];
+const NOT_REACHED = ["act_cosmo_m0_highway", "act_moon_m1_launchtubes", "ambient_cosmo_plaguelands", "ambient_hiveship", "raid_epiphany", "strike_starfish", "strike_turtle_dlc03", "venus_portal_1"];
 const drops = (world) => readdirSync(join(SCRIPTS, world), { recursive: true })
   .some((f) => /\.es[a-z]?$/.test(f) && readFileSync(join(SCRIPTS, world, f), "utf8").includes(".drop_squad("));
 // What our servers set for every activity, and what only the raids get besides (D1_AH_SCRIPTS_ROWS_ACTIVITIES).

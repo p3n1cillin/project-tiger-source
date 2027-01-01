@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_taken_shields.esu
+#
+# Bracus Horu'usk (rows ring_of_blood_taken_shields.*): a Taken Centurion whose shield nothing gets
+# through ("Minions shield their commander.", the row's text). His Taken come in three waves, over and
+# over: Acolytes, Phalanxes, Knights with a Wizard. With a wave dead his shield breaks and he stands stunned
+# (players' knowledge of the original); the next wave comes and so does his shield.
+#
+# Content: his shield takes damage of kind 4 only, and is back 8 s after the last hit. A sequence of his deals
+# just that, 500 of it (shield_stunned.sequence, by the name stunned_shield), and nothing in his own behaviour
+# starts it. Inferred: that kinds 0 to 3 are what weapons deal (kinetic, Arc, Solar, Void), and that a script
+# orders the sequence. Rows: who is in which wave and where they come out. Ours: how many, and the pause. Not
+# written: shadow_thrall_squad (it has no place of its own: somebody has to let it out). Our name for the class.
+
+squad boss_squad
+squad_member boss_squad__centurion
+squad wave_one_fodder_squad
+squad wave_two_fodder_squad
+squad wave_three_fodder_squad
+squad wave_three_wizard_squad
+squad taken_turrets_squad
+player_objective _player_objective
+int wave = 0
+int pause = 20
+
+def arm(everywhere):
+    for sq in [boss_squad, wave_one_fodder_squad, wave_two_fodder_squad, wave_three_fodder_squad, wave_three_wizard_squad, taken_turrets_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+
+def begin():
+    boss_squad__centurion.place()
+    sc_waves.restart()
+
+def out_of_a_blight(sq, enemies):
+    sq.remove()
+    sq.activate_temperament("temper_blight_spawn")
+    sq.place(enemies)
+
+command_script cs_shield_breaks():
+    scripted_sequence("stunned_shield")
+
+script sc_waves():
+    wave = 0
+    while true:
+        sleep(4)
+        wave = wave % 3 + 1
+        if wave == 1:
+            out_of_a_blight(wave_one_fodder_squad, 6)
+            taken_turrets_squad.remove()
+            taken_turrets_squad.place(2)
+            sleep(3)
+            wave_one_fodder_squad.deactivate_temperament("temper_blight_spawn")
+            sleep_until(wave_one_fodder_squad.held_down(1), 1)
+        elif wave == 2:
+            out_of_a_blight(wave_two_fodder_squad, 4)
+            sleep(3)
+            wave_two_fodder_squad.deactivate_temperament("temper_blight_spawn")
+            sleep_until(wave_two_fodder_squad.held_down(1), 1)
+        else:
+            out_of_a_blight(wave_three_fodder_squad, 2)
+            out_of_a_blight(wave_three_wizard_squad, 1)
+            sleep(3)
+            wave_three_fodder_squad.deactivate_temperament("temper_blight_spawn")
+            wave_three_wizard_squad.deactivate_temperament("temper_blight_spawn")
+            sleep_until(wave_three_fodder_squad.held_down(1) and wave_three_wizard_squad.held_down(1), 1)
+        boss_squad__centurion.execute(cs_shield_breaks())
+        sleep(pause)
+
+def is_beaten():
+    return boss_squad__centurion.get_health_fraction() <= 0
+
+def mark():
+    return boss_squad__centurion
+
+def goes():
+    sc_waves.kill()
+    for sq in [boss_squad, wave_one_fodder_squad, wave_two_fodder_squad, wave_three_fodder_squad, wave_three_wizard_squad, taken_turrets_squad]:
+        sq.deactivate_temperament("temper_blight_spawn")
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    boss_squad__centurion.remove()
+    for sq in [wave_one_fodder_squad, wave_two_fodder_squad, wave_three_fodder_squad, wave_three_wizard_squad, taken_turrets_squad]:
+        sq.remove()
+    for sq in [boss_squad, wave_one_fodder_squad, wave_two_fodder_squad, wave_three_fodder_squad, wave_three_wizard_squad, taken_turrets_squad]:
+        sq.deactivate_temperament("temper_despawn")

@@ -2105,7 +2105,10 @@ impl ActivityInstance {
                 if let Some(p) = self.public.as_mut().filter(|p| p.is_public_instance() && p.runs_ambient()) {
                     let own = p.player_key().is_some_and(|k| kill_credit(struct_image) == Some(k));
                     let killed = own && self.script_config.as_ref().is_some_and(|c| crate::script_bridge::pve_counts(&c.incidents, struct_image, n).kills > 0);
-                    let used = types.contains(&INCIDENT_INTERACTION).then(|| interaction_identifier(struct_image)).flatten();
+                    let mut used = types.contains(&INCIDENT_INTERACTION).then(|| interaction_identifier(struct_image)).flatten();
+                    if types.contains(&INCIDENT_INTERACTION) && p.arena_use(struct_image) {
+                        used = None; // said, with who it was
+                    }
                     p.event_report(types.contains(&3403).then(|| trigger_report(struct_image)).flatten(), used, killed);
                     if types.contains(&INCIDENT_CAPTURE) {
                         p.event_captured();

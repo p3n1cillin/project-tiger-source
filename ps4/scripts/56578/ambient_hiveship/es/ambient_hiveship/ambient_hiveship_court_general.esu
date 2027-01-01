@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_general.esu
+#
+# Vorlog (rows ring_of_blood_general.*): a Knight with three shields one inside the other, each of another
+# element (content: "Some shields have layers."). He stands on the platform before the Portal, his
+# Acolytes behind him; with every third of his health he loses another Ogre comes. Rows: who comes and
+# where, the two orders, the Tomb Ship's ways and what it brings. Ours: when each of them comes, and how
+# many. Our name for the class. Not written: the squad groups.
+
+squad boss_squad
+squad_member boss_squad__knight
+squad trooper_squad
+squad thrall_t1_squad
+squad ogre_t1_squad
+squad ogre_t2_squad
+squad ogre_t3_squad
+squad_member cutter_squad__pilot
+control_point_set cutter_enter_command
+control_point_set cutter_exit_command
+objective top_objective
+player_objective _player_objective
+
+def arm(everywhere):
+    boss_squad.set_objective(top_objective)
+    boss_squad.set_task("boss_task")
+    trooper_squad.set_objective(top_objective)
+    trooper_squad.set_task("trooper_task")
+    for sq in [thrall_t1_squad, ogre_t1_squad, ogre_t2_squad, ogre_t3_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+
+def begin():
+    boss_squad__knight.place()
+    sc_ogres.restart()
+    sc_thrall.restart()
+    sc_ship.restart()
+
+command_script cs_ship_comes():
+    snap_to(cutter_enter_command, 0)
+    ability("dropship", "enter_1")
+    move_to(cutter_enter_command, 0, true)
+    set_channel_scalar("doors", 1)
+
+command_script cs_ship_goes():
+    set_channel_scalar("doors", 0)
+    ability("dropship", "exit_1")
+
+def ship_flies():
+    return cutter_squad__pilot.get_command_script_state() == e_command_script_state.executing
+
+# The Tomb Ship brings his Acolytes, and brings them again once they are dead.
+script sc_ship():
+    while true:
+        sleep(8)
+        trooper_squad.remove()
+        cutter_squad__pilot.place()
+        cutter_squad__pilot.execute(cs_ship_comes())
+        sleep(2)
+        sleep_until_timeout(not ship_flies(), 25)
+        cutter_squad__pilot.drop_squad(trooper_squad, 4)
+        sleep(2)
+        sleep_until_timeout(not cutter_squad__pilot.is_dropping(), 12)
+        cutter_squad__pilot.execute(cs_ship_goes())
+        sleep(2)
+        sleep_until_timeout(not ship_flies(), 25)
+        cutter_squad__pilot.remove()
+        sleep_until(trooper_squad.held_down(1), 1)
+        sleep(20)
+
+script sc_ogres():
+    ogres = [ogre_t1_squad, ogre_t2_squad, ogre_t3_squad]
+    parts = [0.9, 0.6, 0.3]
+    sleep(5)
+    for i in range(0, 3):
+        sleep_until(boss_squad__knight.get_health_fraction() <= parts[i], 1)
+        ogres[i].place(1)
+
+script sc_thrall():
+    while true:
+        sleep(12)
+        thrall_t1_squad.remove()
+        thrall_t1_squad.place(5)
+        sleep_until(thrall_t1_squad.held_down(1), 1)
+
+def is_beaten():
+    return boss_squad__knight.get_health_fraction() <= 0
+
+def mark():
+    return boss_squad__knight
+
+def goes():
+    sc_ogres.kill()
+    sc_thrall.kill()
+    sc_ship.kill()
+    cutter_squad__pilot.remove()
+    for sq in [boss_squad, trooper_squad, thrall_t1_squad, ogre_t1_squad, ogre_t2_squad, ogre_t3_squad]:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    boss_squad__knight.remove()
+    for sq in [trooper_squad, thrall_t1_squad, ogre_t1_squad, ogre_t2_squad, ogre_t3_squad]:
+        sq.remove()
+    for sq in [boss_squad, trooper_squad, thrall_t1_squad, ogre_t1_squad, ogre_t2_squad, ogre_t3_squad]:
+        sq.deactivate_temperament("temper_despawn")

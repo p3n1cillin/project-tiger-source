@@ -836,6 +836,16 @@ pub enum SidecarMsg {
         #[serde(default)]
         player: Option<String>,
     },
+    /// A public area's fight was called: `player`, who used an object there, takes part (PROTOCOL.md `takes_part`).
+    TakesPart { player: String },
+    /// One of the `item` that `player` called it with is spent (PROTOCOL.md `spend`).
+    Spend { item: u32, player: String },
+    /// That fight was won: everybody who took part is paid `prize`, `player`, who called it, the most (PROTOCOL.md `reward`).
+    Reward {
+        prize: String,
+        #[serde(default)]
+        player: Option<String>,
+    },
     /// A patrol's mission is done: every present member is paid, and told so by `bounty_complete` and `incident` (a name's
     /// hash; one of [`crate::completion::PATROL_DONE_CHAINS`]' second ones).
     PatrolMission {
@@ -3091,6 +3101,25 @@ struct AmbientRun {
     /// When its events begin, and which.
     event_calls: crate::event_times::EventCalls,
     event_out: VecDeque<([u8; 8], Vec<u8>)>,
+    /// The members who used an object of an arena ([`crate::public_events::ARENAS`]), each as his last use said.
+    users: Vec<AreaUser>,
+    /// Those of them who called a fight since the last look: they take part from then on.
+    callers: Vec<CharacterRef>,
+    /// The fight that was just won, and who had called it.
+    prize: Option<(String, Option<[u8; 8]>)>,
+    /// How many take part, as the scripts were last told.
+    engaged_told: usize,
+}
+
+/// A member of a public area's instance the scripts can speak of: his own report names him, and holds the record a line about
+/// him needs.
+#[derive(Debug, Clone)]
+pub struct AreaUser {
+    pub who: CharacterRef,
+    pub key: [u8; 8],
+    pub record: crate::state::PlayerRecord,
+    /// His row in the area's list, for a filter that names him.
+    pub bundle: Option<RowKey>,
 }
 
 /// The incident with which a member's game says that a Vex gave himself up at a conflux (seen in the game: once for each, as he is done
@@ -3535,6 +3564,10 @@ impl ScriptBridge {
             event_latest: Vec::new(),
             event_calls: crate::event_times::EventCalls::new(bundles, crate::event_times::Lab::from_env()),
             event_out: VecDeque::new(),
+            users: Vec::new(),
+            callers: Vec::new(),
+            prize: None,
+            engaged_told: 0,
         });
         self.begin_run(activity, AMBIENT_INDEX, now);
         if let Some(run) = self.run.as_mut() {
@@ -3609,7 +3642,7 @@ impl ScriptBridge {
         a.event_bundle = (stage != 0).then_some(objective.0);
         a.event_objective = Some(objective);
         if stage < 2 {
-            (a.event_target, a.event_hurt) = (None, false);
+            (a.event_target, a.event_hurt, a.engaged_told) = (None, false, 0);
         } else if let Some(on) = state.pointer("/navPoints/0/ref").and_then(|r| serde_json::from_value::<ItemRef>(r.clone()).ok()) {
             a.event_target = (on.type_id == crate::row_encoders::KIND_ACTOR).then_some((on.bundle, on.type_index));
         }
@@ -3627,7 +3660,7 @@ impl ScriptBridge {
             4 => Some(EventResult::Failed),
             _ => None,
         };
-        tracing::info!("⭐ public event ({}): over, {}", a.region, result.map_or("nobody came".to_string(), |r| format!("{r:?}")));
+        tracing::info!("⭐ public event ({}): over, {}", a.region, result.map_or(if stage == 3 { "won" } else { "nobody came" }.to_string(), |r| format!("{r:?}")));
         a.event_over = Some(result);
         a.event_calls.over(Instant::now());
     }
@@ -3699,6 +3732,71 @@ impl ScriptBridge {
         self.send(HostMsg::Capturable { bundle, type_index, sense });
     }
 
+    /// The area has a fight that a player calls with an item.
+    pub fn is_arena(&self) -> bool {
+        self.ambient.as_ref().is_some_and(|a| a.bundles.iter().any(|b| crate::public_events::ARENAS.contains(b)))
+    }
+
+    /// A member of an arena's area used an object, as his own game says: for the scripts, with who he is.
+    pub fn on_arena_use(&mut self, user: AreaUser, identifier: Option<u32>, at: Option<[f32; 3]>) {
+        let key = Some(player_key(&user.who));
+        let Some(a) = self.ambient.as_mut() else { return };
+        tracing::info!("⭐ public area ({}): {key:?} used object {:#010x} at {at:?} → scripts", a.region, identifier.unwrap_or(0));
+        a.users.retain(|u| u.key != user.key);
+        a.users.push(user);
+        self.send(HostMsg::Interaction { names: identifier.into_iter().collect(), key, at, class: None });
+    }
+
+    /// The user of an arena's object the sidecar knows by `label`.
+    fn area_user(&self, label: &str) -> Option<&AreaUser> {
+        self.ambient.as_ref()?.users.iter().find(|u| player_key(&u.who) == label)
+    }
+
+    /// The scripts take the item somebody presented.
+    fn item_presented(&mut self, item: u32, label: &str) {
+        let Some(who) = self.area_user(label).map(|u| u.who.clone()) else {
+            tracing::warn!("script bridge: {label} presented {item}, but used nothing here; not spent");
+            return;
+        };
+        tracing::info!("⭐ script bridge: {label} presented item {item}: it is spent");
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.item_presented(&who, item) {
+                tracing::warn!("item {item} of {who:?} not spent: {e}");
+            }
+        }
+    }
+
+    /// Who called a fight since the last look.
+    pub fn take_callers(&mut self) -> Vec<CharacterRef> {
+        self.ambient.as_mut().map(|a| std::mem::take(&mut a.callers)).unwrap_or_default()
+    }
+
+    /// The fight that was won since the last look, and who had called it.
+    pub fn take_prize(&mut self) -> Option<(String, Option<[u8; 8]>)> {
+        self.ambient.as_mut()?.prize.take()
+    }
+
+    /// `member` took part in the fight that was won: his pay.
+    pub fn arena_won(&mut self, member: &CharacterRef, prize: &str, caller: bool) {
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.arena(member, prize, caller) {
+                tracing::warn!("{prize} for {member:?}: {e}");
+            }
+        }
+    }
+
+    /// `players` take part in the fight: the scripts of an arena show it.
+    pub fn tell_engaged(&mut self, players: usize) {
+        if !self.event_is_on() || !self.is_arena() {
+            return;
+        }
+        let Some(a) = self.ambient.as_mut().filter(|a| a.engaged_told != players) else { return };
+        a.engaged_told = players;
+        let Some((bundle, type_index)) = a.event_objective else { return };
+        let name_hash = crate::incident_catalog::fnv1(crate::public_events::ENGAGED);
+        self.send(HostMsg::EventIncident { bundle, type_index, name_hash, count: players as i32 });
+    }
+
     /// A member's game says a zone was captured: that of the event that is on. The report itself names none.
     // shortcut: the first member's word ends the event for all of them, as won, whoever else is in the instance; and what the
     // scripts count for silver and bronze is the members' monitor counts added up (`the_ambient_run_hears_the_members_monitor_counts_summed`),
@@ -3757,6 +3855,18 @@ impl ScriptBridge {
     pub fn ambient_started(&self) -> Option<bool> {
         self.ambient.as_ref()?;
         Some(self.run.as_ref().is_some_and(|r| r.started && r.halted.is_none()))
+    }
+
+    /// Tests: the area has the Court of Oryx's bundle too.
+    #[cfg(test)]
+    pub fn make_arena(&mut self) {
+        self.ambient.as_mut().expect("an area's run").bundles.extend(crate::public_events::ARENAS);
+    }
+
+    /// Tests: the rows a filter can name a player by, each with whose it is.
+    #[cfg(test)]
+    pub fn area_rows(&self) -> Vec<(String, u8, i16)> {
+        self.bundles_by_label().into_iter().map(|(who, row)| (who, row.kind, row.index)).collect()
     }
 
     /// Tests: which events the area has, and when they come.
@@ -4203,7 +4313,11 @@ impl ScriptBridge {
             let (_, image) = row.a.as_ref().filter(|(tag, _)| *tag == re::TAG_PLAYER_BUNDLE)?;
             Some((self.label_of(re::player_bundle_key(image)?)?, MappedRef { group, kind: re::KIND_PLAYER_BUNDLE, index }))
         };
-        (first..first + PLAYER_BUNDLES as i16).filter_map(named).collect()
+        let area = self.ambient.iter().flat_map(|a| &a.users).filter_map(|u| {
+            let row = u.bundle?;
+            Some((player_key(&u.who), MappedRef { group: row.group, kind: row.kind, index: row.index }))
+        });
+        (first..first + PLAYER_BUNDLES as i16).filter_map(named).chain(area).collect()
     }
 
     /// The activity flags of the player with this key: everybody's, then his own.
@@ -6315,6 +6429,9 @@ impl ScriptBridge {
     /// The key and the record of the player the sidecar knows by `label`: his own last one, or for somebody no client has
     /// reported about (a guest) anybody's, which then stands under his key.
     fn record_of(&self, label: &str) -> Option<([u8; 8], crate::state::PlayerRecord)> {
+        if let Some(u) = self.area_user(label) {
+            return Some((u.key, u.record));
+        }
         let member = self.players.iter().find(|c| player_key(c) == label).and_then(player_key_bytes);
         let key = member.or_else(|| self.guests.iter().copied().find(|k| self.label_of(*k).as_deref() == Some(label)))?;
         let record = self.player_records.get(&key).or_else(|| self.player_records.values().next())?;
@@ -7062,6 +7179,19 @@ impl ScriptBridge {
                 );
             }
             SidecarMsg::Announce { name_hash, player } => self.announce(name_hash, player.as_deref()),
+            SidecarMsg::TakesPart { player } => {
+                let who = self.area_user(&player).map(|u| u.who.clone());
+                if let Some((a, who)) = self.ambient.as_mut().zip(who) {
+                    a.callers.push(who);
+                }
+            }
+            SidecarMsg::Spend { item, player } => self.item_presented(item, &player),
+            SidecarMsg::Reward { prize, player } => {
+                let caller = player.and_then(|p| self.area_user(&p).map(|u| u.key));
+                if let Some(a) = self.ambient.as_mut() {
+                    a.prize = Some((prize, caller));
+                }
+            }
             SidecarMsg::PatrolMission { reputation, glimmer, xp, incident, coins } => {
                 let kind = incident.and_then(|name| self.config.incidents.index_of(name)).and_then(crate::completion::patrol_kind);
                 if let Ok(mut rewards) = self.config.rewards.lock() {
@@ -8280,6 +8410,9 @@ pub(crate) mod ambient_test_support {
         pub launches: u32,
         /// Who was paid for a public event: (identity, tier, material).
         pub events_paid: Vec<(Vec<u8>, EventTier, Option<u32>)>,
+        /// The items that were presented, by whom; and who was paid for a fight, for which, and whether it was theirs.
+        pub presented: Vec<(Vec<u8>, u32)>,
+        pub fights_paid: Vec<(Vec<u8>, String, bool)>,
     }
 
     struct Paid(Arc<Mutex<Log>>);
@@ -8292,6 +8425,19 @@ pub(crate) mod ambient_test_support {
             self.0.lock().unwrap().events_paid.push((c.identity.clone(), tier, material));
             Ok(())
         }
+        fn item_presented(&mut self, c: &CharacterRef, item: u32) -> Result<(), String> {
+            self.0.lock().unwrap().presented.push((c.identity.clone(), item));
+            Ok(())
+        }
+        fn arena(&mut self, c: &CharacterRef, prize: &str, caller: bool) -> Result<(), String> {
+            self.0.lock().unwrap().fights_paid.push((c.identity.clone(), prize.into(), caller));
+            Ok(())
+        }
+    }
+
+    /// One line of the sidecar's.
+    pub fn says(b: &mut ScriptBridge, line: Value, now: Instant) {
+        b.apply(serde_json::from_value(line).expect("a line of the protocol"), now);
     }
 
     /// The scripts change one row.

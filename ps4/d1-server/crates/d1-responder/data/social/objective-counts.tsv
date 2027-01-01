@@ -31,6 +31,7 @@
 #   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
 #            row=2 (two rounds won in a row), points (3 a round won, 1 lost or tied), streaks (three kills of the team
 #            without a death), passage (the Passage finished)
+#   arena    a won fight somebody called with an item: where = the words it needs (`court`, `court:3`)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # `medal:` is also the words of the activity host's own: `DEEDS` in its pvp_driver.rs (a zone, the Spark, a Crest) and patrol_kind in
 # completion.rs. An objective listed with several events counts each.
@@ -333,6 +334,12 @@ objective	event	where	text
 1826626003	ability:arc+grenade+guardian	*	Conjuring Thunder: Arc Grenade Kills
 2998077415	ability:arc+grenade+guardian	*	Shock and Awe: Arc Grenade Kills
 643142822	ability:arc+grenade+guardian	*	Striking Light: Arc Grenade Kills
+126950791	arena	court:1	Reciprocal Rune Summons, Victories
+126950788	arena	court:2	Stolen Rune Summons, Victories
+126950789	arena	court:3	Antiquated Rune Summons, Victories
+3445810964	arena	court	Court of Oryx Complete
+2381005628	arena	court:3	Court of Oryx Champions
+1640698415	arena	court:3	Champions Killed (summoned by Antiquated Runes in the Court of Oryx)
 2309900462	kill:fallen+vandal=4	518553403	Scattered Pack: Fallen Shiplinks from Vandals on Venus, 4 each (cheatcc.com/?p=115744; its 20 of a Fallen chest are not counted)
 921286677	kill:taken	518553403	Gather Taken Chronoshards: Taken on patrol on Venus (how many each gave is not known: 1)
 2419786644	kill:fallen	2468353467	Parts of a Whole: Fallen in the Plaguelands (how many each gave is not known: 1)

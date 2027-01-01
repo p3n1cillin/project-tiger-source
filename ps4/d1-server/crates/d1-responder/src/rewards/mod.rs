@@ -18,6 +18,7 @@
 // The services are an interface for other streams; until they call it, most of it is unused here.
 #![allow(dead_code)]
 
+pub mod arena;
 pub mod currencies;
 pub mod enemy_drops;
 pub mod engrams;
@@ -230,6 +231,7 @@ pub const RULES: &[Rule] = &[
     rule("loot.strike_key", "A strike of the SIVA Crisis or SIVA Crisis Heroic playlist gives a Skeleton Key one time in five", "One player's count after update 2.5.0: about one in 4.5 over 46 strikes in each playlist (video cpd2Q3-4DVw); a small sample", Community),
     rule("event.tier", "A public event pays Glimmer, XP, materials and, at gold, reputation, an engram and Motes by its tier", "Players' figures for the last version (public_event.rs); how often a 'chance of' comes is a placeholder", Community),
     rule("event.first_gold", "A character's first gold event since the daily reset pays the day's bundle instead", "Players' figures for the last version (public_event.rs); the Exotic Shard's chance is a placeholder", Community),
+    rule("arena.prize", "A won Court of Oryx pays everyone who took part, the summoner best: Glimmer, XP, Reciprocal Runes, an engram, Rare artifacts, from the third tier Legendary ones", "What it pays: Destinypedia and players' guides of 2015; how much and how often is a placeholder, needs evidence", Placeholder),
     rule("loot.per_player", "Each fireteam member's rewards are rolled separately", "Community (D1 personal loot); notes/loot-and-rewards.md design", Community),
     // Currencies
     rule("currency.caps", "Wallet caps are each item's maxStackSize (Glimmer 25,000, Legendary Marks 200, Silver Dust 250, planetary materials 200)", "Manifest: maxStackSize", Verified),

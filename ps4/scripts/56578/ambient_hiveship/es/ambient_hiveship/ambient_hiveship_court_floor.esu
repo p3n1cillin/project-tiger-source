@@ -1,0 +1,116 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_floor.esu
+#
+# The ring's floor on fire (rows ring_of_blood_aod_floor.*), for Balwur. The floor has five parts, each
+# with its fire (fire_floor_*), its safe zone (safe_area_*), its piece of floor and the ring around it
+# (fence_*): the back, the left, the right, the middle, and the bottom, which lies under the platform.
+# Seven more fires fill what is between them, the stairs and the platform. "Safe zones strengthen your
+# Light." (the text of the fight).
+#
+# Rows: the volumes, their switches, the pieces. Recorded: which of the switches the original has off to
+# begin with, that the floor's devices go from 0 to 1 and that those of the rings stay at 0. Inferred:
+# that number i of the pieces, the rings and the switches is the same part. Our name for the class. Not
+# written: fire_floor_hopon and safe_zone_hopon (the volumes themselves burn).
+
+object aod_floor_base_object
+static_array<object, 5> aod_floor_object
+static_array<object, 5> fence_object
+device aod_floor_base_device
+static_array<device, 5> aod_floor_device
+static_array<device, 5> fence_device
+trigger_volume remove_fire_debuff_volume
+trigger_group remove_fire_debuff_toggle bind(remove_fire_debuff_volume)
+trigger_volume fire_floor_back_volume
+trigger_group fire_floor_back_toggle bind(fire_floor_back_volume)
+trigger_volume fire_floor_left_volume
+trigger_group fire_floor_left_toggle bind(fire_floor_left_volume)
+trigger_volume fire_floor_right_volume
+trigger_group fire_floor_right_toggle bind(fire_floor_right_volume)
+trigger_volume fire_floor_middle_volume
+trigger_group fire_floor_middle_toggle bind(fire_floor_middle_volume)
+trigger_volume fire_floor_bottom_volume
+trigger_group fire_floor_bottom_toggle bind(fire_floor_bottom_volume)
+trigger_volume safe_area_back_volume
+trigger_group safe_area_back_toggle bind(safe_area_back_volume)
+trigger_volume safe_area_left_volume
+trigger_group safe_area_left_toggle bind(safe_area_left_volume)
+trigger_volume safe_area_right_volume
+trigger_group safe_area_right_toggle bind(safe_area_right_volume)
+trigger_volume safe_area_middle_volume
+trigger_group safe_area_middle_toggle bind(safe_area_middle_volume)
+trigger_volume safe_area_bottom_volume
+trigger_group safe_area_bottom_toggle bind(safe_area_bottom_volume)
+trigger_volume fire_floor_center_left_volume
+trigger_group center_left_toggle bind(fire_floor_center_left_volume)
+trigger_volume fire_floor_center_right_volume
+trigger_group center_right_toggle bind(fire_floor_center_right_volume)
+trigger_volume fire_floor_bottom_left_volume
+trigger_group bottom_left_toggle bind(fire_floor_bottom_left_volume)
+trigger_volume fire_floor_bottom_right_volume
+trigger_group bottom_right_toggle bind(fire_floor_bottom_right_volume)
+trigger_volume fire_floor_stairs_left_volume
+trigger_group stairs_left_toggle bind(fire_floor_stairs_left_volume)
+trigger_volume fire_floor_stairs_right_volume
+trigger_group stairs_right_toggle bind(fire_floor_stairs_right_volume)
+trigger_volume fire_floor_top_volume
+trigger_group top_volume_toggle bind(fire_floor_top_volume)
+int bottom = 4
+
+def fires():
+    return [fire_floor_back_toggle, fire_floor_left_toggle, fire_floor_right_toggle, fire_floor_middle_toggle, fire_floor_bottom_toggle]
+
+def safe_areas():
+    return [safe_area_back_toggle, safe_area_left_toggle, safe_area_right_toggle, safe_area_middle_toggle, safe_area_bottom_toggle]
+
+def between():
+    return [center_left_toggle, center_right_toggle, bottom_left_toggle, bottom_right_toggle, stairs_left_toggle, stairs_right_toggle, top_volume_toggle]
+
+# All of it, but for the part under the platform, which stays safe as long as the floor burns.
+def burns():
+    remove_fire_debuff_toggle.deactivate()
+    aod_floor_base_object.create()
+    aod_floor_base_device.set_device_position(1)
+    for i in range(0, 5):
+        aod_floor_object[i].create()
+        aod_floor_device[i].set_device_position(1)
+        fence_object[i].create()
+        fence_device[i].set_device_position(0)
+    for fire in between():
+        fire.activate()
+    for i in range(0, 5):
+        burns_again(i)
+    is_safe(bottom)
+
+# Nobody fights: a switch nobody has ordered is on, and whoever walked in burned to death. Recorded: all twelve go off.
+def is_cold():
+    for fire in between():
+        fire.deactivate()
+    for fire in fires():
+        fire.deactivate()
+
+def is_safe(i):
+    fires()[i].deactivate()
+    aod_floor_device[i].set_device_position(0)
+    safe_areas()[i].activate()
+
+def burns_again(i):
+    safe_areas()[i].deactivate()
+    aod_floor_device[i].set_device_position(1)
+    fires()[i].activate()
+
+def goes_out():
+    is_cold()
+    for i in range(0, 5):
+        safe_areas()[i].deactivate()
+        aod_floor_device[i].set_device_position(0)
+    aod_floor_base_device.set_device_position(0)
+    remove_fire_debuff_toggle.activate()
+
+def is_gone():
+    aod_floor_base_object.delete_object()
+    for i in range(0, 5):
+        aod_floor_object[i].delete_object()
+        fence_object[i].delete_object()
+    remove_fire_debuff_toggle.deactivate()

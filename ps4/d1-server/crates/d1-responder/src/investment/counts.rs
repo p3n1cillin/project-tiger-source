@@ -148,6 +148,8 @@ pub enum Event<'a> {
     Medal(&'a str),
     /// Reputation earned, as said by its progression's name.
     Reputation(&'a str, u32),
+    /// A fight somebody called with an item, won (`rewards::arena`'s words: `court:2`).
+    Arena(&'a str),
     /// Experience earned.
     Xp(u32),
     /// Stacks out of a material node or a chest.
@@ -223,6 +225,11 @@ impl Rule {
             let (asked, each) = each_kill(asked);
             return k.iter().filter(|k| was(k, asked) && self.here(&tables().activities.values().filter(|a| a.hash == k.playlist).collect::<Vec<_>>()))
                 .fold(0, |n, k| n.saturating_add(k.count.saturating_mul(each)));
+        }
+        if let Event::Arena(won) = event {
+            // Every part a rule names is one of the fight's: `court` any tier of the Court.
+            let is = |p: &&str| p.split(':').all(|part| won.split(':').any(|w| w == part));
+            return u32::from(self.event == "arena" && self.places.iter().any(is));
         }
         if !self.here(at) {
             return 0;
@@ -475,6 +482,11 @@ mod tests {
         for r in rules() {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective && o.event == r.event).count(), 1, "{} is listed twice", r.objective);
+            if r.event == "arena" {
+                let known = |p: &&str| p.split(':').all(|w| ["court", "1", "2", "3"].contains(&w));
+                assert!(r.places.iter().all(known), "{:?}", r.places);
+                continue;
+            }
             let shared = ["fireteam_kill", "team_kill"].iter().find_map(|w| r.event.strip_prefix(w)).map(|a| a.trim_start_matches(':'));
             let asked = shared.or_else(|| r.event.strip_prefix("kill:")).map(|k| each_kill(k).0);
             assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
@@ -500,6 +512,15 @@ mod tests {
         assert_ne!(won, items(Event::Match("crucible:won:place=1"), "Control"));
         assert!(items(Event::Match("crucible:lost:place=2:trials=2-3"), "Clash").contains(&7493));
         assert!(!items(Event::Match("crucible:lost:mercy:place=6"), "Clash").iter().any(|c| any.contains(c)));
+    }
+
+    #[test]
+    fn a_victory_in_the_court_counts_by_its_tier() {
+        let of = |hash: u32, won: &str| counts(crate::content::item_index(hash).unwrap(), Event::Arena(won), &[]);
+        // Depose the Court: six of the first tier, three of the second, one of the third.
+        assert_eq!(["court:1", "court:2", "court:3"].map(|w| of(2_567_161_436, w)), [vec![(0, 1)], vec![(1, 1)], vec![(2, 1)]]);
+        assert_eq!(of(3_941_926_232, "court:2"), [(0, 1)], "Court Breaker: any of them");
+        assert!(of(3_386_427_469, "court:2").is_empty() && of(3_386_427_469, "court:3") == [(0, 1)], "Call Out Their Mightiest");
     }
 
     #[test]

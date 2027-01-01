@@ -1,0 +1,100 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_teleporter.esu
+#
+# Lokaar (rows ring_of_blood_teleporter.*): a Wizard who is somewhere else as soon as she is hurt or
+# somebody comes near ("Wizards tire when teleporting.", the row's text: after some jumps she stays where
+# she is for a while). Rows: her five places with an order each, the Acolytes, Thrall and Knights with
+# her. The jump is her character's "teleport" by "command_script" (content). Ours: what makes her jump,
+# the seconds, how many jumps tire her. Our name for the class. Not written: the performances out of
+# the puddles.
+
+squad boss_squad
+squad_member boss_squad__wizard
+squad fodder_squad
+squad knight_squad
+static_array<ambient_hiveship_court_teleport_point, 5> teleport_point
+objective _objective
+player_objective _player_objective
+int at = 1             # the platform before the Portal
+int jumps = 0
+int tires_after = 5
+int tired_for = 12
+int stays_at_least = 3
+int stays_at_most = 12
+
+def arm(everywhere):
+    boss_squad.set_objective(_objective)
+    boss_squad.set_task(1)
+    for sq in [fodder_squad, knight_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+
+def begin():
+    at = 1
+    jumps = 0
+    boss_squad.set_task(1)
+    boss_squad__wizard.place()
+    sc_jumps.restart()
+    sc_fodder.restart()
+    sc_knights.restart()
+
+# A place where nobody is, if there is one.
+def next_place():
+    first = mathlib.random_int_inclusive(1, 4)
+    for i in range(0, 4):
+        there = (at + (first + i - 1) % 4 + 1) % 5
+        if not teleport_point[there].is_watched():
+            return there
+    return (at + first) % 5
+
+script sc_jumps():
+    sleep(2)
+    teleport_point[at].takes(boss_squad__wizard)
+    while true:
+        health = boss_squad__wizard.get_health_fraction()
+        sleep(stays_at_least)
+        sleep_until_timeout(boss_squad__wizard.get_health_fraction() < health - 0.04 or teleport_point[at].is_watched(), stays_at_most - stays_at_least)
+        jumps = jumps + 1
+        if jumps > tires_after:
+            jumps = 0
+            sleep(tired_for)
+        at = next_place()
+        boss_squad.set_task(at)
+        teleport_point[at].takes(boss_squad__wizard)
+
+script sc_fodder():
+    while true:
+        sleep(6)
+        fodder_squad.remove()
+        fodder_squad.place(6)
+        sleep_until(fodder_squad.held_down(1), 1)
+        sleep(9)
+
+script sc_knights():
+    for part in [0.66, 0.33]:
+        sleep(5)
+        sleep_until(boss_squad__wizard.get_health_fraction() <= part, 1)
+        knight_squad.remove()
+        knight_squad.place(2)
+
+def is_beaten():
+    return boss_squad__wizard.get_health_fraction() <= 0
+
+def mark():
+    return boss_squad__wizard
+
+def goes():
+    sc_jumps.kill()
+    sc_fodder.kill()
+    sc_knights.kill()
+    for sq in [boss_squad, fodder_squad, knight_squad]:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    boss_squad__wizard.remove()
+    for sq in [fodder_squad, knight_squad]:
+        sq.remove()
+    for sq in [boss_squad, fodder_squad, knight_squad]:
+        sq.deactivate_temperament("temper_despawn")

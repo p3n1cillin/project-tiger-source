@@ -1110,8 +1110,8 @@ export const ZONE_LEFT_OUT = {
     at("strike_tracker", "t_kv_stairs t_kv_center", 1),
     at("venus_portal_2_redux", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", 1),
   ].join(" "),
-  "a fire floor the party walks on, whose cycle no script of ours runs": [
-    at("mission_touchdown", toggles("ring_of_blood_aod_floor", FLOORS), 1),
+  "a fire floor the party walks on, whose cycle no script of ours runs": at("mission_touchdown", toggles("ring_of_blood_aod_floor", FLOORS), 1),
+  "the Court's floor: its own script switches the fires, all of them at once, where this check reads one by one": [
     at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 1),
     at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 0),
   ].join(" "),

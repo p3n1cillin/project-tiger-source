@@ -8522,6 +8522,9 @@ pub enum Command {
     /// `drop CHARACTER SERIAL ID`: the activity host reports one of the player's kills; the store may
     /// leave a drop for it in the profile (`D1_ENEMY_DROPS`, `rewards::enemy_drops`).
     Drop(crate::rewards::remote::GrantTarget, u32, u64, Vec<u32>),
+    /// `spend CHARACTER ITEM_HASH [N]`: the activity host took N (1) of a stack the player presented somewhere (a rune at
+    /// the Court of Oryx, `investment::runes`).
+    Spend(crate::rewards::remote::GrantTarget, u32, u32),
     /// `started CHARACTER ACTIVITY_HASH`: the activity host served the activity at the join; field
     /// [6] names it, completed 0, as the live host's profile push at the join did (run fg2j).
     Started(crate::rewards::remote::GrantTarget, u32),
@@ -8615,6 +8618,13 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             let hex = |w: &str| u64::from_str_radix(w.trim_start_matches("0x"), 16).map_err(|e| anyhow::anyhow!("{line:?}: {w}: {e}"));
             let serial = u32::try_from(hex(serial)?).map_err(|_| anyhow::anyhow!("{line:?}: SERIAL is 32-bit"))?;
             Command::Drop(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, serial, hex(id)?, of)
+        }
+        Some("spend") => {
+            anyhow::ensure!((3..=4).contains(&f.len()), "{line:?}: spend takes CHARACTER ITEM_HASH [N]");
+            let who = crate::rewards::remote::parse_target(f[1]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?;
+            let n = if f.len() == 4 { num(3)? } else { 1 };
+            anyhow::ensure!(n > 0, "{line:?}: N is 1 or more");
+            Command::Spend(who, num(2)?, n)
         }
         Some("grant") => Command::Grant(crate::rewards::remote::parse(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
         Some("handoff") => Command::HandOff(crate::rewards::remote::parse_handoff(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
@@ -8767,7 +8777,7 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
         Command::StartOver => None,
         Command::Grant(g) => target_store(&g.target).ok().map(|(m, _)| m),
         Command::HandOff(h) => target_store(&h.target).ok().map(|(m, _)| m),
-        Command::Kill(t, _) | Command::Drop(t, ..) => target_store(t).ok().map(|(m, _)| m),
+        Command::Kill(t, _) | Command::Drop(t, ..) | Command::Spend(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::Completed(t, ..) | Command::Started(t, ..) | Command::Ended(t, ..) | Command::Subclass(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::WrathCache(t, ..) => target_store_with(t, true).ok().map(|(m, _)| m),
         Command::As(..) => None, // the command inside marks its own store
@@ -8862,6 +8872,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::Drop(target, serial, id, of) => {
             let (m, who) = target_store(target)?;
             return crate::players::run_as(who, || run_drop(m, *serial, *id, of));
+        }
+        Command::Spend(target, item, n) => {
+            let (_, who) = target_store(target)?;
+            return crate::players::run_as(who, || crate::investment::runes::spend(*item, *n));
         }
         Command::HandOff(h) => {
             let (m, who) = target_store(&h.target)?;
@@ -9781,6 +9795,18 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         },
         None => String::new(),
     };
+    let prize = match &g.item {
+        Some(remote::NamedItem::Arena(p)) if g.outcome == remote::GrantOutcome::Completed => Some(p),
+        _ => None,
+    };
+    let won = prize.map(|p| p.won()).unwrap_or_default();
+    let charged = match prize {
+        Some(p) => match crate::investment::runes::won(p.tier, p.summoner, &mut crate::rewards::Rng::new(g.seed.unwrap_or_else(|| crate::rewards::arena::lot(0)))) {
+            Ok(note) => note.map_or(String::new(), |n| format!("; {n}")),
+            Err(e) => format!("; its rune NOT charged: {e:#}"),
+        },
+        None => String::new(),
+    };
     let counted = match &g.source {
         // A retargeted grant is another player's result.
         Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted => {
@@ -9788,6 +9814,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             let event = match source.as_str() {
                 "script" => Some(Event::Finished),
                 "patrol" => Some(Event::Patrol),
+                "arena" => Some(Event::Arena(&won)),
                 "public-event" => {
                     let gold = matches!(&g.item, Some(remote::NamedItem::Event(e)) if e.tier == crate::rewards::public_event::Tier::Gold);
                     Some(Event::Public(gold))
@@ -9824,7 +9851,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         },
     };
     Ok(format!(
-        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{counted}{paid}",
+        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{charged}{counted}{paid}",
         summary.line,
         summary.character,
         if summary.retargeted { " (the grant named another key; D1_MP is off, one player per responder: applied to it)" } else { "" },
@@ -12658,6 +12685,17 @@ mod tests {
         assert!(matches!(parse_command("as 0xD100000000000101 transfer 718 to-vault").unwrap(), Command::As(..)));
         for bad in ["transfer", "transfer 718", "transfer 718 vault", "transfer 70000 to-vault", "transfer 0x0 to-vault", "transfer 0xzz to-vault",
                     "transfer 0xd1 to-vault 2", "transfer 718 to-vault 0", "transfer 718 to-vault 1 2"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn spend_names_who_presented_what() {
+        let who = crate::rewards::remote::GrantTarget::Key(0xD100_0000_0000_0101);
+        // As the activity host's `reward_forward::spend_line` writes it.
+        assert_eq!(parse_command("spend 0xd100000000000101 342707701").unwrap(), Command::Spend(who.clone(), 342_707_701, 1));
+        assert_eq!(parse_command("spend 0xd100000000000101 342707701 2").unwrap(), Command::Spend(who, 342_707_701, 2));
+        for bad in ["spend 0xd100000000000101", "spend zz 5", "spend 0xd100000000000101 5 0", "spend 0xd100000000000101 5 1 1"] {
             assert!(parse_command(bad).is_err(), "{bad}");
         }
     }

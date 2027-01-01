@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_spawner.esu
+#
+# One of the Court's enemies that comes out of a glow of his own (rows <name>.spawner_object,
+# ._squad, ._squad__hive). Our name for the class; the seconds are ours.
+
+object spawner_object
+squad _squad
+squad_member _squad__hive
+bool coming = false
+
+def comes():
+    coming = true
+    sc_comes.restart()
+
+script sc_comes():
+    spawner_object.create()
+    spawner_object.set_device_position(1)
+    sleep(2)
+    _squad__hive.place()
+    sleep(1)
+    coming = false
+    sleep(3)
+    spawner_object.set_device_position(0)
+    spawner_object.delete_object()
+
+# Until he stands nobody can have killed him.
+def is_down():
+    return not coming and _squad__hive.get_health_fraction() <= 0
+
+def goes():
+    sc_comes.kill()
+    coming = false
+    spawner_object.delete_object()
+    _squad.activate_temperament("temper_despawn")
+
+def is_gone():
+    _squad__hive.remove()
+    _squad.deactivate_temperament("temper_despawn")

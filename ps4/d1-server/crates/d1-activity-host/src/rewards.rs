@@ -252,6 +252,16 @@ pub trait ActivityRewards {
     fn patrol_mission(&mut self, _character: &CharacterRef, _reputation: u32, _glimmer: u32, _xp: u32, _coins: u32) -> Result<(), String> {
         Ok(())
     }
+    /// The player presented one of `item` somewhere (a rune at the Court of Oryx): it is taken from what they carry.
+    fn item_presented(&mut self, _character: &CharacterRef, _item: u32) -> Result<(), String> {
+        Ok(())
+    }
+
+    /// The player took part in a fight somebody called with an item, and it was won; `caller`: it was theirs.
+    fn arena(&mut self, _character: &CharacterRef, _prize: &str, _caller: bool) -> Result<(), String> {
+        Ok(())
+    }
+
     /// A public event the character took part in ended at `tier`; `material`: its planet's. The default does nothing.
     fn public_event(&mut self, _character: &CharacterRef, _tier: EventTier, _material: Option<u32>) -> Result<(), String> {
         Ok(())

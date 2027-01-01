@@ -708,6 +708,8 @@ pub struct PublicRows {
     ahead: i64,
     /// This connection's player takes part in the area's public event ([`PublicHost::follow_event`]).
     takes_part: bool,
+    /// In an arena's fight: who takes part, one bit for each peer slot. 0 where that isn't told apart, and the row says everybody.
+    fighters: u32,
     /// Keys the mission bridge has routed here: the mission's rows win over the ambient run's.
     mission_keys: BTreeSet<RowKey>,
     /// `D1_AH_PUBLIC_GROW` is on: park unlisted routed rows (off: they are dropped, as before).
@@ -948,8 +950,12 @@ impl PublicRows {
         if self.ambient_registered && self.routed.contains(&key) && !self.mission_keys.contains(&key) {
             if let Some((_, image)) = c.a_value.as_mut() {
                 crate::row_encoders::shift_clock(key.kind, image, self.ahead);
-                if key.kind == crate::row_encoders::KIND_PLAYER_OBJECTIVE && !self.takes_part {
-                    crate::row_encoders::takes_no_part(image);
+                if key.kind == crate::row_encoders::KIND_PLAYER_OBJECTIVE {
+                    match self.fighters {
+                        _ if !self.takes_part => crate::row_encoders::takes_no_part(image),
+                        0 => {}
+                        players => crate::row_encoders::takes_part_with(image, players),
+                    }
                 }
             }
         }
@@ -1715,6 +1721,21 @@ impl PublicHost {
         }
     }
 
+    /// This member's game says that he used an object of an area with a fight one calls with an item: the scripts are told who
+    /// it was. False: no such area, or it was somebody else.
+    pub fn arena_use(&mut self, image: &[u8]) -> bool {
+        if self.ambient.is_none() || self.selected.is_none() {
+            return false;
+        }
+        let Some(run) = self.ambient_runs.lock().ok().and_then(|r| r.runs.get(&self.host_id).cloned()) else { return false };
+        let Ok(mut b) = run.lock() else { return false };
+        let (key, record) = (self.player_key(), crate::state::incident_player_record(image));
+        let Some((key, record)) = key.zip(record).filter(|(k, _)| b.is_arena() && crate::state::incident_player(image) == Some(*k)) else { return false };
+        let user = crate::script_bridge::AreaUser { who: self.identity.clone(), key, record, bundle: self.routed.player };
+        b.on_arena_use(user, crate::state::interaction_identifier(image), crate::state::interaction_place(image));
+        true
+    }
+
     /// The member `who` takes part in the area's public event from now on: he is told so, once.
     fn takes_part(&self, who: &crate::rewards::CharacterRef, b: &mut ScriptBridge) {
         let Some(player) = crate::row_encoders::player_key_of_identity(&who.identity) else { return };
@@ -1744,14 +1765,33 @@ impl PublicHost {
         if b.event_enemy_is_hurt() {
             self.takes_part(&self.identity, &mut b);
         }
-        let engaged = self.ambient_runs.lock().is_ok_and(|r| r.engaged.get(&self.host_id).is_some_and(|e| e.contains(&self.identity)));
+        let all = self.ambient_runs.lock().ok().and_then(|r| r.engaged.get(&self.host_id).cloned()).unwrap_or_default();
+        let engaged = all.contains(&self.identity);
         let takes_part = engaged || (self.routed.takes_part && b.event_is_over());
+        let arena = b.is_arena();
         drop(b);
-        if std::mem::replace(&mut self.routed.takes_part, takes_part) != takes_part {
+        let fighters = match (arena, engaged) {
+            (true, true) => self.slots_of(&all),
+            // The result stays on the screen with the number it had.
+            (true, false) if takes_part => self.routed.fighters,
+            _ => 0,
+        };
+        let before = (self.routed.takes_part, self.routed.fighters);
+        (self.routed.takes_part, self.routed.fighters) = (takes_part, fighters);
+        if before != (takes_part, fighters) {
             let shown = |k: &&RowKey| k.kind == crate::row_encoders::KIND_PLAYER_OBJECTIVE && !self.routed.mission_keys.contains(k);
             let rows: Vec<_> = self.routed.routed.iter().filter(shown).filter(|k| self.routed.values.contains_key(k)).copied().collect();
             self.routed.dirty.extend(rows);
         }
+    }
+
+    /// The peer slots of `members`, one bit each; this connection's own is always among them.
+    fn slots_of(&self, members: &[crate::rewards::CharacterRef]) -> u32 {
+        let keys: Vec<_> = members.iter().filter_map(|m| crate::row_encoders::player_key_of_identity(&m.identity)).collect();
+        let Ok(records) = self.records.lock() else { return 0 };
+        let named = |slot: &usize| records.image(self.host_id, *slot).is_some_and(|i| keys.iter().any(|k| i.get(0x40..0x48) == Some(&k[..])));
+        let own = self.peer_slot.unwrap_or(0);
+        (0..PUBLIC_PLAYER_RECORDS).filter(|slot| *slot == own || named(slot)).fold(0, |mask, slot| mask | 1 << slot)
     }
 
     /// Whether the area's public event is on (its fight, not its announcement).
@@ -1767,6 +1807,19 @@ impl PublicHost {
     /// The area's event ended: everybody who took part and is still here is told and paid. Its messages go to their members, and a line
     /// the scripts have the host say to everybody who is here.
     fn event_tick(&self, run: &mut ScriptBridge) {
+        for caller in run.take_callers() {
+            self.takes_part(&caller, run);
+        }
+        if run.is_arena() {
+            let engaged = self.ambient_runs.lock().ok().and_then(|r| r.engaged.get(&self.host_id).cloned()).unwrap_or_default();
+            run.tell_engaged(engaged.len());
+            if let Some((prize, caller)) = run.take_prize() {
+                tracing::info!("⭐ public instance {:#018x}: {prize} won by {} player(s)", self.host_id, engaged.len());
+                for member in &engaged {
+                    run.arena_won(member, &prize, caller.is_some() && crate::row_encoders::player_key_of_identity(&member.identity) == caller);
+                }
+            }
+        }
         let over = run.take_event_over();
         if let Some(result) = over {
             let engaged = self.ambient_runs.lock().ok().and_then(|mut r| r.engaged.remove(&self.host_id)).unwrap_or_default();
@@ -2983,6 +3036,85 @@ mod tests {
         a.tick(at(120));
         let paid = sidecar.lock().unwrap().events_paid[1..].to_vec();
         assert_eq!(paid, [(a.identity.identity.clone(), EventTier::Bronze, Some(2_882_093_969))]);
+    }
+
+    /// A game's report that the player `key` used the object `identifier` at `at`.
+    fn use_report(key: [u8; 8], identifier: u32, at: [f32; 3]) -> Vec<u8> {
+        let mut body = crate::state::player_incident_body(&[0; 13], &[0xA5; 26], key);
+        body.resize(64, 0);
+        for (n, word) in [identifier, at[0].to_bits(), at[1].to_bits(), at[2].to_bits()].into_iter().enumerate() {
+            for i in (0..32).filter(|i| word >> (31 - i) & 1 == 1) {
+                let bit = 303 + 32 * n + i;
+                body[bit / 8] |= 0x80 >> (bit % 8);
+            }
+        }
+        crate::state::incident_image(crate::state::INCIDENT_INTERACTION, &body)
+    }
+
+    #[test]
+    fn a_fight_one_calls_with_an_item_costs_the_caller_that_item_and_pays_whoever_took_part() {
+        use crate::script_bridge::{ambient_test_support as t, player_key, HostMsg};
+        use serde_json::json;
+        let (template, log, _, sidecar) = ambient_template(true);
+        let host = 0xD1A0_0000_0000_0C71;
+        let (mut a, mut b, mut c) = (template.clone(), template.clone(), template);
+        let (ka, _) = enter(&mut a, &log, 0xD1A0_0000_0000_0C72, 1, host, 0);
+        let (kb, _) = enter(&mut b, &log, 0xD1A0_0000_0000_0C73, 2, host, 1);
+        enter(&mut c, &log, 0xD1A0_0000_0000_0C74, 3, host, 2);
+        let start = Instant::now();
+        let at = |s: u64| start + Duration::from_secs(s);
+        (0..8).for_each(|i| a.tick(at(i)));
+        let run = a.ambient_runs.lock().unwrap().runs[&host].clone();
+        let says = |line, s| t::says(&mut run.lock().unwrap(), line, at(s));
+        let objective = |state, s| t::say(&mut run.lock().unwrap(), 32, 0, "playerObjective", state, at(s));
+        let (place, statue) = ([314.2, -245.2, 27.8], 0xF27B_D809);
+
+        // Another area's objects stay between the scripts and the event that is on, and nobody's name goes along.
+        assert!(!a.arena_use(&use_report(ka, statue, place)));
+        run.lock().unwrap().make_arena();
+        sidecar.lock().unwrap().sent.clear();
+        assert!(!a.arena_use(&use_report(kb, statue, place)), "his game speaks of somebody else");
+        assert!(b.arena_use(&use_report(kb, statue, place)));
+        let who = player_key(&b.identity);
+        let used = HostMsg::Interaction { names: vec![statue], key: Some(who.clone()), at: Some(place), class: None };
+        assert_eq!(sidecar.lock().unwrap().sent, [used]);
+
+        // The scripts speak of the one who used the statue: it is his rune, and he takes part; never of a name they make up.
+        says(json!({"type": "takes_part", "player": "0123456789abcdef"}), 10);
+        says(json!({"type": "takes_part", "player": who}), 10);
+        says(json!({"type": "spend", "item": 342_707_701, "player": "0123456789abcdef"}), 10);
+        says(json!({"type": "spend", "item": 342_707_701, "player": who}), 10);
+        assert_eq!(sidecar.lock().unwrap().presented, [(b.identity.identity.clone(), 342_707_701)]);
+        // A line about him goes to everybody who is here, and a filter can name him: his row in the area's list.
+        while a.take_event_message().is_some() || b.take_event_message().is_some() || c.take_event_message().is_some() {}
+        assert_eq!(run.lock().unwrap().area_rows(), [(who.clone(), crate::row_encoders::KIND_PLAYER_BUNDLE, 1)]);
+
+        // The fight: he takes part from the start, another by what he does, the third not at all. The scripts hear how many.
+        // And the objective itself has one bit for each of them: the HUD counts these for "Guardians Engaged".
+        let players = |p: &mut PublicHost| {
+            let row = p.take_routed_delta().into_iter().rfind(|c| c.name_i8 == 32)?;
+            Some(u32::from_le_bytes(row.a_value?.1[0x2C0..0x2C4].try_into().unwrap()))
+        };
+        objective(json!({"state": 2}), 11);
+        a.tick(at(11));
+        assert_eq!([players(&mut a), players(&mut b), players(&mut c)], [Some(0), Some(0b10), Some(0)], "he alone");
+        a.event_report(Some((t::AMBIENT_BUNDLE, 29, 5)), None, false);
+        a.tick(at(12));
+        a.tick(at(13));
+        assert_eq!([players(&mut a), players(&mut b), players(&mut c)], [Some(0b11), Some(0b11), None], "both, and both are told");
+        let told: Vec<_> = sidecar.lock().unwrap().sent.iter().filter_map(|m| if let HostMsg::EventIncident { count, .. } = m { Some(*count) } else { None }).collect();
+        assert_eq!(told, [1, 2], "once each");
+        says(json!({"type": "reward", "prize": "court:1", "player": who}), 20);
+        objective(json!({"state": 3}), 20);
+        a.tick(at(20));
+        a.tick(at(21));
+        let mut paid = sidecar.lock().unwrap().fights_paid.clone();
+        paid.sort();
+        let mut want = vec![(a.identity.identity.clone(), "court:1".to_string(), false), (b.identity.identity.clone(), "court:1".to_string(), true)];
+        want.sort();
+        assert_eq!(paid, want);
+        assert!(sidecar.lock().unwrap().events_paid.is_empty(), "it is no public event of the area's own");
+        assert!(a.ambient_runs.lock().unwrap().engaged.is_empty(), "the next fight starts with nobody");
     }
 
     fn ambient_template_with(

@@ -42,6 +42,7 @@ pub mod packages;
 pub mod radiant_light;
 pub mod record_books;
 pub mod reputation_boost;
+pub mod runes;
 pub mod sleeper;
 pub mod snapshot;
 pub mod starter_quest;

@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_pair.esu
+#
+# What the players see of a fight against two of the first tier's champions at once (rows
+# ring_of_blood_<one>_<other>._player_objective; the texts are the row's). The champions are the ones
+# of their own fights. Our name for the class. Not written: _timer (the objective has the clock) and
+# court_t1_t2_music (type 11: a score that has ended does not start again).
+
+player_objective _player_objective

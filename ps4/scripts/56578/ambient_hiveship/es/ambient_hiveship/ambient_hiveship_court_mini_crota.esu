@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_mini_crota.esu
+#
+# Thalnok, Fanatic of Crota (rows ring_of_blood_mini_crota.*): a Knight like Crota on the platform, whom
+# only a Hive sword hurts, and only on his knees ("Hive Swords smite the vulnerable.", the row's text).
+# The sword is what the Hallowed Knight out of the middle of the ring leaves; two Wizards mend his shield.
+# Rows: who comes and where, the orders (on the platform, after somebody on the platform), the volume of
+# the platform. Content: his kneeling while his shield is broken is behind temper_shield_stun, as Crota's
+# is (moon_raid_1). Ours: the seconds and the numbers. Our name for the class. Not written: the squad
+# groups.
+
+squad boss_squad
+squad_member boss_squad__mini_crota
+ambient_hiveship_court_spawner red_knight_spawner
+ambient_hiveship_court_spawner wizard_left_spawner
+ambient_hiveship_court_spawner wizard_right_spawner
+squad taken_phalanx
+squad taken_troopers
+squad taken_turrets_squad
+trigger_volume top_chase_trigger_volume
+player_monitor top_chase_player_monitor bind(top_chase_trigger_volume)
+objective _objective
+player_objective _player_objective
+int next_sword_after = 15
+int next_wizards_after = 45
+
+def arm(everywhere):
+    for sq in [boss_squad, red_knight_spawner._squad, taken_phalanx, taken_troopers]:
+        sq.set_objective(_objective)
+    boss_squad.set_task("top_platform_task")
+    taken_troopers.set_task(2)
+    taken_phalanx.set_task(3)
+    red_knight_spawner._squad.set_task("red_knight_task")
+    for sq in [wizard_left_spawner._squad, wizard_right_spawner._squad, taken_turrets_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+
+def begin():
+    boss_squad.activate_temperament("temper_shield_stun")
+    boss_squad.activate_temperament("temper_intro_act")
+    boss_squad.set_task("top_platform_task")
+    boss_squad__mini_crota.place()
+    sc_chase.restart()
+    sc_sword.restart()
+    sc_wizards.restart()
+    sc_taken.restart()
+
+# Whoever comes up to him has him after them.
+script sc_chase():
+    sleep(6)
+    boss_squad.deactivate_temperament("temper_intro_act")
+    while true:
+        sleep_until(top_chase_player_monitor.test_any_inside(), 1)
+        boss_squad.set_task("top_platform_chasing_task")
+        sleep_until(not top_chase_player_monitor.test_any_inside(), 1)
+        boss_squad.set_task("top_platform_task")
+
+script sc_sword():
+    sleep(5)
+    while true:
+        red_knight_spawner.comes()
+        sleep(4)
+        sleep_until(red_knight_spawner.is_down(), 1)
+        sleep(next_sword_after)
+        red_knight_spawner.is_gone()
+
+script sc_wizards():
+    while true:
+        wizard_left_spawner.comes()
+        wizard_right_spawner.comes()
+        sleep(4)
+        sleep_until(wizard_left_spawner.is_down() and wizard_right_spawner.is_down(), 1)
+        sleep(next_wizards_after)
+        wizard_left_spawner.is_gone()
+        wizard_right_spawner.is_gone()
+
+script sc_taken():
+    while true:
+        sleep(12)
+        for sq in [taken_phalanx, taken_troopers, taken_turrets_squad]:
+            sq.remove()
+        for sq in [taken_phalanx, taken_troopers]:
+            sq.activate_temperament("temper_blight_spawn")
+        taken_phalanx.place(2)
+        taken_troopers.place(4)
+        taken_turrets_squad.place(2)
+        sleep(3)
+        for sq in [taken_phalanx, taken_troopers]:
+            sq.deactivate_temperament("temper_blight_spawn")
+        sleep_until(taken_phalanx.held_down(1) and taken_troopers.held_down(1), 1)
+        sleep(15)
+
+def is_beaten():
+    return boss_squad__mini_crota.get_health_fraction() <= 0
+
+def mark():
+    return boss_squad__mini_crota
+
+def goes():
+    for thread in [sc_chase, sc_sword, sc_wizards, sc_taken]:
+        thread.kill()
+    for spawner in [red_knight_spawner, wizard_left_spawner, wizard_right_spawner]:
+        spawner.goes()
+    boss_squad.deactivate_temperament("temper_intro_act")
+    for sq in [taken_phalanx, taken_troopers]:
+        sq.deactivate_temperament("temper_blight_spawn")
+    for sq in [boss_squad, taken_phalanx, taken_troopers, taken_turrets_squad]:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    for spawner in [red_knight_spawner, wizard_left_spawner, wizard_right_spawner]:
+        spawner.is_gone()
+    boss_squad__mini_crota.remove()
+    for sq in [taken_phalanx, taken_troopers, taken_turrets_squad]:
+        sq.remove()
+    for sq in [boss_squad, taken_phalanx, taken_troopers, taken_turrets_squad]:
+        sq.deactivate_temperament("temper_despawn")

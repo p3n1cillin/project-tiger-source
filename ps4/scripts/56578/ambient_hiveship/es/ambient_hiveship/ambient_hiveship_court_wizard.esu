@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_wizard.esu
+#
+# One of Alzok, Gornuk and Zyrok Dal (rows ring_of_blood_3wizards.wizard_placement[n].*). Killed, she is
+# back after 30 s as long as one of her sisters stands: that is players' knowledge of the original
+# (Destinypedia); the row's text says "Kill Quickly or the Wizards Return." Our name for the class.
+# Not written: her performance out of a puddle, and the filter and monitor of the pool she leaves (it is
+# in her character).
+
+squad _squad
+squad_member _squad__wizard
+bool stands = false
+int back_after = 30
+
+def begin():
+    sc_wizard.restart()
+
+script sc_wizard():
+    stands = true
+    while true:
+        _squad__wizard.place()
+        sleep(2)
+        sleep_until(_squad__wizard.get_health_fraction() <= 0, 0.5)
+        stands = false
+        sleep(back_after)
+        stands = true
+        _squad__wizard.remove()
+        sleep(0.5)
+
+def is_down():
+    return not stands
+
+def goes():
+    sc_wizard.kill()
+    _squad.activate_temperament("temper_despawn")
+
+def is_gone():
+    _squad__wizard.remove()
+    _squad.deactivate_temperament("temper_despawn")
+    stands = false

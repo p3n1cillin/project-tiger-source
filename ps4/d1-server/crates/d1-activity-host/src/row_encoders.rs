@@ -750,6 +750,14 @@ pub fn takes_no_part(image: &mut [u8]) {
     }
 }
 
+/// An objective as it goes to somebody who takes part in it, with the bit of each player who does (bit n: peer slot n). The HUD counts
+/// the bits for a title with a number in it: "Guardians Engaged" before the Court of Oryx said 32 with every bit set.
+pub fn takes_part_with(image: &mut [u8], players: u32) {
+    if image.len() >= OBJECTIVE_PLAYERS + 4 {
+        put_u32(image, OBJECTIVE_PLAYERS, players);
+    }
+}
+
 /// Write an object's countdown (#1343, [`TAG_COUNTDOWN_COMMAND`]) into its image as its only command:
 /// (0, max, 0, max, start, 1.0) running, (0, max, elapsed, left, stop, 0.0) once `stopped` after
 /// `elapsed` seconds.
@@ -2906,7 +2914,9 @@ impl RowEncoders {
                 self.note_fields(kind, state, &["sections"]);
                 with_a(TAG_MUSIC, music_image(state.get("sections").and_then(Value::as_u64).unwrap_or(0) as u32))
             }
-            "safeZone" | "playerMonitor" if self.hop_ons => {
+            // In a public area only one that names a filter: the scripts watch a single player there (`D1_AH_SCRIPTS_HOP_ONS`'
+            // list of activities has no area in it).
+            "safeZone" | "playerMonitor" if self.hop_ons || self.public_area && self.effects() && state.get("filter").is_some_and(|f| !f.is_null()) => {
                 if let Some(e) = expect(if kind == "safeZone" { KIND_SAFE_ZONE } else { KIND_PLAYER_MONITOR }) {
                     return e;
                 }
@@ -4224,6 +4234,12 @@ mod hop_on_tests {
         // Without one the row keeps what it had.
         assert_eq!(named(&image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", json!({"state": 0}))).3, 0);
         e.set_hop_ons(false);
+        // A public area's monitor that is for one player.
+        (e.rows_wanted, e.public_area) = ((true, true), true);
+        assert_eq!(named(&image(&mut e, KIND_PLAYER_MONITOR, "playerMonitor", json!({"filter": item(KIND_OBJECT_FILTER, 9)}))), (Some(7), KIND_OBJECT_FILTER, 9, 1));
+        let all = RowKey { group: 7, kind: KIND_PLAYER_MONITOR, index: 1 };
+        assert!(matches!(e.encode(all, "playerMonitor", &json!({"filter": null}), None, CTX, &map), Encoded::Unsupported(_)));
+        (e.rows_wanted, e.public_area) = ((false, false), false);
         let bound = json!({"state": 1, "volume": item(KIND_VOLUME, 3)});
         assert_eq!(image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", bound), image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", json!({"state": 1})), "without the row knobs the row is what it was");
         assert!(matches!(e.encode(RowKey { group: 7, kind: KIND_SAFE_ZONE, index: 1 }, "safeZone", &json!({}), None, CTX, &map), Encoded::Unsupported(_)));
