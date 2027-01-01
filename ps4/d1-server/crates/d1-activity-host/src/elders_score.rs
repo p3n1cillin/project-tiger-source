@@ -41,7 +41,7 @@ pub fn week(now: i64) -> &'static [u16] {
 }
 
 pub struct Score {
-    round: u32,
+    pub round: u32,
     since: Instant,
     /// The points at the round's start: a late round or a wipe takes no more than the round gave.
     floor: u32,

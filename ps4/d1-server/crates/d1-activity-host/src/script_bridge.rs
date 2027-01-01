@@ -7035,7 +7035,8 @@ impl ScriptBridge {
                     run.board_page = crate::scoreboard_rows::raid_page(&run.activity.world, &n);
                     if let Some(round) = crate::elders_score::round_of(&n) {
                         match run.elders.as_mut() {
-                            Some(score) => {
+                            // The same round again after a wipe is not done yet.
+                            Some(score) => if score.round < round {
                                 let word = score.round_done(round, now);
                                 tell_points(&self.config.rewards, present_of(&self.players, &self.left_players), &word, run.activity.hash);
                             }
