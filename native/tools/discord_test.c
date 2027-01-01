@@ -100,6 +100,8 @@ int main(void) {
     dc_conn c = greet(serve_accept(listener));
     assert(next(c) == 1 && strstr(got, "\"cmd\":\"SET_ACTIVITY\"") && strstr(got, "\"details\":\"Dust Palace\""));
     assert(strstr(got, "Strike \\u00b7 Mars") && strstr(got, "\"start\":1700000000") && strstr(got, "badge_native.png"));
+    char doing[300];
+    assert(d1_doing(doing, sizeof doing) && !strcmp(doing, "Dust Palace (Strike \\u00b7 Mars)"));
     assert(dc_send(c, 3, "{}", 2) && next(c) == 4);  // a ping is answered
 
     write_status("{\"details\":\"Orbit\",\"small_image\":\"https://x/badge_fireteam.png\",\"small_text\":\"Fireteam of 2\"}");
