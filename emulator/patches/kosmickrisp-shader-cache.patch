@@ -1,0 +1,23 @@
+SPDX-FileCopyrightText: Copyright 2026 Project Golden Age contributors
+SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+SPDX-License-Identifier: GPL-2.0-or-later
+
+diff --git a/src/kosmickrisp/vulkan/kk_physical_device.c b/src/kosmickrisp/vulkan/kk_physical_device.c
+index 7f82a2a..e72df00 100644
+--- a/src/kosmickrisp/vulkan/kk_physical_device.c
++++ b/src/kosmickrisp/vulkan/kk_physical_device.c
+@@ -982,6 +982,14 @@ kk_physical_device_init_pipeline_cache(struct kk_physical_device *pdev)
+    STATIC_ASSERT(BLAKE3_KEY_LEN >= VK_UUID_SIZE);
+    memcpy(pdev->vk.properties.pipelineCacheUUID, blake3, VK_UUID_SIZE);
+    memcpy(pdev->vk.properties.shaderBinaryUUID, blake3, VK_UUID_SIZE);
++
++#ifdef ENABLE_SHADER_CACHE
++   /* Without it compiled shaders live in memory only, and every start compiles them again. The key is the
++    * driver's build id, so a rebuilt driver starts a new cache. */
++   char timestamp[BLAKE3_HEX_LEN];
++   _mesa_blake3_format(timestamp, blake3);
++   pdev->vk.disk_cache = disk_cache_create("kosmickrisp", timestamp, 0);
++#endif
+ }
+ 
+ static void

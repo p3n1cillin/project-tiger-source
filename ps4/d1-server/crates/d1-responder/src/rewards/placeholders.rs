@@ -53,6 +53,10 @@ pub const DISMANTLE_MARKS_ARMOR: u32 = 3;
 /// `grid.xp_share`: per mille of the character's XP each equipped grid item gains.
 pub const XP_SHARE_PER_MILLE: u32 = 1000;
 
+/// `reputation.bonus`: how much more reputation a class item's Champion perk gives, and a reputation booster. ⚠ STAND-IN:
+/// both texts say "increases" and no number; 10 is what a player remembers of the class items, and is reused for the boosters.
+pub const REPUTATION_BONUS_PER_CENT: u32 = 10;
+
 /// `kill.xp`: the XP a kill pays whose report names no enemy (`D1_KILL_XP`, set to this in the full-game profile).
 /// ⚠ STAND-IN: the commonest amount of 1008 kills in six live captures (build 51539): 20 (353 kills),
 /// 35 (104), 55 (36), probably minor, major and ultra enemies. The enemy's rank is not readable from
@@ -117,5 +121,6 @@ pub const ALL: &[(&str, &str)] = &[
     ("husk.kills", "HUSK_KNIGHT = 13, HUSK_WIZARD = 25, HUSK_THRALL = 2"),
     ("relic.drop", "RELIC_PER_MILLE = 10"),
     ("crux.drop", "CRUX_DROP_PER_CENT = 5"),
+    ("reputation.bonus", "REPUTATION_BONUS_PER_CENT = 10"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),
 ];

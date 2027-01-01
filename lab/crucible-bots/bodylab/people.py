@@ -11,11 +11,13 @@ One brain (brain.py) drives every bot. A person is what differs: a kind, a chara
   cast(...)       who is on now, and who of them sits where
   Player          one of them in this match: how fast, how exact, how brave right now (brain.py asks at each decision)
   Roster          everybody, and what they remember; kept in one file on this PC
+  Roster.friends  who is in the game's own friends list (friends.py)
 
 A character is made from the name, so a person is the same on every PC and needs no file; the file only holds what happened to them.
 What they remember is what you did together: whoever has played with you often turns up more, sits on your side more, and stays closer.
 
 The numbers are ours, not measurements of players. Nothing here reads or writes the game."""
+import contextlib
 import itertools
 import json
 import math
@@ -35,6 +37,8 @@ KINDS = {
     'casual': (0.30, 0.35, 0.45, 0.40, 0.45),
 }
 SPREAD = 0.06                    # how much people of one kind differ (standard deviation)
+FRIENDS = 12                     # as many as the server has room for (d1-responder's bot_friends.rs)
+FRIENDS_MET = 7                  # of them, at most, are there because you have played together
 # how often each kind turns up
 OLD_FACES = 0.5                  # of the seats go to somebody you have met, once you know enough people: with a thousand there would be no regulars
 ENOUGH = 16                      # that many
@@ -209,33 +213,54 @@ class Roster:
             pass                 # none yet, or not readable: they have forgotten
         self.people = [Person(n, kind, kept.get(n)) for kind, names in NAMES.items() for n in names]
 
-    def cast(self, bots, team_of, mode='pvp', now=None, rng=None):
-        """{bot: Player}: people who are on at this hour, about half of them old faces once you know some; then the
-        sides, as even as they come, with your friends on yours."""
+    def friends(self, rng=None):
+        """The people in your friends list: those you have played with most, then whoever was in it before, filled up with new ones. So
+        somebody you never play with makes room in time."""
+        path = self.path and os.path.join(os.path.dirname(self.path), 'friend-list.json')
+        known, kept = {p.name: p for p in self.people}, []
+        with contextlib.suppress(OSError, TypeError, ValueError, KeyError):
+            with open(path, encoding='utf-8') as f:
+                kept = [known[n] for n in json.load(f)['friends'] if n in known]
         rng = rng or random.Random()
+        met = sorted((p for p in self.people if p.m['with_you']), key=lambda p: (-p.m['with_you'], -p.m['last'], p.name))
+        out = list(dict.fromkeys([*met[:FRIENDS_MET], *kept]))[:FRIENDS]
+        while len(out) < FRIENDS:
+            kind = min(KINDS, key=lambda k: (sum(p.kind == k for p in out), rng.random()))         # some of each kind
+            out.append(rng.choice([p for p in self.people if p.kind == kind and p not in out]))
+        if path:
+            _write(path, {'friends': [p.name for p in out]})
+        return out
+
+    def cast(self, bots, team_of, mode='pvp', now=None, rng=None, invited=()):
+        """{bot: Player}: those you have invited (names, friends.py), on your side; then people who are on at this hour, about half of them old
+        faces once you know some, on the sides so that these are as even as they come, with your friends on yours."""
+        rng = rng or random.Random()
+        yours = [i for i in bots if team_of(i) == team_of(0)]
+        theirs = [i for i in bots if team_of(i) != team_of(0)]
+        known = {p.name: p for p in self.people}
+        mates = [known[n] for n in invited if n in known][:len(yours)]
         hour = time.localtime(now).tm_hour
         now_on = lambda p: 1.0 if p.on_at(hour) else 0.1
         # those you have met by how well you know them, the others by how often their kind turns up
-        met = {p: MIX[mode][p.kind] * (0.1 + p.bond) * now_on(p) for p in self.people if p.m['matches']}
-        new = {p: MIX[mode][p.kind] / len(NAMES[p.kind]) * now_on(p) for p in self.people if p not in met}
+        met = {p: MIX[mode][p.kind] * (0.1 + p.bond) * now_on(p) for p in self.people if p.m['matches'] and p not in mates}
+        new = {p: MIX[mode][p.kind] / len(NAMES[p.kind]) * now_on(p) for p in self.people if p not in met and p not in mates}
         old_faces = OLD_FACES * min(1.0, len(met) / ENOUGH)
         came = []
-        for _ in range(min(len(bots), len(self.people))):
+        for _ in range(min(len(bots), len(self.people)) - len(mates)):
             left = met if met and (not new or rng.random() < old_faces) else new
             p = rng.choices(list(left), list(left.values()))[0]
             came.append(p)
             del left[p]
-        yours = [i for i in bots if team_of(i) == team_of(0)]
-        theirs = [i for i in bots if team_of(i) != team_of(0)]
-        side = came[:len(yours)]
-        if yours and theirs and len(came) == len(bots):
+        beside = len(yours) - len(mates)                 # seats on your side that are free
+        side = came[:beside]
+        if beside and theirs and len(mates) + len(came) == len(bots):
             mean = lambda ps: sum(p.skill for p in ps) / len(ps)
 
             def cost(mine):
                 rest = [p for p in came if p not in mine]
-                return abs(mean(mine) - mean(rest)) - 0.12 * sum(p.bond for p in mine) / len(mine)
-            side = list(min(itertools.combinations(came, len(yours)), key=cost))
-        return {i: Player(p, rng) for i, p in zip(yours + theirs, side + [p for p in came if p not in side])}
+                return abs(mean([*mates, *mine]) - mean(rest)) - 0.12 * sum(p.bond for p in mine) / len(mine)
+            side = list(min(itertools.combinations(came, beside), key=cost))
+        return {i: Player(p, rng) for i, p in zip(yours + theirs, mates + side + [p for p in came if p not in side])}
 
     def seat(self, names, rng=None):
         """{bot: Player} for {bot: name}; a name nobody here has is left out."""
@@ -252,10 +277,14 @@ class Roster:
             m['deaths'] += player.deaths
             m['last'] = int(now or time.time())
         if self.path:
-            os.makedirs(os.path.dirname(self.path) or '.', exist_ok=True)
-            with open(self.path + '.new', 'w', encoding='utf-8') as f:
-                json.dump({'version': 1, 'people': {p.name: p.m for p in self.people if p.m['matches']}}, f, indent=1)
-            os.replace(self.path + '.new', self.path)
+            _write(self.path, {'version': 1, 'people': {p.name: p.m for p in self.people if p.m['matches']}})
+
+
+def _write(path, what):
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path + '.new', 'w', encoding='utf-8') as f:
+        json.dump(what, f, indent=1)
+    os.replace(path + '.new', path)
 
 
 def loadout(name):

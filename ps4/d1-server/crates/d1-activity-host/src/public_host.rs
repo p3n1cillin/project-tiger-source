@@ -230,21 +230,15 @@ pub fn grow_knob() -> bool {
 pub const MISSION_GROUP: u32 = 0x4786_c0e0;
 
 /// The world a destination's public regions are slice sets of (`slice-sets.tsv`).
-pub fn ambient_world_of(d: Destination) -> Option<&'static str> {
+pub fn ambient_world_of(d: Destination) -> &'static str {
     match d {
-        Destination::Earth => Some("ambient_cosmo"),
-        Destination::Moon => Some("ambient_moon"),
-        Destination::Venus => Some("ambient_venus"),
-        Destination::Mars => Some("ambient_mars"),
-        Destination::Dreadnaught => Some("ambient_hiveship"),
-        Destination::Plaguelands => None,
+        Destination::Earth => "ambient_cosmo",
+        Destination::Moon => "ambient_moon",
+        Destination::Venus => "ambient_venus",
+        Destination::Mars => "ambient_mars",
+        Destination::Dreadnaught => "ambient_hiveship",
+        Destination::Plaguelands => "ambient_cosmo_plaguelands",
     }
-}
-
-/// The world whose tables hold a destination's public regions. The Plaguelands' ambient world is
-/// here only: its scripts do not run in a public instance ([`ambient_world_of`]).
-fn table_world_of(d: Destination) -> &'static str {
-    ambient_world_of(d).unwrap_or("ambient_cosmo_plaguelands")
 }
 
 /// The region's grown list: the first list's rows (their records unchanged), then the rows of the
@@ -254,7 +248,7 @@ fn table_world_of(d: Destination) -> &'static str {
 /// region the tables do not have.
 pub fn grown_list(list: &PublicRegionList, worlds: &crate::generated::GeneratedWorlds) -> Option<Vec<SensorClientRef>> {
     let InstanceKey::Bubble { destination, region } = list.key else { return None };
-    let world = table_world_of(destination);
+    let world = ambient_world_of(destination);
     let set = worlds.slices.get(&(world.to_string(), region))?;
     let bubble = (region / 8) as i32;
     let mut out = list.clients.clone();
@@ -291,7 +285,7 @@ pub fn grown_list(list: &PublicRegionList, worlds: &crate::generated::GeneratedW
 pub fn add_unrecorded(lists: &mut Vec<PublicRegionList>, worlds: &crate::generated::GeneratedWorlds) -> usize {
     let had = lists.len();
     for destination in Destination::ALL {
-        let world = table_world_of(destination);
+        let world = ambient_world_of(destination);
         let mut regions: Vec<u32> = worlds.slices.iter().filter(|((w, _), s)| w == world && s.public).map(|((_, r), _)| *r).collect();
         regions.sort_unstable();
         for region in regions {
@@ -1544,15 +1538,11 @@ impl PublicHost {
     }
 
     /// `D1_AH_PUBLIC_AMBIENT`: start the instance's ambient run, once (a run that is up, or that
-    /// found no script, is left as it is). The shared bridge's own bundle start is not touched. A
-    /// destination with no ambient world starts nothing and says so.
+    /// found no script, is left as it is). The shared bridge's own bundle start is not touched.
     fn start_ambient(&self, key: InstanceKey, host_id: u64, bundles: &[u32], now: Instant) {
         let Some(make) = self.ambient.clone() else { return };
         let InstanceKey::Bubble { destination, region } = key else { return };
-        let Some(world) = ambient_world_of(destination) else {
-            tracing::info!("public ambient: {destination:?} region {region} has no ambient world; no ambient script started (D1_AH_PUBLIC_AMBIENT)");
-            return;
-        };
+        let world = ambient_world_of(destination);
         let Some(list) = self.lists.get(&key) else {
             tracing::info!("public ambient: region {region} has no served list; no ambient script started (D1_AH_PUBLIC_AMBIENT)");
             return;
@@ -4163,7 +4153,7 @@ mod tests {
         let w = crate::generated::GeneratedWorlds::load(&worlds_dir()).unwrap();
         for (d, r) in [(Destination::Venus, 224u32), (Destination::Earth, 48)] {
             let l = lists.iter().find(|l| l.key == InstanceKey::Bubble { destination: d, region: r }).unwrap();
-            let set = w.slices.get(&(ambient_world_of(d).unwrap().to_string(), r)).unwrap();
+            let set = w.slices.get(&(ambient_world_of(d).to_string(), r)).unwrap();
             let (mut a, mut bonly, mut none) = (0, 0, 0);
             let mut seen: BTreeSet<RowKey> = l.clients.iter().map(key_of).collect();
             for tag in set.bundles.iter().skip(set.global_count) {

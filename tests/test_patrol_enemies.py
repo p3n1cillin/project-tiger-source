@@ -281,7 +281,7 @@ class PatrolEnemies(unittest.TestCase):
             other = native('patrol_loot_fallen_all_weapon._loot[0]')
             self.assertEqual(run(1, one, {'type': 'loot', 'materials': [use_of(other.bundle, other.row[1])]}, one, one, one), [])
             self.assertEqual(objective('patrol_loot_fallen_all_armor_b'), (2, [4, 5]))
-            self.assertEqual(paid(run(4, one)), [(40, 250, 250, 0x03E95200)], 'paid once')
+            self.assertEqual(paid(run(4, one)), [(40, 250, 300, 0x03E95200)], 'paid once')
             self.assertEqual((loot.enabled, loot.epoch), (False, 1), 'what still lies about goes')
             self.assertEqual(objective('patrol_loot_fallen_all_armor_b'), (3, [5, 5]), 'shown as complete')
             self.assertEqual(run(3, use(1)), [], 'no beacon can be used yet')
@@ -301,7 +301,7 @@ class PatrolEnemies(unittest.TestCase):
             run(1, {'type': 'active_bundles', 'bundles': [PATROL_AREA, VIP_AREA]})
             self.assertEqual(target.wave, 1, 'a member is near again')
             self.assertEqual(run(3, alive(1), {'type': 'kill', 'key': 'x', 'count': 1}), [], 'another enemy')
-            self.assertEqual(paid(run(2, {'type': 'kill', 'key': 'x', 'count': 1}, alive(0))), [(50, 250, 250, 0x994CEB7E)])
+            self.assertEqual(paid(run(2, {'type': 'kill', 'key': 'x', 'count': 1}, alive(0))), [(50, 250, 500, 0x994CEB7E)])
             self.assertEqual((target.placed, target.taken_at is None), (False, False), 'its row asks for nobody: whoever gets the area next makes none')
             # The client keeps what it was asked for in a cell that is not counted: each one the squad had is.
             sent = []
@@ -320,7 +320,7 @@ class PatrolEnemies(unittest.TestCase):
             scanned = native('patrol_scan_ship._placement._object')
             self.assertEqual(run(1, {'type': 'interaction', 'names': [12345]}), [], 'a chest')
             self.assertTrue(scanned.present)
-            self.assertEqual(paid(run(2, {'type': 'interaction', 'names': [use_of(scanned.bundle, scanned.row[1])]})), [(50, 250, 250, 0xFF9922D9)])
+            self.assertEqual(paid(run(2, {'type': 'interaction', 'names': [use_of(scanned.bundle, scanned.row[1])]})), [(50, 250, 300, 0xFF9922D9)])
             run(5)
             self.assertFalse(scanned.present)
 
@@ -330,7 +330,7 @@ class PatrolEnemies(unittest.TestCase):
             self.assertEqual(speaking(), ['titan'])
             self.assertEqual(run(1, *[{'type': 'kill', 'key': 'x', 'count': 1}] * 19), [])
             self.assertEqual(objective('patrol_kill_enemy_1'), (2, [19, 20]))
-            self.assertEqual(paid(run(4, {'type': 'kill', 'key': 'x', 'count': 3})), [(40, 250, 250, 0xB91E0757)])
+            self.assertEqual(paid(run(4, {'type': 'kill', 'key': 'x', 'count': 3})), [(40, 250, 300, 0xB91E0757)])
             run(5)
 
             # A survey counts while somebody stands at its place. Another beacon does nothing meanwhile. Dropped, the mission is over
@@ -597,7 +597,7 @@ class PatrolEnemies(unittest.TestCase):
             self.assertEqual(len(set(done)), 3)
             self.assertIn(lines[0]['name_hash'], (0x19C10B7C, 0x19C10B7D))
             self.assertIn(lines[1]['name_hash'], (0xD4F5C804, 0xD4F5C805))
-            self.assertEqual([(m['reputation'], m['glimmer'], m['xp'], m['incident']) for m in lines[2:]], [(100, 500, 750, 0x38E1FD1C)])
+            self.assertEqual([(m['reputation'], m['glimmer'], m['xp'], m['incident'], m['coins']) for m in lines[2:]], [(100, 500, 750, 0x38E1FD1C, 2)])
             self.assertEqual(step.stage, 3)
             self.assertIn(run(6)[0]['name_hash'], range(0x01D5BA2C, 0x01D5BA2F))
             self.assertEqual([n.stage for n in steps.values()], [0] * 3)

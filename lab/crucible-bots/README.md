@@ -165,6 +165,31 @@ without the second, and with the servers' zones switched off (`D1_AH_CRUCIBLE_ZO
 Seen in a Skirmish with five of them: names, reactions, teams, guns with their own magazines, armour, and the score. Not seen: strikes and raids with `people`, more than five, and
 whether they feel right to play with.
 
+## Your friends list (`friends.py`)
+
+Twelve of them are in the game's own roster, as friends: on or off, doing something, and you invite them with the game's own "Invite to Fireteam".
+
+1. **Turn it on** in two places, both off by default: `"friends": true` in `mod.json` (or `CB_FRIENDS=1` for one run; both with `people`), and `D1_BOT_FRIENDS=<a file, for example
+   friends.json in %LOCALAPPDATA%\matchmaking-bots>` for the responder, which needs `D1_MP=1`. `D1_ROSTER_ACTIVITY=1` lets their Player Details page name what they do.
+2. **Who.** Up to seven people you have played with, and new ones for the rest; kept in `friend-list.json` beside `people.json`. They are on by their own hours. In between they are in
+   orbit, in the Tower, on patrol, in a strike, in a raid or in the Crucible, by what their kind likes.
+3. **Asked.** They answer after some seconds, later when they have a match to finish. Whether they come depends on their kind, on how often you have played together, on what they
+   are doing, and on how long they are still on. `bodylab/matchbots.txt` says what they said; the game shows nothing of a no, as it does with people.
+4. **With you.** They are in the platform's session of your fireteam, and their roster card has your fireteam's number, by which the game tells who belongs to you. In the next
+   activity they are the first bots beside you (outside the Crucible only with `"pve_bots": true`). They stay until their evening is over, and never go in the middle of something. `python bodylab/friends.py leave NAME` (or `all`)
+   sends them home, `... come NAME` brings them without an invitation, and without words it lists everybody.
+5. **In the orbit's roster.** The game fills "Fireteam" there from its own session, which no server can write to. `"friends_in_orbit": true` (or `CB_FRIENDS_IN_ORBIT=1`) puts them on
+   that list in the game's memory (`together.py orbit`) and takes them off as soon as you leave orbit. Off. A bot's
+   entry there is a copy of yours, and yours changes with the destination you pick, so they get a new copy then: with the old one Launch stays red ("Synchronizing your Fireteam...").
+   What the list and the roster make of it is also run offline with the game's own code (`tests/test_crucible_bots_together.py`).
+
+Seen in the game (56578, d1native on Windows, 29 Dec, one person): twelve friends with level, Light and emblem; invited with the game's own button, some come and some are busy; two of them
+in orbit's roster, each with a ship beside the player's; a destination picked, the launch, and both beside the player on patrol. Not there yet: taking one out with the game's own option; on
+patrol they have the player's level over their heads, and in orbit the player's ship.
+
+They exist on your PC only. The responder refuses the setting unless every address it listens on is this machine's loopback and nothing about it is a hosted set's, and it drops
+them for good before it answers a second player. The tool does nothing unless the live session's `server.env` names the file.
+
 ## Bots every player sees (`together.py`)
 
 The bots above live inside one client: nobody else sees them. With `"pve_bots": true` and `"shared_bots": true` in `mod.json`, `matchbots.py` fills strikes, raids,
@@ -482,6 +507,7 @@ a row says otherwise.
 | `bodylab/dmghook.py` | Damage-event tap |
 | `bodylab/spawnmap.py`, `bodylab/spawnscan.py` | Spawn map, and fast spawn discovery |
 | `bodylab/brainsrun.py` | Runs a match on an open game |
+| `bodylab/friends.py` | Your friends list: who is on, what they do, whether they come |
 | `bodylab/goto.py`, `bodylab/shot.py`, `bodylab/noafk.py` | Positions, window screenshots, the inactivity kick |
 | `lab/lab.py`, `director/director.py`, `perf/sampler.py`, `unlock/unlock_crucible.py` | Shared helpers: the game attach, entity probes, frame timing, the memory reader loader |
 | `bodylab/lidar.py` | A map of walls, edges and cover, felt with the game's own rays all round |

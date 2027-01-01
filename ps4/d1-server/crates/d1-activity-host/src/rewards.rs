@@ -247,7 +247,7 @@ pub trait ActivityRewards {
         Ok(())
     }
     /// The character's fireteam finished a patrol mission. The default does nothing.
-    fn patrol_mission(&mut self, _character: &CharacterRef, _reputation: u32, _glimmer: u32, _xp: u32) -> Result<(), String> {
+    fn patrol_mission(&mut self, _character: &CharacterRef, _reputation: u32, _glimmer: u32, _xp: u32, _coins: u32) -> Result<(), String> {
         Ok(())
     }
     /// A public event the character took part in ended at `tier`; `material`: its planet's. The default does nothing.

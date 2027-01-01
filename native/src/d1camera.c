@@ -105,9 +105,9 @@ void d1_camera_apply(u64 camera, u8* stack, float* fov) {
     float ahead[3], up[3];
     u8* c = (u8*)(uintptr_t)camera;
     int third = behind && !face && !d1_camera_is_free();
-    // across and along; the game may have raised it off the ground. In third person it may also have moved it a little
-    // to the side (0x8F37D0, by the camera's own offset at 0x774), as it does while the Guardian moves.
-    if (third ? !near_place(stack + STACK_PLACE, c + PLACE) : memcmp(stack + STACK_PLACE, c + PLACE, 8)) {
+    // the game may have raised it off the ground, and moved it a little to the side (0x8F37D0, by the camera's own offset at
+    // 0x774): while the Guardian moves, and in the Tower, where its own camera stands behind the Guardian
+    if (!near_place(stack + STACK_PLACE, c + PLACE)) {
         if (third) g_missed++;
         return;
     }
