@@ -35,7 +35,7 @@ const LINES = [
 ];
 const VOICE = voiceRoot({
   title: "A Khvostov Rising",
-  source: "destinypedia",
+  transcript: "destinypedia",
   moments: [
     [1, "the party is in the hangar"],
     [2, "the Ghost has scanned it"],

@@ -11,8 +11,8 @@
 # bound to it) and starts once a player has used it (ours); the Ghost's hack, the circle, the
 # countdown hill and the seven heavy ammunition objects are raised, then the right, the centre,
 # the centre's melee and the left waves (the encounter bundle's squads and skiffs, in the order of
-# the export's enemy objectives; ours), each once the one before is dead. The defend's progress,
-# warning and complete sequences, and the zone volume are not written.
+# the export's enemy objectives; ours), each once the one before is dead. The zone volume is not
+# written.
 
 mission_fireworks_objective pobj_locate
 nav_point nav_locate
@@ -21,8 +21,15 @@ object o_ghost_forge_interactable
 object o_ghost_hack
 object o_circle
 object o_countdown_hill
+sequence s_defend_warning
+sequence s_defend_start
+sequence s_defend_progress1
+sequence s_defend_progress2
+sequence s_defend_progress3
+sequence s_defend_complete
 interactable _use_forge
 encounter_handle bundle_5a332d63
+encounter_handle mission_fireworks
 trigger_volume tv_locate
 player_trigger pt_locate bind(tv_locate)
 
@@ -50,6 +57,7 @@ script main():
     o_ghost_forge_interactable.create()
     _use_forge.enable_all_players()
     sleep_until(_use_forge.is_active())
+    mission_fireworks.reach(2)
     sc_forge_scan.wake()
     o_ghost_hack.create()
     o_circle.create()
@@ -58,6 +66,7 @@ script main():
     bundle_5a332d63.begin_defend()
     seq_at_5fd4869 = true  # recorded sequences
     sleep_until(bundle_5a332d63.defend_cleared())
+    mission_fireworks.reach(6)
     pobj_defend.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
