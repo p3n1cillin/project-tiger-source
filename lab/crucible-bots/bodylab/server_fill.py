@@ -94,7 +94,7 @@ def watch(app):
             previous = row
             child = subprocess.Popen([sys.executable, os.path.join(app.HERE, 'brainsrun.py'),
                                       '3600',                 # (it is ended with the match; nine rounds are longer than any clock)
-                                      'localallies', f'map={key}'],
+                                      f'map={key}'],       # (no 'localallies': with your identity their kills and medals are yours)
                                      cwd=app.MOD, env=env, **app.NO_WINDOW)
             app.say(f'Match {serial}: playing {count} bots in {mode["id"]}')
     finally:

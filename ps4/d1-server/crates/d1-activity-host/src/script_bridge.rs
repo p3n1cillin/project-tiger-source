@@ -5541,6 +5541,10 @@ impl ScriptBridge {
         if guest_died {
             counts.deaths = 0;
         }
+        let a_bots = crate::state::is_a_bots(image);
+        if a_bots {
+            counts.orbs_created = 0;
+        }
         if self.scoreboard {
             self.count_reports(image, counts);
         }
@@ -5549,8 +5553,10 @@ impl ScriptBridge {
         if counts.deaths > 0 {
             self.member_died(crate::state::incident_victim(image));
         }
-        self.medals(image, n);
-        self.patrol_deed(image, n, counts.orbs_created);
+        if !a_bots {
+            self.medals(image, n);
+            self.patrol_deed(image, n, counts.orbs_created);
+        }
         self.mission_dropped(image, n);
         if self.hard_wipe {
             let ids: Vec<u32> = (0..n.min(8) as usize)
@@ -5801,7 +5807,7 @@ impl ScriptBridge {
 
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
     /// classification: a kill for the player it names as the killer ([`crate::state::kill_credit`]), a death
-    /// for the player who sent it. Precision kills are not counted: the definitions name six incidents for them,
+    /// for the player it names as dead, or who sent it. Precision kills are not counted: the definitions name six incidents for them,
     /// and players' clients sent none of the six in 557 kills.
     fn count_reports(&mut self, image: &[u8], counts: MissionScore) {
         // From a wipe's reset list until the wipe is over the reports are the old attempt's (a dead client's
@@ -5821,8 +5827,9 @@ impl ScriptBridge {
         }
         let joined = self.players.len();
         let only = self.players.first().filter(|_| joined == 1).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
+        let died = crate::state::incident_victim(image).filter(|v| deaths > 0 && self.players.iter().any(|c| crate::scoreboard_rows::native_identity(&c.identity) == Some(*v)));
         let Some(run) = self.run.as_mut() else { return };
-        let Some(key) = only.or(self.reporter) else {
+        let Some(key) = died.or(only).or(self.reporter) else {
             if !std::mem::replace(&mut run.score_unattributed_logged, true) {
                 tracing::info!(
                     "script bridge: scoreboard: a kill/death report with {joined} players joined names no sender; not counted (D1_AH_SCRIPTS_SCOREBOARD)"
@@ -10331,6 +10338,15 @@ pub(crate) mod tests {
         // A lab bot nobody asked a bundle for (in a strike) too.
         rig.b.on_client_message(&died(0xCB0B_0000_0000_0001u64.to_be_bytes()), 165, HOST, t);
         assert_eq!((rig.b.wipe_dead, rig.b.wipe, deaths(&rig.b)), (0, None, 0));
+        // Nor are its Orbs and medals the player's, who has their own.
+        Arc::get_mut(&mut rig.b.config).expect("one owner").incidents = crate::incident_catalog::IncidentCatalog::built_in().unwrap();
+        let orb = (0..4000u32).find(|i| rig.b.config.incidents.name_hash(*i) == Some(crate::incident_catalog::fnv1("player_created_orb"))).expect("the catalogue has it");
+        let orbs = |b: &ScriptBridge| b.run.as_ref().expect("run").score.values().map(|s| s.orbs_created).sum::<u32>();
+        for (key, made) in [(0xCB0B_0000_0000_0001u64.to_be_bytes(), 0), ([7; 8], 1)] {
+            let image = crate::state::incident_image(orb, &body_naming(key, 99, 38));
+            rig.b.on_client_message(&ClientMessage::Other { user_defined_type: 18, struct_image: image }, 165, HOST, t);
+            assert_eq!(orbs(&rig.b), made);
+        }
         rig.b.on_client_message(&died([7; 8]), 165, HOST, t);
         assert_eq!(deaths(&rig.b), 1);
         assert!(rig.b.wipe.is_some(), "the only person is dead");

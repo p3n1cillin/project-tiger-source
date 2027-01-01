@@ -14,7 +14,7 @@ use crate::checkpoints::CharacterId;
 use crate::incident_catalog::{fnv1, IncidentCatalog};
 use crate::rows::RowKey;
 use crate::pvp::Millis;
-use crate::state::{body_bits, incident_player, incident_player_record, incident_victim, kill_credit, kill_facts, player_incident_body, PlayerRecord};
+use crate::state::{body_bits, incident_player, incident_player_record, incident_spawned, incident_victim, kill_credit, kill_facts, player_incident_body, PlayerRecord};
 
 /// One map's rows for the modes that play for something.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -192,6 +192,7 @@ const ABOUT_A_KILL: u8 = 1;
 const ABOUT_A_PLAYER: u8 = 3;
 const ABOUT_A_USE: u8 = 15;
 const ABOUT_A_CAPTURE: u8 = 6;
+const ABOUT_A_SPAWN: u8 = 13;
 const ABOUT_A_CREST: u8 = 37;
 
 /// What a client's report (udt 18) says: its incidents' names, and whom its body names.
@@ -227,6 +228,7 @@ impl Heard {
                 heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect();
                 heard.record = incident_player_record(image);
             }
+            Some(ABOUT_A_SPAWN) => heard.players = incident_spawned(image).into_iter().map(u64::from_be_bytes).collect(),
             Some(ABOUT_A_CAPTURE) => heard.players = takers(image),
             Some(ABOUT_A_CREST) => [heard.killer, heard.victim] = crest(image, &mut heard.players),
             _ => {}
