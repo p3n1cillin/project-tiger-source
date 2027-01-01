@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\plaguelands_patrol\plaguelands_patrol_controller.esu
+#
+# The patrol's own controller (rows cosmo_plaguelands_patrol_controller.*). Written: its voices. Not written: _intro_music.
+
+plaguelands_patrol_patrol_audio patrol_audio

@@ -8599,7 +8599,7 @@ pub(crate) mod tests {
         let of = |(line, _): &(String, String)| line.split(' ').take(2).collect::<Vec<_>>().join(" ");
         assert_eq!(p.rows.iter().map(of).collect::<Vec<_>>(), ["9 patrol_accel_com01", "96 patrol_accel_com01"]);
         assert!(p.rows.iter().all(|(_, export)| export.ends_with("patrol_accel_com01.json")));
-        assert_eq!(p.without, ["patrol_shat_com01", "patrol_plains_com01", "patrol_deltas_com01"]);
+        assert_eq!(p.without, ["patrol_shat_com01", "patrol_plains_com01", "patrol_deltas_com01", "hiveship_patrols_1", "plaguelands_patrol"]);
         assert_eq!(Patrols::find(&worlds, None).unwrap().rows, [], "no export: every patrol as without scripts");
         // They run on the project's own runner, whatever the other activities run on.
         assert!(std::path::Path::new(p.runner.last().unwrap()).is_file() && p.scripts.join("patrol_accel_com01").is_dir());
@@ -10927,14 +10927,16 @@ pub(crate) mod tests {
         worlds.load_slice_states(&std::fs::read_to_string(f.join("scripts/slice-states.tsv")).unwrap()).unwrap();
         let table = std::fs::read_to_string(f.join("scripts/patrol-activities.txt")).unwrap();
         // (index, the public slice sets with beacons: terminals)
-        let want: [(u16, &[(u32, usize)]); 7] = [
+        let want: [(u16, &[(u32, usize)]); 9] = [
             (9, &[(8, 3), (16, 3), (48, 4)]),
             (10, &[(24, 1), (32, 3), (72, 2), (80, 3), (120, 2), (160, 3), (224, 2)]),
             (11, &[(8, 3), (48, 2), (112, 2), (144, 3), (192, 3), (208, 3)]),
             (93, &[(0, 2), (48, 3), (56, 3), (88, 2), (96, 2), (160, 3)]),
+            (94, &[(8, 6), (72, 6), (152, 8)]),  // the Dreadnaught and (424) the Plaguelands: two objects for each beacon
             (95, &[(8, 3), (48, 2), (112, 2), (144, 3), (192, 3), (208, 3)]),
             (96, &[(8, 3), (16, 3), (48, 4)]),
             (97, &[(24, 1), (32, 3), (72, 2), (80, 3), (120, 2), (160, 3), (224, 2)]),
+            (424, &[(8, 4), (48, 6), (56, 6), (112, 6), (136, 6)]),
         ];
         let lines: Vec<&str> = table.lines().filter(|l| !l.starts_with('#')).collect();
         assert_eq!(lines.len(), want.len());

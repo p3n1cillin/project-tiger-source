@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\plaguelands_patrol\plaguelands_patrol_patrol_audio.esu
+#
+# Who speaks when a mission is taken. Row: this patrol has one speaker, announcer_shiro, where the older patrols have the three
+# mentors and the factions. Without a speaker the lines are silent. Ours: put there at the first mission and left there.
+
+object announcer_shiro
+bool there = false
+
+def speak_to(player_class):
+    if not there:
+        announcer_shiro.create()
+        there = true
