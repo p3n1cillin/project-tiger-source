@@ -65,6 +65,11 @@ bool start(const std::wstring& program, const std::wstring& folder, const std::s
     return true;
 }
 
+void stop() {
+    close(input), close(output), close(process);
+    rest.clear();
+}
+
 void tell(const char* word) {
     if (!input) return;
     const std::string line = std::string(word) + "\n";

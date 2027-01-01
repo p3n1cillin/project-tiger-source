@@ -2909,11 +2909,16 @@ void webUiMessage(const std::string& json) {
 constexpr const wchar_t* kTakeOverLooking = L"Our servers are down: looking for a player's PC to play on";
 constexpr const wchar_t* kTakeOverPlaying = L"Our servers are down: playing on a player's PC. What you earn there is not kept.";
 
-// The background node, once; off without D1_LAUNCHER_TAKEOVER=1 and with the switch for direct connections.
-void takeOverNode() {
+// Off without D1_LAUNCHER_TAKEOVER=1 and with the switch for direct connections.
+bool takeOverOn() {
     const auto knobs = d1l::parseKnobs(readFile(settingsFile()));
     const auto on = knobs.find(d1l::kKnobTakeOver);
-    if (on == knobs.end() || on->second != "1" || !d1l::settingsFromKnobs(knobs).direct || d1_hosted::underWine()) return;
+    return on != knobs.end() && on->second == "1" && d1l::settingsFromKnobs(knobs).direct && !d1_hosted::underWine();
+}
+
+// The background node, once.
+void takeOverNode() {
+    if (!takeOverOn()) return;
     std::string key = d1_hosted::loadKey();
     if (key.empty()) return;
     d1l::Version version;
@@ -2984,6 +2989,14 @@ bool inOrbit() {
 }
 
 void takeOverTick() {
+    if (app.phase == Phase::Choose && !takeOverOn()) {  // turned off in Settings
+        d1_takeover::stop();
+        KillTimer(app.window, kTakeOverTimer);
+        app.oursDown = app.takeOverWaits = app.takeOverTold = app.takenOver = false;
+        app.orbitSeen = -1;
+        takeOverSay(L"");
+        return;
+    }
     // A session that ended: the player closed the game (they are done), or the servers here did not start (somebody else's turn).
     if (app.phase == Phase::Choose && app.takeOverTold && !app.takeOverWaits) {
         const bool failed = app.takenOver && app.friends == "host" && !app.gameWasSeen;

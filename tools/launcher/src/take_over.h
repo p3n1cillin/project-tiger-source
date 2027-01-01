@@ -11,6 +11,7 @@
 namespace d1_takeover {
 // `folder`: the friends folder of the player's data. Nothing happens when it runs already; false when it could not start.
 bool start(const std::wstring& program, const std::wstring& folder, const std::string& release, int score, const std::string& key);
+void stop();                       // it ends by itself when its stdin closes
 void tell(const char* word);       // "playing", "stopped" or "failed"; nothing when it doesn't run
 // The words after "d1-link: " of the lines since the last call: "ours up|down", "plan home|wait|host|join <code>". Never for a log.
 std::vector<std::string> lines();

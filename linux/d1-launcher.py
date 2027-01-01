@@ -3785,7 +3785,10 @@ class Launcher(QMainWindow):
         """The background node that agrees with the friends' PCs on a host. Off without D1_LAUNCHER_TAKEOVER=1, and with the switch for direct connections."""
         env, key = read_env(), read_key()
         program = bin_dir(env.get("D1_SRC", "")) / "d1-link"
-        if self.peers or MAC or not key or env.get("D1_LAUNCHER_TAKEOVER") != "1" or env.get("D1_LAUNCHER_DIRECT") == "0" or not program.is_file():
+        off = MAC or not key or env.get("D1_LAUNCHER_TAKEOVER") != "1" or env.get("D1_LAUNCHER_DIRECT") == "0" or not program.is_file()
+        if off and self.peers:
+            self.peers.closeWriteChannel()                       # turned off in Settings: it ends with its stdin
+        if off or self.peers:
             return
         friends, release = data_dir() / "friends", REL / "RELEASE.txt" if REL else None
         found = re.search(r"tester release (\S+)", release.read_text()) if release and release.is_file() else None
@@ -3802,7 +3805,7 @@ class Launcher(QMainWindow):
 
     def peers_gone(self, p):
         if self.peers is p:
-            self.peers, self.ours_down, self.peers_plan = None, False, "home"
+            self.peers, self.ours_down, self.peers_plan, self.peers_waiting = None, False, "home", False
 
     def host_score(self):
         """How well this PC would run the servers for others: its memory, and 100 more when its game files are ready. 0: it can't without a question."""
@@ -4831,6 +4834,7 @@ class Launcher(QMainWindow):
                     return
         upd["D1_CREATE_GUARDIAN"] = ""                  # the old "Guardian on This PC" choice: creation is always offered now
         write_env(with_older_names(upd))
+        self.peers_start()
         self.load_what_works()
         self.say(f"settings saved to {CONF}")
         self.set_banner("Settings saved.", "ok")

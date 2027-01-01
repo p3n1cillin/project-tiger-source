@@ -280,6 +280,16 @@ class Host(unittest.TestCase):
             said(b"d1-link: ours up\n")
             self.assertEqual(w.start_play.call_count, 2)
 
+    def test_the_switch_ends_the_node_between_players_pcs(self):
+        on = {"D1_LAUNCHER_TAKEOVER": "1"}
+        for env, ends in ((on, False), ({**on, "D1_LAUNCHER_DIRECT": "0"}, True), ({}, True)):
+            w = self.fake(peers=MagicMock())
+            with tempfile.TemporaryDirectory() as tmp, patch.object(L, "read_env", return_value=env), patch.object(L, "read_key", return_value="k"), \
+                    patch.object(L, "MAC", False), patch.object(L, "bin_dir", return_value=Path(tmp)):
+                (Path(tmp) / "d1-link").touch()
+                L.Launcher.peers_start(w)
+            self.assertEqual(w.peers.closeWriteChannel.called, ends)
+
     def test_ui_ready_sends_init_then_the_info(self):
         w = self.fake()
         w.rb_local.isChecked.return_value = True
