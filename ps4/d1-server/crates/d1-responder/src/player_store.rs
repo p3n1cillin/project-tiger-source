@@ -12496,10 +12496,10 @@ mod tests {
     #[test]
     fn an_ultra_on_patrol_always_leaves_something() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let set = [("D1_ENEMY_DROPS", "1"), ("D1_REWARDS", "1")];
+        let set = [("D1_ENEMY_DROPS", "1"), ("D1_REWARDS", "1"), ("D1_ROSTER_ACTIVITY", "1")];
         let was = set.map(|(k, v)| (k, std::env::var(k).ok(), std::env::set_var(k, v)));
         let rune = crate::content::item_index(crate::rewards::arena::RECIPROCAL_RUNE).unwrap();
-        let who = Identity { account: ACCT, character: CHR, profile: PROF };
+        let who = Identity { account: ACCT + 0xD70, character: CHR, profile: PROF };
         // Of 20 kills: how many left something, and the runes held then.
         let left = |activity: u16, of: &[u32]| crate::players::run_as(Some(who), || {
             crate::players::note_activity(Some(activity));

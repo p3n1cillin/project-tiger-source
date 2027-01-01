@@ -147,6 +147,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `grid.node_cost` | A node costs the requirement set its step names (four sets: the element's byte +0x86 picks); subclass nodes are free | Client content: talent grid steps and the requirement table 0x80A5E242, equal to the manifest on every step | verified |
 | `grid.xp_share` | Each equipped grid item gains the full XP | Community says they all gain XP; the split needs evidence | placeholder |
 | `kill.drops` | An enemy kill leaves a Rare engram 44 times in 2,046, a Legendary one twice (a Rare one while its gear is above the Guardian's level), and with `D1_ENEMY_GEAR_DROPS`, from level 16 to 39, an Uncommon weapon or piece of armour 4 times | 34 live sessions, 51539 (2,046 kills). That the finished gear was Uncommon and ends at 40 is inferred: the Tower capture's dismantles, patch notes 2.5.0 | community |
+| `kill.drops_ultra` | An Ultra met on patrol always leaves an engram, in the shares of `kill.drops`; a Taken one a Reciprocal Rune as well | Needs evidence: a player's memory of the Taken Zealot (runes and ordinary loot). Which rune, how many and that it always drops: ours | placeholder |
 | `kill.drops_low_level` | Up to level 15 a kill leaves an Uncommon engram or, with `D1_ENEMY_GEAR_DROPS`, a Common weapon or piece of armour (the pickup is the item) | Levels: Destinypedia "Engram"; the Common rows of the manifest's item sources end at level 15. How often needs evidence (a player's memory, #2043) | placeholder |
 | `kill.xp` | A kill pays by its enemy, its yellow bar and the level between (`data/social/kill-xp.tsv`); 20 (`D1_KILL_XP`) when the report names no enemy | Measured in the original by Project Golden Age; six live captures (51539) have the same 20, 35 and 55. That all three weapons gain it is ours | placeholder |
 | `item.element_fields` | `0x80801732`: SOID `+0`, level `+0x18`, content index `+0x24`, XP `+0x38`, progression `+0x44`, grid `+0x58`, stats `+0x98` | Client ([items-and-gear §2](../ps4/design/items-and-gear.md)) | verified |
@@ -167,7 +168,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 Count:
 - 24 verified;
 - 21 community;
-- 29 placeholder.
+- 30 placeholder.
 
 ## Evidence needed, by rule
 
