@@ -388,7 +388,7 @@ RAID_PHASE_FOR = {
         'golgoroth': 'ogre_boss_phase', 'daughters': 'scepter_phase', 'oryx': 'oryx_boss_phase'}),
     'Wrath of the Machine': ('raid_promise', {
         'entering-the-wall': 'foundry_phase', 'vosik': 'nest_boss_phase', 'siege-engine': 'horizon_phase',
-        'perfection-complex': 'guard_caves_phase', 'aksis': 'guard_boss_phase'}),
+        'perfection-complex': 'horizon_trench_phase', 'aksis': 'guard_boss_phase'}),
     'Vault of Glass': ('venus_raid_1', {
         'the-spire': 'landing_phase01', 'confluxes': 'bridge_phase01', 'oracles': 'bridge_phase02',
         'templar': 'bridge_phase03', 'gorgons-labyrinth': 'pit_phase00', 'the-jump': 'throne_phase00',

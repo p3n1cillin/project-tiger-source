@@ -41,20 +41,20 @@ fn wrath_checkpoint_cannot_skip_containment_after_the_engine() {
         let mut run = start(&party);
         for phase in phases {
             run.handle(Event::ScriptPhase(phase.clone()));
-            if phase == "guard_caves_phase" {
+            if phase == "horizon_trench_phase" {
                 break;
             }
         }
         for who in party {
-            assert_eq!(checkpoint(who), Some("guard_caves_phase"), "{hash} after the Engine");
+            assert_eq!(checkpoint(who), Some("horizon_trench_phase"), "{hash} after the Engine");
         }
         assert_eq!(checkpoint(9), None);
         drop(run);
         let mut resumed = start(&[8, 7]);
-        for phase in ["guard_caves_phase", "guard_phase", "guard_phase"] {
+        for phase in ["horizon_trench_phase", "guard_caves_phase", "guard_phase", "guard_phase"] {
             let fx = resumed.handle(Event::ScriptPhase(phase.into()));
             assert!(!fx.iter().any(|f| matches!(f, Effect::Rewards { .. })));
-            assert_eq!(checkpoint(8), Some("guard_caves_phase"));
+            assert_eq!(checkpoint(8), Some("horizon_trench_phase"));
         }
         resumed.handle(Event::ScriptPhase("guard_boss_phase".into()));
         for who in party {

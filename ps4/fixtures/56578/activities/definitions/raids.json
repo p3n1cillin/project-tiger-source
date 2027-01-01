@@ -2564,11 +2564,11 @@
     {
      "id": "perfection-complex",
      "name": "The Perfection Complex",
-     "region": "z_guard",
+     "region": "z_horizon",
      "begins_on": [
       "previous_complete",
       {
-       "script_phase": "guard_caves_phase"
+       "script_phase": "horizon_trench_phase"
       }
      ],
      "checkpoint": true,
@@ -2576,7 +2576,7 @@
      "boss": null,
      "evidence": {
       "kind": "stand-in",
-      "source": "LAB stand-in: a scripted run opens it at script phase guard_caves_phase of raid_promise (ours); the encounter name and order are D1 knowledge"
+      "source": "LAB stand-in: a scripted run opens it at script phase horizon_trench_phase of raid_promise (ours); the encounter name and order are D1 knowledge"
      },
      "rewards": [
       {
