@@ -210,7 +210,7 @@ export const FIGHTS = [
   ["mars_portal_3_com01", 3, "enc_hypogeum_portal3_com01", "sq_entry_probe", "enc_uppergarden_portal3_com01.exterior_cleared()"],
   ["mission_hound", 2, "bundle_d8f569fa", "hound_bluff_ext_vandal_2_squad", "bundle_9d3694b6.interior_cleared()"],
   ["mission_hound", 3, "bundle_7aae6008", "hound_bunker_ext_vandal_1_squad", "bundle_d8f569fa.bluff_cleared()"],
-  ["mission_hound", 4, "bundle_56182075", "hound_trench_1_dreg_squad", "bundle_7aae6008.interior_cleared()", "bundle_7aae6008.top_cleared()"],
+  ["mission_hound", 4, "bundle_56182075", "hound_trench_1_dreg_squad", "bundle_7aae6008.interior_cleared(), 15", "bundle_7aae6008.top_cleared()"],
   ["mission_memory", 1, "bundle_dc87362c", "sq_spidertank_ruins", "bundle_82e0ce44.hangar_cleared()"],
   ["mission_memory", 2, "bundle_d04b35d2", "sq_captain_boss_fake", "bundle_dc87362c.ruins_cleared()", "bundle_dc87362c.street_cleared()", "bundle_dc87362c.boss_cleared()"],
   ["mission_mutt", 2, "bundle_87934d52", "outside_inf01_squad", "bundle_5ea85051.ship_cleared()"],

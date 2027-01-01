@@ -14,10 +14,10 @@
 # gate trigger has fired (gate_trigger, with its volume gate_volume; inferred from the name). One
 # run of the live capture shows the Taken area effect (to 0.9) go up around the start of this
 # fight and down as the last secondary squad is done (capture); the script does both. That run
-# also raises two walls for the fight; not written, so that nobody is shut out. The bridge door is
-# ordered open again (for a start at this phase). The phase's trigger raid_pit_trigger is bound to
-# its location raid_pit and declared; the quarantine volume, nav point and the phase's other
-# location (raid_bridge) are not written.
+# also raises two walls for the fight: they go up once every player has been in the room and down
+# with the last of the Taken. The bridge door is ordered open again (for a start at this phase).
+# The phase's trigger raid_pit_trigger is bound to its location raid_pit and declared; the
+# quarantine volume, nav point and the phase's other location (raid_bridge) are not written.
 
 location raid_pit
 player_trigger raid_pit_trigger

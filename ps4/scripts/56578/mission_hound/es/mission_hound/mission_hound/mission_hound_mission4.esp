@@ -9,11 +9,13 @@
 # volume with its own trigger). The two goto objectives are done when their triggers have fired
 # (inferred; in game these waits would stall if the triggers never fire). The bunker bundle
 # (bundle_7aae6008, slice 32) places its exterior squads as the first objective starts, its
-# interior squads with the second (done once the exterior and interior squads are dead; inferred),
-# the top squads and the second interior squad with the third (done once they are dead; ours). The
-# phase's dialogue trigger at the shield (bunker_dialogue_50_10_player_trigger) and each generator
-# are moments of the voice lines (bundle_ed59edab). Its other two (30_20 and 040_035) are not
-# used: both transcripts of the original have the lines of these numbers elsewhere.
+# interior squads with the second (done once they are dead or 15 s later: footage of the original
+# shows the generators' objective come in the middle of the fight), the top squads and the second
+# interior squad with the third (done once both generators are shot; with the top squads dead it
+# waits 120 s more at most, ours). The phase's dialogue trigger at the shield
+# (bunker_dialogue_50_10_player_trigger) and each generator are moments of the voice lines
+# (bundle_ed59edab). Its other two (30_20 and 040_035) are not used: both transcripts of the
+# original have the lines of these numbers elsewhere.
 
 mission_hound_goto_nav bunker_go_to_gun_obj
 mission_hound_objective bunker_goto_shield_obj
@@ -22,6 +24,8 @@ mission_hound_objective bunker_destroy_generators_generic_obj
 mission_hound_goto_nav bunker_go_to_trenches_obj
 trigger_volume bunker_dialogue_50_10_trigger_volume
 player_trigger bunker_dialogue_50_10_player_trigger bind(bunker_dialogue_50_10_trigger_volume)
+nav_point hound_bunker_generator_1_nav_point
+nav_point hound_bunker_generator_2_nav_point
 encounter_handle bundle_7aae6008
 encounter_handle bundle_ed59edab
 encounter_handle bundle_56182075
@@ -36,9 +40,15 @@ script sc_moments():
     bundle_ed59edab.reach(9)
 
 script sc_generators():
+    bunker_destroy_generators_generic_obj._player_objective.progress_activate(0, 2)
+    bunker_destroy_generators_generic_obj._player_objective.nav_point_activate(hound_bunker_generator_1_nav_point)
     sleep_until(not bundle_7aae6008.bunker_int_destruct_1.o_siva_tendril_cloud.is_alive() or not bundle_7aae6008.bunker_int_destruct_2.o_siva_tendril_cloud.is_alive())
+    bunker_destroy_generators_generic_obj._player_objective.progress_update(1)
+    if not bundle_7aae6008.bunker_int_destruct_1.o_siva_tendril_cloud.is_alive():
+        bunker_destroy_generators_generic_obj._player_objective.nav_point_activate(hound_bunker_generator_2_nav_point)
     bundle_ed59edab.reach(10)
     sleep_until(bundle_7aae6008.targets_gone_4())
+    bunker_destroy_generators_generic_obj._player_objective.progress_update(2)
     bundle_ed59edab.reach(11)
 
 script main():
@@ -51,7 +61,7 @@ script main():
     bunker_goto_shield_obj._player_objective.nav_point_activate(hound_bunker_door_nav_point)  # waypoint: by analogy (ours)
     bundle_7aae6008.begin_interior()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
-    sleep_until(bundle_7aae6008.interior_cleared() or bundle_56182075.passed())
+    sleep_until_timeout(bundle_7aae6008.interior_cleared() or bundle_56182075.passed(), 15)  # read from footage of the original, one observation: the generators come while the fight goes on
     bunker_goto_shield_obj._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     bunker_goto_shield_obj.finish()
     bunker_destroy_generators_generic_obj.announce()
@@ -59,6 +69,8 @@ script main():
     bundle_7aae6008.begin_top()
     sc_generators.wake()
     sleep_until(bundle_7aae6008.top_cleared() or bundle_56182075.passed() or bundle_7aae6008.targets_gone_4())
+    sleep_until_timeout(bundle_7aae6008.targets_gone_4() or bundle_56182075.passed(), 120)  # the shield stands until both are shot; the limit is ours
+    bunker_destroy_generators_generic_obj._player_objective.nav_point_clear()
     bunker_destroy_generators_generic_obj.finish()
     bunker_go_to_trenches_obj.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

@@ -120,7 +120,7 @@ explore_vault_objective.finish()`,
       name: "bridge_phase",
       region: "raid_bridge",
       short: "destroy the Taken on the bridge",
-      comment: `the bridge. One objective, destroy_taken_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 128. The bridge's bundle (${BRIDGE}, served on the entry to slice 128) holds the waves: its squads in the six steps one run of the live capture shows them change are placed one step at a time, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead. The vault is to be explored again from here to the pit (Destinypedia's list of the mission's objectives has it twice, before and after the Taken, and a player missed it here; that run does not show it a second time). The phase then ends when its gate trigger has fired (gate_trigger, with its volume gate_volume; inferred from the name). One run of the live capture shows the Taken area effect (to 0.9) go up around the start of this fight and down as the last secondary squad is done (capture); the script does both. That run also raises two walls for the fight; not written, so that nobody is shut out. The bridge door is ordered open again (for a start at this phase). The phase's trigger raid_pit_trigger is bound to its location raid_pit and declared; the quarantine volume, nav point and the phase's other location (raid_bridge) are not written.`,
+      comment: `the bridge. One objective, destroy_taken_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 128. The bridge's bundle (${BRIDGE}, served on the entry to slice 128) holds the waves: its squads in the six steps one run of the live capture shows them change are placed one step at a time, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead. The vault is to be explored again from here to the pit (Destinypedia's list of the mission's objectives has it twice, before and after the Taken, and a player missed it here; that run does not show it a second time). The phase then ends when its gate trigger has fired (gate_trigger, with its volume gate_volume; inferred from the name). One run of the live capture shows the Taken area effect (to 0.9) go up around the start of this fight and down as the last secondary squad is done (capture); the script does both. That run also raises two walls for the fight: they go up once every player has been in the room and down with the last of the Taken. The bridge door is ordered open again (for a start at this phase). The phase's trigger raid_pit_trigger is bound to its location raid_pit and declared; the quarantine volume, nav point and the phase's other location (raid_bridge) are not written.`,
       objectives: [],
       instances: [obj("destroy_taken_objective"), obj("explore_vault_objective")],
       decls: [
@@ -264,7 +264,7 @@ def gate_reached():
     {
       bundle: BRIDGE,
       id: 0xf93d2241,
-      header: `The bridge: the bundle 0xf93d2241 (slice set 128; no name found for it). Written: the squads one run of the live capture shows change, in six steps in that order: the first wave's skirmishers 0 to 2; the hunter, skirmisher 3 and the wave's boss squad; the second wave's snipers and anchors; the third wave's first primaries, anchors and snipers; its second primaries, anchor, secondary and snipers; and the last secondary; the bridge door and the Taken area effect (devices). Not written: the blight spawners and their spawn points, the wall, blocker and blight objects, the monitor, the volumes, the AI objective: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The bridge: the bundle 0xf93d2241 (slice set 128; no name found for it). Written: the squads one run of the live capture shows change, in six steps in that order: the first wave's skirmishers 0 to 2; the hunter, skirmisher 3 and the wave's boss squad; the second wave's snipers and anchors; the third wave's first primaries, anchors and snipers; its second primaries, anchor, secondary and snipers; and the last secondary; the bridge door and the Taken area effect (devices); the two walls. Not written: the blight spawners and their spawn points, the blocker and blight objects, the monitor, the volumes, the AI objective: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("waves_done = false");
         const A = (arr, ...i) => {
@@ -288,6 +288,8 @@ def gate_reached():
           .join("\n");
         e.decl("device", "bridge_door_device");
         e.decl("device", "taken_area_fx_device");
+        e.decl("object", "wall_object");
+        e.decl("object", "alt_wall_object");
         return `def open_bridge_door():
     bridge_door_device.set_device_position(1)
 
@@ -296,9 +298,23 @@ def raise_effect():
 
 def drop_effect():
     taken_area_fx_device.set_device_position(0)
+    sc_walls.kill()
+    wall_object.set_device_position(0)
+    alt_wall_object.set_device_position(0)
 
 def begin_waves():
     sc_waves.wake()
+    sc_walls.wake()
+
+# The two walls around the fight, up for its length (capture). They wait until every player has been in the room, so nobody is shut out (ours).
+script sc_walls():
+    wall_object.create()
+    wall_object.set_device_position(0)
+    alt_wall_object.create()
+    alt_wall_object.set_device_position(0)
+    sleep_until(wave_1_skirmisher_squads[0].area_passed())
+    wall_object.set_device_position(1)
+    alt_wall_object.set_device_position(1)
 
 # The squads in the six steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_waves():
