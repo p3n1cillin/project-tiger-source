@@ -32,6 +32,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -96,117 +97,156 @@ script sc_ambient():
 
 script sc_pf_dropship_henge():
     sleep_until_timeout(pf_dropship_henge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_henge.reached() or out <= 20))
+    out = out + 6
     pf_dropship_henge.start()
     while true:
         sleep_until(not held and pf_dropship_henge.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (pf_dropship_henge.reached() or out <= 20))
+        out = out + 6
         pf_dropship_henge.start()
 
 script sc_pf_dropship_ledge():
     sleep_until_timeout(pf_dropship_ledge.reached(), 35)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_ledge.reached() or out <= 19))
+    out = out + 7
     pf_dropship_ledge.start()
     while true:
         sleep_until(not held and pf_dropship_ledge.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (pf_dropship_ledge.reached() or out <= 19))
+        out = out + 7
         pf_dropship_ledge.start()
 
 script sc_pf_dropship_village():
     sleep_until_timeout(pf_dropship_village.reached(), 50)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_village.reached() or out <= 19))
+    out = out + 7
     pf_dropship_village.start()
     while true:
         sleep_until(not held and pf_dropship_village.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (pf_dropship_village.reached() or out <= 19))
+        out = out + 7
         pf_dropship_village.start()
 
 script sc_pf_encounter_simple_henge_wave1_a():
     sleep_until_timeout(pf_encounter_simple_henge_wave1_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_henge_wave1_a.reached() or out <= 24))
+    out = out + 2
     pf_encounter_simple_henge_wave1_a.start()
     while true:
         sleep_until(not held and pf_encounter_simple_henge_wave1_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_encounter_simple_henge_wave1_a.reached() or out <= 24))
+        out = out + 2
         pf_encounter_simple_henge_wave1_a.start()
 
 script sc_pf_encounter_simple_henge_wave1_b():
     sleep_until_timeout(pf_encounter_simple_henge_wave1_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_henge_wave1_b.reached() or out <= 23))
+    out = out + 3
     pf_encounter_simple_henge_wave1_b.start()
     while true:
         sleep_until(not held and pf_encounter_simple_henge_wave1_b.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (pf_encounter_simple_henge_wave1_b.reached() or out <= 23))
+        out = out + 3
         pf_encounter_simple_henge_wave1_b.start()
 
 script sc_pf_simple_bridge():
     sleep_until_timeout(pf_simple_bridge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_bridge.reached() or out <= 19))
+    out = out + 7
     pf_simple_bridge.start()
     while true:
         sleep_until(not held and pf_simple_bridge.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (pf_simple_bridge.reached() or out <= 19))
+        out = out + 7
         pf_simple_bridge.start()
 
 script sc_pf_simple_gate():
     sleep_until_timeout(pf_simple_gate.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_gate.reached() or out <= 21))
+    out = out + 5
     pf_simple_gate.start()
     while true:
         sleep_until(not held and pf_simple_gate.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_simple_gate.reached() or out <= 21))
+        out = out + 5
         pf_simple_gate.start()
 
 script sc_pf_simple_hall_bouncers():
     sleep_until_timeout(pf_simple_hall_bouncers.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_hall_bouncers.reached() or out <= 20))
+    out = out + 6
     pf_simple_hall_bouncers.start()
     while true:
         sleep_until(not held and pf_simple_hall_bouncers.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (pf_simple_hall_bouncers.reached() or out <= 20))
+        out = out + 6
         pf_simple_hall_bouncers.start()
 
 script sc_pf_simple_maw():
     sleep_until_timeout(pf_simple_maw.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_maw.reached() or out <= 21))
+    out = out + 5
     pf_simple_maw.start()
     while true:
         sleep_until(not held and pf_simple_maw.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_simple_maw.reached() or out <= 21))
+        out = out + 5
         pf_simple_maw.start()
 
 script sc_pf_simple_ridge():
     sleep_until_timeout(pf_simple_ridge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_ridge.reached() or out <= 18))
+    out = out + 8
     pf_simple_ridge.start()
     while true:
         sleep_until(not held and pf_simple_ridge.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until(not held and (pf_simple_ridge.reached() or out <= 18))
+        out = out + 8
         pf_simple_ridge.start()
 
 script sc_pf_simple_village_anchor_a():
     sleep_until_timeout(pf_simple_village_anchor_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_village_anchor_a.reached() or out <= 19))
+    out = out + 7
     pf_simple_village_anchor_a.start()
     while true:
         sleep_until(not held and pf_simple_village_anchor_a.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (pf_simple_village_anchor_a.reached() or out <= 19))
+        out = out + 7
         pf_simple_village_anchor_a.start()
 
 script sc_pf_simple_village_deck_a():
     sleep_until_timeout(pf_simple_village_deck_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_village_deck_a.reached() or out <= 17))
+    out = out + 9
     pf_simple_village_deck_a.start()
     while true:
         sleep_until(not held and pf_simple_village_deck_a.back())  # dead 10 s (open value, ours)
+        out = out - 9
+        sleep_until(not held and (pf_simple_village_deck_a.reached() or out <= 17))
+        out = out + 9
         pf_simple_village_deck_a.start()
 
 script sc_pf_simple_village_sniper_rear():
     sleep_until_timeout(pf_simple_village_sniper_rear.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_village_sniper_rear.reached() or out <= 22))
+    out = out + 4
     pf_simple_village_sniper_rear.start()
     while true:
         sleep_until(not held and pf_simple_village_sniper_rear.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (pf_simple_village_sniper_rear.reached() or out <= 22))
+        out = out + 4
         pf_simple_village_sniper_rear.start()

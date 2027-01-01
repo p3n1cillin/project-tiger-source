@@ -39,6 +39,7 @@ script sc_patrol_beacons():
     patrol_beacons[1].create()
     patrol_beacons[2].create()
     patrol_beacons[3].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -115,171 +116,228 @@ script sc_ambient():
 
 script sc_sp_dropship_tower():
     sleep_until_timeout(sp_dropship_tower.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_dropship_tower.reached() or out <= 22))
+    out = out + 4
     sp_dropship_tower.start()
     while true:
         sleep_until(not held and sp_dropship_tower.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (sp_dropship_tower.reached() or out <= 22))
+        out = out + 4
         sp_dropship_tower.start()
 
 script sc_sp_simple_commtower_main():
     sleep_until_timeout(sp_simple_commtower_main.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_commtower_main.reached() or out <= 25))
+    out = out + 1
     sp_simple_commtower_main.start()
     while true:
         sleep_until(not held and sp_simple_commtower_main.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_simple_commtower_main.reached() or out <= 25))
+        out = out + 1
         sp_simple_commtower_main.start()
 
 script sc_sp_simple_crossroads_big():
     sleep_until_timeout(sp_simple_crossroads_big.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_crossroads_big.reached() or out <= 23))
+    out = out + 3
     sp_simple_crossroads_big.start()
     while true:
         sleep_until(not held and sp_simple_crossroads_big.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_crossroads_big.reached() or out <= 23))
+        out = out + 3
         sp_simple_crossroads_big.start()
 
 script sc_sp_simple_crossroads_small():
     sleep_until_timeout(sp_simple_crossroads_small.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_crossroads_small.reached() or out <= 23))
+    out = out + 3
     sp_simple_crossroads_small.start()
     while true:
         sleep_until(not held and sp_simple_crossroads_small.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_crossroads_small.reached() or out <= 23))
+        out = out + 3
         sp_simple_crossroads_small.start()
 
 script sc_sp_simple_defense_large():
     sleep_until_timeout(sp_simple_defense_large.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_defense_large.reached() or out <= 23))
+    out = out + 3
     sp_simple_defense_large.start()
     while true:
         sleep_until(not held and sp_simple_defense_large.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_defense_large.reached() or out <= 23))
+        out = out + 3
         sp_simple_defense_large.start()
 
 script sc_sp_simple_defense_small():
     sleep_until_timeout(sp_simple_defense_small.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_defense_small.reached() or out <= 24))
+    out = out + 2
     sp_simple_defense_small.start()
     while true:
         sleep_until(not held and sp_simple_defense_small.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_simple_defense_small.reached() or out <= 24))
+        out = out + 2
         sp_simple_defense_small.start()
 
 script sc_sp_simple_dome():
     sleep_until_timeout(sp_simple_dome.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_dome.reached() or out <= 21))
+    out = out + 5
     sp_simple_dome.start()
     while true:
         sleep_until(not held and sp_simple_dome.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (sp_simple_dome.reached() or out <= 21))
+        out = out + 5
         sp_simple_dome.start()
 
 script sc_sp_simple_edge():
     sleep_until_timeout(sp_simple_edge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_edge.reached() or out <= 25))
+    out = out + 1
     sp_simple_edge.start()
     while true:
         sleep_until(not held and sp_simple_edge.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_simple_edge.reached() or out <= 25))
+        out = out + 1
         sp_simple_edge.start()
 
 script sc_sp_simple_hab_1f():
     sleep_until_timeout(sp_simple_hab_1f.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_hab_1f.reached() or out <= 23))
+    out = out + 3
     sp_simple_hab_1f.start()
     while true:
         sleep_until(not held and sp_simple_hab_1f.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_hab_1f.reached() or out <= 23))
+        out = out + 3
         sp_simple_hab_1f.start()
 
 script sc_sp_simple_hab_2f():
     sleep_until_timeout(sp_simple_hab_2f.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_hab_2f.reached() or out <= 20))
+    out = out + 6
     sp_simple_hab_2f.start()
     while true:
         sleep_until(not held and sp_simple_hab_2f.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (sp_simple_hab_2f.reached() or out <= 20))
+        out = out + 6
         sp_simple_hab_2f.start()
 
 script sc_sp_simple_hab_outer():
     sleep_until_timeout(sp_simple_hab_outer.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_hab_outer.reached() or out <= 25))
+    out = out + 1
     sp_simple_hab_outer.start()
     while true:
         sleep_until(not held and sp_simple_hab_outer.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_simple_hab_outer.reached() or out <= 25))
+        out = out + 1
         sp_simple_hab_outer.start()
 
 script sc_sp_simple_hab_support():
     sleep_until_timeout(sp_simple_hab_support.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_hab_support.reached() or out <= 23))
+    out = out + 3
     sp_simple_hab_support.start()
     while true:
         sleep_until(not held and sp_simple_hab_support.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_hab_support.reached() or out <= 23))
+        out = out + 3
         sp_simple_hab_support.start()
 
 script sc_sp_simple_loot_hab():
     sleep_until_timeout(sp_simple_loot_hab.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_loot_hab.reached() or out <= 24))
+    out = out + 2
     sp_simple_loot_hab.start()
     while true:
         sleep_until(not held and sp_simple_loot_hab.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_simple_loot_hab.reached() or out <= 24))
+        out = out + 2
         sp_simple_loot_hab.start()
 
 script sc_sp_simple_loot_tower():
     sleep_until_timeout(sp_simple_loot_tower.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_loot_tower.reached() or out <= 25))
+    out = out + 1
     sp_simple_loot_tower.start()
     while true:
         sleep_until(not held and sp_simple_loot_tower.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_simple_loot_tower.reached() or out <= 25))
+        out = out + 1
         sp_simple_loot_tower.start()
 
 script sc_sp_simple_lz_lurkers():
     sleep_until_timeout(sp_simple_lz_lurkers.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_lz_lurkers.reached() or out <= 24))
+    out = out + 2
     sp_simple_lz_lurkers.start()
     while true:
         sleep_until(not held and sp_simple_lz_lurkers.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_simple_lz_lurkers.reached() or out <= 24))
+        out = out + 2
         sp_simple_lz_lurkers.start()
 
 script sc_sp_simple_tower_hill():
     sleep_until_timeout(sp_simple_tower_hill.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_tower_hill.reached() or out <= 23))
+    out = out + 3
     sp_simple_tower_hill.start()
     while true:
         sleep_until(not held and sp_simple_tower_hill.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_tower_hill.reached() or out <= 23))
+        out = out + 3
         sp_simple_tower_hill.start()
 
 script sc_sp_simple_tower_large():
     sleep_until_timeout(sp_simple_tower_large.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_tower_large.reached() or out <= 23))
+    out = out + 3
     sp_simple_tower_large.start()
     while true:
         sleep_until(not held and sp_simple_tower_large.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_tower_large.reached() or out <= 23))
+        out = out + 3
         sp_simple_tower_large.start()
 
 script sc_sp_simple_tower_small():
     sleep_until_timeout(sp_simple_tower_small.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_tower_small.reached() or out <= 23))
+    out = out + 3
     sp_simple_tower_small.start()
     while true:
         sleep_until(not held and sp_simple_tower_small.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_simple_tower_small.reached() or out <= 23))
+        out = out + 3
         sp_simple_tower_small.start()
 
 script sc_sp_simple_tower_sniper():
     sleep_until_timeout(sp_simple_tower_sniper.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_simple_tower_sniper.reached() or out <= 25))
+    out = out + 1
     sp_simple_tower_sniper.start()
     while true:
         sleep_until(not held and sp_simple_tower_sniper.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_simple_tower_sniper.reached() or out <= 25))
+        out = out + 1
         sp_simple_tower_sniper.start()

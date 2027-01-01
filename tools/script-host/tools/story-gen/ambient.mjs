@@ -17,6 +17,11 @@ export const STAY = 5; // open value (ours): so many squads, about a dozen enemi
 // Seconds a whole group stays dead before it is placed again. Project Golden Age's notes have 10 s for the game's own waves of this kind;
 // that every group of these areas takes as long is ours. A player near it doesn't stop it: who stays would be left with an empty area.
 export const RETURN = 10;
+// So many enemies of an area's groups stand at a time; a group with a player near comes all the same. The game has 40 enemies out at
+// a time, the dead that still lie there among them, and takes those away first when there are too many; 26 leaves them room: both
+// from Project Golden Age, which saw it in the running game.
+// shortcut: a group that comes to a player doesn't send another away; do that if an area is still full in the game.
+export const FIELD = 26;
 
 export const AMBIENT_WORLDS = {
   ambient_cosmo: "the Cosmodrome",
@@ -107,7 +112,8 @@ export function groupsOf(bundle, world) {
     if (!/^\w+$/.test(name)) throw new Error(`${name}: not an identifier`);
     const watched = names.has(`${name}._player_monitor`) && names.has(`${name}._trigger_volume`);
     const ship = members.includes("_dropship_squad") ? SHIPS[world]?.[name] : undefined;
-    groups.push({ name, squads: squads.length, single, watched, ship, transport: members.includes("_dropship_squad"), others: members.length - squads.length - (ship ? 1 : 0) });
+    const bodies = bundle.rows.filter((r) => r.typeId === 1 && squads.some((q) => r.name === `${name}.${q}`)).flatMap((r) => r.cells).reduce((a, n) => a + n, 0);
+    groups.push({ name, bodies, squads: squads.length, single, watched, ship, transport: members.includes("_dropship_squad"), others: members.length - squads.length - (ship ? 1 : 0) });
   }
   return { groups, excluded, loose };
 }
@@ -228,18 +234,23 @@ function bundleText(world, place, id, groups, regions, beacons, room) {
   const hex = id.toString(16).padStart(8, "0");
   const ships = groups.filter((g) => g.ship);
   const wait = (g) => WAIT + APART * Math.max(0, ships.indexOf(g));
+  const full = groups.reduce((n, g) => n + g.bodies, 0) > FIELD;
+  const comes = (g, pad) => {
+    const n = Math.min(g.bodies, FIELD);
+    return full ? `${pad}sleep_until(${room ? "not held and " : ""}(${g.name}.reached() or out <= ${FIELD - n}))\n${pad}out = out + ${n}\n` : "";
+  };
   const scripts = groups.map((g) => `script sc_${g.name}():
     sleep_until_timeout(${g.name}.reached(), ${wait(g)})  # open value, ours
-${room ? "    if held:\n        sleep_until(not held)\n" : ""}    ${g.name}.start()
+${full ? comes(g, "    ") : room ? "    if held:\n        sleep_until(not held)\n" : ""}    ${g.name}.start()
     while true:
         sleep_until(${room ? "not held and " : ""}${g.name}.back())  # dead ${RETURN} s (open value, ours)
-        ${g.name}.start()
+${full ? `        out = out - ${Math.min(g.bodies, FIELD)}\n` : ""}${comes(g, "        ")}        ${g.name}.start()
 `);
   return `${HEAD(`es\\${world}\\${world}\\bundle_${hex}.es`)}${comment(`${place[0].toUpperCase()}${place.slice(1)}, slice set ${regions.join(", ")}: ambient bundle 0x${hex}, ${groups.length} groups, ${groups.reduce((n, g) => n + g.squads, 0)} squads${beacons ? `, ${beacons} patrol beacons` : ""}. ${LABELS}${beacons ? ` ${BEACONS}` : ""}`)}
 
 @activity_bundle(0x${hex})
 ${groups.map((g) => `${kind(world, g)} ${g.name}`).join("\n")}
-${beacons ? beaconText(beacons) : ""}${room ? `bool held = false  # a public event is on: nobody comes back before it is over
+${beacons ? beaconText(beacons) : ""}${full ? `int out = 0  # enemies of the groups that stand: no more than ${FIELD}, but for a group with a player near (Project Golden Age's number)\n` : ""}${room ? `bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
 # A public event is about to start here (its bundle's script). The game has 40 enemies out at a time in an area (seen in the game), and
@@ -319,6 +330,7 @@ A run starts in every region: one without a recorded public list has the list th
 | Placing a group again once every squad has been reported dead for ${RETURN} seconds, also with a player near | ours, after the 10 seconds Project Golden Age's notes have for the game's own waves |
 | ${WAIT} and ${RETURN} seconds (no row names a count or a time; the \`_respawn_timer\` rows carry no value) | open value (ours) |
 ${eventBundles(world).length ? `| While a public event is on, the groups with a player near them stay, and of the others as many as make ${STAY} squads; the rest go, and nobody comes back before it is over | ours: the game has 40 enemies out at a time in an area (seen in the game), and the groups ask for more than that |\n` : ""}| The patrol beacons (\`patrol_beacons[..]\`), there from the start | row; the original created them so in recorded missions of these areas |
+| No more than ${FIELD} enemies of an area's groups at a time, as the rows count them; a group with a player near comes all the same, the others wait until some have fallen | the number is Project Golden Age's: the game has 40 enemies out at a time, its dead among them |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (\`patrol_*\`) |
 ${ships.length ? `| Which groups a transport brings (${ships.join(", ")}), and its way in and out | row and content (\`_dropship_squad\`, \`_dropship_entry_path\`, \`_dropship_exit_path\`) |
 | When it comes (as any group does, each transport of an area ${APART} seconds after the one before when nobody is near), how long it waits | ours |

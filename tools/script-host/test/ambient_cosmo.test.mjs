@@ -15,7 +15,7 @@ import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { CREWS, DEFEND, DEPLOY, DRILLS, FIGHTERS, FADING, HOLD, HEADED, HOLDERS, HUNT, LOSES, MEET, PARTS, PIKE_SAYS, PIKE_WAYS, PIKES, ROAMS, SACRIFICES, SKIRMISHES, SAYS, STAGES, STOP, TARGETS, TIME, WALKERS, WARSATS } from "../tools/story-gen/events.mjs";
 import { INVASIONS, LASTS, SAYS as SAID, SMALL } from "../tools/story-gen/invasions.mjs";
-import { AMBIENT_WORLDS, APART, RETURN, WAIT, beaconsOf, groupsOf } from "../tools/story-gen/ambient.mjs";
+import { AMBIENT_WORLDS, APART, FIELD, RETURN, WAIT, beaconsOf, groupsOf } from "../tools/story-gen/ambient.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
@@ -46,7 +46,7 @@ async function run(world, bs, bundles, scripts, bundle) {
 const ids = (changes) => [...new Set(changes.map((c) => c.item.typeIndex))].sort((a, b) => a - b);
 
 for (const world of Object.keys(AMBIENT_WORLDS)) {
-  it(`${world}: every region bundle places its groups' squads once, after the wait`, { skip: skipFor(world) }, async () => {
+  it(`${world}: every region bundle places its groups' squads once, after the wait, and no more than an area holds until a player is near`, { skip: skipFor(world) }, async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(bundlesPathFor(world));
     const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, resolve(SCRIPTS, world)), bundles);
@@ -56,11 +56,21 @@ for (const world of Object.keys(AMBIENT_WORLDS)) {
       if (!groups.length) continue;
       const names = new Set(groups.flatMap((g) => (g.single ? ["_squad"] : Array.from({ length: g.squads }, (_, i) => `_squad[${i}]`)).map((m) => `${g.name}.${m}`)));
       const want = tag.rows.filter((r) => names.has(r.name)).map((r) => r.typeIndex).sort((a, b) => a - b);
-      const { messages, step } = await run(world, bs, bundles, scripts, tag.bundle);
+      const { messages, session, step } = await run(world, bs, bundles, scripts, tag.bundle);
       const where = `bundle 0x${(tag.bundle >>> 0).toString(16)}`;
       assert.deepEqual(step(WAIT - 1), [], `${where}: none before the wait is over`);
       // A transport whose game never answers goes on after its longest waits, one of an area's after the other.
-      assert.deepEqual(ids(step(RETURN + 60 + APART * groups.filter((g) => g.ship).length)), want, where);
+      const long = RETURN + 60 + APART * groups.filter((g) => g.ship).length;
+      const first = ids(step(long));
+      const groupOf = (i) => groups.find((g) => tag.rows.find((r) => r.typeId === 1 && r.typeIndex === i).name.startsWith(`${g.name}._`));
+      const out = new Set(first.map(groupOf));
+      if (groups.reduce((n, g) => n + g.bodies, 0) > FIELD) {
+        const there = [...out].reduce((n, g) => n + Math.min(g.bodies, FIELD), 0);
+        assert.ok(there > FIELD / 2 && there <= FIELD, `${where}: ${there} enemies`);
+        for (const r of tag.rows.filter((x) => x.name?.endsWith("._player_monitor"))) session.handle({ bundle: tag.bundle, count: 1, type: "player_monitor", type_index: r.typeIndex });
+        const then = ids(step(long));
+        for (const g of groups.filter((x) => x.watched)) assert.ok([...first, ...then].some((i) => groupOf(i) === g), `${where}: ${g.name} comes to a player`);
+      } else assert.deepEqual(first, want, where);
       assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, [], where);
       // The posts only: what a player uses at one is the patrol's own (patrol_*, ambient.mjs BEACONS).
       const posts = new Set(tag.rows.filter((r) => /^patrol_beacons\[\d+\]$/.test(r.name)).map((r) => r.typeIndex));
@@ -77,12 +87,12 @@ it("places a region 48 group again only after the client reported it dead", { sk
   const bundles = readBundlesFile(bundlesPathFor("ambient_cosmo"));
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, resolve(SCRIPTS, "ambient_cosmo")), bundles);
   const { session, step } = await run("ambient_cosmo", bs, bundles, scripts, 0xa2f66e1a);
-  const first = step(WAIT + 2);
-  assert.equal(ids(first).length, 12);
   // A player stays by every group: that stops none.
   const monitors = (bundles.bundles ?? bundles).find((b) => b.bundle >>> 0 === 0xa2f66e1a).rows.filter((r) => r.name.endsWith("._player_monitor"));
   assert.ok(monitors.length > 0);
   for (const r of monitors) session.handle({ bundle: 0xa2f66e1a, count: 1, type: "player_monitor", type_index: r.typeIndex });
+  const first = step(WAIT + 2);
+  assert.equal(ids(first).length, 12);
   for (const count of [1, 0]) {
     for (const c of first) session.handle({ bundle: c.item.bundle, count, type: "squad_alive", type_index: c.item.typeIndex });
     assert.deepEqual(step(2), []);
@@ -107,6 +117,7 @@ it("a Skiff flies in, lets its squad out, flies off and is taken away, and comes
   const row = (name) => tag.rows.find((r) => r.name === `amb_dropship_crashedship_1.${name}`).typeIndex;
   const [ship, squad] = [row("_dropship_squad__pilot"), row("_squad[0]")];
   const { session, messages, step } = await run(world, bs, bundles, scripts, bundle);
+  session.handle({ bundle, count: 1, type: "player_monitor", type_index: row("_player_monitor") }); // the area is full without it
   // What went out for the ship and its squad since the last look.
   let seen = 0;
   const news = () => {
@@ -147,7 +158,7 @@ it("a Skiff flies in, lets its squad out, flies off and is taken away, and comes
     for (const count of [3, 0]) say({ type: "squad_alive", type_index: squad, count });
     step(RETURN - 5);
     assert.deepEqual(news(), []);
-    step(6);
+    step(7); // one look for the room there is, one to place
   }
 });
 

@@ -24,6 +24,7 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 **Project Golden Age** is the Destiny 1 Preservation Project's own server, native clients and research for Destiny 1
 (GPL-2.0-or-later). This project takes parts of it, with their file headers kept, and says so where it does:
 
+- `tools/script-host/tools/story-gen/ambient.mjs`: how many enemies a patrol area can hold, and why more make the dead vanish.
 - `ps4/fixtures/56578/scripts/squad-sizes.tsv`: how many enemies the original sent with a squad, from its mission scripts.
 - `ps4/d1-server/crates/d1-responder/data/social/bounty-gear.tsv`: what the weekly bounties pay.
 - `ps4/d1-server/crates/d1-responder/src/investment/radiant_light.rs`: how much more experience a cleared Nightfall brings.

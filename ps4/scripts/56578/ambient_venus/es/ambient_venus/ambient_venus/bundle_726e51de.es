@@ -24,6 +24,7 @@ static_array<object, 2> patrol_beacons
 script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 
 @startup()
 script sc_ambient():
@@ -42,42 +43,72 @@ script sc_ambient():
 
 script sc_simple_encounter_1():
     sleep_until_timeout(simple_encounter_1.reached(), 20)  # open value, ours
+    sleep_until((simple_encounter_1.reached() or out <= 25))
+    out = out + 1
     simple_encounter_1.start()
     while true:
         sleep_until(simple_encounter_1.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((simple_encounter_1.reached() or out <= 25))
+        out = out + 1
         simple_encounter_1.start()
 
 script sc_simple_encounter_2():
     sleep_until_timeout(simple_encounter_2.reached(), 20)  # open value, ours
+    sleep_until((simple_encounter_2.reached() or out <= 25))
+    out = out + 1
     simple_encounter_2.start()
     while true:
         sleep_until(simple_encounter_2.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((simple_encounter_2.reached() or out <= 25))
+        out = out + 1
         simple_encounter_2.start()
 
 script sc_simple_encounter_3():
     sleep_until_timeout(simple_encounter_3.reached(), 20)  # open value, ours
+    sleep_until((simple_encounter_3.reached() or out <= 25))
+    out = out + 1
     simple_encounter_3.start()
     while true:
         sleep_until(simple_encounter_3.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((simple_encounter_3.reached() or out <= 25))
+        out = out + 1
         simple_encounter_3.start()
 
 script sc_simple_encounter_4():
     sleep_until_timeout(simple_encounter_4.reached(), 20)  # open value, ours
+    sleep_until((simple_encounter_4.reached() or out <= 18))
+    out = out + 8
     simple_encounter_4.start()
     while true:
         sleep_until(simple_encounter_4.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until((simple_encounter_4.reached() or out <= 18))
+        out = out + 8
         simple_encounter_4.start()
 
 script sc_simple_encounter_5():
     sleep_until_timeout(simple_encounter_5.reached(), 20)  # open value, ours
+    sleep_until((simple_encounter_5.reached() or out <= 18))
+    out = out + 8
     simple_encounter_5.start()
     while true:
         sleep_until(simple_encounter_5.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until((simple_encounter_5.reached() or out <= 18))
+        out = out + 8
         simple_encounter_5.start()
 
 script sc_simple_encounter_6():
     sleep_until_timeout(simple_encounter_6.reached(), 20)  # open value, ours
+    sleep_until((simple_encounter_6.reached() or out <= 18))
+    out = out + 8
     simple_encounter_6.start()
     while true:
         sleep_until(simple_encounter_6.back())  # dead 10 s (open value, ours)
+        out = out - 8
+        sleep_until((simple_encounter_6.reached() or out <= 18))
+        out = out + 8
         simple_encounter_6.start()

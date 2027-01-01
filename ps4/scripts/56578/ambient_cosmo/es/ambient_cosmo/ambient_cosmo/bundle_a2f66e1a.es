@@ -28,6 +28,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -84,81 +85,108 @@ script sc_ambient():
 
 script sc_amb_smpl_cave_domea01():
     sleep_until_timeout(amb_smpl_cave_domea01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cave_domea01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_cave_domea01.start()
     while true:
         sleep_until(not held and amb_smpl_cave_domea01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_cave_domea01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_cave_domea01.start()
 
 script sc_amb_smpl_cave_drysea01():
     sleep_until_timeout(amb_smpl_cave_drysea01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cave_drysea01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_cave_drysea01.start()
     while true:
         sleep_until(not held and amb_smpl_cave_drysea01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_cave_drysea01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_cave_drysea01.start()
 
 script sc_amb_smpl_cave_entrance_domea01():
     sleep_until_timeout(amb_smpl_cave_entrance_domea01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cave_entrance_domea01.reached() or out <= 25))
+    out = out + 1
     amb_smpl_cave_entrance_domea01.start()
     while true:
         sleep_until(not held and amb_smpl_cave_entrance_domea01.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (amb_smpl_cave_entrance_domea01.reached() or out <= 25))
+        out = out + 1
         amb_smpl_cave_entrance_domea01.start()
 
 script sc_amb_smpl_cluster_mid01():
     sleep_until_timeout(amb_smpl_cluster_mid01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cluster_mid01.reached() or out <= 22))
+    out = out + 4
     amb_smpl_cluster_mid01.start()
     while true:
         sleep_until(not held and amb_smpl_cluster_mid01.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (amb_smpl_cluster_mid01.reached() or out <= 22))
+        out = out + 4
         amb_smpl_cluster_mid01.start()
 
 script sc_amb_smpl_cluster_mound01():
     sleep_until_timeout(amb_smpl_cluster_mound01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cluster_mound01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_cluster_mound01.start()
     while true:
         sleep_until(not held and amb_smpl_cluster_mound01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_cluster_mound01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_cluster_mound01.start()
 
 script sc_amb_smpl_cluster_north01():
     sleep_until_timeout(amb_smpl_cluster_north01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_cluster_north01.reached() or out <= 23))
+    out = out + 3
     amb_smpl_cluster_north01.start()
     while true:
         sleep_until(not held and amb_smpl_cluster_north01.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (amb_smpl_cluster_north01.reached() or out <= 23))
+        out = out + 3
         amb_smpl_cluster_north01.start()
 
 script sc_amb_smpl_domea01():
     sleep_until_timeout(amb_smpl_domea01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_domea01.reached() or out <= 24))
+    out = out + 2
     amb_smpl_domea01.start()
     while true:
         sleep_until(not held and amb_smpl_domea01.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (amb_smpl_domea01.reached() or out <= 24))
+        out = out + 2
         amb_smpl_domea01.start()
 
 script sc_amb_smpl_lonemid_deltas01():
     sleep_until_timeout(amb_smpl_lonemid_deltas01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_lonemid_deltas01.reached() or out <= 22))
+    out = out + 4
     amb_smpl_lonemid_deltas01.start()
     while true:
         sleep_until(not held and amb_smpl_lonemid_deltas01.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (amb_smpl_lonemid_deltas01.reached() or out <= 22))
+        out = out + 4
         amb_smpl_lonemid_deltas01.start()
 
 script sc_amb_smpl_lonetail_drysea01():
     sleep_until_timeout(amb_smpl_lonetail_drysea01.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (amb_smpl_lonetail_drysea01.reached() or out <= 20))
+    out = out + 6
     amb_smpl_lonetail_drysea01.start()
     while true:
         sleep_until(not held and amb_smpl_lonetail_drysea01.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (amb_smpl_lonetail_drysea01.reached() or out <= 20))
+        out = out + 6
         amb_smpl_lonetail_drysea01.start()

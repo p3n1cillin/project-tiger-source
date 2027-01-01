@@ -27,6 +27,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -81,72 +82,96 @@ script sc_ambient():
 
 script sc_dropship_fallen_center_hill():
     sleep_until_timeout(dropship_fallen_center_hill.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (dropship_fallen_center_hill.reached() or out <= 20))
+    out = out + 6
     dropship_fallen_center_hill.start()
     while true:
         sleep_until(not held and dropship_fallen_center_hill.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (dropship_fallen_center_hill.reached() or out <= 20))
+        out = out + 6
         dropship_fallen_center_hill.start()
 
 script sc_dropship_fallen_cliff_ruins():
     sleep_until_timeout(dropship_fallen_cliff_ruins.reached(), 35)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (dropship_fallen_cliff_ruins.reached() or out <= 16))
+    out = out + 10
     dropship_fallen_cliff_ruins.start()
     while true:
         sleep_until(not held and dropship_fallen_cliff_ruins.back())  # dead 10 s (open value, ours)
+        out = out - 10
+        sleep_until(not held and (dropship_fallen_cliff_ruins.reached() or out <= 16))
+        out = out + 10
         dropship_fallen_cliff_ruins.start()
 
 script sc_simple_fallen_overhang_hill():
     sleep_until_timeout(simple_fallen_overhang_hill.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_fallen_overhang_hill.reached() or out <= 19))
+    out = out + 7
     simple_fallen_overhang_hill.start()
     while true:
         sleep_until(not held and simple_fallen_overhang_hill.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (simple_fallen_overhang_hill.reached() or out <= 19))
+        out = out + 7
         simple_fallen_overhang_hill.start()
 
 script sc_simple_fallen_overhang_island():
     sleep_until_timeout(simple_fallen_overhang_island.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_fallen_overhang_island.reached() or out <= 19))
+    out = out + 7
     simple_fallen_overhang_island.start()
     while true:
         sleep_until(not held and simple_fallen_overhang_island.back())  # dead 10 s (open value, ours)
+        out = out - 7
+        sleep_until(not held and (simple_fallen_overhang_island.reached() or out <= 19))
+        out = out + 7
         simple_fallen_overhang_island.start()
 
 script sc_simple_vex_pillars_cave():
     sleep_until_timeout(simple_vex_pillars_cave.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (simple_vex_pillars_cave.reached() or out <= 21))
+    out = out + 5
     simple_vex_pillars_cave.start()
     while true:
         sleep_until(not held and simple_vex_pillars_cave.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (simple_vex_pillars_cave.reached() or out <= 21))
+        out = out + 5
         simple_vex_pillars_cave.start()
 
 script sc_vex_dropship_cliff_support():
     sleep_until_timeout(vex_dropship_cliff_support.reached(), 50)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (vex_dropship_cliff_support.reached() or out <= 20))
+    out = out + 6
     vex_dropship_cliff_support.start()
     while true:
         sleep_until(not held and vex_dropship_cliff_support.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (vex_dropship_cliff_support.reached() or out <= 20))
+        out = out + 6
         vex_dropship_cliff_support.start()
 
 script sc_vex_dropship_gate_steps():
     sleep_until_timeout(vex_dropship_gate_steps.reached(), 65)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (vex_dropship_gate_steps.reached() or out <= 23))
+    out = out + 3
     vex_dropship_gate_steps.start()
     while true:
         sleep_until(not held and vex_dropship_gate_steps.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (vex_dropship_gate_steps.reached() or out <= 23))
+        out = out + 3
         vex_dropship_gate_steps.start()
 
 script sc_vex_dropship_middle_support():
     sleep_until_timeout(vex_dropship_middle_support.reached(), 80)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (vex_dropship_middle_support.reached() or out <= 20))
+    out = out + 6
     vex_dropship_middle_support.start()
     while true:
         sleep_until(not held and vex_dropship_middle_support.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (vex_dropship_middle_support.reached() or out <= 20))
+        out = out + 6
         vex_dropship_middle_support.start()

@@ -37,6 +37,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 
 @startup()
 script sc_ambient():
@@ -79,126 +80,216 @@ script sc_ambient():
 
 script sc_sp_amb_chamber_a():
     sleep_until_timeout(sp_amb_chamber_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_chamber_a.reached() or out <= 20))
+    out = out + 6
     sp_amb_chamber_a.start()
     while true:
         sleep_until(sp_amb_chamber_a.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until((sp_amb_chamber_a.reached() or out <= 20))
+        out = out + 6
         sp_amb_chamber_a.start()
 
 script sc_sp_amb_drop_e_w_a():
     sleep_until_timeout(sp_amb_drop_e_w_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_e_w_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_e_w_a.start()
     while true:
         sleep_until(sp_amb_drop_e_w_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_e_w_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_e_w_a.start()
 
 script sc_sp_amb_drop_e_w_b():
     sleep_until_timeout(sp_amb_drop_e_w_b.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_e_w_b.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_e_w_b.start()
     while true:
         sleep_until(sp_amb_drop_e_w_b.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_e_w_b.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_e_w_b.start()
 
 script sc_sp_amb_drop_n_s_a():
     sleep_until_timeout(sp_amb_drop_n_s_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_n_s_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_n_s_a.start()
     while true:
         sleep_until(sp_amb_drop_n_s_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_n_s_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_n_s_a.start()
 
 script sc_sp_amb_drop_n_s_b():
     sleep_until_timeout(sp_amb_drop_n_s_b.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_n_s_b.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_n_s_b.start()
     while true:
         sleep_until(sp_amb_drop_n_s_b.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_n_s_b.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_n_s_b.start()
 
 script sc_sp_amb_drop_s_n_a():
     sleep_until_timeout(sp_amb_drop_s_n_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_s_n_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_s_n_a.start()
     while true:
         sleep_until(sp_amb_drop_s_n_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_s_n_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_s_n_a.start()
 
 script sc_sp_amb_drop_s_n_b():
     sleep_until_timeout(sp_amb_drop_s_n_b.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_s_n_b.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_s_n_b.start()
     while true:
         sleep_until(sp_amb_drop_s_n_b.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_s_n_b.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_s_n_b.start()
 
 script sc_sp_amb_drop_w_e_a():
     sleep_until_timeout(sp_amb_drop_w_e_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_w_e_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_w_e_a.start()
     while true:
         sleep_until(sp_amb_drop_w_e_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_w_e_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_w_e_a.start()
 
 script sc_sp_amb_drop_w_e_b():
     sleep_until_timeout(sp_amb_drop_w_e_b.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_drop_w_e_b.reached() or out <= 25))
+    out = out + 1
     sp_amb_drop_w_e_b.start()
     while true:
         sleep_until(sp_amb_drop_w_e_b.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_drop_w_e_b.reached() or out <= 25))
+        out = out + 1
         sp_amb_drop_w_e_b.start()
 
 script sc_sp_amb_grub_a():
     sleep_until_timeout(sp_amb_grub_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_grub_a.reached() or out <= 21))
+    out = out + 5
     sp_amb_grub_a.start()
     while true:
         sleep_until(sp_amb_grub_a.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until((sp_amb_grub_a.reached() or out <= 21))
+        out = out + 5
         sp_amb_grub_a.start()
 
 script sc_sp_amb_moth_a():
     sleep_until_timeout(sp_amb_moth_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_moth_a.reached() or out <= 22))
+    out = out + 4
     sp_amb_moth_a.start()
     while true:
         sleep_until(sp_amb_moth_a.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until((sp_amb_moth_a.reached() or out <= 22))
+        out = out + 4
         sp_amb_moth_a.start()
 
 script sc_sp_amb_tb_bridge_a():
     sleep_until_timeout(sp_amb_tb_bridge_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tb_bridge_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_tb_bridge_a.start()
     while true:
         sleep_until(sp_amb_tb_bridge_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_tb_bridge_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_tb_bridge_a.start()
 
 script sc_sp_amb_tb_ent_a():
     sleep_until_timeout(sp_amb_tb_ent_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tb_ent_a.reached() or out <= 24))
+    out = out + 2
     sp_amb_tb_ent_a.start()
     while true:
         sleep_until(sp_amb_tb_ent_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until((sp_amb_tb_ent_a.reached() or out <= 24))
+        out = out + 2
         sp_amb_tb_ent_a.start()
 
 script sc_sp_amb_tb_ent_b():
     sleep_until_timeout(sp_amb_tb_ent_b.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tb_ent_b.reached() or out <= 24))
+    out = out + 2
     sp_amb_tb_ent_b.start()
     while true:
         sleep_until(sp_amb_tb_ent_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until((sp_amb_tb_ent_b.reached() or out <= 24))
+        out = out + 2
         sp_amb_tb_ent_b.start()
 
 script sc_sp_amb_tb_plat_a():
     sleep_until_timeout(sp_amb_tb_plat_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tb_plat_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_tb_plat_a.start()
     while true:
         sleep_until(sp_amb_tb_plat_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_tb_plat_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_tb_plat_a.start()
 
 script sc_sp_amb_tw_bridge_a():
     sleep_until_timeout(sp_amb_tw_bridge_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tw_bridge_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_tw_bridge_a.start()
     while true:
         sleep_until(sp_amb_tw_bridge_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_tw_bridge_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_tw_bridge_a.start()
 
 script sc_sp_amb_tw_ent_a():
     sleep_until_timeout(sp_amb_tw_ent_a.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tw_ent_a.reached() or out <= 25))
+    out = out + 1
     sp_amb_tw_ent_a.start()
     while true:
         sleep_until(sp_amb_tw_ent_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until((sp_amb_tw_ent_a.reached() or out <= 25))
+        out = out + 1
         sp_amb_tw_ent_a.start()
 
 script sc_sp_amb_tw_ent_b():
     sleep_until_timeout(sp_amb_tw_ent_b.reached(), 20)  # open value, ours
+    sleep_until((sp_amb_tw_ent_b.reached() or out <= 24))
+    out = out + 2
     sp_amb_tw_ent_b.start()
     while true:
         sleep_until(sp_amb_tw_ent_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until((sp_amb_tw_ent_b.reached() or out <= 24))
+        out = out + 2
         sp_amb_tw_ent_b.start()
