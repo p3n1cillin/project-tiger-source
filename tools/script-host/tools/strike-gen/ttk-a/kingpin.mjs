@@ -165,6 +165,7 @@ ${deviceOrders({ open_reactor_door: [["d_reactor_door", 1]] })}`);
   const harv = B.sq("sq_harvester", "sq_harvester_tank");
   const flown = flights({ rows: B.byName, member: (n) => B.one(n), decl: (_type, n) => B.one(n) }, 0xa773c623, harv);
   const boss = B.sq("sq_boss");
+  B.one("obj_wormway");
   const knight = B.pick(2, "sq_boss__knight")[0];
   B.one("pt_boss_intro");
   B.one("ho_boss_safeguard");
@@ -178,6 +179,10 @@ def begin_floor():
     sc_floor.wake()
 
 script sc_floor():
+    # of the six squads of this wave the record has the order of five; without one the last was sent to the nearest task and stayed
+    # in its corner (seen in the game)
+    ${floor[5]}.set_objective(obj_wormway)
+    ${floor[5]}.set_task(6)
     fight(${L(floor)})
     fight(${L(floor2)})
     fight(${L(ceil)})

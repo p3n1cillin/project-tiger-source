@@ -34,6 +34,7 @@ bool scan_done = false
 bool cabal_done = false
 bool goliath_done = false
 bool boss_done = false
+objective obj_wormway
 static_array<squad, 6> sq_thrall
 static_array<squad, 8> sq_floor_thrall
 static_array<squad, 8> sq_ceiling_thrall
@@ -686,6 +687,10 @@ def begin_floor():
     sc_floor.wake()
 
 script sc_floor():
+    # of the six squads of this wave the record has the order of five; without one the last was sent to the nearest task and stayed
+    # in its corner (seen in the game)
+    sq_thrall[5].set_objective(obj_wormway)
+    sq_thrall[5].set_task(6)
     fight([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5]])
     fight([sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7]])
     fight([sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7]])
