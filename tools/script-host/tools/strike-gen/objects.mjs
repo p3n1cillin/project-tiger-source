@@ -70,6 +70,7 @@ const PHEROMONE = [/pheromone_cloud/, "pheromone clouds: the Hive's (the rows of
 
 // world -> [row names, why they stay out]
 export const LEFT_OUT = {
+  ambient_cosmo_plaguelands: [[/^pf_infestation_public_vip_manager\..*o_siva_(tendril_)?cloud$/, "the infestation event's clouds on its stalks: nothing says when one comes or goes"]],
   arena_angelfish: [[/^bm_(left|right)_\d+\.o_mine$/, "blight mines of the Hive's bosses: nothing says when they come or what takes them away"]],
   strike_oath: [BONE, PHEROMONE],
   strike_starfish: [

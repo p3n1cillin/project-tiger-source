@@ -77,7 +77,7 @@ One row per date, taken from ps4/status/progress-history.tsv. `A` columns count 
 | 2026-12-29 | Our servers | activities | 61 | 34 | 69 | 70 | 0 | 3 | 26 | 12 | 13 | 0 |
 | 2026-12-30 | #2441 | activities | 79 | 27 | 65 | 63 | 0 | 3 | 26 | 12 | 13 | 0 |
 | 2026-12-31 | Our servers | activities | 83 | 25 | 63 | 63 | 0 | 3 | 26 | 12 | 13 | 0 |
-| 2027-01-01 | #2687 | activities | 83 | 25 | 63 | 63 | 0 | 3 | 27 | 12 | 12 | 0 |
+| 2027-01-01 | #2684 | activities | 83 | 25 | 63 | 63 | 0 | 3 | 27 | 12 | 12 | 0 |
 
 ## What the states mean
 

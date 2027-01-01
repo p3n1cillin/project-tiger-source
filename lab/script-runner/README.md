@@ -81,7 +81,8 @@ this folder's own export, in `D1_AH_PUBLIC_PATROL_CONTENT`, else `D1_BUNDLES_DIR
 
     python3 -I tools/worldexport.py <d1-oracle> <eboot.elf> <folder outside the repository> <base packages>:<update packages> \
         ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship \
-        patrol_deltas_com01 patrol_accel_com01 patrol_shat_com01 patrol_plains_com01
+        patrol_deltas_com01 patrol_accel_com01 patrol_shat_com01 patrol_plains_com01 \
+        ambient_cosmo_plaguelands hiveship_patrols_1 plaguelands_patrol
 
 The `ambient_*` worlds are there for their chests and material nodes: the host puts them out itself, with no script, and an area
 without `<world>.places.json` has none.

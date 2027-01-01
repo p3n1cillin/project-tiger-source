@@ -946,7 +946,7 @@ cmd_pre_start() {
 # but Python, and a patrol's own host the beacons' terminals (patrol_*). No mission is in their table: missions play as without this.
 patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
     local fix="$D1_SRC/ps4/fixtures/56578" runner="$D1_SRC/lab/script-runner" content="$D1_DATA/content-56578" w pkgs="" dirs=""
-    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship patrol_deltas_com01 patrol_accel_com01 patrol_shat_com01 patrol_plains_com01)
+    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship ambient_cosmo_plaguelands patrol_deltas_com01 patrol_accel_com01 patrol_shat_com01 patrol_plains_com01 hiveship_patrols_1 plaguelands_patrol)
     [[ -f "$runner/tools/worldexport.py" ]] || { say "Patrol enemies: $runner is missing (update the checkout)"; return 1; }
     [[ -x "$2/d1-oracle" ]] || { say "Patrol enemies: $2/d1-oracle is missing (cd $D1_SRC/ps4/d1-server && cargo build --release)"; return 1; }
     [[ "$runner" != *[[:space:]]* ]] || { say "Patrol enemies: the path of $D1_SRC has a space, which the activity host cannot start the scripts from"; return 1; }
