@@ -338,7 +338,7 @@ script lane_boss():
     sq_boss_psion_c.set_task("bunker_main")
     sq_boss_psion_c.place()
     placed_sq_boss_psion_c = true
-    sleep_until_timeout(psions_seen(), 60)
+    sleep_until_timeout(psions_thinned(), 60)
     sleep_until(not psions_seen() or psions_thinned())
     sleep(3)
     sq_boss.set_task("0x05F280F0")
@@ -366,7 +366,7 @@ def psions_seen():
 
 # the psions are down to two
 def psions_thinned():
-    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
+    return psions_seen() and sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
 
 def boss_cleared():
     return boss_done

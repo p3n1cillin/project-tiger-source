@@ -287,7 +287,7 @@ ${lane(e, "lane_boss", [
   ["place", L("sq_boss_phalanx_a", "boss_legionaries"), L("sq_boss_phalanx_b", "boss_legionaries"), L("sq_boss_phalanx_c", "boss_legionaries")],
   ["down", ...BOSS_ADDS[0]], 2,
   ["place", L("sq_boss_psion_a", "bunker_main"), L("sq_boss_psion_b", "bunker_main"), L("sq_boss_psion_c", "bunker_main")],
-  ["raw", "sleep_until_timeout(psions_seen(), 60)\nsleep_until(not psions_seen() or psions_thinned())"], 3,
+  ["raw", "sleep_until_timeout(psions_thinned(), 60)\nsleep_until(not psions_seen() or psions_thinned())"], 3,
   ["place", L("sq_boss", "0x05F280F0")], ["wake", "lane_guards"], ["down", "sq_boss"], ["flag", "boss_done"],
 ])}
 
@@ -303,7 +303,7 @@ def psions_seen():
 
 # the psions are down to two
 def psions_thinned():
-    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
+    return psions_seen() and sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
 
 def boss_cleared():
     return boss_done`;
