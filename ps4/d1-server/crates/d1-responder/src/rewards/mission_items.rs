@@ -172,7 +172,7 @@ mod tests {
                 tokens.push(item);
             }
         }
-        assert_eq!(tokens.len(), 18);
+        assert_eq!(tokens.len(), 19);
         let mut failed = std::collections::BTreeSet::new();
         for class in 0..3u8 {
             for &token in &tokens {

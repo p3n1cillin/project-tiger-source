@@ -1441,6 +1441,7 @@ impl Store {
         let now = unix_now();
         let mut out = crate::vendors::listed::flags(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1), now as i64);
         out.extend(crate::investment::starter_quest::late_offers(self, now).into_iter().flatten());
+        out.extend(crate::investment::hand_ins::flags(self.chr().profile_object.as_deref().unwrap_or_default()));
         out
     }
 

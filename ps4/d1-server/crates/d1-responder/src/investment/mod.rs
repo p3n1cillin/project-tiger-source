@@ -35,6 +35,7 @@ pub mod bounties;
 pub mod coins;
 pub mod counts;
 pub mod glimmer_finds;
+pub mod hand_ins;
 pub mod husk;
 pub mod infusion;
 pub mod item_lock;

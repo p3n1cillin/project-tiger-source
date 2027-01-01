@@ -350,6 +350,10 @@ WRATH = {
     'perfection-complex': WRATH_ARTIFACTS + [2436994447],  # Infection Shell
     'aksis': [3138343137, 661529959, 1299613398, 3529294925, 1047302227, 155972844, 621603243, 2542033072, KEY_FRAGMENT],  # helmets, class items, GENESIS CHAIN~, CHAOS DOGMA~
 }
+# Vosik Core, Siege Engine Tech and Aksis Core, which the Iron Lords at Felwinter Peak take for Glimmer. Ours: whose each is goes by
+# its name alone, and that every clear gives one; no source says how often they dropped.
+WRATH_CORES = {'vosik': 1643537485, 'siege-engine': 3386992477, 'aksis': 3737627702}
+CORE_SOURCE = "the item's own name; that every clear gives one is ours"
 # What only the Raid Reprise gives: the Adept weapons and the Age of Triumph Ornament.
 REPRISE_ONLY = {1665465325, 2706628142, 4274184111, 46152726, 3974974481}
 
@@ -369,6 +373,8 @@ def loot_by_mode(d):
             e['rewards'] = [{'label': r['label'], 'activity_hashes': latest, 'items': r['items'], 'evidence': r['evidence']} for r in before]
             e['rewards'] += [{'label': label, 'activity_hashes': [h], 'items': items, 'evidence': ev('community', LATER_SOURCE)}
                              for label, h, items in rows(e, before[0]['items'])]
+        if d['name'] != "King's Fall" and e['id'] in WRATH_CORES:
+            e['rewards'] += [{'label': 'for the Iron Lords', 'items': [WRATH_CORES[e['id']]], 'evidence': ev('stand-in', CORE_SOURCE)}]
 
 
 # The project's own raid scripts (ps4/scripts/56578/<folder>); read from the repo, not the third-party tree.

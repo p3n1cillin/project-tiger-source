@@ -116,6 +116,7 @@ const STARTS: [(u32, After); 7] = [
 ];
 
 const ECHOES: u32 = 0xded2_3b60;
+const CULT_GHOST: u32 = 1_793_988_604;
 
 /// The quest of each of the first six subclasses, by its talent grid: no vendor offers them. That one starts as its super is bought
 /// is Project Golden Age's reading (a capture shows it for the Striker). In all six the super is the one node of row 0, column 3.
@@ -572,7 +573,7 @@ fn offered(s: &Snapshot) -> Vec<u16> {
     let edges = [4_100_639_361, 4_100_639_360, 4_100_639_363]; // Arc, Sol and Void Edge
     let mut of = vec![
         (6207, ECHOES, finished("The Iron Tomb")),
-        (5086, 0x3d10_fc52, finished("Paradox")), // Not Forged in Light
+        (5086, 0x3d10_fc52, finished("Paradox") && !holds(CULT_GHOST)), // Not Forged in Light: the ghost is handed in first
         (4780, 0xb7f9_ada8, fragments > 0),       // Shattered Past
         (5075, AGAIN[1], fragments >= 15),
         (5076, AGAIN[2], fragments >= 30),
