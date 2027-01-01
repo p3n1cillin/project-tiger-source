@@ -1983,6 +1983,62 @@ impl Store {
         true
     }
 
+    /// The worn instances (equipped index, instance) that no inventory slot of the summary's profile holds.
+    pub fn worn_unheld(&self) -> Vec<(u8, u64)> {
+        let Some(m) = self.chr().summary.as_ref() else { return Vec::new() };
+        m.equipped.iter().filter(|(_, soid)| !m.inventory.iter().any(|(_, _, held, _)| held == *soid)).filter_map(|(i, soid)| Some((*i, u64::from_str_radix(soid.trim_start_matches("0x"), 16).ok()?))).collect()
+    }
+
+    /// Sign-on: a worn item no inventory slot holds gets a free slot of its bucket (#2424). 56578 loads the talent grids
+    /// of the items in the inventory slots (`0x554D20`), but fills the Director only when the grid of every worn one is
+    /// loaded (`0x260830`, `0x28DBF3`). The template profiles wear an artifact and a horn that no slot holds, and so does
+    /// each Guardian saved from them. What it is comes from its element; with no free slot it stays as it is.
+    pub fn hold_worn_items_at_signon(
+        &mut self,
+        decode_profile: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
+        decode_item: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+    ) -> bool {
+        if self.chr().summary.is_some() && self.worn_unheld().is_empty() {
+            return false;
+        }
+        let object = match (self.chr().profile_object.clone(), self.chr().profile.clone()) {
+            (Some(o), _) => Ok(o),
+            (None, Some(payload)) => decode_profile(&payload),
+            (None, None) => return false,
+        };
+        let mut object = match object {
+            Ok(o) if o.len() == layout::OBJECT_BYTES => o,
+            Ok(_) => return false,
+            Err(e) => {
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the worn items ({e:#})");
+                return false;
+            }
+        };
+        let summary = summarize(&object, &self.curves);
+        self.chr_mut().summary = Some(summary);
+        let mut held = false;
+        for (index, soid) in self.worn_unheld() {
+            let content = self.chr().items.iter().find(|i| i.soid == soid).and_then(|i| decode_item(&i.element).ok())
+                .and_then(|e| Some(u16::from_le_bytes(e.get(ITEM_CONTENT..ITEM_CONTENT + 2)?.try_into().ok()?)));
+            let bucket = content.and_then(crate::content::bucket_of).filter(|b| crate::vendor::equipped_index(*b) == Some(usize::from(index)));
+            match content.zip(bucket).and_then(|(c, b)| Some((c, hold_instance(&mut object, b, c, soid)?))) {
+                Some((content, slot)) => {
+                    held = true;
+                    tracing::warn!("      💾 item {soid:#x} (content {content}) was worn but in no inventory slot: now in slot {slot}");
+                }
+                None => tracing::warn!("      ⛔ item {soid:#x} is worn at index {index} but in no inventory slot, and gets none (content {content:?})"),
+            }
+        }
+        if held {
+            let summary = summarize(&object, &self.curves);
+            let c = self.chr_mut();
+            c.profile_object = Some(object);
+            c.summary = Some(summary);
+            c.profile_stale = true;
+        }
+        held
+    }
+
     /// Sign-on: an emblem the character holds but has not equipped (equipped[12] empty: an emblem
     /// given before emblems could be equipped) is equipped, the first one the emblem bucket holds.
     /// The profile is decoded for it only when the summary shows no emblem equipped and no object is
@@ -2915,6 +2971,11 @@ fn global() -> Option<&'static Mutex<Store>> {
                 if raw > 0 {
                     tracing::warn!("      💾 {raw} item(s) stored raw are encoded");
                 }
+                // Before the item check and the slots: both go by what the inventory holds.
+                s.hold_worn_items_at_signon(
+                    |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-worn-profile")),
+                    |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-worn-item")),
+                );
                 s.match_items_to_profile_at_signon(
                     |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-items-profile")),
                     |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-item-in")),
@@ -3128,11 +3189,15 @@ fn ready_profile(s: &mut Store, player: &str) -> usize {
     record_cutscenes(s);
     let oracle = crate::vendor::oracle_path();
     let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
+    let worn = s.hold_worn_items_at_signon(
+        |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-worn-profile-other")),
+        |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-worn-item-other")),
+    );
     let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
     let unlocks = s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks-other")));
     let week = s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
     let offers = s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages-other")));
-    if light || slots || unlocks || week || offers {
+    if light || worn || slots || unlocks || week || offers {
         if let Err(e) = reencode(s) {
             tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
         }
@@ -7184,22 +7249,32 @@ fn add_kit_item(profile: &mut [u8], bucket: u8, content: u16, instance: u64, equ
     let info = crate::store::bucket(bucket).filter(|i| i.scope == 0)?;
     let at = layout::EQUIPPED + 8 * crate::vendor::equipped_index(bucket)?;
     profile.get(at..at + 8)?;
-    let slots = info.first..info.first + info.count;
+    let mut slots = info.first..info.first + info.count;
     let held = |s: u16| {
         let e = crate::store::PROFILE_SLOTS + 32 * s as usize;
         profile.get(e..e + 32).map(|x| u16::from_le_bytes([x[0], x[1]]))
     };
-    if slots.clone().any(|s| held(s) == Some(content)) {
+    if slots.any(|s| held(s) == Some(content)) {
         return None;
     }
-    let slot = slots.clone().find(|&s| held(s) == Some(0xFFFF))?;
+    let slot = hold_instance(profile, bucket, content, instance)?;
+    if equip {
+        profile[at..at + 8].copy_from_slice(&instance.to_le_bytes());
+    }
+    Some(slot)
+}
+
+/// Put an instance in the first free slot of its character bucket. None (nothing written) when the bucket is full.
+fn hold_instance(profile: &mut [u8], bucket: u8, content: u16, instance: u64) -> Option<u16> {
+    let info = crate::store::bucket(bucket).filter(|i| i.scope == 0)?;
+    let slot = (info.first..info.first + info.count).find(|&s| {
+        let e = crate::store::PROFILE_SLOTS + 32 * s as usize;
+        profile.get(e..e + 32).is_some_and(|x| x[..2] == [0xFF, 0xFF])
+    })?;
     let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
     profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
     profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
     profile[e + 0x10..e + 0x14].fill(0);
-    if equip {
-        profile[at..at + 8].copy_from_slice(&instance.to_le_bytes());
-    }
     Some(slot)
 }
 
@@ -11274,6 +11349,74 @@ mod tests {
                 assert_eq!(after, expected, "only the grid and node states change (levels {levels})");
                 assert_eq!(peer.is_empty(), card.is_empty());
             }
+        }
+    }
+
+    /// #2424: an artifact that is worn but in no inventory slot, as in the template profiles, gets its slot at sign-on.
+    #[test]
+    fn a_worn_artifact_no_slot_holds_gets_one_at_signon() {
+        const SOID: u64 = 0xD100_0000_0000_0B0B;
+        let content = (0..u16::MAX).find(|c| crate::content::bucket_of(*c) == Some(crate::vendor::ARTIFACT_BUCKET)).expect("an artifact");
+        let info = crate::store::bucket(crate::vendor::ARTIFACT_BUCKET).unwrap();
+        let worn = layout::EQUIPPED + 8 * crate::vendor::equipped_index(crate::vendor::ARTIFACT_BUCKET).unwrap();
+        let slot = |s: u16| layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * usize::from(s);
+        let d = tempdir("worn-signon");
+        let mut s = open(&d.0, &lab_sources());
+        let mut profile = profile_object();
+        profile[layout::EQUIPPED..layout::EQUIPPED + 8 * layout::EQUIPPED_COUNT].fill(0);
+        profile[worn..worn + 8].copy_from_slice(&SOID.to_le_bytes());
+        for i in info.first..info.first + info.count {
+            profile[slot(i)..slot(i) + 2].fill(0xFF);
+        }
+        let mut element = vec![0u8; crate::investment::snapshot::element::BYTES];
+        assert!(set_item_content(&mut element, content));
+        s.put_item(SOID, &element);
+        let same = |b: &[u8]| Ok(b.to_vec());
+        let mut full = profile.clone();
+        for i in info.first..info.first + info.count {
+            full[slot(i)..slot(i) + 2].copy_from_slice(&content.to_le_bytes());
+            full[slot(i) + 8..slot(i) + 16].copy_from_slice(&(0x77 + u64::from(i)).to_le_bytes());
+        }
+        // No free slot: it stays as it is, and the serve knows it (no grid).
+        s.chr_mut().summary = None;
+        s.chr_mut().profile_object = Some(full.clone());
+        assert!(!s.hold_worn_items_at_signon(same, same));
+        assert_eq!(s.worn_unheld(), [(16, SOID)]);
+        assert_eq!(s.chr().profile_object.as_ref(), Some(&full));
+
+        s.chr_mut().summary = None;
+        s.chr_mut().profile_object = Some(profile.clone());
+        assert!(s.hold_worn_items_at_signon(same, same));
+        assert!(s.worn_unheld().is_empty() && s.chr().profile_stale);
+        let at = slot(info.first);
+        profile[at..at + 2].copy_from_slice(&content.to_le_bytes());
+        profile[at + 8..at + 16].copy_from_slice(&SOID.to_le_bytes());
+        profile[at + 16..at + 20].fill(0);
+        assert_eq!(s.chr().profile_object.as_ref(), Some(&profile), "only the slot changes");
+        assert!(!s.hold_worn_items_at_signon(|_| panic!("nothing loose needs no decode"), same));
+    }
+
+    /// The template profiles themselves, with the game's own codec: afterwards every worn item is in a slot.
+    #[test]
+    fn the_template_profiles_hold_what_they_wear_after_signon() {
+        if std::env::var_os("D1_EBOOT").is_none() {
+            eprintln!("skipped: D1_EBOOT is not set");
+            return;
+        }
+        for (profile, inventory, loose) in [
+            ("characters/profile-geared-385-director-c.bin", "characters/inventory", 2),
+            ("characters/grants/profile-mission-gear-th.bin", "characters/inventory-mission-gear", 1),
+            ("characters/profile-tutorial-t.bin", "characters/inventory-tutorial", 0),
+        ] {
+            let at = |r: &str| Some(fixtures().join(r).to_string_lossy().into_owned());
+            let d = tempdir("worn-template");
+            let mut s = open(&d.0, &Sources { profile_file: at(profile), inventory: at(inventory), ..lab_sources() });
+            let object = d1_rsat::decode(0x8080_1743, &std::fs::read(fixtures().join(profile)).unwrap()).unwrap().object;
+            s.chr_mut().summary = None;
+            s.chr_mut().profile_object = Some(object);
+            let held = s.hold_worn_items_at_signon(|_| panic!("the object is there"), |e| Ok(d1_rsat::decode(0x8080_1732, e)?.object));
+            assert_eq!(held, loose > 0, "{profile}");
+            assert_eq!(s.worn_unheld(), [], "{profile}");
         }
     }
 

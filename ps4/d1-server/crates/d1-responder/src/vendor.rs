@@ -1344,6 +1344,9 @@ fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Resu
     r
 }
 
+/// The client bucket of artifacts.
+pub(crate) const ARTIFACT_BUCKET: u8 = 0x24;
+
 /// Weapons, armour, Ghost shells and artifacts: their grid holds their stats and perks. A ship, Sparrow or emblem
 /// is delivered without one, as before.
 pub(crate) fn takes_perks(content: u16) -> bool {
