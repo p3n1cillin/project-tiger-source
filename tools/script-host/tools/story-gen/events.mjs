@@ -140,7 +140,7 @@ export const HIDES = 60; // ours: what is left of a wave after so long fades awa
 // The names' hashes of the two lines (content: a text of the game's is filed under the hash of the incident that shows it).
 export const SAYS = { begins: "0xA2DD920A", ends: "0x8753E5BA" };
 const SIDES = [["a", "a_wave_fight_1", "a_wave_retreat"], ["b", "b_wave_fight", "b_wave_retreat"]];
-export const SKIRMISHES = { ambient_cosmo: { d2c22dcf: 1, "3d2fa81a": 1 }, ambient_venus: { "6b779e60": 1 }, ambient_mars: { "9f5429a5": 1 } };
+export const SKIRMISHES = { ambient_cosmo: { d2c22dcf: 1, "3d2fa81a": 1 }, ambient_venus: { "6b779e60": 1 }, ambient_mars: { "9f5429a5": 1 }, ambient_hiveship: { "175f7bf1": 2, ceeb875e: 1 } };
 const SKIRMISH = "pf_event_skirmish";
 
 // The roving band of Pikes. As the fight of two factions no public event to the players: the game's own lines (the incidents 153, 154, 155 and

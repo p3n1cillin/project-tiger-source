@@ -14,6 +14,7 @@ A run starts in every region: one without a recorded public list has the list th
 | Placing a group on a player or after 20 seconds; a group with no monitor row only after the wait | ours |
 | Placing a group again once every squad has been reported dead for 10 seconds, also with a player near | ours, after the 10 seconds Project Golden Age's notes have for the game's own waves |
 | 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
+| While a public event is on, the groups with a player near them stay, and of the others as many as make 5 squads; the rest go, and nobody comes back before it is over | ours: the game has 40 enemies out at a time in an area (seen in the game), and the groups ask for more than that |
 | The patrol beacons (`patrol_beacons[..]`), there from the start | row; the original created them so in recorded missions of these areas |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (`patrol_*`) |
 | Firing areas, squad groups, the transports of sp_enc_ca_champ_fill, sp_enc_ca_champ_w_b, sp_enc_ca_plateau_b, sp_enc_ca_plateau_d, sp_enc_ca_ribs_a, sp_enc_hi_champ_fill, sp_enc_hi_champ_w_a, sp_enc_hi_champ_w_b, sp_amb_drop_e_w_a, sp_amb_drop_e_w_b, sp_amb_drop_n_s_a, sp_amb_drop_n_s_b, sp_amb_drop_s_n_a, sp_amb_drop_s_n_b, sp_amb_drop_w_e_a, sp_amb_drop_w_e_b, respawn timer rows | not written |
@@ -74,8 +75,8 @@ the written groups (dropships), and:
 | 8 | sp_pow_hi_ribs_b | 2 | open: name not understood (a second layer beside sp_enc_) |
 | 8 | sp_pow_hi_ridge_a | 1 | open: name not understood (a second layer beside sp_enc_) |
 | 8 | toaster_encounter | 3 | mission |
-| 8 | pf_event_skirmish[0] | 14 | no objective of its own |
-| 8 | pf_event_skirmish[1] | 14 | no objective of its own |
+| 8 | pf_event_skirmish[0] | 14 | a public event: written, in the bundle's own script (events.mjs) |
+| 8 | pf_event_skirmish[1] | 14 | a public event: written, in the bundle's own script (events.mjs) |
 | 72 | ring_of_blood_3wizards | 4 | public event (blight, ring of blood) |
 | 72 | ring_of_blood_general | 7 | public event (blight, ring of blood) |
 | 72 | ring_of_blood_mini_crota | 7 | public event (blight, ring of blood) |
@@ -111,7 +112,7 @@ the written groups (dropships), and:
 | 152 | sp_pow_hi_hill_a | 1 | open: name not understood (a second layer beside sp_enc_) |
 | 152 | sp_pow_hi_hill_b | 1 | open: name not understood (a second layer beside sp_enc_) |
 | 152 | sp_pow_hi_rampart_a | 2 | open: name not understood (a second layer beside sp_enc_) |
-| 152 | pf_event_skirmish[0] | 14 | no objective of its own |
+| 152 | pf_event_skirmish[0] | 14 | a public event: written, in the bundle's own script (events.mjs) |
 
 Checked offline only (`tools/script-host/test/ambient_cosmo.test.mjs`). Nothing here is seen in the game yet.
 

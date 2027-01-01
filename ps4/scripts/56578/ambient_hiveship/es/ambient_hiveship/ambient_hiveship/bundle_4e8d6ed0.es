@@ -50,6 +50,37 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+bool held = false  # a public event is on: nobody comes back before it is over
+bool making_room = false
+
+# A public event is about to start here (its bundle's script). The game has 40 enemies out at a time in an area (seen in the game), and
+# the groups ask for more than that between them: the event's would wait until one of the others falls. So the groups with a
+# player near them stay, and of the rest as many as make 5 squads; the others go, and come back after it.
+def make_room():
+    held = true
+    groups = [sp_enc_ca_champ_fill, sp_enc_ca_champ_w_b, sp_enc_ca_plateau_a, sp_enc_ca_plateau_b, sp_enc_ca_plateau_c, sp_enc_ca_plateau_d, sp_enc_ca_plateau_e, sp_enc_ca_ribs_a, sp_enc_ca_rift_a, sp_enc_ca_rift_b, sp_enc_ca_rift_c, sp_enc_hi_bowl_a, sp_enc_hi_champ_fill, sp_enc_hi_champ_main, sp_enc_hi_champ_w_a, sp_enc_hi_champ_w_b, sp_enc_hi_harass_a, sp_enc_hi_harass_b, sp_enc_hi_harass_c, sp_enc_hi_plateau_a, sp_enc_hi_plateau_b, sp_enc_hi_ribs_a, sp_enc_hi_ribs_b, sp_enc_hi_rift_a, sp_enc_hi_rift_b]
+    staying = 0
+    for group in groups:
+        if group.reached():
+            staying = staying + group.size()
+    for group in groups:
+        if not group.reached():
+            staying = staying + group.size()
+            if staying > 5:
+                group.leaves()
+    making_room = true
+
+# They fade away; whoever is still there then is taken away.
+script sc_makes_room():
+    while true:
+        sleep_until(making_room)
+        making_room = false
+        sleep(6)
+        for group in [sp_enc_ca_champ_fill, sp_enc_ca_champ_w_b, sp_enc_ca_plateau_a, sp_enc_ca_plateau_b, sp_enc_ca_plateau_c, sp_enc_ca_plateau_d, sp_enc_ca_plateau_e, sp_enc_ca_ribs_a, sp_enc_ca_rift_a, sp_enc_ca_rift_b, sp_enc_ca_rift_c, sp_enc_hi_bowl_a, sp_enc_hi_champ_fill, sp_enc_hi_champ_main, sp_enc_hi_champ_w_a, sp_enc_hi_champ_w_b, sp_enc_hi_harass_a, sp_enc_hi_harass_b, sp_enc_hi_harass_c, sp_enc_hi_plateau_a, sp_enc_hi_plateau_b, sp_enc_hi_ribs_a, sp_enc_hi_ribs_b, sp_enc_hi_rift_a, sp_enc_hi_rift_b]:
+            group.is_gone()
+
+def event_is_over():
+    held = false
 
 @startup()
 script sc_ambient():
@@ -103,180 +134,231 @@ script sc_ambient():
     sc_sp_enc_hi_ribs_b.wake()
     sc_sp_enc_hi_rift_a.wake()
     sc_sp_enc_hi_rift_b.wake()
+    sc_makes_room.wake()
 
 script sc_sp_enc_ca_champ_fill():
     sleep_until_timeout(sp_enc_ca_champ_fill.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_champ_fill.start()
     while true:
-        sleep_until(sp_enc_ca_champ_fill.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_champ_fill.back())  # dead 10 s (open value, ours)
         sp_enc_ca_champ_fill.start()
 
 script sc_sp_enc_ca_champ_w_b():
     sleep_until_timeout(sp_enc_ca_champ_w_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_champ_w_b.start()
     while true:
-        sleep_until(sp_enc_ca_champ_w_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_champ_w_b.back())  # dead 10 s (open value, ours)
         sp_enc_ca_champ_w_b.start()
 
 script sc_sp_enc_ca_plateau_a():
     sleep_until_timeout(sp_enc_ca_plateau_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_plateau_a.start()
     while true:
-        sleep_until(sp_enc_ca_plateau_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_plateau_a.back())  # dead 10 s (open value, ours)
         sp_enc_ca_plateau_a.start()
 
 script sc_sp_enc_ca_plateau_b():
     sleep_until_timeout(sp_enc_ca_plateau_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_plateau_b.start()
     while true:
-        sleep_until(sp_enc_ca_plateau_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_plateau_b.back())  # dead 10 s (open value, ours)
         sp_enc_ca_plateau_b.start()
 
 script sc_sp_enc_ca_plateau_c():
     sleep_until_timeout(sp_enc_ca_plateau_c.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_plateau_c.start()
     while true:
-        sleep_until(sp_enc_ca_plateau_c.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_plateau_c.back())  # dead 10 s (open value, ours)
         sp_enc_ca_plateau_c.start()
 
 script sc_sp_enc_ca_plateau_d():
     sleep_until_timeout(sp_enc_ca_plateau_d.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_plateau_d.start()
     while true:
-        sleep_until(sp_enc_ca_plateau_d.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_plateau_d.back())  # dead 10 s (open value, ours)
         sp_enc_ca_plateau_d.start()
 
 script sc_sp_enc_ca_plateau_e():
     sleep_until_timeout(sp_enc_ca_plateau_e.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_plateau_e.start()
     while true:
-        sleep_until(sp_enc_ca_plateau_e.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_plateau_e.back())  # dead 10 s (open value, ours)
         sp_enc_ca_plateau_e.start()
 
 script sc_sp_enc_ca_ribs_a():
     sleep_until_timeout(sp_enc_ca_ribs_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_ribs_a.start()
     while true:
-        sleep_until(sp_enc_ca_ribs_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_ribs_a.back())  # dead 10 s (open value, ours)
         sp_enc_ca_ribs_a.start()
 
 script sc_sp_enc_ca_rift_a():
     sleep_until_timeout(sp_enc_ca_rift_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_rift_a.start()
     while true:
-        sleep_until(sp_enc_ca_rift_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_rift_a.back())  # dead 10 s (open value, ours)
         sp_enc_ca_rift_a.start()
 
 script sc_sp_enc_ca_rift_b():
     sleep_until_timeout(sp_enc_ca_rift_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_rift_b.start()
     while true:
-        sleep_until(sp_enc_ca_rift_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_rift_b.back())  # dead 10 s (open value, ours)
         sp_enc_ca_rift_b.start()
 
 script sc_sp_enc_ca_rift_c():
     sleep_until_timeout(sp_enc_ca_rift_c.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_ca_rift_c.start()
     while true:
-        sleep_until(sp_enc_ca_rift_c.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_ca_rift_c.back())  # dead 10 s (open value, ours)
         sp_enc_ca_rift_c.start()
 
 script sc_sp_enc_hi_bowl_a():
     sleep_until_timeout(sp_enc_hi_bowl_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_bowl_a.start()
     while true:
-        sleep_until(sp_enc_hi_bowl_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_bowl_a.back())  # dead 10 s (open value, ours)
         sp_enc_hi_bowl_a.start()
 
 script sc_sp_enc_hi_champ_fill():
     sleep_until_timeout(sp_enc_hi_champ_fill.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_champ_fill.start()
     while true:
-        sleep_until(sp_enc_hi_champ_fill.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_champ_fill.back())  # dead 10 s (open value, ours)
         sp_enc_hi_champ_fill.start()
 
 script sc_sp_enc_hi_champ_main():
     sleep_until_timeout(sp_enc_hi_champ_main.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_champ_main.start()
     while true:
-        sleep_until(sp_enc_hi_champ_main.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_champ_main.back())  # dead 10 s (open value, ours)
         sp_enc_hi_champ_main.start()
 
 script sc_sp_enc_hi_champ_w_a():
     sleep_until_timeout(sp_enc_hi_champ_w_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_champ_w_a.start()
     while true:
-        sleep_until(sp_enc_hi_champ_w_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_champ_w_a.back())  # dead 10 s (open value, ours)
         sp_enc_hi_champ_w_a.start()
 
 script sc_sp_enc_hi_champ_w_b():
     sleep_until_timeout(sp_enc_hi_champ_w_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_champ_w_b.start()
     while true:
-        sleep_until(sp_enc_hi_champ_w_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_champ_w_b.back())  # dead 10 s (open value, ours)
         sp_enc_hi_champ_w_b.start()
 
 script sc_sp_enc_hi_harass_a():
     sleep_until_timeout(sp_enc_hi_harass_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_harass_a.start()
     while true:
-        sleep_until(sp_enc_hi_harass_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_harass_a.back())  # dead 10 s (open value, ours)
         sp_enc_hi_harass_a.start()
 
 script sc_sp_enc_hi_harass_b():
     sleep_until_timeout(sp_enc_hi_harass_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_harass_b.start()
     while true:
-        sleep_until(sp_enc_hi_harass_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_harass_b.back())  # dead 10 s (open value, ours)
         sp_enc_hi_harass_b.start()
 
 script sc_sp_enc_hi_harass_c():
     sleep_until_timeout(sp_enc_hi_harass_c.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_harass_c.start()
     while true:
-        sleep_until(sp_enc_hi_harass_c.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_harass_c.back())  # dead 10 s (open value, ours)
         sp_enc_hi_harass_c.start()
 
 script sc_sp_enc_hi_plateau_a():
     sleep_until_timeout(sp_enc_hi_plateau_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_plateau_a.start()
     while true:
-        sleep_until(sp_enc_hi_plateau_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_plateau_a.back())  # dead 10 s (open value, ours)
         sp_enc_hi_plateau_a.start()
 
 script sc_sp_enc_hi_plateau_b():
     sleep_until_timeout(sp_enc_hi_plateau_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_plateau_b.start()
     while true:
-        sleep_until(sp_enc_hi_plateau_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_plateau_b.back())  # dead 10 s (open value, ours)
         sp_enc_hi_plateau_b.start()
 
 script sc_sp_enc_hi_ribs_a():
     sleep_until_timeout(sp_enc_hi_ribs_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_ribs_a.start()
     while true:
-        sleep_until(sp_enc_hi_ribs_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_ribs_a.back())  # dead 10 s (open value, ours)
         sp_enc_hi_ribs_a.start()
 
 script sc_sp_enc_hi_ribs_b():
     sleep_until_timeout(sp_enc_hi_ribs_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_ribs_b.start()
     while true:
-        sleep_until(sp_enc_hi_ribs_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_ribs_b.back())  # dead 10 s (open value, ours)
         sp_enc_hi_ribs_b.start()
 
 script sc_sp_enc_hi_rift_a():
     sleep_until_timeout(sp_enc_hi_rift_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_rift_a.start()
     while true:
-        sleep_until(sp_enc_hi_rift_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_rift_a.back())  # dead 10 s (open value, ours)
         sp_enc_hi_rift_a.start()
 
 script sc_sp_enc_hi_rift_b():
     sleep_until_timeout(sp_enc_hi_rift_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_enc_hi_rift_b.start()
     while true:
-        sleep_until(sp_enc_hi_rift_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_enc_hi_rift_b.back())  # dead 10 s (open value, ours)
         sp_enc_hi_rift_b.start()
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
