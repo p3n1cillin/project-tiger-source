@@ -187,9 +187,10 @@ mod tests {
         let rows = named(&[(5, "Panda".into())], &[4, 5]);
         assert_eq!(rows, [(4, [0; 36]), (5, d1_bap::platform_identifier("Panda"))]);
         let reply = d1_bap::account_id_reverse_response(3, &rows);
-        assert_eq!(reply[6..10], [0, 2, 0xFF, 7]);
-        assert_eq!((reply.len(), &reply[10..18], &reply[18..26]), (6 + 4 + 2 * 44, &4u64.to_be_bytes()[..], &5u64.to_be_bytes()[..]));
-        assert!(reply[26 + 36..].starts_with(b"Panda"));
+        let body = &reply[d1_bap::REPLY_HEADER_LEN..];
+        assert_eq!(body[..4], [0, 2, 0xFF, 7]);
+        assert_eq!((body.len(), &body[4..12], &body[12..20]), (4 + 2 * 44, &4u64.to_be_bytes()[..], &5u64.to_be_bytes()[..]));
+        assert!(body[20 + 36..].starts_with(b"Panda"));
     }
 
     #[test]
