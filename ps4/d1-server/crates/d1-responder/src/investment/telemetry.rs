@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! The telemetries: used, one is on for thirty minutes (its own text). The Gunsmith's quests count only kills made with one on.
 //!
-//! shortcut: the faster development of the weapon is not done, and the client shows no time left.
+//! shortcut: the faster development of the weapon is not done.
 
 use serde_json::json;
 
@@ -13,7 +13,7 @@ use crate::player_store::Store;
 /// a kill gets while it is on (`counts.rs`). The ones no quest asks for are not listed.
 const TELEMETRIES: [(i16, u32); 8] =
     [(4367, 100_201), (4368, 100_202), (724, 100_203), (725, 100_204), (726, 100_205), (730, 100_206), (731, 100_207), (732, 100_208)];
-const SECONDS: u64 = 30 * 60;
+pub(super) const SECONDS: u64 = 30 * 60;
 
 fn attribute(fact: u32) -> String {
     format!("investment.telemetry.{fact}")
@@ -23,7 +23,12 @@ pub(super) fn is_one(content: i16) -> bool {
     TELEMETRIES.iter().any(|t| t.0 == content)
 }
 
-/// `content` is used at `now`; `None`: it is no such telemetry. A second one starts the time again.
+/// Its row of the content's cooldown list (notes/ps4-56578-cooldowns-2026-12-31.md): 724 to 732 are 5 to 13, 4366 to 4368 are 25 to 27.
+pub(super) fn row(content: i16) -> usize {
+    (if content < 4366 { content - 724 + 5 } else { content - 4366 + 25 }) as usize
+}
+
+/// `content` is used at `now`; `None`: it is no such telemetry. With a clock the cooldown keeps a second one back.
 pub(super) fn used(s: &mut Snapshot, content: i16, now: u64) -> Option<String> {
     let fact = TELEMETRIES.iter().find(|t| t.0 == content)?.1;
     s.set_attribute(&attribute(fact), json!(now + SECONDS));
