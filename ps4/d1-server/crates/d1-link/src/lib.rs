@@ -385,7 +385,7 @@ async fn carry(tcp: TcpStream, mut send: SendStream, mut recv: RecvStream) {
     let _ = send.finish();
 }
 
-const NO_ANSWER: &str =
+pub const NO_ANSWER: &str =
     "the host's PC doesn't answer: their game has probably ended, or their internet is down";
 
 /// Connects to the host and says the relay key it gave: `had`, when this is a return after a drop.

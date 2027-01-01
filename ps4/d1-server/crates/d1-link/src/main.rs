@@ -203,9 +203,20 @@ async fn run(mode: Mode) -> Result<()> {
                     )
                 })?;
             let ep = endpoint(identity(&me).await?, ALPN).await?;
-            let (mut c, key) = match join(&ep, to, &secret, &name, &release, None, copy.as_deref())
-                .await
+            let first =
+                async || join(&ep, to, &secret, &name, &release, None, copy.as_deref()).await;
+            let began = std::time::Instant::now();
+            let mut joined = first().await;
+            // the start scripts wait 60 s; one try takes 30 at most
+            while joined
+                .as_ref()
+                .is_err_and(|e| e.to_string() == d1_link::NO_ANSWER)
+                && began.elapsed() < Duration::from_secs(25)
             {
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                joined = first().await;
+            }
+            let (mut c, key) = match joined {
                 Ok(joined) => joined,
                 // whose side it is on: without a forwarder this PC itself is offline
                 Err(e) => {
@@ -252,7 +263,7 @@ async fn run(mode: Mode) -> Result<()> {
             pace,
         } => {
             tokio::fs::create_dir_all(&dir).await?;
-            let ep = endpoint(identity(&dir.join("node.txt")).await?, peers::ALPN).await?;
+            let node = identity(&dir.join("node.txt")).await?;
             let key = std::env::var("D1_LINK_KEY").unwrap_or_default();
             let cfg = peers::Config {
                 api,
@@ -264,7 +275,7 @@ async fn run(mode: Mode) -> Result<()> {
                 pace,
                 say,
             };
-            peers::Node::new(cfg, ep)?.run().await
+            peers::Node::new(cfg, node)?.run().await
         }
     }
 }

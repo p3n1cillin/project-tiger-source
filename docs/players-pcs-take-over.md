@@ -9,7 +9,7 @@ Off unless `D1_LAUNCHER_TAKEOVER=1`, until it was seen with the game. The switch
 The winner starts its bundled servers as "Play with friends" does, and hands the others the join code over the encrypted connection between friends; nobody types one. It ends with the hosting. Back: four answers in a row, then each PC returns at its next orbit, and the host last.
 
 **Facts from the code**
-- The game can't move while it runs: its player number (`D1_NET_SELF`) and name are given to it at its start, and another host numbers the players anew. So the launcher closes and starts it, with one message.
+- The game can't move while it runs: its player number (`D1_NET_SELF`) and name are given to it at its start, and another host numbers the players anew. So the launcher closes and starts it, without a question: one line of status text says what is going on.
 - A host's relay server reaches nothing but the game servers' ports on that PC (`d1-relay/src/ports.rs`), and `d1-link` nothing but that relay server. Nobody gets in without a friend's node asking first and this hosting's secret.
 - A Guardian's copy is the responder's own record (`POST /relay/v1`, `{"copy":"ours"}`, with the player's own key). The host takes at most 16 MB of JSON, chooses folder and file name itself, files it under the connected PC's key, and its servers start that player from it (`D1_STORE_IMPORT`). Each take-over starts from the copies anew.
 - **What is earned on a player's PC is not written back to our servers**: a player controls that PC. The copy keeps the record's `revision` and account, so a later version could compare and decide.
@@ -20,4 +20,5 @@ The winner starts its bundled servers as "Play with friends" does, and hands the
 - Never seen with the game: signing in on the host, how long a host's first start takes, whether everybody's Guardian looks right.
 - The fireteam itself isn't known to the website; friends and clan stand in for it.
 - macOS can't host or join yet. A PC whose game files aren't ready for its own servers doesn't host.
-- Players see each other's internet address; the launcher says so once.
+- Players see each other's internet address; the hint under the switch in Settings says so.
+- Whether Windows' firewall asks about `d1-link.exe`: it listens on any free port, never a fixed one; not seen on a Windows PC yet.

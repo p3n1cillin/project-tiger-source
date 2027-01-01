@@ -3192,6 +3192,10 @@ def activity_problem(activities, hosted, index):
 TEST_ONLY_MENU = ("Missions && strikes", "Mission sandbox")     # Launcher menu entries that belong to the Test server only
 
 # ---------------------------------------------------------------- the window
+TAKE_OVER_LOOKING = "Our servers are down: looking for a player's PC to play on"
+TAKE_OVER_PLAYING = "Our servers are down: playing on a player's PC. What you earn there is not kept."
+
+
 class Launcher(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -3833,21 +3837,21 @@ class Launcher(QMainWindow):
             return                                               # Our servers were back only for a moment: the game is where it should be
         if plan == "home":
             if self.taken_over():
-                self.set_banner("Our servers are back. Play on: you go back to them by yourself the next time you are in orbit.", "ok")
+                self.set_banner("Our servers are back: you go back to them the next time you are in orbit.", "ok")
                 self.orbit_seen = 0
                 self.orbit_timer.start(5000)
         elif plan == "wait":
-            self.peers_switch(None, "Our servers don't answer. Looking for a player's PC to play on...")
+            self.peers_switch(None, TAKE_OVER_LOOKING)
         elif plan == "host":
-            self.peers_switch(lambda: self.play_taken_over(True), "Our servers are down, so this PC runs the game for you and your friends. Starting...")
+            self.peers_switch(lambda: self.play_taken_over(True), TAKE_OVER_PLAYING)
         else:
-            self.peers_switch(lambda: self.play_taken_over(False, code), "Our servers are down, so you play on a friend's PC. Starting...")
+            self.peers_switch(lambda: self.play_taken_over(False, code), TAKE_OVER_PLAYING)
 
     def taken_over(self):
         return self.proc is not None and self.current_label.startswith("Play: taken over")
 
     def peers_switch(self, start, text):
-        self.set_banner(text + (" What you earn until Our servers are back is not kept." if start else ""), "warn")
+        self.set_banner(text, "info")
         self.say("take-over: " + text)
         self.peers_next = (start, text)
         if self.proc is None:
@@ -3862,7 +3866,7 @@ class Launcher(QMainWindow):
         if start:
             start()
         else:
-            self.set_banner(text, "warn")
+            self.set_banner(text, "info")
 
     def play_taken_over(self, host, code=""):
         self.full_retries, self.hosted_items_port, self.hosted_run, self.link_code = 0, 0, "", code
@@ -3882,7 +3886,7 @@ class Launcher(QMainWindow):
             self.orbit_timer.stop()
         elif self.orbit_seen >= 2:
             self.orbit_timer.stop()
-            self.peers_switch(lambda: self.start_play(True, "together"), "Our servers are back. Going back to them...")
+            self.peers_switch(lambda: self.start_play(True, "together"), "Connecting to our servers...")
 
     def play_with_friends(self, host, code):
         """The servers on a player's own PC: this one (d1-linux.sh host) or the friend's the code is from (join). No key of ours."""
@@ -5125,7 +5129,7 @@ class Launcher(QMainWindow):
         if label == "Play: taken over, hosting" and code != 0 and not self.stopping:
             self.peers_tell("failed")                    # somebody else's turn
             self.queue = []
-            self.set_banner("The servers didn't start on this PC. Looking for another player's PC...", "warn")
+            self.set_banner(TAKE_OVER_LOOKING, "info")
             self.next_step()
             return
         if label.startswith("Play") and not (code == 75 and not self.stopping):
@@ -5141,6 +5145,9 @@ class Launcher(QMainWindow):
             self.set_banner(f"The servers are full or being updated right now. Trying again in 30 seconds (attempt {self.full_retries} of 8)...", "warn")
             item = self.last_play
             QTimer.singleShot(30000, lambda: self.retry_play(item))
+        elif code != 0 and label.startswith("Play: taken over"):   # nobody asked for this start, so no question about it
+            self.queue = []
+            self.set_banner("Our servers are down, and the other player's PC can't be reached.", "info")
         elif code != 0:
             self.queue = []
             full = re.search(r"Drive (.+) is almost full: .* there (for its data|to run)\.", self.problem[1] if self.problem else "")
@@ -5581,7 +5588,7 @@ class Launcher(QMainWindow):
         self.peers_tell("playing" if ours else "stopped")
         self.peers_waiting = ours and self.ours_down
         if self.peers_waiting:                           # no use in trying them: the plan comes within seconds
-            self.set_banner("Our servers don't answer. Looking for a player's PC to play on...", "warn")
+            self.set_banner(TAKE_OVER_LOOKING, "info")
             return
         bl = self.blockers(hosted)
         if bl:

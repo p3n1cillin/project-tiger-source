@@ -8,11 +8,11 @@
 use crate::{hex, unhex, write_private};
 use anyhow::{ensure, Context, Result};
 use iroh::endpoint::Connection;
-use iroh::{Endpoint, EndpointId};
+use iroh::{Endpoint, EndpointId, SecretKey};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncBufReadExt, BufReader};
 
@@ -147,7 +147,9 @@ struct State {
 
 pub struct Node {
     cfg: Config,
-    ep: Endpoint,
+    node: SecretKey,
+    /// Open once there is somebody to talk to, or Our servers are down
+    ep: OnceLock<Endpoint>,
     me: String,
     state: Mutex<State>,
     links: tokio::sync::Mutex<HashMap<String, Connection>>,
@@ -170,7 +172,7 @@ fn node_id(s: &str) -> Option<EndpointId> {
 }
 
 impl Node {
-    pub fn new(cfg: Config, ep: Endpoint) -> Result<Arc<Self>> {
+    pub fn new(cfg: Config, node: SecretKey) -> Result<Arc<Self>> {
         #[allow(deprecated)] // as d1-relay: the workspace has one TLS provider
         let tls = rustls::ClientConfig::builder_with_provider(Arc::new(
             rustls::crypto::ring::default_provider(),
@@ -184,7 +186,7 @@ impl Node {
             .tls_backend_preconfigured(tls)
             .timeout(Duration::from_secs(15))
             .build()?;
-        let me = hex(ep.id().as_bytes());
+        let me = hex(node.public().as_bytes());
         let peers = std::fs::read(cfg.dir.join("peers.json"))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
@@ -201,7 +203,8 @@ impl Node {
         });
         Ok(Arc::new(Node {
             cfg,
-            ep,
+            node,
+            ep: OnceLock::new(),
             me,
             state,
             links: Default::default(),
@@ -231,7 +234,7 @@ impl Node {
 
     /// Friends ask; nobody else gets a word.
     async fn answer(self: Arc<Self>) {
-        while let Some(incoming) = self.ep.accept().await {
+        while let Some(incoming) = self.ep.get().expect("open").accept().await {
             let node = self.clone();
             tokio::spawn(async move {
                 let c = tokio::time::timeout(Duration::from_secs(10), incoming)
@@ -260,6 +263,8 @@ impl Node {
             None => {
                 let c = self
                     .ep
+                    .get()
+                    .context("not open yet")?
                     .connect(node_id(peer).context("no node")?, ALPN)
                     .await?;
                 self.links.lock().await.insert(peer.into(), c.clone());
@@ -320,7 +325,6 @@ impl Node {
 
     /// Until stdin ends: the launcher is gone then.
     pub async fn run(self: Arc<Self>) -> Result<()> {
-        tokio::spawn(self.clone().answer());
         let mut stdin = BufReader::new(tokio::io::stdin()).lines();
         let pace = Duration::from_secs(self.cfg.pace);
         let mut tick = tokio::time::interval(pace);
@@ -407,9 +411,18 @@ impl Node {
                     let _ = tokio::time::timeout(Duration::from_secs(15), node.ask(&peer)).await;
                 });
             }
-            let online = tokio::time::timeout(Duration::from_millis(50), self.ep.online())
-                .await
-                .is_ok();
+            if self.ep.get().is_none() && (down || !self.state.lock().unwrap().peers.is_empty()) {
+                if let Ok(ep) = crate::endpoint(self.node.clone(), ALPN).await {
+                    let _ = self.ep.set(ep);
+                    tokio::spawn(self.clone().answer());
+                }
+            }
+            let online = match self.ep.get() {
+                Some(ep) => tokio::time::timeout(Duration::from_millis(50), ep.online())
+                    .await
+                    .is_ok(),
+                None => false,
+            };
             let mut ours_down = down;
             let next = {
                 let mut s = self.state.lock().unwrap();
