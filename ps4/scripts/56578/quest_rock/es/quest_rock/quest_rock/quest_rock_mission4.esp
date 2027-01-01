@@ -25,7 +25,7 @@ script complete(): pass
 script main():
     pf_obj_find_sunbreakers.announce()
     bundle_ff87b71e.begin_approach()
-    sleep_until(pm_apex.test_any_inside())
+    sleep_until(pm_apex.was_entered() or pm_apex.test_any_inside())
     sleep_until(bundle_ff87b71e.approach_cleared())
     pf_obj_find_sunbreakers.finish()
 

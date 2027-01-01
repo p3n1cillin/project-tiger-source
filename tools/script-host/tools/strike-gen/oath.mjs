@@ -79,7 +79,7 @@ done(pobj_midboss_fallen)`,
       monitors: ["pm_silo"],
       defs: SHOW,
       body: `show(pobj_gotosilo_fallen)
-sleep_until(pm_silo.test_any_inside())
+sleep_until(pm_silo.was_entered() or pm_silo.test_any_inside())
 done(pobj_gotosilo_fallen)`,
     },
     {
@@ -101,12 +101,13 @@ done(pobj_hubsilo)`,
       name: "phase_gotoboss",
       region: "silo",
       short: "to the boss room",
-      comment: `to the boss room: one goto objective, done at the boss door's trigger (pt_bossdoor). The boss room's volume and monitor (tvol_bossroom, pm_bossroom) are not used.`,
+      comment: `to the boss room: one goto objective, done at the boss door's trigger (pt_bossdoor) or once the boss room's own monitor (pm_bossroom) has seen a player (ours).`,
       bare: ["pobj_gotoboss"],
       trigs: ["pt_bossdoor"],
+      monitors: ["pm_bossroom"],
       defs: SHOW,
       body: `show(pobj_gotoboss)
-sleep_until_timeout(pt_bossdoor.is_triggered(), 180)  # ours: the waypoint is outside this volume
+sleep_until_timeout(pt_bossdoor.is_triggered() or pm_bossroom.was_entered(), 180)  # ours: the waypoint is outside this volume; or a player is in the boss room
 done(pobj_gotoboss)`,
     },
     {
@@ -193,7 +194,7 @@ def inside_cleared():
     return inside_done
 
 def at_inner_door():
-    return pm_inner_door.test_any_inside()
+    return pm_inner_door.was_entered() or pm_inner_door.test_any_inside()
 
 def begin_midboss():
     sc_midboss.wake()

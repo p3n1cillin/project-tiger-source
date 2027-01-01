@@ -360,6 +360,10 @@ script sc_upper():
 def rooms_cleared():
     return rooms_done
 
+# The party has reached the three captains' room.
+def at_captains():
+    return captains_flee_player_trigger.is_triggered()
+
 def begin_bosses():
     sc_bosses.wake()
 

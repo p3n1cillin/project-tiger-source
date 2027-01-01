@@ -8,12 +8,12 @@
 # obj_m7_o1a (a volume with its own trigger; that it is done when the party is in the volume is
 # inferred from the row names) and obj_m7_o1b (no trigger of its own). The shore's bundle
 # (bundle_99f4fbfa, served on the entry to slice 120) holds the fights: its first squad
-# (sq_hive_entrance_thrall01) is placed as the first objective starts, and the cave squads in the
-# order that run shows them change (the Fallen servitor and cave squads, the two Hive cave squads,
-# then the two last Fallen cave squads) as the second starts, which is done once they are dead
-# (ours: which objective a squad belongs to and what counts are not observed). The phase's
-# fallback monitor (pm_obj_m7_o1a_fallback) is declared; the o1a fallback volume and the o1b
-# volume are not written.
+# (sq_hive_entrance_thrall01) is placed as the first objective starts, and the cave squads in
+# the order that run shows them change (the Fallen servitor and cave squads, the two Hive cave
+# squads, then the two last Fallen cave squads) as the second starts, which is done once they
+# are dead (ours: which objective a squad belongs to and what counts are not observed). The
+# phase's fallback monitor (pm_obj_m7_o1a_fallback) and the spots further on end it too (ours);
+# the o1a fallback volume and the o1b volume are not written.
 
 mission_pact_goto_nav obj_m7_o1a
 mission_pact_objective obj_m7_o1b
@@ -33,7 +33,7 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     obj_m7_o1a.announce()
     bundle_99f4fbfa.place_entrance()
-    sleep_until_timeout(obj_m7_o1a.reached(), 180)  # ours: the waypoint is outside this volume
+    sleep_until_timeout(obj_m7_o1a.reached() or pm_obj_m7_o1a_fallback.was_entered() or bundle_99f4fbfa.in_cave() or bundle_61b048de.party_arrived(), 180)  # ours: the waypoint is outside this volume; or a spot further on was passed
     obj_m7_o1a.finish()
     obj_m7_o1b.announce()
     obj_m7_o1b._player_objective.nav_point_activate(ap_m7_o1b)  # waypoint: by analogy (ours)

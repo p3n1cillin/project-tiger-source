@@ -48,7 +48,6 @@ script sc_moments():
     mission_memory.reach(7)
 
 script sc_room():
-    pt_breach_room.reset()
     sleep_until(pt_breach_room.is_triggered())
     mission_memory.reach(9)
 

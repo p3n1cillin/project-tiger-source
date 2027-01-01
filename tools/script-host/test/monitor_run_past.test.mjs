@@ -86,6 +86,10 @@ describe("a place the party ran through before the wait for it", () => {
       ["mission_marathon_warlock", "mission_marathon_warlock_mission1.esp", "pm_meditate_volume_3", /site3_cleared\(\)/],
       ["quest_scissors", "bundle_e33925e9.es", "pm_ambush06_spawn", /fight\(\[sq_ambush06,/],
       ["quest_nightcrawler", "bundle_49082d24.es", "pm_skiff", /sc_fly_sq_skiff_a\.wake\(\)/],
+      ["act_venus_m05_vault", "enc_vault_m05.es", "pm_follow_up", /fight\(\[sq_follow_f1,/],
+      ["mission_marathon_titan", "mission_marathon_titan_mission1.esp", "pm_enter_forge", /nav_point_clear\(\)/],
+      ["quest_rock", "quest_rock_mission4.esp", "pm_apex", /approach_cleared\(\)/],
+      ["strike_oath", "strike_oath_mission4.esp", "pm_silo", /nav_point_clear\(\)/],
     ]) {
       const lines = readFileSync(join(SCRIPTS, world, "es", world, world, name), "utf8").split(/\r?\n/);
       const at = lines.findIndex((l) => l.trim() === `sleep_until(${monitor}.was_entered() or ${monitor}.test_any_inside())`);

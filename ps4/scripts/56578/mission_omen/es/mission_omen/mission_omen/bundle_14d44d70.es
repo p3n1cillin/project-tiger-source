@@ -64,6 +64,7 @@ mission_omen_squadwait cw_3
 static_array<object, 4> _o_gateway_extended_push
 encounter_handle bundle_9368148a  # recorded sequences
 
+bool seq_at_8c5c8d8b = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -290,6 +291,7 @@ script sc_contain():
     place_squads([_sq_hive_portal_thrall_top], [])
     sleep(37.1)
     contain_done = true
+    seq_at_8c5c8d8b = true  # recorded sequences
 
 script sc_flood():
     while not contain_done:
@@ -357,15 +359,13 @@ script sc_area():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(_sq_hive_portal_thrall_bot.was_reported_alive())
-    sleep_until(_sq_hive_portal_thrall_bot.alive_count() == 0)
+    sleep_until(seq_at_8c5c8d8b)
     sleep(1.9)
     bundle_9368148a._seq_forget_about_thrall.cue_start()
 
 @startup()
 script seq_cue_2():
-    sleep_until(_sq_hive_portal_thrall_bot.was_reported_alive())
-    sleep_until(_sq_hive_portal_thrall_bot.alive_count() == 0)
+    sleep_until(seq_at_8c5c8d8b)
     sleep(1)
     bundle_9368148a._seq_get_through_reminder.cue_start()
 

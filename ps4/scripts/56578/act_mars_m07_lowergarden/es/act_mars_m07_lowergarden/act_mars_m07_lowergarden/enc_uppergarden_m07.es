@@ -231,6 +231,10 @@ def thinned(sq, size, n):
 
 # The upper garden as lanes of beats (see beats.mjs; tasks, triggers and gaps are the 56578 reference notes' values). A cloud lowers the squads it brings
 # (the drop is a squad's placement) and leaves. The door to the lower garden shuts at the start.
+# The stairs and the bottom lie behind the pit (read from the names and the recorded order of their squads).
+def past_pit():
+    return pt_stair.is_triggered() or pt_bottom.is_triggered()
+
 def begin_upper():
     o_door_lowergarden.create()
     for sq in [sq_overlook_hobgoblin, sq_overlook_goblin, sq_landing_harpy_a, sq_landing_harpy_b, sq_landing_harpy_c, sq_gulch_cyclops, sq_gulch_minotaur, sq_gulch_goblin_a_a, sq_gulch_goblin_a_b, sq_gulch_goblin_b_a, sq_pit_hobgoblin_a, sq_pit_hobgoblin_b, sq_boss, sq_pit_goblin_a, sq_pit_goblin_b, sq_pit_goblin_c, sq_stair_goblin, sq_stair_hobgoblin_a, sq_stair_hobgoblin_b, sq_bottom_minotaur, sq_bottom_harpy_a, sq_bottom_harpy_b, sq_cloud_boss, sq_cloud_gulch, sq_cloud_gulch_cyclops]:

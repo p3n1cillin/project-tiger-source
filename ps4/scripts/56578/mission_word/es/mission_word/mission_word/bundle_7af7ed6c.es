@@ -361,7 +361,7 @@ def arm_intel():
     o_gl_intel.create()
 
 def hideout_reached():
-    return pm_hideout.test_any_inside()
+    return pm_hideout.was_entered() or pm_hideout.test_any_inside()
 
 # The ships (ours: ships.mjs): in, their squads out, off again.
 script sc_fly_sq_dropship():

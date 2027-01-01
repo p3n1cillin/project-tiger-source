@@ -238,7 +238,7 @@ script sc_kill():
     sleep_until(${e.D(/^sq_wave4_/)})
     sleep_until(${e.D(/^sq_int1_/)})
     sleep_until(${e.D(/^sq_int2_/)})
-    sleep_until(pm_follow_up.test_any_inside())
+    sleep_until(pm_follow_up.was_entered() or pm_follow_up.test_any_inside())
     ${e.F(/^sq_follow_/)}
     kill_done = true
 

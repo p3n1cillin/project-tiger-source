@@ -42,7 +42,7 @@ export const spec = {
       body: `${READY}
 pf_obj_goto_forge.announce()
 ${FORGE}.raise_forge()
-sleep_until(pm_enter_forge.test_any_inside())
+sleep_until(pm_enter_forge.was_entered() or pm_enter_forge.test_any_inside())
 pf_obj_goto_forge.finish()`,
     },
     {

@@ -5,6 +5,8 @@
 # The event `at` is ours, for a moment none of those rows names: <file>|<def or script>|<line>, once our script has run that line; several of one file with " & " between them: once all of them have run.
 # A `mask` line with 0 recordings enables sections of an activity's own score, a row of type 11 (see mission_elevator's). The sections' names are found by their hashes. What is said of each
 # score: known is a section whose place the content names, inferred is a moment read from the section's name and our script's own order, ours is what neither gives.
+# The recordings have mission_omen's _seq_forget_about_thrall and _seq_get_through_reminder after the last fall of _sq_hive_portal_thrall_bot. That squad
+# is made up again for as long as the thrall pour out, so its first fall is too early: they follow the end of the pouring (inferred).
 # A looping piece of music needs a stop that is sure to come. Where the recorded stop hangs on a squad, or differs between recordings, a second stop
 # line with 0 recordings follows: it is ours, at the end of that part of the mission. Whichever of the two comes first stops the piece.
 # A piece that starts with the mission's last objective or with the results needs none: it plays over the results and ends with the activity.
@@ -1535,8 +1537,8 @@ mission_omen	9368148a	_seq_discover_cabal_terminal	start	fallen	_sq_final_room_l
 # Recorded with the end of _pf_obj_use_computer, but that is the terminal's scan, which has its own 19 s line. Inferred from the row's
 # name and the mission's transcript (destinypedia): this one is said on the way into the ship, so it follows the objective before.
 mission_omen	9368148a	_seq_enter_cabal_ship	start	objective_done	goto_hold_phase._pf_obj_enter_ship._player_objective	0.0	1	-
-mission_omen	9368148a	_seq_forget_about_thrall	start	fallen	_sq_hive_portal_thrall_bot	1.9	1	-
-mission_omen	9368148a	_seq_get_through_reminder	start	fallen	_sq_hive_portal_thrall_bot	1.0	1	-
+mission_omen	9368148a	_seq_forget_about_thrall	start	at	bundle_14d44d70|sc_contain|contain_done = true	1.9	1	-
+mission_omen	9368148a	_seq_get_through_reminder	start	at	bundle_14d44d70|sc_contain|contain_done = true	1.0	1	-
 mission_omen	9368148a	_seq_get_to_rupture_first_time	start	objective_done	activate_rupture_phase.pf_obj_scout_rupture._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_mission_complete	start	lifetime6	lifetime	0.0	1	-
 mission_omen	9368148a	_seq_rocksteady_pre_taken	start	report	_taken_area_fx	5.7	1	nothing recorded within 3 s before it
@@ -1548,7 +1550,7 @@ mission_omen	9368148a	_seq_scan_cabal_terminal	start	order	gl_cabal_terminal	0.0
 mission_omen	9368148a	_seq_scan_statue_1	start	objective_done	activate_rupture_phase.pf_obj_scan_first_statue._player_objective	0.0	1	-
 mission_omen	9368148a	_seq_scan_statue_2	start	at	mission_omen_mission4|main|bundle_14d44d70.show_statue(second)	0.0	1	-
 mission_omen	9368148a	_seq_scan_statue_final_complete	start	objective_done	activate_rupture_phase.pf_obj_scan_other_statues._player_objective	0.0	1	-
-mission_omen	9368148a	_seq_see_rocksteady	start	at	mission_omen_mission4|main|sleep_until_timeout(bundle_14d44d70.wall_entered(), 180)	0.0	1	-
+mission_omen	9368148a	_seq_see_rocksteady	start	at	mission_omen_mission4|main|sleep_until_timeout(bundle_14d44d70.wall_entered() or bundle_14d44d70.retreat_started(), 180)	0.0	1	-
 mission_omen	9368148a	_seq_taken_boss_defeated	start	order	_music_score_omen	4.0	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_taken_boss_spawns	start	report	_o_gateway_extended_push[0]	6.0	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_thrall_spilling_out	start	after	_seq_approach_rupture	2.6	1	-

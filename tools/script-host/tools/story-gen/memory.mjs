@@ -144,7 +144,6 @@ pobj_chasecaptain.finish()`,
     ${W}.reach(7)
 
 script sc_room():
-    pt_breach_room.reset()
     sleep_until(pt_breach_room.is_triggered())
     ${W}.reach(9)`,
       body: `sc_moments.wake()
