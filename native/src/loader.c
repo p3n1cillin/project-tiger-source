@@ -960,6 +960,20 @@ static void apply_physics_room(void) {
     if (!ok) d1_log("[physics] its memory stays at 3 MB: this eboot is not the one these places were found in (build 56578)");
 }
 
+// The game holds the fireteam's privacy in its memory alone (56578: +0x838 of the object at eboot+0x274BFB0), sends it nowhere and makes it
+// 1 as it builds that object (#1242). Its menu's choice (0x9EC244, in cl) is kept, and is put in right after that 1 (0x95421C).
+static void on_privacy_chosen(u64* r, float* x) {
+    (void)x;
+    g_set.privacy = (u8)r[14];
+    d1_settings_save();
+}
+static void on_privacy_made(u64* r, float* x) { (void)x; *(u32*)(r[1] + 0x838) = (u32)g_set.privacy; }
+static void keep_privacy(void) {
+    static const u8 chosen[] = {0x41, 0x88, 0x8F, 0x18, 0x01, 0x00, 0x00}, made[] = {0x66, 0x41, 0xC7, 0x87, 0x40, 0x08, 0x00, 0x00, 0xFF, 0xFF};
+    if (!d1_detour(0x95421C, made, sizeof made, on_privacy_made) || !d1_detour(0x9EC244, chosen, sizeof chosen, on_privacy_chosen))
+        d1_log("[settings] the fireteam's privacy is not kept: this eboot is not the one these places were found in (build 56578)");
+}
+
 #ifdef _WIN32
 #define D1_PATH_SEP ";"   // drive letters contain a colon
 #else
@@ -1538,6 +1552,7 @@ int main(int argc, char** argv) {
     d1_settings_load();
     apply_resolution();
     apply_physics_room();
+    keep_privacy();
     d1_scene_boot();
     { int fixed; d1_scene_want(d1_settings_resolution(&fixed)); }
     d1_upscale_boot();

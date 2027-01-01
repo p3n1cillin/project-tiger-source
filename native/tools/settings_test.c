@@ -132,11 +132,13 @@ int main(void) {
     d1_settings_load();  // new values
     assert(g_set.shot_copy);
     g_set.shot_copy = 0;
+    assert(g_set.privacy == 1);
+    g_set.privacy = 4;
     assert(g_set.fps == 60 && g_set.fps_guard && g_set.fsr && g_set.invert_y && g_set.look_sens == 2 && g_set.fullscreen == 1);
     g_set.fps = 120; g_set.fps_guard = g_set.fsr = g_set.invert_y = g_set.fullscreen = 0; g_set.look_sens = 3;
     d1_settings_save();
     d1_settings_load();
-    assert(!g_set.shot_copy);
+    assert(!g_set.shot_copy && g_set.privacy == 4);
     assert(g_set.fps == 120 && !g_set.fps_guard && !g_set.fsr && !g_set.invert_y && g_set.look_sens == 3 && !g_set.fullscreen);
     setenv("D1_FPS", "90", 1);
     d1_settings_load();
