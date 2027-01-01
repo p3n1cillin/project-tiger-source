@@ -85,4 +85,26 @@ describe("missions of The Taken King and Rise of Iron (replay, assist off)", { s
     s.wait(20);
     assert.ok(s.said(step, "complete"));
   });
+
+  it("The Plaguelands: the waypoint stands at a gun that is still up, and the three guns end their step", async () => {
+    const s = await play("mission_hound", 4);
+    s.wait(5);
+    const guns = [1, 2, 3].map((n) => `turret_aagun_destruct_${n}.o_siva_tendril_cloud`);
+    for (const g of guns) s.tell("object_alive", g, { alive: true });
+    s.tell("trigger", "phase_trenches_infiltrate.trenches_go_to_exterior_obj._player_trigger");
+    s.wait(5);
+    const step = "trenches_destroy_aaguns_generic_obj";
+    assert.ok(s.said(step, "active"));
+    const points = () => s.logs.filter((l) => l.includes("turret_aagun_polip_")).map((l) => /polip_(\d)/.exec(l)[1]).join("");
+    assert.equal(points(), "1");
+    for (const [i, seen] of [[0, "12"], [2, "122"]]) {
+      s.tell("object_alive", guns[i], { alive: false });
+      s.wait(5);
+      assert.equal(points(), seen);
+    }
+    assert.ok(!s.said(step, "complete"));
+    s.tell("object_alive", guns[1], { alive: false });
+    s.wait(150);
+    assert.ok(s.said(step, "complete"));
+  });
 });
