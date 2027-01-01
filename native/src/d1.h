@@ -59,6 +59,8 @@ typedef int64_t s64;
 extern int g_verbose;
 void d1_log(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 #define D1_LOG_RING 40
+#define D1_LOG_ERRORS 4
+int d1_log_error(int i, char* out, size_t n);  // i = 0 the newest of the last lines that tell of an error, with its time; 0: no such one
 const char* d1_log_recent(int i); // i = 0 oldest .. D1_LOG_RING-1 newest
 // Logs the first call of an implemented function (and every call with D1_VERBOSE=2).
 #define TRACE()                                                                                \
@@ -343,6 +345,7 @@ void d1_shadnet_start(void);
 // d1discord.c: the "what I'm playing" status (D1_DISCORD=1).
 void d1_discord_start(void);
 void d1_discord_stop(void);
+int d1_doing(char* out, size_t n);  // "The Wakening (Story mission · Moon)", as the servers say it for Discord; 0: not known
 int d1_shadnet_token(char* out, size_t cap); // 1 with the web API token while signed in
 void d1_shadnet_status(char* out, size_t cap);
 int d1_shadnet_mod_send(const char* json, size_t n); // a mod's message (ModMessage); 1 when it went out

@@ -547,7 +547,7 @@ folder the bug report reads the launcher's logs from); a bug report includes the
 static file over https and set `D1_NOTICE_URL` to its address.
 
 It also gets `D1_REPORT_REQUEST` (`report-request.json`) and `D1_REPORT_RESULT` (`report-result.json`), both in `%LOCALAPPDATA%\ProjectTiger`, for the F10
-panel's "Report a problem". Both files are deleted when a session starts and when it ends. The emulator writes the request atomically (`.tmp`, then rename):
+panel's "Report a problem" (d1native: "Send report with a picture"). Both files are deleted when a session starts and when it ends. The emulator writes the request atomically (`.tmp`, then rename):
 `{"schema":1,"requested_unix_ms":<int64>,"note":"<printable ASCII>","position":[x,y,z] or null,"screenshot_requested":true|false}`. While a session runs the
 launcher checks for it once a second on a worker thread, reads and deletes it, and sends a "bug" report the way the Report a problem button does, with the
 description `[in-game] <note>` (`(no note)` when empty; the position is added when given). The press in the game counts as the Send confirmation. With

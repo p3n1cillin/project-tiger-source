@@ -62,7 +62,8 @@ enum {
     D1_KEY_SCREENSHOT    = 41,
     D1_KEY_INVITE_JOIN   = 42,
     D1_KEY_INVITE_IGNORE = 43,
-    D1_NACT              = 44,
+    D1_KEY_MARK          = 44,
+    D1_NACT              = 45,
 };
 
 enum { AX_NONE, AX_LX, AX_LY, AX_RX, AX_RY };

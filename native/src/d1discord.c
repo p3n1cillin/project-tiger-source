@@ -33,6 +33,8 @@
 static const char* dc_dir;  // tests: where the pipe or socket is instead of the usual places
 static int dc_poll_ms = 5000, dc_retry_ms = 15000;
 static atomic_int dc_stop, dc_running;
+static atomic_flag dc_doing_busy = ATOMIC_FLAG_INIT;  // not a mutex: on Windows that is win32.c's, which the test does without
+static char dc_doing[2 * DC_LEN + 4];
 
 #ifdef _WIN32  // Windows' own clock and sleep, so that the test needs nothing from win32.c
 static long long dc_ms(void) { return (long long)GetTickCount64(); }
@@ -342,7 +344,11 @@ static void* dc_thread(void* unused) {
         long long t = dc_ms();
         if (t >= next_read) {
             next_read = t + dc_poll_ms;
-            if (path[0]) dc_load(path, &status);
+            if (path[0] && dc_load(path, &status)) {
+                while (atomic_flag_test_and_set(&dc_doing_busy)) dc_nap(1);
+                snprintf(dc_doing, sizeof dc_doing, *status.state ? "%s (%s)" : "%s", status.details, status.state);
+                atomic_flag_clear(&dc_doing_busy);
+            }
             dc_activity(now, sizeof now, &status, state_line, default_app, started);
         }
         if (c == DC_NONE && t >= next_try) {
@@ -368,6 +374,14 @@ static void* dc_thread(void* unused) {
     }
     atomic_store(&dc_running, 0);
     return NULL;
+}
+
+int d1_doing(char* out, size_t n) {
+    while (atomic_flag_test_and_set(&dc_doing_busy)) dc_nap(1);
+    int have = dc_doing[0] != 0;
+    snprintf(out, n, "%s", dc_doing);
+    atomic_flag_clear(&dc_doing_busy);
+    return have;
 }
 
 void d1_discord_start(void) {

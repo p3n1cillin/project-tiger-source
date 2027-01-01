@@ -48,6 +48,26 @@ static FILE* g_report;
 static pthread_mutex_t log_lock = PTHREAD_MUTEX_INITIALIZER;
 static char log_ring[D1_LOG_RING][160];
 static int log_head;
+static struct { char at[12], text[160]; } log_errors[D1_LOG_ERRORS];  // the newest first
+static void note_error(const char* line) {
+    static const char* const words[] = {"error", "failed", "could not", "couldn't", "crash", "lost"};
+    int is = 0, i = 0;
+    for (size_t w = 0; !is && w < sizeof words / sizeof *words; w++) is = strstr(line, words[w]) != NULL;
+    if (!is || !strncmp(line, "[mark]", 6)) return;
+    while (i < D1_LOG_ERRORS - 1 && strcmp(log_errors[i].text, line)) i++;  // the same one again only moves up
+    memmove(log_errors + 1, log_errors, sizeof *log_errors * (size_t)i);
+    time_t now = time(NULL);
+    struct tm tm;
+    strftime(log_errors[0].at, sizeof log_errors[0].at, "%H:%M:%S", localtime_r(&now, &tm));
+    snprintf(log_errors[0].text, sizeof log_errors[0].text, "%s", line);
+}
+int d1_log_error(int i, char* out, size_t n) {
+    pthread_mutex_lock(&log_lock);
+    int have = i >= 0 && i < D1_LOG_ERRORS && log_errors[i].text[0];
+    if (have) snprintf(out, n, "%s %s", log_errors[i].at, log_errors[i].text);
+    pthread_mutex_unlock(&log_lock);
+    return have;
+}
 const char* d1_log_recent(int i) { return log_ring[(log_head + i) % D1_LOG_RING]; }
 void d1_log(const char* fmt, ...) {
     va_list ap;
@@ -56,6 +76,7 @@ void d1_log(const char* fmt, ...) {
     vsnprintf(log_ring[log_head], sizeof log_ring[0], fmt, ap);
     va_end(ap);
     for (char* c = log_ring[log_head]; *c; c++) if (*c == '\n') *c = ' ';
+    note_error(log_ring[log_head]);
     log_head = (log_head + 1) % D1_LOG_RING;
     va_start(ap, fmt);
     vfprintf(stderr, fmt, ap);

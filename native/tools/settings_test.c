@@ -35,6 +35,8 @@ void d1_teleport(float metres, char* status, int n) { (void)metres; (void)status
 void d1_damage_testing(int unhurt, int one_hit) { (void)unhurt, (void)one_hit; }
 void d1_teleport_to(const float pos[3]) { (void)pos; }
 void d1_shot_request(void) {}
+int d1_doing(char* out, size_t n) { snprintf(out, n, "The Wakening (Story mission · Moon)"); return 1; }
+int d1_log_error(int i, char* out, size_t n) { if (i < D1_LOG_ERRORS) snprintf(out, n, "12:00:0%d [net] the link was lost", i); return i < D1_LOG_ERRORS; }
 u32 d1_net_self(void) { return 0x0100000A; }
 void d1_shadnet_status(char* out, size_t cap) { snprintf(out, cap, "signed in"); }
 int d1_invites(D1Invite* out, int max) { memset(out, 0, sizeof *out * (size_t)max); return 3; }
@@ -367,6 +369,35 @@ int main(void) {
         assert(!d1_mission_parse("mission\tstrike_a\t288\t2\ns\tfirst\n", &m)); // a step it doesn't have
         assert(!d1_mission_parse("", &m) && !d1_mission_parse("{\"v\":1}", &m));
         assert(!d1_mission_now(&m) && !d1_mission_ask("list")); // not this PC's servers
+    }
+    // F10 > Tester: the known issues of the place, and a report through the launcher and its answer
+    {
+        char url[256], ask[600], result[600], text[600], said[200];
+        issues_url("Sword of Crota (Quest · Moon)", url, sizeof url);
+        assert(strstr(url, "issues?q=is%3Aissue+is%3Aopen+%22Sword%20of%20Crota%22"));
+        issues_url("Orbit (In orbit)", url, sizeof url);
+        assert(strstr(url, "+label%3Atester-visible") && !strstr(url, "%22"));
+        assert(!d1_report_ready() && !d1_report_ask(NULL, "x") && !d1_report_answer(said, sizeof said));
+        snprintf(ask, sizeof ask, "%s/request.json", g_userdir);
+        snprintf(result, sizeof result, "%s/result.json", g_userdir);
+        setenv("D1_REPORT_REQUEST", ask, 1);
+        setenv("D1_REPORT_RESULT", result, 1);
+        const float at[3] = {1, -2.5f, 3};
+        assert(d1_report_ready() && d1_report_ask(at, "The \"Wakening\" · here"));
+        FILE* f = fopen(ask, "rb");
+        assert(f);
+        text[fread(text, 1, sizeof text - 1, f)] = 0;
+        fclose(f);
+        long long ms = 0;
+        assert(sscanf(text, "{\"schema\":1,\"requested_unix_ms\":%lld", &ms) == 1 && ms > 0);
+        assert(strstr(text, "\"note\":\"The Wakening  here\",\"position\":[1.000,-2.500,3.000],\"screenshot_requested\":true}"));
+        assert(!d1_report_answer(said, sizeof said));
+        f = fopen(result, "wb");
+        fprintf(f, "{\"schema\":1,\"requested_unix_ms\":%lld,\"ok\":true,\"id\":\"R-12345678\",\"message\":\"\"}", ms);
+        fclose(f);
+        sleep(1);  // looked at once a second
+        assert(d1_report_answer(said, sizeof said) && !strcmp(said, "Report sent: R-12345678"));
+        assert(!d1_report_answer(said, sizeof said));
     }
     // No tab draws outside its own strip: the bottom row (Exit game, Close) looks the same under each, in every
     // window size, with every optional row of the Video tab shown, wherever the tab is scrolled to.
