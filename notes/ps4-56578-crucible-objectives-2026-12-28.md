@@ -1,8 +1,8 @@
 # PS4 56578: what the Crucible's modes play for (28 December 2026)
 
-Read from the owned 56578 executable and packages. **Seen in the game** (native, 30 December 2026, two private Controls on The Anomaly, our
-Guardian and 11 lab bots, and one private Salvage there, 10 minutes with 5 bots): Control's zones and its panel, Salvage's Relics and probes
-that ran to their end; everything else here is offline. The rows' names and places are in
+Read from the owned 56578 executable and packages. **Seen in the game** (native, 28 and 30 December 2026, our Guardian and 5 to 11 lab bots, one
+console): Control's zones and its panel (The Anomaly), Salvage's Relics and the probes that ran to their end (there), and a Rift's Spark: coming,
+taken, lost with its runner and coming again (Rusted Lands), and ignited at the other side's Rift (The Anomaly). Everything else here is offline. The rows' names and places are in
 [the content's Crucible](ps4-56578-crucible-content-2026-12-28.md); addresses are 56578's.
 
 ## The clients play most of it by themselves
@@ -111,3 +111,40 @@ Ours: which Relic is next (any but the last one), and that a probe stays 5 s whe
 
 **Recorded matches differ**: in 3v3 (2016) a probe took 45 s and in the Doubles playlist on the last version 30 s, as here; stopping one brought
 150, on a console with the older rules. With a probe running at 0:00 a match went on for 45 s more, and once a big lead ended it early: neither is here yet.
+
+## Rift
+
+`singularity.flag_object` is the Spark, `flag_capture_zones[N]` the Rift that lies where side N lands (on all 31 maps); the other side
+ignites it.
+
+1. The Spark is put out with a clock, for nobody to take, and the number 0 on its marker: the panel shows its coming by that. When it
+   can be taken the number is 1. The host says `pvp_singularity_flag_available`.
+2. Square held beside it, 1.5 s: the Spark gives the Guardian the pattern `energized` (strength, a shield, `runner_time_remaining`) and
+   deletes itself. Incident 2986 names them.
+3. Death or the end of their time takes the pattern off: `pvp_singularity_flag_drop`, about nobody.
+4. A Rift is an effect that waits for somebody `energized` (`0x80802A9E`). It detonates by itself, in the client:
+   `pvp_singularity_flag_in_zone`, about the runner. The host answers with `pvp_singularity_flag_capture` and the points.
+
+Panel `rift`: three values, of which only the last one's name was found (`hud_carry_result`: 1 ignited, 2 lost), and two rows:
+`hud_energized_player`, the runner's own bundle row (kind 12) while there is one, and none otherwise (the client does not look whether
+another kind of row is behind it), and `hud_flag_object`.
+
+| Option | Value | Used as |
+|---|---|---|
+| `initial_flag_spawn_delay`, `_warn_delay` | 25, 10 s | the first Spark: there after 25 s, seen after 10 |
+| `flag_drop_respawn_delay`, `flag_capture_respawn_delay`, `_warn_delay` | 30, 15 s | the next one, the same way |
+| `base_flag_capture_runner_score`, `_team_score` | 800, 0 | ignited |
+| `base_flag_picked_up_score` | 300 | taken, for the one who did |
+| `base_flag_holder_killed_score`, `base_flag_holder_kill_score` | 200, 50 | the runner's death, for who killed them; a kill the runner makes |
+| `base_flag_runner_timeout_time` | 45 s | the client counts it; after twice this the host gives up on a runner nobody has said anything of |
+
+**[Recorded matches](crucible-modes/rift.md) differ**: the panel there shows four dots on the runner's way, each worth 100 to their side, which nobody
+counts here yet; taking the Spark brought about 100, and the runner's clock began at about 1:15. The waits agree.
+
+Not put out: the four objectives, the runner's tracker (`ho_runner_tracker`, for everybody with the status `energized`), the monitors in
+front of the Rifts and the spawn influences.
+
+## Unverified
+
+Whether several consoles each hear what only the simulating one says, a probe that is stopped, a Crest, and the two values of Rift's panel
+without a name.
