@@ -161,11 +161,14 @@ impl PlaylistEntries {
             let p = dir.join(name);
             std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
         };
-        let mut set: HashSet<u16> = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
-        // shortcut: as the responder serves them at this moment; a host that stays up into or out of the Iron Banner's week keeps the
-        // Iron Temple it started with.
-        set.extend(d1_bap::iron_banner::flags(u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0)));
+        let set = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
         Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, set)
+    }
+
+    /// The same lists with the flags of an Iron Banner week served too.
+    pub fn in_iron_banner(mut self) -> Self {
+        self.set.insert(d1_bap::iron_banner::ON);
+        self
     }
 
     /// Every list: the playlist's hash and index, and for each entry in the client's order its activity, its weight and whether
@@ -199,7 +202,8 @@ impl PlaylistEntries {
     /// What `playlist` plays on the host that `salt` stands for, at `now` (unix seconds): the same for everybody who joins it.
     pub fn pick(&self, playlist: u32, salt: u64, now: u64) -> Option<Picked> {
         let (index, list) = self.lists.get(&playlist)?;
-        let week = self.weeks_flags(list, now);
+        let mut week = self.weeks_flags(list, now);
+        week.extend(d1_bap::iron_banner::flags(now)); // as the responder serves them
         let on = |f: u16| {
             self.set.contains(&f) || week.contains(&f) || self.dates.get(&f).is_some_and(|d| d.iter().any(|(from, until)| until.is_none() && *from <= now))
         };

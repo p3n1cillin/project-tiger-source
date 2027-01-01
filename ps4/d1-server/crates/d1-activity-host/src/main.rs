@@ -1294,12 +1294,16 @@ fn main() -> anyhow::Result<()> {
                 let lists = d1_activity_host::playlist_entries::PlaylistEntries::load(&dir, &|_| true)
                     .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e}"))?;
                 let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
-                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &lists, &scripts)
-                    .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                let served = |lists: &_| {
+                    d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), lists, &scripts)
+                        .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))
+                };
+                let p = served(&lists)?;
                 for (hash, members) in &p {
                     tracing::info!("playlist {hash:#010x}: served as one of {members:?}");
                 }
-                p
+                // [1] in an Iron Banner week: the Iron Temple has another activity then.
+                [p, served(&lists.in_iron_banner())?]
             } else {
                 Default::default()
             };
@@ -1464,7 +1468,8 @@ fn main() -> anyhow::Result<()> {
                     if let Some((file, map)) = activity_follow.clone() {
                         i.set_activity_follow(file, map);
                         i.set_launched_hashes(launched_hashes.clone());
-                        i.set_strike_playlists(strike_playlists.clone());
+                        let banner = !d1_bap::iron_banner::flags(u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0)).is_empty();
+                        i.set_strike_playlists(strike_playlists[usize::from(banner)].clone());
                         i.set_playlist_entries(playlist_entries.clone());
                         i.set_activity_remaps(remapped_hashes.clone());
                     }
