@@ -907,6 +907,7 @@ export class ActivitySession {
         this.consoles?.tick(this.endedSent || r.activityEnded);
         this.doors?.tick();
         this.scans.tick();
+        this.checkViewers();
         this.who.farm?.update();
         this.assist?.scan();
         this.stillWaiting.tick();
@@ -1455,7 +1456,7 @@ export class ActivitySession {
       }
       for (const key of vote.keys) if (!present.has(key)) vote.keys.delete(key);
       if (!vote.keys.size) this.viewers.delete(id);
-      else if (vote.keys.size === present.size) {
+      else if (vote.keys.size === present.size || this.now - vote.over >= 30 * this.tickHz) {
         this.viewers.delete(id);
         this.runtime.reportCinematicFinished(vote.at);
       }
@@ -1479,6 +1480,8 @@ export class ActivitySession {
     const old = this.viewers.get(id);
     const vote = old && old.start === playing.startedAt ? old : {at,start:playing.startedAt,keys:new Set()};
     vote.keys.add(key);
+    // Seen to its end by one, it is over for the others within seconds: a game that doesn't say so must not hold them (30 s: ours).
+    if (!skip) vote.over ??= this.now;
     this.viewers.set(id,vote);
     this.checkViewers();
   }

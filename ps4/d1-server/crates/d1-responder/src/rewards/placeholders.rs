@@ -90,6 +90,10 @@ pub const LOW_KILL_DROP_UNCOMMON: u32 = KILL_DROP_RARE + KILL_DROP_LEGENDARY;
 pub const HUSK_DROP_PER_CENT: u32 = 10;
 pub const CRUX_DROP_PER_CENT: u32 = 5;
 
+/// `isenfyre.drop`: the per cent of Aksis kills that give an Isenfyre Token. ⚠ OURS: a wiki calls it a random drop, no count.
+pub const ISENFYRE_TOKEN: u32 = 730_655_315;
+pub const ISENFYRE_DROP_PER_CENT: u32 = 25;
+
 /// `coins.exotic`: of 1000 Ultras or Crucible matches, those that give an Exotic engram after the first Three of Coins; twice as
 /// many after the second in a row that gave none, and so on. ⚠ OURS: it comes to one for 5.3 coins, where players counted about five.
 pub const COIN_PER_MILLE: u32 = 50;
@@ -128,6 +132,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("husk.kills", "HUSK_KNIGHT = 13, HUSK_WIZARD = 25, HUSK_THRALL = 2"),
     ("relic.drop", "RELIC_PER_MILLE = 10"),
     ("crux.drop", "CRUX_DROP_PER_CENT = 5"),
+    ("isenfyre.drop", "ISENFYRE_DROP_PER_CENT = 25"),
     ("reputation.bonus", "REPUTATION_BONUS_PER_CENT = 10"),
     ("radiant_light", "RADIANT_LIGHT_PER_CENT = 25"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),

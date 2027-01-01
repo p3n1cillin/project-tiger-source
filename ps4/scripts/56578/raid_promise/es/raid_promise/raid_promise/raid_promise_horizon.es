@@ -112,6 +112,9 @@ raid_promise_squadwait cw_16
 raid_promise_squadwait cw_17
 raid_promise_squadwait cw_18
 raid_promise_squadwait cw_19
+raid_promise_squadwait cw_20
+trigger_volume tv_cinematic_start
+player_monitor pm_cinematic_start bind(tv_cinematic_start)
 
 # The wait on a squad (ours, see raid_promise_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 bool seq_at_db722568 = false  # recorded sequences
@@ -157,6 +160,8 @@ def carry_mark(sq):
         cw_18.mark()
     if sq == sq_p2_reinforcements[3]:
         cw_19.mark()
+    if sq == sq_p2_drop_squad_war_rig_cpt:
+        cw_20.mark()
     pass
 
 def squad_gone(sq):
@@ -200,6 +205,8 @@ def squad_gone(sq):
         return cw_18.gone(sq_p2_reinforcements[2], "sq_p2_reinforcements[2]", false, "")
     if sq == sq_p2_reinforcements[3]:
         return cw_19.gone(sq_p2_reinforcements[3], "sq_p2_reinforcements[3]", false, "")
+    if sq == sq_p2_drop_squad_war_rig_cpt:
+        return cw_20.gone(sq_p2_drop_squad_war_rig_cpt, "sq_p2_drop_squad_war_rig_cpt", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -225,11 +232,20 @@ script carry_clock():
         held = cw_17.observe(sq_p2_reinforcements[1], "sq_p2_reinforcements[1]", false, "") or held
         held = cw_18.observe(sq_p2_reinforcements[2], "sq_p2_reinforcements[2]", false, "") or held
         held = cw_19.observe(sq_p2_reinforcements[3], "sq_p2_reinforcements[3]", false, "") or held
+        held = cw_20.observe(sq_p2_drop_squad_war_rig_cpt, "sq_p2_drop_squad_war_rig_cpt", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("raid_promise: no squad report from the game yet in this world: waits hold")
+
+# The film is of the Engine starting up before the party at the first barricade (the row's own monitor; that it starts there is from
+# what players wrote down).
+def at_barricade():
+    return pm_cinematic_start.test_any_inside()
+
+def show_engine():
+    o_war_rig.create()
 
 def play_intro():
     war_rig_intro_cinematic.play()
@@ -269,7 +285,15 @@ def second_stage_large():
 def second_stage_last():
     return [sq_p2_skiff_war_rig, sq_p2_skiff_carry_object_return, sq_p2_final_rig_seq[0], sq_p2_final_rig_seq[1], sq_p2_reinforcements[0], sq_p2_reinforcements[1], sq_p2_reinforcements[2], sq_p2_reinforcements[3]]
 
-# The first stage: one progress trigger at a time.
+# A spot the party ran past counts once it trips a later one.
+def reached(step):
+    for i in range(step, 7):
+        if pt_p1_player_progress[i].is_triggered():
+            return true
+    return false
+
+# The first stage: one progress trigger at a time. The Engine doesn't wait for the party: two minutes after one step the next one comes by
+# itself (the time is ours), so a spot that never reports can't hold the raid.
 script sc_first_stage():
     o_war_rig.create()
     for mine in o_p1_web_mine:
@@ -277,7 +301,10 @@ script sc_first_stage():
     for checkpoint in pt_p1_player_progress:
         checkpoint.reset()
     for step in range(0, 7):
-        sleep_until(pt_p1_player_progress[step].is_triggered())
+        if step == 0:
+            sleep_until(reached(0))
+        else:
+            sleep_until_timeout(reached(step), 120)
         if step < 6:
             place_group([sq_p1_melee[step]], obj_p1)
         if step == 1:
@@ -432,7 +459,7 @@ script sc_war_rig():
     place_group(second_stage_large(), obj_p2)
     sleep_until(om_p2_carry_object_progress_1.any_objects_are_inside() or om_p2_carry_object_progress_2.any_objects_are_inside() or installed_a or installed_b or installed_c or group_dead(second_stage_large()))
     place_group(second_stage_last(), obj_p2)
-    sleep_until(sq_p2_drop_squad_war_rig_cpt.was_reported_alive() and sq_p2_drop_squad_war_rig_cpt.held_down(3) and sq_p2_drop_squad_war_rig_cpt.alive_count() == 0)
+    sleep_until(group_dead([sq_p2_drop_squad_war_rig_cpt]))
     # Leave time for relays after the captain falls. A missing socket
     # report must not keep the recovery thread replacing parts forever.
     sleep_until_timeout(installed_a and installed_b and installed_c, 120)

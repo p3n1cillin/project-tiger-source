@@ -7,7 +7,7 @@
 # cinematic, pf_113_str, and one run of the live capture shows the party in slice 65 before the
 # activity completes). The entrance music stops, the activity completes four seconds later, then
 # the cinematic plays and is waited for and the ascent music starts. The lifetime then ends the
-# game after the results (30 follows the #506 scripts' usage, unverified).
+# game at once (Project Golden Age's captures of the original).
 
 act_venus_m01_engineering_cutscene pf_113_str
 encounter_handle bundle_529d4bdc
@@ -15,7 +15,7 @@ encounter_handle bundle_529d4bdc
 script init(): pass
 
 script complete():
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game()  # at once, as recorded: the next film or activity follows
 
 script main():
     bundle_529d4bdc.entrance_music_off()

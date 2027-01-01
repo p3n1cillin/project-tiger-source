@@ -125,7 +125,7 @@ const EXCLUSION = {
     ["2", "`phase_plains_intro`", "`plains` (144)", "vent, control", "`enc_plains_m01`", "the dunes trigger, the plains' squads and the vent placement; the control placement, 1.8 s after the vent's scan"],
     ["3", "`phase_plains_base`", "`plains` (144)", "kill", "`enc_plains_m01`", "done once the plains' squads are dead (ours)"],
     ["4", "`phase_checkpoint`", "`plains` (144, then 24)", "goto, console", "`enc_checkpoint_m01`", "the goto; the road squads behind their triggers and the console placement"],
-    ["5", "`phase_checkpoint_boss`", "`cabal_checkpoint` (24)", "loot", "`enc_checkpoint_m01`", "the boss part, done once the boss is dead (ours; his two guards are not waited on)"],
+    ["5", "`phase_checkpoint_boss`", "`cabal_checkpoint` (24)", "loot", "`enc_checkpoint_m01`", "the boss part, done once what the boss drops is picked up, or 30 s after his death (ours; his two guards are not waited on)"],
     ["6", "`phase_valley`", "`cabal_checkpoint` (24, then 208)", "monitor", "none", "the monitor's console used (180 s at most, ours), then a 3 s wait, `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
