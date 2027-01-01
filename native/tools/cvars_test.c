@@ -443,7 +443,7 @@ int main(void) {
     d1_settings_load();
     assert(g_set.keys[D1_KEY_JUMP][0] == 29);
     assert(g_set.keys[D1_KEY_TELEPORT][0] == 58 && g_set.keys[D1_KEY_PANEL][0] == 67);
-    assert(g_set.keys[D1_KEY_FULLSCREEN][0] == 68 && g_set.keys[D1_KEY_SCREENSHOT][0] == 69);
+    assert(g_set.keys[D1_KEY_FULLSCREEN][0] == 68 && g_set.keys[D1_KEY_SCREENSHOT][0] == 69 && d1_hotkey(66, 0) == D1_KEY_MARK);
     assert(d1_hotkey(58, 1) == D1_KEY_TELEPORT && d1_hotkey(58, 0) == -1 && d1_hotkey(67, 0) == D1_KEY_PANEL);
     // A bind moves among the shortcuts only: F1 stays on Character / menu, and an action keeps a shortcut's key.
     d1_keys_bind(D1_KEY_FULLSCREEN, 0, 58);

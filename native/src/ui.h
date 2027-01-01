@@ -54,6 +54,7 @@ void d1_rate_stats(float* ticks, float* speed);
 float d1_ui_teleport_distance(void);
 void d1_ui_teleport_status(const char* s);
 void d1_ui_items_status(const char* s);
+void d1_ui_mark(void);                     // "Mark problem": the place and the time into the log, and a screenshot
 int d1_ui_take_url(char* out, int n);
 int d1_ui_take_copy(char* out, int n);     // text for the clipboard (empty: none)
 // d1tele.c
