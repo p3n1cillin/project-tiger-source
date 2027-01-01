@@ -603,11 +603,13 @@ class Runtime:
         """The class of whoever last used something: 0 Titan, 1 Hunter, 2 Warlock, -1 when the host does not know."""
         return self.user_class
 
-    def g_pay_patrol_mission(self, reputation, glimmer, xp=0, incident=None):
-        """`incident`: the name's hash of the one said beside `bounty_complete` (completion.rs PATROL_DONE_CHAINS)."""
+    def g_pay_patrol_mission(self, reputation, glimmer, xp=0, incident=None, coins=0):
+        """`incident`: the name's hash of the one said beside `bounty_complete` (completion.rs PATROL_DONE_CHAINS); `coins`: Strange Coins."""
         m = {'type': 'patrol_mission', 'reputation': int(reputation), 'glimmer': int(glimmer), 'xp': int(xp)}
         if incident is not None:
             m['incident'] = int(incident) & 0xFFFFFFFF
+        if coins:
+            m['coins'] = int(coins)
         self.emit(m)
 
     def g_set_activity_complete(self, *_):
