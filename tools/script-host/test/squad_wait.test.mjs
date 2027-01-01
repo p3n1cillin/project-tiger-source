@@ -239,19 +239,6 @@ describe("the shared wait on a squad (synthetic)", { skip }, () => {
     assert.equal(t.lines(/sq_a is alive but has noticed nobody for 180 s, going on without it/).length, 1);
   });
 
-  it("goes on without a squad that met somebody once nothing about it has changed for 600 s, but never without a boss", async () => {
-    for (const [name, out] of [["sq_a", 1], ["sq_boss", 0]]) {
-      const t = await start(`${name}.place()\ncarry_mark(${name})\nsleep_until(squads_dead([${name}], []))\nprint("${done}")`);
-      t.advance(3);
-      t.report(name, 1);
-      t.engage(name);
-      t.advance(590);
-      assert.equal(released(t), 0, name);
-      t.advance(80); // the clock's steps are a tick longer than a second
-      assert.equal(released(t), out, name);
-    }
-  });
-
   it("a single 0 reading of a real client does not release before 3 s, however soon after its 1", async () => {
     const t = await start(`sq_a.place()\nsleep_until(squads_dead([sq_a], []))\nprint("${done}")`);
     t.advance(1);

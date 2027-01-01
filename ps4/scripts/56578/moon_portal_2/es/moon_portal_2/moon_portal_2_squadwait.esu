@@ -91,11 +91,6 @@ def observe(sq, label, never, why):
     if waited and not seen and not done and not fell and not never and sq.was_reported_alive() and still >= 180:
         done = true
         print("moon_portal_2: " + label + " is alive but has noticed nobody for 180 s, going on without it")
-    # ours: one that did notice somebody, after 600 s: the game never takes that word back (a tester looked for the last enemy of Outbound
-    # Signal's ship for 20 minutes)
-    if waited and not done and not fell and not never and sq.was_reported_alive() and still >= 600:
-        done = true
-        print("moon_portal_2: nothing changed about " + label + " for 600 s, going on without it")
     if done:
         return false
     if sq.was_reported_alive():
