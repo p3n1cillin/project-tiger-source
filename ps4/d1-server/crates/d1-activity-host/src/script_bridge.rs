@@ -11042,9 +11042,10 @@ pub(crate) mod tests {
             };
             for round in 0..120u32 {
                 t += Duration::from_millis(250);
-                for g in &mut games {
-                    // The last rounds are quiet; before, everybody has gone to one of the sets.
-                    if round == 90 || round < 90 && roll(8) == 0 {
+                for (n, g) in (0..).zip(&mut games) {
+                    // The last rounds are quiet; before, each has gone to one of the sets, 2.5 s after the other.
+                    let last = 60 + 10 * n;
+                    if round == last || round < last && roll(8) == 0 {
                         let to = sets[roll(3) as usize];
                         if to != g.at {
                             (g.at, g.held) = (to, HashMap::new());
