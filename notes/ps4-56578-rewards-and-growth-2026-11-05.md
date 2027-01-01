@@ -156,6 +156,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `grimoire.triggers` | What unlocks a card | Server-side; callers unlock explicitly | placeholder |
 | `records.complete` | A record completes when every objective reaches its value | Manifest | verified |
 | `reputation.bonus` | A worn class item's Champion perk, and a reputation booster for two hours, each give 10 % more of their reputation | The texts name no number; 10 % is a player's memory of the class items | placeholder |
+| `radiant_light` | After a cleared Nightfall every gain of experience is 25 % more until the weekly reset (Radiant Light) | The perk's text (1578005732) has no number; 25 % is Project Golden Age's, from play and the wiki | placeholder |
 | `records.book_points` | 1,000 book progression per record | Needs evidence | placeholder |
 | `records.rewards` | Rank rewards from the manifest, each claimed once | Manifest | verified |
 | `quests.advance` | A step completes with its objectives; the next in the questline follows | Manifest (questline order) | community |
@@ -163,7 +164,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 Count:
 - 24 verified;
 - 21 community;
-- 25 placeholder.
+- 26 placeholder.
 
 ## Evidence needed, by rule
 

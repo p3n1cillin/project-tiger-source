@@ -95,8 +95,14 @@ pub(super) fn record_completion(s: &mut Snapshot, content: u16, b: &BountyRow, n
     Ok(())
 }
 
+/// `amount` experience with Radiant Light's share.
+fn lit(s: &Snapshot, amount: u32) -> u32 {
+    super::radiant_light::raised(amount, super::radiant_light::per_cent(|k| s.attribute(k)))
+}
+
 /// `amount` experience for the character.
 fn character_xp(s: &mut Snapshot, amount: u32, curves: Option<&crate::progression::Curves>) -> Result<String, String> {
+    let amount = lit(s, amount);
     let g = crate::progression::add_xp(&mut s.profile, curves.ok_or("no curves")?, amount).map_err(|e| e.to_string())?;
     s.touch(Touch::Profile);
     Ok(format!("+{amount} XP (level {} -> {})", g.level_before, g.level_after))
@@ -108,6 +114,7 @@ const BOUNTY_GEAR_PER_MILLE: u32 = 200;
 
 /// `amount` experience for the equipped subclass, `per_mille` of it for each other equipped item.
 fn gear_xp(s: &mut Snapshot, amount: u32, per_mille: u32) {
+    let amount = lit(s, amount);
     for id in s.equipped() {
         let Some(mut e) = s.elements.get(&id).cloned() else { continue };
         if el::u16_at(&e, el::GRID) == 0xFFFF {
@@ -137,7 +144,7 @@ pub(super) fn pay_step(s: &mut Snapshot, amount: u32, reputation: &[(u32, u32)],
     for id in s.equipped() {
         let Some(mut e) = s.elements.get(&id).cloned() else { continue };
         if crate::player_store::SUBCLASS_GRIDS.iter().any(|g| g.contains(&el::u16_at(&e, el::GRID))) {
-            let xp = el::u32_at(&e, el::XP).saturating_add(amount);
+            let xp = el::u32_at(&e, el::XP).saturating_add(lit(s, amount));
             el::set_i32(&mut e, el::XP, xp as i32);
             s.set_element(id, e);
         }

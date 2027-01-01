@@ -39,6 +39,7 @@ pub mod infusion;
 pub mod item_lock;
 pub mod kill_xp;
 pub mod packages;
+pub mod radiant_light;
 pub mod record_books;
 pub mod reputation_boost;
 pub mod sleeper;

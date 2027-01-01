@@ -350,6 +350,17 @@ impl ClearXp {
             Self::Cut(s.parse().ok()?)
         })
     }
+
+    /// With `per_cent` more ([`crate::investment::radiant_light`]).
+    pub fn raised(self, per_cent: u32) -> Self {
+        let more = |n| crate::investment::radiant_light::raised(n, per_cent);
+        match self {
+            Self::InAll(n) => Self::InAll(more(n)),
+            Self::First(first, later) => Self::First(more(first), more(later)),
+            Self::Cut(n) => Self::Cut(more(n)),
+            Self::Full(n) => Self::Full(more(n)),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default)]

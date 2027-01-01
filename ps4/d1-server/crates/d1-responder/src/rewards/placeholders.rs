@@ -57,6 +57,10 @@ pub const XP_SHARE_PER_MILLE: u32 = 1000;
 /// both texts say "increases" and no number; 10 is what a player remembers of the class items, and is reused for the boosters.
 pub const REPUTATION_BONUS_PER_CENT: u32 = 10;
 
+/// `radiant_light`: how much more experience a Guardian gains after the week's Nightfall. ⚠ STAND-IN: the perk's text says "increases" and
+/// no number; 25 is Project Golden Age's, from play and the wiki.
+pub const RADIANT_LIGHT_PER_CENT: u32 = 25;
+
 /// `kill.xp`: the XP a kill pays whose report names no enemy (`D1_KILL_XP`, set to this in the full-game profile).
 /// ⚠ STAND-IN: the commonest amount of 1008 kills in six live captures (build 51539): 20 (353 kills),
 /// 35 (104), 55 (36), probably minor, major and ultra enemies. The enemy's rank is not readable from
@@ -122,5 +126,6 @@ pub const ALL: &[(&str, &str)] = &[
     ("relic.drop", "RELIC_PER_MILLE = 10"),
     ("crux.drop", "CRUX_DROP_PER_CENT = 5"),
     ("reputation.bonus", "REPUTATION_BONUS_PER_CENT = 10"),
+    ("radiant_light", "RADIANT_LIGHT_PER_CENT = 25"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),
 ];
