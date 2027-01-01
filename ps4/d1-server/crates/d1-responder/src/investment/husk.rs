@@ -29,11 +29,12 @@ fn was(of: &[u32], kind: u32) -> bool {
 }
 
 /// The progressions only kills fill (`rewards/tables/progressions.tsv`), and the kills that do.
-const HUNGERS: [(u32, &[u32]); 4] = [
-    (3_063_842_802, &[HIVE, THRALL, ACOLYTE, KNIGHT, WIZARD, OGRE]), // r1_s2_weapons_exotic_auto_rifle0
-    (3_260_692_385, &[KNIGHT]),                                      // d15.v260.auto_rifle0_knight
-    (774_953_669, &[THRALL]),                                        // d15.v260.auto_rifle0_thrall
-    (741_293_903, &[WIZARD]),                                        // d15.v260.auto_rifle0_wizard
+/// With what one kill is worth: the content has the steps, not what the live service gave for a kill.
+const HUNGERS: [(u32, &[u32], u32); 4] = [
+    (3_063_842_802, &[HIVE, THRALL, ACOLYTE, KNIGHT, WIZARD, OGRE], 1), // r1_s2_weapons_exotic_auto_rifle0
+    (3_260_692_385, &[KNIGHT], ph::HUSK_KNIGHT),                         // d15.v260.auto_rifle0_knight
+    (774_953_669, &[THRALL], ph::HUSK_THRALL),                           // d15.v260.auto_rifle0_thrall
+    (741_293_903, &[WIZARD], ph::HUSK_WIZARD),                           // d15.v260.auto_rifle0_wizard
 ];
 
 const HUSK: u32 = 2_168_530_918;
@@ -62,10 +63,10 @@ pub struct Kills {
     pub playlist: u32,
 }
 
-/// What a grid of `progression` gains: `xp`, or for a weapon that eats, one for each of `kills` it made of its kind.
+/// What a grid of `progression` gains: `xp`, or for a weapon that eats, what each of `kills` it made of its kind is worth.
 pub fn gain(progression: u32, xp: u32, kills: &[Kills]) -> u32 {
-    let Some((_, food)) = HUNGERS.iter().find(|h| h.0 == progression) else { return xp };
-    kills.iter().filter(|k| k.of.contains(&AUTO_RIFLE) && food.iter().any(|f| was(&k.of, *f))).map(|k| k.count).sum()
+    let Some((_, food, worth)) = HUNGERS.iter().find(|h| h.0 == progression) else { return xp };
+    kills.iter().filter(|k| k.of.contains(&AUTO_RIFLE) && food.iter().any(|f| was(&k.of, *f))).map(|k| k.count.saturating_mul(*worth)).sum()
 }
 
 /// [`gain`] for an item's element.
@@ -131,7 +132,7 @@ mod tests {
             assert!(tables().grids[&a.talent_grid].nodes.iter().any(|n| n.index == node), "{weapon}");
             assert!(crate::content::item_index(next).is_some() && b.primary_min >= a.primary_min, "{next}");
         }
-        for (progression, _) in HUNGERS {
+        for (progression, ..) in HUNGERS {
             assert_eq!(BECOMES.iter().filter(|b| tables().grids[&tables().items[&b.0].talent_grid].progression == progression).count(), 1);
         }
     }
@@ -141,11 +142,11 @@ mod tests {
         let of = |husk: u32| tables().grids[&tables().items[&husk].talent_grid].progression;
         let some = [kills(2, &[2389, 2512, AUTO_RIFLE, THRALL, HIVE]), kills(1, &[AUTO_RIFLE, KNIGHT, HIVE]), kills(4, &[1261, KNIGHT, HIVE]), kills(8, &[AUTO_RIFLE, 3246, 3856])];
         assert_eq!(gain(of(HUSK), 700, &some), 3, "any Hive, with an auto rifle");
-        assert_eq!(gain(of(HUSKS_3[0]), 700, &some), 1);
-        assert_eq!(gain(of(HUSKS_3[1]), 700, &some), 2);
+        assert_eq!(gain(of(HUSKS_3[0]), 700, &some), ph::HUSK_KNIGHT);
+        assert_eq!(gain(of(HUSKS_3[1]), 700, &some), 2 * ph::HUSK_THRALL);
         assert_eq!(gain(of(HUSKS_3[2]), 700, &some), 0);
         let wizards = [kills(3, &[AUTO_RIFLE, KNIGHT, WIZARD, HIVE])];
-        assert_eq!([HUSKS_3[0], HUSKS_3[2]].map(|h| gain(of(h), 700, &wizards)), [0, 3], "a Wizard's kill lists the Knights' number too");
+        assert_eq!([HUSKS_3[0], HUSKS_3[2]].map(|h| gain(of(h), 700, &wizards)), [0, 3 * ph::HUSK_WIZARD], "a Wizard's kill lists the Knights' number too");
         assert_eq!(gain(of(HUSK), 700, &[]), 0, "experience is no food");
         assert_eq!(gain(of(2_168_530_919), 700, &some), 700, "an Eidolon Ally takes experience");
     }
