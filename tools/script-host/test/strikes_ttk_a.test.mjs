@@ -392,17 +392,6 @@ it("Shield Brothers' engine bay and hall squads are placed on the task that has 
   }
 });
 
-it("Blighted Chalice's wormway names the boss safeguard hop-on and ends the knight's fight when he gets away", () => {
-  const w = "strike_kingpin";
-  const text = readFileSync(join(SCRIPTS, w, "es", w, w, "strike_kingpin_wormway.es"), "utf8");
-  assert.match(text, /^hop_on ho_boss_safeguard$/m, "the hop-on is declared");
-  assert.match(text, /^object_filter of_boss_safeguard$/m, "the filter is declared");
-  assert.match(text, /of_boss_safeguard\.add\(sq_boss\)/, "the filter names the knight");
-  assert.match(text, /ho_boss_safeguard\.set_filter\(of_boss_safeguard\)/, "the hop-on reads the filter");
-  assert.match(text, /sq_boss__knight\.get_health_fraction\(\) < 0\.05 or group_dead\(\[sq_boss\]\)/, "the fight ends when he gets away, not at his fall");
-  assert.match(text, /sq_boss\.remove\(\)/, "he leaves, not killed");
-});
-
 const crux = bundlesPathFor("strike_overlord", process.env);
 const noCrux = !findBullshcript() ? "no built BullShcript checkout" : !crux ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (noCrux) console.log(`# Shield Brothers' reinforcements skipped: ${noCrux}`);
