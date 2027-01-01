@@ -706,9 +706,9 @@ function Get-D1ServerPorts([int]$LowPortOffset, [bool]$Move, [int[]]$Busy) {
     })
     [pscustomobject]@{ Host = $ports; Moved = $moved }
 }
-function Assert-D1ServerPortsFree([int]$LowPortOffset = 0, [int[]]$Ports = @()) {
+function Assert-D1ServerPortsFree([int]$LowPortOffset = 0, [int[]]$Ports = @(), [int]$Editor = 8788) {
     if (-not $Ports) { $all = (Get-D1ServerPorts $LowPortOffset $false @()).Host; $Ports = $all.Keys | Where-Object { $_ -ne 4110 } | ForEach-Object { $all[$_] } }
-    $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in ($Ports + 8788) })
+    $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in ($Ports + $Editor) })
     if (-not $busy.Count) { return }
     # Name the program holding each port: a player's own proxy or dev server on 8080 is fixed by closing it, and the message
     # has to say which program that is.
@@ -950,7 +950,7 @@ if ($NoServers) {
     if ($friends -in 'host', 'serve') { $serverPorts = Get-D1ServerPorts 0 $false @(); foreach ($p in @($serverPorts.Host.Keys)) { $serverPorts.Host[$p] = $p + $FriendsPortOffset } }
     $port = $serverPorts.Host
     foreach ($m in $serverPorts.Moved) { $from, $to = $m -split '='; Write-Host "port $from is used by another program; Destiny uses $to instead" }
-    Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or ($ActivityHost -and $MovePorts -and -not $NoEmulator) } | ForEach-Object { $port[$_] })
+    Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or ($ActivityHost -and $MovePorts -and -not $NoEmulator) } | ForEach-Object { $port[$_] }) $(if ($friends -in 'host', 'serve') { 8788 + $FriendsPortOffset } else { 8788 })
     # The servers listen on $target (the lab address, or the contained network's host side); what they tell the game is $LabIp either way.
     # With ports 80/443 moved (contained network only) both responders are told; the game still dials 80 and 443.
     $portWords = @(if ($LowPortOffset -gt 0 -or $serverPorts.Moved -or $friends) { '--http-ports', "$($port[80]),$($port[8080]),$($port[31315]),$(if ($friends) { 8788 + $FriendsPortOffset } else { 8788 })", '--tls-ports', "$($port[443]),$($port[32556])" })
@@ -997,7 +997,7 @@ if ($NoServers) {
         # beside This PC's own, never in them.
         foreach ($kv in 'D1_STORE=1', "D1_STORE_DIR=$(Join-Path $friendsDir 'store')", 'D1_STORE_PLAYER=together-host', "D1_STORE_CONTROL=$(Join-Path $out 'store-control.txt')", 'D1_STORE_IMPORT=',
             'D1_MP=1', 'D1_MP_ONE_PLAYER=0', 'D1_AH_SHARED_INSTANCES=1', 'D1_AH_DISTINCT_HOST_IDS=1', 'D1_AH_PUBLIC_GROW=1', 'D1_SOCIAL=1', 'D1_SOCIAL_STOCK=0',
-            'D1_CREATE_IF_NEW=1', 'D1_CHARACTER_SELECT=1', 'D1_MM_MIN_PLAYERS=', 'D1_MM_START_WAIT_S=') {
+            'D1_CREATE_IF_NEW=1', "D1_CHARACTER_SELECT=$(if ($friends -eq 'serve') { 0 } else { 1 })", 'D1_MM_MIN_PLAYERS=', 'D1_MM_START_WAIT_S=') {
             $k, $v = $kv -split '=', 2
             $serverEnv[$k] = $v
         }
