@@ -136,6 +136,11 @@ pub struct Account {
 /// is; absent: the first. Each starts with item instances of its own ([`fixture_instance`]). `attributes`, as a server
 /// from before keeps those when it writes the record, and a number given twice would be an item given twice.
 const ATTR_MADE: &str = "guardian.made";
+/// The Iron Banner's progression, its entry in a profile, and the event its standing is of ([`d1_bap::iron_banner::began`]):
+/// "Event Standing starts anew with every Iron Banner" (the faction's own text). When in between it goes is ours: as the next begins.
+const IRON_BANNER: &str = "faction_event_iron_banner";
+const IRON_BANNER_INDEX: u16 = 131;
+const IRON_BANNER_EVENT: &str = "iron_banner.event";
 
 fn made_in(attributes: &BTreeMap<String, Value>) -> u32 {
     attributes.get(ATTR_MADE).and_then(Value::as_u64).and_then(|n| n.try_into().ok()).unwrap_or(0)
@@ -2313,7 +2318,14 @@ impl Store {
         let native = curve.runtime_index.and_then(|index| self.chr().profile_object.as_ref()
             .and_then(|o| progression::progressions(o).get(&index).map(|p| u64::from(p.0))))
             .unwrap_or(0);
-        let existing = native.max(self.chr().progress.get(name).copied().unwrap_or(0));
+        let mut existing = native.max(self.chr().progress.get(name).copied().unwrap_or(0));
+        if name == IRON_BANNER {
+            let event = d1_bap::iron_banner::began(unix_now());
+            let kept = self.chr_mut().attributes.insert(IRON_BANNER_EVENT.into(), event.into());
+            if kept.and_then(|k| k.as_u64()).is_some_and(|k| k < event) {
+                existing = 0;
+            }
+        }
         let Some(total) = existing.checked_add(u64::from(amount)).filter(|n| *n <= u64::from(u32::MAX)) else {
             return format!("⛔ {name}: reputation overflow; unchanged");
         };
@@ -2392,7 +2404,13 @@ impl Store {
     /// the Gunsmith's weapons can be tested again, Radiant Light is out, and the Prison of Elders' weekly arenas are open marks again.
     pub fn end_weeks_at_signon(&mut self, now: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
         let tests = crate::vendors::armsday::week(crate::tables::tables(), now as i64);
-        let weeks: [(&str, u64, fn(&mut [u8])); 3] = [
+        let event = d1_bap::iron_banner::began(now);
+        // Standing from before the event was kept with it: of the newest one, so that nobody loses a rank in the middle of it.
+        if self.chr().progress.get(IRON_BANNER).is_some_and(|p| *p > 0) {
+            self.chr_mut().attributes.entry(IRON_BANNER_EVENT.into()).or_insert_with(|| event.into());
+        }
+        let weeks: [(&str, u64, fn(&mut [u8])); 4] = [
+            (IRON_BANNER_EVENT, event, |o| drop(progression::set_progress(o, IRON_BANNER_INDEX, 0))),
             (radiant_light::WEEK, crate::investment::allegiance::week_of(now), |o| radiant_light::show(o, false)),
             (crate::investment::allegiance::WEEK, crate::investment::allegiance::week_of(now), crate::investment::allegiance::forget),
             (crate::investment::starter_quest::TESTS_WEEK, tests, crate::vendors::conditions::forget_tests),
@@ -2415,12 +2433,18 @@ impl Store {
         };
         over.iter().for_each(|w| w.2(&mut object));
         let marks = prison_over && crate::frontier::forget_prison(&mut object);
+        let summary = Some(summarize(&object, &self.curves));
         let c = self.chr_mut();
         c.attributes.insert(prison.into(), week.into());
         if over.is_empty() && !marks {
             return false;
         }
         over.iter().for_each(|w| drop(c.attributes.remove(w.0)));
+        if over.iter().any(|w| w.0 == IRON_BANNER_EVENT) {
+            c.progress.remove(IRON_BANNER);
+            c.reputation_pending.remove(IRON_BANNER);
+            c.summary = summary;
+        }
         c.profile_object = Some(object);
         c.profile_stale = true;
         true
@@ -12768,6 +12792,30 @@ mod tests {
         assert_eq!(marks(&s), [2, 2, 2], "finished this week");
         assert!(s.end_weeks_at_signon(now + 7 * 86_400, |_| panic!("decoded already")));
         assert_eq!(marks(&s), [2, 0, 0]);
+    }
+
+    #[test]
+    fn the_standing_with_the_iron_banner_is_one_events() {
+        let d = tempdir("iron-banner-standing");
+        let mut s = open(&d.0, &Sources::default());
+        assert_eq!(s.curves.by_name(IRON_BANNER).and_then(|c| c.runtime_index), Some(IRON_BANNER_INDEX));
+        s.set_profile(b"p1", "push");
+        s.adopt_object(b"p1", profile_object()).unwrap();
+        let standing = |s: &Store| (PlayerStore::reputation(s, IRON_BANNER).map_or(0, |r| r.0), progression::progressions(s.chr().profile_object.as_ref().unwrap()).get(&IRON_BANNER_INDEX).map_or(0, |p| p.0));
+        s.add_reputation(IRON_BANNER, 1300);
+        s.add_reputation(IRON_BANNER, 100);
+        assert_eq!(standing(&s), (1400, 1400), "one event");
+        // Still signed in as the next one begins.
+        s.chr_mut().attributes.insert(IRON_BANNER_EVENT.into(), 1.into());
+        s.add_reputation(IRON_BANNER, 100);
+        assert_eq!(standing(&s), (100, 100));
+        // A save from before the event was kept loses nothing now, and all of it once the next begins.
+        s.chr_mut().attributes.remove(IRON_BANNER_EVENT);
+        s.end_weeks_at_signon(unix_now(), |_| panic!("decoded already"));
+        assert_eq!(standing(&s), (100, 100));
+        assert!(s.end_weeks_at_signon(unix_now() + 90 * 86_400, |_| panic!("decoded already")));
+        assert_eq!(standing(&s), (0, 0));
+        assert!(!s.end_weeks_at_signon(unix_now() + 90 * 86_400, |_| panic!("decoded already")));
     }
 
     /// p1b/p2: a reputation saved while no profile object was decoded reaches the profile served

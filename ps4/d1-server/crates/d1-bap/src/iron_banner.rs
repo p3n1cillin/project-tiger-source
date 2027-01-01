@@ -35,6 +35,15 @@ pub fn flags(now: u64) -> Vec<u16> {
     event.map(|e| [&[ON][..], &e.2].concat()).unwrap_or_default()
 }
 
+/// When the newest event that has begun by `now` began: the standing with the Iron Banner is of that one alone.
+pub fn began(now: u64) -> u64 {
+    let back = crate::trials_weekends::years_back(now, EVENTS[EVENTS.len() - 1].1);
+    match EVENTS.iter().rev().find(|e| e.0 <= now - back) {
+        Some(e) => e.0 + back,
+        None => (EVENTS[EVENTS.len() - 1].0 + back).saturating_sub(crate::trials_weekends::YEAR),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,5 +75,9 @@ mod tests {
         assert!(flags(1_799_171_999).is_empty());
         assert_eq!(flags(1_799_172_000), [ON, 3919, 3923, 3924, 3933, 3937]);
         assert!(flags(1_799_744_400).is_empty());
+        // The event before it, then its own, for all four weeks; and over the years' seam it never goes back.
+        assert_eq!([1_799_171_999, 1_799_172_000, 1_799_744_400].map(began), [1_795_543_200, 1_799_172_000, 1_799_172_000]);
+        let all: Vec<u64> = hours(1_798_750_800).chain(hours(1_798_750_800 + crate::trials_weekends::YEAR)).map(began).collect();
+        assert!(all.is_sorted() && all.iter().collect::<BTreeSet<_>>().len() == 2 * EVENTS.len() + 1);
     }
 }
