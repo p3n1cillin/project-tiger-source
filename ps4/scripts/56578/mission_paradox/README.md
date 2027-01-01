@@ -100,7 +100,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 - The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`), the objectives' own incoming and completion lines beyond waiting on them.
 - The pit floor trigger.
-- The bridge's blight spawners and spawn points, the wall, blocker and blight objects, the monitor, the volumes and the AI objective (the vault's gate, the bridge door, the Taken area effect and the pit's door are ordered; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1); the vault's squads and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).
+- The bridge's blight spawners and spawn points, the blocker and blight objects, the monitor, the volumes and the AI objective (the vault's gate, the bridge door, the Taken area effect and the pit's door are ordered; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1); the vault's squads and gate performance (`0x795379bc`) and the baby ruins' squad (`0xa83a643e`).
 - The pit's wave 2 to 4 boss and spawn squads, the detain applicator, the weakness hop-on, the blight spawners, the boss performance, look trigger and chase points, the AI objective.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

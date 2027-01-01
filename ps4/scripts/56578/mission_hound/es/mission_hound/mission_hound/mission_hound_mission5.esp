@@ -6,14 +6,18 @@
 # Phase 5, phase_trenches_infiltrate: the trenches. Two objectives in the order of their names
 # (ours): trenches_go_to_exterior_obj (a volume with its own trigger; done when it has fired,
 # inferred; in game this wait would stall if the trigger never fires) and
-# trenches_destroy_aaguns_generic_obj (no trigger of its own; done once the trench squads are
-# dead, inferred). The trenches bundle (bundle_56182075, slice 160) places its trench squads (the
-# dreg, captain, Vandal and Servitor squads) as the second objective starts, one group after the
-# other (ours); its tank, skiff, reinforcement and melee squads are placed by the next phase. Each
-# gun is a moment of the voice lines (bundle_ed59edab).
+# trenches_destroy_aaguns_generic_obj (no trigger of its own; done once the three guns are shot,
+# as footage of the original shows; with the trench squads dead it waits 120 s more at most,
+# ours). The trenches bundle (bundle_56182075, slice 160) places its trench squads (the dreg,
+# captain, Vandal and Servitor squads) as the second objective starts, one group after the other
+# (ours); its tank, skiff, reinforcement and melee squads are placed by the next phase. Each gun
+# is a moment of the voice lines (bundle_ed59edab).
 
 mission_hound_goto_nav trenches_go_to_exterior_obj
 mission_hound_objective trenches_destroy_aaguns_generic_obj
+nav_point turret_aagun_polip_1_nav_point
+nav_point turret_aagun_polip_2_nav_point
+nav_point turret_aagun_polip_3_nav_point
 encounter_handle bundle_56182075
 encounter_handle bundle_ed59edab
 
@@ -31,15 +35,29 @@ def guns_down():
         n = n + 1
     return n
 
+def mark_gun():  # the next one that stands (the order of their names, ours)
+    if bundle_56182075.turret_aagun_destruct_1.o_siva_tendril_cloud.is_alive():
+        trenches_destroy_aaguns_generic_obj._player_objective.nav_point_activate(turret_aagun_polip_1_nav_point)
+    elif bundle_56182075.turret_aagun_destruct_2.o_siva_tendril_cloud.is_alive():
+        trenches_destroy_aaguns_generic_obj._player_objective.nav_point_activate(turret_aagun_polip_2_nav_point)
+    elif bundle_56182075.turret_aagun_destruct_3.o_siva_tendril_cloud.is_alive():
+        trenches_destroy_aaguns_generic_obj._player_objective.nav_point_activate(turret_aagun_polip_3_nav_point)
+
 script sc_moments():
     bundle_ed59edab.dialogue_hound_bunker_060_010_player_trigger.reset()
     sleep_until(bundle_ed59edab.dialogue_hound_bunker_060_010_player_trigger.is_triggered())
     bundle_ed59edab.reach(12)
 
 script sc_guns():
+    trenches_destroy_aaguns_generic_obj._player_objective.progress_activate(0, 3)
+    mark_gun()
     sleep_until(guns_down() >= 1)
+    trenches_destroy_aaguns_generic_obj._player_objective.progress_update(1)
+    mark_gun()
     bundle_ed59edab.reach(13)
     sleep_until(guns_down() >= 2)
+    trenches_destroy_aaguns_generic_obj._player_objective.progress_update(2)
+    mark_gun()
     bundle_ed59edab.reach(14)
 
 script main():
@@ -52,7 +70,9 @@ script main():
     bundle_56182075.begin_trenches()
     sc_guns.wake()
     sleep_until(bundle_56182075.trenches_cleared() or bundle_56182075.targets_gone_5())
+    sleep_until_timeout(bundle_56182075.targets_gone_5(), 120)  # the guns are what ends it (footage of the original); the limit is ours
     bundle_ed59edab.reach(15)
+    trenches_destroy_aaguns_generic_obj._player_objective.nav_point_clear()
     trenches_destroy_aaguns_generic_obj.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

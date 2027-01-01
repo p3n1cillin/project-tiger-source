@@ -50,3 +50,10 @@ script ss_quest_nitrogen():
 def open_recorded():
     o_door_lowergarden.create()
     o_door_lowergarden.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x12face9e", "music", "0x1")
+# end of recorded sequences

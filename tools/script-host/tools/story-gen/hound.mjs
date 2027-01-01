@@ -122,9 +122,9 @@ bluff_goto_bunker_objective.finish()`,
       name: "phase_bunker_takedown",
       region: BUNKER_REGION,
       short: "the bunker",
-      comment: `the bunker. Four objectives in the order of their names (ours): bunker_go_to_gun_obj (a volume with its own trigger), bunker_goto_shield_obj and bunker_destroy_generators_generic_obj (no trigger of their own) and bunker_go_to_trenches_obj (a volume with its own trigger). The two goto objectives are done when their triggers have fired (inferred; in game these waits would stall if the triggers never fire). The bunker bundle (${BUNKER}, slice 32) places its exterior squads as the first objective starts, its interior squads with the second (done once the exterior and interior squads are dead; inferred), the top squads and the second interior squad with the third (done once they are dead; ours). The phase's dialogue trigger at the shield (bunker_dialogue_50_10_player_trigger) and each generator are moments of the voice lines (${VOICE}). Its other two (30_20 and 040_035) are not used: both transcripts of the original have the lines of these numbers elsewhere.`,
+      comment: `the bunker. Four objectives in the order of their names (ours): bunker_go_to_gun_obj (a volume with its own trigger), bunker_goto_shield_obj and bunker_destroy_generators_generic_obj (no trigger of their own) and bunker_go_to_trenches_obj (a volume with its own trigger). The two goto objectives are done when their triggers have fired (inferred; in game these waits would stall if the triggers never fire). The bunker bundle (${BUNKER}, slice 32) places its exterior squads as the first objective starts, its interior squads with the second (done once they are dead or 15 s later: footage of the original shows the generators' objective come in the middle of the fight), the top squads and the second interior squad with the third (done once both generators are shot; with the top squads dead it waits 120 s more at most, ours). The phase's dialogue trigger at the shield (bunker_dialogue_50_10_player_trigger) and each generator are moments of the voice lines (${VOICE}). Its other two (30_20 and 040_035) are not used: both transcripts of the original have the lines of these numbers elsewhere.`,
       objectives: ["bunker_go_to_gun_obj", "bunker_goto_shield_obj", "bunker_destroy_generators_generic_obj", "bunker_go_to_trenches_obj"],
-      decls: [["trigger_volume", "bunker_dialogue_50_10_trigger_volume"], ["player_trigger", "bunker_dialogue_50_10_player_trigger"]],
+      decls: [["trigger_volume", "bunker_dialogue_50_10_trigger_volume"], ["player_trigger", "bunker_dialogue_50_10_player_trigger"], ["nav_point", "hound_bunker_generator_1_nav_point"], ["nav_point", "hound_bunker_generator_2_nav_point"]],
       encs: [BUNKER],
       handles: [VOICE],
       defs: `script sc_moments():
@@ -133,9 +133,15 @@ bluff_goto_bunker_objective.finish()`,
     ${VOICE}.reach(9)
 
 script sc_generators():
+    bunker_destroy_generators_generic_obj._player_objective.progress_activate(0, 2)
+    bunker_destroy_generators_generic_obj._player_objective.nav_point_activate(hound_bunker_generator_1_nav_point)
     sleep_until(not ${BUNKER}.bunker_int_destruct_1.o_siva_tendril_cloud.is_alive() or not ${BUNKER}.bunker_int_destruct_2.o_siva_tendril_cloud.is_alive())
+    bunker_destroy_generators_generic_obj._player_objective.progress_update(1)
+    if not ${BUNKER}.bunker_int_destruct_1.o_siva_tendril_cloud.is_alive():
+        bunker_destroy_generators_generic_obj._player_objective.nav_point_activate(hound_bunker_generator_2_nav_point)
     ${VOICE}.reach(10)
     sleep_until(${BUNKER}.targets_gone_4())
+    bunker_destroy_generators_generic_obj._player_objective.progress_update(2)
     ${VOICE}.reach(11)`,
       body: `sc_moments.wake()
 bunker_go_to_gun_obj.announce()
@@ -144,12 +150,14 @@ sleep_until(bunker_go_to_gun_obj.reached())
 bunker_go_to_gun_obj.finish()
 bunker_goto_shield_obj.announce()
 ${BUNKER}.begin_interior()
-sleep_until(${BUNKER}.interior_cleared())
+sleep_until_timeout(${BUNKER}.interior_cleared(), 15)  # read from footage of the original, one observation: the generators come while the fight goes on
 bunker_goto_shield_obj.finish()
 bunker_destroy_generators_generic_obj.announce()
 ${BUNKER}.begin_top()
 sc_generators.wake()
 sleep_until(${BUNKER}.top_cleared())
+sleep_until_timeout(${BUNKER}.targets_gone_4() or ${TRENCHES}.passed(), 120)  # the shield stands until both are shot; the limit is ours
+bunker_destroy_generators_generic_obj._player_objective.nav_point_clear()
 bunker_destroy_generators_generic_obj.finish()
 bunker_go_to_trenches_obj.announce()
 sleep_until(bunker_go_to_trenches_obj.reached())
@@ -159,8 +167,9 @@ bunker_go_to_trenches_obj.finish()`,
       name: "phase_trenches_infiltrate",
       region: "turret",
       short: "the trenches' exterior, the AA guns",
-      comment: `the trenches. Two objectives in the order of their names (ours): trenches_go_to_exterior_obj (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires) and trenches_destroy_aaguns_generic_obj (no trigger of its own; done once the trench squads are dead, inferred). The trenches bundle (${TRENCHES}, slice 160) places its trench squads (the dreg, captain, Vandal and Servitor squads) as the second objective starts, one group after the other (ours); its tank, skiff, reinforcement and melee squads are placed by the next phase. Each gun is a moment of the voice lines (${VOICE}).`,
+      comment: `the trenches. Two objectives in the order of their names (ours): trenches_go_to_exterior_obj (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires) and trenches_destroy_aaguns_generic_obj (no trigger of its own; done once the three guns are shot, as footage of the original shows; with the trench squads dead it waits 120 s more at most, ours). The trenches bundle (${TRENCHES}, slice 160) places its trench squads (the dreg, captain, Vandal and Servitor squads) as the second objective starts, one group after the other (ours); its tank, skiff, reinforcement and melee squads are placed by the next phase. Each gun is a moment of the voice lines (${VOICE}).`,
       objectives: ["trenches_go_to_exterior_obj", "trenches_destroy_aaguns_generic_obj"],
+      decls: [["nav_point", "turret_aagun_polip_1_nav_point"], ["nav_point", "turret_aagun_polip_2_nav_point"], ["nav_point", "turret_aagun_polip_3_nav_point"]],
       encs: [TRENCHES],
       handles: [VOICE],
       defs: `def guns_down():
@@ -173,15 +182,29 @@ bunker_go_to_trenches_obj.finish()`,
         n = n + 1
     return n
 
+def mark_gun():  # the next one that stands (the order of their names, ours)
+    if ${TRENCHES}.turret_aagun_destruct_1.o_siva_tendril_cloud.is_alive():
+        trenches_destroy_aaguns_generic_obj._player_objective.nav_point_activate(turret_aagun_polip_1_nav_point)
+    elif ${TRENCHES}.turret_aagun_destruct_2.o_siva_tendril_cloud.is_alive():
+        trenches_destroy_aaguns_generic_obj._player_objective.nav_point_activate(turret_aagun_polip_2_nav_point)
+    elif ${TRENCHES}.turret_aagun_destruct_3.o_siva_tendril_cloud.is_alive():
+        trenches_destroy_aaguns_generic_obj._player_objective.nav_point_activate(turret_aagun_polip_3_nav_point)
+
 script sc_moments():
     ${VOICE}.dialogue_hound_bunker_060_010_player_trigger.reset()
     sleep_until(${VOICE}.dialogue_hound_bunker_060_010_player_trigger.is_triggered())
     ${VOICE}.reach(12)
 
 script sc_guns():
+    trenches_destroy_aaguns_generic_obj._player_objective.progress_activate(0, 3)
+    mark_gun()
     sleep_until(guns_down() >= 1)
+    trenches_destroy_aaguns_generic_obj._player_objective.progress_update(1)
+    mark_gun()
     ${VOICE}.reach(13)
     sleep_until(guns_down() >= 2)
+    trenches_destroy_aaguns_generic_obj._player_objective.progress_update(2)
+    mark_gun()
     ${VOICE}.reach(14)`,
       body: `sc_moments.wake()
 trenches_go_to_exterior_obj.announce()
@@ -191,7 +214,9 @@ trenches_destroy_aaguns_generic_obj.announce()
 ${TRENCHES}.begin_trenches()
 sc_guns.wake()
 sleep_until(${TRENCHES}.trenches_cleared())
+sleep_until_timeout(${TRENCHES}.targets_gone_5(), 120)  # the guns are what ends it (footage of the original); the limit is ours
 ${VOICE}.reach(15)
+trenches_destroy_aaguns_generic_obj._player_objective.nav_point_clear()
 trenches_destroy_aaguns_generic_obj.finish()`,
     },
     {

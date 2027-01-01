@@ -44,4 +44,9 @@ script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     sleep(2.9)
     dialog_20_10_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xc5052fd1", "music", "0x1")
 # end of recorded sequences

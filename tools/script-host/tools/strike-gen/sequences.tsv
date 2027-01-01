@@ -2405,6 +2405,8 @@ quest_deadflower	2fe3797f	plant0sight_breach_phase.plant_beacon0._incoming_seque
 quest_deadflower	2fe3797f	plant1_wall_phase.plant_beacon1._completion_sequence	start	report	plant1_wall_phase._generic_ring	0.0	1	our scripts name it: left to them
 quest_deadflower	2fe3797f	plant2_core_phase.plant_beacon2._completion_sequence	start	report	plant2_core_phase._object	2.4	1	our scripts name it: left to them
 quest_deadflower	2fe3797f	race_wall_phase._sequence_race_outro	start	objective_done	race_wall_phase.quest_deadflower_race._player_objective	0.2	1	-
+# quest_deadflower's score: Dread Patrol. Its first section begins with the mission (ours); no moment is known for the others.
+quest_deadflower	2fe3797f	music	mask:1	start	lifetime	0.0	0	-
 quest_helium	45b25feb	seq_hive_announce	start	order	o_spawn0	4.1	1	nothing recorded within 3 s before it
 # quest_helium's score: Shadow Call. final_fight begins with the last group, victory with the objective's end (inferred).
 quest_helium	683d842a	music	mask:1	start	lifetime	0.0	0	-
@@ -2446,6 +2448,8 @@ quest_lithium	525631ef	msm_lit_050_010_seq	start	fallen	sq_spider_boss	2.4	1	-
 quest_lithium	e879375c	music	mask:1	start	lifetime	0.0	0	-
 quest_lithium	e879375c	music	mask:3	at	bundle_75bb76f0|sc_boss|place_squads([sq_spider_boss], [])	0.0	0	-
 quest_lithium	e879375c	music	mask:7	objective_done	lithium_mesa_main_phase.lithium_main_mesa_objective._player_objective	0.0	0	-
+# quest_nitrogen's score: Blood in the Garden. Its first section begins with the mission (ours); no moment is known for the others.
+quest_nitrogen	12face9e	music	mask:1	start	lifetime	0.0	0	-
 quest_oxygen	38520963	msm_oxy_020_010_seq	start	monitor	pm_strike2_valley	2.6	1	a report our scripts do not wait for
 # quest_oxygen: two bundles have a `boss`; the content's outer objective names 5b08155e's (its _squad row and that squad share one import id).
 # msm_oxy_040 is said only inside tv_dialog, the outer gatehouse's ground: its wave is that bundle's too. msm_oxy_070 is the last line by number, and
@@ -2455,6 +2459,8 @@ quest_oxygen	38520963	msm_oxy_040_010_seq	start	fallen	5b08155e:quest_encounter_
 quest_oxygen	38520963	msm_oxy_050_010_seq	start	order	music	0.0	1	the event's row is not in our scripts
 quest_oxygen	38520963	msm_oxy_060_010_seq	start	order	music	0.0	1	the event's row is not in our scripts
 quest_oxygen	38520963	msm_oxy_070_010_seq	start	fallen	1bd970ae:quest_encounter_wave01.primary_squads[1]	1.2	1	-
+# quest_oxygen's score: A New Den. Its first section begins with the mission (ours); no moment is known for the others.
+quest_oxygen	b4b6ec30	music	mask:1	start	lifetime	0.0	0	-
 quest_paper	73f53631	taken_invasion_party[0].taken_invasion_spawn[0]._sequence	start	slice	slice 00000060	2.0	1	cued by entering an area: our host has no question for a slice
 quest_paper	73f53631	taken_invasion_party[0].taken_invasion_spawn[0]._sequence	stop	after	taken_invasion_party[2].taken_invasion_spawn[2]._sequence	0.0	1	nothing here starts the piece
 quest_paper	73f53631	taken_invasion_party[1].taken_invasion_spawn[1]._sequence	start	slice	slice 00000060	2.7	1	cued by entering an area: our host has no question for a slice
@@ -2473,11 +2479,15 @@ quest_paper	941b9b76	goto_subway_phase._seq_disciples_spawn	start	fallen	_sq_mai
 quest_paper	941b9b76	subway_action_phase._seq_way_to_subway_clear	start	objective_done	subway_action_phase.pf_obj_find_vekron._player_objective	0.0	1	-
 quest_paper	941b9b76	subway_boss_phase._seq_boss_spawning	start	placed	subway_boss_phase._sq_cloud_squad_boss	0.0	1	-
 quest_paper	941b9b76	subway_boss_phase.pf_obj_kill_vekron._completion_sequence	start	order	_music_score_paper	0.0	1	not every recording with the cue has it
+# quest_paper's score: A Spark in Shadow. Its first section begins with the mission (ours); no moment is known for the others.
+quest_paper	941b9b76	_music_score_paper	mask:1	start	lifetime	0.0	0	-
 quest_peekaboo	2f95385a	dialog_20_10_sequence	start	objective_done	destroy_blights_objective._player_objective	0.0	1	-
 quest_peekaboo	2f95385a	dialog_20_13_sequence	start	objective_done	kill_taken_objective._player_objective	0.0	1	-
 quest_peekaboo	2f95385a	dialog_20_15_sequence	start	slice	slice 00000038	0.0	1	-
 quest_peekaboo	2f95385a	dialog_20_20_sequence	start	order	music	0.0	1	the event's row is not in our scripts
 quest_peekaboo	2f95385a	dialog_30_10_sequence	start	objective_done	kill_wizards_objective._player_objective	1.5	1	-
+# quest_peekaboo's score: Blighted Coven. Its first section begins with the mission (ours); no moment is known for the others.
+quest_peekaboo	2f95385a	music	mask:1	start	lifetime	0.0	0	-
 quest_radium	1a6154a3	seq_light_event_sound	start	report	o_core_lights	0.0	1	loops, and no stop of it that is sure to come can be ordered
 quest_radium	1a6154a3	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 quest_radium	1a6154a3	seq_music_rasputin	mask:1	with_start	seq_music_rasputin	0.0	1	-
@@ -2583,6 +2593,8 @@ quest_sightline	dc9b54a6	taken_invasion_party[3].taken_invasion_spawn[2]._sequen
 quest_sightline	dc9b54a6	taken_invasion_party[3].taken_invasion_spawn[2]._sequence	stop	report	taken_invasion_party[0].taken_area_fx_object	1.7	2	the area's Taken invasion, which no script of ours runs
 quest_sightline	dc9b54a6	taken_invasion_party[3].taken_invasion_spawn[3]._sequence	start	order	taken_fx_objects[0]	0.0	2	the area's Taken invasion, which no script of ours runs
 quest_sightline	dc9b54a6	taken_invasion_party[3].taken_invasion_spawn[3]._sequence	stop	after	taken_invasion_party[0].taken_invasion_spawn[3]._sequence	0.0	2	the area's Taken invasion, which no script of ours runs
+# quest_sightline's score: Kings of Decay. Its first section begins with the mission (ours); no moment is known for the others.
+quest_sightline	c5052fd1	music	mask:1	start	lifetime	0.0	0	-
 raid_epiphany	f8df2296	seq_roar	start	placed	sq_glyph_guardian[0]	0.0	1	our scripts name it: left to them
 raid_epiphany	f8df2296	seq_roar	stop	placed	sq_wave_trash[7]	0.9	1	our scripts name it: left to them
 # raid_promise's score: Wrath of the Machine. entering_wall, emerge_from_wall, jump, vault, bridge_to_boss and drop_to_boss begin in the volumes the content names for them (known) and are enabled a step before. boss_appears and
