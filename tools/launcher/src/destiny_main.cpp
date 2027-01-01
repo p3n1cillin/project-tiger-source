@@ -110,7 +110,7 @@ constexpr int kIdOrbit = 101, kIdMission = 102, kIdTower = 105;  // WM_COMMAND i
 constexpr UINT_PTR kTimer = 1;
 constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
-constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
+constexpr UINT kMsgFriends = WM_APP + 4;  // a friends or clan request of the web home finished (siteReplies)
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
 constexpr UINT kMsgCleaning = WM_APP + 6;   // old session folders are being removed (wParam 1) or done (0)
 constexpr UINT kMsgReset = WM_APP + 7;      // a "start over" on a hosted server was answered (resetReply)
@@ -2570,23 +2570,23 @@ d1l::InfoSnapshot webInfo() {
 }
 
 std::mutex friendsLock;
-std::string friendsReply;  // the newest state/friends message of the worker thread (friendsLock)
+std::vector<std::string> siteReplies;  // the state/friends and state/clan messages of the worker threads (friendsLock)
 
-// One friends request on a worker thread; the answer is posted to the web UI from the UI thread (kMsgFriends).
-void friendsRequest(const std::string& op, const std::string& name) {
+// One friends or clan request on a worker thread; the answer is posted to the web UI from the UI thread (kMsgFriends).
+void siteListRequest(const d1l::BridgeAction& action) {
     const HWND window = app.window;
     std::string key = d1_hosted::loadKey();
     if (key.empty()) {
-        if (app.webUi) app.webUi->postMessageJson(d1l::encodeFriendsMessage(0, "") );
+        if (app.webUi) app.webUi->postMessageJson(action.type == d1l::ActionType::Clan ? d1l::encodeClanMessage(0, "") : d1l::encodeFriendsMessage(0, ""));
         return;
     }
     try {
-        std::thread([window, op, name, key = std::move(key)]() mutable {
-            std::string message = d1_hosted::friendsMessage(key, op, name);
+        std::thread([window, clan = action.type == d1l::ActionType::Clan, op = action.target, name = action.name, tag = action.tag, key = std::move(key)]() mutable {
+            std::string message = clan ? d1_hosted::clanMessage(key, op, name, tag) : d1_hosted::friendsMessage(key, op, name);
             d1_hosted::wipe(key);
             {
                 std::lock_guard<std::mutex> g(friendsLock);
-                friendsReply = std::move(message);
+                siteReplies.push_back(std::move(message));
             }
             PostMessageW(window, kMsgFriends, 0, 0);
         }).detach();
@@ -2823,7 +2823,8 @@ void webUiMessage(const std::string& json) {
         break;
     }
     case d1l::ActionType::Friends:
-        friendsRequest(action.target, action.name);
+    case d1l::ActionType::Clan:
+        siteListRequest(action);
         break;
     case d1l::ActionType::Play: {
         if (app.phase != Phase::Choose || !webHomeShown()) break;
@@ -3328,12 +3329,12 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
 #ifdef D1L_WEBVIEW_UI
     case kMsgFriends: {
-        std::string message;
+        std::vector<std::string> messages;
         {
             std::lock_guard<std::mutex> g(friendsLock);
-            message.swap(friendsReply);
+            messages.swap(siteReplies);
         }
-        if (app.webUi && !message.empty()) app.webUi->postMessageJson(message);
+        if (app.webUi) for (const std::string& message : messages) app.webUi->postMessageJson(message);
         return 0;
     }
     case kMsgLanguages: {  // syncWebHome() sends the page the list

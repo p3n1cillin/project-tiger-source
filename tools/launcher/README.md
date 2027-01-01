@@ -640,3 +640,4 @@ A **Game language** list (English, Français, Español, Deutsch, Italiano, Japan
 like the render size. The voices of This PC follow it (`Get-D1VoiceManifest`). Nothing saved leaves the emulator's own setting. The game shows the language only if the copy of the game includes it.
 Side panels, each polled at most once a minute on a thread of its own (not while `D1_LOCAL_RELAY_URL` is set): players online (`GET /api/players-online`), this week's rotation (`GET /api/rotation`; no items shows "Rotation not published yet" with the week's date), server status (Online when players-online answered, else Unreachable) and News (the `/api/notice` line). Anything not fetched yet says "Not available".
 Friends (Our servers) talks to `GET/POST <site>/api/friends[/request|accept|decline|remove]` with the tester key as Bearer token.
+Clan (Our servers) does the same with `GET/POST <site>/api/clans[/create|join|leave|invite|kick|open|close]`; `/clan` in Discord is the other way in.

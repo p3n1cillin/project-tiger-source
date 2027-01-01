@@ -149,6 +149,7 @@ std::string testRelayFromEnvText(std::string_view envText);
 
 // --- friends (GET/POST <site>/api/friends, the tester key as the Bearer token) ----------------------------------------------------
 constexpr const char* kFriendsEndpoint = "https://d1reimagined.com/api/friends";
+constexpr const char* kClansEndpoint = "https://d1reimagined.com/api/clans";
 
 // A Retry-After header (seconds) as whole minutes, rounded up, at least 1; 0 for no number (a date, empty, too long).
 int retryAfterMinutesOf(std::string_view header);

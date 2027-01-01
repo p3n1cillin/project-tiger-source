@@ -6,6 +6,7 @@
 //        -> 200 the same shape, or 4xx {"error":"text"}. Auth as /api/friends.
 //   /clan in Discord does the same (clanInteraction).
 //   GET  /api/internal/clans (Bearer TESTER_KEYS_TOKEN) -> {"clans":[{"id","name","tag","members":["name"]}]}, for the VPS's clans.tsv.
+// An answer stays under the 16 KB the launcher reads, with 200 members too.
 // The game has room for a name of 26 characters, a tag of 4 and 200 members. A founder who leaves hands over to whoever
 // joined first; a clan nobody is left in goes, except the project's own (id 1).
 import {authorizeTester} from './tester-relay.mjs';
@@ -23,8 +24,8 @@ export async function clanState(env,me,now=Date.now()){
  const own=await mine(env,me);
  const members=own?(await env.DB.prepare(`SELECT a.name,m.role,p.account live FROM clan_members m JOIN tester_accounts a ON a.account=m.account
   LEFT JOIN presence p ON p.account=m.account AND p.seen_at>? WHERE m.clan=? ORDER BY m.role='founder' DESC,m.joined_at,a.name`).bind(new Date(now-FRESH_MS).toISOString(),own.id).all()).results||[]:[];
- const invites=(await env.DB.prepare('SELECT c.name FROM clan_invites i JOIN clans c ON c.id=i.clan WHERE i.account=? ORDER BY i.created_at').bind(me).all()).results||[];
- const all=(await env.DB.prepare('SELECT c.name,c.tag,c.open,COUNT(a.account) n FROM clans c LEFT JOIN clan_members m ON m.clan=c.id LEFT JOIN tester_accounts a ON a.account=m.account GROUP BY c.id ORDER BY n DESC,c.id LIMIT 50').all()).results||[];
+ const invites=(await env.DB.prepare('SELECT c.name FROM clan_invites i JOIN clans c ON c.id=i.clan WHERE i.account=? ORDER BY i.created_at LIMIT 20').bind(me).all()).results||[];
+ const all=(await env.DB.prepare('SELECT c.name,c.tag,c.open,COUNT(a.account) n FROM clans c LEFT JOIN clan_members m ON m.clan=c.id LEFT JOIN tester_accounts a ON a.account=m.account GROUP BY c.id ORDER BY n DESC,c.id LIMIT 30').all()).results||[];
  return {clan:own?{name:own.name,tag:own.tag,open:!!own.open,founder:own.role==='founder',members:members.map(m=>({name:m.name,founder:m.role==='founder',online:!!m.live}))}:null,
   invites:invites.map(i=>i.name),clans:all.map(c=>({name:c.name,tag:c.tag,open:!!c.open,members:c.n}))};
 }

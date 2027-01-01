@@ -331,6 +331,15 @@ std::string friendsMessage(const std::string& key, const std::string& op, const 
     return message;
 }
 
+std::string clanMessage(const std::string& key, const std::string& op, const std::string& name, const std::string& tag) {
+    const bool get = op == "refresh";
+    HttpAnswer a = siteRequest(get ? L"GET" : L"POST", (std::string(d1l::kClansEndpoint) + (get ? "" : "/" + op)).c_str(), key,
+                               get ? std::string() : d1l::clanRequestBody(name, tag));
+    std::string message = d1l::encodeClanMessage(a.status, a.body);
+    wipe(a.body);
+    return message;
+}
+
 d1l::AccountAnswer fetchAccount(const std::string& key) {
     HttpAnswer a = siteRequest(L"GET", d1l::kAccountEndpoint, key, {});
     d1l::AccountAnswer answer = d1l::parseAccountAnswer(a.status, a.body, a.retryAfter, false);
