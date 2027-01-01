@@ -88,7 +88,7 @@ pub(crate) fn tested_sub(weapon: u16) -> Option<usize> {
 /// A new week: every weapon can be tested again.
 pub(crate) fn forget_tests(profile: &mut [u8]) {
     for (_, sub) in tested() {
-        if let Some(b) = profile.get_mut(crate::player_store::layout::COMPLETIONS + sub) {
+        if let Some(b) = profile.get_mut(crate::progression::layout::COMPLETIONS + sub) {
             *b = 0;
         }
     }

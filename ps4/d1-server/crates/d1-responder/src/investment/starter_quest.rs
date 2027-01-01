@@ -1368,11 +1368,11 @@ mod tests {
             assert_eq!(s.reputation_grants.len(), 1);
             // "Already Tested" until the Gunsmith's next week.
             let sub = crate::vendors::conditions::tested_sub(RIFLE).unwrap();
-            assert_eq!(s.profile[crate::player_store::layout::COMPLETIONS + sub], 2);
+            assert_eq!(s.profile[crate::progression::layout::COMPLETIONS + sub], 2);
             assert!(s.attribute(TESTS_WEEK).is_some());
             assert!(crate::tables::tables().field_tests.keys().all(|c| crate::vendors::conditions::tested_sub(*c).is_some()));
             crate::vendors::conditions::forget_tests(&mut s.profile);
-            assert_eq!(s.profile[crate::player_store::layout::COMPLETIONS + sub], 0);
+            assert_eq!(s.profile[crate::progression::layout::COMPLETIONS + sub], 0);
         });
     }
 
