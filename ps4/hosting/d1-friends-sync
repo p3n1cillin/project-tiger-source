@@ -4,7 +4,8 @@
 1. Pull the accepted friend pairs from the website (/api/internal/friends) into /srv/d1/private/friends.tsv, one pair a line
    `<nameA>\t<nameB>` (Guardian names as in the relay's keys.json). Written only when valid and different, with write-new + mv;
    a failed or odd answer keeps the last good file.
-2. Push who has a live set right now (/api/internal/presence): open sessions of the dashboard's metrics.db mapped to Guardian
+2. The same with the clans (/api/internal/clans) into clans.tsv, `<id>\t<name>\t<tag>\t<member>,<member>,...` a line.
+3. Push who has a live set right now (/api/internal/presence): open sessions of the dashboard's metrics.db mapped to Guardian
    accounts through /srv/d1-relay/keys.json. A failed push changes nothing (the site counts a list older than 150 s as offline)."""
 import json, os, re, sqlite3, sys, time, urllib.request, grp
 # The site's internal API root (ends in /api/internal/), from d1-friends-sync.service's EnvironmentFile.
@@ -16,32 +17,50 @@ KEYS = '/srv/d1-relay/keys.json'
 DB = '/var/lib/d1-dashboard/metrics.db'
 token = open('/etc/d1-relay/keys-feed.token').read().strip()
 H = {'Authorization': 'Bearer ' + token, 'User-Agent': 'd1-friends-sync'}
+CLANS = '/srv/d1/private/clans.tsv'
 NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{2,15}')
+# As the website takes them (worker/clans.mjs): nothing that could end a field or a line.
+CLAN, TAG = re.compile(r"[A-Za-z0-9 '&!.-]{3,26}"), re.compile(r'[A-Za-z0-9]{1,4}')
 
 def call(path, data=None):
     req = urllib.request.Request(BASE + path, headers=H, method='PUT' if data is not None else 'GET',
                                  data=None if data is None else json.dumps(data).encode())
     return json.load(urllib.request.urlopen(req, timeout=20))
 
+def keep(path, text):
+    try:
+        if open(path).read() == text:
+            return
+    except FileNotFoundError:
+        pass
+    with open(path + '.new', 'w') as f:
+        f.write(text)
+    os.chmod(path + '.new', 0o640)
+    os.chown(path + '.new', 0, grp.getgrnam('d1srv').gr_gid)
+    os.replace(path + '.new', path)
+    print(f'{os.path.basename(path)} updated: {text.count(chr(10))} line(s)')
+
+def clan_ok(c):
+    return (isinstance(c.get('id'), int) and c['id'] > 0 and CLAN.fullmatch(c['name']) and TAG.fullmatch(c['tag'])
+            and isinstance(c['members'], list) and all(NAME.fullmatch(m) for m in c['members']))
+
 try:
     pairs = call('friends').get('pairs')
     if isinstance(pairs, list) and all(isinstance(p, list) and len(p) == 2 and all(isinstance(n, str) and NAME.fullmatch(n) for n in p) for p in pairs):
-        text = ''.join(f'{a}\t{b}\n' for a, b in pairs)
-        try:
-            same = open(TSV).read() == text
-        except FileNotFoundError:
-            same = False
-        if not same:
-            with open(TSV + '.new', 'w') as f:
-                f.write(text)
-            os.chmod(TSV + '.new', 0o640)
-            os.chown(TSV + '.new', 0, grp.getgrnam('d1srv').gr_gid)
-            os.replace(TSV + '.new', TSV)
-            print(f'friends.tsv updated: {len(pairs)} pair(s)')
+        keep(TSV, ''.join(f'{a}\t{b}\n' for a, b in pairs))
     else:
         print('friends feed rejected: unexpected shape', file=sys.stderr)
 except Exception as e:
     print(f'friends fetch failed: {type(e).__name__}', file=sys.stderr)
+
+try:
+    clans = call('clans')['clans']
+    if isinstance(clans, list) and all(clan_ok(c) for c in clans):
+        keep(CLANS, ''.join(f"{c['id']}\t{c['name']}\t{c['tag']}\t{','.join(c['members'])}\n" for c in clans))
+    else:
+        print('clans feed rejected: unexpected shape', file=sys.stderr)
+except Exception as e:
+    print(f'clans fetch failed: {type(e).__name__}', file=sys.stderr)
 
 try:
     accounts = {k['tester']: k['account'] for k in json.load(open(KEYS))['keys'] if k.get('account')}
