@@ -208,6 +208,13 @@ class Messages(unittest.TestCase):
         self.assertEqual(B.notice_banner((0, "Back soon."), 5), "Back soon.")
         self.assertEqual((B.notice_banner(n, 10300), B.notice_banner(None, 0), B.notice_file_text(n, 10300)), ("", "", ""))
         self.assertEqual(B.notice_file_text(n, 9000), "v1\n10000\nBack soon.\n")
+        with tempfile.TemporaryDirectory() as d:
+            moved = Path(d) / "take-over" / "moved"
+            self.assertEqual(B.notice_file_text(None, 0, Path(d)), "")
+            moved.parent.mkdir()
+            for text, want in (("v1\n0\nOn a player's PC.\n", "v1\n0\nOn a player's PC.\n"), ("", "")):
+                moved.write_text(text, encoding="utf-8")
+                self.assertEqual(B.notice_file_text(None, 0, Path(d)), want)
         self.assertEqual(B.rotation_text('{"items":[{"kind":"Strike","name":"A"},{"name":"B"}]}'), "Strike: A; B")
         self.assertEqual(B.rotation_text('{"week_start":"2026-12-15T00:00","items":[]}'), "Rotation not published yet (week of 2026-12-15)")
         self.assertEqual(B.site_api_url("https://example.invalid/a/b?c", "/api/x", lambda u: True), "https://example.invalid/api/x")

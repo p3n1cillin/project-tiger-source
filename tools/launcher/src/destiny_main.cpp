@@ -769,7 +769,12 @@ void syncNoticeFile() {
     const std::wstring path = noticeFilePath();
     if (path.empty()) return;
     // Own local servers: the emulator is never given a hosted notice, whatever the board holds.
-    const std::string want = localView().state == d1l::LocalRelay::State::Active ? std::string() : d1l::noticeFileContent(noticeBoard().get(), unixNow());
+    std::string want = localView().state == d1l::LocalRelay::State::Active ? std::string() : d1l::noticeFileContent(noticeBoard().get(), unixNow());
+    // On a player's PC while Our servers are down: the relay client's own words (docs/players-pcs-take-over.md).
+    if (app.hosted) {
+        const std::string moved = readFile(d1l::userFolder(d1lw::envVar(L"LOCALAPPDATA")) + L"\\take-over\\moved");
+        if (moved.rfind("v1\n", 0) == 0 && moved.size() <= 600) want = moved;
+    }
     if (noticeFileLast && *noticeFileLast == want) return;
     if (!(want.empty() ? clearNoticeFile(path) : replaceFileAtomically(path, want))) return;  // tried again at the next tick
     noticeFileLast = want;

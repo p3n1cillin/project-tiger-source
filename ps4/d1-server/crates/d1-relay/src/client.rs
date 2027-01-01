@@ -645,7 +645,7 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 match t.outage(move || { let url = url.clone(); async move { connect(&url).await.is_ok() } }).await {
                     Ok(o) => {
                         outage = Some(o);
-                        t.moved(false);
+                        t.moved(None);
                         let _ = events.send(ClientEvent::Servers("none"));
                         continue;
                     }
@@ -742,7 +742,7 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 // install the session before announcing it: a connection accepted after Ready must find it
                 let _ = cur_tx.send(Some(mux.clone()));
                 if let (Some(t), true) = (&cfg.take_over, came) {
-                    t.moved(true);
+                    t.moved(Some(with_player.is_none()));
                 }
                 if peer.is_some() && peer != peer_told {
                     peer_told = peer;

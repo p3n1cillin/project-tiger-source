@@ -38,6 +38,8 @@ the key that signs in, only when our record still has that revision, only throug
 switch on our side. It can't be made honest: the record comes from a PC its owner controls, so a cheater could give themselves any item, level or
 currency the reader takes. Limits would be needed first (what can be earned in the time the outage took), or only experience and quest steps.
 
+The game shows one line while it plays on a player's PC, which says so; the launchers hand it on within a minute.
+
 ## Who could do what
 
 - The tester key and the install id never go to another player's PC; the connection's own key says who it is. None of our keys are on players' PCs:

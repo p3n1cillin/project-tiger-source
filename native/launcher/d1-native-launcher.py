@@ -2314,7 +2314,7 @@ def keep_notice(playing, every=60):
                     body = answer.read(bridge.INFO_MAX + 1).decode("utf-8", "replace")
             except (UpdateError, OSError, ValueError):
                 pass
-            text = bridge.notice_file_text(bridge.parse_notice(body), time.time())
+            text = bridge.notice_file_text(bridge.parse_notice(body), time.time(), data_dir())
             NOTICE_FILE.parent.mkdir(parents=True, exist_ok=True)
             tmp.write_text(text, encoding="utf-8", newline="\n")
             tmp.replace(NOTICE_FILE)

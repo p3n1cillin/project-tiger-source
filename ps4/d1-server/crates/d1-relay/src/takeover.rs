@@ -249,10 +249,15 @@ impl TakeOver {
         Ok(Arc::new(TakeOver { plan: watch::channel(Plan::Wait).0, node: Default::default(), me: key.public().to_string(), key, score, cfg, st: Mutex::new(State { company, word, ..Default::default() }) }))
     }
 
-    /// For the game (native/src/d1again.c): its servers are at another place now; not while there are none.
-    pub fn moved(&self, somewhere: bool) {
+    /// The file `moved`: there while the game has servers again after it lost them (native/src/d1again.c). In it, on a player's PC, is what the
+    /// game shows of it, as a notice file (emulator/src/core/d1_notice.h), which the launchers hand on.
+    pub fn moved(&self, to: Option<bool>) {
         let f = self.cfg.dir.join("moved");
-        let _ = if somewhere { std::fs::write(f, "") } else { std::fs::remove_file(f) };
+        let _ = match to {
+            None => std::fs::remove_file(f),
+            Some(true) => std::fs::write(f, ""),
+            Some(false) => std::fs::write(f, "v1\n0\nOur servers are down: playing on a player's PC. What you earn there is not kept.\n"),
+        };
     }
 
     pub fn offer(&self) -> Offer {

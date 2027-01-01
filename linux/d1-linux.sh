@@ -985,7 +985,7 @@ cmd_run() {
     has_cmd openssl || die "openssl is needed (a short-lived certificate for the sign-on names)"
     if [[ -n "$SERVE" ]]; then NET=contained; HOST_IP="$CONTAINED_HOST"; else choose_net || exit 1; fi   # only the relay server beside them talks to them
     [[ -n "$SERVE" || "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is new on Linux; D1_LINUX_NET=lab (after net-up) is the older route."
-    [[ -n "$SERVE" ]] || check_net
+    [[ -n "$SERVE" ]] || { check_net; rm -f "$TAKEOVER_DIR/moved"; }   # what an earlier session on Our servers left
     # Leftovers of an earlier run that ended without its cleanup (terminal closed): only the pids that run wrote down.
     stop_leftovers "$bin"
     local move=0
