@@ -370,6 +370,9 @@ export class SimClient {
       // Armed anew: an entry counts again, also for a player who stands in it.
       const again = !had || had.at !== s.armedAt;
       this.show(key, { armed: s.enabled === true, at: s.armedAt, fired: again ? false : had.fired, inside: again ? false : had.inside });
+    } else if (kind === "ghostLink") {
+      // The auto player's Ghost scans what is offered (3 s, ours). shortcut: from wherever it stands, until a map names the link's place.
+      if (s.enabled && this.auto) this.later(3, () => this.seen.get(key) === text && this.input({ type: "ghost_scan", bundle: item.bundle, type_index: item.typeIndex, epoch: s.epoch, done: true }));
     } else if (kind === "sequence") {
       const playing = Boolean(s.playing);
       const until = playing ? this.t + (this.rows.get(key)?.row.sequenceDurationSeconds || 3) : 0;
