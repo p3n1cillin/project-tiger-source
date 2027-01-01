@@ -1365,10 +1365,13 @@ fn with_perks(content: u16, (soid, wire): (u64, Vec<u8>)) -> (u64, Vec<u8>) {
 }
 
 fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: crate::vendors::purchase::BuyOptions) -> anyhow::Result<String> {
-    let p = with_wire_store(st, |w, sales| {
+    let (p, order) = with_wire_store(st, |w, sales| {
         let m = crate::social_hooks::market(sales);
         let chr = w.character.id;
-        crate::vendors::purchase::buy(w, &m, chr, vendor, sale, crate::social_hooks::clock(stamp), opts).map_err(|e| e.to_string())
+        let p = crate::vendors::purchase::buy(w, &m, chr, vendor, sale, crate::social_hooks::clock(stamp), opts).map_err(|e| e.to_string())?;
+        let key = format!("{}{}", crate::vendors::armsday::ORDER_KEY, p.item.content);
+        let placed = (m.t.category_title(vendor, sale) == crate::vendors::armsday::FOUNDRY_ORDERS).then(|| crate::store::PlayerStore::counter(w, chr, &key));
+        Ok((p, placed.map(|week| (key, week))))
     })?;
     let sidecar = if p.item.instance != 0 {
         let drop_light = crate::content::drop_light_enabled();
@@ -1398,6 +1401,15 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         });
         if let Some(Err(e)) = noted {
             tracing::warn!("      ⛔ vendor {vendor} sale {sale} was given for nothing and is NOT on the record: {e:#}");
+        }
+    }
+    if let Some((key, week)) = order {
+        let noted = crate::player_store::with_store(|s| {
+            s.set_character_attribute(&key, week.into());
+            s.save_now("a Gunsmith's order was placed")
+        });
+        if let Some(Err(e)) = noted {
+            tracing::warn!("      ⛔ the Gunsmith's order {} is NOT on the record: {e:#}", p.item.content);
         }
     }
     crate::social_hooks::bridge_progressions();

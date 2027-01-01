@@ -3883,6 +3883,7 @@ fn with_quest_values(body: Vec<u8>, splice: fn(&[u8], &[(u16, u32)]) -> Option<V
     let mut values = Vec::new();
     frontier::add_values(&mut values);
     investment::starter_quest::serve_values(&mut values);
+    vendors::armsday::serve_values(&mut values);
     if values.is_empty() {
         return body;
     }

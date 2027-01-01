@@ -292,6 +292,14 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     } else {
         tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", out.len());
     }
+    // Last, so that no mission loses its place to a counter.
+    let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
+    let orders = crate::vendors::armsday::open(crate::tables::tables(), d1_bap::modifier_weeks::now());
+    for f in petra.into_iter().chain(orders).filter(|_| crate::social_hooks::enabled()) {
+        if !hold(&mut out, &[f]) {
+            tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
+        }
+    }
     out
 }
 
