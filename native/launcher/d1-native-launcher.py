@@ -3731,6 +3731,8 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_TOWER_NPCS"] = Switch()
             cl.addWidget(toggle_row("Tower characters", "On This PC, an Orbit session places the characters of all three Tower areas (the Cryptarch, "
                                     "the Postmaster, the Gunsmith...), not only Tower North's. On by default.", self.f["D1_LAUNCHER_TOWER_NPCS"]))
+            self.f["D1_LAUNCHER_DIRECT"] = Switch()
+            cl.addWidget(toggle_row("Connect straight to other players", "Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address. On by default.", self.f["D1_LAUNCHER_DIRECT"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
@@ -4067,7 +4069,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 w.setCurrentText(val)
             elif isinstance(w, QCheckBox):
-                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS") else val == "1")
+                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT") else val == "1")
         self.load_native_settings()
         self.tiger_edit.setText(str(tiger_dir() or read_native().get("D1N_TIGER", "")))
         self.validate_paths()
@@ -4148,7 +4150,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 upd[k] = w.currentText().strip()
             elif isinstance(w, QCheckBox):
-                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS"):
+                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT"):
                     upd[k] = "" if w.isChecked() else "0"
                 else:
                     upd[k] = "1" if w.isChecked() else ""
@@ -4935,8 +4937,19 @@ class Launcher(QMainWindow):
             self.enqueue(items)
 
     # ---------------------------------------------------------------- Play and Stop
+    def tell_direct(self):
+        """Once, before the first session that can connect this PC to other players' (D1_LAUNCHER_DIRECT)."""
+        env = read_env()
+        if env.get("D1_LAUNCHER_DIRECT") == "0" or env.get("D1_LAUNCHER_DIRECT_TOLD") == "1":
+            return
+        write_env({"D1_LAUNCHER_DIRECT_TOLD": "1"})
+        QMessageBox(QMessageBox.Icon.Information, "Straight connections between players", "Your game connects straight to the PCs of the players you play with: less delay. "
+                    "Your PC and theirs can then see each other's internet address. You can turn this off in Settings: \"Connect straight to other players\".", parent=self).open()
+
     def on_play(self):
         hosted = self.rb_hosted.isChecked()
+        if hosted:
+            self.tell_direct()
         session = self.session.currentData()
         self.qs.setValue("servers", "hosted" if hosted else "local")
         self.qs.setValue("play_start", session)

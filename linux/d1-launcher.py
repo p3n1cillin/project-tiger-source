@@ -3727,6 +3727,15 @@ class Launcher(QMainWindow):
             os._exit(0)                                        # no Qt teardown: a web page still loading can abort it
         self.ui_send(bridge.init_message(version_text(v) if v else "", self.release_text(), REL is not None, "local" if self.rb_local.isChecked() else "hosted"))
         self.ui_push()
+        self.tell_direct()
+
+    def tell_direct(self):
+        """Once, before the first session that can connect this PC to other players' (D1_LAUNCHER_DIRECT)."""
+        env = read_env()
+        if env.get("D1_LAUNCHER_DIRECT") == "0" or env.get("D1_LAUNCHER_DIRECT_TOLD") == "1":
+            return
+        write_env({"D1_LAUNCHER_DIRECT_TOLD": "1"})
+        QMessageBox(QMessageBox.Icon.Information, "Straight connections between players", bridge.DIRECT_TOLD, parent=self).open()
 
     # update/retry
     def ui_update_retry(self, act):
@@ -4239,6 +4248,8 @@ class Launcher(QMainWindow):
             cl.addWidget(toggle_row("Show what I'm playing in Discord", "Discord rich presence: \"Playing Project Tiger\" with where you are "
                                     "(In orbit, The Tower, a mission). Discord's own activity sharing must be on too. On by default.",
                                     self.f["D1_LAUNCHER_DISCORD"]))
+            self.f["D1_LAUNCHER_DIRECT"] = Switch()
+            cl.addWidget(toggle_row("Connect straight to other players", "Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address. On by default.", self.f["D1_LAUNCHER_DIRECT"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
             cl.addWidget(toggle_row("Start the item manager with the launcher", "With a Test server Play on This PC, starts the item manager too "
                                     "(in this older window without the web screen: when the launcher starts). It ends when the launcher closes. Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
@@ -4613,7 +4624,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 w.setCurrentText(val)
             elif isinstance(w, QCheckBox):
-                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS") else val == "1")
+                w.setChecked(val != "0" if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT") else val == "1")
         self.size_choice.set_value(f"{env.get('D1_LAUNCHER_WIDTH') or '1920'}x{env.get('D1_LAUNCHER_HEIGHT') or '1080'}")
         self.guard_changed()
         if not REL and (not self.f["D1_SRC"].text() or not self.f["D1_EMU"].text()):
@@ -4682,7 +4693,7 @@ class Launcher(QMainWindow):
             elif isinstance(w, QComboBox):
                 upd[k] = w.currentText().strip()
             elif isinstance(w, QCheckBox):
-                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS"):
+                if k in ("D1_PC_LAYOUT", "D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_DIRECT"):
                     upd[k] = "" if w.isChecked() else "0"
                 else:
                     upd[k] = "1" if w.isChecked() else ""
@@ -5439,6 +5450,8 @@ class Launcher(QMainWindow):
             session = "orbit"          # where a new Guardian starts is up to the game and the servers
         if shared and hosted:
             session = shared
+        if hosted:
+            self.tell_direct()
         bl = self.blockers(hosted)
         if bl:
             QMessageBox.information(self, "Before we start", "\n".join(bl))

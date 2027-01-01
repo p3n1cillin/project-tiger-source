@@ -8,7 +8,7 @@ import { GameScreen } from "./GameScreen";
 
 afterEach(cleanup);
 
-const saved: GameState = { discord: true, native: false, towerNpcs: true, noIdleKick: false, ascendToLight: false, startItems: false, saved: false, error: "" };
+const saved: GameState = { discord: true, direct: true, native: false, towerNpcs: true, noIdleKick: false, ascendToLight: false, startItems: false, saved: false, error: "" };
 const none = () => undefined;
 const nav = { servers: true, onTab: none, onBack: none, onOther: none };
 const NATIVE = "Run without the emulator (experimental)";
@@ -23,11 +23,12 @@ describe("GameScreen", () => {
     const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save" });
     expect(save.disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("Show what I'm playing in Discord"));
+    fireEvent.click(screen.getByLabelText("Connect straight to other players"));
     fireEvent.click(screen.getByLabelText(NATIVE));
     fireEvent.click(screen.getByLabelText(IDLE));
     fireEvent.click(screen.getByLabelText(YEAR_ONE));
     fireEvent.click(save);
-    expect(onAction.mock.calls).toEqual([[{ type: "settings/save-game", payload: { discord: false, native: true, towerNpcs: true, noIdleKick: true, ascendToLight: true, startItems: false } }]]);
+    expect(onAction.mock.calls).toEqual([[{ type: "settings/save-game", payload: { discord: false, direct: false, native: true, towerNpcs: true, noIdleKick: true, ascendToLight: true, startItems: false } }]]);
   });
 
   it("leaves out what the install does not have, and sends its saved value back unchanged", () => {
@@ -36,6 +37,6 @@ describe("GameScreen", () => {
     expect([NATIVE, TOWER, IDLE, YEAR_ONE].map((name) => screen.queryByLabelText(name))).toEqual([null, null, null, null]);
     fireEvent.click(screen.getByLabelText("Start the item manager by itself (Test server only)"));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(onAction.mock.calls[0][0].payload).toEqual({ discord: true, native: true, towerNpcs: true, noIdleKick: false, ascendToLight: false, startItems: true });
+    expect(onAction.mock.calls[0][0].payload).toEqual({ discord: true, direct: true, native: true, towerNpcs: true, noIdleKick: false, ascendToLight: false, startItems: true });
   });
 });

@@ -96,11 +96,12 @@ class HostedStatus(unittest.TestCase):
             text = path.read_text(encoding="utf-8")
             lines = text.splitlines()
             start = next(i for i, line in enumerate(lines) if '"$bin/d1-relay" ' in line and "_d1_relay_args[@]" in line)
-            self.assertTrue(lines[start].lstrip().startswith('D1_DISCORD_STATUS_FILE="$statusfile" '), script)
-            before = "\n".join(lines[start - 6:start])
+            self.assertTrue(lines[start].lstrip().startswith('D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" '), script)
+            before = "\n".join(lines[start - 8:start])
             self.assertIn("s/^D1_DISCORD_STATUS_FILE=//p", before, script)
             self.assertIn('"$out/profile/emulator.env"', before, script)
             self.assertIn('[[ "${D1_LAUNCHER_DISCORD:-}" != 0 ]] || statusfile=""', before, script)
+            self.assertIn('local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0', before, script)
 
     def test_windows_hands_it_down_in_the_environment(self):
         # the emulator's knobs are in the environment before the boot starts, and the boot's relay inherits them

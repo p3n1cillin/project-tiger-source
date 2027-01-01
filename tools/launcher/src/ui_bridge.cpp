@@ -379,6 +379,7 @@ std::string encodeControlsMessage(const LauncherSettings& s, bool saved, std::st
 std::string encodeGameMessage(const LauncherSettings& s, bool hasNative, bool saved, std::string_view error) {
     Json payload = Json::object();
     payload["discord"] = Json::boolean(s.discord);
+    payload["direct"] = Json::boolean(s.direct);
     payload["native"] = Json::boolean(s.native);
     payload["towerNpcs"] = Json::boolean(s.towerNpcs);
     payload["noIdleKick"] = Json::boolean(s.noIdleKick);
@@ -455,7 +456,7 @@ std::string gameFromJson(const Json* p, LauncherSettings& out) {
         to = v->asBool();
         return true;
     };
-    if (!p || !p->isObject() || !flag("discord", out.discord) || !flag("native", out.native) || !flag("towerNpcs", out.towerNpcs) || !flag("noIdleKick", out.noIdleKick) || !flag("ascendToLight", out.ascendToLight) || !flag("startItems", out.startItems)) {
+    if (!p || !p->isObject() || !flag("discord", out.discord) || !flag("direct", out.direct) || !flag("native", out.native) || !flag("towerNpcs", out.towerNpcs) || !flag("noIdleKick", out.noIdleKick) || !flag("ascendToLight", out.ascendToLight) || !flag("startItems", out.startItems)) {
         return "settings/save-game requires every Game setting";
     }
     return {};

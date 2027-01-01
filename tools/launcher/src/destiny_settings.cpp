@@ -75,7 +75,7 @@ struct State {
     std::string loadedLook, loadedAim;
     bool loadedInvert = false;
     char floorFps[kField] = "", lookSens[kField] = "", aimSens[kField] = "";
-    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, native = false, noIdleKick = false, ascendToLight = false, startItems = false, autoReports = true, discord = true;
+    bool showFps = false, towerNpcs = false, pcLayout = false, prompts = false, invertY = false, teleport = false, fps60 = false, native = false, noIdleKick = false, ascendToLight = false, startItems = false, autoReports = true, discord = true, direct = true;
     std::map<std::string, std::string> keys;   // action id -> key name
     std::map<std::string, std::string> knobs;  // the file as read: keys the window does not own are kept
     int capturing = -1;                        // index into bindActions(), or -1
@@ -157,6 +157,7 @@ void applyValues(const d1l::LauncherSettings& v) {
     s.startItems = v.startItems;
     s.autoReports = v.autoReports;
     s.discord = v.discord;
+    s.direct = v.direct;
     s.prompts = v.kbmPrompts;
     copyTo(s.lookSens, v.lookSens);
     copyTo(s.aimSens, v.adsSens);
@@ -225,6 +226,7 @@ std::string save() {
     v.startItems = s.startItems;
     v.autoReports = s.autoReports;
     v.discord = s.discord;
+    v.direct = s.direct;
     v.lookSens = look;
     v.adsSens = aim;
 
@@ -378,6 +380,9 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                               {"##discord", "Show what I'm playing in Discord",
                                "Discord rich presence: \"Playing Project Tiger\" with where you are (In orbit, The Tower, a mission). Discord's own activity sharing must be on too.",
                                &s.discord},
+                              {"##direct", "Connect straight to other players",
+                               "Your game talks to the PCs of the players you play with, not only through Our servers: less delay. Your PC and theirs then see each other's internet address.",
+                               &s.direct},
                               {"##towernpcs", "Tower characters (This PC servers)", "Places the characters of all three Tower areas", &s.towerNpcs},
                               {"##noidlekick", "Never kick for inactivity (This PC servers)", "Leaves you where you are however long you do nothing. From the next Play.", &s.noIdleKick},
                               {"##ascendtolight", "Year 1 gear can reach your Light (This PC servers)",
