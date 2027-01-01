@@ -62,17 +62,19 @@ goto_bubble_block.finish()`,
       name: "recon_core_phase",
       region: "block",
       short: "recon the core, collect the loot",
-      comment: `the core. One objective, collect_loot (no trigger of its own), active in slice 0; its count goes up in one run of the live capture, but counters are not observable. The block's bundle (${BLOCK}, served on the entry to slice 0) places the first group of its squads (the summoners, the mezzanine squads, the shadows and two sentries, in the five steps that run shows them change) as the objective starts, each step once the one before is dead (ours: that the steps are sequential is not observed); the 20 object rows (dynamic and explosive) the export holds in the second bundle (${OBJECTS}, served on the same entry) are placed with them (ours). What completes the objective is not observed: the wait after the squads is an open value of ours. The loot and squad rows of the phase and the core point are not written.`,
+      comment: `the core. One objective, collect_loot (no trigger of its own), active in slice 0; its count goes up in one run of the live capture, but counters are not observable. The block's bundle (${BLOCK}, served on the entry to slice 0) places the first group of its squads (the summoners, the mezzanine squads, the shadows and two sentries, in the five steps that run shows them change) as the objective starts, each step once the one before is dead (ours: that the steps are sequential is not observed); the 20 object rows (dynamic and explosive) the export holds in the second bundle (${OBJECTS}, served on the same entry) are placed with them (ours). The objective's loot row is enabled first: in the content it and the three summoners carry one identifier, so each of them drops one. It is done once the squads are dead and three are picked up (three is ours, one for each summoner). Ours, for a pickup nobody reports: 30 s after the last squad. The core point is not written.`,
       objectives: ["collect_loot"],
+      loot: ["collect_loot"],
       encs: [BLOCK, OBJECTS],
       handles: [GATE],
       body: `collect_loot.announce()
 ${GATE}.open_gate()  # again, for a start at this phase
 # One run of the live capture shuts the catacomb gate as this objective starts; not written, so that nobody is shut out.
 ${OBJECTS}.arm_objects()
+collect_loot._loot.enable()  # before the summoners come, so that none can die first
 ${BLOCK}.begin_recon()
 sleep_until(${BLOCK}.recon_cleared())
-sleep(10)  # open value: ours, nothing observed says what completes the loot count
+sleep_until_timeout(collect_loot._loot.get_count() >= 3, 30)  # ours: a pickup may not be reported
 collect_loot.finish()`,
     },
     {

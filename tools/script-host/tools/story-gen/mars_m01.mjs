@@ -124,12 +124,15 @@ sp_objective_console.finish()`,
       name: "phase_checkpoint_boss",
       region: "cabal_checkpoint",
       short: "the boss, the loot",
-      comment: `the checkpoint's boss, slice 24. One objective, loot (no trigger): the boss part of ${CP} is placed as it starts, in the order one run of the live capture shows it (the dropship, the phalanxes, the psions, the boss, the two legionaries), and the objective is done once the boss is dead (ours). The loot row and the squad binding of the objective are not written; what the loot is, is not observed.`,
+      comment: `the checkpoint's boss, slice 24. One objective, loot (no trigger): the boss part of ${CP} is placed as it starts, in the order one run of the live capture shows it (the dropship, the phalanxes, the psions, the boss, the two legionaries), and the objective is done when what the boss drops is picked up. Its loot row is enabled as it starts, as in The World's Grave. Ours, for a pickup nobody reports: 30 s after the boss is dead.`,
       objectives: ["sp_objective_loot"],
+      loot: ["sp_objective_loot"],
       encs: [CP],
       body: `sp_objective_loot.announce()
+sp_objective_loot._loot.enable()  # before the boss comes, so that it cannot die first
 ${CP}.begin_boss()
-sleep_until(${CP}.boss_cleared())
+sleep_until(sp_objective_loot._loot.get_count() >= 1 or ${CP}.boss_cleared())
+sleep_until_timeout(sp_objective_loot._loot.get_count() >= 1, 30)  # ours: the pickup may not be reported
 sp_objective_loot.finish()
 sleep(3)  # the 56578 reference notes' wait after the loot`,
     },

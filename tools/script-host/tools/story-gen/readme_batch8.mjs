@@ -296,7 +296,7 @@ const CIRCLE = {
   orderLabel: "`capture` except the outro phase, which is inferred (above)",
   phases: [
     ["1", "`goto_block_phase`", "`breech` (8, the start)", "go to the block (the bubble objective)", "none", "ready; the objective's trigger, bound to the phase's block location (ours)"],
-    ["2", "`recon_core_phase`", "`block` (0)", "collect the loot", "`bundle_b3cdc348`, `bundle_50e92c05`", "the objects; the five recon steps one at a time (ours); a 10 s wait (open value, ours)"],
+    ["2", "`recon_core_phase`", "`block` (0)", "collect the loot", "`bundle_b3cdc348`, `bundle_50e92c05`", "the objects; the five recon steps one at a time (ours); then three pickups, or 30 s (ours)"],
     ["3", "`contain_block_phase`", "`block` (0)", "go to the carry, get the key, place the key", "`bundle_b3cdc348`", "the hound and sentry steps; the carry volume; the key taken, then placed by its bearer (inferred), each for 300 s at most (ours)"],
     ["4", "`kraken_block_phase`", "`block` (0)", "kill the Kraken", "`bundle_b3cdc348`", "the bubbling tar; the Kraken, the swarms one at a time and the adds; done once the Kraken is dead (ours)"],
     ["5", "`phase_destroyer_outro`", "`block` (0)", "none (inferred)", "none", "a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
@@ -304,11 +304,11 @@ const CIRCLE = {
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`recon_core_phase` begins at 23 s, `contain_block_phase` 125, `kraken_block_phase` 175, `phase_destroyer_outro` 306, `activity_complete` at about 309 s with 11 assists (the first phase begins at 0 s)",
   members: 117,
-  openValues: "- 10 s: what completes the loot count. Nothing in the rows or the live capture says. Open value, placeholder of ours.\n- 300 s (twice): how long the key may stay untaken, and then unplaced, before the mission goes on without it. Ours, so that a client that never reports the key does not hold the mission (it also ends the wait of a party that takes longer); the script writes one line when it happens.\n- 3 s: the wait before the activity completes. Open value, ours.\n- That the squad steps are sequential, which objective each squad belongs to and that the Kraken's squad is what the kill objective counts are ours.\n- The objects are placed with one line per element: in the offline host a loop over an array of its 20 object rows also took in same-named rows of other bundles.\n",
+  openValues: "- 3 pickups, or 30 s after the last squad: what completes the loot count. The loot row and the three summoners carry one identifier in the content; that each drops one, and the 30 s, are ours.\n- 300 s (twice): how long the key may stay untaken, and then unplaced, before the mission goes on without it. Ours, so that a client that never reports the key does not hold the mission (it also ends the wait of a party that takes longer); the script writes one line when it happens.\n- 3 s: the wait before the activity completes. Open value, ours.\n- That the squad steps are sequential, which objective each squad belongs to and that the Kraken's squad is what the kill objective counts are ours.\n- The objects are placed with one line per element: in the offline host a loop over an array of its 20 object rows also took in same-named rows of other bundles.\n",
   openList: "Open: the block-volume objective; what completes the loot objective; whether anything besides the key completes the two key objectives; what the bubbling tar does; the conditions of every trigger; the cinematics.",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
-    "The loot and squad rows of the recon phase, the block trigger, the nav points and the phase's point rows.",
+    "The block trigger, the nav points and the phase's point rows.",
     "The block's first two hounds, seventh and eighth hounds, fourth sentry, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.",
     "The tower-door device (`0x92fe2532`).",
     "The squad groups (the rows list no children).",

@@ -453,6 +453,7 @@ for (const strike of STRIKES) {
           send({ type: "squad_alive", bundle, type_index: typeIndex, count });
         };
         d.use = (name) => send({ type: "interaction", names: [rows.get(name).importIdent] });
+        d.pickup = () => send({ type: "loot", materials: [rows.get("cosmo_m0_5_phase01_hangar.obj_m0_5_loot._squad").importIdent] });
         d.trigger = () => {
           const { bundle, typeIndex } = rows.get("cosmo_m0_5_phase01_hangar.obj_m0_5_goto_hangar._player_trigger");
           send({ type: "trigger", bundle, type_index: typeIndex });
@@ -531,8 +532,11 @@ for (const strike of STRIKES) {
         d.count(ultra, 1);
         d.tick(15);
         for (const name of vandals) assert.ok(d.wasDriven(name, "squad"));
-        assert.deepEqual(d.phases(), expectedPhases.slice(0, 2), "the loot stand-in waits on the Ultra's death");
+        assert.deepEqual(d.phases(), expectedPhases.slice(0, 2), "the loot waits on the Ultra's death");
         d.count(ultra, 0);
+        d.tick(10);
+        assert.deepEqual(d.phases(), expectedPhases.slice(0, 2), "and on the pickup of what it drops, for 30 s");
+        d.pickup();
         d.tick(10);
         assert.deepEqual(d.phases(), expectedPhases);
         for (const name of vandals.slice(0, 2)) {
@@ -571,6 +575,7 @@ for (const strike of STRIKES) {
         d.count(ultra, 1);
         d.tick(2);
         d.count(ultra, 0);
+        d.pickup();
         d.hold(vandals, 3, 400);
         assert.deepEqual(d.phases(), expectedPhases, "the Ultra's death starts the Vandal phase");
         assert.equal(d.complete(), 0, "reported Vandals are waited on without a cap");
@@ -662,6 +667,7 @@ for (const strike of STRIKES) {
           d.count(ultra, 1);
           d.tick(2);
           d.count(ultra, 0);
+          d.pickup();
           d.tick(10);
           assert.deepEqual(d.phases().slice(-1), expectedPhases.slice(-1), "the Ultra's fall starts the Vandal phase");
           for (const name of vandals) {
@@ -681,6 +687,7 @@ for (const strike of STRIKES) {
         d.count(ultra, 1);
         d.tick(2);
         d.count(ultra, 0);
+        d.pickup();
         d.tick(10);
         assert.deepEqual(d.phases(), expectedPhases);
         d.hold(vandals, 2, 3);
@@ -700,6 +707,7 @@ for (const strike of STRIKES) {
         d.count(ultra, 1);
         d.tick(2);
         d.count(ultra, 0);
+        d.pickup();
         d.tick(10);
         assert.deepEqual(d.phases(), expectedPhases);
         d.hold(vandals.slice(1), 1, 1);
@@ -726,6 +734,7 @@ for (const strike of STRIKES) {
         d.count(ultra, 2);
         d.tick(3);
         d.count(ultra, 0);
+        d.pickup();
         d.tick(10);
         assert.deepEqual(d.phases(), expectedPhases, "once reported alive, its fall releases the wait");
       });
@@ -747,6 +756,7 @@ for (const strike of STRIKES) {
         d.count(ultra, 1);
         d.tick(2);
         d.count(ultra, 0);
+        d.pickup();
         d.tick(10);
         assert.deepEqual(d.phases(), expectedPhases);
         for (const name of vandals.slice(1)) {
