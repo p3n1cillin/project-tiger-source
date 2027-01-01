@@ -62,6 +62,10 @@ mission_pact_squadwait cw_9
 mission_pact_squadwait cw_10
 mission_pact_squadwait cw_11
 mission_pact_squadwait cw_12
+sequence seq_fallen_wave_announce2  # recorded sequences
+sequence seq_fallen_wave_announce3  # recorded sequences
+sequence seq_fallen_wave_announce4  # recorded sequences
+sequence seq_fallen_wave_announce5  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -378,3 +382,18 @@ def bosses_dead():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_fallen_lockerroom01.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_adds_kings_left02.was_reported_alive())
+    seq_fallen_wave_announce2.cue_start()
+    seq_fallen_wave_announce3.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_adds_kings_left02.was_reported_alive())
+    sleep(7)
+    seq_fallen_wave_announce2.cue_stop()
+    seq_fallen_wave_announce3.cue_stop()
+# end of recorded sequences

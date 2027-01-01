@@ -40,6 +40,20 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(kill_generic_objective.seq_is_done())
+    sleep(2.6)
+    bundle_66c01eb9.seq_fallen_wave_announce4.cue_start()
+    bundle_66c01eb9.seq_fallen_wave_announce5.cue_start()
+
+@startup()
+script seq_cue_3():
     sleep_until(kill_generic_objective.seq_is_up())
     mission_pact.seq_m_cue3.cue_mask(3)
+
+@startup()
+script seq_cue_4():
+    sleep_until(kill_generic_objective.seq_is_done())
+    sleep(9.6)
+    bundle_66c01eb9.seq_fallen_wave_announce4.cue_stop()
+    bundle_66c01eb9.seq_fallen_wave_announce5.cue_stop()
 # end of recorded sequences

@@ -34,11 +34,23 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sp_objective_kill.seq_is_done())
+    sleep(0.9)
+    enc_rasputin_m6.seq_hive_announce.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sp_objective_kill.seq_is_done())
+    sleep(7.9)
+    enc_rasputin_m6.seq_hive_announce.cue_stop()
+
+@startup()
+script seq_cue_3():
     sleep_until(sp_objective_kill.seq_is_up())
     bundle_ef78ad7a.seq_music_rasputin.cue_mask(9)
 
 @startup()
-script seq_cue_2():
+script seq_cue_4():
     sleep_until(sp_objective_kill.seq_is_done())
     bundle_ef78ad7a.seq_music_rasputin.cue_stop()
 # end of recorded sequences

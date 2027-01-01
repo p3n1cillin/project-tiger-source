@@ -95,6 +95,7 @@ quest_radium_squadwait cw_32
 quest_radium_squadwait cw_33
 quest_radium_squadwait cw_34
 quest_radium_squadwait cw_35
+sequence seq_hive_announce  # recorded sequences
 encounter_handle bundle_1a6154a3  # recorded sequences
 
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
@@ -617,6 +618,17 @@ def open_recorded_3():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sq_minions_a1.was_reported_alive())
+    seq_hive_announce.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(sq_minions_c10.was_reported_alive())
     bundle_1a6154a3.seq_music_rasputin.cue_stop()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_minions_a1.was_reported_alive())
+    sleep(7)
+    seq_hive_announce.cue_stop()
 # end of recorded sequences

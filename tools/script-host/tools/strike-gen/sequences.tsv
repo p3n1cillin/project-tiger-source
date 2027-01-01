@@ -11,6 +11,8 @@
 # A strike nobody recorded has 0 recordings on every line: a note above its lines says which recorded one they follow.
 # A row of several remarks has no length either, but the game says one of them (inferred, see tools/voice-lines.mjs). Its stop with 0
 # recordings is ours too: on the event of its start, one second after the longest remark could end.
+# An arriving wave's roar or alarm has no length in the content: its stop with 0 recordings is ours, 7 s after its start on the same event
+# (about as long as the ogre's own announce), so that it is never left playing. A start with 0 recordings of one with a length is ours too.
 world	bundle	row	op	event	event_row	delay	recordings	left_out
 ?	13dfffbf	13dfffbf/5/65	start	order	bridge_phase03.om_relic_container	0.0	1	row not named by the export
 ?	13dfffbf	13dfffbf/5/65	stop	order	bridge_phase03.om_relic_container	0.3	1	row not named by the export
@@ -241,7 +243,9 @@ act_cosmo_m4_dome_c	f9e600a7	seq_m_cue1	start	objective_done	cosmo_m4_phase00_ar
 act_cosmo_m4_dome_c	f9e600a7	seq_m_cue1	stop	fallen	sq_hive_assault_heavy03a	2.6	1	our scripts name it: left to them
 act_cosmo_m4_dome_c	f9e600a7	seq_m_intro	start	start	lifetime	0.0	1	our scripts name it: left to them
 act_cosmo_m4_dome_c	f9e600a7	seq_m_outro	start	objective_done	cosmo_m4_phase_end.obj_m4_finish._player_objective	0.0	1	our scripts name it: left to them
-act_cosmo_m6_rasputin	60aa1f18	seq_hive_announce	start	objective_done	phase_rasputin_boss.sp_objective_kill._player_objective	0.9	1	loops, and no stop of it that is sure to come can be ordered
+act_cosmo_m6_rasputin	60aa1f18	seq_ogre_announce	start	placed	sq_boss	0.0	0	-
+act_cosmo_m6_rasputin	60aa1f18	seq_hive_announce	start	objective_done	phase_rasputin_boss.sp_objective_kill._player_objective	0.9	1	-
+act_cosmo_m6_rasputin	60aa1f18	seq_hive_announce	stop	objective_done	phase_rasputin_boss.sp_objective_kill._player_objective	7.9	0	-
 act_cosmo_m6_rasputin	698062d6	seq_hive_announce	start	slice	slice 00000088	0.2	1	cued by entering an area: our host has no question for a slice
 act_cosmo_m6_rasputin	ed3c5b0a	pf_event_dropship_multipoint_fallen[1].pf_preset.seq_glimmer_announce	start	slice	slice 00000030	0.0	1	cued by entering an area: our host has no question for a slice
 act_cosmo_m6_rasputin	ed3c5b0a	pf_event_dropship_multipoint_fallen[1].pf_preset.seq_glimmer_complete_gold	start	slice	slice 00000030	0.0	1	cued by entering an area: our host has no question for a slice
@@ -319,7 +323,8 @@ act_mars_m01_valley	11b7a83e	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_music_valley	mask:1	with_start	seq_music_valley	0.0	1	nothing recorded within 3 s before it
 act_mars_m01_valley	11b7a83e	seq_music_valley	start	created	mini_taken_invasion_core.mega_schism_object[4]	22.7	1	nothing recorded within 3 s before it
 act_mars_m01_valley	11b7a83e	seq_music_valley	stop	after	seq_dialog_valley_monitor_complete	1.1	1	nothing here starts the piece
-act_mars_m01_valley	20e6676d	seq_cabal_announce	start	placed	sq_bunker_legionary_c	0.0	1	loops, and no stop of it that is sure to come can be ordered
+act_mars_m01_valley	20e6676d	seq_cabal_announce	start	placed	sq_bunker_legionary_c	0.0	1	-
+act_mars_m01_valley	20e6676d	seq_cabal_announce	stop	placed	sq_bunker_legionary_c	7.0	0	-
 act_mars_m01_valley	420903e4	seq_alarm	start	report	o_door	0.0	1	loops, and no stop of it that is sure to come can be ordered
 act_mars_m01_valley	420903e4	seq_alarm	stop	fallen	sq_sand_legionary_c	0.6	1	nothing here starts the piece
 act_mars_m01_valley	420903e4	seq_ambience_a	start	order	phase_plains_cinematic.sp_cinematic_bookend._cinematic	0.0	1	loops, and no stop of it that is sure to come can be ordered
@@ -372,6 +377,12 @@ act_mars_m03_penthouse	c588d132	seq_m_climax_s01	start	objective_up	phase_m03_pe
 act_mars_m03_penthouse	c588d132	seq_m_climax_s01	stop	fallen	sq_room3_wave3_support3	7.1	1	nothing recorded within 3 s before it
 act_mars_m03_penthouse	c588d132	seq_m_climax_s01	stop	objective_done	phase_m03_penthouse_darkness.pf_objective_penthouse_generic._player_objective	0.0	0	-
 act_mars_m03_penthouse	c588d132	seq_m_intro_s01	start	start	lifetime	0.0	1	-
+act_mars_m05_warbase	db9e22b4	seq_alarm	start	placed	sq_wave_1_a	0.0	0	-
+act_mars_m05_warbase	db9e22b4	seq_alarm	stop	placed	sq_wave_1_a	7.0	0	-
+act_mars_m05_warbase	db9e22b4	seq_wave_announce2	start	placed	sq_wave_2_a	0.0	0	-
+act_mars_m05_warbase	db9e22b4	seq_wave_announce2	stop	placed	sq_wave_2_a	7.0	0	-
+act_mars_m05_warbase	db9e22b4	seq_wave_announce1	start	placed	sq_wave_1_a	0.0	0	-
+act_mars_m05_warbase	db9e22b4	seq_wave_announce1	stop	placed	sq_wave_1_a	7.0	0	-
 act_mars_m05_warbase	3d68033c	seq_alarm_mesa	start	after	seq_d_o1_s08	0.2	1	loops, and no stop of it that is sure to come can be ordered
 act_mars_m05_warbase	3d68033c	seq_alarm_mesa	stop	after	seq_d_o2_s01	1.3	1	nothing here starts the piece
 act_mars_m05_warbase	3d68033c	seq_d_o1_s01	start	objective_up	phase_1_rubicon_goto.pf_objective_goto._player_objective	1.0	1	-
@@ -440,11 +451,14 @@ act_mars_m05_warbase	db9e22b4	seq_alarm	start	report	o_device_invis_ambush	0.0	1
 act_mars_m05_warbase	db9e22b4	seq_alarm	stop	fallen	sq_wave_3_a	1.4	1	nothing here starts the piece
 act_mars_m05_warbase	db9e22b4	seq_wave_announce1	start	report	o_device_invis_ambush	0.0	1	loops, and no stop of it that is sure to come can be ordered
 act_mars_m05_warbase	db9e22b4	seq_wave_announce2	start	report	mc_door_left	0.0	1	loops, and no stop of it that is sure to come can be ordered
-act_mars_m05_warbase	db9e22b4	seq_wave_announce3	start	placed	sq_wave_3_a	0.0	1	loops, and no stop of it that is sure to come can be ordered
-act_mars_m05_warbase	f305afe6	seq_ogreroar_close	start	placed	sq_boss	0.0	1	loops, and no stop of it that is sure to come can be ordered
+act_mars_m05_warbase	db9e22b4	seq_wave_announce3	start	placed	sq_wave_3_a	0.0	1	-
+act_mars_m05_warbase	db9e22b4	seq_wave_announce3	stop	placed	sq_wave_3_a	7.0	0	-
+act_mars_m05_warbase	f305afe6	seq_ogreroar_close	start	placed	sq_boss	0.0	1	-
+act_mars_m05_warbase	f305afe6	seq_ogreroar_close	stop	placed	sq_boss	7.0	0	-
 act_mars_m05_warbase	f305afe6	seq_wave_announce_drop1	start	fallen	sq_boss_intro	25.1	1	a nudge after a long wait
 act_mars_m05_warbase	f305afe6	seq_wave_announce_drop2	start	fallen	sq_boss_reinforce	13.8	1	a nudge after a long wait
-act_mars_m05_warbase	f305afe6	seq_wave_announce1	start	placed	sq_bridge_b_a	0.0	1	loops, and no stop of it that is sure to come can be ordered
+act_mars_m05_warbase	f305afe6	seq_wave_announce1	start	placed	sq_bridge_b_a	0.0	1	-
+act_mars_m05_warbase	f305afe6	seq_wave_announce1	stop	placed	sq_bridge_b_a	7.0	0	-
 act_mars_m06_subway	04e6ac69	seq_d_bg_obj_s01	start	report	pf_placement_m06_interact._object	1.6	1	-
 # seq_d_bg_to_transit_s01, seq_d_bg_travel_s01 and seq_d_lobby_dark_s01 below: the recording has each start as its objective is done, the moment
 # it is stopped (within 1 s). The start is moved to when that objective comes up (ours): the content has the client hold each back until a
@@ -473,10 +487,13 @@ act_mars_m06_subway	04e6ac69	seq_m_intro_s01	start	start	lifetime	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_plains_to_bg_s01	start	start	lifetime	0.0	1	-
 act_mars_m06_subway	04e6ac69	seq_plains_to_bg_s01	stop	objective_done	phase_m06_battleground_goto.pf_objective_battleground_goto._player_objective	0.0	1	ends by itself
 act_mars_m07_lowergarden	369a44dd	seq_vex_announce	mask:916079837	slice	slice 00000069	0.0	1	cued by entering an area: our host has no question for a slice
-act_mars_m07_lowergarden	369a44dd	seq_vex_announce	start	order	o_device_control_east	2.3	1	loops, and no stop of it that is sure to come can be ordered
+act_mars_m07_lowergarden	369a44dd	seq_vex_announce	start	order	o_device_control_east	2.3	1	-
+act_mars_m07_lowergarden	369a44dd	seq_vex_announce	stop	order	o_device_control_east	9.3	0	-
 act_mars_m07_lowergarden	975aff36	seq_vex_announce	mask:2539323190	created	sp_placement_kiosk._object	0.0	1	cued by an object appearing: no question on our host
-act_mars_m07_lowergarden	975aff36	seq_vex_announce	start	placed	sq_pit_goblin_c	0.0	1	loops, and no stop of it that is sure to come can be ordered
-act_mars_m07_lowergarden	c1c8a8ac	seq_vex_announce	start	placed	sq_foyer_minotaur_a	0.0	1	loops, and no stop of it that is sure to come can be ordered
+act_mars_m07_lowergarden	975aff36	seq_vex_announce	start	placed	sq_pit_goblin_c	0.0	1	-
+act_mars_m07_lowergarden	975aff36	seq_vex_announce	stop	placed	sq_pit_goblin_c	7.0	0	-
+act_mars_m07_lowergarden	c1c8a8ac	seq_vex_announce	start	placed	sq_foyer_minotaur_a	0.0	1	-
+act_mars_m07_lowergarden	c1c8a8ac	seq_vex_announce	stop	placed	sq_foyer_minotaur_a	7.0	0	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_catacombs_statues	start	objective_up	phase_catacombs.sp_objective_goto._player_objective	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_catacombs_statues	stop	placed	sq_hall_anchor_harpy	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_catacombs_wander	start	objective_up	phase_catacombs.sp_objective_goto._player_objective	0.0	1	-
@@ -607,7 +624,8 @@ act_moon_m3_lowercitadel	e2388efa	seq_strength_music	mask:31	report	o_m3_doors	0
 act_moon_m3_lowercitadel	e2388efa	seq_strength_music	mask:7	objcount	phase_strength.pf_objective_kill._player_objective	1.1	1	cued by an objective's count: which count is not recorded
 act_moon_m3_lowercitadel	e2388efa	seq_strength_music	start	fallen	sq_m3_thrall_stairs	3.4	1	nothing recorded within 3 s before it
 act_moon_m3_lowercitadel	e2388efa	seq_strength_music	stop	report	phase_strength_b.pf_obj_strength_interact_place._object	0.0	1	nothing here starts the piece
-act_moon_m3_lowercitadel	e2388efa	seq_wis_wave_announce1	start	placed	sq_bridge_thrall	0.0	1	loops, and no stop of it that is sure to come can be ordered
+act_moon_m3_lowercitadel	e2388efa	seq_wis_wave_announce1	start	placed	sq_bridge_thrall	0.0	1	-
+act_moon_m3_lowercitadel	e2388efa	seq_wis_wave_announce1	stop	placed	sq_bridge_thrall	7.0	0	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_accel_lz_s01	start	objective_up	phase_m4_hellmouth_goto.pf_objective_hellmouth_goto._player_objective	1.0	1	-
 # seq_d_hellmouth_henge_s01, seq_d_hellmouth_to_upperc_s01 and seq_d_hellmouth_travel_s01: the recording has each start as its objective is done, the moment it is stopped.
 # The start is moved to when that objective comes up (ours): the content has the client hold each back until a player is in its place (postpone): tv_hellmouth_henge, where
@@ -670,7 +688,8 @@ act_moon_m5_strength	f385d0ca	seq_strength_music	mask:7	report	specops_moon_anom
 act_moon_m5_strength	f385d0ca	seq_strength_music	start	objective_up	phase_4_strength.pf_objective_kill._player_objective	0.0	1	our scripts name it: left to them
 act_moon_m5_strength	f385d0ca	seq_strength_music	stop	report	phase_strength_complete.pf_placement_button_a._object	0.0	1	our scripts name it: left to them
 act_moon_m6_reactor	502ef694	seq_fallen_announce	mask:1345255060	slice	slice 00000028	0.0	1	cued by entering an area: our host has no question for a slice
-act_moon_m6_reactor	502ef694	seq_fallen_announce	start	fallen	sq_entry_trooper_b	0.0	1	loops, and no stop of it that is sure to come can be ordered
+act_moon_m6_reactor	502ef694	seq_fallen_announce	start	fallen	sq_entry_trooper_b	0.0	1	-
+act_moon_m6_reactor	502ef694	seq_fallen_announce	stop	fallen	sq_entry_trooper_b	7.0	0	-
 act_moon_m6_reactor	879f48fa	seq_hive_announce	start	report	sp_specops_reactor.o_reactor_machine	0.0	1	loops, and no stop of it that is sure to come can be ordered
 act_moon_m6_reactor	879f48fa	seq_ogre_announce	start	placed	sq_storage_ogre	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_hellmouth_intro	start	objective_up	phase_uppercitadel.sp_objective_goto._player_objective	1.1	1	-
@@ -697,6 +716,8 @@ act_moon_m6_reactor	917e8c7e	seq_music_reactor	mask:7	order	879f48fa:o_door	1.6	
 act_moon_m6_reactor	917e8c7e	seq_music_reactor	start	report	sp_placement_button._object	1.3	1	-
 act_moon_m6_reactor	917e8c7e	seq_music_reactor	stop	report	sp_specops_reactor.o_reactor_machine	0.0	1	a report our scripts do not wait for
 act_moon_m6_reactor	917e8c7e	seq_music_reactor	stop	objective_done	phase_reactor_final.sp_objective_destroy._player_objective	0.0	0	-
+act_moon_m7_selection	1bf75a33	seq_ogre_announce	start	placed	sq_deck_ogre	0.0	0	-
+act_moon_m7_selection	1bf75a33	seq_ogre_announce	stop	placed	sq_deck_ogre	7.0	0	-
 act_moon_m7_selection	1bf75a33	hive_crota_thrall_spawn_1.seq	start	order	hive_crota_thrall_spawn_1.o_fx	4.0	1	nothing recorded within 3 s before it
 act_moon_m7_selection	1bf75a33	hive_crota_thrall_spawn_2.seq	start	order	hive_crota_thrall_spawn_2.o_fx	3.9	1	nothing recorded within 3 s before it
 act_moon_m7_selection	1bf75a33	hive_crota_thrall_spawn_3.seq	start	monitor	pm_ledge	1.5	1	loops, and no stop of it that is sure to come can be ordered
@@ -919,6 +940,8 @@ act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:3	with_start	venus_m06_mu
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:7	objective_done	phase_ketch_goto_throne.pf_goto_throne._player_objective	0.0	2	-
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	start	objective_done	phase_ketch_infiltrate.pf_infiltrate_ketch._player_objective	0.0	2	-
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	stop	lifetime6	lifetime	0.0	2	-
+act_venus_m07_northern_tides	e2e79d8e	minotaur_roar	start	placed	sq_boss	0.0	0	-
+act_venus_m07_northern_tides	e2e79d8e	minotaur_roar	stop	placed	sq_boss	7.0	0	-
 act_venus_m07_northern_tides	3854b365	md_vn07_010_10	start	objective_up	phase_complex_scan_node.pf_vex_node01._player_objective	1.3	1	-
 act_venus_m07_northern_tides	3854b365	md_vn07_010_25	start	objective_done	phase_complex_scan_node.pf_vex_node01._player_objective	0.0	1	our scripts name it: left to them
 act_venus_m07_northern_tides	3854b365	md_vn07_010_25	stop	report	pf_vex_node01._object	1.3	1	our scripts name it: left to them
@@ -1551,10 +1574,14 @@ mission_pact	0f0a7e94	servitor_a_done_dialog	start	fallen	99f4fbfa:sq_fallen_ser
 mission_pact	0f0a7e94	servitor_b_approach_dialog	start	fallen	99f4fbfa:sq_fallen_servitor	0.7	1	-
 mission_pact	0f0a7e94	servitor_b_approach_dialog	stop	fallen	61b048de:sq_fallen_servitor	1.7	1	-
 mission_pact	0f0a7e94	servitor_b_done_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
-mission_pact	66c01eb9	seq_fallen_wave_announce2	start	placed	sq_adds_kings_left02	0.0	1	loops, and no stop of it that is sure to come can be ordered
-mission_pact	66c01eb9	seq_fallen_wave_announce3	start	placed	sq_adds_kings_left02	0.0	1	loops, and no stop of it that is sure to come can be ordered
-mission_pact	66c01eb9	seq_fallen_wave_announce4	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	2.6	1	loops, and no stop of it that is sure to come can be ordered
-mission_pact	66c01eb9	seq_fallen_wave_announce5	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	2.6	1	loops, and no stop of it that is sure to come can be ordered
+mission_pact	66c01eb9	seq_fallen_wave_announce2	start	placed	sq_adds_kings_left02	0.0	1	-
+mission_pact	66c01eb9	seq_fallen_wave_announce2	stop	placed	sq_adds_kings_left02	7.0	0	-
+mission_pact	66c01eb9	seq_fallen_wave_announce3	start	placed	sq_adds_kings_left02	0.0	1	-
+mission_pact	66c01eb9	seq_fallen_wave_announce3	stop	placed	sq_adds_kings_left02	7.0	0	-
+mission_pact	66c01eb9	seq_fallen_wave_announce4	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	2.6	1	-
+mission_pact	66c01eb9	seq_fallen_wave_announce4	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	9.6	0	-
+mission_pact	66c01eb9	seq_fallen_wave_announce5	start	objective_done	phase_command_boss.kill_generic_objective._player_objective	2.6	1	-
+mission_pact	66c01eb9	seq_fallen_wave_announce5	stop	objective_done	phase_command_boss.kill_generic_objective._player_objective	9.6	0	-
 mission_paradox	36f21793	dialog_00_sequence	start	after	dialog_11_sequence	1.6	4	-
 mission_paradox	36f21793	dialog_100_sequence	start	order	boss_look_trigger	2.8	2	the event's row is not in our scripts
 mission_paradox	36f21793	dialog_11_sequence	start	start	lifetime	0.0	4	-
@@ -1631,7 +1658,8 @@ mission_pursuit	77151182	skolas_intro_dialog	start	objective_done	phase_dock_mai
 mission_pursuit	77151182	tank_dialog	start	start	lifetime	0.0	1	-
 mission_pursuit	77151182	tank_dialog	stop	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
 mission_pursuit	77151182	tank_done_dialog	start	objective_done	phase_baby_dock_main.kill_tank_generic_objective._player_objective	0.0	1	-
-mission_pursuit	a4930efa	pit_fallen_wave_announce_audio	start	fallen	mesa_captain_spear_squad	0.8	1	loops, and no stop of it that is sure to come can be ordered
+mission_pursuit	a4930efa	pit_fallen_wave_announce_audio	start	fallen	mesa_captain_spear_squad	0.8	1	-
+mission_pursuit	a4930efa	pit_fallen_wave_announce_audio	stop	fallen	mesa_captain_spear_squad	7.8	0	-
 # mission_research's score: A Symbol of Honor. turrets_activated and victory follow the objectives, defend_first_bomb, defend_second_bomb and big_attack the fights they name (inferred). Left out: two whose names are not found.
 mission_research	6eddcc47	music	mask:1	start	lifetime	0.0	0	-
 mission_research	6eddcc47	music	mask:5	objective_done	phase_prep.pobj_activate_turrets._player_objective	0.0	0	-
@@ -1713,7 +1741,8 @@ mission_topknot	a8d24bcb	top0210_dialogue	stop	order	music	0.0	1	nothing here st
 mission_topknot	a8d24bcb	top0220_dialogue	start	at	bundle_d07a6888|sc_opening|sc_stage2.kill()	0.0	1	-
 mission_topknot	a8d24bcb	top0340_dialogue	start	at	bundle_d07a6888|sc_opening|sc_stage2.wake()	0.0	1	-
 mission_topknot	a8d24bcb	top0420_dialogue	start	at	bundle_d07a6888|sc_closing|sc_veil.wake()	0.0	1	-
-mission_touchdown	0c6ea3a4	cabal_alarm_sequence	start	fallen	hive_w1s1_squad	1.2	1	loops, and no stop of it that is sure to come can be ordered
+mission_touchdown	0c6ea3a4	cabal_alarm_sequence	start	fallen	hive_w1s1_squad	1.2	1	-
+mission_touchdown	0c6ea3a4	cabal_alarm_sequence	stop	fallen	hive_w1s1_squad	8.2	0	-
 mission_touchdown	0c6ea3a4	cabal_door_tank_sequence	start	report	door_stern	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_touchdown	5476e5b1	tch0010_ghost_dialogue	start	at	mission_touchdown_mission1|main|sleep_until(pf_cinematic_bookend.done())	0.0	1	our scripts name it: left to them
 mission_touchdown	5476e5b1	tch0015_ghost_dialogue	start	objective_up	phase_touchdown_infiltrate_shroud.goto_core_fallback._player_objective	0.0	1	our scripts name it: left to them
@@ -1753,6 +1782,8 @@ mission_touchdown	5476e5b1	music	mask:31	at	mission_touchdown_mission3|sc_passag
 mission_touchdown	5476e5b1	music	mask:127	objective_up	phase_touchdown_goto_breech.investigate_cabal._player_objective	0.0	0	-
 mission_touchdown	5476e5b1	music	mask:255	objective_done	phase_touchdown_goto_breech.deploy_link._player_objective	0.0	0	-
 mission_touchdown	5476e5b1	music	mask:767	objective_done	phase_touchdown_secure_breech.eliminate_cabal._player_objective	0.0	0	-
+mission_traitor	8a595800	captain_announce_sequence	start	placed	sq_captain	0.0	0	-
+mission_traitor	8a595800	captain_announce_sequence	stop	placed	sq_captain	7.0	0	-
 mission_traitor	532e5a33	citadel_exit_dialog	start	start	lifetime	0.0	1	-
 mission_traitor	532e5a33	clouds_dialog	start	objective_up	phase_tower_find.pf_find_boss._player_objective	0.0	1	-
 mission_traitor	532e5a33	grav_enter_dialog	start	report	o_gravlift_shield_controller	0.8	1	a report our scripts do not wait for
@@ -2440,7 +2471,8 @@ quest_radium	1a6154a3	seq_music_rasputin	mask:9	report	o_core_lights	0.9	1	nothi
 quest_radium	1a6154a3	seq_music_rasputin	start	objective_up	phase_radium_intro.sp_objective_goto_terminal._player_objective	0.0	1	-
 quest_radium	1a6154a3	seq_music_rasputin	stop	placed	sq_minions_c10	0.2	1	-
 quest_radium	1a6154a3	seq_music_rasputin	stop	objective_done	phase_radium_boss.sp_objective_kill._player_objective	0.0	0	-
-quest_radium	c2348fd9	seq_hive_announce	start	placed	sq_minions_a1	0.0	1	loops, and no stop of it that is sure to come can be ordered
+quest_radium	c2348fd9	seq_hive_announce	start	placed	sq_minions_a1	0.0	1	-
+quest_radium	c2348fd9	seq_hive_announce	stop	placed	sq_minions_a1	7.0	0	-
 # quest_rock's score: The film comes first, so the first objective begins the score. dig_site and dead_guardian follow the objectives, hydra and hydra_dead the order that places it and its end (inferred). Left out: one whose name is not found.
 quest_rock	aaaa42df	ms_mission_music	mask:1	objective_up	phase_engineering_goto.pf_obj_travel_to_st._player_objective	0.0	0	-
 quest_rock	aaaa42df	ms_mission_music	mask:1	objective_up	phase_engineering_get_cache.pf_obj_find_antenna._player_objective	0.0	0	-

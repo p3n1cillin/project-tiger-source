@@ -80,6 +80,7 @@ squad_member sq_cloud_gulch__pilot
 squad_member sq_cloud_gulch_cyclops__pilot
 act_mars_m07_lowergarden_squadwait cw_0
 act_mars_m07_lowergarden_squadwait cw_1
+sequence seq_vex_announce  # recorded sequences
 encounter_handle bundle_e44359c7  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -359,13 +360,24 @@ def entered():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sq_pit_goblin_c.was_reported_alive())
+    seq_vex_announce.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(o_door_lowergarden.get_device_position() == 1)
     bundle_e44359c7.seq_music_garden_ambience.cue_mask(1)
     bundle_e44359c7.seq_music_garden_ambience.cue_start()
     bundle_e44359c7.seq_music_garden.cue_stop()
 
 @startup()
-script seq_cue_2():
+script seq_cue_3():
+    sleep_until(sq_pit_goblin_c.was_reported_alive())
+    sleep(7)
+    seq_vex_announce.cue_stop()
+
+@startup()
+script seq_cue_4():
     sleep_until(sq_landing_harpy_b.was_reported_alive())
     sleep_until(sq_landing_harpy_b.alive_count() == 0)
     bundle_e44359c7.seq_music_garden.cue_mask(15)

@@ -468,7 +468,9 @@ export function plan(variants, list, meta) {
     return reason;
   };
   // a looping piece is started only with a stop that does not hang on a squad: a squad that is skipped or carried on would leave it playing
-  const stoppable = new Set(todo.filter((l) => l.op === "stop" && l.event !== "fallen" && l.event !== "placed" && variants.some((v) => typeof reachable(v, l) !== "string")).map(keyOf));
+  // (unless it is the start's own event: then the stop comes whenever the start did)
+  const sure = (l) => (l.event !== "fallen" && l.event !== "placed") || todo.some((s) => s.op === "start" && keyOf(s) === keyOf(l) && s.event === l.event && s.event_row === l.event_row);
+  const stoppable = new Set(todo.filter((l) => l.op === "stop" && sure(l) && variants.some((v) => typeof reachable(v, l) !== "string")).map(keyOf));
   // (what plays over the results ends with the activity)
   for (const l of todo) if (l.op === "start" && !atTheEnd(variants, l) && loops(keyOf(l)) && !stoppable.has(keyOf(l))) why.set(l, "loops, and no stop of it that is sure to come can be ordered");
   const starts = todo.filter((l) => l.op === "start" && !why.has(l));
