@@ -22,6 +22,7 @@ const WORLDS = (() => {
   const at = (phase, bundle, rows, value) => rows.map((i) => [phase, bundle, i, value]);
   const turing = () => [
     ...at("goto_rasputin_phase", 0xa21381dc, [3, 4], 0), ...at("goto_rasputin_phase", 0xa21381dc, [3, 4], 1),
+    ...at("goto_rasputin_phase", 0x5e50029c, [30], 1), // the door's own trigger: every trigger counts as reached here
     ...at("goto_mind_a_phase", 0x8c776dc2, [3, 4], 1),
     ...at("chase_echo_checkpoint_mind_a_phase", 0x5e50029c, [30], 0), ...at("chase_echo_checkpoint_mind_a_phase", 0x5e50029c, [30], 1),
     ...at("clear_taken_mind_a_phase", 0x5e50029c, [30], 1),
@@ -29,7 +30,8 @@ const WORLDS = (() => {
   const paradox = () => [
     ...at("goto_baby_ruins_phase", 0x795379bc, [19], 1),
     ...at("goto_bridge_phase", 0xf93d2241, [34], 1),
-    ...at("bridge_phase", 0xf93d2241, [34], 1), ...at("bridge_phase", 0xf93d2241, [35], 0.9), ...at("bridge_phase", 0xf93d2241, [35], 0),
+    ...at("bridge_phase", 0xf93d2241, [34], 1), ...at("bridge_phase", 0xf93d2241, [35], 0.9),
+    ...at("bridge_phase", 0xf93d2241, [1, 3], 0), ...at("bridge_phase", 0xf93d2241, [35], 0), ...at("bridge_phase", 0xf93d2241, [1, 3], 0), // the Taken fight's two walls
     ...at("pit_chase_phase", 0xf9440ab9, [30], 0), ...at("pit_scan_phase", 0xf9440ab9, [30], 1),
   ];
   const deja = () => {
