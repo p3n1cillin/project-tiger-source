@@ -2324,6 +2324,12 @@ impl Store {
         if let Some(faction) = faction {
             message += &format!("; a supporter's share: {}", self.add_reputation(faction, amount));
         }
+        if name == "faction_event_iron_banner" {
+            let word = format!("iron_rank_{}", curve.level(total));
+            crate::vendor::spawn_as_player(move || {
+                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(&word), 0);
+            });
+        }
         // on its own thread: this store is held, and counting takes it
         if crate::investment::counts::asks_for_reputation(name) {
             let name = name.to_owned();
@@ -8916,6 +8922,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             let index = activity_index_of(*hash).ok_or_else(|| anyhow::anyhow!("activity {hash:#010x} is not in the activity table"))?;
             return crate::players::run_as(who, || {
                 crate::players::note_activity(Some(index));
+                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal("arrived"), *hash);
                 let shown = m.lock().ok().and_then(|s| s.chr().summary.as_ref().and_then(|x| x.activity));
                 if shown == Some((index, false)) {
                     return Ok(format!("activity {index} ({hash:#010x}): the profile already shows it started"));
@@ -9559,6 +9566,13 @@ fn run_claim(claim: &d1_bap::loot::LootClaim) -> anyhow::Result<String> {
         (what, items.into_iter().map(|(soid, _)| soid).collect::<Vec<_>>())
     };
     push_store_state(m, false, true, &items, &what)?;
+    let engram = view(|s| s.chr().profile_object.clone().is_some_and(|profile| {
+        let s = crate::investment::snapshot::Snapshot { profile, ..Default::default() };
+        items.iter().filter_map(|i| s.content_of(*i)).any(crate::content::is_engram)
+    })).unwrap_or(false);
+    if engram {
+        crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal("engram"), 0);
+    }
     Ok(what)
 }
 

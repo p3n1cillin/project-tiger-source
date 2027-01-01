@@ -300,6 +300,9 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
             tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
         }
     }
+    for group in crate::investment::starter_quest::late_offers(s, crate::player_store::unix_now()) {
+        hold(&mut out, &group); // no room: offered once a mission or another quest is done
+    }
     out
 }
 
