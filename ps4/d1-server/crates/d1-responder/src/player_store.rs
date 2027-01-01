@@ -9409,6 +9409,15 @@ fn run_kill(m: &Mutex<Store>, kills: &[crate::investment::husk::Kills]) -> anyho
     Ok(pay_xp(m, own, items, kills, &format!("kill XP ({count} kill(s))"))? + &counted)
 }
 
+/// The Glimmer `kills` pay while a race's consumable is on ([`crate::investment::glimmer_finds`]), into the account.
+fn find_glimmer(s: &mut Store, kills: &[crate::investment::husk::Kills]) -> u32 {
+    let now = unix_now();
+    let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(now) ^ u64::from(s.currency(GLIMMER_CONTENT)));
+    let n = crate::investment::glimmer_finds::pay(s.chr().profile_object.as_deref().unwrap_or_default(), kills, now as i64, &mut rng);
+    let bucket = crate::content::bucket_of(GLIMMER_CONTENT).filter(|_| n > 0);
+    bucket.and_then(|b| s.deliver_stack(GLIMMER_CONTENT, b, i64::from(n)).ok()).map_or(0, |_| n)
+}
+
 /// `total` XP to the character and its subclass and `items` to its other equipped items (what `kills` feed: `investment::husk`), then the profile and the items pushed.
 fn pay_xp(m: &Mutex<Store>, total: u32, items: u32, kills: &[crate::investment::husk::Kills], why: &str) -> anyhow::Result<String> {
     use crate::investment::snapshot::element as el;
@@ -9438,19 +9447,21 @@ fn pay_xp(m: &Mutex<Store>, total: u32, items: u32, kills: &[crate::investment::
             _ => tracing::warn!("      ⛔ kill XP: item {id:#x} did not decode; it gets none"),
         }
     }
-    let (what, items) = {
+    let (what, items, wallet) = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         if s.chr().profile_object.is_none() {
             s.chr_mut().profile_object = Some(obj);
         }
         let g = apply_kill_xp(&mut s, &mut elements, total, items, kills)?;
+        let found = find_glimmer(&mut s, kills);
         let what = format!("{why} +{total}: level {} -> {}, prestige {} -> {}, {} item(s)",
-                           g.level_before, g.level_after, g.prestige_before, g.prestige_after, elements.len());
+                           g.level_before, g.level_after, g.prestige_before, g.prestige_after, elements.len())
+            + &if found > 0 { format!(", Glimmer +{found}") } else { String::new() };
         let items = put_encoded(&mut s, &elements, &what);
-        (what, items)
+        (what, items, found > 0)
     };
     drop(ops);
-    push_store_state(m, false, true, &items, &what)?;
+    push_store_state(m, wallet, true, &items, &what)?;
     let what = what + &crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Xp(total), 0).unwrap_or_default();
     if let Err(e) = cards_follow_level(level_before) {
         return Ok(format!("{what}; the cards' level not changed ({e:#})"));
@@ -9491,7 +9502,8 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
         return Ok(relic);
     }
     let husk = coin.or_else(|| crate::investment::husk::drop(&mut rng, of, place, level, gear_light_now));
-    let Some(item) = husk.or_else(|| enemy_drops::roll(&mut rng, level, class, enemy_drops::gear_on(), all)) else { return Ok("no drop".into()) };
+    let gear = husk.or_else(|| enemy_drops::roll(&mut rng, level, class, enemy_drops::gear_on(), all));
+    let Some(item) = gear.or_else(|| crate::investment::glimmer_finds::drop(&mut rng, of)) else { return Ok("no drop".into()) };
     let content = crate::content::item_index(item).ok_or_else(|| anyhow::anyhow!("item {item:#010x} has no content index"))?;
     let what = {
         let _ops = crate::vendor::between_ops();
@@ -9574,6 +9586,14 @@ fn claim_in(s: &mut Store, claim: &d1_bap::loot::LootClaim, template: Option<&[u
     let class = u32::from(guardian_class(Some(&object)).unwrap_or(0));
     let before = s.record.clone();
     s.chr_mut().profile_object = Some(object);
+    if crate::tables::tables().items.get(&content).is_some_and(|i| !i.instanced()) {
+        let bucket = crate::content::bucket_of(content).ok_or_else(|| anyhow::anyhow!("item {item:#010x} has no bucket"));
+        if let Err(e) = bucket.and_then(|b| s.deliver_stack(content, b, 1)) {
+            s.record = before;
+            return Err(e.context(format!("item {item:#010x} not placed, the drop stays")));
+        }
+        return Ok((format!("enemy drop claimed: item {item:#010x}, serial {serial:#010x}, word {word}"), Vec::new()));
+    }
     let command = remote::GrantCommand {
         target: remote::GrantTarget::Key(s.identity().character),
         activity_hash: 0,
