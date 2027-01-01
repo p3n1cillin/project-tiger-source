@@ -10,7 +10,7 @@
 # as far as the squads are here; the squads only this world has come with the later waves (ours).
 # Each squad's wait is the shared rule of carry.mjs (arena_goldfish_squadwait.esu); a boss is
 # never given up on. Not written: the blights (pf_blight, whose squads the export has no members
-# for), the area effect (ho_hivearea), the performance (boss_machine), the mines, the door blocks
+# for), the area effect (ho_hivearea), the performance (boss_machine), the mines
 # and the squad groups.
 
 @activity_bundle(0xb863918c)
@@ -341,6 +341,8 @@ object_filter of_teleport
 hop_on ho_teleport_hive
 object hive_dome
 object o_warden  # Variks' Servitor, 3 m past the field door: in the way until he has spoken
+object o_door_block  # with the next one: an invisible wall at him, across the tunnel (seen in the lab, 56578)
+object o_door_block_1
 arena_goldfish_gift wardens_gift
 
 def world_up():
@@ -357,12 +359,16 @@ def open_field(final):
         hive_dome.set_device_position(0)
     o_warden.create()
     o_warden.set_device_position(0.05)  # recorded in the Prison of Elders, in all five rounds
+    o_door_block.create()
+    o_door_block_1.create()
     field_3_door_object.set_device_position(1)
 
 def give_gift():
     wardens_gift.give()
 
 def clear_way():
+    o_door_block.delete_object()
+    o_door_block_1.delete_object()
     o_warden.set_device_position(1)  # recorded in the Prison of Elders: 14.6 s after the field door, 8 s before the room's own
 
 def enter_field():
@@ -391,6 +397,8 @@ def return_door():
 def close_field():
     wardens_gift.take_away()
     o_warden.delete_object()
+    o_door_block.delete_object()
+    o_door_block_1.delete_object()
     hive_door.set_device_position(0)
     sleep(1.8)
     field_3_door_object.set_device_position(0)

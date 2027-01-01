@@ -93,7 +93,7 @@ async function play({ seed = 1, film = 12, wipeIn, wipe = 40, late = false } = {
         } else if (c.kind === "hopOn" && c.state.once) {
           say("brought");
           walk(row.includes("ho_center") ? AIRLOCK : `pm_${row.split("_").at(-1)}`, 1);
-        } else if (c.kind === "object" && /^(\w+_dome|o_warden|wardens_gift\.o_wardens_gift)$/.test(row)) {
+        } else if (c.kind === "object" && /^(\w+_dome|o_warden|o_door_block(_1)?|wardens_gift\.o_wardens_gift)$/.test(row)) {
           say("object", { present: c.state.present, position: c.state.device?.position });
         } else if (c.kind === "object" && /_objects\[\d\]$|o_twist_disarm_\w$/.test(row) && made.get(key) !== `${c.state.present}/${c.state.incarnation}`) {
           made.set(key, `${c.state.present}/${c.state.incarnation}`);
@@ -207,6 +207,13 @@ describe("Prison of Elders: Taken: a party plays it", { skip: skipReplay }, () =
     assert.ok(domes[0].at < film.at && domes.find((e) => e.position === 1).at === film.at && !domes.at(-1).present);
     // Variks' gift: once in each of the four rounds with waves.
     assert.equal(run.events.filter((e) => e.row === "wardens_gift.o_wardens_gift" && e.present).length, 4);
+    // The wall at Variks' Servitor is up before the field door lets anybody near him, and gone when he moves aside.
+    for (const row of ["o_door_block", "o_door_block_1"]) {
+      const wall = run.events.filter((e) => e.row === row);
+      const aside = run.events.filter((e) => e.row === "o_warden" && e.present && e.position === 1);
+      assert.ok(wall.some((e) => e.present) && aside.length > 0, row);
+      for (const e of aside) assert.equal(wall.filter((w) => w.at <= e.at).at(-1)?.present, false, `${row} at ${e.at}`);
+    }
   });
 
   it("holds the boss still until his film is over, or 60 s if the client never says so", async () => {
