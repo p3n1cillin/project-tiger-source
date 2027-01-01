@@ -31,6 +31,7 @@
 //! the client checks each request itself before sending it, so a refusal should be rare.
 
 pub mod bounties;
+pub mod coins;
 pub mod counts;
 pub mod husk;
 pub mod infusion;
@@ -138,11 +139,11 @@ impl Served {
 enum Job {
     Request(Request),
     TurnIn(ops::ItemSelector),
-    /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light, a package or a stack that is dismantled, one taken from it.
+    /// `D1_STACK_ITEM_USE`: an ammo synthesis, a Mote of Light, a Three of Coins, a package or a stack that is dismantled, one taken from it.
     Consume(ops::ItemSelector),
 }
 
-/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis, Mote of Light, package or stack that can be dismantled takes one from its stack (see [`stack_use`]).
+/// `D1_STACK_ITEM_USE` (only `1` is on): a 402 on an ammo synthesis, Mote of Light, Three of Coins, package or stack that can be dismantled takes one from its stack (see [`stack_use`]).
 fn stack_use_knob() -> bool {
     std::env::var("D1_STACK_ITEM_USE").is_ok_and(|v| v.trim() == "1")
 }
@@ -172,7 +173,7 @@ const MOTE_XP: u32 = 1000;
 /// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     let content = item.index as u16;
-    let used = || SYNTHESES.contains(&item.index) || item.index == MOTE || packages::is_bag(content) || dismantles(content);
+    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || packages::is_bag(content) || dismantles(content);
     on && !item.instanced && item.instance == 0 && n > 0 && used()
 }
 
@@ -268,6 +269,7 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
                 let used = use_one(&mut after, item)?;
                 format!("{used}, {}", bounties::mote_xp(&mut after, store_io::curves().as_ref())?)
             }
+            Job::Consume(item) if item.index == coins::COINS => format!("{}, {}", use_one(&mut after, item)?, coins::used(&mut after)),
             Job::Consume(item) => {
                 if SYNTHESES.contains(&item.index) {
                     start_synthesis_cooldown(&mut after, crate::live_clock())?;
@@ -345,6 +347,7 @@ mod tests {
     #[test]
     fn a_stack_items_use_takes_one_only_with_the_knob() {
         let stack = ops::ItemSelector { instanced: false, instance: 0, index: 714 };
+        assert!(stack_use(&ops::ItemSelector { index: 4365, ..stack }, 5, true), "Three of Coins");
         let gear = ops::ItemSelector { instanced: true, instance: 0x401, index: -1 };
         // Keep the expected content indices independent of the production allowlist.
         for content in [714_u16, 716, 718] {

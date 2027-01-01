@@ -136,6 +136,7 @@ The activity host does not send `squad_kill` or `kill` today. With `D1_SCRIPTS_K
 | `phase_index` | 0 | start at a later phase (resume, debugging) |
 | `tick_hz` | 10 | script ticks per second |
 | `seed` | 1 | the scripts' random seed. The host sends a new one for each run and logs it (`random seed N`) |
+| `week` | none | the week the content's calendar has for this activity, for the one that differs by it (Challenge of the Elders, 0 to 15): a script asks with `<member>.calendar_week()`, -1 without it |
 | `log` | none | `"lua"` sends every Lua note as `log` |
 
 **The content export.** `tools/export-bundles.mjs` writes one file per world into a private

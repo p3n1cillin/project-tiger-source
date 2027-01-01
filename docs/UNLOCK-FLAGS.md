@@ -30,6 +30,7 @@ that needs it. With it the Director also shows the Dreadnaught.
 | Flag | What it does |
 |---|---|
 | 98 | Needed by 78 activities (the Crucible maps and playlists among them). |
+| 418 | The game's first months. The client's own schedule (content 0x80a5e24f) turns it on on 29 August 2014 and off for good on 9 December 2014. 302 sales of twelve vendors ask for it: the first stock of Xûr, the Vanguard, the factions, the quartermasters. The Tower's Cryptarch (vendor 17) asks for it for the three mission items he takes, too (Graven Codex, Archival Files, Warmind Cell: sales 0 to 17). The Reef's Cryptarch (37) has the same sales without it, so that is where these three are handed in (#1984). Not in the list: with it all of that old stock would come back. Read from the content, not tried. |
 | 419, 440 | Needed by the Cosmodrome's first activities: A Guardian Rises, Patrol the Cosmodrome, Restoration, The Dark Within, The Devils' Lair (10 rows). |
 | 433 | No activity rule reads it; in the default list since October (notes/ps4-56578-blockers-2026-10-14.md). |
 | 435 | Needed by 83 activities, among them every Dreadnaught activity (Patrol the Dreadnaught, The Dreadnaught, Dread Patrol, the Taken King strikes and King's Fall). Without it the Dreadnaught is empty. | **Not in the default list since #726**: our servers add it (and 128 for Vault of Glass) only for a picked activity that needs it (tools/launcher/activities.tsv), because some of that content still crashes or stalls.

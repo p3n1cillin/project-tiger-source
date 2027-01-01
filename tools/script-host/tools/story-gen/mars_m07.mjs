@@ -67,7 +67,7 @@ def door_control_done():
     o_dumpling_control.set_device_position(0)
     o_dumpling_control_notrans.set_device_position(1)
 
-# one recording: a statue ends at 0.3 as the minotaur of its letter falls (its smaller steps before that are not written)
+# one recording: a statue ends at 0.3 as the minotaur of its letter falls (its smaller steps come before the minotaur: break_statue in the lower garden)
 def light_statue_a():
     o_statue_a.set_device_position(0.3)
 
@@ -208,13 +208,17 @@ const GLYPH_A = ["sq_glyph_a_hobgoblin", "sq_glyph_a_goblin_a", "sq_glyph_a_gobl
 const GLYPH_B = ["sq_glyph_b_harpy_a", "sq_glyph_b_harpy_b", "sq_glyph_b_harpy_c", "sq_glyph_b_harpy_d"];
 const CENTER = [["sq_center_hydra"], ["sq_glyph_a_anchor", "sq_glyph_b_anchor"], ["sq_nexus_a", "sq_nexus_b"]];
 const letters = "abcdefghi".split("");
+// Before the first Minotaur, one after the other.
 const MINIONS = [
   letters.map((l) => `sq_minions_init_goblin_${l}`),
   ["sq_minions_init_hobgoblin_a", "sq_minions_init_hobgoblin_b", "sq_minions_init_hobgoblin_c", "sq_cloud_minions"],
-  "abcdef".split("").map((l) => `sq_minions_a_harpy_${l}`),
-  ["sq_minions_b_hobgoblin_a", "sq_minions_b_hobgoblin_b", "sq_minions_b_goblin_a", "sq_minions_b_goblin_b"],
-  ["sq_minions_c_minotaur_a", "sq_minions_c_minotaur_b", "sq_minions_c_goblin_b", "sq_minions_c_goblin_a"],
 ];
+// One with each heart Minotaur, in this order.
+const MINO_GROUP = {
+  a: "abcdef".split("").map((l) => `sq_minions_a_harpy_${l}`),
+  b: ["sq_minions_b_hobgoblin_a", "sq_minions_b_hobgoblin_b", "sq_minions_b_goblin_a", "sq_minions_b_goblin_b"],
+  c: ["sq_minions_c_minotaur_a", "sq_minions_c_minotaur_b", "sq_minions_c_goblin_b", "sq_minions_c_goblin_a"],
+};
 
 export const spec = {
   world: W,
@@ -331,7 +335,7 @@ sp_objective_heart_goto.finish()`,
       name: "phase_lowergarden_cinematic",
       region: "lowergarden",
       short: "the heart cinematic",
-      comment: `the cinematic. The film plays in slice 105, which one run of the live capture shows after the way to the heart, before the party is back in 104: the content's name hash of 105 is this phase's name. Slice 105 does not hold ${LOW}, so the heart, the statues and the minotaurs of the lower garden are not in the film: this phase's own prefab (sp_specops_heart) holds the film's, and 104 does not hold those. The run shows them made at 0 and the three squads change. They stand from the phase's start until the film is done (ours: when, within the film's area). The phase ends when the cutscene is done (a player watching or skipping it). The waves of ${LOW} that run shows served in 105 (the goblins, the hobgoblins and the cloud, the harpies, the second hobgoblins and goblins, the minotaurs and goblins, in that order) are placed as the cutscene starts, each once the one before is dead (ours).`,
+      comment: `the cinematic. The film plays in slice 105, which one run of the live capture shows after the way to the heart, before the party is back in 104: the content's name hash of 105 is this phase's name. Slice 105 does not hold ${LOW}, so the heart, the statues and the minotaurs of the lower garden are not in the film: this phase's own prefab (sp_specops_heart) holds the film's, and 104 does not hold those. The run shows them made at 0 and the three squads change. They stand from the phase's start until the film is done (ours: when, within the film's area). The phase ends when the cutscene is done (a player watching or skipping it). The waves of ${LOW} that run shows served in 105 (the goblins, the hobgoblins and the cloud, the harpies, the second hobgoblins and goblins, the minotaurs and goblins, in that order) begin as the cutscene starts: the goblins, then the hobgoblins once those are dead (ours). The other three come with the heart minotaurs, in the next phases.`,
       objectives: [],
       instances: [[`${W}_cutscene`, "sp_cinematic_bookend"], [`${W}_heart`, "sp_specops_heart"]],
       encs: [LOW],
@@ -345,7 +349,7 @@ sp_specops_heart.leave_film()`,
       name: "phase_lowergarden_hopdown",
       region: "lowergarden",
       short: "kill (inferred activation)",
-      comment: `the first of the three final kills. One objective, kill: one run of the live capture lists its row and never shows it active, so its place after the cinematic is inferred (ours). It is done once the waves of the cinematic are dead and the first heart minotaur (sq_bg_mino_a of ${LOW}) placed here is dead (ours; the three heart squads line up with the three kill objectives, which is read from the names).`,
+      comment: `the first of the three final kills. One objective, kill: one run of the live capture lists its row and never shows it active, so its place after the cinematic is inferred (ours). Once the two waves of the cinematic are dead the first statue breaks and its heart minotaur (sq_bg_mino_a of ${LOW}) comes with the harpies; it is done once he is dead (ours; the three heart squads line up with the three kill objectives, which is read from the names).`,
       objectives: ["sp_objective_kill"],
       encs: [LOW],
       body: `sp_objective_kill.announce()
@@ -359,7 +363,7 @@ sp_objective_kill.finish()`,
       name: "phase_lowergarden_darkness",
       region: "lowergarden",
       short: "kill (inferred activation)",
-      comment: `the second final kill. One objective, kill: listed and never active in one run of the live capture, so its place is inferred (ours). The phase's boss trigger (pt_boss, volume tv_boss) is waited on first (ours, read from the name); the kill is done once the second heart minotaur (sq_bg_mino_b of ${LOW}) placed here is dead (ours).`,
+      comment: `the second final kill. One objective, kill: listed and never active in one run of the live capture, so its place is inferred (ours). The phase's boss trigger (pt_boss, volume tv_boss) is waited on first (ours, read from the name); then the second statue breaks and its heart minotaur (sq_bg_mino_b of ${LOW}) comes with the second hobgoblins and goblins; the kill is done once he is dead (ours).`,
       objectives: ["sp_objective_kill"],
       trigs: ["pt_boss"],
       encs: [LOW],
@@ -374,11 +378,12 @@ sp_objective_kill.finish()`,
       name: "phase_lowergarden_climax",
       region: "lowergarden",
       short: "kill (inferred activation)",
-      comment: `the third final kill. One objective, kill: listed and never active in one run of the live capture, so its place is inferred (ours). It is done once the third heart minotaur (sq_bg_mino_c of ${LOW}) placed here is dead (ours).`,
+      comment: `the third final kill. One objective, kill: listed and never active in one run of the live capture, so its place is inferred (ours). The minotaurs and goblins come as it starts, the third statue breaks, and it is done once its heart minotaur (sq_bg_mino_c of ${LOW}) is dead (ours).`,
       objectives: ["sp_objective_kill"],
       encs: [LOW],
       body: `sp_objective_kill.announce()
-sleep(27)  # one recording: the third minotaur lands 27 s into the phase
+${LOW}.begin_last_group()
+sleep(18)  # one recording: the third minotaur lands 27 s into the phase; his statue takes 9 s of them
 ${LOW}.place_mino_c()
 sleep_until(${LOW}.mino_c_dead())
 ${LOW}.light_statue_c()
@@ -392,7 +397,7 @@ sp_objective_kill.finish()`,
       comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last. The phase waits 15 s and 4 s (the 56578 reference notes' timings; the reference then waits for a player monitor, pm_ledge, that the bundle has no row for) and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). The follow-on cinematic, A Hero's Return (activity 206), is a separate activity and is not part of this script.`,
       objectives: [],
       encs: [LOW],
-      body: `${LOW}.open_heart()  # ours: the recording's last wave is placed before the minotaurs here, so the fight ends with them
+      body: `${LOW}.open_heart()  # ours: with the last heart minotaur; the recording has it as the last wave falls, but nobody left behind may hold the end
 sleep(15)  # the 56578 reference notes' timing
 ${LOW}.show_spectacle()
 sleep(4)  # the 56578 reference notes' timing
@@ -545,7 +550,7 @@ def upper_cleared():
     },
     {
       bundle: LOW,
-      header: `The lower garden: the bundle ${LOW} (slice sets 104 and 105). Written: the squads one run of the live capture shows activate, in that order (on the entry to 104 the foyer's goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart prefab sp_specops_heart), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each behind a volume; read from the names, ours), the two glyphs (sp_placement_glyphs; their objects are recorded going from 0 to 1) and the kiosk placement. Written besides (the 56578 reference notes' values, order and timing; a glyph's devices follow its scan, as there): the two control devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are scanned, the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart (position 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a, o_glyph_b), which no recording shows made, the monitor and kill volumes, the minion objectives, the nav points and the boss row of type 62.`,
+      header: `The lower garden: the bundle ${LOW} (slice sets 104 and 105). Written: the squads one run of the live capture shows activate, in that order (on the entry to 104 the foyer's goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart prefab sp_specops_heart; three of the five waves come with those here, see break_statue), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each behind a volume; read from the names, ours), the two glyphs (sp_placement_glyphs; their objects are recorded going from 0 to 1) and the kiosk placement. Written besides (the 56578 reference notes' values, order and timing; a glyph's devices follow its scan, as there): the two control devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are scanned, the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart (position 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a, o_glyph_b), which no recording shows made, the monitor and kill volumes, the minion objectives, the nav points and the boss row of type 62.`,
       extraDecls: [`${W}_interact sp_placement_kiosk`, `${W}_interact_pair sp_placement_glyphs`, `${W}_heart sp_specops_heart`, `${W}_door sp_specops_door`],
       body(e) {
         e.bools.push("glyphs_done = false", "glyphs_late = false", "center_done = false", "minions_done = false", "center_placed = false", "kiosk_seen = false", "heart_door_done = false");
@@ -685,7 +690,10 @@ def heart_door_opened():
 def begin_minions():
     sc_minions.wake()
 
-# The waves in the order one run of the live capture shows them activate in slice 105; each is placed once the one before is dead (ours).
+# The waves one run of the live capture shows activate in slice 105, in its order. The first two (minions_init) come one after the other, before the first
+# heart minotaur. The three others come one with each heart minotaur, in that order. That is inferred, from one recording: the harpies already drop again as
+# the second minotaur lands (below), the fight's music stops 1.1 s after the last group's minotaurs fall (strike-gen/sequences.tsv), and the heart opens as
+# the last wave falls.
 script sc_minions():
 ${waves}
     minions_done = true
@@ -711,15 +719,34 @@ def open_heart():
 def show_spectacle():
     sp_specops_heart.show_spectacle()
 
+# The statue breaks before its minotaur comes out of it. Recorded, for all three statues: the positions 0, 0.05, 0.1, 0.2 and 0.3; one recording: 0.3 as the
+# minotaur falls. That the steps between come before the minotaur, and the 3 s for each, are ours.
+def break_statue(statue):
+    statue.set_device_position(0.05)
+    sleep(3)
+    statue.set_device_position(0.1)
+    sleep(3)
+    statue.set_device_position(0.2)
+    sleep(3)
+
 def place_mino_a():
+    break_statue(sp_specops_heart.o_statue_a)
     sp_specops_heart.place_a()
+    ${e.P(...MINO_GROUP.a)}
     sc_mino_a_adds.wake()
 
 def place_mino_b():
+    break_statue(sp_specops_heart.o_statue_b)
     sp_specops_heart.place_b()
+    ${e.P(...MINO_GROUP.b)}
     sc_mino_b_adds.wake()
 
+# before the third minotaur: they drop again 3.3 s after he lands
+def begin_last_group():
+    ${e.P(...MINO_GROUP.c)}
+
 def place_mino_c():
+    break_statue(sp_specops_heart.o_statue_c)
     sp_specops_heart.place_c()
     sc_mino_c_adds.wake()
 

@@ -209,6 +209,7 @@ export class Sidecar {
       seed: msg.seed,
       stub: activity.synthesized === true,
       tickHz: msg.tick_hz ?? DEFAULT_TICK_HZ,
+      week: msg.week,
     });
     const loaded = this.session.loaded();
     loaded.extra_bundles = extraBundles;

@@ -6,7 +6,8 @@
 # The lines of the Challenge of the Elders, in the bundle 0xc21d6035 (no name found for it), and
 # its weeks: which faction and which boss each round has. The 26 weeks are the client's own lists
 # (tools/arena-gen/elder-weeks.tsv), in their order. In the original an unlock flag names the
-# week; nothing a script can read here does, so each run plays one of them at random (ours).
+# week, by the calendar in the client's content; the activity host reads that and says which it
+# is. Without one (a lab run) it is one at random (ours).
 
 @activity_bundle(0xc21d6035)
 int week = -1
@@ -30,7 +31,9 @@ sequence seq_cabal_taken_boss
 
 def begin():
     if week < 0:
-        week = mathlib.random_int_inclusive(0, 25)
+        week = seq_welcome.calendar_week()
+        if week < 0 or week > 25:
+            week = mathlib.random_int_inclusive(0, 25)
         print("arena_angelfish: week", week)
 
 # The round the party was last in: one entered again after a wipe has no airlock.

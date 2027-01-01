@@ -17,6 +17,7 @@ nav_point _nav_point
 encounter_handle enc_crux_overlord
 encounter_handle enc_arena_overlord
 encounter_handle enc_hull_overlord
+encounter_handle bundle_d1edbe7a  # recorded sequences
 
 script init(): pass
 
@@ -40,3 +41,17 @@ script main():
     enc_arena_overlord.open_boss()
     sleep_until(enc_crux_overlord.bosses_dead())
     pf_kill_bosses.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_kill_bosses.seq_is_done())
+    sleep(0.3)
+    bundle_d1edbe7a.seq_hss_ovr_040_30.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_kill_bosses.seq_is_done())
+    sleep(16.4)
+    bundle_d1edbe7a.seq_hss_ovr_040_30.cue_stop()
+# end of recorded sequences

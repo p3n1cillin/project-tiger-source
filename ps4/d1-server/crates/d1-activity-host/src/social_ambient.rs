@@ -15,6 +15,7 @@
 //!   post; the next post is set [`PATROL_EVERY`] later.
 //! * **The flybys.** Every 2 to 10 s (⚠ STAND-IN, no source yet; check in game) one of the seven Awoken ship flybys (cinematics, subs 38-44)
 //!   that is not flying starts.
+//! * **Xûr.** On a weekend that has him in the Reef (`crate::xur`) his squad is placed.
 //! * **The servitor.** One of the three servitor balls (objects, subs 2-4) is created.
 //! * **The idles.** Each bound person's idle performance ([`IDLES`], machines, subs 46-61) starts
 //!   with a new generation, and starts again every [`IDLE_EVERY`]: the client plays a performance
@@ -158,7 +159,7 @@ pub struct ReefState {
 }
 
 impl ReefState {
-    fn new(seed: u64, now: Instant) -> Self {
+    fn new(seed: u64, now: Instant, xur: bool) -> Self {
         let mut s = Self {
             rng: seed | 1,
             servitor: SERVITORS[0],
@@ -175,6 +176,9 @@ impl ReefState {
             let post = s.random(posts.len() as u64) as usize;
             s.patrols.push(Patrol { squad, posts, post, at: now + PATROL_EVERY });
             s.bump(key(KIND_SQUAD, squad));
+        }
+        if xur {
+            s.bump(key(KIND_SQUAD, crate::xur::REEF_SQUAD));
         }
         for &(sub, _) in IDLES {
             let at = now + s.idle_wait();
@@ -257,7 +261,7 @@ fn outpost(host: u64, now: Instant) -> Arc<Mutex<ReefState>> {
     if let Some(s) = all.get(&host).and_then(Weak::upgrade) {
         return s;
     }
-    let s = Arc::new(Mutex::new(ReefState::new(seed(), now)));
+    let s = Arc::new(Mutex::new(ReefState::new(seed(), now, crate::xur::now() == Some(&crate::xur::REEF))));
     all.insert(host, Arc::downgrade(&s));
     s
 }
@@ -349,6 +353,9 @@ impl SocialAmbient {
             self.sent.insert(k, v);
             let row = match k.kind {
                 KIND_OBJECT => self.encode(k, "object", json!({"present": true}), None, (true, true), ctx),
+                KIND_SQUAD if k.index == crate::xur::REEF_SQUAD => {
+                    Some(Row { has_a: true, has_b: true, a: Some((TAG_SQUAD, crate::xur::REEF.value())), b: None }.to_client(k))
+                }
                 KIND_SQUAD => {
                     let Some(p) = s.patrols.iter().find(|p| p.squad == k.index) else { continue };
                     let (task, influencer) = p.posts[p.post];
@@ -410,7 +417,7 @@ fn key(kind: u8, index: i16) -> RowKey {
     RowKey { group: REEF_GROUP, kind, index }
 }
 
-fn seed() -> u64 {
+pub(crate) fn seed() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0x9E37_79B9_7F4A_7C15, |d| d.as_nanos() as u64)
@@ -528,6 +535,22 @@ mod tests {
         assert!(again.iter().all(|c| generation(c) >= 2));
         // Only the Reef has one.
         assert!(SocialAmbient::for_world("city_tower", t0).is_none());
+    }
+
+    #[test]
+    fn xur_stands_in_the_reef_on_his_weekend_there() {
+        let t0 = Instant::now();
+        for there in [false, true] {
+            let mut a = SocialAmbient::for_world("social_landing", t0).unwrap();
+            a.state = Some(Arc::new(Mutex::new(ReefState::new(1, t0, there))));
+            settle(&mut a);
+            let rows = a.due(0xD1A0_0000_0000_7703, t0, 10);
+            let his: Vec<_> = of(&rows, KIND_SQUAD).into_iter().filter(|c| c.name_sub == crate::xur::REEF_SQUAD).collect();
+            assert_eq!(his.len(), usize::from(there));
+            if let [c] = his[..] {
+                assert_eq!(c.a_value, Some((TAG_SQUAD, crate::xur::REEF.value())));
+            }
+        }
     }
 
     #[test]

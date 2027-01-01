@@ -3,21 +3,20 @@
 #
 # es\quest_bonzo_dlc01\quest_bonzo_dlc01\bundle_478ee338.es
 #
-# The refinery: the bundle 0x478ee338 (slice set 152; no name found for it). Written: the squads
-# one run of the live capture shows change after the party enters slice 152, in that order: the
-# ritual's acolytes, the spawn of Crota and the wave spawns of the ritual prefab, then the five
-# wave squads (the third and fourth together); and the six triggers with volumes it crosses
-# (pt_init, pt_ramp, pt_ramp_1, pt_ramp_2, pt_railyard and pt_knights), declared and not waited on
-# (what they gate is not observed). The squads are placed one after the other, not waited on
-# (ours). Not written: the ritual's spawner object, objective, firing areas, timer, monitor and
-# volume, the main objective, the kill volume and the player monitor: one run of the live capture
-# does not show them change and what places them is not in the rows.
+# The refinery: the bundle 0x478ee338 (slice set 152; no name found for it). Written, in the order
+# one run of the live capture shows them change: the ritual prefab (three Acolytes around a cloud,
+# the Blade of Crota who comes out of it, the Hive behind him), then the five wave squads (the
+# third and fourth together). The Acolytes and the cloud are there when the party arrives. The
+# Blade comes when the three have fallen, as a published guide of the original tells it, or 15 s
+# after somebody came into the room (ours; another account has him come with the Acolytes still
+# there, and the prefab has a timer whose length is not in the rows). The waves stand further on,
+# in the next room: four places on the way (pt_ramp_1, pt_ramp_2, pt_railyard and pt_knights, all
+# crossed in that run) and four steps of the recorded order; that each place brings the step of
+# its number is inferred, that the place after it brings it too is ours. Nothing waits on any of
+# them. Not written: the prefab's objective, firing areas and timer, the triggers pt_init and
+# pt_ramp (at the way in; what they gate is not known), the kill volume and the player monitor.
 
 @activity_bundle(0x478ee338)
-trigger_volume tv_init
-player_trigger pt_init bind(tv_init)
-trigger_volume tv_ramp
-player_trigger pt_ramp bind(tv_ramp)
 trigger_volume tv_ramp_1
 player_trigger pt_ramp_1 bind(tv_ramp_1)
 trigger_volume tv_ramp_2
@@ -81,13 +80,41 @@ def wait_fall(boss):
 
 def begin_ritual():
     sc_ritual.wake()
+    sc_wave_1.wake()
+    sc_wave_2.wake()
+    sc_wave_3.wake()
+    sc_wave_4.wake()
 
-# The order is the one run of the live capture shows; that they are not waited on is ours.
 script sc_ritual():
     ritual_spawn_of_crota_prefab.place_acolytes()
+    sleep_until(ritual_spawn_of_crota_prefab.found() or ritual_spawn_of_crota_prefab.acolytes_down())
+    sleep_until_timeout(ritual_spawn_of_crota_prefab.acolytes_down(), 15)  # ours
+    ritual_spawn_of_crota_prefab.burst()
+    sleep(1)  # as Sardon's cloud: one recording
     ritual_spawn_of_crota_prefab.place_spawn()
     ritual_spawn_of_crota_prefab.place_waves()
+
+# The next room: each step at its place on the way, or at the next one.
+script sc_wave_1():
+    sleep_until(sq_wave01.area_entered())
+    pt_ramp_1.reset()
+    pt_ramp_2.reset()
+    sleep_until(pt_ramp_1.is_triggered() or pt_ramp_2.is_triggered())
     place_squads([sq_wave01], [])
+
+script sc_wave_2():
+    sleep_until(sq_wave02.area_entered())
+    pt_railyard.reset()
+    sleep_until(pt_ramp_2.is_triggered() or pt_railyard.is_triggered())
     place_squads([sq_wave02], [])
+
+script sc_wave_3():
+    sleep_until(sq_wave03.area_entered())
+    pt_knights.reset()
+    sleep_until(pt_railyard.is_triggered() or pt_knights.is_triggered())
     place_squads([sq_wave03, sq_wave04], [])
+
+script sc_wave_4():
+    sleep_until(sq_wave05.area_entered())
+    sleep_until(pt_knights.is_triggered())
     place_squads([sq_wave05], [])

@@ -19,6 +19,7 @@ use std::path::Path;
 use std::sync::OnceLock;
 
 const TABLE: &str = include_str!("../../../../fixtures/56578/activities/playlist-entries.tsv");
+const FLAGS: &str = include_str!("../../../../fixtures/56578/activities/playlist-flags.tsv");
 
 /// One entry of a playlist.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,12 +91,33 @@ fn holds(needs: &[(u8, u32)], on: &dyn Fn(u16) -> bool) -> Option<bool> {
 /// Every playlist of the client's table.
 fn committed() -> &'static PlaylistEntries {
     static ALL: OnceLock<PlaylistEntries> = OnceLock::new();
-    ALL.get_or_init(|| PlaylistEntries::parse(TABLE, "", &|_| true, HashSet::new()).expect("the committed playlist table"))
+    ALL.get_or_init(|| PlaylistEntries::parse(TABLE, FLAGS, &|_| true, HashSet::new()).expect("the committed playlist table"))
 }
 
 /// The hashes of the activities `playlist` can launch, in its order; none if it is no playlist.
 pub fn members(playlist: u32) -> Vec<u32> {
     committed().lists.get(&playlist).map(|(_, list)| list.iter().map(|e| e.activity_hash).collect()).unwrap_or_default()
+}
+
+/// The week of `activity` at `now` (unix seconds), where its playlist lists it alone, once for each week: the place of the entry the
+/// content's calendar has on. The Challenge of the Elders (337, 338) is the only one: which bosses it has, and beside them its
+/// modifiers ([`d1_bap::modifier_weeks`]), go by it. The calendar has sixteen weeks; after them it starts over, as a player's guide to
+/// the sixteenth says it did, and as the modifiers do.
+pub fn week(activity: u16, now: i64) -> Option<u32> {
+    let all = committed();
+    let (_, list) = all.lists.values().find(|(_, list)| list.len() > 1 && list.iter().all(|e| e.activity == activity))?;
+    let dated: Vec<(i32, i64, i64)> = list.iter()
+        .filter_map(|e| match e.needs[..] {
+            [(1, flag)] => {
+                let &(from, until) = all.dates.get(&u16::try_from(flag).ok()?)?.first()?;
+                Some((e.place, from as i64, until? as i64))
+            }
+            _ => None,
+        })
+        .collect();
+    let (first, last) = (dated.iter().map(|d| d.1).min()?, dated.iter().map(|d| d.2).max()?);
+    let then = first + (now - first).rem_euclid(last - first);
+    dated.iter().find(|(_, from, until)| (*from..*until).contains(&then)).and_then(|d| u32::try_from(d.0).ok())
 }
 
 impl PlaylistEntries {
@@ -213,6 +235,24 @@ mod tests {
         let nightfall = members(NIGHTFALL);
         assert_eq!((nightfall.len(), nightfall[0]), (16, 0x0C0C_D45D));
         assert!(members(1).is_empty(), "no playlist");
+    }
+
+    /// The Challenge of the Elders: the weeks that reports of 2016 name, then the same again, always with that week's modifiers.
+    #[test]
+    fn the_elders_week_is_the_calendars_and_its_modifiers_are_the_same_weeks() {
+        const FIRST: i64 = 1_460_451_600; // 12 April 2016, 09:00 UTC
+        const WEEK: i64 = 7 * DAY as i64;
+        // 19 April, 17 May and 26 July 2016 (tools/script-host/tools/arena-gen/elder-weeks.mjs)
+        assert_eq!([1_461_056_400, 1_463_475_600, 1_469_523_600].map(|t| week(337, t)), [Some(1), Some(5), Some(15)]);
+        assert_eq!((week(337, FIRST - 1), week(337, FIRST + 16 * WEEK - 1), week(337, FIRST + 16 * WEEK)), (Some(15), Some(15), Some(0)));
+        let modifiers = d1_bap::modifier_weeks::groups().iter().find(|g| g.activities.contains(&333)).expect("its modifiers");
+        for day in 0..2 * 16 * 7 {
+            let now = FIRST + 550 * WEEK + day * DAY as i64 + 3600;
+            let w = week(338, now).expect("a week");
+            assert_eq!(week(337, now), Some(w));
+            assert_eq!(modifiers.flags(now), modifiers.flags(FIRST + i64::from(w) * WEEK), "week {w}");
+        }
+        assert_eq!((week(131, FIRST), week(275, FIRST)), (None, None), "nothing else has its weeks this way");
     }
 
     #[test]

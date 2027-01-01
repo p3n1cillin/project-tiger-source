@@ -8,11 +8,13 @@
 # the laser web and takes it down once the summit's captain is dead; the exploder volume and the
 # skiff volume each have a lane of their own. The flee trigger is armed there too, so a party that
 # crosses it early still counts. begin_skolas() is the chase: the pushers go, and once the flee
-# trigger has fired (inferred from its name) or Skolas is dead, whichever is first, his squad is
-# removed and he counts as gone. Unknown: the cue the flee performance is started with (the export
-# holds only the row's name, so it is not driven), and whether the client takes a standing Skolas
-# out of the world on the removal (not seen in game). Not written: the teleport point sequence,
-# the skiff's flight.
+# trigger has fired (inferred from its name) or Skolas is dead, whichever is first, he counts as
+# gone. At the trigger he runs: his flee performance starts, and five seconds later (ours) his
+# squad is removed; a dead Skolas is removed at once. The performance's key is the content's, for
+# the only escape in the list of the actor he has; that the row is meant to play this one is
+# inferred from the names. Not seen in game: the escape, and whether the client takes a standing
+# Skolas out of the world on the removal. Not written: the teleport point sequence, the skiff's
+# flight.
 
 @activity_bundle(0x53a9d3d7)
 bool summit_cleared = false
@@ -310,8 +312,11 @@ script begin_skolas_0():
     laserweb_pusher_1_object.delete_object()
     laserweb_pusher_2_object.delete_object()
     sleep_until(skolas_flee_crossed or squads_dead([skolas_squad], []))
-    skolas_squad.remove()
     skolas_fled = true
+    if skolas_flee_crossed:
+        skolas_flee_performance.start_performance("0xD5B8056C")
+        sleep(5)  # ours: the time he has to run
+    skolas_squad.remove()
 
 def is_skolas_fled():
     return skolas_fled

@@ -165,6 +165,16 @@ impl SlotLedger {
         self.claim(heir, &had.slots);
     }
 
+    /// `member` left a place where nobody carries on with what another one's game ran (a social space): it goes too. The other
+    /// games would keep it all with no owner (56578 `0xB5AFC0`), the Guardian as well; a purge takes it away whoever ran it (`0xB539F0`).
+    pub fn vanish(&mut self, member: usize) {
+        let had = self.holders.get(&member).map(|h| h.slots.clone());
+        self.leave(member, None, |_| None);
+        if let Some(had) = had {
+            self.purge(&had);
+        }
+    }
+
     /// udt 32: `from`'s game let go of `slots` in `area`.
     pub fn let_go(&mut self, from: usize, area: usize, slots: &EntitySlotMask, who: LetsGo, now: Instant) {
         self.last.insert((area, from), now);

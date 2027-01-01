@@ -281,7 +281,7 @@ clean:
 # add a build rule for extra sources or a run rule for a special fixture. longjmp_test
 # requires a private libc.prx. lock_test, low_room_test and udp_reset_test check Win32 semantics.
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
-DRAW_TESTS := pass_merge_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
+DRAW_TESTS := pass_merge_test reader_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test display_pacer_test earlyz_test event_queue_test input_latency_test interp_test \
     kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test sysevent_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
@@ -364,7 +364,7 @@ build/check/button_picture_test build/check/http_body_test build/check/net_bind_
 $(DRAW_CHECKS): CHECK_SOURCES := src/recpool.c
 $(DRAW_CHECKS): CHECK_LIBS := -pthread
 # the flat loads take 40-bit pointers: the test's tables must lie low
-build/check/direct_vsharp_test: CHECK_EXTRA += -fno-pie -no-pie
+build/check/direct_vsharp_test build/check/reader_test: CHECK_EXTRA += -fno-pie -no-pie
 build/check/film_fov_test$(CHECK_SUFFIX): src/d1mouse.c src/d1.h src/settings.h src/ui.h
 build/check/film_fov_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections
 build/check/film_fov_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm

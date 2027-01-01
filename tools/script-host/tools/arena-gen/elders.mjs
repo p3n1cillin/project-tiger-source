@@ -111,7 +111,7 @@ function sequences(world) {
   names.forEach((n) => e.decl("sequence", n));
   const table = weeks();
   const pick = (of) => ind([...table.flatMap((w) => [`if week == ${w.week}:`, `    return of_round(round, ${w[of].join(", ")})`]), "return 0"]);
-  return `${head(`${WORLD}/${WORLD}/${C("sequences")}.es`, `The lines of the Challenge of the Elders, in the bundle ${hex(BUNDLE.sequences)} (no name found for it), and its weeks: which faction and which boss each round has. The ${table.length} weeks are the client's own lists (tools/arena-gen/elder-weeks.tsv), in their order. In the original an unlock flag names the week; nothing a script can read here does, so each run plays one of them at random (ours).`)}
+  return `${head(`${WORLD}/${WORLD}/${C("sequences")}.es`, `The lines of the Challenge of the Elders, in the bundle ${hex(BUNDLE.sequences)} (no name found for it), and its weeks: which faction and which boss each round has. The ${table.length} weeks are the client's own lists (tools/arena-gen/elder-weeks.tsv), in their order. In the original an unlock flag names the week, by the calendar in the client's content; the activity host reads that and says which it is. Without one (a lab run) it is one at random (ours).`)}
 @activity_bundle(${hex(BUNDLE.sequences)})
 int week = -1
 int round_at = 0
@@ -119,7 +119,9 @@ ${e.emitDecls()}
 
 def begin():
     if week < 0:
-        week = mathlib.random_int_inclusive(0, ${table.length - 1})
+        week = seq_welcome.calendar_week()
+        if week < 0 or week > ${table.length - 1}:
+            week = mathlib.random_int_inclusive(0, ${table.length - 1})
         print("arena_angelfish: week", week)
 
 # The round the party was last in: one entered again after a wipe has no airlock.
@@ -277,7 +279,7 @@ lost on the next run. It is not Bungie's script. Replayed offline only so far.
 |---|---|
 | The rounds, each a phase | the phase rows |
 | The faction and the boss of each round, 26 weeks | the client's option lists (\`tools/script-host/tools/arena-gen/elder-weeks.tsv\`); weekly reports of 2016 agree for three of them |
-| Which week a run plays | ours: one at random. In the original the unlock flags 5452 to 5477 name it |
+| Which week a run plays | the client's calendar (12 April to 1 August 2016, flags 5452 to 5467), over again after its sixteen weeks, as a player's guide to the sixteenth says. The modifiers follow the same weeks. Without a week from the host: one at random |
 | Which squads belong to a boss | the rows: they carry his number |
 | His squads coming again until he falls, and the ${OURS.addsAgain} s before that | ours |
 | Doors, airlock, film and the boss held still | as in the Prison of Elders (\`arena_champion\`), the same arena |

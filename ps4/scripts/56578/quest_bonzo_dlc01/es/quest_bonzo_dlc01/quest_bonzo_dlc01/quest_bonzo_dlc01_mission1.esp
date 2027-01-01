@@ -10,11 +10,10 @@
 # trigger firing is never on the wire, so in game this wait would stall if the trigger never
 # fires. The Omnigul fight, the ritual and the Bonzo fights all happen inside this phase across
 # slices 16, 152 and 120 in that run. The blast bundle (bundle_b94fb2d7, served on the entry to
-# slice 16) and the refinery bundle (bundle_478ee338, served on the entry to 152) place their
-# squads on their own threads as the objective starts, each in the order that run shows them
-# change (ours: that they start together is not observed; the order within a bundle is capture).
-# The phase's other trigger (pt_grotto_start) is never crossed in that run and is not written
-# (open).
+# slice 16) and the refinery bundle (bundle_478ee338, served on the entry to 152) run on their own
+# threads from the objective's start, each in the order that run shows its squads change (their
+# headers say what is recorded and what is ours). The phase's other trigger (pt_grotto_start) is
+# never crossed in that run and is not written (open).
 
 quest_bonzo_dlc01_goto_area_nav pf_goto_grotto
 location hive_shore

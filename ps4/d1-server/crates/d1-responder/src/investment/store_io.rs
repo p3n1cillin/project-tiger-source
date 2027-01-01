@@ -6,7 +6,7 @@
 //! the client-encoded objects for the push.
 //!
 //! Writes go through `PlayerStore` trait methods (`deliver_stack`, `put_item`, `remove_item`,
-//! `set_character_attribute`, `add_reputation`, `remove_bounty`, `mint_item_soid`, `save_now`).
+//! `set_character_attribute`, `add_reputation`, `remove_bounty`, `mint_item_soid`, `save_or_later`).
 //! The trait has no slot writer, so the edited profile object is encoded and handed back whole with it
 //! (`PlayerStore::keep_objects`), in the same save as everything else the request changed.
 
@@ -91,8 +91,8 @@ pub struct Committed {
     pub profile: Option<Vec<u8>>,
 }
 
-/// Write `after` (a handler's result on `before`) to the store; encode the objects it touched,
-/// in its log's order. The edited objects go in whole, so the caller holds the save turn from [`load`] on
+/// Write `after` (a handler's result on `before`) to the store, all of it or, on an error, none; encode the objects
+/// it touched, in its log's order. The edited objects go in whole, so the caller holds the save turn from [`load`] on
 /// (`vendor::save_turn`): a change made meanwhile would be undone.
 pub fn commit(before: &Snapshot, after: &Snapshot, what: &str) -> anyhow::Result<Committed> {
     let oracle = crate::vendor::oracle_path();
@@ -122,7 +122,7 @@ pub fn commit(before: &Snapshot, after: &Snapshot, what: &str) -> anyhow::Result
             Touch::Deleted(soid) => changes.push(Change::Deleted(soid)),
         }
     }
-    crate::player_store::with_store(|s| -> anyhow::Result<()> {
+    crate::player_store::change_whole(|s| {
         // The account's stacks, by content: what changed between the two snapshots.
         let sum = |m: &BTreeMap<u16, (u16, u32)>| {
             let mut q: BTreeMap<u16, i64> = BTreeMap::new();
@@ -160,8 +160,9 @@ pub fn commit(before: &Snapshot, after: &Snapshot, what: &str) -> anyhow::Result
         }
         // Saved with what was paid for it: a push that fails must not leave the old step or bounty to be turned in again.
         s.keep_objects(profile.as_deref().map(|p| (p, after.profile.clone())), account.as_deref())?;
-        s.save_now(what)
-    }).ok_or_else(|| anyhow::anyhow!("the player store is off"))??;
+        s.save_or_later(what);
+        Ok(())
+    })?;
     if let Some(p) = &profile {
         // No profile leaves while an item it may name is unsent ([`crate::player_store::Store::unsent_items`]).
         for (soid, payload) in crate::player_store::unsent_items() {
@@ -189,5 +190,45 @@ pub fn delivered(c: &Committed) {
                 tracing::warn!("      ⛔ player store: the reputation push failed ({e:#})");
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::player_store::{Identity, PlayerStore, Sources, Store, TEST_STORE};
+
+    /// The second of two stacks can't be given: the first isn't either, and no later save writes it.
+    #[test]
+    fn a_commit_that_fails_halfway_changes_nothing() {
+        const GLIMMER: u16 = 869;
+        const NO_ITEM: u16 = 0xFFFE;
+        assert!(crate::content::bucket_of(NO_ITEM).is_none());
+        let dir = std::env::temp_dir().join(format!("d1-commit-whole-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let id = Identity { account: 0xD101_0000_0BBB_C001, character: 0xD101_0000_0BBB_C101, profile: 0xD101_0000_0BBB_C201 };
+        let open = || Store::open(&dir, id.account, id.character, id.profile, &Sources::default()).unwrap();
+        let mut store = open();
+        store.chr_mut().profile_object = Some(super::super::snapshot::tests::snapshot().profile);
+        store.save("the start").unwrap();
+        let record = store.record.clone();
+        let m: &'static _ = Box::leak(Box::new(std::sync::Mutex::new(store)));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let before = load(&[], 0).unwrap();
+        let mut after = before.clone();
+        after.account.insert(309, (GLIMMER, 500));
+        after.account.insert(310, (NO_ITEM, 1));
+        assert!(commit(&before, &after, "half").is_err());
+        assert_eq!(m.lock().unwrap().record, record);
+        m.lock().unwrap().save("the next change").unwrap();
+        assert_eq!(open().currency(GLIMMER), 0);
+        // Every step works: all of it is there.
+        after.account.remove(&310);
+        after.attributes.insert("investment.test".into(), true.into());
+        commit(&before, &after, "whole").unwrap();
+        TEST_STORE.with(|t| t.set(None));
+        let saved = open();
+        assert_eq!((saved.currency(GLIMMER), saved.character_attribute("investment.test")), (500, Some(&true.into())));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -374,6 +374,10 @@ trigger_volume tv_cabal
 player_monitor pm_cabal bind(tv_cabal)
 object_filter of_teleport
 hop_on ho_teleport_cabal
+object teleport_2
+object teleport_3
+object teleport_4
+object teleport_5
 object cabal_dome
 object o_warden  # Variks' Servitor, 3 m past the field door: in the way until he has spoken
 object o_door_block  # with the next one: an invisible wall at him, across the tunnel (seen in the lab, 56578)
@@ -387,6 +391,14 @@ def world_up():
         cabal_door.create()
     if cabal_dome.is_alive():
         cabal_dome.delete_object()
+    if not teleport_2.is_alive():
+        teleport_2.create()
+    if not teleport_3.is_alive():
+        teleport_3.create()
+    if not teleport_4.is_alive():
+        teleport_4.create()
+    if not teleport_5.is_alive():
+        teleport_5.create()
 
 def open_field(final):
     if final:

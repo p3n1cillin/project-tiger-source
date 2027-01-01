@@ -17,8 +17,8 @@ sequence _completion_sequence
 
 # The incoming line starts as the objective is shown, and the objective goes
 # active once the line has played (or the placeholder limit runs out).
-bool seq_up = false  # recorded sequences
 bool seq_done = false  # recorded sequences
+bool seq_up = false  # recorded sequences
 def announce():
     _incoming_sequence.start()
     _player_objective.set_incoming()
@@ -36,9 +36,9 @@ def finish():
     _player_objective.clear()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
-def seq_is_up():
-    return seq_up
-
 def seq_is_done():
     return seq_done
+
+def seq_is_up():
+    return seq_up
 # end of recorded sequences

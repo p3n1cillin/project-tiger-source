@@ -672,6 +672,12 @@ pub fn device_rows_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_DEVICE_ROWS").is_ok_and(|v| v.trim() == "1")
 }
 
+/// `D1_AH_SCRIPTS_DEVICE_REST` (only `1` is on): an object's device that is first ordered after the object was made is told to
+/// stand at rest before its order, so it moves there; off, the client puts it there at once.
+fn device_rest_knob() -> bool {
+    std::env::var("D1_AH_SCRIPTS_DEVICE_REST").is_ok_and(|v| v.trim() == "1")
+}
+
 /// An object timer's fields, in udt 5 stamp ticks (`script_bridge::TICK_HZ`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ObjectTimer {
@@ -901,7 +907,15 @@ struct DeviceWire {
     held: i32,
     /// The client took this order, or it was said again: it is not said a third time.
     settled: bool,
+    /// The stamp tick its object was made at, and the one until which it is told to stand at rest.
+    made: u32,
+    rest_until: u32,
 }
+
+/// An order this many ticks after its object was made is what it is made with.
+const MADE_WITH: u32 = 2;
+/// How long a device is told to stand at rest before its first order: the frames of two ticks.
+pub const REST_TICKS: u32 = 2;
 
 impl DeviceWire {
     /// The counters for what the scripts say now; the same as before when they say nothing new.
@@ -1467,6 +1481,8 @@ pub struct RowEncoders {
     pub(crate) patrol_loot: bool,
     /// [`device_rows_knob`].
     pub(crate) device_rows: bool,
+    /// [`device_rest_knob`].
+    pub(crate) device_rest: bool,
     /// An object's timer goes out: [`object_countdown_knob`], or the row knobs (the plates of the raid run on it).
     object_countdown: bool,
     countdown_wanted: bool,
@@ -1575,6 +1591,7 @@ impl RowEncoders {
             loot_rows: loot_rows_knob(),
             patrol_loot: false,
             device_rows: device_rows_knob(),
+            device_rest: device_rest_knob(),
             object_countdown: object_countdown_knob(),
             countdown_wanted: object_countdown_knob(),
             squad_generation: knob("D1_AH_SCRIPTS_SQUAD_GENERATION"),
@@ -1903,6 +1920,11 @@ impl RowEncoders {
         let wire = self.devices.entry(*key).or_default();
         *wire = wire.told(wire.incarnation, wire.revision, position, false);
         (key.kind != KIND_OBJECT || rest_device(image)) && self.tell_device(key, image)
+    }
+
+    /// Whether the row's device was just told to stand at rest and its order is still to be said ([`Self::tell_device`]).
+    pub fn device_rests(&self, key: &RowKey, stamp_tick: u32) -> bool {
+        self.devices.get(key).is_some_and(|w| stamp_tick < w.rest_until)
     }
 
     /// A client's report of the row's device. The new counter, when the order last said has to be said again with it: the
@@ -2342,6 +2364,7 @@ impl RowEncoders {
                 // something before any script made it (a door ordered open first) has none yet, or making it would be no news.
                 let number = if present { incarnation.max(1) } else { incarnation };
                 let same_object = u32_at(&image, 0) == Some(number);
+                let (had_device, stood) = (has_device_command(&image), same_object && base_a(TAG_OBJECT).is_some_and(|i| i.get(8) == Some(&1)));
                 put_u32(&mut image, 0, number);
                 image[8] = u8::from(present);
                 // Which of its places in content it stands at (56578 0x124af7), when the script says so (`set_object_place`).
@@ -2440,13 +2463,26 @@ impl RowEncoders {
                     put_u32(&mut image, 0x30, u32::MAX);
                 }
                 let mut wire = self.devices.get(&key).copied().unwrap_or_default();
+                if present && !stood {
+                    wire.made = ctx.stamp_tick;
+                }
                 let said = state.get("device").is_some_and(|d| !d.is_null())
                     || state.get("commands").and_then(Value::as_array).is_some_and(|c| rows && c.iter().any(|c| c.get("device").is_some()));
                 if said && (present || !rows) || rows && present && !same_object {
+                    let before = wire.b;
                     map_device_commands(&mut image, |(a, b, v)| {
                         wire = if said { wire.told(incarnation, a, v, b != 0) } else { wire.told(incarnation, 0, 0.0, false) };
                         wire.channel()
                     });
+                    // The client is at the place of the first command it ever gets at once: its own count of `b` begins below 0
+                    // (`0x5d33a0`). The live hosts told a device to stand at rest as they made it; one that is first ordered
+                    // after it was made is told so now, and its order goes out after it ([`Self::device_rests`]).
+                    if self.device_rest && present && !had_device && wire.b == before && ctx.stamp_tick > wire.made + MADE_WITH {
+                        wire.rest_until = ctx.stamp_tick + REST_TICKS;
+                    }
+                    if ctx.stamp_tick < wire.rest_until {
+                        map_device_commands(&mut image, |_| DEVICE_AT_REST[2]);
+                    }
                 } else if wire.a > 0 {
                     map_device_commands(&mut image, |_| wire.channel());
                 }
@@ -3413,6 +3449,49 @@ mod object_timer_tests {
         assert_eq!(say(&mut e, &mut row, at(1, 0.5, 2)), ["device 2 0 0.5"]);
         assert_eq!(say(&mut e, &mut row, json!({"incarnation": 3, "present": true})), ["device 2 0 0.5"]);
         assert_eq!(say(&mut e, &mut row, at(3, 0.1, 1)), ["device 3 0 0.1"], "the new object was made with 2: 1 would be let be");
+    }
+
+    /// The commands of `state` at the tick `at`, on the row before it.
+    fn say_at(e: &mut RowEncoders, row: &mut Option<Row>, at: u32, state: Value) -> Option<(i32, i32, f32)> {
+        let ctx = EncodeContext { stamp_tick: at, machine: 0 };
+        let Encoded::Row(next) = e.encode(KEY, "object", &state, row.as_ref(), ctx, &|_| None) else { panic!("no row") };
+        *row = Some(next);
+        told(row)
+    }
+
+    fn told(row: &Option<Row>) -> Option<(i32, i32, f32)> {
+        let image = &row.as_ref()?.a.as_ref()?.1;
+        let word = |o: usize| u32_at(image, COMMAND_FIRST + o).unwrap();
+        has_device_command(image).then(|| (word(0x28) as i32, word(0x2C) as i32, f32::from_bits(word(0x30))))
+    }
+
+    /// The client is at the first position it is ever told of at once, so a door ordered long after it was made stands at rest first.
+    #[test]
+    fn a_device_first_ordered_later_is_told_to_rest_before_it_moves() {
+        let mut e = RowEncoders::new();
+        e.device_rest = true;
+        let mut row = None;
+        let at = |position: f64, revision: u32| json!({"incarnation": 1, "present": true, "device": {"position": position, "revision": revision}});
+        assert_eq!(say_at(&mut e, &mut row, 10, json!({"incarnation": 1, "present": true})), None);
+        assert_eq!(say_at(&mut e, &mut row, 50, at(1.0, 1)), Some((0, 0, 0.0)), "at rest, as the live hosts made it");
+        assert!(e.device_rests(&KEY, 50) && !e.device_rests(&KEY, 52));
+        assert_eq!(say_at(&mut e, &mut row, 51, at(1.0, 1)), Some((0, 0, 0.0)), "another change of the row does not cut it short");
+        let image = &mut row.as_mut().unwrap().a.as_mut().unwrap().1;
+        assert!(e.tell_device(&KEY, image));
+        assert_eq!(told(&row), Some((1, 0, 1.0)), "and then it moves");
+        assert_eq!(say_at(&mut e, &mut row, 60, at(0.0, 2)), Some((2, 0, 0.0)), "it rests once");
+        // Made with its position: there at once, as before.
+        let mut row = None;
+        let mut e = RowEncoders::new();
+        e.device_rest = true;
+        say_at(&mut e, &mut row, 10, json!({"incarnation": 1, "present": true}));
+        assert_eq!(say_at(&mut e, &mut row, 11, at(1.0, 1)), Some((1, 0, 1.0)));
+        // Without the setting nothing is told but the order.
+        let mut row = None;
+        let mut e = RowEncoders::new();
+        e.device_rest = false;
+        say_at(&mut e, &mut row, 10, json!({"incarnation": 1, "present": true}));
+        assert_eq!(say_at(&mut e, &mut row, 50, at(1.0, 1)), Some((1, 0, 1.0)));
     }
 
     /// The client counts on by itself (a switch used, a door that opened for somebody, another of the group): an order goes above

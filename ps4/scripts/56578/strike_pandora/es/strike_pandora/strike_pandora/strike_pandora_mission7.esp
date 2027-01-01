@@ -17,6 +17,7 @@ encounter_handle enc_cell_pandora
 encounter_handle enc_cell_doors_pandora
 trigger_volume tv_descended_into_pit01
 player_trigger pt_descended_into_pit01 bind(tv_descended_into_pit01)
+encounter_handle bundle_822c64ec  # recorded sequences
 
 script init(): pass
 
@@ -34,3 +35,16 @@ script main():
     enc_cell_pandora.begin_boss()
     sleep_until(enc_cell_pandora.boss_dead())
     pf_generic_kill_watcher.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_generic_kill_watcher.seq_is_done())
+    bundle_822c64ec.seq_hss_pan_040_20.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_generic_kill_watcher.seq_is_done())
+    sleep(3.4)
+    bundle_822c64ec.seq_hss_pan_040_20.cue_stop()
+# end of recorded sequences

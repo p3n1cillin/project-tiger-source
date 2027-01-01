@@ -127,7 +127,7 @@ impl Services {
     /// * `D1_MP_ACCOUNTS` — `<online id>=<soid>,...` explicit account bindings;
     /// * `D1_MM_CONFIG_FILE` — the matchmaking configurations (`ps4/fixtures/56578/matchmaking/configurations.json`);
     /// * `D1_MM_MIN_PLAYERS` (1..16) / `D1_MM_START_WAIT_S` (0..600) — test servers: lower the configurations' min player count / set the start wait;
-    /// * `D1_MM_WAIT_FOR_LOADING=1` — a social space another player is still loading is waited for;
+    /// * `D1_MM_WAIT_FOR_LOADING=1` — a social space another player is still loading, or set off for just before, is waited for;
     /// * `D1_MP_FIRETEAM_CAP` — the cap with no activity selected (default 3);
     /// * `D1_MP_RECONNECT_GRACE_MS` — how long a dropped member keeps their slot (default 120000).
     ///

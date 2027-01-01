@@ -10,6 +10,7 @@
 # squads, the monitors. Authored from the row names.
 
 @activity_bundle(0x9405a5b0)
+bool chasm_reached = false
 bool placed_cave2_h1_squad = false
 bool placed_hall1_h1_squad = false
 objective infiltrate_objective
@@ -28,8 +29,8 @@ device hall_lure_device
 device chasm_lure_device
 player_trigger shroud_trigger
 player_trigger hall_kickoff_trigger
-player_trigger hall_fallback_trigger
-encounter_handle bundle_5476e5b1  # recorded sequences
+player_trigger chasm_kickoff_trigger
+encounter_handle bundle_5476e5b1
 
 def place_group(squads):
     for sq in squads:
@@ -76,8 +77,12 @@ def thinned(sq, size, n):
     return sq.was_reported_alive() and sq.alive_count() <= size - n
 
 # A cave and a hall squad stand there from the start (Project Golden Age's recording of the original), the other hall squad waits for
-# the shroud trigger, and the lures stand while the party crosses the hall (lanes of beats, see
-# beats.mjs; the 56578 reference notes' values).
+# the shroud trigger, and the lures stand ahead of the party (lanes of beats, see beats.mjs; the 56578 reference notes' values). The
+# second one floats at the chasm and leaves at the trigger the content has there, by its name and place (inferred): the notes' one, the
+# hall's fallback, lies 100 m before it, so it was gone before the party came. A party can walk past that spot: the phase then says it is there.
+def reach_chasm():
+    chasm_reached = true
+
 def place_caves():
     bridge00_device.set_device_position(1)
     bridge01_device.set_device_position(1)
@@ -103,23 +108,13 @@ script lane_lures():
     hall_kickoff_trigger.reset()
     sleep_until(hall_kickoff_trigger.is_triggered())
     hall_lure_device.set_device_position(1)
+    bundle_5476e5b1.reach(2)
     chasm_lure.create()
     sleep(2)
     hall_lure.delete_object()
-    hall_fallback_trigger.reset()
-    sleep_until(hall_fallback_trigger.is_triggered())
+    chasm_kickoff_trigger.reset()
+    sleep_until(chasm_kickoff_trigger.is_triggered() or chasm_reached)
     chasm_lure_device.set_device_position(1)
+    bundle_5476e5b1.reach(3)
     sleep(4)
     chasm_lure.delete_object()
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(hall_lure_device.get_device_position() == 1)
-    bundle_5476e5b1.tch0020_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(chasm_lure_device.get_device_position() == 1)
-    bundle_5476e5b1.tch0023_ghost_dialogue.cue_start()
-# end of recorded sequences

@@ -258,6 +258,11 @@ pub trait ActivityRewards {
     fn hoard(&mut self, _character: &CharacterRef, _world: &str) -> Result<(), String> {
         Ok(())
     }
+    /// The character opened a gold chest: `planet`'s, with the progress byte `sub` ([`Self::discovered`]). What it gives beside its
+    /// stacks is the store's to say. The default does nothing.
+    fn gold_chest(&mut self, _character: &CharacterRef, _planet: crate::open_world::Destination, _sub: u16) -> Result<(), String> {
+        Ok(())
+    }
     /// The character's fireteam won this round of the Prison of Elders. The default does nothing.
     fn prison_round(&mut self, _character: &CharacterRef, _round: u32) -> Result<(), String> {
         Ok(())

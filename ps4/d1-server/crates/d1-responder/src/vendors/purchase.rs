@@ -19,8 +19,8 @@
 //! 3. the sale's `requiredLevel` (manifest) and the level its own condition asks for against the character's
 //!    level: NoProgression. Not where the first is only the level to wear the item, nor for a sale that
 //!    collects something already earned ([`short_of_level`], which 904 shares);
-//!    A sale of a "Rank N" category against the rank in the vendor's progression: NoProgression too, where the
-//!    rank is known ([`rank_needed`]);
+//!    Then what else the sale asks for, a rank, a blueprint found, a badge ([`super::conditions`]): NoProgression, NoUnlock or
+//!    AlreadyOwned, where the server knows that it is not met;
 //! 4. a priced "Collect" sale with no reward to grant (Reforge Weapons is not served): NotAvailable;
 //! 5. one at a time: a bounty already held (UniquenessViolation), a cosmetic already owned
 //!    (AlreadyOwned; Eva's emblem said "Can only hold one at a time", run sense69);
@@ -67,15 +67,6 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
     let worn = pays(&|_| true) && !order && r.required_level <= to_wear();
     let need = r.own_level.max(if worn { 0 } else { r.required_level });
     (need > level && !claim).then_some(need)
-}
-
-/// The `(progression, rank)` a sale asks for: the manifest gives the sale a failure text and lists it under a
-/// category titled "Rank N" ("Crota's Bane Rank 5"), and the vendor's own progression is the one it counts in.
-pub(crate) fn rank_needed(t: &Tables, vendor: u8, sale: u16) -> Option<(u32, u32)> {
-    t.rules.get(&(vendor, sale)).filter(|r| r.failure_mask != 0)?;
-    let rank = t.category_title(vendor, sale).rsplit_once("Rank ")?.1.parse().ok()?;
-    let progression = t.vendors.get(&vendor)?.progression;
-    t.progressions.contains_key(&progression).then_some((progression, rank))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,10 +139,8 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
     if let Some(need) = short_of_level(m.t, vendor, sale, &sold, c.level) {
         return refuse(Status::NoProgression, format!("sale {vendor}.{sale} requires level {need} (the character is {})", c.level));
     }
-    if let Some((progression, need)) = rank_needed(m.t, vendor, sale) {
-        if let Some(rank) = s.rank(chr, progression).filter(|r| *r < need) {
-            return refuse(Status::NoProgression, format!("sale {vendor}.{sale} requires rank {need} (the character's is {rank})"));
-        }
+    if let Some((status, why)) = super::conditions::unmet(s, &c, vendor, sale) {
+        return refuse(status, why);
     }
     if m.t.decode_sales.contains_key(&(vendor, sale)) {
         return cryptarch::decode(s, m, chr, vendor, sale, &sold);
@@ -251,6 +240,7 @@ fn a_donation_takes_its_price_and_raises_the_faction() {
     let (mote, price, bucket) = m.sales[&(13, 101)].costs[0];
     let owner = store::owner_of(bucket, CHR);
     let mut s = rich();
+    store::give(&mut s, store::owner_of(0x0f, CHR), 0x0f, Item::stack(4946, 1), 1).unwrap(); // the badge
     store::give(&mut s, owner, bucket, Item::stack(mote, 5), 0).unwrap();
     let held = store::count(&s, owner, bucket, mote);
     buy_with_quantity(&mut s, &m, CHR, 13, 101, clock, BuyOptions::default(), true).unwrap();
@@ -277,6 +267,25 @@ fn material_exchange_delivers_the_manifest_bundle_for_one_price() {
     let p = buy_with_quantity(&mut s, &m, CHR, 16, 36, clock, BuyOptions::default(), true).unwrap();
     assert_eq!(p.item.quantity, 20);
     assert_eq!(store::count(&s, owner, bucket, currency), before - u64::from(price));
+}
+
+/// Three of Coins: five for seven Strange Coins, on every weekend of Xûr's.
+#[cfg(test)]
+#[test]
+fn xur_sells_three_of_coins_every_weekend() {
+    use crate::store::tests::CHR;
+    use crate::vendors::testing::{market, rich, SATURDAY};
+    let m = market();
+    let sold = &m.sales[&(5, 547)];
+    let (strange_coin, price, bucket) = sold.costs[0];
+    assert_eq!((sold.item, price), (4365, 7));
+    for week in 0..20 {
+        let clock = Clock { unix: SATURDAY + week * 7 * 86_400, stamp: 1 };
+        let mut s = rich();
+        store::give(&mut s, store::owner_of(bucket, CHR), bucket, Item::stack(strange_coin, 7), 0).unwrap();
+        let p = buy_with_quantity(&mut s, &m, CHR, 5, 547, clock, BuyOptions::default(), true).unwrap();
+        assert_eq!((p.item.content, p.item.quantity), (4365, 5));
+    }
 }
 
 /// Brother Vance's three card sales: one for Glimmer alone, two that take the finished card as well.
@@ -598,30 +607,6 @@ mod tests {
         assert_eq!(buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err().status, Status::NoProgression);
     }
 
-    /// Every sale of a "Rank N" category is refused one rank below it with nothing taken, and not for its rank at that
-    /// rank or where the rank is not known.
-    #[test]
-    fn a_ranks_sale_is_refused_below_the_rank() {
-        let (m, t) = (market(), crate::tables::tables());
-        let mut s = crate::store::tests::wire();
-        let mut by_vendor = std::collections::BTreeMap::new();
-        for &(v, k) in m.sales.keys().filter(|(v, k)| t.category_title(*v, *k).contains("Rank ")) {
-            let (progression, need) = rank_needed(t, v, k).unwrap_or_else(|| panic!("{v}.{k}: {}", t.category_title(v, k)));
-            *by_vendor.entry(v).or_insert(0) += 1;
-            s.ranks = [(progression, need - 1)].into();
-            let before = format!("{s:?}");
-            let e = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
-            assert!(e.status == Status::NoProgression && e.why.contains("requires rank"), "{v}.{k}: {e}");
-            assert_eq!(format!("{s:?}"), before, "{v}.{k}");
-            for ranks in [[(progression, need)].into(), Default::default()] {
-                s.ranks = ranks;
-                // This character owns nothing: the price is what is asked next.
-                assert_eq!(buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err().status, Status::NoFunds, "{v}.{k}");
-            }
-        }
-        assert_eq!(by_vendor, [(9, 20), (10, 20), (11, 20), (13, 46), (14, 46), (15, 46), (21, 52), (30, 9), (38, 11), (39, 7)].into());
-    }
-
     /// Every sale with a required level: level 40 is never short of it, a level 1 is refused all but
     /// the claims, and no bounty, engram decode or bounty hand-in is among the refused.
     #[test]
@@ -734,6 +719,8 @@ mod tests {
                 .filter_map(|ci| t.bounties.get(&ci)).flat_map(|b| b.rewards.iter().map(|r| r.0)).collect();
             if rewards.is_empty() {
                 let mut s = rich();
+                // What the sale asks for besides is met: Vance's first-year wins (completion subs 447 to 453).
+                (447..=453).for_each(|sub| s.set_completion(CHR, sub, 2));
                 let before = format!("{s:?}");
                 let e = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
                 assert!(e.why.contains("grant nothing"), "{v}.{k}: {}", e.why);

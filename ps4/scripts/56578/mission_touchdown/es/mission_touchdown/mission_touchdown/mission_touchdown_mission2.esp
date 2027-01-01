@@ -21,8 +21,8 @@ trigger_volume fallback_volume
 player_trigger objective_fallback_trigger bind(fallback_volume)
 encounter_handle bundle_9405a5b0
 encounter_handle bundle_9e35e180
+encounter_handle bundle_5476e5b1
 encounter_handle bundle_9e7d3c02
-encounter_handle bundle_5476e5b1  # recorded sequences
 
 script init(): pass
 
@@ -35,7 +35,9 @@ script main():
     objective_fallback_trigger.reset()
     sleep_until(objective_fallback_trigger.is_triggered() or goto_core.reached() or bundle_9e7d3c02.entered())
     if objective_fallback_trigger.is_triggered():
+        bundle_9405a5b0.reach_chasm()
         goto_core.finish()
+        bundle_5476e5b1.reach(4)
         find_path.announce()
         sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
         find_path.finish()
@@ -43,6 +45,7 @@ script main():
         sleep_until(goto_core.reached() or bundle_9e7d3c02.entered())
     goto_core.finish()
     goto_core_fallback.announce()
+    bundle_5476e5b1.reach(5)
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(goto_core_fallback.reached() or bundle_9e7d3c02.entered())
     goto_core_fallback.finish()
@@ -50,22 +53,12 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(goto_core_fallback.seq_is_up())
-    bundle_5476e5b1.tch0015_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(goto_core.seq_is_done())
-    bundle_5476e5b1.tch0025_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_3():
     sleep_until(goto_core.seq_is_done())
     sleep(13)
     bundle_5476e5b1.tch0030_ghost_dialogue.cue_start()
 
 @startup()
-script seq_cue_4():
+script seq_cue_2():
     sleep_until(goto_core.seq_is_up())
     c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x1")
 # end of recorded sequences

@@ -39,7 +39,11 @@ its values are test targets, not constants, and no timing is taken from it (ever
 
 **The phase order is `capture`.** The type-60 rows are the go-to-Bonzo phase and the kill-Bonzo phase. In that run the Omnigul, ritual and Bonzo fights all happen inside the first phase across slices 16, 152 and 120; which squads belong to which objective is ours.
 
-**The squads are the ones one run of the live capture shows change; the order within a bundle is capture, the rest is ours.** The blast bundle (`0xb94fb2d7`, slice 16): the Fallen squads 4, 3, 1 and 2, the second dropship squad, the four Hive thrall spawners' squads and Omnigul's squad. The refinery bundle (`0x478ee338`, slice 152): the ritual prefab's acolytes, spawn of Crota and wave spawns and the five wave squads. The grotto bundle (`0x02136f70`, slice 120): the knight boss, the hall thrall squad with the shooters, the lake thrall squad and the two boomers. Omnigul's squad waits for her start trigger (inferred from its name; trigger firing is never on the wire). The two overlapping objectives of the kill phase are scripted one after the other (ours): the approach, then the fight.
+**The squads are the ones one run of the live capture shows change; the order within a bundle is capture, the rest is ours.** The blast bundle (`0xb94fb2d7`, slice 16): the Fallen squads 4, 3, 1 and 2, the second dropship squad, the four Hive thrall spawners' squads and Omnigul's squad. The refinery bundle (`0x478ee338`, slice 152): the ritual prefab's acolytes, spawn of Crota and wave spawns and the five wave squads. The grotto bundle (`0x02136f70`, slice 120): the knight boss, the hall thrall squad with the shooters, the lake thrall squad and the two boomers. Omnigul's squad waits for her start trigger (inferred from its name; trigger firing is never on the wire).
+
+**Who comes when, in the first two fights** (the headers of the two scripts say it in full). *Omnigul:* she stands there from the start, screams after 6 s (recorded: 6.2 s), and three of the four thrall spawners burst 3.7 s later (recorded: 3.7 s after her leave trigger is armed); she leaves at that trigger. *The ritual:* three Acolytes around a cloud, the same object as the one Sardon comes out of (content); the Blade of Crota comes out of it when they have fallen (a published guide of the original) or 15 s after somebody came into the room (ours). *The five waves:* at the four places on the way through the next room, in the recorded order; which place brings which step is inferred.
+
+The two overlapping objectives of the kill phase are scripted one after the other (ours): the approach, then the fight.
 
 The squad and object rows the scripts place are rows of the 56578 export; every one of them is served in that run by the mission host unless a row below says a public instance served it.
 
@@ -64,22 +68,22 @@ Order is `capture`. The objectives of a phase are listed in the order one run of
 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
-| 1 | `goto_bonzo_phase00` | `blast` (16, the start) | `pf_goto_grotto` | `bundle_b94fb2d7`, `bundle_478ee338` | ready; the blast and refinery squads on their own threads; the objective's trigger (inferred); Omnigul waits for her start trigger (inferred) |
+| 1 | `goto_bonzo_phase00` | `blast` (16, the start) | `pf_goto_grotto` | `bundle_b94fb2d7`, `bundle_478ee338` | ready; Omnigul's Thrall after her scream, the Blade of Crota out of the ritual, the waves at their places; the objective's trigger (inferred); Omnigul waits for her start trigger (inferred) |
 | 2 | `kill_bonzo_phase01` | `hive_shore` (120) | `po_approach`, `po_fight` (rows of their own) | `bundle_02136f70` | the grotto squads; the grotto trigger (inferred); done once the knight boss's squad is dead (ours); a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice its first objective is served in in that run; slice 152 is passed through and has no phase of its own.
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`kill_bonzo_phase01` begins at 23 s, `activity_complete` at about 68 s with 4 assist releases in that replay (the placeholder assist's own output) (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (69 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts declare is placed (its rows change in the replay; every element of an array and every member of a prefab instance), and that the objectives are announced in the order one run of the live capture shows.
+`kill_bonzo_phase01` begins at 24 s, `activity_complete` at about 94 s with 12 assist releases in that replay (the placeholder assist's own output) (the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (98 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts declare is placed (its rows change in the replay; every element of an array and every member of a prefab instance), and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 3 s: the wait before the activity completes. Open value, ours.
-- Which objective each squad belongs to, that the blast and refinery squads are placed together and not waited on, and that the knight boss's squad is what the fight counts are ours.
+- Which objective each squad belongs to, that the blast and refinery squads are not waited on, and that the knight boss's squad is what the fight counts are ours.
 
 ## Not observable (open)
 
@@ -90,9 +94,9 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue and music sequences (`0xda7309d3`), the objectives' own incoming and completion lines beyond waiting on them.
-- The blast's first, second and third Hive squads, fifth and sixth Fallen squads, first dropship squad, the spawners' squads t03 to t05, their effect objects and sequences, the announce and laugh sequences, the invulnerable hop-on and filter, the dropship paths and the kill volume.
-- The refinery prefab's spawner object, objective, firing areas, timer, monitor and volume.
-- The grotto's teleport points, wizard spawn object, 28 cloud trap placements, grounded hop-on and filter and kill volumes.
+- The blast's first, second and third Hive squads, fifth and sixth Fallen squads, first dropship squad, the spawners' squads t03 to t05 and their sequences, the first spawner's effect object, the announce sequence and the kill volume.
+- The refinery prefab's objective, firing areas and timer; the triggers `pt_init` and `pt_ramp`.
+- The grotto's 28 cloud trap placements and kill volumes.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

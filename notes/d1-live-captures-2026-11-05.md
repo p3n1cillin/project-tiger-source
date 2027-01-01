@@ -235,11 +235,16 @@ Earlier attempts did not reach 165:
 - every list of a 32 is answered with a 23: for whoever gets the area, else for the leaver itself, also a lone player's on patrol. All others get an empty one, and a 24 goes to everybody;
 - an area passes in this order: it is taken away from the one game, that one sends its 32 (also with nothing in it), the other one gets the claim and then the grant. It waits a second at most;
 - a list that comes too late, after the other game made its own, is purged;
-- what a member who leaves the instance had in an area goes to the one who has that area now, and all his other slots to one who stays, so nobody is given a slot that a game still has something in.
+- what a member who leaves the instance had in an area goes to the one who has that area now, and all his other slots to one who stays, so nobody is given a slot that a game still has something in;
+- in a social space nobody carries on with what a leaver's game ran: all its slots are purged (24), so the Guardian does not stay there as a model (#1347). The game frees what is in a purged slot whoever ran it, and passes over empty ones (`0xB534E0`, `0xB539F0`; read, not seen in the game yet).
 
 **What was wrong before** (28 December to 31 December): with nobody left in an area the list waited for the next one to come, and was forgotten when that was the leaver. A fireteam that walks through a door together and comes back found its enemies standing still, and so did a lone player. A test in `group.rs` walks one to three players in and out at random by the rules above: most walks ended like that before, none does now. Seen in the game with one player (31 December, in and out of the Steppes many times: nobody stood still), not with two yet.
 
-Not passed on: the squads' own bookkeeping (their B, `0x80800357`: the generation and the members lost). A game that gets an area reads it first (`0x104A5A`), so without it the dead of an unfinished squad may come again. Whether that is behind the invisible Fallen is not known.
+**The squads' own bookkeeping goes with the area too, on patrol** (31 December, read in the 56578 executable, not seen in the game yet). A game that is granted an area reads each squad's B (`0x80800357`) first (`0x103630`): with its `+0x1B` set, which says that some game ran the squad, it takes all 0xA0 bytes over, the generation and the members lost among them, and without it the squad starts with nobody lost. It then makes as many as the row asks for, less the lost and the standing (`0x102C10`). Its own reports go into the same copy (`0x2D0540`), so a game that comes back to its own squads has them right, and only the next player's needs telling:
+
+- the host keeps the B of the game that runs a public area, and sends the next one the rows of the squads that lost somebody, A and B, after the claim and before the grant. An entry without a B part (`has_b` = 0) leaves the client's copy as it is (`0x2D0F6D`);
+- the client then reports only what differs from that copy, so the decoder of its reports starts from the same bytes;
+- not passed on: a named enemy's own record (kind 2, `0x808005D9`), which works the same way (`0x1BD010`, its mark at `+0x45`), and anything in missions, where a squad that fell to the last is asked for no more instead.
 
 ## Restoration's public start (activity 166)
 

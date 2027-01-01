@@ -7,15 +7,18 @@
 #include "../src/render.c"
 
 enum { DRAWS = 100000, SAMPLES = 7 };
-static _Alignas(256) u32 prog[2][64];
-static u32 ctx[0x400], sh[0x100], uc[32];
+enum { MANY = 300, WORDS = 512 };  // about as many shaders as an open area draws with, 2 KB each
+static _Alignas(256) u32 prog[2][64], many[2 * MANY][WORDS];
+static u64 epoch;
+u64 d1_draw_epoch(void) { return epoch; }  // 0: a shader's code is looked at for every draw
+static u32 ctx[0x400], sh[0x100], uc[0x400];
 static DrawInfo di = {.count = 3, .instances = 1};
 static unsigned recorded;
 static u64 observed;
 u64 d1_prof_xlat_ns;
 int d1_mem_valid(u64 a, u64 n) {
-    u64 b = (uintptr_t)prog;
-    return a >= b && a - b <= sizeof prog && n <= sizeof prog - (a - b);
+    u64 b = (uintptr_t)prog, m = (uintptr_t)many;
+    return (a >= b && a - b <= sizeof prog && n <= sizeof prog - (a - b)) || (a >= m && a - m <= sizeof many && n <= sizeof many - (a - m));
 }
 u64 d1_prof_now(void) { return 0; }
 int d1_vk_enabled(void) { return 1; }  // enter the real frontend, with a recording sink instead of Vulkan
@@ -64,6 +67,15 @@ static u64 measure(int phase) {
         } else if (phase == 3) {
             ShaderEnt* x = translate((uintptr_t)prog[1], 0, GCN_STAGE_PS, sh + 12, 0, 0, ctx + 0x191, d1_ps_n_interp(ctx[0x1b6]), ctx[0x1c5], 0, tex);
             KEEP(x);
+        } else if (phase == 5) {
+            u32 sh2[0x100];
+            memcpy(sh2, sh, sizeof sh2);
+            for (int s = 0; s < 2; s++) {
+                u64 a = (uintptr_t)many[2 * ((u32)i / 2 * 7919u % MANY) + s];  // two draws with each
+                sh2[s ? 8 : 0x48] = (u32)(a >> 8); sh2[(s ? 8 : 0x48) + 1] = (u32)(a >> 40);
+            }
+            if (epoch && i % 1000 == 0) epoch++;
+            d1_render_draw(ctx, sh2, uc, &di);
         } else {
             DescCtx dc = {sh + 12};
             u32 desc[8];
@@ -84,6 +96,10 @@ int main(void) {
         sh[index] = a >> 8; sh[index+1] = a >> 40;
         assert(sh_addr(sh, index) == a);
     }
+    for (int i = 0; i < 2 * MANY; i++) {
+        for (int k = 0; k < WORDS; k++) many[i][k] = 0xbf800000;  // s_nop
+        memcpy(many[i] + WORDS - 4, prog[i & 1], 16);
+    }
     ctx[0x08e] = 1; ctx[0x1b6] = 1; ctx[0x1c5] = 4 | (6 << 4);
     const char* names[] = {"front-end draw (VS+PS; stub sink)", "register address decode (two stages)",
         "stage key construction (PS)", "shader lookup/validation (PS)", "inline descriptor read (8 words)"};
@@ -102,6 +118,14 @@ int main(void) {
                (double)times[SAMPLES/2]/DRAWS, (double)times[0]/DRAWS, (double)times[SAMPLES-1]/DRAWS);
         if (!phase) printf("accepted %d draws; output signature %llu\n", DRAWS, (unsigned long long)expected);
     }
+    u64 best[2] = {~0ull, ~0ull};  // both ways in turn, the fastest round of each
+    for (int i = 0; i < 30; i++) {
+        epoch = i & 1 ? 1000000ull * (u64)i : 0;
+        u64 t = measure(5);
+        if (t < best[i & 1]) best[i & 1] = t;
+    }
+    printf("front-end draw, 300 pairs of shaders in turn: %.2f ns with their code looked at every time, %.2f ns once in 1000 draws\n",
+           (double)best[0] / DRAWS, (double)best[1] / DRAWS);
     puts("Separate probes, not additive. Texture uploads and Vulkan command recording: not exercised.");
     return 0;
 }

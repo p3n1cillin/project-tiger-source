@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Eye of a Gate Lord: the boss is invincible as he comes, never longer than 14 s and never past his adds (40 s), also after a team wipe
-// in the middle of it. Played with a stand-in client from the boss's phase on; the lab assist stands on the altar.
+// in the middle of it. The big gate he comes out of opens with him, and the six gates of the pocket stand before its first group.
+// Played with a stand-in client from the boss's phase on (the pocket: from its own); the lab assist stands on the altar.
 // Offline: nothing here says how it plays in game.
 
 import assert from "node:assert/strict";
@@ -20,14 +21,17 @@ const WORLD = "act_venus_m07_northern_tides";
 const content = bundlesPathFor(WORLD, process.env);
 const skip = !findBullshcript() ? "no built BullShcript checkout" : !content ? "no content export (set D1_BUNDLES_DIR)" : false;
 
-// The run's events: [second, what], what = "boss", "adds", "on" or "off" (the hop-on) or "done". `wipeAfter`: seconds after the first "on".
-async function play({ wipeAfter, seconds = 400 } = {}) {
+const SEEN = { sq_boss: "boss", sq_boss_goblins01: "adds", "vex_mega_warpgate.sq_vex_warpgate_large": "gate" };
+
+// The run's events: [second, what], what = a name of `seen` (squads as they are placed), "on" or "off" (the hop-on) or "done".
+// `wipeAfter`: seconds after the first "on".
+async function play({ wipeAfter, seconds = 400, phaseIndex = 3, seen = SEEN } = {}) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(content);
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, WORLD)), bundles);
   const session = await ActivitySession.create({
     activity: WORLD, assist: { kinds: new Set(["trigger", "ready"]), seconds: 10 }, bs, bundles, emit: () => undefined,
-    incidents: IncidentTable.load(), phaseIndex: 3, scripts,
+    incidents: IncidentTable.load(), phaseIndex, scripts,
   });
   const client = clientReporter(session, bundles, { fall: 40 });
   const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle >>> 0 })));
@@ -43,9 +47,9 @@ async function play({ wipeAfter, seconds = 400 } = {}) {
         const name = rows.find((r) => r.bundle === c.item.bundle >>> 0 && r.typeId === typeId[c.kind] && r.typeIndex === c.item.typeIndex)?.name;
         if (name === "ho_invincible") say(c.state.filter ? "on" : "off");
         if (name === "of_boss") filter = c.state;
-        if (!["sq_boss", "sq_boss_goblins01"].includes(name) || !(c.state.bodies > 0) || placed.get(name) === c.state.placedAt) continue;
+        if (!seen[name] || !(c.state.bodies > 0) || placed.get(name) === c.state.placedAt) continue;
         placed.set(name, c.state.placedAt);
-        say(name === "sq_boss" ? "boss" : "adds");
+        say(seen[name]);
       }
     }
     client.observe(out);
@@ -86,5 +90,25 @@ describe("the Gate Lord's entrance", { skip }, () => {
     assert.ok(off > boss && off - boss < 15, `it ends ${off - boss} s after he comes again`);
     assert.ok(run.at("on").every((t) => t < off), "and does not come back");
     assert.ok(run.at("done").length, "the mission ends");
+  });
+
+  it("the big gate opens with him, not before, and again after a team wipe", async () => {
+    const run = await play();
+    assert.deepEqual(run.at("gate"), run.at("boss"), "with him, once");
+    assert.ok(run.at("gate")[0] > 7, "not before a Guardian has stood in the ring");
+    const again = await play({ wipeAfter: 5 });
+    assert.equal(again.at("gate").length, 2, "again after the wipe");
+    assert.deepEqual(again.at("gate"), again.at("boss"), "with him both times");
+  });
+
+  it("the pocket's six gates stand before its first group comes", async () => {
+    const gates = ["_pocket", "01", "02", "03", "05", "06"].map((n) => `vex_warp_gate${n}`);
+    const run = await play({ phaseIndex: 1, seconds: 60, seen: { ...Object.fromEntries(gates.map((n) => [`${n}._squad`, n])), sq_pocket_goblins01: "first group" } });
+    const [first] = run.at("first group");
+    assert.ok(first > 0, "the first group comes");
+    for (const gate of gates) {
+      assert.equal(run.at(gate).length, 1, `${gate} is placed once`);
+      assert.ok(run.at(gate)[0] < first, `${gate} stands before the first group`);
+    }
   });
 });

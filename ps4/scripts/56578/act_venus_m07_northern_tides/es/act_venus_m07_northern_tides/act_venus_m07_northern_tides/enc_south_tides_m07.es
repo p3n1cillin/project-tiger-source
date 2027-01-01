@@ -7,11 +7,12 @@
 # of the live capture shows activate on the entry to 168, in that order (the pocket's goblins, the
 # first gate's goblins and anchor, the second gate's harpies and goblins and the third gate's
 # goblins, the later goblins, the fifth gate and the sixth gate's harpies) and the pocket and gate
-# triggers with their volumes (pt_pocket, pt_gate01 to pt_gate03). Not written: the snipers, the
-# reinforcements, the north tides snipers and hydra, the warp gate prefabs and their squads, the
-# pocket monitor, the kill volumes, the squad groups (the rows list no children) and the candy
-# objects: one run of the live capture does not show them change and what places them is not in
-# the rows.
+# triggers with their volumes (pt_pocket, pt_gate01 to pt_gate03); the snipers and the hydra; and
+# the six warp gates (vex_warp_gate_pocket, vex_warp_gate01 to 03, 05 and 06), which recordings
+# place with no order; that they stand from the start, as the gates of A Rising Tide do, is ours.
+# Not written: the reinforcements, the pocket monitor, the kill volumes, the squad groups (the
+# rows list no children) and the candy objects: one run of the live capture does not show them
+# change and what places them is not in the rows.
 
 @activity_bundle("enc_south_tides_m07")
 bool pocket_done = false
@@ -45,6 +46,12 @@ squad sq_gate05_goblins
 squad sq_gate06_harpies
 squad sq_gate05_anchor
 squad sq_gate03_goblins_b
+act_venus_m07_northern_tides_warp_gate vex_warp_gate_pocket
+act_venus_m07_northern_tides_warp_gate vex_warp_gate01
+act_venus_m07_northern_tides_warp_gate vex_warp_gate02
+act_venus_m07_northern_tides_warp_gate vex_warp_gate03
+act_venus_m07_northern_tides_warp_gate vex_warp_gate05
+act_venus_m07_northern_tides_warp_gate vex_warp_gate06
 static_array<object, 12> candy_dynamic_objects
 encounter_handle bundle_3854b365  # recorded sequences
 
@@ -93,8 +100,14 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The snipers and the standing goblins are placed as the phase starts.
+# The gates, the snipers and the standing goblins are placed as the phase starts.
 def begin_pocket():
+    vex_warp_gate_pocket.place_gate()
+    vex_warp_gate01.place_gate()
+    vex_warp_gate02.place_gate()
+    vex_warp_gate03.place_gate()
+    vex_warp_gate05.place_gate()
+    vex_warp_gate06.place_gate()
     arm_squad(sq_north_tides_hydra)
     sq_north_tides_hydra.set_task("0x1693318D")  # ours (name match)
     sq_north_tides_hydra.place()

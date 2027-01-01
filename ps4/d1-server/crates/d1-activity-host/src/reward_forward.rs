@@ -30,7 +30,9 @@
 //! ```
 //!
 //! It never waits: the line is queued to a writer thread (a disk stall must not hold the
-//! connection loop past the client's host-silence limit), so it returns at once. The host's one
+//! connection loop past the client's host-silence limit), so it returns at once. While the command file
+//! can't be opened or the disk is full, the lines wait there in their order ([`GIVE_UP`], [`QUEUE`]); one the store may
+//! have read a part of is never written again. A line that is lost is an error in the log, whole, to be given by hand. The host's one
 //! rewards trait, [`crate::rewards::ActivityRewards`] (stream K), is implemented here over it, for
 //! both of its callers: the script bridge (a `CharacterRef` holding the client's 40-byte identity)
 //! and stream G's open world (a `CharacterRef::from_key` holding the 8-byte key).
@@ -41,8 +43,9 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Raid loot as unsolicited pushes (private capture analysis, build 51539: no client claim): encounter loot and the chest go to
 /// the store as `items=` grants. Default off.
@@ -302,34 +305,86 @@ fn open_append(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::OpenOptions::new().create(true).append(true).open(path)
 }
 
-/// Append one newline-terminated record without retrying delivery.
-pub fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
-    open_append(path)?.write_all(format!("{line}\n").as_bytes())
-}
+/// How long the lines wait in all while nothing gets through, and how many of them. Both ours: a full disk or a held file
+/// can be put right in that time, and a raid's kills fit.
+const GIVE_UP: Duration = Duration::from_secs(300);
+const QUEUE: usize = 4096;
 
-// Local worker policy, not a guarantee of store delivery. Never replay after opening.
-const OPEN_ATTEMPTS: usize = 3;
-const OPEN_DELAY: std::time::Duration = std::time::Duration::from_millis(25);
-
+/// Why a line is not in the command file.
 #[derive(Debug)]
-enum AppendFailure {
-    NotOpened(std::io::Error),
-    DeliveryUnknown(std::io::Error),
+pub enum AppendFailure {
+    /// Nothing of it is: it can be written again.
+    NotWritten(std::io::Error),
+    /// A part of it may be, and the store may have read that: written again it could pay twice.
+    Unknown(std::io::Error),
 }
 
-fn append_reward<W: Write>(
-    line: &str,
-    mut open: impl FnMut() -> std::io::Result<W>,
-    mut wait: impl FnMut(),
-) -> Result<(), AppendFailure> {
-    let mut attempts = 0;
-    loop {
-        attempts += 1;
-        match open() {
-            Ok(mut file) => return file.write_all(format!("{line}\n").as_bytes())
-                .map_err(AppendFailure::DeliveryUnknown),
-            Err(e) if attempts == OPEN_ATTEMPTS => return Err(AppendFailure::NotOpened(e)),
-            Err(_) => wait(),
+impl std::fmt::Display for AppendFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotWritten(e) => write!(f, "nothing written: {e}"),
+            Self::Unknown(e) => write!(f, "perhaps written in part: {e}"),
+        }
+    }
+}
+
+/// Append one line, once.
+pub fn append_line(path: &Path, line: &str) -> Result<(), AppendFailure> {
+    append_to(|| open_append(path), line)
+}
+
+fn append_to<W: Write>(open: impl FnOnce() -> std::io::Result<W>, line: &str) -> Result<(), AppendFailure> {
+    use std::io::ErrorKind::{Interrupted, QuotaExceeded, StorageFull, WriteZero};
+    let mut file = open().map_err(AppendFailure::NotWritten)?;
+    let text = format!("{line}\n");
+    let mut left = text.as_bytes();
+    while !left.is_empty() {
+        let e: std::io::Error = match file.write(left) {
+            Ok(n @ 1..) => {
+                left = &left[n..];
+                continue;
+            }
+            Ok(0) => WriteZero.into(),
+            Err(e) if e.kind() == Interrupted => continue,
+            Err(e) => e,
+        };
+        // A full disk took nothing. Any other failure may have come after some of it was written.
+        let nothing = left.len() == text.len() && matches!(e.kind(), StorageFull | QuotaExceeded);
+        return Err(if nothing { AppendFailure::NotWritten(e) } else { AppendFailure::Unknown(e) });
+    }
+    Ok(())
+}
+
+/// The writer's thread: each line once, in the order they came. While nothing gets through it tries the oldest again, for
+/// [`GIVE_UP`] in all; after that each line has one try, until one gets through.
+fn write_lines(lines: Receiver<String>, mut append: impl FnMut(&str) -> Result<(), AppendFailure>, mut wait: impl FnMut(Duration)) {
+    let mut waited = Duration::ZERO;
+    let mut torn = false;
+    for line in lines {
+        let mut pause = Duration::from_millis(25);
+        loop {
+            // After a line that broke off, this one starts on a line of its own.
+            let text = if torn { format!("\n{line}") } else { line.clone() };
+            match append(&text) {
+                Ok(()) => {
+                    tracing::info!("⭐ rewards: forwarded to the store: {line}");
+                    (waited, torn) = (Duration::ZERO, false);
+                    break;
+                }
+                Err(AppendFailure::NotWritten(e)) if waited < GIVE_UP => {
+                    if waited.is_zero() {
+                        tracing::warn!("⛔ rewards: the store's command file takes nothing ({e}); trying again: {line}");
+                    }
+                    wait(pause);
+                    waited += pause;
+                    pause = (pause * 2).min(Duration::from_secs(1));
+                }
+                Err(e) => {
+                    torn = torn || matches!(e, AppendFailure::Unknown(_));
+                    tracing::error!("⛔ rewards: {e}: LOST, to be given by hand: {line}");
+                    break;
+                }
+            }
         }
     }
 }
@@ -338,7 +393,7 @@ fn append_reward<W: Write>(
 #[derive(Clone)]
 pub struct GrantForwarder {
     path: PathBuf,
-    tx: Arc<Mutex<Sender<String>>>,
+    tx: Arc<Mutex<SyncSender<String>>>,
     /// `D1_KILL_XP` is on: enemy kills are forwarded.
     kill_xp: bool,
     /// `D1_ENEMY_DROPS` is on: kills are offered for a drop.
@@ -355,19 +410,11 @@ impl GrantForwarder {
     /// A forwarder writing to `path` (the responder's `D1_STORE_CONTROL`).
     pub fn new(path: impl Into<PathBuf>) -> Self {
         let path = path.into();
-        let (tx, rx) = channel::<String>();
+        let (tx, rx) = sync_channel::<String>(QUEUE);
         let at = path.clone();
         std::thread::Builder::new()
             .name("grant-forward".into())
-            .spawn(move || {
-                for line in rx {
-                    match append_reward(&line, || open_append(&at), || std::thread::sleep(OPEN_DELAY)) {
-                        Ok(()) => tracing::info!("⭐ rewards: forwarded to the store: {line}"),
-                        Err(AppendFailure::NotOpened(e)) => tracing::warn!("⛔ rewards: command file not opened after {OPEN_ATTEMPTS} attempts: {e} - grant not written: {line}"),
-                        Err(AppendFailure::DeliveryUnknown(e)) => tracing::warn!("⛔ rewards: command write failed: {e}; delivery unknown, not retrying: {line}"),
-                    }
-                }
-            })
+            .spawn(move || write_lines(rx, |line| append_line(&at, line), std::thread::sleep))
             .expect("spawn the grant writer");
         Self { path, tx: Arc::new(Mutex::new(tx)), kill_xp: kill_xp_on(|k| std::env::var(k).ok()), drops: enemy_drops_on(|k| std::env::var(k).ok()) }
     }
@@ -436,9 +483,15 @@ impl GrantForwarder {
         self.send(line)
     }
 
-    /// Queue any control line (a grant, a hand-off) for the store; returns at once.
+    /// Queue any control line (a grant, a hand-off) for the store; returns at once, also when the queue is full.
     pub fn send(&self, line: String) -> Result<(), String> {
-        self.tx.lock().map_err(|_| "the grant writer is poisoned".to_string())?.send(line).map_err(|_| "the grant writer stopped".to_string())
+        let (line, why) = match self.tx.lock().map_err(|_| "the grant writer is poisoned".to_string())?.try_send(line) {
+            Ok(()) => return Ok(()),
+            Err(TrySendError::Full(line)) => (line, "too many wait for the store's command file"),
+            Err(TrySendError::Disconnected(line)) => (line, "the grant writer stopped"),
+        };
+        tracing::error!("⛔ rewards: {why}: LOST, to be given by hand: {line}");
+        Err(why.into())
     }
 }
 
@@ -584,6 +637,10 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         self.send(hoard_line(&target_of(character), world)?)
     }
 
+    fn gold_chest(&mut self, character: &crate::rewards::CharacterRef, planet: crate::open_world::Destination, sub: u16) -> Result<(), String> {
+        gold_chest_line(&target_of(character), planet, sub)?.map_or(Ok(()), |line| self.send(line))
+    }
+
     fn prison_round(&mut self, character: &crate::rewards::CharacterRef, round: u32) -> Result<(), String> {
         self.send(prison_round_line(&target_of(character), round)?)
     }
@@ -615,6 +672,20 @@ pub fn prison_chest_line(target: &GrantTarget, activity: u32) -> Result<String, 
 /// The control line for a Strike Hoard: `grant CHARACTER 0x00000000 completed source=strike-hoard chest=hoard:WORLD`.
 pub fn hoard_line(target: &GrantTarget, world: &str) -> Result<String, String> {
     Ok(format!("grant {} 0x00000000 completed source=strike-hoard chest=hoard:{world}", target_word(target)?))
+}
+
+/// The control line for a gold chest: `grant CHARACTER 0x00000000 completed source=gold-chest chest=gold:PLANET:SUB`. None for a
+/// planet without any.
+pub fn gold_chest_line(target: &GrantTarget, planet: crate::open_world::Destination, sub: u16) -> Result<Option<String>, String> {
+    use crate::open_world::Destination;
+    let planet = match planet {
+        Destination::Earth => "earth",
+        Destination::Moon => "moon",
+        Destination::Venus => "venus",
+        Destination::Mars => "mars",
+        Destination::Dreadnaught | Destination::Plaguelands => return Ok(None),
+    };
+    Ok(Some(format!("grant {} 0x00000000 completed source=gold-chest chest=gold:{planet}:{sub}", target_word(target)?)))
 }
 
 /// The control line for a public event: `grant CHARACTER 0x00000000 completed source=public-event event=TIER:MATERIAL`. What a
@@ -669,6 +740,9 @@ mod tests {
         assert_eq!(event_line(&who, Bronze, None).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=public-event event=bronze");
         assert_eq!(prison_chest_line(&who, 0x8aa7_cde7).unwrap(), "grant 0xd100000000000101 0x8aa7cde7 completed source=prison-chest chest=prison");
         assert_eq!(hoard_line(&who, "strike_overlord").unwrap(), "grant 0xd100000000000101 0x00000000 completed source=strike-hoard chest=hoard:strike_overlord");
+        let gold = gold_chest_line(&who, crate::open_world::Destination::Earth, 276).unwrap().unwrap();
+        assert_eq!(gold, "grant 0xd100000000000101 0x00000000 completed source=gold-chest chest=gold:earth:276");
+        assert_eq!(gold_chest_line(&who, crate::open_world::Destination::Dreadnaught, 276).unwrap(), None);
     }
 
     #[test]
@@ -686,46 +760,127 @@ mod tests {
         );
     }
 
-    #[test]
-    fn open_failure_retries_before_writing_one_complete_record() {
-        let (mut opens, mut waits, mut bytes) = (0, 0, Vec::new());
-        let mut sink = Some(&mut bytes);
-        append_reward("fixture", || {
-            opens += 1;
-            if opens == 1 { Err(std::io::ErrorKind::PermissionDenied.into()) }
-            else { Ok(sink.take().expect("writer should be opened only once")) }
-        }, || waits += 1).unwrap();
-        assert_eq!((opens, waits), (2, 1));
-        assert_eq!(bytes, b"fixture\n");
+    /// What the writer does with `lines` when `append` answers them: the tries it made, and how long it waited.
+    fn written(lines: &[&str], append: impl FnMut(&str) -> Result<(), AppendFailure>) -> Duration {
+        let (tx, rx) = sync_channel(lines.len());
+        lines.iter().for_each(|l| tx.send(l.to_string()).unwrap());
+        drop(tx);
+        let mut waited = Duration::ZERO;
+        write_lines(rx, append, |d| waited += d);
+        waited
     }
 
-    #[test]
-    fn persistent_open_failure_is_bounded_and_never_writes() {
-        let (mut opens, mut waits) = (0, 0);
-        let result = append_reward::<Vec<u8>>("fixture", || {
-            opens += 1;
-            Err(std::io::ErrorKind::NotFound.into())
-        }, || waits += 1);
-        assert!(matches!(result, Err(AppendFailure::NotOpened(_))));
-        assert_eq!((opens, waits), (OPEN_ATTEMPTS, OPEN_ATTEMPTS - 1));
+    /// A disk that is full `full` times, then takes what it is given.
+    struct Disk<'a> {
+        full: &'a mut u32,
+        file: &'a mut Vec<u8>,
     }
-
-    #[test]
-    fn partial_write_is_unknown_and_never_reopened() {
-        struct Partial(bool);
-        impl Write for Partial {
-            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
-                if self.0 { return Err(std::io::ErrorKind::BrokenPipe.into()); }
-                self.0 = true;
-                Ok(1)
+    impl Write for Disk<'_> {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            if *self.full > 0 {
+                *self.full -= 1;
+                return Err(std::io::ErrorKind::StorageFull.into());
             }
-            fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+            self.file.write(b)
         }
-        let mut opens = 0;
-        let result = append_reward("fixture", || { opens += 1; Ok(Partial(false)) },
-            || panic!("must not retry a write error"));
-        assert!(matches!(result, Err(AppendFailure::DeliveryUnknown(_))));
-        assert_eq!(opens, 1);
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_reward_that_cannot_be_written_the_first_time_arrives_exactly_once() {
+        let (mut held, mut full, mut file) = (3, 40, Vec::new());
+        written(&["one", "two"], |line| {
+            append_to(|| {
+                if held > 0 {
+                    held -= 1;
+                    return Err(std::io::ErrorKind::PermissionDenied.into());
+                }
+                Ok(Disk { full: &mut full, file: &mut file })
+            }, line)
+        });
+        assert_eq!((held, full), (0, 0), "the file was held by another program, then the disk was full");
+        assert_eq!(String::from_utf8(file).unwrap(), "one\ntwo\n");
+    }
+
+    /// The same with a real file, and through the forwarder: another program has a folder where the file belongs.
+    #[test]
+    fn the_forwarder_waits_for_its_file() {
+        let dir = std::env::temp_dir().join(format!("d1-forward-late-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("store-control.txt");
+        std::fs::create_dir_all(&path).unwrap();
+        let f = GrantForwarder::new(&path);
+        f.send("one".into()).unwrap();
+        f.send("two".into()).unwrap();
+        std::thread::sleep(Duration::from_millis(200)); // longer than the three quick tries it once had
+        std::fs::remove_dir(&path).unwrap();
+        assert_eq!(wait_for(&path, 2), "one\ntwo\n");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn lines_are_given_up_in_the_end_and_the_next_that_gets_through_ends_it() {
+        let (mut tries, mut file) = (std::collections::BTreeMap::<String, u32>::new(), Vec::new());
+        let waited = written(&["one", "two", "three", "four"], |line| {
+            *tries.entry(line.into()).or_default() += 1;
+            if matches!(line, "one" | "two") {
+                return Err(AppendFailure::NotWritten(std::io::ErrorKind::NotFound.into()));
+            }
+            append_to(|| Ok(&mut file), line)
+        });
+        assert!(waited >= GIVE_UP && waited < GIVE_UP + Duration::from_secs(2), "{waited:?}");
+        assert!(tries["one"] > 100);
+        assert_eq!((tries["two"], tries["three"], tries["four"]), (1, 1, 1), "one try each when it has waited long enough");
+        assert_eq!(file, b"three\nfour\n");
+    }
+
+    #[test]
+    fn a_line_that_broke_off_is_never_written_again() {
+        struct Partial<'a>(&'a mut Vec<u8>, bool);
+        impl Write for Partial<'_> {
+            fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+                if self.1 {
+                    return Err(std::io::ErrorKind::StorageFull.into());
+                }
+                self.1 = true;
+                self.0.write(&b[..2])
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (mut opens, mut file) = (0, Vec::new());
+        let waited = written(&["one", "two", "three"], |line| {
+            opens += 1;
+            if opens == 1 { append_to(|| Ok(Partial(&mut file, false)), line) } else { append_to(|| Ok(&mut file), line) }
+        });
+        assert_eq!((opens, waited), (3, Duration::ZERO));
+        assert_eq!(String::from_utf8(file).unwrap(), "on\ntwo\nthree\n", "and the next one is whole");
+        // An error that is no full disk says nothing about what was written.
+        struct Broken;
+        impl Write for Broken {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        assert!(matches!(append_to(|| Ok(Broken), "one"), Err(AppendFailure::Unknown(_))));
+    }
+
+    #[test]
+    fn a_full_queue_refuses_at_once() {
+        let (tx, rx) = sync_channel(1);
+        let f = GrantForwarder { path: PathBuf::new(), tx: Arc::new(Mutex::new(tx)), kill_xp: false, drops: false };
+        f.send("one".into()).unwrap();
+        assert!(f.send("two".into()).unwrap_err().contains("too many wait"));
+        assert_eq!(rx.recv().unwrap(), "one");
+        f.send("three".into()).unwrap();
+        drop(rx);
+        assert!(f.send("four".into()).unwrap_err().contains("stopped"));
     }
 
     use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef, EventTier};

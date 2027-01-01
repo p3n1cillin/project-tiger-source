@@ -22,16 +22,18 @@ mission_touchdown_interact deploy_link_placement
 encounter_handle bundle_9e7d3c02
 encounter_handle bundle_0c6ea3a4
 encounter_handle bundle_4612a11e
-encounter_handle bundle_5476e5b1  # recorded sequences
+encounter_handle bundle_5476e5b1
 
-bool seq_at_e1d52019 = false  # recorded sequences
-bool seq_at_5602585 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
 
 def user_import():
     deploy_link_placement.bind_listener("0xA89C3FE7")
+
+script sc_ship_seen():
+    sleep(6)  # the 56578 reference notes'
+    bundle_5476e5b1.reach(11)
 
 script main():
     bundle_4612a11e.open_breech_door()  # again, for a start at this phase
@@ -43,7 +45,7 @@ script main():
     sleep(3)
     investigate_cabal.finish()
     bundle_0c6ea3a4.begin_assault()
-    seq_at_e1d52019 = true  # recorded sequences
+    sc_ship_seen.wake()
     deploy_link.announce()
     interact_zone.create()
     deploy_link_placement.arm()
@@ -52,29 +54,18 @@ script main():
     if deploy_link_placement.used():
         deploy_link_placement._object.set_device_position(1)  # the recording has no part position for this one
     deploy_link.finish()
-    seq_at_5602585 = true  # recorded sequences
+    bundle_5476e5b1.reach(12)
     interact_zone.delete_object()
     bundle_0c6ea3a4.link_deployed()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(seq_at_e1d52019)
-    sleep(6)
-    bundle_5476e5b1.tch0120_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(seq_at_5602585)
-    bundle_5476e5b1.tch0135_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_3():
     sleep_until(investigate_cabal.seq_is_up())
     c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0x7f")
 
 @startup()
-script seq_cue_4():
+script seq_cue_2():
     sleep_until(deploy_link.seq_is_done())
     c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x5476e5b1", "music", "0xff")
 # end of recorded sequences

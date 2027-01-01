@@ -119,8 +119,10 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.elders_engram` | The first Challenge of the Elders of an account's week gives a Legendary engram for certain | cryptarch-guide ("(Guaranteed) Legendary Engram (Account Weekly Limit: 1)"); the activity's reward list in the manifest names one | community |
 | `loot.mark_limits` | Per-activity Mark grants and daily/weekly limits | cryptarch-guide `activityPageData` | community |
 | `loot.mission_gear` | The first clear of a mission of the first campaign gives a weapon and a piece of armour (Common below level 15, Uncommon from there on), no engram roll | Project Golden Age's recordings of eleven of the missions (`progression/mission-gear.tsv`); which piece is drawn is not known | community |
+| `gold.chest` | The five gold chests of a planet give five things in a fixed order, whichever is opened first, beside their Glimmer and material | Players' lists: the Destiny wiki's "Golden Loot Chests", Chapter Cheats and GosuNoob (`rewards/gold_chest.rs` says which pieces are inferred) | community |
 | `loot.drop_chance` | End-of-activity engrams: Rare 400‰, Legendary 100‰, Exotic 10‰ | Needs evidence | placeholder |
 | `husk.drop` | A Blade of Crota (a Knight with a yellow bar) in Fist of Crota leaves the year 1 Husk of the Pit, an Ogre one of the three year 3 ones (level 40, 350 Light), one time in ten | Where from: community; how often: needs evidence | placeholder |
+| `coins.exotic` | A used Three of Coins gives an Exotic engram from the next Ultra defeated or Crucible match finished 5 times in 100, 5 more for each coin since the last Exotic | What it waits for and that it stacks: the item's own text; that a miss raises the next chance and an Exotic starts it over: a guide of 2015; how often: needs evidence (fitted to players' counts of about five coins for one) | placeholder |
 | `husk.kills` | A year 3 Husk of the Pit is full after about 40 Knights, 20 Wizards or 500 Thrall, by its kind; the year 1 one after 500 Hive | Bar length: 56578 content; worth of a kill: players' memories, needs evidence | placeholder |
 | `relic.drop` | One kill in a hundred leaves a relic of the Sleeper Simulant at any level, until all four are the Gunsmith's | What: the items' own objectives and a public guide; how often: needs evidence | placeholder |
 | `crux.drop` | Crota at level 33 gives a Crux of Crota one time in twenty | Where from: manifest; how often: needs evidence | placeholder |
@@ -160,7 +162,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 Count:
 - 24 verified;
 - 21 community;
-- 23 placeholder.
+- 24 placeholder.
 
 ## Evidence needed, by rule
 

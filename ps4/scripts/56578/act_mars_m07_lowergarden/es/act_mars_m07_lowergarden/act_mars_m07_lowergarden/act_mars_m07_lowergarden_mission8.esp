@@ -5,9 +5,9 @@
 #
 # Phase 8, phase_lowergarden_darkness: the second final kill. One objective, kill: listed and
 # never active in one run of the live capture, so its place is inferred (ours). The phase's boss
-# trigger (pt_boss, volume tv_boss) is waited on first (ours, read from the name); the kill is
-# done once the second heart minotaur (sq_bg_mino_b of enc_lowergarden_m07) placed here is dead
-# (ours).
+# trigger (pt_boss, volume tv_boss) is waited on first (ours, read from the name); then the second
+# statue breaks and its heart minotaur (sq_bg_mino_b of enc_lowergarden_m07) comes with the second
+# hobgoblins and goblins; the kill is done once he is dead (ours).
 
 act_mars_m07_lowergarden_objective sp_objective_kill
 encounter_handle enc_lowergarden_m07

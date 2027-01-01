@@ -221,5 +221,6 @@ finally:
         ROSTER.remember(brain.WHO, brain.team_of)
         if os.environ.get('CB_GROWING') == '1':
             import growing
-            for line in growing.came_home([who.p.name for i, who in sorted(brain.WHO.items()) if brain.team_of(i) == brain.team_of(0)], not brain.PVE_ONLY):
+            yours = {who.p.name: sum(brain.KILLED.get(i, {}).values()) for i, who in sorted(brain.WHO.items()) if brain.team_of(i) == brain.team_of(0)}
+            for line in growing.came_home(list(yours), not brain.PVE_ONLY, kills=yours):
                 say(f'growing: {line}')

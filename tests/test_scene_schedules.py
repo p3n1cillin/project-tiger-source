@@ -73,6 +73,18 @@ class SceneSchedulesTest(unittest.TestCase):
                 done = [t for s in steps[index] for t in s if t.startswith('complete=')]
                 self.assertEqual(done, [f"complete={row['hash']}:{row['type']}:{row['type2']}:{row['place']}"])
 
+    def test_a_film_waits_for_the_players_game(self):
+        """#965: a film that begins while the game still loads leaves out the player's Guardian, Ghost and ship."""
+        def playing(name):
+            image = [r.split() for r in (MISSION / name).read_text(encoding='utf-8').splitlines() if ' 0x8080254D ' in r]
+            return any(bytes.fromhex(r[6])[8] == 1 for r in image)
+        for index, steps in self.schedules('ps4/profiles/full-game.env').items():
+            with self.subTest(index=index):
+                first = next(i for i, s in enumerate(steps) if playing(s[3]))
+                self.assertGreater(first, 0, 'not with the first list')
+                self.assertRegex(steps[first][1], r'^~\|\d+$')
+                self.assertGreaterEqual(int(steps[first][1][2:]), 30, 'the fallback leaves a slow PC time')
+
     def test_the_scenes_of_rise_of_iron_lead_to_the_iron_temple(self):
         # The client's own activity definitions (+0x98) name what follows: 391 -> 384, 395 -> 382, and both scenes -> 397.
         hashes = {r[0]: r[1] for r in rows(FIXTURES / 'worlds/activities.tsv')}

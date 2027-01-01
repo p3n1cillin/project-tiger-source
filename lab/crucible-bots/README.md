@@ -112,6 +112,23 @@ have the packages read again.
 
 Known gap: the game's enemies stay in their areas, so its map ends at doorways. The planner steps over a gap of up to 4 m there, and that guess leads into a wall at times.
 
+## The map the bots feel out (`lidar.py`, off unless `CB_LIDAR=1`)
+
+The walking maps say where there is floor, not what stands on it. With `CB_LIDAR=1` the bots, and your Guardian, look all round them with the game's own rays, as a LIDAR does, and
+share what they find:
+
+- **The sweep.** Rays go out at three heights and a little up and down, each a golden angle on from the last. A direction the map knows already is not asked again, but every eighth is, because
+  doors open. Beside them, rays straight down find the floor within 4.5 m, and where there is none.
+- **The map.** Cubes of half a metre that count for and against: a hit makes one full, a ray that goes through empties it, so a door that has opened is forgotten after a few looks. Each full
+  cube keeps the surface that was met in it, and only a ray that goes through that surface counts against it.
+- **What it answers.** Is the line from here to there clear, blocked, or not known? Is what blocks it the level or a thing (a door, worth one "use")? Where does the floor end? Where is the
+  nearest place on foot that none of these eyes sees, and does one have to crouch there?
+- **What the bots do with it so far.** Only one thing: whoever breaks off a fight goes behind the nearest cover on this map, corner by corner; without one it is as before.
+- **What it costs.** At most `CB_LIDAR_RATE` rays a second for all bots together, in what their own questions leave of each batch of 64, and 0.1 to 0.2 ms of Python a ray.
+
+The level's walls are kept for the next run in `bodylab/lidar-<world>.json`: made from your game, on your PC, git-ignored; delete it and they look again. The cost was measured and the answers
+were held against walls offline only. Nobody has seen it in the game yet.
+
 ## The zones of Control (`modeplaces.py`)
 
 In Control and Zone Control the bots go for the map's own three zones. Where they are is read once for each map from your packages (`bodylab/modeplaces.py WORLD`, about
@@ -374,6 +391,7 @@ Off unless you ask for them:
 |---|---|
 | `CB_DAMAGE_TEAMS=1` | A new bot's damage goes out with its team, so its shots spare its own side. Unset: in the raid only; `0`: nowhere |
 | `CB_RUN=1` | In the Crucible whoever is on the way to somewhere runs, half a second after the last sight of an enemy. Off: not seen in the game yet; watch whether more of them fall off edges |
+| `CB_LIDAR=1` | The bots feel out the place around them and keep a map of it (`lidar.py`, below). `CB_LIDAR_RATE`: rays a second for all of them together, 480 unless you say otherwise |
 | `CB_CRASHCATCH=1` | `crashcatch.py` keeps who called whom when the game ends (`_private/crashes`, the game's memory: it stays on your PC) |
 | `CB_AIMLOG=1` | What every bot's aim did with the game's own enemies (`_private/tmp/aimlog-*.csv.gz`) |
 
@@ -466,6 +484,7 @@ a row says otherwise.
 | `bodylab/brainsrun.py` | Runs a match on an open game |
 | `bodylab/goto.py`, `bodylab/shot.py`, `bodylab/noafk.py` | Positions, window screenshots, the inactivity kick |
 | `lab/lab.py`, `director/director.py`, `perf/sampler.py`, `unlock/unlock_crucible.py` | Shared helpers: the game attach, entity probes, frame timing, the memory reader loader |
+| `bodylab/lidar.py` | A map of walls, edges and cover, felt with the game's own rays all round |
 | `bodylab/edges.py` | Not walking off cliffs, and what everybody learns from somebody's fall |
 | `bodylab/gamelog.py` | Where you are, by the game's log |
 | `bodylab/navmaps.py`, `bodylab/navmesh.py` | The game's own walking maps, from your packages, and routes on them |

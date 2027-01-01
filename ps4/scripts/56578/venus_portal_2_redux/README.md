@@ -92,6 +92,8 @@ Replay (script seconds, from the test): `phase_dock_goto_redux` begins at 23, `p
 - What the two skiffs bring (`sq_skiff01`, `sq_skiff02`): they fly in, wait and leave (the flight of
   `tools/script-host/tools/strike-gen/ships.mjs`). From the content: the ways and their markers. Inferred from the names:
   which way is whose. Ours: the 12 s wait and at most 40 s for a flight.
+- What the Vex clouds bring (`sq_bottom_cloud` in the den, `sq_cloud01` to `04` in the dock): the scripts take each one away 12 s after
+  it came (ours), as in the base strike.
 - Everything the base README lists as not written.
 
 ## Run it

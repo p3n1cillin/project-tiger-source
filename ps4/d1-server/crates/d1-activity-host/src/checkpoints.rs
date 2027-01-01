@@ -351,6 +351,8 @@ pub struct ControlFileCheckpointStore {
     index_of: HashMap<u32, u16>,
     mirror: MemoryCheckpointStore,
     others: Option<std::path::PathBuf>,
+    /// From the first line that could not be written at once, all go this way: it waits for the file, and keeps their order.
+    late: std::sync::OnceLock<crate::reward_forward::GrantForwarder>,
 }
 
 impl ControlFileCheckpointStore {
@@ -358,7 +360,7 @@ impl ControlFileCheckpointStore {
     pub fn new(path: impl Into<std::path::PathBuf>, character: CharacterId, index_of: HashMap<u32, u16>) -> Self {
         let path = path.into();
         let state = state_file_for(&path);
-        Self { path, state, character, index_of, mirror: MemoryCheckpointStore::new(), others: None }
+        Self { path, state, character, index_of, mirror: MemoryCheckpointStore::new(), others: None, late: Default::default() }
     }
 
     /// Keep the other players' in `file` ([`OTHERS_FILE`]), with what it holds already.
@@ -418,9 +420,16 @@ impl ControlFileCheckpointStore {
 
     fn send(&self, key: CheckpointKey, verb: &str, rest: &str) {
         let Some(index) = self.index(key) else { return };
-        if let Err(e) = crate::reward_forward::append_line(&self.path, &format!("{verb} {index} {rest}")) {
-            tracing::warn!("checkpoint: {}: {e}", self.path.display());
+        use crate::reward_forward::{append_line, AppendFailure, GrantForwarder};
+        let line = format!("{verb} {index} {rest}");
+        if self.late.get().is_none() {
+            match append_line(&self.path, &line) {
+                Ok(()) => return,
+                Err(AppendFailure::NotWritten(e)) => tracing::warn!("checkpoint: {}: {e}; trying again: {line}", self.path.display()),
+                Err(e) => return tracing::error!("checkpoint: {}: {e}: LOST: {line}", self.path.display()),
+            }
         }
+        let _ = self.late.get_or_init(|| GrantForwarder::new(&self.path)).send(line); // it logs what it can't take
     }
 
     /// `key` as the mirror keeps it: by the Guardian who plays, as an account has up to three and each has its own.
@@ -627,6 +636,32 @@ mod tests {
             assert!(store.is_looted(key, "the-abyss", 2965));
             assert_eq!(store.load(key), Some(at), "and the first one again");
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A lockout that is lost pays its encounter a second time that week.
+    #[test]
+    fn a_lockout_waits_for_the_stores_file() {
+        let dir = std::env::temp_dir().join(format!("d1-cp-late-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("store-control.txt");
+        std::fs::create_dir_all(&path).unwrap(); // a folder where the file belongs
+        let store = ControlFileCheckpointStore::new(&path, 7, read_activity_table("index\thash\n15\t0x6d7cc3bc\n"));
+        store.mark_looted(KEY, "the-abyss", 2965);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        std::fs::remove_dir(&path).unwrap();
+        store.clear(KEY); // nothing to clear, nothing sent
+        store.save(Checkpoint { key: KEY, encounter_index: 1, encounter_id: "the-bridge".into(), week: 2965 });
+        let want = "lockout 15 the-abyss week=2965\ncheckpoint 15 1 the-bridge week=2965\n";
+        let mut text = String::new();
+        for _ in 0..300 {
+            text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.len() >= want.len() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(text, want);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

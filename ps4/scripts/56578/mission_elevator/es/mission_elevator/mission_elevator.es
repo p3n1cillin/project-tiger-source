@@ -53,10 +53,15 @@ activity_flag player1_activity_flag
 
 @startup()
 script ss_mission_elevator():
+    make_area()
     print("script startup")
     player1_activity_flag.import_only_bind("0x785D7FBE")
     player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    climb_ball_phase.o_gantry_arm.create()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

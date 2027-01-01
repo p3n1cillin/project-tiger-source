@@ -8,12 +8,12 @@
 # its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin
 # squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and
 # transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill,
-# pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object), and the
-# invincible hop-on with the boss filter as he comes. Not written: the harpies and snipers of the
-# boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill
-# squad, the roar sequence and the object, the clear filter, the warpgate's squad and its member,
-# the kill volume, the squad groups (the rows list no children) and the candy objects: one run of
-# the live capture does not show them change and what places them is not in the rows.
+# pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object and the
+# gate's squad), and the invincible hop-on with the boss filter as he comes. Not written: the
+# harpies and snipers of the boss and the hills, the fourth boss goblin squad, the back transition
+# squad, the bottom hill squad, the roar sequence and the object, the clear filter, the kill
+# volume, the squad groups (the rows list no children) and the candy objects: one run of the live
+# capture does not show them change and what places them is not in the rows.
 
 @activity_bundle("enc_north_tides_m07")
 bool boss_done = false
@@ -173,13 +173,15 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord is placed, his adds come later (sc_boss_adds); the drop through the gate is a plain
-# placement here. He is invincible as he comes, as in one run of the live capture; that it ends 14 s on is ours. It ends on this
-# clock alone, so he cannot stay invincible, and after a team wipe the clock starts again with him.
+# The big gate opens as the ring is full and the Gatelord is placed with it (ours: recordings place the gate, when is not in our
+# notes); his adds come later (sc_boss_adds). His step through the gate is a plain placement here. He is invincible as he comes,
+# as in one run of the live capture; that it ends 14 s on is ours. It ends on this clock alone, so he cannot stay invincible, and
+# after a team wipe the clock starts again with him.
 script sc_boss():
     of_boss.clear()
     of_boss.add(sq_boss)
     ho_invincible.set_filter(of_boss)
+    vex_mega_warpgate.open_portal()
     arm_squad(sq_boss)
     sq_boss.set_task("0xADF8425E")  # ours (name match)
     carry_mark(sq_boss)

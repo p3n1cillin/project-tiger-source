@@ -582,6 +582,8 @@ struct AmbientRuns {
     /// area says the latter, for everybody's kills.
     kills: HashMap<(u64, crate::rewards::CharacterRef), Instant>,
     event_losses: HashMap<u64, Instant>,
+    /// The bookkeeping (B) of each instance's squads as the game that runs the area last said it.
+    squads: HashMap<u64, HashMap<RowKey, Vec<u8>>>,
     messages: Vec<(u64, [u8; 8], Vec<u8>)>,
 }
 
@@ -597,6 +599,25 @@ const LOOT_OWNER: usize = usize::MAX;
 const AMBIENT_SQUAD_GRACE: Duration = Duration::from_secs(20);
 /// Open value (ours): how far apart a member's kill and the loss of a squad may be reported and still be the same enemy.
 const KILL_AND_LOSS: Duration = Duration::from_secs(2);
+
+/// In a squad's B (`0x80800357`, [`crate::sense::SquadTally`]): a game runs or ran it, and per cell the members lost.
+const SQUAD_B_SIZE: usize = 0xA0;
+const SQUAD_IS_RUN: usize = 0x1B;
+const SQUAD_LOST: std::ops::Range<usize> = 0x20..0x40;
+
+/// `now` is of a decoder that started over since `b` (the client moved to another slice set) and holds only what the game said
+/// since. No generation in it: still the same one, and a squad's losses only grow within one.
+fn squad_goes_on(b: &mut [u8], now: &[u8]) {
+    let word = |i: &[u8], at: usize| i32::from_le_bytes(i[at..at + 4].try_into().unwrap());
+    let anew = word(now, 0) != 0 && word(now, 0) != word(b, 0);
+    if anew {
+        b[..4].copy_from_slice(&now[..4]);
+    }
+    for at in SQUAD_LOST.step_by(4) {
+        let lost = if anew { word(now, at) } else { word(b, at).max(word(now, at)) };
+        b[at..at + 4].copy_from_slice(&lost.to_le_bytes());
+    }
+}
 
 impl AmbientRuns {
     /// What the run is told: the players inside a monitor are summed over the members; a squad is as
@@ -909,6 +930,24 @@ impl PublicRows {
         out
     }
 
+    /// The entry of one of the ambient run's squads with its bookkeeping `b`, `live` of it standing as far as the run knows: `None` for
+    /// one that lost nobody, or whose row asks for a new wave (the game then starts it anew).
+    fn squad_with(&self, key: &RowKey, b: &[u8], live: Option<i32>) -> Option<SensorClientRef> {
+        let row = self.values.get(key).filter(|r| r.has_b && self.routed.contains(key) && !self.mission_keys.contains(key))?;
+        let (_, a) = row.a.as_ref()?;
+        let lost = b.get(SQUAD_LOST)?.chunks_exact(4).any(|n| i32::from_le_bytes(n.try_into().unwrap()) > 0);
+        if !lost || b[SQUAD_IS_RUN] == 0 || a.get(0x44..0x48)? != &b[..4] {
+            return None;
+        }
+        let mut b = b.to_vec();
+        if let Some(live) = live {
+            b[crate::sense::LIVE_COUNT_AT..][..4].copy_from_slice(&live.to_le_bytes());
+        }
+        let mut c = Row { b: Some((crate::sense::SQUAD_B_TAG, b)), ..row.clone() }.to_client(*key);
+        self.on_own_clock(&mut c);
+        Some(c)
+    }
+
     /// An ambient run's row has its times on that run's clock: this connection's instead.
     fn on_own_clock(&self, c: &mut SensorClientRef) {
         let key = key_of(c);
@@ -1006,6 +1045,8 @@ pub struct PublicHost {
     /// Another member of the shared instance runs its world, so this client is not granted it: a
     /// game spawns what it is granted, whoever else has it too (`crate::shared_scripts`).
     guest: bool,
+    /// This member took the squads of the area over and is about to be granted it ([`Self::take_squads_over`]).
+    has_squads: bool,
     /// The grant this client gets if the one who runs the world leaves.
     grant_held_back: Option<d1_oracle::sensor::SensorAuthority>,
     /// The record versions this connection has sent or been given, by slot.
@@ -1076,6 +1117,7 @@ impl PublicHost {
             records: Arc::new(Mutex::new(PublicRecords::default())),
             peer_slot: None,
             guest: false,
+            has_squads: false,
             grant_held_back: None,
             seen: BTreeMap::new(),
             record_held: false,
@@ -1100,7 +1142,48 @@ impl PublicHost {
     /// Whether another member runs this instance's world. Set before the join.
     pub fn set_guest(&mut self, guest: bool) {
         self.guest = guest;
+        self.has_squads = false;
         self.grant_held_back = None;
+    }
+
+    /// The game that runs the area says what its squads have lost: kept for the one who gets the area next.
+    pub fn squads_sensed(&self, rows: &[crate::sense::RowStateSense]) {
+        let squads = || rows.iter().filter(|r| r.kind == crate::row_encoders::KIND_SQUAD && r.image.len() == SQUAD_B_SIZE);
+        if self.ambient.is_none() || self.selected.is_none() || squads().next().is_none() {
+            return;
+        }
+        let Ok(mut runs) = self.ambient_runs.lock() else { return };
+        let known = runs.squads.entry(self.host_id).or_default();
+        for r in squads() {
+            let key = RowKey { group: r.group, kind: r.kind, index: r.index };
+            match known.get_mut(&key).filter(|_| r.image[SQUAD_IS_RUN] == 0) {
+                Some(b) => squad_goes_on(b, &r.image),
+                None => _ = known.insert(key, r.image.clone()),
+            }
+        }
+    }
+
+    /// This member is about to be granted the area another one's game ran: its game carries on with the squads from what that
+    /// one last said of them. A game that is granted an area copies each squad's B, if a game ran the squad (`+0x1B`), and
+    /// makes as many as the row asks for less the lost and the standing (56578 0x103630, 0x102C10); without it, all of the
+    /// killed stand there again. The patrol's own squads that have lost somebody, as list entries: once, before the grant.
+    pub fn take_squads_over(&mut self) -> Vec<SensorClientRef> {
+        if !self.guest || self.grant_held_back.is_none() || self.ambient.is_none() || std::mem::replace(&mut self.has_squads, true) {
+            return Vec::new();
+        }
+        self.routed.drain(self.host_id);
+        let Ok(mut runs) = self.ambient_runs.lock() else { return Vec::new() };
+        // Its game reports only what changes, and the other's will report nothing more: the counts are this member's now.
+        let me = &self.identity.identity;
+        let mine = |k: &RowKey| (self.host_id, k.kind, k.group, k.index, me.clone());
+        let theirs: Vec<_> = runs.counts.keys().filter(|k| k.0 == self.host_id && k.1 == crate::row_encoders::KIND_SQUAD && k.4 != *me).cloned().collect();
+        for k in theirs {
+            if let Some(live) = runs.counts.remove(&k) {
+                runs.counts.insert(mine(&RowKey { group: k.2, kind: k.1, index: k.3 }), live);
+            }
+        }
+        let Some(known) = runs.squads.get(&self.host_id) else { return Vec::new() };
+        known.iter().filter_map(|(key, b)| self.routed.squad_with(key, b, runs.counts.get(&mine(key)).copied())).collect()
     }
 
     /// The member who ran the world left it and this one runs it now: its grant, as a frame of
@@ -1124,6 +1207,7 @@ impl PublicHost {
     /// on its return, beside the one who has it then. Once.
     pub fn hand_over(&mut self) -> Option<Result<Vec<u8>, String>> {
         if self.guest {
+            self.has_squads = false;
             return None;
         }
         let machine = crate::row_encoders::machine_of_identity(&self.identity.identity)?;
@@ -1137,7 +1221,7 @@ impl PublicHost {
             let count = self.renewals.entry(block).or_default();
             *count = count.saturating_add(1);
         }
-        self.guest = true;
+        (self.guest, self.has_squads) = (true, false);
         self.grant_held_back = Some(grant);
         (self.gave_up, self.renew_due) = (BTreeMap::new(), 0);
         if let Some(b) = self.last_built.as_mut() {
@@ -1511,6 +1595,7 @@ impl PublicHost {
         runs.engaged.remove(&host_id);
         runs.kills.retain(|k, _| k.0 != host_id);
         runs.event_losses.remove(&host_id);
+        runs.squads.remove(&host_id);
         runs.messages.retain(|m| m.0 != host_id);
         if runs.runs.remove(&host_id).is_some() {
             tracing::info!("public ambient: instance {host_id:#018x} is empty; its ambient run stops (D1_AH_PUBLIC_AMBIENT)");
@@ -2381,6 +2466,21 @@ pub(crate) mod test_support {
         host.loot.lock().unwrap().insert(host.host_id, WorldLoot::new(&sites, |_| true));
         host.tick(now);
         host
+    }
+
+    /// Another member's game runs the instance `p` joined. Its patrol has one squad, which has lost two of its three: the row and its B.
+    pub(crate) fn another_ran_a_hurt_squad(p: &mut PublicHost) -> (RowKey, Vec<u8>) {
+        let key = RowKey { group: 0x1234_5678, kind: crate::row_encoders::KIND_SQUAD, index: 3 };
+        let mut a = vec![0u8; 124];
+        (a[0x2C], a[0x30], a[0x32], a[0x44]) = (2, 2, 1, 5); // two cells, asked for two and one, generation 5
+        p.routed.values.insert(key, Row { has_a: true, has_b: true, a: Some((crate::row_encoders::TAG_SQUAD, a)), b: None });
+        p.routed.routed.insert(key);
+        p.ambient = Some(Arc::new(|| -> ScriptBridge { panic!("no run is started here") }));
+        p.guest = true;
+        p.grant_held_back = Some(d1_oracle::sensor::SensorAuthority::join_grant([7; 8], 22));
+        let b = tests::squad_b(5, 1, &[1, 1]);
+        p.ambient_runs.lock().unwrap().squads.entry(p.host_id).or_default().insert(key, b.clone());
+        (key, b)
     }
 
     pub(crate) fn public_instance_in_the_lighthouse() -> PublicHost {
@@ -3389,6 +3489,89 @@ mod tests {
         b.ambient_sense(&[other(1)], &[]);
         b.tick(now + AMBIENT_SQUAD_GRACE + secs(5));
         assert_eq!(told_of_nine(), [nine(2), nine(1)]);
+    }
+
+    /// A squad's B as its game reports it: the generation, who stands and who fell.
+    pub(super) fn squad_b(generation: u8, live: u8, lost: &[u8]) -> Vec<u8> {
+        let mut b = vec![0u8; SQUAD_B_SIZE];
+        (b[0], b[crate::sense::LIVE_COUNT_AT], b[SQUAD_IS_RUN], b[0x1C]) = (generation, live, 1, lost.len() as u8);
+        lost.iter().enumerate().for_each(|(i, n)| b[SQUAD_LOST.start + 4 * i] = *n);
+        b
+    }
+
+    /// #1226, #1865: the game that gets an area made every squad whole again, for it was never told whom the other one's had lost; and
+    /// the scripts never heard that a squad was gone, because the count of the one who had walked on stood for ever.
+    #[test]
+    fn an_areas_squads_pass_to_the_next_member_with_their_losses() {
+        use crate::script_bridge::ambient_test_support as t;
+        use crate::script_bridge::HostMsg;
+        let (template, log, _bridge, sidecar) = ambient_template(true);
+        let host = 0xD1A0_0000_0000_0C01;
+        let (mut a, mut b) = (template.clone(), template.clone());
+        enter(&mut a, &log, 0xD1A0_0000_0000_0C02, 1, host, 0);
+        b.set_guest(true);
+        enter(&mut b, &log, 0xD1A0_0000_0000_0C03, 2, host, 1);
+        let held = || Some(d1_oracle::sensor::SensorAuthority::join_grant([7; 8], 22));
+        b.grant_held_back = held();
+        let mut now = Instant::now();
+        for _ in 0..40 {
+            now += Duration::from_millis(250);
+            a.tick(now);
+        }
+        // The patrol's squad asks for one and two.
+        let key = RowKey { group: t::AMBIENT_BUNDLE, kind: 1, index: t::AMBIENT_SQUAD_INDEX };
+        let row = a.take_routed_delta().into_iter().find(|c| key_of(c) == key).expect("placed").a_value.unwrap().1;
+        let generation = row[0x44];
+        let report = |p: &PublicHost, image: &[u8]| p.squads_sensed(&[crate::sense::RowStateSense { group: key.group, kind: 1, index: key.index, image: image.to_vec() }]);
+        let count = |live| crate::sense::SquadCount { group: key.group, kind: 1, index: key.index, live };
+        a.ambient_sense(&[count(3)], &[]);
+        report(&a, &squad_b(generation, 3, &[0, 0]));
+        assert!(b.take_squads_over().is_empty(), "nobody fell");
+        // Two fall. The second report is read by a decoder that started over in between: it holds only what changed.
+        report(&a, &squad_b(generation, 2, &[1, 0]));
+        let mut rest = vec![0u8; SQUAD_B_SIZE];
+        rest[SQUAD_LOST.start + 4] = 1;
+        report(&a, &rest);
+        a.ambient_sense(&[count(1)], &[]);
+        // `a` walks on and `b`'s game gets the area: once, before the grant, it is told of the two.
+        b.set_guest(true);
+        b.grant_held_back = held();
+        let told = b.take_squads_over();
+        assert_eq!(told.iter().map(key_of).collect::<Vec<_>>(), [key]);
+        assert_eq!(told[0].a_value.as_ref().unwrap().1, row, "the row as it stands");
+        assert_eq!(told[0].b_value, Some((crate::sense::SQUAD_B_TAG, squad_b(generation, 1, &[1, 1]))));
+        assert!(b.take_squads_over().is_empty(), "once");
+        // Passed on before it was granted, and back: told again.
+        assert!(b.hand_over().is_none());
+        assert_eq!(b.take_squads_over().len(), 1);
+        // The last one falls: `a`, who is still in the instance, had seen one stand.
+        sidecar.lock().unwrap().sent.clear();
+        b.ambient_sense(&[count(0)], &[]);
+        a.on_leave(now);
+        b.tick(now + AMBIENT_SQUAD_GRACE);
+        let gone = HostMsg::SquadAlive { bundle: key.group, type_index: key.index, count: 0 };
+        assert_eq!(sidecar.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::SquadAlive { .. })).collect::<Vec<_>>(), [&gone]);
+        // A new wave is asked for since: that one is whole.
+        report(&b, &squad_b(generation.wrapping_sub(1), 0, &[1, 2]));
+        b.has_squads = false;
+        assert!(b.take_squads_over().is_empty());
+        b.on_leave(now);
+        assert!(b.ambient_runs.lock().unwrap().squads.is_empty(), "an empty instance forgets them");
+    }
+
+    /// A decoder that started over says generation 0 while the squad's is the same, and a new one's losses start again.
+    #[test]
+    fn a_squads_losses_go_on_in_one_generation_and_start_again_in_the_next() {
+        let mut b = squad_b(5, 1, &[2, 1]);
+        let of = |generation, lost: &[u8]| {
+            let mut now = squad_b(generation, 0, lost);
+            now[SQUAD_IS_RUN] = 0;
+            now
+        };
+        squad_goes_on(&mut b, &of(0, &[3]));
+        assert_eq!(b, squad_b(5, 1, &[3, 1]));
+        squad_goes_on(&mut b, &of(6, &[0, 1]));
+        assert_eq!(b, squad_b(6, 1, &[0, 1]));
     }
 
     #[test]

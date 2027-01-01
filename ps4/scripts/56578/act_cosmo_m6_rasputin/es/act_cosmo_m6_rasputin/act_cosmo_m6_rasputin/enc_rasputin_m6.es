@@ -652,12 +652,18 @@ script sc_area():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sq_omnigul.was_reported_alive())
+    sleep(2.3)
+    bundle_ef78ad7a.seq_dialog_rasputin_hive.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(o_core_lights.get_device_position() == 0.5)
     sleep(1.5)
     bundle_ef78ad7a.seq_dialog_rasputin_activate_controls.cue_start()
 
 @startup()
-script seq_cue_2():
+script seq_cue_3():
     sleep_until(o_core_lights.get_device_position() == 1)
     sleep(5.9)
     bundle_ef78ad7a.seq_dialog_rasputin_outro.cue_start()

@@ -294,7 +294,8 @@ pub fn on_match(word: &str) -> Option<Played> {
         // The card is written; what the client is told of its flags it hears with the next sign-on.
         let open = |s: &mut dyn crate::player_store::PlayerStore| -> anyhow::Result<()> {
             s.change_unlock_flags(&[LIGHTHOUSE], &[])?;
-            s.save_now("the Lighthouse is open")
+            s.save_or_later("the Lighthouse is open");
+            Ok(())
         };
         let note = match flawless.then(|| crate::player_store::with_store(open)) {
             Some(Some(Err(e))) => format!("{note}; its flag {LIGHTHOUSE} was NOT set: {e:#}"),
@@ -375,6 +376,27 @@ mod tests {
         s.give(GLIMMER, 300, 25_000).unwrap();
         ask(&mut s, 33).unwrap();
         assert_eq!(s.instances_of(PASSAGE), vec![0x903]);
+    }
+
+    /// The first card asks for level 40 (`vendor-sale-levels.tsv`) in the conversation too: below it nothing is taken or given.
+    #[test]
+    fn vances_answer_asks_for_level_40() {
+        use super::super::packages::interact;
+        use crate::progression::{character_level, set_progress, Curves, CHARACTER_LEVEL, CHARACTER_LEVEL_INDEX};
+        let at_40: u32 = Curves::load().by_name(CHARACTER_LEVEL).unwrap().steps[..40].iter().sum();
+        let mut s = snapshot();
+        s.give(869, 1_000, 25_000).unwrap();
+        for (xp, level) in [(0, 1), (at_40 - 1, 39)] {
+            set_progress(&mut s.profile, CHARACTER_LEVEL_INDEX, xp).unwrap();
+            assert_eq!(character_level(&s.profile), Some(level));
+            let before = s.clone();
+            let e = interact(&mut s, 35, 1, 0, 31, &[1; el::BYTES]).unwrap_err();
+            assert!(e.status == Status::NotAvailable && e.why.contains("requires level 40"), "{}", e.why);
+            assert_eq!(s, before);
+        }
+        set_progress(&mut s.profile, CHARACTER_LEVEL_INDEX, at_40).unwrap();
+        interact(&mut s, 35, 1, 0, 31, &[1; el::BYTES]).unwrap();
+        assert_eq!((s.instances_of(PASSAGE).len(), s.quantity(869)), (1, 500));
     }
 
     /// The chest pays its items and its stacks once for each flawless card, and nothing without one.

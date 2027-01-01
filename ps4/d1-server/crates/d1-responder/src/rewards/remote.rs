@@ -18,6 +18,7 @@
 //!   [`super::loot::grant_activity_rewards`] rules);
 //! * `chest=prison`: the Prison of Elders' large chest instead ([`super::prison_chest`]);
 //! * `chest=hoard:WORLD`: a Strike Hoard, which takes a Skeleton Key ([`super::strike_hoard`]);
+//! * `chest=gold:PLANET:CHEST`: what a gold chest gives beside its stacks ([`super::gold_chest`]);
 //! * `event=TIER[:MATERIAL]`: a public event's pay instead ([`super::public_event`]);
 //! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
@@ -150,6 +151,8 @@ pub enum NamedItem {
     PrisonChest,
     /// `chest=hoard:WORLD`: a Strike Hoard, for a Skeleton Key ([`super::strike_hoard`]).
     Hoard(String),
+    /// `chest=gold:PLANET:CHEST`: a gold chest's own reward ([`super::gold_chest`]).
+    GoldChest(&'static str, u16),
 }
 
 fn num64(s: &str) -> Result<u64> {
@@ -221,7 +224,11 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                 c.item = Some(NamedItem::List(hashes));
             }
             Some(("chest", v)) if v.starts_with("hoard:") => c.item = Some(NamedItem::Hoard(v[6..].to_string())),
-            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event=, chest=prison or chest=hoard:WORLD"),
+            Some(("chest", v)) if v.starts_with("gold:") => {
+                let (planet, chest) = super::gold_chest::parse(&v[5..]).ok_or_else(|| anyhow!("{t:?}: chest=gold:PLANET:CHEST, a planet with gold chests and 276 to 295"))?;
+                c.item = Some(NamedItem::GoldChest(planet, chest));
+            }
+            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, xp=, item=, items=, stacks=, event=, chest=prison, chest=hoard:WORLD or chest=gold:PLANET:CHEST"),
         }
     }
     Ok(c)
@@ -258,6 +265,7 @@ pub fn format(c: &GrantCommand) -> String {
         Some(NamedItem::List(_) | NamedItem::Stacks(_)) => {}
         Some(NamedItem::PrisonChest) => line += " chest=prison",
         Some(NamedItem::Hoard(world)) => line += &format!(" chest=hoard:{world}"),
+        Some(NamedItem::GoldChest(planet, chest)) => line += &format!(" chest=gold:{planet}:{chest}"),
         Some(NamedItem::Event(e)) => line += &format!(" event={}", e.word()),
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
@@ -798,9 +806,10 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 }
             }
             Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
-            Some(NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::Hoard(_)) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
+            Some(NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::Hoard(_) | NamedItem::GoldChest(..)) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
             Some(NamedItem::PrisonChest) => super::prison_chest::grant(&mut a, own, class_type, cmd.activity_hash, cmd.seed),
             Some(NamedItem::Hoard(world)) => super::strike_hoard::grant(&mut a, own, class_type, world, cmd.seed),
+            Some(NamedItem::GoldChest(planet, chest)) => super::gold_chest::grant(&mut a, own, class_type, (*planet, *chest), cmd.seed),
             Some(NamedItem::Event(e)) => {
                 let (g, pays) = super::public_event::grant(&mut a, own, *e, cmd.seed);
                 xp += pays.xp;
@@ -862,6 +871,20 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 Err(err) => tracing::warn!("the first Sparrow was not given ({err:#})"),
             }
         }
+        // A Three of Coins waits for the end of a Crucible match as well, won or lost.
+        if outcome.completed && cmd.item.is_none() && cmd.source.as_deref().is_some_and(|s| s.starts_with("crucible:")) {
+            let mut rng = super::Rng::new(cmd.seed.unwrap_or_else(clock_seed));
+            let level = a.character_level(own);
+            if let Some(engram) = crate::investment::coins::spend(&mut *a.store, class_type, level, &mut rng).flatten() {
+                match super::loot::grant_item(&mut a, own, engram, cmd.seed) {
+                    Ok(one) => {
+                        g.items.extend(one.items);
+                        g.rules.push("coins.exotic");
+                    }
+                    Err(err) => tracing::warn!("the Three of Coins' engram was not given ({err:#})"),
+                }
+            }
+        }
         // The reward list's own reputation (House of Judgment), beside what the line names.
         for (display, value) in &g.for_progression {
             if let Some(name) = super::loot::reputation_of(*display).filter(|_| *value > 0) {
@@ -900,7 +923,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
-    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest)) {
+    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::GoldChest(..))) {
         kept.push(summary.json()); // an opened chest or a public event is no activity: it would push those out of the short list
     }
     let drop = kept.len().saturating_sub(GRANTS_KEPT);
@@ -998,6 +1021,15 @@ mod tests {
         execute(&mut s, &key, &index, 0, true).unwrap();
         assert_eq!([(); 3].map(|_| execute(&mut s, &c, &index, 0, true).unwrap().items), [2, 2, 0]);
         assert!(parse(&["0x1", "0", "completed", "chest=vault"]).is_err());
+        // The gold chests (`gold_chest_line` there): the second of a planet gives the next thing, and one opened before nothing.
+        let opened = [276, 280, 276].map(|chest| {
+            let line = format!("grant {:#018x} 0x00000000 completed source=gold-chest chest=gold:earth:{chest}", s.identity().character);
+            let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+            assert_eq!(format(&c), line);
+            execute(&mut s, &c, &index, 0, true).unwrap().items
+        });
+        assert_eq!(opened, [1, 1, 0]);
+        assert!(parse(&["0x1", "0", "completed", "chest=gold:earth:300"]).is_err());
         assert!(parse(&["0x1", "0", "completed", "xp=10001"]).is_err());
     }
 
@@ -1043,6 +1075,25 @@ mod tests {
         assert_eq!(dotted.reputation, vec![("r1_s4_tickets.pvp.trials_of_osiris.wins".to_string(), 2)]);
         assert!(parse(&["0x1", "0x2", "completed", "rep=faction_pvp"]).is_err());
         assert!(parse(&["0x1", "0x2", "completed", "rep=:5"]).is_err());
+    }
+
+    #[test]
+    fn a_three_of_coins_pays_at_the_end_of_a_crucible_match_once() {
+        const COINS: &str = "investment.three_of_coins";
+        let mut s = lab_store();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let (activity, _) = currency_activity().unwrap();
+        let ends = |s: &mut Store, source: &str| {
+            let line = format!("{:#018x} {activity:#010x} completed source={source}", s.identity().character);
+            let c = parse(&line.split_whitespace().collect::<Vec<_>>()).unwrap();
+            let paid = execute(s, &c, &index, 0, true).unwrap();
+            (paid.rules.contains(&"coins.exotic"), s.character_attribute(COINS).cloned())
+        };
+        assert_eq!(ends(&mut s, "crucible:won"), (false, None), "no coin was used");
+        s.set_character_attribute(COINS, serde_json::json!([20, true])); // the twentieth: certain
+        assert_eq!(ends(&mut s, "strike"), (false, Some(serde_json::json!([20, true]))), "a strike's end is no Ultra");
+        assert_eq!(ends(&mut s, "crucible:lost"), (true, Some(serde_json::json!([0, false]))));
+        assert!(!ends(&mut s, "crucible:won").0);
     }
 
     #[test]

@@ -3,9 +3,9 @@
 #
 # es${world}${name}.esu
 #
-# A thrall spawner as the bundle keeps it (rows <name>.t00 to .t02 and the same with an _x
-# suffix). The script places the squads; the spawner's other squads, effect object, sequence and
-# navigation point are not written. Our name for the class.
+# A thrall spawner as the bundle keeps it (rows <name>.t00 to .t02, the same with an _x suffix,
+# and its smoke, .o_fx). The script lets the smoke rise and places the squads; the spawner's other
+# squads, sequence and navigation point are not written. Our name for the class.
 
 squad t00
 squad t01
@@ -14,10 +14,23 @@ squad t00_x
 squad t01_x
 squad t02_x
 
+object o_fx
+
+# recorded: the smoke at 0 and 1
+def smoke():
+    o_fx.create()
+    o_fx.set_device_position(1)
+
 def place_main():
     t00.place()
     t01.place()
     t02.place()
+
+def main_down():
+    for sq in [t00, t01, t02]:
+        if not (sq.was_reported_alive() and sq.alive_count() == 0):
+            return false
+    return true
 
 def place_x():
     t00_x.place()

@@ -26,6 +26,11 @@ pub(super) fn words(of: &[u32]) -> impl Iterator<Item = &'static str> + '_ {
     of.iter().filter_map(|i| kinds().get(i)).flatten().copied()
 }
 
+/// Whether a kill was an Ultra's.
+pub fn was_ultra(of: &[u32]) -> bool {
+    words(of).any(|w| w == "ultra")
+}
+
 /// Whether a kill was all of `asked` (`fallen+major/ultra`: a Fallen, and a Major or an Ultra). A Guardian counts only where
 /// `asked` says so, and then nothing else does.
 fn was(kill: &Kills, asked: &str) -> bool {

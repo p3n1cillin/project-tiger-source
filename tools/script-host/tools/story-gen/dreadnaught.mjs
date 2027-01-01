@@ -4,6 +4,7 @@ import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { PRELUDE, beats, lane } from "./beats.mjs";
 import { INTERACT_CLASS, SCANNER, listenerBind } from "./common.mjs";
+import { voice } from "./voice.mjs";
 
 export const W = "mission_touchdown";
 const P = "phase_touchdown_";
@@ -15,6 +16,7 @@ const DEF = "bundle_9e7d3c02";
 const ASL = "bundle_0c6ea3a4";
 const DECK = "bundle_02a9932b";
 const GATE = "bundle_4612a11e";
+const VOICE = "bundle_5476e5b1"; // every slice set: the voice lines and the music
 
 // The ring floor is a prefab (rows ring_of_blood_aod_floor.*): a class of ours holds the devices the script orders.
 const FLOOR = `${W}_floor`;
@@ -65,7 +67,7 @@ export const spec = {
   pad: 34,
   extraClasses: [[`${W}_cutscene`, CUTSCENE], [FLOOR, FLOOR_CLASS], [`${W}_interact`, INTERACT_CLASS(W, `Used by the deploy link placement of the breech (${LINK}).`, { listener: true })]],
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and from when to when, is capture (see the README).`,
-  rootComment: `The Dreadnaught (world ${W}; activity 275 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (${P}cinematic_landing) and the last (${P}outro) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its other cinematics and checkpoints are not written.`,
+  rootComment: `The Dreadnaught (world ${W}; activity 275 and the activities that name the same world). The root starts nothing of its own: it declares the six phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the places of the first phase (${P}cinematic_landing) and the last (${P}outro) are inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The voice lines are said in order by their own bundle (${VOICE}). The mission's other cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: shroud is slice sets 128 and 129, which share one region hash, core is 72 and breech is 8). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 129 (the landing cinematic) and move 129, 128, 72, 8. The first two phases play in shroud, the disable-core phase in core and the last three in breech. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
   phases: [
     {
@@ -75,11 +77,13 @@ export const spec = {
       comment: `the start (inferred: the capture starts in slice 129, the landing cinematic, and the phase row holds only the cinematic and its objective row). Once the party is ready the activity goes live and the cinematic plays; the phase ends when it is done (a player watching or skipping it). What the cinematic shows is not written. One run of the live capture creates the wall door and the breech door of the deck open at the start (capture). They are device rows, sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1, like every device row here.`,
       objectives: [],
       encs: [DECK],
+      handles: [VOICE],
       instances: [[`${W}_cutscene`, "pf_cinematic_bookend"]],
       body: `${READY}
 ${DECK}.open_deck_doors()
 pf_cinematic_bookend.play()
-sleep_until(pf_cinematic_bookend.done())`,
+sleep_until(pf_cinematic_bookend.done())
+${VOICE}.reach(1)`,
     },
     {
       name: `${P}infiltrate_shroud`,
@@ -88,6 +92,7 @@ sleep_until(pf_cinematic_bookend.done())`,
       comment: `the way into the shroud. The cave squads (cave1_h1_squad, cave2_h1_squad of bundle 0x9405a5b0, served from the start until slice 72 loads, capture) and the courtyard's door sentries and first summoner (bundle 0x9e35e180, served from the start until slice 8 loads, capture) are placed as the phase starts (ours). goto_core first; at the phase's objective_fallback_trigger, unless the core was reached before, find_path and then goto_core again; goto_core_fallback last: the order and the triggers of Project Golden Age's recording of the original. The phase's other trigger sets (platforms, caves, exploring, the ghost prompt) and nav points are not written. The caves' six bridges rise as the squads come (capture: as the party enters; ordered as the phase starts, inferred) One run of the live capture retracts them after the second cave squad; not written, so that nobody is shut out.`,
       objectives: ["goto_core", "find_path", "goto_core_fallback"],
       encs: [CAVE, COURT],
+      handles: [VOICE],
       decls: [["trigger_volume", "fallback_volume"]],
       instances: [["player_trigger", "objective_fallback_trigger bind(fallback_volume)"]],
       body: `goto_core.announce()
@@ -95,7 +100,9 @@ ${CAVE}.place_caves()
 ${COURT}.place_courtyard()
 sleep_until(objective_fallback_trigger.is_triggered() or goto_core.reached())
 if objective_fallback_trigger.is_triggered():
+    ${CAVE}.reach_chasm()
     goto_core.finish()
+    ${VOICE}.reach(4)
     find_path.announce()
     sleep_until(find_path.reached())
     find_path.finish()
@@ -103,6 +110,7 @@ if objective_fallback_trigger.is_triggered():
     sleep_until(goto_core.reached())
 goto_core.finish()
 goto_core_fallback.announce()
+${VOICE}.reach(5)
 sleep_until(goto_core_fallback.reached())
 goto_core_fallback.finish()`,
     },
@@ -134,9 +142,18 @@ goto_core_fallback.finish()`,
         ...["passage", "wall", "breech"].map((n) => SCANNER(`il_${n}`)),
       ],
       encs: [GUARD, DEF, GATE],
+      handles: [VOICE],
       defs: `bool passage_done = false
 bool wall_done = false
 bool breech_done = false
+int channels_down = 0
+
+# What is said goes by how many of the channels are down, not by which: a party takes them in any order. The recorded run has the lines
+# 2 to 3 s after a conduit goes out.
+def say_channel_down():
+    sleep(2)
+    channels_down = channels_down + 1
+    ${VOICE}.reach(6 + channels_down)
 
 script sc_passage_node():
     ${NODE_SCAN("passage")}
@@ -147,6 +164,7 @@ script sc_passage_node():
     passage_light_device.set_device_position(1)
     passage_conduit_device.set_device_position(0)
     passage_done = true
+    say_channel_down()
 
 script sc_wall_node():
     ${NODE_SCAN("wall")}
@@ -156,6 +174,7 @@ script sc_wall_node():
     wall_light_device.set_device_position(1)
     wall_conduit_device.set_device_position(0)
     wall_done = true
+    say_channel_down()
 
 script sc_breech_node():
     ${NODE_SCAN("breech")}
@@ -165,7 +184,8 @@ script sc_breech_node():
     breech_shell.delete_object()
     breech_light_device.set_device_position(1)
     breech_conduit_device.set_device_position(0)
-    breech_done = true`,
+    breech_done = true
+    say_channel_down()`,
       body: `${GATE}.close_breech_door()
 ${["passage", "wall", "breech"].map((n) => `${n}_shell_device.set_device_position(0)\n${n}_light_device.set_device_position(0)\n${n}_conduit_device.set_device_position(1)`).join("\n")}
 goto_core.announce()
@@ -179,6 +199,7 @@ sleep_until(view_trigger.is_triggered() or fallback_trigger.is_triggered())
 ${DEF}.after_view()
 goto_core.finish()
 goto_core_fallback.finish()
+${VOICE}.reach(6)
 disable_shroud.announce()
 # armed together: a trigger stays fired until reset, so a node reached early still counts
 passage_node_capture_trigger.reset()
@@ -200,7 +221,8 @@ sleep(1)
 ${DEF}.core_falls()
 sleep(3)
 ${GATE}.open_breech_door()
-disable_shroud.finish()`,
+disable_shroud.finish()
+${VOICE}.reach(10)`,
     },
     {
       name: `${P}goto_breech`,
@@ -209,8 +231,11 @@ disable_shroud.finish()`,
       comment: `the breech. The breech task's squads of bundle 0x9e7d3c02 (breech_d1_squad, both anchors, the first minion; served from the start until slice 8 loads, capture) are placed as the phase starts (ours). Two objectives in the order one run of the live capture shows: investigate_cabal (a volume with its own trigger, active in slice 8) and deploy_link (no trigger of its own). deploy_link is done when a player has used the phase's deploy_link_placement, or after 180 s (open value: ours; its prompt has not been seen in game), bound to the identifier of the objective's listener (ours: read from the row names); the interact zone is placed with it and removed after. That using the placement is what deploys the link is inferred, ours: the placement rows could also be a timed hold on the zone, which the script host cannot read.`,
       objectives: ["investigate_cabal", "deploy_link"],
       encs: [DEF, ASL],
-      handles: [GATE],
+      handles: [GATE, VOICE],
       decls: [["location", "breech"], ["object", "interact_zone"]],
+      defs: `script sc_ship_seen():
+    sleep(6)  # the 56578 reference notes'
+    ${VOICE}.reach(11)`,
       instances: [[`${W}_interact`, LINK]],
       userImport: [BIND.line],
       body: `${GATE}.open_breech_door()  # again, for a start at this phase
@@ -222,6 +247,7 @@ sleep_until(investigate_cabal.reached())
 sleep(3)
 investigate_cabal.finish()
 ${ASL}.begin_assault()
+sc_ship_seen.wake()
 deploy_link.announce()
 interact_zone.create()
 ${LINK}.arm()
@@ -230,6 +256,7 @@ ${LINK}.disarm()
 if ${LINK}.used():
     ${LINK}._object.set_device_position(1)  # the recording has no part position for this one
 deploy_link.finish()
+${VOICE}.reach(12)
 interact_zone.delete_object()
 ${ASL}.link_deployed()`,
     },
@@ -240,6 +267,7 @@ ${ASL}.link_deployed()`,
       comment: `securing the breech. One objective, eliminate_cabal (no trigger of its own). The assault bundle's ten Cabal squads (cabal_w1s1..5, cabal_w2s1..5), which one run of the live capture serves to the end of the mission, are placed and the objective is done once they are dead (ours; which squads it counts is not observed). The three heavy caches of the phase bundle (heavy_cache1..3) are created as the phase starts (ours; the capture shows none of them served). The dustoff cinematic (lz_dustoff_cinematic) and the breech trigger are not written.`,
       objectives: ["eliminate_cabal"],
       encs: [ASL],
+      handles: [VOICE],
       decls: [["location", "breech"], ["object", "heavy_cache1"], ["object", "heavy_cache2"], ["object", "heavy_cache3"]],
       body: `heavy_cache1.create()  # the three heavy caches, at their places from the content
 heavy_cache2.create()
@@ -247,7 +275,8 @@ heavy_cache3.create()
 ${ASL}.begin_counterattack()
 eliminate_cabal.announce()
 sleep_until(${ASL}.assault_cleared())
-eliminate_cabal.finish()`,
+eliminate_cabal.finish()
+${VOICE}.reach(15)`,
     },
     {
       name: `${P}outro`,
@@ -261,6 +290,48 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    voice({
+      bundle: VOICE,
+      id: 0x5476e5b1,
+      title: "The Dreadnaught",
+      source: `Known: the rows, their numbers and lengths, what each line says (the content's own subtitles), and the order and occasions in two published transcripts of the original (destinypedia and Ishtar Collective, The Dreadnaught). Recorded, one run (sequences.tsv): the moments, where they agree with the transcripts. Inferred from the transcripts: that the lines on the channels go by how many are down, that the ammo comes as the ship has drawn the tank's fire, and that the thanks for the victory follow the tank's fall (that run has these two as squads of the last fight fall). Ours: the second between two lines, and that a line whose moment has gone by is left out.`,
+      left: "tch0050 and tch0180 (in neither transcript: nothing says when), tch0083 and tch0085 (the scene at the portal, which is not written), tch0040 (no sound in the content); tch0030, tch0064 and tch0066 have no speech and keep their recorded cues",
+      moments: [
+        [1, "landed"],
+        [2, "the light in the hall leaves"],
+        [3, "the light at the chasm leaves"],
+        [4, "at the chasm: find a path"],
+        [5, "across it"],
+        [6, "the core in view"],
+        [7, "one channel is down"],
+        [8, "two are"],
+        [9, "all three are"],
+        [10, "the shroud is off, the way to the breach is open"],
+        [11, "at the Cabal ship"],
+        [12, "the link is deployed"],
+        [13, "the tank comes"],
+        [14, "the ship has drawn its fire"],
+        [15, "the tank is down"],
+      ],
+      lines: [
+        ["tch0010_ghost_dialogue", 1, 3, "inside, find what powers the weapon"],
+        ["tch0020_ghost_dialogue", 2, 3, "the light: some kind of probe"],
+        ["tch0023_ghost_dialogue", 3, 4, "the bridge is gone"],
+        ["tch0025_ghost_dialogue", 4, 4, "let me take a look"],
+        ["tch0015_ghost_dialogue", 5, 5, "any luck with the weapon"],
+        ["tch0060_ghost_dialogue", 6, 6, "that energy powers it; there is a shield"],
+        ["tch0070_ghost_dialogue", 7, 7, "it is down, there are others"],
+        ["tch0080_ghost_dialogue", 8, 8, "the weapon cycles down, one more"],
+        ["tch0100_ghost_dialogue", 9, 10, "the weapon is down"],
+        ["tch0101_ghost_dialogue", 10, 10, "what next"],
+        ["tch0120_ghost_dialogue", 11, 11, "the Cabal ship"],
+        ["tch0135_ghost_dialogue", 12, 13, "the link is active"],
+        ["tch0140_ghost_dialogue", 13, 14, "Cayde, Zavala, and that tank"],
+        ["tch0153_ghost_dialogue", 14, 14, "ammo from the ship"],
+        ["tch0170_ghost_dialogue", 15, 15, "a Vanguard victory"],
+        ["tch0175_ghost_dialogue", 15, 15, "a bad idea that worked"],
+      ],
+    }),
     {
       bundle: DECK,
       id: 0x02a9932b,
@@ -289,12 +360,13 @@ def open_breech_door():
     {
       bundle: CAVE,
       id: 0x9405a5b0,
-      extraDecls: ["player_trigger shroud_trigger", "player_trigger hall_kickoff_trigger", "player_trigger hall_fallback_trigger"],
+      extraDecls: ["player_trigger shroud_trigger", "player_trigger hall_kickoff_trigger", "player_trigger chasm_kickoff_trigger", `encounter_handle ${VOICE}`],
       header: `The caves: the encounter of phase_touchdown_infiltrate_shroud, in the bundle 0x9405a5b0 (no name found for it). Written (the 56578 reference notes' values and order): the cave and hall squads that come at the shroud trigger, with their tasks, the two lures with their triggers, the lures' devices and the six bridges. Not written: the Taken effect, the other cave, exterior and hall squads, the monitors. Authored from the row names.`,
       body(e) {
         e.decl("objective", "infiltrate_objective");
         e.sq("cave2_h1_squad", "hall1_h1_squad", "hall2_h1_squad");
         e.obj("hall_lure", "chasm_lure");
+        e.bools.push("chasm_reached = false");
         const bridges = [0, 1, 2, 3, 4, 5].map((i) => e.decl("device", `bridge0${i}_device`));
         e.decl("device", "hall_lure_device");
         e.decl("device", "chasm_lure_device");
@@ -302,8 +374,12 @@ def open_breech_door():
         return `${PRELUDE}
 
 # A cave and a hall squad stand there from the start (Project Golden Age's recording of the original), the other hall squad waits for
-# the shroud trigger, and the lures stand while the party crosses the hall (lanes of beats, see
-# beats.mjs; the 56578 reference notes' values).
+# the shroud trigger, and the lures stand ahead of the party (lanes of beats, see beats.mjs; the 56578 reference notes' values). The
+# second one floats at the chasm and leaves at the trigger the content has there, by its name and place (inferred): the notes' one, the
+# hall's fallback, lies 100 m before it, so it was gone before the party came. A party can walk past that spot: the phase then says it is there.
+def reach_chasm():
+    chasm_reached = true
+
 def place_caves():
 ${move(1)}
     cave2_h1_squad.set_objective(infiltrate_objective)
@@ -314,8 +390,8 @@ ${move(1)}
 ${lane(e, "lane_shroud", [["trig", "shroud_trigger"], ["place", ["hall1_h1_squad", "0xC73B9F5D"]]])}
 
 ${lane(e, "lane_lures", [
-  ["prop", "hall_lure", "create"], ["trig", "hall_kickoff_trigger"], ["prop", "hall_lure_device", 1], ["prop", "chasm_lure", "create"], 2, ["prop", "hall_lure", "delete"],
-  ["trig", "hall_fallback_trigger"], ["prop", "chasm_lure_device", 1], 4, ["prop", "chasm_lure", "delete"],
+  ["prop", "hall_lure", "create"], ["trig", "hall_kickoff_trigger"], ["prop", "hall_lure_device", 1], ["raw", `${VOICE}.reach(2)`], ["prop", "chasm_lure", "create"], 2, ["prop", "hall_lure", "delete"],
+  ["reset", "chasm_kickoff_trigger"], ["raw", "sleep_until(chasm_kickoff_trigger.is_triggered() or chasm_reached)"], ["prop", "chasm_lure_device", 1], ["raw", `${VOICE}.reach(3)`], 4, ["prop", "chasm_lure", "delete"],
 ])}`;
       },
     },
@@ -411,7 +487,8 @@ def place_breech():
     {
       bundle: ASL,
       id: 0x0c6ea3a4,
-      header: `The assault: the encounter of phase_touchdown_goto_breech and phase_touchdown_secure_breech, in the bundle 0x0c6ea3a4 (no name found for it). Written (the 56578 reference notes' values, order and waits): the Cabal and Hive squads of the breech, the assault, the link's flag, the counterattack with the goliath and the stern door. Not written: the cutters and the goliath's pilots, the kickoff and approach triggers, the dustoff cinematic and the heavy caches. Authored from the row names.`,
+      extraDecls: [`encounter_handle ${VOICE}`],
+      header: `The assault: the encounter of phase_touchdown_goto_breech and phase_touchdown_secure_breech, in the bundle 0x0c6ea3a4 (no name found for it). Written (the 56578 reference notes' values, order and waits): the Cabal and Hive squads of the breech, the assault, the link's flag, the counterattack with the goliath and the stern door. Not written: the cutters and the goliath's pilots, the kickoff and approach triggers and the dustoff cinematic; the heavy caches are the phase's. Authored from the row names.`,
       body(e) {
         e.bools.push("assault_done = false");
         const cabal = ["cabal_w1s1_squad", "cabal_w1s2_squad", "cabal_w1s3_squad", "cabal_w1s4_squad", "cabal_w2s1_squad", "cabal_w2s2_squad", "cabal_w2s3_squad", "cabal_w2s4_squad"];
@@ -447,9 +524,9 @@ def begin_counterattack():
 
 ${lane(e, "lane_counter", [
   ["tasks", ...T("0xFAAE66F7", "hive_w1s1_squad", "hive_w1s2_squad"), ...T("0xD09F3EB8", "cabal_w1s1_squad", "cabal_w1s2_squad", "cabal_w1s3_squad")],
-  ["place", ["goliath_squad", "0x56BE3A40"]], ["prop", "door_stern", 1], 1,
+  ["place", ["goliath_squad", "0x56BE3A40"]], ["raw", `${VOICE}.reach(13)`], ["prop", "door_stern", 1], 1,
   ["place", ...T("0xD09F3EB8", "cabal_w2s1_squad", "cabal_w2s2_squad", "cabal_w2s3_squad")], 8,
-  ["prop", "playership_target", "create"], 5, ["prop", "playership_target", "delete"], 14,
+  ["prop", "playership_target", "create"], 5, ["prop", "playership_target", "delete"], ["raw", `${VOICE}.reach(14)`], 14,
   ["place", ["hive_w3s3_squad", "0x574867BF"], ["hive_w3s4_squad", "0x574867BF"], ["cabal_w2s4_squad", "0xF420502A"]], 19,
   ["place", ["hive_w3s2_squad", "0xFAAE66F7"]], 1, ["tasks", ["hive_w3s4_squad", "0xC6E18C7D"]],
   ["down", "goliath_squad"], ["flag", "assault_done"],

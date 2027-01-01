@@ -140,6 +140,16 @@ impl Areas {
         true
     }
 
+    /// `member`'s game, `machine`, was in this world before, on another connection: what was granted to it then may still stand
+    /// there, and is taken away with the rest. To a game that starts afresh that says nothing (0x2A1AB0 clears two bits).
+    fn joined_again(&mut self, member: u64, machine: [u8; 8]) {
+        let before = self.machines.iter().filter(|(m, k)| **m != member && **k == machine);
+        let told = before.filter_map(|(m, _)| self.told.get(m)).fold(0, |all, told| all | told);
+        if told != 0 {
+            *self.told.entry(member).or_default() |= told;
+        }
+    }
+
     /// Move every area whose owner left, or is elsewhere while another member is in it.
     /// `present` is in join order. Returns whose tables changed.
     fn settle(&mut self, present: &[u64]) -> Vec<u64> {
@@ -262,6 +272,9 @@ impl Shared {
         // Lists sent before the split carried the table themselves.
         let loaded = self.areas.load(world, base, first);
         let mut due = self.areas.settle(&present);
+        if !due.is_empty() {
+            self.bridge.area_passes();
+        }
         if loaded || self.areas.lists != lists {
             self.areas.lists = lists;
             due = present;
@@ -390,7 +403,9 @@ impl ScriptHandle {
                 }
                 s.areas.at.remove(&member);
                 if let Some(machine) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..RM::JOIN_REQUEST_IDENTITY + 8) {
-                    s.areas.machines.insert(member, machine.try_into().unwrap());
+                    let machine = machine.try_into().unwrap();
+                    s.areas.machines.insert(member, machine);
+                    s.areas.joined_again(member, machine);
                     s.areas.gave_up.retain(|(m, _), _| *m != member);
                     s.renewals.retain(|(m, _)| *m != member);
                 }
@@ -733,5 +748,31 @@ mod tests {
         let b = areas.table(B).unwrap();
         assert!((0..22).chain([WORLD_BLOCK]).all(|i| entry(&b, i).0 == 0xBB));
         assert!(areas.load(2, &base, B), "another world starts over");
+    }
+
+    #[test]
+    fn a_player_who_joins_again_is_told_which_areas_another_one_has_now() {
+        const AGAIN: u64 = 2;
+        let mut areas = Areas::default();
+        areas.machines = BTreeMap::from([(A, [0xAA; 8]), (B, [0xBB; 8])]);
+        areas.load(1, &SensorAuthority::join_grant([0xAA; 8], 22), A);
+        // B is given area 7, then its connection ends and A has that area again.
+        areas.at = BTreeMap::from([(A, 8), (B, 7)]);
+        areas.settle(&[A, B]);
+        areas.at.remove(&B);
+        assert_eq!(areas.settle(&[A]), [A]);
+        // Somebody new was never granted anything. B on a new connection was, and has it no more.
+        areas.machines.insert(AGAIN, [0xCC; 8]);
+        areas.joined_again(AGAIN, [0xCC; 8]);
+        assert_eq!(areas.table(AGAIN), None);
+        areas.machines.insert(AGAIN, [0xBB; 8]);
+        areas.joined_again(AGAIN, [0xBB; 8]);
+        assert!(areas.settle(&[A, AGAIN]).is_empty());
+        let table = areas.table(AGAIN).expect("a table that takes area 7 away");
+        assert_eq!((table.changed, entry(&table, 7)), (1 << 7, (0, 0)));
+        // It is there again, and A is not: a grant like any other.
+        areas.at.insert(AGAIN, 7);
+        assert_eq!(areas.settle(&[A, AGAIN]), [A, AGAIN]);
+        assert_eq!(entry(&areas.table(AGAIN).unwrap(), 7), (0xBB, 4));
     }
 }

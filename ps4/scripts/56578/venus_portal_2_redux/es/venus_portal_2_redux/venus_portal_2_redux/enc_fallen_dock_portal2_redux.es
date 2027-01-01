@@ -721,6 +721,21 @@ def terminal_scan():
 def terminal_scanned():
     pf_door_terminal._object.set_device_position(1)
 
+# A Vex cloud stays where it is placed until the scripts take it away (hosted runs of two other missions went on reporting one alive).
+# What it brings is not known, so the squads are placed by themselves. Ours: that it goes after 12 s, the time a ship stays.
+script sc_clouds_go():
+    sleep(12)
+    sq_cloud01.remove()
+    sq_cloud02.remove()
+
+script sc_cloud03_goes():
+    sleep(12)
+    sq_cloud03.remove()
+
+script sc_cloud04_goes():
+    sleep(12)
+    sq_cloud04.remove()
+
 def begin_defend():
     sc_defend.wake()
 
@@ -731,12 +746,15 @@ script sc_defend():
     fight([sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02])
     fight([sq_wave01_taken_anchor, sq_wave01_taken_fodder01, sq_wave01_taken_fodder02, sq_wave01_taken_tier2, sq_wave01_fallen_anchor, sq_wave01_fallen_fodder01, sq_wave01_fallen_fodder02, sq_wave01_fallen_tier2])
     place_group([sq_cloud01, sq_cloud02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sc_clouds_go.wake()
     fight([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
     fight([sq_wave02_taken_anchor, sq_wave02_taken_fodder01, sq_wave02_taken_fodder02, sq_wave02_taken_snipers, sq_wave02_fallen_snipers])
     place_group([sq_cloud03])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sc_cloud03_goes.wake()
     fight([sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02])
     fight([sq_wave03_taken_anchor, sq_wave03_taken_fodder01, sq_wave03_taken_fodder02, sq_wave03_taken_tier2, sq_wave03_taken_turret01, sq_wave03_taken_turret02, sq_wave03_fallen_anchor, sq_wave03_fallen_fodder01, sq_wave03_fallen_fodder02, sq_wave03_fallen_tier2])
     place_group([sq_cloud04])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sc_cloud04_goes.wake()
     fight([sq_tier2_hobgoblins, sq_tier2_hydra])
     defend_done = true
 

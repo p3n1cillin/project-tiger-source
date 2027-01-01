@@ -159,14 +159,14 @@ pub struct SenseUpdate {
     pub squads: Vec<crate::script_bridge::SquadSense>,
     /// D1_AH_SCRIPTS_READY_ON_SENSE: the player-row (kind 0xC) entries of the frame.
     pub player_rows: Vec<crate::script_bridge::PlayerRowSense>,
-    /// Member (kind 2), passenger seat (kind 0x25), hop-on (kind 0x18), object (kind 4), device (kind 0x16), safe zone (kind 0x1B) and player
+    /// Squad (kind 1), member (kind 2), passenger seat (kind 0x25), hop-on (kind 0x18), object (kind 4), device (kind 0x16), safe zone (kind 0x1B) and player
     /// monitor (kind 0x1C) B images that changed ([`row_states`]).
     pub rows: Vec<RowStateSense>,
     /// Every squad's own counts ([`squad_tallies`]).
     pub tallies: Vec<SquadTally>,
 }
 
-/// A member's (kind 2, B `0x808005D9`) or a passenger's (kind 0x25, B `0x8080228D`) B
+/// A squad's (kind 1, B `0x80800357`, see [`SquadTally`]), a member's (kind 2, B `0x808005D9`) or a passenger's (kind 0x25, B `0x8080228D`) B
 /// image as the decoder holds it. The member's mirrors its component at `+0x1AC` (56578 0x1bd010 copies the 72
 /// bytes back): `+0` the incarnation it applied, `+0xC` its command script's current atom (0x168a60; the atom count
 /// once the script ended), `+0x10` the cookie it took (0x1be5c0), `+0x44` creation failed. The passenger's: `+0`
@@ -179,12 +179,12 @@ pub struct RowStateSense {
     pub image: Vec<u8>,
 }
 
-/// The member, passenger, hop-on, object, device, safe zone and player monitor entries of a decoded frame that are new or changed.
+/// The squad, member, passenger, hop-on, object, device, safe zone and player monitor entries of a decoded frame that are new or changed.
 pub fn row_states(frame: &d1_oracle::sensor_sense::SenseFrame) -> Vec<RowStateSense> {
     frame
         .entries
         .iter()
-        .filter(|e| matches!(e.name.kind, 2 | 4 | 0x16 | 0x18 | 0x1B | 0x1C | 0x25 | 0x3F) && e.name.index >= 0)
+        .filter(|e| matches!(e.name.kind, 1 | 2 | 4 | 0x16 | 0x18 | 0x1B | 0x1C | 0x25 | 0x3F) && e.name.index >= 0)
         .filter(|e| !e.reused_observation || !e.changed_offsets.is_empty())
         .map(|e| RowStateSense { group: e.name.group, kind: e.name.kind, index: e.name.index, image: e.image.clone() })
         .collect()
@@ -436,6 +436,14 @@ impl WorkerDecoder {
             .map_err(|e| e.to_string())
     }
 
+    fn told(&mut self, key: crate::rows::RowKey, image: Vec<u8>) {
+        let crate::rows::RowKey { group, kind, index } = key;
+        match self {
+            Self::Native { observations, .. } => observations.told(d1_rsat::sensor_sense::SenseName { group, kind, index }, image),
+            Self::Oracle(d) => d.told(d1_oracle::sensor_sense::SenseName { group, kind, index }, image),
+        }
+    }
+
     fn decode(&mut self, payload: &[u8]) -> Result<d1_oracle::sensor_sense::SenseFrame, String> {
         match self {
             Self::Native { schemas, codec, observations } => {
@@ -448,6 +456,15 @@ impl WorkerDecoder {
     }
 }
 
+/// What the decoder's thread is given, in order: a report, or what the host itself just told the client of some rows.
+enum Job {
+    Report(Vec<u8>),
+    Told(Vec<ToldRow>),
+}
+
+/// A row and the image of its B that the client was sent.
+pub type ToldRow = (crate::rows::RowKey, Vec<u8>);
+
 /// Reports that may wait. Each area makes a new decoder, which on a busy server was not ready for 1.7 s, and a game at 120
 /// updates a second sent more than 32 meanwhile: the counts then stopped for the rest of the mission, and a boss never fell.
 const QUEUED: usize = 1024;
@@ -457,7 +474,7 @@ const QUEUED: usize = 1024;
 /// a decoder from later deltas would invent a baseline. Dropping this object closes its queues.
 pub struct SenseWorker {
     epoch: u64,
-    tx: SyncSender<Vec<u8>>,
+    tx: SyncSender<Job>,
     out: Receiver<Result<SenseUpdate, String>>,
     pending: usize,
     failed: bool,
@@ -470,14 +487,21 @@ impl SenseWorker {
             tracing::warn!("D1_AH_SENSE_SCHEMAS={spec:?} is not unambiguous KIND:TAG,...; squad counts are off");
             return None;
         };
-        let (tx, rx) = sync_channel::<Vec<u8>>(QUEUED);
+        let (tx, rx) = sync_channel::<Job>(QUEUED);
         let (otx, out) = sync_channel(QUEUED);
         std::thread::Builder::new().name("d1-ah-sense".into()).spawn(move || {
             let mut decoder = match WorkerDecoder::new(schemas) {
                 Ok(d) => d,
                 Err(e) => { let _ = otx.send(Err(e)); return; }
             };
-            while let Ok(payload) = rx.recv() {
+            while let Ok(job) = rx.recv() {
+                let payload = match job {
+                    Job::Report(payload) => payload,
+                    Job::Told(rows) => {
+                        rows.into_iter().for_each(|(key, image)| decoder.told(key, image));
+                        continue;
+                    }
+                };
                 let update = decoder.decode(&payload).map(|frame| SenseUpdate {
                     epoch, generation: frame.generation, counts: squad_counts(&frame).into_iter().chain(player_monitor_counts(&frame)).collect(),
                     squads: crate::script_bridge::squad_sense(&frame),
@@ -497,10 +521,16 @@ impl SenseWorker {
         if self.failed { return; }
         // Bound both queue depth and payload memory. Never discard a delta and keep trusting
         // the baseline: an overload poisons this epoch's kill evidence instead.
-        if payload.len() > 64 * 1024 || self.tx.try_send(payload.to_vec()).is_err() {
+        if payload.len() > 64 * 1024 || self.tx.try_send(Job::Report(payload.to_vec())).is_err() {
             self.fail("sense input unavailable/full/oversized; HOLD until next world or connection");
         } else {
             self.pending += 1;
+        }
+    }
+    /// The client was sent these rows' B: from now on it reports what differs from them.
+    pub fn told(&mut self, rows: Vec<ToldRow>) {
+        if !self.failed && !rows.is_empty() && self.tx.try_send(Job::Told(rows)).is_err() {
+            self.fail("sense input unavailable/full; HOLD until next world or connection");
         }
     }
     fn fail(&mut self, reason: &str) {
@@ -598,7 +628,7 @@ mod tests {
         assert!(!independent.cleared(1, &[5]));
     }
 
-    fn fake_worker() -> (SenseWorker, Receiver<Vec<u8>>, SyncSender<Result<SenseUpdate, String>>) {
+    fn fake_worker() -> (SenseWorker, Receiver<Job>, SyncSender<Result<SenseUpdate, String>>) {
         let (tx, rx) = sync_channel(1);
         let (otx, out) = sync_channel(4);
         (SenseWorker { epoch: 7, tx, out, pending: 0, failed: false }, rx, otx)
@@ -609,7 +639,7 @@ mod tests {
         let (mut w, rx, otx) = fake_worker();
         w.submit(&[1]);
         assert!(!w.ready());
-        assert_eq!(rx.try_recv().unwrap(), vec![1]);
+        assert!(matches!(rx.try_recv().unwrap(), Job::Report(p) if p == [1]));
         otx.send(Ok(SenseUpdate { epoch: 7, generation: 1, counts: vec![], squads: vec![], player_rows: vec![], rows: vec![], tallies: vec![] })).unwrap();
         assert_eq!(w.drain().len(), 1);
         assert!(w.ready());
@@ -719,6 +749,55 @@ mod tests {
                 assert_eq!(ne.changed_offsets, oe.changed_offsets, "{step}: changed_offsets");
                 assert_eq!(ne.image, oe.image, "{step}: image bytes");
             }
+        }
+    }
+
+    /// A game that was told a row's B says only what differs from it: without the same start the squad's generation reads as 0,
+    /// and what it says is taken for an old squad's.
+    #[test]
+    fn reports_are_read_from_what_the_client_was_told() {
+        if !crate::eboot_or_skip("reports_are_read_from_what_the_client_was_told") {
+            return;
+        }
+        let rsat = d1_rsat::schemas().expect("56578 schemas");
+        let encoder = d1_rsat::Encoder::new(rsat);
+        let key = crate::rows::RowKey { group: 0x062D_D95D, kind: 1, index: 5 };
+        let mut name = vec![0u8; rsat.get(d1_rsat::sensor::TAG_NAME_REF).unwrap().struct_size as usize];
+        name[0..4].copy_from_slice(&key.group.to_le_bytes());
+        (name[4], name[6]) = (key.kind, key.index as u8);
+        let name = encoder.encode(d1_rsat::sensor::TAG_NAME_REF, &name).unwrap();
+        // Generation 5, one stands, a game ran it, two cells that lost one each.
+        let mut told = vec![0u8; rsat.get(SQUAD_B_TAG).unwrap().struct_size as usize];
+        (told[0], told[LIVE_COUNT_AT], told[0x1B], told[0x1C], told[0x20], told[0x24]) = (5, 1, 1, 2, 1, 1);
+        let mut now = told.clone();
+        (now[LIVE_COUNT_AT], now[0x20]) = (0, 2);
+        // Every field but the first, the generation: the client has that one already.
+        let body = encoder.encode_replicated_masked(SQUAD_B_TAG, &now, &[!(1 << 1), 1]).unwrap();
+        let mut w = d1_rsat::bits::BitWriter::new();
+        w.write_bit(true);
+        w.write(1, 8);
+        w.write_bit(false);
+        w.write_bit(true);
+        w.append(&name.payload, name.bits);
+        w.append(&body.payload, body.bits);
+        w.write(1, 32);
+        w.write_bit(false);
+        let payload = w.finish().1;
+        let schemas: HashMap<u8, u32> = [(1u8, SQUAD_B_TAG)].into_iter().collect();
+        let decoders = || [
+            WorkerDecoder::Oracle(d1_oracle::sensor_sense::SenseDecoder::new(schemas.clone()).unwrap()),
+            WorkerDecoder::Native { schemas: schemas.clone(), codec: HybridSenseCodec::new(rsat), observations: Default::default() },
+        ];
+        for mut d in decoders() {
+            d.told(key, told.clone());
+            let frame = d.decode(&payload).unwrap();
+            assert_eq!(frame.entries[0].image, now);
+            assert_eq!(squad_counts(&frame), [SquadCount { group: key.group, kind: 1, index: 5, live: 0 }]);
+            let tally = &squad_tallies(&frame)[0];
+            assert_eq!((tally.generation, &tally.lost[..]), (5, &[2, 1][..]));
+        }
+        for mut d in decoders() {
+            assert_eq!(squad_tallies(&d.decode(&payload).unwrap())[0].generation, 0);
         }
     }
 

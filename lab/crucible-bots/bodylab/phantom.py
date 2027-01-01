@@ -453,7 +453,7 @@ def dress_up(game, blob, start, index, say):
     if os.environ.get('CB_PEOPLE_LOOKS', '1') != '1' or not game.p.read(player0(game) + HAS_CHARACTER, 1)[0] & 2:
         return 0
     cls, gender = game.p.read(player0(game) + CLASS_AT, 2)          # (not from the copy: dress takes some of its words for pointers)
-    look = looks.outfits(people.seated(), cls, [worn(blob, start)]).get(index)
+    look = growing.clothed(people.seated().get(index), cls) or looks.outfits(people.seated(), cls, [worn(blob, start)]).get(index)
     mine = [model for entry, _, model, _ in clothes(look, cls) if entry != SHADER] if look else []
     try:
         models = find_models(game, mine, gender, say)

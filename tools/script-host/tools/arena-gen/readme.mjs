@@ -74,7 +74,9 @@ counts up and a squad is switched to it.
 In level 28 the field opens on the round announcement. The inner door stays open for entry. At each field and airlock
 we wait up to 30 seconds for the party, then use the destination's teleport effect once on players outside its volume,
 including a solo player. We allow two seconds for the effect and require an arrival before continuing. These timings are
-estimates. The boss room alone gets a closed dome for the reveal. The film starts after entry, opens the dome and removes it
+estimates. The client brings people to one of the teleporter destinations of the effect's channel that stand (read from its
+code, 56578 \`0x6bb980\`). A room's are four objects of its bundle, \`teleport_2\` to \`teleport_5\`, created with the doors as
+in the captured levels. Not yet seen in the game. The boss room alone gets a closed dome for the reveal. The film starts after entry, opens the dome and removes it
 on release. The recording shows the Hive approach and reveal around 22:10–22:44. The script uses the client film completion report.
 The individual countdown remains 30 seconds. The fallback limits of 135 seconds for three disarms and 285 for six
 destroy targets include time for announcements, cleanup and gaps. A boss round goes on when its boss falls, killing its adds. The defend twist shows one mine at a time and the

@@ -170,6 +170,12 @@ describe("The Black Garden, the catacombs (script text)", () => {
 
 // Hosted run of 27 December 2026: the second wave's Vex cloud was reported standing and never gone, and the heart never lit a statue.
 describe("The Black Garden, the heart's waves (replay, assist off)", { skip }, () => {
+  // the film before the fight, watched to its end after a second: the first Minotaur comes only after it
+  const filmOver = (session, bundles, take) => {
+    for (let i = 0; i < session.tickHz; i++) take(session.handle({ now: session.ticks + 1, type: "tick" }));
+    const { bundle, row } = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ bundle: b.bundle, row: r }))).find(({ row: r }) => r.name === "phase_lowergarden_cinematic.sp_cinematic_bookend._cinematic");
+    take(session.handle({ type: "cinematic_finished", bundle, type_index: row.typeIndex }));
+  };
   it("goes on once the second wave's enemies are dead, with its cloud still standing", async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(bundlesPathFor(W, process.env));
@@ -187,6 +193,7 @@ describe("The Black Garden, the heart's waves (replay, assist off)", { skip }, (
     const tell = (type, r, more) => take(session.handle({ type, bundle: r.bundle, type_index: r.typeIndex, ...more }));
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "0", type: "player_spawned" }));
+    filmOver(session, bundles, take);
     for (let s = 0; s < 120 && !placed.has("sq_minions_a_harpy_a"); s++) {
       for (const r of waiting.splice(0)) {
         tell("squad_alive", r, { count: 1 });
@@ -198,5 +205,56 @@ describe("The Black Garden, the heart's waves (replay, assist off)", { skip }, (
     }
     assert.ok(placed.has("sq_cloud_minions"), "the cloud comes with the second wave");
     assert.ok(placed.has("sq_minions_a_harpy_a"), "the third wave doesn't wait for it");
+  });
+
+  // Testers, 27 December 2026: everybody came before the three Minotaurs, and no statue broke before its own came.
+  it("each statue breaks before its Minotaur, who comes with a group of his own", async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesPathFor(W, process.env));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, W)), bundles);
+    const session = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 5, scripts });
+    const rows = new Map(bundles.bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle}:${r.typeId}:${r.typeIndex}`, { bundle: b.bundle, ...r }])));
+    const boss = [...rows.values()].find((r) => r.name === "phase_lowergarden_darkness.pt_boss");
+    const first = new Map(), statue = { a: [], b: [], c: [] }, waiting = [];
+    let now = 0, done = false;
+    const take = (out) => {
+      for (const m of out) {
+        done ||= m.type === "activity_complete";
+        for (const c of m.type === "rows" ? m.changes : []) {
+          const r = rows.get(`${c.item.bundle}:${c.item.typeId}:${c.item.typeIndex}`);
+          const letter = /^sp_specops_heart\.o_statue_([abc])$/.exec(r?.name)?.[1];
+          const at = c.state.device && Math.round(c.state.device.position * 100) / 100;
+          if (letter && at > 0 && statue[letter].at(-1)?.[1] !== at) statue[letter].push([now, at]);
+          if (c.kind !== "squad" || !(c.state.bodies > 0) || first.has(r.name)) continue;
+          first.set(r.name, now);
+          waiting.push([now, r]);
+        }
+      }
+    };
+    const tell = (type, r, more) => take(session.handle({ type, bundle: r.bundle, type_index: r.typeIndex, ...more }));
+    take(session.handle({ type: "start" }));
+    take(session.handle({ key: "0", type: "player_spawned" }));
+    filmOver(session, bundles, take);
+    for (; now < 600 && !done; now++) {
+      tell("trigger", boss);
+      // everybody stands for 5 s; the clouds are never reported gone
+      for (const [, r] of waiting.filter(([t]) => t === now - 1)) tell("squad_alive", r, { count: 1 });
+      for (const [, r] of waiting.filter(([t, r]) => t === now - 5 && r.name !== "sq_cloud_minions")) {
+        tell("squad_tally", r, { tally: [1] });
+        tell("squad_alive", r, { count: 0 });
+      }
+      for (let i = 0; i < session.tickHz; i++) take(session.handle({ now: session.ticks + 1, type: "tick" }));
+    }
+    assert.ok(done, "the mission ends");
+    const mino = (l) => first.get(`sp_specops_heart.sq_bg_mino_${l}`), group = { a: "sq_minions_a_harpy_a", b: "sq_minions_b_goblin_a", c: "sq_minions_c_minotaur_a" };
+    assert.ok(first.get("sq_minions_init_hobgoblin_a") < mino("a"), "the goblins and hobgoblins come before the first");
+    for (const [l, before] of [["a", undefined], ["b", "a"], ["c", "b"]]) {
+      const steps = statue[l].map(([, p]) => p);
+      assert.deepEqual(steps, [0.05, 0.1, 0.2, 0.3], `statue ${l}'s recorded positions in their order`);
+      assert.ok(statue[l][0][0] < mino(l) && statue[l][2][0] < mino(l), `statue ${l} breaks before its Minotaur`);
+      assert.ok(statue[l][3][0] >= mino(l) + 5, `and is gone as he falls`);
+      if (before) assert.ok(first.get(group[l]) > mino(before) + 4, `the group of ${l} waits for the Minotaur before`);
+      assert.ok(l === "c" ? first.get(group[l]) < mino(l) : Math.abs(first.get(group[l]) - mino(l)) <= 1, `the group of ${l} comes with its Minotaur`);
+    }
   });
 });

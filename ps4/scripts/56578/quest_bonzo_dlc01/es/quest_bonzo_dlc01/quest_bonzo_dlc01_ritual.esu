@@ -4,16 +4,35 @@
 # es${world}${name}.esu
 #
 # The ritual prefab as the bundle keeps it (rows <name>.ritual_acolytes_squad,
-# .spawn_of_crota_squad and .wave_spawns_squad). The script places the squads; the prefab's
-# spawner object, objective, firing areas, timer, monitor and volume are not written. Our name for
-# the class.
+# .spawn_of_crota_squad, .wave_spawns_squad, .spawner_object, ._player_monitor and
+# ._trigger_volume). Three Acolytes kneel around a cloud, and the Blade of Crota comes out of it.
+# Content: the cloud lies on his place and is the same object as the one Sardon comes out of.
+# Recorded: its positions 0, 0.1 and 0.5. Inferred: 0.1 shows it, as in the grotto. Ours: the
+# moment of each. The prefab's objective, firing areas and timer are not written. Our name for the
+# class.
 
 squad ritual_acolytes_squad
 squad spawn_of_crota_squad
 squad wave_spawns_squad
 
+object spawner_object
+trigger_volume _trigger_volume
+player_monitor _player_monitor bind(_trigger_volume)
+
 def place_acolytes():
+    spawner_object.create()
+    spawner_object.set_device_position(0.1)
     ritual_acolytes_squad.place()
+
+# somebody has been in the ritual's room
+def found():
+    return _player_monitor.was_entered()
+
+def acolytes_down():
+    return ritual_acolytes_squad.was_reported_alive() and ritual_acolytes_squad.alive_count() == 0
+
+def burst():
+    spawner_object.set_device_position(0.5)
 
 def place_spawn():
     spawn_of_crota_squad.place()

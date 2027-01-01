@@ -61,6 +61,13 @@ No upload, Vulkan command recording, real driver latency, render result or missi
 Use the same compiler, flags and machine for comparisons. `shader_reuse_test.c` builds with the
 same command after substituting the test's name for the benchmark's in both places.
 
+`reader_test bench` times what the reading thread does for table dumps and flattened loads, on made-up draws:
+
+```sh
+make CHECK_PLATFORM=linux build/check/reader_test
+./build/check/reader_test bench
+```
+
 **Ordering boundary:** Parallel preparation must not reorder a target's writes relative to reads
 or a pass boundary; image layout transitions, DMA and writebacks must stay ordered with accesses
 they make visible. A label must follow its preceding work, and a flip cannot publish until that
@@ -247,6 +254,7 @@ Useful environment variables:
 | `D1_DRAW_SPLIT=0` | one thread instead of two between the game's command buffers and Vulkan. By default `d1 GPU` reads the command buffers, tables and shaders, `d1 GPU draws` records, submits and signals, in the same order. That helps when this work limits the frame rate (`[timeline]` names the GPU thread), not the graphics card. `[split]` in the log every 10 s says how often the first had to wait for the second |
 | `D1_DRAW_SPLIT_AB=1` | turn the second thread on and off every 20 s in one run, to compare: `[split]` logs the frame rate of each stretch, and `[timeline]` lines say `split on`, `split off` or `split changed` |
 | `D1_DRAW_SPLIT_CHECK=1` | with both threads: read every draw a second time the way it is read without the split, and count the ones that differ (`[split] compared ...`). Slow |
+| `D1_DUMP_CHAINS=0`, `D1_FLAT_GROUPS=0`, `D1_CODE_RECHECK=1` | each takes back one saving of the thread that reads the command buffers, to compare: table dumps are looked up in the older index, flattened loads are read one by one, and a shader's code is looked at again for every draw |
 | `D1_DRAW_RECORD_THREADS=N` | threads that record the draws of long render passes for the drawing thread (0 to 4). `0` or not set: it records everything itself. Worth a try (`1` or `2`) where the drawing thread holds the picture rate back. A pass of 128 draws or more is handed over in runs of 128; targets, barriers, uploads and reads of game memory stay on the drawing thread, in the same order. Off during a frame capture and with `D1_GPU_PASSES`. `[record]` in the log says how much was handed over and how long the drawing thread waited for it |
 | `D1_JOB_THREADS=6,2` | the game's own job threads: how many for its frame work and how many for loading. Its own numbers are `4,4`, of 8 at most, which leaves three threads for the picture work; `6,2` makes that five. Worth a try on a processor with 12 or more threads. `[jobs]` in the log says what it runs with |
 | `D1_DRAW_RECORD_AB=1` | turn those threads on and off every 20 s in one run, to compare: `[record] last ... s on` / `off` gives the frame rate and the drawing thread's CPU time for each draw |
@@ -338,7 +346,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
   "Hold E to ..." and a left click for Select in menus, or the controller's icons. *Auto (last used)* follows
   whichever you touched last; prompts in menus change at once, ones in the world the next time they
   appear. The other two keep to the keyboard and mouse or to the controller.
-  Icons with no key of their own keep the controller's picture.
+  Icons with no key of their own keep the controller's picture. The picture of the D-pad ("Tracked items" beside the Ghost)
+  becomes the four emote keys, laid out as on the D-pad.
   The Project Tiger launcher's "Keyboard keys in the game's prompts" (Controls) decides when it starts
   d1native: off is the controller's buttons, on is the choice made here (*Auto (last used)* if that was the
   controller). `D1_KBM_PROMPTS=0` or `1` does the same by hand.

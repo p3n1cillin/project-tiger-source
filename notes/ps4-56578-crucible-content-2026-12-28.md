@@ -123,5 +123,9 @@ makes ([`WorldRestart`](../ps4/d1-server/crates/d1-activity-host/src/script_brid
   Recorded matches of [Trials](crucible-modes/trials.md) and [Crimson Doubles](crucible-modes/doubles.md) show it open for 30 s when the round's
   time is over, and a round nobody took go to the side with more left. Inferred: that who takes it has the round. **Ours**: a round
   nobody took is drawn when both sides are level.
+  The clock goes back to 0:30 there, and the feed says "Overtime!" and "Capture the Zone!". Those are the content's texts of incidents 2720
+  (`pvp_sudden_death`) and 1882 (no name known), both about nobody, so a server's to say: a text library (`0x8080035A`; here `0x80AA3F16` and
+  `0x80AAEC18`) keeps an incident's text under the incident's own hash. By the same way 2401 is "Mercy Rule Active" (`pvp_mercy_rule_activated`),
+  and 3874 and 3873, about a side, say that Alpha or Bravo wins by decision. Nothing sends these three yet.
 - **Open**: `0xD3320C25`, 7 in the round modes, 0 in Skirmish and Doubles, absent where nobody is revived.
   `minimum_seconds_to_resurrect` is 7; the client takes another number from the player's own record when the host gives one (`0x90A140`).

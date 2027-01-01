@@ -93,7 +93,7 @@ async function play({ seed = 1, film = 12, wipeIn, wipe = 40, late = false } = {
         } else if (c.kind === "hopOn" && c.state.once) {
           say("brought");
           walk(row.includes("ho_center") ? AIRLOCK : `pm_${row.split("_").at(-1)}`, 1);
-        } else if (c.kind === "object" && /^(\w+_dome|o_warden|o_door_block(_1)?|wardens_gift\.o_wardens_gift)$/.test(row)) {
+        } else if (c.kind === "object" && /^(\w+_dome|teleport_\d|o_warden|o_door_block(_1)?|wardens_gift\.o_wardens_gift)$/.test(row)) {
           say("object", { present: c.state.present, position: c.state.device?.position });
         } else if (c.kind === "object" && /_objects\[\d\]$|o_twist_disarm_\w$/.test(row) && made.get(key) !== `${c.state.present}/${c.state.incarnation}`) {
           made.set(key, `${c.state.present}/${c.state.incarnation}`);
@@ -198,6 +198,11 @@ describe("Prison of Elders: Taken: a party plays it", { skip: skipReplay }, () =
     const last = run.rounds[4].factions[0];
     const brought = run.events.filter((e) => e.what === "brought");
     assert.deepEqual(brought.map((e) => e.row), run.rounds.flatMap((r) => [`ho_teleport_${r.factions[0]}`, `${PHASES[1]}.ho_center_teleport`]));
+    // The client brings people to the room's own four objects, and only if they stand.
+    for (const b of brought.filter((e) => e.row.startsWith("ho_teleport_"))) {
+      const places = new Map(run.events.filter((e) => e.at <= b.at && e.bundle === b.bundle && /^teleport_\d$/.test(e.row)).map((e) => [e.row, e.present]));
+      assert.deepEqual([...places].sort(), [2, 3, 4, 5].map((n) => [`teleport_${n}`, true]), b.row);
+    }
     const film = run.events.findLast((e) => e.what === "film");
     assert.equal(film.row, `${last}_intro._cinematic`);
     assert.ok(film.at > brought[8].at && film.at < brought[9].at, `${brought[8].at} ${film.at}`);

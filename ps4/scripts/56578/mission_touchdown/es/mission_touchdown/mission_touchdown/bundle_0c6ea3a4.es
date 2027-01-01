@@ -7,8 +7,8 @@
 # the bundle 0x0c6ea3a4 (no name found for it). Written (the 56578 reference notes' values, order
 # and waits): the Cabal and Hive squads of the breech, the assault, the link's flag, the
 # counterattack with the goliath and the stern door. Not written: the cutters and the goliath's
-# pilots, the kickoff and approach triggers, the dustoff cinematic and the heavy caches. Authored
-# from the row names.
+# pilots, the kickoff and approach triggers and the dustoff cinematic; the heavy caches are the
+# phase's. Authored from the row names.
 
 @activity_bundle(0x0c6ea3a4)
 bool assault_done = false
@@ -48,11 +48,10 @@ squad goliath_squad
 object door_stern
 object flag
 object playership_target
+encounter_handle bundle_5476e5b1
 mission_touchdown_squadwait cw_0
-encounter_handle bundle_5476e5b1  # recorded sequences
 
 # The wait on a squad (ours, see mission_touchdown_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-bool seq_at_fc8c994f = false  # recorded sequences
 def carry_mark(sq):
     if sq == goliath_squad:
         cw_0.mark()
@@ -188,8 +187,8 @@ script lane_counter():
     goliath_squad.set_task("0x56BE3A40")
     carry_mark(goliath_squad)
     goliath_squad.place()
-    seq_at_fc8c994f = true  # recorded sequences
     placed_goliath_squad = true
+    bundle_5476e5b1.reach(13)
     door_stern.set_device_position(1)
     sleep(1)
     cabal_w2s1_squad.set_task("0xD09F3EB8")
@@ -205,6 +204,7 @@ script lane_counter():
     playership_target.create()
     sleep(5)
     playership_target.delete_object()
+    bundle_5476e5b1.reach(14)
     sleep(14)
     cabal_w2s4_squad.set_task("0xF420502A")
     cabal_w2s4_squad.place()
@@ -226,29 +226,3 @@ script lane_counter():
 
 def assault_cleared():
     return assault_done
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(seq_at_fc8c994f)
-    bundle_5476e5b1.tch0140_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(cabal_w2s1_squad.was_reported_alive())
-    sleep_until(cabal_w2s1_squad.alive_count() == 0)
-    sleep(2.8)
-    bundle_5476e5b1.tch0153_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_3():
-    sleep_until(cabal_w2s3_squad.was_reported_alive())
-    sleep_until(cabal_w2s3_squad.alive_count() == 0)
-    bundle_5476e5b1.tch0170_ghost_dialogue.cue_start()
-
-@startup()
-script seq_cue_4():
-    sleep_until(bundle_5476e5b1.tch0170_ghost_dialogue.is_done())
-    sleep(0.8)
-    bundle_5476e5b1.tch0175_ghost_dialogue.cue_start()
-# end of recorded sequences

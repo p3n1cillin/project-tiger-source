@@ -106,9 +106,9 @@ sack.
 ## Not written, and open
 
 - The rows no script here uses because they stayed empty in the run seen are named at the head of each
-  file: the Hall's Captains, the second canal of the ships, the hard raid's Knights at Oryx, the
-  Transept's secret platforms and the slam dunk behind that door, the second chest at the end.
-- Difficulty (normal, hard, the challenges) is not read. The run was a normal one.
+  file: the Hall's Captains, the second canal of the ships, the Transept's secret platforms and the slam
+  dunk behind that door, the second chest at the end.
+- The hard raid (next part) has more to it than its Knights, and the challenges are not written.
 - Which of the bundles named by no candidate (`block`, `deck`, `hold`, `tower` and others) belong to the
   way into the raid is not known; they are not scripted.
 - What the end of an `enrage_timer` does was not seen. The Warpriest's and Golgoroth's cost the
@@ -119,6 +119,22 @@ sack.
   by its own rows.
 - The first statue has two Relics, the others have four: two of its four clocks stay unbound, which the
   host says once (`unresolved`).
+
+## The hard raid
+
+The scripts know which version runs by the activity's hash: 160 is the normal raid; 161, 621 and 625 are hard. The
+content gives those three the same options (`activity-options.json`: a tier, and nobody can be revived).
+
+- **Written: the Light-Eater Knights at Oryx.** After each Ogre's death a Knight comes out at the other end of that side of
+  the arena and is sent to that Ogre's light, which is lost if he gets there. What is from the rows, what from players of the time
+  and what is ours is at the head of `raid_epiphany_oryx_boss.es`. With them the fight stays within the 40 enemies.
+- **Not written**, because the rows don't say how, and only players of the time wrote of it: what the Warpriest does
+  with the power of a pillar, the "Unstable Light" of whoever stands in Golgoroth's pools (perhaps the client's own),
+  the Daughters' earlier song.
+- **The challenges.** 625 has three switches of its own for them, behind the unlock flags 7008, 7009 and 7010. Which
+  is the Warpriest's, Golgoroth's and Oryx' is not known, nor what a script did with them.
+  `oryx_boss_phase.chest_reward_alt_win` may be the chest for one of them: by its name it belongs to another way of
+  winning.
 
 ## Loading it
 

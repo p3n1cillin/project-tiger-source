@@ -18,6 +18,7 @@ const st = (e, list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D
 
 export const spec = {
   world: W,
+  generic: true, // the ships' own orders are not a hand tuning of the squads: every bundle keeps its helpers
   phaseBundle: W,
   start: ["wormway", "phase_wormway"],
   pad: 24,

@@ -36,11 +36,12 @@ const hashOf = (bs, name) => (/^0x[0-9a-f]+$/i.test(name) ? Number.parseInt(name
 
 export class Players {
   // out(message): to the activity host. keys(): the players there are, by key.
-  constructor({ runtime, types, itemKey, out, keys }) {
+  constructor({ runtime, types, itemKey, out, keys, week }) {
     this.types = types;
     this.itemKey = itemKey;
     this.out = out;
     this.keys = keys;
+    this.week = Number.isInteger(week) ? week : -1;
     this.objects = new Map();
     this.filters = new Map();
     this.flags = new Map();
@@ -266,6 +267,8 @@ export function installPlayerVerbs(bs) {
     const order = [...retained, ...living.filter(key => !retained.has(key))];
     return order.length ? order[slot % order.length] : "";
   });
+  // the week the content's calendar has for this activity (the host says so in its hello), or -1
+  verb("calendar_week", (players) => players.week);
   verb("holder", (players, self) => players.held.get(objectKey(players, self)) ?? "");
   // Only an explicit object loss can start recovery. An anonymous carrier
   // or guest may still have the part even when it isn't standing on the map.

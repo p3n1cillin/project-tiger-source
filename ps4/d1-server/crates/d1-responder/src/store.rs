@@ -142,6 +142,11 @@ pub trait PlayerStore {
     fn rank(&self, _chr: CharacterId, _hash: u32) -> Option<u32> {
         None
     }
+    /// Whether the account ever had the item that sets this account flag ([`crate::acquired`]); None when this store does
+    /// not know it, or when the game is not told (without `D1_COLLECTIONS` it takes the item for one never found).
+    fn acquired(&self, _sub: u16) -> Option<bool> {
+        None
+    }
 
     /// The profile's completion record (field [11]): one byte per sub; 2 = completed,
     /// 1 = in progress (`d1-profile-completions.py`).
@@ -458,6 +463,8 @@ pub struct WireStore {
     pub next_soid: u64,
     /// The character's rank by progression hash, from the player store; empty without one.
     pub ranks: BTreeMap<u32, u32>,
+    /// The account's flags of every item it ever had, from the player store; None without one.
+    pub acquired: Option<std::collections::BTreeSet<u16>>,
     /// What the served objects cannot hold yet.
     pub side: MemoryStore,
 }
@@ -590,6 +597,10 @@ impl PlayerStore for WireStore {
     fn rank(&self, chr: CharacterId, hash: u32) -> Option<u32> {
         self.ranks.get(&hash).copied().filter(|_| chr == self.character.id)
     }
+    fn acquired(&self, sub: u16) -> Option<bool> {
+        let had = self.acquired.as_ref()?.contains(&sub);
+        (!had || crate::acquired::enabled()).then_some(had)
+    }
     fn completion(&self, chr: CharacterId, sub: u16) -> u8 {
         if chr == self.character.id && self.profile_ok() && (sub as usize) < PROFILE_COMPLETION_COUNT {
             self.profile[PROFILE_COMPLETIONS + sub as usize]
@@ -656,7 +667,7 @@ pub(crate) mod tests {
 
     pub fn wire() -> WireStore {
         WireStore { character: titan(), account: BTreeMap::new(), account_instances: BTreeMap::new(),
-                    profile: empty_profile(), next_soid: 0xD100_0000_0000_0A01, ranks: BTreeMap::new(), side: MemoryStore::new() }
+                    profile: empty_profile(), next_soid: 0xD100_0000_0000_0A01, ranks: BTreeMap::new(), acquired: None, side: MemoryStore::new() }
     }
 
     #[test]

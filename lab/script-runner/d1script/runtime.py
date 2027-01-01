@@ -665,6 +665,7 @@ class Runtime:
         t = msg.get('type')
         if t == 'hello':
             self.tick_hz = int(msg.get('tick_hz') or 10)
+            self.week = int(msg.get('week', -1))
             act = msg['activity']
             path = msg.get('bundles_path') or (os.path.join(os.environ['D1_BUNDLES_DIR'], act + '.json')
                                                if os.environ.get('D1_BUNDLES_DIR') else None)

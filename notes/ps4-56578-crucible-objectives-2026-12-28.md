@@ -60,3 +60,23 @@ at the objects this row names. Without the row a panel is empty. Salvage and Rif
 
 A scoreboard definition lists a player's columns (`player_stats`): the first 30 are the same in every mode, then come 10 more and the
 mode's own, with the incidents that count in them. The match host sends them now (`crucible.json`, `records.boards`).
+
+## Supremacy
+
+**The client does all of it.** The mode record names a pattern every Guardian is given when they spawn (record `+0x138`,
+`kill_confirmed\spawn_hop_on`, attached at `0x3DDF30` from the spawn code `0x412800`). When its bearer dies, the console that
+simulates them drops a Crest (`0x3ED760`), one kind for each class, of the victim's side, holding the keys of killer and victim.
+Going over it takes it, without a button. The client says who (`0x3ED170`), and derives (`0x53B2F0`):
+
+| Incident | When |
+|---|---|
+| 1200 | any Crest is taken; the first of the chain |
+| 2807 `kill_confirmed_kill_secured` | an enemy's. In a Rumble everybody's but one's own |
+| 617, and 337 | the same, killed by one of the taker's side, and by the taker |
+| 2193 | an enemy's that another side killed |
+| 2956, and 659 | one's own side's (denied), and one's own |
+| 1653, 1767, 3087 | the same three for somebody nobody killed |
+
+The match host has nothing to put out: it counts 2807. A Crest's worth is 1 (option `0xED33F095`), a kill 0; a denied one is worth
+nothing to the side. The 1 goes to who takes it and to who made the kill, 2 for the side: so it is in
+[recorded matches](crucible-modes/supremacy.md). The scoreboard's own columns: taken, denied, confirmed for the killer, confirmed by oneself, lost.

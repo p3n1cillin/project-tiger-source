@@ -43,7 +43,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The patrol bundle (`0x4e8d6ed0`: public-style patrol encounters, served on the mission host) on the entry to 8, the prefabs in the order that run shows; which squads of the Hive plateau patrol changed is not stated, so all four are placed (open). The wall's squads in eight steps; the courtyard's six squads (slice 0); the tower's door, visage, henchmen and arena squads; the shroud door's three minions (128); the orb's first-stage squads, the Dead King and the later stages (104). The mass change on entering 105 is not an activation and is not scripted. The squads are placed one step at a time, each once the one before is dead (ours). The wall's gateway prefab stands as the assault starts and is activated at the gateway trigger (inferred from the row names; that run shows neither). The wall's rapture hop-on and gateway look trigger are not written.
 
-**The doors, the bridge and the gateways are ordered as one run of the live capture orders them.** Where this script has no event of its own for an order (the lure devices, the shroud's outer door and bridge), the moment is inferred and the script says so. Closing orders on anything that blocks the way are not written, so that nobody is shut out. Most are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
+**The doors, the bridge and the gateways are ordered as one run of the live capture orders them.** Where this script has no event of its own for an order (the lure devices), the moment is inferred and the script says so. The bridge to the orb and the orb's two doors move as the party comes to them, at triggers whose names and places say so (inferred): the bridge's own kickoff trigger, the platform before the outer door, and the volume between the two doors. Closing orders on anything that blocks the way are not written, so that nobody is shut out. Most are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
 
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
@@ -80,7 +80,7 @@ Order is `capture` except the outro phase, which is inferred (above). The object
 | 4 | `phase_topknot_assault_tower` | `tower` (136) | kill the AI | `bundle_9caeadd0` | the four door steps one at a time (ours) |
 | 5 | `phase_topknot_henchmen_tower` | `tower` (136) | pursue Oryx, kill the henchmen (the second announced only) | `bundle_9caeadd0` | the visage dead, or 30 s (ours); the henchmen and arena steps one at a time (ours) |
 | 6 | `phase_topknot_goto_shroud` | `tower` (136) | go to the shroud | none | the shroud volume |
-| 7 | `phase_topknot_goto_orb` | `tower` (136) | go to the orb | `bundle_efe9269e` | the orb volume; then the shroud door's squads |
+| 7 | `phase_topknot_goto_orb` | `tower` (136) | go to the orb | `bundle_efe9269e` | the bridge at its kickoff trigger, the outer door and the shroud door's squads at the platform before it (each after 60 s at the latest, ours), the orb volume, which opens the inner door |
 | 8 | `phase_topknot_deadking_opening_orb` | `orb` (104) | the opening stage | `bundle_d07a6888` | the first stage's squads and the Dead King; done once the stage is dead (ours) |
 | 9 | `phase_topknot_deadking_closing_orb` | `orb` (104) | the closing stage | `bundle_d07a6888` | the later stages in six steps (ours); done once the Dead King's squad is dead (ours) |
 | 10 | `phase_topknot_cri_outro` | `orb` (104) | none (inferred) | none | `set_activity_complete()`, then the cinematic, then the lifetime's `end_game(30)` |
@@ -134,7 +134,7 @@ rows are written, whatever the text above says of nav and action points.
 
 ## A party already past the spot (ours)
 
-Ours: phases 1, 2, 3, 6 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
+Ours: phases 1, 2, 3, 6, 7 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
 
 ## A fight already left behind (ours)
 

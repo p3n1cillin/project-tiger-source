@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The voice lines of a mission nobody recorded, as one encounter file: the dialogue bundle itself. The mission says how far it is
+// The voice lines of a mission, as one encounter file: the dialogue bundle itself. The mission says how far it is
 // (reach), and one thread says the lines in their order, so no line starts over another and each is said once.
 //
 //   moments: [[number, what it is], ...]  the steps of the mission a line can wait for
@@ -10,6 +10,7 @@
 //   quiet:   true for a mission with something to be heard between two lines: quiet() says that none is being said or due
 //   trigs:   the bundle's own triggers. The phase they lie in arms them and waits on them, so none counts before its time
 //   left:    the rows that are not written, and why
+//   source:  for a mission there is a recording of: what is known of the lines and from where, in place of the text below
 
 const SPEAKS = (title) =>
   `Known: the rows, their numbers and lengths, what each line says (the content's own subtitles), and the order and occasions in two published transcripts of the original (destinypedia and Ishtar Collective, ${title}). Inferred from these: the moment each line is given here. Ours: the second between two lines, and that a line whose moment has gone by is left out.`;
@@ -26,11 +27,11 @@ def say_one(line, first, last, longest):
         line.cue_stop()
 `;
 
-export const voice = ({ bundle, id, title, note, left, moments, lines, trigs = [], quiet = false }) => ({
+export const voice = ({ bundle, id, title, source, note, left, moments, lines, trigs = [], quiet = false }) => ({
   bundle,
   id,
   plain: true,
-  header: `The voice lines: the bundle 0x${(id >>> 0).toString(16).padStart(8, "0")}, served in every slice set (no name found for it). There is no recording of this mission. ${SPEAKS(title)}${note ? ` ${note}` : ""} Nothing in the mission waits on a line. ${left ? `Not written: ${left}.` : "All of them are written."}`,
+  header: `The voice lines: the bundle 0x${(id >>> 0).toString(16).padStart(8, "0")}, served in every slice set (no name found for it). ${source ?? `There is no recording of this mission. ${SPEAKS(title)}`}${note ? ` ${note}` : ""} Nothing in the mission waits on a line. ${left ? `Not written: ${left}.` : "All of them are written."}`,
   extraDecls: ["int moment = 0", ...(quiet ? ["bool speaking = false"] : [])],
   body(e) {
     for (const [row] of lines) e.decl("sequence", row);

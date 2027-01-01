@@ -5,6 +5,10 @@
 // final boss. These choices live beside the checkpoint, outside the wiped phase.
 const twists = ["vip", "destroy", "defend"];
 const seq = "arena_champion_sequences";
+// Where a room's teleport puts people: four objects of the room's bundle. The effect makes a teleporter on the player,
+// and the client (56578 0x6bb980) takes one of the destinations of its channel that stand, at random. It moves nobody
+// if there is none. The captured levels have them from the start of the rounds.
+const places = [2, 3, 4, 5].map(n => `teleport_${n}`);
 const indent = lines => lines.map(l => "    " + l);
 const permutations = a => a.length ? a.flatMap(x =>
   permutations(a.filter(y => y !== x)).map(tail => [x, ...tail])) : [[]];
@@ -60,6 +64,7 @@ export function room(f, field, world = "arena_champion") {
 player_monitor pm_${f} bind(tv_${f})
 object_filter of_teleport
 hop_on ho_teleport_${f}
+${places.map(p => `object ${p}`).join("\n")}
 object ${f}_dome
 object o_warden  # Variks' Servitor, 3 m past the field door: in the way until he has spoken
 object o_door_block  # with the next one: an invisible wall at him, across the tunnel (seen in the lab, 56578)
@@ -73,6 +78,7 @@ def world_up():
         ${f}_door.create()
     if ${f}_dome.is_alive():
         ${f}_dome.delete_object()
+${places.map(p => `    if not ${p}.is_alive():\n        ${p}.create()`).join("\n")}
 
 def open_field(final):
     if final:

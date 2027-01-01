@@ -182,11 +182,8 @@ kill_henchmen.finish()`,
       short: "go to the shroud",
       comment: `the way to the shroud. One objective, goto_volume_shroud (a volume with its own trigger), active in slice 136: that it is done when the party is in the volume is inferred from the row names. The phase's teleport trigger and volume, the shroud trigger and the nav point are not written.`,
       objectives: ["goto_volume_shroud"],
-      handles: [SHROUD, OUTER, ARENA],
+      handles: [ARENA],
       body: `${ARENA}.invite()
-# one run of the live capture opens the outer door and raises the bridge during the walk to the orb; here as this walk starts, so that neither can lie before a volume the party must reach
-${OUTER}.open_outer_door()
-${SHROUD}.raise_bridge()
 goto_volume_shroud.announce()
 sleep_until(goto_volume_shroud.reached())
 goto_volume_shroud.finish()`,
@@ -195,20 +192,33 @@ goto_volume_shroud.finish()`,
       name: "phase_topknot_goto_orb",
       region: "tower",
       short: "go to the orb",
-      comment: `the way to the orb. One objective, goto_volume_orb (a volume with its own trigger), active in slice 136 and then in 128: that it is done when the party is in the volume is inferred from the row names. The shroud door's squads (the bundle ${SHROUD}, served on the entry to slice 128, the next slice) are placed once it is done (ours). The orb flame door, the outer door and the bridge are ordered here. The phase's bridge kickoff trigger and volume, the flame look trigger and the suppress waypoint volume are not written.`,
+      comment: `the way to the orb. One objective, goto_volume_orb (a volume with its own trigger), active in slice 136 and then in 128: that it is done when the party is in the volume is inferred from the row names. One run of the live capture raises the bridge and opens the outer door during this walk, the door at its squads, and the inner door as the objective ends. Where, is read from the content (inferred): the bridge has a kickoff trigger of its own in this phase, 40 m before it (or the wider one of the door's bundle, for a party that walks past it), the door's bundle one on the platform beyond the bridge, and the objective's volume lies between the two doors. The bridge's objects are made as slice 128 loads: an order from the tower went out before they were there, and a tester saw no bridge the first time (that the one is the reason for the other is inferred). The orb flame door opens as the walk starts: its place is not known. The flame look trigger and the suppress waypoint volume are not written.`,
       objectives: ["goto_volume_orb"],
       encs: [SHROUD],
       handles: [ORB, OUTER],
-      instances: [["device", "orb_flame_door_device"]], // a row of the phase bundle with no phase prefix
+      decls: [["trigger_volume", "bridge_kickoff_volume"]],
+      instances: [["player_trigger", "bridge_kickoff_trigger bind(bridge_kickoff_volume)"], ["device", "orb_flame_door_device"]], // the device is a row of the phase bundle with no phase prefix
+      defs: `bool door_open = false
+
+def open_the_door():
+    if not door_open:
+        door_open = true
+        ${OUTER}.open_outer_door()
+        ${SHROUD}.place_door()
+
+script sc_way_to_the_orb():
+    bridge_kickoff_trigger.reset()
+    sleep_until_timeout(bridge_kickoff_trigger.is_triggered() or ${SHROUD}.near_the_bridge() or goto_volume_orb.reached(), 60)  # open value: ours, nobody is left before a bridge that never comes
+    ${SHROUD}.raise_bridge()
+    sleep_until_timeout(${SHROUD}.at_the_door() or goto_volume_orb.reached(), 60)  # open value: ours
+    open_the_door()`,
       body: `goto_volume_orb.announce()
-# one run of the live capture opens these two as this objective ends; where its volume lies is not known, so they open as it starts
 orb_flame_door_device.set_device_position(0.1)  # recorded value
-${ORB}.open_inner_door()
-# again, for a start at this phase (that run opens them during this walk, at the shroud door's minions)
-${OUTER}.open_outer_door()
-${SHROUD}.raise_bridge()
-${SHROUD}.place_door()
+${SHROUD}.watch_the_door()
+sc_way_to_the_orb.wake()
 sleep_until(goto_volume_orb.reached())
+open_the_door()  # for whoever is still on the way, if the party was never reported at it
+${ORB}.open_inner_door()
 goto_volume_orb.finish()`,
     },
     {
@@ -421,12 +431,25 @@ def henchmen_cleared():
     {
       bundle: SHROUD,
       id: 0xefe9269e,
-      header: `The shroud door: the bundle 0xefe9269e (slice set 128; no name found for it). Written: the three door minions one run of the live capture shows change after the party enters slice 128. The five bridge objects are ordered as that run orders them. Not written: the door defenders, the Taken effect object, the shroud objective and the triggers: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The shroud door: the bundle 0xefe9269e (slice set 128; no name found for it). Written: the three door minions one run of the live capture shows change after the party enters slice 128. The five bridge objects are ordered as that run orders them. Not written: the door defenders, the Taken effect object, the shroud objective and the other triggers: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.obj("bridge00", "bridge01", "bridge02", "bridge03", "bridge04");
         const bridge = [0, 1, 2, 3, 4];
+        e.trig("door_platform_trigger:door_platform_volume", "door_fallback_trigger:door_fallback_volume");
         return `def place_door():
     ${e.P(...SHROUD_SQUADS)}
+
+# The platform before the door, beyond the bridge; and the bigger volume round it, which begins on the near side: a party can walk past
+# the bridge's kickoff volume, not past this one.
+def watch_the_door():
+    door_platform_trigger.reset()
+    door_fallback_trigger.reset()
+
+def near_the_bridge():
+    return door_fallback_trigger.is_triggered() or at_the_door()
+
+def at_the_door():
+    return door_platform_trigger.is_triggered()
 
 def raise_bridge():
 ${bridge.map((i) => `    bridge0${i}.create()`).join("\n")}

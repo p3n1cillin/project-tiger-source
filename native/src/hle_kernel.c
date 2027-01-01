@@ -1446,17 +1446,22 @@ static MemOk* mem_ok(void) {
     return &c;
 #endif
 }
+static int mem_look(u64 addr, u64 len, MemOk* c);
 int d1_mem_valid(u64 addr, u64 len) {
     if (!addr) return 0;
     // the last maps this thread found valid, while the maps haven't changed (g_maps_gen): the GPU
-    // thread asks many times a frame, mostly about the same few maps
-    MemOk none = {0}, *c = mem_ok();
-    if (!c) c = &none;
-    u64 gen = __atomic_load_n(&g_maps_gen, __ATOMIC_ACQUIRE);
-    if (c->gen == gen) {
+    // thread asks many times a draw, mostly about the same few maps. So this answer needs nothing on the stack.
+    MemOk* c = mem_ok();
+    if (c && c->gen == __atomic_load_n(&g_maps_gen, __ATOMIC_ACQUIRE))
         for (int i = 0; i < 4; i++)
             if (addr >= c->s[i] && addr + len <= c->e[i]) return 1;
-    } else { memset(c->e, 0, sizeof c->e); memset(c->s, 0, sizeof c->s); c->gen = gen; }
+    return mem_look(addr, len, c);
+}
+static __attribute__((noinline)) int mem_look(u64 addr, u64 len, MemOk* c) {
+    MemOk none = {0};
+    if (!c) c = &none;
+    u64 gen = __atomic_load_n(&g_maps_gen, __ATOMIC_ACQUIRE);
+    if (c->gen != gen) { memset(c->e, 0, sizeof c->e); memset(c->s, 0, sizeof c->s); c->gen = gen; }
     Module* m = d1_module_by_addr(addr);
     if (m) return addr + len <= m->base + m->size;
     int ok = 0;

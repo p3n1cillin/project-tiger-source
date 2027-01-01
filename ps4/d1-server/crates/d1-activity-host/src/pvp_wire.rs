@@ -530,15 +530,10 @@ impl CrucibleConn {
                 let (Some(host), Some(me)) = (self.host, self.me) else { return };
                 let heard = Heard::read(struct_image, &self.config.catalog);
                 if let Ok(mut r) = self.config.registry.lock() {
-                    // The dying player's game reports the kill, with both players in its body.
-                    let died = heard.names.contains(&crate::pvp_driver::incidents::PLAYER_DIED);
-                    let killer = r.get(host).filter(|_| died).and_then(|d| d.members().map(|m| m.id()).find(|id| *id != me && crate::state::body_names(struct_image, *id)));
-                    match killer {
-                        Some(killer) => {
-                            tracing::info!("crucible: {me:#x} was killed by {killer:#x}");
-                            r.death(host, me, killer, &heard, ms);
-                        }
-                        None => r.heard(host, me, &heard, ms),
+                    if heard.names.contains(&crate::pvp_driver::incidents::PLAYER_DIED) {
+                        r.death(host, me, &heard, ms);
+                    } else {
+                        r.heard(host, me, &heard, ms);
                     }
                 }
             }
@@ -805,7 +800,10 @@ impl CrucibleConn {
             match p {
                 Publish::Restart { n } => self.start_again(n, now),
                 Publish::Round => self.round_begins(now),
-                Publish::Tiebreaker => self.put_zones(),
+                Publish::Tiebreaker => {
+                    self.put_zones();
+                    self.match_clock_row(now);
+                }
                 Publish::Incident { index, team } => self.say(index, team),
                 Publish::Lifetime { state, score_to_win } => {
                     self.lifetime_now = (state, score_to_win);
@@ -1178,10 +1176,7 @@ impl CrucibleConn {
             return;
         };
         let ms = self.config.ms(now);
-        let ends = self.config.registry.lock().ok().and_then(|r| match r.get(host).map(|d| d.phase().clone()) {
-            Some(crate::pvp::MatchPhase::Playing { ends_at, .. }) => ends_at,
-            _ => None,
-        });
+        let ends = self.config.registry.lock().ok().and_then(|r| r.get(host)?.ends_at());
         let Some(ends) = ends else {
             tracing::info!("crucible: the match has no time limit: the timer row stays as it is");
             return;
@@ -1217,7 +1212,7 @@ impl CrucibleConn {
         let names: Vec<u32> = incidents.iter().filter_map(|t| self.config.catalog.name_hash(*t)).collect();
         let ms = self.config.ms(now);
         if let Ok(mut r) = self.config.registry.lock() {
-            r.report(host, character, &names, &[], ms);
+            r.bot_report(host, character, &names, ms);
         }
         tracing::info!("crucible: bot {character:#x} reports {incidents:?}");
     }
@@ -1235,6 +1230,7 @@ mod tests {
     use super::*;
     use crate::pvp_driver::tests::{data, identity, playlist_of};
     use crate::pvp_driver::{incidents, DriverConfig, MatchRegistry, Shared};
+    use crate::pvp_objectives::tests::Bits;
     use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef, RecordingRewards};
     use crate::row_encoders::{EncodedFrame, KIND_LIFETIME};
 
@@ -1343,16 +1339,9 @@ mod tests {
         ClientMessage::Other { user_defined_type: 18, struct_image: image }
     }
 
-    /// [`incident`] with `players` named in its body, from an odd bit as the live bodies do.
-    fn incident_naming(indices: &[u32], players: &[u64]) -> ClientMessage {
-        let ClientMessage::Other { user_defined_type, mut struct_image } = incident(indices) else { unreachable!() };
-        struct_image[0xD4..0xD8].copy_from_slice(&100u32.to_le_bytes());
-        for (i, p) in players.iter().enumerate() {
-            for (k, b) in (u128::from(*p) << 61).to_be_bytes().iter().enumerate() {
-                struct_image[0xD8 + 20 * i + k] = *b;
-            }
-        }
-        ClientMessage::Other { user_defined_type, struct_image }
+    /// A client's report that `killer` (0: nobody) killed `victim`, with those who helped (see [`Bits::kill`]).
+    fn killed(killer: u64, victim: u64, helped: &[(u64, u64)]) -> ClientMessage {
+        ClientMessage::Other { user_defined_type: 18, struct_image: Bits::kill(killer, victim, helped).image(&[734, 1825, 2079, 2695]) }
     }
 
     const KILL_CHAIN: [u32; 2] = [734, 1825];
@@ -1761,7 +1750,8 @@ mod tests {
         assert!(late.waits_for_players(HOST + 1, b.line.playlist.unwrap(), &Default::default()), "a match of its own would wait");
     }
 
-    /// When a round's time is over the map's own tiebreaker opens, not before, and who takes it takes the round. The reset list puts it away.
+    /// When a round's time is over the map's own tiebreaker opens, not before, the clock goes back to its 30 s and every client is told; who
+    /// takes the zone takes the round. The reset list puts it away.
     #[test]
     fn a_rounds_last_zone_is_put_out_when_its_time_is_over() {
         use crate::row_encoders as re;
@@ -1771,11 +1761,19 @@ mod tests {
         assert_eq!(map.tiebreaker, Some(key));
         let mut b = Bench::new("elimination", None, DriverConfig { countdown_ms: 1_000, round_break_ms: 2_000, ..DriverConfig::default() });
         b.line.world.rows.push((key, Row { has_a: true, has_b: true, a: None, b: None }));
+        let clock = RowKey { group: GROUP, kind: re::KIND_TIMER, index: 2 };
+        b.line.world.rows.push((clock, Row { has_a: true, has_b: false, a: None, b: None }));
         b.objects = HashMap::from([(b.line.world.world.clone(), map)]);
         let mut conns: Vec<CrucibleConn> = (0..2).map(|n| b.conn(n)).collect();
         for (n, c) in conns.iter_mut().enumerate() {
             c.on_client_message(&join_request(&identity(n as u64 + 1, 11 + n as u64), 11 + n as u64), HOST, 470, Some(n), n == 0, b.at(0));
         }
+        // Whether the clock runs and its seconds, and which incidents the client was told since it was last asked.
+        let timer = |c: &CrucibleConn| {
+            let image = &c.rows().get(&clock).unwrap().a.as_ref().unwrap().1;
+            (image[timer::RUNNING], (i32_at(image, timer::BASE) + 15) / 30)
+        };
+        let told = |c: &mut CrucibleConn| std::iter::from_fn(|| c.take_incident()).map(|i| i32_at(&i, 4)).collect::<Vec<_>>();
         let mut image = vec![0u8; 0x100];
         image[0x20] = 1;
         image[0x30..0x34].copy_from_slice(&0x8080_244Du32.to_le_bytes());
@@ -1785,13 +1783,22 @@ mod tests {
         run(&b, &mut conns, 0, 80_000);
         conns[0].row_states(&taken, b.at(80_100));
         assert_eq!((out(&conns[0]), b.registry.lock().unwrap().get(HOST).unwrap().round_wins(1)), (None, 0), "the round still has its time");
+        for c in &mut conns {
+            assert_eq!((timer(c), told(c)), ((1, 90), vec![]), "and its own clock");
+        }
         run(&b, &mut conns, 80_200, 95_000);
         let there = |c: &CrucibleConn| c.rows().get(&key).unwrap().a.as_ref().map(|(tag, i)| (*tag, i[0], i[8]));
         assert!(conns.iter().all(|c| there(c) == Some((re::TAG_OBJECT, 2, 1))));
+        for c in &mut conns {
+            assert_eq!((timer(c), told(c)), ((1, 30), vec![2720, 1882]), "the clock runs from 0:30 again, and it is said once");
+        }
         conns[0].row_states(&taken, b.at(95_100));
         assert_eq!(b.registry.lock().unwrap().get(HOST).unwrap().round_wins(1), 1);
         run(&b, &mut conns, 95_200, 99_000);
         assert!(conns.iter().all(|c| there(c) == Some((re::TAG_OBJECT, 3, 0)) && c.rows().generation() == 1), "gone with the round, and said so");
+        for c in &mut conns {
+            assert_eq!((timer(c).1, told(c)), (90, vec![2450, 1329]), "the next round has its own time");
+        }
         for turn in 1..4 {
             let number = |image: Vec<u8>| u32::from_le_bytes(image[..4].try_into().unwrap());
             assert!(number(re::tiebreaker_zone(turn, re::Turn::There)) < number(re::tiebreaker_zone(turn, re::Turn::Gone)));
@@ -2173,12 +2180,62 @@ mod tests {
             let board = b.registry.lock().unwrap().get(HOST).unwrap().scoreboard();
             board.players[at].stats.iter().find(|s| s.name_hash == crate::pvp::fnv1(name)).map_or(0.0, |s| s.value)
         };
-        let chain = [KILL_CHAIN[0], KILL_CHAIN[1], DIED[0]];
-        conns[1].on_client_message(&incident_naming(&chain, &[two, one, two]), HOST, 470, Some(1), false, b.at(11_000));
+        conns[1].on_client_message(&killed(one, two, &[]), HOST, 470, Some(1), false, b.at(11_000));
         assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 1.0));
         assert!(b.rewards.lock().unwrap().guardians[0].2.starts_with(&DIED), "what the report says of the kill goes with it");
-        conns[1].on_client_message(&incident_naming(&chain, &[two, two]), HOST, 470, Some(1), false, b.at(12_000));
+        conns[1].on_client_message(&killed(0, two, &[]), HOST, 470, Some(1), false, b.at(12_000));
         assert_eq!((stat(one_at, "kills"), stat(two_at, "kills"), stat(two_at, "deaths")), (1.0, 0.0, 2.0));
+    }
+
+    /// In a match with bots the player's game tells of every death. It counts for whom the body names, not for who tells it, and once,
+    /// though the bots tell of it as well.
+    #[test]
+    fn a_death_counts_for_those_its_report_names() {
+        let b = Bench::new("clash", None, DriverConfig::default());
+        let mut conns = [b.conn(0)];
+        const BOT: u64 = 0xCB0B_0000_0000_0000;
+        let me = crate::pvp_driver::tests::id(1);
+        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(4), fireteams: vec![11, 22] });
+        conns[0].on_client_message(&join_request(&identity(1, 11), 11), HOST, 470, Some(0), true, b.at(0));
+        for (bot, fireteam) in [(BOT | 1, 11), (BOT | 2, 22), (BOT | 3, 22)] {
+            conns[0].bot_join(bot, fireteam, b.at(0));
+        }
+        run(&b, &mut conns, 0, 10_500);
+        let board = || b.registry.lock().unwrap().get(HOST).unwrap().scoreboard();
+        // Kills, deaths and assists of the player and the three bots.
+        let rows = || {
+            [me, BOT | 1, BOT | 2, BOT | 3].map(|who| {
+                let p = board().players.into_iter().find(|p| p.character_key == who.to_string());
+                ["kills", "deaths", "assists"].map(|n| p.iter().flat_map(|p| &p.stats).find(|s| s.name_hash == crate::pvp::fnv1(n)).map_or(0, |s| s.value as u32))
+            })
+        };
+        let says = |c: &mut CrucibleConn, m: ClientMessage, at: u64| {
+            c.on_client_message(&m, HOST, 470, Some(0), true, b.at(at));
+        };
+        // One bot kills another, which says so before the player's game does; the killer says it later.
+        conns[0].bot_report(BOT | 2, &[2079], b.at(10_800));
+        says(&mut conns[0], killed(BOT | 1, BOT | 2, &[(0, me), (2, BOT | 3)]), 11_000);
+        conns[0].bot_report(BOT | 1, &[1825], b.at(11_500));
+        run(&b, &mut conns, 11_500, 13_000);
+        assert_eq!(rows(), [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0, 0, 0]], "the player helped, and did not die");
+        // The player kills one, which says so afterwards.
+        says(&mut conns[0], killed(me, BOT | 3, &[]), 14_000);
+        conns[0].bot_report(BOT | 3, &[2079], b.at(14_400));
+        run(&b, &mut conns, 14_400, 16_000);
+        assert_eq!(rows(), [[1, 0, 1], [1, 0, 0], [0, 1, 0], [0, 1, 0]]);
+        assert_eq!(b.rewards.lock().unwrap().guardians.len(), 1, "the player's kill is paid");
+        // One who is not in the match, and a bot's death no client tells of.
+        says(&mut conns[0], killed(me, 9, &[]), 17_000);
+        conns[0].bot_report(BOT | 3, &[2079], b.at(18_000));
+        run(&b, &mut conns, 18_000, 20_000);
+        assert_eq!(rows(), [[1, 0, 1], [1, 0, 0], [0, 1, 0], [0, 2, 0]]);
+        // A kill of one's own side is nobody's.
+        says(&mut conns[0], killed(BOT | 1, me, &[(0, BOT | 2)]), 21_000);
+        run(&b, &mut conns, 21_000, 23_000);
+        assert_eq!(rows(), [[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 2, 0]]);
+        let mut scores: Vec<f64> = board().teams.iter().map(|t| t.stats.iter().find(|s| s.name_hash == crate::pvp::score_hash()).map_or(0.0, |s| s.value)).collect();
+        scores.sort_by(f64::total_cmp);
+        assert_eq!(scores, [0.0, 200.0], "two kills, one side");
     }
 
     #[test]

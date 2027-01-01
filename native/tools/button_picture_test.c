@@ -69,6 +69,78 @@ static int shown_cutout(int kind, u8 luma, int n) {
     return d1_prompts_classify(px, n);
 }
 
+// A whole D-pad as the game draws it, 63 wide there: each arm (up, right, down, left) a dim or a white outline, or white all over.
+static void dpad(const int arm[4], int n, u8 blue) {
+    float N = (float)n;
+    memset(px, 0, sizeof px);
+    for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+            for (int i = 0; i < 4; i++) {
+                float X = ((float)x + 0.5f) / N - 0.5f, Y = ((float)y + 0.5f) / N - 0.5f;
+                float out = i == 0 ? -Y : i == 1 ? X : i == 2 ? Y : -X, off = fabsf(i & 1 ? Y : X);  // from the middle, and across the arm
+                float d = fmaxf(fmaxf(off - 1 / 6.0f, out - 0.5f), (0.03f + off - out) * 0.707f) * N;
+                float a = arm[i] == ARM_FULL ? cover(d) : cover(d) * cover(-d - N * 0.048f);
+                if (a <= 0) continue;
+                u8* q = px + (y * n + x) * 4;
+                q[0] = q[1] = 255; q[2] = blue;
+                q[3] = (u8)lrintf(a * (arm[i] == ARM_DIM ? 69 : 255));
+            }
+}
+static void test_dpad(void) {
+    static const int size[] = {42, 48, 63, 64};
+    int arm[4];
+    for (int s = 0; s < 4; s++)
+        for (int k = 0; k < 81; k++) {
+            for (int i = 0, r = k; i < 4; i++, r /= 3) arm[i] = r % 3;
+            dpad(arm, size[s], 255);
+            int icon = d1_prompts_classify(px, size[s]);
+            assert(icon == IC_DPAD + k);
+            for (int i = 0; i < 4; i++) assert(dpad_arm(icon, i) == arm[i]);
+        }
+    // not in a colour, not with a middle (a plus sign), not with one arm missing or something in a corner
+    for (int i = 0; i < 4; i++) arm[i] = ARM_FULL;
+    dpad(arm, 63, 120); assert(d1_prompts_classify(px, 63) == -1);
+    dpad(arm, 63, 255); memset(px + (31 * 63 + 31) * 4, 255, 4); assert(d1_prompts_classify(px, 63) == -1);
+    dpad(arm, 63, 255); memset(px + (8 * 63 + 14) * 4, 255, 4); assert(d1_prompts_classify(px, 63) == -1);
+    dpad(arm, 63, 255); memset(px + (60 * 63 + 2) * 4, 255, 4); assert(d1_prompts_classify(px, 63) == -1);
+    dpad(arm, 63, 255); memset(px, 0, 21 * 63 * 4); assert(d1_prompts_classify(px, 63) == -1);
+
+    // Its keys: the arrows by default. Up and down in use, as beside the Ghost's words
+    static const int act[4] = {D1_KEY_EMOTE_UP, D1_KEY_EMOTE_RT, D1_KEY_EMOTE_DN, D1_KEY_EMOTE_LT};
+    static const u16 arrow[4] = {82, 79, 81, 80};
+    for (int i = 0; i < 4; i++) g_set.keys[act[i]][0] = arrow[i];
+    mock_menu = 0;
+    const int updown = IC_DPAD + ARM_FULL * 1 + ARM_FULL * 9, right = IC_DPAD + ARM_FULL * 3 + ARM_WHITE * 27;
+    int a = d1_prompts_button(updown), b = d1_prompts_button(right);
+    assert(a > 0 && b > 0 && a != b && a == d1_prompts_button(updown) && d1_prompts_button_size(a) == 126);
+    static u8 got[126 * 126 * 4];
+    d1_prompts_button_draw(a, got, 126);
+#define AT(X, Y) (got + ((Y) * 126 + (X)) * 4)
+    assert(AT(63, 21)[3] == 255 && AT(63, 21)[0] < 60 && AT(63, 105)[3] == 255 && AT(63, 105)[0] < 60);  // a dark arrow
+    assert(AT(63, 5)[3] == 255 && AT(63, 5)[0] > 200);                                                    // on a light key
+    assert(AT(21, 63)[3] > 40 && AT(21, 63)[3] < 90 && AT(105, 63)[3] > 40 && AT(105, 63)[3] < 90);       // left and right dim
+    assert(!AT(63, 63)[3] && !AT(21, 21)[3] && !AT(105, 21)[3] && !AT(21, 105)[3] && !AT(105, 105)[3]);
+    assert(AT(63, 16)[0] < 60 && AT(54, 16)[0] > 200 && AT(63, 109)[0] < 60 && AT(54, 109)[0] > 200);     // one points up, one down
+    assert(AT(4, 63)[3] && !AT(25, 76)[3]);                                                                 // and the arrow is clear of its key's edge
+    d1_prompts_button_draw(b, got, 126);
+    assert(AT(105, 63)[3] == 255 && AT(105, 63)[0] < 60 && AT(105, 47)[0] > 200);                         // right: a light key
+    assert(AT(21, 63)[3] == 255 && AT(21, 63)[0] > 200 && AT(21, 52)[3] == 0 && AT(63, 21)[3] < 90);      // left: a white outline
+#undef AT
+    // another key, seen at once; a mouse button; and no key for an arm that is in use
+    g_set.keys[D1_KEY_EMOTE_UP][0] = 59;
+    assert(d1_prompts_button(updown) > 0 && d1_prompts_button(updown) != a);
+    g_set.keys[D1_KEY_EMOTE_UP][0] = 0; g_set.keys[D1_KEY_EMOTE_UP][1] = D1_BIND_MWU;
+    assert(d1_prompts_button(updown) > 0 && d1_prompts_button(updown) != a);
+    g_set.keys[D1_KEY_EMOTE_UP][1] = 0;
+    assert(d1_prompts_button(updown) == -1 && d1_prompts_button(right) > 0);
+    g_set.keys[D1_KEY_EMOTE_UP][0] = 82;
+    // the game's own with a controller, and in menus with a cursor, which the arrows move
+    g_set.prompts = 2; assert(d1_prompts_button(updown) == -1); g_set.prompts = 0;
+    mock_menu = 1; assert(d1_prompts_button(updown) == -1); mock_menu = 0;
+    assert(d1_prompts_button(updown) == a);
+    for (int i = 0; i < 4; i++) g_set.keys[act[i]][0] = 0;
+}
+
 int main(void) {
     static const u8 blue[3] = {124, 178, 232}, red[3] = {255, 102, 102}, pink[3] = {240, 130, 160}, magenta[3] = {255, 105, 248};
     static const u8 teal[3] = {0, 170, 186}, green[3] = {64, 226, 160}, grey[3] = {220, 220, 220};
@@ -131,8 +203,10 @@ int main(void) {
     for (int i = 0; i < 100; i++) assert(shown(2, pink, 42, 1) == IC_SQUARE);
     assert(logged == before);
 
+    g_on = g_font = g_set.mouse = 1;
+    test_dpad();
+
     // Triangle: the right mouse button in menus, Return to Orbit (O) in gameplay (Ghost Nav Mode).
-    g_set.mouse = 1;
     g_set.keys[D1_KEY_ORBIT][0] = 18;      // O
     g_set.keys[D1_KEY_LEFT][0] = 4;        // A
     g_set.keys[D1_KEY_RIGHT][0] = 7;       // D

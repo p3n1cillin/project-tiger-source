@@ -79,7 +79,7 @@ export const LEFT_OUT = {
   ],
   strike_turtle_dlc03: [BONE],
   strike_dolphin_dlc03: [PHEROMONE, [/^o_fallen_laser_(behavior|nutblock)/, "a laser's behaviour object and blocker: no row switches it off"]],
-  raid_promise: [[/^o_(webmine|laser_web)\[/, "the raid's mines and laser webs: the raid is not changed here (census only)"]],
+  raid_promise: [[/^o_webmine\[/, "a second set of the rig's mines: nothing says when they come (its script places o_p1_web_mine)"]],
   quest_screw_dlc01: [[/^spawn_cloud_on_players$/, "it makes a cloud on the players, and nothing says when"]],
   strike_lobster: [[/^taken_mine_/, "mines of the Taken variant, which is not written"]],
   arena_goldfish: [[/_mines\._objects\[/, "the mines of a round's skull: nothing says when a round has one"]],

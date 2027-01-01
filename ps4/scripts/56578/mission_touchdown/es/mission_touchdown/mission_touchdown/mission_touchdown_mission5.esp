@@ -18,6 +18,7 @@ object heavy_cache1
 object heavy_cache2
 object heavy_cache3
 encounter_handle bundle_0c6ea3a4
+encounter_handle bundle_5476e5b1
 
 script init(): pass
 
@@ -33,6 +34,7 @@ script main():
     sleep_until(bundle_0c6ea3a4.assault_cleared())
     eliminate_cabal._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     eliminate_cabal.finish()
+    bundle_5476e5b1.reach(15)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

@@ -21,6 +21,7 @@
 pub mod currencies;
 pub mod enemy_drops;
 pub mod engrams;
+pub mod gold_chest;
 pub mod grimoire;
 pub mod item_instance;
 pub mod light;
@@ -251,6 +252,7 @@ pub const RULES: &[Rule] = &[
     rule("kill.drops_low_level", "Up to level 15 a kill leaves an Uncommon engram or, with D1_ENEMY_GEAR_DROPS, a Common weapon or piece of armour (no Cryptarch opens a white engram: the pickup is the item)", "Levels: Destinypedia 'Engram', and the Common rows of the manifest's item sources end at level 15. How often: placeholder, needs evidence (a player's memory, #2043)", Placeholder),
     rule("kill.xp", "A kill pays by its enemy and its yellow bar (data/social/kill-xp.tsv), a boss 250, cut by how far the Guardian stands above the activity's level; the other equipped items gain it uncut; 20 (D1_KILL_XP) when the report names no enemy", "Measured in the original by Project Golden Age (the XP on screen and the public API); six live captures, 51539, have the same 20, 35 and 55. Ours, needs evidence: that all three weapons gain it", Placeholder),
     rule("husk.drop", "A Blade of Crota (a sword Knight) in Fist of Crota leaves the year 1 Husk of the Pit, an Ogre one of the three year 3 ones (level 40, 350 Light), one time in ten", "Where from: community (GameRant, destinygamewiki); that finished gear drops: live captures; how often: placeholder, needs evidence", Placeholder),
+    rule("coins.exotic", "A used Three of Coins gives an Exotic engram from the next Ultra defeated or Crucible match finished 5 times in 100, 5 more for each coin since the last Exotic", "What it waits for and that it stacks: the item's own text; that a miss raises the next chance and an Exotic starts it over: a guide of 2015; how often: placeholder, needs evidence (fitted to players' counts of about five coins for one)", Placeholder),
     rule("husk.kills", "A year 3 Husk of the Pit is full after about 40 Knights, 20 Wizards or 500 Thrall, by its kind; the year 1 one after 500 Hive", "How long the bar is: 56578 content; what a kill is worth: placeholder, needs evidence (players' memories)", Placeholder),
     rule("relic.drop", "One kill in a hundred leaves a relic of the Sleeper Simulant at any level, until all four are the Gunsmith's", "What: the items' own objectives and a public guide; how often: placeholder, needs evidence", Placeholder),
     rule("crux.drop", "Crota at level 33 gives a Crux of Crota one time in twenty", "Where from: manifest (the item's source line); how often: placeholder, needs evidence", Placeholder),

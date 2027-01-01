@@ -18,8 +18,8 @@ trigger_volume _trigger_volume
 player_trigger _player_trigger bind(_trigger_volume)
 nav_point _nav_point
 
-bool seq_up = false  # recorded sequences
 bool seq_done = false  # recorded sequences
+bool seq_up = false  # recorded sequences
 def announce():
     _player_trigger.reset()
     _incoming_sequence.start()
@@ -41,9 +41,9 @@ def finish():
     _player_objective.clear()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
-def seq_is_up():
-    return seq_up
-
 def seq_is_done():
     return seq_done
+
+def seq_is_up():
+    return seq_up
 # end of recorded sequences

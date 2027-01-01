@@ -117,6 +117,7 @@ pub mod script_bridge;
 pub mod sense;
 pub mod sensor_list;
 pub mod slot_handover; // the replication epoch and the entity slots of a shared instance
+pub mod jukebox; // the jukebox of the Tower's hangar lounge (#1860)
 pub mod social_ambient; // D1: the Reef's ambient life (idles, patrols, flybys, the servitor)
 pub mod shared_scripts; // stream O3: one script bridge per shared instance
 pub mod discord_status; // D1_DISCORD_STATUS_FILE: what the player is doing, for the emulator's Discord presence
@@ -124,6 +125,7 @@ pub mod spawn_transitions; // D1_AH_SPAWN_TRANSITIONS: the spawn point a start o
 pub mod state;
 pub mod status_file; // D1_AH_STATUS_FILE: the live mission state as JSON, for the lab bot
 pub mod worlds;
+pub mod xur; // which of his places Xûr stands at on his weekend
 
 pub use codec::{AhWireCodec, RawStructCodec, SchemaCodec};
 pub use entity::{EntitySlotMask, ENTITY_INDEX_COUNT, ENTITY_MASK_BYTES};

@@ -524,7 +524,9 @@ impl AhConnection {
         if self.sense.as_ref().is_some_and(|s| s.epoch() != epoch) {
             self.sense = crate::sense::SenseWorker::from_env(epoch);
         }
+        let told = self.instance.take_told();
         if let Some(sense) = self.sense.as_mut() {
+            sense.told(told);
             for update in sense.drain() { self.instance.on_sense_update(update); }
             self.instance.set_sense_ready(sense.ready());
         } else {

@@ -258,6 +258,12 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# A Vex cloud stays where it is placed until the scripts take it away (hosted runs of two other missions went on reporting one alive).
+# What it brings is not known, so the squads are placed by themselves. Ours: that it goes after 12 s, the time a ship stays.
+script sc_cloud_goes():
+    sleep(12)
+    sq_bottom_cloud.remove()
+
 def begin_den():
     sc_den.wake()
 
@@ -274,6 +280,7 @@ script sc_den():
     sleep_until(pt_big_bottom.is_triggered())
     fight([sq_bottom_taken_big])
     place_group([sq_bottom_cloud])
+    sc_cloud_goes.wake()
     # the cloud is placed and not waited on: the client never reports a transport fallen (ours)
     sleep_until(pt_spawn_hall.is_triggered())
     place_group([sq_taken_hall])

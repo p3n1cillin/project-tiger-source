@@ -5,12 +5,19 @@
 #
 # Phase 7, phase_topknot_goto_orb: the way to the orb. One objective, goto_volume_orb (a volume
 # with its own trigger), active in slice 136 and then in 128: that it is done when the party is in
-# the volume is inferred from the row names. The shroud door's squads (the bundle bundle_efe9269e,
-# served on the entry to slice 128, the next slice) are placed once it is done (ours). The orb
-# flame door, the outer door and the bridge are ordered here. The phase's bridge kickoff trigger
-# and volume, the flame look trigger and the suppress waypoint volume are not written.
+# the volume is inferred from the row names. One run of the live capture raises the bridge and
+# opens the outer door during this walk, the door at its squads, and the inner door as the
+# objective ends. Where, is read from the content (inferred): the bridge has a kickoff trigger of
+# its own in this phase, 40 m before it (or the wider one of the door's bundle, for a party that
+# walks past it), the door's bundle one on the platform beyond the bridge, and the objective's
+# volume lies between the two doors. The bridge's objects are made as slice 128 loads: an order
+# from the tower went out before they were there, and a tester saw no bridge the first time (that
+# the one is the reason for the other is inferred). The orb flame door opens as the walk starts:
+# its place is not known. The flame look trigger and the suppress waypoint volume are not written.
 
 mission_topknot_goto_nav goto_volume_orb
+trigger_volume bridge_kickoff_volume
+player_trigger bridge_kickoff_trigger bind(bridge_kickoff_volume)
 device orb_flame_door_device
 encounter_handle bundle_efe9269e
 encounter_handle bundle_d07a6888
@@ -21,16 +28,30 @@ script init(): pass
 
 script complete(): pass
 
+bool door_open = false
+
+def open_the_door():
+    if not door_open:
+        door_open = true
+        bundle_e617722b.open_outer_door()
+        bundle_efe9269e.place_door()
+
+script sc_way_to_the_orb():
+    bridge_kickoff_trigger.reset()
+    sleep_until_timeout(bridge_kickoff_trigger.is_triggered() or bundle_efe9269e.near_the_bridge() or goto_volume_orb.reached(), 60)  # open value: ours, nobody is left before a bridge that never comes
+    bundle_efe9269e.raise_bridge()
+    sleep_until_timeout(bundle_efe9269e.at_the_door() or goto_volume_orb.reached(), 60)  # open value: ours
+    open_the_door()
+
 script main():
     goto_volume_orb.announce()
-    # one run of the live capture opens these two as this objective ends; where its volume lies is not known, so they open as it starts
     orb_flame_door_device.set_device_position(0.1)  # recorded value
+    bundle_efe9269e.watch_the_door()
+    sc_way_to_the_orb.wake()
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(goto_volume_orb.reached() or bundle_d07a6888.entered())
+    open_the_door()  # for whoever is still on the way, if the party was never reported at it
     bundle_d07a6888.open_inner_door()
-    # again, for a start at this phase (that run opens them during this walk, at the shroud door's minions)
-    bundle_e617722b.open_outer_door()
-    bundle_efe9269e.raise_bridge()
-    bundle_efe9269e.place_door()
-    sleep_until(goto_volume_orb.reached())
     goto_volume_orb.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

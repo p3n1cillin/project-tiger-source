@@ -373,6 +373,17 @@ def terminal_scan():
 def terminal_scanned():
     pf_door_terminal._object.set_device_position(1)
 
+# A Vex cloud stays where it is placed until the scripts take it away (hosted runs of two other missions went on reporting one alive).
+# What it brings is not known, so the squads are placed by themselves. Ours: that it goes after 12 s, the time a ship stays.
+script sc_clouds_go():
+    sleep(12)
+    sq_cloud01.remove()
+    sq_cloud02.remove()
+
+script sc_cloud03_goes():
+    sleep(12)
+    sq_cloud03.remove()
+
 def begin_defend():
     sc_defend.wake()
 
@@ -382,9 +393,11 @@ script sc_defend():
     sleep_until(pm_engagement.test_any_inside())
     place_group([sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02])
     place_group([sq_cloud01, sq_cloud02])
+    sc_clouds_go.wake()
     sleep_until(group_dead([sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02]))
     fight([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
     place_group([sq_cloud03])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sc_cloud03_goes.wake()
     fight([sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02])
     fight([sq_tier2_hobgoblins, sq_tier2_hydra])
     defend_done = true

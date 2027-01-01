@@ -29,17 +29,29 @@
 # the rain comes after an attempt's first round and his other world after every other one, that
 # each corner has a Centurion by the toss of a coin and two of them at most, that a wipe somebody
 # lives through is followed by the next round, and what the end of the enrage_timer does (nothing).
-# Rows that stayed empty in it are left out: aura_knight_spawner's squad, sq_berserker_knight (the
-# hard raid's), blight[n].sq_taken, oryx.p_dead_king, om_off_ziggurat's effect, o_zoom_to_object.
+# Rows that stayed empty in it are left out: aura_knight_spawner's squad, blight[n].sq_taken,
+# oryx.p_dead_king, om_off_ziggurat's effect, o_zoom_to_object.
+#
+# The hard raid (161, and 621 and 625, which the content gives the same options) has the Light-Eater
+# Knights besides. That run was a normal one, so nothing of theirs was seen. From the content: four of
+# them (sq_berserker_knight), a pool each to come out of, and an objective with a task for each; Knight
+# n comes out 70 to 90 m from Ogre n, at the other end of the arena's side, and task n is where Ogre n
+# fights. From what players of the time wrote: after each Ogre's death one Knight comes, diagonally
+# across from it, and runs past the plate there for a Corrupted Light, which is lost if he gets to it.
+# Inferred: Knight n is Ogre n's, and it is that Ogre's light he is sent to. Ours: how long after the
+# death he comes, and that the Knights go whenever the Ogres are sent away. That he eats the light once
+# he stands there is taken to be the client's own, like the rest of what a light does.
 
 @activity_bundle(0x18E38B07)
 objective obj_bomb_ogres
+objective obj_berserker_knights
 objective obj_aura_knights
 objective obj_skivers
 objective obj_chimera
 objective obj_lurk
 objective obj_anchor_adds
 static_array<squad, 4> sq_bomb_ogre
+static_array<squad, 4> sq_berserker_knight
 static_array<squad, 4> sq_anchor_add
 static_array<squad, 4> sq_lurk
 static_array<squad, 4> sq_lurk_turret
@@ -73,6 +85,7 @@ incident_listener from_lights
 incident_listener feed
 static_array<int, 4> anchors
 static_array<bool, 4> ogre_is_out
+bool ogres_are_sent_away = false        # (an Ogre who goes like that leaves no light)
 static_array<bool, 4> thrall_on_the_way
 bool awake = false
 bool fallen = false
@@ -85,6 +98,8 @@ script ss_oryx_boss():
     for i in range(0, 4):
         sq_bomb_ogre[i].set_objective(obj_bomb_ogres)
         sq_bomb_ogre[i].set_task(i)
+        sq_berserker_knight[i].set_objective(obj_berserker_knights)
+        sq_berserker_knight[i].set_task(i)
         sq_anchor_add[i].set_objective(obj_anchor_adds)
         sq_anchor_add[i].set_task(i)
         sq_lurk[i].set_objective(obj_lurk)
@@ -160,6 +175,7 @@ script sc_lure_goes():
 # --- One round ---
 
 def play_round():
+    ogres_are_sent_away = false
     places = [4, 2, 1, 5]                      # beside the plate his fist comes down on
     rounds = rounds + 1
     he_goes_to(places[over])
@@ -248,6 +264,8 @@ script sc_corners():
             if ogre_is_out[n] and sq_bomb_ogre[n].alive_count() == 0:
                 ogre_is_out[n] = false
                 sc_corner(n)
+                if is_hard() and not ogres_are_sent_away:
+                    sc_light_eater(n)
         sleep(0.5)
 
 def sc_corner(n):
@@ -259,6 +277,37 @@ def sc_corner(n):
         sc_corner_2.restart()
     else:
         sc_corner_3.restart()
+
+# The hard raid's Knight for Ogre n's light. One who still stands from the round before counts.
+def sc_light_eater(n):
+    if n == 0:
+        sc_light_eater_0.restart()
+    elif n == 1:
+        sc_light_eater_1.restart()
+    elif n == 2:
+        sc_light_eater_2.restart()
+    else:
+        sc_light_eater_3.restart()
+
+script sc_light_eater_0():
+    light_eater(0)
+
+script sc_light_eater_1():
+    light_eater(1)
+
+script sc_light_eater_2():
+    light_eater(2)
+
+script sc_light_eater_3():
+    light_eater(3)
+
+def light_eater(n):
+    sleep(3)                                   # ours
+    if sq_berserker_knight[n].alive_count() == 0 and not ogres_are_sent_away:
+        sq_berserker_knight[n].reinforce(1)
+
+def is_hard():
+    return obj_berserker_knights.is_activity_hash("0xd2ad6ded") or obj_berserker_knights.is_activity_hash("0x3c98ff0b") or obj_berserker_knights.is_activity_hash("0xed28f628")
 
 script sc_corner_0():
     acolytes(0, 1)
@@ -373,13 +422,15 @@ def after_the_wipe():
     oryx.closes_his_chest()
     feed.announce("0xE2990213")
     of_aura_invincibilility_player.clear()
-    for routine in [sc_thrall, sc_thrall_0, sc_thrall_1, sc_thrall_2, sc_thrall_3, sc_ogres, sc_corners, sc_corner_0, sc_corner_1, sc_corner_2, sc_corner_3]:
+    for routine in [sc_thrall, sc_thrall_0, sc_thrall_1, sc_thrall_2, sc_thrall_3, sc_ogres, sc_corners, sc_corner_0, sc_corner_1, sc_corner_2, sc_corner_3,
+                    sc_light_eater_0, sc_light_eater_1, sc_light_eater_2, sc_light_eater_3]:
         routine.kill()
     everybody_goes()
     sleep(3)
     ho_wipe.clear_filter()
     for i in range(0, 4):
         sq_bomb_ogre[i].deactivate_temperament("0x1FFF4789")
+        sq_berserker_knight[i].deactivate_temperament("0x1FFF4789")
 
 # Six of his blasts, or a burst that hits him. True: it did.
 def his_chest_stays_open():
@@ -469,8 +520,10 @@ script sc_knights():
 
 def his_other_world():
     the_aura_is_over()
+    ogres_are_sent_away = true
     for i in range(0, 4):
         sq_bomb_ogre[i].activate_temperament("0x1FFF4789")
+        sq_berserker_knight[i].activate_temperament("0x1FFF4789")
     oryx.does(oryx.opens_the_way)
     sc_two_knights.restart()
     sleep(2)                                   # open value
@@ -487,6 +540,7 @@ def his_other_world():
     sc_two_knights.kill()
     for i in range(0, 4):
         sq_bomb_ogre[i].deactivate_temperament("0x1FFF4789")
+        sq_berserker_knight[i].deactivate_temperament("0x1FFF4789")
     sc_way_is_shut.restart()
 
 script sc_way_is_shut():
@@ -647,9 +701,11 @@ def last_stand():
     fallen = true
 
 def everybody_goes():
+    ogres_are_sent_away = true
     for i in range(0, 4):
         sq_bomb_ogre[i].activate_temperament("0x1FFF4789")
-        for sq in [sq_bomb_ogre[i], sq_lurk[i], sq_lurk_turret[i], sq_anchor_add[i], sq_chimera[i]]:
+        sq_berserker_knight[i].activate_temperament("0x1FFF4789")
+        for sq in [sq_bomb_ogre[i], sq_berserker_knight[i], sq_lurk[i], sq_lurk_turret[i], sq_anchor_add[i], sq_chimera[i]]:
             if sq.alive_count() > 0:
                 sq.kill()
     for i in range(0, 6):

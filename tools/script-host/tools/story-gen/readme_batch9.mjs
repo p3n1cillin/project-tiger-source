@@ -142,7 +142,11 @@ const FIST = {
 
 **The phase order is \`capture\`.** The type-60 rows are the go-to-Bonzo phase and the kill-Bonzo phase. In that run the Omnigul, ritual and Bonzo fights all happen inside the first phase across slices 16, 152 and 120; which squads belong to which objective is ours.
 
-**The squads are the ones one run of the live capture shows change; the order within a bundle is capture, the rest is ours.** The blast bundle (\`0xb94fb2d7\`, slice 16): the Fallen squads 4, 3, 1 and 2, the second dropship squad, the four Hive thrall spawners' squads and Omnigul's squad. The refinery bundle (\`0x478ee338\`, slice 152): the ritual prefab's acolytes, spawn of Crota and wave spawns and the five wave squads. The grotto bundle (\`0x02136f70\`, slice 120): the knight boss, the hall thrall squad with the shooters, the lake thrall squad and the two boomers. Omnigul's squad waits for her start trigger (inferred from its name; trigger firing is never on the wire). The two overlapping objectives of the kill phase are scripted one after the other (ours): the approach, then the fight.`,
+**The squads are the ones one run of the live capture shows change; the order within a bundle is capture, the rest is ours.** The blast bundle (\`0xb94fb2d7\`, slice 16): the Fallen squads 4, 3, 1 and 2, the second dropship squad, the four Hive thrall spawners' squads and Omnigul's squad. The refinery bundle (\`0x478ee338\`, slice 152): the ritual prefab's acolytes, spawn of Crota and wave spawns and the five wave squads. The grotto bundle (\`0x02136f70\`, slice 120): the knight boss, the hall thrall squad with the shooters, the lake thrall squad and the two boomers. Omnigul's squad waits for her start trigger (inferred from its name; trigger firing is never on the wire).
+
+**Who comes when, in the first two fights** (the headers of the two scripts say it in full). *Omnigul:* she stands there from the start, screams after 6 s (recorded: 6.2 s), and three of the four thrall spawners burst 3.7 s later (recorded: 3.7 s after her leave trigger is armed); she leaves at that trigger. *The ritual:* three Acolytes around a cloud, the same object as the one Sardon comes out of (content); the Blade of Crota comes out of it when they have fallen (a published guide of the original) or 15 s after somebody came into the room (ours). *The five waves:* at the four places on the way through the next room, in the recorded order; which place brings which step is inferred.
+
+The two overlapping objectives of the kill phase are scripted one after the other (ours): the approach, then the fight.`,
   names: "The phase bundle is the world's own name; no name was found for the three encounter bundles of the visited slices, so each is a file named for its group id. The dialogue and music bundle (`0xda7309d3`) and the other slice bundles are not written.",
   bundles: [
     ["`quest_bonzo_dlc01`", "`0x9b9740c7`", "the phase rows (type 60), their objectives and triggers (19 rows)"],
@@ -153,19 +157,19 @@ const FIST = {
   regionCheck: "The regions `blast` (slice set 16), `refinery` (152) and `hive_shore` (120) each equal the region hash of that slice set; only `blast` and `hive_shore` are used by a phase.",
   orderLabel: "`capture`",
   phases: [
-    ["1", "`goto_bonzo_phase00`", "`blast` (16, the start)", "`pf_goto_grotto`", "`bundle_b94fb2d7`, `bundle_478ee338`", "ready; the blast and refinery squads on their own threads; the objective's trigger (inferred); Omnigul waits for her start trigger (inferred)"],
+    ["1", "`goto_bonzo_phase00`", "`blast` (16, the start)", "`pf_goto_grotto`", "`bundle_b94fb2d7`, `bundle_478ee338`", "ready; Omnigul's Thrall after her scream, the Blade of Crota out of the ritual, the waves at their places; the objective's trigger (inferred); Omnigul waits for her start trigger (inferred)"],
     ["2", "`kill_bonzo_phase01`", "`hive_shore` (120)", "`po_approach`, `po_fight` (rows of their own)", "`bundle_02136f70`", "the grotto squads; the grotto trigger (inferred); done once the knight boss's squad is dead (ours); a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run; slice 152 is passed through and has no phase of its own.",
-  replay: "`kill_bonzo_phase01` begins at 23 s, `activity_complete` at about 68 s with 4 assist releases in that replay (the placeholder assist's own output) (the first phase begins at 0 s)",
-  members: 69,
-  openValues: "- 3 s: the wait before the activity completes. Open value, ours.\n- Which objective each squad belongs to, that the blast and refinery squads are placed together and not waited on, and that the knight boss's squad is what the fight counts are ours.\n",
+  replay: "`kill_bonzo_phase01` begins at 24 s, `activity_complete` at about 94 s with 12 assist releases in that replay (the placeholder assist's own output) (the first phase begins at 0 s)",
+  members: 98,
+  openValues: "- 3 s: the wait before the activity completes. Open value, ours.\n- Which objective each squad belongs to, that the blast and refinery squads are not waited on, and that the knight boss's squad is what the fight counts are ours.\n",
   openList: "Open: the grotto start trigger; what completes the approach objective; the conditions of every trigger; the squads and objects no run of the capture shows change; the cinematics.",
   notWritten: [
     "The dialogue and music sequences (`0xda7309d3`), the objectives' own incoming and completion lines beyond waiting on them.",
-    "The blast's first, second and third Hive squads, fifth and sixth Fallen squads, first dropship squad, the spawners' squads t03 to t05, their effect objects and sequences, the announce and laugh sequences, the invulnerable hop-on and filter, the dropship paths and the kill volume.",
-    "The refinery prefab's spawner object, objective, firing areas, timer, monitor and volume.",
-    "The grotto's teleport points, wizard spawn object, 28 cloud trap placements, grounded hop-on and filter and kill volumes.",
+    "The blast's first, second and third Hive squads, fifth and sixth Fallen squads, first dropship squad, the spawners' squads t03 to t05 and their sequences, the first spawner's effect object, the announce sequence and the kill volume.",
+    "The refinery prefab's objective, firing areas and timer; the triggers `pt_init` and `pt_ramp`.",
+    "The grotto's 28 cloud trap placements and kill volumes.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

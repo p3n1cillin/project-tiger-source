@@ -4,6 +4,8 @@
 # evidence: two sources, one source, or inferred. Rows are in story order: the mission bucket holds ten, the rest wait.
 # Not listed, because a sale trades the row's item for them: Speaker's Writ (Dead Ghost), Arms Requisition (Shard of the
 # Shrine; guides also give it in Chamber of Night, not granted there), Crucible Request (Vex Carapace).
+# Graven Codex, Archival Files and Warmind Cell are taken by the Cryptarch in the Reef only: the Tower's asks for unlock flag 418,
+# which the client's own schedule turned off on 9 December 2014 (docs/UNLOCK-FLAGS.md).
 # activities (normal,heroic)	token	name	evidence	source
 168,169	1455055448	Warping Claws	one	public guide: the mission end gives it
 172,173	1455055453	Ancient Recording	one	public guide: heavy weapon at the Gunsmith; the vendor data sells only heavy weapons for it

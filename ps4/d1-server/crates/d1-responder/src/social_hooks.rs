@@ -95,7 +95,8 @@ pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMa
     let level = crate::player_store::view(crate::player_store::known_level).flatten();
     character.level = level.unwrap_or(character.level);
     let ranks = crate::player_store::view(|s| s.ranks(&profile)).unwrap_or_default();
-    WireStore { character, account, account_instances, profile, next_soid, ranks, side }
+    let acquired = crate::player_store::view(|s| s.acquired().clone());
+    WireStore { character, account, account_instances, profile, next_soid, ranks, acquired, side }
 }
 
 pub fn keep_side(side: MemoryStore) {
@@ -350,7 +351,7 @@ mod tests {
         let t = crate::tables::tables();
         let &(vendor, sale) = t.rules.iter()
             .filter(|(k, r)| r.required_level <= 40 && sales.get(k).is_some_and(|s| s.costs.iter().any(|c| c.1 > 0) && crate::vendors::purchase::short_of_level(t, k.0, k.1, s, 5).is_some()))
-            .filter(|(k, _)| crate::vendors::purchase::rank_needed(t, k.0, k.1).is_none())
+            .filter(|(k, _)| crate::vendors::conditions::of(k.0, k.1).iter().all(|e| crate::vendors::conditions::rank_of(e).is_none()))
             .min_by_key(|(k, _)| **k).unwrap().0;
         let id = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
         let store: &'static _ = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &Default::default()))));

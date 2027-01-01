@@ -10,7 +10,7 @@ import { dropNeverPlaced } from "./never_placed.mjs";
 import { fnv1, load } from "./h.mjs";
 
 // the committed scripts: <repo>/ps4/scripts/56578 (this file is <repo>/tools/script-host/tools/strike-gen/lib.mjs)
-export const OUT = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
+export const OUT = process.env.D1_STRIKE_GEN_OUT ?? fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 export const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
 
 // last: applied to a script after the shared rules, which match the text as the specs wrote it

@@ -7,17 +7,18 @@
 # one run of the live capture shows activate, in that order (on the entry to 104 the foyer's
 # goblins and hobgoblin and the two glyphs' squads; then the centre's hydra, the glyph anchors and
 # the nexus squads; in 105 the five minion waves, and the three heart minotaurs of the heart
-# prefab sp_specops_heart), the four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each
-# behind a volume; read from the names, ours), the two glyphs (sp_placement_glyphs; their objects
-# are recorded going from 0 to 1) and the kiosk placement. Written besides (the 56578 reference
-# notes' values, order and timing; a glyph's devices follow its scan, as there): the two control
-# devices (o_device_control_east and _west) created at 0 and set to 1 as the glyphs are scanned,
-# the two ghost cages (created and set to 1, then deleted), the spire's scaffolding, eye and tower
-# of the door prefab (sp_specops_door), the block (up once the hydra is dead, down when the kiosk
-# is used), the kiosk's own positions (0.1, then 1), the key and its lasers and the door to the
-# heart (position 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a,
-# o_glyph_b), which no recording shows made, the monitor and kill volumes, the minion objectives,
-# the nav points and the boss row of type 62.
+# prefab sp_specops_heart; three of the five waves come with those here, see break_statue), the
+# four triggers (pt_foyer, pt_glyph_a, pt_glyph_b, pt_center, each behind a volume; read from the
+# names, ours), the two glyphs (sp_placement_glyphs; their objects are recorded going from 0 to 1)
+# and the kiosk placement. Written besides (the 56578 reference notes' values, order and timing; a
+# glyph's devices follow its scan, as there): the two control devices (o_device_control_east and
+# _west) created at 0 and set to 1 as the glyphs are scanned, the two ghost cages (created and set
+# to 1, then deleted), the spire's scaffolding, eye and tower of the door prefab
+# (sp_specops_door), the block (up once the hydra is dead, down when the kiosk is used), the
+# kiosk's own positions (0.1, then 1), the key and its lasers and the door to the heart (position
+# 1, 27 s after the lasers appear). Not written: the glyph objects (o_glyph_a, o_glyph_b), which
+# no recording shows made, the monitor and kill volumes, the minion objectives, the nav points and
+# the boss row of type 62.
 
 @activity_bundle("enc_lowergarden_m07")
 bool glyphs_done = false
@@ -53,20 +54,6 @@ squad sq_minions_init_hobgoblin_a
 squad sq_minions_init_hobgoblin_b
 squad sq_minions_init_hobgoblin_c
 squad sq_cloud_minions
-squad sq_minions_a_harpy_a
-squad sq_minions_a_harpy_b
-squad sq_minions_a_harpy_c
-squad sq_minions_a_harpy_d
-squad sq_minions_a_harpy_e
-squad sq_minions_a_harpy_f
-squad sq_minions_b_hobgoblin_a
-squad sq_minions_b_hobgoblin_b
-squad sq_minions_b_goblin_a
-squad sq_minions_b_goblin_b
-squad sq_minions_c_minotaur_a
-squad sq_minions_c_minotaur_b
-squad sq_minions_c_goblin_b
-squad sq_minions_c_goblin_a
 squad sq_center_hydra
 squad sq_foyer_goblin_a
 squad sq_foyer_goblin_b
@@ -82,6 +69,20 @@ squad sq_glyph_a_anchor
 squad sq_glyph_b_anchor
 squad sq_nexus_a
 squad sq_nexus_b
+squad sq_minions_a_harpy_a
+squad sq_minions_a_harpy_b
+squad sq_minions_a_harpy_c
+squad sq_minions_a_harpy_d
+squad sq_minions_a_harpy_e
+squad sq_minions_a_harpy_f
+squad sq_minions_b_hobgoblin_a
+squad sq_minions_b_hobgoblin_b
+squad sq_minions_b_goblin_a
+squad sq_minions_b_goblin_b
+squad sq_minions_c_minotaur_a
+squad sq_minions_c_minotaur_b
+squad sq_minions_c_goblin_b
+squad sq_minions_c_goblin_a
 act_mars_m07_lowergarden_interact sp_placement_kiosk
 act_mars_m07_lowergarden_interact_pair sp_placement_glyphs
 act_mars_m07_lowergarden_heart sp_specops_heart
@@ -111,20 +112,6 @@ act_mars_m07_lowergarden_squadwait cw_21
 act_mars_m07_lowergarden_squadwait cw_22
 act_mars_m07_lowergarden_squadwait cw_23
 act_mars_m07_lowergarden_squadwait cw_24
-act_mars_m07_lowergarden_squadwait cw_25
-act_mars_m07_lowergarden_squadwait cw_26
-act_mars_m07_lowergarden_squadwait cw_27
-act_mars_m07_lowergarden_squadwait cw_28
-act_mars_m07_lowergarden_squadwait cw_29
-act_mars_m07_lowergarden_squadwait cw_30
-act_mars_m07_lowergarden_squadwait cw_31
-act_mars_m07_lowergarden_squadwait cw_32
-act_mars_m07_lowergarden_squadwait cw_33
-act_mars_m07_lowergarden_squadwait cw_34
-act_mars_m07_lowergarden_squadwait cw_35
-act_mars_m07_lowergarden_squadwait cw_36
-act_mars_m07_lowergarden_squadwait cw_37
-act_mars_m07_lowergarden_squadwait cw_38
 encounter_handle bundle_e44359c7  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -179,34 +166,6 @@ def carry_mark(sq):
         cw_23.mark()
     if sq == sq_cloud_minions:
         cw_24.mark()
-    if sq == sq_minions_a_harpy_a:
-        cw_25.mark()
-    if sq == sq_minions_a_harpy_b:
-        cw_26.mark()
-    if sq == sq_minions_a_harpy_c:
-        cw_27.mark()
-    if sq == sq_minions_a_harpy_d:
-        cw_28.mark()
-    if sq == sq_minions_a_harpy_e:
-        cw_29.mark()
-    if sq == sq_minions_a_harpy_f:
-        cw_30.mark()
-    if sq == sq_minions_b_hobgoblin_a:
-        cw_31.mark()
-    if sq == sq_minions_b_hobgoblin_b:
-        cw_32.mark()
-    if sq == sq_minions_b_goblin_a:
-        cw_33.mark()
-    if sq == sq_minions_b_goblin_b:
-        cw_34.mark()
-    if sq == sq_minions_c_minotaur_a:
-        cw_35.mark()
-    if sq == sq_minions_c_minotaur_b:
-        cw_36.mark()
-    if sq == sq_minions_c_goblin_b:
-        cw_37.mark()
-    if sq == sq_minions_c_goblin_a:
-        cw_38.mark()
     pass
 
 def squad_gone(sq):
@@ -260,34 +219,6 @@ def squad_gone(sq):
         return cw_23.gone(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", true, "in the last fight of this world, before its end")
     if sq == sq_cloud_minions:
         return cw_24.skip("sq_cloud_minions")
-    if sq == sq_minions_a_harpy_a:
-        return cw_25.gone(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_harpy_b:
-        return cw_26.gone(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_harpy_c:
-        return cw_27.gone(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_harpy_d:
-        return cw_28.gone(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_harpy_e:
-        return cw_29.gone(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_a_harpy_f:
-        return cw_30.gone(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_hobgoblin_a:
-        return cw_31.gone(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_hobgoblin_b:
-        return cw_32.gone(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_goblin_a:
-        return cw_33.gone(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_b_goblin_b:
-        return cw_34.gone(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_minotaur_a:
-        return cw_35.gone(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_minotaur_b:
-        return cw_36.gone(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_goblin_b:
-        return cw_37.gone(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", true, "in the last fight of this world, before its end")
-    if sq == sq_minions_c_goblin_a:
-        return cw_38.gone(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -320,27 +251,13 @@ script carry_clock():
         held = cw_21.observe(sq_minions_init_hobgoblin_a, "sq_minions_init_hobgoblin_a", true, "in the last fight of this world, before its end") or held
         held = cw_22.observe(sq_minions_init_hobgoblin_b, "sq_minions_init_hobgoblin_b", true, "in the last fight of this world, before its end") or held
         held = cw_23.observe(sq_minions_init_hobgoblin_c, "sq_minions_init_hobgoblin_c", true, "in the last fight of this world, before its end") or held
-        held = cw_25.observe(sq_minions_a_harpy_a, "sq_minions_a_harpy_a", true, "in the last fight of this world, before its end") or held
-        held = cw_26.observe(sq_minions_a_harpy_b, "sq_minions_a_harpy_b", true, "in the last fight of this world, before its end") or held
-        held = cw_27.observe(sq_minions_a_harpy_c, "sq_minions_a_harpy_c", true, "in the last fight of this world, before its end") or held
-        held = cw_28.observe(sq_minions_a_harpy_d, "sq_minions_a_harpy_d", true, "in the last fight of this world, before its end") or held
-        held = cw_29.observe(sq_minions_a_harpy_e, "sq_minions_a_harpy_e", true, "in the last fight of this world, before its end") or held
-        held = cw_30.observe(sq_minions_a_harpy_f, "sq_minions_a_harpy_f", true, "in the last fight of this world, before its end") or held
-        held = cw_31.observe(sq_minions_b_hobgoblin_a, "sq_minions_b_hobgoblin_a", true, "in the last fight of this world, before its end") or held
-        held = cw_32.observe(sq_minions_b_hobgoblin_b, "sq_minions_b_hobgoblin_b", true, "in the last fight of this world, before its end") or held
-        held = cw_33.observe(sq_minions_b_goblin_a, "sq_minions_b_goblin_a", true, "in the last fight of this world, before its end") or held
-        held = cw_34.observe(sq_minions_b_goblin_b, "sq_minions_b_goblin_b", true, "in the last fight of this world, before its end") or held
-        held = cw_35.observe(sq_minions_c_minotaur_a, "sq_minions_c_minotaur_a", true, "in the last fight of this world, before its end") or held
-        held = cw_36.observe(sq_minions_c_minotaur_b, "sq_minions_c_minotaur_b", true, "in the last fight of this world, before its end") or held
-        held = cw_37.observe(sq_minions_c_goblin_b, "sq_minions_c_goblin_b", true, "in the last fight of this world, before its end") or held
-        held = cw_38.observe(sq_minions_c_goblin_a, "sq_minions_c_goblin_a", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending():
-            if idle_after([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending():
+            if idle_after([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c], []) > 0:
                 cw_0.give_up("sq_center_hydra", sq_center_hydra, true)
                 cw_1.give_up("sq_glyph_a_hobgoblin", sq_glyph_a_hobgoblin, false)
                 cw_2.give_up("sq_glyph_a_goblin_a", sq_glyph_a_goblin_a, false)
@@ -365,21 +282,7 @@ script carry_clock():
                 cw_21.give_up("sq_minions_init_hobgoblin_a", sq_minions_init_hobgoblin_a, false)
                 cw_22.give_up("sq_minions_init_hobgoblin_b", sq_minions_init_hobgoblin_b, false)
                 cw_23.give_up("sq_minions_init_hobgoblin_c", sq_minions_init_hobgoblin_c, false)
-                cw_25.give_up("sq_minions_a_harpy_a", sq_minions_a_harpy_a, false)
-                cw_26.give_up("sq_minions_a_harpy_b", sq_minions_a_harpy_b, false)
-                cw_27.give_up("sq_minions_a_harpy_c", sq_minions_a_harpy_c, false)
-                cw_28.give_up("sq_minions_a_harpy_d", sq_minions_a_harpy_d, false)
-                cw_29.give_up("sq_minions_a_harpy_e", sq_minions_a_harpy_e, false)
-                cw_30.give_up("sq_minions_a_harpy_f", sq_minions_a_harpy_f, false)
-                cw_31.give_up("sq_minions_b_hobgoblin_a", sq_minions_b_hobgoblin_a, false)
-                cw_32.give_up("sq_minions_b_hobgoblin_b", sq_minions_b_hobgoblin_b, false)
-                cw_33.give_up("sq_minions_b_goblin_a", sq_minions_b_goblin_a, false)
-                cw_34.give_up("sq_minions_b_goblin_b", sq_minions_b_goblin_b, false)
-                cw_35.give_up("sq_minions_c_minotaur_a", sq_minions_c_minotaur_a, false)
-                cw_36.give_up("sq_minions_c_minotaur_b", sq_minions_c_minotaur_b, false)
-                cw_37.give_up("sq_minions_c_goblin_b", sq_minions_c_goblin_b, false)
-                cw_38.give_up("sq_minions_c_goblin_a", sq_minions_c_goblin_a, false)
-            elif (cw_0.met(sq_center_hydra) or cw_1.met(sq_glyph_a_hobgoblin) or cw_2.met(sq_glyph_a_goblin_a) or cw_3.met(sq_glyph_a_goblin_b) or cw_4.met(sq_glyph_b_harpy_a) or cw_5.met(sq_glyph_b_harpy_b) or cw_6.met(sq_glyph_b_harpy_c) or cw_7.met(sq_glyph_b_harpy_d) or cw_8.met(sq_glyph_a_anchor) or cw_9.met(sq_glyph_b_anchor) or cw_10.met(sq_nexus_a) or cw_11.met(sq_nexus_b) or cw_12.met(sq_minions_init_goblin_a) or cw_13.met(sq_minions_init_goblin_b) or cw_14.met(sq_minions_init_goblin_c) or cw_15.met(sq_minions_init_goblin_d) or cw_16.met(sq_minions_init_goblin_e) or cw_17.met(sq_minions_init_goblin_f) or cw_18.met(sq_minions_init_goblin_g) or cw_19.met(sq_minions_init_goblin_h) or cw_20.met(sq_minions_init_goblin_i) or cw_21.met(sq_minions_init_hobgoblin_a) or cw_22.met(sq_minions_init_hobgoblin_b) or cw_23.met(sq_minions_init_hobgoblin_c) or cw_25.met(sq_minions_a_harpy_a) or cw_26.met(sq_minions_a_harpy_b) or cw_27.met(sq_minions_a_harpy_c) or cw_28.met(sq_minions_a_harpy_d) or cw_29.met(sq_minions_a_harpy_e) or cw_30.met(sq_minions_a_harpy_f) or cw_31.met(sq_minions_b_hobgoblin_a) or cw_32.met(sq_minions_b_hobgoblin_b) or cw_33.met(sq_minions_b_goblin_a) or cw_34.met(sq_minions_b_goblin_b) or cw_35.met(sq_minions_c_minotaur_a) or cw_36.met(sq_minions_c_minotaur_b) or cw_37.met(sq_minions_c_goblin_b) or cw_38.met(sq_minions_c_goblin_a)) and fight_quiet([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a]):
+            elif (cw_0.met(sq_center_hydra) or cw_1.met(sq_glyph_a_hobgoblin) or cw_2.met(sq_glyph_a_goblin_a) or cw_3.met(sq_glyph_a_goblin_b) or cw_4.met(sq_glyph_b_harpy_a) or cw_5.met(sq_glyph_b_harpy_b) or cw_6.met(sq_glyph_b_harpy_c) or cw_7.met(sq_glyph_b_harpy_d) or cw_8.met(sq_glyph_a_anchor) or cw_9.met(sq_glyph_b_anchor) or cw_10.met(sq_nexus_a) or cw_11.met(sq_nexus_b) or cw_12.met(sq_minions_init_goblin_a) or cw_13.met(sq_minions_init_goblin_b) or cw_14.met(sq_minions_init_goblin_c) or cw_15.met(sq_minions_init_goblin_d) or cw_16.met(sq_minions_init_goblin_e) or cw_17.met(sq_minions_init_goblin_f) or cw_18.met(sq_minions_init_goblin_g) or cw_19.met(sq_minions_init_goblin_h) or cw_20.met(sq_minions_init_goblin_i) or cw_21.met(sq_minions_init_hobgoblin_a) or cw_22.met(sq_minions_init_hobgoblin_b) or cw_23.met(sq_minions_init_hobgoblin_c)) and fight_quiet([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c]):
                 cw_0.leave_out("sq_center_hydra", sq_center_hydra)
                 cw_1.leave_out("sq_glyph_a_hobgoblin", sq_glyph_a_hobgoblin)
                 cw_2.leave_out("sq_glyph_a_goblin_a", sq_glyph_a_goblin_a)
@@ -404,20 +307,6 @@ script carry_clock():
                 cw_21.leave_out("sq_minions_init_hobgoblin_a", sq_minions_init_hobgoblin_a)
                 cw_22.leave_out("sq_minions_init_hobgoblin_b", sq_minions_init_hobgoblin_b)
                 cw_23.leave_out("sq_minions_init_hobgoblin_c", sq_minions_init_hobgoblin_c)
-                cw_25.leave_out("sq_minions_a_harpy_a", sq_minions_a_harpy_a)
-                cw_26.leave_out("sq_minions_a_harpy_b", sq_minions_a_harpy_b)
-                cw_27.leave_out("sq_minions_a_harpy_c", sq_minions_a_harpy_c)
-                cw_28.leave_out("sq_minions_a_harpy_d", sq_minions_a_harpy_d)
-                cw_29.leave_out("sq_minions_a_harpy_e", sq_minions_a_harpy_e)
-                cw_30.leave_out("sq_minions_a_harpy_f", sq_minions_a_harpy_f)
-                cw_31.leave_out("sq_minions_b_hobgoblin_a", sq_minions_b_hobgoblin_a)
-                cw_32.leave_out("sq_minions_b_hobgoblin_b", sq_minions_b_hobgoblin_b)
-                cw_33.leave_out("sq_minions_b_goblin_a", sq_minions_b_goblin_a)
-                cw_34.leave_out("sq_minions_b_goblin_b", sq_minions_b_goblin_b)
-                cw_35.leave_out("sq_minions_c_minotaur_a", sq_minions_c_minotaur_a)
-                cw_36.leave_out("sq_minions_c_minotaur_b", sq_minions_c_minotaur_b)
-                cw_37.leave_out("sq_minions_c_goblin_b", sq_minions_c_goblin_b)
-                cw_38.leave_out("sq_minions_c_goblin_a", sq_minions_c_goblin_a)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -490,34 +379,6 @@ def squad_still(sq):
         return cw_22.still_for()
     if sq == sq_minions_init_hobgoblin_c:
         return cw_23.still_for()
-    if sq == sq_minions_a_harpy_a:
-        return cw_25.still_for()
-    if sq == sq_minions_a_harpy_b:
-        return cw_26.still_for()
-    if sq == sq_minions_a_harpy_c:
-        return cw_27.still_for()
-    if sq == sq_minions_a_harpy_d:
-        return cw_28.still_for()
-    if sq == sq_minions_a_harpy_e:
-        return cw_29.still_for()
-    if sq == sq_minions_a_harpy_f:
-        return cw_30.still_for()
-    if sq == sq_minions_b_hobgoblin_a:
-        return cw_31.still_for()
-    if sq == sq_minions_b_hobgoblin_b:
-        return cw_32.still_for()
-    if sq == sq_minions_b_goblin_a:
-        return cw_33.still_for()
-    if sq == sq_minions_b_goblin_b:
-        return cw_34.still_for()
-    if sq == sq_minions_c_minotaur_a:
-        return cw_35.still_for()
-    if sq == sq_minions_c_minotaur_b:
-        return cw_36.still_for()
-    if sq == sq_minions_c_goblin_b:
-        return cw_37.still_for()
-    if sq == sq_minions_c_goblin_a:
-        return cw_38.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -736,13 +597,13 @@ def heart_door_opened():
 def begin_minions():
     sc_minions.wake()
 
-# The waves in the order one run of the live capture shows them activate in slice 105; each is placed once the one before is dead (ours).
+# The waves one run of the live capture shows activate in slice 105, in its order. The first two (minions_init) come one after the other, before the first
+# heart minotaur. The three others come one with each heart minotaur, in that order. That is inferred, from one recording: the harpies already drop again as
+# the second minotaur lands (below), the fight's music stops 1.1 s after the last group's minotaurs fall (strike-gen/sequences.tsv), and the heart opens as
+# the last wave falls.
 script sc_minions():
     fight([sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i], [])
     fight([sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_cloud_minions], [])
-    fight([sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f], [])
-    fight([sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b], [])
-    fight([sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], [])
     minions_done = true
 
 def minions_cleared():
@@ -766,15 +627,34 @@ def open_heart():
 def show_spectacle():
     sp_specops_heart.show_spectacle()
 
+# The statue breaks before its minotaur comes out of it. Recorded, for all three statues: the positions 0, 0.05, 0.1, 0.2 and 0.3; one recording: 0.3 as the
+# minotaur falls. That the steps between come before the minotaur, and the 3 s for each, are ours.
+def break_statue(statue):
+    statue.set_device_position(0.05)
+    sleep(3)
+    statue.set_device_position(0.1)
+    sleep(3)
+    statue.set_device_position(0.2)
+    sleep(3)
+
 def place_mino_a():
+    break_statue(sp_specops_heart.o_statue_a)
     sp_specops_heart.place_a()
+    place_squads([sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f], [])
     sc_mino_a_adds.wake()
 
 def place_mino_b():
+    break_statue(sp_specops_heart.o_statue_b)
     sp_specops_heart.place_b()
+    place_squads([sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b], [])
     sc_mino_b_adds.wake()
 
+# before the third minotaur: they drop again 3.3 s after he lands
+def begin_last_group():
+    place_squads([sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], [])
+
 def place_mino_c():
+    break_statue(sp_specops_heart.o_statue_c)
     sp_specops_heart.place_c()
     sc_mino_c_adds.wake()
 

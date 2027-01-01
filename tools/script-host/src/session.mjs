@@ -98,7 +98,7 @@ export function stopKilledThreads(scheduler) {
 
 export class ActivitySession {
   // options: { bs, scripts, incidents, activity, bundles?, extraBundles?,
-  //   tickHz?, seed?, phaseIndex?, emit(msg), strict? }
+  //   tickHz?, seed?, week?, phaseIndex?, emit(msg), strict? }
   static async create(options) {
     const Runtime = await sharedRuntimeClass(options.bs);
     const session = new ActivitySession(options, Runtime);
@@ -420,6 +420,7 @@ export class ActivitySession {
       out: (message) => this.out.push(message),
       runtime: this.runtime,
       types: this.types,
+      week: options.week,
     });
     this.localWrathTeam = options.activity === "raid_promise" && !this.standIn && options.localFarmTeam === true;
     if (options.activity === "raid_promise" && options.farmLayout && !this.standIn) {

@@ -65,20 +65,27 @@ pub fn announcements(mode: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
-/// Which kind of body an incident has, by the catalogue: a kill's, the player metadata, a capture's.
+/// The enemy's Crest is taken: what a mode that plays for Crests counts, and every other word of a Crest is beside it. The client says it of
+/// a Crest whose owner is on another side than the one who takes it (56578 `0x53b2f0`), so in a Rumble of everybody's but one's own.
+pub const CREST_SECURED: &str = "kill_confirmed_kill_secured";
+
+/// Which kind of body an incident has, by the catalogue: a kill's, the player metadata, a capture's, a Crest's.
 const ABOUT_A_KILL: u8 = 1;
 const ABOUT_A_PLAYER: u8 = 3;
 const ABOUT_A_CAPTURE: u8 = 6;
+const ABOUT_A_CREST: u8 = 37;
 
 /// What a client's report (udt 18) says: its incidents' names, and whom its body names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Heard {
     pub names: Vec<u32>,
-    /// The player it is about; of a zone that was taken, everybody who took it.
+    /// The player it is about; of a zone that was taken, everybody who took it; of a Crest, who picked it up.
     pub players: Vec<CharacterId>,
-    /// Of a kill: who made it, and who died.
+    /// Of a kill, and of the one a Crest is left from: who made it, and who died.
     pub killer: Option<CharacterId>,
     pub victim: Option<CharacterId>,
+    /// Who had hurt the one who died, besides the killer.
+    pub assists: Vec<CharacterId>,
     /// What a kill's report says of it, for the bounties ([`kill_facts`]).
     pub of: Vec<u32>,
 }
@@ -91,9 +98,13 @@ impl Heard {
         let names = types.iter().filter_map(|t| catalog.name_hash(*t)).collect();
         let mut heard = Self { names, of: kill_facts(image), ..Self::default() };
         match types.first().and_then(|t| catalog.payload_selector(*t)) {
-            Some(ABOUT_A_KILL) => (heard.killer, heard.victim) = (kill_credit(image).map(u64::from_be_bytes), incident_victim(image).map(u64::from_be_bytes)),
+            Some(ABOUT_A_KILL) => {
+                (heard.killer, heard.victim) = (kill_credit(image).map(u64::from_be_bytes), incident_victim(image).map(u64::from_be_bytes));
+                heard.assists = helpers(image);
+            }
             Some(ABOUT_A_PLAYER) => heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect(),
             Some(ABOUT_A_CAPTURE) => heard.players = takers(image),
+            Some(ABOUT_A_CREST) => [heard.killer, heard.victim] = crest(image, &mut heard.players),
             _ => {}
         }
         heard
@@ -104,6 +115,18 @@ impl Heard {
     }
 }
 
+/// A Crest that was picked up (body `0x808010A5`, 443 bits): after the head's 99 bits the keys of who killed and of who died, 64 each (0:
+/// nobody), their sides, 6 each, and the record of who took it. Written by 56578 `0x3ed170`.
+fn crest(image: &[u8], picker: &mut Vec<CharacterId>) -> [Option<CharacterId>; 2] {
+    let bits = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize) * 8;
+    if bits < 443 {
+        return [None; 2];
+    }
+    let key = |at| body_bits(image, at, 64).filter(|k| *k != 0);
+    picker.extend(key(239));
+    [key(99), key(163)]
+}
+
 /// Who took a zone (body `0x80802E63`): after the head's 99 bits the side it was and the side it is now (6 bits each), 5 bits how many
 /// players there are, and their records, 204 bits each, which begin with the player's key.
 fn takers(image: &[u8]) -> Vec<CharacterId> {
@@ -112,6 +135,19 @@ fn takers(image: &[u8]) -> Vec<CharacterId> {
     let bits = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize) * 8;
     let n = if bits >= FIRST { body_bits(image, FIRST - 5, 5).unwrap_or(0) as usize } else { 0 };
     (0..n).map(|i| FIRST + RECORD * i).take_while(|at| at + RECORD <= bits).filter_map(|at| body_bits(image, at, 64)).filter(|k| *k != 0).collect()
+}
+
+/// Who helped with a kill (body `0x80800B8C`, the list `0x80804076` in it): 4 bits how many they are, and 215 bits each, which begin
+/// with what the help was (3 bits, 1 more than it is) and the player's key. In two recorded matches 0 is there just when the report
+/// says `assist_damage` and 2 when it says `assist_proximity_killer`. Only the first counts: the board's stat is `damage_assists`.
+fn helpers(image: &[u8]) -> Vec<CharacterId> {
+    const COUNT: usize = 1131;
+    const RECORD: usize = 215;
+    const HURT_THEM: u64 = 1;
+    let bits = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize) * 8;
+    let n = if bits >= COUNT + 4 { body_bits(image, COUNT, 4).unwrap_or(0) as usize } else { 0 };
+    let records = (0..n).map(|i| COUNT + 4 + RECORD * i).take_while(|at| at + RECORD <= bits);
+    records.filter(|at| body_bits(image, *at, 3) == Some(HURT_THEM)).filter_map(|at| body_bits(image, at + 3, 64)).filter(|k| *k != 0).collect()
 }
 
 #[cfg(test)]
@@ -136,6 +172,18 @@ pub(crate) mod tests {
         /// A player's record: the key, the side (3 more than it is), and the rest of its 204 bits.
         pub(crate) fn player(self, id: u64, side: i8) -> Self {
             self.put(id, 64).put((side + 3) as u64, 6).put(0, 64).put(0, 64).put(0, 6)
+        }
+
+        /// Nothing up to bit `at`.
+        fn to(mut self, at: usize) -> Self {
+            self.0.resize(at, false);
+            self
+        }
+
+        /// A kill's body: who made it, who died, and who helped (0: hurt them, 2: stood beside the killer).
+        pub(crate) fn kill(killer: u64, victim: u64, helped: &[(u64, u64)]) -> Self {
+            let both = Self::head().to(627).put(killer, 64).to(937).put(victim, 64).to(1131).put(helped.len() as u64, 4);
+            helped.iter().fold(both, |b, (how, who)| b.put(how + 1, 3).player(*who, 16).put(0, 8))
         }
 
         /// The udt 18 image of `types` with this body.
@@ -177,6 +225,34 @@ pub(crate) mod tests {
             }
         }
         assert_eq!(announcements("sparrow_racing"), None);
+    }
+
+    /// A Crest's udt 18: `picker` takes what `victim` left when `killer` killed them.
+    pub(crate) fn crest_image(types: &[u32], killer: u64, victim: u64, picker: u64) -> Vec<u8> {
+        Bits::head().put(killer, 64).put(victim, 64).put(19, 6).put(20, 6).player(picker, 16).image(types)
+    }
+
+    #[test]
+    fn a_crests_report_names_all_three() {
+        let c = catalog();
+        // The Crest's own incident first, and what the client makes of it.
+        let heard = Heard::read(&crest_image(&[1200, 2807, 617], 11, 22, 12), &c);
+        assert_eq!((heard.players.as_slice(), heard.killer, heard.victim), ([12].as_slice(), Some(11), Some(22)));
+        assert!(heard.has(CREST_SECURED));
+        let fell = Heard::read(&crest_image(&[1200, 1653], 0, 22, 12), &c);
+        assert_eq!((fell.killer, fell.victim), (None, Some(22)), "nobody killed them");
+        assert_eq!(Heard::read(&crate::state::incident_image(1200, &[0xFF; 20]), &c).killer, None, "a body cut short");
+    }
+
+    #[test]
+    fn a_kills_report_names_who_helped() {
+        let c = catalog();
+        let read = |bits: Bits| Heard::read(&bits.image(&[734, 1825, 2079, 2695, 3337]), &c);
+        let heard = read(Bits::kill(11, 22, &[(0, 12), (2, 13), (0, 14)]));
+        assert_eq!((heard.killer, heard.victim, heard.assists.as_slice()), (Some(11), Some(22), [12, 14].as_slice()), "13 only stood there");
+        assert!(read(Bits::kill(11, 22, &[])).assists.is_empty());
+        // One who says there are more than the body holds.
+        assert!(read(Bits::head().to(1131).put(15, 4)).assists.is_empty());
     }
 
     #[test]

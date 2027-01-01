@@ -122,7 +122,7 @@ describe("the console rule", () => {
 
 // Interactables a script declares on a standalone object, which the rule cannot see.
 const STANDALONE_CONSOLES = { scan_use: "o_scanogre", _use_forge: "o_ghost_forge_interactable", _use_hangar: "o_hangar_interactable", _use_graveyard: "o_graveyard_interactable", _use_siva: "o_siva_interactable" }; // ordered by their own script
-const NOT_CONSOLES = /^(chest_use|_open|_use_horn|_use_bomb[12]|_use[01]|_use_tomb|terminal[12]_use|_control[1-6])$/; // chests, pick-ups, levers, places for something carried
+const NOT_CONSOLES = /^(chest_use|_open|_use_horn|_use_bomb[12]|_use[01]|_use_tomb|terminal[12]_use|_control[1-6]|_cache)$/; // chests, pick-ups, levers, places for something carried
 
 const filesOf = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -162,7 +162,13 @@ describe("every console of every script", { skip }, () => {
           counts.consoles++;
           counts.script++;
           assert.match(all, new RegExp(`\\b${object}\\.set_device_position\\(1\\)`), `${world}: ${n}`);
-        } else if (!NOT_CONSOLES.test(n)) unexplained.push(`${world}: ${n} (standalone)`);
+        } else if (!NOT_CONSOLES.test(n)) {
+          // bound to the object `o_x`, whose device `d_x` the script orders to 1 itself
+          const bound = new RegExp(`\\b${n}\\.import_only_bind\\(o_([a-z0-9_]+)\\)`).exec(all)?.[1];
+          counts.consoles++;
+          if (bound && new RegExp(`\\bd_${bound}\\.set_device_position\\(1\\)`).test(all)) counts.ownOrder++;
+          else unexplained.push(`${world}: ${n} (standalone)`);
+        }
       }
     }
     console.log(`# consoles ${JSON.stringify(counts)}`);

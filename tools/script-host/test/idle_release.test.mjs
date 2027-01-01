@@ -65,6 +65,7 @@ async function start(world, phaseIndex) {
   const rowNamed = (name, bundle) => rows.find((r) => (!bundle || r.bundle === bundle) && (r.name === name || r.name.endsWith(`.${name}`)));
   const trigger = (name, bundle) => { const r = rowNamed(name, bundle); assert.ok(r, name); send({ type: "trigger", bundle: r.bundle, type_index: r.typeIndex }); };
   const use = (name) => send({ type: "interaction", names: [rows.find((r) => r.name === name).importIdent] });
+  const filmOver = (name) => { const r = rowNamed(name); assert.ok(r, name); send({ type: "cinematic_finished", bundle: r.bundle, type_index: r.typeIndex }); };
   const releases = () => logs.filter((l) => l.includes("nothing changed in this fight"));
   const released = () => releases().length;
   // the releases since `from`: some, and none of a squad outside `mine`
@@ -79,7 +80,7 @@ async function start(world, phaseIndex) {
   const names = (fight) => [...fight.singles, ...fight.arrays.flatMap((a) => rows.filter((r) => r.typeId === s.types.Squad && new RegExp(`(^|\\.)${a}\\[\\d+\\]$`).test(r.name)).map((r) => r.name))];
   // every player in one slice set (168 is the Lair), as the host says it
   const at = (set) => send({ type: "active_bundles", bundles: bundles.slices.find((x) => x.slice_set === set).bundles });
-  return { advance, report, isPlaced, trigger, use, released, only, lone, names, logs, counts, watch, killed, at, send };
+  return { advance, report, isPlaced, trigger, filmOver, use, released, only, lone, names, logs, counts, watch, killed, at, send };
 }
 
 // One fight: placed squads alive, a kill every 100 s for ten minutes, then survivors that stay.
@@ -306,7 +307,7 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
 // The Black Garden's softlock (26 December): the hobgoblins of the second wave never reported a live count, and as squads of the
 // world's last kill wait they were never carried on, so no later wave came.
 describe("an ordinary wave of the last fight goes on once idle, a boss never", { skip }, () => {
-  it("The Black Garden: a wave that never reports alive, then the later waves", async () => {
+  it("The Black Garden: a wave that never reports alive, then the first Minotaur's group", async () => {
     const t = await start("act_mars_m07_lowergarden", 5);
     const wave = (stem, ...ends) => ends.map((e) => `sq_minions_${stem}_${e}`);
     const fall = (squads) => {
@@ -323,9 +324,8 @@ describe("an ordinary wave of the last fight goes on once idle, a boss never", {
     t.advance(45);
     assert.ok(!harpies.some((n) => t.isPlaced(n)), "held while the fight is fresh");
     t.advance(25); // the first wave fell, so the rest is quiet: 60 s, not the 180 of a wave that was seen
-    fall(harpies);
-    fall([...wave("b_hobgoblin", "a", "b"), ...wave("b_goblin", "a", "b")]);
-    fall([...wave("c_minotaur", "a", "b"), ...wave("c_goblin", "a", "b")]);
+    t.filmOver("sp_cinematic_bookend._cinematic"); // the first Minotaur comes only once it is over
+    fall(harpies); // the later groups come with the later Minotaurs (test/mars_m07_valley.test.mjs)
   });
 });
 

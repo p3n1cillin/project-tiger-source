@@ -21,6 +21,7 @@ import edges
 import gamelog
 import hostlog
 import guest
+import lidar
 import rounds
 import uses
 
@@ -1188,9 +1189,11 @@ class Brain:
             fwd, strafe = 0.0, 0.0                               # hold the angle, open with a full magazine
             self.crouch_until = now + 0.2                        # 15:40: crouched (off the radar, a smaller target)
         elif st == 'disengage' and getattr(self, 'cover', None) and math.dist(self.cover[:2], me[:2]) > 1.2:
-            fwd, strafe = toward(self.cover)
+            fwd, strafe = toward(self.cover_step(me))
         elif st == 'disengage' and getattr(self, 'cover', None):
             fwd, strafe = 0.0, 0.0                  # in cover: hold, reload (not in sight), let the shields come back
+            if getattr(self, 'cover_low', False) and now - last_hit < 0.8 * SHIELD_REGEN:
+                self.crouch_until = now + 0.2       # (one that hides only who crouches)
             # 15:45 (good players peek): once the shields are mostly back (4 s untouched) and the magazine is full,
             # shoulder-peek - strafe out 0.35 s, back 0.5 s - so the fight restarts on its terms (the fight state takes
             # over the moment the target is in sight and firing is on)
@@ -1351,6 +1354,14 @@ class Brain:
     def find_cover(self, me, enemy, now):
         """15:10: the nearest nav-mesh spot 2-14 m away whose straight line to the enemy crosses a hole in the walkable
         floor (a wall, pillar or building: clear_shot's own test), reachable without a long detour. None if none."""
+        self.cover_way, self.cover_low = [], False
+        if LIDAR[0] is not None:                       # what the rays have felt knows the rock itself, not only the hole in the floor under it
+            got_ = LIDAR[0].cover(me, [(enemy[0], enemy[1], enemy[2] + lidar.EYE)])
+            if got_ and (not OBJECTIVE or math.dist(got_[0][-1][:2], OBJECTIVE[:2]) <= OBJECTIVE[3] - 0.5):
+                self.cover_way, self.cover_low = list(got_[0]), got_[2] == 'low'
+                self.covers = getattr(self, 'covers', 0) + 1
+                SC['lidar_covers'] = SC.get('lidar_covers', 0) + 1
+                return tuple(got_[0][-1])
         if NAV is None or not hasattr(NAV, 'nm'):
             return None
         cand = [c_ for c_ in NAV.nm.cent if 2.0 <= math.dist(c_[:2], me[:2]) <= 14.0 and abs(c_[2] - me[2]) < 3.0]
@@ -1369,6 +1380,13 @@ class Brain:
                 self.covers = getattr(self, 'covers', 0) + 1
                 return (c_[0], c_[1], c_[2])
         return None
+
+    def cover_step(self, me):
+        """Where to walk now on the way to the cover: straight to it, or from corner to corner where the rays have felt the way (find_cover)."""
+        way_ = getattr(self, 'cover_way', None)
+        while way_ and len(way_) > 1 and math.dist(way_[0][:2], me[:2]) < 0.6:
+            way_.pop(0)
+        return way_[0] if way_ else self.cover
 
     def find_high_spot(self, me, tgt, now):
         """A nav-mesh spot 8-30 m from the target, at its height or above, that this bot can route to without a long
@@ -1759,10 +1777,12 @@ class Brain:
                 best, bd = (j, pz[0]), d
         if best is not None and STREAMER:
             bd = math.dist(me[:2], best[1][:2])
+        if bd >= FIGHT_FIRST_M and self.gets_you_up():       # (in a round too: with somebody far off in sight it walked to you sideways, and was shot on the way)
+            return None, 1e9
         return best, bd
 
     def gets_you_up(self):
-        """Is this the bot that comes to get you up? (In the Crucible it fights first: an opponent in sight within 25 m.)"""
+        """Is this the bot that comes to get you up? (In the Crucible it fights first: an opponent in sight within FIGHT_FIRST_M.)"""
         return YOU_DOWN.get('reviver') == self.i and (FOLLOW or not getattr(self, '_fight_now', False))
 
     def revive_you(self, me, now):
@@ -1794,7 +1814,7 @@ class Brain:
             else:
                 y['side'] = y.get('side', 0) + 1                                    # (revive_spot: the next place around it)
             y['side_t'] = now
-        if now - y.get('prompt_t', t0) > REVIVE_ASK_S and not y.get('help') and not ROUNDS:
+        if now - y.get('prompt_t', t0) > REVIVE_ASK_S and not y.get('help') and somebody_opens():
             y['help'] = True
             SC['revive_asks'] = SC.get('revive_asks', 0) + 1
             SAY(f"brains: bot {self.i} held the use beside you for {now - t0:.1f} s and you are still down (the game's prompt: "
@@ -3019,8 +3039,8 @@ class Brain:
         over.append((SQUARE, reload))
         # 06:25 revive: next to where you fell, hold interact (and stop shooting, as a person reviving does)
         job_ = self.revive_job()
-        # a bot reviving a teammate fights first if an opponent is in sight within 25 m (the revive waits)
-        fight_ = bool(tgt) and not hidden_ and dist < 25 and now >= getattr(self, '_hands_till', 0.0)      # (its hands are at a Ghost: HANDS_S)
+        # a bot reviving a teammate fights first if an opponent is in sight and near (the revive waits)
+        fight_ = bool(tgt) and not hidden_ and dist < FIGHT_FIRST_M and now >= getattr(self, '_hands_till', 0.0)      # (its hands are at a Ghost: HANDS_S)
         if job_ and not fight_ and (math.dist(me[:2], job_[1][:2]) < 2.0 and abs(me[2] - job_[1][2]) < 1.5):
             d_ = BOT_DOWN[job_[0]]
             d_['held'] = d_.get('held', 0.0) + dt
@@ -3181,7 +3201,10 @@ FLOOR_AGO_S, FLOOR_DROP_M = 8.0, 3.0
 # A use that is let go begins again from nothing, and an opponent is in sight for a moment again and again: with "a fight goes first" every hold was
 # broken off after 0.05 to 0.95 s (Elimination, 30 Dec 2026). So whoever has the prompt keeps at it for so long, and then looks to themselves for a moment.
 HANDS_S, HANDS_REST_S = 3.5, 1.5
-REVIVE_LIGHT_M = 25.0         # m it comes from when you can respawn by yourself
+FIGHT_FIRST_M = 25.0          # m: in the Crucible somebody in sight who is nearer than this is fought first
+REVIVE_LIGHT_M = 25.0         # m to walk it comes from in the Crucible, where you respawn by yourself; in a round or a mission from anywhere
+LEDGE_M = 1.2                 # m: so much higher or lower may be another floor (way_round)
+NO_WAY_M, ASK_AGAIN_S = 40.0, 1.0      # m more for somebody no way leads from, so that whoever has one goes; s until the ways are measured again when nobody came
 ROUNDS = os.environ.get('CB_MODE', '') in rounds.MODES          # (there you can't, until the round is over)
 DOWN_AFTER_S = 0.6            # s without a body before you count as down
 YOU_AT = {'last': None, 'floor': None, 'floor_t': -99.0, 'look_t': -99.0}
@@ -3305,7 +3328,7 @@ def ghost_place(at, fl, ago):
 def beside_you(me):
     """Near enough to your Ghost to try, or as near as the walking map goes (you lie on a rock, say)."""
     g, w = YOU_DOWN['pos'], YOU_DOWN.get('walk')
-    return (math.dist(me[:2], g[:2]) < REVIVE_NEAR and abs(me[2] - g[2]) < 3.0) or \
+    return (math.dist(me[:2], g[:2]) < REVIVE_NEAR and abs(me[2] - g[2]) < 3.0 and not way_round(me, g)) or \
         (w is not None and math.dist(me[:2], w[:2]) < 1.0 and math.dist(me[:3], g[:3]) < 6.0)
 
 
@@ -3318,6 +3341,8 @@ def revive_spot(me):
     w = YOU_DOWN.get('walk')
     if w is not None:                                 # you lie where the walking map has no floor: the nearest place it has
         return None if math.dist(me[:2], w[:2]) < 0.5 else tuple(w)
+    if way_round(me, g):
+        return tuple(g)
     if k == 0:
         return None if REVIVE_STAND - 0.6 <= d <= REVIVE_STAND + 0.5 else \
             tuple(g) if d > REVIVE_STAND else (g[0] + (me[0] - g[0]) / max(d, 0.05) * REVIVE_STAND, g[1] + (me[1] - g[1]) / max(d, 0.05) * REVIVE_STAND, g[2])
@@ -3329,6 +3354,30 @@ def revive_spot(me):
     else:
         at = tuple(g)
     return None if math.dist(me[:2], at[:2]) < 0.35 else at
+
+
+def way_m(a, b, none=NO_WAY_M):
+    """Metres somebody at a has to walk to b; `none` more than straight on where no way leads. (Straight on, the one behind the wall was the nearest.)"""
+    straight = math.dist(a[:2], b[:2])
+    if not isinstance(NAV, GameNav):
+        return straight
+    way = NAV.path(a, b)
+    return straight + none if not way else max(straight, sum(math.dist(p_[:2], q_[:2]) for p_, q_ in zip(way, way[1:])))
+
+
+def way_round(me, g):
+    """Is your Ghost up on a ledge, or down below one, beside this bot but a walk away? (Asked every step of the one that gets you up, looked up twice a second.)"""
+    if abs(me[2] - g[2]) < LEDGE_M:
+        return False
+    was = YOU_DOWN.get('ledge')
+    if was is None or not 0.0 <= time.time() - was[0] < 0.5:
+        was = YOU_DOWN['ledge'] = time.time(), way_m(me, g, 0.0) > REVIVE_NEAR + 4.0
+    return was[1]
+
+
+def somebody_opens():
+    """Does anybody hear it when a bot asks for your respawn to be opened? Only a raid's sidecar does. Elsewhere whoever asked went away, and nobody came again."""
+    return RAID is not None and RAID.on
 
 
 def you_down_update(now, poses, bots, say):
@@ -3380,14 +3429,21 @@ def you_down_update(now, poses, bots, say):
     # second within 4.5 m of you: that is as near as it gets, and it tries from there
     if by is not None and poses.get(by) is not None and 'there' not in y:
         d_ = math.dist(poses[by][:2], y['pos'][:2])
-        if d_ < y.get('best', 99.0) - 0.15:
-            y['best'], y['best_t'] = d_, now
+        # (nearer by the way it has to go: one that set out behind the wall beside you and ran round it stopped 4.5 m short of you, no nearer than it had been)
+        if now >= y.get('left_t', now):
+            y['left_t'], y['left'] = now + 0.25, d_ if RAID is not None and RAID.on else way_m(poses[by], y['pos'])
+        if y['left'] < y.get('best', math.inf) - 0.15:
+            y['best'], y['best_t'] = y['left'], now
         elif d_ < 4.5 and now - y['best_t'] > 1.0 and not y.get('walk') and abs(poses[by][2] - y['pos'][2]) < 3.0:
             y['walk'] = tuple(poses[by][:3])
     # as near as the walking map goes, and still too far away to pick you up: nobody can (3 s, then it asks as well)
     if by is not None and poses.get(by) is not None and y.get('walk') and math.dist(poses[by][:2], y['walk'][:2]) < 1.0 and not beside_you(poses[by]):
         y['due'] = now + 5.0
-        if now - y.setdefault('off_t', now) > 3.0 and not y.get('help'):
+        if now - y.setdefault('off_t', now) > 3.0 and not somebody_opens():
+            y['due'] = now                             # (another one may stand better; else this one tries again from where it is)
+            for k in ('walk', 'off_t', 'best', 'best_t'):
+                y.pop(k, None)
+        elif now - y['off_t'] > 3.0 and not y.get('help'):
             y['help'] = True
             SC['revive_asks'] = SC.get('revive_asks', 0) + 1
             say(f"brains: bot {by} cannot get nearer than {math.dist(poses[by][:3], y['pos']):.0f} m to you: asks for the respawn to be opened")
@@ -3402,24 +3458,29 @@ def you_down_update(now, poses, bots, say):
     if y.get('help'):                                 # (the respawn is open: it goes back to its work)
         y['tried'], y['reviver'] = y.get('tried') or by, None
         return
-    if by is None or poses.get(by) is None:
+    raid_ = RAID is not None and RAID.on
+    if (by is None or poses.get(by) is None) and (raid_ or now >= y.get('ask_t', now)):
+        y['ask_t'] = now + ASK_AGAIN_S
         if RAID is not None and RAID.on and RAID.world == "raid_promise":
             # A dead or recalled helper cannot retain the Ghost prompt
             # while the surviving crew shelters or waits for a new route.
             y['reviver'] = None
             for key in ('there','prompt_t','held','uses','uses0','known','walk','off_t','due'):
                 y.pop(key,None)
-        far = (lambda j: RAID.way(poses[j], y['pos'])) if RAID is not None and RAID.on else (lambda j: math.dist(poses[j][:2], y['pos'][:2]))
+        anywhere_ = RAID.st.get('dark') if raid_ else ROUNDS or FOLLOW
+        # (a way costs its time: none is looked for from so far that they would not come anyhow)
+        near = lambda j: anywhere_ or math.dist(poses[j][:2], y['pos'][:2]) < 2 * REVIVE_LIGHT_M
+        far = lambda j: RAID.way(poses[j], y['pos']) if raid_ else way_m(poses[j], y['pos']) if near(j) else math.dist(poses[j][:2], y['pos'][:2])
         # a bot holding a plate is the last to leave it for a revive (+60 m in the choice)
         live = [((WHO[j].way_to_help(far(j)) if j in WHO else far(j)) + (60.0 if HOLD_JOB.get('spots', {}).get(j) else 0.0) + (300.0 if RAID is not None and RAID.needed(j) else 0.0) + (40.0 if now - y.get('late', {}).get(j, -99.0) < 15.0 else 0.0), j)
                 for j in bots if poses.get(j) is not None and (RAID is None or RAID.can_reach(poses[j], y['pos']))]
-        # where nobody respawns, whoever is nearest comes, however far; elsewhere you are back by yourself in a few seconds,
-        # so only one that is close by and holds no plate
-        if live and not (RAID is not None and RAID.on and RAID.st.get('dark')) and not ROUNDS and min(live)[0] > REVIVE_LIGHT_M:
+        # where nobody respawns, whoever is nearest comes, however far; in the Crucible you are back by yourself in a few seconds,
+        # so only one that is close by and holds no plate. A mission can have places where you are not, and it does not tell the bots which: they come (they are there for you)
+        if live and not anywhere_ and min(live)[0] > REVIVE_LIGHT_M:
             live = []
         if live:
             d, by = min(live)
-            for k in ('there', 'look', 'look_t', 'side', 'side_t', 'from', 'uses0', 'uses', 'prompt_t', 'held', 'best', 'best_t'):
+            for k in ('there', 'look', 'look_t', 'side', 'side_t', 'from', 'uses0', 'uses', 'prompt_t', 'held', 'best', 'best_t', 'left_t', 'ledge', 'off_t'):
                 y.pop(k, None)
             y['reviver'], y['due'] = by, now + 5.0 + min(d, 120.0) / 4.0
             # you lie where the walking map has no way to (on a rock, on a ledge of its own): as near as it goes
@@ -5070,6 +5131,8 @@ def corner_done(me, pth):
     corner and stood there): a point is passed at 0.5 m, or earlier when the straight way to the next one is all floor."""
     if len(pth) < 2 or math.dist(pth[0][:2], me[:2]) < 0.5 or not isinstance(NAV, GameNav):
         return True
+    if pth[1][2] - me[2] > LEDGE_M and not straight_walk(me, pth[1], up_to=True):
+        return False                                  # (below a ledge there is floor all the way, too: a bot turned back at the foot of the ramp, to and fro)
     d_ = math.dist(me[:2], pth[1][:2])
     n_ = max(2, int(min(d_, 4.0) / 0.5))
     try:
@@ -5223,9 +5286,9 @@ def enemy_now(e):
     return [p_[0] + v_[0] * k_, p_[1] + v_[1] * k_, p_[2]]       # height not extrapolated (steps, jumps)
 
 
-def straight_walk(a, b, longest=40.0):
+def straight_walk(a, b, longest=40.0, up_to=False):
     """(offline: from the right plate straight at you, into the ledge beside the ramp, though the way there is
-    known): is there floor all along the straight way, no step of more than a metre? Only the raid asks: its map is whole."""
+    known): is there floor all along the straight way, no step of more than a metre (up_to: that ends as high as b)? Only the raid asks for a whole way: its map is whole."""
     nm = getattr(NAV, 'nm', None)
     d = math.dist(a[:2], b[:2])
     if nm is None:
@@ -5239,7 +5302,7 @@ def straight_walk(a, b, longest=40.0):
         if not near:
             return False
         z = min(near, key=lambda h: abs(h - z))
-    return True
+    return not up_to or abs(z - b[2]) < 1.0
 
 
 def clear_shot(a, b):
@@ -5414,6 +5477,7 @@ OBJECTIVE = None           # (x, y, z, radius): a zone the bots must hold (gaunt
 MISSION = []
 MISSION_LOG = []
 ENEMY_KILLS = [0]          # enemy kills by bots this run (mission 'clear' counts them)
+KILLED = {}                # bot -> {enemy type: how many it killed in this run} (brainsrun.py: who grows with you finds something on them)
 MISSION_STATE = {'i': 0, 'held': 0.0, 'started': None, 'last': None}
 
 
@@ -5545,7 +5609,7 @@ def lies_there(i, now, last_pose, poses, bots, say):
         return False
     if d.get('reviver') is None or poses.get(d['reviver']) is None:
         busy = {x.get('reviver') for x in BOT_DOWN.values()} | {YOU_DOWN.get('reviver')}
-        free = [(math.dist(poses[j][:2], d['pos'][:2]), j) for j in bots if j != i and j not in busy and poses.get(j) is not None and team_of(j) == team_of(i)]
+        free = [(way_m(poses[j], d['pos']), j) for j in bots if j != i and j not in busy and poses.get(j) is not None and team_of(j) == team_of(i)]
         d['reviver'], d['held'] = min(free)[1] if free else None, 0.0
         if free:
             BOT_REVIVES['assigned'] += 1
@@ -5566,6 +5630,12 @@ PENT = {}                                                      # bot/player inde
 SHOT_BLOCKERS = {}                                             # result +0x4C piece id -> blocked shot rays
 
 
+LIDAR = [None]                                                 # lidar.Lidar of this world, with CB_LIDAR=1: walls, edges and cover, felt with rays all round
+LIDAR_ON = os.environ.get('CB_LIDAR') == '1'
+LIDAR_RATE = float(os.environ.get('CB_LIDAR_RATE', lidar.RATE))      # rays a second, all bots together
+LIDAR_BATCH = 32                                               # so many at least, when nobody else has a ray to ask
+
+
 def ray_tick(act, brains, poses, now):
     """16 Dec 09:20: every 0.15 s, rays for each moving bot along its move direction (0.4 / 1.2 / 2.4 m above its
     feet, 1.2 m long, and floor 1.5 m ahead) through the actions ray cave; the answers arrive a tick later as
@@ -5580,6 +5650,8 @@ def ray_tick(act, brains, poses, now):
         if res is None:
             if now - RAYQ['at'] > 1.0:
                 RAYQ['t0'] = None; RAY_STATS['ray_fail'] += 1
+                if LIDAR[0] is not None:
+                    LIDAR[0].lost()
             return
         k_ = 0
         for b_, kind_, cnt_ in RAYQ['bots']:
@@ -5621,6 +5693,9 @@ def ray_tick(act, brains, poses, now):
                 if RAID is not None:
                     RAID.sight_answers(b_, [bool(r_[0]) for r_ in rr_])
                 RAY_STATS['sight'] = RAY_STATS.get('sight', 0) + cnt_
+            elif kind_ == 'lidar':
+                LIDAR[0].answers(rr_, [p_[:3] for p_ in poses.values() if p_ is not None] + [(*e_['pos'][:2], e_['pos'][2] - 1.0, 2.0) for e_ in ENEMIES.values() if e_.get('pos')])
+                RAY_STATS['lidar'] = RAY_STATS.get('lidar', 0) + cnt_
             elif kind_ == 'ring':
                 free_ = [(4.0 * r_[3] if r_[0] else 4.0, j_) for j_, r_ in enumerate(rr_)]
                 best_ = max(free_)
@@ -5633,7 +5708,7 @@ def ray_tick(act, brains, poses, now):
     # a new room in the raid is asked about at once, in the ticks between the bots' own rays (raid.py: from where is each
     # Oracle in sight? some thousand rays, once)
     usual_ = now - RAYQ.get('usual', -99.0) >= 0.15
-    if not usual_ and not (RAID is not None and RAID.asks_much() and now - RAYQ['at'] >= 0.02):
+    if not usual_ and not (now - RAYQ['at'] >= 0.02 and (RAID is not None and RAID.asks_much() or LIDAR[0] is not None and LIDAR[0].due(now) >= LIDAR_BATCH)):
         return
     if usual_:
         RAYQ['usual'] = now
@@ -5718,6 +5793,11 @@ def ray_tick(act, brains, poses, now):
         if sa_:
             rays += [(a_, z_) for _, a_, z_ in sa_]
             items_.append((sa_, 'sight', len(sa_)))
+    if LIDAR[0] is not None and len(rays) < 64:               # (after everybody else: you and the bots look round, in what is left)
+        li_ = LIDAR[0].asks(64 - len(rays), now, {**{b_.i: poses.get(b_.i) for b_ in brains}, 0: poses.get(0)})
+        if li_:
+            rays += li_
+            items_.append((None, 'lidar', len(li_)))
     if rays:
         RAYQ['t0'] = act.ray_request(rays); RAYQ['bots'] = items_; RAYQ['at'] = now
 
@@ -5738,6 +5818,8 @@ def safe_spots(act, spots):
     try:
         spots = [tuple(q_[:3]) for q_ in spots[:16]]
         RAYQ['t0'] = None                      # the cave has one buffer: a pending ray_tick batch is dropped
+        if LIDAR[0] is not None:
+            LIDAR[0].lost()
         t0 = act.ray_request([((x, y, z + 1.0), (x, y, z - 3.0)) for x, y, z in spots])
         r = act.ray_results(len(spots), t0, timeout=0.3) or ()
         ok = [(q_[0], q_[1], r_[1][2]) for q_, r_ in zip(spots, r) if r_[0] and -1.3 <= r_[1][2] - q_[2] <= 0.6]
@@ -6364,6 +6446,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
         except OSError:
             pass
     FALLS[0] = edges.Falls(os.path.join(HERE, f'falls-{MAP_KEY}.json'))
+    LIDAR[0] = lidar.Lidar(os.path.join(HERE, f'lidar-{MAP_KEY}.json'), LIDAR_RATE) if LIDAR_ON else None
     BRAINS[:] = brains                      # 16 Dec 10:30: teammates' state for target choice (cover a revive)
     # (BOT-DESIGN.md layer 2): the teacher watches every bot on a strike route (teacher.py)
     global TEACHER
@@ -6689,7 +6772,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
     WEAK.bind(memory)
     for et_, hs_ in memory.get('_enemy_crit', {}).items():
         ENEMY_CRIT[et_] = list(hs_)
-    enemy_last_hit, enemy_kills, enemy_hits, last_enemies = {}, {}, {}, [0.0]
+    KILLED.clear()
+    enemy_last_hit, enemy_kills, enemy_hits, last_enemies = {}, KILLED, {}, [0.0]
     unmatched, tag1_n, u_v_ = [], [0], 0
     by_index = {b_.i: b_ for b_ in brains}
     tap = None
@@ -7882,6 +7966,10 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
         if tap is not None:
             last_(tap.uninstall)
         json.dump(memory, open(MEM, 'w'), indent=1)
+        if LIDAR[0] is not None:
+            LIDAR[0].save()
+            say(f'brains: LIDAR: {LIDAR[0].told()}')
+            LIDAR[0] = None
     moved = {}
     for b in bots:
         ps = [s['pos'] for s in log if s.get('bot') == b and 'pos' in s]

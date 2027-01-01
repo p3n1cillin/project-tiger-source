@@ -162,6 +162,14 @@ mod tests {
         assert_eq!(phase("mission_pug", hopdown), None);
     }
 
+    /// #1991, #2000: after the film the party stands at the temple's gate, not on the hill, where the area's `default` is.
+    #[test]
+    fn the_film_at_the_temples_gate_leaves_the_party_there() {
+        for (world, after) in [("act_moon_m5_strength", "phase_goto_strength"), ("act_moon_m1_launchtubes", "phase_door_launchtubes")] {
+            assert_eq!(phase(world, fnv1(after)), Some(fnv1("moon_m5_post_cutscene")), "{world}");
+        }
+    }
+
     #[test]
     fn a_mission_without_a_name_has_none() {
         assert!(start("mission_pug").is_some());

@@ -10,6 +10,7 @@
 strike_kingpin_objective pf_destroy_blight
 strike_kingpin_objective pf_kill_boss
 encounter_handle strike_kingpin_reactor
+encounter_handle bundle_0234f6c3  # recorded sequences
 
 script init(): pass
 
@@ -30,16 +31,23 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(pf_kill_boss.seq_is_done())
+    bundle_0234f6c3.mix_kng_030_080_100.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0x2b")
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_kill_boss.seq_is_done())
+    sleep(26.2)
+    bundle_0234f6c3.mix_kng_030_080_100.cue_stop()
+
+@startup()
+script seq_cue_3():
     sleep_until(pf_destroy_blight.seq_is_up())
     c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0x3")
 
 @startup()
-script seq_cue_2():
+script seq_cue_4():
     sleep_until(pf_kill_boss.seq_is_up())
     c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0xb")
-
-@startup()
-script seq_cue_3():
-    sleep_until(pf_kill_boss.seq_is_done())
-    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0234f6c3", "music", "0x2b")
 # end of recorded sequences

@@ -45,6 +45,10 @@ class Row(Native):
             return self.rt.missing(f'{type(self).__name__}.{method}', self)
         return f(*args)
 
+    def m_calendar_week(self, *_):
+        """The week the content's calendar has for this activity, as the host's hello says (tools/script-host/PROTOCOL.md), or -1."""
+        return self.rt.week
+
     def __repr__(self):
         return f'<{type(self).__name__} {self.name}>'
 

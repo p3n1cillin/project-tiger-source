@@ -236,6 +236,10 @@ enum VendorSalesCmd {
         /// Also write the character level a sale's own condition asks for (`vendor/vendor-sale-levels.tsv`) here.
         #[arg(long)]
         levels_out: Option<PathBuf>,
+        /// Also write what each sale asks for beside its price (`vendor/vendor-sale-conditions.tsv`) here, and beside it
+        /// `vendor-condition-flags.tsv`, the flags those conditions read.
+        #[arg(long)]
+        conditions_out: Option<PathBuf>,
     },
 }
 
@@ -2147,7 +2151,7 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
 fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
     use d1_oracle::vendor_sales as vs;
     match cmd {
-        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out, levels_out } => {
+        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out, levels_out, conditions_out } => {
             let out = &resolve_repo_path(out);
             let mut c = d1_oracle::oodle::Content::open_default()?;
             let vendors = vs::read(&mut c)?;
@@ -2183,6 +2187,13 @@ fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
                 let rows = vs::read_sale_levels(&mut c)?;
                 std::fs::write(path, vs::render_sale_levels_tsv(&rows, "d1-oracle vendor-sales write --levels-out"))?;
                 println!("wrote {} ({} rows)", path.display(), rows.len());
+            }
+            if let Some(path) = conditions_out {
+                let (sales, flags) = vs::read_sale_conditions(&mut c)?;
+                let generator = "d1-oracle vendor-sales write --conditions-out";
+                std::fs::write(path, vs::render_sale_conditions_tsv(&sales, generator))?;
+                std::fs::write(path.with_file_name("vendor-condition-flags.tsv"), vs::render_condition_flags_tsv(&flags, generator))?;
+                println!("wrote {} ({} sales, {} flags)", path.display(), sales.len(), flags.len());
             }
             Ok(ExitCode::SUCCESS)
         }

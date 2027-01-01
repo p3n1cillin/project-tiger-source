@@ -340,6 +340,15 @@ pub(super) fn handed_in(vendor: i8, sale: i32) -> Vec<u64> {
     Snapshot { profile, ..Default::default() }.instances_of(super::trials::PASSAGE)
 }
 
+/// Refuses a sale the character is too low for, by the rule a purchase (901) goes by. A profile that names no level is not held back.
+fn held_to_level(s: &Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale) -> Result<(), Refusal> {
+    let Some(level) = crate::progression::character_level(&s.profile) else { return Ok(()) };
+    match crate::vendors::purchase::short_of_level(crate::tables::tables(), vendor, sale, row, level) {
+        Some(need) => Err(Refusal::new(Status::NotAvailable, format!("vendor {vendor} sale {sale} requires level {need} (the character is {level})"))),
+        None => Ok(()),
+    }
+}
+
 /// A vendor's conversation: the answer `b` to `a`, with the sale it names. Brother Vance sells the Trials Passage this way
 /// (56578, seen in game 30 December 2026: 904 for vendor 35, sale 32), not by a 901.
 pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, template: &[u8]) -> Result<String, Refusal> {
@@ -394,6 +403,7 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         return pledge(s, v.index, sale, row);
     }
     if row.item == super::trials::PASSAGE {
+        held_to_level(s, v.index, sale, row)?;
         let costs: Vec<(u16, u32)> = row.costs.iter().map(|c| (c.0, c.1)).collect();
         return super::trials::sell(s, &costs, template).map(|w| format!("vendor {} sale {sale} (interaction {a}/{b}): {w}", v.index));
     }
@@ -424,11 +434,7 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         return Ok(format!("{name} package {} (rank {rank}, interaction {a}/{b}): {} [{}]", claimed + 1, given.join(", "), c.rules.join(", ")));
     }
     // Any other free sale: its item, at its level (rewards are not held back).
-    if let Some(level) = crate::progression::character_level(&s.profile) {
-        if let Some(need) = crate::vendors::purchase::short_of_level(t, v.index, sale, row, level) {
-            return Err(Refusal::new(Status::NotAvailable, format!("vendor {} sale {sale} requires level {need} (the character is {level})", v.index)));
-        }
-    }
+    held_to_level(s, v.index, sale, row)?;
     let what = if row.instanced {
         format!("{:#x}", s.give_instance(row.item, at_level(template, row.item, row.item_level)).map_err(|e| Refusal::new(Status::NoRoom, e))?)
     } else {

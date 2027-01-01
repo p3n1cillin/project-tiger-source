@@ -143,6 +143,7 @@ int d1_prompts_interact_visible(void); // 1 while a hold-Square world/Ghost prom
 int d1_prompts_orbit_visible(void);    // 1 while Ghost Nav Mode's hold-Triangle Go to Orbit texture is on screen
 int d1_prompts_classify(const u8* rgba, int n);         // which pad button an n*n texture shows, or -1
 int d1_prompts_button(int button);                      // the picture to show for it now, or -1: the game's own
+int d1_prompts_button_size(int pic);                    // how wide to draw it
 void d1_prompts_button_draw(int pic, u8* rgba, int n);  // draws that picture
 void d1_prompts_report(void);      // logs the symbols drawn as text (with a frame capture)
 void d1_guards_poll(void);

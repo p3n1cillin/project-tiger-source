@@ -893,6 +893,8 @@ export const AT_AREA = [
   ["mars_portal_3", 0x8ea7860a, "vex_warp_gate_portal_a_1", ""],
   ["mars_portal_3_com01", 0xd50aa1c1, "vex_warp_gate_portal_a_1", ""],
   ["mission_deja", 0xc1381be8, "teleporter_object", ""],
+  // at 0 before its order (AT_ZERO): it moves the gantry of its device group, which would otherwise be down at once
+  ["mission_elevator", 0x5bf0aa06, "climb_ball_phase.o_gantry_arm", ""],
   ["mission_elevator", 0x9d6d5f70, "specops_ball_elevator_a.o_elevator specops_ball_elevator_b.o_elevator specops_ball_elevator_c.o_elevator", ""],
   // The Wall's push volumes: the recording has them standing from the moment the wall's area loads; a tester of 27 December
   // 2026 reports that touching the rupture throws nobody back and says nothing with ours, which never made them.

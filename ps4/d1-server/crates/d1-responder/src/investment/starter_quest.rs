@@ -267,7 +267,7 @@ fn unmet(conditions: &'static str, s: &Snapshot) -> Option<&'static str> {
 }
 
 /// The unlock flags 503 and 205 serve: the store's list or `D1_UNLOCK_FLAGS`, else the default ten.
-fn served_flags() -> Vec<u16> {
+pub(crate) fn served_flags() -> Vec<u16> {
     crate::player_store::unlock_flag_spec()
         .map(|l| l.split(',').filter_map(|f| f.trim().parse().ok()).collect())
         .unwrap_or_else(|| d1_bap::UNLOCK_FLAGS_56578.to_vec())

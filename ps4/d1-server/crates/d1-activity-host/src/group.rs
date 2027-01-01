@@ -190,6 +190,8 @@ pub struct InstanceGroup {
     slots: SlotLedger,
     /// Its members share a fight: what one leaves behind goes to another.
     hands_over: bool,
+    /// A social space: what a member ran there goes when the member does ([`SlotLedger::vanish`]).
+    social: bool,
     /// Who has which area of a mission ([`Self::owner`]).
     owners: BTreeMap<usize, usize>,
     /// A public instance's own area, and the member whose game runs what lives in it ([`Self::runner`]).
@@ -295,6 +297,10 @@ impl InstanceGroup {
     /// `slot` left the instance, or its game starts over. Somebody has to say what is left in its slots: the one who carries
     /// on where it was, or anybody.
     fn release_slots_of(&mut self, slot: usize, area: Option<usize>) {
+        if self.social && !self.hands_over {
+            tracing::info!("⭐ shared instance: peer slot {slot} left the social space: nothing is left in its entity slots");
+            return self.slots.vanish(slot);
+        }
         let others = || self.members.values().filter(|m| m.slot != slot);
         let heir = area.and_then(|a| self.heir(a, Some(slot)));
         let heir = heir.or_else(|| self.runner().filter(|r| *r != slot && self.members.contains_key(r)));
@@ -861,6 +867,11 @@ impl GroupLink {
     /// Whether the games of this instance hand over what one leaves behind: they share a fight.
     pub fn set_hands_over(&self, on: bool) {
         self.with_group(|g, _| g.hands_over = on);
+    }
+
+    /// Whether the instance is a social space: nothing of a player who leaves it stays.
+    pub fn set_social(&self, on: bool) {
+        self.with_group(|g, _| g.social = on);
     }
 
     pub fn hands_over(&self) -> bool {
@@ -1758,7 +1769,7 @@ mod tests {
 
         #[test]
         fn nobody_stands_still_whoever_walks_in_and_out() {
-            for (players, mission, dropouts) in [(1, false, false), (1, true, false), (2, false, false), (2, true, false), (3, false, false), (3, true, false), (3, false, true), (3, true, true)] {
+            for (players, mission, dropouts) in [(1, false, false), (1, true, false), (1, false, true), (1, true, true), (2, false, false), (2, true, false), (3, false, false), (3, true, false), (3, false, true), (3, true, true)] {
                 let bad: Vec<_> = (1..=SEEDS).filter_map(|seed| walk(seed, players, mission, dropouts).err()).collect();
                 assert!(bad.is_empty(), "{} of {SEEDS}: {}", bad.len(), bad[0]);
             }

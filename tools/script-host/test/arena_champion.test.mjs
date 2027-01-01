@@ -202,7 +202,7 @@ async function replay(level, { wipeAt, filmAfter, seed = 144, tickHz, walkIn = f
           // Each inner door opens twice per round, first into the arena and then back to the airlock.
           destination = crossings++ % 2 ? "phase_prison_main.airlock_player_monitor" : "pm_" + name.split("_")[0];
         }
-        if (["hopOn", "objectFilter"].includes(c.kind) || name.endsWith("_dome")) {
+        if (["hopOn", "objectFilter"].includes(c.kind) || name.endsWith("_dome") || /^teleport_\d$/.test(name)) {
           travel.push({ at, name, ...c });
         }
         if (c.kind === "cinematic" && c.state.playing && filmAfter !== undefined) {
@@ -548,6 +548,12 @@ describe("level 28 rotation and transfers", { skip: skipReplay }, () => {
         assert.deepEqual(filter.state.predicates.map(p => p.kind), ["allPlayers", "volume"]);
         assert.equal(filter.state.predicates[1].remove, true);
         assert.equal(filter.state.predicates[1].inside, true);
+      }
+      // A room's hop-on row names no place: the four objects it brings people to stand when it is used.
+      for (const move of moves.filter(c => c.name.startsWith("ho_teleport_"))) {
+        const places = new Map(run.travel.filter(c => c.at <= move.at && c.item.bundle === move.item.bundle && /^teleport_\d$/.test(c.name))
+          .map(c => [c.name, c.state.present]));
+        assert.deepEqual([...places].sort(), [2, 3, 4, 5].map(n => [`teleport_${n}`, true]), move.name);
       }
     });
   }

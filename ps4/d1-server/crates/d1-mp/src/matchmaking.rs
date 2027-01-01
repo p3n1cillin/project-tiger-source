@@ -145,6 +145,9 @@ const SOCIAL_CONTENT: u32 = 0x5EC0_25C8;
 const LOADING_WAIT_S: u64 = 60;
 /// An advertisement older than this that still names no open slots is not loading any more.
 const LOADING_MAX_MS: u64 = 120_000;
+/// How long after the social configuration's own wait a player who was given it may still advertise their
+/// instance; later, they went elsewhere. Ours: no capture says how soon the advertisement follows the last search.
+const OWN_START_MARGIN_MS: u64 = 10_000;
 
 /// The configurations to answer kind 4 with, by matchmaking content hash (`f11.2`).
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -153,6 +156,8 @@ pub struct ConfigTable {
     default: Option<Vec<u8>>,
     /// The social configuration with [`LOADING_WAIT_S`]; None: `D1_MM_WAIT_FOR_LOADING` is off.
     pub(crate) social_loading: Option<Vec<u8>>,
+    /// The wait (f4.1.3) of the social configuration as it is.
+    social_wait_ms: u64,
     /// The default configuration with a minimum of one player, for [`Directory::start_alone`].
     alone: Option<Vec<u8>>,
 }
@@ -256,6 +261,7 @@ impl ConfigTable {
                 t.by_content.insert(h, body.clone());
                 if h == SOCIAL_CONTENT {
                     t.social_loading = Some(loading.clone());
+                    t.social_wait_ms = wait.saturating_mul(1000);
                 }
             }
         }
@@ -317,6 +323,9 @@ pub struct DirectoryReply {
 #[derive(Debug, Clone)]
 pub struct Directory {
     ads: BTreeMap<u64, AdvertisedSession>,
+    /// Who set off for a social space with its own short wait, for which one and when, and has neither found nor
+    /// advertised an instance of it yet: the next one to go there waits for theirs.
+    setting_off: BTreeMap<ConnectionId, (u32, u64)>,
     next_id: u64,
     pub relaxation: RelaxationRule,
     pub configurations: ConfigTable,
@@ -329,7 +338,7 @@ pub struct Directory {
 
 impl Default for Directory {
     fn default() -> Self {
-        Self { ads: BTreeMap::new(), next_id: 1, relaxation: RelaxationRule::default(), configurations: ConfigTable::default(), start_alone: Default::default(), max_candidates: 1 }
+        Self { ads: BTreeMap::new(), setting_off: BTreeMap::new(), next_id: 1, relaxation: RelaxationRule::default(), configurations: ConfigTable::default(), start_alone: Default::default(), max_candidates: 1 }
     }
 }
 
@@ -386,6 +395,9 @@ impl Directory {
                     .filter(|a| owners.as_ref().is_none_or(|o| o.contains(&a.owner)))
                     .take(self.max_candidates)
                     .collect();
+                if !found.is_empty() && slot == 0 && self.setting_off.get(&conn).is_some_and(|s| s.0 == set_id) {
+                    self.setting_off.remove(&conn);
+                }
                 let candidates: Vec<SearchCandidate> = found
                     .iter()
                     .map(|a| SearchCandidate {
@@ -446,6 +458,9 @@ impl Directory {
                 }
                 rec.updated_ms = now_ms;
                 let open_slots = rec.open_slots();
+                if slot == 0 && self.setting_off.get(&conn).is_some_and(|s| s.0 == set_id) {
+                    self.setting_off.remove(&conn);
+                }
                 let body = MatchmakingCoreResponse::advertisement_acknowledged(nonce, id).encode();
                 Ok(DirectoryReply { body, action: DirectoryAction::Advertised { id, new, open_slots } })
             }
@@ -464,8 +479,18 @@ impl Directory {
                     a.owner != conn && !exclude.contains(&a.owner) && a.slot == 0 && a.set_id == activity_hash
                         && a.open_slots().is_none() && now_ms.saturating_sub(a.created_ms) < LOADING_MAX_MS
                 });
+                // Nor is there anything to find while the other one still searches: they advertise only as they start their own.
+                let starts_by = self.configurations.social_wait_ms + OWN_START_MARGIN_MS;
+                let ahead = content_hash == SOCIAL_CONTENT && self.setting_off.iter().any(|(who, (space, since))| {
+                    *who != conn && !exclude.contains(who) && *space == activity_hash && now_ms.saturating_sub(*since) < starts_by
+                });
+                // Whoever waits for somebody is not waited for, so one of them always starts it.
+                self.setting_off.remove(&conn);
+                if content_hash == SOCIAL_CONTENT && !loading && !ahead {
+                    self.setting_off.insert(conn, (activity_hash, now_ms));
+                }
                 let configuration = match &self.configurations.social_loading {
-                    Some(c) if loading => Some(c.as_slice()),
+                    Some(c) if loading || ahead => Some(c.as_slice()),
                     _ if self.start_alone.contains(&activity_hash) => self.configurations.alone.as_deref(),
                     _ => self.configurations.for_content(content_hash),
                 };
@@ -482,6 +507,7 @@ impl Directory {
     /// A connection closed: its advertisements go with it.
     pub fn drop_connection(&mut self, conn: ConnectionId) -> usize {
         let before = self.ads.len();
+        self.setting_off.remove(&conn);
         self.ads.retain(|_, a| a.owner != conn);
         before - self.ads.len()
     }
@@ -1062,21 +1088,88 @@ mod tests {
         assert_eq!(MatchmakingCoreResponse::decode(&r.body).unwrap().configuration, Some(vec![0x0A, 0x00]));
     }
 
-    #[test]
-    fn a_social_search_waits_for_another_players_loading_instance() {
-        let mut d = Directory::new();
-        d.configurations = ConfigTable::from_json(include_str!("../../../../fixtures/56578/matchmaking/configurations.json")).unwrap();
-        let config = |activity: u32, content: u32| MatchmakingCoreRequest {
+    const TOWER: u32 = 0xDF28_3AFB;
+
+    /// The wait (f4.1.3) of the configuration `conn` is given.
+    fn configured_wait(d: &mut Directory, conn: ConnectionId, activity: u32, content: u32, exclude: &[ConnectionId], now: u64) -> Option<u8> {
+        let ask = MatchmakingCoreRequest {
             version: Some(13), request_kind: Some(4), nonce: Some(8),
             matchmaking_key: Some(MatchmakingKey { activity_hash: activity, matchmaking_content_hash: content, skill_bucket_hash: None }),
             ..Default::default()
         }.encode();
+        let f4 = MatchmakingCoreResponse::decode(&d.handle(conn, &ask, exclude, 1, now).unwrap().body).unwrap().configuration.unwrap();
         // f4.1.2 = 1 (min players), then f4.1.3, the wait.
-        let wait = |d: &mut Directory, conn, activity, content, now| {
-            let f4 = MatchmakingCoreResponse::decode(&d.handle(conn, &config(activity, content), &[], 1, now).unwrap().body).unwrap().configuration.unwrap();
-            f4.windows(3).find(|w| w[..2] == [0x10, 1] && w[2] == 0x18).and_then(|w| f4.windows(4).find(|x| x[..3] == *w)).map(|x| x[3])
-        };
-        let (tower, strike) = (0xDF28_3AFB, 0xF502_DD07);
+        f4.windows(4).find(|w| w[..3] == [0x10, 1, 0x18]).map(|w| w[3])
+    }
+
+    /// Two or more made-up clients go to the Tower, each `gaps` seconds after the first, as the 56578 client was seen to: the
+    /// configuration, a search every 5 s for as long as that says, then an instance of its own, open 30 s later. Whose Tower each is in.
+    fn towers(gaps: &[u64]) -> Vec<usize> {
+        let mut d = Directory::new();
+        d.configurations = ConfigTable::from_json(include_str!("../../../../fixtures/56578/matchmaking/configurations.json")).unwrap();
+        let mut in_tower = vec![None; gaps.len()];
+        let (mut wait, mut own) = (vec![0u64; gaps.len()], vec![0u64; gaps.len()]);
+        for now in 0..300u64 {
+            for (i, gap) in gaps.iter().enumerate().filter(|(_, gap)| now >= **gap) {
+                let (conn, since) = (ConnectionId(10 + i as u64), now - gap);
+                if since == 0 {
+                    wait[i] = u64::from(configured_wait(&mut d, conn, TOWER, SOCIAL_CONTENT, &[], now * 1000).unwrap());
+                }
+                if in_tower[i] == Some(i) {
+                    if since == wait[i] + 30 {
+                        d.handle(conn, &advertise(1, Some(own[i]), 0, TOWER, Some(15), &[i as u8]), &[], 1, now * 1000).unwrap();
+                    }
+                } else if in_tower[i].is_none() && since == wait[i] {
+                    in_tower[i] = Some(i);
+                    own[i] = ack_id(&d.handle(conn, &advertise(1, None, 0, TOWER, None, &[i as u8]), &[], 1, now * 1000).unwrap().body);
+                } else if in_tower[i].is_none() && since % 5 == 0 {
+                    let found = d.handle(conn, &search(2, 0, TOWER, None, since * 1000), &[], 1, now * 1000).unwrap();
+                    in_tower[i] = decode_search_results(&found.body).unwrap().unwrap().0.first().map(|c| usize::from(c.name[0]));
+                }
+            }
+        }
+        in_tower.into_iter().map(Option::unwrap).collect()
+    }
+
+    #[test]
+    fn players_who_set_off_for_the_tower_together_meet_there() {
+        for gap in 0..=90 {
+            assert_eq!(towers(&[0, gap]), [0, 0], "the second one sets off {gap} s after the first");
+        }
+        assert_eq!(towers(&[0, 0, 0, 7, 14, 20]), [0; 6], "a whole group");
+        assert_eq!(towers(&[0]), [0]);
+    }
+
+    #[test]
+    fn a_social_search_waits_only_for_one_who_will_start_an_instance() {
+        let mut d = Directory::new();
+        d.configurations = ConfigTable::from_json(include_str!("../../../../fixtures/56578/matchmaking/configurations.json")).unwrap();
+        let wait = |d: &mut Directory, conn, now| configured_wait(d, conn, TOWER, SOCIAL_CONTENT, &[], now);
+        assert_eq!((wait(&mut d, A, 0), wait(&mut d, B, 500), wait(&mut d, C, 900)), (Some(15), Some(60), Some(60)));
+        assert_eq!(wait(&mut d, A, 2_000), Some(15), "asks again: nobody else will start one");
+        assert_eq!(configured_wait(&mut d, B, 0x52DC_2B59, SOCIAL_CONTENT, &[], 3_000), Some(15), "another social space");
+        assert_eq!(configured_wait(&mut d, C, TOWER, SOCIAL_CONTENT, &[A], 3_000), Some(15), "its own fireteam's");
+        // A goes to a strike instead, C's connection closes.
+        configured_wait(&mut d, A, STRIKE, 0xF502_DD07, &[], 4_000);
+        d.drop_connection(C);
+        assert_eq!(wait(&mut d, B, 5_000), Some(15), "nobody else is on the way any more");
+        // B neither finds nor advertises one: it went elsewhere.
+        assert_eq!((wait(&mut d, A, 29_000), wait(&mut d, A, 30_000)), (Some(60), Some(15)));
+        // A finds one that is open, and starts none.
+        d.handle(C, &advertise(1, None, 0, TOWER, Some(1), b"C"), &[], 1, 31_000).unwrap();
+        d.handle(A, &search(2, 0, TOWER, None, 0), &[], 1, 32_000).unwrap();
+        d.drop_connection(C);
+        assert_eq!(wait(&mut d, B, 33_000), Some(15), "A has joined another");
+        d.configurations.social_loading = None;
+        assert_eq!(wait(&mut d, A, 34_000), Some(15), "D1_MM_WAIT_FOR_LOADING off");
+    }
+
+    #[test]
+    fn a_social_search_waits_for_another_players_loading_instance() {
+        let mut d = Directory::new();
+        d.configurations = ConfigTable::from_json(include_str!("../../../../fixtures/56578/matchmaking/configurations.json")).unwrap();
+        let wait = |d: &mut Directory, conn, activity, content, now| configured_wait(d, conn, activity, content, &[], now);
+        let (tower, strike) = (TOWER, 0xF502_DD07);
         assert_eq!(wait(&mut d, B, tower, SOCIAL_CONTENT, 0), Some(15), "nobody there: as captured");
         d.ads.insert(7, AdvertisedSession {
             id: 7, owner: A, slot: 0, set_id: tower, activity_hash: 0x811C_9DC5, configuration_hash: 0, attributes: None,

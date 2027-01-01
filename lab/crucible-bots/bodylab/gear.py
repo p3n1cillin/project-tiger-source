@@ -220,12 +220,12 @@ class Bag:
         return pieces, (who.get('summary') or {}).get('level') or 1, m.guardian_class(profile), locked
 
     def you(self):
-        """(experience, level, class, locked slots, activities finished) of your Guardian: what the save says without looking into the bag."""
+        """(experience, level, class, locked slots, activities finished: {index: times}) of your Guardian: what the save says without looking into the bag."""
         m = self.m
         _, who = m.character(m.read_store())
         profile, summary = m.current_profile(self.m.read_store()), who.get('summary') or {}
         locked = {BUCKET[b] for b, sub in m.PADLOCK_SUBS.items() if profile[m.PADLOCK_COMPLETIONS + sub] != 2}
-        done = sum(int(c.get('count', 0)) for c in (who.get('completions') or {}).values())
+        done = {str(a): int(c.get('count', 0)) for a, c in (who.get('completions') or {}).items()}
         return int(summary.get('xp') or 0), summary.get('level') or 1, m.guardian_class(profile), locked, done
 
     def whose(self):

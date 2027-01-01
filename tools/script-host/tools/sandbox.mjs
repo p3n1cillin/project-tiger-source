@@ -43,13 +43,15 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 const MAX_BODY = 4096;
 const MAX_DRAFT = 1 << 20;
 const MAX_ADVANCE = 600;
-// The host empties these outside D1_AH_SCRIPTS_ROWS_ACTIVITIES (full-game.env says so).
-const ROWS_ONLY = ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "ABILITIES", "CARRIERS"].map((k) => `D1_AH_SCRIPTS_${k}`);
+const PROFILE = join(REPO, "ps4/profiles/full-game.env");
+// The activity host's ROW_SETTINGS (row_encoders.rs): empty for an activity D1_AH_SCRIPTS_ROWS_ACTIVITIES does not name,
+// unless D1_AH_HARD_WIPE_EVERYWHERE is on.
+const ROW_SETTINGS = ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES"].map((k) => `D1_AH_SCRIPTS_${k}`);
 
 const table = (path) => (existsSync(path) ? readFileSync(path, "utf8") : "").split(/\r?\n/).filter((l) => l && !l.startsWith("#"));
 
 // The script options our servers give the sidecar: full-game.env's [sidecar] and the D1_AH_SCRIPTS_* of [server].
-export function serverOptions(text = readFileSync(join(REPO, "ps4/profiles/full-game.env"), "utf8")) {
+export function serverOptions(text = readFileSync(PROFILE, "utf8")) {
   const out = {};
   let section = "";
   for (const line of text.split(/\r?\n/)) {
@@ -138,6 +140,16 @@ export function siteFiles() {
   return out;
 }
 
+// What the activity host makes of them for one activity, as it starts that activity's sidecar (script_bridge.rs, process_launcher).
+export function sidecarOptions(activityIndex, text = readFileSync(PROFILE, "utf8")) {
+  const knobs = serverOptions(text);
+  if (knobs.D1_AH_SCRIPTS_SQUAD_GENERATION === "1") knobs.D1_AH_SCRIPTS_SQUAD_LEAVES = "1";
+  const named = (knobs.D1_AH_SCRIPTS_ROWS_ACTIVITIES ?? "").split(",").map((n) => n.trim()).filter(Boolean);
+  const everywhere = /^D1_AH_HARD_WIPE_EVERYWHERE=1\s*$/m.test(text);
+  if (!everywhere && named.length > 0 && !named.includes(String(activityIndex))) for (const k of ROW_SETTINGS) knobs[k] = "";
+  return knobs;
+}
+
 export function sandboxActivity(entry, index) {
   const { world } = entry;
   const activityIndex = Number(index ?? entry.index);
@@ -147,10 +159,7 @@ export function sandboxActivity(entry, index) {
   const activity = matches ? line[1] : entry.activity;
   const hash = matches && line.find((c) => /^hash=0x[0-9a-f]{8}$/i.test(c));
 
-  const knobs = serverOptions();
-  const rows = (knobs.D1_AH_SCRIPTS_ROWS_ACTIVITIES ?? "").split(",");
-  if (knobs.D1_AH_SCRIPTS_ROWS_ACTIVITIES && !rows.includes(String(activityIndex))) for (const k of ROWS_ONLY) knobs[k] = "";
-  return { activity, activityHash: hash ? Number(hash.slice(5)) : undefined, knobs };
+  return { activity, activityHash: hash ? Number(hash.slice(5)) : undefined, knobs: sidecarOptions(activityIndex) };
 }
 
 // A started SimClient of one world, set up as the sidecar sets up a live one.

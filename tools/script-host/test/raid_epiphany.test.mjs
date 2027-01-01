@@ -124,9 +124,9 @@ describe("the King's Fall replay on the content export", { skip: skipReplay }, (
     assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, [2, 3].map((n) => `epiphany_statue_lock[0]._clock[${n}]`), "every member binds to a row of the content");
   });
 
-  const play = async (from, party, until, { seed = 1, limit = LIMIT_SECONDS } = {}) => {
+  const play = async (from, party, until, { seed = 1, limit = LIMIT_SECONDS, hash } = {}) => {
     const { World } = await import("./raid_client.mjs");
-    const w = new World({ activity: "raid_epiphany", file: bundlesFile, players: SIX, seed });
+    const w = new World({ activity: "raid_epiphany", file: bundlesFile, players: SIX, seed, hash });
     await w.start(PHASES.indexOf(from), AREAS[PHASES.indexOf(from)]);
     await w.run(limit, party, (world) => until(world) || world.errors.length > 0 || world.wiped > 3);
     assert.deepEqual(w.errors, [], `no script thread failed (phase ${w.phase}, at ${w.now / 10} s)`);
@@ -205,6 +205,55 @@ describe("the King's Fall replay on the content export", { skip: skipReplay }, (
       }, phase === PHASES.at(-1) ? (world) => world.complete : next(phase));
       assert.ok(w.complete || w.phase !== phase, `goes on (at ${w.now / 10} s)`);
       assert.ok(most <= 40, `${most} stood at once`);
+    });
+  }
+
+  // The raid's versions: normal, hard, and the two of the Age of Triumph, which the content gives the hard one's options.
+  const [NORMAL, ...HARD] = [0x6753fa21, 0xd2ad6ded, 0x3c98ff0b, 0xed28f628];
+
+  // corner by corner, how often something was put there: an Ogre's death, and a Knight who comes
+  const oryxWith = async (hash, options) => {
+    const P = await import("./raid_epiphany_parties.mjs");
+    const party = P.oryx(options), fell = [], came = [], stood = [], gens = new Map();
+    let most = 0;
+    const w = await play("oryx_boss_phase", (world) => {
+      party(world);
+      most = Math.max(most, world.alive().reduce((n, s) => n + s.alive.length, 0));
+      for (const s of world.squads.values()) {
+        const at = /^sq_(bomb_ogre|berserker_knight)\[(\d)\]$/.exec(s.row.name);
+        if (!at) continue;
+        const n = Number(at[2]), up = s.alive.length > 0;
+        if (at[1] === "bomb_ogre") { if (stood[n] && !up) fell.push({ n, at: world.now }); stood[n] = up; }
+        else if (up && gens.get(n) !== s.gen) { gens.set(n, s.gen); came.push({ n, at: world.now, task: s.task }); }
+      }
+    }, (world) => world.complete, { hash });
+    return { came, fell, most, w };
+  };
+
+  for (const hash of HARD) {
+    it(`the hard raid (${hash.toString(16)}): a Light-Eater Knight for each Ogre, sent to its light`, async () => {
+      const { came, fell, most, w } = await oryxWith(hash, {});
+      assert.ok(w.complete && w.wiped === 0, `at ${w.now / 10} s`);
+      assert.ok(came.length >= 4, `${came.length} came`);
+      for (const k of came) {
+        const ogre = fell.findLast((o) => o.at < k.at && o.n === k.n);
+        assert.ok(ogre && k.at - ogre.at <= 50, `Knight ${k.n} at ${k.at / 10} s: ${JSON.stringify(fell)}`);
+        assert.equal(k.task, ogre.n);
+      }
+      assert.ok(most <= 40, `${most} stood at once`);
+    });
+  }
+
+  it("the hard raid's Oryx keeps within the client's 40 units when hardly anything is shot", async () => {
+    const { came, most, w } = await oryxWith(HARD[0], { kps: 0.05, lights: 2 });
+    assert.ok(w.complete && came.length >= 4 && most <= 40, `${came.length} came, ${most} stood at once`);
+  });
+
+  for (const hash of [NORMAL, undefined]) {
+    it(`no Light-Eater Knight comes in the normal raid${hash ? "" : ", nor when nobody says which it is"}`, async () => {
+      const { came, w } = await oryxWith(hash, {});
+      assert.ok(w.complete);
+      assert.deepEqual(came, []);
     });
   }
 

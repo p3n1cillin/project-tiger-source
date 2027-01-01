@@ -92,10 +92,15 @@ describe("recorded sequences in the scripts", () => {
     }
   });
 
-  it("a line no recording has is a stop of ours, for a piece whose recorded stop is in the list too", () => {
+  it("a line no recording has is a stop of ours, for a piece whose recorded stop is in the list too, or for a row of several remarks", () => {
     const ours = list.filter((l) => l.recordings === "0" && !isScore(l) && !LIKE[l.world]);
-    assert.ok(ours.length > 3, `${ours.length} stops of ours`);
-    assert.deepEqual(ours.filter((l) => l.op !== "stop" || !list.some((r) => r.world === l.world && r.bundle === l.bundle && r.row === l.row && r.op === "stop" && r.recordings !== "0"))
+    const same = (l, r) => r.world === l.world && r.bundle === l.bundle && r.row === l.row;
+    // the game says one of the remarks: the stop follows the event of the start, once the longest could have ended
+    const remarks = ours.filter((l) => list.some((r) => same(l, r) && r.op === "start" && r.event === l.event && r.event_row === l.event_row && Number(l.delay) - Number(r.delay) > 2));
+    assert.deepEqual(remarks.map((l) => l.row), ["mix_kng_030_040_60", "mix_kng_030_080_100", "seq_hss_ovr_040_30", "seq_hss_pan_040_20"]);
+    const pieces = ours.filter((l) => !remarks.includes(l));
+    assert.ok(pieces.length > 3, `${pieces.length} stops of ours`);
+    assert.deepEqual(pieces.filter((l) => l.op !== "stop" || !list.some((r) => same(l, r) && r.op === "stop" && r.recordings !== "0"))
       .map((l) => `${l.world} ${l.row} ${l.op}`), []);
   });
 
@@ -445,6 +450,19 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     assert.ok(outro[0][3] > controls[0][3] + 7 && Math.abs(outro[0][3] - completeAt) < 30, `${outro[0][3]} s, the end at ${completeAt} s`);
   });
 
+  it("replay: Siege of the Warmind's line about Omnigul's screams is said as she comes", async () => {
+    const world = "act_cosmo_m6_rasputin";
+    const comes = ({ tick, hz, send, rows }) => {
+      if (tick !== 20 * hz) return;
+      const her = rows.find((r) => r.name === "sq_omnigul");
+      send({ type: "squad_alive", bundle: her.bundle, type_index: her.typeIndex, count: 1 });
+    };
+    const said = (await replay(world, { seconds: 40, phaseIndex: 2, script: comes })).plays("seq_dialog_rasputin_hive");
+    assert.equal(said.length, 1);
+    assert.ok(said[0][3] >= 22.2 && said[0][3] < 23, `${said[0][3]} s, she stands at 20 s`);
+    assert.equal((await replay(world, { seconds: 40, phaseIndex: 2 })).plays("seq_dialog_rasputin_hive").length, 0, "nobody has seen her");
+  });
+
   it("replay: Lost to Light's line aboard the Ketch is said once the party is aboard", async () => {
     const ketch = ({ tick, hz, send }) => { if (tick === 20 * hz) send({ type: "active_bundles", bundles: [0x96e58c53] }); };
     const { plays } = await replay("mission_deja", { seconds: 80, phaseIndex: 9, kinds: ["ready"], script: ketch });
@@ -720,6 +738,15 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       }
     });
   }
+
+  it("replay: a line of several remarks after a strike's fight is said once, and is over before the next could begin", async () => {
+    for (const [world, phaseIndex, line, longest] of [["strike_kingpin", 4, "mix_kng_030_040_60", 25.7], ["strike_kingpin", 6, "mix_kng_030_080_100", 25.2], ["strike_overlord", 5, "seq_hss_ovr_040_30", 15.1], ["strike_pandora", 6, "seq_hss_pan_040_20", 2.4]]) {
+      const { seen, plays } = await replay(world, { seconds: 400, phaseIndex });
+      assert.equal(plays(line).length, 1, `${world} ${line}`);
+      const after = seen.find((s) => s[0] === line && s[1] === "stop")?.[3] - plays(line)[0][3];
+      assert.ok(after > longest && after < longest + 1.5, `${line} is stopped after ${after} s`);
+    }
+  });
 
   it("replay: Entropy's Pinnacle's first and last lines, and the one after The Dread Patrol's race", async () => {
     const start = await replay("quest_catalyst", { seconds: 10 });

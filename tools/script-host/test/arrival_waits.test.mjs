@@ -112,7 +112,6 @@ const LEFT = [
     mission_rook: "1 objective_goto_block",
     mission_souvenir: "2 door_trigger+interior_trigger, 2 end_trigger, 3 end_trigger",
     mission_toaster: "3 goto_volume_deck",
-    mission_topknot: "7 goto_volume_orb",
     mission_touchdown: "4 investigate_cabal",
     mission_traitor: "3 pf_ascend_tower, 3 pf_cross_chasm, 4 pf_find_boss",
     mission_turing: "2 goto_mind_a, 3 goto_checkpoint, 4 goto_door_charge, 6 goto_elevator",

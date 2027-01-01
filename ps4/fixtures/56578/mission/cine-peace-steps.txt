@@ -10,9 +10,12 @@
 # STAND-IN timing: the 20 s is the cushion spk3's --start-after used, not a retail wait. The @891,1726|900
 # fallback is a safety bound, not retail.
 # 891 = the cinematic finished, 1726 = the player skipped it: the client plays on until the host stops it.
+# The film waits for the game's first own report after the cushion (~|60, a stand-in for a game that never sends one). On
+# entering the world the game empties the films' player records (0x7659C0): a film that has begun by then leaves out the
+# player's Guardian, Ghost and ship. In a run of 165 the report came 0.4 s after the cushion.
 # index  when      group       list                                  [region]
 382  0         0x4786c0e0  sensor-clients-cine_peace-live.txt
 382  20        0x4786c0e0  cine_peace-phase-1.txt
-382  +1        0x4786c0e0  cine_peace-play.txt
+382  ~|60      0x4786c0e0  cine_peace-play.txt
 382  @891,1726|900  0x4786c0e0  cine_peace-done.txt  complete=0xa938696a:0x648999f4:0x4d78882e:0xdf617463  next=397:0xd1290de0
 382  +1        0x4786c0e0  cine_peace-end.txt

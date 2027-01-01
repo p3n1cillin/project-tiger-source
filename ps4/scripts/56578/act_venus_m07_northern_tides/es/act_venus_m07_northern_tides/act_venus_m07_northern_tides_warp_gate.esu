@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\act_venus_m07_northern_tides\act_venus_m07_northern_tides_warp_gate.esu
+#
+# A Vex warp gate of the pocket as the bundle keeps it (row <name>._squad; the host lights its
+# gate member, tools/script-host/src/gate_glow.mjs). The script places the gate's squad. Our name
+# for the class.
+
+squad _squad
+
+def place_gate():
+    _squad.place()

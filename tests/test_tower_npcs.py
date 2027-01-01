@@ -55,14 +55,14 @@ class TowerNpcs(unittest.TestCase):
         for row in ('0x8cc31436 0x1 41', '0x19d43443 0x1 9', '0x19d43443 0x1 38'):
             self.assertIn(f'{row} 1 1', lines)
 
-    def test_tower_north_has_no_playtest_vendor_and_xur_only_on_his_weekend(self):
+    def test_tower_north_has_no_playtest_vendor_and_leaves_xur_to_the_host(self):
         rows = {tuple(l.split()[1:3]): l.split()[5:] for l in M.read_lines(TOOL.parents[2] / 'ps4/fixtures/56578' / M.HAND)
                 if l.startswith(f'{M.NORTH_GROUP} 0x1 ')}
         self.assertEqual(rows['0x1', '41'], [])
-        self.assertEqual(rows['0x1', '38'][0], '#xur')
+        self.assertEqual(rows['0x1', '38'], [])
 
     def test_a_recorded_value_replaces_the_stand_in(self):
-        lines = ['# c', f'0x8d3f1166 0x1 0 1 1 {TAIL}', '0x8d3f1166 0x2 1 1 1', '0x8d3f1166 0x1 2 1 1 #xur ' + TAIL]
+        lines = ['# c', f'0x8d3f1166 0x1 0 1 1 {TAIL}', '0x8d3f1166 0x2 1 1 1', '0x8d3f1166 0x1 2 1 1']
         people = ['# c', '0x8d3f1166\t0x1\t0\tsq\t0x8080071E\taa\t1\t1', '0x8d3f1166\t0x2\t1\tm\t0x80800868\tbb\t1\t1']
         out, valued = M.apply_people(lines, people)
         self.assertEqual(valued, 2)
@@ -93,7 +93,7 @@ class TowerNpcs(unittest.TestCase):
                 self.assertFalse(low and high in (0x20000000, 0x40000000), f[3])
             self.assertIsNone(re.search(rb'[ -~]{6}', value), f[3])
         self.assertEqual(len(names), len(data), 'a row name names one record of its group and type')
-        self.assertNotIn((0x8d3f1166, 1, 38), data, "Xur keeps the #xur stand-in")
+        self.assertNotIn((0x8d3f1166, 1, 38), data, "the activity host places Xur")
         self.assertNotIn((0x8d3f1166, 2, 39), data)
 
         hand = M.read_lines(fx / M.HAND)
@@ -105,7 +105,7 @@ class TowerNpcs(unittest.TestCase):
         for key, f in records.items():
             if key[1] in (1, 2, 40) and key not in data:
                 self.assertIn(key, {(0x8d3f1166, 1, 38), (0x8d3f1166, 2, 39)}, 'no recording of this record')
-        self.assertIn('#xur', records[0x8d3f1166, 1, 38])
+        self.assertEqual(records[0x8d3f1166, 1, 38][5:], [], 'nobody, until the activity host places Xur')
         count = lambda kind: sum(1 for k in data if k[1] == kind)
         self.assertEqual([count(k) for k in (1, 2, 3, 4, 40)], [48, 76, 4, 4, 66])
 

@@ -123,6 +123,8 @@ const LEFT_SHUT = {
   strike_reliquary: [/^device_mind_a_/, RECORDED],
   strike_tracker: [/^d_exit_door$/, RECORDED],
 };
+// Doors a script opens too, and the table keeps: the script of an earlier phase, which a start at a checkpoint does not run.
+const OPENED_TWICE = { raid_promise: /^d_door$/ };
 const DOOR = /door|gate|barrier|shutter|hatch|bulkhead|air_?lock|force_?field|lift|elevator|lock/i;
 const SHARED = /^pf_(event|infest|siva_door)/; // public events and patrol
 const filesOf = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
@@ -150,7 +152,7 @@ describe("every door of every mission", { skip }, () => {
         assert.equal(doors?.doors.length, row.doors.length, `${world}: a door of the table is not in the content`);
         assert.ok(doors.keys.length >= row.after.length, `${world}: ${row.after} is not in the content`);
         assert.match(text, new RegExp(`@phase\\("${row.phase}"`), `${world}: no phase ${row.phase}`);
-        for (const d of row.doors) assert.ok(!ordered(text, d.name), `${world}: ${d.name} is ordered by a script too`);
+        for (const d of row.doors) assert.ok(!ordered(text, d.name) || OPENED_TWICE[world]?.test(d.name), `${world}: ${d.name} is ordered by a script too`);
       }
       const opened = new Set(table.filter((r) => r.world === world).flatMap((r) => r.doors.map((d) => `${r.bundle}:${d.typeIndex}`)));
       for (const b of bundles.filter((x) => own.has(x.bundle >>> 0))) {
@@ -165,7 +167,7 @@ describe("every door of every mission", { skip }, () => {
   });
 });
 
-async function replay(world, seconds, react = () => []) {
+async function replay(world, seconds, react = () => [], phaseIndex = 0) {
   process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1";
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
@@ -173,7 +175,7 @@ async function replay(world, seconds, react = () => []) {
   const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
   const session = await ActivitySession.create({
     activity: world, assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: 20 },
-    bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts: synth.scripts,
+    bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts: synth.scripts,
   });
   const opened = new Map(); // door -> [phase, second]
   let phase = session.loaded().phase;
@@ -205,9 +207,17 @@ const noReplay = skip || (findBullshcript() ? false : "no built BullShcript chec
 describe("the doors in a replay", { skip: noReplay }, () => {
   for (const [world, rows] of Map.groupBy(doorRows().filter((r) => !r.after.length), (r) => r.world)) {
     it(`${world}: open in their steps`, async () => {
-      // the Foundry goes on with what the party does there (raid_promise.test.mjs): no assist stands in for it
-      const foundry = (phase, second) => (phase === "foundry_phase" && second % 2 === 0 ? [0x06fbb745, 0x7f697195] : []).map((name_hash) => ({ type: "incident", name_hash }));
-      const opened = await replay(world, 7200, foundry);
+      // Wrath's fights go on with what the party does there (raid_promise.test.mjs), and no assist stands in for that:
+      // each of its doors from a start at its own step, as at a checkpoint
+      if (world === "raid_promise") {
+        const phases = [...readFileSync(join(SCRIPTS, world, "es", world, `${world}.es`), "utf8").matchAll(/@phase\("(\w+)"/g)].map((m) => m[1]);
+        for (const r of rows) {
+          const opened = await replay(world, 60, undefined, phases.indexOf(r.phase));
+          for (const d of r.doors) assert.equal(opened.get(d.name)?.[0], r.phase, d.name);
+        }
+        return;
+      }
+      const opened = await replay(world, 7200);
       for (const r of rows) for (const d of r.doors) assert.equal(opened.get(d.name)?.[0], r.phase, d.name);
     });
   }

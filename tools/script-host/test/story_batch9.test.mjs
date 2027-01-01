@@ -69,6 +69,7 @@ const STRIKES = [
     // objectives that are rows of their own (the host's show/done helpers of the phase drive them)
     shown: ["kill_bonzo_phase01.po_approach", "kill_bonzo_phase01.po_fight"],
     encounters: { bundle_b94fb2d7: 0xb94fb2d7, bundle_478ee338: 0x478ee338, bundle_02136f70: 0x02136f70 },
+    areas: [16, 152], // slice sets the party has been in: the waves of the refinery wait for it
     regions: { blast: [16], refinery: [152], hive_shore: [120] },
     minMembers: 10,
   },
@@ -304,6 +305,7 @@ for (const strike of STRIKES) {
       const messages = [];
       const take = (out) => messages.push(...out);
       take(session.handle({ type: "start" }));
+      if (strike.areas) take(session.handle({ type: "active_bundles", bundles: bundles.slices.filter((s) => strike.areas.includes(s.slice_set)).flatMap((s) => s.bundles) }));
       take(session.handle({ key: "0", type: "player_spawned" }));
       const ready = messages.find((m) => m.type === "ready");
       assert.deepEqual(ready.unresolved, [], "every member binds to a row of the content");

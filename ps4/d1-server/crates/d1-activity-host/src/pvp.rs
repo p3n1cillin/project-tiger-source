@@ -1197,6 +1197,15 @@ impl CrucibleMatch {
         }
     }
 
+    /// When what is played now is over by the clock: the play, or the zone that decides a round.
+    pub fn ends_at(&self) -> Option<Millis> {
+        match self.phase {
+            MatchPhase::Playing { ends_at, .. } => ends_at,
+            MatchPhase::SuddenDeath { .. } => self.tiebreaker_ends,
+            _ => None,
+        }
+    }
+
     fn round_over(&mut self, round: u32, winner: Option<i32>, rules: &RoundRules, fx: &mut Vec<MatchEffect>) {
         self.tiebreaker_ends = None;
         fx.push(MatchEffect::RoundWon { round, team: winner });
@@ -1567,7 +1576,9 @@ mod tests {
             let MatchPhase::Playing { ends_at: Some(end), .. } = *m.phase() else { panic!("{:?}", m.phase()) };
             m.handle(zone(1));
             assert_eq!(m.round_wins(1), 0, "no zone is open before");
+            assert_eq!(m.ends_at(), Some(end));
             assert_eq!(m.handle(MatchEvent::Tick(end)), [MatchEffect::Phase(MatchPhase::SuddenDeath { round: 1 })]);
+            assert_eq!(m.ends_at(), Some(end + 30_000), "the clock has the zone's time");
             (m, end)
         };
         let won = |fx: &[MatchEffect]| fx.iter().find_map(|e| if let MatchEffect::RoundWon { team, .. } = e { Some(*team) } else { None });

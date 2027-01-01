@@ -3,6 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
+import { squadSetClass } from "./batch9_common.mjs";
 
 export const W = "act_venus_m07_northern_tides";
 const SOUTH = "enc_south_tides_m07";
@@ -15,9 +16,13 @@ const WARPGATE = `${HDR.trim()}
 #
 # es\\${W}\\${W}_warpgate.esu
 #
-${comment(`The mega warpgate prefab as the bundle keeps it (rows vex_mega_warpgate.warpgate_large_animated, and the gate's squad vex_mega_warpgate.sq_vex_warpgate_large): the animated gate object, which one run of the live capture shows change just before the mission completes. The script places the object; the animation, the gate's squad and its member are not written. Our name for the class.`)}
+${comment(`The mega warpgate prefab as the bundle keeps it (rows vex_mega_warpgate.warpgate_large_animated, and the gate's squad vex_mega_warpgate.sq_vex_warpgate_large): the animated gate object, which one run of the live capture shows change just before the mission completes. The script places the object, and the gate's squad, the portal the Gatelord comes out of: recordings of the original place it with no order, and light its member (tools/script-host/src/gate_glow.mjs); when they place it is not in our notes. The animation is not written. Our name for the class.`)}
 
 object warpgate_large_animated
+squad sq_vex_warpgate_large
+
+def open_portal():
+    sq_vex_warpgate_large.place()
 
 def arm():
     warpgate_large_animated.create()
@@ -47,6 +52,16 @@ def charge():
     o_altar.set_device_position(0)
 `;
 
+// The pocket's six gates. Recordings of the original place them all, with no order (known-orders.tsv).
+const POCKET_GATES = ["_pocket", "01", "02", "03", "05", "06"].map((n) => `vex_warp_gate${n}`);
+const GATE = squadSetClass(
+  W,
+  "warp_gate",
+  ["_squad"],
+  "A Vex warp gate of the pocket as the bundle keeps it (row <name>._squad; the host lights its gate member, tools/script-host/src/gate_glow.mjs). The script places the gate's squad.",
+  "def place_gate():\n    _squad.place()"
+);
+
 // no name was found for the tracker door's own bundle
 const DOOR = "bundle_2b7394fe";
 
@@ -56,7 +71,7 @@ export const spec = {
   phaseBundle: W,
   start: ["0x8E80D8BE", "phase_complex_scan_node"],
   pad: 34,
-  extraClasses: [[`${W}_warpgate`, WARPGATE], [`${W}_altar`, ALTAR], [`${W}_interact`, INTERACT_CLASS(W, "Used by the Vex node of the complex.", { disarm: true })]],
+  extraClasses: [[`${W}_warpgate`, WARPGATE], [`${W}_altar`, ALTAR], [GATE[0], GATE[1].replace("es${world}${name}.esu", `es\\${W}\\${GATE[0]}.esu`)], [`${W}_interact`, INTERACT_CLASS(W, "Used by the Vex node of the complex.", { disarm: true })]],
   encountersComment: `The encounters are the mission's own bundles, each in the file named for its bundle (the FNV-1 of the file name is the bundle's group id; the names were recovered by hashing candidates against the export's group ids, see the README). Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README).`,
   rootComment: `Eye of a Gate Lord (world ${W}; activity 193 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the place of the last phase (phase_northern_tides_outro) is inferred; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
   regionsComment: `The regions are the slice sets' own (FNV-1 of the names equals the region hashes: complex is slice set 32, southern_tides 168 and northern_tides 104; slice set 24, the start, has no name found and is written by its region hash). One run of the live capture (Xbox 360, build 51539; label capture) shows the party start in slice 24 and move 24, 72, 32, 224, 168, 104. A phase's region here is the slice its first objective is served in in that run. The capture is of one run: it gives the order and the slices, not timings, and no timing is taken from it.`,
@@ -245,7 +260,8 @@ def curtain():
         sq_gate02_sniper03: "0xEF2A379A", sq_pocket_goblins01: "0xD5908456", sq_gate01_goblins: "0xD0A6019F", sq_gate02_harpies: "0xEF2A379B",
         sq_gate03_goblins: "0xE2D4FE1F", sq_gate05_goblins: "0x0A71D303", sq_gate05_anchor: "0x4065352A", sq_gate06_harpies: "0x2B6B76AC",
       },
-      header: `The vex-gate pocket: the bundle ${SOUTH} (slice set 168). Written: the squads one run of the live capture shows activate on the entry to 168, in that order (the pocket's goblins, the first gate's goblins and anchor, the second gate's harpies and goblins and the third gate's goblins, the later goblins, the fifth gate and the sixth gate's harpies) and the pocket and gate triggers with their volumes (pt_pocket, pt_gate01 to pt_gate03). Not written: the snipers, the reinforcements, the north tides snipers and hydra, the warp gate prefabs and their squads, the pocket monitor, the kill volumes, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The vex-gate pocket: the bundle ${SOUTH} (slice set 168). Written: the squads one run of the live capture shows activate on the entry to 168, in that order (the pocket's goblins, the first gate's goblins and anchor, the second gate's harpies and goblins and the third gate's goblins, the later goblins, the fifth gate and the sixth gate's harpies) and the pocket and gate triggers with their volumes (pt_pocket, pt_gate01 to pt_gate03); the snipers and the hydra; and the six warp gates (vex_warp_gate_pocket, vex_warp_gate01 to 03, 05 and 06), which recordings place with no order; that they stand from the start, as the gates of A Rising Tide do, is ours. Not written: the reinforcements, the pocket monitor, the kill volumes, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
+      extraDecls: POCKET_GATES.map((n) => `${GATE[0]} ${n}`),
       body(e) {
         e.bools.push("pocket_done = false");
         e.trig("pt_pocket", "pt_gate01", "pt_gate02", "pt_gate03");
@@ -254,8 +270,9 @@ def curtain():
         const g1 = ["sq_gate01_goblins", "sq_gate01_anchor"];
         const g2 = ["sq_gate02_harpies", "sq_gate03_goblins", "sq_gate02_goblins"];
         const g3 = ["sq_gate03_goblins_a", "sq_gate05_goblins", "sq_gate06_harpies"];
-        return `# The snipers and the standing goblins are placed as the phase starts.
+        return `# The gates, the snipers and the standing goblins are placed as the phase starts.
 def begin_pocket():
+${POCKET_GATES.map((n) => `    ${n}.place_gate()`).join("\n")}
     ${e.P(...standing)}
     sc_pocket.wake()
 
@@ -294,7 +311,7 @@ ${[["pocket", "sq_pocket_goblins01", 14.0], ["gate01", "sq_gate01_goblins", 15.1
         sq_boss_goblins03: "0x2E3AB9C8", sq_boss_hobgoblin_left: "0xF4E785B1", sq_boss_hobgoblin_right01: "0x15766666",
         sq_boss_hobgoblin_right02: "0xB342D187",
       },
-      header: `The boss group: the bundle ${NORTH} (slice set 104). Written: the squads one run of the live capture shows activate, in that order (the first transition squad, the middle hill and its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill, pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object), and the invincible hop-on with the boss filter as he comes. Not written: the harpies and snipers of the boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill squad, the roar sequence and the object, the clear filter, the warpgate's squad and its member, the kill volume, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The boss group: the bundle ${NORTH} (slice set 104). Written: the squads one run of the live capture shows activate, in that order (the first transition squad, the middle hill and its cloud, the top hill and its cloud, the boss, the adds' cloud and the three boss goblin squads, the left hobgoblin and the two right hobgoblins with their clouds), the stairs, hill and transition triggers with their volumes (pt_btm_stairs, pt_mid_stairs, pt_top_hill, pt_transition) and the mega warpgate prefab (vex_mega_warpgate: the animated object and the gate's squad), and the invincible hop-on with the boss filter as he comes. Not written: the harpies and snipers of the boss and the hills, the fourth boss goblin squad, the back transition squad, the bottom hill squad, the roar sequence and the object, the clear filter, the kill volume, the squad groups (the rows list no children) and the candy objects: one run of the live capture does not show them change and what places them is not in the rows.`,
       extraDecls: [`${W}_warpgate vex_mega_warpgate`],
       body(e) {
         e.bools.push("boss_done = false");
@@ -319,13 +336,15 @@ script sc_ascent():
 def begin_boss():
     sc_boss.wake()
 
-# The Gatelord is placed, his adds come later (sc_boss_adds); the drop through the gate is a plain
-# placement here. He is invincible as he comes, as in one run of the live capture; that it ends 14 s on is ours. It ends on this
-# clock alone, so he cannot stay invincible, and after a team wipe the clock starts again with him.
+# The big gate opens as the ring is full and the Gatelord is placed with it (ours: recordings place the gate, when is not in our
+# notes); his adds come later (sc_boss_adds). His step through the gate is a plain placement here. He is invincible as he comes,
+# as in one run of the live capture; that it ends 14 s on is ours. It ends on this clock alone, so he cannot stay invincible, and
+# after a team wipe the clock starts again with him.
 script sc_boss():
     of_boss.clear()
     of_boss.add(sq_boss)
     ho_invincible.set_filter(of_boss)
+    vex_mega_warpgate.open_portal()
     ${e.P("sq_boss")}
     sleep(14)
     ho_invincible.clear_filter()
