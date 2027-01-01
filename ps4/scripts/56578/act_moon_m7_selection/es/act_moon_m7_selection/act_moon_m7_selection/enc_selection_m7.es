@@ -79,6 +79,7 @@ act_moon_m7_selection_squadwait cw_2
 act_moon_m7_selection_squadwait cw_3
 sequence seq_ogre_announce  # recorded sequences
 
+bool seq_at_d9e9400c = false  # recorded sequences
 def arm_squad(sq):
     pass
 
@@ -301,6 +302,7 @@ script sc_arena_up():
 def place_arena():
     if not arena_up:
         arena_up = true
+        seq_at_d9e9400c = true  # recorded sequences
         place_squads([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d], [])
 
 def place_twist():
@@ -380,18 +382,36 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(seq_at_d9e9400c)
+    sleep(7.6)
+    bundle_995fbd7f.seq_dialog_selection_boss.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_d9e9400c)
+    sleep(5.7)
+    bundle_995fbd7f.seq_dialog_selection_crota_roar_3.cue_start()
+
+@startup()
+script seq_cue_4():
     sleep_until(sq_twist_trooper_a.area_entered())
     sleep(2)
     bundle_995fbd7f.seq_dialog_selection_kill_progress_a.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_5():
     sleep_until(sq_cave_trooper_a.was_reported_alive())
     bundle_995fbd7f.seq_dialog_selection_kill_progress_b.cue_start()
 
 @startup()
-script seq_cue_4():
+script seq_cue_6():
     sleep_until(sq_deck_ogre.was_reported_alive())
     sleep(7)
     seq_ogre_announce.cue_stop()
+
+@startup()
+script seq_cue_7():
+    sleep_until(seq_at_d9e9400c)
+    sleep(12.7)
+    bundle_995fbd7f.seq_dialog_selection_crota_roar_3.cue_stop()
 # end of recorded sequences

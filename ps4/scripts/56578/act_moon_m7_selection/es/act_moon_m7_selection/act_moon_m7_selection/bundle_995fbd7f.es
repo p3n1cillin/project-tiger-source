@@ -13,9 +13,13 @@ sequence seq_music_selection
 sequence seq_dialog_accelerator_intro  # recorded sequences
 sequence seq_dialog_accelerator_moonbase_transition  # recorded sequences
 sequence seq_dialog_moonbase_launchtubes_transition  # recorded sequences
+sequence seq_dialog_selection_boss  # recorded sequences
+sequence seq_dialog_selection_crota_roar_2  # recorded sequences
+sequence seq_dialog_selection_crota_roar_3  # recorded sequences
 sequence seq_dialog_selection_eris_roar_1  # recorded sequences
 sequence seq_dialog_selection_kill_progress_a  # recorded sequences
 sequence seq_dialog_selection_kill_progress_b  # recorded sequences
+sequence seq_dialog_selection_outro  # recorded sequences
 sequence seq_dialog_strength_selection_transition  # recorded sequences
 sequence seq_music_intro  # recorded sequences
 sequence seq_music_outro  # recorded sequences

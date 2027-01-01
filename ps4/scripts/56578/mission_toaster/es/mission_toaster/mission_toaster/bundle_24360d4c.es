@@ -7,5 +7,7 @@
 
 @activity_bundle(0x24360d4c)
 sequence tos0020_dialogue  # recorded sequences
+sequence tos0080_dialogue  # recorded sequences
 sequence tos0085_dialogue  # recorded sequences
+sequence tos0095_dialogue  # recorded sequences
 sequence tos0100_dialogue  # recorded sequences

@@ -16,6 +16,7 @@ sequence seq_d_o2_s01  # recorded sequences
 sequence seq_d_o2_s02  # recorded sequences
 sequence seq_d_o2_s065  # recorded sequences
 sequence seq_d_o2_s07  # recorded sequences
+sequence seq_d_o3_s01  # recorded sequences
 sequence seq_d_o3_s03  # recorded sequences
 sequence seq_d_o3_s04  # recorded sequences
 sequence seq_d_o3_s06  # recorded sequences

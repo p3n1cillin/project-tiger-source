@@ -56,4 +56,5 @@ script seq_cue_1():
 script seq_cue_2():
     sleep_until(sp_objective_gate.seq_is_done())
     bundle_e44359c7.seq_dialog_valley_gate.cue_stop()
+    bundle_e44359c7.seq_dialog_valley_teleport.cue_stop()
 # end of recorded sequences

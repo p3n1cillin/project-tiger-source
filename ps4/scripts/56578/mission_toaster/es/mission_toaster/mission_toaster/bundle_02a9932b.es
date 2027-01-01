@@ -13,6 +13,7 @@ device bay1_door_device
 device hanger1_door_device
 device hanger2_door_device
 device deck_door_device
+encounter_handle bundle_24360d4c  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -70,3 +71,10 @@ def rest_deck_door():
 
 def open_deck_door():
     deck_door_device.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(hanger1_door_device.get_device_position() == 1)
+    bundle_24360d4c.tos0080_dialogue.cue_start()
+# end of recorded sequences

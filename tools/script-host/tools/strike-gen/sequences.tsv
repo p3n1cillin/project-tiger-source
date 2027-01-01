@@ -281,23 +281,24 @@ act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	mask:9	objective_up	phase_rasp
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	start	objective_up	phase_rasputin_vendor_main.sp_objective_goto._player_objective	0.0	1	-
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	stop	report	o_ogre_right	20.0	1	nothing recorded within 3 s before it
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	stop	objective_done	phase_rasputin_boss.sp_objective_kill._player_objective	0.0	0	-
-act_mars_m01_valley	11b7a83e	seq_dialog_battleground	start	report	o_door	0.0	1	a report our scripts do not wait for
-act_mars_m01_valley	11b7a83e	seq_dialog_battleground_checkpoint_transition	start	report	o_door	0.0	1	a report our scripts do not wait for
-act_mars_m01_valley	11b7a83e	seq_dialog_battleground_checkpoint_transition	stop	objective_done	phase_checkpoint.sp_objective_goto._player_objective	0.0	1	nothing here starts the piece
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_mars_m01_valley	11b7a83e	seq_dialog_battleground	start	at	act_mars_m01_valley_mission4|main|enc_plains_m01.order_garage_door()	0.0	1	-
+act_mars_m01_valley	11b7a83e	seq_dialog_battleground_checkpoint_transition	start	at	act_mars_m01_valley_mission4|main|enc_plains_m01.order_garage_door()	0.0	1	-
+act_mars_m01_valley	11b7a83e	seq_dialog_battleground_checkpoint_transition	stop	objective_done	phase_checkpoint.sp_objective_goto._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_checkpoint_console	start	objective_done	phase_checkpoint.sp_objective_goto._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_checkpoint_console_complete	start	report	sp_placement_console._object	1.9	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_checkpoint_loot_complete	start	objective_up	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
-act_mars_m01_valley	11b7a83e	seq_dialog_plains_base_alert	start	report	o_door	0.0	1	a report our scripts do not wait for
+act_mars_m01_valley	11b7a83e	seq_dialog_plains_base_alert	start	after	seq_dialog_plains_control_complete	0.3	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_base_arrive	start	fallen	sq_base_legionary_c	0.2	1	-
-act_mars_m01_valley	11b7a83e	seq_dialog_plains_base_complete	start	report	o_door	0.0	1	a report our scripts do not wait for
-act_mars_m01_valley	11b7a83e	seq_dialog_plains_battleground_transition	start	report	o_door	0.0	1	a report our scripts do not wait for
+act_mars_m01_valley	11b7a83e	seq_dialog_plains_base_complete	start	at	act_mars_m01_valley_mission4|main|enc_plains_m01.order_garage_door()	0.0	1	-
+act_mars_m01_valley	11b7a83e	seq_dialog_plains_battleground_transition	start	at	act_mars_m01_valley_mission4|main|enc_plains_m01.order_garage_door()	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_control	start	after	seq_dialog_plains_vent_complete	2.7	1	-
-act_mars_m01_valley	11b7a83e	seq_dialog_plains_control_complete	start	report	o_garage_holo_control	0.4	1	a report our scripts do not wait for
+act_mars_m01_valley	11b7a83e	seq_dialog_plains_control_complete	start	at	enc_plains_m01|lane_garage|sp_placement_control.disarm()	0.4	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_control_near	start	after	seq_dialog_plains_control	9.5	1	nothing recorded within 3 s before it
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_dunes	start	after	seq_dialog_plains_intro	0.3	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_intro	start	objective_up	phase_plains_intro.sp_objective_vent._player_objective	1.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_tunnel	start	start	lifetime	0.1	1	-
-act_mars_m01_valley	11b7a83e	seq_dialog_plains_tunnel	stop	report	o_door	0.0	1	a report our scripts do not wait for
+act_mars_m01_valley	11b7a83e	seq_dialog_plains_tunnel	stop	at	enc_plains_m01|lane_garage|o_door.set_device_position(1)	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_plains_vent_complete	start	objective_done	phase_plains_intro.sp_objective_vent._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_gate_near	start	objective_up	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_gate_near	stop	order	scp_specops_overload.o_valley_cable	2.9	1	ends by itself
@@ -307,7 +308,7 @@ act_mars_m01_valley	11b7a83e	seq_dialog_valley_overlook	start	objective_up	phase
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_overlook	stop	objective_done	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	mask:1	with_start	seq_music_cabal_intro	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	mask:3	objective_done	phase_plains_intro.sp_objective_vent._player_objective	0.0	1	-
-act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	mask:7	report	o_door	0.0	1	nothing here starts the piece
+act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	mask:7	at	enc_plains_m01|lane_garage|o_door.set_device_position(1)	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	start	start	lifetime	0.1	1	-
 act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	stop	fallen	sq_sand_legionary_c	0.6	1	-
 act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	stop	objective_done	phase_plains_base.sp_objective_kill._player_objective	0.0	0	-
@@ -397,13 +398,14 @@ act_mars_m05_warbase	3d68033c	seq_d_o1_s07	stop	report	pf_placement_button._obje
 act_mars_m05_warbase	3d68033c	seq_d_o1_s08	start	report	pf_placement_button._object	2.3	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o1_s09	start	objective_up	phase_5_gatehouse_goto.pf_objective_goto._player_objective	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o2_s01	start	objective_done	phase_5_gatehouse_goto.pf_objective_goto._player_objective	0.0	1	-
-act_mars_m05_warbase	3d68033c	seq_d_o2_s01	stop	report	o_device_invis_ambush	0.0	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_mars_m05_warbase	3d68033c	seq_d_o2_s01	stop	order	o_device_invis_ambush	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o2_s02	start	objective_done	phase_6_gatehouse.pf_trigger_wall._player_objective	0.0	1	-
-act_mars_m05_warbase	3d68033c	seq_d_o2_s02	stop	report	o_device_invis_ambush	0.0	1	a report our scripts do not wait for
+act_mars_m05_warbase	3d68033c	seq_d_o2_s02	stop	order	o_device_invis_ambush	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o2_s065	start	objective_up	phase_6_gatehouse.pf_objective_button_door._player_objective	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o2_s07	start	report	phase_6_gatehouse.pf_placement_button_door._object	1.7	1	-
-act_mars_m05_warbase	3d68033c	seq_d_o3_s01	start	report	mc_door_a	1.0	1	a report our scripts do not wait for
-act_mars_m05_warbase	3d68033c	seq_d_o3_s01	stop	objective_done	phase_7_warbase_goto.pf_objective_goto._player_objective	0.0	1	nothing here starts the piece
+act_mars_m05_warbase	3d68033c	seq_d_o3_s01	start	at	enc_gatehouse_m05|lane_ambush|mc_door_a.delete_object()	1.0	1	-
+act_mars_m05_warbase	3d68033c	seq_d_o3_s01	stop	objective_done	phase_7_warbase_goto.pf_objective_goto._player_objective	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o3_s03	start	objective_up	phase_7_5_warbase.pf_trigger_ascend._player_objective	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o3_s03	stop	objective_done	phase_7_5_warbase.pf_trigger_ascend._player_objective	0.0	1	-
 act_mars_m05_warbase	3d68033c	seq_d_o3_s04	start	objective_up	phase_7_5_warbase.pf_trigger_ascend._player_objective	0.0	1	-
@@ -499,28 +501,29 @@ act_mars_m07_lowergarden	e44359c7	seq_dialog_catacombs_statues	stop	placed	sq_ha
 act_mars_m07_lowergarden	e44359c7	seq_dialog_catacombs_wander	start	objective_up	phase_catacombs.sp_objective_goto._player_objective	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_catacombs_wander	stop	objective_done	phase_uppergarden.sp_objective_pit._player_objective	0.0	1	ends by itself
 act_mars_m07_lowergarden	e44359c7	seq_dialog_checkpoint_valley_transition	start	start	lifetime	0.0	1	-
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_arena	start	report	o_door_lowergarden	2.8	1	a report our scripts do not wait for
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_arena	stop	objcount	phase_lowergarden.sp_objective_glyphs._player_objective	0.6	1	cued by an objective's count: which count is not recorded
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_door_open	start	report	sp_specops_door.o_door	0.0	1	a report our scripts do not wait for
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_a_scan	start	objcount	phase_lowergarden.sp_objective_glyphs._player_objective	0.6	1	cued by an objective's count: which count is not recorded
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_a_surge	start	report	o_device_control_west	1.3	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_arena	start	order	o_door_lowergarden	2.8	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_arena	stop	at	act_mars_m07_lowergarden_mission5|sc_marks|sleep_until(enc_lowergarden_m07.one_glyph_scanned())	0.6	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_door_open	start	at	enc_lowergarden_m07|sc_kiosk_devices|sp_specops_door.open_door()	0.0	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_a_scan	start	at	act_mars_m07_lowergarden_mission5|sc_marks|sleep_until(enc_lowergarden_m07.one_glyph_scanned())	0.6	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_a_surge	start	at	enc_lowergarden_m07|sc_west_devices|o_device_control_west.set_device_position(1)	1.3	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_b_scan	start	objective_done	phase_lowergarden.sp_objective_glyphs._player_objective	0.9	1	-
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_b_surge	start	report	o_device_control_east	1.7	1	a report our scripts do not wait for
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_glyph_b_surge	start	at	enc_lowergarden_m07|sc_east_devices|o_device_control_east.set_device_position(1)	1.7	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_kill	start	objective_up	phase_lowergarden_darkness.sp_objective_kill._player_objective	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_kill_progress	start	order	obj_lowergarden_m07__minions_c_minotaurs_main	33.8	1	a nudge after a long wait
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_kiosk_complete	start	order	sp_placement_kiosk._object	3.6	1	nothing recorded within 3 s before it
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_outro	start	report	sp_specops_heart.o_collar_illum	4.0	1	nothing recorded within 3 s before it
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_spire	start	after	seq_dialog_lowergarden_glyph_a_surge	1.3	1	follows a piece nothing here plays
-act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_spire	stop	objective_done	phase_lowergarden.sp_objective_glyphs._player_objective	0.9	1	nothing here starts the piece
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_kiosk_complete	start	at	enc_lowergarden_m07|sc_kiosk_devices|sp_placement_kiosk._object.set_device_position(0.1)	3.6	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_outro	start	at	enc_lowergarden_m07|show_spectacle|sp_specops_heart.show_spectacle()	4.0	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_spire	start	after	seq_dialog_lowergarden_glyph_a_surge	1.3	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_lowergarden_spire	stop	objective_done	phase_lowergarden.sp_objective_glyphs._player_objective	0.9	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_plains_intro	start	start	lifetime	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_uppergarden_kill	start	objective_up	phase_uppergarden.sp_objective_pit._player_objective	0.0	1	-
-act_mars_m07_lowergarden	e44359c7	seq_dialog_uppergarden_kill	stop	report	o_door_lowergarden	0.0	1	a report our scripts do not wait for
-act_mars_m07_lowergarden	e44359c7	seq_dialog_uppergarden_kill_complete	start	report	o_door_lowergarden	2.8	1	a report our scripts do not wait for
+act_mars_m07_lowergarden	e44359c7	seq_dialog_uppergarden_kill	stop	order	o_door_lowergarden	0.0	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_uppergarden_kill_complete	start	order	o_door_lowergarden	2.8	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_uppergarden_ledge	start	objective_up	phase_catacombs.sp_objective_goto._player_objective	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_valley_gate	start	start	lifetime	0.3	1	-
 act_mars_m07_lowergarden	e44359c7	seq_dialog_valley_gate	stop	objective_done	phase_valley.sp_objective_gate._player_objective	0.0	1	-
-act_mars_m07_lowergarden	e44359c7	seq_dialog_valley_teleport	start	report	scp_specops_gate.o_sunken_warpgate	0.2	1	a report our scripts do not wait for
-act_mars_m07_lowergarden	e44359c7	seq_dialog_valley_teleport	stop	objective_done	phase_valley.sp_objective_gate._player_objective	0.0	1	nothing here starts the piece
+act_mars_m07_lowergarden	e44359c7	seq_dialog_valley_teleport	start	at	bundle_866b68df|sc_gate|scp_specops_gate.rise()	0.2	1	-
+act_mars_m07_lowergarden	e44359c7	seq_dialog_valley_teleport	stop	objective_done	phase_valley.sp_objective_gate._player_objective	0.0	1	-
 act_mars_m07_lowergarden	e44359c7	seq_music_catacombs	mask:1	with_start	seq_music_catacombs	0.0	1	its start is not written
 act_mars_m07_lowergarden	e44359c7	seq_music_catacombs	start	after	seq_dialog_catacombs_statues	0.0	1	would play over seq_music_garden, and no stop of it is recorded
 # o_door_lowergarden, for seq_music_garden's stop and seq_music_garden_ambience's start below: recorded as a report of the door. Read as its opening
@@ -578,7 +581,8 @@ act_moon_m1_launchtubes	d66ce681	seq_d_o2_s07	stop	objective_done	phase_3_launch
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	start	objective_up	phase_3_launchtubes.pf_gen_obj_find_guardian._player_objective	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s09	start	report	o_gate_intro	0.0	1	a report our scripts do not wait for
-act_moon_m1_launchtubes	d66ce681	seq_d_o2_s093	start	report	o_gate_lock01	0.0	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_moon_m1_launchtubes	d66ce681	seq_d_o2_s093	start	at	act_moon_m1_launchtubes_mission7|main|bundle_43f9e8c0.begin_gate()	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s11	start	lifetime6	lifetime	3.3	1	-
 act_moon_m1_launchtubes	d66ce681	seq_music_accelerator	mask:1	with_start	seq_music_accelerator	0.0	1	-
 act_moon_m1_launchtubes	d66ce681	seq_music_accelerator	mask:15	fallen	sq_drop_initial	13.1	1	nothing recorded within 3 s before it
@@ -611,9 +615,10 @@ act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s01	start	objective_done	phase_streng
 act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s01	stop	objective_done	phase_strength.pf_objective_kill._player_objective	0.0	1	ends by itself
 act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s02	start	report	phase_strength_b.pf_obj_strength_interact_place._object	0.4	1	-
 act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s02	stop	objective_done	phase_strength.pf_objective_kill._player_objective	0.0	1	ends by itself
-act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s03	start	report	o_m3_console_scan	2.1	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s03	start	at	enc_strength_m3|scan_run|o_m3_console_scan.set_device_position(0.3)	2.1	1	-
 act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s04	start	fallen	sq_m3_push_a_a	2.5	1	-
-act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s05	start	order	phase_strength_b.pf_obj_strength_interact_place._object	2.4	1	an order our scripts give no one position for (nothing to ask)
+act_moon_m3_lowercitadel	e2388efa	seq_d_o2_s05	start	at	act_moon_m3_lowercitadel_mission4|main|pf_obj_strength_interact_place._object.set_device_position(1)	2.4	1	-
 # seq_music_ascent below: recorded with the last report of the console, as seq_strength_music stops; our fight comes after the console is used. It starts where the other missions' closing music starts: at the results (inferred).
 act_moon_m3_lowercitadel	e2388efa	seq_music_ascent	start	lifetime6	lifetime	0.0	1	-
 act_moon_m3_lowercitadel	e2388efa	seq_music_intro	start	start	lifetime	0.0	1	-
@@ -639,7 +644,8 @@ act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	start	objective_up	
 act_moon_m4_uppercitadel	861cc3e2	seq_d_hellmouth_travel_s01	stop	objective_done	phase_m4_hellmouth.pf_objective_hellmouth_henge_goto._player_objective	0.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_climax_wave	start	fallen	sq_chainroom_wave0_support3	1.7	1	loops, and no stop of it that is sure to come can be ordered
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_prince_arrive_s01	start	placed	sq_chainroom_wave1_melee2	2.9	1	-
-act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_prince_killed_s01	start	report	pf_sword_relic.o_sword	0.9	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_prince_killed_s01	start	at	act_moon_m4_uppercitadel_mission5|main|pf_objective_uppercitadel_kill._player_objective.progress_update(1)	0.9	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_sword_approach_s01	start	objective_done	phase_m4_uppercitadel.pf_objective_uppercitadel_relic._player_objective	0.0	1	-
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_sword_equip_s01	start	report	pf_sword_relic.o_sword	0.9	1	a report our scripts do not wait for
 act_moon_m4_uppercitadel	861cc3e2	seq_d_upperc_travel_s01	start	objective_done	phase_m4_uppercitadel.pf_objective_uppercitadel_trigger._player_objective	0.0	1	-
@@ -696,7 +702,8 @@ act_moon_m6_reactor	917e8c7e	seq_dialog_hellmouth_intro	start	objective_up	phase
 act_moon_m6_reactor	917e8c7e	seq_dialog_hellmouth_uppercitadel_transition	start	start	lifetime	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_button	start	fallen	sq_chamber_trooper_a	0.6	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_button_complete	start	report	sp_placement_button._object	1.3	1	-
-act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_destroy	start	report	sp_specops_reactor.o_reactor_core	0.0	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_destroy	start	at	act_moon_m6_reactor_mission6|main|enc_reactor_m6.arm_reactor()	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_entry	start	objective_up	phase_reactor.sp_objective_goto._player_objective	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_outro	start	lifetime6	lifetime	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_uppercitadel_kill_complete	start	objective_done	phase_uppercitadel.sp_objective_kill._player_objective	0.0	1	-
@@ -781,17 +788,20 @@ act_moon_m7_selection	995fbd7f	seq_ambient_off	stop	placed	sq_deck_ogre	0.0	1	no
 act_moon_m7_selection	995fbd7f	seq_dialog_accelerator_intro	start	start	lifetime	3.0	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_accelerator_moonbase_transition	start	start	lifetime	3.0	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_moonbase_launchtubes_transition	start	start	lifetime	3.0	1	-
-act_moon_m7_selection	995fbd7f	seq_dialog_selection_boss	start	order	sp_specops_oversoul.ho_selection_wizard_cast	7.7	1	nothing recorded within 3 s before it
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_boss	start	at	enc_selection_m7|place_arena|arena_up = true	7.6	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_1	start	fallen	sq_tube_trooper_b	4.5	1	nothing recorded within 3 s before it
-act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_2	start	fallen	sq_m7_exploder4	3.2	1	nothing recorded within 3 s before it
-act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_3	start	order	sp_specops_oversoul.ho_selection_wizard_cast	5.7	1	nothing recorded within 3 s before it
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_2	start	at	enc_strength_m7|sc_room5|place_squads([sq_m7_exploder5, sq_m7_exploder6], [])	0.0	1	-
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_2	stop	at	enc_strength_m7|sc_room5|place_squads([sq_m7_exploder5, sq_m7_exploder6], [])	7.0	0	-
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_3	start	at	enc_selection_m7|place_arena|arena_up = true	5.7	1	-
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_crota_roar_3	stop	at	enc_selection_m7|place_arena|arena_up = true	12.7	0	-
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_crystal	start	monitor	pm_ledge	3.0	1	a report our scripts do not wait for
 # seq_dialog_selection_eris_roar_1: the recording has it 1 s after the goto to the selection is done. In the content the client holds it back until a player is in the launch tubes (postpone),
 # which the party has left by then. It is moved to the moment of the roar it answers, seq_dialog_selection_crota_roar_1, held for the same place and recorded there (ours). The roar itself is not played.
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_eris_roar_1	start	fallen	sq_tube_trooper_b	4.5	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_a	start	slice	slice 00000050	2.0	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_b	start	placed	sq_cave_trooper_a	0.0	1	-
-act_moon_m7_selection	995fbd7f	seq_dialog_selection_outro	start	report	hive_crota_thrall_spawn_3.o_fx	2.1	1	a report our scripts do not wait for
+act_moon_m7_selection	995fbd7f	seq_dialog_selection_outro	start	objective_done	moon_m7_phase_selection_boss.sp_objective_kill._player_objective	12.1	1	-
 act_moon_m7_selection	995fbd7f	seq_dialog_strength_selection_transition	start	objective_up	moon_m7_phase_selection.sp_objective_goto._player_objective	0.0	1	-
 act_moon_m7_selection	995fbd7f	seq_music_intro	start	start	lifetime	3.0	1	-
 act_moon_m7_selection	995fbd7f	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
@@ -833,9 +843,9 @@ act_venus_m01_engineering	529d4bdc	venus_m01_music_cue1	start	placed	dropship_ou
 act_venus_m01_engineering	529d4bdc	venus_m01_music_cue1	stop	after	md_vn01_020_100	0.0	1	our scripts name it: left to them
 act_venus_m02_southern_tides	726e51de	seq_ambient_music	start	after	seq_vn02_010_s040	8.8	1	nothing recorded within 3 s before it
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:1	with_start	seq_act_venus_m2_cue1_music	0.0	1	-
-act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:15	after	seq_vn02_020_s065	2.1	1	nothing here starts the piece
+act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:15	after	seq_vn02_020_s065	2.1	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:3	placed	sq_vexcloud_dome1__pilot	1.0	1	nothing here starts the piece
-act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:7	after	seq_vn02_020_s060	0.8	1	nothing here starts the piece
+act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:7	after	seq_vn02_020_s060	0.8	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	start	fallen	sq_fallen06	2.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	stop	fallen	sq_wave3_v5	2.2	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	stop	objective_done	phase02.pf_po_defend._player_objective	0.0	0	-
@@ -855,9 +865,10 @@ act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s010	stop	objective_done	phas
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s020	start	fallen	sq_fallen03	1.2	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s030	start	objective_up	phase02.pf_po_analyze._player_objective	0.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s040	start	report	phase02.pf_ia_analyze._object	1.2	1	-
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s050	start	placed	sq_vexcloud_dome1__pilot	2.0	1	the event's row is not in our scripts
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s060	start	fallen	sq_wave1_v4	6.1	1	nothing recorded within 3 s before it
-act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s065	start	fallen	sq_wave2_v4	5.8	1	nothing recorded within 3 s before it
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s050	start	at	enc_southern_tides_m02|sc_defend|place_squads([sq_wave1_v1], [])	2.0	1	-
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s060	start	fallen	sq_wave1_v4	6.1	1	-
+act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s065	start	fallen	sq_wave2_v4	5.8	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s070	start	objective_done	phase02.pf_po_defend._player_objective	0.4	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_vn02_020_s080	start	objective_done	phase02.pf_po_return._player_objective	2.3	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_wave_spawn_vex	start	placed	sq_vexcloud_gate2__pilot	0.3	1	loops, and no stop of it that is sure to come can be ordered
@@ -1718,10 +1729,11 @@ mission_souvenir	2879c98c	mnm_svr_010_220_sequence	start	after	mnm_svr_010_200_s
 mission_souvenir	2879c98c	souvenir_music	mask:1	start	lifetime	0.0	0	-
 mission_toaster	24360d4c	cabal_alarm_sequence	start	monitor	sp_enc_ca_rift_a._player_monitor	2.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_toaster	24360d4c	tos0020_dialogue	start	start	lifetime	2.3	1	-
-mission_toaster	24360d4c	tos0080_dialogue	start	report	hanger1_door_device	0.1	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+mission_toaster	24360d4c	tos0080_dialogue	start	order	hanger1_door_device	0.1	1	-
 mission_toaster	24360d4c	tos0085_dialogue	start	objective_up	infiltrate_deck_phase.goto_volume_deck._player_objective	0.0	1	-
 mission_toaster	24360d4c	tos0090_dialogue	start	after	tos0085_dialogue	48.0	1	a nudge after a long wait
-mission_toaster	24360d4c	tos0095_dialogue	start	report	command_door_device	0.1	1	a report our scripts do not wait for
+mission_toaster	24360d4c	tos0095_dialogue	start	order	command_door_device	0.1	1	-
 mission_toaster	24360d4c	tos0100_dialogue	start	placed	taken_ultra_squad	2.0	1	-
 mission_toaster	24360d4c	tos0110_dialogue	start	report	command_door_device	1.4	1	a report our scripts do not wait for
 mission_toaster	24360d4c	tos0120_dialogue	start	after	tos0110_dialogue	0.4	1	follows a piece nothing here plays
@@ -1796,13 +1808,14 @@ mission_traitor	8a595800	captain_announce_sequence	start	placed	sq_captain	0.0	0
 mission_traitor	8a595800	captain_announce_sequence	stop	placed	sq_captain	7.0	0	-
 mission_traitor	532e5a33	citadel_exit_dialog	start	start	lifetime	0.0	1	-
 mission_traitor	532e5a33	clouds_dialog	start	objective_up	phase_tower_find.pf_find_boss._player_objective	0.0	1	-
-mission_traitor	532e5a33	grav_enter_dialog	start	report	o_gravlift_shield_controller	0.8	1	a report our scripts do not wait for
+# The recorded moment is one our scripts do not see: the line, or the row, of ours that stands for it is inferred from the recording's times and the names (ours)
+mission_traitor	532e5a33	grav_enter_dialog	start	at	mission_traitor_mission3|main|bundle_8a595800.begin_chasm()	0.0	1	-
 mission_traitor	532e5a33	grav_view_dialog	start	fallen	253d3c66:sq_fallen_entrance	0.5	1	-
-mission_traitor	532e5a33	jump_end_dialog	start	report	timed_blocks_1[1].o_block	0.8	1	a report our scripts do not wait for
-mission_traitor	532e5a33	jump_end_dialog	stop	report	timed_blocks_1[4].o_block	2.7	1	nothing here starts the piece
-mission_traitor	532e5a33	jump_enter_dialog	start	report	o_gravlift_shield_controller	0.8	1	a report our scripts do not wait for
-mission_traitor	532e5a33	jump_enter_dialog	stop	report	timed_blocks_1[4].o_block	2.7	1	nothing here starts the piece
-mission_traitor	532e5a33	jump_mid_dialog	start	report	timed_blocks_1[1].o_block	0.8	1	a report our scripts do not wait for
+mission_traitor	532e5a33	jump_end_dialog	start	at	mission_traitor_mission3|main|pf_ascend_tower.finish()	0.0	1	-
+mission_traitor	532e5a33	jump_end_dialog	stop	at	mission_traitor_mission5|main|pf_kill_boss.finish()	0.0	1	-
+mission_traitor	532e5a33	jump_enter_dialog	start	at	mission_traitor_mission3|main|bundle_8a595800.begin_chasm()	0.0	1	-
+mission_traitor	532e5a33	jump_enter_dialog	stop	at	mission_traitor_mission5|main|pf_kill_boss.finish()	0.0	1	-
+mission_traitor	532e5a33	jump_mid_dialog	start	at	mission_traitor_mission3|main|pf_ascend_tower.finish()	0.0	1	-
 mission_traitor	532e5a33	landing_dialog	start	start	lifetime	0.0	1	-
 mission_traitor	532e5a33	mission_done_dialog	start	lifetime6	lifetime	0.0	1	-
 # music_cue1 below: part 7 is recorded 0.8 s after a report of the lift's shield, read as its opening, 1 s before the lift's objective is done here (inferred). The platforms report all the time, so what follows one of them says nothing by itself: part 31 is

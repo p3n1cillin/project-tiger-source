@@ -29,7 +29,9 @@ static_array<object, 3> patrol_beacons
 act_mars_m07_lowergarden_vexgate scp_vexcloud_gate
 act_mars_m07_lowergarden_specopsgate scp_specops_gate
 act_mars_m07_lowergarden_overload scp_specops_overload
+encounter_handle bundle_e44359c7  # recorded sequences
 
+bool seq_at_41836f40 = false  # recorded sequences
 def place_group(squads):
     for sq in squads:
         sq.place()
@@ -91,6 +93,7 @@ script sc_gate():
     # live capture).
     sleep(2.5)  # gate_wake_delay, the 56578 reference notes' value
     scp_specops_gate.rise()
+    seq_at_41836f40 = true  # recorded sequences
     o_gate_teleport_start.create()
     o_gate_teleport_start2.create()
     o_gate_teleport_start3.create()
@@ -110,3 +113,10 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_41836f40)
+    bundle_e44359c7.seq_dialog_valley_teleport.cue_start()
+# end of recorded sequences

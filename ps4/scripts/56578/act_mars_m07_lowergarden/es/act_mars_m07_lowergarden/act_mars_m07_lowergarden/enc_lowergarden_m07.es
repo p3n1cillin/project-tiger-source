@@ -117,6 +117,11 @@ sequence seq_vex_announce  # recorded sequences
 encounter_handle bundle_e44359c7  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_be1533c7 = false  # recorded sequences
+bool seq_at_282764f8 = false  # recorded sequences
+bool seq_at_c6974194 = false  # recorded sequences
+bool seq_at_6082f337 = false  # recorded sequences
+bool seq_at_8713c2ba = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_center_hydra:
         cw_0.mark()
@@ -488,6 +493,7 @@ script sc_west_devices():
     o_west_ghost_cage.create()
     sleep(4)
     o_device_control_west.set_device_position(1)
+    seq_at_282764f8 = true  # recorded sequences
     sp_placement_glyphs._objects[0].set_device_position(1)
     sleep(2)
     sp_specops_door.raise_scaffolding()
@@ -504,6 +510,7 @@ script sc_east_devices():
     o_east_ghost_cage.create()
     sleep(2)
     o_device_control_east.set_device_position(1)
+    seq_at_c6974194 = true  # recorded sequences
     sp_placement_glyphs._objects[1].set_device_position(1)
     sleep(2)
     sp_specops_door.raise_tower()
@@ -532,6 +539,7 @@ script sc_kiosk_devices():
     kiosk_seen = true
     sleep(1)
     sp_placement_kiosk._object.set_device_position(0.1)
+    seq_at_6082f337 = true  # recorded sequences
     sleep(5)
     sp_placement_kiosk._object.set_device_position(1)
     o_block.set_device_position(0)
@@ -540,6 +548,7 @@ script sc_kiosk_devices():
     sp_specops_door.place_key()
     sleep(27)
     sp_specops_door.open_door()
+    seq_at_be1533c7 = true  # recorded sequences
     sp_specops_heart.door_control()
     heart_door_done = true
     sleep(4)
@@ -631,6 +640,7 @@ def open_heart():
 
 def show_spectacle():
     sp_specops_heart.show_spectacle()
+    seq_at_8713c2ba = true  # recorded sequences
 
 # The statue breaks before its minotaur comes out of it. Recorded, for all three statues: the positions 0, 0.05, 0.1, 0.2 and 0.3; one recording: 0.3 as the
 # minotaur falls. That the steps between come before the minotaur, and the 3 s for each, are ours.
@@ -754,6 +764,41 @@ script seq_cue_1():
 
 @startup()
 script seq_cue_2():
+    sleep_until(seq_at_be1533c7)
+    bundle_e44359c7.seq_dialog_lowergarden_door_open.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(seq_at_282764f8)
+    sleep(1.3)
+    bundle_e44359c7.seq_dialog_lowergarden_glyph_a_surge.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(seq_at_c6974194)
+    sleep(1.7)
+    bundle_e44359c7.seq_dialog_lowergarden_glyph_b_surge.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(seq_at_6082f337)
+    sleep(3.6)
+    bundle_e44359c7.seq_dialog_lowergarden_kiosk_complete.cue_start()
+
+@startup()
+script seq_cue_6():
+    sleep_until(seq_at_8713c2ba)
+    sleep(4)
+    bundle_e44359c7.seq_dialog_lowergarden_outro.cue_start()
+
+@startup()
+script seq_cue_7():
+    sleep_until(bundle_e44359c7.seq_dialog_lowergarden_glyph_a_surge.is_done())
+    sleep(1.3)
+    bundle_e44359c7.seq_dialog_lowergarden_spire.cue_start()
+
+@startup()
+script seq_cue_8():
     sleep_until(o_device_control_east.get_device_position() == 1)
     sleep(0.5)
     bundle_e44359c7.seq_music_lowergarden.cue_mask(1)
@@ -761,7 +806,7 @@ script seq_cue_2():
     bundle_e44359c7.seq_music_garden_ambience.cue_stop()
 
 @startup()
-script seq_cue_3():
+script seq_cue_9():
     sleep_until(o_device_control_east.get_device_position() == 1)
     sleep(9.3)
     seq_vex_announce.cue_stop()

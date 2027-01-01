@@ -22,6 +22,7 @@ act_mars_m07_lowergarden_goto_nav sp_objective_heart_goto
 encounter_handle enc_lowergarden_m07
 encounter_handle bundle_e44359c7  # recorded sequences
 
+bool seq_at_5ac44c26 = false  # recorded sequences
 script init(): pass
 
 script complete(): pass
@@ -29,6 +30,7 @@ script complete(): pass
 script sc_marks():
     enc_lowergarden_m07.mark_glyphs(sp_objective_glyphs._player_objective)
     sleep_until(enc_lowergarden_m07.one_glyph_scanned())
+    seq_at_5ac44c26 = true  # recorded sequences
     enc_lowergarden_m07.mark_glyphs(sp_objective_glyphs._player_objective)
 
 script main():
@@ -56,12 +58,20 @@ script main():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(sp_objective_glyphs.seq_is_done())
-    sleep(0.9)
-    bundle_e44359c7.seq_dialog_lowergarden_glyph_b_scan.cue_start()
+    sleep_until(seq_at_5ac44c26)
+    sleep(0.6)
+    bundle_e44359c7.seq_dialog_lowergarden_glyph_a_scan.cue_start()
+    bundle_e44359c7.seq_dialog_lowergarden_arena.cue_stop()
 
 @startup()
 script seq_cue_2():
+    sleep_until(sp_objective_glyphs.seq_is_done())
+    sleep(0.9)
+    bundle_e44359c7.seq_dialog_lowergarden_glyph_b_scan.cue_start()
+    bundle_e44359c7.seq_dialog_lowergarden_spire.cue_stop()
+
+@startup()
+script seq_cue_3():
     sleep_until(sp_objective_heart_goto.seq_is_done())
     bundle_e44359c7.seq_music_garden_ambience.cue_stop()
 # end of recorded sequences

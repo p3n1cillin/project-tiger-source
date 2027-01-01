@@ -29,7 +29,9 @@ object o_gate_selection
 object o_gate_selection_b
 object o_gate_rush
 act_moon_m7_selection_squadwait cw_0
+encounter_handle bundle_995fbd7f  # recorded sequences
 
+bool seq_at_d0e4590c = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(obj_strength_m7)
 
@@ -203,6 +205,7 @@ script sc_room5():
     sleep_until(sq_m7_exploder5.area_entered())
     sleep_until(pt_strength5.is_triggered())
     place_squads([sq_m7_exploder5, sq_m7_exploder6], [])
+    seq_at_d0e4590c = true  # recorded sequences
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
@@ -214,3 +217,16 @@ def make_area():
     o_gate_selection.set_device_position(1)
     o_gate_selection_b.create()
     o_gate_selection_b.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_d0e4590c)
+    bundle_995fbd7f.seq_dialog_selection_crota_roar_2.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_d0e4590c)
+    sleep(7)
+    bundle_995fbd7f.seq_dialog_selection_crota_roar_2.cue_stop()
+# end of recorded sequences

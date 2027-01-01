@@ -54,8 +54,12 @@ mission_traitor_mission5 phase_tower_kill
 mission_traitor_mission6 phase_tower_outro
 sequence citadel_exit_dialog  # recorded sequences
 sequence clouds_dialog  # recorded sequences
+sequence grav_enter_dialog  # recorded sequences
 encounter_handle bundle_253d3c66  # recorded sequences
 sequence grav_view_dialog  # recorded sequences
+sequence jump_end_dialog  # recorded sequences
+sequence jump_enter_dialog  # recorded sequences
+sequence jump_mid_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
 sequence music_cue1  # recorded sequences
