@@ -50,8 +50,9 @@ describe("recorded volume switches", () => {
 
   // A bound zone switches in the game in every activity, so none is switched on without a recording that has it on.
   it("switches on no bound zone a recording does not have on", () => {
-    // Crota's lens bridge zone is ours (no recording of it); the Vault's kill_vault row has no name in the export the list uses
-    const ours = ["moon_raid_1:to_bridge_gravity", "venus_raid_1:t_kill_vault"];
+    // Crota's lens bridge zone is ours (no recording of it); the Vault's kill_vault row has no name in the export the list uses;
+    // The Iron Tomb's chamber kills for 3 s once the escape's clock has run out with nobody out (ours: no recording of that world)
+    const ours = ["mission_mutt:replicator_explosion_killvolume_toggle", "moon_raid_1:to_bridge_gravity", "venus_raid_1:t_kill_vault"];
     const found = [];
     for (const world of readdirSync(SCRIPTS)) {
       const code = codeOf(filesOf(join(SCRIPTS, world)).filter((f) => /\.es[up]?$/.test(f)));
