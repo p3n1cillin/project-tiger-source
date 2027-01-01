@@ -109,6 +109,12 @@ const STARTS: [(u32, After); 5] = [
     (HUSK_LINE, After::Holds(&super::husk::HUSKS_3)),  // The Crux of Darkness
 ];
 
+/// Rise of Iron, which starts as one of its first mission's activities ends, King of the Mountain. Zavala offers it after that mission,
+/// but only while its value is 0, and from level 40 the lists say it is finished (`story-frontier.tsv`), which keeps the raid and the
+/// Plaguelands open to everybody. Held, its own step counts, and they wait for its end as in the original; given up, they are open again.
+/// So it never starts from what is finished already, and no Guardian loses them without playing that mission.
+const RISE_OF_IRON: (u32, [u16; 3]) = (0x1854_6b24, [387, 388, 601]);
+
 /// The year 3 Husk's quest, whose first step ends when the Husk becomes Eidolon Ally ([`upgraded`]).
 const HUSK_LINE: u32 = 0xe1db_58b6;
 
@@ -127,8 +133,8 @@ const LEGEND_LAST: u32 = 40;
 const BUYS: [(u32, u32, u32); 2] = [(0x14f7_f490, 2, 3595264322), (0x33c9_1451, 2, 2016212094)];
 
 /// shortcut: steps of those lines nothing here sees the end of (a talk no vendor has an interaction for,
-/// two visits to the Reef, the return to the Tower) are passed over, until arrivals are handled.
-const PASSED: [(u32, u32); 4] = [(0x79eb_42ad, 0), (0x3fe5_f79c, 1), (0x3fe5_f79c, 5), (0x3fe5_f79c, 11)];
+/// two visits to the Reef, the return to the Tower, the braziers of the Iron Temple) are passed over, until arrivals are handled.
+const PASSED: [(u32, u32); 5] = [(RISE_OF_IRON.0, 3), (0x79eb_42ad, 0), (0x3fe5_f79c, 1), (0x3fe5_f79c, 5), (0x3fe5_f79c, 11)];
 
 /// The only passed step with a reward of its own: Fruit of the Garden's "A Hero's Return" lists a primary weapon, which the
 /// Stranger gives at the Tower. `(line, step, item)`; the item is not in the content of the step, it is the one of this scene.
@@ -368,15 +374,19 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
         if !due || is_done(s, line) || held_line(s, line).is_some() {
             continue;
         }
-        let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().any(|a| s.completions.contains(a))).map(|(k, _)| k.1).max();
-        let step = next_open(s, line, last.map_or(0, |n| n + 1));
-        let given = line_step(line, step).and_then(|c| new_step(s, c, template));
-        notes.push(match given {
-            Ok(soid) => format!("quest {line:#010x} starts at step {step} as {soid:#x}"),
-            Err(e) => format!("quest {line:#010x} not started: {e}"),
-        });
+        notes.push(start_line(s, line, template));
     }
     notes
+}
+
+/// Gives `line` at the step after the last of its missions that is finished.
+fn start_line(s: &mut Snapshot, line: u32, template: &[u8]) -> String {
+    let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().any(|a| s.completions.contains(a))).map(|(k, _)| k.1).max();
+    let step = next_open(s, line, last.map_or(0, |n| n + 1));
+    match line_step(line, step).and_then(|c| new_step(s, c, template)) {
+        Ok(soid) => format!("quest {line:#010x} starts at step {step} as {soid:#x}"),
+        Err(e) => format!("quest {line:#010x} not started: {e}"),
+    }
 }
 
 /// The held steps that ask for an item the character holds end ([`BUYS`]).
@@ -596,6 +606,10 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
     }
     if missions {
         super::sleeper::finished(s, activity, template, &mut notes);
+        let (line, first) = RISE_OF_IRON;
+        if first.contains(&activity) && values_enabled() && !is_done(s, line) && held_line(s, line).is_none() {
+            notes.push(start_line(s, line, template));
+        }
     }
     settle(s, template, &mut notes);
     Ok((!notes.is_empty()).then(|| notes.join("; ")))
@@ -1951,7 +1965,7 @@ mod tests {
 
     #[test]
     fn every_line_that_starts_by_itself_can_be_finished() {
-        with_knobs(|| for (line, _) in &STARTS {
+        with_knobs(|| for line in STARTS.iter().map(|l| &l.0).chain([&RISE_OF_IRON.0]) {
             let mut s = as_class(1);
             let first = next_open(&s, *line, 0);
             crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
@@ -1972,6 +1986,25 @@ mod tests {
                 }
             }
             assert!(is_done(&s, *line), "{line:#x} stops at {:?}", held_line(&s, *line));
+        });
+    }
+
+    /// Who finished King of the Mountain before keeps what the lists open; playing it again brings the quest, past what was played.
+    #[test]
+    fn rise_of_iron_starts_with_its_first_mission_only() {
+        with_knobs(|| for played in [&[][..], &[389], &[389, 391]] {
+            let mut s = as_class(0);
+            let line = RISE_OF_IRON.0;
+            s.completions.extend([387].iter().chain(played));
+            settle(&mut s, &T, &mut Vec::new());
+            assert!(held_line(&s, line).is_none() && !values_of(&s).iter().any(|v| v.0 == quests().values[&line]));
+            s.minted = (0x9000..0x9100).collect();
+            advance(&mut s, 387, true, &T).unwrap().unwrap();
+            let step = held_line(&s, line).unwrap().1;
+            assert_eq!(step, [1, 2, 7][played.len()], "{played:?}");
+            assert!(profile_value(&s, line) >= 100 * (step as i32 + 1), "the vendors read its step");
+            advance(&mut s, 387, true, &T).unwrap();
+            assert_eq!(held_line(&s, line).unwrap().1, step, "once");
         });
     }
 
