@@ -26,7 +26,7 @@ HOSTING = REPO / 'ps4' / 'hosting'
 SHELL = ['d1-slot', 'd1-set-run', 'd1-release', 'd1-retention', 'd1-tower-areas', 'd1-canary', 'install-systemd',
          'd1h-common.sh', 'up']
 PYTHON = ['d1-render-env', 'd1-activity-env', 'd1-orbit-env', 'd1-pick-gate', 'd1-geared-profile', 'd1h_overlay.py',
-          'd1-store-unlock-sync', 'd1-together-players', 'd1-keys-pull', 'd1-recycle-idle']
+          'd1-store-unlock-sync', 'd1-together-players', 'd1-keys-pull', 'd1-recycle-idle', 'd1-guardians-sync']
 
 
 def find_bash():

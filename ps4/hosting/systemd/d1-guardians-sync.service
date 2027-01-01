@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Send the players' own pages their Guardians when a save changed
+[Service]
+Type=oneshot
+# D1_SITE_INTERNAL_API=<site>/api/internal/
+EnvironmentFile=/etc/d1-relay/site.env
+ExecStart=/srv/d1/slots/d1-guardians-sync
+StateDirectory=d1-guardians
+StateDirectoryMode=0700
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes

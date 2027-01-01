@@ -59,7 +59,9 @@ mkdir -p "$tmp/repo/tools/item_manager" "$tmp/repo/ps4/d1-server/crates/d1-respo
 for f in "$SRC"/tools/item_manager/*.py; do install -m 644 "$f" "$tmp/repo/tools/item_manager/$(basename "$f")"; done
 for f in tools/item_manager/index.html \
          tools/ps4_setup/d1paths.py tools/ps4_setup/d1-talent-grid.py tools/ps4_setup/d1-character-fixup.py \
-         ps4/d1-server/crates/d1-responder/data/social/items.tsv; do
+         ps4/d1-server/crates/d1-responder/data/social/items.tsv \
+         ps4/d1-server/crates/d1-responder/data/social/activities.tsv \
+         ps4/d1-server/crates/d1-responder/data/social/bounties.tsv; do
   install -m 644 "$SRC/$f" "$tmp/repo/$f"
 done
 "${GIT[@]}" log -1 --format='%H %cs %s' > "$tmp/REVISION" 2>/dev/null || echo "$rev" > "$tmp/REVISION"

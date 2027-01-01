@@ -488,6 +488,7 @@ dialog::backdrop{background:rgba(var(--shade),.85);backdrop-filter:blur(4px)}
 .roadmap-next{padding-left:1.25em;margin:0 0 40px;color:var(--text-2)}.roadmap-next li{margin:0 0 12px;line-height:1.55}.roadmap-next strong{color:var(--text);font-weight:600}
 /* The players' pages (worker/companion.mjs) */
 .web-form{max-width:var(--measure);margin:0 0 32px;justify-items:start}.web-form p{margin:0}
+.web-form fieldset{border:0;padding:0;margin:0;display:grid;gap:8px}.web-form legend{padding:0;font-size:var(--step--1);color:var(--text-2)}.web-form input[type=radio]{width:auto;min-height:24px;margin-right:8px;vertical-align:middle}
 .web-who{grid-template-columns:1fr auto;align-items:center}
 .ledger .web-form{margin:0}
 [data-companion]>:is(p,ul,details){max-width:var(--measure);color:var(--text-2)}[data-companion]>h2{margin-top:3rem}[data-companion]>h3{margin-top:2rem}
