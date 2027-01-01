@@ -6,17 +6,21 @@
 # The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads,
 # in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the
 # three Iron Lord squads, the three waves of adds and the escape squads, among them the array of
-# five escape infantry squads), in the order of the names, and the four axe artifact objects.
-# Which phase each group belongs to and that the groups are waited on are ours. Not written: the
-# doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the
-# escape audio, the triggers but for the hallway's (seraph_giant_door2_trigger, a moment of the
-# voice lines) and the six objectives: nothing says what places them.
+# five escape infantry squads), in the order of the names; the four axe artifact objects and the
+# urns; the three sacks the Iron Lords hang in; and the escape: its audio, camera shakes,
+# explosions, debris and doors, and the white fade. Which phase each group belongs to and that the
+# groups are waited on are ours. Not written: the signal flare, siva_angry_object, the lights, the
+# console screen, nutblocker_arena_object (it would shut the arena), the doors' own monitor and
+# trigger, where the escape squads stop, and the six objectives: nothing says what sets them. Nor
+# the three iron_lordN_performance rows: each names only its member, and which performance it is
+# to play has not been read from the content.
 
 @activity_bundle(0xeff29b22)
 bool hvac_done = false
 bool chamber_done = false
 bool boss_done = false
-bool escape_done = false
+bool lords_hang = false
+bool escape_over = false
 object axe_artifact_object
 object axe_artifact2_object
 object axe_artifact3_object
@@ -24,6 +28,21 @@ object axe_artifact4_object
 static_array<object, 6> urn_object
 trigger_volume seraph_giant_door2_volume
 player_trigger seraph_giant_door2_trigger bind(seraph_giant_door2_volume)
+static_array<object, 3> siva_iron_lord_sack_object
+object mutt_escape_audio_object
+object escape_siva_debris_object
+object seraph_giant_door1_object
+object seraph_giant_door2_object
+object seraph_main_door_left_object
+object seraph_main_door_right_object
+player_monitor explosion_set1_monitor
+player_monitor explosion_set2_monitor
+player_monitor explosion_set3_monitor
+player_monitor explosion_set4_monitor
+player_monitor escape_squads_spawn_monitor
+hop_on camera_shake_hop_on
+hop_on final_camera_shake_hop_on
+hop_on white_fade_hop_on
 sequence iron_lord1_intro_aoe_sequence
 sequence iron_lord2_intro_aoe_sequence
 sequence iron_lord3_intro_aoe_sequence
@@ -32,6 +51,20 @@ sequence fallen_wave2_spawn_sequence
 sequence fallen_wave3_spawn_sequence
 sequence siva_chamber_explode_windup_sequence
 sequence siva_chamber_explode_sequence
+sequence escape_tomb_explosion_int1_fx_sequence
+sequence escape_tomb_explosion_int2_fx_sequence
+sequence escape_tomb_explosion1_fx_sequence
+sequence escape_tomb_explosion2_fx_sequence
+sequence escape_tomb_explosion3_fx_sequence
+sequence escape_tomb_explosion4_fx_sequence
+sequence escape_tomb_explosion5_fx_sequence
+sequence escape_tomb_explosion6_fx_sequence
+sequence escape_tomb_explosion7_fx_sequence
+sequence fx_escape_ambient_explosion_01_seq
+sequence fx_escape_ambient_explosion_02_seq
+sequence fx_escape_ambient_explosion_03_seq
+sequence fx_escape_ambient_explosion_04_seq
+sequence fx_escape_ambient_explosion_05_seq
 squad hvac_dropdown_inf01_squad
 squad hvac_midlevel_inf01_squad
 squad hvac_midlevel_inf02_squad
@@ -75,6 +108,8 @@ squad escape_initial01_squad
 squad escape_initial02_squad
 static_array<squad, 5> escape_inf_squad
 mission_mutt_interact mutt_tomb_start_destruct_placement
+trigger_volume replicator_explosion_killvolume
+trigger_group replicator_explosion_killvolume_toggle bind(replicator_explosion_killvolume)
 mission_mutt_squadwait cw_0
 mission_mutt_squadwait cw_1
 mission_mutt_squadwait cw_2
@@ -101,13 +136,6 @@ mission_mutt_squadwait cw_22
 mission_mutt_squadwait cw_23
 mission_mutt_squadwait cw_24
 mission_mutt_squadwait cw_25
-mission_mutt_squadwait cw_26
-mission_mutt_squadwait cw_27
-mission_mutt_squadwait cw_28
-mission_mutt_squadwait cw_29
-mission_mutt_squadwait cw_30
-mission_mutt_squadwait cw_31
-mission_mutt_squadwait cw_32
 
 def arm_squad(sq):
     pass
@@ -166,20 +194,6 @@ def carry_mark(sq):
         cw_24.mark()
     if sq == tomb_wave3_infantry5_squad:
         cw_25.mark()
-    if sq == escape_initial01_squad:
-        cw_26.mark()
-    if sq == escape_initial02_squad:
-        cw_27.mark()
-    if sq == escape_inf_squad[0]:
-        cw_28.mark()
-    if sq == escape_inf_squad[1]:
-        cw_29.mark()
-    if sq == escape_inf_squad[2]:
-        cw_30.mark()
-    if sq == escape_inf_squad[3]:
-        cw_31.mark()
-    if sq == escape_inf_squad[4]:
-        cw_32.mark()
     pass
 
 def squad_gone(sq):
@@ -210,45 +224,31 @@ def squad_gone(sq):
     if sq == tomb_iron_lord1_squad:
         return cw_12.gone(tomb_iron_lord1_squad, "tomb_iron_lord1_squad", false, "")
     if sq == tomb_wave1_infantry1_squad:
-        return cw_13.gone(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", false, "")
+        return cw_13.gone(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave1_infantry2_squad:
-        return cw_14.gone(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", false, "")
+        return cw_14.gone(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave1_infantry3_squad:
-        return cw_15.gone(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", false, "")
+        return cw_15.gone(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave2_infantry1_squad:
-        return cw_16.gone(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", false, "")
+        return cw_16.gone(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave2_infantry2_squad:
-        return cw_17.gone(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", false, "")
+        return cw_17.gone(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave2_infantry3_squad:
-        return cw_18.gone(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", false, "")
+        return cw_18.gone(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_iron_lord2_squad:
-        return cw_19.gone(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", false, "")
+        return cw_19.gone(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_iron_lord3_squad:
-        return cw_20.gone(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", false, "")
+        return cw_20.gone(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave3_infantry1_squad:
-        return cw_21.gone(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", false, "")
+        return cw_21.gone(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave3_infantry2_squad:
-        return cw_22.gone(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", false, "")
+        return cw_22.gone(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave3_infantry3_squad:
-        return cw_23.gone(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", false, "")
+        return cw_23.gone(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave3_infantry4_squad:
-        return cw_24.gone(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", false, "")
+        return cw_24.gone(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", true, "in the last fight of this world, before its end")
     if sq == tomb_wave3_infantry5_squad:
-        return cw_25.gone(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false, "")
-    if sq == escape_initial01_squad:
-        return cw_26.gone(escape_initial01_squad, "escape_initial01_squad", true, "in the last fight of this world, before its end")
-    if sq == escape_initial02_squad:
-        return cw_27.gone(escape_initial02_squad, "escape_initial02_squad", true, "in the last fight of this world, before its end")
-    if sq == escape_inf_squad[0]:
-        return cw_28.gone(escape_inf_squad[0], "escape_inf_squad[0]", true, "in the last fight of this world, before its end")
-    if sq == escape_inf_squad[1]:
-        return cw_29.gone(escape_inf_squad[1], "escape_inf_squad[1]", true, "in the last fight of this world, before its end")
-    if sq == escape_inf_squad[2]:
-        return cw_30.gone(escape_inf_squad[2], "escape_inf_squad[2]", true, "in the last fight of this world, before its end")
-    if sq == escape_inf_squad[3]:
-        return cw_31.gone(escape_inf_squad[3], "escape_inf_squad[3]", true, "in the last fight of this world, before its end")
-    if sq == escape_inf_squad[4]:
-        return cw_32.gone(escape_inf_squad[4], "escape_inf_squad[4]", true, "in the last fight of this world, before its end")
+        return cw_25.gone(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -270,33 +270,26 @@ script carry_clock():
         held = cw_10.observe(chamber_door_inf01_squad, "chamber_door_inf01_squad", false, "") or held
         held = cw_11.observe(chamber_door_anchor01_squad, "chamber_door_anchor01_squad", false, "") or held
         held = cw_12.observe(tomb_iron_lord1_squad, "tomb_iron_lord1_squad", false, "") or held
-        held = cw_13.observe(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", false, "") or held
-        held = cw_14.observe(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", false, "") or held
-        held = cw_15.observe(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", false, "") or held
-        held = cw_16.observe(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", false, "") or held
-        held = cw_17.observe(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", false, "") or held
-        held = cw_18.observe(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", false, "") or held
-        held = cw_19.observe(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", false, "") or held
-        held = cw_20.observe(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", false, "") or held
-        held = cw_21.observe(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", false, "") or held
-        held = cw_22.observe(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", false, "") or held
-        held = cw_23.observe(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", false, "") or held
-        held = cw_24.observe(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", false, "") or held
-        held = cw_25.observe(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", false, "") or held
-        held = cw_26.observe(escape_initial01_squad, "escape_initial01_squad", true, "in the last fight of this world, before its end") or held
-        held = cw_27.observe(escape_initial02_squad, "escape_initial02_squad", true, "in the last fight of this world, before its end") or held
-        held = cw_28.observe(escape_inf_squad[0], "escape_inf_squad[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_29.observe(escape_inf_squad[1], "escape_inf_squad[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_30.observe(escape_inf_squad[2], "escape_inf_squad[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_31.observe(escape_inf_squad[3], "escape_inf_squad[3]", true, "in the last fight of this world, before its end") or held
-        held = cw_32.observe(escape_inf_squad[4], "escape_inf_squad[4]", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(tomb_wave1_infantry1_squad, "tomb_wave1_infantry1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(tomb_wave1_infantry2_squad, "tomb_wave1_infantry2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(tomb_wave1_infantry3_squad, "tomb_wave1_infantry3_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(tomb_wave2_infantry1_squad, "tomb_wave2_infantry1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(tomb_wave2_infantry2_squad, "tomb_wave2_infantry2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(tomb_wave2_infantry3_squad, "tomb_wave2_infantry3_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(tomb_iron_lord2_squad, "tomb_iron_lord2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(tomb_iron_lord3_squad, "tomb_iron_lord3_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(tomb_wave3_infantry1_squad, "tomb_wave3_infantry1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(tomb_wave3_infantry2_squad, "tomb_wave3_infantry2_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(tomb_wave3_infantry3_squad, "tomb_wave3_infantry3_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(tomb_wave3_infantry4_squad, "tomb_wave3_infantry4_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(tomb_wave3_infantry5_squad, "tomb_wave3_infantry5_squad", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_mutt: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending():
-            if idle_after([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad, escape_initial01_squad, escape_initial02_squad, escape_inf_squad[0], escape_inf_squad[1], escape_inf_squad[2], escape_inf_squad[3], escape_inf_squad[4]], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
+            if idle_after([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad], []) > 0:
                 cw_0.give_up("hvac_dropdown_inf01_squad", hvac_dropdown_inf01_squad, false)
                 cw_1.give_up("hvac_midlevel_inf01_squad", hvac_midlevel_inf01_squad, false)
                 cw_2.give_up("hvac_midlevel_inf02_squad", hvac_midlevel_inf02_squad, true)
@@ -323,14 +316,7 @@ script carry_clock():
                 cw_23.give_up("tomb_wave3_infantry3_squad", tomb_wave3_infantry3_squad, true)
                 cw_24.give_up("tomb_wave3_infantry4_squad", tomb_wave3_infantry4_squad, true)
                 cw_25.give_up("tomb_wave3_infantry5_squad", tomb_wave3_infantry5_squad, true)
-                cw_26.give_up("escape_initial01_squad", escape_initial01_squad, false)
-                cw_27.give_up("escape_initial02_squad", escape_initial02_squad, true)
-                cw_28.give_up("escape_inf_squad[0]", escape_inf_squad[0], false)
-                cw_29.give_up("escape_inf_squad[1]", escape_inf_squad[1], true)
-                cw_30.give_up("escape_inf_squad[2]", escape_inf_squad[2], false)
-                cw_31.give_up("escape_inf_squad[3]", escape_inf_squad[3], true)
-                cw_32.give_up("escape_inf_squad[4]", escape_inf_squad[4], true)
-            elif (cw_0.met(hvac_dropdown_inf01_squad) or cw_1.met(hvac_midlevel_inf01_squad) or cw_2.met(hvac_midlevel_inf02_squad) or cw_3.met(hvac_defence_front01_squad) or cw_4.met(hvac_defence_front02_squad) or cw_5.met(hvac_defence_anchor01_squad) or cw_6.met(chamber_interior_mid01_squad) or cw_7.met(chamber_interior_upper01_squad) or cw_8.met(chamber_bridge_front01_squad) or cw_9.met(chamber_bridge_back01_squad) or cw_10.met(chamber_door_inf01_squad) or cw_11.met(chamber_door_anchor01_squad) or cw_12.met(tomb_iron_lord1_squad) or cw_13.met(tomb_wave1_infantry1_squad) or cw_14.met(tomb_wave1_infantry2_squad) or cw_15.met(tomb_wave1_infantry3_squad) or cw_16.met(tomb_wave2_infantry1_squad) or cw_17.met(tomb_wave2_infantry2_squad) or cw_18.met(tomb_wave2_infantry3_squad) or cw_19.met(tomb_iron_lord2_squad) or cw_20.met(tomb_iron_lord3_squad) or cw_21.met(tomb_wave3_infantry1_squad) or cw_22.met(tomb_wave3_infantry2_squad) or cw_23.met(tomb_wave3_infantry3_squad) or cw_24.met(tomb_wave3_infantry4_squad) or cw_25.met(tomb_wave3_infantry5_squad) or cw_26.met(escape_initial01_squad) or cw_27.met(escape_initial02_squad) or cw_28.met(escape_inf_squad[0]) or cw_29.met(escape_inf_squad[1]) or cw_30.met(escape_inf_squad[2]) or cw_31.met(escape_inf_squad[3]) or cw_32.met(escape_inf_squad[4])) and fight_quiet([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad, escape_initial01_squad, escape_initial02_squad, escape_inf_squad[0], escape_inf_squad[1], escape_inf_squad[2], escape_inf_squad[3], escape_inf_squad[4]]):
+            elif (cw_0.met(hvac_dropdown_inf01_squad) or cw_1.met(hvac_midlevel_inf01_squad) or cw_2.met(hvac_midlevel_inf02_squad) or cw_3.met(hvac_defence_front01_squad) or cw_4.met(hvac_defence_front02_squad) or cw_5.met(hvac_defence_anchor01_squad) or cw_6.met(chamber_interior_mid01_squad) or cw_7.met(chamber_interior_upper01_squad) or cw_8.met(chamber_bridge_front01_squad) or cw_9.met(chamber_bridge_back01_squad) or cw_10.met(chamber_door_inf01_squad) or cw_11.met(chamber_door_anchor01_squad) or cw_12.met(tomb_iron_lord1_squad) or cw_13.met(tomb_wave1_infantry1_squad) or cw_14.met(tomb_wave1_infantry2_squad) or cw_15.met(tomb_wave1_infantry3_squad) or cw_16.met(tomb_wave2_infantry1_squad) or cw_17.met(tomb_wave2_infantry2_squad) or cw_18.met(tomb_wave2_infantry3_squad) or cw_19.met(tomb_iron_lord2_squad) or cw_20.met(tomb_iron_lord3_squad) or cw_21.met(tomb_wave3_infantry1_squad) or cw_22.met(tomb_wave3_infantry2_squad) or cw_23.met(tomb_wave3_infantry3_squad) or cw_24.met(tomb_wave3_infantry4_squad) or cw_25.met(tomb_wave3_infantry5_squad)) and fight_quiet([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad]):
                 cw_0.leave_out("hvac_dropdown_inf01_squad", hvac_dropdown_inf01_squad)
                 cw_1.leave_out("hvac_midlevel_inf01_squad", hvac_midlevel_inf01_squad)
                 cw_2.leave_out("hvac_midlevel_inf02_squad", hvac_midlevel_inf02_squad)
@@ -357,13 +343,6 @@ script carry_clock():
                 cw_23.leave_out("tomb_wave3_infantry3_squad", tomb_wave3_infantry3_squad)
                 cw_24.leave_out("tomb_wave3_infantry4_squad", tomb_wave3_infantry4_squad)
                 cw_25.leave_out("tomb_wave3_infantry5_squad", tomb_wave3_infantry5_squad)
-                cw_26.leave_out("escape_initial01_squad", escape_initial01_squad)
-                cw_27.leave_out("escape_initial02_squad", escape_initial02_squad)
-                cw_28.leave_out("escape_inf_squad[0]", escape_inf_squad[0])
-                cw_29.leave_out("escape_inf_squad[1]", escape_inf_squad[1])
-                cw_30.leave_out("escape_inf_squad[2]", escape_inf_squad[2])
-                cw_31.leave_out("escape_inf_squad[3]", escape_inf_squad[3])
-                cw_32.leave_out("escape_inf_squad[4]", escape_inf_squad[4])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -410,14 +389,6 @@ def lone(sq):
     if sq == tomb_wave3_infantry4_squad:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == tomb_wave3_infantry5_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == escape_initial02_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == escape_inf_squad[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == escape_inf_squad[3]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == escape_inf_squad[4]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -486,20 +457,6 @@ def squad_still(sq):
         return cw_24.still_for()
     if sq == tomb_wave3_infantry5_squad:
         return cw_25.still_for()
-    if sq == escape_initial01_squad:
-        return cw_26.still_for()
-    if sq == escape_initial02_squad:
-        return cw_27.still_for()
-    if sq == escape_inf_squad[0]:
-        return cw_28.still_for()
-    if sq == escape_inf_squad[1]:
-        return cw_29.still_for()
-    if sq == escape_inf_squad[2]:
-        return cw_30.still_for()
-    if sq == escape_inf_squad[3]:
-        return cw_31.still_for()
-    if sq == escape_inf_squad[4]:
-        return cw_32.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -609,6 +566,13 @@ def axe_taken():
             return true
     return false
 
+# The three Iron Lords hang from the chamber's ceiling in their sacks (the sack of a number is the Lord's of that number: ours).
+def hang_lords():
+    if not lords_hang:
+        lords_hang = true
+        for sack in siva_iron_lord_sack_object:
+            sack.create()
+
 def begin_hvac():
     sc_hvac.wake()
 
@@ -650,6 +614,7 @@ def begin_boss():
 # between; the third 34 s later whether the second stands or not; more Splicers 50 s after that. The last wave's moment is ours.
 script sc_boss():
     sc_axes.wake()
+    siva_iron_lord_sack_object[0].delete_object()
     iron_lord1_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord1_squad], [])
     sleep_until(squads_dead([tomb_iron_lord1_squad], []))
@@ -657,9 +622,11 @@ script sc_boss():
     fallen_wave1_spawn_sequence.cue_start()
     place_squads([tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad], [])
     sleep(12)
+    siva_iron_lord_sack_object[1].delete_object()
     iron_lord2_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord2_squad], [])
     sleep(34)
+    siva_iron_lord_sack_object[2].delete_object()
     iron_lord3_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord3_squad], [])
     sleep(50)
@@ -689,21 +656,89 @@ def begin_escape():
     sc_escape.wake()
 
 script sc_escape():
+    mutt_escape_audio_object.create()
     siva_chamber_explode_windup_sequence.cue_start()
     sc_explode.wake()
+    sc_set1.wake()
+    sc_set2.wake()
+    sc_set3.wake()
+    sc_set4.wake()
     place_squads([escape_initial01_squad, escape_initial02_squad], [])
-    sleep_until(squads_dead([escape_initial01_squad, escape_initial02_squad], []))
-    place_squads([], [escape_inf_squad])
-    sleep_until(squads_dead([], [escape_inf_squad]))
-    escape_done = true
+    sleep_until_timeout(escape_squads_spawn_monitor.test_any_inside() or escape_over, 15)  # ours: the second group comes by then at the latest
+    if not escape_over:
+        place_squads([], [escape_inf_squad])
 
-# the chamber goes up behind the party (ours: the wind-up first, by the names)
+# the chamber goes up behind the party, then the tomb all around it until the escape is over (ours: the wind-up first, by the names; the seconds)
 script sc_explode():
     sleep_until_timeout(siva_chamber_explode_windup_sequence.is_done(), 15)  # stand-in, ours
+    camera_shake_hop_on.set_all_players()
     siva_chamber_explode_sequence.cue_start()
+    sleep(4)
+    camera_shake_hop_on.clear_filter()
+    while not escape_over:
+        for blast in [fx_escape_ambient_explosion_01_seq, fx_escape_ambient_explosion_02_seq, fx_escape_ambient_explosion_03_seq, fx_escape_ambient_explosion_04_seq, fx_escape_ambient_explosion_05_seq]:
+            if not escape_over:
+                blast.cue_start()
+                sleep(4)
 
-def escape_cleared():
-    return escape_done
+# The staged explosions, each set once as somebody reaches its place and none waiting for another. Which belongs to which set is ours.
+script sc_set1():
+    sleep_until(explosion_set1_monitor.test_any_inside() or escape_over, 0.1)  # a runner is through in less than a second
+    if not escape_over:
+        escape_tomb_explosion_int1_fx_sequence.cue_start()
+        escape_tomb_explosion_int2_fx_sequence.cue_start()
+
+script sc_set2():
+    sleep_until(explosion_set2_monitor.test_any_inside() or escape_over, 0.1)  # a runner is through in less than a second
+    if not escape_over:
+        escape_tomb_explosion1_fx_sequence.cue_start()
+        escape_tomb_explosion2_fx_sequence.cue_start()
+
+script sc_set3():
+    sleep_until(explosion_set3_monitor.test_any_inside() or escape_over, 0.1)  # a runner is through in less than a second
+    if not escape_over:
+        escape_tomb_explosion3_fx_sequence.cue_start()
+        escape_tomb_explosion4_fx_sequence.cue_start()
+
+script sc_set4():
+    sleep_until(explosion_set4_monitor.test_any_inside() or escape_over, 0.1)  # a runner is through in less than a second
+    if not escape_over:
+        escape_tomb_explosion5_fx_sequence.cue_start()
+        escape_tomb_explosion6_fx_sequence.cue_start()
+        escape_tomb_explosion7_fx_sequence.cue_start()
+
+def end_escape():
+    escape_over = true
+
+def seal():
+    sc_seal.wake()
+
+# Everybody is out: the doors slam shut. They are made only now, open (1, as the doors of other worlds), so they never stand in the way
+# before; and so is the debris, as whether it shuts a way is not known.
+script sc_seal():
+    for door in [seraph_giant_door1_object, seraph_giant_door2_object, seraph_main_door_left_object, seraph_main_door_right_object]:
+        door.create()
+        door.set_device_position(1)
+    escape_siva_debris_object.create()
+    sleep(1)
+    for door in [seraph_giant_door1_object, seraph_giant_door2_object, seraph_main_door_left_object, seraph_main_door_right_object]:
+        door.set_device_position(0)
+    final_camera_shake_hop_on.set_all_players()
+    sleep(4)
+    final_camera_shake_hop_on.clear_filter()
+
+def run_out():
+    sc_run_out.wake()
+
+# The time is up and nobody is out: a white screen, and the chamber's blast kills who is still in it.
+script sc_run_out():
+    white_fade_hop_on.set_all_players()
+    final_camera_shake_hop_on.set_all_players()
+    replicator_explosion_killvolume_toggle.activate()
+    sleep(3)
+    replicator_explosion_killvolume_toggle.deactivate()
+    white_fade_hop_on.clear_filter()
+    final_camera_shake_hop_on.clear_filter()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

@@ -364,13 +364,6 @@ if [[ $together == 1 ]]; then
   # together-fresh.on: Our servers keep their own Guardians, so a new player starts with a new Guardian here instead of
   # a copy of the one their key's own store has (that one is the Test server's, with its test gear).
   if [[ $testset == 0 ]] && d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
-  # public-events.on, public-events-test.on: patrols run their public events and moving enemies (#1065), in both shared sets
-  # or the Test servers' alone; d1-orbit-env has already listed the ambient_* scripts.
-  if d1h_flag public-events.on || { [[ $testset == 1 ]] && d1h_flag public-events-test.on; }; then
-    echo D1_AH_PUBLIC_AMBIENT=1 >> "$RUN/together.env"
-    # the patrols' beacons, chests and nodes: lab/script-runner/tools/worldexport.py's folder
-    if [[ -d $D1H_PRIVATE/patrol-56578 ]]; then echo "D1_AH_PUBLIC_PATROL_CONTENT=$D1H_PRIVATE/patrol-56578" >> "$RUN/together.env"; fi
-  fi
   # chat.on, chat-test.on: the chat mod's server side, in both shared sets or the Test servers' alone. ShadNet takes the relay's vouched connections on 31317 (the
   # relay opens no such port for a client) and passes mod messages to the responder on 31318. What it keeps is under the
   # store root (a set may write there, not under D1H_PRIVATE); the hub folder is how the two sets reach each other.
@@ -394,6 +387,16 @@ if [[ $together == 1 ]]; then
     CHARSEL=1
     log "$name: a new Guardian can be made here and plays A Guardian Rises first"
   fi
+fi
+# Patrols run their public events and moving enemies (#1065; D1_AH_PUBLIC_AMBIENT in the templates) unless public-events.off is there.
+if d1h_flag public-events.off; then
+  echo D1_AH_PUBLIC_AMBIENT= > "$RUN/public-events.env"
+  merge_env "$RUN/public-events.env"
+  log "public events: off (public-events.off)"
+elif [[ -d $D1H_PRIVATE/patrol-56578 ]]; then
+  # the patrols' beacons, chests and nodes: lab/script-runner/tools/worldexport.py's folder
+  echo "D1_AH_PUBLIC_PATROL_CONTENT=$D1H_PRIVATE/patrol-56578" > "$RUN/public-events.env"
+  merge_env "$RUN/public-events.env"
 fi
 # Dev override (dev keys only, D1H_DEV_ENV_FILE): D1_* lines in that file replace (or add) those keys in the rendered
 # server environment, e.g. D1_ORACLE=<another build>. Absent or empty: no change.

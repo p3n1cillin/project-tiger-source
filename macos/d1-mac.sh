@@ -969,7 +969,8 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # The address is on d1-relay's own command line and nowhere else.
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
-    D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
+    # a Mac goes on with another player's PC (docs/players-pcs-take-over.md), but doesn't run the servers for others
+    D1_TAKEOVER_DIR="$D1_DATA/take-over" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     if (( RELAY80 )); then
         local r specs=()

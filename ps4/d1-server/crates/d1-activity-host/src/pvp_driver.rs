@@ -48,7 +48,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use crate::checkpoints::CharacterId;
-use crate::pvp_objectives::{self, Heard, Said, Shown, Stage};
+use crate::pvp_objectives::{self, Ammo, Heard, Said, Shown, Stage};
 use crate::pvp::{
     self, Boon, CountsFor, CrucibleData, CrucibleMatch, Launched, MatchEffect, MatchEvent, MatchPhase, MatchResult, Millis, ModeDef, PassageOutcome,
     PlaylistDef, PlayerStatsEntry, ScoreboardState, StatEntry, TeamStatsEntry, Timings, TrialsPassage,
@@ -95,6 +95,9 @@ pub mod incidents {
     /// "Mercy Rule Active", about nobody (0). The catalogue has no name for it; which it is was found by Project Golden Age.
     pub const MERCY_RULE: (u32, u32) = (2401, 0x9C36_D571);
 }
+
+/// How long the members' games may differ on whose a zone is (ours; a capture takes longer).
+const ZONE_REPORTS_SETTLE_MS: Millis = 1_500;
 
 /// What one client report says about the match.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -356,7 +359,7 @@ impl Default for DriverConfig {
 impl DriverConfig {
     /// `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0` keeps 1 through the countdown;
     /// `D1_AH_CRUCIBLE_SCORE_TO_WIN=TAG` sends `score_to_win` with that int type tag;
-    /// `D1_AH_CRUCIBLE_ANNOUNCE=1` says the mode and its beginning;
+    /// `D1_AH_CRUCIBLE_ANNOUNCE=1` says the mode and its beginning, who leads, the clock's calls and the end;
     /// `D1_AH_CRUCIBLE_REMATCH_MS`, `D1_AH_CRUCIBLE_COUNTDOWN_MS`, `D1_AH_CRUCIBLE_TRIALS_TICKET`.
     pub fn from_vars(var: impl Fn(&str) -> Option<String>) -> Self {
         let mut c = Self::default();
@@ -488,6 +491,8 @@ pub enum Publish {
     Say(Said),
     /// What is out on the map now.
     Show(Shown),
+    /// The ammo crates are put out.
+    Ammo(Ammo),
 }
 
 #[derive(Clone, Debug)]
@@ -604,6 +609,13 @@ pub struct MatchDriver {
     runs: HashMap<i32, TeamRun>,
     revives: HashMap<CharacterId, u32>,
     first_blood: bool,
+    /// How many of the clock's four calls are behind it, the side that led last, and whether a side was said to be about to win.
+    clock_calls: usize,
+    led: Option<i32>,
+    imminent: bool,
+    /// Of a free-for-all: who led last, and the records of its players as clients sent them, to name one.
+    first: Option<CharacterId>,
+    records: BTreeMap<CharacterId, crate::state::PlayerRecord>,
     /// Who waits to stand again, each player's kills by weapon type, each fireteam's since its last death, who carries the
     /// Spark, and whether a zone was taken.
     down: BTreeSet<CharacterId>,
@@ -622,6 +634,8 @@ pub struct MatchDriver {
     serial: u64,
     /// Whose each zone is, once its object has said so ([`Self::zone`]), and when holding them last counted.
     zones: BTreeMap<usize, Option<i32>>,
+    /// What a zone was before, and when that ended ([`MatchDriver::zone`]).
+    zones_before: BTreeMap<usize, (Option<i32>, Millis)>,
     held_at: Millis,
     /// Rounds: whose own game has said it is in the world, and until when the countdown waits for the others.
     arrived: BTreeSet<CharacterId>,
@@ -632,6 +646,11 @@ pub struct MatchDriver {
     away: BTreeSet<CharacterId>,
     /// What the match plays for, where the host puts it out itself; how many places the map has for it, and when something is due.
     shown: Shown,
+    /// The ammo crates: whether the map has them, how often they came, which heavy ones were announced, and from when the special ones count.
+    has_ammo: bool,
+    ammo: Ammo,
+    heavy_said: u32,
+    special_since: Option<(Millis, u32)>,
     /// Whose the Relic's zone was by its own last word.
     relic_owner: Option<i32>,
     places: usize,
@@ -698,6 +717,11 @@ impl MatchDriver {
             runs: HashMap::new(),
             revives: HashMap::new(),
             first_blood: false,
+            clock_calls: 0,
+            led: None,
+            imminent: false,
+            first: None,
+            records: BTreeMap::new(),
             down: BTreeSet::new(),
             with_type: HashMap::new(),
             fireteam_runs: HashMap::new(),
@@ -712,6 +736,7 @@ impl MatchDriver {
             physics_host: None,
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             zones: BTreeMap::new(),
+            zones_before: BTreeMap::new(),
             held_at: 0,
             arrived: BTreeSet::new(),
             hold_until: None,
@@ -719,6 +744,10 @@ impl MatchDriver {
             restarts: 0,
             away: BTreeSet::new(),
             shown: Shown::default(),
+            has_ammo: false,
+            ammo: Ammo::default(),
+            heavy_said: 0,
+            special_since: None,
             relic_owner: None,
             places: 0,
             last_place: None,
@@ -788,6 +817,9 @@ impl MatchDriver {
         // After the lifetime: with play the map's own things go out, and this says how they are now.
         if self.shown != Shown::default() {
             v.push(Publish::Show(self.shown));
+        }
+        if self.ammo != Ammo::default() {
+            v.push(Publish::Ammo(self.ammo));
         }
         v
     }
@@ -888,10 +920,12 @@ impl MatchDriver {
     fn round_begins(&mut self, round: u32) {
         tracing::info!("⭐ crucible: host {:#018x} round {round} begins", self.setup.host);
         (self.wipe_at, self.away) = (None, BTreeSet::new());
+        self.special_since = None;
         self.kills.clear();
         self.deaths.clear();
         self.assists.clear();
         self.told.clear();
+        self.zones_before.clear();
         self.zones.clear();
         self.down.clear();
         self.runner = None;
@@ -1122,6 +1156,11 @@ impl MatchDriver {
             tracing::warn!("crucible: a report from {reporter:#x}, who is not in host {:#018x}; dropped", self.setup.host);
             return;
         }
+        if let (Some(record), [who]) = (heard.record, &heard.players[..]) {
+            if self.members.contains_key(who) {
+                self.records.insert(*who, record);
+            }
+        }
         let about = self.about(reporter, heard);
         if ["player_spawned", "player_spawned_initial"].iter().any(|n| heard.has(n)) {
             self.down.remove(&about[0]);
@@ -1308,10 +1347,17 @@ impl MatchDriver {
     /// The object of zone `zone`, one of `of`, says whose it is (`None`: nobody's). Taking one is the team's `zone_captured`.
     pub fn zone(&mut self, zone: usize, of: usize, owner: Option<i32>, now: Millis) {
         self.advance_clock(now);
-        let was = self.zones.insert(zone, owner).flatten();
+        let was = self.zones.get(&zone).copied().flatten();
+        // Every member's game reports the zones: one that is a moment behind does not take the change back.
+        let late = self.zones_before.get(&zone).is_some_and(|(before, at)| *before == owner && now < at + ZONE_REPORTS_SETTLE_MS);
+        if owner != was && late {
+            return;
+        }
+        self.zones.insert(zone, owner);
         if owner == was {
             return;
         }
+        self.zones_before.insert(zone, (was, now));
         tracing::info!("⭐ crucible: host {:#018x} zone {zone}: {was:?} -> {owner:?}", self.setup.host);
         match (owner, was) {
             (Some(t), _) => {
@@ -1329,6 +1375,109 @@ impl MatchDriver {
     /// The match's map has the rows of what its mode plays for: `places` for a Relic, or one for a Spark. Without it nothing is put out.
     pub fn set_places(&mut self, places: usize) {
         self.places = places;
+    }
+
+    /// The match's map has ammo crates. Without them none is announced.
+    pub fn set_ammo(&mut self, has: bool) {
+        self.has_ammo = has;
+    }
+
+    /// What the announcer says of the clock and of who leads, where a match is not in rounds. No client says these itself (Project Golden
+    /// Age's reading of the game). In a free-for-all only a player some client
+    /// has reported on can be named.
+    fn lines_tick(&mut self) {
+        const CALLS: [(Millis, &str); 4] =
+            [(300, "pvp_five_minutes_remaining"), (60, "pvp_one_minute_remaining"), (30, "pvp_thirty_seconds_remaining"), (10, "pvp_ten_seconds_remaining")];
+        if self.lifetime != 3 || self.mode.rounds.is_some() {
+            return;
+        }
+        if let Some(end) = self.ends_at() {
+            let behind = CALLS.iter().filter(|(s, _)| self.now + s * 1000 >= end).count();
+            if behind > self.clock_calls {
+                self.clock_calls = behind;
+                // A match no longer than a call's time does not begin with it.
+                if self.playing_since.is_some_and(|t| self.now > t + 5_000) {
+                    self.say(Said::Plain(CALLS[behind - 1].1));
+                }
+            }
+        }
+        let near = self.mode.delays.get("imminent_within").copied().unwrap_or(0.0);
+        let goal = self.mode.goal().map_or(0.0, f64::from);
+        let imminent = |score: f64| near > 0.0 && score + near >= goal && score < goal;
+        if self.mode.is_ffa() {
+            let mut scores: Vec<(f64, CharacterId)> = self.members.values().map(|m| (self.m.scoreboard.player_stat(m.id(), pvp::score_hash()), m.id())).collect();
+            scores.sort_by(|a, b| b.0.total_cmp(&a.0));
+            let [(score, who), (second, _), ..] = scores[..] else { return };
+            let Some(record) = self.records.get(&who).copied().filter(|_| score > second) else { return };
+            if self.first.replace(who) != Some(who) {
+                self.say(Said::Player("pvp_ffa_gained_the_lead", record));
+            }
+            if imminent(score) && !std::mem::replace(&mut self.imminent, true) {
+                self.say(Said::Player("pvp_victory_imminent_ffa", record));
+            }
+            return;
+        }
+        let mut scores: Vec<(f64, i32)> = (0..i32::from(self.mode.teams)).map(|t| (self.m.scoreboard.team_score(t), t)).collect();
+        scores.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let [(first, side), (second, _), ..] = scores[..] else { return };
+        if first <= second {
+            return;
+        }
+        if self.led != Some(side) {
+            // Both lines are about the side that leads now: each client says the one that is true for its player.
+            self.say(Said::Side("pvp_team_gained_the_lead", side));
+            if self.led.replace(side).is_some() {
+                self.say(Said::Side("pvp_team_lost_the_lead", side));
+            }
+        }
+        if imminent(first) && !std::mem::replace(&mut self.imminent, true) {
+            self.say(Said::Side("pvp_victory_imminent", side));
+        }
+    }
+
+    /// The ammo crates by the clock. The heavy ones come `heavy_most` times, `heavy_every` after one another and announced before. The
+    /// special ones come again and again: nobody says when one is taken, so all are put out each time. In rounds their time begins with the
+    /// round, and no heavy ones come: which round has them the content does not say.
+    fn ammo_tick(&mut self) {
+        let Some(since) = self.playing_since.filter(|_| self.lifetime == 3 && self.has_ammo) else { return };
+        let playing = matches!(self.phase(), MatchPhase::Playing { .. });
+        if self.mode.rounds.is_none() {
+            let every = self.delay("heavy_every");
+            let n = self.ammo.heavy + 1;
+            let after = every * Millis::from(n);
+            let most = self.mode.delays.get("heavy_most").copied().unwrap_or(0.0);
+            let in_time = self.mode.time_limit_s.is_none_or(|s| after < Millis::from(s) * 1000);
+            if every > 0 && f64::from(n) <= most && in_time {
+                let told = self.delay("heavy_warned");
+                if self.heavy_said < n && self.now >= since + after - every.saturating_sub(told) {
+                    self.heavy_said = n;
+                    self.published.push(Publish::Say(Said::Plain("pvp_heavy_ammo_warning")));
+                }
+                if self.now >= since + after {
+                    // ⚠ Project Golden Age's guess: one crate for a free-for-all and the small Clash modes.
+                    let alone = self.mode.is_ffa() || ["skirmish", "doubles"].contains(&self.mode.id.as_str());
+                    self.ammo = Ammo { heavy: n, alone, ..self.ammo };
+                    self.ammo_out("heavy");
+                    self.published.push(Publish::Say(Said::Plain("pvp_heavy_ammo_spawn")));
+                }
+            }
+        }
+        let (first, every) = (self.delay("special_first"), self.delay("special_every"));
+        if !playing || first == 0 || every == 0 {
+            return;
+        }
+        let start = if self.mode.rounds.is_some() { self.now } else { since };
+        let (from, came) = *self.special_since.get_or_insert((start, 0));
+        if self.now >= from + first + every * Millis::from(came) {
+            self.special_since = Some((from, came + 1));
+            self.ammo.special += 1;
+            self.ammo_out("special");
+        }
+    }
+
+    fn ammo_out(&mut self, kind: &str) {
+        tracing::info!("⭐ crucible: host {:#018x}: the {kind} ammo is out ({:?})", self.setup.host, self.ammo);
+        self.published.push(Publish::Ammo(self.ammo));
     }
 
     /// What is out on the map now.
@@ -1774,6 +1923,8 @@ impl MatchDriver {
         self.rift_tick();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
+        self.ammo_tick();
+        self.lines_tick();
         if let (Some(at), 6) = (self.results_at, self.lifetime) {
             if now >= at + self.shared.config.postgame_ms {
                 self.set_lifetime(7);
@@ -1806,6 +1957,7 @@ impl MatchDriver {
                             }
                             MatchPhase::SuddenDeath { round } if self.mode.rounds.is_some() => {
                                 tracing::info!("⭐ crucible: host {:#018x} round {round}: its time is over, the zone decides", self.setup.host);
+                                self.zones_before.clear();
                                 self.zones.clear(); // what it said before it was open does not count
                                 self.published.push(Publish::Tiebreaker);
                                 for (index, _) in [incidents::OVERTIME, incidents::CAPTURE_THE_ZONE] {
@@ -1848,6 +2000,9 @@ impl MatchDriver {
             self.setup.host, r.winning_team, r.team_scores, r.round_wins, if r.mercy { ", mercy" } else { "" }
         );
         self.results_at = Some(self.now);
+        if let Some(t) = r.winning_team.filter(|_| !self.mode.is_ffa()) {
+            self.say(Said::Side("pvp_game_over", t));
+        }
         self.set_lifetime(6);
         self.grant(r);
     }
@@ -2431,7 +2586,7 @@ pub(crate) mod tests {
             assert_eq!(worth(&mut m, 1, 2), more, "{} zones", z + 1);
             assert_eq!(worth(&mut m, 2, 1), 100.0, "the other side holds none");
         }
-        m.zone(1, 3, None, 12_000);
+        m.zone(1, 3, None, 13_000);
         assert_eq!(worth(&mut m, 1, 2), 200.0, "a zone nobody has is nobody's");
         // Zone Control pays nothing for a kill, with zones or without.
         let mut m = play(0x5DBE_3FC3);
@@ -2493,6 +2648,8 @@ pub(crate) mod tests {
         }
         m.zone(0, 3, Some(0), 11_000);
         m.zone(0, 3, Some(0), 11_500);
+        m.zone(0, 3, None, 11_600); // another member's game, a moment behind
+        m.zone(0, 3, Some(0), 11_700);
         assert_eq!(score(&m), (75.0, 0.0));
         m.zone(0, 3, None, 20_000);
         m.zone(0, 3, Some(1), 22_000);
@@ -2576,6 +2733,12 @@ pub(crate) mod tests {
 
     /// A match of `mode` for two, a side each, in play from 10 s on, on a map with `places` for a Relic.
     fn two_sides(mode: &str, places: usize) -> MatchDriver {
+        let m = for_two(mode, places);
+        assert_eq!((m.lifetime(), m.member(id(1)).unwrap().team, m.member(id(2)).unwrap().team), (3, Some(0), Some(1)));
+        m
+    }
+
+    fn for_two(mode: &str, places: usize) -> MatchDriver {
         let d = data();
         let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
         let mut m = MatchDriver::new(MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, mode, None), expected_players: Some(2), fireteams: vec![] }, shared(&rewards), 0).unwrap();
@@ -2583,8 +2746,109 @@ pub(crate) mod tests {
         m.join(Member::new(identity(1, 11), Some(0), 11), 0);
         m.join(Member::new(identity(2, 22), Some(1), 22), 0);
         m.tick(10_000);
-        assert_eq!((m.lifetime(), m.member(id(1)).unwrap().team, m.member(id(2)).unwrap().team), (3, Some(0), Some(1)));
         m
+    }
+
+    /// The crates come by the content's clock, the heavy ones with their two lines; without crates on the map nothing is said.
+    #[test]
+    fn the_ammo_crates_come_by_the_clock() {
+        let run = |mode: &str, has: bool, to: u64| {
+            let mut m = for_two(mode, 0);
+            m.set_ammo(has);
+            let mut seen = Vec::new();
+            for s in 10..=to {
+                let from = m.published().len();
+                m.tick(s * 1000);
+                seen.extend(m.published()[from..].iter().filter_map(|p| match p {
+                    Publish::Say(said) if said.name().starts_with("pvp_heavy") => Some((s - 10, said.name().to_string())),
+                    Publish::Ammo(a) => Some((s - 10, format!("{} {} {}", a.heavy, a.alone, a.special))),
+                    _ => None,
+                }));
+            }
+            seen
+        };
+        let heavy = |seen: Vec<(u64, String)>| seen.into_iter().filter(|(_, w)| w.starts_with("pvp_heavy")).map(|(s, w)| (s, w.ends_with("warning"))).collect::<Vec<_>>();
+        let clash = run("clash", true, 620);
+        assert_eq!(clash[..2], [(60, "0 false 1".to_string()), (120, "0 false 2".into())]);
+        assert!(clash.contains(&(300, "1 false 4".into())), "{clash:?}");
+        assert_eq!(heavy(clash), [(285, true), (300, false)], "once in a match");
+        assert!(run("rumble", true, 320).contains(&(300, "1 true 4".into())), "the one in the middle");
+        assert_eq!(heavy(run("mayhem", true, 200)), [(75, true), (90, false), (165, true), (180, false)]);
+        assert!(run("clash", false, 320).is_empty());
+    }
+
+    /// The announcer's lines of a Clash: who leads, that one is about to win, and the clock's calls, each once.
+    #[test]
+    fn the_announcer_says_who_leads_and_how_long_there_is() {
+        let mut m = for_two("clash", 0);
+        Arc::get_mut(&mut m.shared).unwrap().config.announce = true;
+        let mut from = m.published().len();
+        let mut said = |m: &mut MatchDriver, t: u64| {
+            m.tick(t * 1000);
+            let new: Vec<(String, Option<i32>)> = m.published()[from..].iter().filter_map(|p| match p {
+                Publish::Say(Said::Side(n, t)) => Some((n.to_string(), Some(*t))),
+                Publish::Say(Said::Plain(n)) => Some((n.to_string(), None)),
+                _ => None,
+            }).collect();
+            from = m.published().len();
+            new
+        };
+        let line = |n: &str, t| (n.to_string(), t);
+        let (gained, lost) = ("pvp_team_gained_the_lead", "pvp_team_lost_the_lead");
+        assert!(said(&mut m, 20).is_empty(), "nobody leads");
+        let goal = f64::from(m.mode.goal().unwrap());
+        let has = |m: &mut MatchDriver, t, points| m.m.scoreboard.set_team_stat(t, pvp::score_hash(), points);
+        has(&mut m, 1, goal / 2.0);
+        assert_eq!(said(&mut m, 21), [line(gained, Some(1))]);
+        has(&mut m, 0, goal / 2.0);
+        assert!(said(&mut m, 22).is_empty(), "level");
+        has(&mut m, 0, goal - 1_000.0);
+        assert_eq!(said(&mut m, 23), [line(gained, Some(0)), line(lost, Some(0)), line("pvp_victory_imminent", Some(0))], "1000 before the limit");
+        let end = m.ends_at().unwrap() / 1000;
+        assert!(said(&mut m, end - 301).is_empty());
+        for (left, name) in [(300, "pvp_five_minutes_remaining"), (60, "pvp_one_minute_remaining"), (30, "pvp_thirty_seconds_remaining"), (10, "pvp_ten_seconds_remaining")] {
+            assert_eq!(said(&mut m, end - left), [line(name, None)]);
+        }
+        assert_eq!(said(&mut m, end), [line("pvp_game_over", Some(0))]);
+    }
+
+    /// In a free-for-all it names the player, once a client's report had their record.
+    #[test]
+    fn the_announcer_names_who_leads_a_free_for_all() {
+        let mut m = for_two("rumble", 0);
+        Arc::get_mut(&mut m.shared).unwrap().config.announce = true;
+        let goal = f64::from(m.mode.goal().unwrap());
+        let said = |m: &mut MatchDriver, t: u64, points: f64| {
+            let from = m.published().len();
+            m.m.scoreboard.set_player_stat(id(1), pvp::score_hash(), points);
+            m.tick(t);
+            m.published()[from..].iter().filter_map(|p| if let Publish::Say(Said::Player(n, r)) = p { Some((*n, r[0])) } else { None }).collect::<Vec<_>>()
+        };
+        assert!(said(&mut m, 20_000, 100.0).is_empty(), "nobody has reported on them");
+        m.heard(id(1), &Heard { players: vec![id(1)], record: Some([7; 26]), ..Heard::default() }, 20_100);
+        assert_eq!(said(&mut m, 21_000, 100.0), [("pvp_ffa_gained_the_lead", 7)]);
+        assert_eq!(said(&mut m, 22_000, goal - 250.0), [("pvp_victory_imminent_ffa", 7)]);
+        assert!(said(&mut m, 23_000, goal - 200.0).is_empty());
+    }
+
+    /// In rounds the special crates' time begins with each round, and no heavy ones come.
+    #[test]
+    fn a_rounds_special_crates_count_from_its_beginning() {
+        let start = || {
+            let mut m = for_two("crimson_doubles", 0);
+            m.set_ammo(true);
+            let begins = (10..200).map(|s| s * 1000).find(|t| { m.tick(*t); matches!(m.phase(), MatchPhase::Playing { .. }) }).unwrap();
+            (m, begins)
+        };
+        let to = |m: &mut MatchDriver, t: u64| { m.tick(t); m.ammo };
+        let (mut m, begins) = start();
+        assert_eq!(to(&mut m, begins + 29_500), Ammo::default());
+        assert_eq!((to(&mut m, begins + 30_000).special, to(&mut m, begins + 74_500).special), (1, 1));
+        assert_eq!(to(&mut m, begins + 75_000), Ammo { special: 2, ..Ammo::default() }, "45 s later, and nothing heavy");
+        let (mut m, begins) = start();
+        to(&mut m, begins + 30_000);
+        m.round_begins(2);
+        assert_eq!([40_000, 69_500, 70_000].map(|t| to(&mut m, begins + t).special), [1, 1, 2], "30 s into the next round");
     }
 
     fn says(names: &[&str], who: Option<u64>) -> Heard {

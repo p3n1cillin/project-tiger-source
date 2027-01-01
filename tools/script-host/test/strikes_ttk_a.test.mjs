@@ -392,6 +392,83 @@ it("Shield Brothers' engine bay and hall squads are placed on the task that has 
   }
 });
 
+it("Blighted Chalice's wormway names the boss safeguard hop-on and ends the knight's fight when he gets away", () => {
+  const w = "strike_kingpin";
+  const text = readFileSync(join(SCRIPTS, w, "es", w, w, "strike_kingpin_wormway.es"), "utf8");
+  assert.match(text, /^hop_on ho_boss_safeguard$/m, "the hop-on is declared");
+  assert.match(text, /^object_filter of_boss_safeguard$/m, "the filter is declared");
+  assert.match(text, /of_boss_safeguard\.add\(sq_boss\)/, "the filter names the knight");
+  assert.match(text, /ho_boss_safeguard\.set_filter\(of_boss_safeguard\)/, "the hop-on reads the filter");
+  assert.match(text, /sq_boss__knight\.get_health_fraction\(\) < 0\.05 or group_dead\(\[sq_boss\]\)/, "the fight ends when he gets away, not at his fall");
+  assert.match(text, /sq_boss\.remove\(\)/, "he leaves, not killed");
+});
+
+const chalice = bundlesPathFor("strike_kingpin", process.env);
+const noChalice = !findBullshcript() ? "no built BullShcript checkout" : !chalice ? "no content export (set D1_BUNDLES_DIR)" : false;
+if (noChalice) console.log(`# Malok in the wormway skipped: ${noChalice}`);
+// The safeguard takes every kind of damage times 0: on him while he fights, his health never falls and nothing ends the fight.
+it("Blighted Chalice: Malok can be hurt in the wormway, and only as he gets away is he out of reach, for 8 s (replay)", { skip: noChalice }, async () => {
+  const w = "strike_kingpin", WORMWAY = 0xa773c623;
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(chalice);
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, w)), bundles);
+  const session = await ActivitySession.create({
+    activity: w, assist: { kinds: new Set(["trigger", "ready", "interactable"]), seconds: 2 }, bs, bundles, emit: () => undefined,
+    incidents: IncidentTable.load(), phaseIndex: 1, scripts,
+  });
+  const rows = bundles.bundles.find((b) => b.bundle >>> 0 === WORMWAY).rows;
+  const index = (name) => rows.find((r) => r.name === name).typeIndex;
+  const phases = [], falls = [], seen = new Set();
+  let safeguard = false, there = false;
+  const send = (msg) => {
+    for (const m of session.handle(msg)) {
+      if (m.type === "phase") phases.push(m.name);
+      for (const c of m.type === "rows" ? m.changes : []) {
+        if (c.item.bundle >>> 0 !== WORMWAY) continue;
+        if (c.item.typeId === 24 && c.item.typeIndex === index("ho_boss_safeguard")) safeguard = Boolean(c.state.filter);
+        if (c.kind !== "squad") continue;
+        if (c.item.typeIndex === index("sq_boss")) there = c.state.bodies > 0;
+        else if (c.state.bodies > 0 && !seen.has(c.item.typeIndex)) {
+          seen.add(c.item.typeIndex);
+          falls.push({ at: session.runtime.now, bodies: c.state.bodies, of: { bundle: c.item.bundle, type_index: c.item.typeIndex } });
+        }
+      }
+    }
+  };
+  // everybody but him stands for 3 s and falls
+  const tick = () => {
+    send({ type: "tick", now: session.ticks + 1 });
+    for (const f of [...falls]) {
+      const age = session.runtime.now - f.at;
+      if (!f.up && age > 0.5) { f.up = true; send({ type: "squad_alive", ...f.of, count: f.bodies }); }
+      if (age < 3) continue;
+      falls.splice(falls.indexOf(f), 1);
+      send({ type: "squad_tally", ...f.of, tally: [f.bodies] });
+      send({ type: "squad_alive", ...f.of, count: 0 });
+    }
+  };
+  const run = (seconds, until = () => false) => { for (let i = 0; i < seconds * session.tickHz && !until(); i++) tick(); };
+  const tell = (type, name, more) => send({ type, bundle: WORMWAY, type_index: index(name), ...more });
+  const health = (fraction) => tell("actor_health", "sq_boss__knight", { fraction });
+  send({ type: "start" });
+  send({ type: "player_spawned", key: "0" });
+  run(900, () => there);
+  assert.ok(there, "he comes");
+  assert.equal(safeguard, false, "he can be hurt as he comes");
+  tell("squad_alive", "sq_boss", { count: 1 });
+  run(5);
+  health(0.2);
+  run(5);
+  assert.deepEqual([safeguard, there], [false, true], "and as he fights");
+  health(0.04);
+  run(2);
+  assert.deepEqual([safeguard, there], [true, true], "out of reach as he gets away");
+  run(8);
+  assert.deepEqual([safeguard, there], [false, false], "8 s later he is gone, and the safeguard with him");
+  run(30, () => phases.includes("goto_lowercitadel_phase"));
+  assert.ok(phases.includes("goto_lowercitadel_phase"), `the strike goes on: ${phases}`);
+});
+
 const crux = bundlesPathFor("strike_overlord", process.env);
 const noCrux = !findBullshcript() ? "no built BullShcript checkout" : !crux ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (noCrux) console.log(`# Shield Brothers' reinforcements skipped: ${noCrux}`);

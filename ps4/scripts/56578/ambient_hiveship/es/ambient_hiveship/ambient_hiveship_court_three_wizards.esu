@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_three_wizards.esu
+#
+# Alzok Dal, Gornuk Dal and Zyrok Dal (rows ring_of_blood_3wizards.*): three Wizards who bring each
+# other back; the fight is won when all three are down at once. Rows: who they are, the enemies with
+# them and where they come out. Ours: how many and how often. Our name for the class.
+
+squad fodder_squad
+static_array<ambient_hiveship_court_wizard, 3> wizard_placement
+player_objective _player_objective
+int fodder = 6
+int fodder_after = 15
+
+def arm(everywhere):
+    for wizard in wizard_placement:
+        wizard._squad.set_objective(everywhere)
+        wizard._squad.set_task(0)
+    fodder_squad.set_objective(everywhere)
+    fodder_squad.set_task(0)
+
+def begin():
+    for wizard in wizard_placement:
+        wizard.begin()
+    sc_fodder.restart()
+
+script sc_fodder():
+    while true:
+        sleep(5)
+        fodder_squad.place(fodder)
+        sleep_until(fodder_squad.held_down(1), 1)
+        fodder_squad.remove()
+        sleep(fodder_after)
+
+def is_beaten():
+    return wizard_placement[0].is_down() and wizard_placement[1].is_down() and wizard_placement[2].is_down()
+
+def mark():
+    for wizard in wizard_placement:
+        if not wizard.is_down():
+            return wizard._squad__wizard
+    return wizard_placement[0]._squad__wizard
+
+def goes():
+    sc_fodder.kill()
+    for wizard in wizard_placement:
+        wizard.goes()
+    fodder_squad.activate_temperament("temper_despawn")
+
+def is_gone():
+    for wizard in wizard_placement:
+        wizard.is_gone()
+    fodder_squad.remove()
+    fodder_squad.deactivate_temperament("temper_despawn")

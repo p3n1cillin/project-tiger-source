@@ -78,12 +78,20 @@ pub fn now() -> i64 {
 }
 
 /// `flags` with the week's flags of every group that still fits into `room` entries, whole groups only (half a list
-/// would name the wrong modifiers), and the groups left out. With the schedule's clock served as well (`clock`), the
-/// flags it turns on by itself need no entry and make room.
+/// would name the wrong modifiers), and the groups left out. Where they don't all fit and the schedule's clock is served
+/// as well (`clock`), the flags it turns on by itself need no entry and make room.
 pub fn with_week(flags: &[u16], room: usize, now: i64, clock: Option<i64>) -> (Vec<u16>, Vec<&'static Group>) {
     let settled = &table().0;
     let by_itself = |f: &u16| clock.is_some_and(|c| c >= settled.since) && settled.flags.contains(f);
-    let (mut out, mut left) = (flags.iter().copied().filter(|f| !by_itself(f)).collect::<Vec<u16>>(), Vec::new());
+    let whole = fill(flags.to_vec(), room, now);
+    if whole.1.is_empty() {
+        return whole;
+    }
+    fill(flags.iter().copied().filter(|f| !by_itself(f)).collect(), room, now)
+}
+
+fn fill(mut out: Vec<u16>, room: usize, now: i64) -> (Vec<u16>, Vec<&'static Group>) {
+    let mut left = Vec::new();
     for g in groups() {
         let new: Vec<u16> = g.flags(now).iter().copied().filter(|f| !out.contains(f)).collect();
         if out.len() + new.len() <= room {
@@ -155,5 +163,7 @@ mod tests {
             assert!(!out.contains(&419) && out.contains(&98), "419 is the schedule's, 98 is not");
         }
         assert!(with_week(&base, 50, now, None).0.contains(&419), "no clock, no schedule");
+        let (out, left) = with_week(&base[..10], 50, now, Some(now));
+        assert!(left.is_empty() && out[..10] == base[..10], "with room for all, nothing is left to the schedule");
     }
 }

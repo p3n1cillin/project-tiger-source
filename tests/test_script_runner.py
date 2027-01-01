@@ -48,6 +48,29 @@ class ScriptRunnerTests(unittest.TestCase):
         self.assertIsNone(places(bytes(d)), 'not an object')
         self.assertEqual([kind_of(n) for n in ('chest_mc_2', 'thorium_a', 'door_1', '', None)], ['chest', 'node', None, None, None])
 
+    def test_every_public_area_has_its_chests_and_its_nodes(self):
+        """Some rows are named after where they are (the Dreadnaught's `breech_ribs`): their bundle says what they are."""
+        sys.path.insert(0, str(RUNNER / 'tools'))
+        from lootplaces import BUNDLES, kind_of
+        self.assertEqual([kind_of('breech_ribs', 0xD5746685), kind_of('cs_arena', 0x47B3F8B0), kind_of('breech_ribs')], ['node', 'chest', None])
+        tables = REPO / 'ps4' / 'fixtures' / '56578' / 'worlds'
+        rows = {}       # bundle tag -> the bundle and its rows' kinds
+        for line in (tables / 'bundles.tsv').read_text(encoding='utf-8').splitlines():
+            f = line.split('\t')
+            if f[0].startswith('0x') and int(f[1], 16) in BUNDLES:
+                rows[f[0]] = (int(f[1], 16), {r.split(':')[0] for r in f[3].split()})
+        self.assertEqual({b for b, _ in rows.values()}, set(BUNDLES))
+        self.assertTrue(all(kinds == {'4'} for _, kinds in rows.values()), 'a bundle of chests or nodes holds objects and nothing else')
+        areas = {}      # of the two worlds, by area: what BUNDLES says is there
+        for line in (tables / 'slice-sets.tsv').read_text(encoding='utf-8').splitlines():
+            f = line.split('\t')
+            if f[0] in ('ambient_hiveship', 'ambient_cosmo_plaguelands'):
+                found = {BUNDLES[rows[t][0]] for t in f[10].split(',') if t in rows}
+                if found:
+                    areas[f[0], f[1]] = found
+        self.assertEqual({a for a, found in areas.items() if 'node' in found},
+                         {('ambient_hiveship', a) for a in ('8', '72', '152')} | {('ambient_cosmo_plaguelands', a) for a in ('8', '48', '112')})
+
     def test_every_script_in_the_repository_parses(self):
         files = [p for p in sorted((REPO / 'ps4' / 'scripts' / '56578').rglob('*')) if p.suffix in SCRIPT_EXT and p.is_file()]
         self.assertGreater(len(files), 1000, 'the project scripts')

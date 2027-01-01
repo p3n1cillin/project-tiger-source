@@ -1,0 +1,101 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_taken_friends.esu
+#
+# Mengoor and Cra'adug (rows ring_of_blood_taken_friends.*): a Hive Knight with a Cleaver and a Taken one
+# with a Boomer. Nothing hurts either while they are apart ("Knight shields weaken when close
+# together.", the row's text): that is the effect invulnerability_management_hopon, which the script puts
+# on both. It is taken off once one of them is dead: the other can be hurt then (players' knowledge of the
+# original). Rows: the two, their orders (the Taken one has three places, left, middle and right), the
+# enemies with them. Ours: how many, how often, and that the Taken one changes his place every 20 s. Our
+# name for the class. Not written: the performance out of the puddles.
+
+ambient_hiveship_court_spawner knight_boss_spawner
+squad taken_boss_squad
+squad_member taken_boss_squad__taken_knight
+squad taken_fodder_squad
+squad hive_fodder_squad
+hop_on invulnerability_management_hopon
+object_filter invulnerabilty_filter
+objective _objective
+player_objective _player_objective
+int side = 1             # of the Taken one: 1 left, 2 middle, 3 right (the orders of that number)
+
+def arm(everywhere):
+    knight_boss_spawner._squad.set_objective(_objective)
+    knight_boss_spawner._squad.set_task("hive_boss_task")
+    taken_boss_squad.set_objective(_objective)
+    taken_boss_squad.set_task(1)
+    for sq in [taken_fodder_squad, hive_fodder_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+    invulnerabilty_filter.add(knight_boss_spawner._squad)
+    invulnerabilty_filter.add(taken_boss_squad)
+
+def begin():
+    invulnerability_management_hopon.set_filter(invulnerabilty_filter)
+    knight_boss_spawner.comes()
+    taken_boss_squad__taken_knight.place()
+    sc_place.restart()
+    sc_alone.restart()
+    sc_hive.restart()
+    sc_taken.restart()
+
+def taken_one_is_down():
+    return taken_boss_squad__taken_knight.get_health_fraction() <= 0
+
+script sc_place():
+    side = 1
+    while true:
+        taken_boss_squad.set_task(side)
+        sleep(20)
+        side = side % 3 + 1
+
+script sc_alone():
+    sleep(8)
+    sleep_until(taken_one_is_down() or knight_boss_spawner.is_down(), 0.5)
+    invulnerability_management_hopon.clear_filter()
+
+script sc_hive():
+    while true:
+        sleep(6)
+        hive_fodder_squad.remove()
+        hive_fodder_squad.place(6)
+        sleep_until(hive_fodder_squad.held_down(1), 1)
+        sleep(12)
+
+script sc_taken():
+    while true:
+        sleep(20)
+        taken_fodder_squad.remove()
+        taken_fodder_squad.activate_temperament("temper_blight_spawn")
+        taken_fodder_squad.place(2)
+        sleep(3)
+        taken_fodder_squad.deactivate_temperament("temper_blight_spawn")
+        sleep_until(taken_fodder_squad.held_down(1), 1)
+
+def is_beaten():
+    return taken_one_is_down() and knight_boss_spawner.is_down()
+
+def mark():
+    if taken_one_is_down():
+        return knight_boss_spawner._squad__hive
+    return taken_boss_squad__taken_knight
+
+def goes():
+    for thread in [sc_place, sc_alone, sc_hive, sc_taken]:
+        thread.kill()
+    invulnerability_management_hopon.clear_filter()
+    knight_boss_spawner.goes()
+    taken_fodder_squad.deactivate_temperament("temper_blight_spawn")
+    for sq in [taken_boss_squad, taken_fodder_squad, hive_fodder_squad]:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    knight_boss_spawner.is_gone()
+    taken_boss_squad__taken_knight.remove()
+    for sq in [taken_fodder_squad, hive_fodder_squad]:
+        sq.remove()
+    for sq in [taken_boss_squad, taken_fodder_squad, hive_fodder_squad]:
+        sq.deactivate_temperament("temper_despawn")

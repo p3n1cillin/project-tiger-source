@@ -272,10 +272,11 @@ a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
 
-### Public events (`public-events.on`, or `public-events-test.on` for the Test servers' set alone)
+### Public events (off with `public-events.off`)
 
-Patrols then run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1`). It counts from the
-set's next start.
+Patrols run public events, enemies on the move and Taken invasions (`D1_AH_PUBLIC_AMBIENT=1` in `sessions/orbit.env`) in every
+set, unless the flag file is there. It counts from the set's next start. The older `public-events.on` and
+`public-events-test.on` do nothing any more.
 
 Patrol beacons, chests and material nodes also need the patrols' own content export (`lab/script-runner/README.md`, "Patrols") in
 `<D1H_PRIVATE>/patrol-56578`. Without it the rest runs, and no beacon can be used.
@@ -362,6 +363,9 @@ It ignores `together-fresh.on` and `together-new.on`: each player starts from a 
 and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
 store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too. While the file `D1R_DIRECT_FILE` names exists,
 its players' own UDP goes straight from PC to PC where that works (`crates/d1-relay/src/direct.rs`).
+While the file `D1R_TAKEOVER_FILE` names exists, the players of `together` can go on without us when we are gone
+([docs/players-pcs-take-over.md](../../docs/players-pcs-take-over.md)). Before an update write the time it is over at the latest into it
+(`date -d '+10 minutes' +%s`): until then nobody takes over. Without the file nobody ever does.
 
 ## Settings
 

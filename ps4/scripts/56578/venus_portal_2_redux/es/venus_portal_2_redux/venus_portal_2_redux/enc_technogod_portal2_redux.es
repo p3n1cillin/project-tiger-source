@@ -14,8 +14,11 @@
 # have one) for the new pf_kill_taken objective, and a Taken Archon (sq_boss_taken,
 # ultra captain member) for pf_summon_taken_boss and pf_kill_taken_boss. The order,
 # and which squads go with which objective, are ours. The skiffs fly in,
-# wait and leave (tools/strike-gen/ships.mjs). Not written: the invincible
-# hop-on, the boss monitor's use, the filters, the squad
+# wait and leave (tools/strike-gen/ships.mjs). Written: the invincible hop-on with
+# the boss filter as the Archon comes at the coffin summon (the base world's rows put
+# the hop-on row beside the boss and the coffin, and the base has no other boss); it
+# ends on the clock alone (open value: ours). Not written: the boss
+# monitor's use, the other filters, the squad
 # groups (the rows list no children), the AI objective, the props.
 
 @activity_bundle("enc_technogod_portal2_redux")
@@ -28,6 +31,8 @@ trigger_volume tv_summon_boss
 player_trigger pt_summon_boss bind(tv_summon_boss)
 squad_member sq_boss__ultra_captain
 squad_member sq_boss_taken__ultra_captain
+hop_on ho_invincible
+object_filter of_boss
 squad sq_boss
 squad sq_boss_taken
 squad sq_vex
@@ -695,10 +700,18 @@ def at_coffin():
 def begin_boss():
     sc_boss.wake()
 
-# The Archon first, his support while he stands, as in the base world.
+# The Archon first, his support while he stands, as in the base world. He is invincible as he
+# comes at the coffin summon, on the base world's rows (the hop-on row sits beside the boss
+# and the coffin, and the base has no other boss); the hop-on ends on this clock alone, so he
+# cannot stay invincible.
 script sc_boss():
+    of_boss.clear()
+    of_boss.add(sq_boss)
+    ho_invincible.set_filter(of_boss)
     place_group([sq_boss])
     sc_boss_waves.wake()
+    sleep(14)  # open value: ours; no row gives the length and this world has no capture
+    ho_invincible.clear_filter()
     wait_fall(sq_boss__ultra_captain)
     sc_boss_waves.kill()
     soul_coffin_prefab.drop()

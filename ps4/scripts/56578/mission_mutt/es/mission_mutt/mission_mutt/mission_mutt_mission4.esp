@@ -7,7 +7,8 @@
 # order of their names (ours): mutt_tomb_goto_generic_objective (done once the tomb's duct squads,
 # the dropdown, mid-level, defence and anchor squads, are dead; inferred) and
 # mutt_tomb_find_elev_interact_objective (a Ghost scans the monitor, monitor_ghost_link). The tomb
-# bundle (bundle_eff29b22, slice 152) places the duct squads as the first starts.
+# bundle (bundle_eff29b22, slice 152) places the duct squads as the first starts, and hangs the
+# three Iron Lords in the chamber.
 
 mission_mutt_objective mutt_tomb_goto_generic_objective
 nav_point mutt_tomb_goto_nav_point
@@ -29,6 +30,7 @@ script sc_moments():
 
 script main():
     sc_moments.wake()
+    bundle_eff29b22.hang_lords()
     mutt_tomb_goto_generic_objective.announce()
     mutt_tomb_goto_generic_objective._player_objective.nav_point_activate(mutt_tomb_goto_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.begin_hvac()

@@ -39,13 +39,16 @@ pub mod infusion;
 pub mod item_lock;
 pub mod kill_xp;
 pub mod packages;
+pub mod radiant_light;
 pub mod record_books;
 pub mod reputation_boost;
+pub mod runes;
 pub mod sleeper;
 pub mod snapshot;
 pub mod starter_quest;
 pub mod store_io;
 pub mod talents;
+pub mod telemetry;
 pub mod trials;
 
 use d1_bap::investment_ops::{self as ops, Request};
@@ -192,7 +195,7 @@ fn reputation_of(content: i16) -> Option<(&'static str, u32)> {
 /// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     let content = item.index as u16;
-    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some();
+    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some() || telemetry::is_one(item.index);
     on && !item.instanced && item.instance == 0 && n > 0 && used()
 }
 
@@ -293,6 +296,10 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
                 let used = use_one(&mut after, item)?;
                 format!("{used}, {}", bounties::mote_xp(&mut after, store_io::curves().as_ref())?)
             }
+            Job::Consume(item) if telemetry::is_one(item.index) => {
+                let used = use_one(&mut after, item)?;
+                format!("{used}, {}", telemetry::used(&mut after, item.index, crate::player_store::unix_now()).unwrap_or_default())
+            }
             Job::Consume(item) if item.index == coins::COINS => format!("{}, {}", use_one(&mut after, item)?, coins::used(&mut after)),
             Job::Consume(item) => {
                 if SYNTHESES.contains(&item.index) {
@@ -337,6 +344,11 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
         });
     }
     if let (Job::Consume(item), true) = (&job, result.is_ok()) {
+        if item.index == MOTE {
+            crate::vendor::spawn_as_player(|| {
+                starter_quest::on_counted(counts::Event::Medal("mote"), 0);
+            });
+        }
         if let Some(faction) = reputation_boost::faction(item.index) {
             crate::vendor::spawn_as_player(move || reputation_boost::share(faction));
         }

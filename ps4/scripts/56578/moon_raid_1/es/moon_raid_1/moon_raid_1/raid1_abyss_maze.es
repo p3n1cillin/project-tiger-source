@@ -119,11 +119,16 @@ script ss_abyss():
         sq_thrall[i].set_objective(obj_grid)
     for sq in sq_thrall_triggered:
         sq.set_objective(obj_grid)
-    for sq in sq_knights:
-        sq.set_objective(obj_knights)
+    # the tasks by their names in the content: knights_0 and _1, ogres_nearside, finale_wizards0 and 1
+    for i in range(0, 2):
+        sq_knights[i].set_objective(obj_knights)
+        sq_knights[i].set_task(i)
+        sq_final_wizards[i].set_objective(obj_finale)
+        sq_final_wizards[i].set_task(3 + i)
     sq_knights_finale.set_objective(obj_finale)
     sq_shrieker_finale.set_objective(obj_finale)
     sq_ogres.set_objective(obj_finale)
+    sq_ogres.set_task(1)
 
 # Called once as the phase starts, ahead of every wait: the arm must not come
 # after the party's report.

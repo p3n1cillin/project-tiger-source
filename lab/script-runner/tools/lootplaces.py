@@ -18,10 +18,16 @@ from bundlexport import Oracle  # noqa: E402
 OBJECT, OBJECT_CLASS, SIZE = 4, 0x8080092E, 0x90
 # the rows' own names, by what they start with: Spinmetal, Helium, Spirit Bloom, Relic Iron
 KINDS = {'chest_': 'chest', 'thorium_': 'node', 'coils_': 'node', 'bloom_': 'node', 'iron_': 'node'}
+# the bundles whose rows are named after where they are, not after what they are. Every public area has one bundle of chests and one of
+# nodes, and they hold nothing else
+BUNDLES = {
+    0xD5746685: 'node', 0x3C11A29F: 'node', 0xB558FE76: 'node',  # the Dreadnaught, areas 8, 72 and 152: Wormspore
+    0xC6CE5386: 'node', 0x47B3F8B0: 'chest', 0x90706628: 'node', 0xDB19AE4A: 'node',  # the Plaguelands, areas 8, 48, 48 and 112
+}
 
 
-def kind_of(name):
-    return next((kind for start, kind in KINDS.items() if (name or '').startswith(start)), None)
+def kind_of(name, bundle=None):
+    return BUNDLES.get(bundle) or next((kind for start, kind in KINDS.items() if (name or '').startswith(start)), None)
 
 
 def places(d):
@@ -55,7 +61,7 @@ def main():
     for world in worlds:
         out, n = {}, 0
         for b in json.load(open(os.path.join(exd, world + '.json'), encoding='utf-8'))['bundles']:
-            kinds = {r['typeIndex']: kind_of(r.get('name')) for r in b['rows'] if r['typeId'] == OBJECT and kind_of(r.get('name'))}
+            kinds = {r['typeIndex']: kind_of(r.get('name'), b['bundle']) for r in b['rows'] if r['typeId'] == OBJECT and kind_of(r.get('name'), b['bundle'])}
             for got in objects(orc, b['tags'] if kinds else []):
                 # one place: a leftover of the makers' (chest_temp), not something that moves about
                 if got[0] == b['bundle'] and got[1] in kinds and len(got[2]) > 1:

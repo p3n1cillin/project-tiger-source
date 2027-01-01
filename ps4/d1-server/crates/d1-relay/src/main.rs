@@ -6,6 +6,7 @@ use d1_relay::keys::KeyStore;
 use d1_relay::ports::Allowlist;
 use d1_relay::server::{self, ServerLimits, ServerState};
 use d1_relay::sets::{Manager, SetConfig, Sets};
+use d1_relay::takeover::{TakeOver, TakeOverConfig};
 use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -140,6 +141,17 @@ enum Mode {
     },
 }
 
+/// The same setting as direct connections. `D1_TAKEOVER_DIR`: where its files are; `D1_TAKEOVER_SERVE`: the program that starts this PC's
+/// servers and its arguments, a JSON list. `D1_TAKEOVER_PACE` (milliseconds) and `D1_TAKEOVER_SCORE`: tests.
+fn take_over(release: &str) -> anyhow::Result<Option<Arc<TakeOver>>> {
+    let var = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    let (Some("1"), Some(dir)) = (var("D1_DIRECT").as_deref(), var("D1_TAKEOVER_DIR")) else { return Ok(None) };
+    let serve = var("D1_TAKEOVER_SERVE").map(|s| serde_json::from_str(&s)).transpose()?.unwrap_or_default();
+    let pace = Duration::from_millis(var("D1_TAKEOVER_PACE").and_then(|p| p.parse().ok()).unwrap_or(2000));
+    let score = var("D1_TAKEOVER_SCORE").and_then(|s| s.parse().ok());
+    Ok(Some(TakeOver::new(TakeOverConfig { dir: dir.into(), release: release.into(), serve, pace, score })?))
+}
+
 fn load_ports(p: &Option<PathBuf>) -> anyhow::Result<Allowlist> {
     match p {
         Some(p) => Allowlist::from_file(p),
@@ -182,6 +194,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 (None, Ok(k)) => k,
                 (None, Err(_)) => anyhow::bail!("need --key-file or D1_RELAY_KEY"),
             };
+            let release_of = release.clone();
             let cfg = ClientConfig {
                 url,
                 key: key.trim().to_string(),
@@ -206,6 +219,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                     .map(PathBuf::from),
                 // the launcher's setting, which tells the player what it does
                 direct: std::env::var("D1_DIRECT").as_deref() == Ok("1"),
+                take_over: take_over(&release_of)?,
             };
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ClientEvent>();
             tokio::spawn(async move {
@@ -297,6 +311,9 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
             }
             if let Some(p) = std::env::var_os("D1R_DIRECT_FILE").filter(|v| !v.is_empty()) {
                 state = state.with_direct_file(p.into());
+            }
+            if let Some(p) = std::env::var_os("D1R_TAKEOVER_FILE").filter(|v| !v.is_empty()) {
+                state = state.with_takeover_file(p.into());
             }
             if let Some(p) = std::env::var_os("D1R_PAUSE_FILE").filter(|v| !v.is_empty()) {
                 state = state.with_pause_file(p.into());

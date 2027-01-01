@@ -12,7 +12,8 @@ use crate::open_world::Destination;
 const GATHER_MATERIAL: u32 = 1851;
 /// Opened with Glimmer and material in the captures (Moon and Cosmodrome 0x7c4067d2, Venus 0x9c385120 and 0xe0b355e5, Mars
 /// 0xa618ca58), and the Hive chest of the Dreadnaught (0x567f0bad, 9 of its 11). An object names its incident itself (56578: at +0x674 of the
-/// interactable's definition): every chest and node of the six ambient worlds has one of these or of [`NODES`].
+/// interactable's definition): every chest and node of the six ambient worlds has one of these or of [`NODES`], but the
+/// Dreadnaught's nodes: theirs (0xc85133b0) is not in the client's table, so only the place says what was opened (`world_loot.rs`).
 const CHESTS: [u32; 5] = [1879, 2402, 3451, 2545, 1292];
 /// The twenty gold chests, five a planet: four runs of name hashes, each one number apart (0xcb7fe033..37 the Cosmodrome's,
 /// 0x4b782d90..96, 0x37b82862..67, 0x12fc8748..4c), whose counters 352 to 371 stand in one row in the incident table. The

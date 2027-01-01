@@ -56,6 +56,7 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 303 | Not in the list: byte 154 of the character's completion record, on for everybody since #2173. With it off, or with 2820 on (no item, vendor or investment table turns that one on), the Tower's node on the Director has its rewards marker. No item or vendor reads either. |
 | 4810, 4811, 4812 | Not in the list: this week's allegiance, to Dead Orbit, the Future War Cult and New Monarchy. Bytes 1066 to 1068 of the character's completion record; the badge offers read them (`investment/allegiance.rs`). |
 | 4915 to 4922 | Not in the list: a rank's package waits at the Cryptarch, Dead Orbit, Eris Morn, the Future War Cult, the Gunsmith, New Monarchy, the Vanguard, the Crucible. Bytes 1170 to 1177 of the same record; without its flag the vendor does not offer the package (`investment/packages.rs`). |
+| 4780, 5075 to 5077, 5086, 5159, 5161 to 5163, 6107, 6207 | Not in the list: each makes a vendor offer one quest, and the server adds it while its reason holds and the quest is neither held nor finished (`offered` in `investment/starter_quest.rs`; 6107 in `frontier.rs`). Shattered Past (a Calcified Fragment found), the three Hunger Pangs (15, 30, 45 of them), Not Forged in Light (Paradox finished), A Sword Reforged (an Arc, Sol or Void Edge held; 5159 once its first quest is done), A Light in the Dark (a Jagged Purpose held), Echoes of the Past (Rise of Iron finished). The vendors' definitions name the flags; the reasons are ours, from guides of the time. |
 | 5998, 6029 | Needed by about 70 activities each, among them Rise of Iron's (The Plaguelands, Blighted Chalice, A Khvostov Rising). |
 
 ## The list of 50 and the profile's list
@@ -68,11 +69,19 @@ full build (`0x28DE90`) and in the short one (`0x28C4D0`, passes 12, 3, 1 and 0)
 pass 5) is no use for them: the short build leaves it out, and with the flags only there the game offered the expansions for sale
 (lab, 30 December 2026).
 
+## What vendors list their sales by
+
+A vendor's definition has conditions for when the client lists a sale at all, beside those for buying it. With `D1_SOCIAL=1` the
+frontier adds two such flags when there is room after the missions: 4146 (the Gunsmith's Foundry Orders, Wednesday to Sunday
+09:00 UTC, as in the client's calendar until June 2016) and 1763 (Petra's bounties, once The Taken War: Petra is done). Neither
+has been seen working in the game. Not served, as where the client keeps them is not known: 4791 and 3223 (the rank packages of
+Variks and Petra), 3285 (Petra's Etheric Light donation) and 776 (Xûr's one Exotic a slot; without it he lists all of them).
+
 ## The week's modifiers
 
 With `D1_MODIFIER_FLAGS=1` the responder adds the flags of the week's modifiers (Nightfall 3410 to 3435, 5766, 5767, 7161,
 7162; Heroic strikes 3436 to 3453; weekly story 6832 to 6849; Challenge of the Elders 5478 to 5495), so that the Director's
-cards list them. The container holds 50 flags: with the clock served (`D1_UNLOCK_CLOCK`), the flags the client's own
+cards list them. The container holds 50 flags. Where they don't all fit, with the clock served (`D1_UNLOCK_CLOCK`), the flags the client's own
 schedule leaves on for good (419, 433, 440 and 5998 of the default list) are left out to make room, and a group that does not
 fit whole is not shown. See [the modifiers note](../notes/ps4-56578-modifiers-2026-12-28.md).
 

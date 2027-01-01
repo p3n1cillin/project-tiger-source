@@ -173,8 +173,8 @@ script sc_crota():
     put(sq_acolytes_left_hall_initial, obj_initial_assault, 13)
     put(sq_acolytes_right_hall_initial, obj_initial_assault, 10)
     put(sq_acolytes_center, obj_initial_assault, 14)
-    put(sq_knights_left_chamber, obj_initial_assault, 7)
-    put(sq_knights_right_chamber, obj_initial_assault, 4)
+    put(sq_knights_left_chamber, obj_initial_assault, 12)
+    put(sq_knights_right_chamber, obj_initial_assault, 9)
     put(sq_acolytes_left_hall, obj_initial_assault, 11)
     put(sq_acolytes_right_hall, obj_initial_assault, 8)
     sleep(rise_seconds)
@@ -258,7 +258,7 @@ script sc_places():
 script sc_swords():
     sleep(first_sword)
     while true:
-        put(sq_knights_red_center, obj_initial_assault, 1)
+        put(sq_knights_red_center, obj_initial_assault, 0)
         sleep(1)
         sleep_until(sq_knights_red_center.alive_count() == 0, 0.5)
         swords = swords + 1
@@ -283,19 +283,19 @@ script sc_waves():
         sleep_until(wave_duration.is_expired(), 0.5)
         sleep_until(there() <= full, 1)
         if turn == 0:
-            again(sq_thrall[0], obj_thrall_waves, 0)
+            again(sq_thrall[0], obj_thrall_waves, 7)
             again(sq_acolytes_right_hall, obj_initial_assault, 8)
         if turn == 1:
             again(sq_thrall[1], obj_thrall_waves, 1)
-            again(sq_knights_left_chamber, obj_initial_assault, 7)
+            again(sq_knights_left_chamber, obj_initial_assault, 12)
         if turn == 2:
             again(sq_thrall[2], obj_thrall_waves, 2)
             again(sq_acolytes_left_hall, obj_initial_assault, 11)
         if turn == 3:
-            again(sq_thrall[3], obj_thrall_waves, 0)
+            again(sq_thrall[3], obj_thrall_waves, 7)
             again(sq_thrall[4], obj_thrall_waves, 1)
         if turn == 4:
-            again(sq_knights_right_chamber, obj_initial_assault, 4)
+            again(sq_knights_right_chamber, obj_initial_assault, 9)
             again(sq_acolytes_center, obj_initial_assault, 14)
         turn = (turn + 1) % 5
 

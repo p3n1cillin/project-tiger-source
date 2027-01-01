@@ -5,10 +5,15 @@
 #
 # Phase 8, mission_mutt_tomb_escape_phase: the escape. Two objectives in the order of their names
 # (ours): mutt_tomb_start_destruct_objective (done once a player has used its console,
-# mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective (done
-# once somebody is at the phase's own tomb_escape_monitor, whose volume holds the waypoint
-# tomb_escape_nav_point, or the escape squads are dead; inferred). The tomb bundle places them as
-# the second starts. The phase's door-close monitor and volume are not written.
+# mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective, which
+# shows a countdown of 60 s (footage of the original: 0:51 is left 9 s in, and the party wins by
+# arriving, with enemies left). It is done once everybody stands in the phase's own
+# tomb_escape_monitor, whose volume holds the waypoint tomb_escape_nav_point: only then do the
+# doors shut, so nobody is ever behind them. When the time is up with somebody out, the mission
+# goes on without the doors. With nobody out the screen goes white and the chamber kills who is
+# still in it: if that is the whole party, its wipe starts this phase again at the console; if
+# not, or if no wipe comes within 30 s, the mission goes on (ours: no row kills a party wherever
+# it is, and nobody is ever held here).
 
 mission_mutt_objective_nav mutt_tomb_start_destruct_objective
 mission_mutt_objective mutt_tomb_escape_objective
@@ -21,6 +26,9 @@ script init(): pass
 
 script complete(): pass
 
+def everybody_out():
+    return tomb_escape_monitor.test_any_inside() and tomb_escape_monitor.test_all_inside() and tomb_escape_monitor.everyone_standing()
+
 script main():
     mutt_tomb_start_destruct_objective.announce()
     bundle_eff29b22.arm_console()
@@ -30,8 +38,21 @@ script main():
     mutt_tomb_start_destruct_objective.finish()
     mutt_tomb_escape_objective.announce()
     mutt_tomb_escape_objective._player_objective.nav_point_activate(tomb_escape_nav_point)  # waypoint: by analogy (ours)
+    mutt_tomb_escape_objective._player_objective.timer_activate(60)  # footage of the original
+    mutt_tomb_escape_objective._player_objective.timer_start()
     bundle_eff29b22.begin_escape()
-    sleep_until(bundle_eff29b22.escape_cleared() or tomb_escape_monitor.test_any_inside())
+    sleep_until(everybody_out() or mutt_tomb_escape_objective._player_objective.timer_is_complete())
+    bundle_eff29b22.end_escape()
+    mutt_tomb_escape_objective._player_objective.timer_clear()
+    if everybody_out():
+        bundle_eff29b22.seal()
+        sleep(4)  # ours: the doors are seen to shut
+    else:
+        if not tomb_escape_monitor.test_any_inside():
+            bundle_eff29b22.run_out()
+            sleep(5)  # ours
+        if tomb_escape_monitor.standing_player(0) == "":
+            sleep(30)  # the wipe has come by then and this phase has started again
     bundle_ebf366f3.reach(19)
     mutt_tomb_escape_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_escape_objective.finish()

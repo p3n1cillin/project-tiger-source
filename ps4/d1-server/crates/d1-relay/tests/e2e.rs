@@ -237,6 +237,7 @@ fn client_cfg(r: &Rig, key: &str) -> ClientConfig {
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
+        take_over: None,
         status_file: None,
     }
 }
@@ -1320,6 +1321,7 @@ async fn other_install_gets_session_busy_after_the_wait_and_the_client_gives_up(
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
+        take_over: None,
         status_file: None,
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
@@ -1751,6 +1753,7 @@ fn plain_client_cfg(url: &str, port: u16) -> ClientConfig {
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
         direct: false,
+        take_over: None,
         status_file: None,
     }
 }
@@ -3144,6 +3147,7 @@ fn peer_cfg(url: &str, install: &str, net: [u8; 2]) -> ClientConfig {
         items_port: None,
         peer_net: net,
         direct: false,
+        take_over: None,
         status_file: None,
     }
 }

@@ -750,6 +750,47 @@ static void check_static_mimg_inference(void) {
     }
 }
 
+// The legacy and clamp ops select on their input against 0 (fast math may drop a compare against
+// an infinite result): rcp_legacy(0) = 0, rsq_legacy(0) = 0, log_clamp(0) = -MAX_FLOAT, rcp_clamp(0)
+// keeps the sign of -0, rsq_clamp(0) = MAX_FLOAT. The plain log, rcp, rsq and exp stay alone.
+static void check_legacy_math(void) {
+    const uint32_t code[] = {
+        0x7E000000u | 0u << 17 | 41u << 9 | 0u,  // v_rcp_legacy_f32 v0, s0
+        0x7E000000u | 1u << 17 | 45u << 9 | 0u,  // v_rsq_legacy_f32 v1, s0
+        0x7E000000u | 2u << 17 | 38u << 9 | 0u,  // v_log_clamp_f32 v2, s0
+        0x7E000000u | 3u << 17 | 40u << 9 | 0u,  // v_rcp_clamp_f32 v3, s0
+        0x7E000000u | 4u << 17 | 44u << 9 | 0u,  // v_rsq_clamp_f32 v4, s0
+        0x7E000000u | 5u << 17 | 39u << 9 | 0u,  // v_log_f32 v5, s0
+        0x7E000000u | 6u << 17 | 37u << 9 | 0u,  // v_exp_f32 v6, s0
+        0xBF810000u,                               // s_endpgm
+    };
+    GcnShaderIn in = {.stage = GCN_STAGE_CS, .code = code, .code_dwords = sizeof code / sizeof *code,
+                      .cs_size = {64, 1, 1}, .desc = desc};
+    GcnShaderOut out;
+    assert(!gcn_translate(&in, &out) && !out.unsupported && !out.dropped_list[0]);
+    unsigned sel = 0, iszero = 0, div = 0, shift = 0, log2 = 0, fclamp = 0, rsq = 0, exp2 = 0, nmax = 0, pmax = 0;
+    const uint32_t* w = out.spirv;
+    for (size_t i = 5; i < out.spirv_words; i += w[i] >> 16) {
+        uint32_t op = w[i] & 0xffffu;
+        if (op == SpvOpSelect) sel++;
+        else if (op == SpvOpFOrdEqual) iszero++;
+        else if (op == SpvOpFDiv) div++;
+        else if (op == SpvOpShiftRightLogical) shift++;  // the sign of -0 for rcp_clamp
+        else if (op == SpvOpConstant && (w[i] >> 16) == 4) {
+            nmax += w[i + 3] == 0xFF7FFFFFu;  // -MAX_FLOAT
+            pmax += w[i + 3] == 0x7F7FFFFFu;  // +MAX_FLOAT
+        } else if (op == SpvOpExtInst && (w[i] >> 16) >= 5) {
+            if (w[i + 4] == GLSLLog2) log2++;
+            else if (w[i + 4] == GLSLFClamp) fclamp++;
+            else if (w[i + 4] == GLSLInverseSqrt) rsq++;
+            else if (w[i + 4] == GLSLExp2) exp2++;
+        }
+    }
+    assert(iszero == 5 && sel == 6 && div == 2 && shift == 1);
+    assert(log2 == 2 && fclamp == 2 && rsq == 2 && exp2 == 1 && nmax && pmax);
+    gcn_translate_free(&out);
+}
+
 int main(int argc, char** argv) {
     const char* dump_dir = (argc > 2 && !strcmp(argv[1], "--dump")) ? argv[2] : NULL;
     check_flatten();
@@ -786,6 +827,7 @@ int main(int argc, char** argv) {
     const uint32_t barrier[] = {0xBF8A0000u, 0xBF810000u};
     assert(!cs(mbcnt, 2) && !cs(lane, 2) && cs(barrier, 2));
     check_normalized_fetch();
+    check_legacy_math();
     puts("gcn_features_test: PASS");
     return 0;
 }

@@ -119,6 +119,10 @@ the row's type; no member is "not a row".
 - 50 s: the time between Malok's calls, three of them, each a `pf_miasma.sq_polyp_troll` and a `sq_polyp_ripper`. The same
   footage shows "Malok orders his minions to help him" (our translation) eight times in the fight, 13 to 58 s apart, with more
   Taken. The time, the number and which squads come are ours. Nothing waits on them.
+- The wormway's knight boss is Malok: `sq_boss` there and `sq_kingpin_boss` in the reactor are the same actor. He gets away from the
+  wormway instead of falling twice. Content: his safeguard (`ho_boss_safeguard`, every kind of damage times 0), which the reactor's
+  fight does not have. Inferred: that it is on while he gets away. Ours: 5 % of his health as the moment, `temper_combat_flee`, and the
+  8 s until he is gone and the safeguard is off (`tools/script-host/tools/strike-gen/safeguard.mjs`).
 - 3 s: the pause before the last phase completes the activity. Ours.
 - `end_game(30)`: follows the #506 scripts' usage, unverified (e.g.
   `cosmo_portal_2`, which this folder follows).

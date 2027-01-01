@@ -234,7 +234,9 @@ static void poll_pad(PadState* s) {
             const char* fallback = getenv("D1_PAD_TRY_ALL");
             pad = d1_open_pad(ids, n, fallback, pSDL_OpenGamepad);
             if (pad) {
-                d1_log("[input] gamepad: %s", pSDL_GetGamepadName(pad));
+                // SDL has no name for some pads: never give d1_log a NULL %s
+                const char* name = pSDL_GetGamepadName(pad);
+                d1_log("[input] gamepad: %s", name ? name : "unnamed controller");
                 // Its buttons from the start, not only after its first press; a key or the mouse still switches back.
                 d1_prompts_input(1);
             }
@@ -350,6 +352,7 @@ static u64 ms_now(void) {
 
 __attribute__((weak)) int d1_prompts_interact_visible(void);
 __attribute__((weak)) int d1_prompts_orbit_visible(void);
+__attribute__((weak)) int d1_mouse_film(void);
 
 static int bind_down(u16 code, const bool* k, int n, u32 mb, int wheel_dir) {
     if (!code) return 0;
@@ -596,8 +599,9 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     }
 
     D1MouseUiMode ui_mode = d1_mouse_ui_mode();
+    int film = d1_mouse_film && d1_mouse_film();
     if (!k[41]) g_esc_mode = 0;
-    else if (!g_esc_mode) g_esc_mode = (ui_mode == D1_UI_MODE_NONE) ? 1 : 2;
+    else if (!g_esc_mode) g_esc_mode = (ui_mode == D1_UI_MODE_NONE && !film) ? 1 : 2;
     int kbm_used = 0;
     u64 now = ms_now();
     u32 mb = g_lmb_consume ? (g_mb & ~1u) : g_mb;
@@ -716,6 +720,7 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
             ui_pad->buttons |= B_OPTIONS;
             kbm_used = 1;
         }
+        if (film && k[41] && g_esc_mode == 2) { ui_pad->buttons |= B_CIRCLE; kbm_used = 1; }  // Esc skips a film
         int cur_move = (gp->move_fb > 0.25f ? 1 : 0) | (gp->move_fb < -0.25f ? 2 : 0) |
                        (gp->move_lr > 0.25f ? 4 : 0) | (gp->move_lr < -0.25f ? 8 : 0) |
                        (gp->look_kx != 0.0f ? 16 : 0) | (gp->look_ky != 0.0f ? 32 : 0);

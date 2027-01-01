@@ -1287,7 +1287,11 @@ pub fn on_item_action(req: Vec<u8>) {
         }
         drop(guard);
         drop(own);
-        let module = decode_item_action(&req).ok().and_then(|(_, _, content, _)| crate::investment::sleeper::on_dismantled(content));
+        let content = decode_item_action(&req).ok().map(|r| r.2);
+        if let Some(word) = content.and_then(crate::investment::counts::salvage) {
+            crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(&word), 0);
+        }
+        let module = content.and_then(crate::investment::sleeper::on_dismantled);
         if let Some(what) = module {
             tracing::warn!("      ⭐ {what}");
         }
@@ -1347,11 +1351,10 @@ fn social_buy(st: &mut State, vendor: u8, sale: u16, stamp: u64) -> anyhow::Resu
 /// The client bucket of artifacts.
 pub(crate) const ARTIFACT_BUCKET: u8 = 0x24;
 
-/// Weapons, armour and Ghost shells: their grid holds their stats and perks. A ship, Sparrow or emblem is delivered
-/// without one, as before. So is an artifact: with its grid the client fills none of the Director's nodes, not even the
-/// Tower (56578, seen on 30 December 2026 with the equipped one of a Titan; why is not known yet, #2424).
+/// Weapons, armour, Ghost shells and artifacts: their grid holds their stats and perks. A ship, Sparrow or emblem
+/// is delivered without one, as before.
 pub(crate) fn takes_perks(content: u16) -> bool {
-    crate::content::bucket_of(content).is_some_and(|b| b != ARTIFACT_BUCKET && crate::content::STARTER_GEAR_BUCKETS.contains(&b))
+    crate::content::bucket_of(content).is_some_and(|b| crate::content::STARTER_GEAR_BUCKETS.contains(&b))
 }
 
 /// A decoded, bought or given weapon or armour piece comes with its perks (the grid's auto-unlocked
@@ -1365,10 +1368,13 @@ fn with_perks(content: u16, (soid, wire): (u64, Vec<u8>)) -> (u64, Vec<u8>) {
 }
 
 fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: crate::vendors::purchase::BuyOptions) -> anyhow::Result<String> {
-    let p = with_wire_store(st, |w, sales| {
+    let (p, order) = with_wire_store(st, |w, sales| {
         let m = crate::social_hooks::market(sales);
         let chr = w.character.id;
-        crate::vendors::purchase::buy(w, &m, chr, vendor, sale, crate::social_hooks::clock(stamp), opts).map_err(|e| e.to_string())
+        let p = crate::vendors::purchase::buy(w, &m, chr, vendor, sale, crate::social_hooks::clock(stamp), opts).map_err(|e| e.to_string())?;
+        let key = format!("{}{}", crate::vendors::armsday::ORDER_KEY, p.item.content);
+        let placed = (m.t.category_title(vendor, sale) == crate::vendors::armsday::FOUNDRY_ORDERS).then(|| crate::store::PlayerStore::counter(w, chr, &key));
+        Ok((p, placed.map(|week| (key, week))))
     })?;
     let sidecar = if p.item.instance != 0 {
         let drop_light = crate::content::drop_light_enabled();
@@ -1398,6 +1404,15 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         });
         if let Some(Err(e)) = noted {
             tracing::warn!("      ⛔ vendor {vendor} sale {sale} was given for nothing and is NOT on the record: {e:#}");
+        }
+    }
+    if let Some((key, week)) = order {
+        let noted = crate::player_store::with_store(|s| {
+            s.set_character_attribute(&key, week.into());
+            s.save_now("a Gunsmith's order was placed")
+        });
+        if let Some(Err(e)) = noted {
+            tracing::warn!("      ⛔ the Gunsmith's order {} is NOT on the record: {e:#}", p.item.content);
         }
     }
     crate::social_hooks::bridge_progressions();
@@ -2130,22 +2145,19 @@ mod tests {
         assert!(takes_perks(2034), "a primary weapon a vendor sells");
         assert!(takes_perks(5902), "a helmet");
         assert!(takes_perks(4543), "a Ghost shell");
-        // Every Ghost with rolled stats comes with its grid, its stat node lit; no artifact does (#2424).
+        // Every Ghost and artifact with rolled stats comes with its grid, its stat node lit.
         use crate::rewards::item_instance::{fill_absent_grid, ExportedIndex};
         let mut seen = [0, 0];
         for d in crate::rewards::tables::tables().items.values().filter(|d| !d.rolled_stats.is_empty()) {
             let Some(content) = crate::content::item_index(d.hash) else { continue };
             let Some(kind) = [0x0E, 0x24].iter().position(|b| crate::content::bucket_of(content) == Some(*b)) else { continue };
-            seen[kind] += 1;
-            assert_eq!(takes_perks(content), kind == 0, "{content}");
-            if kind == 1 {
-                continue;
-            }
+            assert!(takes_perks(content));
             let mut e = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
             e[0x24..0x26].copy_from_slice(&content.to_le_bytes());
             e[0x58..0x5A].fill(0xFF);
             assert!(fill_absent_grid(&mut e, &ExportedIndex).unwrap().is_some(), "{content}: no grid");
             assert_ne!(e[0x5A..0x7E], [0; 36], "{content}: no node is lit");
+            seen[kind] += 1;
         }
         assert!(seen[0] > 30 && seen[1] > 100, "{seen:?}");
         assert!(!takes_perks(3518), "a ship");

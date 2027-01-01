@@ -4,5 +4,7 @@ build/
 *.dll
 /d1native
 /d1native-dev
+/libd1fsr3.so
+/libd1fsr3.LICENSE.txt
 /gcndis
 /gcnxlate

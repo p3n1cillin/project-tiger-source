@@ -35,8 +35,8 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in Salvage a Relic, its zone and its probe; in Rift the Spark and both Rifts; in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`). Unset: a map has none |
-//! | `D1_AH_CRUCIBLE_ANNOUNCE=1` | The mode's name and its beginning are said to every client ([`crate::pvp_objectives::announcements`]) |
+//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in Salvage a Relic, its zone and its probe; in Rift the Spark and both Rifts; in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`); in every mode the ammo crates. Unset: a map has none |
+//! | `D1_AH_CRUCIBLE_ANNOUNCE=1` | The mode's name and its beginning ([`crate::pvp_objectives::announcements`]), who leads, the clock's calls and the end are said to every client |
 //! | `D1_AH_CRUCIBLE_IS_FFA=1` | A free-for-all launch's activity state sets the client's `is_ffa` option (off by default) |
 //! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
 //! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
@@ -51,7 +51,7 @@ use std::time::{Duration, Instant};
 use crate::checkpoints::CharacterId;
 use crate::messages::ClientMessage;
 use crate::pvp_driver::{Member, Publish, SharedRegistry};
-use crate::pvp_objectives::{self, Heard, ModeRows, Said, Shown, Stage};
+use crate::pvp_objectives::{self, Ammo, Heard, ModeRows, Said, Shown, Stage};
 use crate::row_encoders::{lifetime_image, CodecDone, CodecJob, CodecWorker, KIND_SCOREBOARD, TAG_LIFETIME};
 use crate::rows::{FramePlan, Row, RowKey, RowTable};
 use crate::script_bridge::{self, ClientRestart, CodecMaker, ScriptedActivity, WorldRestart};
@@ -291,6 +291,10 @@ pub struct CrucibleConn {
     rounds: bool,
     /// How many times the zone that decides a round was put out.
     tiebreaks: u32,
+    /// The ammo crates this client has been given.
+    ammo: Ammo,
+    /// The zones this member's game has said anything of.
+    zones_said: std::collections::BTreeSet<usize>,
     /// The match's last lifetime as this connection has it, with `score_to_win`.
     lifetime_now: (i8, Option<(u32, i32)>),
     /// Rounds: the world's last restart for the membership, how many of [`RESTART_LISTS`] have gone out, when this client had
@@ -347,6 +351,8 @@ impl CrucibleConn {
             warned_no_board: false,
             rounds: false,
             tiebreaks: 0,
+            ammo: Ammo::default(),
+            zones_said: Default::default(),
             lifetime_now: (0, None),
             restart: None,
             lists: RESTART_LISTS.len(),
@@ -474,6 +480,7 @@ impl CrucibleConn {
                         }
                         if let Some(m) = line.as_ref().and_then(|l| self.config.objects.get(&l.world.world)) {
                             d.set_places(if d.mode().objective.as_deref() == Some("sparks") { usize::from(m.spark.is_some() && m.rifts.len() == 2) } else { m.relics.len() });
+                            d.set_ammo(!m.heavy.is_empty() && !m.special.is_empty());
                         }
                     }
                     Ok(())
@@ -484,6 +491,7 @@ impl CrucibleConn {
                     return;
                 }
                 self.host = Some(host);
+                self.zones_said.clear();
                 self.me = Some(me);
                 self.match_map = Some((map, playlist));
                 let restarts = {
@@ -654,6 +662,12 @@ impl CrucibleConn {
                 self.put_row(key, crate::row_encoders::TAG_OBJECT, crate::row_encoders::tiebreaker_zone(self.tiebreaks, crate::row_encoders::Turn::Gone));
             }
         }
+        // The crates of the round that is over are gone with it.
+        if let (1.., Some(a)) = (self.ammo.special, self.activity.as_ref()) {
+            for key in self.config.objects.get(&a.world.world).map(|m| m.special.clone()).unwrap_or_default() {
+                self.put_row(key, crate::row_encoders::TAG_OBJECT, crate::row_encoders::Turn::Gone.object(self.ammo.special, 0));
+            }
+        }
         self.standing_clock();
         self.set_lifetime_row(0);
         self.rows.restart_generation(epoch);
@@ -761,6 +775,7 @@ impl CrucibleConn {
             _ => {
                 self.queue.clear();
                 self.play_at = None;
+                self.ammo = Ammo::default();
                 // What was said before play began, this client hears once it is in the world. A game that loads longer than the countdown
                 // first asks when play has just begun, always so in a match of one: it hears that it begins.
                 let said = d.published().iter().filter_map(|p| if let Publish::Say(s) = p { Some(*s) } else { None });
@@ -848,6 +863,7 @@ impl CrucibleConn {
                 }
                 Publish::Say(_) => {}
                 Publish::Show(s) => self.show(s),
+                Publish::Ammo(a) => self.put_ammo(a),
                 Publish::Scoreboard(s) => {
                     let Some(key) = self.scoreboard else { continue };
                     let ids = &self.identities;
@@ -867,6 +883,25 @@ impl CrucibleConn {
         let map = self.config.objects.get(&self.activity.as_ref()?.world.world)?;
         let r = self.config.registry.lock().ok()?;
         (r.get(self.host?)?.mode().objective.as_deref() == Some(what)).then_some(map)
+    }
+
+    /// The ammo crates: each time they come, another one at each place.
+    fn put_ammo(&mut self, a: Ammo) {
+        use crate::row_encoders as re;
+        let Some(map) = self.activity.as_ref().and_then(|l| self.config.objects.get(&l.world.world)).cloned() else { return };
+        let (heavy, special) = (a.heavy.saturating_sub(self.ammo.heavy), a.special.saturating_sub(self.ammo.special));
+        self.ammo = a;
+        if heavy > 0 {
+            let crates = if a.alone { map.heavy_alone.map(|k| (k, 0)).into_iter().collect() } else { map.heavy };
+            for (key, place) in crates {
+                self.put_row(key, re::TAG_OBJECT, re::Turn::There.object(a.heavy, place));
+            }
+        }
+        if special > 0 {
+            for key in map.special {
+                self.put_row(key, re::TAG_OBJECT, re::Turn::There.object(a.special, 0));
+            }
+        }
     }
 
     /// Put out what the match plays for, as every client is shown it.
@@ -1027,9 +1062,9 @@ impl CrucibleConn {
     }
 
     /// This member's own game reported rows (udt 6): a zone says whose it is.
-    pub fn row_states(&self, rows: &[crate::sense::RowStateSense], now: Instant) {
+    pub fn row_states(&mut self, rows: &[crate::sense::RowStateSense], now: Instant) {
         let Some(host) = self.host.filter(|_| !rows.is_empty() && !self.config.objects.is_empty()) else { return };
-        let zones = self.zones();
+        let zones = self.zones().to_vec();
         let relic_zone = self.plays_for("relic").and_then(|m| m.capture_zone);
         let side = |owner: i8| (owner >= scoreboard_rows::CRUCIBLE_TEAM_BASE).then(|| i32::from(owner - scoreboard_rows::CRUCIBLE_TEAM_BASE));
         for r in rows {
@@ -1043,6 +1078,10 @@ impl CrucibleConn {
             let Some(zone) = zones.iter().position(|z| *z == key) else { continue };
             let Some((owner, _)) = crate::row_encoders::zone_state(&r.image) else { continue };
             let team = side(owner);
+            // One who joins later starts with every zone nobody's: that takes none from who has it.
+            if self.zones_said.insert(zone) && team.is_none() {
+                continue;
+            }
             if let Ok(mut m) = self.config.registry.lock() {
                 m.zone(host, zone, zones.len(), team, self.config.ms(now));
             }
@@ -1677,7 +1716,12 @@ mod tests {
             image[0x20] = 1;
             image[0x30..0x34].copy_from_slice(&0x8080_244Du32.to_le_bytes());
             image[0x40] = 17;
-            conns[0].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }], b.at(3_000));
+            conns[0].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image: image.clone() }], b.at(3_000));
+            image[0x40] = 255;
+            let score = |b: &Bench| b.registry.lock().unwrap().get(HOST).unwrap().scoreboard().teams.iter().map(|t| t.stats.iter().map(|s| s.value).sum::<f64>()).collect::<Vec<_>>();
+            let before = score(&b);
+            conns[1].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }], b.at(9_000));
+            assert_eq!(score(&b), before, "{mode}: a newcomer's game does not take the zone away");
             let board = b.registry.lock().unwrap().get(HOST).unwrap().scoreboard();
             let bravo = board.teams.iter().find(|t| t.team == 1).unwrap().stats.iter().find(|s| s.name_hash == crate::pvp::score_hash()).unwrap().value;
             assert_eq!(bravo > 0.0, put_out, "{mode}: {bravo}");
@@ -1702,12 +1746,33 @@ mod tests {
         assert!(told(1, 200_000, 230_000).is_empty());
     }
 
+    /// Every client has the crates at their places, and the one that simulates them makes a new one each time.
+    #[test]
+    fn the_ammo_crates_are_put_out() {
+        let object = |index| RowKey { group: GROUP, kind: crate::row_encoders::KIND_OBJECT, index };
+        let map = ModeRows { heavy: vec![(object(32), 0), (object(33), 1)], heavy_alone: Some(object(34)), special: vec![object(36), object(37)], ..ModeRows::default() };
+        let (b, mut conns) = on_a_map_with("mayhem", map);
+        let keys = [32, 33, 34, 36, 37].map(object);
+        let row = |c: &CrucibleConn, k| Some(a_of(c, k)).filter(|i| !i.is_empty()).map(|i| (i32_at(&i, 0), i32_at(&i, 4), i[8]));
+        run(&b, &mut conns, 1_600, 30_500);
+        assert!(conns.iter().all(|c| keys.iter().all(|k| row(c, *k).is_none())), "Mayhem's first after 30 s");
+        run(&b, &mut conns, 31_000, 91_500);
+        for c in &conns {
+            assert_eq!(keys.map(|k| row(c, k)), [Some((2, 0, 1)), Some((2, 1, 1)), None, Some((6, 0, 1)), Some((6, 0, 1))]);
+        }
+        let said: Vec<u32> = std::iter::from_fn(|| conns[0].take_said()).map(|s| s.0).collect();
+        assert!(said.ends_with(&[1797, 1202]), "{said:?}");
+        run(&b, &mut conns, 91_600, 181_500);
+        assert_eq!(row(&conns[1], object(33)), Some((4, 1, 1)), "another one");
+    }
+
     /// A match of `mode` for two on a map that has `map`'s rows, past its countdown: play begins at 1 s.
     fn on_a_map_with(mode: &str, map: ModeRows) -> (Bench, Vec<CrucibleConn>) {
         use crate::row_encoders as re;
         let mut b = Bench::new(mode, None, DriverConfig { countdown_ms: 1_000, announce: true, ..DriverConfig::default() });
         let players = (0..2).map(|index| RowKey { group: GROUP, kind: re::KIND_PLAYER_BUNDLE, index: 7 + index });
-        let own = map.relics.iter().chain(&map.capture_zone).chain(&map.probe).chain(&map.probe_users).chain(&map.spark).chain(&map.rifts).copied();
+        let crates = map.heavy.iter().map(|(k, _)| k).chain(&map.heavy_alone).chain(&map.special);
+        let own = map.relics.iter().chain(&map.capture_zone).chain(&map.probe).chain(&map.probe_users).chain(&map.spark).chain(&map.rifts).chain(crates).copied();
         for k in own.chain(players).chain([RowKey { group: GROUP, kind: re::KIND_HUD, index: 0 }]) {
             b.line.world.rows.push((k, Row { has_a: true, has_b: true, a: None, b: None }));
         }

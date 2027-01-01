@@ -55,7 +55,7 @@ describe("recorded sequences in the scripts", () => {
   it("every world with a cue still compiles", async () => {
     const bs = await loadBullshcript();
     // the patrols are for lab/script-runner, whose dialect has more than this one (tests/test_patrol_enemies.py runs them)
-    const bad = [...cues.keys()].filter((w) => !w.startsWith("patrol_")).flatMap((w) => [...ScriptSet.fromDir(bs.api, join(SCRIPTS, w)).errorsByPath].map(([f, e]) => `${w} ${f}: ${e[0]}`));
+    const bad = [...cues.keys()].filter((w) => !/(^|_)patrols?(_|$)/.test(w)).flatMap((w) => [...ScriptSet.fromDir(bs.api, join(SCRIPTS, w)).errorsByPath].map(([f, e]) => `${w} ${f}: ${e[0]}`));
     assert.deepEqual(bad, []);
   });
 
@@ -95,10 +95,14 @@ describe("recorded sequences in the scripts", () => {
   it("a line no recording has is a stop of ours, for a piece whose recorded stop is in the list too, or for a row of several remarks", () => {
     const ours = list.filter((l) => l.recordings === "0" && !isScore(l) && !LIKE[l.world]);
     const same = (l, r) => r.world === l.world && r.bundle === l.bundle && r.row === l.row;
+    // a wave's roar or alarm (waves_announced.test.mjs): the recordings show no stop, ours is 7 s after the start
+    const waves = ours.filter((l) => list.some((r) => same(l, r) && r.op === "start" && r.event === l.event && r.event_row === l.event_row && Math.round((l.delay - r.delay) * 10) === 70));
     // the game says one of the remarks: the stop follows the event of the start, once the longest could have ended
-    const remarks = ours.filter((l) => list.some((r) => same(l, r) && r.op === "start" && r.event === l.event && r.event_row === l.event_row && Number(l.delay) - Number(r.delay) > 2));
+    const remarks = ours.filter((l) => !waves.includes(l) && list.some((r) => same(l, r) && r.op === "start" && r.event === l.event && r.event_row === l.event_row && Number(l.delay) - Number(r.delay) > 2));
     assert.deepEqual(remarks.map((l) => l.row), ["mix_kng_030_040_60", "mix_kng_030_080_100", "seq_hss_ovr_040_30", "seq_hss_pan_040_20"]);
-    const pieces = ours.filter((l) => !remarks.includes(l));
+    const pieces = ours.filter((l) => !remarks.includes(l) && !waves.includes(l) && !(l.op === "start" && waves.some((w) => same(l, w) && w.event_row === l.event_row))
+      // the ogre's announce has a length, so our start of it needs no stop
+      && !(l.op === "start" && l.row === "seq_ogre_announce"));
     assert.ok(pieces.length > 3, `${pieces.length} stops of ours`);
     assert.deepEqual(pieces.filter((l) => l.op !== "stop" || !list.some((r) => same(l, r) && r.op === "stop" && r.recordings !== "0"))
       .map((l) => `${l.world} ${l.row} ${l.op}`), []);
@@ -238,7 +242,9 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       return meta.get(l.world).get(`${parseInt(l.bundle, 16)}:${l.row}`)?.sequenceDurationSeconds === 0;
     });
     assert.ok(loops.length > 3, `${loops.length} loops`);
-    assert.deepEqual(loops.filter((l) => !written.some((s) => s.op === "stop" && s.world === l.world && s.row === l.row && !["fallen", "placed"].includes(s.event)))
+    assert.deepEqual(loops.filter((l) => !written.some((s) => s.op === "stop" && s.world === l.world && s.row === l.row
+      // a stop on a squad is sure only when the start hangs on the same one
+      && (!["fallen", "placed"].includes(s.event) || (s.event === l.event && s.event_row === l.event_row))))
       .map((l) => `${l.world} ${l.row}`), []);
   });
 
@@ -516,7 +522,7 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       const { sections, completeAt } = await replay(world, { seconds: 1500, untilDone: true });
       assert.deepEqual(sections.map((s) => s[0]), expected);
       assert.ok(sections[0][1] < 20 && sections.at(-1)[1] <= completeAt, `${sections.map((s) => s[1])}, the end at ${completeAt} s`);
-      const wipeAt = (sections.at(-2)[1] + sections.at(-1)[1]) / 2;
+      const wipeAt = ((sections.at(-2)?.[1] ?? completeAt) + sections.at(-1)[1]) / 2;    // a score of one section: after it
       const again = await replay(world, { seconds: 1500, untilDone: true, wipeAt });
       assert.ok(again.completeAt, "and the activity still ends");
       assert.deepEqual(again.sections.map((s) => s[0]), expected);

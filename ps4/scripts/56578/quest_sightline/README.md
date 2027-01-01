@@ -20,7 +20,9 @@ Ours: both groups come together once a player is in the command centre, and the 
 - The follow-up squads and their turret stand between Tsugoth and the King's Watch. The turret and one of the two squads are seen to fall in two recordings of this mission. That they come once Tsugoth is dead, and the second squad with them, is ours, from their name. Nothing waits for them to end the step.
 - Two recordings have the mission's three lines (`tools/script-host/tools/strike-gen/sequences.tsv`). The first is said 2.9 s after the start. The recordings tie the other two only to a Taken effect; that they follow Tsugoth's and the Echo's death is inferred from the mission's transcript (destinypedia), which during play has a line at each of these three moments and at no other.
 
-Not written: `wall_object`. It stands in the doorway of the lookout; no recording we know of raises it, and raised it could shut a player out. Also not written: the quarantine volume, the music, the Echo's performance, teleport points and shield: nothing says when they are used.
+Not written: `wall_object`. It stands in the doorway of the lookout; no recording we know of raises it, and raised it could shut a player out. Also not written: the quarantine volume, the music and the Echo's teleport points: nothing says when they are used.
+
+The Echo comes in with the content's own entrance (`elevator_taken_ultra_knight_spawn`, key 0xF1FD5203 in his list of sequences), and nobody can hurt him for five seconds. That the rows for his performance and his shield are for this is inferred from their names; the seconds are ours.
 
 ## Waypoints
 

@@ -3,6 +3,7 @@
 import { loadWorld, Bundle, L, HDR, OUT, write, wrapComment } from "./lib.mjs";
 import { esus, root, mission, encounter, deviceOrders } from "./common.mjs";
 import { flights } from "../ships.mjs";
+import { AWAY_SECONDS, malokGetsAway } from "../safeguard.mjs";
 const BS = String.fromCharCode(92);
 const W = "strike_kingpin";
 const world = loadWorld(W);
@@ -159,10 +160,12 @@ ${deviceOrders({ open_reactor_door: [["d_reactor_door", 1]] })}`);
   const boss = B.sq("sq_boss");
   const knight = B.pick(2, "sq_boss__knight")[0];
   B.one("pt_boss_intro");
+  B.one("ho_boss_safeguard");
+  B.one("of_boss_safeguard");
   const doorLocks = [0, 1, 2, 3].map((i) => `d_door_lock[${i}]`);
   for (const d of ["d_outer_door", "d_inner_door", ...doorLocks]) B.one(d);
   const locksAt = (position) => [0, 1, 2].map((i) => [`lock[${i}].lock_device`, position]);
-  encounter(W, "strike_kingpin_wormway", `"strike_kingpin_wormway"`, `The wormway: the encounter of scan_wormway and locked_wormway, in the bundle strike_kingpin_wormway (group id 0xa773c623, slice set 112, region wormway). The thrall waves (the six thralls, the eight floor thralls and eight ceiling thralls), the exploders and the door ogre, the six upper anchors and the four shriekers, the Cabal drop, phalanx and gladiator squads with the upper, floor and psion squads, the goliath tank and the two harvesters, and the knight boss at the boss volume (pt_boss_intro). The two harvesters fly in, wait and leave (ships.mjs). The objectives of the bundle are obj_wormway, obj_cabal and obj_taken, which are the phases' first three rounds here; which squad answers which objective, and putting the boss in the locked_wormway phase, are ours. Not written: the cheese guards (sq_harvester_cheese, sq_cabal_cheese, sq_cheese_gladiator, which read as protection against skipping the fight), the eight Taken polyp squads and the blight prefabs, the floor and ceiling thrall spawn machines, the cabal turret and doodad prefabs, the locks and keys, the monitors and the kill volume. The doors and the lock devices are ordered at the moments one run of the live capture has them: the outer door and the lock doors as the strike starts, the locks' devices at 0.1 and the last three lock doors open as the scan objective is shown, the inner door shut as the strike starts and open as the beacon and scan phase starts (inferred: the capture opens it during the scan, and the earliest moment shuts nobody out). The capture opens each lock's device to 1 as the party uses that lock; the locks are not written here, so all three go to 1 when our scan is done (inferred). One run of the live capture shuts the inner door again as the party leaves, and opens it two seconds later; the shutting is not written, so that nobody is shut out.`,
+  encounter(W, "strike_kingpin_wormway", `"strike_kingpin_wormway"`, `The wormway: the encounter of scan_wormway and locked_wormway, in the bundle strike_kingpin_wormway (group id 0xa773c623, slice set 112, region wormway). The thrall waves (the six thralls, the eight floor thralls and eight ceiling thralls), the exploders and the door ogre, the six upper anchors and the four shriekers, the Cabal drop, phalanx and gladiator squads with the upper, floor and psion squads, the goliath tank and the two harvesters, and the knight boss at the boss volume (pt_boss_intro). The two harvesters fly in, wait and leave (ships.mjs). The boss safeguard (ho_boss_safeguard with its filter of_boss_safeguard) takes every kind of damage times 0, so it goes on the knight, who is Malok, only as he gets away at the end of his health (the threshold is ours), and off as he is gone (safeguard.mjs). That the filter names him is ours (the rows pair them). The objectives of the bundle are obj_wormway, obj_cabal and obj_taken, which are the phases' first three rounds here; which squad answers which objective, and putting the boss in the locked_wormway phase, are ours. Not written: the cheese guards (sq_harvester_cheese, sq_cabal_cheese, sq_cheese_gladiator, which read as protection against skipping the fight), the eight Taken polyp squads and the blight prefabs, the floor and ceiling thrall spawn machines, the cabal turret and doodad prefabs, the locks and keys, the monitors and the kill volume. The doors and the lock devices are ordered at the moments one run of the live capture has them: the outer door and the lock doors as the strike starts, the locks' devices at 0.1 and the last three lock doors open as the scan objective is shown, the inner door shut as the strike starts and open as the beacon and scan phase starts (inferred: the capture opens it during the scan, and the earliest moment shuts nobody out). The capture opens each lock's device to 1 as the party uses that lock; the locks are not written here, so all three go to 1 when our scan is done (inferred). One run of the live capture shuts the inner door again as the party leaves, and opens it two seconds later; the shutting is not written, so that nobody is shut out.`,
     B.decls().replace(/^/, "bool floor_done = false\nbool scan_done = false\nbool cabal_done = false\nbool goliath_done = false\nbool boss_done = false\n") + "static_array<strike_kingpin_lock, 3> lock\nc_command_script __cs\n", `
 def begin_floor():
     sc_floor.wake()
@@ -220,7 +223,10 @@ def begin_boss():
 script sc_boss():
     sleep_until(pt_boss_intro.is_triggered())
     place_group(${L(boss)})
-    wait_fall(${knight})
+    sleep_until_timeout(${knight}.is_alive(), 30)  # open value: ours, as in wait_fall
+    sleep_until(${knight}.get_health_fraction() < 0.05 or group_dead(${L(boss)}))  # the threshold is ours, as in the Founts (mission_rook)
+    # He gets away: nobody can hurt him meanwhile (the content's safeguard); the clock alone ends it (safeguard.mjs)
+    ${[...malokGetsAway.on, `sleep(${AWAY_SECONDS})`, ...malokGetsAway.off].join("\n    ")}
     boss_done = true
 
 def boss_dead():

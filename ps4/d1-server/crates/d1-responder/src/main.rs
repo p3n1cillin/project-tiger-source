@@ -1715,9 +1715,10 @@ fn serves_no_characters(chr: u64) -> bool {
 }
 
 /// `D1_CHARACTER_SELECT=1`: a returning account stops at the character SELECT screen until the
-/// client sends 504. Only `1` is on - unset, empty and anything else are off.
+/// client sends 504. `change`: the sign-in goes on to Orbit as without it, and only "Change Character" (505)
+/// opens the screen. Unset, empty and anything else are off.
 fn character_select_enabled() -> bool {
-    std::env::var("D1_CHARACTER_SELECT").is_ok_and(|v| v == "1")
+    std::env::var("D1_CHARACTER_SELECT").is_ok_and(|v| v == "1" || v == "change")
 }
 
 /// ⭐ THE SELECT INTERLOCK, per connection `[C]`.
@@ -1748,7 +1749,7 @@ struct SelectState {
 
 impl SelectState {
     fn new() -> Self {
-        SelectState { pending: character_select_enabled(), select_due: false, family4_full_span: None, signout_due: false, signed_out: false, leave_due: false, another: false }
+        SelectState { pending: std::env::var("D1_CHARACTER_SELECT").is_ok_and(|v| v == "1"), select_due: false, family4_full_span: None, signout_due: false, signed_out: false, leave_due: false, another: false }
     }
 
     /// Whether this delivery is the one that withholds: knob on, still pending for this
@@ -1767,7 +1768,7 @@ impl SelectState {
     /// (`0x78E2A0`): `by_client` leaves that route as it was. In Orbit it is the player's own, with that flag too.
     fn on_505(&mut self, by_client: bool) {
         if character_select_enabled() && !by_client {
-            *self = SelectState { signout_due: true, signed_out: true, ..SelectState::new() };
+            *self = SelectState { pending: true, signout_due: true, signed_out: true, ..SelectState::new() };
         }
     }
 
@@ -1805,7 +1806,7 @@ impl SelectState {
 
     /// A 502 was answered: the list is served anew, and the player is still at the select screen.
     fn on_502(&mut self) {
-        *self = SelectState { signed_out: self.signed_out, ..SelectState::new() };
+        *self = SelectState { pending: character_select_enabled(), signed_out: self.signed_out, ..SelectState::new() };
     }
 
     /// The game shows the select screen, or waits for the Guardian picked there: nothing else goes to it. A profile or
@@ -2684,6 +2685,9 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // (one fsync) instead of one per item, which on a slow disk held the
                                                                         // sign-in past the client's investment timeout (lab run lg1: 34 s).
                                                                         let mut filled = Vec::new();
+                                                                        // No store: the template profiles wear an artifact none of their slots holds.
+                                                                        let unheld = player_store::view(|s| s.worn_unheld());
+                                                                        let loose = |key: u64| unheld.as_ref().is_none_or(|u| u.iter().any(|(_, soid)| *soid == key));
                                                                         for (i, (key, raw, name)) in items.into_iter().enumerate() {
                                                                             if player_store::is_raw_element(key, &raw) {
                                                                                 warn!("      ⛔ inventory item {i}: {key:#018x} is not encoded; not served, the client would drop the connection");
@@ -2691,8 +2695,13 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                             }
                                                                             // A store item filled here is stored filled too, so the 801/802
                                                                             // handlers read the grid the client was served.
-                                                                            let before = (name == "player store" && (rewards::item_instance::grids_on_serve() || rewards::item_instance::without_artifact_grid(&raw).is_some())).then(|| raw.clone());
-                                                                            let raw = content::shared_gear_element(rewards::item_instance::served_with_grid(raw)); // #966
+                                                                            let before = (name == "player store" && (rewards::item_instance::grids_on_serve() || loose(key))).then(|| raw.clone());
+                                                                            let mut raw = rewards::item_instance::served_with_grid(raw);
+                                                                            if let Some(bare) = loose(key).then(|| rewards::item_instance::without_artifact_grid(&raw)).flatten() {
+                                                                                warn!("      ⛔ artifact {key:#018x} is worn but in no inventory slot: served without its talent grid, which would empty the Director (#2424)");
+                                                                                raw = bare;
+                                                                            }
+                                                                            let raw = content::shared_gear_element(raw); // #966
                                                                             if before.is_some_and(|b| b != raw) {
                                                                                 filled.push((key, raw.clone()));
                                                                             }
@@ -3638,7 +3647,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_FAMILY4_SERIAL", "0", "⚠ objects mode only: account field [2] (+0x60) = N, which makes 0x56B5F0's memcmp differ so the object is announced as an UPDATE. NOT needed for the invalidation; +0x60's inertness is [U]"),
     ("D1_EMPTY_ROSTER", "<unset>", "⭐⭐ roster with 0 characters AND an account-only family 4 (no profile object, +0x68 ABSENT) - client offers CREATION and STAYS in it. ⭐ D1_CHARACTER_SOID=0 does the same"),
     ("D1_CONTINUE_LEAVES", "<unset>", "1 = with no player store, a 505 sets the served profile's completion sub 673 to 1 (a family-4 delta), so holding CONTINUE on a picked mission's rewards screen goes to orbit (#808)"),
-    ("D1_CHARACTER_SELECT", "<unset>", "⭐ 1 = a returning account stops at the character select screen: the sign-in family 4 withholds the profile (account field 3 + the 4/1 object) until the client sends 504, then delivers it as a delta; a 504 that names another Guardian of the store first takes the one before from the game with a baseline. Empty roster and post-501 unchanged"),
+    ("D1_CHARACTER_SELECT", "<unset>", "⭐ 1 = a returning account stops at the character select screen: the sign-in family 4 withholds the profile (account field 3 + the 4/1 object) until the client sends 504, then delivers it as a delta; a 504 that names another Guardian of the store first takes the one before from the game with a baseline. change = the sign-in goes on to Orbit with the Guardian who played last, and only Change Character opens the screen. Empty roster and post-501 unchanged"),
     ("D1_WEAPON_ATTACK", "<unset>", "⭐ 1 = the peer view's and character object's weapon stat tables carry each weapon's own Attack (stat 11: the element's level on the game's Attack curve), at sign-on, on a push and on an equip. Unset: the definition's 0, as before"),
     ("D1_LIGHT_FROM_GEAR", "<unset>", "⭐ 1 = with the player store on, the served profile (0x80801743) carries no stat override (present byte 0, entries {0xFF,0}; 56578 +0x6FDC/+0x6FE0), so the client derives Light from the equipped gear; sign-on, every re-encode and an adopted push are cleared. Unset = the profile keeps its override"),
     ("D1_TALENT_802_PRELEVELED", "<unset>", "1 = an 802 change_step is also accepted for a never-activated exclusive node when the item has XP, its grid level reaches the node, the prerequisites are active and an exclusive peer is active (pre-leveled gear has no 801 history). ⚠ unsourced: no capture shows the live server doing this. Unset = 802 needs an earlier 801 (#328)"),
@@ -3724,7 +3733,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_DROP_LIGHT", "<unset>", "1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070); below character level 40 it also keeps decrypts, purchases and named grants in the item's own band (#1432)"),
     ("D1_DECODE_AT_GUARDIAN_LIGHT", "<unset>", "1 = below character level 40 the Cryptarch decodes an engram at the Light curve's value for the Guardian's level (#1679); from level 40 at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in)"),
     ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode of a Common, Uncommon or Rare engram gives only what the manifest's item sources drop at the Guardian's level (Strike's rows, else Crucible's; so no raid or vendor item, no Year 1 item from level 27), below level 40 with the Attack or Defense they drop with there; a Legendary or Exotic one the Cryptarch Guide's list; and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
-    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis, a Mote of Light, a Three of Coins, a Treasure Key or another item that pays reputation, a reputation booster, or an inventory package takes one from that stack (after a synthesis the next one waits 5 minutes, with D1_UNLOCK_CLOCK=now; a mote also gives its 1000 experience to the character and the equipped gear, a package its guaranteed contents; a Three of Coins waits for the next Ultra or Crucible match) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
+    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis, a Mote of Light, a Three of Coins, a Treasure Key or another item that pays reputation, a reputation booster, a telemetry, or an inventory package takes one from that stack (after a synthesis the next one waits 5 minutes, with D1_UNLOCK_CLOCK=now; a mote also gives its 1000 experience to the character and the equipped gear, a package its guaranteed contents; a Three of Coins waits for the next Ultra or Crucible match) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
     ("D1_VENDOR_SALES", "<unset>", "vendor-sales.tsv (d1-oracle vendor-sales write): apply 901 purchases and push the account and profile"),
     ("D1_VENDOR_PROFILE_OBJ", "<unset>", "the served profile as a decoded C object (purchases add items to it)"),
     ("D1_VENDOR_ITEM_TEMPLATE", "<unset>", "a decoded 0x80801732 item element, the template for bought instances"),
@@ -3741,7 +3750,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | subclass CHARACTER HASH (its subclass quest mission is past the film that gives the subclass) | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | transfer 0xINSTANCE to-vault|from-vault, or CONTENT and [QTY] for a stack (the same rules as the game's own move; needs D1_VENDOR_SALES) | objective ITEM_HASH SLOT VALUE (a held bounty's or quest step's count, pushed with its item) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
     ("D1_KILL_XP", "<unset>", "The XP a kill pays whose report names no kind of enemy (20: the commonest amount of six live captures); any other kill pays by its enemy (data/social/kill-xp.tsv) and by how far the Guardian is above the activity's level, the armour and weapons always in full, a raid's nothing; pushed at once to the character and its equipped items (grid.xp_share): the activity host writes a `kill CHARACTER [count=N]` line for each kill report of a PvE client (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL), the store pays each. Unset, empty or 0 = off; above 10000 is refused"),
     ("D1_ENEMY_DROPS", "<unset>", "1 = an enemy kill can leave an engram where the enemy died (44 Rare and 2 Legendary in 2,046 kills, counted in live sessions, a Legendary one as a Rare one while its gear is above the Guardian's level; at level 15 or below they are all Uncommon), and walking onto it puts it in the inventory: the activity host writes a `drop CHARACTER SERIAL ID` line for each kill of the player whose client reported it, the responder keeps a pending-loot record in the profile and gives the item on the 601 claim (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL, D1_VENDOR_ITEM_TEMPLATE, D1_PROFILE_PUSH_FILE; step-driven missions and patrol also need D1_AH_STEP_KILLS=1). Unclaimed drops are cleared at sign-on, and so is one picked up with no engram slot free (no Postmaster yet). all = lab only: every such kill drops something, in the same shares. Unset/0 = off. The drop, the pickup and the decode were seen in the game with `all` on 24 Dec 2026 (56578, This PC)"),
-    ("D1_ENEMY_GEAR_DROPS", "<unset>", "1 = an enemy kill can also leave a finished weapon or piece of armour (needs D1_ENEMY_DROPS): up to level 15 a Common one, one kill in 12 (how often is ours, kill.drops_low_level), from level 16 to 39 an Uncommon one, 4 in 2,046 kills as counted in live sessions. Off until such a drop has been seen lying in the game: Common items fill a new Guardian's slots quickly. Unset/0 = engrams only"),
+    ("D1_ENEMY_GEAR_DROPS", "<unset>", "1 = an enemy kill can also leave a finished weapon or piece of armour (needs D1_ENEMY_DROPS): up to level 15 a Common one, one kill in 12 (how often is ours, kill.drops_low_level), from level 16 to 39 an Uncommon one, 4 in 2,046 kills as counted in live sessions. Not seen lying in the game yet; Common items fill a new Guardian's slots quickly. Unset/0 = engrams only"),
     ("D1_TRIALS_WEEKENDS", "<unset>", "1 = Trials of Osiris is open from Friday 17:00 to Tuesday 09:00 UTC with the weekend's map (d1_bap::trials_weekends: the client's own calendar, its last year over and over): the responder serves the map's flag and Brother Vance's 6831 and 397 then, takes them back in between, and sends the profile again when its unlock flags change. Unset: only what D1_UNLOCK_FLAGS names"),
     ("D1_BOUNTY_COUNTS", "0", "1 = what a player does counts on the held bounties and quest steps that ask for it (#1228, #1403; the list is data/social/objective-counts.tsv: kills and patrols on a planet, strike and story playlists, Nightfalls, Crucible results); a quest step whose counts are full ends by itself unless a vendor takes it in; needs D1_STORE=1 and D1_REWARDS=1, kills also D1_KILL_XP, places D1_ROSTER_ACTIVITY=1; Private Matches count too"),
     ("D1_REFUND_WINDOW", "<1800; with D1_STORE=1 the manifest's>", "seconds a refundable vendor purchase stays refundable (the length only: with D1_STORE=1 the manifest says which, Eververse/Silver Dust items, 900 by default; with it off every purchase; the same with D1_SOCIAL on and off)"),
@@ -3883,6 +3892,7 @@ fn with_quest_values(body: Vec<u8>, splice: fn(&[u8], &[(u16, u32)]) -> Option<V
     let mut values = Vec::new();
     frontier::add_values(&mut values);
     investment::starter_quest::serve_values(&mut values);
+    vendors::armsday::serve_values(&mut values);
     if values.is_empty() {
         return body;
     }
@@ -8059,6 +8069,28 @@ mod character_lifecycle_dispatch_tests {
         sel.on_504(full.clone(), false);
         let (v, back) = sel.delta(Some(5)).unwrap();
         assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing a Guardian gives it back");
+        select_reset();
+    }
+
+    #[test]
+    fn with_change_the_sign_in_goes_on_and_only_change_character_opens_the_screen() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        select_reset();
+        let full = build_family_body(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "");
+        std::env::set_var("D1_CHARACTER_SELECT", "change");
+        let mut sel = SelectState::new();
+        assert_eq!(build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, SEL_ACCT, SEL_CHR, "", Some(&mut sel)), full, "the sign-in as without it");
+        assert!(!sel.pending && !sel.at_screen());
+        sel.on_505(false);
+        let out = sel.signout_delta(SEL_ACCT, SEL_CHR, 5).unwrap();
+        assert_eq!(span_profile_count(&out), 0);
+        assert!(sel.at_screen());
+        sel.on_502();
+        assert!(sel.pending && sel.signed_out, "after a delete the player is still at the screen");
+        sel.on_505(false);
+        sel.signout_delta(SEL_ACCT, SEL_CHR, 5).unwrap();
+        sel.on_504(full, false);
+        assert_eq!(span_profile_count(&sel.delta(Some(5)).unwrap().1), 1);
         select_reset();
     }
 

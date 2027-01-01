@@ -129,6 +129,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.strike_key` | A strike of the SIVA Crisis or SIVA Crisis Heroic playlist gives a Skeleton Key one time in five | One player's count after update 2.5.0: about one in 4.5 over 46 strikes in each playlist (video cpd2Q3-4DVw); a small sample | community |
 | `event.tier` | A public event pays Glimmer, XP, materials and, at gold, reputation, an engram and Motes by its tier | Players' figures for the last version (`rewards/public_event.rs`); how often a "chance of" comes is a placeholder | community |
 | `event.first_gold` | A character's first gold event since the daily reset pays the day's bundle instead | the same; the Exotic Shard's chance is a placeholder | community |
+| `arena.prize` | A won Court of Oryx pays everyone who took part, the summoner best: Glimmer, XP, Reciprocal Runes, an engram, Rare artifacts, from the third tier Legendary ones | Destinypedia and players' guides of 2015 say what (`rewards/arena.rs`); how much and how often needs evidence | placeholder |
 | `loot.per_player` | Each fireteam member rolls separately | D1's personal loot; `loot-and-rewards.md` design | community |
 | `currency.caps` | Wallet caps = `maxStackSize`: Glimmer 25,000, Legendary Marks 200, Silver Dust 250, planetary materials 200 | Manifest | verified |
 | `currency.overflow` | Amounts over a cap are lost | | community |
@@ -156,6 +157,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `grimoire.triggers` | What unlocks a card | Server-side; callers unlock explicitly | placeholder |
 | `records.complete` | A record completes when every objective reaches its value | Manifest | verified |
 | `reputation.bonus` | A worn class item's Champion perk, and a reputation booster for two hours, each give 10 % more of their reputation | The texts name no number; 10 % is a player's memory of the class items | placeholder |
+| `radiant_light` | After a cleared Nightfall every gain of experience is 25 % more until the weekly reset (Radiant Light) | The perk's text (1578005732) has no number; 25 % is Project Golden Age's, from play and the wiki | placeholder |
 | `records.book_points` | 1,000 book progression per record | Needs evidence | placeholder |
 | `records.rewards` | Rank rewards from the manifest, each claimed once | Manifest | verified |
 | `quests.advance` | A step completes with its objectives; the next in the questline follows | Manifest (questline order) | community |
@@ -163,7 +165,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 Count:
 - 24 verified;
 - 21 community;
-- 25 placeholder.
+- 27 placeholder.
 
 ## Evidence needed, by rule
 

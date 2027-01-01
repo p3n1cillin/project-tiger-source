@@ -9,7 +9,7 @@
 # somebody holds one, inferred from its name, or after 180 s, ours) and
 # mutt_tomb_boss_generic_objective (done once the three Iron Lord squads and the three waves of
 # adds, one wave after the other, each once the one before is dead, are dead; inferred from the
-# names).
+# names). The Iron Lords hang again first: a wipe takes what hung there.
 
 mission_mutt_objective_nav mutt_tomb_press_button_objective
 mission_mutt_objective mutt_tomb_pick_up_axe_objective
@@ -25,6 +25,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_eff29b22.hang_lords()
     mutt_tomb_press_button_objective.announce()
     il_scan.bind_scan("0xDE5CC722", "mission_mutt_tomb_boss_phase.replicator_ghost_link")
     il_scan.start_scan()

@@ -96,18 +96,37 @@ enum After {
     Levels(u32, u32, &'static [u16]),
     /// One of these items is held.
     Holds(&'static [u32]),
+    /// The subclass with this talent grid is worn and its super bought ([`PATHS`]).
+    Super(u32),
 }
 
 /// The story lines no vendor offers, and what each follows (ours, from the lines' own order; The Taken
 /// King's levels are those of `story-frontier.tsv`: its first mission opens at 25, and from 34 the line
 /// counts as finished so that what follows it is open; held, it would close that again).
-const STARTS: [(u32, After); 5] = [
+const STARTS: [(u32, After); 6] = [
     (0x1aa5_b459, After::Starter),                     // Nothing Left but the Fall
     (0x79eb_42ad, After::Done(&[168, 169, 607])),      // Against the Hive, after The Dark Within
     (0x3fe5_f79c, After::Done(&[180, 181, 522, 580])), // Fruit of the Garden, after Chamber of Night
     (0xfa11_fcd2, After::Levels(25, 34, &[273, 274, 547, 598])), // The Taken King; Regicide
     (HUSK_LINE, After::Holds(&super::husk::HUSKS_3)),  // The Crux of Darkness
+    // Beauty in Destruction: the steps of Echoes of the Past call themselves `gjallarhorn_start`, and no vendor offers this one.
+    (0x0e16_1b98, After::Line(ECHOES)),
 ];
+
+const ECHOES: u32 = 0xded2_3b60;
+
+/// The quest of each of the first six subclasses, by its talent grid: no vendor offers them. That one starts as its super is bought
+/// is Project Golden Age's reading (a capture shows it for the Striker). In all six the super is the one node of row 0, column 3.
+const PATHS: [(u32, u32); 6] = [
+    (0xe823_4878, 4_027_063_972), // Striker
+    (0xe13b_35d2, 1_457_455_054), // Defender
+    (0x9ecf_24a9, 4_105_408_709), // Gunslinger
+    (0xd15f_114e, 1_354_605_290), // Bladedancer
+    (0xfc26_5f1f, 2_164_667_995), // Voidwalker
+    (0x36c4_1ba0, 329_013_260),   // Sunsinger
+];
+/// "Complete the Path": every node of the subclass is bought.
+const PATH_FULL: u32 = 5;
 
 /// Rise of Iron, which starts as one of its first mission's activities ends, King of the Mountain. Zavala offers it after that mission,
 /// but only while its value is 0, and from level 40 the lists say it is finished (`story-frontier.tsv`), which keeps the raid and the
@@ -118,8 +137,9 @@ const RISE_OF_IRON: (u32, [u16; 3]) = (0x1854_6b24, [387, 388, 601]);
 /// The year 3 Husk's quest, whose first step ends when the Husk becomes Eidolon Ally ([`upgraded`]).
 const HUSK_LINE: u32 = 0xe1db_58b6;
 
-/// The most items [`settle`] can give at once: each line above, a class line's start and its level step, [`PASSED_REWARD`] and [`BUYS`].
-pub(super) const STARTS_MAX: usize = STARTS.len() + 4 + BUYS.len();
+/// The most items [`settle`] can give at once: each line above, a class line's start and its level step,
+/// a subclass's start and its full grid, [`PASSED_REWARD`], [`BUYS`] and [`ARMSDAY`].
+pub(super) const STARTS_MAX: usize = STARTS.len() + 6 + BUYS.len() + ARMSDAY.len();
 
 /// Each class's own quest, `(class, the line to 30, the line to 40)`: the first follows the starter quest,
 /// the second the first.
@@ -131,6 +151,11 @@ const LEGEND_LAST: u32 = 40;
 /// The steps that ask for an item a vendor sells, `(line, step, item)`: "Acquire an Elders' Sigil from Variks" (Return to the
 /// Prison) and "Purchase a "generous donation" for Tex Mechanica" (the line of The First Curse). Held, it ends them.
 const BUYS: [(u32, u32, u32); 2] = [(0x14f7_f490, 2, 3595264322), (0x33c9_1451, 2, 2016212094)];
+
+/// The steps that wait for an Armsday, a Wednesday (A Sword Reforged, one line for each element).
+const ARMSDAY: [(u32, u32); 3] = [(0x6785_42a6, 2), (0xcc78_8bcf, 2), (0xfaf4_9cd8, 2)];
+/// The character attribute with the Unix second each of them was first seen: `line` -> time.
+const WAITS: &str = "investment.quest_waits";
 
 /// shortcut: steps of those lines nothing here sees the end of (a talk no vendor has an interaction for,
 /// two visits to the Reef, the return to the Tower, the braziers of the Iron Temple) are passed over, until arrivals are handled.
@@ -319,13 +344,14 @@ fn write_values(s: &mut Snapshot) {
     }
 }
 
-/// The one line that asks for strikes again, so having done them before does not count.
-const AGAIN: u32 = 0xf8c7_d88d; // Variations on a Theme
+/// The lines that ask for a mission again, so having done it before does not count: Variations on a Theme, and the three Hunger Pangs,
+/// each of which asks for a harder version with an enemy of its own.
+const AGAIN: [u32; 4] = [0xf8c7_d88d, 0x906c_d700, 0x906c_d701, 0x906c_d702];
 
 /// `line`'s `step` asks for a mission the character has finished. In the original the quest is what opens the mission; here the
 /// Director shows them all, so it may well be done before the quest is taken. A step with a reward of its own is played for it.
 fn mission_done(s: &Snapshot, line: u32, step: u32) -> bool {
-    line != AGAIN && own_rewards(line, step).is_empty() && quests().missions.get(&(line, step)).is_some_and(|m| m.iter().any(|a| s.completions.contains(a)))
+    !AGAIN.contains(&line) && own_rewards(line, step).is_empty() && quests().missions.get(&(line, step)).is_some_and(|m| m.iter().any(|a| s.completions.contains(a)))
 }
 
 /// What a step's own list gives, `(content index, amount)`; the amount 0 is a preview of the line's.
@@ -361,7 +387,8 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
     let class = s.class_type;
     let own = LEGENDS.iter().find(|l| l.0 == class);
     let legends = own.into_iter().flat_map(|l| [(l.1, After::Starter), (l.2, After::Line(l.1))]).collect::<Vec<_>>();
-    for (line, after) in STARTS.iter().chain(&legends) {
+    let paths = PATHS.map(|(line, grid)| (line, After::Super(grid)));
+    for (line, after) in STARTS.iter().chain(&legends).chain(&paths) {
         let line = *line;
         let due = match after {
             After::Line(l) => is_done(s, *l),
@@ -369,6 +396,7 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
             After::Done(any) => any.iter().any(|a| s.completions.contains(a)),
             After::Levels(from, below, any) => crate::progression::character_level(&s.profile).is_some_and(|l| (*from..*below).contains(&l))
                 || any.iter().any(|a| s.completions.contains(a)),
+            After::Super(grid) => worn_grid(s, *grid).is_some_and(|bought| bought(&|n| n.row == 0 && n.column == 3)),
             After::Holds(any) => any.iter().any(|h| crate::content::item_index(*h).is_some_and(|c| !s.instances_of(c).is_empty())),
         };
         if !due || is_done(s, line) || held_line(s, line).is_some() {
@@ -428,6 +456,86 @@ pub fn on_bought() {
     }
 }
 
+/// Whether all nodes `of` a kind are bought in the worn subclass with the talent grid `grid`; `None`: another one is worn.
+fn worn_grid(s: &Snapshot, grid: u32) -> Option<impl Fn(&dyn Fn(&crate::rewards::tables::NodeDef) -> bool) -> bool + '_> {
+    let worn = s.equipped().into_iter().find(|i| s.content_of(*i).and_then(super::talents::item_def).is_some_and(|d| d.talent_grid == grid))?;
+    let (element, def) = (s.elements.get(&worn)?, crate::rewards::tables::tables().grids.get(&grid)?);
+    Some(move |of: &dyn Fn(&crate::rewards::tables::NodeDef) -> bool| {
+        def.nodes.iter().filter(|n| of(n)).all(|n| element.get(el::NODE_STATES + n.index as usize).is_some_and(|b| *b > 0))
+    })
+}
+
+/// A node of a subclass was bought: its quest starts, or its step "Complete the Path" ends.
+pub(super) fn subclass_bought(s: &mut Snapshot, item: u64, template: &[u8]) -> String {
+    let grid = s.content_of(item).and_then(super::talents::item_def).map_or(0, |d| d.talent_grid);
+    let mut notes = Vec::new();
+    if enabled() && PATHS.iter().any(|p| p.1 == grid) {
+        settle(s, template, &mut notes);
+    }
+    notes.iter().map(|n| format!("; {n}")).collect()
+}
+
+/// The held steps end that ask for a whole subclass, or for an Armsday since they were first seen (`now`: Unix seconds).
+/// shortcut: an Armsday is seen at the next quest change, mission end or sign-on.
+fn end_waits(s: &mut Snapshot, template: &[u8], now: u64) -> Vec<String> {
+    // the week's reset, 09:00 UTC; the first day of 1970 was a Thursday
+    let armsday = |t: u64| (t.saturating_sub(9 * 3600) / 86_400 + 1) / 7;
+    let today = (now.saturating_sub(9 * 3600) / 86_400 + 1) % 7 == 0;
+    let mut ended: Vec<(u32, u32)> = PATHS.iter().filter(|p| worn_grid(s, p.1).is_some_and(|bought| bought(&|n| n.column > 0))).map(|p| (p.0, PATH_FULL)).collect();
+    let mut seen = s.attribute(WAITS).and_then(Value::as_object).cloned().unwrap_or_default();
+    let before = seen.clone();
+    for (line, step) in ARMSDAY {
+        let key = line.to_string();
+        if held_line(s, line).is_none_or(|h| h.1 != step) {
+            seen.remove(&key);
+        } else if today || armsday(now) > armsday(seen.entry(key).or_insert(now.into()).as_u64().unwrap_or(now)) {
+            ended.push((line, step));
+        }
+    }
+    if seen != before {
+        s.set_attribute(WAITS, seen.into());
+    }
+    let held: Vec<_> = ended.into_iter().filter_map(|(line, step)| Some((line, step, held_line(s, line).filter(|h| h.1 == step)?.0))).collect();
+    held.into_iter().map(|(line, step, instance)| swap(s, line, instance, step, template).unwrap_or_else(|e| e)).collect()
+}
+
+/// The unlock flags by which a vendor offers a quest that the client does not set itself. What each stands for is ours, read from the
+/// offers' conditions and from guides of the time; none is known from the content.
+pub(crate) fn offer_flags(s: &Store) -> Vec<u16> {
+    let c = s.chr();
+    let Some(profile) = c.profile_object.clone().filter(|_| values_enabled()) else { return Vec::new() };
+    let attributes = c.attributes.iter().filter(|(k, _)| *k == DONE).map(|(k, v)| (k.clone(), v.clone())).collect();
+    offered(&Snapshot { profile, attributes, completions: c.completions.keys().copied().collect(), ..Default::default() })
+}
+
+fn offered(s: &Snapshot) -> Vec<u16> {
+    let finished = |name: &str| crate::tables::tables().activities.values().any(|a| a.name == name && s.completions.contains(&a.index));
+    let holds = |item: u32| crate::content::item_index(item).is_some_and(|c| (0..super::snapshot::PROFILE_SLOTS).any(|n| s.profile_slot(n).0 == c));
+    // the fifty Calcified Fragments' bytes (`calcified-fragments.tsv`)
+    let first = crate::progression::layout::COMPLETIONS + 1081;
+    let fragments = s.profile.get(first..first + 50).map_or(0, |b| b.iter().filter(|f| **f == 2).count());
+    let edges = [4_100_639_361, 4_100_639_360, 4_100_639_363]; // Arc, Sol and Void Edge
+    let mut of = vec![
+        (6207, ECHOES, finished("The Iron Tomb")),
+        (5086, 0x3d10_fc52, finished("Paradox")), // Not Forged in Light
+        (4780, 0xb7f9_ada8, fragments > 0),       // Shattered Past
+        (5075, AGAIN[1], fragments >= 15),
+        (5076, AGAIN[2], fragments >= 30),
+        (5077, AGAIN[3], fragments >= 45),
+    ];
+    // A Sword Reforged: first for any of the three swords, then the line of its element.
+    // shortcut: the 280 Attack the guides name is not asked for.
+    let sharpened = is_done(s, 0x9219_0b3e);
+    for ((flag, sword), line) in [5161, 5162, 5163].into_iter().zip(edges).zip(ARMSDAY.map(|a| a.0)) {
+        of.push((flag, line, holds(sword)));
+        of.push((5159, line, sharpened && holds(sword)));
+    }
+    let mut out: Vec<u16> = of.into_iter().filter(|(_, line, due)| *due && !is_done(s, *line) && held_line(s, *line).is_none()).map(|f| f.0).collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
 /// The held steps that ask for a level the character has end.
 /// shortcut: seen at the next quest change, mission end or sign-on, not at the level-up itself.
 fn end_level_steps(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
@@ -450,6 +558,7 @@ pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>)
     notes.extend(start_lines(s, template));
     notes.extend(end_level_steps(s, template));
     notes.extend(end_bought_steps(s, template));
+    notes.extend(end_waits(s, template, crate::player_store::unix_now()));
     notes.extend(pay_passed(s, template));
     notes.extend(end_done_missions(s, template));
     write_values(s);
@@ -974,6 +1083,18 @@ pub fn on_equipped(instance: u64) {
 /// The Gunsmith's reputation for a Field Test weapon whose data is gathered: 250 (destinypedia, Banshee-44).
 const FIELD_TEST: (u32, u32) = (2335631936, 250);
 
+/// The attribute with the Gunsmith's week that the "Already Tested" marks are of.
+pub(crate) const TESTS_WEEK: &str = "investment.field_tests_week";
+
+/// The flag Petra's bounties are listed by, once her questline of The Taken War is done (its value, 958, is -1: each of the bounties asks
+/// for both). ⚠ OURS: what the original set 1763 for is not known.
+pub(crate) fn petras_bounties(profile: &[u8]) -> Option<u16> {
+    const VALUE: u16 = 958;
+    let line = quests().values.iter().find(|v| *v.1 == VALUE)?.0;
+    let at = PROFILE_VALUES + 4 * quests().slots.get(line)?;
+    (profile.get(at..at + 4)? == (-1i32).to_le_bytes()).then_some(1763)
+}
+
 /// The worn weapons that are Field Test weapons. (A kill names the kind of weapon, not the one: with it worn, that is it.)
 fn field_tests_worn(s: &Snapshot) -> Vec<(u16, u64)> {
     s.equipped().into_iter().filter_map(|i| Some((s.content_of(i)?, i))).filter(|i| crate::tables::tables().field_tests.contains_key(&i.0)).collect()
@@ -1007,6 +1128,10 @@ fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &
         s.set_element(*instance, e);
         if ends && crate::tables::tables().field_tests.contains_key(content) {
             notes.push(format!("{content} tested{}", super::bounties::pay_step(s, 0, &[FIELD_TEST], None)));
+            if let Some(sub) = crate::vendors::conditions::tested_sub(*content) {
+                s.set_completion(sub);
+                s.set_attribute(TESTS_WEEK, crate::vendors::armsday::week(crate::tables::tables(), d1_bap::modifier_weeks::now()).into());
+            }
         }
         let step = held_step(*content).filter(|(line, step)| ends && values_enabled() && visit_mask(*line, *step) == 0);
         if let Some((line, step)) = step {
@@ -1033,6 +1158,15 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
     let table = &crate::tables::tables().activities;
     let now = crate::players::activity_now().and_then(|i| table.get(&i));
     let at: Vec<_> = table.values().find(|a| a.hash == hash).into_iter().chain(now).collect();
+    let kills: Vec<_>;
+    let event = match event {
+        super::counts::Event::Kills(k) => {
+            let on = crate::player_store::view(|s| super::telemetry::facts(s, crate::player_store::unix_now())).unwrap_or_default();
+            kills = k.iter().cloned().map(|mut k| { k.of.extend(&on); k }).collect();
+            super::counts::Event::Kills(&kills)
+        }
+        e => e,
+    };
     let run = || -> anyhow::Result<Option<String>> {
         let adds = |profile: Vec<u8>| -> Vec<(u64, u16, Vec<(usize, u32)>)> {
             let s = Snapshot { profile, ..Default::default() };
@@ -1350,7 +1484,24 @@ mod tests {
             assert_eq!(s.reputation_grants, [("r1_s4_factions_gunsmith".to_string(), 250)]);
             assert_eq!(counted(&mut s, &[(0x501, RIFLE, gains)], &T).unwrap(), None, "full: nothing more");
             assert_eq!(s.reputation_grants.len(), 1);
+            // "Already Tested" until the Gunsmith's next week.
+            let sub = crate::vendors::conditions::tested_sub(RIFLE).unwrap();
+            assert_eq!(s.profile[crate::progression::layout::COMPLETIONS + sub], 2);
+            assert!(s.attribute(TESTS_WEEK).is_some());
+            assert!(crate::tables::tables().field_tests.keys().all(|c| crate::vendors::conditions::tested_sub(*c).is_some()));
+            crate::vendors::conditions::forget_tests(&mut s.profile);
+            assert_eq!(s.profile[crate::progression::layout::COMPLETIONS + sub], 0);
         });
+    }
+
+    #[test]
+    fn petras_bounties_open_when_her_questline_is_done() {
+        let line = quests().values.iter().find(|v| *v.1 == 958).unwrap().0;
+        let mut profile = as_class(0).profile;
+        assert_eq!(petras_bounties(&profile), None);
+        let at = PROFILE_VALUES + 4 * quests().slots[line];
+        profile[at..at + 4].copy_from_slice(&(-1i32).to_le_bytes());
+        assert_eq!(petras_bounties(&profile), Some(1763));
     }
 
     /// The Crux of Darkness starts with a year 3 Husk in hand, and its steps nobody turns in end by what was done.
@@ -1764,11 +1915,94 @@ mod tests {
             settle(&mut s, &T, &mut Vec::new());
             assert_eq!(held_line(&s, BEACHHEAD).unwrap().1, 0, "the strike is not done");
             s.completions.insert(294);
-            assert_eq!((next_open(&s, BEACHHEAD, 0), next_open(&s, AGAIN, 0)), (1, 0));
+            assert_eq!((next_open(&s, BEACHHEAD, 0), next_open(&s, AGAIN[0], 0)), (1, 0));
             settle(&mut s, &T, &mut Vec::new());
             assert_eq!(held_line(&s, BEACHHEAD).unwrap().1, 1);
-            s.completions.insert(quests().missions[&(AGAIN, 0)][0]);
-            assert_eq!(next_open(&s, AGAIN, 0), 0);
+            s.completions.insert(quests().missions[&(AGAIN[0], 0)][0]);
+            assert_eq!(next_open(&s, AGAIN[0], 0), 0);
+        });
+    }
+
+    fn subclass_of(grid: u32) -> &'static crate::rewards::tables::ItemDef {
+        crate::rewards::tables::tables().items.values().find(|i| i.talent_grid == grid && i.bucket == 3_284_755_031).unwrap()
+    }
+
+    /// The Path of the Striker starts with the super and its sixth step ends with the last node; every first subclass has both.
+    #[test]
+    fn a_subclass_brings_its_quest() {
+        with_knobs(|| for (line, grid) in PATHS {
+            let def = subclass_of(grid);
+            let content = crate::content::item_index(def.hash).unwrap();
+            let nodes = &crate::rewards::tables::tables().grids[&grid].nodes;
+            let supers: Vec<_> = nodes.iter().filter(|n| n.row == 0 && n.column == 3).collect();
+            assert_eq!(supers.len(), 1, "{line:#x}");
+            let mut s = as_class(def.class_type as u32);
+            s.minted = (0x9000..0x9020).collect();
+            with_instance(&mut s, content, 0x500, vec![0; el::BYTES]);
+            crate::investment::snapshot::tests::equip(&mut s, 0, 0x500);
+            subclass_bought(&mut s, 0x500, &T);
+            assert_eq!(held_line(&s, line), None, "its super is not bought");
+            s.elements.get_mut(&0x500).unwrap()[el::NODE_STATES + supers[0].index as usize] = 1;
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, line).unwrap().1, 0);
+            let (old, _) = held_line(&s, line).unwrap();
+            s.remove_instance(old).unwrap();
+            new_step(&mut s, line_step(line, PATH_FULL).unwrap(), &T).unwrap();
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, line).unwrap().1, PATH_FULL, "nodes are missing");
+            for n in nodes {
+                s.elements.get_mut(&0x500).unwrap()[el::NODE_STATES + n.index as usize] = 1;
+            }
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, line).unwrap().1, PATH_FULL + 1);
+        });
+    }
+
+    #[test]
+    fn an_armsday_ends_the_wait_for_the_alloys() {
+        with_knobs(|| {
+            const DAY: u64 = 86_400;
+            let monday = 1_798_448_400 - 1_798_448_400 % DAY + 12 * 3600;
+            let monday = (0..7).map(|n| monday + n * DAY).find(|t| (t / DAY + 3) % 7 == 0).unwrap();
+            let start = || {
+                let mut s = as_class(0);
+                s.minted = (0x9000..0x9010).collect();
+                with_instance(&mut s, line_step(ARMSDAY[0].0, 2).unwrap(), 0x501, vec![0; el::BYTES]);
+                s
+            };
+            let step = |s: &Snapshot| held_line(s, ARMSDAY[0].0).unwrap().1;
+            let mut s = start();
+            for (days, is) in [(0, 2), (1, 2), (3, 3)] {
+                end_waits(&mut s, &T, monday + days * DAY);
+                assert_eq!(step(&s), is, "{days} days after the Monday");
+            }
+            let mut s = start();
+            end_waits(&mut s, &T, monday + 2 * DAY);
+            assert_eq!(step(&s), 3, "taken on a Wednesday");
+        });
+    }
+
+    #[test]
+    fn a_quest_is_offered_once_its_reason_is_there_and_no_longer_when_it_is_held() {
+        with_knobs(|| {
+            let mut s = as_class(0);
+            s.minted = (0x9000..0x9010).collect();
+            assert!(offered(&s).is_empty());
+            let tomb = crate::tables::tables().activities.values().find(|a| a.name == "The Iron Tomb").unwrap().index;
+            s.completions.insert(tomb);
+            assert_eq!(offered(&s), [6207]);
+            new_step(&mut s, line_step(ECHOES, 1).unwrap(), &T).unwrap();
+            assert!(offered(&s).is_empty());
+            for (n, flags) in [(1, vec![4780]), (15, vec![4780, 5075]), (45, vec![4780, 5075, 5076, 5077])] {
+                let first = crate::progression::layout::COMPLETIONS + 1081;
+                s.profile[first..first + n].fill(2);
+                assert_eq!(offered(&s), flags);
+            }
+            s.profile[crate::progression::layout::COMPLETIONS + 1081..][..50].fill(0);
+            with_instance(&mut s, crate::content::item_index(4_100_639_360).unwrap(), 0x502, vec![0; el::BYTES]);
+            assert_eq!(offered(&s), [5162], "a Sol Edge");
+            mark_done(&mut s, 0x9219_0b3e);
+            assert_eq!(offered(&s), [5159, 5162]);
         });
     }
 
@@ -1988,8 +2222,9 @@ mod tests {
 
     #[test]
     fn every_line_that_starts_by_itself_can_be_finished() {
-        with_knobs(|| for line in STARTS.iter().map(|l| &l.0).chain([&RISE_OF_IRON.0]) {
-            let mut s = as_class(1);
+        with_knobs(|| for line in STARTS.iter().map(|l| &l.0).chain([&RISE_OF_IRON.0]).chain(PATHS.iter().map(|p| &p.0)) {
+            let path = PATHS.iter().find(|p| p.0 == *line);
+            let mut s = as_class(path.map_or(1, |p| subclass_of(p.1).class_type as u32));
             let first = next_open(&s, *line, 0);
             crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
             for _ in 0..line_steps(*line).len() {
@@ -2004,6 +2239,18 @@ mod tests {
                     None if *line == HUSK_LINE && [0, 3].contains(&step) => {
                         let (instance, _) = held_line(&s, *line).unwrap();
                         swap(&mut s, *line, instance, step, &T).unwrap();
+                    }
+                    None if PATHS.iter().any(|p| p.0 == *line) && step == PATH_FULL => {
+                        let (instance, _) = held_line(&s, *line).unwrap();
+                        swap(&mut s, *line, instance, step, &T).unwrap();
+                    }
+                    // What it counts, each objective by a row of its own.
+                    None if visit_mask(*line, step) == 0 => {
+                        let (instance, content) = (held_line(&s, *line).unwrap().0, line_step(*line, step).unwrap());
+                        let goals = super::super::bounties::objectives(content).unwrap();
+                        assert!(goals.iter().all(|o| super::super::counts::is_listed(o.0)), "{line:#x} step {step}");
+                        let full = goals.iter().enumerate().map(|(slot, o)| (slot, o.1)).collect();
+                        counted(&mut s, &[(instance, content, full)], &T).unwrap().unwrap();
                     }
                     None => { talk(&mut s, *line); }
                 }

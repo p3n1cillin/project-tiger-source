@@ -6,9 +6,10 @@
 # The mind: the encounter of the phases in slice 128, in the bundle 0x5e50029c (no name found for
 # it). Written: the entry's upper and lower snipers (entry_upper_sniper_squad,
 # entry_lower_sniper_squad), the squads one run of the live capture serves on the load of slice
-# 128, the strike door (turing_strikedoor_device), and the rest of the entry, the hall, the depths
-# and the elevator's squads. That run does not serve those: that each group comes at the spawn
-# trigger of its name is inferred from the rows. Not written: elevator_vandal_squad and
+# 128, the strike door (turing_strikedoor_device) and the trigger that opens it
+# (open_strike_door_trigger, with its volume), and the rest of the entry, the hall, the depths and
+# the elevator's squads. That run does not serve those: that each group comes at the spawn trigger
+# of its name is inferred from the rows. Not written: elevator_vandal_squad and
 # malice_thrall_squad (no spawn point found), the other malice squads, the vendor squad, the
 # elevator device, the summon trigger, the boss teleport point set and the vendor's performance
 # sensor.
@@ -24,6 +25,8 @@ trigger_volume depths_spawn_volume
 player_trigger depths_spawn_trigger bind(depths_spawn_volume)
 trigger_volume depths_anchor_spawn_volume
 player_trigger depths_anchor_spawn_trigger bind(depths_anchor_spawn_volume)
+trigger_volume open_strike_door_volume
+player_trigger open_strike_door_trigger bind(open_strike_door_volume)
 squad entry_upper_sniper_squad
 squad entry_lower_sniper_squad
 squad elevator_anchor_squad01
@@ -269,6 +272,13 @@ script ss_depths_anchor():
     depths_anchor_spawn_trigger.reset()
     sleep_until(depths_anchor_spawn_trigger.is_triggered())
     place_squads([depths_anchor_btm_squad, depths_btm_squad], [])
+
+# the bundle's own trigger (row): a player who reaches its volume opens the strike door
+@startup()
+script ss_open_strike_door():
+    open_strike_door_trigger.reset()
+    sleep_until(open_strike_door_trigger.is_triggered())
+    open_strike_door()
 
 # one recording: these squads get new bodies as theirs die, the first two groups only until the elevator's squads are out (ours)
 script sc_refill_entry_lower_squad01():

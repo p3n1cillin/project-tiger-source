@@ -693,6 +693,11 @@ BridgeAction parseClientAction(std::string_view jsonText) {
             return act;
         }
         const std::string& t = target->asString();
+        if (t == "playing") {  // Back on the Events page next to a running game (Windows only: state/events)
+            act.type = ActionType::HomeOpen;
+            act.target = t;
+            return act;
+        }
         if (t != "settings" && t != "setup" && t != "report-send" && t != "report-save" && t != "activities" && t != "known-issues") {
             act.error = "unknown home target";
             return act;

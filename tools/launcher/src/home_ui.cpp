@@ -381,7 +381,7 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
 }
 
 bool drawProgress(const std::string& title, const std::string& detail, ImVec2 size, bool* saveReport, const char* cancelLabel, const std::string& notice,
-                  bool offerItems) {
+                  bool offerItems, bool* events) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float cx = size.x * 0.5f;
     const float wrap = std::min(S(640), size.x - S(96));
@@ -400,12 +400,13 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
     y += S(32);
     drawSpinner(dl, ImVec2(cx, y + spinner * 0.5f), S(13), colour::gold, S(2.4f));
     y += spinner + S(36);
-    // The row: Cancel (or End session), then Save bug report and Items when offered, centred together.
+    // The row: Cancel (or End session), then Save bug report, Items and Events when offered, centred together.
     const float bw = S(160), rw = S(200), iw = S(140), gap = S(12);
     const d1l::ItemsButton items = d1items::button(true, true);  // ITEMS-BUTTON (offered on a Test server Play only): the home row's Items on Our servers, the same d1items::open()
     float total = bw;
     if (saveReport) total += gap + rw;
     if (offerItems) total += gap + iw;
+    if (events) total += gap + iw;
     float x = cx - total * 0.5f;
     const bool cancel = button("Cancel", ImVec2(x, y), ImVec2(bw, btnH), cancelLabel, ButtonKind::Outline, true).pressed;
     x += bw + gap;
@@ -416,7 +417,9 @@ bool drawProgress(const std::string& title, const std::string& detail, ImVec2 si
     if (offerItems) {
         if (button("Items", ImVec2(x, y), ImVec2(iw, btnH), "Items", ButtonKind::Outline, items.enabled).pressed) d1items::open();
         if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items.tip);
+        x += iw + gap;
     }
+    if (events && button("Events", ImVec2(x, y), ImVec2(iw, btnH), "Events", ButtonKind::Outline, true).pressed) *events = true;
     return cancel;
 }
 

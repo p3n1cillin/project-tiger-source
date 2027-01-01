@@ -86,7 +86,7 @@ pub fn served_character() -> Character {
 }
 
 pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMap<u16, u64>, profile: Vec<u8>, next_soid: u64) -> WireStore {
-    let side = SIDE.lock().ok().and_then(|mut g| g.remove(&side_key())).unwrap_or_else(MemoryStore::new);
+    let mut side = SIDE.lock().ok().and_then(|mut g| g.remove(&side_key())).unwrap_or_else(MemoryStore::new);
     // The class is the Guardian's own (its equipped subclass): the default made every Guardian a Titan.
     let mut character = served_character();
     character.class = crate::player_store::guardian_class(Some(&profile)).unwrap_or(character.class);
@@ -97,6 +97,10 @@ pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMa
     let ranks = crate::player_store::view(|s| s.ranks(&profile)).unwrap_or_default();
     let acquired = crate::player_store::view(|s| s.acquired().clone());
     let free_taken = crate::player_store::view(|s| s.free_taken()).unwrap_or_default();
+    // The Gunsmith's orders are on the character's record: what is kept here ends with the process.
+    for (key, placed) in crate::player_store::view(|s| s.armsday_orders()).unwrap_or_default() {
+        crate::store::PlayerStore::set_counter(&mut side, character.id, &key, placed);
+    }
     WireStore { character, account, account_instances, profile, next_soid, ranks, acquired, free_taken, side }
 }
 

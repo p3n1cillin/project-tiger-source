@@ -255,9 +255,9 @@ fn profile_unlocks(object: &[u8]) -> Vec<u16> {
         .map(|e| u16::from_le_bytes([e[0], e[1]])).collect()
 }
 
-/// Jagged Purpose, and the flag Eris's offer of A Light in the Dark asks for (vendor 30's interaction 36: 6096 and not 6937).
+/// Jagged Purpose, and the flag Eris's offer of A Light in the Dark asks for (vendor 30's interaction 36: 6107 and not 7715).
 pub const JAGGED_PURPOSE: u32 = 246897088;
-const THORN_OFFER: u16 = 6096;
+const THORN_OFFER: u16 = 6107;
 
 /// Whether the profile holds a Jagged Purpose, in any of its slots.
 pub(crate) fn holds_purpose(profile: &[u8]) -> bool {
@@ -277,7 +277,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if s.chr().profile_object.as_deref().is_some_and(holds_purpose) && !list.contains(&THORN_OFFER) && list.len() < LIST_MAX {
         list.push(THORN_OFFER);
     }
-    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default() {
+    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default().into_iter().chain(crate::investment::starter_quest::offer_flags(s)) {
         if !list.contains(&f) && list.len() < LIST_MAX {
             list.push(f);
         }
@@ -291,6 +291,14 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
         out.extend(prison);
     } else {
         tracing::warn!("      ⛔ {KNOB}: no room for the week's Prison of Elders arenas ({} of {LIST_MAX} taken)", out.len());
+    }
+    // Last, so that no mission loses its place to a counter.
+    let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
+    let orders = crate::vendors::armsday::open(crate::tables::tables(), d1_bap::modifier_weeks::now());
+    for f in petra.into_iter().chain(orders).filter(|_| crate::social_hooks::enabled()) {
+        if !hold(&mut out, &[f]) {
+            tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
+        }
     }
     out
 }
@@ -484,6 +492,8 @@ mod tests {
                     assert!(launches, "{} shows but its launch rule fails", r.name);
                     was_open.insert(r.name);
                     offered.push(r);
+                } else if r.open.is_empty() && r.open_values.is_empty() {
+                    offered.push(r); // its quest opens it, which a vendor offers
                 } else {
                     assert!(dropped.contains(&r.name), "{} is unlocked and not shown at {:?}", r.name, p.done);
                 }

@@ -70,6 +70,7 @@ const PHEROMONE = [/pheromone_cloud/, "pheromone clouds: the Hive's (the rows of
 
 // world -> [row names, why they stay out]
 export const LEFT_OUT = {
+  ambient_cosmo_plaguelands: [[/^pf_infestation_public_vip_manager\..*o_siva_(tendril_)?cloud$/, "the infestation event's clouds on its stalks: nothing says when one comes or goes"]],
   arena_angelfish: [[/^bm_(left|right)_\d+\.o_mine$/, "blight mines of the Hive's bosses: nothing says when they come or what takes them away"]],
   strike_oath: [BONE, PHEROMONE],
   strike_starfish: [
@@ -88,7 +89,7 @@ export const LEFT_OUT = {
     [/^o_siva_area_of_denial_/, "SIVA areas of denial: whether one is a wall is not known"],
     [/\.o_siva_(scan|interactable)$/, "no hazard: a scan and an interact object of a hint"],
   ],
-  mission_mutt: [[/siva_(cables|angry|iron_lord_sack)|escape_siva_debris/, "no hazard by their names (cables, story objects, escape debris); whether the debris shuts a way is not known"]],
+  mission_mutt: [[/siva_(cables|angry)/, "no hazard by their names (cables, a story object)"]],
   mission_pug: [
     [/^o_siva_volume_cloud_/, "cloud walls of the boss arena: nothing would remove them"],
     [/^o_siva_sepiks_idle_power$/, "no hazard by its name: the boss's idle effect"],

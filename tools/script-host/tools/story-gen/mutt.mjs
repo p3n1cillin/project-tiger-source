@@ -15,6 +15,11 @@ const PIT = "bundle_e1dfab35"; // slice 64
 const DOME = "bundle_d13d9c8f"; // slice 144
 const TOMB = "bundle_eff29b22"; // slice 152 (tomb)
 const VOICE = "bundle_ebf366f3"; // every slice set: the voice lines and the music
+// The escape's explosions by the monitor that sets them off (ours: in the order of the names), those that go on all around, and its doors.
+const fx = (...names) => names.map((n) => `escape_tomb_explosion${n}_fx_sequence`);
+const SETS = [fx("_int1", "_int2"), fx(1, 2), fx(3, 4), fx(5, 6, 7)];
+const AMBIENT = [1, 2, 3, 4, 5].map((n) => `fx_escape_ambient_explosion_0${n}_seq`);
+const DOORS = ["seraph_giant_door1_object", "seraph_giant_door2_object", "seraph_main_door_left_object", "seraph_main_door_right_object"];
 // The slice sets of the coast, the ship, the pit and the thunderdome have no region name found: a phase there is in the region's hash.
 const COAST_REGION = "0x93f6c89d"; // 2482423965, slice 40
 const SHIP_REGION = "0xb1ccc4a0"; // 2982986912, slice 136
@@ -111,7 +116,7 @@ mutt_fortress_goto_generic_objective.finish()`,
       name: "mission_mutt_tomb_find_elevator_phase",
       region: "tomb",
       short: "find the elevator",
-      comment: `the way to the elevator. Two objectives in the order of their names (ours): mutt_tomb_goto_generic_objective (done once the tomb's duct squads, the dropdown, mid-level, defence and anchor squads, are dead; inferred) and mutt_tomb_find_elev_interact_objective (a Ghost scans the monitor, monitor_ghost_link). The tomb bundle (${TOMB}, slice 152) places the duct squads as the first starts.`,
+      comment: `the way to the elevator. Two objectives in the order of their names (ours): mutt_tomb_goto_generic_objective (done once the tomb's duct squads, the dropdown, mid-level, defence and anchor squads, are dead; inferred) and mutt_tomb_find_elev_interact_objective (a Ghost scans the monitor, monitor_ghost_link). The tomb bundle (${TOMB}, slice 152) places the duct squads as the first starts, and hangs the three Iron Lords in the chamber.`,
       objectives: ["mutt_tomb_goto_generic_objective", "mutt_tomb_find_elev_interact_objective"],
       instances: [SCANNER("il_scan")],
       encs: [TOMB],
@@ -122,6 +127,7 @@ mutt_fortress_goto_generic_objective.finish()`,
     sleep_until(${TOMB}.entered())
     ${VOICE}.reach(9)`,
       body: `sc_moments.wake()
+${TOMB}.hang_lords()
 mutt_tomb_goto_generic_objective.announce()
 ${TOMB}.begin_hvac()
 sleep_until(${TOMB}.hvac_cleared())
@@ -174,12 +180,13 @@ mutt_tomb_find_button_objective.finish()`,
       name: "mission_mutt_tomb_boss_phase",
       region: "tomb",
       short: "the button, the axe, the Iron Lords",
-      comment: `the boss. Three objectives in the order of their names (ours): mutt_tomb_press_button_objective (a Ghost scans the replicator, replicator_ghost_link), mutt_tomb_pick_up_axe_objective (the four axe artifact objects are created with it; done once somebody holds one, inferred from its name, or after 180 s, ours) and mutt_tomb_boss_generic_objective (done once the three Iron Lord squads and the three waves of adds, one wave after the other, each once the one before is dead, are dead; inferred from the names).`,
+      comment: `the boss. Three objectives in the order of their names (ours): mutt_tomb_press_button_objective (a Ghost scans the replicator, replicator_ghost_link), mutt_tomb_pick_up_axe_objective (the four axe artifact objects are created with it; done once somebody holds one, inferred from its name, or after 180 s, ours) and mutt_tomb_boss_generic_objective (done once the three Iron Lord squads and the three waves of adds, one wave after the other, each once the one before is dead, are dead; inferred from the names). The Iron Lords hang again first: a wipe takes what hung there.`,
       objectives: ["mutt_tomb_press_button_objective", "mutt_tomb_pick_up_axe_objective", "mutt_tomb_boss_generic_objective"],
       instances: [SCANNER("il_scan")],
       encs: [TOMB],
       handles: [VOICE],
-      body: `mutt_tomb_press_button_objective.announce()
+      body: `${TOMB}.hang_lords()
+mutt_tomb_press_button_objective.announce()
 ${SCAN("il_scan", "0xDE5CC722", "mission_mutt_tomb_boss_phase.replicator_ghost_link")}
 ${VOICE}.reach(15)
 mutt_tomb_press_button_objective.finish()
@@ -198,18 +205,33 @@ mutt_tomb_boss_generic_objective.finish()`,
       name: "mission_mutt_tomb_escape_phase",
       region: "tomb",
       short: "start the destruct, escape",
-      comment: `the escape. Two objectives in the order of their names (ours): mutt_tomb_start_destruct_objective (done once a player has used its console, mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective (done once somebody is at the phase's own tomb_escape_monitor, whose volume holds the waypoint tomb_escape_nav_point, or the escape squads are dead; inferred). The tomb bundle places them as the second starts. The phase's door-close monitor and volume are not written.`,
+      comment: `the escape. Two objectives in the order of their names (ours): mutt_tomb_start_destruct_objective (done once a player has used its console, mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective, which shows a countdown of 60 s (footage of the original: 0:51 is left 9 s in, and the party wins by arriving, with enemies left). It is done once everybody stands in the phase's own tomb_escape_monitor, whose volume holds the waypoint tomb_escape_nav_point: only then do the doors shut, so nobody is ever behind them. When the time is up with somebody out, the mission goes on without the doors. With nobody out the screen goes white and the chamber kills who is still in it: if that is the whole party, its wipe starts this phase again at the console; if not, or if no wipe comes within 30 s, the mission goes on (ours: no row kills a party wherever it is, and nobody is ever held here).`,
       objectives: ["mutt_tomb_start_destruct_objective", "mutt_tomb_escape_objective"],
       decls: [["player_monitor", "tomb_escape_monitor"]],
       encs: [TOMB],
       handles: [VOICE],
+      defs: `def everybody_out():
+    return tomb_escape_monitor.test_any_inside() and tomb_escape_monitor.test_all_inside() and tomb_escape_monitor.everyone_standing()`,
       body: `mutt_tomb_start_destruct_objective.announce()
 ${consoleWait(TOMB)}
 ${VOICE}.reach(18)
 mutt_tomb_start_destruct_objective.finish()
 mutt_tomb_escape_objective.announce()
+mutt_tomb_escape_objective._player_objective.timer_activate(60)  # footage of the original
+mutt_tomb_escape_objective._player_objective.timer_start()
 ${TOMB}.begin_escape()
-sleep_until(${TOMB}.escape_cleared() or tomb_escape_monitor.test_any_inside())
+sleep_until(everybody_out() or mutt_tomb_escape_objective._player_objective.timer_is_complete())
+${TOMB}.end_escape()
+mutt_tomb_escape_objective._player_objective.timer_clear()
+if everybody_out():
+    ${TOMB}.seal()
+    sleep(4)  # ours: the doors are seen to shut
+else:
+    if not tomb_escape_monitor.test_any_inside():
+        ${TOMB}.run_out()
+        sleep(5)  # ours
+    if tomb_escape_monitor.standing_player(0) == "":
+        sleep(30)  # the wipe has come by then and this phase has started again
 ${VOICE}.reach(19)
 mutt_tomb_escape_objective.finish()`,
     },
@@ -407,16 +429,20 @@ ${[1, 2, 3, 4].map((n) => `    tower_explosion${n}_fx_sequence.cue_start()`).joi
     {
       bundle: TOMB,
       id: 0xeff29b22,
-      extraDecls: [`${W}_interact mutt_tomb_start_destruct_placement`],
-      header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names, and the four axe artifact objects. Which phase each group belongs to and that the groups are waited on are ours. Not written: the doors, the signal flare, the urns, the Siva objects, the lights, the console screen and the escape audio, the triggers but for the hallway's (seraph_giant_door2_trigger, a moment of the voice lines) and the six objectives: nothing says what places them.`,
+      extraDecls: [`${W}_interact mutt_tomb_start_destruct_placement`, "trigger_volume replicator_explosion_killvolume", "trigger_group replicator_explosion_killvolume_toggle bind(replicator_explosion_killvolume)"],
+      header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names; the four axe artifact objects and the urns; the three sacks the Iron Lords hang in; and the escape: its audio, camera shakes, explosions, debris and doors, and the white fade. Which phase each group belongs to and that the groups are waited on are ours. Not written: the signal flare, siva_angry_object, the lights, the console screen, nutblocker_arena_object (it would shut the arena), the doors' own monitor and trigger, where the escape squads stop, and the six objectives: nothing says what sets them. Nor the three iron_lordN_performance rows: each names only its member, and which performance it is to play has not been read from the content.`,
       body(e) {
         for (const o of ["axe_artifact_object", "axe_artifact2_object", "axe_artifact3_object", "axe_artifact4_object"]) e.obj(o);
         e.obj("urn_object");
         e.trig("seraph_giant_door2_trigger:seraph_giant_door2_volume");
-        e.bools.push("hvac_done = false", "chamber_done = false", "boss_done = false", "escape_done = false");
+        e.bools.push("hvac_done = false", "chamber_done = false", "boss_done = false", "lords_hang = false", "escape_over = false");
+        e.obj("siva_iron_lord_sack_object", "mutt_escape_audio_object", "escape_siva_debris_object", ...DOORS);
+        for (const n of SETS.keys()) e.mon(`explosion_set${n + 1}_monitor`);
+        e.mon("escape_squads_spawn_monitor");
+        for (const h of ["camera_shake_hop_on", "final_camera_shake_hop_on", "white_fade_hop_on"]) e.decl("hop_on", h);
         const lords = [1, 2, 3].map((n) => `iron_lord${n}_intro_aoe_sequence`);
         const waves = [1, 2, 3].map((n) => `fallen_wave${n}_spawn_sequence`);
-        for (const s of [...lords, ...waves, "siva_chamber_explode_windup_sequence", "siva_chamber_explode_sequence"]) e.decl("sequence", s);
+        for (const s of [...lords, ...waves, "siva_chamber_explode_windup_sequence", "siva_chamber_explode_sequence", ...SETS.flat(), ...AMBIENT]) e.decl("sequence", s);
         const st = (list, scenes = []) => list.map((s, i) => `${(scenes[i] ?? []).map((q) => `    ${q}.cue_start()\n`).join("")}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `${consoleDefs("mutt_tomb_start_destruct_placement")}
 
@@ -434,6 +460,13 @@ def axe_taken():
         if axe.is_held():
             return true
     return false
+
+# The three Iron Lords hang from the chamber's ceiling in their sacks (the sack of a number is the Lord's of that number: ours).
+def hang_lords():
+    if not lords_hang:
+        lords_hang = true
+        for sack in siva_iron_lord_sack_object:
+            sack.create()
 
 def begin_hvac():
     sc_hvac.wake()
@@ -474,6 +507,7 @@ def begin_boss():
 # between; the third 34 s later whether the second stands or not; more Splicers 50 s after that. The last wave's moment is ours.
 script sc_boss():
     sc_axes.wake()
+    siva_iron_lord_sack_object[0].delete_object()
     ${lords[0]}.cue_start()
     ${e.P("tomb_iron_lord1_squad")}
     sleep_until(${e.D("tomb_iron_lord1_squad")})
@@ -481,9 +515,11 @@ script sc_boss():
     ${waves[0]}.cue_start()
     ${e.P(/^tomb_wave1_/)}
     sleep(12)
+    siva_iron_lord_sack_object[1].delete_object()
     ${lords[1]}.cue_start()
     ${e.P("tomb_iron_lord2_squad")}
     sleep(34)
+    siva_iron_lord_sack_object[2].delete_object()
     ${lords[2]}.cue_start()
     ${e.P("tomb_iron_lord3_squad")}
     sleep(50)
@@ -513,18 +549,66 @@ def begin_escape():
     sc_escape.wake()
 
 script sc_escape():
+    mutt_escape_audio_object.create()
     siva_chamber_explode_windup_sequence.cue_start()
     sc_explode.wake()
-${st([["escape_initial01_squad", "escape_initial02_squad"], ["escape_inf_squad"]])}
-    escape_done = true
+${SETS.map((_, i) => `    sc_set${i + 1}.wake()`).join("\n")}
+    ${e.P("escape_initial01_squad", "escape_initial02_squad")}
+    sleep_until_timeout(escape_squads_spawn_monitor.test_any_inside() or escape_over, 15)  # ours: the second group comes by then at the latest
+    if not escape_over:
+        ${e.P("escape_inf_squad")}
 
-# the chamber goes up behind the party (ours: the wind-up first, by the names)
+# the chamber goes up behind the party, then the tomb all around it until the escape is over (ours: the wind-up first, by the names; the seconds)
 script sc_explode():
     sleep_until_timeout(siva_chamber_explode_windup_sequence.is_done(), 15)  # stand-in, ours
+    camera_shake_hop_on.set_all_players()
     siva_chamber_explode_sequence.cue_start()
+    sleep(4)
+    camera_shake_hop_on.clear_filter()
+    while not escape_over:
+        for blast in [${AMBIENT.join(", ")}]:
+            if not escape_over:
+                blast.cue_start()
+                sleep(4)
 
-def escape_cleared():
-    return escape_done`;
+# The staged explosions, each set once as somebody reaches its place and none waiting for another. Which belongs to which set is ours.
+${SETS.map((set, i) => `script sc_set${i + 1}():
+    sleep_until(explosion_set${i + 1}_monitor.test_any_inside() or escape_over, 0.1)  # a runner is through in less than a second
+    if not escape_over:
+${set.map((q) => `        ${q}.cue_start()`).join("\n")}`).join("\n\n")}
+
+def end_escape():
+    escape_over = true
+
+def seal():
+    sc_seal.wake()
+
+# Everybody is out: the doors slam shut. They are made only now, open (1, as the doors of other worlds), so they never stand in the way
+# before; and so is the debris, as whether it shuts a way is not known.
+script sc_seal():
+    for door in [${DOORS.join(", ")}]:
+        door.create()
+        door.set_device_position(1)
+    escape_siva_debris_object.create()
+    sleep(1)
+    for door in [${DOORS.join(", ")}]:
+        door.set_device_position(0)
+    final_camera_shake_hop_on.set_all_players()
+    sleep(4)
+    final_camera_shake_hop_on.clear_filter()
+
+def run_out():
+    sc_run_out.wake()
+
+# The time is up and nobody is out: a white screen, and the chamber's blast kills who is still in it.
+script sc_run_out():
+    white_fade_hop_on.set_all_players()
+    final_camera_shake_hop_on.set_all_players()
+    replicator_explosion_killvolume_toggle.activate()
+    sleep(3)
+    replicator_explosion_killvolume_toggle.deactivate()
+    white_fade_hop_on.clear_filter()
+    final_camera_shake_hop_on.clear_filter()`;
       },
     },
   ],

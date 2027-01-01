@@ -50,6 +50,7 @@ object flag
 object playership_target
 encounter_handle bundle_5476e5b1
 mission_touchdown_squadwait cw_0
+sequence cabal_alarm_sequence  # recorded sequences
 
 # The wait on a squad (ours, see mission_touchdown_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -226,3 +227,19 @@ script lane_counter():
 
 def assault_cleared():
     return assault_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(hive_w1s1_squad.was_reported_alive())
+    sleep_until(hive_w1s1_squad.alive_count() == 0)
+    sleep(1.2)
+    cabal_alarm_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(hive_w1s1_squad.was_reported_alive())
+    sleep_until(hive_w1s1_squad.alive_count() == 0)
+    sleep(8.2)
+    cabal_alarm_sequence.cue_stop()
+# end of recorded sequences

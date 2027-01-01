@@ -750,6 +750,14 @@ pub fn takes_no_part(image: &mut [u8]) {
     }
 }
 
+/// An objective as it goes to somebody who takes part in it, with the bit of each player who does (bit n: peer slot n). The HUD counts
+/// the bits for a title with a number in it: "Guardians Engaged" before the Court of Oryx said 32 with every bit set.
+pub fn takes_part_with(image: &mut [u8], players: u32) {
+    if image.len() >= OBJECTIVE_PLAYERS + 4 {
+        put_u32(image, OBJECTIVE_PLAYERS, players);
+    }
+}
+
 /// Write an object's countdown (#1343, [`TAG_COUNTDOWN_COMMAND`]) into its image as its only command:
 /// (0, max, 0, max, start, 1.0) running, (0, max, elapsed, left, stop, 0.0) once `stopped` after
 /// `elapsed` seconds.
@@ -2300,7 +2308,7 @@ impl RowEncoders {
                 }
                 let event = self.public_area;
                 let known = ["state", "navPoints", "progress", "banner", "patrol", "directive", "countdown", "tier", "progressItem"];
-                self.note_fields(kind, state, if event { &known } else { &known[..6] });
+                self.note_fields(kind, state, if event { &known } else { &known[..7] });
                 // PlayerObjectiveStage: None 0, Incoming 1, Active 2, Complete 3, Failed 4.
                 // 56578 mode 1 shows the NEW MISSION banner with the title, 3 the title alone
                 // (native divide16). Incoming → 1 and Active → 3 is our reading of those; the
@@ -2401,13 +2409,13 @@ impl RowEncoders {
                 if let Some(directive) = state.get("directive").and_then(Value::as_u64).and_then(|d| u32::try_from(d).ok()) {
                     put_u32(&mut image, OBJECTIVE_DIRECTIVE, directive);
                 }
+                if let Some(c) = state.get("countdown").filter(|c| !c.is_null() && image.len() > OBJECTIVE_TIMER_SHOWN) {
+                    put_objective_countdown(&mut image, c, ctx.stamp_tick);
+                }
                 if event {
                     // The same number the HUD has as the kind of patrol mission: with the notice of an event's end, its tier.
                     if let Some(tier) = state.get("tier").and_then(Value::as_u64) {
                         put_u32(&mut image, OBJECTIVE_PATROL, tier.min(3) as u32);
-                    }
-                    if let Some(c) = state.get("countdown").filter(|c| !c.is_null()) {
-                        put_objective_countdown(&mut image, c, ctx.stamp_tick);
                     }
                     // What it counts is an object's own: the HUD has that object fill in the bar (56578 `0x40b45d`). One to
                     // capture gives how full it is and how many players hold it (`0x3e6c60`).
@@ -2906,7 +2914,9 @@ impl RowEncoders {
                 self.note_fields(kind, state, &["sections"]);
                 with_a(TAG_MUSIC, music_image(state.get("sections").and_then(Value::as_u64).unwrap_or(0) as u32))
             }
-            "safeZone" | "playerMonitor" if self.hop_ons => {
+            // In a public area only one that names a filter: the scripts watch a single player there (`D1_AH_SCRIPTS_HOP_ONS`'
+            // list of activities has no area in it).
+            "safeZone" | "playerMonitor" if self.hop_ons || self.public_area && self.effects() && state.get("filter").is_some_and(|f| !f.is_null()) => {
                 if let Some(e) = expect(if kind == "safeZone" { KIND_SAFE_ZONE } else { KIND_PLAYER_MONITOR }) {
                     return e;
                 }
@@ -4224,6 +4234,12 @@ mod hop_on_tests {
         // Without one the row keeps what it had.
         assert_eq!(named(&image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", json!({"state": 0}))).3, 0);
         e.set_hop_ons(false);
+        // A public area's monitor that is for one player.
+        (e.rows_wanted, e.public_area) = ((true, true), true);
+        assert_eq!(named(&image(&mut e, KIND_PLAYER_MONITOR, "playerMonitor", json!({"filter": item(KIND_OBJECT_FILTER, 9)}))), (Some(7), KIND_OBJECT_FILTER, 9, 1));
+        let all = RowKey { group: 7, kind: KIND_PLAYER_MONITOR, index: 1 };
+        assert!(matches!(e.encode(all, "playerMonitor", &json!({"filter": null}), None, CTX, &map), Encoded::Unsupported(_)));
+        (e.rows_wanted, e.public_area) = ((false, false), false);
         let bound = json!({"state": 1, "volume": item(KIND_VOLUME, 3)});
         assert_eq!(image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", bound), image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", json!({"state": 1})), "without the row knobs the row is what it was");
         assert!(matches!(e.encode(RowKey { group: 7, kind: KIND_SAFE_ZONE, index: 1 }, "safeZone", &json!({}), None, CTX, &map), Encoded::Unsupported(_)));
@@ -5104,7 +5120,8 @@ mod tests {
         assert_eq!(said(true, counts.clone()), want);
         // A mission's objective is what it was.
         assert_eq!(said(false, counts), said(false, json!({"state": 2})));
-        assert_eq!(said(false, clock(45.0, true)), said(false, json!({"state": 2})));
+        // But for its countdown (the escape from the Iron Tomb).
+        assert_eq!(said(false, clock(45.0, true))[0x10..0x2D], runs[0x10..0x2D]);
         assert_eq!(said(false, json!({"state": 3, "tier": 3})), d1_oracle::sensor_objective::cleared());
 
         // On another clock: 25 stamps behind, then so far behind that it began 90 stamps before it (270 of its 1350 gone).

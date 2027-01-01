@@ -30,6 +30,7 @@ def make_step_blob(tg, node_specs):
                 entry = bytearray(16)
                 struct.pack_into("<I", entry, 0, option)
                 entry[4] = target
+                entry[8:0xB] = b"\xff" * 3  # names no other entry
                 entry[0xB] = row
                 struct.pack_into("<I", entry, 0xC, slot)
                 blob += entry

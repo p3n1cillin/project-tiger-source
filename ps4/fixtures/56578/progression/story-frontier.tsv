@@ -56,7 +56,7 @@ Shadows at Twilight	99a0635e	3817	3849|L34	-	435	3528	-	-	-	-	v1063 Not Forged i
 Blood in the Garden	c602accb	3837	3817	-	435	3565	-	-	-	-	v1063 step 10
 The First Firewall	2e65b711	3843	3849|L34	-	435	3409,4821	-	-	-	-	v1107 The Sleeper Stirs step 0; node needs both flags; after Regicide by level 41
 The Promethean Code (level 41)	c01f5ec9	3852	3849|L34	-	435	3586	-	-	-	-	second node of the mission, level 41: after Regicide by level; in no quest line of its own
-Bad Blood	3d66eac9	5720	5715|L40	-	-	-	1448=100	1448=200	-	-	v1448 Kovik's Sin step 0; after the campaign inferred; step 2 also opens The Wretched Eye's node
+Bad Blood	3d66eac9	5720	5715|L40	-	-	-	-	1448=200	-	-	v1448 Kovik's Sin step 0: Shiro-4 offers it after the campaign, only while the value is 0, so the quest opens this one; step 2 also opens The Wretched Eye's node
 A Khvostov Rising	d1a3a8d1	5723	5715|L40	-	-	-	1493=300	-	-	-	v1493 We Found a Rifle step 2; after the campaign inferred
 A Symbol of Honor	89c2dab7	5726	5715|L40	-	-	-	1499=500	-	-	-	v1499 Beauty in Destruction step 4; after the campaign inferred
 Beauty in Delivery	8dfd8722	5729	5726	-	-	-	1499=900	-	-	-	v1499 step 8

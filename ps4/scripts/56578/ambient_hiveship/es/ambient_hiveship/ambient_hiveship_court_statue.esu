@@ -1,0 +1,37 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_statue.esu
+#
+# One of the statues before the Court of Oryx (rows statue_<x>.*). The prompt "Present Rune", who may
+# use it and who may not are the object's own (content): each statue wants a flag that one kind of
+# rune gives to whoever carries it (statue_a the Reciprocal, statue_b the Stolen, statue_c the
+# Antiquated one), and refuses whoever still has "Summoner's Exhaustion". No item of the build gives
+# the flags of statue_ab, statue_abc and statue_d, so those three stay as they are. Our name for the
+# class. Not written: interacting_player_filter (nothing here needs it).
+
+device statue_device
+object rune_object
+interactable _use
+
+def user_import():
+    _use.import_only_bind(rune_object)
+
+# It takes a rune. What was used before counts no more.
+def waits():
+    for i in range(0, 9):
+        rune_object.next_user()
+    statue_device.set_device_position(0)
+    rune_object.create()
+    _use.enable_all_players()      # without it nobody gets the prompt (seen in the game, 31 December 2026)
+
+def next_user():
+    return rune_object.next_user()
+
+def rests():
+    _use.disable_all_players()
+    rune_object.delete_object()
+
+# (Recorded: the statue whose rune was taken stands at 1, the others at 0.)
+def wakes():
+    statue_device.set_device_position(1)

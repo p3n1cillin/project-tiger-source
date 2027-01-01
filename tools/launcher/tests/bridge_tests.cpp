@@ -259,6 +259,8 @@ int main() {
             EXPECT(a.type == ActionType::HomeOpen && a.target == t);
         }
         EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":"discord"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":"playing "}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":"playing"}})").type == ActionType::HomeOpen);
         EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":"updates"}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/open","payload":{"target":5}})").type == ActionType::Invalid);
         EXPECT(parseClientAction(R"({"type":"home/open"})").type == ActionType::Invalid);

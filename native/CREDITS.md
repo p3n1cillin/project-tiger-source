@@ -17,6 +17,9 @@ d1native is licensed GPL-2.0-or-later (see `LICENSE`).
 - **AMD FSR SDK 2.4.0** (MIT, Copyright (C) 2026 Advanced Micro Devices, Inc.): the definitions of its programming interface in `src/ffx_api.h`; the
   copyright and permission notice are in that file. Its two DLLs (FSR 3.1 and FSR 4) are loaded when they are beside the program. They aren't in this
   repository; the tester zip can have them (`tools/release/New-TesterRelease.ps1 -FsrDir`), as AMD signed them.
+- **AMD FidelityFX SDK 1.1.4** (MIT, Copyright (C) 2024 Advanced Micro Devices, Inc.): FSR 3.1.4's upscaler, its Vulkan part and its shaders, for the Mac and Linux. Not in this
+  repository: `fsr31/build.sh` downloads them by commit, applies `fsr31/sdk.patch` and makes `libd1fsr3.so` for Linux. AMD's licence lies beside that file as
+  `libd1fsr3.LICENSE.txt`, in the Linux release as well. `fsr31/sdk.patch` holds a few lines of AMD's source, under the same licence.
 - **RubiconVR** (MIT, Copyright (c) 2026 endynamoo): the way the buttons of other controllers are drawn in `src/d1padart.h`, from its
   `src/ui/ButtonArt.h`. The copyright and permission notice are in that file.
 - **SDL3** (zlib licence), used at run time through `dlopen`/`LoadLibrary`, not shipped here.

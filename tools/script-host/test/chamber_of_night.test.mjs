@@ -102,6 +102,7 @@ describe("Chamber of Night script text", () => {
 
 const bundlesPath = bundlesPathFor(W, process.env);
 const RITUAL_ID = 0xd53aaa20;
+const AUDIO_ID = 0xf385d0ca; // the Ghost's lines and the music (bundle_f385d0ca)
 const skip = bundlesPath ? false : "no content export (set D1_BUNDLES_DIR)";
 if (skip) console.log(`# skipped: ${skip}`);
 
@@ -124,6 +125,7 @@ async function play({ kills, maxSeconds, silent = [], unseen = [], zeroOnly = []
   let phase = "", done = false, t = 0, wipedAt = -1;
   const logs = [];
   const placed = [];
+  const lines = new Map(); // a sequence row key -> [t of each play push]
   const silentKeys = new Set(silent.map((n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; }));
   const keysOf = (names) => new Set(names.map((n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; }));
   const unseenKeys = keysOf(unseen); // never reported at all
@@ -144,6 +146,10 @@ async function play({ kills, maxSeconds, silent = [], unseen = [], zeroOnly = []
       if (m.type === "log" && typeof m.text === "string" && /chamber:|^sq_/.test(m.text)) logs.push(`${t.toFixed(1)} ${m.text}`);
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
+        if (c.kind === "sequence" && c.state?.playing) {
+          const k = `${c.item.bundle}:${c.item.typeIndex}`;
+          lines.set(k, [...(lines.get(k) ?? []), t]);
+        }
         if (c.kind === "squad" && c.state?.placedAt !== undefined && c.state.bodies > 0) {
           const k = `${c.item.bundle}:${c.item.typeIndex}`;
           const p = pending.get(k);
@@ -202,7 +208,7 @@ async function play({ kills, maxSeconds, silent = [], unseen = [], zeroOnly = []
     if (phase === "phase_strength_complete" && phaseAge() > 5 && !once.has("button")) { once.add("button"); send({ type: "interaction", names: [buttonIdent] }); }
   }
   const waiting = session.runtime.debugSnapshot().threads.filter((x) => x.state !== "dead").map((x) => String(x.waitingOn));
-  return { done, phase, flickerEnd, wipedAt, placeTimes, phases: [...phases.keys()], waiting, logs, placed, key: (n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; } };
+  return { done, phase, flickerEnd, wipedAt, placeTimes, phases: [...phases.keys()], waiting, logs, placed, key: (n) => { const r = rowOf(n, RITUAL_ID); return `${r.bundle}:${r.type_index}`; }, line: (n) => { const r = rowOf(n, AUDIO_ID); return `${r.bundle}:${r.type_index}`; }, lines };
 }
 
 describe("Chamber of Night, played with only the messages the activity host sends", { skip }, () => {
@@ -217,6 +223,14 @@ describe("Chamber of Night, played with only the messages the activity host send
     assert.ok(r.done, `stopped in ${r.phase}; waiting on ${r.waiting.join(" | ")}`);
     assert.ok(r.placed.includes(r.key("sq_thrall_exploders_a1")), "the first wave was placed");
     assert.ok(r.logs.some((l) => /the wizards were seen standing and are gone/.test(l)), r.logs.join(" | "));
+  });
+  it("starts the Ghost's line about each crack, the second crack's line too, after the first's", async () => {
+    const r = await play({ kills: true, maxSeconds: 120 });
+    const one = r.lines.get(r.line("seq_d_o1_s075"));
+    const both = r.lines.get(r.line("seq_d_o1_s078"));
+    assert.ok(one?.length, "the line about the first crack gets a play push");
+    assert.ok(both?.length, `the line about the second crack gets a play push (${r.phase} at ${r.logs.at(-1) ?? "no log"})`);
+    assert.ok(both[0] >= one[0], `the second crack's line starts after the first's: ${both[0]} vs ${one[0]}`);
   });
   it("carries on a wave squad the client never reports alive after 180 s, with the line, and still reaches the ogre wave", async () => {
     for (const mode of ["unseen", "zeroOnly"]) {

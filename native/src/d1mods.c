@@ -15,6 +15,7 @@
 
 #include "d1.h"
 #include "d1abilities.h"
+#include "d1again.h"
 #include "d1mod.h"
 #include "d1mod_os.h"
 #include "d1mods.h"
@@ -245,6 +246,7 @@ void d1_mods_game_log(const void* text, size_t n) {
     static const char k_mark[] = "state_manager: Entering state '";
     const size_t m = sizeof k_mark - 1;
     const char* s = text;
+    if (d1_again_on()) d1_again_log(s, n);
     if (!d1_mods_on()) return;
     for (const char* p = s; n >= m && (p = memchr(p, 's', n - (size_t)(p - s))) && (size_t)(p - s) + m <= n; p++) {
         if (memcmp(p, k_mark, m)) continue;

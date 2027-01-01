@@ -25,6 +25,37 @@ ambient_cosmo_plaguelands_group_1 amb_simple_shack_side
 ambient_cosmo_plaguelands_group_1 amb_simple_shack_sniper
 ambient_cosmo_plaguelands_group_1 amb_simple_silo
 ambient_cosmo_plaguelands_group_1 amb_simple_silo_low
+bool held = false  # a public event is on: nobody comes back before it is over
+bool making_room = false
+
+# A public event is about to start here (its bundle's script). The game has 40 enemies out at a time in an area (seen in the game), and
+# the groups ask for more than that between them: the event's would wait until one of the others falls. So the groups with a
+# player near them stay, and of the rest as many as make 5 squads; the others go, and come back after it.
+def make_room():
+    held = true
+    groups = [amb_simple_banners, amb_simple_bridge, amb_simple_containers, amb_simple_foundry_inside, amb_simple_foundry_outside, amb_simple_foundry_sniper, amb_simple_kings, amb_simple_kings_out, amb_simple_passthrough, amb_simple_roof, amb_simple_shack_back, amb_simple_shack_side, amb_simple_shack_sniper, amb_simple_silo, amb_simple_silo_low]
+    staying = 0
+    for group in groups:
+        if group.reached():
+            staying = staying + group.size()
+    for group in groups:
+        if not group.reached():
+            staying = staying + group.size()
+            if staying > 5:
+                group.leaves()
+    making_room = true
+
+# They fade away; whoever is still there then is taken away.
+script sc_makes_room():
+    while true:
+        sleep_until(making_room)
+        making_room = false
+        sleep(6)
+        for group in [amb_simple_banners, amb_simple_bridge, amb_simple_containers, amb_simple_foundry_inside, amb_simple_foundry_outside, amb_simple_foundry_sniper, amb_simple_kings, amb_simple_kings_out, amb_simple_passthrough, amb_simple_roof, amb_simple_shack_back, amb_simple_shack_side, amb_simple_shack_sniper, amb_simple_silo, amb_simple_silo_low]:
+            group.is_gone()
+
+def event_is_over():
+    held = false
 
 @startup()
 script sc_ambient():
@@ -58,108 +89,139 @@ script sc_ambient():
     sc_amb_simple_shack_sniper.wake()
     sc_amb_simple_silo.wake()
     sc_amb_simple_silo_low.wake()
+    sc_makes_room.wake()
 
 script sc_amb_simple_banners():
     sleep_until_timeout(amb_simple_banners.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_banners.start()
     while true:
-        sleep_until(amb_simple_banners.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_banners.back())  # dead 10 s (open value, ours)
         amb_simple_banners.start()
 
 script sc_amb_simple_bridge():
     sleep_until_timeout(amb_simple_bridge.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_bridge.start()
     while true:
-        sleep_until(amb_simple_bridge.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_bridge.back())  # dead 10 s (open value, ours)
         amb_simple_bridge.start()
 
 script sc_amb_simple_containers():
     sleep_until_timeout(amb_simple_containers.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_containers.start()
     while true:
-        sleep_until(amb_simple_containers.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_containers.back())  # dead 10 s (open value, ours)
         amb_simple_containers.start()
 
 script sc_amb_simple_foundry_inside():
     sleep_until_timeout(amb_simple_foundry_inside.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_foundry_inside.start()
     while true:
-        sleep_until(amb_simple_foundry_inside.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_foundry_inside.back())  # dead 10 s (open value, ours)
         amb_simple_foundry_inside.start()
 
 script sc_amb_simple_foundry_outside():
     sleep_until_timeout(amb_simple_foundry_outside.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_foundry_outside.start()
     while true:
-        sleep_until(amb_simple_foundry_outside.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_foundry_outside.back())  # dead 10 s (open value, ours)
         amb_simple_foundry_outside.start()
 
 script sc_amb_simple_foundry_sniper():
     sleep_until_timeout(amb_simple_foundry_sniper.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_foundry_sniper.start()
     while true:
-        sleep_until(amb_simple_foundry_sniper.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_foundry_sniper.back())  # dead 10 s (open value, ours)
         amb_simple_foundry_sniper.start()
 
 script sc_amb_simple_kings():
     sleep_until_timeout(amb_simple_kings.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_kings.start()
     while true:
-        sleep_until(amb_simple_kings.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_kings.back())  # dead 10 s (open value, ours)
         amb_simple_kings.start()
 
 script sc_amb_simple_kings_out():
     sleep_until_timeout(amb_simple_kings_out.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_kings_out.start()
     while true:
-        sleep_until(amb_simple_kings_out.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_kings_out.back())  # dead 10 s (open value, ours)
         amb_simple_kings_out.start()
 
 script sc_amb_simple_passthrough():
     sleep_until_timeout(amb_simple_passthrough.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_passthrough.start()
     while true:
-        sleep_until(amb_simple_passthrough.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_passthrough.back())  # dead 10 s (open value, ours)
         amb_simple_passthrough.start()
 
 script sc_amb_simple_roof():
     sleep_until_timeout(amb_simple_roof.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_roof.start()
     while true:
-        sleep_until(amb_simple_roof.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_roof.back())  # dead 10 s (open value, ours)
         amb_simple_roof.start()
 
 script sc_amb_simple_shack_back():
     sleep_until_timeout(amb_simple_shack_back.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_shack_back.start()
     while true:
-        sleep_until(amb_simple_shack_back.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_shack_back.back())  # dead 10 s (open value, ours)
         amb_simple_shack_back.start()
 
 script sc_amb_simple_shack_side():
     sleep_until_timeout(amb_simple_shack_side.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_shack_side.start()
     while true:
-        sleep_until(amb_simple_shack_side.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_shack_side.back())  # dead 10 s (open value, ours)
         amb_simple_shack_side.start()
 
 script sc_amb_simple_shack_sniper():
     sleep_until_timeout(amb_simple_shack_sniper.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_shack_sniper.start()
     while true:
-        sleep_until(amb_simple_shack_sniper.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_shack_sniper.back())  # dead 10 s (open value, ours)
         amb_simple_shack_sniper.start()
 
 script sc_amb_simple_silo():
     sleep_until_timeout(amb_simple_silo.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_silo.start()
     while true:
-        sleep_until(amb_simple_silo.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_silo.back())  # dead 10 s (open value, ours)
         amb_simple_silo.start()
 
 script sc_amb_simple_silo_low():
     sleep_until_timeout(amb_simple_silo_low.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     amb_simple_silo_low.start()
     while true:
-        sleep_until(amb_simple_silo_low.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and amb_simple_silo_low.back())  # dead 10 s (open value, ours)
         amb_simple_silo_low.start()

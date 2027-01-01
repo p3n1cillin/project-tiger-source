@@ -144,7 +144,7 @@ const FEAR = {
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
     "The track-shade navigation point and volume, the dialogue volumes and the quarantine, lure and dummy volumes beyond the lure trigger.",
-    "The firing areas and influencer sets, the squad groups (the rows list no children), the psion utility rows and the boss's teleport points, performance, floor toggles, hop-on and filter.",
+    "The firing areas and influencer sets, the squad groups (the rows list no children), the psion utility rows and the boss's teleport points and floor toggles. Written since: his entrance. The Echo comes in with the content's own entrance (`elevator_taken_ultra_knight_spawn`, key 0xF1FD5203 in his list of sequences), and nobody can hurt him for five seconds. That the rows for his performance and his shield are for this is inferred from their names; the seconds are ours.",
     COMMON_NOT_WRITTEN,
   ],
 };

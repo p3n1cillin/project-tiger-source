@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY } from "../strike-gen/build.mjs";
 import { plainObjective, sections } from "./batch14_common.mjs";
+import { echoComes, SECONDS } from "./echo.mjs";
 
 const world = "quest_catalyst";
 const note = "Entropy's Pinnacle (227, 228, 535). The way is destinypedia's (Entropy's Pinnacle): the juncture with its lift, the spire, the Echo of Oryx. Which rows belong to which step and the order of the waves are ours, inferred from the names and the slice membership.";
@@ -115,16 +116,20 @@ ${sections(e, {
     {
       bundle: TOWER,
       id: 0xc6348bb7,
-      header: `${note} The tower (slice set 192). The eight platforms of the climb are there for good: when each vanished in the original is not known. Not written: their triggers, the Echo's performance and shield, the squad shade_anticheese_squad and the lure.`,
+      header: `${note} The tower (slice set 192). The eight platforms of the climb are there for good: when each vanished in the original is not known. The Echo's entrance is the content's (echo.mjs). Not written: their triggers, the squad shade_anticheese_squad and the lure.`,
       extraDecls: ["static_array<object, 8> block_objects", "objective ai_objective", "squad_member shade_squad__shade", "action_point shade_teleport_points"],
       body(e) {
         e.trig("platform_trigger:platform_volume");
+        const comes = echoComes({ squad: "shade_squad", performance: "shade_performance", hopOn: "invulnerable_hop_on", filter: "invulnerable_filter" });
+        comes.declare(e);
         return `${sections(e, {
           // A block carries nobody until its device position is 1 (a tester fell through); the 0.5 s is mission_traitor's.
           climb: [{ x: [...Array.from({ length: 8 }, (_, i) => `block_objects[${i}].create()`), "sleep(0.5)", ...Array.from({ length: 8 }, (_, i) => `block_objects[${i}].set_device_position(1)`)] }, { pw: ["mid_squad"] }],
           platforms: [{ pw: [/^platform_a_/] }, { pw: [/^platform_b_/] }, { pw: [/^platform_c_/] }],
-          echo: [{ p: ["shade_squad"] }, { x: ["sc_minions.wake()", "sc_places.wake()"] }, { w: ["shade_squad"] }],
+          echo: [{ x: comes.before }, { p: ["shade_squad"] }, { x: [...comes.after, "sc_minions.wake()", "sc_places.wake()"] }, { w: ["shade_squad"] }],
         })}
+
+${comes.script}
 
 def platform_reached():
     return platform_trigger.is_triggered()
@@ -137,6 +142,7 @@ command_script cs_echo_to(place):
 # that the points are in the same order, is ours.
 script sc_places():
     shade_squad.set_objective(ai_objective)
+    sleep(${SECONDS})  # his entrance first
     for i in range(0, 6):
         sleep_until(echo_done or (shade_squad.was_reported_alive() and shade_squad__shade.get_health_fraction() <= 1 - i / 6.0))
         if echo_done:

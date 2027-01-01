@@ -1,0 +1,65 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_core.esu
+#
+# What every fight in the Court has (rows ring_of_blood_core.*): the ring's edge, who is in it, the
+# order that lets an enemy go anywhere in the ring, the exhaustion of whoever offered the rune, and the
+# chest. Rows: all of them. Recorded: the edge at 1 while a fight is on, the chest at 1 and its glow at
+# 0.2, 0.4 and 0.6 one after the other. Content: "Summoner's Exhaustion" lasts 45 s, and a statue does not
+# answer to whoever has it. Our name for the class. Not written: the barrier before the statues
+# (rob_forcefield.*: with nothing known of who may pass it, it could shut the summoner out of their own
+# fight; the statues' runes are taken away instead), the effect that told the original who hurt an enemy
+# (damage_engagement_hopon: our host has it from the enemies' health), the fountain's place.
+
+objective _objective
+object chest_object
+object chest_fx_object
+device chest_device
+device chest_fx_device
+object fence_border_object
+device fence_border_device
+sequence chest_pushback_sequence
+hop_on summoner_debuff_hopon
+object_filter summoner_debuff_filter
+trigger_volume _trigger_volume
+player_monitor bubble_player_monitor bind(_trigger_volume)
+player_monitor summoner_player_monitor bind(_trigger_volume)
+
+# Who offered the rune is tired for a while, and is the one the second monitor is about.
+def is_summoned_by(player):
+    summoner_debuff_hopon.clear_filter()
+    summoner_debuff_filter.clear()
+    summoner_debuff_filter.add_player(player)
+    summoner_debuff_hopon.set_filter_once(summoner_debuff_filter)
+    summoner_player_monitor.set_filter(summoner_debuff_filter)
+
+def summoner_is_in():
+    return summoner_player_monitor.test_any_inside()
+
+def somebody_is_in():
+    return bubble_player_monitor.test_any_inside()
+
+def closes():
+    fence_border_object.create()
+    fence_border_device.set_device_position(1)
+
+def opens():
+    fence_border_device.set_device_position(0)
+
+def chest_comes():
+    chest_pushback_sequence.start()
+    chest_fx_object.create()
+    chest_object.create()
+    chest_device.set_device_position(1)
+    for step in [0.2, 0.4, 0.6]:
+        sleep(0.5)
+        chest_fx_device.set_device_position(step)
+
+def is_cleared():
+    fence_border_object.delete_object()
+    chest_fx_device.set_device_position(0)
+    chest_device.set_device_position(0)
+    chest_object.delete_object()
+    chest_fx_object.delete_object()
+    chest_pushback_sequence.stop()

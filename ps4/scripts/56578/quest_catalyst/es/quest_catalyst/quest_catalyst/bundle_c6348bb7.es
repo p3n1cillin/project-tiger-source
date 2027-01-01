@@ -7,7 +7,7 @@
 # with its lift, the spire, the Echo of Oryx. Which rows belong to which step and the order of the
 # waves are ours, inferred from the names and the slice membership. The tower (slice set 192). The
 # eight platforms of the climb are there for good: when each vanished in the original is not
-# known. Not written: their triggers, the Echo's performance and shield, the squad
+# known. The Echo's entrance is the content's (echo.mjs). Not written: their triggers, the squad
 # shade_anticheese_squad and the lure.
 
 @activity_bundle(0xc6348bb7)
@@ -34,6 +34,9 @@ static_array<object, 8> block_objects
 objective ai_objective
 squad_member shade_squad__shade
 action_point shade_teleport_points
+performance shade_performance
+hop_on invulnerable_hop_on
+object_filter invulnerable_filter
 quest_catalyst_squadwait cw_0
 quest_catalyst_squadwait cw_1
 quest_catalyst_squadwait cw_2
@@ -499,7 +502,12 @@ def begin_echo():
     sc_echo.wake()
 
 script sc_echo():
+    invulnerable_filter.clear()
+    invulnerable_filter.add(shade_squad)
+    invulnerable_hop_on.set_filter(invulnerable_filter)
     place_squads([shade_squad], [])
+    shade_performance.start_performance("0xF1FD5203", "complete")
+    sc_entrance.wake()
     sc_minions.wake()
     sc_places.wake()
     sleep_until(squads_dead([shade_squad], []))
@@ -507,6 +515,12 @@ script sc_echo():
 
 def echo_cleared():
     return echo_done
+
+# His entrance: the content's own (elevator_taken_ultra_knight_spawn). That nobody can hurt him meanwhile is inferred from the names of
+# the rows; the 5 s are ours. They run on the clock alone, so he cannot stay out of reach.
+script sc_entrance():
+    sleep(5)
+    invulnerable_hop_on.clear_filter()
 
 def platform_reached():
     return platform_trigger.is_triggered()
@@ -519,6 +533,7 @@ command_script cs_echo_to(place):
 # that the points are in the same order, is ours.
 script sc_places():
     shade_squad.set_objective(ai_objective)
+    sleep(5)  # his entrance first
     for i in range(0, 6):
         sleep_until(echo_done or (shade_squad.was_reported_alive() and shade_squad__shade.get_health_fraction() <= 1 - i / 6.0))
         if echo_done:

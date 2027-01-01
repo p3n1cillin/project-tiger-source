@@ -68,16 +68,16 @@ Order is inferred (above): the phase names. The objectives of a phase are listed
 | 4 | `mission_mutt_tomb_find_elevator_phase` | `tomb` (152) | `mutt_tomb_goto_generic_objective`, `mutt_tomb_find_elev_interact_objective` | `bundle_eff29b22` | the duct squads, done once dead (ours); a Ghost's scan of the monitor |
 | 5 | `mission_mutt_tomb_enter_elevator_phase` | `tomb` (152) | `mutt_tomb_enter_elevator_trigger_objective` | `bundle_eff29b22` | the elevator squads; the objective's trigger (inferred) |
 | 6 | `mission_mutt_tomb_enter_chamber_phase` | `tomb` (152) | `mutt_tomb_enter_chamber_trigger_objective`, `mutt_tomb_find_button_objective` | `bundle_eff29b22` | the chamber squads; the objective's trigger (inferred); done once somebody is at the button's monitor or they are dead (inferred) |
-| 7 | `mission_mutt_tomb_boss_phase` | `tomb` (152) | `mutt_tomb_press_button_objective`, `mutt_tomb_pick_up_axe_objective`, `mutt_tomb_boss_generic_objective` | `bundle_eff29b22` | a Ghost's scan of the replicator; the axe objects, until somebody holds one (inferred) or 180 s (ours); the three Iron Lords and three waves in steps (ours) |
-| 8 | `mission_mutt_tomb_escape_phase` | `tomb` (152) | `mutt_tomb_start_destruct_objective`, `mutt_tomb_escape_objective` | `bundle_eff29b22` | the destruct console used (180 s at most, ours); the escape squads; done at the way out (`tomb_escape_monitor`) or once they are dead (inferred) |
+| 7 | `mission_mutt_tomb_boss_phase` | `tomb` (152) | `mutt_tomb_press_button_objective`, `mutt_tomb_pick_up_axe_objective`, `mutt_tomb_boss_generic_objective` | `bundle_eff29b22` | a Ghost's scan of the replicator; the axe objects, until somebody holds one (inferred) or 180 s (ours); the three Iron Lords, each out of the sack it hung in, and three waves in steps (ours) |
+| 8 | `mission_mutt_tomb_escape_phase` | `tomb` (152) | `mutt_tomb_start_destruct_objective`, `mutt_tomb_escape_objective` | `bundle_eff29b22` | the destruct console used (180 s at most, ours); the escape squads, the explosions and a countdown of 60 s; done once everybody is at the way out (`tomb_escape_monitor`), or as the time is up (see below) |
 | 9 | `mission_mutt_tomb_end_phase` | `tomb` (152) | none (inferred) | none | `set_activity_complete()`, the cinematic `black_screen_cinematic`, the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice set the bundle of its objectives is served in (inferred).
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`mission_mutt_tanker_interact_phase` begins at 23 s, `mission_mutt_fortress_goto_phase` 88, `mission_mutt_tomb_find_elevator_phase` 111, `mission_mutt_tomb_enter_elevator_phase` 148, `mission_mutt_tomb_enter_chamber_phase` 171, `mission_mutt_tomb_boss_phase` 218, `mission_mutt_tomb_escape_phase` 326, `mission_mutt_tomb_end_phase` 382, `activity_complete` at about 382 s with 16 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (138 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+`mission_mutt_tanker_interact_phase` begins at 23 s, `mission_mutt_fortress_goto_phase` 268, `mission_mutt_tomb_find_elevator_phase` 290, `mission_mutt_tomb_enter_elevator_phase` 335, `mission_mutt_tomb_enter_chamber_phase` 358, `mission_mutt_tomb_boss_phase` 402, `mission_mutt_tomb_escape_phase` 773, `mission_mutt_tomb_end_phase` 819, `activity_complete` at about 819 s with 22 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (260 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Voice lines
 
@@ -97,7 +97,9 @@ Left out: `cdm_mut_040_016` and `_040_019` (in neither transcript: other ways to
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - 180 s: how long the party has to pick up an axe before the script goes on. 300 s: the longest wait for the scans of the monitor and the replicator. Open values, placeholders of ours.
 - 180 s: how long the destruct console's use is waited on before the script goes on (ours).
-- 3 s: the wait before the activity completes. Open value, ours.
+- 60 s: the escape's countdown, shown on its objective. From footage of the original (one run: 0:51 left 9 s after the objective came, 0:26 left 24 s later).
+- The escape, ours: which explosions go with which `explosion_setN_monitor` (two, two, two and three, in the order of the names); 4 s between two ambient explosions and for a camera shake; 3 s of white screen; which sack is whose; that all four doors shut, and that position 1 is open and 0 shut, as at the doors of other worlds.
+- When the time is up, ours: with somebody out the mission goes on without the doors shutting. With nobody out the screen goes white and `replicator_explosion_killvolume` is on for 3 s. If that kills the whole party, the darkness zone's wipe starts the phase again at the console; if anybody lives the mission goes on, and so it does when no wipe comes within 30 s. No row kills a party wherever it is, so nothing here can hold one.
 - Which phase and objective each squad belongs to, that the pit and thunderdome squads belong to the fortress phase and the grouping and the steps are ours.
 
 ## Not observable (open)
@@ -109,8 +111,8 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The music (`0xebf366f3`), the objectives' own incoming and completion lines beyond waiting on them (the content has nothing in them).
-- The phases' monitors and volumes (the tanker destroy volume, the escape's door-close monitor).
-- The ship's doors and the cable object; the fortress's cable object, door explosion and music triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, six of its triggers and its six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.
+- The phases' monitors and volumes (the tanker destroy volume, the escape's `escape_door_close_start_monitor`: where it is has not been read, so the doors wait for everybody at the way out instead).
+- The ship's doors and the cable object; the fortress's cable object, door explosion and music triggers; the tomb's flare, `siva_angry_object`, lights, `karla_lighting_device`, console screen, `nutblocker_arena_object` (it would shut the arena), slide, quarantine, spawn override and `escape_squads_stop_monitor`, `white_fade_hop_on`'s own volume, six of its triggers and its six objectives; the three `iron_lordN_performance` rows (each names only its member; the key of the performance has not been read from the content); the pit's alert trigger; the thunderdome's two spawn triggers.
 - What the fortress's waiting ship brings, and what sets the ships off: they fly as the fortress squads are placed (ours, `strike-gen/ships.mjs`). From the content: the ways and their markers; the ships are the same skiff as in Sepiks Perfected. Inferred: which way is whose, from the names, and that the three fleeing ships start on their way's one marker and only leave (each has one way, and all three have the same spawn). Ours: the 12 s wait of the waiting ship and at most 40 s for a flight.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

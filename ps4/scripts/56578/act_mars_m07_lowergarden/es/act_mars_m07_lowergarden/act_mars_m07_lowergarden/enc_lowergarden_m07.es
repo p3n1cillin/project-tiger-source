@@ -112,6 +112,7 @@ act_mars_m07_lowergarden_squadwait cw_21
 act_mars_m07_lowergarden_squadwait cw_22
 act_mars_m07_lowergarden_squadwait cw_23
 act_mars_m07_lowergarden_squadwait cw_24
+sequence seq_vex_announce  # recorded sequences
 encounter_handle bundle_e44359c7  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -744,8 +745,20 @@ script sc_area():
 @startup()
 script seq_cue_1():
     sleep_until(o_device_control_east.get_device_position() == 1)
+    sleep(2.3)
+    seq_vex_announce.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(o_device_control_east.get_device_position() == 1)
     sleep(0.5)
     bundle_e44359c7.seq_music_lowergarden.cue_mask(1)
     bundle_e44359c7.seq_music_lowergarden.cue_start()
     bundle_e44359c7.seq_music_garden_ambience.cue_stop()
+
+@startup()
+script seq_cue_3():
+    sleep_until(o_device_control_east.get_device_position() == 1)
+    sleep(9.3)
+    seq_vex_announce.cue_stop()
 # end of recorded sequences

@@ -328,16 +328,16 @@ def fall(from_near):
 def climb():
     if near() > 0 and climbed <= crossings:
         climbed = crossings + 1
-        put(sq_cliff_thrall, obj_nearside, 5)
-        put(sq_cliff_thrall_upper, obj_nearside, 6)
-        put(sq_cliff_thrall_lower, obj_nearside, 7)
+        put(sq_cliff_thrall, obj_nearside, 6)
+        put(sq_cliff_thrall_upper, obj_nearside, 7)
+        put(sq_cliff_thrall_lower, obj_nearside, 8)
 
 # The Swordbearers, one after the other while the bridge stands and somebody is left on this side. The next one comes when somebody has brought his sword
 # over and the Gatekeeper there is dead, or when nobody has for a while.
 script sc_swords():
     while not across:
         sleep_until(stands and near() > 0, 0.5)
-        put(sq_red_knight, obj_nearside, 1)
+        put(sq_red_knight, obj_nearside, 2)
         sleep_until(sq_red_knight.alive_count() == 0 or across, 0.5)
         came = arrivals
         sleep_until_timeout(arrivals > came or across, sword_seconds)
@@ -417,26 +417,26 @@ script sc_near_waves():
     while not across:
         if turn == 0:
             put(sq_near_lower_aco[0], obj_nearside, 0)
-            put(sq_near_upper_thrall[0], obj_nearside, 11)
+            put(sq_near_upper_thrall[0], obj_nearside, 12)
         if turn == 1:
-            put(sq_near_upper_aco[0], obj_nearside, 10)
-            put(sq_near_lower_thrall[0], obj_nearside, 8)
-            put(sq_near_lower_exploder, obj_nearside, 8)
+            put(sq_near_upper_aco[0], obj_nearside, 11)
+            put(sq_near_lower_thrall[0], obj_nearside, 9)
+            put(sq_near_lower_exploder, obj_nearside, 5)
         if turn == 2:
-            put(sq_near_mid_aco[0], obj_nearside, 14)
-            put(sq_near_mid_thrall[0], obj_nearside, 13)
-            put(sq_near_upper_knight[0], obj_nearside, 12)
+            put(sq_near_mid_aco[0], obj_nearside, 1)
+            put(sq_near_mid_thrall[0], obj_nearside, 14)
+            put(sq_near_upper_knight[0], obj_nearside, 13)
         if turn == 3:
             put(sq_near_lower_aco[1], obj_nearside, 0)
-            put(sq_near_upper_aco[1], obj_nearside, 10)
-            put(sq_near_mid_exploder, obj_nearside, 13)
+            put(sq_near_upper_aco[1], obj_nearside, 11)
+            put(sq_near_mid_exploder, obj_nearside, 4)
         if turn == 4:
-            put(sq_near_lower_knight[0], obj_nearside, 9)
-            put(sq_near_upper_thrall[1], obj_nearside, 11)
-            put(sq_near_upper_exploder, obj_nearside, 11)
+            put(sq_near_lower_knight[0], obj_nearside, 10)
+            put(sq_near_upper_thrall[1], obj_nearside, 12)
+            put(sq_near_upper_exploder, obj_nearside, 3)
         if turn == 5:
-            put(sq_near_lower_thrall[1], obj_nearside, 8)
-            put(sq_near_mid_thrall[1], obj_nearside, 13)
+            put(sq_near_lower_thrall[1], obj_nearside, 9)
+            put(sq_near_mid_thrall[1], obj_nearside, 14)
         turn = (turn + 1) % 6
         sleep(near_wave_seconds)
         sleep_until(across or few_near(), 1)

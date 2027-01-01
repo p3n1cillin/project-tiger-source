@@ -836,6 +836,16 @@ pub enum SidecarMsg {
         #[serde(default)]
         player: Option<String>,
     },
+    /// A public area's fight was called: `player`, who used an object there, takes part (PROTOCOL.md `takes_part`).
+    TakesPart { player: String },
+    /// One of the `item` that `player` called it with is spent (PROTOCOL.md `spend`).
+    Spend { item: u32, player: String },
+    /// That fight was won: everybody who took part is paid `prize`, `player`, who called it, the most (PROTOCOL.md `reward`).
+    Reward {
+        prize: String,
+        #[serde(default)]
+        player: Option<String>,
+    },
     /// A patrol's mission is done: every present member is paid, and told so by `bounty_complete` and `incident` (a name's
     /// hash; one of [`crate::completion::PATROL_DONE_CHAINS`]' second ones).
     PatrolMission {
@@ -3091,6 +3101,25 @@ struct AmbientRun {
     /// When its events begin, and which.
     event_calls: crate::event_times::EventCalls,
     event_out: VecDeque<([u8; 8], Vec<u8>)>,
+    /// The members who used an object of an arena ([`crate::public_events::ARENAS`]), each as his last use said.
+    users: Vec<AreaUser>,
+    /// Those of them who called a fight since the last look: they take part from then on.
+    callers: Vec<CharacterRef>,
+    /// The fight that was just won, and who had called it.
+    prize: Option<(String, Option<[u8; 8]>)>,
+    /// How many take part, as the scripts were last told.
+    engaged_told: usize,
+}
+
+/// A member of a public area's instance the scripts can speak of: his own report names him, and holds the record a line about
+/// him needs.
+#[derive(Debug, Clone)]
+pub struct AreaUser {
+    pub who: CharacterRef,
+    pub key: [u8; 8],
+    pub record: crate::state::PlayerRecord,
+    /// His row in the area's list, for a filter that names him.
+    pub bundle: Option<RowKey>,
 }
 
 /// The incident with which a member's game says that a Vex gave himself up at a conflux (seen in the game: once for each, as he is done
@@ -3535,6 +3564,10 @@ impl ScriptBridge {
             event_latest: Vec::new(),
             event_calls: crate::event_times::EventCalls::new(bundles, crate::event_times::Lab::from_env()),
             event_out: VecDeque::new(),
+            users: Vec::new(),
+            callers: Vec::new(),
+            prize: None,
+            engaged_told: 0,
         });
         self.begin_run(activity, AMBIENT_INDEX, now);
         if let Some(run) = self.run.as_mut() {
@@ -3609,7 +3642,7 @@ impl ScriptBridge {
         a.event_bundle = (stage != 0).then_some(objective.0);
         a.event_objective = Some(objective);
         if stage < 2 {
-            (a.event_target, a.event_hurt) = (None, false);
+            (a.event_target, a.event_hurt, a.engaged_told) = (None, false, 0);
         } else if let Some(on) = state.pointer("/navPoints/0/ref").and_then(|r| serde_json::from_value::<ItemRef>(r.clone()).ok()) {
             a.event_target = (on.type_id == crate::row_encoders::KIND_ACTOR).then_some((on.bundle, on.type_index));
         }
@@ -3627,7 +3660,7 @@ impl ScriptBridge {
             4 => Some(EventResult::Failed),
             _ => None,
         };
-        tracing::info!("⭐ public event ({}): over, {}", a.region, result.map_or("nobody came".to_string(), |r| format!("{r:?}")));
+        tracing::info!("⭐ public event ({}): over, {}", a.region, result.map_or(if stage == 3 { "won" } else { "nobody came" }.to_string(), |r| format!("{r:?}")));
         a.event_over = Some(result);
         a.event_calls.over(Instant::now());
     }
@@ -3699,6 +3732,71 @@ impl ScriptBridge {
         self.send(HostMsg::Capturable { bundle, type_index, sense });
     }
 
+    /// The area has a fight that a player calls with an item.
+    pub fn is_arena(&self) -> bool {
+        self.ambient.as_ref().is_some_and(|a| a.bundles.iter().any(|b| crate::public_events::ARENAS.contains(b)))
+    }
+
+    /// A member of an arena's area used an object, as his own game says: for the scripts, with who he is.
+    pub fn on_arena_use(&mut self, user: AreaUser, identifier: Option<u32>, at: Option<[f32; 3]>) {
+        let key = Some(player_key(&user.who));
+        let Some(a) = self.ambient.as_mut() else { return };
+        tracing::info!("⭐ public area ({}): {key:?} used object {:#010x} at {at:?} → scripts", a.region, identifier.unwrap_or(0));
+        a.users.retain(|u| u.key != user.key);
+        a.users.push(user);
+        self.send(HostMsg::Interaction { names: identifier.into_iter().collect(), key, at, class: None });
+    }
+
+    /// The user of an arena's object the sidecar knows by `label`.
+    fn area_user(&self, label: &str) -> Option<&AreaUser> {
+        self.ambient.as_ref()?.users.iter().find(|u| player_key(&u.who) == label)
+    }
+
+    /// The scripts take the item somebody presented.
+    fn item_presented(&mut self, item: u32, label: &str) {
+        let Some(who) = self.area_user(label).map(|u| u.who.clone()) else {
+            tracing::warn!("script bridge: {label} presented {item}, but used nothing here; not spent");
+            return;
+        };
+        tracing::info!("⭐ script bridge: {label} presented item {item}: it is spent");
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.item_presented(&who, item) {
+                tracing::warn!("item {item} of {who:?} not spent: {e}");
+            }
+        }
+    }
+
+    /// Who called a fight since the last look.
+    pub fn take_callers(&mut self) -> Vec<CharacterRef> {
+        self.ambient.as_mut().map(|a| std::mem::take(&mut a.callers)).unwrap_or_default()
+    }
+
+    /// The fight that was won since the last look, and who had called it.
+    pub fn take_prize(&mut self) -> Option<(String, Option<[u8; 8]>)> {
+        self.ambient.as_mut()?.prize.take()
+    }
+
+    /// `member` took part in the fight that was won: his pay.
+    pub fn arena_won(&mut self, member: &CharacterRef, prize: &str, caller: bool) {
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.arena(member, prize, caller) {
+                tracing::warn!("{prize} for {member:?}: {e}");
+            }
+        }
+    }
+
+    /// `players` take part in the fight: the scripts of an arena show it.
+    pub fn tell_engaged(&mut self, players: usize) {
+        if !self.event_is_on() || !self.is_arena() {
+            return;
+        }
+        let Some(a) = self.ambient.as_mut().filter(|a| a.engaged_told != players) else { return };
+        a.engaged_told = players;
+        let Some((bundle, type_index)) = a.event_objective else { return };
+        let name_hash = crate::incident_catalog::fnv1(crate::public_events::ENGAGED);
+        self.send(HostMsg::EventIncident { bundle, type_index, name_hash, count: players as i32 });
+    }
+
     /// A member's game says a zone was captured: that of the event that is on. The report itself names none.
     // shortcut: the first member's word ends the event for all of them, as won, whoever else is in the instance; and what the
     // scripts count for silver and bronze is the members' monitor counts added up (`the_ambient_run_hears_the_members_monitor_counts_summed`),
@@ -3757,6 +3855,18 @@ impl ScriptBridge {
     pub fn ambient_started(&self) -> Option<bool> {
         self.ambient.as_ref()?;
         Some(self.run.as_ref().is_some_and(|r| r.started && r.halted.is_none()))
+    }
+
+    /// Tests: the area has the Court of Oryx's bundle too.
+    #[cfg(test)]
+    pub fn make_arena(&mut self) {
+        self.ambient.as_mut().expect("an area's run").bundles.extend(crate::public_events::ARENAS);
+    }
+
+    /// Tests: the rows a filter can name a player by, each with whose it is.
+    #[cfg(test)]
+    pub fn area_rows(&self) -> Vec<(String, u8, i16)> {
+        self.bundles_by_label().into_iter().map(|(who, row)| (who, row.kind, row.index)).collect()
     }
 
     /// Tests: which events the area has, and when they come.
@@ -4170,10 +4280,10 @@ impl ScriptBridge {
         self.name_later_players();
     }
 
-    /// Somebody who plays along and is no member: a lab bot that joined ([`Self::guest_joins`]), or a fireteam bot, known by its
+    /// Somebody who plays along and is no member: a lab bot (one that joined, [`Self::guest_joins`], or by its key), or a fireteam bot, known by its
     /// key ([`crate::group::InstanceGroup::compose`] lists those).
     fn is_guest(&self, key: [u8; 8]) -> bool {
-        self.guests.contains(&key) || d1_mp::identity::is_bot_key(key)
+        self.guests.contains(&key) || d1_mp::identity::is_bot_key(key) || key.starts_with(&LAB_BOT_KEY)
     }
 
     /// How the sidecar knows the player with this key: a member by [`player_key`], a guest by the key as it lies in his client's
@@ -4203,7 +4313,11 @@ impl ScriptBridge {
             let (_, image) = row.a.as_ref().filter(|(tag, _)| *tag == re::TAG_PLAYER_BUNDLE)?;
             Some((self.label_of(re::player_bundle_key(image)?)?, MappedRef { group, kind: re::KIND_PLAYER_BUNDLE, index }))
         };
-        (first..first + PLAYER_BUNDLES as i16).filter_map(named).collect()
+        let area = self.ambient.iter().flat_map(|a| &a.users).filter_map(|u| {
+            let row = u.bundle?;
+            Some((player_key(&u.who), MappedRef { group: row.group, kind: row.kind, index: row.index }))
+        });
+        (first..first + PLAYER_BUNDLES as i16).filter_map(named).chain(area).collect()
     }
 
     /// The activity flags of the player with this key: everybody's, then his own.
@@ -5163,10 +5277,18 @@ impl ScriptBridge {
     /// Start (or restart) the run of `activity`: its list loaded, its sidecar due.
     fn begin_run(&mut self, activity: ScriptedActivity, activity_index: u16, now: Instant) {
         if let Some(run) = self.run.as_ref() {
-            if run.activity.index == activity_index && run.halted.is_none() && !run.ended {
+            if run.activity.index == activity_index && run.halted.is_none() {
                 // The same world joined again: the client set its world up again, so every row
-                // goes out once more, with its current value.
-                tracing::info!("script bridge: {} joined again; the full list goes out again", activity.activity);
+                // goes out once more, with its current value. A run that has ended is not
+                // started again either (issue 2131): the list carries its ended lifetime (7),
+                // so one who joins while somebody is still inside is told the activity is over
+                // and goes back to orbit. Once the last one has left the instance is forgotten
+                // and a launch makes a new one.
+                tracing::info!(
+                    "script bridge: {} joined again{}; the full list goes out again",
+                    activity.activity,
+                    if run.ended { " to a run that has ended" } else { "" }
+                );
                 self.name_later_players();
                 self.rows.request_full();
                 return;
@@ -6315,6 +6437,9 @@ impl ScriptBridge {
     /// The key and the record of the player the sidecar knows by `label`: his own last one, or for somebody no client has
     /// reported about (a guest) anybody's, which then stands under his key.
     fn record_of(&self, label: &str) -> Option<([u8; 8], crate::state::PlayerRecord)> {
+        if let Some(u) = self.area_user(label) {
+            return Some((u.key, u.record));
+        }
         let member = self.players.iter().find(|c| player_key(c) == label).and_then(player_key_bytes);
         let key = member.or_else(|| self.guests.iter().copied().find(|k| self.label_of(*k).as_deref() == Some(label)))?;
         let record = self.player_records.get(&key).or_else(|| self.player_records.values().next())?;
@@ -7062,6 +7187,19 @@ impl ScriptBridge {
                 );
             }
             SidecarMsg::Announce { name_hash, player } => self.announce(name_hash, player.as_deref()),
+            SidecarMsg::TakesPart { player } => {
+                let who = self.area_user(&player).map(|u| u.who.clone());
+                if let Some((a, who)) = self.ambient.as_mut().zip(who) {
+                    a.callers.push(who);
+                }
+            }
+            SidecarMsg::Spend { item, player } => self.item_presented(item, &player),
+            SidecarMsg::Reward { prize, player } => {
+                let caller = player.and_then(|p| self.area_user(&p).map(|u| u.key));
+                if let Some(a) = self.ambient.as_mut() {
+                    a.prize = Some((prize, caller));
+                }
+            }
             SidecarMsg::PatrolMission { reputation, glimmer, xp, incident, coins } => {
                 let kind = incident.and_then(|name| self.config.incidents.index_of(name)).and_then(crate::completion::patrol_kind);
                 if let Ok(mut rewards) = self.config.rewards.lock() {
@@ -7955,6 +8093,9 @@ pub fn hard_wipe_by_scripts_knob() -> bool {
 /// `player_spawned_initial` 2014 are [`known`]): with them, the end of a wipe.
 const INCIDENT_PLAYER_RESURRECTED: u32 = 3615;
 
+/// The first bytes of a lab bot's key, the last is its number (`lab/crucible-bots/bodylab/phantom.py`, `build_record`).
+const LAB_BOT_KEY: [u8; 7] = [0xCB, 0x0B, 0, 0, 0, 0, 0];
+
 /// Wipe contract: every incident body carries an 8-byte key that stayed constant for a whole live run.
 /// Whose id it is (host, session or member) is unknown, so ours is derived from this host's id: constant
 /// for the run, as observed. The captured value is NOT used: it may identify a live session or player.
@@ -8277,6 +8418,9 @@ pub(crate) mod ambient_test_support {
         pub launches: u32,
         /// Who was paid for a public event: (identity, tier, material).
         pub events_paid: Vec<(Vec<u8>, EventTier, Option<u32>)>,
+        /// The items that were presented, by whom; and who was paid for a fight, for which, and whether it was theirs.
+        pub presented: Vec<(Vec<u8>, u32)>,
+        pub fights_paid: Vec<(Vec<u8>, String, bool)>,
     }
 
     struct Paid(Arc<Mutex<Log>>);
@@ -8289,6 +8433,19 @@ pub(crate) mod ambient_test_support {
             self.0.lock().unwrap().events_paid.push((c.identity.clone(), tier, material));
             Ok(())
         }
+        fn item_presented(&mut self, c: &CharacterRef, item: u32) -> Result<(), String> {
+            self.0.lock().unwrap().presented.push((c.identity.clone(), item));
+            Ok(())
+        }
+        fn arena(&mut self, c: &CharacterRef, prize: &str, caller: bool) -> Result<(), String> {
+            self.0.lock().unwrap().fights_paid.push((c.identity.clone(), prize.into(), caller));
+            Ok(())
+        }
+    }
+
+    /// One line of the sidecar's.
+    pub fn says(b: &mut ScriptBridge, line: Value, now: Instant) {
+        b.apply(serde_json::from_value(line).expect("a line of the protocol"), now);
     }
 
     /// The scripts change one row.
@@ -8599,7 +8756,7 @@ pub(crate) mod tests {
         let of = |(line, _): &(String, String)| line.split(' ').take(2).collect::<Vec<_>>().join(" ");
         assert_eq!(p.rows.iter().map(of).collect::<Vec<_>>(), ["9 patrol_accel_com01", "96 patrol_accel_com01"]);
         assert!(p.rows.iter().all(|(_, export)| export.ends_with("patrol_accel_com01.json")));
-        assert_eq!(p.without, ["patrol_shat_com01", "patrol_plains_com01", "patrol_deltas_com01"]);
+        assert_eq!(p.without, ["patrol_shat_com01", "patrol_plains_com01", "patrol_deltas_com01", "hiveship_patrols_1", "plaguelands_patrol"]);
         assert_eq!(Patrols::find(&worlds, None).unwrap().rows, [], "no export: every patrol as without scripts");
         // They run on the project's own runner, whatever the other activities run on.
         assert!(std::path::Path::new(p.runner.last().unwrap()).is_file() && p.scripts.join("patrol_accel_com01").is_dir());
@@ -9825,23 +9982,26 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn the_scoreboard_counts_start_again_with_a_new_run() {
+    fn a_finished_run_keeps_its_scoreboard_counts_when_somebody_joins() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut b = scoreboard_bridge(&shared, true);
         let (mut t, mut wire) = (Instant::now(), Vec::new());
         b.on_client_message(&join(7), 165, HOST, t);
         play_reveal(&mut b, &mut t, &mut wire, &[chain_by(&[734, 1825], 0x0707_0707_0707_0707)]);
         assert_eq!(f32_at(&scoreboard_frames(&shared)[0].1, stat_at(0)), 1.0);
-        // The run ended; the same activity joined again is a new run with zero counts.
+        // The run ended; the same activity joined again does not start it over (issue 2131): the counts are the run's own.
+        let counts = b.run.as_ref().map(|r| r.score.clone()).expect("run");
         b.on_client_message(&join(7), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(counts.clone()));
         // Two players joined: a death counts for the one who reports it, and not at all without one.
         b.on_client_message(&join(8), 165, HOST, t);
         b.on_client_message(&chain(&[2079]), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| r.score.len()), Some(0));
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(counts.clone()));
         b.set_reporter(Some([8; 8]));
         b.on_client_message(&chain(&[2079]), 165, HOST, t);
-        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(HashMap::from([([8; 8], MissionScore { deaths: 1, ..Default::default() })])));
+        let mut score = counts;
+        score.insert([8; 8], MissionScore { deaths: 1, ..Default::default() });
+        assert_eq!(b.run.as_ref().map(|r| r.score.clone()), Some(score), "the death counts for the one who reports it");
     }
 
     // ── D1_AH_SCRIPTS_INTERACTABLE: the activity flag and the placement ──
@@ -10066,6 +10226,8 @@ pub(crate) mod tests {
         for n in 0..5 {
             rig.b.on_client_message(&died(d1_mp::identity::bot_ids(n)[2].to_be_bytes()), 165, HOST, t);
         }
+        // A lab bot nobody asked a bundle for (in a strike) too.
+        rig.b.on_client_message(&died(0xCB0B_0000_0000_0001u64.to_be_bytes()), 165, HOST, t);
         assert_eq!((rig.b.wipe_dead, rig.b.wipe, deaths(&rig.b)), (0, None, 0));
         rig.b.on_client_message(&died([7; 8]), 165, HOST, t);
         assert_eq!(deaths(&rig.b), 1);
@@ -10927,14 +11089,16 @@ pub(crate) mod tests {
         worlds.load_slice_states(&std::fs::read_to_string(f.join("scripts/slice-states.tsv")).unwrap()).unwrap();
         let table = std::fs::read_to_string(f.join("scripts/patrol-activities.txt")).unwrap();
         // (index, the public slice sets with beacons: terminals)
-        let want: [(u16, &[(u32, usize)]); 7] = [
+        let want: [(u16, &[(u32, usize)]); 9] = [
             (9, &[(8, 3), (16, 3), (48, 4)]),
             (10, &[(24, 1), (32, 3), (72, 2), (80, 3), (120, 2), (160, 3), (224, 2)]),
             (11, &[(8, 3), (48, 2), (112, 2), (144, 3), (192, 3), (208, 3)]),
             (93, &[(0, 2), (48, 3), (56, 3), (88, 2), (96, 2), (160, 3)]),
+            (94, &[(8, 6), (72, 6), (152, 8)]),  // the Dreadnaught and (424) the Plaguelands: two objects for each beacon
             (95, &[(8, 3), (48, 2), (112, 2), (144, 3), (192, 3), (208, 3)]),
             (96, &[(8, 3), (16, 3), (48, 4)]),
             (97, &[(24, 1), (32, 3), (72, 2), (80, 3), (120, 2), (160, 3), (224, 2)]),
+            (424, &[(8, 4), (48, 6), (56, 6), (112, 6), (136, 6)]),
         ];
         let lines: Vec<&str> = table.lines().filter(|l| !l.starts_with('#')).collect();
         assert_eq!(lines.len(), want.len());
@@ -14766,14 +14930,16 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_new_run_starts_from_the_first_generation() {
+    fn a_finished_run_is_not_started_again_while_somebody_is_inside() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut rig = WipeRig::new(&shared, true);
         let first = rig.b.rows.generation();
         rig.b.rows.bump_generation();
         rig.b.run.as_mut().unwrap().ended = true;
         rig.b.on_client_message(&join(7), 165, HOST, rig.t);
-        assert_eq!((rig.b.rows.generation(), rig.b.world_restart()), (first, None), "its membership names no epoch");
+        assert_eq!(rig.b.rows.generation(), first + 1, "the run is not started again: its membership keeps its generation");
+        assert!(rig.b.run.as_ref().is_some_and(|r| r.ended), "the join finds the run ended, not a new one");
+        assert!(rig.b.world_restart().is_none(), "a join arms no restart");
     }
 
     #[test]

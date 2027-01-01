@@ -6,14 +6,16 @@ use crate::mux::{out_queue, End, Limits, Mux, Side};
 use crate::direct::Direct;
 use crate::peer::{PeerLink, PeerSockets, MAX_PEERS, PEER_PORTS};
 use crate::ports::Allowlist;
+use crate::takeover::{Outage, TakeOver, Way};
 use crate::ws::{pump, Ack, BoxSink, BoxStream, Hello, WsIn, WsOut, MAX_MESSAGE, SUBPROTOCOL};
 use futures_util::{SinkExt, StreamExt};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, UdpSocket};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::AbortHandle;
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
@@ -61,6 +63,8 @@ pub struct ClientConfig {
     pub status_file: Option<std::path::PathBuf>,
     /// Reach the other players of the `together` session directly where that works (`crate::direct`).
     pub direct: bool,
+    /// Go on with another player's PC when Our servers are gone (`crate::takeover`); only with the `together` session.
+    pub take_over: Option<Arc<TakeOver>>,
 }
 
 /// The address block the fork emulator's games talk to each other on.
@@ -115,6 +119,8 @@ pub enum ClientEvent {
     /// Another program holds the game's port `port` on this PC: the client listens on `host` instead.
     Moved { port: u16, host: u16 },
     Reconnecting,
+    /// Whose servers the game is on, when that changed: ours, this PC, a player's PC, none.
+    Servers(&'static str),
     /// The items listener is up on 127.0.0.1 at this port (the real one, also when `--items-port 0` asked for any).
     Items { port: u16 },
     /// This PC's game is player `n` of the shared set; the launcher starts it with D1_NET_SELF=10.78.0.<n>.
@@ -132,6 +138,7 @@ impl ClientEvent {
     pub fn line(&self) -> String {
         match self {
             ClientEvent::Ready { session, slot } => format!("d1-relay: ready session={session} slot={slot}"),
+            ClientEvent::Servers(whose) => format!("d1-relay: servers {whose}"),
             ClientEvent::Reconnecting => "d1-relay: reconnecting".to_string(),
             ClientEvent::Moved { port, host } => format!("d1-relay: moved {port}={host}"),
             ClientEvent::Way { n, direct } => format!("d1-relay: player {n} {}", if *direct { "direct" } else { "through the server" }),
@@ -508,48 +515,64 @@ async fn connect(url: &str) -> Result<(BoxSink, BoxStream), String> {
     Ok((sink, stream))
 }
 
+/// A session that is there, not yet in use.
+pub struct Dialled {
+    sink: BoxSink,
+    stream: BoxStream,
+    session: String,
+    slot: u32,
+    items: bool,
+    peer: Option<u8>,
+    player: String,
+}
+
 enum Attempt {
-    Up(BoxSink, BoxStream, String, u32, bool, Option<u8>, String),
+    Up(Dialled),
     Refused(String),
     Failed(String),
 }
 
-enum Handshake {
-    Ok { session: String, slot: u32, items: bool, peer: Option<u8>, player: String },
-    Refused(String),
-    Failed(String),
+/// One try at Our servers.
+async fn dial(cfg: &ClientConfig, direct: Option<String>, number: Option<u8>) -> Attempt {
+    match connect(&cfg.url).await {
+        Ok((sink, stream)) => handshake(cfg, direct, number, sink, stream, true).await,
+        Err(e) => Attempt::Failed(e),
+    }
 }
 
-async fn handshake(cfg: &ClientConfig, direct: Option<String>, sink: &mut BoxSink, stream: &mut BoxStream) -> Handshake {
+/// `ours`: false on another player's PC, which gets neither the tester key nor the install id: the connection itself says who this is.
+async fn handshake(cfg: &ClientConfig, direct: Option<String>, number: Option<u8>, mut sink: BoxSink, mut stream: BoxStream, ours: bool) -> Attempt {
     let hello = Hello {
         v: 1,
         session: cfg.session_name.clone(),
-        tester_key: cfg.key.clone(),
-        install_id: cfg.install_id.clone(),
+        tester_key: if ours { cfg.key.clone() } else { String::new() },
+        install_id: if ours { cfg.install_id.clone() } else { String::new() },
         launcher_version: cfg.launcher_version.clone(),
         release: cfg.release.clone(),
         activity: cfg.activity,
-        status: cfg.status_file.is_some(),
+        status: cfg.status_file.is_some() || cfg.take_over.is_some(),
         direct,
+        take_over: cfg.take_over.as_ref().map(|t| t.offer()),
+        number,
     };
     if sink.send(WsOut::Text(serde_json::to_string(&hello).unwrap())).await.is_err() {
-        return Handshake::Failed("send failed".into());
+        return Attempt::Failed("send failed".into());
     }
     match tokio::time::timeout(HANDSHAKE_TIMEOUT, stream.next()).await {
         Ok(Some(Ok(WsIn::Text(t)))) => match serde_json::from_str::<Ack>(&t) {
             // An older server ignores the activity and serves its default: refuse rather than
             // play something the tester did not pick.
             Ok(Ack { ok: true, activity, .. }) if activity != cfg.activity => {
-                Handshake::Refused("the server did not take the chosen activity (it may be older)".into())
+                Attempt::Refused("the server did not take the chosen activity (it may be older)".into())
             }
             Ok(Ack { ok: true, session: Some(session), slot: Some(slot), items, peer, player, .. }) => {
-                Handshake::Ok { session, slot, items, peer, player: player.unwrap_or_default() }
+                Attempt::Up(Dialled { sink, stream, session, slot, items: items && ours, peer, player: player.unwrap_or_default() })
             }
-            Ok(Ack { ok: false, error, .. }) => Handshake::Refused(error.unwrap_or_else(|| "refused".into())),
-            _ => Handshake::Failed("malformed handshake reply".into()),
+            Ok(Ack { ok: false, error, .. }) => Attempt::Refused(error.unwrap_or_else(|| "refused".into())),
+            _ => Attempt::Failed("malformed handshake reply".into()),
         },
-        Ok(_) => Handshake::Failed("connection closed during handshake".into()),
-        Err(_) => Handshake::Failed("handshake timeout".into()),
+        Ok(_) => Attempt::Failed("connection closed during handshake".into()),
+        Err(_) => Attempt::Failed("handshake timeout".into()),
     }
 }
 
@@ -595,21 +618,55 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
             let _ = events.send(ClientEvent::Way { n, direct });
         })
     });
+    let mut outage: Option<Outage> = None;
+    let found: Arc<Mutex<Option<Dialled>>> = Arc::default();
+    let mut fails = (Instant::now(), 0);
     loop {
-        let attempt = async {
-            let (mut sink, mut stream) = match connect(&cfg.url).await {
-                Ok(x) => x,
-                Err(e) => return Attempt::Failed(e),
-            };
-            match handshake(&cfg, direct.as_ref().map(|d| d.key()), &mut sink, &mut stream).await {
-                Handshake::Ok { session, slot, items, peer, player } => Attempt::Up(sink, stream, session, slot, items, peer, player),
-                Handshake::Refused(e) => Attempt::Refused(e),
-                Handshake::Failed(e) => Attempt::Failed(e),
+        let key = || direct.as_ref().map(|d| d.key());
+        // on another player's PC: whether it is this one
+        let mut with_player = None;
+        let number = peers.as_ref().map(|p| p.me);
+        let ready = found.lock().unwrap().take();
+        let attempt = match (ready, &mut outage) {
+            (Some(d), _) => Attempt::Up(d),
+            (None, None) => dial(&cfg, key(), number).await,
+            (None, Some(o)) => match o.way().await {
+                Way::Ours => dial(&cfg, key(), number).await,
+                Way::Player { sink, stream, here } => {
+                    with_player = Some(here);
+                    handshake(&cfg, key(), number, sink, stream, false).await
+                }
+            },
+        };
+        if let (Some(t), None, Attempt::Failed(_)) = (&cfg.take_over, &outage, &attempt) {
+            fails.1 += 1;
+            if t.gone(fails.1, fails.0) {
+                let url = cfg.url.clone();
+                match t.outage(move || { let url = url.clone(); async move { connect(&url).await.is_ok() } }).await {
+                    Ok(o) => {
+                        outage = Some(o);
+                        t.moved(None);
+                        let _ = events.send(ClientEvent::Servers("none"));
+                        continue;
+                    }
+                    Err(e) => tracing::warn!("no way to the other players: {e:#}"),
+                }
             }
         }
-        .await;
         match attempt {
-            Attempt::Up(sink, stream, session, slot, items, peer, player) => {
+            // the game has this number for as long as it runs
+            Attempt::Up(d) if with_player.is_some() && peers.as_ref().is_some_and(|p| Some(p.me) != d.peer) => {
+                tracing::warn!("the other player's PC gave this one another number");
+                tokio::time::sleep(Duration::from_secs(5)).await;
+                continue;
+            }
+            Attempt::Up(Dialled { sink, stream, session, slot, items, peer, player }) => {
+                let came = outage.is_some();
+                if with_player.is_none() && outage.take().is_some() {
+                    let _ = events.send(ClientEvent::Servers("ours"));
+                } else if let Some(here) = with_player {
+                    let _ = events.send(ClientEvent::Servers(if here { "this PC" } else { "a player's PC" }));
+                }
                 backoff = 1;
                 busy_since = None;
                 tracing::info!(%session, slot, "relay session up");
@@ -669,11 +726,24 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                     advertised.then_some(0),
                     peers.clone().map(|p| PeerLink::Client(p, direct.clone())),
                 );
-                if let Some(write) = &status {
-                    let _ = mux.on_status.set(write.clone());
+                let (write, take) = (status.clone(), cfg.take_over.clone());
+                if let Some(t) = &take {
+                    t.begin(with_player.is_none());
+                    let _ = mux.take_over.set(t.clone());
                 }
+                let _ = mux.on_status.set(Arc::new(move |json: &[u8]| {
+                    if let Some(w) = &write {
+                        w(json);
+                    }
+                    if let Some(t) = &take {
+                        t.status(json);
+                    }
+                }));
                 // install the session before announcing it: a connection accepted after Ready must find it
                 let _ = cur_tx.send(Some(mux.clone()));
+                if let (Some(t), true) = (&cfg.take_over, came) {
+                    t.moved(Some(with_player.is_none()));
+                }
                 if peer.is_some() && peer != peer_told {
                     peer_told = peer;
                     let _ = events.send(ClientEvent::PeerAddress { n: peer.unwrap_or_default(), player: player.clone() });
@@ -685,16 +755,40 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 if let Some(ev) = item_event {
                     let _ = events.send(ev);
                 }
-                let end = pump(mux, stream, sink, out_rx, None).await;
+                let (mut kill, mut watching) = (None, None);
+                if let (Some(here), Some(o)) = (with_player, &outage) {
+                    let (tx, rx) = oneshot::channel();
+                    let (cfg, direct) = (cfg.clone(), direct.clone());
+                    let ours = move || {
+                        let (cfg, key) = (cfg.clone(), direct.as_ref().map(|d| d.key()));
+                        async move {
+                            match dial(&cfg, key, peer).await {
+                                Attempt::Up(d) => Some(d),
+                                _ => None,
+                            }
+                        }
+                    };
+                    (kill, watching) = (Some(rx), Some(o.watch(here, ours, tx, found.clone())));
+                }
+                let end = pump(mux, stream, sink, out_rx, kill).await;
+                if let Some(w) = watching {
+                    w.abort();
+                }
+                if let Some(t) = &cfg.take_over {
+                    t.ended();
+                }
+                fails = (Instant::now(), 0);
                 let _ = cur_tx.send(None);
                 if let Some(write) = &status {
                     write(&[]); // nobody vouches for the activity now
                 }
                 tracing::warn!(%session, ?end, "relay session ended");
-                if let Some(why) = terminal(&end) {
+                if let (Some(why), None) = (terminal(&end), with_player) {
                     return ClientError::Ended(why.into());
                 }
             }
+            // another player's PC has no say in whether this client goes on
+            Attempt::Refused(r) if with_player.is_some() => tracing::info!("the other player's PC refused: {r}"),
             Attempt::Refused(r) if r == "session busy" => {
                 // the server is still tearing down this tester's previous session: wait it out
                 let since = *busy_since.get_or_insert_with(tokio::time::Instant::now);
@@ -711,6 +805,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
             Attempt::Failed(e) => tracing::warn!("relay connect failed: {e}"),
         }
         let _ = events.send(ClientEvent::Reconnecting);
+        if found.lock().unwrap().is_some() {
+            continue;
+        }
         tokio::time::sleep(Duration::from_secs(backoff)).await;
         backoff = (backoff * 2).min(30);
     }
@@ -833,6 +930,7 @@ mod tests {
             items_port: None,
             peer_net: DEFAULT_PEER_NET,
             direct: false,
+            take_over: None,
             status_file: None,
         };
         (cfg, p)

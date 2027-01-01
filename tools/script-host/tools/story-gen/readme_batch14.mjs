@@ -59,7 +59,7 @@ ${m.provenance}
 
 ${NOT_PUBLIC}
 
-${m.community ?? "**No community source was consulted.**"} Every flow below is read from row names and is labelled ours or inferred.
+${m.community ?? "**No community source was consulted.**"} Every ${m.community ? "other " : ""}flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -366,8 +366,9 @@ const NITROGEN = {
   encCount: "one",
   capture: CAPTURE,
   captureLabel: CAPTURE_LABEL,
+  community: "**One player guide was consulted** (destinygamewiki.com, \"Classified (Quest)\", step 11), for the fight in the lower garden.",
   startNote: "The world has 29 slice sets; the goto phase is played in `uppergarden` (200, the capture's start slice: the world table already starts the activity there) and the main phase in `lowergarden` (104).\n\nJoining it: the join rule was not read for this folder.",
-  provenance: "**The phases** are the two type-60 rows (`nitrogen_lower_garden_goto_phase`, `nitrogen_lower_garden_main_phase`); the order is ours, read from the names (the export lists the main phase first).\n\n**The squads** are the garden bundle's (`0x1e92ac86`, served in slice set 104 only: 25 praetorian, 25 vip and 25 goblin squads, five reinforce spawner squads and the final boss). Five waves of five of each kind, each after the one before is dead, then the boss, are ours. The goto phase has no squad or other evidence besides its trigger, so its wait is the trigger alone (it would stall in game if the trigger never fires).",
+  provenance: "**The phases** are the two type-60 rows (`nitrogen_lower_garden_goto_phase`, `nitrogen_lower_garden_main_phase`); the order is ours, read from the names (the export lists the main phase first).\n\n**The squads** are the garden bundle's (`0x1e92ac86`, served in slice set 104 only: 25 praetorian, 25 vip and 25 goblin squads, five reinforce spawner squads and the final boss). Written are the goblins, the praetorians and the boss; the vip squads (one Minotaur each) are not: no recording shows them arriving with the others and nothing says what they are for.\n\n**The fight** follows a player guide (destinygamewiki.com, \"Classified (Quest)\", step 11): every Vex killed angers the Groundskeeper, a goblin about 2%, a Minotaur 7 to 10%; Minotaurs come later, many of them; who is too slow loses some of it; at 100% he appears, and his death ends the mission. The objective's bar shows the percentage. Ours: once he is there the bar stays full and he stays (in the guide he leaves below 100%), and after 180 s in which nothing fell he comes anyway, so that nothing can hold the mission. No single squad has to be killed: a fallen one makes room for the next. The praetorians and the boss are given the AI objective's sixth task, over the whole garden (ours: the other five are named for the goblins); without a task they stand where they came in. The goto phase has no squad or other evidence besides its trigger, so its wait is the trigger alone (it would stall in game if the trigger never fires).",
   names: "The phase bundle is the world's own name (`quest_nitrogen`: the FNV-1 of that name is the bundle's group id); no name was found for the encounter bundle, so it is a file named for its group id. The regions `uppergarden` and `lowergarden` equal the region hashes of slice sets 200 and 104.",
   bundles: [
     ["`quest_nitrogen`", "`0x12face9e`", "the two phase rows (type 60), the two objectives, the goto trigger, volume and nav point, kill volumes and the lower garden door (20 rows)"],
@@ -377,13 +378,13 @@ const NITROGEN = {
   orderLabel: "the phase names (not the export's row order)",
   phases: [
     ["1", "`nitrogen_lower_garden_goto_phase`", "`uppergarden` (200, the start)", "`nitrogen_goto_lower_garden_objective`", "none", "ready; the objective's trigger and volume (inferred)"],
-    ["2", "`nitrogen_lower_garden_main_phase`", "`lowergarden` (104)", "`nitrogen_main_lower_garden_objective`", "`bundle_1e92ac86`", "five waves, then the boss (ours); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
+    ["2", "`nitrogen_lower_garden_main_phase`", "`lowergarden` (104)", "`nitrogen_main_lower_garden_objective`", "`bundle_1e92ac86`", "goblins and praetorians fill the objective's bar, then the boss (a player guide); a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the world has 29 slice sets; the phases use two of them.",
   replay: "`nitrogen_lower_garden_main_phase` begins at 23 s, `activity_complete` at about 153 s with 7 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s and logs no phase message)",
   members: 92,
-  openValues: "- 3 s: the pause before the end. Open value, ours.\n- The waves' size and order, and whether the vip squads are enemies, are ours.\n",
-  openList: "Open: everything about the order and the waves (the way to confirm it is a lab run); what the goto trigger does.",
+  openValues: "- 3 s: the pause before the end. Open value, ours.\n- 2% for a goblin is the guide's; 8% for a praetorian is ours within its 7 to 10%.\n- 10 goblins at once (5 beside the boss), 2 praetorians (5 from 40% on), at most one more of each a second; 1% lost every 5 s once nothing has fallen for 10 s; 60 s for a squad the game never shows; 180 s without a kill for the boss to come anyway. All ours.\n",
+  openList: "Open: how many Vex the original had at once and where, what the vip squads are for (the way to confirm the fight is a lab run); what the goto trigger does.",
   notWritten: [
     "The music, the objectives' own incoming and completion lines beyond waiting on them, the nav point beyond announcing it.",
     "The squads' member rows, the lower garden monitor, teleport point and location, the AI objective, the squad groups (the rows list no children), the phase's action point and kill volumes, the lower garden door of the phase bundle.",

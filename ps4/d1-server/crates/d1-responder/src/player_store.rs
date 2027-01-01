@@ -54,7 +54,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::investment::reputation_boost;
+use crate::investment::{radiant_light, reputation_boost};
 use crate::progression::{self, layout, Curves, RefundPolicies, Rewards, VendorResets, XpGrant};
 
 /// Bump on any change a version-1 reader would misread, and add the step to [`migrate`].
@@ -1770,11 +1770,22 @@ impl Store {
         Ok((events, equips))
     }
 
+    /// What Radiant Light adds to this character's experience now, in per cent.
+    fn radiant_light(&self) -> u32 {
+        radiant_light::per_cent(|k| self.character_attribute(k))
+    }
+
     /// One completion of `activity` in the record: its count, its reward row's unlock flags and
     /// reputation. Called when field [6] shows it completed, and for a completion aside
     /// ([`Command::CompleteAside`]), which leaves field [6] alone.
     fn record_completion(&mut self, activity: u16, xp: u64, level: u32, revision: u64) -> Vec<String> {
         let mut events = Vec::new();
+        let kind = crate::tables::tables().activities.get(&activity).and_then(|a| crate::rewards::tables::tables().activities.get(&a.hash));
+        if kind.is_some_and(|a| a.is_nightfall()) {
+            let (key, week) = radiant_light::lit(unix_now());
+            self.set_character_attribute(key, week);
+            events.push("Radiant Light until the weekly reset".into());
+        }
         let entry = self.chr_mut().completions.entry(activity).or_default();
         entry.count += 1;
         entry.xp_after = xp;
@@ -1786,7 +1797,7 @@ impl Store {
                 Ok(_) => {}
                 Err(e) => events.push(format!("⛔ {e}")),
             }
-            let strike = crate::tables::tables().activities.get(&activity).and_then(|a| crate::rewards::tables::tables().activities.get(&a.hash)).is_some_and(|a| a.is_strike());
+            let strike = kind.is_some_and(|a| a.is_strike());
             for (name, amount) in &r.reputation {
                 let amount = if strike { reputation_boost::boosted(self, name, *amount) } else { *amount };
                 events.push(self.add_reputation(name, amount));
@@ -1981,6 +1992,62 @@ impl Store {
         c.profile_stale = true;
         tracing::warn!("      🔓 D1_UNLOCK_SLOTS: the weapon slots the inventory holds an item for are open");
         true
+    }
+
+    /// The worn instances (equipped index, instance) that no inventory slot of the summary's profile holds.
+    pub fn worn_unheld(&self) -> Vec<(u8, u64)> {
+        let Some(m) = self.chr().summary.as_ref() else { return Vec::new() };
+        m.equipped.iter().filter(|(_, soid)| !m.inventory.iter().any(|(_, _, held, _)| held == *soid)).filter_map(|(i, soid)| Some((*i, u64::from_str_radix(soid.trim_start_matches("0x"), 16).ok()?))).collect()
+    }
+
+    /// Sign-on: a worn item no inventory slot holds gets a free slot of its bucket (#2424). 56578 loads the talent grids
+    /// of the items in the inventory slots (`0x554D20`), but fills the Director only when the grid of every worn one is
+    /// loaded (`0x260830`, `0x28DBF3`). The template profiles wear an artifact and a horn that no slot holds, and so does
+    /// each Guardian saved from them. What it is comes from its element; with no free slot it stays as it is.
+    pub fn hold_worn_items_at_signon(
+        &mut self,
+        decode_profile: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
+        decode_item: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+    ) -> bool {
+        if self.chr().summary.is_some() && self.worn_unheld().is_empty() {
+            return false;
+        }
+        let object = match (self.chr().profile_object.clone(), self.chr().profile.clone()) {
+            (Some(o), _) => Ok(o),
+            (None, Some(payload)) => decode_profile(&payload),
+            (None, None) => return false,
+        };
+        let mut object = match object {
+            Ok(o) if o.len() == layout::OBJECT_BYTES => o,
+            Ok(_) => return false,
+            Err(e) => {
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the worn items ({e:#})");
+                return false;
+            }
+        };
+        let summary = summarize(&object, &self.curves);
+        self.chr_mut().summary = Some(summary);
+        let mut held = false;
+        for (index, soid) in self.worn_unheld() {
+            let content = self.chr().items.iter().find(|i| i.soid == soid).and_then(|i| decode_item(&i.element).ok())
+                .and_then(|e| Some(u16::from_le_bytes(e.get(ITEM_CONTENT..ITEM_CONTENT + 2)?.try_into().ok()?)));
+            let bucket = content.and_then(crate::content::bucket_of).filter(|b| crate::vendor::equipped_index(*b) == Some(usize::from(index)));
+            match content.zip(bucket).and_then(|(c, b)| Some((c, hold_instance(&mut object, b, c, soid)?))) {
+                Some((content, slot)) => {
+                    held = true;
+                    tracing::warn!("      💾 item {soid:#x} (content {content}) was worn but in no inventory slot: now in slot {slot}");
+                }
+                None => tracing::warn!("      ⛔ item {soid:#x} is worn at index {index} but in no inventory slot, and gets none (content {content:?})"),
+            }
+        }
+        if held {
+            let summary = summarize(&object, &self.curves);
+            let c = self.chr_mut();
+            c.profile_object = Some(object);
+            c.summary = Some(summary);
+            c.profile_stale = true;
+        }
+        held
     }
 
     /// Sign-on: an emblem the character holds but has not equipped (equipped[12] empty: an emblem
@@ -2257,6 +2324,13 @@ impl Store {
         if let Some(faction) = faction {
             message += &format!("; a supporter's share: {}", self.add_reputation(faction, amount));
         }
+        // on its own thread: this store is held, and counting takes it
+        if crate::investment::counts::asks_for_reputation(name) {
+            let name = name.to_owned();
+            crate::vendor::spawn_as_player(move || {
+                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Reputation(&name, amount), 0);
+            });
+        }
         message
     }
 
@@ -2292,27 +2366,38 @@ impl Store {
         true
     }
 
-    /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers).
-    pub fn end_allegiance_week_at_signon(&mut self, week: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
-        use crate::investment::allegiance::{forget, WEEK};
-        if self.chr().attributes.get(WEEK).and_then(Value::as_u64).is_none_or(|w| w >= week) {
+    /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers),
+    /// and the Gunsmith's weapons can be tested again.
+    pub fn end_weeks_at_signon(&mut self, now: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
+        let tests = crate::vendors::armsday::week(crate::tables::tables(), now as i64);
+        let weeks: [(&str, u64, fn(&mut [u8])); 2] = [
+            (crate::investment::allegiance::WEEK, crate::investment::allegiance::week_of(now), crate::investment::allegiance::forget),
+            (crate::investment::starter_quest::TESTS_WEEK, tests, crate::vendors::conditions::forget_tests),
+        ];
+        let over: Vec<_> = weeks.into_iter().filter(|w| self.chr().attributes.get(w.0).and_then(Value::as_u64).is_some_and(|kept| kept < w.1)).collect();
+        if over.is_empty() {
             return false;
         }
         let object = self.chr().profile_object.clone().map(Ok).or_else(|| self.chr().profile.as_deref().map(decode));
         let mut object = match object {
             Some(Ok(o)) if o.len() == layout::OBJECT_BYTES => o,
             Some(Err(e)) => {
-                tracing::warn!("      ⛔ player store: the stored profile did not decode for the week's allegiance ({e:#})");
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the new week ({e:#})");
                 return false;
             }
             _ => return false,
         };
-        forget(&mut object);
+        over.iter().for_each(|w| w.2(&mut object));
         let c = self.chr_mut();
-        c.attributes.remove(WEEK);
+        over.iter().for_each(|w| drop(c.attributes.remove(w.0)));
         c.profile_object = Some(object);
         c.profile_stale = true;
         true
+    }
+
+    /// The Gunsmith's orders this character placed, by their key ([`crate::vendors::armsday::ORDER_KEY`]).
+    pub fn armsday_orders(&self) -> Vec<(String, u64)> {
+        self.chr().attributes.iter().filter(|(k, _)| k.starts_with(crate::vendors::armsday::ORDER_KEY)).filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))).collect()
     }
 
     /// The sales without a price this character was given ([`crate::vendors::purchase::free_key`]).
@@ -2638,6 +2723,7 @@ impl PlayerStore for Store {
 
     fn add_xp(&mut self, amount: u32) -> anyhow::Result<XpGrant> {
         let curves = self.curves.clone();
+        let amount = radiant_light::raised(amount, self.radiant_light());
         // On a copy: a refused prestige entry (a full table) must not leave the level part
         // applied, or a caller's retry (bridge_progressions re-queues) would pay it twice.
         let mut obj = self.chr().profile_object.clone().ok_or_else(|| anyhow::anyhow!("the profile is not decoded yet"))?;
@@ -2915,6 +3001,11 @@ fn global() -> Option<&'static Mutex<Store>> {
                 if raw > 0 {
                     tracing::warn!("      💾 {raw} item(s) stored raw are encoded");
                 }
+                // Before the item check and the slots: both go by what the inventory holds.
+                s.hold_worn_items_at_signon(
+                    |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-worn-profile")),
+                    |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-worn-item")),
+                );
                 s.match_items_to_profile_at_signon(
                     |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-items-profile")),
                     |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-item-in")),
@@ -2925,7 +3016,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                 s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass")), regrid_subclass);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
                 s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages")));
-                s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance")));
+                s.end_weeks_at_signon(unix_now(), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
                 s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks")));
                 if s.chr().profile_stale {
@@ -3128,11 +3219,15 @@ fn ready_profile(s: &mut Store, player: &str) -> usize {
     record_cutscenes(s);
     let oracle = crate::vendor::oracle_path();
     let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
+    let worn = s.hold_worn_items_at_signon(
+        |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-worn-profile-other")),
+        |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-worn-item-other")),
+    );
     let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
     let unlocks = s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks-other")));
-    let week = s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
+    let week = s.end_weeks_at_signon(unix_now(), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
     let offers = s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages-other")));
-    if light || slots || unlocks || week || offers {
+    if light || worn || slots || unlocks || week || offers {
         if let Err(e) = reencode(s) {
             tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
         }
@@ -7184,22 +7279,32 @@ fn add_kit_item(profile: &mut [u8], bucket: u8, content: u16, instance: u64, equ
     let info = crate::store::bucket(bucket).filter(|i| i.scope == 0)?;
     let at = layout::EQUIPPED + 8 * crate::vendor::equipped_index(bucket)?;
     profile.get(at..at + 8)?;
-    let slots = info.first..info.first + info.count;
+    let mut slots = info.first..info.first + info.count;
     let held = |s: u16| {
         let e = crate::store::PROFILE_SLOTS + 32 * s as usize;
         profile.get(e..e + 32).map(|x| u16::from_le_bytes([x[0], x[1]]))
     };
-    if slots.clone().any(|s| held(s) == Some(content)) {
+    if slots.any(|s| held(s) == Some(content)) {
         return None;
     }
-    let slot = slots.clone().find(|&s| held(s) == Some(0xFFFF))?;
+    let slot = hold_instance(profile, bucket, content, instance)?;
+    if equip {
+        profile[at..at + 8].copy_from_slice(&instance.to_le_bytes());
+    }
+    Some(slot)
+}
+
+/// Put an instance in the first free slot of its character bucket. None (nothing written) when the bucket is full.
+fn hold_instance(profile: &mut [u8], bucket: u8, content: u16, instance: u64) -> Option<u16> {
+    let info = crate::store::bucket(bucket).filter(|i| i.scope == 0)?;
+    let slot = (info.first..info.first + info.count).find(|&s| {
+        let e = crate::store::PROFILE_SLOTS + 32 * s as usize;
+        profile.get(e..e + 32).is_some_and(|x| x[..2] == [0xFF, 0xFF])
+    })?;
     let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
     profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
     profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
     profile[e + 0x10..e + 0x14].fill(0);
-    if equip {
-        profile[at..at + 8].copy_from_slice(&instance.to_le_bytes());
-    }
     Some(slot)
 }
 
@@ -8417,6 +8522,9 @@ pub enum Command {
     /// `drop CHARACTER SERIAL ID`: the activity host reports one of the player's kills; the store may
     /// leave a drop for it in the profile (`D1_ENEMY_DROPS`, `rewards::enemy_drops`).
     Drop(crate::rewards::remote::GrantTarget, u32, u64, Vec<u32>),
+    /// `spend CHARACTER ITEM_HASH [N]`: the activity host took N (1) of a stack the player presented somewhere (a rune at
+    /// the Court of Oryx, `investment::runes`).
+    Spend(crate::rewards::remote::GrantTarget, u32, u32),
     /// `started CHARACTER ACTIVITY_HASH`: the activity host served the activity at the join; field
     /// [6] names it, completed 0, as the live host's profile push at the join did (run fg2j).
     Started(crate::rewards::remote::GrantTarget, u32),
@@ -8510,6 +8618,13 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             let hex = |w: &str| u64::from_str_radix(w.trim_start_matches("0x"), 16).map_err(|e| anyhow::anyhow!("{line:?}: {w}: {e}"));
             let serial = u32::try_from(hex(serial)?).map_err(|_| anyhow::anyhow!("{line:?}: SERIAL is 32-bit"))?;
             Command::Drop(crate::rewards::remote::parse_target(who).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?, serial, hex(id)?, of)
+        }
+        Some("spend") => {
+            anyhow::ensure!((3..=4).contains(&f.len()), "{line:?}: spend takes CHARACTER ITEM_HASH [N]");
+            let who = crate::rewards::remote::parse_target(f[1]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?;
+            let n = if f.len() == 4 { num(3)? } else { 1 };
+            anyhow::ensure!(n > 0, "{line:?}: N is 1 or more");
+            Command::Spend(who, num(2)?, n)
         }
         Some("grant") => Command::Grant(crate::rewards::remote::parse(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
         Some("handoff") => Command::HandOff(crate::rewards::remote::parse_handoff(&f[1..]).map_err(|e| anyhow::anyhow!("{line:?}: {e:#}"))?),
@@ -8623,11 +8738,14 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
         }
         Command::Complete(a) => {
             let start = store.chr().current.filter(|c| c.activity == *a).map(|c| c.xp_at_start);
-            let reward = store.rewards.0.get(a);
+            let mut reward = store.rewards.0.get(a).cloned();
             if reward.is_none() {
                 tracing::warn!("      💾 no rewards-table row for activity {a}: completed with no reward");
             }
-            progression::complete_activity(obj, &store.curves, *a, reward, start, store_gear_light(store).unwrap_or(0)).map(|r| r.0)
+            if let Some(r) = &mut reward {
+                r.xp = r.xp.map(|xp| xp.raised(store.radiant_light()));
+            }
+            progression::complete_activity(obj, &store.curves, *a, reward.as_ref(), start, store_gear_light(store).unwrap_or(0)).map(|r| r.0)
         }
         Command::CompleteAside(a) => progression::complete_aside(obj, &store.curves, *a, store.rewards.0.get(a), store_gear_light(store).unwrap_or(0)).map(|r| r.0),
         Command::ClearActivity => progression::clear_activity(obj),
@@ -8659,7 +8777,7 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
         Command::StartOver => None,
         Command::Grant(g) => target_store(&g.target).ok().map(|(m, _)| m),
         Command::HandOff(h) => target_store(&h.target).ok().map(|(m, _)| m),
-        Command::Kill(t, _) | Command::Drop(t, ..) => target_store(t).ok().map(|(m, _)| m),
+        Command::Kill(t, _) | Command::Drop(t, ..) | Command::Spend(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::Completed(t, ..) | Command::Started(t, ..) | Command::Ended(t, ..) | Command::Subclass(t, ..) => target_store(t).ok().map(|(m, _)| m),
         Command::WrathCache(t, ..) => target_store_with(t, true).ok().map(|(m, _)| m),
         Command::As(..) => None, // the command inside marks its own store
@@ -8671,7 +8789,13 @@ fn run_command(cmd: Command) -> anyhow::Result<String> {
     let played = played_store(&cmd);
     // `Complete` records the completion inside; an aside or a restored one is recorded after, and hands out there.
     let completed = matches!(cmd, Command::Complete(_));
+    let fragment = matches!(&cmd, Command::Discovered(sub) if *sub >= 1081 && !view(|s| {
+        s.chr().profile_object.as_ref().is_some_and(|o| o.get(progression::layout::COMPLETIONS + usize::from(*sub)) == Some(&2))
+    }).unwrap_or(false));
     let out = run_command_inner(cmd)?;
+    if fragment {
+        crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal("calcified_fragment"), 0);
+    }
     // A story mission's item (nested completions run as the player they are for).
     if completed {
         crate::vendor::hand_out_mission_items(crate::players::current());
@@ -8693,6 +8817,24 @@ fn completed_activity(cmd: &Command) -> Option<u16> {
         Command::Complete(a) | Command::CompleteAside(a) | Command::Recomplete(a) => Some(*a),
         _ => None,
     }
+}
+
+/// The XP-first profile (issue 1444): `done`, the completed profile, with the completion's markers
+/// taken back out — the completed byte, the reward's completion subs and the activity table's own
+/// completion byte — so the client's end-screen collector, which stops at the completion, counts
+/// the XP from this push first. `pre` is the profile as it was before the completion. The XP was
+/// computed once, by the completion itself, so both pushes together pay what one push would have.
+fn xp_first_profile(done: &[u8], pre: &[u8], reward: Option<&progression::Reward>, activity: u16) -> Vec<u8> {
+    let mut mid = done.to_vec();
+    mid[layout::ACTIVITY_COMPLETED] = pre[layout::ACTIVITY_COMPLETED];
+    for &(sub, _) in reward.iter().flat_map(|r| r.subs.iter()) {
+        mid[layout::COMPLETIONS + sub as usize] = pre[layout::COMPLETIONS + sub as usize];
+    }
+    if let Some(own) = progression::completion_from_table()
+        .then(|| progression::own_completion_sub(activity, reward)).flatten() {
+        mid[layout::COMPLETIONS + own as usize] = pre[layout::COMPLETIONS + own as usize];
+    }
+    mid
 }
 
 fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
@@ -8748,6 +8890,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::Drop(target, serial, id, of) => {
             let (m, who) = target_store(target)?;
             return crate::players::run_as(who, || run_drop(m, *serial, *id, of));
+        }
+        Command::Spend(target, item, n) => {
+            let (_, who) = target_store(target)?;
+            return crate::players::run_as(who, || crate::investment::runes::spend(*item, *n));
         }
         Command::HandOff(h) => {
             let (m, who) = target_store(&h.target)?;
@@ -8899,6 +9045,23 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         (None, None) => anyhow::bail!("no served profile to edit"),
     };
     let xp_before = view(|s| progression::total_xp(&obj, &s.curves)).unwrap_or(0);
+    // Issue 1444: the client's end-screen collector adds XP from profile updates while the activity
+    // runs and stops when it is completed, so XP that arrives with the completion is never counted.
+    // A completion of the run's activity that pays XP pushes twice: the same profile with the
+    // completion's markers taken out (activity still running) first, the completed one after. One
+    // owed computation either way, so the total is what one push would have paid, for every kind.
+    let mut xp_first: Option<(u16, progression::Reward, Vec<u8>)> = None;
+    if let Command::Complete(a) = &cmd {
+        let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        let in_run = s.chr().current.as_ref().is_some_and(|c| c.activity == *a)
+            && progression::activity_record(&obj).is_some_and(|(i, _)| i == *a);
+        let reward = s.rewards.0.get(a).filter(|r| r.xp.is_some()).cloned();
+        if in_run {
+            if let Some(reward) = reward {
+                xp_first = Some((*a, reward, obj.clone()));
+            }
+        }
+    }
     let what = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         edit_profile(&mut obj, &cmd, &s)?
@@ -8907,6 +9070,14 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         log_light_override_off();
     }
     let (encoded, _) = crate::vendor::encode(&oracle, "0x80801743", &obj, &crate::vendor::unique_name("store-control-out"))?;
+    let mut mid = None;
+    if let Some((a, reward, pre)) = &xp_first {
+        let earned = view(|s| progression::total_xp(&obj, &s.curves)).unwrap_or(0).saturating_sub(xp_before);
+        if earned > 0 {
+            let mid_obj = xp_first_profile(&obj, pre, Some(reward), *a);
+            mid = Some(crate::vendor::encode(&oracle, "0x80801743", &mid_obj, &crate::vendor::unique_name("store-control-out"))?.0);
+        }
+    }
     // The XP this command earned goes to the equipped subclass too, in the same save and push.
     let mut subclass = None;
     if subclass_levels() && !matches!(cmd, Command::SetXp(_)) {
@@ -8930,6 +9101,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     drop(ops);
     for e in &events {
         tracing::warn!("      💾 {e}");
+    }
+    // It only feeds the end screen: the completed profile goes out even if this one cannot.
+    if let Some(Err(e)) = mid.as_ref().map(|e| write_push_with_item(e, None)) {
+        tracing::warn!("      ⛔ the XP before the completion was not pushed ({e:#})");
     }
     write_push_with_item(&encoded, subclass.as_ref().map(|(i, e)| (*i, e.as_slice())))?;
     // The balance is in the account object, not the profile: published as a grant's wallet is.
@@ -9201,6 +9376,8 @@ fn kill_xp() -> anyhow::Result<u32> {
 fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, items: u32, kills: &[crate::investment::husk::Kills]) -> anyhow::Result<progression::XpGrant> {
     use crate::investment::snapshot::element as el;
     let g = PlayerStore::add_xp(s, total)?;
+    let lit = s.radiant_light();
+    let (total, items) = (radiant_light::raised(total, lit), radiant_light::raised(items, lit));
     let share = |xp: u32| (u64::from(xp) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
     elements.retain_mut(|(_, e)| {
         let grid = el::u16_at(e, el::GRID);
@@ -9665,6 +9842,18 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         },
         None => String::new(),
     };
+    let prize = match &g.item {
+        Some(remote::NamedItem::Arena(p)) if g.outcome == remote::GrantOutcome::Completed => Some(p),
+        _ => None,
+    };
+    let won = prize.map(|p| p.won()).unwrap_or_default();
+    let charged = match prize {
+        Some(p) => match crate::investment::runes::won(p.tier, p.summoner, &mut crate::rewards::Rng::new(g.seed.unwrap_or_else(|| crate::rewards::arena::lot(0)))) {
+            Ok(note) => note.map_or(String::new(), |n| format!("; {n}")),
+            Err(e) => format!("; its rune NOT charged: {e:#}"),
+        },
+        None => String::new(),
+    };
     let counted = match &g.source {
         // A retargeted grant is another player's result.
         Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted => {
@@ -9672,11 +9861,13 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             let event = match source.as_str() {
                 "script" => Some(Event::Finished),
                 "patrol" => Some(Event::Patrol),
+                "arena" => Some(Event::Arena(&won)),
                 "public-event" => {
                     let gold = matches!(&g.item, Some(remote::NamedItem::Event(e)) if e.tier == crate::rewards::public_event::Tier::Gold);
                     Some(Event::Public(gold))
                 }
                 "prison-chest" => Some(Event::PrisonChest),
+                "strike-hoard" => Some(Event::Medal("strike_hoard")),
                 "gathered" => match &g.item {
                     Some(remote::NamedItem::Stacks(stacks)) => Some(Event::Gathered(stacks)),
                     _ => None,
@@ -9707,7 +9898,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         },
     };
     Ok(format!(
-        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{counted}{paid}",
+        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{charged}{counted}{paid}",
         summary.line,
         summary.character,
         if summary.retargeted { " (the grant named another key; D1_MP is off, one player per responder: applied to it)" } else { "" },
@@ -11277,6 +11468,74 @@ mod tests {
         }
     }
 
+    /// #2424: an artifact that is worn but in no inventory slot, as in the template profiles, gets its slot at sign-on.
+    #[test]
+    fn a_worn_artifact_no_slot_holds_gets_one_at_signon() {
+        const SOID: u64 = 0xD100_0000_0000_0B0B;
+        let content = (0..u16::MAX).find(|c| crate::content::bucket_of(*c) == Some(crate::vendor::ARTIFACT_BUCKET)).expect("an artifact");
+        let info = crate::store::bucket(crate::vendor::ARTIFACT_BUCKET).unwrap();
+        let worn = layout::EQUIPPED + 8 * crate::vendor::equipped_index(crate::vendor::ARTIFACT_BUCKET).unwrap();
+        let slot = |s: u16| layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * usize::from(s);
+        let d = tempdir("worn-signon");
+        let mut s = open(&d.0, &lab_sources());
+        let mut profile = profile_object();
+        profile[layout::EQUIPPED..layout::EQUIPPED + 8 * layout::EQUIPPED_COUNT].fill(0);
+        profile[worn..worn + 8].copy_from_slice(&SOID.to_le_bytes());
+        for i in info.first..info.first + info.count {
+            profile[slot(i)..slot(i) + 2].fill(0xFF);
+        }
+        let mut element = vec![0u8; crate::investment::snapshot::element::BYTES];
+        assert!(set_item_content(&mut element, content));
+        s.put_item(SOID, &element);
+        let same = |b: &[u8]| Ok(b.to_vec());
+        let mut full = profile.clone();
+        for i in info.first..info.first + info.count {
+            full[slot(i)..slot(i) + 2].copy_from_slice(&content.to_le_bytes());
+            full[slot(i) + 8..slot(i) + 16].copy_from_slice(&(0x77 + u64::from(i)).to_le_bytes());
+        }
+        // No free slot: it stays as it is, and the serve knows it (no grid).
+        s.chr_mut().summary = None;
+        s.chr_mut().profile_object = Some(full.clone());
+        assert!(!s.hold_worn_items_at_signon(same, same));
+        assert_eq!(s.worn_unheld(), [(16, SOID)]);
+        assert_eq!(s.chr().profile_object.as_ref(), Some(&full));
+
+        s.chr_mut().summary = None;
+        s.chr_mut().profile_object = Some(profile.clone());
+        assert!(s.hold_worn_items_at_signon(same, same));
+        assert!(s.worn_unheld().is_empty() && s.chr().profile_stale);
+        let at = slot(info.first);
+        profile[at..at + 2].copy_from_slice(&content.to_le_bytes());
+        profile[at + 8..at + 16].copy_from_slice(&SOID.to_le_bytes());
+        profile[at + 16..at + 20].fill(0);
+        assert_eq!(s.chr().profile_object.as_ref(), Some(&profile), "only the slot changes");
+        assert!(!s.hold_worn_items_at_signon(|_| panic!("nothing loose needs no decode"), same));
+    }
+
+    /// The template profiles themselves, with the game's own codec: afterwards every worn item is in a slot.
+    #[test]
+    fn the_template_profiles_hold_what_they_wear_after_signon() {
+        if std::env::var_os("D1_EBOOT").is_none() {
+            eprintln!("skipped: D1_EBOOT is not set");
+            return;
+        }
+        for (profile, inventory, loose) in [
+            ("characters/profile-geared-385-director-c.bin", "characters/inventory", 2),
+            ("characters/grants/profile-mission-gear-th.bin", "characters/inventory-mission-gear", 1),
+            ("characters/profile-tutorial-t.bin", "characters/inventory-tutorial", 0),
+        ] {
+            let at = |r: &str| Some(fixtures().join(r).to_string_lossy().into_owned());
+            let d = tempdir("worn-template");
+            let mut s = open(&d.0, &Sources { profile_file: at(profile), inventory: at(inventory), ..lab_sources() });
+            let object = d1_rsat::decode(0x8080_1743, &std::fs::read(fixtures().join(profile)).unwrap()).unwrap().object;
+            s.chr_mut().summary = None;
+            s.chr_mut().profile_object = Some(object);
+            let held = s.hold_worn_items_at_signon(|_| panic!("the object is there"), |e| Ok(d1_rsat::decode(0x8080_1732, e)?.object));
+            assert_eq!(held, loose > 0, "{profile}");
+            assert_eq!(s.worn_unheld(), [], "{profile}");
+        }
+    }
+
     #[test]
     fn a_held_emblem_is_equipped_at_signon() {
         let d = tempdir("emblem-signon");
@@ -12092,6 +12351,32 @@ mod tests {
         assert_eq!((els[0].0, el::u32_at(&els[0].1, el::XP)), (1, 2100), "the full XP, at grid.xp_share");
     }
 
+    /// After the week's Nightfall everything pays a quarter more, the clear of another activity too; last week's counts no more.
+    #[test]
+    fn a_nightfall_lights_the_week() {
+        use crate::investment::snapshot::element as el;
+        let d = tempdir("radiant-light");
+        let mut s = open(&d.0, &lab_sources());
+        s.chr_mut().profile_object = Some(profile_object());
+        let known = &crate::rewards::tables::tables().activities;
+        let nightfall = *crate::tables::tables().activities.iter().find(|(_, a)| known.get(&a.hash).is_some_and(|k| k.is_nightfall())).expect("a Nightfall").0;
+        s.record_completion(170, 0, 25, 1);
+        assert_eq!(s.radiant_light(), 0, "another activity");
+        assert!(s.record_completion(nightfall, 0, 40, 1).iter().any(|e| e.contains("Radiant Light")));
+        assert_eq!(s.radiant_light(), 25);
+        let mut gridded = vec![0u8; el::BYTES];
+        gridded[el::GRID..el::GRID + 2].copy_from_slice(&7u16.to_le_bytes());
+        let mut els = vec![(1, gridded)];
+        apply_kill_xp(&mut s, &mut els, 100, 200, &[]).unwrap();
+        assert_eq!((s.xp(), el::u32_at(&els[0].1, el::XP)), (Some(125), 250));
+        let mut o = s.chr().profile_object.clone().unwrap();
+        edit_profile(&mut o, &Command::Complete(164), &s).unwrap();
+        assert_eq!(progression::total_xp(&o, &s.curves), 125 + 900 * 5 / 4);
+        let (key, week) = radiant_light::lit(unix_now() - 7 * 24 * 60 * 60);
+        s.set_character_attribute(key, week);
+        assert_eq!(s.radiant_light(), 0);
+    }
+
     #[test]
     fn kill_xp_does_not_shorten_the_activitys_own() {
         let d = tempdir("kill-xp-own");
@@ -12346,10 +12631,11 @@ mod tests {
         s.chr_mut().profile_object.as_mut().unwrap()[at] = 2;
         s.chr_mut().attributes.insert(WEEK.into(), 7.into());
         s.chr_mut().profile_stale = false;
-        assert!(!s.end_allegiance_week_at_signon(7, |_| panic!("the same week")) && !s.chr().profile_stale);
-        assert!(s.end_allegiance_week_at_signon(8, |_| panic!("decoded already")) && s.chr().profile_stale);
+        let now = (0..).step_by(86_400).find(|t| crate::investment::allegiance::week_of(*t) == 7).unwrap();
+        assert!(!s.end_weeks_at_signon(now, |_| panic!("the same week")) && !s.chr().profile_stale);
+        assert!(s.end_weeks_at_signon(now + 7 * 86_400, |_| panic!("decoded already")) && s.chr().profile_stale);
         assert_eq!(s.chr().profile_object.as_ref().unwrap()[at], 0);
-        assert!(!s.end_allegiance_week_at_signon(9, |_| panic!("no week is kept")));
+        assert!(!s.end_weeks_at_signon(now + 14 * 86_400, |_| panic!("no week is kept")));
     }
 
     /// p1b/p2: a reputation saved while no profile object was decoded reaches the profile served
@@ -12446,6 +12732,17 @@ mod tests {
         assert!(matches!(parse_command("as 0xD100000000000101 transfer 718 to-vault").unwrap(), Command::As(..)));
         for bad in ["transfer", "transfer 718", "transfer 718 vault", "transfer 70000 to-vault", "transfer 0x0 to-vault", "transfer 0xzz to-vault",
                     "transfer 0xd1 to-vault 2", "transfer 718 to-vault 0", "transfer 718 to-vault 1 2"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn spend_names_who_presented_what() {
+        let who = crate::rewards::remote::GrantTarget::Key(0xD100_0000_0000_0101);
+        // As the activity host's `reward_forward::spend_line` writes it.
+        assert_eq!(parse_command("spend 0xd100000000000101 342707701").unwrap(), Command::Spend(who.clone(), 342_707_701, 1));
+        assert_eq!(parse_command("spend 0xd100000000000101 342707701 2").unwrap(), Command::Spend(who, 342_707_701, 2));
+        for bad in ["spend 0xd100000000000101", "spend zz 5", "spend 0xd100000000000101 5 0", "spend 0xd100000000000101 5 1 1"] {
             assert!(parse_command(bad).is_err(), "{bad}");
         }
     }
@@ -13873,6 +14170,70 @@ mod tests {
         let paid = run(&mut s, Command::Complete(29));
         std::env::remove_var("D1_ACTIVITY_GLIMMER");
         assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), 1_000), "a Guardian who never held any");
+    }
+
+    /// Issue 1444, per kind of ClearXp: the XP-first push (the completed profile with the
+    /// completion's markers out) carries what one completion pays, and the completed push adds
+    /// nothing more — the total is main's, for every kind.
+    fn xp_first_push_pays_what_main_pays(xp: progression::ClearXp, activity: u16, subs: &[(u16, u8)], again: bool, label: &str) {
+        let curves = Curves::load();
+        let mut pre = vec![0u8; layout::OBJECT_BYTES];
+        progression::start_activity(&mut pre, activity).unwrap();
+        if again {
+            // the activity's own completion flag already at 2: the clear is a repeat
+            let (_, kind, sub) = crate::tables::tables().activities.get(&activity).and_then(|a| a.completion).expect("a completion sub");
+            assert_eq!(kind, 3, "{label}");
+            pre[layout::COMPLETIONS + sub as usize] = 2;
+        }
+        let reward = progression::Reward { subs: subs.to_vec(), xp: Some(xp), ..Default::default() };
+        let before = progression::total_xp(&pre, &curves);
+        // main: one completion, one push
+        let mut main = pre.clone();
+        let (_, main_grant) = progression::complete_activity(&mut main, &curves, activity, Some(&reward), Some(0), 0).unwrap();
+        let main_paid = progression::total_xp(&main, &curves) - before;
+        // the fix: the same one completion, and the XP-first push derived from its profile
+        let mut done = pre.clone();
+        let (_, done_grant) = progression::complete_activity(&mut done, &curves, activity, Some(&reward), Some(0), 0).unwrap();
+        let mid = xp_first_profile(&done, &pre, Some(&reward), activity);
+        assert_eq!(progression::total_xp(&mid, &curves) - before, main_paid, "{label}: the first push carries what main pays");
+        assert_eq!(progression::total_xp(&done, &curves) - before, main_paid, "{label}: the completed push adds nothing more");
+        assert_eq!(mid[layout::ACTIVITY_COMPLETED], 0, "{label}: the activity is still running in the first push");
+        assert_eq!(done[layout::ACTIVITY_COMPLETED], 1, "{label}");
+        for &(sub, value) in subs {
+            assert_eq!(mid[layout::COMPLETIONS + sub as usize], pre[layout::COMPLETIONS + sub as usize], "{label}: sub {sub} out of the first push");
+            assert_eq!(done[layout::COMPLETIONS + sub as usize], value, "{label}: sub {sub} set by the completion");
+        }
+        assert_eq!(done_grant.is_some(), main_grant.is_some(), "{label}");
+    }
+
+    #[test]
+    fn the_xp_first_push_pays_what_main_pays_in_all() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        xp_first_push_pays_what_main_pays(progression::ClearXp::InAll(900), 164, &[(40, 2), (673, 1)], false, "InAll");
+    }
+
+    #[test]
+    fn the_xp_first_push_pays_what_main_pays_full() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        xp_first_push_pays_what_main_pays(progression::ClearXp::Full(2_400), 27, &[(145, 2)], false, "Full");
+    }
+
+    #[test]
+    fn the_xp_first_push_pays_what_main_pays_cut() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        xp_first_push_pays_what_main_pays(progression::ClearXp::Cut(2_000), 174, &[(56, 2)], false, "Cut");
+    }
+
+    #[test]
+    fn the_xp_first_push_pays_what_main_pays_first_time() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        xp_first_push_pays_what_main_pays(progression::ClearXp::First(1_800, 500), 166, &[(42, 2)], false, "First first time");
+    }
+
+    #[test]
+    fn the_xp_first_push_pays_what_main_pays_first_again() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        xp_first_push_pays_what_main_pays(progression::ClearXp::First(1_800, 500), 166, &[(42, 2)], true, "First again");
     }
 
     /// Run fg2h: the activity host's `completed TARGET HASH` line (the scripts' activity_complete)

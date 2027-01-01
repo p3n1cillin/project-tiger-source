@@ -24,15 +24,18 @@
 #   xp       experience from kills and finished activities                 gather, gather:H   planetary materials from nodes and chests
 #   chest    the large chest of the Prison of Elders     event:gold   a public event that ended in gold
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
+#   also medal: salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard; telemetry_KIND in a kill: that telemetry is on
+#   reputation:NAME   reputation earned, by its progression's name
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 #   trials/ib   a match with a Trials card, or an Iron Banner match
 #   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
 #            row=2 (two rounds won in a row), points (3 a round won, 1 lost or tied), streaks (three kills of the team
 #            without a death), passage (the Passage finished)
+#   arena    a won fight somebody called with an item: where = the words it needs (`court`, `court:3`)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # `medal:` is also the words of the activity host's own: `DEEDS` in its pvp_driver.rs (a zone, the Spark, a Crest) and patrol_kind in
 # completion.rs. An objective listed with several events counts each.
-# A bounty that asks for more than the server sees (damage taken, a mask worn, a linked friend) is not listed: it would count wrongly.
+# A bounty that asks for more than the server sees (a mask or a faction's gear worn, a linked friend) is not listed: it would count wrongly.
 # What is a reading of ours or a placeholder says so in its text.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
@@ -331,6 +334,12 @@ objective	event	where	text
 1826626003	ability:arc+grenade+guardian	*	Conjuring Thunder: Arc Grenade Kills
 2998077415	ability:arc+grenade+guardian	*	Shock and Awe: Arc Grenade Kills
 643142822	ability:arc+grenade+guardian	*	Striking Light: Arc Grenade Kills
+126950791	arena	court:1	Reciprocal Rune Summons, Victories
+126950788	arena	court:2	Stolen Rune Summons, Victories
+126950789	arena	court:3	Antiquated Rune Summons, Victories
+3445810964	arena	court	Court of Oryx Complete
+2381005628	arena	court:3	Court of Oryx Champions
+1640698415	arena	court:3	Champions Killed (summoned by Antiquated Runes in the Court of Oryx)
 2309900462	kill:fallen+vandal=4	518553403	Scattered Pack: Fallen Shiplinks from Vandals on Venus, 4 each (cheatcc.com/?p=115744; its 20 of a Fallen chest are not counted)
 921286677	kill:taken	518553403	Gather Taken Chronoshards: Taken on patrol on Venus (how many each gave is not known: 1)
 2419786644	kill:fallen	2468353467	Parts of a Whole: Fallen in the Plaguelands (how many each gave is not known: 1)
@@ -611,3 +620,81 @@ objective	event	where	text
 3840136926	kill:taken	*	Echoes of Malok from Taken (how many each gave is not known: 1)
 3982860366	kill	2468353467	Noble deeds in the Plaguelands (a placeholder: each kill 1, what a deed is worth is not known)
 2728139936	turnin:vendor=21	*	Two bounties from Lord Shaxx
+1746392783	life:kill	*	Fast Striker: 30 enemies without taking damage (a placeholder: without dying, damage is not seen)
+1240651153	life:kill	*	Fast Striker: 30 enemies without taking damage (a placeholder: without dying, damage is not seen)
+45513226	kill	4072959335	Mars: kill 30 enemies
+3960137379	kill	518553403	Venus: kill 30 enemies
+3657220832	kill	4233735899	Moon: kill 30 enemies
+54381903	kill	3393213630	Cosmodrome: kill 30 enemies
+3885482826	kill	3393213630	Cosmodrome: kill 30 enemies
+1471567940	kill:guardian+disintegrate	*	Withering Strike: a Guardian with Energy Drain (that it reports as disintegrate is a guess)
+2307054751	kill:guardian+disintegrate	*	Siphoning Strike: Guardians with Energy Drain (that it reports as disintegrate is a guess)
+2241772070	kill:guardian+melee	*	Lightning Strikes: Storm Fist kills (any melee: the charged one is not told apart)
+703401854	encounter:warpriest	*	The Old Hunger: the Warpriest
+1744413222	encounter:daughters	*	The Old Hunger: the Deathsingers
+3697276368	encounter:oryx	*	The Old Hunger: Oryx
+1442093302	encounter:atheon	*	The Eye of Atheon
+1467276903	encounter:atheon	#619|#623	Complete the Weekly Featured Raid (the 390 Light version's last encounter)
+1467276903	encounter:crota	#620|#624	Complete the Weekly Featured Raid (the 390 Light version's last encounter)
+1467276903	encounter:oryx	#621|#625	Complete the Weekly Featured Raid (the 390 Light version's last encounter)
+1467276903	encounter:aksis	#622|#626	Complete the Weekly Featured Raid (the 390 Light version's last encounter)
+2573728270	event	2468353467	Be the Battery: public events (the fireteam of three classes is not asked for)
+1101355040	played	*	Be the Battery: Crucible matches or Heroic Strikes (the fireteam of three classes is not asked for)
+1467244765	kill:pulse_rifle	*	Be the Battery: 50 Pulse Rifle kills (the fireteam of three classes is not asked for)
+1467244765	kill:guardian+pulse_rifle	*	Be the Battery: 50 Pulse Rifle kills (the fireteam of three classes is not asked for)
+1623022295	kill:taken+major/ultra	3393213630	Taken Assault: Earth (a placeholder: any Taken Major or Ultra there, not the summoned Champion)
+3382213729	kill:taken+major/ultra	518553403	Taken Assault: Venus (a placeholder: any Taken Major or Ultra there, not the summoned Champion)
+2774622215	kill:taken+major/ultra	4072959335	Taken Assault: Mars (a placeholder: any Taken Major or Ultra there, not the summoned Champion)
+518350917	kill	2897855902	Scour the Dreadnaught: the Hull Breach (a placeholder: any place aboard)
+3917189871	kill	2897855902	Scour the Dreadnaught: the Mausoleum (a placeholder: any place aboard)
+3063309702	kill	2897855902	Scour the Dreadnaught: the Hall of Souls (a placeholder: any place aboard)
+3578309792	event	2897855902	Search the Court (a placeholder: a public event aboard)
+3445810964	event	2897855902	Court Breaker (a placeholder: a public event aboard)
+1270179785	event	2468353467	Human Versus Machine: the Archon's Forge (a placeholder: a public event in the Plaguelands)
+1640698415	event	2897855902|2468353467	Shining Your Light: Court of Oryx or Archon's Forge (a placeholder: a public event there)
+1080717392	kill:ultra+sword	2897855902	Blade of Night: Ecthar (a placeholder: any Ultra aboard, killed with a sword)
+3051626162	kill:taken+major/ultra	*	The Simulation Core: a powerful Taken Minotaur (a placeholder: any Taken Major or Ultra)
+4105034599	reputation:faction_pvp_future_war_cult	*	Ready for War: 2000 reputation with the Future War Cult
+3689528352	medal:calcified_fragment	*	The Deep Lore: 5 more Calcified Fragments
+2576897621	medal:mote	*	Cleansed by the Light: Motes of Light used
+3915322181	medal:strike_hoard	The Abomination Heist	Where It Began: the Strike Hoard
+4089061982	medal:salvage_hand_cannon	*	Salvage Custom Parts: Rare or Legendary Hand Cannons taken apart
+1148608135	medal:salvage_sniper_rifle	*	Salvage Custom Parts: Rare or Legendary Sniper Rifles taken apart
+173118122	medal:salvage_auto_rifle	*	Salvage Custom Parts: Rare or Legendary Auto Rifles taken apart
+1063895523	medal:salvage_shotgun	*	Salvage Custom Parts: Rare or Legendary Shotguns taken apart
+439229117	medal:salvage_scout_rifle	*	Salvage Custom Parts: Rare or Legendary Scout Rifles taken apart
+1873636372	medal:salvage_fusion_rifle	*	Salvage Custom Parts: Rare or Legendary Fusion Rifles taken apart
+3150176374	kill:hand_cannon+telemetry_primary/telemetry_hand_cannon	*	Gather Weapon Data: hand cannon kills with a telemetry on
+3150176374	kill:guardian+hand_cannon+telemetry_primary/telemetry_hand_cannon	*	Gather Weapon Data: hand cannon kills with a telemetry on
+4169294391	kill:sniper_rifle+telemetry_special/telemetry_sniper_rifle	*	Gather Weapon Data: sniper rifle kills with a telemetry on
+4169294391	kill:guardian+sniper_rifle+telemetry_special/telemetry_sniper_rifle	*	Gather Weapon Data: sniper rifle kills with a telemetry on
+836245298	kill:auto_rifle+telemetry_primary/telemetry_auto_rifle	*	Gather Weapon Data: auto rifle kills with a telemetry on
+836245298	kill:guardian+auto_rifle+telemetry_primary/telemetry_auto_rifle	*	Gather Weapon Data: auto rifle kills with a telemetry on
+1818277331	kill:shotgun+telemetry_special/telemetry_shotgun	*	Gather Weapon Data: shotgun kills with a telemetry on
+1818277331	kill:guardian+shotgun+telemetry_special/telemetry_shotgun	*	Gather Weapon Data: shotgun kills with a telemetry on
+3698409221	kill:scout_rifle+telemetry_primary/telemetry_scout_rifle	*	Gather Weapon Data: scout rifle kills with a telemetry on
+3698409221	kill:guardian+scout_rifle+telemetry_primary/telemetry_scout_rifle	*	Gather Weapon Data: scout rifle kills with a telemetry on
+2732490740	kill:fusion_rifle+telemetry_special/telemetry_fusion_rifle	*	Gather Weapon Data: fusion rifle kills with a telemetry on
+2732490740	kill:guardian+fusion_rifle+telemetry_special/telemetry_fusion_rifle	*	Gather Weapon Data: fusion rifle kills with a telemetry on
+1155827255	medal:patrol_race	*	A Lay of the Land: a patrol of each type
+1244725902	medal:patrol_race	*	Prove Yourself Through Energy Bursts: Energy Burst patrols
+3590326267	medal:patrol_race	*	Prove Yourself Through Energy Bursts: Overcharge 3 (a placeholder: any Energy Burst patrol)
+3694392391	kill:fist_of_havoc+major/ultra	Strike	Zavala's Challenge: 7-Orb Fists of Havoc (a placeholder: Majors and Ultras in strikes)
+3043902654	kill:nova_bomb+major/ultra	Strike	Ikora's Challenge: 7-Orb Nova Bombs (a placeholder: Majors and Ultras in strikes)
+1399551673	medal:patrol_kill	2468353467	Iron Medallion (a placeholder: a kill patrol; the seven places are not known)
+1465261282	medal:patrol_collect	2468353467	Iron Medallion (a placeholder: a collecting patrol)
+1100103760	medal:patrol_survey	2468353467	Iron Medallion (a placeholder: a survey patrol)
+3181576166	medal:patrol_vip	2468353467	Iron Medallion (a placeholder: an assassination patrol)
+1025801088	medal:patrol_scan	2468353467	Iron Medallion (a placeholder: a scan patrol)
+461687449	event	2468353467	Iron Medallion (a placeholder: a public event in the Plaguelands)
+329284086	patrol	2468353467	Iron Medallion (a placeholder: any patrol in the Plaguelands)
+907308088	kill:fallen+ultra	2468353467	Dormant SIVA (a placeholder: Fallen Ultras in the Plaguelands)
+249913370	turnin:vendor=21	*	The True Meaning of War: Lord Shaxx's weekly bounties handed in (any he sells, within no week)
+3804727294	turnin:vendor=9	*	Elite Challenges: a Vanguard Weekly Elite bounty handed in (a guess: any Commander Zavala sells)
+3628749082	win	*	Returning Victor: the Crucible Daily on 3 days (a placeholder: won matches)
+126950791	event	2897855902	Depose the Court: Reciprocal Runes (a placeholder: a public event aboard)
+126950788	event	2897855902	Depose the Court: Stolen Runes (a placeholder: a public event aboard)
+126950789	event	2897855902	Depose the Court: Antiquated Runes (a placeholder: a public event aboard)
+2381005628	event	2897855902	Call Out Their Mightiest: Court of Oryx Champions (a placeholder: a public event aboard)
+1558092893	event	2897855902	Gather the Essence: Court of Oryx Champions (a placeholder: a public event aboard)
+1881000304	kill:fallen+ultra	4072959335	Hunt the Archon: the Archon Priest (a placeholder: any Fallen Ultra on Mars)

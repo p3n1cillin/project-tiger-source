@@ -3,6 +3,7 @@
 import { READY } from "../strike-gen/build.mjs";
 import { plainObjective, sections } from "./batch14_common.mjs";
 import { questWave } from "./lithium.mjs";
+import { echoComes } from "./echo.mjs";
 
 const world = "quest_sightline";
 const note = "Kings of Decay (266, 267, 544). The way is destinypedia's (Kings of Decay): Tsugoth in the Rocketyard, then the King's Watch command centre and the Echo of Oryx. Which rows belong to which step and the order of the waves are ours, inferred from the names and the slice membership.";
@@ -43,7 +44,9 @@ Ours: both groups come together once a player is in the command centre, and the 
 - The follow-up squads and their turret stand between Tsugoth and the King's Watch. The turret and one of the two squads are seen to fall in two recordings of this mission. That they come once Tsugoth is dead, and the second squad with them, is ours, from their name. Nothing waits for them to end the step.
 - Two recordings have the mission's three lines (\`tools/script-host/tools/strike-gen/sequences.tsv\`). The first is said 2.9 s after the start. The recordings tie the other two only to a Taken effect; that they follow Tsugoth's and the Echo's death is inferred from the mission's transcript (destinypedia), which during play has a line at each of these three moments and at no other.
 
-Not written: \`wall_object\`. It stands in the doorway of the lookout; no recording we know of raises it, and raised it could shut a player out. Also not written: the quarantine volume, the music, the Echo's performance, teleport points and shield: nothing says when they are used.`,
+Not written: \`wall_object\`. It stands in the doorway of the lookout; no recording we know of raises it, and raised it could shut a player out. Also not written: the quarantine volume, the music and the Echo's teleport points: nothing says when they are used.
+
+The Echo comes in with the content's own entrance (\`elevator_taken_ultra_knight_spawn\`, key 0xF1FD5203 in his list of sequences), and nobody can hurt him for five seconds. That the rows for his performance and his shield are for this is inferred from their names; the seconds are ours.`,
   start: ["rocketyard", "rocketyard_phase"],
   rootComment: note,
   encountersComment: note,
@@ -151,11 +154,15 @@ def entered():
     {
       bundle: COMMAND,
       id: 0x41a7d88d,
-      header: `${note} The command centre (slice set 32). The waves come one after the other, the Echo with the last (ours). The Taken effect stands from the first wave until the Echo is dead. Not written: his performance and shield, the reinforcement helpers.`,
+      header: `${note} The command centre (slice set 32). The waves come one after the other, the Echo with the last (ours). The Taken effect stands from the first wave until the Echo is dead. His entrance is the content's (echo.mjs). Not written: his teleport points, the reinforcement helpers.`,
       body(e) {
         e.obj("taken_fx_object", "shade_spawner_object");
+        const comes = echoComes({ squad: "boss_squad", performance: "boss_performance", hopOn: "invulnerability_hop_on", filter: "invulnerability_filter" });
+        comes.declare(e);
         const fx = ["taken_fx_object.snap_device_position(0.9)", "taken_fx_object.create()", "shade_spawner_object.create()", "shade_spawner_object.set_device_position(0)"];
-        return sections(e, { echo: [{ x: fx }, { pw: [/^wave_1_/] }, { pw: [/^wave_2_/] }, { pw: [/^wave_3_/] }, { p: ["boss_squad", /^wave_4_/] }, { x: ["shade_spawner_object.set_device_position(1)"] }, { w: ["boss_squad"] }, { x: ["taken_fx_object.set_device_position(0)"] }] });
+        return `${sections(e, { echo: [{ x: fx }, { pw: [/^wave_1_/] }, { pw: [/^wave_2_/] }, { pw: [/^wave_3_/] }, { x: comes.before }, { p: ["boss_squad", /^wave_4_/] }, { x: [...comes.after, "shade_spawner_object.set_device_position(1)"] }, { w: ["boss_squad"] }, { x: ["taken_fx_object.set_device_position(0)"] }] })}
+
+${comes.script}`;
       },
     },
   ],

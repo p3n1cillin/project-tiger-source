@@ -35,6 +35,12 @@ Copyright (c) 2016 The Inter Project Authors) and Space Grotesk 2.0.0 (SIL OFL 1
 Project Authors). Their licence texts are shipped in the release's repository snapshot next to the sources. Details
 and archive checksums: [THIRD_PARTY.md](THIRD_PARTY.md).
 
+The macOS FSR 3 library (`libd1fsr3.dylib`, built by `native/Makefile`'s `fsr3-mac` target from AMD's
+FidelityFX SDK 1.1.4) keeps the SDK's MIT licence: Copyright (C) 2024 Advanced Micro Devices, Inc.
+Its full text is in the SDK's `LICENSE.txt`; the SDK is obtained separately and is not bundled here.
+The Linux one (`libd1fsr3.so`, built by `native/fsr31/build.sh` from the same SDK, pinned by commit) has the same licence; the Linux
+release carries its text beside the library as `native/libd1fsr3.LICENSE.txt`.
+
 Release zips carry the mission sandbox's runtime (`tools/release/pack_sandbox.py`): the official Node.js program in
 `bin/node/` (or `bin/linux/node/`, `bin/macos/node/`), whose own `LICENSE` file is beside it; and in
 `third-party/Blam-Network_tiger/` the built poodle, gibbon and BullShcript packages of

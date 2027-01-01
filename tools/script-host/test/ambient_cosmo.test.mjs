@@ -247,6 +247,40 @@ for (const world of new Set([DRILLS, WARSATS, WALKERS, TARGETS, SACRIFICES].flat
   });
 }
 
+// The Plaguelands' Warsat (slice set 48): nobody deploys a Ghost, and it goes as it came, with no result and nothing left behind.
+it("ambient_cosmo_plaguelands: its Warsat goes as it came when nobody deploys a Ghost", { skip: skipFor("ambient_cosmo_plaguelands") }, async () => {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesPathFor("ambient_cosmo_plaguelands"));
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, resolve(SCRIPTS, "ambient_cosmo_plaguelands")), bundles);
+  const bundle = parseInt("16aa40c4", 16);
+  const { messages, session } = await run("ambient_cosmo_plaguelands", bs, bundles, scripts, bundle);
+  assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, []);
+  const objective = [];
+  const answers = [];
+  let now = 0;
+  const look = (out) => {
+    assert.deepEqual(out.filter((m) => m.type === "error"), []);
+    for (const { kind, state } of out.filter((m) => m.type === "rows").flatMap((m) => m.changes)) {
+      if (kind === "playerObjective") objective.push({ now: now / session.tickHz, ...state });
+      if (kind === "squad" && state.spawnMode === 3) assert.fail("a wave came");
+    }
+  };
+  const due = 30; // the host's word: the first of its kind
+  answers.push([due * session.tickHz, { bundle, type: "public_event", name: "pf_event_countdown_dropship_only[0]" }]);
+  while (now < (due + DEPLOY + 200) * session.tickHz && !(objective.length && objective.at(-1).state === 0)) {
+    now++;
+    for (const [, m] of answers.filter(([at]) => at === now)) look(session.handle(m));
+    look(session.handle({ now, type: "tick" }));
+  }
+  for (let i = 0; i < 60 * session.tickHz; i++) messages.push(...session.handle({ now: ++now, type: "tick" }));
+  assert.ok(objective[0].state === 1 && objective[0].now >= due && objective[0].now <= due + 1, `announced at ${objective[0].now} s`);
+  const clocks = objective.filter((o) => o.countdown?.running).map((o) => o.countdown.duration);
+  assert.deepEqual([...new Set(clocks)], [DEPLOY], "only the minute to deploy a Ghost runs");
+  assert.deepEqual(objective.filter((o) => o.state === 3), [], "no result");
+  assert.deepEqual(objective.at(-1).navPoints, [], "the marker goes");
+  assert.deepEqual(messages.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "squad" && c.state.spawnMode === 3), [], "nothing stays behind");
+});
+
 for (const world of Object.keys(PIKE_WAYS)) {
   it(`${world}: a band of Pikes comes, goes from place to place and travels away, or is shot`, { skip: skipFor(world) }, async () => {
     const bs = await loadBullshcript();

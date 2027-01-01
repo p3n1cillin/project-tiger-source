@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_vestige.esu
+#
+# Balwur (rows ring_of_blood_vestige.*): a Wizard on the platform before the Portal while the ring's floor
+# burns. Four Acolytes of Balwur ("bob") come out of their glows, one in each part of the floor; where one
+# falls, the floor is a safe zone for a while, and from a safe zone she can be hurt ("Safe zones
+# strengthen your Light.", the row's text; that she can't be hurt from the fire is players' knowledge
+# and in her character). Rows: who comes and where, the orders. Ours: how long a zone is safe (the bundle has it), the
+# Knights and Cursed Thralls. Our name for the class. Not written: the performances
+# out of the puddles.
+
+squad boss_squad
+squad_member boss_squad__wizard
+squad exploder_thrall_squad
+squad cleaver_knight_squad
+ambient_hiveship_court_spawner bob_back_spawner
+ambient_hiveship_court_spawner bob_left_spawner
+ambient_hiveship_court_spawner bob_right_spawner
+ambient_hiveship_court_spawner bob_center_spawner
+objective _objective
+player_objective _player_objective
+
+def acolytes():
+    return [bob_back_spawner, bob_left_spawner, bob_right_spawner, bob_center_spawner]
+
+def arm(everywhere):
+    boss_squad.set_objective(_objective)
+    boss_squad.set_task("boss_task")
+    four = acolytes()
+    tasks = ["bob_back_task", "bob_left_task", "bob_right_task", "bob_center_task"]
+    for i in range(0, 4):
+        four[i]._squad.set_objective(_objective)
+        four[i]._squad.set_task(tasks[i])
+    for sq in [exploder_thrall_squad, cleaver_knight_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+
+def begin():
+    boss_squad.activate_temperament("temper_intro_act")
+    boss_squad__wizard.place()
+    sc_intro.restart()
+    sc_thrall.restart()
+    sc_knights.restart()
+
+script sc_intro():
+    sleep(6)
+    boss_squad.deactivate_temperament("temper_intro_act")
+
+# The four Acolytes by the part of the floor they stand in (0 back, 1 left, 2 right, 3 middle), for the bundle, which has the floor.
+def is_down(i):
+    return acolytes()[i].is_down()
+
+def comes(i):
+    acolytes()[i].comes()
+
+def comes_again(i):
+    acolytes()[i].is_gone()
+
+script sc_thrall():
+    while true:
+        sleep(15)
+        exploder_thrall_squad.remove()
+        exploder_thrall_squad.place(4)
+        sleep_until(exploder_thrall_squad.held_down(1), 1)
+
+script sc_knights():
+    while true:
+        sleep(25)
+        cleaver_knight_squad.remove()
+        cleaver_knight_squad.place(2)
+        sleep_until(cleaver_knight_squad.held_down(1), 1)
+
+def is_beaten():
+    return boss_squad__wizard.get_health_fraction() <= 0
+
+def mark():
+    return boss_squad__wizard
+
+def goes():
+    sc_intro.kill()
+    sc_thrall.kill()
+    sc_knights.kill()
+    for bob in acolytes():
+        bob.goes()
+    boss_squad.deactivate_temperament("temper_intro_act")
+    for sq in [boss_squad, exploder_thrall_squad, cleaver_knight_squad]:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    for bob in acolytes():
+        bob.is_gone()
+    boss_squad__wizard.remove()
+    for sq in [exploder_thrall_squad, cleaver_knight_squad]:
+        sq.remove()
+    for sq in [boss_squad, exploder_thrall_squad, cleaver_knight_squad]:
+        sq.deactivate_temperament("temper_despawn")

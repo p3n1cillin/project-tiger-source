@@ -28,6 +28,9 @@ uint32_t d1_up_features(VkPhysicalDevice pd, PFN_vkGetPhysicalDeviceFeatures2 ge
 
 // With the device: loads them and asks which versions run on this card.
 void d1_up_start(VkInstance inst, VkDevice dev, VkPhysicalDevice pd, PFN_vkGetDeviceProcAddr gdpa);
+#ifndef _WIN32
+void d1_up_set_vulkan(PFN_vkGetInstanceProcAddr get, VkInstance inst);  // before the first ffxQuery/ffxCreateContext
+#endif
 int d1_up_can(int kind);           // 0: not on this card, or not here at all
 const char* d1_up_why(int kind);   // in a few words, for the log
 const char* d1_up_version(int kind);

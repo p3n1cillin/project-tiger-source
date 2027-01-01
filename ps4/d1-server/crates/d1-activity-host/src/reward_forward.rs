@@ -708,6 +708,14 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         self.send(event_line(&target_of(character), tier, material)?)
     }
 
+    fn item_presented(&mut self, character: &crate::rewards::CharacterRef, item: u32) -> Result<(), String> {
+        self.send(spend_line(&target_of(character), item)?)
+    }
+
+    fn arena(&mut self, character: &crate::rewards::CharacterRef, prize: &str, caller: bool) -> Result<(), String> {
+        self.send(arena_line(&target_of(character), prize, caller)?)
+    }
+
     fn gathered(&mut self, character: &crate::rewards::CharacterRef, stacks: &[(u32, u32)]) -> Result<(), String> {
         if stacks.is_empty() {
             return Ok(());
@@ -797,6 +805,20 @@ pub fn prison_round_line(target: &GrantTarget, round: u32) -> Result<String, Str
     Ok(format!("grant {} 0x00000000 completed rep=r1_s3_factions_fallen:{reputation} xp={xp} source=prison-round", target_word(target)?))
 }
 
+/// The control line for an item somebody presented: `spend CHARACTER ITEM`.
+pub fn spend_line(target: &GrantTarget, item: u32) -> Result<String, String> {
+    Ok(format!("spend {} {item}", target_word(target)?))
+}
+
+/// The control line for a won fight that was called with an item: `grant CHARACTER 0x00000000 completed source=arena
+/// arena=PRIZE[:summoner]` (`rewards::arena` in the responder says what it pays).
+pub fn arena_line(target: &GrantTarget, prize: &str, caller: bool) -> Result<String, String> {
+    if prize.is_empty() || !prize.bytes().all(|b| b.is_ascii_alphanumeric() || b == b':' || b == b'_') {
+        return Err(format!("{prize:?} is no prize"));
+    }
+    Ok(format!("grant {} 0x00000000 completed source=arena arena={prize}{}", target_word(target)?, if caller { ":summoner" } else { "" }))
+}
+
 /// The control line for a finished patrol mission: `grant CHARACTER 0x00000000 completed rep=faction_fotc_vanguard:N
 /// stacks=GLIMMER:N[,STRANGE_COIN:N] xp=N source=patrol`.
 pub fn patrol_line(target: &GrantTarget, reputation: u32, glimmer: u32, xp: u32, coins: u32) -> Result<String, String> {
@@ -837,6 +859,16 @@ mod tests {
         let line = |round| prison_round_line(&GrantTarget::Key(0xD100_0000_0000_0101), round).unwrap();
         assert_eq!(line(2), "grant 0xd100000000000101 0x00000000 completed rep=r1_s3_factions_fallen:10 xp=200 source=prison-round");
         assert!(line(5).contains("fallen:25 xp=1200 ") && line(6) == line(5) && line(0) == line(1));
+    }
+
+    #[test]
+    fn an_arenas_lines_are_the_ones_the_responder_reads() {
+        let who = GrantTarget::Key(0xD100_0000_0000_0101);
+        // The same lines are parsed in the responder's `player_store` and `rewards::remote` tests.
+        assert_eq!(spend_line(&who, 342_707_701).unwrap(), "spend 0xd100000000000101 342707701");
+        assert_eq!(arena_line(&who, "court:3", true).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=arena arena=court:3:summoner");
+        assert_eq!(arena_line(&who, "court:1", false).unwrap(), "grant 0xd100000000000101 0x00000000 completed source=arena arena=court:1");
+        assert!(arena_line(&who, "court:1 xp=9", false).is_err());
     }
 
     #[test]

@@ -11,8 +11,8 @@
 # waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the
 # darkness pools and the shade spawner). The order of the encounters (d, c, then the boss), the
 # waves one after the other and what is placed with the boss are ours (inferred from the names).
-# Not written: the floor toggles and volumes, the boss's teleport points and performance, the
-# hop-on and its filter, the firing areas and influencer sets, the squad groups, the utility rows
+# The boss's entrance is the content's (echo.mjs). Not written: the floor toggles and volumes, the
+# boss's teleport points, the firing areas and influencer sets, the squad groups, the utility rows
 # and the objectives: nothing says what places them.
 
 @activity_bundle(0x6bb0c6e1)
@@ -44,6 +44,9 @@ static_array<squad, 2> boss_wave_1_squads
 static_array<squad, 3> boss_wave_2_squads
 static_array<squad, 2> boss_wave_3_squads
 squad boss_quest_squad
+performance boss_performance
+hop_on invulnerable_hop_on
+object_filter invulnerable_filter
 static_array<mission_microwave_polyp, 3> polyps
 mission_microwave_polyp encounter_c_polyp
 mission_microwave_squadwait cw_0
@@ -548,7 +551,12 @@ script sc_boss():
     darkness_pool_high_object.create()
     darkness_pool_low_object.create()
     shade_spawner_object.create()
+    invulnerable_filter.clear()
+    invulnerable_filter.add(boss_squad)
+    invulnerable_hop_on.set_filter(invulnerable_filter)
     place_squads([boss_squad, boss_shadow_squad, boss_turret_squad, boss_ammo_spawn_owner_squad], [boss_minion_squads])
+    boss_performance.start_performance("0xF1FD5203", "complete")
+    sc_entrance.wake()
     place_squads([], [boss_wave_1_squads])
     seq_at_1fbb2492 = true  # recorded sequences
     sleep_until(squads_dead([], [boss_wave_1_squads]))
@@ -564,6 +572,12 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# His entrance: the content's own (elevator_taken_ultra_knight_spawn). That nobody can hurt him meanwhile is inferred from the names of
+# the rows; the 5 s are ours. They run on the clock alone, so he cannot stay out of reach.
+script sc_entrance():
+    sleep(5)
+    invulnerable_hop_on.clear_filter()
 
 def end_fx():
     taken_fx_object.set_device_position(0)  # one recording

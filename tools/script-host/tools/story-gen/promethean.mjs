@@ -165,11 +165,11 @@ script sc_refill_psions():
     {
       bundle: MIND,
       id: 0x5e50029c,
-      header: `The mind: the encounter of the phases in slice 128, in the bundle 0x5e50029c (no name found for it). Written: the entry's upper and lower snipers (entry_upper_sniper_squad, entry_lower_sniper_squad), the squads one run of the live capture serves on the load of slice 128, the strike door (turing_strikedoor_device), and the rest of the entry, the hall, the depths and the elevator's squads. That run does not serve those: that each group comes at the spawn trigger of its name is inferred from the rows. Not written: elevator_vandal_squad and malice_thrall_squad (no spawn point found), the other malice squads, the vendor squad, the elevator device, the summon trigger, the boss teleport point set and the vendor's performance sensor.`,
+      header: `The mind: the encounter of the phases in slice 128, in the bundle 0x5e50029c (no name found for it). Written: the entry's upper and lower snipers (entry_upper_sniper_squad, entry_lower_sniper_squad), the squads one run of the live capture serves on the load of slice 128, the strike door (turing_strikedoor_device) and the trigger that opens it (open_strike_door_trigger, with its volume), and the rest of the entry, the hall, the depths and the elevator's squads. That run does not serve those: that each group comes at the spawn trigger of its name is inferred from the rows. Not written: elevator_vandal_squad and malice_thrall_squad (no spawn point found), the other malice squads, the vendor squad, the elevator device, the summon trigger, the boss teleport point set and the vendor's performance sensor.`,
       body(e) {
         e.decl("device", "turing_strikedoor_device");
         e.bools.push("moved_on = false");
-        e.trig("entry_anchor_spawn_trigger:entry_anchor_spawn_volume", "hall_spawn_trigger:hall_spawn_volume", "depths_spawn_trigger:depths_spawn_volume", "depths_anchor_spawn_trigger:depths_anchor_spawn_volume");
+        e.trig("entry_anchor_spawn_trigger:entry_anchor_spawn_volume", "hall_spawn_trigger:hall_spawn_volume", "depths_spawn_trigger:depths_spawn_volume", "depths_anchor_spawn_trigger:depths_anchor_spawn_volume", "open_strike_door_trigger:open_strike_door_volume");
         const at = (group, ...squads) => `# ours: the squads named for this trigger come when a player reaches it
 @startup()
 script ss_${group}():
@@ -211,6 +211,13 @@ ${at("hall", "hall_thrall_squad", "hall_sniper_squad")}
 ${at("depths", "depths_top_squad", "depths_top_right_squad", "depths_top_left_squad", "depths_sniper_mid_squad", "depths_sniper_rear_squad")}${wake(early.slice(2))}
 
 ${at("depths_anchor", "depths_anchor_btm_squad", "depths_btm_squad")}
+
+# the bundle's own trigger (row): a player who reaches its volume opens the strike door
+@startup()
+script ss_open_strike_door():
+    open_strike_door_trigger.reset()
+    sleep_until(open_strike_door_trigger.is_triggered())
+    open_strike_door()
 
 # one recording: these squads get new bodies as theirs die, the first two groups only until the elevator's squads are out (ours)
 ${early.map(([sq, n]) => refill(sq, n, " and not moved_on")).join("\n\n")}

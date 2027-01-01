@@ -399,6 +399,7 @@ const STRIKES = [
       "nitrogen_lower_garden_main_phase.nitrogen_main_lower_garden_objective",
     ],
     encounters: { bundle_1e92ac86: 0x1e92ac86 },
+    whileBoss: /^sq_praetorians$/, // they come one by one until the boss is down
     regions: { uppergarden: [200], lowergarden: [104] },
     minMembers: 10,
   },
@@ -772,7 +773,6 @@ it("a wait on a squad that is only a spawn place ends at once", () => {
   const cases = {
     "mission_microwave/es/mission_microwave/mission_microwave/bundle_6bb0c6e1.es": ["encounter_d_spawn_owner_squad"],
     "quest_apollo/es/quest_apollo/quest_apollo/bundle_c9515940.es": ["encounter_a_spawn_owner_squad"],
-    "quest_nitrogen/es/quest_nitrogen/quest_nitrogen/bundle_1e92ac86.es": [1, 2, 3, 4, 5].map((i) => `reinforce_spawners0${i}`),
     "quest_sightline/es/quest_sightline/quest_sightline/bundle_47a9fe94.es": ["encounter_a_spawn_owner_squad"],
     "quest_sightline/es/quest_sightline/quest_sightline/bundle_41a7d88d.es": ["wave_2_spawn_owner_squad", "wave_3_spawn_owner_squad"],
   };

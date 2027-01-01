@@ -23,6 +23,13 @@ pub const T_STATUS: u8 = 0x30;
 /// Server to client only, and only to a client whose Hello named its key (`direct`): who of the shared set can be reached directly,
 /// as JSON (`Ways`), id 0. Sent whenever it changes.
 pub const T_WAYS: u8 = 0x31;
+/// Server to client, only to one whose Hello offered it (`take_over`): the set's players as JSON (`crate::takeover::Company`), id 0, whenever it
+/// changes. Client to server: this PC's new score (`{"score":N}`).
+pub const T_COMPANY: u8 = 0x32;
+/// Server to the same clients: the player's own Guardian in pieces; id 1 marks the last one.
+pub const T_GUARDIAN: u8 = 0x33;
+/// Largest COMPANY payload: twelve players.
+pub const MAX_COMPANY: usize = 32768;
 /// Largest STATUS or WAYS payload.
 pub const MAX_STATUS: usize = 2048;
 
@@ -53,6 +60,8 @@ pub enum Frame {
     Pong(u64),
     Status(Vec<u8>),
     Ways(Vec<u8>),
+    Company(Vec<u8>),
+    Guardian { last: bool, data: Vec<u8> },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -125,6 +134,16 @@ impl Frame {
             Frame::Pong(n) => {
                 let mut v = head(T_PONG, 0, 8);
                 v.extend_from_slice(&n.to_be_bytes());
+                v
+            }
+            Frame::Company(json) => {
+                let mut v = head(T_COMPANY, 0, json.len());
+                v.extend_from_slice(json);
+                v
+            }
+            Frame::Guardian { last, data } => {
+                let mut v = head(T_GUARDIAN, u32::from(*last), data.len());
+                v.extend_from_slice(data);
                 v
             }
             Frame::Status(json) | Frame::Ways(json) => {
@@ -210,6 +229,9 @@ impl Frame {
                 }
                 Ok(if t == T_WAYS { Frame::Ways(p.to_vec()) } else { Frame::Status(p.to_vec()) })
             }
+            T_COMPANY if p.len() <= MAX_COMPANY => Ok(Frame::Company(p.to_vec())),
+            T_GUARDIAN if p.len() <= MAX_DATA => Ok(Frame::Guardian { last: id == 1, data: p.to_vec() }),
+            T_COMPANY | T_GUARDIAN => Err(FrameError::BadLength("COMPANY or GUARDIAN")),
             other => Err(FrameError::UnknownType(other)),
         }
     }

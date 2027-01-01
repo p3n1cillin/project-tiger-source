@@ -265,7 +265,7 @@ class Parity(unittest.TestCase):
         linux = unix_commands(read("linux/d1-linux.sh"))
         mac = unix_commands(read("macos/d1-mac.sh"))
         self.assertTrue(linux & mac)
-        self.assertEqual(linux - mac, set(), "Linux-only shell commands")
+        self.assertEqual(linux - mac, {"serve"}, "Linux-only shell commands")   # a Mac does not run the servers for others
         self.assertEqual(mac - linux, {"tune"}, "macOS-only shell commands")
         win = set(re.findall(r'_wcsicmp\(argv\[i\], L"(--[\w-]+)"', read("tools/launcher/src/destiny_main.cpp")))
         self.assertEqual(win, set("--report --dry-run --snapshot --terms --size --scale --orbit --mission1 --tower --activity --test".split()), "Review new or removed Windows-only command-line options")

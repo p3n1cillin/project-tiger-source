@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_teleport_point.esu
+#
+# One of the five places Lokaar goes to (rows ring_of_blood_teleporter.teleport_point[n].*): seven points
+# to appear at, and the volume that says whether somebody is there. Our name for the class.
+
+action_point _ai_point_sequence
+trigger_volume _trigger_volume
+player_monitor _player_monitor bind(_trigger_volume)
+
+command_script cs_appears(where):
+    point_targeted_ability("teleport", "command_script", _ai_point_sequence, where)
+
+def takes(wizard):
+    wizard.execute(cs_appears(mathlib.random_int_inclusive(0, 6)))
+
+def is_watched():
+    return _player_monitor.test_any_inside()

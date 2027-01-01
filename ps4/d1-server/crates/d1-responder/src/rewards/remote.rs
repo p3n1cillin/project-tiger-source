@@ -20,6 +20,7 @@
 //! * `chest=hoard:WORLD`: a Strike Hoard, which takes a Skeleton Key ([`super::strike_hoard`]);
 //! * `chest=gold:PLANET:CHEST`: what a gold chest gives beside its stacks ([`super::gold_chest`]);
 //! * `event=TIER[:MATERIAL]`: a public event's pay instead ([`super::public_event`]);
+//! * `arena=PRIZE[:summoner]`: what a fight called with an item pays instead ([`super::arena`]);
 //! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
 //!   the placeholder engram roll, `seed=` a fixed seed, `source=` a free word for the log (for
@@ -145,6 +146,8 @@ pub enum NamedItem {
     Stacks(Vec<(u32, u32)>),
     /// The class's tutorial special weapon ([`super::loot::tutorial_special_weapon`]).
     TutorialSpecial,
+    /// `arena=PRIZE[:summoner]`: what a won fight somebody called with an item pays ([`super::arena`]).
+    Arena(super::arena::Prize),
     /// `event=TIER[:MATERIAL]`: what a finished public event pays ([`super::public_event`]).
     Event(super::public_event::Event),
     /// `chest=prison`: what the Prison of Elders' large chest pays ([`super::prison_chest`]).
@@ -201,8 +204,11 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
             Some(("xp", v)) => {
                 c.xp = u32::try_from(num64(v)?).ok().filter(|n| *n <= 10_000).ok_or_else(|| anyhow!("{t:?}: XP above 10000"))?
             }
-            Some(("item" | "items" | "stacks" | "event" | "chest", _)) if c.item.is_some() => bail!("{t:?}: a grant names item=, items=, stacks=, event= or chest= once"),
+            Some(("item" | "items" | "stacks" | "event" | "chest" | "arena", _)) if c.item.is_some() => {
+                bail!("{t:?}: a grant names item=, items=, stacks=, event=, chest= or arena= once")
+            }
             Some(("chest", "prison")) => c.item = Some(NamedItem::PrisonChest),
+            Some(("arena", v)) => c.item = Some(NamedItem::Arena(super::arena::Prize::parse(v)?)),
             Some(("event", v)) => c.item = Some(NamedItem::Event(super::public_event::Event::parse(v)?)),
             Some(("stacks", v)) => {
                 let word = |s: &str| u32::try_from(num64(s)?).map_err(|_| anyhow!("{t:?}: {s:?} is not 32-bit"));
@@ -267,6 +273,7 @@ pub fn format(c: &GrantCommand) -> String {
         Some(NamedItem::Hoard(world)) => line += &format!(" chest=hoard:{world}"),
         Some(NamedItem::GoldChest(planet, chest)) => line += &format!(" chest=gold:{planet}:{chest}"),
         Some(NamedItem::Event(e)) => line += &format!(" event={}", e.word()),
+        Some(NamedItem::Arena(p)) => line += &format!(" arena={}", p.word()),
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
         None => {}
@@ -818,6 +825,12 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 }
                 g
             }
+            Some(NamedItem::Arena(_)) if !outcome.completed => super::loot::RewardGrant { character: own, ..Default::default() },
+            Some(NamedItem::Arena(p)) => {
+                let (g, more) = super::arena::grant(&mut a, own, *p, class_type, cmd.seed);
+                xp += more;
+                g
+            }
             Some(NamedItem::TutorialSpecial) => {
                 let h = super::loot::tutorial_special_weapon(class_type)
                     .ok_or_else(|| anyhow!("class {class_type} has no tutorial special weapon"))?;
@@ -925,7 +938,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
-    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::GoldChest(..))) {
+    if !matches!(cmd.item, Some(NamedItem::Stacks(_) | NamedItem::Event(_) | NamedItem::PrisonChest | NamedItem::GoldChest(..) | NamedItem::Arena(_))) {
         kept.push(summary.json()); // an opened chest or a public event is no activity: it would push those out of the short list
     }
     let drop = kept.len().saturating_sub(GRANTS_KEPT);
@@ -1024,6 +1037,13 @@ mod tests {
         execute(&mut s, &key, &index, 0, true).unwrap();
         assert_eq!([(); 3].map(|_| execute(&mut s, &c, &index, 0, true).unwrap().items), [2, 2, 0]);
         assert!(parse(&["0x1", "0", "completed", "chest=vault"]).is_err());
+        // A won fight's (`arena_line` there).
+        let line = format!("grant {:#018x} 0x00000000 completed source=arena arena=court:3:summoner", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        assert_eq!(format(&c), line);
+        let (before, paid) = (s.currency(869), execute(&mut s, &c, &index, 0, true).unwrap());
+        assert_eq!((s.currency(869) - before, paid.xp, paid.rules[0]), (500, 4000, "arena.prize"));
+        assert!(paid.items >= 1 && paid.currencies.contains(&(342_707_701, 1)), "{paid:?}");
         // The gold chests (`gold_chest_line` there): the second of a planet gives the next thing, and one opened before nothing.
         let opened = [276, 280, 276].map(|chest| {
             let line = format!("grant {:#018x} 0x00000000 completed source=gold-chest chest=gold:earth:{chest}", s.identity().character);

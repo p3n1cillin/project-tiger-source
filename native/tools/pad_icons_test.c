@@ -6,6 +6,7 @@
 //   pad_icons_test sheet.ppm     also writes a sheet with every picture, to look at
 #undef NDEBUG
 #include <assert.h>
+#include <stdarg.h>
 #include <time.h>
 static long g_ms = 5000;  // the test's own clock
 static int test_clock(clockid_t id, struct timespec* t) { (void)id; t->tv_sec = g_ms / 1000; t->tv_nsec = g_ms % 1000 * 1000000; return 0; }
@@ -26,7 +27,14 @@ int d1w_mutex_unlock(d1w_mutex_t* m) { (void)m; return 0; }
 #endif
 
 D1Settings g_set;
-void d1_log(const char* fmt, ...) { (void)fmt; }
+// formatted, as the real one is: a NULL %s shows up here (issue 1282)
+static char g_last_log[256];
+void d1_log(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g_last_log, sizeof g_last_log, fmt, ap);
+    va_end(ap);
+}
 static int menu_open, layout_screen;
 static D1InputDevice device = D1_INPUT_DEV_KBM;
 void d1_input_note_device(D1InputDevice d) { device = d; }
@@ -532,12 +540,34 @@ static int write_sheet(const char* path) {
     return !fclose(f);
 }
 
+// ---- a controller plugged in during the game: a pad SDL has no name for must open without a NULL %s ----
+static const char* pad_no_name(void* p) { (void)p; return NULL; }
+static void pad_free(void* p) { (void)p; }
+static u32* pad_ids(int* n) { static u32 one[] = {7}; *n = 1; return one; }
+static void* pad_open(u32 id) { (void)id; return (void*)1; }
+static void test_hotplug(void) {
+    pad = NULL;
+    g_pad_prev_btn = 0;
+    pSDL_GetGamepads = pad_ids;
+    pSDL_OpenGamepad = pad_open;
+    pSDL_GetGamepadName = pad_no_name;
+    pSDL_free = pad_free;
+    pSDL_GamepadConnected = pad_there;
+    memset(held, 0, sizeof held);
+    memset(pushed, 0, sizeof pushed);
+    PadState s = read_pad();
+    assert(pad && !s.buttons && !strcmp(g_last_log, "[input] gamepad: unnamed controller"));
+    d1_prompts_input(0);
+    pad = (void*)1;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
     g_pics = g_font = 1;
     g_copy = calloc(NCOPY, sizeof *g_copy);
     assert(g_copy);
     test_reader();
+    test_hotplug();
     test_art();
     test_strings();
     test_last_used();

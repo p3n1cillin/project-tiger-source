@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\ambient_hiveship\ambient_hiveship_court_ogre.esu
+#
+# Krughor (rows ring_of_blood_tough_ogre.*): an Ogre whose shield only a Cursed Thrall's blast breaks
+# ("Use Cursed Thralls to your advantage.", the row's text); the shield and what breaks it are in the
+# two characters, and it is back after 8 s (content). So there always have to be Cursed Thralls about.
+# Rows: who comes and where, and his two orders. Ours: how many, how often, and the Wizard at half his
+# health. Our name for the class. Not written: the performances out of the puddles.
+
+squad boss_squad
+squad_member boss_squad__ogre
+squad initial_thrall_squad
+squad respawn_thrall_squad
+squad exploder_squad
+squad wizard_squad
+objective _objective
+player_objective _player_objective
+
+def arm(everywhere):
+    boss_squad.set_objective(_objective)
+    boss_squad.set_task("boss_task")
+    exploder_squad.set_objective(_objective)
+    exploder_squad.set_task("exploder_task")
+    for sq in [initial_thrall_squad, respawn_thrall_squad, wizard_squad]:
+        sq.set_objective(everywhere)
+        sq.set_task(0)
+
+def begin():
+    initial_thrall_squad.place(5)
+    boss_squad.activate_temperament("temper_intro_act")
+    boss_squad__ogre.place()
+    sc_intro.restart()
+    sc_exploders.restart()
+    sc_thrall.restart()
+    sc_wizard.restart()
+
+script sc_intro():
+    sleep(6)
+    boss_squad.deactivate_temperament("temper_intro_act")
+
+script sc_exploders():
+    while true:
+        sleep(6)
+        exploder_squad.remove()
+        exploder_squad.place(4)
+        sleep_until(exploder_squad.held_down(1), 1)
+
+script sc_thrall():
+    sleep_until(initial_thrall_squad.held_down(1), 1)
+    while true:
+        sleep(12)
+        respawn_thrall_squad.remove()
+        respawn_thrall_squad.place(5)
+        sleep_until(respawn_thrall_squad.held_down(1), 1)
+
+script sc_wizard():
+    sleep(5)
+    sleep_until(boss_squad__ogre.get_health_fraction() <= 0.5, 1)
+    wizard_squad.place(1)
+
+def is_beaten():
+    return boss_squad__ogre.get_health_fraction() <= 0
+
+def mark():
+    return boss_squad__ogre
+
+def goes():
+    sc_intro.kill()
+    sc_exploders.kill()
+    sc_thrall.kill()
+    sc_wizard.kill()
+    boss_squad.deactivate_temperament("temper_intro_act")
+    for sq in [boss_squad, initial_thrall_squad, respawn_thrall_squad, exploder_squad, wizard_squad]:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    boss_squad__ogre.remove()
+    for sq in [initial_thrall_squad, respawn_thrall_squad, exploder_squad, wizard_squad]:
+        sq.remove()
+    for sq in [boss_squad, initial_thrall_squad, respawn_thrall_squad, exploder_squad, wizard_squad]:
+        sq.deactivate_temperament("temper_despawn")

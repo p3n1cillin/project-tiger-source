@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # What a donation to a faction adds to its reputation (the client holds no amount). From Project Golden Age
 # (server/config/reputation-rules.yaml). source: web = a community summary of the time; stand-in = set after those.
+# The Isenfyre Token's is the 2.6.0 patch notes' as community sites quote them; Eris's rune and shards (30.59, 30.60) are ours.
 vendor	sale	progression	points	source
 13	101	2778795080	100	web
 13	102	2778795080	50	web
@@ -44,4 +45,7 @@ vendor	sale	progression	points	source
 15	112	3871980777	50	stand-in
 30	56	174528503	50	stand-in
 30	57	174528503	50	stand-in
+30	59	174528503	50	stand-in
+30	60	174528503	50	stand-in
 39	10	807090922	50	stand-in
+120	1	3233510749	500	web

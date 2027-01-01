@@ -32,6 +32,11 @@ import { addPredicate } from "./row_reports.mjs";
 const SOMEBODY = "?";
 const installed = new WeakSet();
 const byWriter = new WeakMap();
+// The number of the week: they are counted from Tuesday, 6 January 1970, 09:00 UTC, and change with the weekly reset (as
+// d1-activity-host/src/checkpoints.rs reset_week counts them).
+const FIRST_RESET = (5 * 24 + 9) * 3600;
+const WEEK = 7 * 24 * 3600;
+export const weekOf = (ms) => Math.max(0, Math.floor((ms / 1000 - FIRST_RESET) / WEEK));
 const hashOf = (bs, name) => (/^0x[0-9a-f]+$/i.test(name) ? Number.parseInt(name, 16) : bs.api.fnv1(String(name))) >>> 0;
 
 export class Players {
@@ -251,6 +256,27 @@ export function installPlayerVerbs(bs) {
     self.writer.note(`${self.path}:round_won(${args[0]})`);
     return true;
   });
+  verb("spend", (players, self, args) => {
+    const [item, player] = [hashOf(bs, args[0]), String(args[1] ?? "")];
+    if (player === "" || player === SOMEBODY) return true;
+    players.out({ item, player, type: "spend" });
+    self.writer.note(`${self.path}:spend(${args.join(", ")})`);
+    return true;
+  });
+  verb("takes_part", (players, self, args) => {
+    const player = String(args[0] ?? "");
+    if (player === "" || player === SOMEBODY) return true;
+    players.out({ player, type: "takes_part" });
+    self.writer.note(`${self.path}:takes_part(${player})`);
+    return true;
+  });
+  verb("reward", (players, self, args) => {
+    const player = String(args[1] ?? "");
+    players.out({ prize: String(args[0]), ...(player === "" || player === SOMEBODY ? {} : { player }), type: "reward" });
+    self.writer.note(`${self.path}:reward(${args.join(", ")})`);
+    return true;
+  });
+  verb("week", () => weekOf(Date.now()));
   verb("tripped_by", (players, self) => (self.row?.typeId === self.types.PlayerTrigger ? players.tripped.get(players.itemKey(self.row.bundle, self.row.typeIndex)) : undefined) ?? "");
   verb("is_down", (players, self, args) => players.fallen.has(String(args[0] ?? "")));
   // no player of the party is down (ours: the generated idle release counts only then)

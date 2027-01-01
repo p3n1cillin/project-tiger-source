@@ -81,6 +81,11 @@ Replay (script seconds, from the test): `phase_dock_goto_redux` begins at 23, `p
 
 - 15 s: how long an objective's lines may hold it (open value, placeholder of ours); 30 s: how long a boss's
   `is_alive()` is waited on before its death is (ours); `end_game(30)` follows the #506 scripts' usage, unverified (e.g. cosmo_portal_2, which this folder follows).
+- 14 s: how long the Archon is invincible as he comes at the coffin summon (`ho_invincible` on the filter
+  `of_boss`, open value, ours: no row gives the length and this world has no capture). The hop-on ends on this
+  clock alone, so he cannot stay invincible; it turns on before `place_group([sq_boss])` and off after, and the
+  boss's entrance is the base world's rows' reading (`essai-dev rows venus_portal_2` on the base bundle
+  `b51c3dae`: the hop-on row sits beside `sq_boss` and the coffin, and the base has no other boss).
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The order of squads within a phase and which squads go with which objective: ours (the rows say neither).
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags are unknown.

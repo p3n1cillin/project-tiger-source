@@ -129,6 +129,7 @@ pub fn patrol_kind(incident: u32) -> Option<&'static str> {
         2351 => "patrol_vip",
         67 => "patrol_collect",
         3894 => "patrol_scan",
+        2288 => "patrol_race",
         _ => return None,
     })
 }
