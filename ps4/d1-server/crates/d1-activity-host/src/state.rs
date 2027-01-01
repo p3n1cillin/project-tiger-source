@@ -5449,7 +5449,7 @@ mod tests {
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            if text.matches('\n').count() == 4 { break text; }
+            if text.matches('\n').count() == 5 { break text; }
             assert!(Instant::now() < until, "{text:?}");
             std::thread::sleep(Duration::from_millis(5));
         };
