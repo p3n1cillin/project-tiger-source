@@ -38,6 +38,7 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - `native/src/d1jobs.c`: the number of the game's job threads, from its native client.
 - Mission and raid scripts in `ps4/scripts/56578/`: when groups refill, how long waves wait and how activities end, from its recordings;
   the script engine's mission card and results timer (`tools/script-host/third_party/tiger`).
+- `ps4/scripts/56578/moon_raid_1/`: that an objective's task is named after its squad, which puts the squads of Crota's End on their own.
 - `native/src/hle_av.c`: the pacing of the sound output by a steady clock, from its native client.
 - `ps4/d1-server/crates/d1-responder/src/rewards/strike_hoard.rs`: what each strike's Strike Hoard holds.
 - `ps4/fixtures/56578/scripts/darkness-zones.tsv`: what the content's phase flags mean, from its notes on the darkness zones.
