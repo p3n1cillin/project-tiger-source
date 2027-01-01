@@ -29,6 +29,7 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - `ps4/d1-server/crates/d1-responder/src/investment/radiant_light.rs`: how much more experience a cleared Nightfall brings.
 - `ps4/fixtures/56578/vendor/quest-xp.tsv`, `ps4/d1-server/crates/d1-responder/data/social/donations.tsv`: what quest steps and
   donations pay. The reputation of strikes, the Prison of Elders and decoded engrams is its as well.
+- `ps4/fixtures/56578/activities/definitions/raids.json`: what King's Fall and Wrath of the Machine pay below 390 Light, and where.
 - `ps4/d1-server/crates/d1-responder/src/investment/packages.rs`: what the Gunsmith's package gives, and that his test weapons pay reputation.
 - `ps4/d1-server/crates/d1-responder/data/social/objective-counts.tsv` and `kill-kinds.tsv`: what many bounties count, and how to read a kill.
 - `ps4/fixtures/56578/progression/mission-gear.tsv`: the weapon and armour a campaign mission gives the first time.

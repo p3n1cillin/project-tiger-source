@@ -103,11 +103,13 @@ class RaidScriptPhases(unittest.TestCase):
         for name, r in self.raids.items():
             d = copy.deepcopy(r)
             for e in d['encounters']:  # the lists as the community tables give them; those by level come after the chests
-                e['rewards'] = [{k: v for k, v in w.items() if k != 'activity_hashes'} for w in e.get('rewards', []) if not w['label'].startswith('year 1')]
+                e['rewards'] = [{k: v for k, v in w.items() if k != 'activity_hashes'} for w in e.get('rewards', []) if not w['label'].startswith('year ')]
             d['chests'] = self.gen.raid_chests(name)
             if name in self.gen.YEAR_1:
                 self.gen.loot_by_level(d, {h: catalog[h] for h in r['activity_hashes']})
-                self.assertEqual([e.get('rewards', []) for e in d['encounters']], [e.get('rewards', []) for e in r['encounters']])
+            else:
+                self.gen.loot_by_mode(d)
+            self.assertEqual([e.get('rewards', []) for e in d['encounters']], [e.get('rewards', []) for e in r['encounters']])
             self.assertEqual(d['chests'], r.get('chests', []), name)
         chests = self.raids['Vault of Glass']['chests']
         self.assertEqual(len({c['incident'] for c in chests}), len(chests), 'each has an incident of its own')

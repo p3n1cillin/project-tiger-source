@@ -233,10 +233,13 @@ CROTA_SEGMENTS = {'the-abyss': 0, 'the-bridge': 2, 'ir-yut': 4, 'crota': 5}
 # beside gather_material), whether the client was seen to send it (56578, when that chest was opened), and what it
 # pays at level 42 (each raid's own artifacts). ⚠ 2732 to 2734 were NOT seen: they are read from their place in the catalogue, next to the first
 # chest's. ⚠ Nor was Crota's (None): it is the one its own definition names.
+# A Legendary engram for certain at level 42, at the Abyss, the Oracles and the Vault's first chest (Project Golden Age's
+# raid-chest-loot.tsv, from destinygamewiki.com and swayegaming.blogspot.com); which of the eight is by lot.
+LEGENDARY_ENGRAMS = [197430987, 2922774756, 1966937312, 3797169074, 1986458097, 2672986951, 738642123, 808079384]
 VAULT_ARTIFACTS = [2038632600, 2038632602, 2038632603, 656520735, 656520732, 656520734, 418165613, 418165614, 418165615]
 CROTA_ARTIFACTS = [2038632607, 2038632601, 2038632606, 656520730, 656520733, 656520731, 418165611, 418165612, 418165610]
 RAID_CHESTS = {'Vault of Glass': [
-    ('chest-entrance', 2731, True, VAULT_ARTIFACTS + [2810867465]),
+    ('chest-entrance', 2731, True, VAULT_ARTIFACTS + [2810867465] + LEGENDARY_ENGRAMS),
     ('chest-hidden', 2732, False, VAULT_ARTIFACTS),
     ('chest-obvious', 2733, False, VAULT_ARTIFACTS),
     ('chest-vault', 2734, False, VAULT_ARTIFACTS),
@@ -309,11 +312,63 @@ def loot_by_level(d, levels):
     normal, hard, triumph = of(lambda n: n == low), of(lambda n: low < n < 42), of(lambda n: n >= 42)
     rows = {e['id']: e for e in d['encounters']}
     if 'rewards' in rows.get('confluxes', {}):  # the section is "Confluxes / Oracles"; the Oracles paid the artifacts too (lowlidev)
-        rows['oracles']['rewards'] = [{**r, 'items': r['items'] + VAULT_ARTIFACTS} for r in rows['confluxes']['rewards']]
+        rows['oracles']['rewards'] = [{**r, 'items': r['items'] + VAULT_ARTIFACTS + LEGENDARY_ENGRAMS} for r in rows['confluxes']['rewards']]
+    for r in rows.get('the-abyss', {}).get('rewards', []):
+        r['items'] = r['items'] + [h for h in LEGENDARY_ENGRAMS if h not in r['items']]
     year_1 = lambda label, hashes, items: {'label': label, 'activity_hashes': hashes, 'items': items + materials, 'evidence': ev('community', source)}
     for row, (base, more) in [(rows[k], v) for k, v in encounters.items()] + [(c, (chest, [])) for c in d.get('chests', [])]:
         row['rewards'] = [{'label': r['label'], 'activity_hashes': triumph, **{k: v for k, v in r.items() if k != 'label'}} for r in row.get('rewards', [])]
         row['rewards'] += [year_1('year 1, normal', normal, base), year_1('year 1, hard', hard, base + more)]
+
+
+# King's Fall and Wrath of the Machine below their 390 Light modes, all of them at level 42: the manifest's own source of an item tells
+# which mode it is for (King's Fall 300-320 and 319-335 Light, Wrath 365-385 and 380-400, beside the Raid Reprise's 365-400). Where each
+# piece drops and the Moldering Shards are Project Golden Age's (docs/catalogs/raid-chest-loot.tsv, from destiny.fandom.com "King's Fall",
+# bungie.net forum post 162288648 and destinypedia.com "Wrath of the Machine"). Ours: five Wormspore (it has 3 to 7), King's Fall's hard
+# mode paying at the same places, its ship only there. EX MACHINA~ is Heroic's by Destinypedia, though its source has a 365-385 row too.
+LATER_SOURCE = "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+KINGS_NORMAL, KINGS_HARD = 1733556769, 3534581229
+WRATH_NORMAL, WRATH_HEROIC = 260765522, 1387993552
+SHARD, WORMSPORE, KEY_FRAGMENT = 3842845801, 3164836592, 2206724918
+KINGSBANE, KINGS_SHELL = 2372257458, 3542867423
+KINGS_FALL = {  # encounter: normal, hard (the Harrowed pieces), both
+    'hall-of-souls': ([], [], [2810867465, SHARD] + [WORMSPORE] * 5),
+    'annihilator-totems': ([3042333086], [3042333087], [KINGS_SHELL, SHARD, SHARD]),  # Midha's Reckoning
+    'warpriest': ([3919765141, 1551744702, 1397524040], [3919765140, 1551744703, 1397524041], [SHARD, SHARD]),  # Defiance of Yasmin, Qullim's Terminus, Elulim's Frenzy
+    'golgoroth': ([217447095, 3176903681, 1601524313, 2302693613, 3907799187, 2549035183, 521951204, 372855004, 2028036494],  # gauntlets, chest, boots: Titan, Hunter, Warlock
+                  [217447094, 3176903680, 1601524312, 2302693612, 3907799186, 2549035182, 521951205, 372855005, 2028036495], [SHARD, SHARD]),
+    'daughters': ([130578780, 2242715338, 1658688593, 2201079123],  # class items, Silence of A'arn
+                  [130578781, 2242715339, 1658688592, 2201079122], [SHARD, SHARD]),
+    'oryx': ([1245063910, 3471865172, 1846107925, 130578780, 2242715338, 1658688593, 1457207757, 2536361593, 2918358302, 962497238],  # helmets, class items, primaries
+             [1245063911, 3471865173, 1846107924, 130578781, 2242715339, 1658688592, 1457207756, 2536361592, 2918358303, 962497239, 885685675],  # and Agonarch Karve
+             [KINGSBANE, SHARD, SHARD]),
+}
+WRATH_ARTIFACTS = [210497928, 2242042666, 117392811]  # SIVA Core, Shard, Capsule
+WRATH = {
+    'vosik': [2011530290, 691310312, 1680970217, 3598793896, 2125403517, KEY_FRAGMENT],  # boots, ETHER NOVA~, QUANTIPLASM~
+    'siege-engine': [3976262648, 2903199470, 2503707047, 307172368, 1823306242, 2679967697, 1784034858] + WRATH_ARTIFACTS,  # gauntlets, chest, SOUND AND FURY~
+    'perfection-complex': WRATH_ARTIFACTS + [2436994447],  # Infection Shell
+    'aksis': [3138343137, 661529959, 1299613398, 3529294925, 1047302227, 155972844, 621603243, 2542033072, KEY_FRAGMENT],  # helmets, class items, GENESIS CHAIN~, CHAOS DOGMA~
+}
+# What only the Raid Reprise gives: the Adept weapons and the Age of Triumph Ornament.
+REPRISE_ONLY = {1665465325, 2706628142, 4274184111, 46152726, 3974974481}
+
+
+def loot_by_mode(d):
+    """The lists that are there are the 390 Light modes'; the earlier ones of the same level get their own."""
+    def rows(e, before):
+        both = lambda i: KINGS_FALL[e['id']][i] + KINGS_FALL[e['id']][2]
+        if d['name'] == "King's Fall":
+            return [('year 2, normal', KINGS_NORMAL, both(0)), ('year 2, hard', KINGS_HARD, both(1))]
+        return [('year 3, normal', WRATH_NORMAL, WRATH[e['id']]), ('year 3, heroic', WRATH_HEROIC, [h for h in before if h not in REPRISE_ONLY])]
+    loot = KINGS_FALL if d['name'] == "King's Fall" else WRATH
+    latest = [h for h in d['activity_hashes'] if h not in (KINGS_NORMAL, KINGS_HARD, WRATH_NORMAL, WRATH_HEROIC)]
+    for e in d['encounters']:
+        if e['id'] in loot:
+            before = e['rewards']
+            e['rewards'] = [{'label': r['label'], 'activity_hashes': latest, 'items': r['items'], 'evidence': r['evidence']} for r in before]
+            e['rewards'] += [{'label': label, 'activity_hashes': [h], 'items': items, 'evidence': ev('community', LATER_SOURCE)}
+                             for label, h, items in rows(e, before[0]['items'])]
 
 
 # The project's own raid scripts (ps4/scripts/56578/<folder>); read from the repo, not the third-party tree.
@@ -458,6 +513,8 @@ def raid_defs(catalog, sequences, community, prior=None):
             d['chests'] = chests
         if community and name in YEAR_1:
             loot_by_level(d, {r['hash']: r['level'] for r in rows})
+        elif community:
+            loot_by_mode(d)
         d['needs_evidence'] = need
         out.append(d)
     return out
