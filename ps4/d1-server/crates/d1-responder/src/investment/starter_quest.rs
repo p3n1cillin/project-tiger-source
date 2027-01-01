@@ -1562,6 +1562,37 @@ mod tests {
         });
     }
 
+    /// The sale Lord Shaxx (21) names for 25 Hadium Flakes and 10 Motes of Light is an item the item table doesn't know, and was
+    /// refused as another class's. Eris (30) has one more, and vendors 17 and 21 one each without a price.
+    #[test]
+    fn a_hand_in_of_materials_takes_them_and_gives_the_next_step_alone() {
+        with_knobs(|| for (vendor, a, sale) in [(21u8, 18i16, 94i32), (30, 17, 31), (17, 0, 39), (21, 23, 93)] {
+            let (line, step, ..) = quests().turn_ins[&(vendor, a)];
+            let costs = &crate::investment::packages::sale_costs(vendor, sale);
+            for class in 0..3 {
+                let mut s = as_class(class);
+                crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x779, vec![0; el::BYTES]);
+                for &(c, n) in costs {
+                    s.give(c, n.saturating_sub(1 + s.quantity(c)), 999).unwrap();
+                }
+                let ask = |s: &mut Snapshot| crate::investment::packages::interact(s, vendor as i8, a, 0, sale, &T);
+                if !costs.is_empty() {
+                    let before = s.clone();
+                    assert_eq!(ask(&mut s).unwrap_err().status, Status::NoFunds, "vendor {vendor} sale {sale}");
+                    assert_eq!(s, before);
+                }
+                for &(c, n) in costs {
+                    s.give(c, n - s.quantity(c), 999).unwrap();
+                }
+                let minted = s.minted.len();
+                ask(&mut s).unwrap();
+                assert_eq!(held_line(&s, line).map(|h| h.1), line_step(line, step + 1).ok().map(|_| step + 1));
+                assert!(costs.iter().all(|&(c, _)| s.quantity(c) == 0), "the materials are taken");
+                assert!(minted - s.minted.len() <= 1, "nothing but the next step");
+            }
+        });
+    }
+
     #[test]
     fn a_turn_in_of_the_last_step_leaves_nothing_held() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
