@@ -56,7 +56,7 @@ kill_bowl_generic_objective.finish()
 sleep_until(${LT}.exit_reached())`,
       }, doors("o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen", "o_gate_blocker")),
     phase("phase_moonthrone_main", "moonthrone", "the throne: to the ketch, the boss and his guard",
-      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or at once when a player is at the ketch (the teleporter stands from the start; issue #952), and the boss, at the ketch volume or after 180 s.`,
+      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or at once when a player is at the ketch (the teleporter stands from the start; issue #952), and the boss, out at the teleporter's foot once the cavern is quiet, without a trip to the ketch first (issue #952, testers).`,
       {
         objectives: ["ketch_trigger_volume_objective"],
         trigs: ["pt_to_moonthrone"],

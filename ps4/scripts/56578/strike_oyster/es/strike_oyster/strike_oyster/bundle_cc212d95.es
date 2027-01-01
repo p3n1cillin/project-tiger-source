@@ -420,6 +420,8 @@ def wait_leave(sq, boss):
 
 script sc_boss():
     # he comes to the teleporter once the cavern is quiet, as in footage of the original; nobody waits for him aboard
+    # (testers: woken only after the ketch objective he never came out without a trip to the ketch and back, issue #952)
+    sleep_until(ships_cleared() or ketch_reached() or ketch_idle())
     if not pt_ketch.is_triggered():
         place_squads([sq_boss], [])
         wait_leave(sq_boss, sq_boss__boss)

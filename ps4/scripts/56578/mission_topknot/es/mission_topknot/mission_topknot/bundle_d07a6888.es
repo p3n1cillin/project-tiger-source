@@ -7,16 +7,19 @@
 # run of the live capture shows change after the party enters slice 104, in that order (the first
 # stage's first two minions with two turrets, the Dead King's squad, the first anchor; the second
 # stage's minion and anchor; the third stage's two minions and anchor; three nodes of the fourth
-# stage's first minion). Which turret squads the first stage's turrets are is read from the names
-# (the first two minions'): open. Not written: the other minions, anchors and nodes, the blight
-# spawners, the veil, the Dead King's camouflage and teleport destinations, the intro prefab, the
-# hop-ons and filters, the monitor, the kickoff trigger and the objectives: one run of the live
-# capture does not show them change and what places them is not in the rows.
+# stage's first minion); the veil, made present as the veil stage of the closing fight begins and
+# gone once the king is dead (a tester: his wings did not block the outside; the moments are
+# ours). Which turret squads the first stage's turrets are is read from the names (the first two
+# minions'): open. Not written: the other minions, anchors and nodes, the blight spawners, the
+# Dead King's camouflage and teleport destinations, the intro prefab, the hop-ons and filters, the
+# monitor, the kickoff trigger and the objectives: one run of the live capture does not show them
+# change and what places them is not in the rows.
 
 @activity_bundle(0xd07a6888)
 bool opening_done = false
 bool closing_done = false
 device orb_inner_door_device
+object veil
 squad_member deadking_squad__deadking
 trigger_volume deadking_kickoff_volume
 player_trigger deadking_kickoff_trigger bind(deadking_kickoff_volume)
@@ -170,11 +173,13 @@ script sc_closing():
     sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.25)
     sc_stage3.kill()
     if not king_down():
+        veil.create()
         sc_veil.wake()
         seq_at_e0f621c8 = true  # recorded sequences
     sleep_until(king_down())
     sc_veil.kill()
     seq_at_1add7c78 = true  # recorded sequences
+    veil.delete_object()
     closing_done = true
 
 script sc_stage3():

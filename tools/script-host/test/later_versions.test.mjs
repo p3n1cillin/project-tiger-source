@@ -98,6 +98,21 @@ describe("The Shadow Thief, later version: the way up to the ketch", { skip: ski
   });
 });
 
+describe("The Shadow Thief: Taniks in his first room", { skip: skip("strike_vampire") }, () => {
+  it("he comes out once the cavern is quiet, without a trip to the ketch and back", async () => {
+    const s = await open("strike_vampire", 1, 0xb4046ff3);
+    s.tell("trigger", "pt_to_moonthrone");
+    s.tell("trigger", "pt_start");
+    s.wait(5);
+    for (const n of s.here()) s.kill(n);
+    s.tell("trigger", "pt_player_advanced");
+    s.wait(5);
+    for (const n of s.here()) s.kill(n);
+    s.wait(5);
+    assert.ok(s.here().includes("sq_boss"), "Taniks at the teleporter's foot");
+  });
+});
+
 describe("Sepiks Perfected: the door from the blast furnace to the ship", { skip: skip("strike_starfish") }, () => {
   it("is shut while the Fallen stand, then opens, and is not taken away", async () => {
     const s = await open("strike_starfish", 4, 0xe7a4c0c5);
