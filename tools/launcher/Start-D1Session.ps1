@@ -353,6 +353,7 @@ function Set-D1TakeOver([string]$Dir) {
     $env:D1_TAKEOVER_DIR = $Dir   # the native game reads it too
     Remove-Item -LiteralPath (Join-Path $Dir 'moved') -ErrorAction SilentlyContinue
     $env:D1_TAKEOVER_SERVE = $null
+    if ($env:D1_TAKEOVER_WINDOWS -ne '1') { return }   # this PC joins but does not host until that was seen to work on Windows
     try {
         $bin = Get-D1ServerBin
         if ((Test-D1Wine) -or -not $bin -or @('shadnet-server', 'd1-responder', 'd1-activity-host', 'd1-pkg' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin "$_.exe")) }).Count) { return }

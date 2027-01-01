@@ -5,7 +5,7 @@ Part of normal play on Our servers: nothing to choose, no code, no second start.
 client connects there instead. The game sees a lost connection and signs in again. It is never started again, and everybody keeps their
 player number, name, account ids and Guardian.
 
-Not seen with the real game yet. Until then the switch is on our side (`D1R_TAKEOVER_FILE`, `ps4/hosting/README.md`): without that file
+The switch is on our side (`D1R_TAKEOVER_FILE`, `ps4/hosting/README.md`): without that file
 clients are told of nobody, and nobody takes over. A player's own switch is the one for direct connections (`D1_LAUNCHER_DIRECT=0`).
 
 ## How it works (`ps4/d1-server/crates/d1-relay/src/takeover.rs`)
@@ -15,7 +15,8 @@ clients are told of nobody, and nobody takes over. A player's own switch is the 
   changed. Every player keeps an encrypted connection (iroh) to the two strongest PCs, and those two to everybody. Where no direct path
   exists, iroh's relays carry it, so nobody falls out. While nobody else plays, nothing is opened.
 - **The score.** Free memory in GB (32 at most) times ten, plus what the PC hashes in 50 ms on all its cores (100 at most). A quarter of it on
-  battery. 0, never a host: under 6 GB free, no game servers in the install, or a Mac. Measured once, when the client starts. The key breaks ties.
+  battery. 0, never a host: under 6 GB free, no game servers in the install, a Mac, or Windows (until hosting was seen to work
+  there; `D1_TAKEOVER_WINDOWS=1` tries it). Measured once, when the client starts. The key breaks ties.
   The server passes the scores on, so everybody has the same order before an outage. Upload and round trip are not in it.
 - **Gone** means four failed tries in a row over at least 8 seconds, and not before the time an announced update is over. Who still
   reaches Our servers says so to the others, and then nobody takes over.
@@ -23,9 +24,11 @@ clients are told of nobody, and nobody takes over. A player's own switch is the 
   (18 when it sees nobody). Two groups that can't see each other can each have a host; when they meet, the lesser one ends, unless somebody
   else plays on it. When the host goes, the same vote picks the next.
 - **In again by itself.** The game shows its error box and then the title. d1native makes the two presses itself (`native/src/d1again.c`), only
-  after a lost connection and only once the relay client has somewhere to go (its file `moved`). In the emulator the player presses.
+  after a lost connection and only once the relay client has somewhere to go (its file `moved`). In the emulator the player presses. A host's servers go on with the Guardian
+  played last; back on Our servers the player chooses one, as at every sign-in.
 - **Back.** Three good tries in a row, then each client connects to Our servers first and leaves the host only after they said yes, and only
-  in orbit or the Tower. The host goes last.
+  in orbit or the Tower, as the host's activity host says; not known counts as no. The host goes last.
+- **Nobody can host.** The client goes on trying Our servers, as without all this, and the game signs in there when they are back.
 
 ## What is kept, and what is not
 
@@ -54,8 +57,13 @@ The game shows one line while it plays on a player's PC, which says so; the laun
 
 `ps4/d1-server/crates/d1-relay/take-over-test.py`, real `d1-relay` programs over the internet: three players with a running game; Our servers are
 killed; the strongest hosts and the others arrive with their numbers, ids and Guardians; that PC is killed, the next one takes over; Our servers
-come back and everybody returns. No game and no client is started again. In the lab the real game (native) signed in to servers that were killed and
-started again under it: two presses, 25 seconds, the same Guardian.
+come back and everybody returns, but nobody out of a strike. No game and no client is started again. A PC whose servers don't start gets back
+to Our servers too.
+
+With the real game (d1native on Linux, one player, the real game servers standing in for Our servers; 1 January 2027): all of them killed in orbit and
+in a strike. 33 to 41 s later this PC's own were up (17 to 20 s of it their start), after 68 to 73 s the same Guardian was in orbit, with no key touched.
+Our servers back: in orbit the game went there after 13 s; in a strike it stayed, and went 3 s after orbit. With servers that fail to start, the game waited
+and signed in to Our servers once they were back.
 
 ## Open
 
@@ -63,5 +71,5 @@ started again under it: two presses, 25 seconds, the same Guardian.
 join in is known only for activities with `regions=` in `ps4/fixtures/56578/scripts/activities.txt`, and no row there has it. Nor can the server send a
 Guardian from orbit into a mission: `handoff` only writes down the next one, and the game goes there by itself only when the one before is complete.
 
-The whole thing with the real game; how long a host's servers take the first time; the memory limit is a guess; the Windows firewall
-with `d1-relay.exe`.
+Not seen with the real game: a second player who joins, the emulator, a raid checkpoint that went along, the line in the game. Hosting on Windows was
+never run (servers, firewall). The memory limit is a guess: the lab's 12 GB PC had 6.3 to 7.4 GB free beside the game.

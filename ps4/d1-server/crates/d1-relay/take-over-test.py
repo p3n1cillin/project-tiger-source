@@ -68,7 +68,7 @@ class Ours:
         self.port, self.proc, self.store = port, None, DIR / "store/together"
         self.store.mkdir(parents=True)
         keys, players = [], {}
-        for i, n in enumerate(("Ana", "Bob", "Cyd"), 5):
+        for i, n in enumerate(("Ana", "Bob", "Cyd", "Dan"), 5):
             keys.append({"tester": n.lower(), "key_sha256": hashlib.sha256(f"key-of-{n}".encode()).hexdigest(), "account": "a" + f"{i:012x}", "name": n})
             at = 0xD101000000000000 | i << 12
             players[n] = {"account": hex(at | 1), "character": hex(at | 0x101), "profile": hex(at | 0x201)}
@@ -94,11 +94,11 @@ class Ours:
 
 
 class Player:
-    def __init__(self, n, name, score, url):
+    def __init__(self, n, name, score, url, me=None):
         self.name, self.dir, self.port, self.gone = name, DIR / name, 30000 + n * 1000, False
         self.dir.mkdir()
         (self.dir / "key").write_text(f"key-of-{name}")
-        me = [sys.executable, os.path.abspath(__file__), "servers", name, f"127.99.{100 + n}.2", "22000", str(DIR / "doing")]
+        me = me or [sys.executable, os.path.abspath(__file__), "servers", name, f"127.99.{100 + n}.2", "22000", str(DIR / "doing")]
         env = {**os.environ, "D1_DIRECT": "1", "D1_TAKEOVER_DIR": str(self.dir / "take"), "D1_TAKEOVER_SERVE": json.dumps(me if score else []),
                "D1_TAKEOVER_PACE": str(int(PACE * 1000)), "D1_TAKEOVER_SCORE": str(score)}
         self.log = self.dir / "client.log"
@@ -168,7 +168,7 @@ try:
     say("Our servers are killed under the running games")
     until("everybody plays on Bob's PC, the strongest", lambda: all(p.on == "Bob" for p in players))
     store = bob.dir / "take/store"
-    assert json.loads((store / "identities.json").read_text())["players"] == ours.players, "other ids"
+    assert json.loads((store / "identities.json").read_text())["players"] == {n: i for n, i in ours.players.items() if n != "Dan"}, "other ids"
     assert len(list(store.glob("account-*.json"))) == 3, "a Guardian is missing"
     assert json.loads((store / "raid-checkpoints.json").read_text())["checkpoints"] == [[0xD101000000006101, 7, 2, "x", 9]], "the raid"
 
@@ -186,6 +186,15 @@ try:
     for p in players:
         assert len(before[p.name]) == 1 and p.numbers() == before[p.name], f"{p.name}'s number changed: {before[p.name]} {p.numbers()}"
     assert all("key-of-" not in f.read_text(errors="replace") for f in DIR.rglob("*.log")), "a key in a log"
+    for p in (ana, cyd):
+        p.kill()
+    players[:] = [Player(4, "Dan", 50, f"ws://127.0.0.1:{free}/relay/v1", ["false"])]
+    until("Dan plays on Our servers", lambda: players[0].on == "ours" and len(company(players[0])) == 1)
+    ours.kill()
+    say("Our servers are killed, and Dan's PC can't start any")
+    time.sleep(40 * PACE)
+    ours.start()
+    until("Dan is back on Our servers", lambda: players[0].on == "ours", 30)
     say(f"PASSED: no game and no client was restarted; sign-ins: Ana {ana.sign_ins}, Cyd {cyd.sign_ins}")
 finally:
     for p in players:
