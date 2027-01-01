@@ -1,6 +1,6 @@
 # Contributor checkpoint
 
-Updated: 31 December 2026
+Updated: 1 January 2027
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds

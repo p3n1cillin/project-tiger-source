@@ -2133,6 +2133,23 @@ pub fn account_id_translation_response(
     r
 }
 
+/// The accounts a `0x0017` request the other way round (`{count, 0xFF, 7}`, then a `u64` each) asks the online ids of.
+pub fn account_id_reverse_request(body: &[u8]) -> Option<Vec<u64>> {
+    let (count, AIDT_KIND_ACCOUNT_SOID, AIDT_KIND_PLATFORM_ID) = account_id_translation_request(body)? else { return None };
+    let soids = body.get(4..4 + usize::from(count) * 8)?;
+    Some(soids.chunks_exact(8).map(|c| u64::from_be_bytes(c.try_into().expect("8 bytes"))).collect())
+}
+
+/// The `0x0018` reply to it: the accounts as asked, then the 36-byte platform id of each, zeros where there is none.
+pub fn account_id_reverse_response(sequence: u32, entries: &[(u64, [u8; AIDT_PLATFORM_ID_LEN])]) -> Vec<u8> {
+    let mut r = reply_header(TYPE_ACCOUNT_ID_XLAT_RESPONSE, sequence);
+    r.extend_from_slice(&(entries.len() as u16).to_be_bytes());
+    r.extend_from_slice(&[AIDT_KIND_ACCOUNT_SOID, AIDT_KIND_PLATFORM_ID]);
+    entries.iter().for_each(|(soid, _)| r.extend_from_slice(&soid.to_be_bytes()));
+    entries.iter().for_each(|(_, id)| r.extend_from_slice(id));
+    r
+}
+
 pub fn investment_503_account_soid_body(account_soid: u64) -> Vec<u8> {
     investment_503_fields(&[(account_soid, 64)])
 }

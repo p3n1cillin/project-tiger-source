@@ -2977,6 +2977,12 @@ pub fn filed_identity(dir: &Path, account: u64, character: u64) -> Option<Identi
     FILED.read(dir)?.players.values().find(|i| i.account == account && i.named_by(character)).copied()
 }
 
+/// Every filed player by online id with their account. Unlike [`identity_for`], it files nobody.
+pub fn filed_players() -> Vec<(String, u64)> {
+    let filed = Config::from_env().and_then(|cfg| FILED.read(&cfg.dir));
+    filed.map(|ids| ids.players.iter().map(|(name, i)| (name.clone(), i.account)).collect()).unwrap_or_default()
+}
+
 /// The filed player whose character (or profile, [`Identity::named_by`]) is `character` (a grant
 /// that names only a key), if exactly one.
 pub fn filed_character(dir: &Path, character: u64) -> Option<Identity> {
@@ -4276,8 +4282,9 @@ pub fn take_acquired() -> Option<Vec<u8>> {
     crate::acquired::delta(account, &flags).map_err(|e| tracing::warn!("      ⛔ collections: not pushed: {e:#}")).ok()
 }
 
-/// `account` to serve at sign-on with everything acquired (`D1_COLLECTIONS`); nothing of it is due any more.
+/// `account` to serve at sign-on with the clan service and everything acquired (`D1_COLLECTIONS`); nothing of it is due any more.
 pub fn with_acquired(account: Vec<u8>) -> Vec<u8> {
+    let account = crate::clans::with_service(account);
     if !crate::acquired::enabled() {
         return account;
     }
