@@ -32,14 +32,14 @@
 //!   with [`ActivityOutcome::roll_engrams`], end-of-activity engrams at PLACEHOLDER chances
 //!   (`loot.drop_chance`): up to level [`LOW_LEVEL_MAX`] only Uncommon (the original also dropped Common, which
 //!   no Cryptarch sale we have opens), above it only Rare and higher, none of those whose gear all states a required level above the Guardian's;
-//!   a strike leaves more of them (`loot.strike_engrams`).
+//!   a strike leaves more of them, its Rare ones as finished items (`loot.strike_engrams`).
 //!   Their Light is rolled when they are decrypted ([`super::engrams::decrypt`]).
 
 use anyhow::{bail, Result};
 use d1_loadout::model::{Slot, Tier};
 
 use super::currencies::{self, Granted, Source, LEGENDARY_MARKS};
-use super::engrams::{band_light, candidate_pool, engram_for};
+use super::engrams::{band_light, candidate_pool, dropped_gear, engram_for};
 use super::item_instance::ItemInstance;
 use super::light::given_light;
 use super::placeholders as ph;
@@ -319,6 +319,13 @@ pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterI
         }
         for (tier, chance) in &rolls {
             if !rng.chance(*chance) {
+                continue;
+            }
+            if *tier == Tier::Rare && activity.is_strike() {
+                if let Some(item) = dropped_gear(&mut rng, *tier, store.class_type(character), level) {
+                    let seed = rng.next_u64();
+                    g.items.extend(grant_item(store, character, item, Some(seed))?.items);
+                }
                 continue;
             }
             let slot = *rng.pick(&slots).expect("slots");
@@ -642,7 +649,7 @@ mod tests {
         assert!(any > 0 && differs, "drops never varied between players");
     }
 
-    /// #1395: what comes at the end depends on the kind of activity too: a strike's boss leaves 2 to 5 Rare engrams.
+    /// #1395: what comes at the end depends on the kind of activity too: a strike's boss leaves 2 to 5 Rare items, finished ones, with Ghosts and artifacts among them.
     #[test]
     fn a_strike_leaves_more_engrams_than_a_story_mission() {
         let tiers = |activity: u32, level: u32, seed: u64| {
@@ -654,7 +661,17 @@ mod tests {
         };
         let siva_crisis = 1_517_679_997;
         let mut numbers = std::collections::BTreeSet::new();
+        let mut buckets = std::collections::BTreeSet::new();
         for seed in 0..200 {
+            let mut s = MemoryStore::with_character(ACCOUNT, CHARACTER, 0, 40);
+            let o = ActivityOutcome { completed: true, roll_engrams: true, seed: Some(seed), ..Default::default() };
+            for id in grant_activity_rewards(&mut s, CHARACTER, siva_crisis, &o).unwrap().items {
+                let d = &tables().items[&s.item(id).unwrap().item_hash];
+                if d.tier == Tier::Rare {
+                    assert!(!d.is_engram() && d.fits_class(0), "{d:?}");
+                    buckets.insert(d.bucket);
+                }
+            }
             let of = |v: &[Tier], t: Tier| v.iter().filter(|x| **x == t).count();
             let strike = tiers(siva_crisis, 40, seed);
             numbers.insert(of(&strike, Tier::Rare));
@@ -664,6 +681,7 @@ mod tests {
             assert!(tiers(AGR, 2, seed).len() <= 1, "a story mission");
         }
         assert_eq!(numbers.into_iter().collect::<Vec<_>>(), [2, 3, 4, 5]);
+        assert_eq!(buckets.len(), 10, "three weapons, five of armour, a Ghost, an artifact");
     }
 
     #[test]

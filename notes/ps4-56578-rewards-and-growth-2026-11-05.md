@@ -66,7 +66,7 @@ python3 tools/rewards_tables/gen_rewards_tables.py --manifest <dim-d1-manifest> 
 | Table | From | Rows |
 |---|---|---|
 | `items.tsv` | Items in the gear, engram, material and currency buckets: tier, bucket, class, grid, stack, primary-stat range, armour-stat ranges | 6,376 |
-| `drop_bands.tsv` | From which level Strike and Crucible drop each Common, Uncommon and Rare weapon and piece of armour, and with what Attack or Defense | 1,181 |
+| `drop_bands.tsv` | From which level Strike and Crucible drop each Common, Uncommon and Rare weapon, piece of armour, Ghost and artifact, and with what Attack or Defense | 1,215 |
 | `progressions.tsv` | All progressions' step costs | 252 |
 | `talent_grids.tsv` | The grids those items use, with each node's level, flags, prerequisites and exclusions | 1,167 |
 | `activities.tsv` | Every activity's level and reward list | 653 |
@@ -115,7 +115,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `loot.display_map` | A display item stands for the same-named stackable | Manifest names | verified |
 | `loot.weekly_bonus` | The weekly-bonus marker limits the list to N a week, per account | Manifest marker; account scope from cryptarch-guide | community |
 | `loot.weekly_items` | An item a reward list names as itself (Armor Core, Etheric Light) is paid once a week per character and activity; the `House of Judgment` line adds to that reputation on every clear | Items from the manifest list; the weekly limit needs evidence | placeholder |
-| `loot.strike_engrams` | The end of a strike leaves 2 to 5 Rare engrams (up to level 15 Uncommon ones) and up to 3 Legendary ones, instead of one chance for each tier | cryptarch-guide, the Boss Drop Rewards of every strike playlist; that the Rare ones are engrams and the chances within those numbers are ours | community |
+| `loot.strike_engrams` | The end of a strike leaves 2 to 5 finished Rare items, a Ghost or an artifact among them (up to level 15 Uncommon engrams), and up to 3 Legendary engrams, instead of one chance for each tier | cryptarch-guide, the Boss Drop Rewards of every strike playlist ("2-5 Rare Items"), a player's memory that they came decrypted, and the items' own sources for which; the chances within those numbers are ours | community |
 | `loot.elders_engram` | The first Challenge of the Elders of an account's week gives a Legendary engram for certain | cryptarch-guide ("(Guaranteed) Legendary Engram (Account Weekly Limit: 1)"); the activity's reward list in the manifest names one | community |
 | `loot.mark_limits` | Per-activity Mark grants and daily/weekly limits | cryptarch-guide `activityPageData` | community |
 | `loot.mission_gear` | The first clear of a mission of the first campaign gives a weapon and a piece of armour (Common below level 15, Uncommon from there on), no engram roll | Project Golden Age's recordings of eleven of the missions (`progression/mission-gear.tsv`); which piece is drawn is not known | community |

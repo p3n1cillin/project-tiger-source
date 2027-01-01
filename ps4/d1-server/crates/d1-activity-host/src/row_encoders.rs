@@ -2359,10 +2359,13 @@ impl RowEncoders {
                 }
                 let mut image = base_a(TAG_OBJECT).unwrap_or_else(object_default);
                 let incarnation = state.get("incarnation").and_then(Value::as_u64).unwrap_or(1) as u32;
-                let same_object = u32_at(&image, 0) == Some(incarnation.max(1));
-                let (had_device, stood) = (has_device_command(&image), same_object && base_a(TAG_OBJECT).is_some_and(|i| i.get(8) == Some(&1)));
-                put_u32(&mut image, 0, incarnation.max(1));
                 let present = state.get("present").and_then(Value::as_bool).unwrap_or(false);
+                // The client makes an object only for a number above the last it took in (56578 0x123cf5). One that is told
+                // something before any script made it (a door ordered open first) has none yet, or making it would be no news.
+                let number = if present { incarnation.max(1) } else { incarnation };
+                let same_object = u32_at(&image, 0) == Some(number);
+                let (had_device, stood) = (has_device_command(&image), same_object && base_a(TAG_OBJECT).is_some_and(|i| i.get(8) == Some(&1)));
+                put_u32(&mut image, 0, number);
                 image[8] = u8::from(present);
                 // Which of its places in content it stands at (56578 0x124af7), when the script says so (`set_object_place`).
                 if let Some(place) = state.get("place").and_then(Value::as_u64).and_then(|p| u32::try_from(p).ok()) {
@@ -4914,6 +4917,21 @@ mod tests {
     const FILTER: RowKey = RowKey { group: FILTER_GROUP, kind: 33, index: 71 };
     /// A synthetic flag hash (the tests' own, not a game value).
     const FLAG: u32 = 0x1234_ABCD;
+
+    /// S.A.B.E.R.'s boss door: the phase orders it open, then its area's script makes it.
+    #[test]
+    fn an_object_told_something_before_it_is_made_is_news_when_it_is_made() {
+        let mut e = RowEncoders::new();
+        let open = json!({"position": 1, "revision": 1});
+        let told = e.encode(PLACEMENT, "object", &json!({"incarnation": 0, "present": false, "device": open}), None, CTX, &map_filter);
+        let before = image(&told).to_vec();
+        assert_eq!((u32le(&before, 0), before[8]), (0, 0));
+        let made = e.encode(PLACEMENT, "object", &json!({"incarnation": 1, "present": true, "device": open}), None, CTX, &map_filter);
+        let after = image(&made).to_vec();
+        assert_eq!((u32le(&after, 0), after[8]), (1, 1));
+        let gone = e.encode(PLACEMENT, "object", &json!({"incarnation": 2, "present": false}), None, CTX, &map_filter);
+        assert_eq!((u32le(image(&gone), 0), image(&gone)[8]), (2, 0), "a removal keeps its number");
+    }
 
     #[test]
     fn a_placement_with_a_filter_has_the_interactable_and_the_device_command() {
