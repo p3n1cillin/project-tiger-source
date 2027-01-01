@@ -55,7 +55,7 @@ describe("recorded sequences in the scripts", () => {
   it("every world with a cue still compiles", async () => {
     const bs = await loadBullshcript();
     // the patrols are for lab/script-runner, whose dialect has more than this one (tests/test_patrol_enemies.py runs them)
-    const bad = [...cues.keys()].filter((w) => !w.startsWith("patrol_")).flatMap((w) => [...ScriptSet.fromDir(bs.api, join(SCRIPTS, w)).errorsByPath].map(([f, e]) => `${w} ${f}: ${e[0]}`));
+    const bad = [...cues.keys()].filter((w) => !/(^|_)patrols?(_|$)/.test(w)).flatMap((w) => [...ScriptSet.fromDir(bs.api, join(SCRIPTS, w)).errorsByPath].map(([f, e]) => `${w} ${f}: ${e[0]}`));
     assert.deepEqual(bad, []);
   });
 
