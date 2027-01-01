@@ -76,6 +76,15 @@ squad sq_after_door_turret
 squad sq_sweeper1
 squad sq_sweeper2
 squad sq_sweeper3
+squad_member sq_cutter__pilot
+squad_member sq_cutter_1__pilot
+squad_member sq_cutter_2__pilot
+squad_member sq_cutter_3__pilot
+control_point_set cps_cutter1
+control_point_set cps_cutter2
+control_point_set cps_cutter3
+control_point_set cps_cutter4
+c_command_script __cs
 device d_scan_left
 device d_scan_right
 device d_glow_left
@@ -672,7 +681,11 @@ script sc_taken():
     place_group([sq_balcony1])
     sleep_until(group_dead([sq_balcony1, sq_balcony2, sq_thrall1]))
     sleep_until(pt_players_advanced.is_triggered())
-    place_group([sq_cutter, sq_cutter_1, sq_cutter_2, sq_cutter_3, sq_left, sq_right, sq_left_wizard, sq_right_wizard])
+    sc_fly_sq_cutter.wake()
+    sc_fly_sq_cutter_1.wake()
+    sc_fly_sq_cutter_2.wake()
+    sc_fly_sq_cutter_3.wake()
+    place_group([sq_left, sq_right, sq_left_wizard, sq_right_wizard])
     place_group([sq_left_surge_wizard01])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_right_surge_wizard01])
@@ -785,3 +798,72 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_right_shrieker.area_passed()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_cutter():
+    carry_mark(sq_cutter)
+    sq_cutter__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_cutter1, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_cutter__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.ability("dropship", "exit_1")
+    sq_cutter__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_cutter__pilot.remove()
+
+script sc_fly_sq_cutter_1():
+    carry_mark(sq_cutter_1)
+    sq_cutter_1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_cutter2, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_cutter_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.ability("dropship", "exit_1")
+    sq_cutter_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_cutter_1__pilot.remove()
+
+script sc_fly_sq_cutter_2():
+    carry_mark(sq_cutter_2)
+    sq_cutter_2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_cutter3, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_cutter_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.ability("dropship", "exit_1")
+    sq_cutter_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_cutter_2__pilot.remove()
+
+script sc_fly_sq_cutter_3():
+    carry_mark(sq_cutter_3)
+    sq_cutter_3__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_cutter4, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_cutter_3__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter_3__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.ability("dropship", "exit_1")
+    sq_cutter_3__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cutter_3__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_cutter_3__pilot.remove()

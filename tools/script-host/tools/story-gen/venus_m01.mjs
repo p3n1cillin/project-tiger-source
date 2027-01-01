@@ -218,12 +218,11 @@ ${VOICE}.line_ends(${VOICE}.md_vn01_020_50)`,
       name: "phase_entrance_vex_conflux",
       region: "entrance",
       short: "scan the conflux and kill the Vex",
-      comment: `The scan completes on interaction, two lines play, the fight starts with the second, and Kill the Vex is announced before the wait for conflux clearance. Ours: the activity-flag filter and model, dummies during the scan, no Vex until use. ${gates}`,
+      comment: `The scan completes on interaction, two lines play, the fight starts with the second, and Kill the Vex is announced before the wait for conflux clearance. Ours: the activity-flag filter and model, no Vex until use. ${gates}`,
       objectives: ["pf_vex_block", "pf_kill_vex"],
       ...phaseGates(CONFLUX),
       body: `${line("pf_vex_block", "announce")}
 ${ENT}.arm_block()
-${ENT}.begin_dummies()
 print("venus: waiting for pf_vex_block interaction")
 sleep_until(${ENT}.block_used())
 ${ENT}.block_disarm()
@@ -357,8 +356,8 @@ def ascent_music_on():
         sq_def_center01: "0xCE91FA0C", sq_def_center02: "0xE19FB2F8", sq_right_ledge_sniper: "0x1C116117", sq_left_ledge_sniper: "0xE150238E",
         sq_def_anchor01: "0x2F6F76C2", sq_def_anchor02: "0x2F6F76C2",
       },
-      header: `${gates}\nThe entrance: the bundle ${ENT} (slice set 64). Written: the Vex block prefab (pf_vex_block: an object and its filter), the target dummies and the squads one run of the live capture shows activate, in that order (the first cloud and the three marching squads, the middle snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three monitors of the defensive front. The Vex block network object (o_vex_block_network_a) is made when the area first loads, as a recording of the original has it (recorded_area.mjs), so the conflux's model stands there before its prompt. Not written: the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and the action point, the squad groups (the rows list no children), the candy objects and the loot: one run of the live capture does not show them change and what places them is not in the rows.`,
-      extraDecls: [`${W}_interact pf_vex_block`],
+      header: `${gates}\nThe entrance: the bundle ${ENT} (slice set 64). Written: the Vex block prefab (pf_vex_block: an object and its filter), the squads one run of the live capture shows activate, in that order (the first cloud and the three marching squads, the middle snipers and goblins and the fifth cloud, the anchor, centre and second cloud, the defensive centre squads, the right and left ledge snipers and clouds, the defensive anchors and the fourth cloud), and the three monitors of the defensive front. The Vex block network object (o_vex_block_network_a) is made when the area first loads, as a recording of the original has it (recorded_area.mjs), so the conflux's model stands there before its prompt. Not written: the door hack prefab, the minotaur, the tier 2 anchors, the squad members, the marchers' control point paths, the spawn volumes and the action point, the squad groups (the rows list no children), the candy objects and the loot: one run of the live capture does not show them change and what places them is not in the rows.`,
+      extraDecls: [`${W}_interact pf_vex_block`, "squad sq_dummies"],
       body(e) {
         e.mon("pm_spawn02", "pm_top_left", "pm_top_right");
         e.obj("o_vex_block_network_a");
@@ -378,9 +377,6 @@ def block_disarm():
 script sc_conflux_gone():
     sleep(0.8)
     o_vex_block_network_a.set_device_position(0)
-
-def begin_dummies():
-    ${e.P("sq_dummies")}
 
 ${waves.map((group) => `def place_${waveName(group)}():
     ${e.P(...group)}`).join("\n\n")}`;

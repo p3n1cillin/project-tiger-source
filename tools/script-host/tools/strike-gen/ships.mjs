@@ -148,6 +148,14 @@ export const SHIPS = {
   f4ebf7bc: { sq_hill_fallen_skiff: fly(SKIFF, ["cmd_skiff_idle", 0], ["cmd_skiff_exit", 0]) },
   // Wrath of the Machine: the two skiffs over the wall, written by hand like the raid. The other skiffs there carry what the fight is about: not here.
   "89ee93a7": Object.fromEntries([["left", 3], ["right", 4]].map(([n, last]) => [`sq_p1_skiff_${n}`, fly(SKIFF, [`cps_p1_skiff_${n}`, last], null)])),
+  // S.A.B.E.R.: the Warsat's two Hive ships and its skiff. The third way of each kind has no ship. How many markers a way has was not read: each ship
+  // comes to the first one (ours); like the others, it is gone again after that, and no two share a place.
+  "3e36929d": {
+    ...Object.fromEntries(["", "_1"].map((n) => [`sq_warsat_cutter${n}`, fly(TOMB_SHIP, [`cps_hiveshore_enter${n}`, 0], [`cps_hiveshore_exit${n}`, 0])])),
+    sq_warsat_skiff: fly(SKIFF, ["cps_fallen_enter", 0], ["cps_fallen_exit", 0]),
+  },
+  // The Sunless Cell: the tower's four Hive ships, one way each. Which way is whose is the order of their numbers (ours), the markers as above.
+  "36befb56": Object.fromEntries(["", "_1", "_2", "_3"].map((n, i) => [`sq_cutter${n}`, fly(TOMB_SHIP, [`cps_cutter${i + 1}`, 0], null)])),
   // The highway: three skiffs of one squad, which appear on their ways
   bd3354e6: { sq_skiffs: fleet(SKIFF, { pilot_a: ["skiff_a", 2], pilot_b: ["skiff_b", 2], pilot_c: ["skiff_c", 2] }) },
   "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
@@ -189,7 +197,7 @@ export const prefabFlight = (ship, mark = "") => flight("_dropship_squad", "_dro
 const hops = (path, from, last, stop) => Array.from({ length: Math.max(0, last - from + 1) }, (_, i) => `    __cs.move_to(${path}, ${from + i}, ${stop && from + i === last})\n`).join("");
 
 // The ship's one member, by the name the content gives it.
-const pilotOf = (enc, ship) => `${ship}__${["dropship", "skiff"].find((m) => enc.rows?.has(`${ship}__${m}`)) ?? "pilot"}`;
+const pilotOf = (enc, ship) => `${ship}__${["dropship", "skiff", "cutter"].find((m) => enc.rows?.has(`${ship}__${m}`)) ?? "pilot"}`;
 
 function flight(ship, pilot, { kind, enter, exit, cargo, flees, fleet: ways }) {
   if (ways) {
@@ -252,6 +260,22 @@ export function flights(enc, id, ships) {
   }
   const text = ships.map((s) => flight(s, pilotOf(enc, s), known[s])).join("").trimStart();
   return `# The ships (ours: ships.mjs): in, their squads out, off again.\n${text}`;
+}
+
+// The same for a finished script whose place_group() and fight() take one list (ttk-a). The waits still name the ships; they skip a ship.
+export function flyPlaced(text, id, rows) {
+  const members = [];
+  const ways = [];
+  const ships = Object.keys(SHIPS[(id >>> 0).toString(16).padStart(8, "0")]);
+  const flown = flights({ rows, member: (n) => members.push(n), decl: (_type, n) => ways.push(n) }, id, ships);
+  const body = text.replace(/^( *)(place_group|fight)\(\[([^\]]*)\]\)\n/gm, (line, ind, fn, list) => {
+    const names = list.split(", ");
+    const gone = ships.filter((s) => names.includes(s));
+    if (!gone.length) return line;
+    return `${gone.map((s) => `${ind}sc_fly_${s}.wake()\n`).join("")}${ind}place_group([${names.filter((n) => !gone.includes(n)).join(", ")}])\n${fn === "fight" ? `${ind}sleep_until(group_dead([${list}]))\n` : ""}`;
+  });
+  const decls = [...members.map((n) => `squad_member ${n}\n`), ...ways.map((n) => `control_point_set ${n}\n`), "c_command_script __cs\n"].join("");
+  return `${body.replace(/^squad .*\n(?!squad )/m, (last) => `${last}${decls}`).trimEnd()}\n\n${flown}`;
 }
 
 // __cs is the one order sheet all flights write and hand over at once.
