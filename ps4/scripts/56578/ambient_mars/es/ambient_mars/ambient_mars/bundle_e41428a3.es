@@ -6,11 +6,10 @@
 # Mars, slice set 192: ambient bundle 0xe41428a3, 11 groups, 14 squads, 3 patrol beacons.
 # Generated (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad
 # counts. Inferred from the row names: a group's squads take its objective and its monitor opens
-# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 120 s (a
-# group with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's
-# script. The beacons are there from the start, as the original's were in recorded missions of
-# these areas (act_mars_m01_valley). They are the posts alone: what a player uses at one is the
-# patrol's own (patrol_*).
+# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 10 s,
+# also with a player near. Open: both numbers. Not Bungie's script. The beacons are there from the
+# start, as the original's were in recorded missions of these areas (act_mars_m01_valley). They
+# are the posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0xe41428a3)
 ambient_mars_group_1 bus_simple_encounter
@@ -95,7 +94,7 @@ script sc_bus_simple_encounter():
         sleep_until(not held)
     bus_simple_encounter.start()
     while true:
-        sleep_until(not held and bus_simple_encounter.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and bus_simple_encounter.back())  # dead 10 s (open value, ours)
         bus_simple_encounter.start()
 
 script sc_corner_simple_encounter():
@@ -104,7 +103,7 @@ script sc_corner_simple_encounter():
         sleep_until(not held)
     corner_simple_encounter.start()
     while true:
-        sleep_until(not held and corner_simple_encounter.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and corner_simple_encounter.back())  # dead 10 s (open value, ours)
         corner_simple_encounter.start()
 
 script sc_corner_simple_encounter2():
@@ -113,7 +112,7 @@ script sc_corner_simple_encounter2():
         sleep_until(not held)
     corner_simple_encounter2.start()
     while true:
-        sleep_until(not held and corner_simple_encounter2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and corner_simple_encounter2.back())  # dead 10 s (open value, ours)
         corner_simple_encounter2.start()
 
 script sc_lobby_bouncers_simple_encounter():
@@ -122,7 +121,7 @@ script sc_lobby_bouncers_simple_encounter():
         sleep_until(not held)
     lobby_bouncers_simple_encounter.start()
     while true:
-        sleep_until(not held and lobby_bouncers_simple_encounter.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and lobby_bouncers_simple_encounter.back())  # dead 10 s (open value, ours)
         lobby_bouncers_simple_encounter.start()
 
 script sc_lobby_bouncers_simple_encounter2():
@@ -131,7 +130,7 @@ script sc_lobby_bouncers_simple_encounter2():
         sleep_until(not held)
     lobby_bouncers_simple_encounter2.start()
     while true:
-        sleep_until(not held and lobby_bouncers_simple_encounter2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and lobby_bouncers_simple_encounter2.back())  # dead 10 s (open value, ours)
         lobby_bouncers_simple_encounter2.start()
 
 script sc_office_simple_encounter_wave1():
@@ -140,7 +139,7 @@ script sc_office_simple_encounter_wave1():
         sleep_until(not held)
     office_simple_encounter_wave1.start()
     while true:
-        sleep_until(not held and office_simple_encounter_wave1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and office_simple_encounter_wave1.back())  # dead 10 s (open value, ours)
         office_simple_encounter_wave1.start()
 
 script sc_office_simple_encounter_wave2():
@@ -149,7 +148,7 @@ script sc_office_simple_encounter_wave2():
         sleep_until(not held)
     office_simple_encounter_wave2.start()
     while true:
-        sleep_until(not held and office_simple_encounter_wave2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and office_simple_encounter_wave2.back())  # dead 10 s (open value, ours)
         office_simple_encounter_wave2.start()
 
 script sc_pipe_room_simple_encounter_wave1():
@@ -158,7 +157,7 @@ script sc_pipe_room_simple_encounter_wave1():
         sleep_until(not held)
     pipe_room_simple_encounter_wave1.start()
     while true:
-        sleep_until(not held and pipe_room_simple_encounter_wave1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pipe_room_simple_encounter_wave1.back())  # dead 10 s (open value, ours)
         pipe_room_simple_encounter_wave1.start()
 
 script sc_pipe_room_simple_encounter_wave2():
@@ -167,7 +166,7 @@ script sc_pipe_room_simple_encounter_wave2():
         sleep_until(not held)
     pipe_room_simple_encounter_wave2.start()
     while true:
-        sleep_until(not held and pipe_room_simple_encounter_wave2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and pipe_room_simple_encounter_wave2.back())  # dead 10 s (open value, ours)
         pipe_room_simple_encounter_wave2.start()
 
 script sc_plaza_simple_encounter():
@@ -176,7 +175,7 @@ script sc_plaza_simple_encounter():
         sleep_until(not held)
     plaza_simple_encounter.start()
     while true:
-        sleep_until(not held and plaza_simple_encounter.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and plaza_simple_encounter.back())  # dead 10 s (open value, ours)
         plaza_simple_encounter.start()
 
 script sc_plaza_simple_encounter2():
@@ -185,5 +184,5 @@ script sc_plaza_simple_encounter2():
         sleep_until(not held)
     plaza_simple_encounter2.start()
     while true:
-        sleep_until(not held and plaza_simple_encounter2.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and plaza_simple_encounter2.back())  # dead 10 s (open value, ours)
         plaza_simple_encounter2.start()

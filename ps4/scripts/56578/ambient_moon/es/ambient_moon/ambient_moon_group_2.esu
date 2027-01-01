@@ -6,9 +6,8 @@
 # One ambient squad group (rows <group>._squad, ._objective, ._trigger_volume, ._player_monitor).
 # Generated (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad
 # counts. Inferred from the row names: a group's squads take its objective and its monitor opens
-# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 120 s (a
-# group with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's
-# script.
+# it. Ours: place on a player or after 20 s, and again once the whole group has been dead 10 s,
+# also with a player near. Open: both numbers. Not Bungie's script.
 
 static_array<squad, 2> _squad
 objective _objective
@@ -44,8 +43,8 @@ def is_gone():
 
 def back():
     if away:
-        return not reached()
+        return true
     for sq in _squad:
-        if not sq.held_down(120):
+        if not sq.held_down(10):
             return false
-    return not reached()
+    return true

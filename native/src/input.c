@@ -57,6 +57,7 @@ static s16 (*pSDL_GetGamepadAxis)(void*, int);
 static bool (*pSDL_GamepadConnected)(void*);
 static void (*pSDL_CloseGamepad)(void*);
 static bool (*pSDL_RumbleGamepad)(void*, u16, u16, u32);
+static bool (*pSDL_SetGamepadLED)(void*, u8, u8, u8);
 static void (*pSDL_free)(void*);
 static const char* (*pSDL_GetError)(void);
 static const char* (*pSDL_GetGamepadName)(void*);
@@ -162,6 +163,7 @@ static int load_sdl(void) {
     pSDL_SaveBMP = dlsym(sdl, "SDL_SaveBMP");
     pSDL_WaitEventTimeout = dlsym(sdl, "SDL_WaitEventTimeout");
     pSDL_RumbleGamepad = dlsym(sdl, "SDL_RumbleGamepad");
+    pSDL_SetGamepadLED = dlsym(sdl, "SDL_SetGamepadLED");
     {
         const char* iu = getenv("D1_ITEMS_URL");
         if (local_url_port(iu)) d1_log("[ui] item manager: Our servers' relay on 127.0.0.1:%d (F10 > Tester)", local_url_port(iu));
@@ -197,12 +199,24 @@ void d1_input_rumble_stop(void) {
     if (pad && pSDL_RumbleGamepad) pSDL_RumbleGamepad(pad, 0, 0, 0);
 }
 
+// The light bar's colour, on its way like the vibration. Of a pad without one SDL says no, once.
+static atomic_uint g_light;  // 1 << 24 | red << 16 | green << 8 | blue; 0: the game gave none yet
+static u32 g_light_sent;
+void d1_input_light(u8 r, u8 g, u8 b) { atomic_store(&g_light, 1u << 24 | (u32)r << 16 | (u32)g << 8 | b); }
+static void send_light(void) {
+    u32 v = atomic_load(&g_light);
+    if (!pad || !pSDL_SetGamepadLED || v == g_light_sent) return;
+    g_light_sent = v;
+    pSDL_SetGamepadLED(pad, (u8)(v >> 16), (u8)(v >> 8), (u8)v);
+}
+
 static void poll_pad(PadState* s) {
     if (pad && !pSDL_GamepadConnected(pad)) {
         d1_log("[input] gamepad disconnected");
         pSDL_CloseGamepad(pad);
         pad = NULL;
         g_rumble_sent = 0;
+        g_light_sent = 0;
         g_pad_prev_btn = 0;
         g_pad_want_switch = 0;
         memset(g_pad_prev_stick, 0, sizeof g_pad_prev_stick);
@@ -1399,6 +1413,7 @@ shown:
         u32 kb = s.buttons;
         poll_pad(&s);
         send_rumble();
+        send_light();
         static int seen_kb, seen_pad;
         if ((kb || kbm.actions || kbm.move_fb != 0.0f || kbm.move_lr != 0.0f) && !seen_kb++)
             d1_log("[input] first keyboard/mouse input reached the game (ui %06x, gp %05x)", kb, kbm.actions);

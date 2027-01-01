@@ -243,6 +243,10 @@ enum VendorSalesCmd {
         /// `vendor-condition-flags.tsv`, the flags those conditions read.
         #[arg(long)]
         conditions_out: Option<PathBuf>,
+        /// Also write when a package can give each thing in it (`vendor/package-stock.tsv`) here: the vendors that
+        /// d1-responder's `data/social/packages.tsv` names.
+        #[arg(long)]
+        stock_out: Option<PathBuf>,
     },
 }
 
@@ -2154,7 +2158,7 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
 fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
     use d1_oracle::vendor_sales as vs;
     match cmd {
-        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out, found_out, levels_out, conditions_out } => {
+        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out, found_out, levels_out, conditions_out, stock_out } => {
             let out = &resolve_repo_path(out);
             let mut c = d1_oracle::oodle::Content::open_default()?;
             let vendors = vs::read(&mut c)?;
@@ -2203,6 +2207,14 @@ fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
                 std::fs::write(path, vs::render_sale_conditions_tsv(&sales, generator))?;
                 std::fs::write(path.with_file_name("vendor-condition-flags.tsv"), vs::render_condition_flags_tsv(&flags, generator))?;
                 println!("wrote {} ({} sales, {} flags)", path.display(), sales.len(), flags.len());
+            }
+            if let Some(path) = stock_out {
+                let packages = std::fs::read_to_string(resolve_repo_path("ps4/d1-server/crates/d1-responder/data/social/packages.tsv".as_ref()))?;
+                let vendors: std::collections::BTreeSet<usize> = packages.lines().filter_map(|l| l.split('\t').nth(1)?.parse().ok()).collect();
+                let mut rows = vs::read_sale_lists(&mut c, vs::IN_STOCK)?;
+                rows.retain(|r| vendors.contains(&r.0));
+                std::fs::write(path, vs::render_package_stock_tsv(&rows, "d1-oracle vendor-sales write --stock-out"))?;
+                println!("wrote {} ({} sales)", path.display(), rows.len());
             }
             Ok(ExitCode::SUCCESS)
         }

@@ -139,7 +139,8 @@ pub fn follow_card(family: u8, account: u64) {
         let dir = crate::player_store::Config::from_env().map(|c| c.dir);
         is_off(account) && offline_friend(account, dir.as_deref()).is_some()
     };
-    if of_connection(conn).is_some_and(|i| i.account != account) && (of_account(account).is_some() || off()) {
+    let other = || of_account(account).is_some() || crate::bot_friends::is_friend(account) || off();
+    if of_connection(conn).is_some_and(|i| i.account != account) && other() {
         if let Ok(mut f) = followed().lock() {
             f.insert((conn, family, account), (0, false));
         }
@@ -156,7 +157,11 @@ pub fn unfollow_card(family: u8, account: u64) {
 /// The current player's card changed: every game that follows it is due the new one. Without the
 /// peer card's the others keep the gear it signed on with, and a gun equipped since does 1 damage to them.
 pub fn card_changed(family: u8) {
-    let account = current().unwrap_or_else(primary).account;
+    card_changed_of(family, current().unwrap_or_else(primary).account);
+}
+
+/// `account`'s card changed ([`card_changed`]).
+pub fn card_changed_of(family: u8, account: u64) {
     if let Ok(mut f) = followed().lock() {
         f.iter_mut().filter(|((_, c, a), _)| (*c, *a) == (family, account)).for_each(|(_, (_, due))| *due = true);
     }

@@ -845,6 +845,9 @@ pub enum SidecarMsg {
         xp: u32,
         #[serde(default)]
         incident: Option<u32>,
+        /// Strange Coins.
+        #[serde(default)]
+        coins: u32,
     },
     /// A round of the Prison of Elders is won: every present member is paid for it.
     PrisonRound { round: u32 },
@@ -7040,15 +7043,15 @@ impl ScriptBridge {
                 );
             }
             SidecarMsg::Announce { name_hash, player } => self.announce(name_hash, player.as_deref()),
-            SidecarMsg::PatrolMission { reputation, glimmer, xp, incident } => {
+            SidecarMsg::PatrolMission { reputation, glimmer, xp, incident, coins } => {
                 if let Ok(mut rewards) = self.config.rewards.lock() {
                     for c in present_of(&self.players, &self.left_players) {
-                        if let Err(e) = rewards.patrol_mission(c, reputation, glimmer, xp) {
+                        if let Err(e) = rewards.patrol_mission(c, reputation, glimmer, xp, coins) {
                             tracing::warn!("patrol mission for {c:?}: {e}");
                         }
                     }
                 }
-                tracing::info!("⭐ script bridge: a patrol mission is done: {reputation} Vanguard reputation, {glimmer} Glimmer and {xp} XP each");
+                tracing::info!("⭐ script bridge: a patrol mission is done: {reputation} Vanguard reputation, {glimmer} Glimmer, {coins} Strange Coins and {xp} XP each");
                 if let Some(name) = incident {
                     self.say_patrol_done(name);
                 }
@@ -8778,8 +8781,9 @@ pub(crate) mod tests {
         lifecycle: Vec<(&'static str, u32, usize)>,
         /// `(character key, kills)` from `enemy_killed`.
         kills: Vec<(u64, u32)>,
-        /// `(character key, reputation, Glimmer, XP)` from `patrol_mission`.
+        /// `(character key, reputation, Glimmer, XP)` from `patrol_mission`, and its Strange Coins.
         patrols: Vec<(u64, u32, u32, u32)>,
+        coins: u32,
         wrath: Vec<(String, u32)>,
         launches: u32,
         /// The fake sidecar sets pregame and the cinematic hold in its answer to `start`.
@@ -8941,8 +8945,10 @@ pub(crate) mod tests {
             s.lifecycle.push(("subclass", hash, at));
             Ok(())
         }
-        fn patrol_mission(&mut self, c: &CharacterRef, reputation: u32, glimmer: u32, xp: u32) -> Result<(), String> {
-            self.0.lock().unwrap().patrols.push((c.key(), reputation, glimmer, xp));
+        fn patrol_mission(&mut self, c: &CharacterRef, reputation: u32, glimmer: u32, xp: u32, coins: u32) -> Result<(), String> {
+            let mut s = self.0.lock().unwrap();
+            s.patrols.push((c.key(), reputation, glimmer, xp));
+            s.coins += coins;
             Ok(())
         }
         fn prison_round(&mut self, c: &CharacterRef, round: u32) -> Result<(), String> {
@@ -9482,6 +9488,9 @@ pub(crate) mod tests {
         let done = parse_sidecar_line(r#"{"type":"patrol_mission","reputation":40,"glimmer":50,"xp":250}"#).unwrap().unwrap();
         b.apply(done, t);
         assert_eq!(shared.lock().unwrap().patrols, [(u64::from_le_bytes([7; 8]), 40, 50, 250)]);
+        assert_eq!(shared.lock().unwrap().coins, 0);
+        b.apply(parse_sidecar_line(r#"{"type":"patrol_mission","reputation":100,"glimmer":500,"xp":750,"coins":2}"#).unwrap().unwrap(), t);
+        assert_eq!(shared.lock().unwrap().coins, 2);
         shared.lock().unwrap().patrols.clear();
         b.apply(parse_sidecar_line(r#"{"round":3,"type":"prison_round"}"#).unwrap().unwrap(), t);
         assert_eq!(shared.lock().unwrap().patrols, [(u64::from_le_bytes([7; 8]), 3, 0, 0)], "a round of the Prison");
@@ -9489,7 +9498,7 @@ pub(crate) mod tests {
         shared.lock().unwrap().bodies.clear();
         // With the incident of its kind (the test catalogue's name for 2840) he is told as well; another incident is not sent.
         for incident in [0x1000_0000 + 2840, 0x1000_0000 + 2841] {
-            b.apply(SidecarMsg::PatrolMission { reputation: 40, glimmer: 50, xp: 250, incident: Some(incident) }, t);
+            b.apply(SidecarMsg::PatrolMission { reputation: 40, glimmer: 50, xp: 250, incident: Some(incident), coins: 0 }, t);
         }
         run_for(&mut b, &mut t.clone(), 1.0, &mut Vec::new());
         let bodies = shared.lock().unwrap().bodies.clone();

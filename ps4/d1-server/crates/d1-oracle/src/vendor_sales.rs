@@ -349,12 +349,16 @@ pub fn parse_level_flags(table: &[u8]) -> Result<Vec<i32>> {
 /// A condition: expressions of `{u32 op, i32 arg}`, all of which must hold.
 pub type Conditions = Vec<Vec<(u32, i32)>>;
 
-/// The conditions of every sale of one vendor definition, by sale: the list at `+0x00` of the sale.
-pub fn parse_sale_conditions(b: &[u8]) -> Result<Vec<Conditions>> {
+/// Where a sale has its lists of conditions: what it asks for beside its price, and when the vendor has it at all.
+pub const ASKS_FOR: usize = 0x00;
+pub const IN_STOCK: usize = 0x58;
+
+/// The conditions of every sale of one vendor definition, by sale: the list at `+at` of the sale.
+pub fn parse_sale_conditions(b: &[u8], at: usize) -> Result<Vec<Conditions>> {
     let (count, first) = list(b, 0x28)?;
     (0..count)
         .map(|i| {
-            let (n, c0) = list(b, first + i * SALE_ELEMENT)?;
+            let (n, c0) = list(b, first + i * SALE_ELEMENT + at)?;
             (0..n)
                 .map(|k| {
                     let (m, t0) = list(b, c0 + k * 0x10)?;
@@ -371,24 +375,30 @@ pub fn parse_sale_conditions(b: &[u8]) -> Result<Vec<Conditions>> {
 pub fn parse_sale_levels(b: &[u8], levels: &[i32]) -> Result<Vec<(usize, usize)>> {
     let level = |term: &String| levels.iter().position(|f| *term == format!("f{f}")).map_or(0, |l| l + 1);
     let need = |c: &Conditions| c.iter().flat_map(|e| condition_terms(e).unwrap_or_default()).map(|t| level(&t)).max().unwrap_or(0);
-    Ok(parse_sale_conditions(b)?.iter().map(need).enumerate().filter(|(_, need)| *need > 0).collect())
+    Ok(parse_sale_conditions(b, ASKS_FOR)?.iter().map(need).enumerate().filter(|(_, need)| *need > 0).collect())
 }
 
 /// What a flag the sales' conditions read is: `(flag, kind, sub, the (progression, step)s that set it)`.
 pub type ConditionFlag = (u16, u8, u16, Vec<(u32, usize)>);
+
+/// Every sale with conditions in the list at `+at`, `(vendor, sale, conditions)`.
+pub fn read_sale_lists(content: &mut crate::oodle::Content, at: usize) -> Result<Vec<(usize, usize, Conditions)>> {
+    let (_, _, _, vendors) = content.entry_bytes_for_tag(VENDOR_TABLE_TAG)?;
+    let mut sales = Vec::new();
+    for v in parse_vendor_table(&vendors)?.into_iter().filter(|v| v.tag != 0 && v.tag != 0xFFFF_FFFF) {
+        let (_, _, _, def) = content.entry_bytes_for_tag(v.tag)?;
+        let of = parse_sale_conditions(&def, at)?;
+        sales.extend(of.into_iter().enumerate().filter(|(_, c)| !c.is_empty()).map(|(sale, c)| (v.index, sale, c)));
+    }
+    Ok(sales)
+}
 
 /// Every sale with conditions, `(vendor, sale, conditions)`, and the flags they read.
 pub fn read_sale_conditions(content: &mut crate::oodle::Content) -> Result<(Vec<(usize, usize, Conditions)>, Vec<ConditionFlag>)> {
     let (_, _, _, progressions) = content.entry_bytes_for_tag(PROGRESSION_TABLE_TAG)?;
     let steps = parse_step_flags(&progressions)?;
     let (_, _, _, table) = content.entry_bytes_for_tag(FLAG_TABLE_TAG)?;
-    let (_, _, _, vendors) = content.entry_bytes_for_tag(VENDOR_TABLE_TAG)?;
-    let mut sales = Vec::new();
-    for v in parse_vendor_table(&vendors)?.into_iter().filter(|v| v.tag != 0 && v.tag != 0xFFFF_FFFF) {
-        let (_, _, _, def) = content.entry_bytes_for_tag(v.tag)?;
-        let of = parse_sale_conditions(&def)?;
-        sales.extend(of.into_iter().enumerate().filter(|(_, c)| !c.is_empty()).map(|(sale, c)| (v.index, sale, c)));
-    }
+    let sales = read_sale_lists(content, ASKS_FOR)?;
     let read: std::collections::BTreeSet<u16> =
         sales.iter().flat_map(|s| s.2.iter().flatten()).filter(|t| t.0 == 1).map(|t| t.1 as u16).collect();
     let flags = read
@@ -413,6 +423,16 @@ pub fn render_sale_conditions_tsv(rows: &[(usize, usize, Conditions)], generator
         s.push_str(&format!("{vendor}\t{sale}\t{}\n", conditions.iter().map(text).collect::<Vec<_>>().join(";")));
     }
     s
+}
+
+/// The package stock TSV, written as [`render_sale_conditions_tsv`].
+pub fn render_package_stock_tsv(rows: &[(usize, usize, Conditions)], generator: &str) -> String {
+    let table = render_sale_conditions_tsv(rows, generator);
+    let body = table.lines().filter(|l| !l.starts_with("# what") && !l.starts_with("# on")).collect::<Vec<_>>().join("\n");
+    format!(
+        "# when a package can give what its contents vendor lists: the year's release flags (5998, 6029) and the class's (2509 Titan, 2487\n\
+         # Hunter, 2516 Warlock). Written as vendor-sale-conditions.tsv; a sale that is not here is always in it.\n{body}\n"
+    )
 }
 
 /// The condition flags TSV: `flag kind sub steps`.
@@ -809,7 +829,7 @@ mod tests {
         }
         assert_eq!(parse_sale_levels(&b, &levels).unwrap(), [(0, 3)]);
         assert_eq!(parse_step_flags(&{ table[0x30 + PROGRESSION] ^= 1; table }).unwrap(), [(2532, CHARACTER_LEVEL, 1), (2543, CHARACTER_LEVEL, 2), (2554, CHARACTER_LEVEL, 3)]);
-        let conditions = parse_sale_conditions(&b).unwrap();
+        let conditions = parse_sale_conditions(&b, ASKS_FOR).unwrap();
         assert_eq!(conditions, [vec![vec![(1, 2554)], vec![(1, 5021)]], vec![vec![(1, 484), (1, 2543), (3, -1)]]]);
         let rows: Vec<_> = conditions.into_iter().enumerate().map(|(k, c)| (38, k, c)).collect();
         assert!(render_sale_conditions_tsv(&rows, "test").ends_with("\nvendor\tsale\tcondition\n38\t0\t1:2554;1:5021\n38\t1\t1:484,1:2543,3:4294967295\n"));

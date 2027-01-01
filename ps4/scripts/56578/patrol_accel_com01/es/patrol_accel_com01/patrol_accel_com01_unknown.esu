@@ -89,7 +89,8 @@ def run():
                 announce_incident(0xd4f5c804 + random_range(0, 1))
             step(kind, turn + 2)
     if not dropped:
-        pay_patrol_mission(100, 500, 750, 0x38e1fd1c)
+        # the 2 Strange Coins are a placeholder (ours): that it pays some is known, how many is not
+        pay_patrol_mission(100, 500, 750, 0x38e1fd1c, 2)
         objective_of(kind).show_complete()
         sleep(2.4)
         announce_incident(0x01d5ba2c + random_range(0, 2))

@@ -72,7 +72,7 @@ const NODES: [u32; 4] = [433, 1432, 2280, 3418];
 
 pub const GLIMMER: u32 = 3_159_615_086;
 const HADIUM_FLAKE: u32 = 3_164_836_593;
-const STRANGE_COIN: u32 = 0x679a_9d15;
+pub const STRANGE_COIN: u32 = 0x679a_9d15;
 const MOTE_OF_LIGHT: u32 = 0x37e1_f531;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

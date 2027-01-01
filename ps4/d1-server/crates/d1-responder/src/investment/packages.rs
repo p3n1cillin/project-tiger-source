@@ -18,10 +18,13 @@
 //! - eligibility: the vendor's progression rank, as the player store keeps it
 //!   (`PlayerStore::reputation`), less the packages of that progression already claimed
 //!   (`investment.packages.<progression>`): one package a rank;
+//! - a faction offers up to four (its Package, Armor, Chroma and Weapons), and each package item names the vendor that lists
+//!   what it holds (`packages.tsv`);
 //! - contents ([`package_contents`]): **500 Glimmer** (both live packages; `package.glimmer`
-//!   stand-in), **one gear item** from the package vendor's sales (the manifest's "Guaranteed
-//!   Item"), for the character's class, seeded by character, progression and rank
-//!   (`package.pick`, stand-in: the live servers rolled it), and for a faction package (not the
+//!   stand-in), **one item** of that list's "Guaranteed Item", of those its conditions give the character's class
+//!   ([`in_stock`]), seeded by character, progression and rank
+//!   (`package.pick`, stand-in: the live servers rolled it), by chance up to two of its "Possible Items" that the account
+//!   does not have (`package.possible`), and for a faction package (not the
 //!   Vanguard's or the Crucible's) **4 Motes of Light** (the Dead Orbit package, one capture;
 //!   `package.motes` stand-in). The capture's "+4 of material slot 6" is not named, so not given.
 //! - the push, as live: account (Glimmer), profile (Motes, the item's slot), the new item.
@@ -44,9 +47,14 @@ use crate::rewards::currencies::{GLIMMER, MOTE_OF_LIGHT, STRANGE_COIN};
 pub const PACKAGE_GLIMMER: u32 = 500;
 pub const FACTION_PACKAGE_MOTES: u32 = 4;
 pub const GUNSMITH_PACKAGE_COINS: u32 = 4;
+/// `package.possible`: at most so many of a package's "Possible Items", and the chance in 1000 of each. Both are Project Golden
+/// Age's: the items' texts only say "up to 2" of Eververse's boxes, and the chance is its estimate.
+pub const PACKAGE_POSSIBLE: u32 = 2;
+pub const PACKAGE_POSSIBLE_PER_MILLE: u32 = 250;
 /// The package token's client bucket: reward pseudo-items, granted and never kept.
 const TEMPORARY: u8 = 0x13;
 const QUEST_ITEMS: u8 = 0x0f;
+#[cfg(test)]
 pub(crate) const GEAR_BUCKETS: [u8; 8] = [0x02, 0x03, 0x04, 0x07, 0x08, 0x09, 0x0a, 0x0b];
 
 pub(super) fn sales() -> &'static std::collections::HashMap<(u8, u16), crate::vendor::Sale> {
@@ -135,11 +143,12 @@ fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]
     Ok(notes.join("; "))
 }
 
-/// What a package gives: `(content, amount)` stacks and gear items (content index, level shown).
+/// What a package gives: `(content, amount)` stacks, the guaranteed item, and the possible ones that came.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Contents {
     pub stacks: Vec<(u16, u32)>,
-    pub gear: Vec<(u16, i32)>,
+    pub items: Vec<Prize>,
+    pub extras: Vec<Prize>,
     pub rules: Vec<&'static str>,
 }
 
@@ -147,8 +156,8 @@ fn class_fits(content: u16, class: u32) -> bool {
     super::talents::item_def(content).is_some_and(|d| d.class_type == 3 || d.class_type == class)
 }
 
-/// A package's contents for `vendor`'s progression at `rank`, for a character of `class`.
-pub fn package_contents(vendor: u8, rank: u32, character: u64, class: u32) -> Contents {
+/// The contents of `vendor`'s package `token` for a character of `class` at `rank`. `owned`: what the account has or had.
+pub fn package_contents(vendor: u8, token: u16, rank: u32, character: u64, class: u32, owned: &dyn Fn(u16) -> bool) -> Contents {
     let t = crate::tables::tables();
     let mut c = Contents::default();
     let Some(v) = t.vendors.get(&vendor) else { return c };
@@ -156,37 +165,45 @@ pub fn package_contents(vendor: u8, rank: u32, character: u64, class: u32) -> Co
         c.stacks.push((g, PACKAGE_GLIMMER));
         c.rules.push("package.glimmer");
     }
-    let package_vendors = crate::vendors::reputation::package_vendors(t, v.progression);
-    let faction = package_vendors.iter().filter_map(|i| t.vendors.get(i)).all(|p| !p.name.contains("Vanguard") && !p.name.contains("Crucible"));
-    let gunsmith = package_vendors.is_empty() && crate::vendors::Market::new(t, sales()).kind(vendor) == crate::vendors::Kind::Gunsmith;
+    let list = t.packages.get(&token).and_then(|p| t.vendors.get(&p.0));
+    let gunsmith = list.is_none() && crate::vendors::Market::new(t, sales()).kind(vendor) == crate::vendors::Kind::Gunsmith;
     if gunsmith {
         if let Some(coin) = crate::content::item_index(STRANGE_COIN) {
             c.stacks.push((coin, GUNSMITH_PACKAGE_COINS));
             c.rules.push("package.coins");
         }
     }
-    if faction && (gunsmith || !package_vendors.is_empty()) {
+    if gunsmith || list.is_some_and(|l| !l.name.contains("Vanguard") && !l.name.contains("Crucible")) {
         if let Some(m) = crate::content::item_index(MOTE_OF_LIGHT) {
             c.stacks.push((m, FACTION_PACKAGE_MOTES));
             c.rules.push("package.motes");
         }
     }
-    let mut pool: Vec<(u16, i32)> = package_vendors.iter().flat_map(|&pv| {
-        let mut k: Vec<_> = sales().iter().filter(|((sv, _), s)| *sv == pv && s.instanced && GEAR_BUCKETS.contains(&s.bucket)).map(|((_, n), s)| (*n, s.item, s.item_level)).collect();
-        k.sort();
-        k.into_iter().map(|(_, i, level)| (i, level))
-    }).filter(|i| class_fits(i.0, class)).collect();
+    let seed = character ^ (u64::from(v.progression) << 20) ^ u64::from(rank);
+    let titled = |title: &str| -> Vec<(u16, Prize)> {
+        let Some(l) = list else { return Vec::new() };
+        (0..l.sales).filter(|n| t.category_title(l.index, *n).starts_with(title)).filter_map(|n| Some((n, prize(l.index, n, class)?))).collect()
+    };
+    let mut pool: Vec<Prize> = titled("Guaranteed").into_iter().map(|p| p.1).collect();
     if gunsmith {
         pool = sales().iter().filter(|((sv, n), s)| *sv == vendor && s.instanced && t.category_title(vendor, *n) == crate::vendors::armsday::ARMSDAY_DELIVERY)
-            .map(|(_, s)| (s.item, s.item_level)).collect();
+            .map(|(_, s)| (s.item, 1, true, s.item_level)).collect();
         pool.sort();
+        pool.dedup_by_key(|i| i.0);
     }
-    pool.dedup_by_key(|i| i.0);
     if !pool.is_empty() {
-        let seed = character ^ (u64::from(v.progression) << 20) ^ u64::from(rank);
-        let k = crate::vendors::pick(seed, pool.len(), 1)[0];
-        c.gear.push(pool[k]);
+        c.items.push(pool[crate::vendors::pick(seed, pool.len(), 1)[0]]);
         c.rules.push("package.pick");
+    }
+    // A condition of a possible item is "not owned yet".
+    let asks = |n: u16| list.is_some_and(|l| !crate::vendors::conditions::of(l.index, n).is_empty());
+    let mut possible: Vec<Prize> = titled("Possible").into_iter().filter(|(n, p)| !asks(*n) || !owned(p.0)).map(|p| p.1).collect();
+    let mut rng = crate::rewards::Rng::new(!seed);
+    for _ in 0..PACKAGE_POSSIBLE {
+        if rng.chance(PACKAGE_POSSIBLE_PER_MILLE) && !possible.is_empty() {
+            c.extras.push(possible.swap_remove(rng.range(0, possible.len() as u32 - 1) as usize));
+            c.rules.push("package.possible");
+        }
     }
     c
 }
@@ -200,11 +217,25 @@ pub fn is_bag(content: u16) -> bool {
 /// One thing a package can give: `(content, quantity, instanced, level shown)`.
 type Prize = (u16, u32, bool, i32);
 
+/// Whether the contents vendor `vendor` has its sale `n` for a character of `class`, by the sale's own conditions
+/// (`vendor/package-stock.tsv`): of a faction's two sets of armour and weapons the Rise of Iron one, not the Taken King's.
+/// Every Guardian here has both releases; any other flag (an event's, a book's second copy) is taken as not set.
+fn in_stock(vendor: u8, n: u16, class: u32) -> bool {
+    type Stock = std::collections::HashMap<(u8, u16), crate::director::Rule>;
+    static S: std::sync::OnceLock<Stock> = std::sync::OnceLock::new();
+    const RELEASED: [u16; 2] = [5998, 6029];
+    /// Titan, Hunter, Warlock.
+    const CLASSES: [u16; 3] = [2509, 2487, 2516];
+    let stock = S.get_or_init(|| crate::vendors::conditions::parse(include_str!("../../../../../fixtures/56578/vendor/package-stock.tsv")));
+    let flag = |f: u16| if RELEASED.contains(&f) || CLASSES.get(class as usize) == Some(&f) { 2 } else { 0 };
+    stock.get(&(vendor, n)).is_none_or(|rule| rule.iter().all(|e| crate::director::eval(e, &flag, &|_| 0) == Some(true)))
+}
+
 /// The sale `n` of `vendor` as a prize, if a character of `class` can use it.
 fn prize(vendor: u8, n: u16, class: u32) -> Option<Prize> {
     let t = crate::tables::tables();
     let s = sales().get(&(vendor, n))?;
-    let fits = t.items.get(&s.item).is_none_or(|i| i.class == 3 || u32::from(i.class) == class);
+    let fits = in_stock(vendor, n, class) && t.items.get(&s.item).is_none_or(|i| i.class == 3 || u32::from(i.class) == class);
     fits.then(|| (s.item, t.rules.get(&(vendor, n)).map_or(1, |r| r.quantity), s.instanced, s.item_level))
 }
 
@@ -236,6 +267,11 @@ fn bag_contents(content: u16, class: u32, seed: u64) -> Vec<Prize> {
         }
         if title.contains("(All)") {
             out.extend(prize(v, n, class));
+            continue;
+        }
+        // A box of the Rise of Iron book: "three pieces [...] (one per class)".
+        if title == "Guaranteed Items (3)" {
+            out.extend((0..3).find_map(|class| prize(v, n, class)));
             continue;
         }
         let group = sales().get(&(v, n)).and_then(|s| t.packages.get(&s.item));
@@ -271,6 +307,20 @@ pub fn open(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, R
     Ok(what)
 }
 
+fn give_prize(s: &mut Snapshot, (item, quantity, instanced, level): Prize, template: &[u8]) -> Result<String, Refusal> {
+    if instanced {
+        let soid = s.give_instance(item, at_level(template, item, level)).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+        return Ok(format!("{item} as {soid:#x}"));
+    }
+    let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
+    let cap = crate::tables::tables().items.get(&item).map_or(cap, |i| cap.min(i.max_stack));
+    let n = s.give(item, quantity, cap).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+    if n < quantity {
+        return Err(Refusal::new(Status::NoRoom, format!("content {item}: the stack is full")));
+    }
+    Ok(format!("{n} of {item}"))
+}
+
 fn open_in(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Refusal> {
     let key = format!("investment.opened.{content}");
     let opened = s.attribute(&key).and_then(|x| x.as_u64()).unwrap_or(0);
@@ -281,19 +331,8 @@ fn open_in(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<String, Re
     // Taken first: the last of a stack frees the slot its contents may need.
     s.take(content, 1).map_err(|e| Refusal::new(Status::NoFunds, e))?;
     let mut given = Vec::new();
-    for (item, quantity, instanced, level) in prizes {
-        if instanced {
-            let soid = s.give_instance(item, at_level(template, item, level)).map_err(|e| Refusal::new(Status::NoRoom, e))?;
-            given.push(format!("{item} as {soid:#x}"));
-        } else {
-            let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
-            let cap = crate::tables::tables().items.get(&item).map_or(cap, |i| cap.min(i.max_stack));
-            let n = s.give(item, quantity, cap).map_err(|e| Refusal::new(Status::NoRoom, e))?;
-            if n < quantity {
-                return Err(Refusal::new(Status::NoRoom, format!("content {item}: the stack is full")));
-            }
-            given.push(format!("{n} of {item}"));
-        }
+    for p in prizes {
+        given.push(give_prize(s, p, template)?);
     }
     s.set_attribute(&key, json!(opened + 1));
     Ok(format!("package {content} opened: {} [package.pick]", given.join(", ")))
@@ -424,16 +463,21 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         if rank <= claimed {
             return Err(Refusal::new(Status::NotAvailable, format!("{name}: rank {rank}, {claimed} package(s) claimed")));
         }
-        let c = package_contents(v.index, claimed + 1, s.character, s.class_type);
+        let had = crate::player_store::view(|p| p.acquired().clone()).unwrap_or_default();
+        let owned = |content: u16| s.quantity(content) > 0 || !crate::acquired::flags([content]).is_disjoint(&had);
+        let c = package_contents(v.index, row.item, claimed + 1, s.character, s.class_type, &owned);
         let mut given = Vec::new();
         for &(content, n) in &c.stacks {
             let cap = crate::content::item_hash(content).map_or(u32::MAX, crate::rewards::currencies::cap);
             let g = s.give(content, n, cap).map_err(|e| Refusal::new(Status::NoRoom, e))?;
             given.push(format!("{g} of {content}"));
         }
-        for &(content, level) in &c.gear {
-            let soid = s.give_instance(content, at_level(template, content, level)).map_err(|e| Refusal::new(Status::NoRoom, e))?;
-            given.push(format!("{content} as {soid:#x}"));
+        for &p in &c.items {
+            given.push(give_prize(s, p, template)?);
+        }
+        for &p in &c.extras {
+            // No room for an extra must not hold the package back.
+            given.push(give_prize(s, p, template).unwrap_or_else(|e| format!("not {}: {}", p.0, e.why)));
         }
         s.set_attribute(&claimed_key(v.progression), json!(claimed + 1));
         return Ok(format!("{name} package {} (rank {rank}, interaction {a}/{b}): {} [{}]", claimed + 1, given.join(", "), c.rules.join(", ")));
@@ -567,10 +611,11 @@ mod tests {
         let what = interact(&mut s, 13, 5, 0, 114, &[0; 0xB8]).unwrap();
         assert_eq!(s.quantity(crate::content::item_index(GLIMMER).unwrap()), 500, "{what}");
         assert_eq!(s.quantity(crate::content::item_index(MOTE_OF_LIGHT).unwrap()), 4);
-        let gear = *s.elements.keys().next().expect("a gear item");
+        let gear = s.given[0];
         assert!(matches!(s.locate(gear), Some(super::super::snapshot::Place::Profile { .. })), "the inventory, not the Postmaster");
         assert_ne!(super::super::snapshot::profile_bucket(match s.locate(gear) { Some(super::super::snapshot::Place::Profile { slot, .. }) => slot, _ => 0 }), Some(0x10));
-        assert_eq!(s.log, vec![Touch::Account, Touch::Profile, Touch::Item(gear)], "the live order");
+        let order: Vec<Touch> = [Touch::Account, Touch::Profile].into_iter().chain(s.given.iter().map(|i| Touch::Item(*i))).collect();
+        assert_eq!(s.log, order, "the live order; a possible item comes after the guaranteed one");
         // One package a rank.
         assert_eq!(interact(&mut s, 13, 5, 0, 114, &[0; 0xB8]).unwrap_err().status, Status::NotAvailable);
     }
@@ -578,12 +623,48 @@ mod tests {
     #[test]
     fn the_gunsmiths_package_has_a_delivery_weapon_motes_and_coins() {
         let t = crate::tables::tables();
-        let c = package_contents(25, 1, 7, 1);
+        let package = |rank| package_contents(25, 4802, rank, 7, 1, &|_| false);
+        let c = package(1);
         let count = |hash| c.stacks.iter().find(|s| Some(s.0) == crate::content::item_index(hash)).map(|s| s.1);
         assert_eq!((count(GLIMMER), count(MOTE_OF_LIGHT), count(STRANGE_COIN)), (Some(500), Some(4), Some(4)));
-        assert!(matches!(c.gear[..], [(gun, level)] if sales().iter().any(|((v, n), s)| *v == 25 && (s.item, s.item_level) == (gun, level)
-            && t.category_title(25, *n) == "Armsday Delivery") && t.items[&gun].tier == 5), "{:?}", c.gear);
-        assert!((2..40).any(|rank| package_contents(25, rank, 7, 1).gear != c.gear), "not always the same one");
+        assert!(matches!(c.items[..], [(gun, 1, true, level)] if sales().iter().any(|((v, n), s)| *v == 25 && (s.item, s.item_level) == (gun, level)
+            && t.category_title(25, *n) == "Armsday Delivery") && t.items[&gun].tier == 5), "{:?}", c.items);
+        assert!((2..40).any(|rank| package(rank).items != c.items), "not always the same one");
+    }
+
+    /// Every package a vendor hands out for a rank: its own list, the Rise of Iron set, the class's.
+    #[test]
+    fn each_package_gives_what_its_own_list_has_for_the_class() {
+        let t = crate::tables::tables();
+        let tokens: Vec<(u8, u16)> = sales().iter().filter(|(k, r)| r.bucket == TEMPORARY && t.packages.contains_key(&r.item) && !t.vendors[&k.0].inhibit_buying).map(|(k, r)| (k.0, r.item)).collect();
+        assert!(tokens.len() >= 24, "{tokens:?}");
+        for &(vendor, token) in &tokens {
+            let (list, mut extras) = (t.packages[&token].0, 0);
+            let guaranteed = |p: &Prize| (0..t.vendors[&list].sales).any(|n| sales()[&(list, n)].item == p.0 && t.category_title(list, n).starts_with("Guaranteed"));
+            for (rank, class) in (0..120).flat_map(|r| (0..3).map(move |c| (r, c))) {
+                let c = package_contents(vendor, token, rank, 7, class, &|_| false);
+                assert!(c.items.len() == 1 && guaranteed(&c.items[0]), "{token}: {c:?}");
+                assert!(c.items.iter().chain(&c.extras).all(|p| class_fits(p.0, class) || t.items[&p.0].class == 3), "{token}, class {class}: {c:?}");
+                extras += c.extras.len();
+            }
+            assert!((120..240).contains(&extras), "{token}: {extras} in 360, two chances of a quarter each");
+        }
+        // Dead Orbit's Armor is armour, its Weapons are weapons, and neither is of the Taken King's sets.
+        let item = |token, rank| package_contents(13, token, rank, 7, 1, &|_| false).items[0].0;
+        assert!((0..60).all(|r| matches!(t.items[&item(4781, r)].bucket, 0x07..=0x0b) && matches!(t.items[&item(4782, r)].bucket, 0x02..=0x04)));
+        assert!((0..200).all(|r| !matches!(item(4780, r), 5417..=5421 | 5093..=5098)));
+        // A shader that is owned does not come again.
+        let owned = |c: u16| t.items[&c].bucket == 0x1b;
+        assert!((0..200).all(|r| package_contents(13, 4780, r, 7, 1, &owned).extras.iter().all(|p| !owned(p.0))));
+    }
+
+    #[test]
+    fn a_rise_of_iron_box_has_a_piece_for_each_class() {
+        for bag in 6391..=6395 {
+            let mut classes: Vec<u8> = bag_contents(bag, 0, 3).iter().map(|p| crate::tables::tables().items[&p.0].class).collect();
+            classes.sort();
+            assert_eq!(classes, [0, 1, 2], "{bag}");
+        }
     }
 
     #[test]

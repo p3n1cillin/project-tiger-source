@@ -40,7 +40,7 @@
 //!   migration.
 //!
 //! **Placeholders.** Score and time limits, round counts and most points are the content's ([`pvp::RecordRules`]). Every
-//! mercy lead, reputation amount, the countdown, the round break, the pairing window and the rematch delay is
+//! reputation amount, the countdown, the round break, the pairing window and the rematch delay is
 //! a labelled stand-in (`crucible.json`'s evidence, [`DriverConfig`]). The notes say what a captured
 //! match would settle (notes/ps4-56578-crucible-wire-2026-11-06.md).
 
@@ -92,6 +92,8 @@ pub mod incidents {
     /// is "Overtime!", and one the catalogue has no name for, "Capture the Zone!".
     pub const OVERTIME: (u32, u32) = (2720, 0xB1A2_03CA);
     pub const CAPTURE_THE_ZONE: (u32, u32) = (1882, 0x7C85_275A);
+    /// "Mercy Rule Active", about nobody (0). The catalogue has no name for it; which it is was found by Project Golden Age.
+    pub const MERCY_RULE: (u32, u32) = (2401, 0x9C36_D571);
 }
 
 /// What one client report says about the match.
@@ -144,6 +146,11 @@ pub fn classify(names: &[u32]) -> Vec<Report> {
 
 /// The kills a zone's own object reports for its defenders and attackers, and what they are in the mode record's points.
 const ZONE_KILLS: [(&str, &str); 2] = [("pvp_dominion_zone_defense_kill", "zone_defense_kill"), ("pvp_dominion_zone_offense_kill", "zone_offense_kill")];
+
+/// The kinds of a kill, by the incidents its report lists: a precision kill with a heavy weapon is both.
+fn kinds_of(of: &[u32]) -> Vec<&'static str> {
+    pvp::KILL_KINDS.iter().filter(|(_, rows)| rows.iter().any(|r| of.contains(r))).map(|(name, _)| *name).collect()
+}
 
 /// The faction a match's reputation goes to, with its progression name in the manifest
 /// (`ps4/fixtures/56578/progression/progression-curves.tsv`).
@@ -465,6 +472,8 @@ pub enum Publish {
     Round,
     /// The round's time is over: the zone that decides it opens, and the clock has its time.
     Tiebreaker,
+    /// The clock has another time left than it had.
+    Clock,
     /// An incident of the game's by its index, and the side it names.
     Incident { index: u32, team: Option<i32> },
     /// An incident the match host says itself, by its name.
@@ -1204,12 +1213,14 @@ impl MatchDriver {
     /// `victim` died of this kill; it is the killer's if it was an enemy's.
     fn defeated(&mut self, k: PendingKill, victim: CharacterId) {
         let killer = (k.kind == Report::Kill).then_some(k.killer);
+        let kinds = kinds_of(&k.of);
         if let Some(killer) = killer {
             self.pay_kill(killer, Some(victim), k.of);
         }
         self.lives.insert(victim, Life { by: killer, ..Life::default() });
         self.streak_ends(victim);
         self.kill(killer, victim);
+        self.kind_points(killer, kinds);
     }
 
     /// Whose waiting assists are for `killer`'s defeat of `victim`.
@@ -1282,6 +1293,14 @@ impl MatchDriver {
         }
     }
 
+    /// What the kinds of a kill bring on top ([`pvp::KILL_KINDS`]).
+    fn kind_points(&mut self, killer: Option<CharacterId>, kinds: Vec<&'static str>) {
+        for name in kinds.into_iter().filter(|_| killer.is_some()) {
+            let fx = self.m.handle(MatchEvent::Incident { name: name.into(), player: killer, team: None });
+            self.apply(fx);
+        }
+    }
+
     /// Unpaired reports past the window: a kill nobody died for still scores the kill; a death
     /// nobody claimed is a death with no killer.
     fn flush(&mut self, now: Millis) {
@@ -1292,6 +1311,7 @@ impl MatchDriver {
                 let fx = self.m.handle(MatchEvent::Incident { name: "player_kill".into(), player: Some(k.killer), team: None });
                 self.apply(fx);
                 self.zone_kill(Some(k.killer));
+                self.kind_points(Some(k.killer), kinds_of(&k.of));
                 self.pay_kill(k.killer, None, k.of);
             }
         }
@@ -1365,6 +1385,11 @@ impl MatchDriver {
                 },
                 MatchEffect::Scoreboard(_) => board = true,
                 MatchEffect::RoundWon { round, team } => self.round_ends(round, team),
+                MatchEffect::Mercy => {
+                    tracing::info!("⭐ crucible: host {:#018x}: the mercy rule is active", self.setup.host);
+                    self.published.push(Publish::Clock);
+                    self.published.push(Publish::Incident { index: incidents::MERCY_RULE.0, team: None });
+                }
                 MatchEffect::Ended(r) => {
                     // The final board goes out before the results: 0xAB9B80 reads the UI store at 6.
                     self.publish_board();
@@ -1628,12 +1653,13 @@ pub(crate) mod tests {
         for (control, players) in [(0x8431_E527, 12), (0xD94C_9686, 12)] {
             let m = rules(control, &Launched::default());
             assert_eq!((m.goal(), m.time_limit_s, m.max_players, m.team_size), (Some(20000), Some(720), players, 6));
-            assert_eq!((points(&m, "player_kill"), points(&m, "zone_captured"), points(&m, "player_assist")), (Some((100.0, Both)), Some((75.0, Both)), Some((50.0, Player))));
+            assert_eq!((points(&m, "player_kill"), points(&m, "zone_captured"), points(&m, "player_assist")), (Some((100.0, Both)), Some((75.0, Both)), Some((50.0, Both))));
+            assert_eq!((points(&m, "precision_kill"), points(&m, "super_kill"), points(&m, "player_revive"), m.mercy), (Some((10.0, Both)), Some((25.0, Both)), Some((50.0, Player)), Some([0.6, 0.2])));
         }
         let m = rules(0x5459_EC33, &Launched::default());
         let r = m.rounds.as_ref().unwrap();
         assert_eq!((r.wins_needed, r.time_limit_s, r.respawn, m.max_players), (5, Some(90), false, 6));
-        assert_eq!(points(&m, "player_kill"), None, "a round is won, not a score");
+        assert_eq!((points(&m, "player_kill"), points(&m, "precision_kill"), m.mercy), (None, None, None), "a round is won, not a score");
         // Crimson Doubles is played in rounds, two a side; Freelance plays the entry's mode, a Salvage here.
         let crimson = rules(0x5606_93E9, &Launched { record: Some(0xE432_E9B9), ..Default::default() });
         assert_eq!((crimson.id.as_str(), crimson.max_players, crimson.team_size, crimson.goal()), ("crimson_doubles", 4, 2, Some(5)));
@@ -1871,6 +1897,40 @@ pub(crate) mod tests {
         let mut m = play(0x5DBE_3FC3);
         m.zone(0, 3, Some(0), 10_100);
         assert_eq!(worth(&mut m, 1, 2), 0.0);
+    }
+
+    /// A kind of kill brings its points on top, for the side too; where a kill is worth nothing, so is its kind.
+    #[test]
+    fn a_kind_of_kill_brings_its_points() {
+        let c = pvp_objectives::tests::catalog();
+        // The bounties' table of what a kill was (`d1_kill_kinds.py`) says the same of every incident it has.
+        let table = include_str!("../../d1-responder/data/social/kill-kinds.tsv");
+        for (kind, rows) in pvp::KILL_KINDS {
+            for r in rows {
+                assert_eq!(c.payload_selector(*r), Some(1), "{r} is of a kill");
+                let Some(words) = table.lines().find_map(|l| l.strip_prefix(&format!("{r}\t"))) else { continue };
+                let melee = ["throwing_knife", "shoulder_charge", "burning_punch", "blink_strike", "scorch"];
+                let said = |w: &str| words.split(',').any(|x| x == w);
+                assert!(if kind == "melee_kill" { melee.into_iter().any(said) } else { said(kind.trim_end_matches("_kill")) }, "{kind} {r}: {words}");
+            }
+        }
+        for (mode, flavour, each) in [("clash", None, [100.0, 110.0, 120.0, 125.0, 125.0]), ("mayhem", Some("mayhem"), [1000.0, 1100.0, 1200.0, 1250.0, 1250.0]), ("zone_control", None, [0.0; 5]), ("supremacy", None, [0.0; 5])] {
+            let d = data();
+            let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+            let mut m = MatchDriver::new(MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, mode, flavour), expected_players: Some(2), fireteams: vec![] }, shared(&rewards), 0).unwrap();
+            m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+            m.join(Member::new(identity(2, 22), Some(1), 22), 0);
+            m.tick(10_000);
+            // Plain, a headshot, a thrown knife to the head, a Super, a heavy weapon's headshot.
+            for (n, of) in [&[][..], &[3193, 665], &[2333, 428], &[1707], &[3549, 3193]].into_iter().enumerate() {
+                let was = (m.m.scoreboard.player_stat(id(1), pvp::score_hash()), m.m.scoreboard.team_score(0));
+                m.defeated(PendingKill { killer: id(1), kind: Report::Kill, of: of.to_vec(), at: 11_000 }, id(2));
+                let is = (m.m.scoreboard.player_stat(id(1), pvp::score_hash()), m.m.scoreboard.team_score(0));
+                assert_eq!((is.0 - was.0, is.1 - was.1), (each[n], each[n]), "{mode}: {of:?}");
+            }
+        }
+        assert_eq!(c.index_of(incidents::MERCY_RULE.1), Some(incidents::MERCY_RULE.0));
+        assert_eq!(c.payload_selector(incidents::MERCY_RULE.0), Some(0));
     }
 
     /// Zones score for the side whose they are, by the numbers of the mode's record.

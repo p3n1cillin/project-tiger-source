@@ -251,7 +251,11 @@ s32 scePadGetControllerInformation(s32 h, u8* info) {
     return 0;
 }
 HLE(libScePad)
-s32 scePadSetLightBar(s32 h, const void* p) { return 0; }
+s32 scePadSetLightBar(s32 h, const void* p) {
+    const u8* colour = p;  // red, green, blue
+    if (colour) d1_input_light(colour[0], colour[1], colour[2]);
+    return 0;
+}
 HLE(libScePad)
 s32 scePadSetVibration(s32 h, const void* p) {
     const u8* motors = p;  // large, then small

@@ -571,11 +571,11 @@ SEEN_NOTE = 'seen in recorded matches: notes/ps4-56578-crucible-limits-in-videos
 
 
 def mode(mid, name, teams, size, *, limit=None, time=None, rounds=None, tie='draw', kill=100, extra=(),
-         objective=None, mercy=None, kind='stand-in', seen=''):
+         objective=None, kind='stand-in', seen=''):
     """`seen`: what recorded matches show of the limits (two or more of them each)."""
     players = size if teams == 0 else teams * size
     return {'id': mid, 'name': name, 'teams': teams, 'team_size': size, 'max_players': players,
-            'score_limit': limit, 'time_limit_s': time, 'rounds': rounds, 'mercy_lead': mercy, 'tie': tie,
+            'score_limit': limit, 'time_limit_s': time, 'rounds': rounds, 'tie': tie,
             'scoring': kill_rules(kill) + [dict(e) for e in extra], 'objective': objective, 'type_hashes': [],
             'records': [], 'evidence': ev(kind, 'team sizes: the playlists\' manifest maxPlayers; ' + (f'{seen} ({SEEN_NOTE}); the rest: ' if seen else '') + LIMITS_SRC)}
 
@@ -613,14 +613,17 @@ POINTS = {
     'zone_captured': 'base_capture_score', 'zone_neutralized': 'base_neutralize_score', 'zone_held': 'base_zone_control_score',
     'zones_all': 'base_zone_control_domination_score', 'spark_scored': 'base_flag_capture_runner_score',
     'zone_defense_kill': 'control_defense_score', 'zone_offense_kill': 'control_offense_score',
+    # On top of the kill, by what it was done with.
+    'precision_kill': 'base_precision_kill_score', 'melee_kill': 'base_melee_kill_score', 'grenade_kill': 'base_grenade_kill_score',
+    'super_kill': 'base_super_kill_score', 'heavy_kill': 'base_heavy_kill_score',
 }
 # A Crest's worth and Zone Control's 5: only those modes have the options, their names are not known.
 CREST, ZONE_INTERVAL = 0xED33F095, 0x4D934ED3
 # What a kill brings on top with one, two or three zones held: only Control's records have the three. Recorded matches show the first two
 # (notes/crucible-modes/control.md).
 ZONE_KILLS = {'kill_with_1_zone': 0x3D34137D, 'kill_with_2_zones': 0xBF88B7AA, 'kill_with_3_zones': 0x1ED4689F}
-RECORDS_SRC = ("mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit and base_*_score. That kills and "
-               "objectives count for the side and the rest for the player alone is ours")
+RECORDS_SRC = ("mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit, mercy_rule_* and base_*_score. "
+               "Kills, assists and objectives count for the side too, as in recorded matches")
 
 
 # Whom a rule of a scoreboard definition counts for (its audience, a name's hash), as the client's report names them. The names of the
@@ -667,6 +670,10 @@ def record_rules(records, options):
                 'respawn_s': wait[int(h, 16)], 'zone_interval_s': int(have.get(ZONE_INTERVAL, 0)), 'board': int(board[int(h, 16)], 16)}
         if have.get(fnv1('use_round_scoring')):
             rule |= {'quick_wipe_timer': int(have[fnv1('quick_wipe_timer')]), 'hard_wipe_ui_seconds': have[fnv1('hard_wipe_ui_seconds')]}
+        if have.get(fnv1('mercy_rule_enabled')):
+            # What of score_to_win the leader has at least and the other side at most (the names and how they are read: Project Golden Age; the
+            # three recorded matches with a big lead agree, notes/crucible-modes).
+            rule['mercy'] = [have[fnv1('mercy_rule_winning_threshold')], have[fnv1('mercy_rule_losing_threshold')]]
         out.append(rule | {'points': points})
     return sorted(out, key=lambda r: r['hash'])
 

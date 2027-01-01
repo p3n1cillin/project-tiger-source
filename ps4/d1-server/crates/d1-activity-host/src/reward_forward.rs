@@ -622,8 +622,8 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         }
         self.send(drop_line(&target_of(character), serial, id, of)?)
     }
-    fn patrol_mission(&mut self, character: &crate::rewards::CharacterRef, reputation: u32, glimmer: u32, xp: u32) -> Result<(), String> {
-        self.send(patrol_line(&target_of(character), reputation, glimmer, xp)?)
+    fn patrol_mission(&mut self, character: &crate::rewards::CharacterRef, reputation: u32, glimmer: u32, xp: u32, coins: u32) -> Result<(), String> {
+        self.send(patrol_line(&target_of(character), reputation, glimmer, xp, coins)?)
     }
 
     fn public_event(&mut self, character: &crate::rewards::CharacterRef, tier: crate::open_world::EventTier, material: Option<u32>) -> Result<(), String> {
@@ -720,10 +720,11 @@ pub fn prison_round_line(target: &GrantTarget, round: u32) -> Result<String, Str
 }
 
 /// The control line for a finished patrol mission: `grant CHARACTER 0x00000000 completed rep=faction_fotc_vanguard:N
-/// stacks=GLIMMER:N xp=N source=patrol`.
-pub fn patrol_line(target: &GrantTarget, reputation: u32, glimmer: u32, xp: u32) -> Result<String, String> {
+/// stacks=GLIMMER:N[,STRANGE_COIN:N] xp=N source=patrol`.
+pub fn patrol_line(target: &GrantTarget, reputation: u32, glimmer: u32, xp: u32, coins: u32) -> Result<String, String> {
+    let coins = if coins > 0 { format!(",{}:{coins}", crate::gather::STRANGE_COIN) } else { String::new() };
     Ok(format!(
-        "grant {} 0x00000000 completed rep=faction_fotc_vanguard:{reputation} stacks={}:{glimmer} xp={xp} source=patrol",
+        "grant {} 0x00000000 completed rep=faction_fotc_vanguard:{reputation} stacks={}:{glimmer}{coins} xp={xp} source=patrol",
         target_word(target)?,
         crate::gather::GLIMMER
     ))
@@ -763,9 +764,10 @@ mod tests {
     #[test]
     fn a_patrol_mission_is_one_grant_line() {
         assert_eq!(
-            patrol_line(&GrantTarget::Key(0xD100_0000_0000_0101), 40, 50, 250).unwrap(),
+            patrol_line(&GrantTarget::Key(0xD100_0000_0000_0101), 40, 50, 250, 0).unwrap(),
             "grant 0xd100000000000101 0x00000000 completed rep=faction_fotc_vanguard:40 stacks=3159615086:50 xp=250 source=patrol"
         );
+        assert!(patrol_line(&GrantTarget::Key(1), 100, 500, 750, 2).unwrap().contains(" stacks=3159615086:500,1738186005:2 xp=750 "));
     }
 
     /// What the writer does with `lines` when `append` answers them: the tries it made, and how long it waited.

@@ -26,6 +26,15 @@ The emulator needs an arm64 KosmicKrisp Vulkan driver. For MetalFX upscaling, bu
 [shadexternals/mesa-kosmickrisp](https://github.com/shadexternals/mesa-kosmickrisp) with
 `patches/kosmickrisp-metalfx.patch` applied.
 
+Two more patches go on top of that one, in this order (both after Project Golden Age's Mac client):
+
+- `patches/kosmickrisp-shader-cache.patch` keeps compiled shaders on disk between starts.
+- `patches/kosmickrisp-barriers.patch` puts the wait between two encoders at the start of the second. Golden Age
+  measured about 48 frames a second before and 52 after, in its own client.
+
+They apply to the Mesa this repository pins. Nobody has run this project's clients with them yet: if something
+flickers or crashes, build the driver without them first and say which one it was.
+
 ### Known gaps
 
 - Tested on one Mac only: M5, 16 GB, macOS 27.3, game build 56578, local server.
