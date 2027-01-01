@@ -35,6 +35,7 @@ export const OV = {
   neverReported: 60, // s (open value, ours): how long after its placement a squad the client has not reported alive is waited on
   idle: 180, // s (open value, ours): a fight that had a clock before goes on once nothing in it changed for this long
   idleLast: 240, // s (open value, ours) with one body left: 600 until a player gave up on a sniper on a ledge after 210 (27 December)
+  idleSeen: 600, // s (open value, ours): the same for a squad that did notice somebody, a lone one too, never a boss
   logEvery: 60, // s (open value, ours): how often a wait that is still holding (a standing squad, a boss never seen, no reports yet) writes a line
 };
 
@@ -187,6 +188,11 @@ const STILL = `    # ours: a loss, a new body and a new placement all change one
     if waited and not seen and not done and not fell and not never and sq.was_reported_alive() and still >= ${OV.idle}:
         done = true
         print("@WORLD@: " + label + " is alive but has noticed nobody for ${OV.idle} s, going on without it")
+    # ours: one that did notice somebody, after ${OV.idleSeen} s: the game never takes that word back (a tester looked for the last enemy of Outbound
+    # Signal's ship for 20 minutes)
+    if waited and not done and not fell and not never and sq.was_reported_alive() and still >= ${OV.idleSeen}:
+        done = true
+        print("@WORLD@: nothing changed about " + label + " for ${OV.idleSeen} s, going on without it")
 `;
 const STILL_FOR = `# -1: not placed, so it says nothing about the fight
 def still_for():
