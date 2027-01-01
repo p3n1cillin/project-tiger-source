@@ -40,6 +40,7 @@ mod tests {
     use super::*;
     use crate::investment::counts::{counts, Event};
     use crate::investment::husk::Kills;
+    use crate::player_store::PlayerStore as _;
 
     /// "Gather Weapon Data" counts a hand cannon's kill with the telemetry on, and none without it.
     #[test]

@@ -34,7 +34,7 @@
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # `medal:` is also the words of the activity host's own: `DEEDS` in its pvp_driver.rs (a zone, the Spark, a Crest) and patrol_kind in
 # completion.rs. An objective listed with several events counts each.
-# A bounty that asks for more than the server sees (damage taken, a mask worn, a linked friend) is not listed: it would count wrongly.
+# A bounty that asks for more than the server sees (a mask or a faction's gear worn, a linked friend) is not listed: it would count wrongly.
 # What is a reading of ours or a placeholder says so in its text.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
@@ -682,3 +682,12 @@ objective	event	where	text
 461687449	event	2468353467	Iron Medallion (a placeholder: a public event in the Plaguelands)
 329284086	patrol	2468353467	Iron Medallion (a placeholder: any patrol in the Plaguelands)
 907308088	kill:fallen+ultra	2468353467	Dormant SIVA (a placeholder: Fallen Ultras in the Plaguelands)
+249913370	turnin:vendor=21	*	The True Meaning of War: Lord Shaxx's weekly bounties handed in (any he sells, within no week)
+3804727294	turnin:vendor=9	*	Elite Challenges: a Vanguard Weekly Elite bounty handed in (a guess: any Commander Zavala sells)
+3628749082	win	*	Returning Victor: the Crucible Daily on 3 days (a placeholder: won matches)
+126950791	event	2897855902	Depose the Court: Reciprocal Runes (a placeholder: a public event aboard)
+126950788	event	2897855902	Depose the Court: Stolen Runes (a placeholder: a public event aboard)
+126950789	event	2897855902	Depose the Court: Antiquated Runes (a placeholder: a public event aboard)
+2381005628	event	2897855902	Call Out Their Mightiest: Court of Oryx Champions (a placeholder: a public event aboard)
+1558092893	event	2897855902	Gather the Essence: Court of Oryx Champions (a placeholder: a public event aboard)
+1881000304	kill:fallen+ultra	4072959335	Hunt the Archon: the Archon Priest (a placeholder: any Fallen Ultra on Mars)
