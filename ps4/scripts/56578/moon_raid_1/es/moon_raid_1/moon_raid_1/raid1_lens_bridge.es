@@ -251,6 +251,8 @@ script sc_totems():
     specops_bridge_sentinel_3.rest()
     specops_bridge_sentinel_4.rest()
 
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 script sc_bridge():
     while not across:
         sleep_until(near_held() or far_held() or across, 0.25)
@@ -294,6 +296,7 @@ def stand():
     sleep(piece_seconds)
     specops_lens_bridge.solid()
     stands = true
+    feed.announce("0xB5377FC1")  # The bridge is fully formed
     to_bridge_gravity.deactivate()
     o_bridge_poison.create()
     o_bridge_volume.create()
@@ -304,6 +307,8 @@ def hold():
 
 # It goes to pieces from the end that grew last, quickly (a player's memory). Its harm lasts as long as there is any of it.
 def fall(from_near):
+    if stands:
+        feed.announce("0x5D249420")  # The bridge is deconstructing
     stands = false
     specops_lens_sigil.dim()
     specops_lens_sigil_far.dim()
@@ -323,16 +328,16 @@ def fall(from_near):
 def climb():
     if near() > 0 and climbed <= crossings:
         climbed = crossings + 1
-        put(sq_cliff_thrall, obj_nearside, 5)
-        put(sq_cliff_thrall_upper, obj_nearside, 6)
-        put(sq_cliff_thrall_lower, obj_nearside, 7)
+        put(sq_cliff_thrall, obj_nearside, 6)
+        put(sq_cliff_thrall_upper, obj_nearside, 7)
+        put(sq_cliff_thrall_lower, obj_nearside, 8)
 
 # The Swordbearers, one after the other while the bridge stands and somebody is left on this side. The next one comes when somebody has brought his sword
 # over and the Gatekeeper there is dead, or when nobody has for a while.
 script sc_swords():
     while not across:
         sleep_until(stands and near() > 0, 0.5)
-        put(sq_red_knight, obj_nearside, 1)
+        put(sq_red_knight, obj_nearside, 2)
         sleep_until(sq_red_knight.alive_count() == 0 or across, 0.5)
         came = arrivals
         sleep_until_timeout(arrivals > came or across, sword_seconds)
@@ -406,32 +411,33 @@ def few_far():
     n = n + sq_far_left_wizard.alive_count() + sq_far_right_wizard.alive_count()
     return n <= 1 + 2 * far() and n <= crowded
 
-# From the stairs on the left, on the right and in the middle, by turns.
+# From the stairs on the left, on the right and in the middle, by turns. Whose task is whose is the hash of its name (Project Golden Age's reading, checked
+# against the rows); the three exploders (3 upper, 4 mid, 5 lower) and the middle acolytes (1) are what was left over.
 script sc_near_waves():
     turn = 0
     while not across:
         if turn == 0:
             put(sq_near_lower_aco[0], obj_nearside, 0)
-            put(sq_near_upper_thrall[0], obj_nearside, 11)
+            put(sq_near_upper_thrall[0], obj_nearside, 12)
         if turn == 1:
-            put(sq_near_upper_aco[0], obj_nearside, 10)
-            put(sq_near_lower_thrall[0], obj_nearside, 8)
-            put(sq_near_lower_exploder, obj_nearside, 8)
+            put(sq_near_upper_aco[0], obj_nearside, 11)
+            put(sq_near_lower_thrall[0], obj_nearside, 9)
+            put(sq_near_lower_exploder, obj_nearside, 5)
         if turn == 2:
-            put(sq_near_mid_aco[0], obj_nearside, 14)
-            put(sq_near_mid_thrall[0], obj_nearside, 13)
-            put(sq_near_upper_knight[0], obj_nearside, 12)
+            put(sq_near_mid_aco[0], obj_nearside, 1)
+            put(sq_near_mid_thrall[0], obj_nearside, 14)
+            put(sq_near_upper_knight[0], obj_nearside, 13)
         if turn == 3:
             put(sq_near_lower_aco[1], obj_nearside, 0)
-            put(sq_near_upper_aco[1], obj_nearside, 10)
-            put(sq_near_mid_exploder, obj_nearside, 13)
+            put(sq_near_upper_aco[1], obj_nearside, 11)
+            put(sq_near_mid_exploder, obj_nearside, 4)
         if turn == 4:
-            put(sq_near_lower_knight[0], obj_nearside, 9)
-            put(sq_near_upper_thrall[1], obj_nearside, 11)
-            put(sq_near_upper_exploder, obj_nearside, 11)
+            put(sq_near_lower_knight[0], obj_nearside, 10)
+            put(sq_near_upper_thrall[1], obj_nearside, 12)
+            put(sq_near_upper_exploder, obj_nearside, 3)
         if turn == 5:
-            put(sq_near_lower_thrall[1], obj_nearside, 8)
-            put(sq_near_mid_thrall[1], obj_nearside, 13)
+            put(sq_near_lower_thrall[1], obj_nearside, 9)
+            put(sq_near_mid_thrall[1], obj_nearside, 14)
         turn = (turn + 1) % 6
         sleep(near_wave_seconds)
         sleep_until(across or few_near(), 1)
@@ -482,6 +488,7 @@ script sc_last():
         else:
             seconds = 0
     across = true
+    feed.announce("0xF3F82210")  # The path forward is clear
     # a Gatekeeper that is still there needs a sword, and no Swordbearer comes any more
     for i in range(0, 4):
         if sq_blue_knight[i].alive_count() > 0:

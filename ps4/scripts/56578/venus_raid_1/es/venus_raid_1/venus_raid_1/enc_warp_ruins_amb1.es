@@ -49,6 +49,8 @@ object vex_infinity_portal_gate
 venus_raid_1_tower venus_raid_warp_ruins_tower
 static_array<object, 7> candy_dynamic_objects
 static_array<object, 3> candy_explosive_objects
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 bool spire_stands = false
 bool opening_done = false
 # Open values.
@@ -122,6 +124,7 @@ script sc_opening():
     sc_watch.wake()
     sleep(1)
     venus_raid_warp_ruins_tower.begin()
+    feed.announce("0xD6DBE213")  # The Spire is forming
     for small in small_ones():
         small.rouse()
     while not venus_raid_warp_ruins_tower.stands():
@@ -132,6 +135,7 @@ script sc_opening():
             sleep(1)
             venus_raid_warp_ruins_tower.go(1)
     spire_stands = true
+    feed.announce("0x5BC804A4")  # The Spire has been activated!
     venus_raid_warp_ruins_tower.fire()
     sleep(2)
     right_switch_pillar.retire()

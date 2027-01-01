@@ -58,8 +58,6 @@ const OWN_WAITS = {
   "enc_raid_throne_relic:sc_future": "a gate keeper and his guards",
 };
 
-const NO_MEMBERS = new Set(["raid_promise:sq_fallen_spawn_points"]);
-
 const files = readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => /\.es[pu]?$/.test(f) && !/_squadwait\.esu$/.test(f)).map((f) => {
   const lines = readFileSync(join(SCRIPTS, f), "utf8").split(/\r?\n/).map((l) => (l.trimStart().startsWith("#") ? "" : l.replace(/\s+#[^"]*$/, "")));
   const blocks = [];
@@ -187,7 +185,7 @@ describe("no script waits for ever on a squad", () => {
       for (const squad of namedInWaits(file)) {
         checked += 1;
         // a squad the export gives no member archetype is not tracked (carry.mjs hasMembers())
-        if (!slots.has(squad) && !NO_MEMBERS.has(`${file.world}:${squad}`)) problems.push(`${file.path}: ${squad}`);
+        if (!slots.has(squad)) problems.push(`${file.path}: ${squad}`);
       }
     }
     assert.ok(checked > 2000, `many squads checked (${checked})`);

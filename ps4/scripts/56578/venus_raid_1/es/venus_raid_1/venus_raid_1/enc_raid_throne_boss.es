@@ -64,6 +64,8 @@ player_monitor pm_future bind(tv_future)
 timer ultra_minotaur_enrage_timer
 encounter_handle enc_raid_throne
 encounter_handle enc_raid_music
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 int enrage_seconds = 480   # his patience
 int first_sending = 24     # from the start of the fight to the first sending
 int oracle_seconds = 12    # what each Oracle is given
@@ -185,6 +187,7 @@ script sc_sendings():
         else:
             sq_ultra_minotaur__boss.execute(cs_send_future())
         sleep(1)
+        feed.announce("0x7D92BEED")  # Atheon opens the timestream
         enc_raid_throne.arm(side_now, false)
         storm()
         sleep(1)
@@ -236,6 +239,7 @@ script sc_cloud_goes():
 
 script sc_harpies():
     obj_harpy_missiles.reset()     # their ways can be taken again
+    feed.announce("0x5FD3E5B3")  # Atheon sends forth the Supplicants
     turn = 0
     while true:
         sq = sq_harpy_adds[turn]
@@ -284,6 +288,7 @@ def missed(all):
     return false
 
 def vengeance():
+    feed.announce("0x9DB08108")  # Guardians make their own fate
     vengeances = vengeances + 1
     if vengeances > 1:
         enc_raid_music.atheon_weakens()
@@ -302,7 +307,10 @@ def doom():
 
 # His patience has run out: Harpies from everywhere, and no end of them.
 script sc_enrage():
+    sleep(enrage_seconds - 60)  # "about seven minutes" of his eight, in the guides
+    feed.announce("0x2006906B")  # ENRAGE IS NEAR!
     sleep_until(ultra_minotaur_enrage_timer.is_expired())
+    feed.announce("0xE3156440")  # ENRAGED!
     while true:
         for i in range(0, 4):
             sq = sq_harpy_enrage_adds[i]

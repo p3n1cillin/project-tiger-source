@@ -111,6 +111,8 @@ def group_dead(squads):
             ok = false
     return ok
 
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 @startup()
 script ss_abyss():
     for i in range(0, 4):
@@ -122,6 +124,12 @@ script ss_abyss():
     sq_knights_finale.set_objective(obj_finale)
     sq_shrieker_finale.set_objective(obj_finale)
     sq_ogres.set_objective(obj_finale)
+    # the tasks by their names' hashes and places (Project Golden Age's reading, checked against the rows)
+    sq_ogres.set_task(1)
+    sq_knights[1].set_task(1)
+    for i in range(0, 2):
+        sq_final_wizards[i].set_objective(obj_finale)
+        sq_final_wizards[i].set_task(3 + i)
 
 # Called once as the phase starts, ahead of every wait: the arm must not come
 # after the party's report.
@@ -196,6 +204,7 @@ script sc_triggered_5():
 script sc_abyss():
     of_darkness_snare.add_all_players()
     ho_darkness_snare.set_filter(of_darkness_snare)
+    feed.announce("0xAEC75F6E")  # A Dark Burden weighs upon your Light
     o_darkness_snare_protection.create()
     for obj in o_darkness_snare_protection_bridge:
         obj.create()

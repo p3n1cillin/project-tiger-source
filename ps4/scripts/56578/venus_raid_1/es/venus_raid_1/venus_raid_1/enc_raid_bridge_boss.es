@@ -39,6 +39,8 @@ timer teleport_timer
 timer expulsion_timer
 action_point ps_ultra_hydra_teleport
 object o_raid_pit_secret
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 int enrage_seconds = 480
 int expulsion_seconds = 20
 int teleport_seconds = 10
@@ -86,6 +88,7 @@ def stand_at(place):
         sq.set_task(5 + place)
 
 def calls_minotaurs():
+    feed.announce("0x92071DED")  # The Templar calls for its Minotaurs
     count = 2
     if minotaurs_called == 0:
         count = 1
@@ -204,6 +207,7 @@ script sc_rituals():
             enraged = true
         for o in oracle:
             o.unmark()
+        feed.announce("0xEA793FBE")  # The Templar summons its Oracles
         if enraged:
             for o in oracle:
                 if not o.standing:

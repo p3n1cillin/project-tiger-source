@@ -174,8 +174,9 @@ script sc_guard():
     pt_intro.reset()
     sleep_until(pt_intro.is_triggered())
     s_roar.start()
-    place_group([sq_fallen_spawn_points, sq_intro], obj_infantry)
-    sleep_until(group_dead([sq_fallen_spawn_points, sq_intro]))
+    # sq_fallen_spawn_points has no body in the rows: waiting for it only cost the minute until the wait gave up (Project Golden Age's finding)
+    place_group([sq_intro], obj_infantry)
+    sleep_until(group_dead([sq_intro]))
     for plate in o_servitor_plate:
         plate.create()
     ready = true
