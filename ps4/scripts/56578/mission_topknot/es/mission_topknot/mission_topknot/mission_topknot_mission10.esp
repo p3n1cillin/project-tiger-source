@@ -7,8 +7,9 @@
 # cinematic after the completion; which cinematic it is is not observed, so that this phase is
 # that one is inferred from its name and its cinematic row (pf_190_swd) and it is scripted last.
 # The activity is completed as the phase starts (that run shows the completion before the
-# cinematic), then the cinematic plays. The lifetime then ends the game after the results (30
-# follows the #506 scripts' usage, unverified). What the cinematic shows is not written; playback
+# cinematic), then the cinematic plays. The lifetime then ends the game at once
+# (the live capture: results and end in one tick,
+# notes/ps4-56578-wire-catalog-2026-11-05.md). What the cinematic shows is not written; playback
 # is never on the wire.
 
 mission_topknot_cutscene pf_190_swd
@@ -16,7 +17,7 @@ mission_topknot_cutscene pf_190_swd
 script init(): pass
 
 script complete():
-    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
+    c_lifetime_script_utilities.get_lifetime_sensor().end_game()  # at once, as recorded: the next film or activity follows
 
 script main():
     set_activity_complete()

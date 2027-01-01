@@ -245,7 +245,7 @@ const REGICIDE = {
     ["7", "`phase_topknot_goto_orb`", "`tower` (136)", "go to the orb", "`bundle_efe9269e`", "the bridge at its kickoff trigger, the outer door and the shroud door's squads at the platform before it (each after 60 s at the latest, ours), the orb volume, which opens the inner door"],
     ["8", "`phase_topknot_deadking_opening_orb`", "`orb` (104)", "the opening stage", "`bundle_d07a6888`", "the first stage's squads and the Dead King; done once the stage is dead (ours)"],
     ["9", "`phase_topknot_deadking_closing_orb`", "`orb` (104)", "the closing stage", "`bundle_d07a6888`", "the later stages in six steps (ours); done once the Dead King's squad is dead (ours)"],
-    ["10", "`phase_topknot_cri_outro`", "`orb` (104)", "none (inferred)", "none", "`set_activity_complete()`, then the cinematic, then the lifetime's `end_game(30)`"],
+    ["10", "`phase_topknot_cri_outro`", "`orb` (104)", "none (inferred)", "none", "`set_activity_complete()`, then the cinematic, then the lifetime's `end_game()`, at once"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",
   replay: "`phase_topknot_assault_wall` begins at 23 s, `phase_topknot_goto_tower` 236, `phase_topknot_assault_tower` 259, `phase_topknot_henchmen_tower` 342, `phase_topknot_goto_shroud` 448, `phase_topknot_goto_orb` 470, `phase_topknot_deadking_opening_orb` 492, `phase_topknot_deadking_closing_orb` 535, `phase_topknot_cri_outro` 659, `activity_complete` at about 660 s with 32 assists (the first phase begins at 0 s)",
