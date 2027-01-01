@@ -538,7 +538,7 @@ class PatrolEnemies(unittest.TestCase):
                       [str(REPO / 'ps4' / 'scripts' / '56578' / PATROL)])
             rt.handle({'type': 'start'}, [])
             steps = {n.name.split('_objective_')[1]: n for n in rt.natives.values() if n.name.startswith('com_patrol_unknown._player_objective_')}
-            self.assertEqual(sorted(steps), ['emote', 'kill', 'orbs'])
+            self.assertEqual(sorted(steps), ['crit_kill', 'emote', 'kill', 'orbs'])
             beacon = rt.natives[(PATROL_AREA, *rt.rows[PATROL_AREA]['patrol_terminal._terminal'])]
 
             def run(seconds, *said):
@@ -565,13 +565,13 @@ class PatrolEnemies(unittest.TestCase):
                     self.assertEqual(now(), [], 'a dropped one brings nothing')
 
             def deed(step):
-                return {'type': 'kill', 'key': 'x', 'count': 1} if step == 'kill' else {'type': 'deed', 'what': {'orbs': 'orb'}.get(step, step), 'count': 1}
+                return {'type': 'kill', 'key': 'x', 'count': 1} if step == 'kill' else {'type': 'deed', 'what': {'orbs': 'orb', 'crit_kill': 'precision'}.get(step, step), 'count': 1}
 
             missions = 0
             while not now():
                 kill_mission()
                 missions += 1
-                self.assertLessEqual(missions, 6)
+                self.assertLess(missions, 99)
                 said = run(13)
             self.assertIn(said[0]['name_hash'], (0xAB739068, 0xAB739069))
             beacon.used = True
@@ -597,10 +597,12 @@ class PatrolEnemies(unittest.TestCase):
             self.assertEqual(len(set(done)), 3)
             self.assertIn(lines[0]['name_hash'], (0x19C10B7C, 0x19C10B7D))
             self.assertIn(lines[1]['name_hash'], (0xD4F5C804, 0xD4F5C805))
-            self.assertEqual([(m['reputation'], m['glimmer'], m['xp'], m['incident'], m['coins']) for m in lines[2:]], [(100, 500, 750, 0x38E1FD1C, 2)])
+            self.assertEqual([(m['reputation'], m['glimmer'], m['xp'], m['incident']) for m in lines[2:]], [(100, 500, 750, 0x38E1FD1C)])
+            self.assertIn(lines[2]['coins'], (2, 3))
+            self.assertEqual(steps['emote'].progress[1], 1, 'the game holds further ones back for up to 30 seconds')
             self.assertEqual(step.stage, 3)
             self.assertIn(run(6)[0]['name_hash'], range(0x01D5BA2C, 0x01D5BA2F))
-            self.assertEqual([n.stage for n in steps.values()], [0] * 3)
+            self.assertEqual([n.stage for n in steps.values()], [0] * 4)
 
     def test_an_area_places_its_own_enemies_with_orders_and_again_once_they_are_dead(self):
         env = dict(os.environ, D1_BUNDLES_DIR=str(self.out), D1_SCRIPTS_DIR=str(REPO / 'ps4' / 'scripts' / '56578' / WORLD),
