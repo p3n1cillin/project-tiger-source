@@ -63,6 +63,13 @@
 //   stale map      0x324893 mov r8d,[rdi+8]; dec r8d: a hash is looked up in the map of a parent's definition, and the map can be
 //                  gone by then (fault at 0x3248A7, two seconds after a Crucible match, while the orbit loaded). Its size is a
 //                  power of two. Anything else, or more than its 16-bit answers can name: the function's own "not found".
+//   missing callback 0x1CFCA0 turns the number of a callback into its function. For one that isn't there (any more) it leaves null, and
+//                  none of its 28 callers asks before the call (jump to 0 from 0x3553C3, one player). They get a function that does
+//                  nothing and returns 0 instead: there is nothing that could have been called.
+//   blank update   0xB54D3F mov rax,[rsp+0x70]; test byte [rax],2: an object waits to send an update in which no field is marked, and
+//                  the game halts ("Injecting an update into gameworld with a blank update mask", one player in a mission). Its own
+//                  request (0xB56538) never asks for such an update; what blanks one that waits is not known. The wait is called
+//                  off: there is nothing in it to send.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -72,7 +79,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 16
+#define NGUARDS 18
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -81,7 +88,8 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)",
                                        "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)",
                                        "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)",
-                                       "definition map that is gone (eboot+0x324870)"};
+                                       "definition map that is gone (eboot+0x324870)", "missing callback (eboot+0x1cfca0)",
+                                       "blank update (eboot+0xb54d3f)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -284,6 +292,48 @@ static int stale_map(u64* count) {
            d1_pointer_guard(0x324893, span, sizeof span, D1_GUARD_RDI, size, sizeof size, span, sizeof span, 0x32489A, NULL, 0, 0x3248C6, count);
 }
 
+static int missing_callback(u64* count) {  // both sites or neither
+    static const u8 zero[8] = {0x48, 0xC7, 0x43, 0x08, 0, 0, 0, 0}, test[4] = {0x85, 0xFF, 0x74, 0x25};  // mov qword [rbx+8],0; test edi,edi; je
+    static const u8 span[8] = {0x48, 0x8B, 0x40, 0x08, 0x48, 0x89, 0x43, 0x10};                          // mov rax,[rax+8]; mov [rbx+0x10],rax
+    static const u8 next[9] = {0x48, 0x89, 0x4B, 0x08, 0x48, 0x83, 0xC4, 0x08, 0x5B};                    // mov [rbx+8],rcx; add rsp,8; pop rbx
+    u8 nothing[] = {0xF0, 0x48, 0xFF, 0x05, 0, 0, 0, 0, 0x31, 0xC0, 0xC5, 0xF8, 0x57, 0xC0, 0xC3};       // count; xor eax,eax; vxorps xmm0,xmm0,xmm0; ret
+    u8* site = (u8*)(D1_EBOOT + 0x1CFCBB);
+    if (memcmp(site, zero, sizeof zero) || memcmp(site + 8, test, sizeof test) || memcmp(site + 0x2D, next, sizeof next)) return 0;
+    u8* t = d1_near_alloc((u64)site, sizeof nothing + 15);
+    if (!t) return 0;
+    t = (u8*)(((u64)t + 15) & ~15ull);  // the callers take an odd address for a virtual function's
+    if ((u64)t > 0x7FFFFFFF) return 0;  // what the store can hold
+    s32 d = (s32)((s64)(u64)count - (s64)(u64)(t + 8)), to = (s32)(u64)t;
+    memcpy(nothing + 4, &d, 4);
+    memcpy(t, nothing, sizeof nothing);
+    if (!d1_pointer_guard(0x1CFCE0, span, sizeof span, D1_GUARD_RCX, NULL, 0, span, sizeof span, 0x1CFCE8, NULL, 0, 0x1CFCEC, count)) return 0;
+    memcpy(site + 4, &to, 4);
+    d1_detour_track_code((u64)site, sizeof zero);
+    return 1;
+}
+
+// r12: the object's place in the table, in bytes. Its marked fields lie in one word, or in a list whose size is in the next one.
+static void on_update(u64* r, float* x) {
+    (void)x;
+    u8* e = (u8*)(D1_EBOOT + 0x28832D8 + r[4]);
+    if (!(e[0x78] & 2)) return;
+    u32 size = *(u32*)(e + 0x20);
+    const u32* marked = (u32*)(e + 0x18);
+    s32 n = 1;
+    if (((s32)(size << 18) >> 18 & ~1) == -2) {  // as 0xBAAE22 and 0x2C7650 read it
+        marked = *(u32**)marked;
+        n = (((s32)(size << 4) >> 18) + 31) >> 5;
+    }
+    for (s32 i = 0; i < n; i++)
+        if (marked[i]) return;
+    e[0x78] &= (u8)~2;
+    count(17);
+}
+static int blank_update(void) {
+    static const u8 span[5] = {0x48, 0x8B, 0x44, 0x24, 0x70}, next[5] = {0xF6, 0x00, 0x02, 0x74, 0x57};
+    return !memcmp((void*)(D1_EBOOT + 0xB54D44), next, sizeof next) && d1_detour(0xB54D3F, span, sizeof span, on_update);
+}
+
 static int session_result(u64* count) {
     static const u8 ask[] = {0x48, 0x8B, 0x07, 0x48, 0x8D, 0xB5, 0x70, 0xFE, 0xFF, 0xFF, 0xFF, 0x50, 0x28};  // the call for the error
     static const u8 span[] = {0xBF, 0x13, 0, 0, 0, 0xBE, 4, 0, 0, 0}, end[] = {0x48, 0x8B, 0x05, 0x01, 0x88, 0x3B, 0x02, 0x48, 0x85, 0xC0};
@@ -332,9 +382,9 @@ static int device_skip(void) {
 void d1_guards_install(void) {
     const char* e = getenv("D1_CRASH_GUARDS");
     if (e && *e == '0') { d1_log("[guard] D1_CRASH_GUARDS=0: the crash guards are left out"); return; }
-    g_counts = (u64*)d1_near_rw_alloc(D1_EBOOT + 0x4CD7EA, 128);
+    g_counts = (u64*)d1_near_rw_alloc(D1_EBOOT + 0x4CD7EA, sizeof g_seen);
     if (!g_counts) return;
-    memset(g_counts, 0, 128);
+    memset(g_counts, 0, sizeof g_seen);
     int ok = 0;
     {   // entity bucket
         static const u8 span[5] = {0x48, 0x23, 0x5C, 0x07, 0x08};
@@ -419,6 +469,8 @@ void d1_guards_install(void) {
     d1_log("[guard] session result: %s", session_result(&g_counts[11]) ? "on" : "NOT FOUND");
     d1_log("[guard] no definition: %s", no_definition(&g_counts[14]) ? "on" : "NOT FOUND");
     d1_log("[guard] stale map: %s", stale_map(&g_counts[15]) ? "on" : "NOT FOUND");
+    d1_log("[guard] missing callback: %s", missing_callback(&g_counts[16]) ? "on" : "NOT FOUND");
+    d1_log("[guard] blank update: %s", blank_update() ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();
