@@ -29,6 +29,10 @@ questline_hash	step	activities	name
 0x2addf94e	0	237	Dread Patrol
 0x353bb72c	0	265	A Ranger Lost
 0x353bb72c	1	247	A Ranger Found
+0x3d10fc52	6	226	Shadows at Twilight
+0x3d10fc52	7	226	Shadows at Twilight
+0x3d10fc52	9	253	Blood in the Garden
+0x3d10fc52	10	253	Blood in the Garden
 0x3f3ee6ac	1	333,334,337,338	Challenge of the Elders
 0x3fe5f79c	0	184,185,616	A Stranger's Call
 0x3fe5f79c	2	187,188,617	Ishtar Collective
@@ -46,6 +50,9 @@ questline_hash	step	activities	name
 0x7a5c38f9	0	90,426,427,428,480,502,517,646	The Wretched Eye
 0x851c4765	0	259,260,542	Paradox
 0x851c4765	4	227,228,535	Entropy's Pinnacle
+0x906cd700	0	278,279,549,600	The Promethean Code
+0x906cd701	0	77,82,300,301,328,451,452,467,472,489,494,513,633,638	The Undying Mind
+0x906cd702	0	250,251,252	Fear's Embrace
 0x94712b7f	0	261,262,543	Blighted Coven
 0x94712b7f	4	266,267,544	Kings of Decay
 0x97dfcda7	3	74,285,294,295,296,324,441,442,464,486,509,630	Shield Brothers
@@ -60,6 +67,7 @@ questline_hash	step	activities	name
 0xb1da3ace	4	209,210,531,589	Siege of the Warmind
 0xb1da3ace	6	211,212,532,590	The Wakening
 0xb1da3ace	8	79,282,303,312,321,435,436,469,491,506,561,562,563,566,569,635,651	Will of Crota
+0xb831a5a3	0	91,430,431,481,503,518,647	Sepiks Perfected
 0xbbe6286a	0	339	Pretender to the Throne
 0xbbe6286a	3	87,330,340,341,453,454,477,499,515,643	Blighted Chalice
 0xcbe65078	0	74,285,294,295,296,324,441,442,464,486,509,630	Shield Brothers

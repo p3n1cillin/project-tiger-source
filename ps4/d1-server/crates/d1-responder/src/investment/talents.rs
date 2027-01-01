@@ -121,7 +121,8 @@ pub fn activate(s: &mut Snapshot, item: u64, node: i8, template: &[u8]) -> Resul
     if let Some(done) = super::sleeper::activate(s, item, node, template) {
         return done;
     }
-    activate_and_become(s, item, node, template, &ContentCacheLoader)
+    let what = activate_and_become(s, item, node, template, &ContentCacheLoader)?;
+    Ok(what + &super::starter_quest::subclass_bought(s, item, template))
 }
 
 fn activate_and_become(s: &mut Snapshot, item: u64, node: i8, template: &[u8], content: &dyn GridLoader) -> Result<String, Refusal> {

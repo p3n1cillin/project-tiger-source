@@ -1287,7 +1287,11 @@ pub fn on_item_action(req: Vec<u8>) {
         }
         drop(guard);
         drop(own);
-        let module = decode_item_action(&req).ok().and_then(|(_, _, content, _)| crate::investment::sleeper::on_dismantled(content));
+        let content = decode_item_action(&req).ok().map(|r| r.2);
+        if let Some(word) = content.and_then(crate::investment::counts::salvage) {
+            crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(&word), 0);
+        }
+        let module = content.and_then(crate::investment::sleeper::on_dismantled);
         if let Some(what) = module {
             tracing::warn!("      ⭐ {what}");
         }

@@ -42,13 +42,16 @@ fn was(kill: &Kills, asked: &str) -> bool {
 /// What no kind of a kill says: what only the match knows of a Guardian's defeat (the activity host's `pvp_driver::kill_facts`), and only
 /// the host of an enemy's (`reward_forward::streak_facts`), and incidents of the client's own that `kill-kinds.tsv`
 /// has no word for (`buffed_kill`, `assist_proximity_killer`, `flanked_kill`).
-const MATCH_FACTS: [(u32, &str); 27] = [
+const MATCH_FACTS: [(u32, &str); 35] = [
     (100_001, "first_blood"), (100_002, "payback"), (100_003, "leading"), (100_004, "third_rapid"), (100_005, "second_in_life"), (100_006, "assisted"),
     (100_007, "fifth_in_life"), (100_008, "third_precision_in_life"), (100_009, "second_heavy_in_life"), (100_011, "mates_alive"),
     (100_012, "advantage"), (100_013, "runner_stopped"), (100_014, "with_runner"), (100_015, "super_multi"), (100_016, "sixth_with_type"),
     (100_017, "fireteam_assisted"), (100_018, "fireteam_fifth"),
     (100_101, "thirtieth_in_life"), (100_102, "fifth_rapid_heavy"), (100_103, "third_rapid_special"), (100_104, "fifth_rapid"), (100_105, "tenth_rapid"),
     (2485, "buffed"), (3337, "near_mate"), (3804, "flanked"),
+    // The telemetries that are on ([`super::telemetry`]).
+    (100_201, "telemetry_primary"), (100_202, "telemetry_special"), (100_203, "telemetry_auto_rifle"), (100_204, "telemetry_fusion_rifle"),
+    (100_205, "telemetry_hand_cannon"), (100_206, "telemetry_shotgun"), (100_207, "telemetry_scout_rifle"), (100_208, "telemetry_sniper_rifle"),
     // The Shield Brothers, each of them killed with a shotgun: an enemy of its own in the registry (which is which is a guess).
     (1557, "shield_brother_1"), (105, "shield_brother_2"),
 ];
@@ -143,6 +146,8 @@ pub enum Event<'a> {
     /// (`pvp_driver.rs` DEEDS, `completion.rs` patrol_kind). `fireteam_kill:N,N` and `team_kill:N,N`: a kill of theirs, and what
     /// it was. `died`: the player died.
     Medal(&'a str),
+    /// Reputation earned, as said by its progression's name.
+    Reputation(&'a str, u32),
     /// Experience earned.
     Xp(u32),
     /// Stacks out of a material node or a chest.
@@ -171,6 +176,23 @@ fn rules() -> &'static [Rule] {
             })
             .collect()
     })
+}
+
+/// Whether a row says what `objective` counts.
+#[cfg(test)]
+pub fn is_listed(objective: u32) -> bool {
+    rules().iter().any(|r| r.objective == objective)
+}
+
+/// Whether an objective counts the reputation of this progression.
+pub fn asks_for_reputation(name: &str) -> bool {
+    on() && rules().iter().any(|r| r.event.strip_prefix("reputation:") == Some(name))
+}
+
+/// The word for a Rare or Legendary weapon taken apart, of a kind the Gunsmith's quests ask parts of.
+pub fn salvage(content: u16) -> Option<String> {
+    crate::tables::rows(include_str!("../../data/social/weapon-kinds.tsv"))
+        .find(|r| r[1].split(',').any(|c| c.parse() == Ok(content))).map(|r| format!("salvage_{}", r[0]))
 }
 
 /// On with `1` (unset, empty or anything else: off).
@@ -217,6 +239,7 @@ impl Rule {
             }
             (Event::Patrol, "patrol") | (Event::Finished, "finish") | (Event::Public(_), "event") | (Event::Public(true), "event:gold") | (Event::PrisonChest, "chest") => 1,
             (Event::Xp(n), "xp") => n,
+            (Event::Reputation(of, n), rule) if rule.strip_prefix("reputation:") == Some(of) => n,
             (Event::Gathered(stacks), rule) if rule == "gather" || rule.starts_with("gather:") => {
                 let asked = rule.strip_prefix("gather:").and_then(|h| h.parse::<u32>().ok());
                 let wanted = |h: &u32| asked.map_or_else(|| crate::rewards::currencies::PLANETARY.contains(h), |a| a == *h);
@@ -457,7 +480,7 @@ mod tests {
             assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
                 || asked == Some("")
                 || ["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event == "trials/ib" || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || r.event == "trials/ib" || r.event.strip_prefix("reputation:").is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
                 || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || asked.is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
@@ -483,7 +506,7 @@ mod tests {
     fn kills_and_patrols_count_where_they_were_made() {
         let three = [Kills { count: 3, of: vec![], playlist: 0 }];
         let (mut mars, mut moon) = (items(Event::Kills(&three), "Blood in the Garden"), items(Event::Kills(&three), "Patrol the Moon"));
-        let anywhere = |c: &u16| *c != 7772; // Queen's Champion takes any enemy anywhere
+        let anywhere = |c: &u16| ![7623, 7659, 7772].contains(c); // Fast Striker and Queen's Champion take any enemy anywhere
         mars.retain(anywhere);
         moon.retain(anywhere);
         assert!(!mars.is_empty() && !moon.is_empty() && !mars.iter().any(|c| moon.contains(c)), "{mars:?} {moon:?}");
