@@ -5482,13 +5482,14 @@ void d1_draw_upscale(const D1UpMark* m) {
     D1UpMark aa = g_up.aa;
     g_up.aa.what = 0;
     g_up_bias = 0;
-    if (m->what != D1_UP_SCALE || !w || !h) goto out;
+    if ((m->what != D1_UP_SCALE && m->what != D1_UP_PLAIN) || !w || !h) goto out;
     // (with nothing drawn where the anti-aliasing should have put it, the scene is still where it was before)
     u32 at = aa.what && aa.to == m->color && !g_up_aa_done ? aa.color : m->color;
     g_up.to = (u64)m->to << 8;
     g_up.small = (u64)at << 8;
     g_up.w = w;
     g_up.h = h;
+    if (m->what == D1_UP_PLAIN) { d1_up_picture_missed(); goto out; }
     if (kind == D1_UP_OFF) goto out;
     begin_batch();
     if (!D.recording) goto out;

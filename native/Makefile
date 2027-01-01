@@ -196,6 +196,73 @@ build/mac/gpu_awake.o: mac/gpu_awake.m
 $(OBJS) $(DEV_OBJS): mac/mac_compat.h
 OBJS += $(MAC_OBJS)
 DEV_OBJS += $(MAC_OBJS)
+
+# FSR 3.1.4 as a Mac library (AMD's SDK 1.1.4 behind the ffx_api interface): the
+# upscaler shaders compiled with glslangValidator into build/fsr3, the ffx-api and
+# its VK backend into libd1fsr3.dylib, plus a smoke test. Not a default target;
+# the provider list is ours (fsr3_provider.cpp) and the blob lookup serves the
+# glslang compiled tables instead of AMD's offline compiled ones.
+ifneq ($(filter fsr3-mac,$(MAKECMDGOALS)),)
+ifeq ($(strip $(FFX_SDK)),)
+$(error fsr3-mac needs FFX_SDK, AMD's fidelityfx-sdk-1.1.4 tree)
+endif
+endif
+FSR3_CXXFLAGS := -std=c++17 -O2 -g -fPIC -fms-extensions -DFFX_BACKEND_VK=1 -include mac/fsr3/fsr3_compat.h \
+	-Ibuild/fsr3 -I$(FFX_SDK)/ffx-api/include -I$(FFX_SDK)/ffx-api/src -I$(FFX_SDK)/sdk/include \
+	-I$(FFX_SDK)/sdk/src/components/fsr3upscaler -I$(FFX_SDK)/sdk/src/backends/shared \
+	-I$(FFX_SDK)/sdk/src/shared -I/opt/homebrew/include -Wall -Wno-deprecated-declarations
+FSR3_OBJS := build/fsr3/ffx_api.o build/fsr3/ffx_provider_fsr3upscale.o build/fsr3/backends.o \
+	build/fsr3/validation.o build/fsr3/ffx_fsr3upscaler.o build/fsr3/ffx_assert.o build/fsr3/ffx_message.o \
+	build/fsr3/ffx_object_management.o build/fsr3/ffx_breadcrumbs_list.o build/fsr3/ffx_vk.o \
+	build/fsr3/fsr3_blobs.o build/fsr3/fsr3_provider.o build/fsr3/fsr3_vulkan.o
+
+build/fsr3/ffx_api.o build/fsr3/ffx_provider_fsr3upscale.o build/fsr3/backends.o build/fsr3/validation.o: build/fsr3/%.o: $(FFX_SDK)/ffx-api/src/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/ffx_fsr3upscaler.o: build/fsr3/%.o: $(FFX_SDK)/sdk/src/components/fsr3upscaler/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/ffx_assert.o build/fsr3/ffx_message.o build/fsr3/ffx_object_management.o \
+build/fsr3/ffx_breadcrumbs_list.o: build/fsr3/%.o: $(FFX_SDK)/sdk/src/shared/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+# Apple silicon has one memory type, local and host visible at once; AMD's search refuses it for textures.
+# The copy takes it when there is no purely local one (the build stops if AMD's line changes).
+build/fsr3/ffx_vk.cpp: $(FFX_SDK)/sdk/src/backends/vk/ffx_vk.cpp Makefile
+	@mkdir -p build/fsr3
+	sed 's/if (requestedProperties == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT \&\& (/if (bestCandidate != UINT32_MAX \&\& requestedProperties == VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT \&\& (/' $< > $@.tmp
+	test "$$(grep -c 'if (bestCandidate != UINT32_MAX && requested' $@.tmp)" = 1 && mv $@.tmp $@
+# a changed flag rebuilds them all: a stale object with another wchar_t size matches no name
+$(FSR3_OBJS): Makefile mac/fsr3/fsr3_compat.h
+build/fsr3/ffx_vk.o: FSR3_CXXFLAGS += -I$(FFX_SDK)/sdk/src/backends/vk
+build/fsr3/ffx_vk.o: build/fsr3/%.o: build/fsr3/%.cpp
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/fsr3_provider.o: build/fsr3/fsr3_blobs.h
+build/fsr3/fsr3_provider.o build/fsr3/fsr3_vulkan.o: build/fsr3/%.o: mac/fsr3/%.cpp mac/fsr3/fsr3_compat.h
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+build/fsr3/fsr3_blobs.o: build/fsr3/fsr3_blobs.cpp build/fsr3/fsr3_blobs.h
+	@mkdir -p $(@D)
+	$(CXX) $(FSR3_CXXFLAGS) -c -o $@ $<
+
+build/fsr3/fsr3_blobs.h: mac/fsr3/gen_shaders.py
+	@mkdir -p build/fsr3
+	FFX_SDK=$(FFX_SDK) python3 mac/fsr3/gen_shaders.py > build/fsr3/gen.log 2>&1; status=$$?; cat build/fsr3/gen.log; exit $$status
+build/fsr3/fsr3_blobs.cpp: build/fsr3/fsr3_blobs.h
+	@true
+
+build/fsr3/libd1fsr3.dylib: $(FSR3_OBJS)
+	$(CXX) -dynamiclib -o $@ $(FSR3_OBJS) -lc++
+
+build/fsr3/fsr3_mac_test: mac/fsr3/fsr3_mac_test.c
+	@mkdir -p $(@D)
+	$(CXX) -O2 -g -std=c++17 -fms-extensions -x c++ -Wall -o $@ $< -include mac/fsr3/fsr3_compat.h \
+	-I/opt/homebrew/include -I$(FFX_SDK)/ffx-api/include -I$(FFX_SDK)/sdk/include -Wl,-rpath,/opt/homebrew/lib
+
+.PHONY: fsr3-mac
+fsr3-mac: build/fsr3/libd1fsr3.dylib build/fsr3/fsr3_mac_test
+	./build/fsr3/fsr3_mac_test
 else
 OBJS += build/obj/stub.o
 DEV_OBJS += build/dev/stub.o
@@ -272,8 +339,13 @@ build/swapchain_test: tools/swapchain_test.c src/vk.c src/vk_int.h src/d1.h src/
 fsr_test: tools/fsr_test.c src/fsr.c src/spirv.c src/fsr.h src/spirv.h
 	$(CC) $(CPPFLAGS) -O2 -g -std=gnu11 -Wall -Wextra -Wno-missing-field-initializers -o $@ tools/fsr_test.c src/fsr.c src/spirv.c -lvulkan -lm
 
+# AMD's FSR 3.1 for Linux, from AMD's source: needs the network and glslang-tools (fsr31/build.sh). d1native runs without it.
+.PHONY: fsr31
+fsr31:
+	bash fsr31/build.sh
+
 clean:
-	rm -rf build d1native d1native-dev gcndis gcnxlate xlate_vktest fsr_test
+	rm -rf build d1native d1native-dev gcndis gcnxlate xlate_vktest fsr_test libd1fsr3.so libd1fsr3.LICENSE.txt
 
 .PHONY: all clean
 
@@ -289,7 +361,7 @@ CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
 # clock_hooks_test, film_fov_test and scene_test need the executable's own addresses, which a test program on Windows doesn't get.
-CHECK_SKIP := longjmp_test upscale_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test clock_hooks_test film_fov_test scene_test staging_spill_test precomp_test $(DRAW_TESTS) $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
+CHECK_SKIP := longjmp_test upscale_test upscale_fsr_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test clock_hooks_test film_fov_test scene_test staging_spill_test precomp_test $(DRAW_TESTS) $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
 CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
@@ -424,6 +496,9 @@ build/check/cvars_test: src/settings.c src/settings.h
 build/check/fsr_test: CHECK_SOURCES := src/fsr.c src/spirv.c
 build/check/fsr_test: CHECK_LIBS := -lvulkan
 build/check/fsr_test: src/fsr.c src/spirv.c
+build/check/upscale_fsr_test: CHECK_SOURCES := src/upscale_xess.c
+build/check/upscale_fsr_test: CHECK_LIBS := -lvulkan -ldl
+build/check/upscale_fsr_test: src/upscale.c src/upscale.h src/ffx_api.h src/upscale_xess.c
 
 build/check/%$(CHECK_SUFFIX): tools/%.c
 	@mkdir -p build/check

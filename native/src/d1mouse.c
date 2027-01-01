@@ -1750,6 +1750,19 @@ int d1_mouse_film(void) {
     return g_cui_ok && d1_mem_valid(EB + 0x273C150, 8) && film_camera();
 }
 
+// One signal for "a cinematic plays" (d1upscale.c skips its temporal work while it is up):
+//   - a pre-rendered Sofdec2 video is queued or playing (cui_video_playing, 0x33e150);
+//   - an in-engine film runs (the cinematic director at EB+0x273C150 holds the
+//     c_cinematic_camera, as the game's 0x8E39F0 asks);
+//   - the top CUI screen carries a cinematic component (the skip handler, the overlay data or a
+//     video widget). The film camera may stay after the film, and the screen may linger a frame:
+//     a leftover only costs the upscaling for a moment.
+int d1_cinematic_playing(void) {
+    if (cui_video_playing() || film_camera()) return 1;
+    u64 top = cui_top_input_screen(cui_mgr_live());
+    return top && cui_screen_is_cinematic(top);
+}
+
 // The first view after a film. When it goes on from where the film left it, the field of view opens from the film's to the
 // player's in half a second; after a cut it is the player's at once.
 static void film_over(u64 cam) {

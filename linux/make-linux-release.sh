@@ -14,7 +14,7 @@
 #   --emulator-commit the commit the AppImage was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "Linux build" line
 #   --native    d1native built from native/ of the base's source commit (needs --native-commit); it goes to native/d1native, with
-#               native/d1native.release naming that commit. Required when the base has native/, unless --allow-missing.
+#               native/d1native.release naming that commit, and so does libd1fsr3.so (FSR 3.1) when it lies beside it. Required when the base has native/, unless --allow-missing.
 #   --native-commit the commit --native was built from; it must be the one the base's RELEASE.txt names ("Source commit ...: <sha>")
 #   --emulator-note   free text for a "Linux emulator" line (e.g. which release the AppImage came from)
 #   --allow-missing   build a skeleton without servers or AppImage (for layout checks only; never publish it)
@@ -95,6 +95,8 @@ bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg
 if [[ -n "$native" ]]; then
     install -m 755 "$native" "$dst/native/d1native"
     printf '%s\n' "$scommit" > "$dst/native/d1native.release"
+    # FSR 3.1 (native/fsr31/build.sh) and AMD's licence, when they were built beside it
+    for f in libd1fsr3.so libd1fsr3.LICENSE.txt; do [[ ! -f "$(dirname "$native")/$f" ]] || install -m 644 "$(dirname "$native")/$f" "$dst/native/$f"; done
 fi
 mkdir -p "$dst/linux" "$dst/bin/linux/servers"
 install -m 755 "$lsrc/d1-linux.sh" "$dst/linux/d1-linux.sh"

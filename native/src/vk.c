@@ -1448,6 +1448,9 @@ static int dev_init(void) {
         g_eds3 = 0;
     }
 #endif
+#ifndef _WIN32
+    d1_up_set_vulkan(gipa, vk.inst);
+#endif
     d1_up_start(vk.inst, vk.dev, vk.pd, gdpa);
     { int fixed; d1_scene_want(d1_settings_resolution(&fixed)); }  // whether the scene goes through an upscaler is known from here
     vk.timeline = f12.timelineSemaphore;

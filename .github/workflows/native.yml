@@ -28,9 +28,11 @@ jobs:
       - name: Install Vulkan headers and software device
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers
+          sudo apt-get install -y --no-install-recommends libvulkan-dev mesa-vulkan-drivers glslang-tools
       - name: Build native (do not launch)
         run: make -j2 all
+      - name: Build FSR 3.1 from AMD's source (upscale_fsr_test runs it)
+        run: make fsr31
       - name: Run offline checks with lavapipe
         run: |
           icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)

@@ -105,6 +105,8 @@ if [[ $allow -eq 0 ]]; then
     for b in "${need_bins[@]}"; do install -m 755 "$servers/$b" "$dst/bin/macos/servers/$b"; done
     # the emulator: the folder that holds shadps4, as it is (the Vulkan driver files sit beside the program)
     cp -R "$(dirname "$emubin")/." "$dst/bin/macos/"
+    # our FSR 3 library beside the program, when it was built (native/Makefile's fsr3-mac target)
+    if [[ -f "$HERE/../native/build/fsr3/libd1fsr3.dylib" ]]; then install -m 755 "$HERE/../native/build/fsr3/libd1fsr3.dylib" "$dst/bin/macos/"; fi
     chmod 755 "$dst/bin/macos/shadps4"
 else
     echo "placeholder: put the macOS server builds here" > "$dst/bin/macos/servers/PLACEHOLDER.txt"
