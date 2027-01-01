@@ -1152,8 +1152,8 @@ def local_store_dir(script, session):
     return Path(out[-1]) if r.returncode == 0 and out else None
 
 
-START_OVER_ASK = ("Your This PC Guardian (gear and progress) is set aside, and the next Play on This PC opens character creation. "
-                  "Nothing is deleted, and your Guardian on our servers stays as it is.")
+START_OVER_ASK = ("Every Guardian you have on This PC, with the vault, is set aside, and the next Play on This PC opens character creation. "
+                  "Nothing is deleted, and what you have on our servers stays as it is.")
 
 
 def start_over_store(w):
@@ -1208,7 +1208,7 @@ RESET_FAILED = "The server could not start over. Your Guardian is unchanged. Try
 
 def hosted_start_over_ask(server):
     where = GUARDIAN_SERVERS[server]
-    return (f"Your Guardian's level, gear and progress on {where} start again, and the next Play there opens character creation. "
+    return (f"Your Guardians, their gear, progress and vault on {where} start again, and the next Play there opens character creation. "
             "Your name and friends stay. An operator can undo this.")
 
 

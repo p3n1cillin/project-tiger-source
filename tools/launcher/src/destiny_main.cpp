@@ -3256,7 +3256,7 @@ void runPending() {
     if (startOver == 1) {  // asks first, in plain words
         app.startOverAsked = true;
         d1ui::modalShow("Start over on This PC?",
-                        "Your This PC Guardian (gear and progress) is set aside, and the next Play on This PC opens character creation. Nothing is deleted, and your Guardian on our servers stays as it is.",
+                        "Every Guardian you have on This PC, with the vault, is set aside, and the next Play on This PC opens character creation. Nothing is deleted, and what you have on our servers stays as it is.",
                         {{"Keep my Guardian", 1, true}, {"Start over", 3, false}});
         invalidate();
     }
