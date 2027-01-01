@@ -247,6 +247,7 @@ static void test_blank_update(u8* code) {
     u8* e = code + 0x28832D8 + 3 * 128;
     u64 r[16] = {[4] = 3 * 128};
     u32 list[2] = {0};
+    assert(!mprotect(code + 0x2C7000, 4096, PROT_READ | PROT_EXEC));
     for (int i = 0; i < 5; i++) {
         static const struct { u32 word, second, flags, left; } c[] = {{1, 0, 3, 3}, {0, 0, 3, 1}, {0, 0, 1, 1}, {0, 8, 2, 2}, {0, 0, 2, 0}};
         memset(e, 0, 128);
