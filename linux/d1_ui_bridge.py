@@ -45,6 +45,7 @@ HANDLERS = {
     "tools/open-items": "ui_tools_open_items",
     "tools/open-sandbox": "ui_tools_open_sandbox",
     "friends/action": "ui_friends_action",
+    "clan/action": "ui_clan_action",
     "window/close": "ui_window_close",
     "open/external": "ui_open_external",
 }
@@ -56,6 +57,7 @@ LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
 GUARDIANS = ("this-pc", "ours", "test")      # whose Guardian "Start over" can set aside
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
+CLAN_OPS = ("refresh", "create", "join", "leave", "invite", "kick", "open", "close")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
 HOME_TARGETS = ("settings", "setup", "report-send", "report-save", "activities", "known-issues")      # "activities" is test-only
 LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 shipped (emulator General console_language); 1 = English
@@ -63,7 +65,7 @@ LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 ship
 # estate (ps4/d1-server/crates/d1-pkg/src/manifest.rs LANGUAGES: en fr it de sp jpn pt). Locale 0 is language-independent.
 PACKAGE_LOCALES = {1: 1, 2: 2, 3: 5, 4: 4, 5: 3, 6: 0, 7: 17}
 INFO_MAX = 16 * 1024
-PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends"
+PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL, CLANS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends", "https://d1reimagined.com/api/clans"
 NOTICE_PATH = "/api/notice"
 
 
@@ -138,6 +140,11 @@ def parse_action(text):
             return None, "unknown friends op"
         if p["op"] != "refresh" and not name_ok(p.get("name")):
             return None, "friends/action requires a valid payload.name"
+    if kind == "clan/action":
+        if p.get("op") not in CLAN_OPS:
+            return None, "unknown clan op"
+        if any(not isinstance(p.get(k, ""), str) or len(p.get(k, "")) > most for k, most in (("name", 26), ("tag", 4))):
+            return None, "clan/action has a bad name or tag"
     return {**p, "type": kind}, ""
 
 
@@ -725,11 +732,22 @@ def friends_message(status, body):
             friends = [{"name": f["name"], "online": f.get("online") is True} for f in fr if isinstance(f, dict) and name_ok(f.get("name"))]
             return message("state/friends", {"friends": friends, "incoming": names(inc), "outgoing": names(out), "error": ""})
         err = "Friends gave an answer Destiny does not understand."
-    elif status == 0:
-        err = "Friends are not available right now (no connection)."
-    elif doc is not None and isinstance(doc.get("error"), str) and 400 <= status < 500:
-        err = sanitize(doc["error"])
-    return message("state/friends", {"error": err or f"Friends are not available right now (status {status})."})
+    return message("state/friends", {"error": err or _site_error("Friends", status, doc)})
+
+
+def _site_error(what, status, doc):
+    if status == 0:
+        return f"{what} are not available right now (no connection)."
+    said = sanitize(doc["error"]) if doc is not None and isinstance(doc.get("error"), str) and 400 <= status < 500 else ""
+    return said or f"{what} are not available right now (status {status})."
+
+
+def clan_message(status, body):
+    """The state/clan message for GET/POST <site>/api/clans: the website's own shape (website/worker/clans.mjs), which the page checks."""
+    doc = _json_object(body) if status else None
+    if status == 200 and doc is not None:
+        return message("state/clan", {**doc, "error": ""})
+    return message("state/clan", {"error": _site_error("Clans", status, doc)})
 
 
 # ---------------------------------------------------------------- the page: the built files over loopback, and the window.chrome.webview shim

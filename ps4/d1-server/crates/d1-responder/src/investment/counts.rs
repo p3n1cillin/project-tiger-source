@@ -358,6 +358,34 @@ mod tests {
         v
     }
 
+    /// The goals of one life, of a fireteam, and of what a match says at its end.
+    #[test]
+    fn what_has_to_be_done_together_or_in_one_life_counts() {
+        let adds = |event: Event, place: &str, objective: u32| rules().iter().filter(|r| r.objective == objective).map(|r| r.adds(event, &[at(place)])).sum::<u32>();
+        // A Kell's Hand and Deathless start again with a death, in any place; what has no life in it does not.
+        for bounty in [7618, 7617, 8062] {
+            assert_eq!(counts(bounty, Event::Medal("died"), &[]), [(0, 0)], "{bounty}");
+        }
+        assert!(counts(7473, Event::Medal("died"), &[at("Clash")]).is_empty());
+        assert_eq!([adds(Event::Xp(450), "Clash", 2_301_503_792), adds(Event::Xp(450), "Clash", 3_908_202_480), adds(Event::Xp(450), "Patrol the Dreadnaught", 3_908_202_480)], [450, 0, 450]);
+        // Precision in Tandem and Master of Arms (3868: precision, 3056: an Auto Rifle); a medal that only starts alike is neither.
+        assert_eq!([adds(Event::Medal("fireteam_kill:3868"), "Clash", 3_234_527_652), adds(Event::Medal("fireteam_kill:3056"), "Clash", 3_234_527_652), adds(Event::Medal("fireteam_kill:"), "Clash", 1_369_404_192)], [1, 0, 1]);
+        assert_eq!([adds(Event::Medal("team_kill:3056"), "Crimson Doubles", 1_673_133_632), adds(Event::Medal("team_kill:3056"), "Clash", 1_673_133_632), adds(Event::Medal("fireteam_kill:3056"), "Crimson Doubles", 1_673_133_632)], [1, 0, 0]);
+        // Healthy Balance, Rampage, Reliable Hardware, Most Valuable, Exemplary, Iron Marathon, Day of Victory.
+        let word = Event::Match("crucible:won:ib:place=2:fireteam:kills=15:deaths=7:primary=9:best=1:podium=2:wlt=5-2-1");
+        let goals = [387_074_128, 2_305_279_806, 3_842_943_470, 420_059_572, 2_955_306_428, 3_206_030_952];
+        assert_eq!(goals.map(|o| adds(word, "Clash", o)), [1, 15, 1, 1, 1, 10]);
+        assert_eq!(goals.map(|o| adds(Event::Match("crucible:lost:place=2:kills=14:deaths=8:primary=9:best=2:podium=1"), "Clash", o)), [0; 6]);
+        assert_eq!(adds(word, "Crimson Doubles", 2_154_791_084), 28);
+        // Iron Light: a grenade 2, a Super 5, in the Iron Banner alone.
+        let light = |of: u32, place: &str| adds(Event::Kills(&[Kills { count: 1, of: vec![of], playlist: at(place).hash }]), place, 3_244_986_396);
+        assert_eq!([light(124, "Iron Banner Clash"), light(1423, "Iron Banner Clash"), light(124, "Clash")], [2, 5, 0]);
+        // Public Works takes gold alone; Essential Elements any planet's material, the Dreadnaught's task its own.
+        assert_eq!([adds(Event::Public(true), "Patrol the Moon", 2_281_942_634), adds(Event::Public(false), "Patrol the Moon", 2_281_942_634)], [1, 0]);
+        let stacks = Event::Gathered(&[(2_254_123_540, 3), (3_159_615_086, 40)]);
+        assert_eq!([adds(stacks, "Patrol the Moon", 2_634_200_877), adds(stacks, "Patrol the Moon", 1_496_621_301)], [3, 0]);
+    }
+
     #[test]
     fn every_listed_objective_is_one_a_bounty_or_quest_step_has_and_every_place_exists() {
         assert!(rules().len() > 40);
