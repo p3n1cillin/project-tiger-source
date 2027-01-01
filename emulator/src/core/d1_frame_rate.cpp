@@ -733,14 +733,13 @@ void PS4_SYSV_ABI ScaleWeaponInterval(D1DetourRegisters* regs, u64) {
 constexpr u64 CycleSeconds = 0x700855; // vmovss [rbp-0x2c], xmm0: the cycle's seconds
 constexpr u64 CycleEnd = 0x7008BA;     // add rsp, 8; pop rbx: [r15] all, [r14] first phase
 constexpr u64 RoundRecoil = 0x7048BF;  // vmovss [rbp-0x2c], xmm0: whole ticks until the next round
-constexpr u64 AnimationLength = 0x491F47; // vroundss: xmm0 = an animation's seconds x 30
-constexpr u64 AnimationFrames = 0x492FA6; // movsx r12d, word [rax+0x128]: the same in first person
+constexpr u64 AnimationLength = 0x491F47;  // vroundss: xmm0 = an animation's seconds x 30
+constexpr u64 AnimationFrames = 0x492FA6;  // movsx r12d, word [rax+0x128]: the same in first person
 constexpr u64 RecoilRoundsMin = 0x1648074; // fewer rounds a second: the game takes no time
 constexpr std::array<u8, 5> StoreXmm0Span = {0xC5, 0xFA, 0x11, 0x45, 0xD4};
 constexpr std::array<u8, 5> CycleEndSpan = {0x48, 0x83, 0xC4, 0x08, 0x5B};
 constexpr std::array<u8, 6> AnimationLengthSpan = {0xC4, 0xE3, 0x79, 0x0A, 0xC0, 0x01};
-constexpr std::array<u8, 8> AnimationFramesSpan = {0x44, 0x0F, 0xBF, 0xA0,
-                                                   0x28, 0x01, 0x00, 0x00};
+constexpr std::array<u8, 8> AnimationFramesSpan = {0x44, 0x0F, 0xBF, 0xA0, 0x28, 0x01, 0x00, 0x00};
 
 thread_local float t_cycle_seconds, t_cycle_share;
 
@@ -997,6 +996,25 @@ void PS4_SYSV_ABI CursorWeight(D1DetourRegisters* regs, u64) {
     }
 }
 
+// The menus' 3D model (your Guardian, a Ghost, a weapon). The interface asks for it after a frame's
+// last tick, and each tick's update (0xACCD40) takes the request and clears it. With two ticks in a
+// frame the second found none, and the model was gone for a frame or two: a flicker wherever the
+// frame rate is a little under the engine's. On a tick that isn't the frame's last (+0x2B of the
+// frame record, from 0x59201D) the request stays for the next one. As in native/src/d1rate.c.
+constexpr u64 MenuModelClear = 0xACCD8B; // mov dword [rbx+0x584], -1; then lea rax, [rbx+0x580]
+constexpr std::array<u8, 10> MenuModelClearCode = {0xC7, 0x83, 0x84, 0x05, 0x00,
+                                                   0x00, 0xFF, 0xFF, 0xFF, 0xFF};
+constexpr u64 MenuModel = 0xACCD95;
+constexpr std::array<u8, 7> MenuModelSpan = {0x48, 0x8D, 0x83, 0x80, 0x05, 0x00, 0x00};
+constexpr u64 FrameRecord = 0x26C6FD8; // two of 0x38 bytes, the current one's index at +0x70
+
+void PS4_SYSV_ABI KeepMenuModel(D1DetourRegisters* regs, u64) {
+    const uintptr_t record = MemoryPatcher::g_eboot_address + FrameRecord;
+    if (Read<u8>(record + (Read<s32>(record + 0x70) & 1) * 0x38 + 0x2B) == 0) {
+        Write<s32>(static_cast<uintptr_t>(regs->rbx) + 0x584, static_cast<s32>(regs->rax));
+    }
+}
+
 void InstallRateRules() {
     if (!Core::IsSupportedD1Build()) {
         return; // some of these sites start with bytes any title could have
@@ -1014,6 +1032,13 @@ void InstallRateRules() {
         LOG_INFO(Lib_VideoOut, "D1 rate rules: menu cursor smoothing follows real time");
     } else {
         LOG_ERROR(Lib_VideoOut, "D1 rate rules: the menu cursor detour was refused");
+    }
+    if (std::memcmp(reinterpret_cast<const void*>(MemoryPatcher::g_eboot_address + MenuModelClear),
+                    MenuModelClearCode.data(), MenuModelClearCode.size()) == 0 &&
+        InstallD1Detour(MenuModel, MenuModelSpan, KeepMenuModel)) {
+        LOG_INFO(Lib_VideoOut, "D1 rate rules: the menus' 3D model stays in a frame of two ticks");
+    } else {
+        LOG_ERROR(Lib_VideoOut, "D1 rate rules: the menus' 3D model may flicker");
     }
     std::thread(FollowTickImmediates).detach();
     if (InstallD1Detour(WeaponGate, WeaponGateSpan, ScaleWeaponInterval)) {
