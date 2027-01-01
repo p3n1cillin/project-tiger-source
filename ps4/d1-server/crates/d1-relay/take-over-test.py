@@ -40,8 +40,16 @@ def serve(name, addrs, offset):
 
 
 if sys.argv[1] == "servers":                              # a host's own, started by its client
-    _, _, name, at, offset = sys.argv
+    _, _, name, at, offset, doing = sys.argv
     serve(name, [at], int(offset))
+
+    def status():                                         # what the activity host says the player does
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.bind((at, 4110 + int(offset)))
+        while True:
+            s.sendto(json.dumps({"status": {"details": Path(doing).read_text()}}).encode(), s.recvfrom(4096)[1])
+
+    threading.Thread(target=status, daemon=True).start()
     ids = json.loads((Path(os.environ["D1_TAKEOVER_STORE"]) / "identities.json").read_text())
     print("d1-servers: ready", at, at, offset, flush=True)
     sys.stdin.read()                                      # the client is gone, or hosts no longer
@@ -69,6 +77,7 @@ class Ours:
         (DIR / "keys.json").write_text(json.dumps({"keys": keys}))
         (self.store / "raid-checkpoints.json").write_text(json.dumps({"checkpoints": [[0xD101000000006101, 7, 2, "x", 9], [0xD101000000009101, 7, 1, "x", 9]], "looted": []}))
         (DIR / "on").write_text("")
+        (DIR / "doing").write_text("Dust Palace")
         self.players = players
 
     def start(self):
@@ -89,7 +98,7 @@ class Player:
         self.name, self.dir, self.port, self.gone = name, DIR / name, 30000 + n * 1000, False
         self.dir.mkdir()
         (self.dir / "key").write_text(f"key-of-{name}")
-        me = [sys.executable, os.path.abspath(__file__), "servers", name, f"127.99.{100 + n}.2", "22000"]
+        me = [sys.executable, os.path.abspath(__file__), "servers", name, f"127.99.{100 + n}.2", "22000", str(DIR / "doing")]
         env = {**os.environ, "D1_DIRECT": "1", "D1_TAKEOVER_DIR": str(self.dir / "take"), "D1_TAKEOVER_SERVE": json.dumps(me if score else []),
                "D1_TAKEOVER_PACE": str(int(PACE * 1000)), "D1_TAKEOVER_SCORE": str(score)}
         self.log = self.dir / "client.log"
@@ -169,6 +178,10 @@ try:
 
     ours.start()
     say("Our servers are back")
+    time.sleep(15 * PACE)
+    assert cyd.on == ana.on == "Cyd", "taken out of a strike"
+    say("OK nobody is taken out of their strike")
+    (DIR / "doing").write_text("Orbit")
     until("both play on Our servers again", lambda: cyd.on == ana.on == "ours")
     for p in players:
         assert len(before[p.name]) == 1 and p.numbers() == before[p.name], f"{p.name}'s number changed: {before[p.name]} {p.numbers()}"

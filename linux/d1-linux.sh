@@ -260,7 +260,8 @@ friends_env() { # as the set of Our servers (ps4/hosting/d1-set-run, together); 
     export D1_STORE=1 D1_STORE_DIR="$store" D1_STORE_PLAYER=together-host D1_STORE_CONTROL="$1/store-control.txt" D1_MP=1 D1_MP_ONE_PLAYER=0 \
         D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 D1_SOCIAL=1 D1_SOCIAL_STOCK=0 D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_SHADNET_PUSH=127.0.0.1:31316
     unset D1_STORE_IMPORT D1_MM_MIN_PLAYERS D1_MM_START_WAIT_S
-    [[ -z "$SERVE" ]] || export D1_CHARACTER_SELECT=0   # they were playing: straight on with the Guardian they had
+    # Somebody was playing: straight on with the Guardian they had. The relay asks the activity host what they do, and goes back only from orbit.
+    [[ -z "$SERVE" ]] || export D1_CHARACTER_SELECT=0 D1_DISCORD_STATUS_QUERY=1
 }
 
 # -- this PC's servers for the players of Our servers while those are gone (docs/players-pcs-take-over.md): d1-relay starts them and ends them

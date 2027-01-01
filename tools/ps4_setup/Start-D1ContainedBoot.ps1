@@ -997,7 +997,7 @@ if ($NoServers) {
         # beside This PC's own, never in them.
         foreach ($kv in 'D1_STORE=1', "D1_STORE_DIR=$(Join-Path $friendsDir 'store')", 'D1_STORE_PLAYER=together-host', "D1_STORE_CONTROL=$(Join-Path $out 'store-control.txt')", 'D1_STORE_IMPORT=',
             'D1_MP=1', 'D1_MP_ONE_PLAYER=0', 'D1_AH_SHARED_INSTANCES=1', 'D1_AH_DISTINCT_HOST_IDS=1', 'D1_AH_PUBLIC_GROW=1', 'D1_SOCIAL=1', 'D1_SOCIAL_STOCK=0',
-            'D1_CREATE_IF_NEW=1', "D1_CHARACTER_SELECT=$(if ($friends -eq 'serve') { 0 } else { 1 })", 'D1_MM_MIN_PLAYERS=', 'D1_MM_START_WAIT_S=') {
+            'D1_CREATE_IF_NEW=1', "D1_CHARACTER_SELECT=$(if ($friends -eq 'serve') { 0 } else { 1 })", "D1_DISCORD_STATUS_QUERY=$(if ($friends -eq 'serve') { 1 })", 'D1_MM_MIN_PLAYERS=', 'D1_MM_START_WAIT_S=') {
             $k, $v = $kv -split '=', 2
             $serverEnv[$k] = $v
         }

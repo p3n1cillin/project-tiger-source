@@ -344,9 +344,9 @@ impl TakeOver {
         self.st.lock().unwrap().doing = v["details"].as_str().unwrap_or_default().into();
     }
 
-    /// Nothing is lost by another sign-in now.
+    /// Nothing is lost by another sign-in now. Not known counts as no.
     fn calm(&self) -> bool {
-        matches!(self.st.lock().unwrap().doing.as_str(), "" | "Orbit" | "The Tower")
+        matches!(self.st.lock().unwrap().doing.as_str(), "Orbit" | "The Tower")
     }
 
     /// Whether the failed tries since `first` mean that Our servers are gone, and there is somebody's word on who plays here.
