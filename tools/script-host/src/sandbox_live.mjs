@@ -6,12 +6,23 @@
 
 import { appendFileSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { WHERE } from "./live_state.mjs";
 import { MAX_COUNT } from "./sandbox.mjs";
 
 export const STALE = 5000; // ms
 const WORD = /^[\w.[\]]+$/;
 
 const LISTED = 60_000; // ms: a file not touched for longer is of a mission that stopped
+
+// Where the last mission of this PC's own servers writes its state ({state, control}), from the folder of the rows; {} without one.
+export function whereLive(bundles) {
+  try {
+    const { state, control } = JSON.parse(readFileSync(join(bundles, WHERE), "utf8"));
+    return typeof state === "string" ? { state, control: typeof control === "string" ? control : undefined } : {};
+  } catch {
+    return {};
+  }
+}
 
 // The state file asked for (`id`, its name; else the newest), with its age in ms and the missions running beside it;
 // undefined when there is none that reads.
