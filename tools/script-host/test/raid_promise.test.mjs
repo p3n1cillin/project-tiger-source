@@ -942,6 +942,8 @@ describe("Splicer's Den reports", { skip: skipReplay }, () => {
     const report = (type, name, fields) => send({ type, bundle: group.bundle, type_index: idx(name), ...fields });
     const rooms = () => [0,1,2,3].filter(i => last("object", "promise_safe_house[" + i + "].force_field")?.present);
     assert.deepEqual(rooms(), [], "destroying a monitor does not consume shelter");
+    const order = name => last("squad", name)?.objective?.typeIndex;
+    assert.deepEqual([order("sq_rush_adds[0]"), order("sq_center_adds[0]")], [idx("obj_melee"), idx("obj_add_waves")], "the rushers have the melee order");
     assert.ok(last("hopOn", heroic ? "ho_inner_shield_hardmode" : "ho_inner_shield")?.once);
     if (activityHash !== undefined) {
       advance(8);
