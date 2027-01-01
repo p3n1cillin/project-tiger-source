@@ -1,5 +1,5 @@
 # The spawn point a mission's start or area move names (the client takes `default` without one). Hash = FNV-1 of the name; `-` = name not known.
-# evidence: capture = a retail capture of this world, or of the activity it is a variant of (mars_portal_1_com01, strike_lobster, …) where this world has the point too; name = the world's static area has a spawn point of the mission's own name (insertion-points.tsv); place = the point lies in the volume the world's own script rows name for the start (strike_kingpin: tv_spawn_platform); script = the raid's own script names it for its phase (set_respawn_point); only = of the area's spawn points the one at the encounter, the others being ways in from the next areas or elsewhere (Wrath of the Machine, the Abyss, King's Fall; the first two are Project Golden Age's reading)
+# evidence: capture = a retail capture of this world, or of the activity it is a variant of (mars_portal_1_com01, strike_lobster, …) where this world has the point too; name = the world's static area has a spawn point of the mission's own name (insertion-points.tsv); place = the point lies in the volume the world's own script rows name for the start (strike_kingpin: tv_spawn_platform); script = the raid's own script names it for its phase (set_respawn_point); footage = the spawn point beside what the original's footage shows at the start (Download Complete: Legionaries at 3 s, then the terrace and the doorway, so the hall's far end), or, of an area without a `default`, the one named for the mission's own way (The Iron Tomb: coast_to_tanker, the other is the way in from the fortress); only = of the area's spawn points the one at the encounter, the others being ways in from the next areas or elsewhere (Wrath of the Machine, the Abyss, King's Fall; the first two are Project Golden Age's reading)
 # slice_set `phase:NAME` = the point that script phase's own move names
 world	slice_set	hash	name	evidence
 act_cosmo_m0_5_hangar	48	0xa9276ae3	-	capture
@@ -324,3 +324,5 @@ venus_raid_1	phase:pit_phase00	0xf8658987	cavern_phase01	script
 venus_raid_1	phase:throne_phase00	0xe2207c3b	throne_phase00	script
 venus_raid_1	phase:throne_phase01	0x3d67a168	-	script
 venus_raid_1	phase:throne_phase02	0x3d67a168	-	script
+mission_mutt	start	0x2d4b0587	coast_to_tanker	footage
+mission_pitbull	start	0xd84ee8ad	-	footage

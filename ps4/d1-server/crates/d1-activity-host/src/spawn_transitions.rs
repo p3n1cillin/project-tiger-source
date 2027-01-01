@@ -36,6 +36,16 @@ pub fn start(world: &str) -> Option<u32> {
     table().get(&(world, "start")).copied()
 }
 
+/// The spawn point the mission starts at, if slice set `region` is where it starts.
+pub fn start_area(world: &str, region: u32) -> Option<u32> {
+    let region = region.to_string();
+    let starts_there = |l: &str| {
+        let mut f = l.split('\t').skip(4);
+        f.next() == Some(world) && f.next() == Some(region.as_str())
+    };
+    start(world).filter(|_| ACTIVITIES.lines().any(starts_there))
+}
+
 /// The spawn point a script phase names for its move, by the FNV-1 of the phase's name. Two phases of one area can name
 /// different points (the Heart's arena in The Black Garden, after its cutscene).
 pub fn phase(world: &str, name_hash: u32) -> Option<u32> {
@@ -81,6 +91,7 @@ pub fn area(world: &str, region: u32) -> Option<u32> {
     table().get(&(world, region.to_string().as_str())).copied()
 }
 
+const ACTIVITIES: &str = include_str!("../../../../fixtures/56578/worlds/activities.tsv");
 const POINTS: &str = include_str!("../../../../fixtures/56578/worlds/insertion-points.tsv");
 const SETS: &str = include_str!("../../../../fixtures/56578/worlds/slice-sets.tsv");
 const DEFAULT: &str = "0x2ea8fb98"; // FNV-1 of `default`
@@ -116,8 +127,6 @@ mod tests {
         assert!(parse_start_points("").is_empty());
     }
 
-    const ACTIVITIES: &str = include_str!("../../../../fixtures/56578/worlds/activities.tsv");
-
     fn rows(t: &'static str) -> impl Iterator<Item = Vec<&'static str>> {
         t.lines().filter(|l| !l.starts_with('#')).map(|l| l.split('\t').collect())
     }
@@ -144,6 +153,25 @@ mod tests {
             n += 1;
         }
         assert_eq!(n, table().len(), "a malformed or doubled row");
+    }
+
+    /// An area with neither an unnamed nor a `default` set puts the party at whichever set comes (The Iron Tomb's coast), so a
+    /// mission that starts in one has to name its point. Left: two whose recorded start is a film (slice set 161, 25).
+    #[test]
+    fn a_start_without_a_default_point_is_named() {
+        let mut left: Vec<&str> = rows(ACTIVITIES)
+            .skip(1)
+            .filter(|a| start(a[4]).or_else(|| area(a[4], a[5].parse().ok()?)).is_none())
+            .filter(|a| {
+                let Some(set) = rows(SETS).find(|s| s[0] == a[4] && s[1] == a[5]) else { return false };
+                let Some(p) = rows(POINTS).find(|p| p[0] == set[7] && p[1] == set[8]) else { return false };
+                p[2] != "-" && !p[2].contains(DEFAULT) && !p[2].contains("0x811c9dc5")
+            })
+            .map(|a| a[4])
+            .collect();
+        left.sort_unstable();
+        left.dedup();
+        assert_eq!(left, ["act_venus_m01_engineering", "mission_darksnow"]);
     }
 
     /// The region hash of the area the script plays `phase` in.
@@ -175,5 +203,8 @@ mod tests {
         assert_eq!(area("mission_pug", 8), start("mission_pug"));
         assert_eq!(start("city_tower_default1"), None);
         assert_eq!(area("mission_pug", 0), None);
+        // A wipe in the first area goes back to the start (Blighted Chalice: the platform, not behind the first door).
+        assert_eq!(start_area("strike_kingpin", 112), start("strike_kingpin"));
+        assert_eq!(start_area("strike_kingpin", 8), None);
     }
 }
