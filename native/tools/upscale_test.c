@@ -9,6 +9,9 @@ int d1_scene_ready(void) { return 1; }
 int d1_scene_small(u32* w, u32* h) { *w = g_small[0]; *h = g_small[1]; return g_small[1] != 0; }
 static u32 g_frame[2];
 int d1_scene_frame(u32* w, u32* h) { *w = g_frame[0]; *h = g_frame[1]; return g_frame[1] != 0; }
+static int g_cinematic;
+int d1_cinematic_playing(void) { return g_cinematic; }
+u8* d1_detour_stack(u64* regs) { return (u8*)(regs + 16) + 128; }
 
 #include <assert.h>
 #include <stdarg.h>
@@ -178,9 +181,17 @@ static void in_the_game(void) {
     hook(0x7EE310)(r, NULL);
     m = (const D1UpMark*)(commands + 13);
     assert(m->what == D1_UP_SCALE && m->color == a1 >> 8 && m->cam == cam.id && m->size == (1536u << 16 | 864) && chip[2] == (u64)(commands + 20));
+    // a cinematic: no anti-aliasing mark, and the scaling's says that nothing is to be upscaled
+    g_cinematic = 1;
+    hook(0x80D165)(r, NULL);
+    assert(chip[2] == (u64)(commands + 20));
+    hook(0x7EE310)(r, NULL);
+    m = (const D1UpMark*)(commands + 21);
+    assert(m->what == D1_UP_PLAIN && m->color == a1 >> 8 && chip[2] == (u64)(commands + 28));
+    g_cinematic = 0;
     chip[1] = chip[2] + 8;
     hook(0x7EE310)(r, NULL);
-    assert(chip[2] == (u64)(commands + 20));
+    assert(chip[2] == (u64)(commands + 28));
 
     // FSR 1 and none at all: no jitter. A graphics card without FSR 4 gets 3.1, one with neither FSR 1
     g_set.upscale = D1_UP_FSR1;
