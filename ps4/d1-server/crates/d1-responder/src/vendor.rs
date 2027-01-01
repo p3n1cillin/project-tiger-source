@@ -2243,6 +2243,9 @@ mod tests {
         write_slot(&mut p, 1, 870, 0, 5);
         write_slot(&mut p, 0, 869, 0, 6);
         assert!(serial(&p, 0) > serial(&p, 1), "a stack that changes is the newest");
+        if std::env::var_os("D1_EBOOT").is_none() {
+            return; // the codec is the game's own
+        }
         // The client's codec carries both numbers.
         let sent = encode("", "0x80801743", &p, "serials").unwrap().0;
         let back = decode_object("", "0x80801743", &sent, "serials").unwrap();
