@@ -331,9 +331,13 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# A squad down by n of its size (ours: counted only once the client reported it alive).
-def thinned(sq, size, n):
-    return sq.was_reported_alive() and sq.alive_count() <= size - n
+# Waits until a squad is down by n of its size (ours: counted only once the client reported it alive; one it has not shown in 60 s, while it
+# reports others, is not waited on).
+def wait_thinned(sq, size, n):
+    sleep_until(sq.was_reported_alive() or sq.reports_flowing(), 0.5)
+    sleep_until_timeout(sq.was_reported_alive(), 60)
+    if sq.was_reported_alive():
+        sleep_until(sq.alive_count() <= size - n)
 
 # The penthouse as lanes of beats (see beats.mjs), with the values, tasks and gaps of the reference notes of the 2014 build (v41375, not 56578: that build's folder holds
 # only its header; the task hashes are rows of this build's objectives). The courtyard door stands shut until the second wave of the last room is down.
@@ -368,7 +372,7 @@ script lane_room_b():
     placed_sq_room1_support2 = true
     lane_room_b_front.wake()
     sleep_until(placed_sq_room1_support1)
-    sleep_until(thinned(sq_room1_support1, 2, 1))
+    wait_thinned(sq_room1_support1, 2, 1)
     sq_room1_support1.set_task("0xC2985A44")
     sleep(0.5)
     sq_room1_support3.set_task("0x4C3EF83B")
@@ -379,7 +383,7 @@ script lane_room_b():
     sq_room1_support4.place()
     placed_sq_room1_support4 = true
     sleep_until(placed_sq_room1_support4)
-    sleep_until(thinned(sq_room1_support4, 2, 1))
+    wait_thinned(sq_room1_support4, 2, 1)
     sq_room1_support4.set_task("0x7B42698F")
     sleep_until(placed_sq_room1_support4 and squads_dead([sq_room1_support4], []))
     sq_room1_support3.set_task("0x7B42698C")
@@ -389,7 +393,7 @@ script lane_room_b():
 
 script lane_room_b_front():
     sleep_until(placed_sq_room1_support2)
-    sleep_until(thinned(sq_room1_support2, 2, 1))
+    wait_thinned(sq_room1_support2, 2, 1)
     sq_room1_support1.set_task("0xC2985A47")
     sq_room1_support2.set_task("0xC2985A47")
 
@@ -479,7 +483,7 @@ script lane_room2_gone():
 
 script lane_second():
     sleep_until(placed_sq_room3_wave2_support1)
-    sleep_until(thinned(sq_room3_wave2_support1, 2, 1))
+    wait_thinned(sq_room3_wave2_support1, 2, 1)
     sq_room3_wave2_support1.set_task("0x5D9BEDA8")
     sleep_until(placed_sq_room3_wave2_support1 and squads_dead([sq_room3_wave2_support1], []))
     sq_room3_wave2_support1.set_task("0xCFDE351F")
@@ -487,7 +491,7 @@ script lane_second():
 
 script lane_third():
     sleep_until(placed_sq_room3_wave3_support2)
-    sleep_until(thinned(sq_room3_wave3_support2, 2, 1))
+    wait_thinned(sq_room3_wave3_support2, 2, 1)
     sq_room3_wave3_support1.set_task("0x94FE5D5B")
 
 def rooms_cleared():

@@ -34,7 +34,7 @@ const GATE = squadSetClass(
   "warp_gate",
   ["_squad"],
   "A Vex warp gate as the bundle keeps it (row <name>._squad; its gate member is not written). The script places the gate's squad as the subway starts and waits for it to fall.",
-  "def place_gate():\n    _squad.place()\n\ndef destroyed():\n    return _squad.was_reported_alive() and _squad.alive_count() == 0"
+  "def place_gate():\n    _squad.place()\n\ndef seen():\n    return _squad.was_reported_alive()\n\ndef destroyed():\n    return _squad.was_reported_alive() and _squad.alive_count() == 0"
 );
 
 // The battleground console stands at the conflux: a used scan takes the conflux away.
@@ -320,7 +320,8 @@ ${lane(e, "lane_late", [
 ])}
 
 # done once every squad the lanes placed is dead and the five gates are down (the objective counts the gates); the wait starts 5 s after the trigger, when the lanes above have placed theirs (ours)
-${lane(e, "lane_done", [["trig", "pt_warpgate3and4and5"], 5, ["downOpt", ...placed], ["raw", `sleep_until(${[1, 2, 3, 4, 5].map((n) => `pf_warp_gate${n}.destroyed()`).join(" and ")})`], ["flag", "gates_done"]])}
+${lane(e, "lane_done", [["trig", "pt_warpgate3and4and5"], 5, ["downOpt", ...placed], ["raw", `sleep_until_timeout(${[1, 2, 3, 4, 5].map((n) => `pf_warp_gate${n}.seen()`).join(" and ")}, 60)  # ours: a gate the game does not show by then is not waited on
+sleep_until(${[1, 2, 3, 4, 5].map((n) => `(not pf_warp_gate${n}.seen() or pf_warp_gate${n}.destroyed())`).join(" and ")})`], ["flag", "gates_done"]])}
 
 def gates_cleared():
     return gates_done

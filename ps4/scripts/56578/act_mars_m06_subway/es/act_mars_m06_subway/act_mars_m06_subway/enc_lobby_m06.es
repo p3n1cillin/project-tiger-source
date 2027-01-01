@@ -225,9 +225,13 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# A squad down by n of its size (ours: counted only once the client reported it alive).
-def thinned(sq, size, n):
-    return sq.was_reported_alive() and sq.alive_count() <= size - n
+# Waits until a squad is down by n of its size (ours: counted only once the client reported it alive; one it has not shown in 60 s, while it
+# reports others, is not waited on).
+def wait_thinned(sq, size, n):
+    sleep_until(sq.was_reported_alive() or sq.reports_flowing(), 0.5)
+    sleep_until_timeout(sq.was_reported_alive(), 60)
+    if sq.was_reported_alive():
+        sleep_until(sq.alive_count() <= size - n)
 
 # The lobby as lanes of beats (see beats.mjs): tasks, triggers and gaps are the 56578 reference notes' values. A cloud is placed, a second later lowers its
 # squads (the drop is a squad's placement) and leaves;
@@ -269,13 +273,13 @@ script lane_s_two():
 
 script lane_s_press():
     sleep_until(placed_sq_s_cloud1_support1)
-    sleep_until(thinned(sq_s_cloud1_support1, 2, 1))
+    wait_thinned(sq_s_cloud1_support1, 2, 1)
     sq_s_cloud1_support1.set_task("0xE312E136")
     sleep(1)
     sq_s_cloud1_support1.set_task("0xFD1E9768")
     sq_s_cloud2_support1.set_task("0xFD1E9768")
     sleep_until(placed_sq_s_cloud2_support2)
-    sleep_until(thinned(sq_s_cloud2_support2, 2, 1))
+    wait_thinned(sq_s_cloud2_support2, 2, 1)
     sq_s_cloud2_support2.set_task("0x9D29E053")
     pt_s_mid_spawn.reset()
     sleep_until(pt_s_mid_spawn.is_triggered())
@@ -364,7 +368,7 @@ script lane_n_press():
     sleep(2)
     sq_n_cloud1_support1.set_task("0x29B58723")
     sleep_until(placed_sq_n_cloud1_support1)
-    sleep_until(thinned(sq_n_cloud1_support1, 2, 1))
+    wait_thinned(sq_n_cloud1_support1, 2, 1)
     sq_n_cloud1_support1.set_task("0x04E91DB2")
     sq_n_cloud1_support2.set_task("0x04E91DB2")
     sq_n_cloud1_support3.set_task("0x04E91DB2")

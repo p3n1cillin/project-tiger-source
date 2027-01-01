@@ -323,7 +323,8 @@ def begin_bomb():
 script sc_bomb():
     sleep(4)
     ${e.P(...BOMB_STEPS[0])}
-    sleep_until(bomb_fought())
+    sleep_until(bomb_fought() or taken_bottom_squad.reports_flowing(), 0.5)
+    sleep_until_timeout(bomb_fought(), 60)  # ours: the Taken come on the clock also when the game, which reports others, shows none of the first
     sleep(20.4)
     ${e.P(...BOMB_STEPS[1])}
     sleep(3)

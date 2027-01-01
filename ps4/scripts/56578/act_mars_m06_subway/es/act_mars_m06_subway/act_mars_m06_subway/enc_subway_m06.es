@@ -467,9 +467,13 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# A squad down by n of its size (ours: counted only once the client reported it alive).
-def thinned(sq, size, n):
-    return sq.was_reported_alive() and sq.alive_count() <= size - n
+# Waits until a squad is down by n of its size (ours: counted only once the client reported it alive; one it has not shown in 60 s, while it
+# reports others, is not waited on).
+def wait_thinned(sq, size, n):
+    sleep_until(sq.was_reported_alive() or sq.reports_flowing(), 0.5)
+    sleep_until_timeout(sq.was_reported_alive(), 60)
+    if sq.was_reported_alive():
+        sleep_until(sq.alive_count() <= size - n)
 
 def begin_gates():
     for sq in [sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_wide_support4]:
@@ -532,10 +536,10 @@ script lane_plat():
     sleep_until(placed_sq_plat_wide_support4 and squads_dead([sq_plat_wide_support4], []))
     sq_plat_wide_support1.set_task("0xAC2C587F")
     sleep_until(placed_sq_plat_wide_support3)
-    sleep_until(thinned(sq_plat_wide_support3, 2, 1))
+    wait_thinned(sq_plat_wide_support3, 2, 1)
     sq_plat_wide_support3.set_task("0x3A8CE58F")
     sleep_until(placed_sq_plat_thin_support2)
-    sleep_until(thinned(sq_plat_thin_support2, 2, 1))
+    wait_thinned(sq_plat_thin_support2, 2, 1)
     sq_plat_wide_support2.set_task("0x185D9E52")
     sq_plat_wide_support3.set_task("0x185D9E52")
 
@@ -561,7 +565,7 @@ script lane_g1():
     sq_warpgate1_support4.place()
     placed_sq_warpgate1_support4 = true
     sleep_until(placed_sq_warpgate1_support1)
-    sleep_until(thinned(sq_warpgate1_support1, 3, 1))
+    wait_thinned(sq_warpgate1_support1, 3, 1)
     sq_warpgate1_support1.set_task("0x80C9B1F0")
     sq_warpgate1_support3.set_task("0x80C9B1F0")
 
@@ -586,7 +590,7 @@ script lane_g2():
     sq_warpgate2_support3.place()
     placed_sq_warpgate2_support3 = true
     sleep_until(placed_sq_warpgate2_support4)
-    sleep_until(thinned(sq_warpgate2_support4, 3, 1))
+    wait_thinned(sq_warpgate2_support4, 3, 1)
     sq_warpgate2_support1.set_task("0x7FC280D9")
     sq_warpgate2_support2.set_task("0x7FC280D9")
     sq_warpgate2_support4.set_task("0x4E9047FD")
@@ -636,7 +640,8 @@ script lane_done():
     sleep_until(pt_warpgate3and4and5.is_triggered())
     sleep(5)
     sleep_until((not placed_sq_plat_wide_support1 or squads_dead([sq_plat_wide_support1], [])) and (not placed_sq_plat_wide_support2 or squads_dead([sq_plat_wide_support2], [])) and (not placed_sq_plat_wide_support3 or squads_dead([sq_plat_wide_support3], [])) and (not placed_sq_plat_wide_support4 or squads_dead([sq_plat_wide_support4], [])) and (not placed_sq_plat_wide_cloud or squads_dead([sq_plat_wide_cloud], [])) and (not placed_sq_plat_thin_support1 or squads_dead([sq_plat_thin_support1], [])) and (not placed_sq_plat_thin_support2 or squads_dead([sq_plat_thin_support2], [])) and (not placed_sq_warpgate1_support1 or squads_dead([sq_warpgate1_support1], [])) and (not placed_sq_warpgate1_support3 or squads_dead([sq_warpgate1_support3], [])) and (not placed_sq_warpgate1_support4 or squads_dead([sq_warpgate1_support4], [])) and (not placed_sq_warpgate2_support1 or squads_dead([sq_warpgate2_support1], [])) and (not placed_sq_warpgate2_support4 or squads_dead([sq_warpgate2_support4], [])) and (not placed_sq_warpgate2_support2 or squads_dead([sq_warpgate2_support2], [])) and (not placed_sq_warpgate2_support3 or squads_dead([sq_warpgate2_support3], [])) and (not placed_sq_warpgate3_support1 or squads_dead([sq_warpgate3_support1], [])) and (not placed_sq_warpgate4_major_anchor1 or squads_dead([sq_warpgate4_major_anchor1], [])) and (not placed_sq_warpgate4_support1 or squads_dead([sq_warpgate4_support1], [])) and (not placed_sq_warpgate5_support1 or squads_dead([sq_warpgate5_support1], [])) and (not placed_sq_warpgate3_support2 or squads_dead([sq_warpgate3_support2], [])) and (not placed_sq_warpgate5_support2 or squads_dead([sq_warpgate5_support2], [])) and (not placed_sq_warpgate4_support2 or squads_dead([sq_warpgate4_support2], [])))
-    sleep_until(pf_warp_gate1.destroyed() and pf_warp_gate2.destroyed() and pf_warp_gate3.destroyed() and pf_warp_gate4.destroyed() and pf_warp_gate5.destroyed())
+    sleep_until_timeout(pf_warp_gate1.seen() and pf_warp_gate2.seen() and pf_warp_gate3.seen() and pf_warp_gate4.seen() and pf_warp_gate5.seen(), 60)  # ours: a gate the game does not show by then is not waited on
+    sleep_until((not pf_warp_gate1.seen() or pf_warp_gate1.destroyed()) and (not pf_warp_gate2.seen() or pf_warp_gate2.destroyed()) and (not pf_warp_gate3.seen() or pf_warp_gate3.destroyed()) and (not pf_warp_gate4.seen() or pf_warp_gate4.destroyed()) and (not pf_warp_gate5.seen() or pf_warp_gate5.destroyed()))
     gates_done = true
 
 def gates_cleared():

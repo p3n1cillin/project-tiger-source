@@ -12,5 +12,8 @@ squad _squad
 def place_gate():
     _squad.place()
 
+def seen():
+    return _squad.was_reported_alive()
+
 def destroyed():
     return _squad.was_reported_alive() and _squad.alive_count() == 0

@@ -19,9 +19,13 @@
 //   ["raw", text]                    a line of script as it stands
 // The task hashes, the gaps and the trigger-to-squad relations of the tables are the 56578 reference notes'; the rest is ours.
 
-export const PRELUDE = `# A squad down by n of its size (ours: counted only once the client reported it alive).
-def thinned(sq, size, n):
-    return sq.was_reported_alive() and sq.alive_count() <= size - n`;
+export const PRELUDE = `# Waits until a squad is down by n of its size (ours: counted only once the client reported it alive; one it has not shown in 60 s, while it
+# reports others, is not waited on).
+def wait_thinned(sq, size, n):
+    sleep_until(sq.was_reported_alive() or sq.reports_flowing(), 0.5)
+    sleep_until_timeout(sq.was_reported_alive(), 60)
+    if sq.was_reported_alive():
+        sleep_until(sq.alive_count() <= size - n)`;
 
 const placedFlag = (sq) => `placed_${sq.replace(/\W/g, "_")}`;
 
@@ -87,7 +91,7 @@ export function beats(e, list, ind = "    ") {
       case "thin":
         flag(e, placedFlag(a[0]));
         put(`sleep_until(${placedFlag(a[0])})`);
-        put(`sleep_until(thinned(${a[0]}, ${a[1]}, ${a[2]}))`);
+        put(`wait_thinned(${a[0]}, ${a[1]}, ${a[2]})`);
         break;
       case "trig": put(`sleep_until(${a[0]}.is_triggered())`); break;
       case "reset": for (const t of a) put(`${t}.reset()`); break;

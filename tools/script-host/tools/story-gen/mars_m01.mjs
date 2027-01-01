@@ -287,7 +287,7 @@ ${lane(e, "lane_boss", [
   ["place", L("sq_boss_phalanx_a", "boss_legionaries"), L("sq_boss_phalanx_b", "boss_legionaries"), L("sq_boss_phalanx_c", "boss_legionaries")],
   ["down", ...BOSS_ADDS[0]], 2,
   ["place", L("sq_boss_psion_a", "bunker_main"), L("sq_boss_psion_b", "bunker_main"), L("sq_boss_psion_c", "bunker_main")],
-  ["raw", "sleep_until(psions_thinned())"], 3,
+  ["raw", "sleep_until_timeout(psions_seen(), 60)\nsleep_until(not psions_seen() or psions_thinned())"], 3,
   ["place", L("sq_boss", "0x05F280F0")], ["wake", "lane_guards"], ["down", "sq_boss"], ["flag", "boss_done"],
 ])}
 
@@ -297,10 +297,13 @@ script lane_guards():
     if not boss_done:
         ${beats(e, [["place", L("sq_boss_legionary_a", "0x9DC7DA06"), L("sq_boss_legionary_b", "0x9DC7DA06")]], "        ")}
 
-# the psions are down to two once the client reported one of them and the count shows a loss
+# the client reported one of them (ours: 60 s without that, while his legionaries were reported, and he comes without them)
+def psions_seen():
+    return sq_boss_psion_a.was_reported_alive() or sq_boss_psion_b.was_reported_alive() or sq_boss_psion_c.was_reported_alive()
+
+# the psions are down to two
 def psions_thinned():
-    seen = sq_boss_psion_a.was_reported_alive() or sq_boss_psion_b.was_reported_alive() or sq_boss_psion_c.was_reported_alive()
-    return seen and sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
+    return sq_boss_psion_a.alive_count() + sq_boss_psion_b.alive_count() + sq_boss_psion_c.alive_count() <= 2
 
 def boss_cleared():
     return boss_done`;
