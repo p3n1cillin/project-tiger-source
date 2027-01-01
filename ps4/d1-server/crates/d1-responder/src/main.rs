@@ -1741,7 +1741,7 @@ struct SelectState {
     signout_due: bool,
     /// The select was re-armed by a 505, so a Guardian created in this process is withheld too.
     signed_out: bool,
-    /// `D1_CONTINUE_LEAVES`: the next primary-connection echo ends A Guardian Rises' post-game flag.
+    /// No player store and a 505: the next primary-connection echo ends A Guardian Rises' post-game flag.
     leave_due: bool,
     /// The Guardian who plays now is not the one whose profile and items the game holds ([`SelectState::pushes`]).
     another: bool,
@@ -1856,14 +1856,9 @@ impl SelectState {
     }
 }
 
-/// `D1_CONTINUE_LEAVES=1` without a player store (#808): the shared Guardian of a mission pick still has
-/// completion sub 673 at 2, so holding CONTINUE on the rewards screen sends 505 and never leaves.
-fn continue_leaves() -> bool {
-    !player_store::enabled() && std::env::var("D1_CONTINUE_LEAVES").is_ok_and(|v| v == "1")
-}
-
-/// The family-4 span with completion sub 673 at 1 (A Guardian Rises done), as a delta: CONTINUE then
-/// takes the ordinary way out. None when the profile does not hold it at 2.
+/// Without a player store (#808): the shared Guardian of a mission pick still has completion sub 673 at 2, so holding
+/// CONTINUE on the rewards screen sends 505 and never leaves. The family-4 span with it at 1 (A Guardian Rises done), as a
+/// delta: CONTINUE then takes the ordinary way out. None when the profile does not hold it at 2.
 fn continue_delta(full: &[u8], version: u32) -> Option<Vec<u8>> {
     let kind = d1_bap::profile_instance_type();
     let objs = d1_bap::queuez_span_objects(full)?;
@@ -3646,7 +3641,6 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_FAMILY4_VERSION", "<baseline version + 1>", "the delta's family version. 0x56AF60 accepts only prev+1 and NAMES the value it expected when it refuses"),
     ("D1_FAMILY4_SERIAL", "0", "⚠ objects mode only: account field [2] (+0x60) = N, which makes 0x56B5F0's memcmp differ so the object is announced as an UPDATE. NOT needed for the invalidation; +0x60's inertness is [U]"),
     ("D1_EMPTY_ROSTER", "<unset>", "⭐⭐ roster with 0 characters AND an account-only family 4 (no profile object, +0x68 ABSENT) - client offers CREATION and STAYS in it. ⭐ D1_CHARACTER_SOID=0 does the same"),
-    ("D1_CONTINUE_LEAVES", "<unset>", "1 = with no player store, a 505 sets the served profile's completion sub 673 to 1 (a family-4 delta), so holding CONTINUE on a picked mission's rewards screen goes to orbit (#808)"),
     ("D1_CHARACTER_SELECT", "<unset>", "⭐ 1 = a returning account stops at the character select screen: the sign-in family 4 withholds the profile (account field 3 + the 4/1 object) until the client sends 504, then delivers it as a delta; a 504 that names another Guardian of the store first takes the one before from the game with a baseline. change = the sign-in goes on to Orbit with the Guardian who played last, and only Change Character opens the screen. Empty roster and post-501 unchanged"),
     ("D1_WEAPON_ATTACK", "<unset>", "⭐ 1 = the peer view's and character object's weapon stat tables carry each weapon's own Attack (stat 11: the element's level on the game's Attack curve), at sign-on, on a push and on an equip. Unset: the definition's 0, as before"),
     ("D1_LIGHT_FROM_GEAR", "<unset>", "⭐ 1 = with the player store on, the served profile (0x80801743) carries no stat override (present byte 0, entries {0xFF,0}; 56578 +0x6FDC/+0x6FE0), so the client derives Light from the equipped gear; sign-on, every re-encode and an adopted push are cleared. Unset = the profile keeps its override"),
@@ -5253,7 +5247,7 @@ async fn main() -> Result<()> {
                                                                         }
                                                                         if id == d1_bap::character_lifecycle::SIGNOUT_CHARACTER {
                                                                             select.on_505(player_store::client_signs_out_itself() && (launched || players::activity_now().is_some()));
-                                                                            select.leave_due = continue_leaves();
+                                                                            select.leave_due = !player_store::enabled() && !select.signout_due;
                                                                         }
                                                                         Some(d1_bap::investment_message_response_with_body(
                                                                             i.sequence, id, st, &body))
@@ -8030,7 +8024,6 @@ mod character_lifecycle_dispatch_tests {
         }
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         select_reset();
-        assert!(!continue_leaves(), "off by default");
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/characters/grants/profile-tutorial-th.bin");
         let old = std::env::var("D1_PROFILE_FILE").ok();
         std::env::set_var("D1_PROFILE_FILE", file);
