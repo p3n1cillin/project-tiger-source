@@ -188,6 +188,14 @@ pub const CITY_TOWER_DEFAULT1: KnownWorld = KnownWorld {
     chosen: &[0, 1, 2, 3, 4],
 };
 
+/// `city_tower_queen` - the Queen's Wrath event's Tower ([`crate::queens_tower`]), from `worlds.tsv`.
+pub const CITY_TOWER_QUEEN: KnownWorld = KnownWorld {
+    name: "city_tower_queen",
+    scenario_tag: 0x80C7_A00B,
+    checksum: 0x215F_5D5D,
+    ..CITY_TOWER_DEFAULT1
+};
+
 /// `act_cosmo_m0_5_hangar` - an authored hangar world of the opening (scenario `0x80CB802B`),
 /// read offline from owned 56578 content: FNV-1 name `0x1200A031`, PRIVATE `0x31429B32`, PUBLIC
 /// `0xE354F1EA` (the Highway's PUBLIC too), 22 bubbles with one sub-bubble each.
@@ -268,6 +276,7 @@ pub const KNOWN_WORLDS: &[KnownWorld] = &[
     ACT_COSMO_M0_HIGHWAY,
     ACT_COSMO_M1_DOME_A,
     CITY_TOWER_DEFAULT1,
+    CITY_TOWER_QUEEN,
     ACT_COSMO_M0_5_HANGAR,
     CINE_REVEAL,
     CINE_SPEAKER,

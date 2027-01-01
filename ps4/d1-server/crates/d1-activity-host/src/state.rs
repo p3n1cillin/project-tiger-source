@@ -3017,7 +3017,11 @@ impl ActivityInstance {
                 };
                 let launched = self.followed_activity_index(crate::group::requested_host(struct_image), mission);
                 self.lab_start = lab_start().filter(|l| launched.is_some_and(|(_, i)| i == l.from));
-                let followed = launched.map(|(h, i)| (h, self.lab_start.as_ref().map_or(i, |l| l.index)));
+                // By when the Tower was launched, so that everybody in it is in the same one.
+                let unix = crate::group::requested_host(struct_image).zip(self.group.as_ref()).and_then(|(h, g)| g.launched_at(h));
+                let unix = unix.unwrap_or_else(|| std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()));
+                let tower = |i| Some(crate::queens_tower::served(i, unix)).filter(|i| self.world_table.contains_key(i)).unwrap_or(i);
+                let followed = launched.map(|(h, i)| (h, self.lab_start.as_ref().map_or(tower(i), |l| l.index)));
                 self.followed = followed;
                 self.remapped_launch = followed.map(|(h, _)| h).filter(|h| self.lab_start.is_some() || self.activity_remaps.contains(h));
                 if let Some((hash, index)) = followed {
