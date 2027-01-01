@@ -22,6 +22,7 @@
 
 @activity_bundle(0x3E36929D)
 bool warsat_done = false
+encounter_handle enc_mind_a_reliquary
 squad sq_warsat_wave1
 squad sq_warsat_wave1_anchor
 squad sq_warsat_wave1_1
@@ -925,7 +926,7 @@ def begin_warsat():
 script sc_warsat():
     pf_private_countdown_hive_shore.falls()
     sc_bar.wake()
-    kind = mathlib.random_int_never_highest_value(0, 3)  # Hive, Fallen or Taken; even odds are ours
+    kind = enc_mind_a_reliquary.warsat_race()
     if kind == 0:
         fight([sq_warsat_wave1, sq_warsat_wave1_anchor, sq_warsat_wave1_1, sq_warsat_wave1_anchor_1, sq_warsat_wave1_2, sq_warsat_wave1_anchor_2])
         fight([sq_warsat_wave2, sq_warsat_wave2_anchor, sq_warsat_wave2_1, sq_warsat_wave2_anchor_1, sq_warsat_wave2_2, sq_warsat_wave2_anchor_2, sq_warsat_cutter, sq_warsat_cutter_1])
