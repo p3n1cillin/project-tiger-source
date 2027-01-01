@@ -102,7 +102,7 @@ The test also checks that every declared member (119 of them) is a row of its bu
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives one run of the live capture never shows, failure and retry, checkpoints and rewards are in neither the rows nor the capture.
-Open: the conditions of every trigger; what the rapture hop-on and the gateway's push objects do; whether the gateway trigger activates the gateway; the Oryx and henchmen performances; what the mass change on entering 105 is; the cinematics but the outro's.
+Open: the conditions of every trigger; what the rapture hop-on and the gateway's push objects do; whether the gateway trigger activates the gateway; the Oryx, Visage and gladiator performances (the lists of the gladiator and the Dead King hold attacks and the veil, no entrance); what the mass change on entering 105 is; the cinematics but the outro's.
 Everything the scripts do about them is ours and labelled so above.
 
 ## Not written

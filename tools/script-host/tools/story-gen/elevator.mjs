@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
+import { ENTRANCE } from "./echo.mjs";
 import { buildBatch7, lists, sections } from "./batch7_common.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 
@@ -145,7 +146,7 @@ goto_boss_trigger_volume_objective.finish()`,
       name: "boss_ball_phase",
       region: "ball",
       short: "kill the boss",
-      comment: `the boss. One objective, pf_gen_obj_boss (no trigger of its own), active in slice 8. The ball's bundle's last squads in the order one run of the live capture shows them change (the boss squad, the three psion boss squads, the three boss snipers) are placed once the bundle's boss trigger has fired (inferred from the row name) and the objective is done once the boss squad is dead (ours: that this is what it counts is inferred from the row names). The boss's shade performance is declared; what it does is not in the rows.`,
+      comment: `the boss. One objective, pf_gen_obj_boss (no trigger of its own), active in slice 8. The ball's bundle's last squads in the order one run of the live capture shows them change (the boss squad, the three psion boss squads, the three boss snipers) are placed once the bundle's boss trigger has fired (inferred from the row name) and the objective is done once the boss squad is dead (ours: that this is what it counts is inferred from the row names). The boss comes in with his own entrance (the shade performance).`,
       objectives: ["pf_gen_obj_boss"],
       encs: [BALL],
       body: `pf_gen_obj_boss.announce()
@@ -202,7 +203,7 @@ set_activity_complete()`,
     {
       bundle: BALL,
       id: 0x9d6d5f70,
-      header: `The ball: the bundle 0x9d6d5f70 (slice set 8; no name found for it). Written: the squads one run of the live capture shows change, in that order: the elevator squad; the second ambush sniper with the lower ambush squad, then the third ambush sniper with the anchor ambush squad; the Taken mid squads 1 and 2, the mid snipers (lower, upper), the mid anchor and the Fallen mid squad; the two Fallen ring squads and the ring sniper; the first then the second phalanx ring squad; the lift sniper, lift squad, lift anchor and boss-kill squad; the boss squad; the three psion boss squads; the boss snipers (centre, left, right); the ten triggers with volumes it crosses (the elevator, ambush, mid-section, ring, lift, knight-ring, Taken-ring, remove-elevator-squad and boss triggers and pt_ketch_peace_out), declared; and the shade performance, declared and not driven (its verbs are not in the rows). Not written: the first ambush sniper, the elevator objects, the ball elevators' objects (their devices and the middle one's monitors are used), the outer elevators' other devices, the ultra invulnerability hop-on and filters, the Taken fx object, the teleport point, the ketch monitor, the spawn overrides and the squad groups: one run of the live capture does not show them change and what places them is not in the rows. That the squads of a group belong to the trigger named for them is inferred from the row names (open).`,
+      header: `The ball: the bundle 0x9d6d5f70 (slice set 8; no name found for it). Written: the squads one run of the live capture shows change, in that order: the elevator squad; the second ambush sniper with the lower ambush squad, then the third ambush sniper with the anchor ambush squad; the Taken mid squads 1 and 2, the mid snipers (lower, upper), the mid anchor and the Fallen mid squad; the two Fallen ring squads and the ring sniper; the first then the second phalanx ring squad; the lift sniper, lift squad, lift anchor and boss-kill squad; the boss squad; the three psion boss squads; the boss snipers (centre, left, right); the ten triggers with volumes it crosses (the elevator, ambush, mid-section, ring, lift, knight-ring, Taken-ring, remove-elevator-squad and boss triggers and pt_ketch_peace_out), declared; and the shade performance, which plays the boss's entrance from his own list in the content. Not written: the first ambush sniper, the elevator objects, the ball elevators' objects (their devices and the middle one's monitors are used), the outer elevators' other devices, the ultra invulnerability hop-on and filters, the Taken fx object, the teleport point, the ketch monitor, the spawn overrides and the squad groups: one run of the live capture does not show them change and what places them is not in the rows. That the squads of a group belong to the trigger named for them is inferred from the row names (open).`,
       extraDecls: [`${W}_elevator_door specops_ball_elevator_a`, `${W}_elevator specops_ball_elevator_b`, `${W}_elevator_door specops_ball_elevator_c`],
       body(e) {
         e.decl("device", "ball_panels_device");
@@ -265,6 +266,8 @@ def open_crate():
           boss: [
             { x: ["boss_kill_squad.remove()"] },
             { p: ["boss_squad"] },
+            // his own entrance, the one of the other Echoes: the same key in his list (table 0x80CC1157); nothing says what ho_ultra_invuln is for
+            { x: [`shade_machine.start_performance("${ENTRANCE}", "complete")  # his entrance, the content's own`] },
             { x: ["sc_boss_waves.wake()"] },
             { w: ["boss_squad"] },
             { x: ["sc_boss_waves.kill()"] },

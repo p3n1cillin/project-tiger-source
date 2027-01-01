@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2027 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The Echo of Oryx in Fear's Embrace, Kings of Decay and Entropy's Pinnacle: he comes in with his own entrance, nobody can hurt him
+// Bosses come in with their own entrance. The Echo of Oryx in Fear's Embrace, Kings of Decay and Entropy's Pinnacle: he comes in with his own entrance, nobody can hurt him
 // meanwhile, and after five seconds everybody can, whatever else goes on, also after a team wipe in the middle of it.
 // Played with a stand-in client from his phase on; the lab assist stands where somebody has to. Offline: nothing here says how it looks.
 
@@ -20,9 +20,17 @@ const WORLDS = [
   { world: "mission_microwave", bundle: 0x6bb0c6e1, phaseIndex: 2, squad: "boss_squad", performance: "boss_performance", hopOn: "invulnerable_hop_on", filter: "invulnerable_filter" },
   { world: "quest_sightline", bundle: 0x41a7d88d, phaseIndex: 2, squad: "boss_squad", performance: "boss_performance", hopOn: "invulnerability_hop_on", filter: "invulnerability_filter" },
   { world: "quest_catalyst", bundle: 0xc6348bb7, phaseIndex: 4, squad: "shade_squad", performance: "shade_performance", hopOn: "invulnerable_hop_on", filter: "invulnerable_filter" },
+  { world: "mission_topknot", bundle: 0x9caeadd0, phaseIndex: 4, squad: "ogre_squad", performance: "ogre_machine", hopOn: "ogre_immune_hopon", filter: "ogre_immune_filter", scene: 0x36cd86bb },
+];
+// Bosses with an entrance of their own in the content and no row that is known to keep them from harm meanwhile.
+const LORD = { world: "mission_mutt", bundle: 0xeff29b22, phaseIndex: 6, scene: 0xdb0e83d8, seconds: 800 }; // the scan and the axe before them may take 480 s here
+const SCENES = [
+  { world: "mission_elevator", bundle: 0x9d6d5f70, phaseIndex: 3, squad: "boss_squad", performance: "shade_machine" },
+  { world: "mission_destroyer", bundle: 0xb3cdc348, phaseIndex: 3, squad: "kraken_squad", performance: "ultra_ogre_intro_performance", scene: 0x9be2c7d5 },
+  ...[1, 2, 3].map((n) => ({ ...LORD, squad: `tomb_iron_lord${n}_squad`, performance: `iron_lord${n}_performance` })),
 ];
 const ENTRANCE = 0xf1fd5203;
-const skip = !findBullshcript() ? "no built BullShcript checkout" : !WORLDS.every((w) => bundlesPathFor(w.world, process.env)) ? "no content export (set D1_BUNDLES_DIR)" : false;
+const skip = !findBullshcript() ? "no built BullShcript checkout" : ![...WORLDS, ...SCENES].every((w) => bundlesPathFor(w.world, process.env)) ? "no content export (set D1_BUNDLES_DIR)" : false;
 
 // [second, what]: "comes" (the squad is placed), "entrance", "on" and "off" (the hop-on), "done". `wipeAfter`: seconds after he first comes.
 async function play(w, { wipeAfter, seconds = 500 } = {}) {
@@ -51,7 +59,7 @@ async function play(w, { wipeAfter, seconds = 500 } = {}) {
         if (name === w.filter) filter = c.state;
         if (name === w.performance && c.state.performance?.generation !== scene) {
           scene = c.state.performance.generation;
-          events.push([now, c.state.performance.name >>> 0 === ENTRANCE && c.state.performance.override >>> 0 === bs.api.fnv1("complete") >>> 0 ? "entrance" : "another scene"]);
+          events.push([now, c.state.performance.name >>> 0 === (w.scene ?? ENTRANCE) && c.state.performance.override >>> 0 === bs.api.fnv1("complete") >>> 0 ? "entrance" : "another scene"]);
         }
         if (name === w.squad && c.state.bodies > 0 && c.state.placedAt !== placed) {
           placed = c.state.placedAt;
@@ -101,6 +109,14 @@ describe("the Echo of Oryx comes in", { skip }, () => {
       assert.ok(off > comes && off - comes < 6, `it ends ${off - comes} s after he comes again`);
       assert.ok(run.at("on").every((t) => t < off), "and does not come back");
       assert.ok(run.at("done").length, "the mission ends");
+    });
+  }
+
+  for (const w of SCENES) {
+    it(`${w.world}: ${w.squad} comes with its own entrance`, async () => {
+      const run = await play(w, { seconds: w.seconds });
+      assert.deepEqual([run.at("comes").length, run.at("entrance").length, run.at("another scene")], [1, 1, []]);
+      assert.ok(Math.abs(run.at("entrance")[0] - run.at("comes")[0]) < 0.5, "as it comes");
     });
   }
 });

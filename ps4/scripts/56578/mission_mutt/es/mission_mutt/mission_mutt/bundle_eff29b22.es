@@ -11,9 +11,7 @@
 # explosions, debris and doors, and the white fade. Which phase each group belongs to and that the
 # groups are waited on are ours. Not written: the signal flare, siva_angry_object, the lights, the
 # console screen, nutblocker_arena_object (it would shut the arena), the doors' own monitor and
-# trigger, where the escape squads stop, and the six objectives: nothing says what sets them. Nor
-# the three iron_lordN_performance rows: each names only its member, and which performance it is
-# to play has not been read from the content.
+# trigger, where the escape squads stop, and the six objectives: nothing says what sets them.
 
 @activity_bundle(0xeff29b22)
 bool hvac_done = false
@@ -43,6 +41,9 @@ player_monitor escape_squads_spawn_monitor
 hop_on camera_shake_hop_on
 hop_on final_camera_shake_hop_on
 hop_on white_fade_hop_on
+performance iron_lord1_performance
+performance iron_lord2_performance
+performance iron_lord3_performance
 sequence iron_lord1_intro_aoe_sequence
 sequence iron_lord2_intro_aoe_sequence
 sequence iron_lord3_intro_aoe_sequence
@@ -617,6 +618,7 @@ script sc_boss():
     siva_iron_lord_sack_object[0].delete_object()
     iron_lord1_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord1_squad], [])
+    iron_lord1_performance.start_performance("0xDB0E83D8", "complete")  # his entrance, the content's own
     sleep_until(squads_dead([tomb_iron_lord1_squad], []))
     sleep(8)
     fallen_wave1_spawn_sequence.cue_start()
@@ -625,10 +627,12 @@ script sc_boss():
     siva_iron_lord_sack_object[1].delete_object()
     iron_lord2_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord2_squad], [])
+    iron_lord2_performance.start_performance("0xDB0E83D8", "complete")  # his entrance, the content's own
     sleep(34)
     siva_iron_lord_sack_object[2].delete_object()
     iron_lord3_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord3_squad], [])
+    iron_lord3_performance.start_performance("0xDB0E83D8", "complete")  # his entrance, the content's own
     sleep(50)
     fallen_wave2_spawn_sequence.cue_start()
     place_squads([tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad], [])

@@ -8,9 +8,10 @@
 # three door minions, then the sixth and seventh, the first door anchor, the fourth and fifth door
 # minions; the visage; the gladiator and the ogre; then the first arena anchor, the first arena
 # minion and the fourth arena anchor). The split into the door steps, the visage and the henchmen
-# steps is ours. Not written: the other door and arena squads, the portal blight, the immune
-# hop-ons and filters, the performances, the monitors, the triggers and the objectives: one run of
-# the live capture does not show them change and what places them is not in the rows.
+# steps is ours. Not written: the other door and arena squads, the portal blight, the gladiator's
+# immune hop-on and filter, his and the Visage's performances, the monitors, the triggers and the
+# objectives: one run of the live capture does not show them change and what places them is not in
+# the rows.
 
 @activity_bundle(0x9caeadd0)
 bool door_done = false
@@ -22,6 +23,9 @@ trigger_volume backfield_volume
 player_trigger backfield_trigger bind(backfield_volume)
 device entrance_lure_device
 device encounter_lure_device
+performance ogre_machine
+hop_on ogre_immune_hopon
+object_filter ogre_immune_filter
 squad door_minion1_squad
 squad door_minion2_squad
 squad door_minion3_squad
@@ -343,10 +347,21 @@ script sc_henchmen():
     place_squads([gladiator_squad], [])
     sc_arena.wake()
     sleep(12.2)
+    ogre_immune_filter.clear()
+    ogre_immune_filter.add(ogre_squad)
+    ogre_immune_hopon.set_filter(ogre_immune_filter)
     place_squads([ogre_squad], [])
+    ogre_machine.start_performance("0x36CD86BB", "complete")
+    sc_entrance.wake()
     sleep_until(squads_dead([gladiator_squad, ogre_squad], []))
     sc_arena.kill()
     henchmen_done = true
+
+# His entrance: the content's own (spawn_monster_closet_intro). That nobody can hurt him meanwhile is inferred from the names of
+# the rows; the 5 s are ours. They run on the clock alone, so he cannot stay out of reach.
+script sc_entrance():
+    sleep(5)
+    ogre_immune_hopon.clear_filter()
 
 script sc_arena():
     sleep(7)

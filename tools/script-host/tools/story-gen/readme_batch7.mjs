@@ -230,7 +230,7 @@ const STASH = {
     "The dialogue and music sequences beyond the recorded cues (`tools/script-host/tools/strike-gen/sequences.tsv`) and the objectives' own incoming and completion lines beyond waiting on them.",
     "The phase bundle's pipes, gantry ghost link, elevator device and objects, nav points, loot button object and filter.",
     "The blast's initial squads, mid snipers, skiff, blights, Taken fx and schism loop objects; the ship's snipers, anchors, psion spawn trigger and hangar door object; the ball's first ambush sniper, ball elevator objects, hop-on and filters, spawn overrides, teleport point and ketch monitor.",
-    "The shade performance (declared, not driven).",
+    "`ho_ultra_invuln`: nothing says when it is used. Written since: the boss's entrance. He is an Echo like those of Fear's Embrace and Kings of Decay, and `elevator_taken_ultra_knight_spawn` (key 0xF1FD5203) is in his own list of sequences too. That `shade_machine`, which names him, is for it is inferred.",
     "The firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

@@ -430,7 +430,7 @@ ${[1, 2, 3, 4].map((n) => `    tower_explosion${n}_fx_sequence.cue_start()`).joi
       bundle: TOMB,
       id: 0xeff29b22,
       extraDecls: [`${W}_interact mutt_tomb_start_destruct_placement`, "trigger_volume replicator_explosion_killvolume", "trigger_group replicator_explosion_killvolume_toggle bind(replicator_explosion_killvolume)"],
-      header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names; the four axe artifact objects and the urns; the three sacks the Iron Lords hang in; and the escape: its audio, camera shakes, explosions, debris and doors, and the white fade. Which phase each group belongs to and that the groups are waited on are ours. Not written: the signal flare, siva_angry_object, the lights, the console screen, nutblocker_arena_object (it would shut the arena), the doors' own monitor and trigger, where the escape squads stop, and the six objectives: nothing says what sets them. Nor the three iron_lordN_performance rows: each names only its member, and which performance it is to play has not been read from the content.`,
+      header: `The tomb: the bundle 0xeff29b22 (slice set 152; no name found for it). Written: its 46 squads, in the groups the phases place (the duct squads, the elevator squads, the chamber squads, the three Iron Lord squads, the three waves of adds and the escape squads, among them the array of five escape infantry squads), in the order of the names; the four axe artifact objects and the urns; the three sacks the Iron Lords hang in; and the escape: its audio, camera shakes, explosions, debris and doors, and the white fade. Which phase each group belongs to and that the groups are waited on are ours. Not written: the signal flare, siva_angry_object, the lights, the console screen, nutblocker_arena_object (it would shut the arena), the doors' own monitor and trigger, where the escape squads stop, and the six objectives: nothing says what sets them.`,
       body(e) {
         for (const o of ["axe_artifact_object", "axe_artifact2_object", "axe_artifact3_object", "axe_artifact4_object"]) e.obj(o);
         e.obj("urn_object");
@@ -441,6 +441,9 @@ ${[1, 2, 3, 4].map((n) => `    tower_explosion${n}_fx_sequence.cue_start()`).joi
         e.mon("escape_squads_spawn_monitor");
         for (const h of ["camera_shake_hop_on", "final_camera_shake_hop_on", "white_fade_hop_on"]) e.decl("hop_on", h);
         const lords = [1, 2, 3].map((n) => `iron_lord${n}_intro_aoe_sequence`);
+        // combat_rifle_any_ultra_iron_lord_intro, the one entrance in the list the three share (table 0x817A8F9C); "complete" lets go of him after it
+        const intro = (n) => `iron_lord${n}_performance.start_performance("0xDB0E83D8", "complete")  # his entrance, the content's own`;
+        for (const n of [1, 2, 3]) e.decl("performance", `iron_lord${n}_performance`);
         const waves = [1, 2, 3].map((n) => `fallen_wave${n}_spawn_sequence`);
         for (const s of [...lords, ...waves, "siva_chamber_explode_windup_sequence", "siva_chamber_explode_sequence", ...SETS.flat(), ...AMBIENT]) e.decl("sequence", s);
         const st = (list, scenes = []) => list.map((s, i) => `${(scenes[i] ?? []).map((q) => `    ${q}.cue_start()\n`).join("")}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
@@ -510,6 +513,7 @@ script sc_boss():
     siva_iron_lord_sack_object[0].delete_object()
     ${lords[0]}.cue_start()
     ${e.P("tomb_iron_lord1_squad")}
+    ${intro(1)}
     sleep_until(${e.D("tomb_iron_lord1_squad")})
     sleep(8)
     ${waves[0]}.cue_start()
@@ -518,10 +522,12 @@ script sc_boss():
     siva_iron_lord_sack_object[1].delete_object()
     ${lords[1]}.cue_start()
     ${e.P("tomb_iron_lord2_squad")}
+    ${intro(2)}
     sleep(34)
     siva_iron_lord_sack_object[2].delete_object()
     ${lords[2]}.cue_start()
     ${e.P("tomb_iron_lord3_squad")}
+    ${intro(3)}
     sleep(50)
     ${waves[1]}.cue_start()
     ${e.P(/^tomb_wave2_/)}
