@@ -158,13 +158,15 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `reputation.bonus` | A worn class item's Champion perk, and a reputation booster for two hours, each give 10 % more of their reputation | The texts name no number; 10 % is a player's memory of the class items | placeholder |
 | `radiant_light` | After a cleared Nightfall every gain of experience is 25 % more until the weekly reset (Radiant Light) | The perk's text (1578005732) has no number; 25 % is Project Golden Age's, from play and the wiki | placeholder |
 | `records.book_points` | 1,000 book progression per record | Needs evidence | placeholder |
+| `find.drop` | An enemy kill leaves the Resupply Codes, Ether Seeds, Black Wax Idol or Blue Polyphage of its race 14 times in 2,046 | 34 live sessions, 51539: 14 of the kills left a faction item; that it was these: inferred, needs evidence | placeholder |
+| `find.glimmer` | While one of them is on, one kill of its race in three pays 3 to 30 Glimmer | The items' texts say that they pay, for ten minutes; how much and how often needs evidence | placeholder |
 | `records.rewards` | Rank rewards from the manifest, each claimed once | Manifest | verified |
 | `quests.advance` | A step completes with its objectives; the next in the questline follows | Manifest (questline order) | community |
 
 Count:
 - 24 verified;
 - 21 community;
-- 26 placeholder.
+- 28 placeholder.
 
 ## Evidence needed, by rule
 
