@@ -3333,7 +3333,9 @@ void PrePatchInstructions(u64 segment_addr, u64 segment_size) {
 
 namespace {
 
-void EmitD1CallbackCall(Xbyak::CodeGenerator& g, D1DetourCallback callback, u64 site_vaddr) {
+// answer: the callback's bool is left in the carry flag, in place of the guest's flags.
+void EmitD1CallbackCall(Xbyak::CodeGenerator& g, D1DetourCallback callback, u64 site_vaddr,
+                        bool answer = false) {
     // Keep the guest's red zone intact, then save everything the callback may clobber.
     g.lea(rsp, ptr[rsp - GuestRedZoneSize]);
     g.push(rax);
@@ -3362,6 +3364,10 @@ void EmitD1CallbackCall(Xbyak::CodeGenerator& g, D1DetourCallback callback, u64 
     }
     g.mov(rax, reinterpret_cast<u64>(callback));
     g.call(rax);
+    if (answer) {
+        g.movzx(eax, al);
+        g.mov(ptr[rbx], rax); // the saved rflags
+    }
     for (int i = 0; i < 16; ++i) {
         g.vmovdqu(Xbyak::Ymm(i), ptr[rsp + i * 32]);
     }
@@ -3494,8 +3500,8 @@ bool InstallD1Detour(u64 site_vaddr, std::span<const u8> span, D1DetourCallback 
     return true;
 }
 
-bool InstallD1NullRegSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
-                          D1NullGuardReg reg, D1DetourCallback on_null) {
+static bool InstallSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
+                        D1NullGuardReg reg, D1DetourCallback on_null, D1SkipCallback skip) {
     PatchModule* module = nullptr;
     u8* site = nullptr;
     std::vector<DecodedCodeInstruction> instructions;
@@ -3518,14 +3524,20 @@ bool InstallD1NullRegSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_
     const size_t start = g.getSize();
     try {
         Xbyak::Label normal_label;
-        if (reg == D1NullGuardReg::Rcx) {
+        if (skip != nullptr) {
+            EmitD1CallbackCall(g, reinterpret_cast<D1DetourCallback>(skip), site_vaddr, true);
+        } else if (reg == D1NullGuardReg::Rcx) {
             g.test(rcx, rcx);
         } else if (reg == D1NullGuardReg::Rsi) {
             g.test(rsi, rsi);
         } else {
             g.test(rdi, rdi);
         }
-        g.jnz(normal_label, Xbyak::CodeGenerator::T_NEAR);
+        if (skip != nullptr) {
+            g.jnc(normal_label, Xbyak::CodeGenerator::T_NEAR);
+        } else {
+            g.jnz(normal_label, Xbyak::CodeGenerator::T_NEAR);
+        }
         if (on_null != nullptr) {
             EmitD1CallbackCall(g, on_null, site_vaddr);
         }
@@ -3558,6 +3570,16 @@ bool InstallD1NullRegSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_
     LOG_INFO(Core, "D1 null-reg guard installed at {:#x} -> {:#x} ({} bytes relocated)", site_vaddr,
              skip_to_vaddr, size);
     return true;
+}
+
+bool InstallD1NullRegSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
+                          D1NullGuardReg reg, D1DetourCallback on_null) {
+    return InstallSkip(site_vaddr, span, skip_to_vaddr, reg, on_null, nullptr);
+}
+
+bool InstallD1Skip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
+                   D1SkipCallback skip) {
+    return InstallSkip(site_vaddr, span, skip_to_vaddr, D1NullGuardReg::Rdi, nullptr, skip);
 }
 
 bool InstallD1NullRdiSkip(u64 site_vaddr, std::span<const u8> span, u64 skip_to_vaddr,
