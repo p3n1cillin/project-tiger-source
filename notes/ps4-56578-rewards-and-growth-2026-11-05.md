@@ -66,7 +66,7 @@ python3 tools/rewards_tables/gen_rewards_tables.py --manifest <dim-d1-manifest> 
 | Table | From | Rows |
 |---|---|---|
 | `items.tsv` | Items in the gear, engram, material and currency buckets: tier, bucket, class, grid, stack, primary-stat range, armour-stat ranges | 6,376 |
-| `drop_bands.tsv` | From which level Strike and Crucible drop each Common, Uncommon and Rare weapon, piece of armour, Ghost and artifact, and with what Attack or Defense | 1215 |
+| `drop_bands.tsv` | From which level Strike and Crucible drop each Common, Uncommon and Rare weapon, piece of armour, Ghost and artifact, and with what Attack or Defense | 1,215 |
 | `progressions.tsv` | All progressions' step costs | 252 |
 | `talent_grids.tsv` | The grids those items use, with each node's level, flags, prerequisites and exclusions | 1,167 |
 | `activities.tsv` | Every activity's level and reward list | 653 |
