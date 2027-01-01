@@ -9661,8 +9661,12 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
         (store_level(&s).unwrap_or(40), u32::from(guardian_class(s.chr().profile_object.as_deref()).unwrap_or(0)))
     };
     let mut rng = crate::rewards::Rng::new(crate::rewards::seed_from_env(unix_now()) ^ (u64::from(serial) << 32) ^ id);
-    let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map_or("", |a| a.name.as_ref());
-    let coin = if crate::investment::counts::was_ultra(of) {
+    let activity = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i));
+    let place = activity.map_or("", |a| a.name.as_ref());
+    let ultra = crate::investment::counts::was_ultra(of);
+    // `kill.drops_ultra`: an Ultra met on patrol has no reward of its own, as a strike's or a mission's has.
+    let roaming = ultra && activity.is_some_and(|a| a.type_name == "Patrol");
+    let coin = if ultra {
         let _ops = crate::vendor::between_ops();
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         crate::investment::coins::spend(&mut *s, class, level, &mut crate::rewards::Rng::new(rng.next_u64())).flatten()
@@ -9673,7 +9677,7 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
         return Ok(relic);
     }
     let husk = coin.or_else(|| crate::investment::husk::drop(&mut rng, of, place, level, gear_light_now));
-    let gear = husk.or_else(|| enemy_drops::roll(&mut rng, level, class, enemy_drops::gear_on(), all));
+    let gear = husk.or_else(|| enemy_drops::roll(&mut rng, level, class, enemy_drops::gear_on(), all || roaming));
     let Some(item) = gear.or_else(|| crate::investment::glimmer_finds::drop(&mut rng, of)) else { return Ok("no drop".into()) };
     let content = crate::content::item_index(item).ok_or_else(|| anyhow::anyhow!("item {item:#010x} has no content index"))?;
     let what = {
@@ -9683,7 +9687,14 @@ fn run_drop(m: &Mutex<Store>, serial: u32, id: u64, of: &[u32]) -> anyhow::Resul
         let object = c.profile_object.as_mut().ok_or_else(|| anyhow::anyhow!("no profile object"))?;
         let word = enemy_drops::add(object, content, serial, id).ok_or_else(|| anyhow::anyhow!("no free pending-loot record, or this kill has one: nothing dropped"))?;
         c.profile_stale = true;
-        format!("enemy drop: item {item:#010x}, serial {serial:#010x}, word {word}")
+        let rune = (roaming && crate::investment::counts::words(of).any(|w| w == "taken"))
+            .then(|| crate::content::item_index(crate::rewards::arena::RECIPROCAL_RUNE)).flatten();
+        let rune = match rune.and_then(|r| Some((r, crate::content::bucket_of(r)?))).map(|(r, b)| s.deliver_stack(r, b, 1)) {
+            Some(Ok(n)) => format!(", a Reciprocal Rune ({n} held)"),
+            Some(Err(e)) => format!(", no Reciprocal Rune: {e:#}"),
+            None => String::new(),
+        };
+        format!("enemy drop: item {item:#010x}, serial {serial:#010x}, word {word}{rune}")
     };
     push_store_state(m, false, true, &[], &what)?;
     Ok(what)
@@ -12480,6 +12491,36 @@ mod tests {
         }
         assert_eq!(dreg, (false, Some(serde_json::json!([20, true]))), "no Ultra: the coin goes on waiting");
         assert_eq!(ultra, (true, Some(serde_json::json!([0, false]))));
+    }
+
+    /// The Zealot of an invasion and every other Ultra met on patrol: always an engram, from a Taken one a rune as well.
+    #[test]
+    fn an_ultra_on_patrol_always_leaves_something() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let set = [("D1_ENEMY_DROPS", "1"), ("D1_REWARDS", "1")];
+        let was = set.map(|(k, v)| (k, std::env::var(k).ok(), std::env::set_var(k, v)));
+        let rune = crate::content::item_index(crate::rewards::arena::RECIPROCAL_RUNE).unwrap();
+        let who = Identity { account: ACCT, character: CHR, profile: PROF };
+        // Of 20 kills: how many left something, and the runes held then.
+        let left = |activity: u16, of: &[u32]| crate::players::run_as(Some(who), || {
+            crate::players::note_activity(Some(activity));
+            let mut s = Store::in_memory(who, &lab_sources());
+            s.chr_mut().profile_object = Some(profile_object());
+            let m = Mutex::new(s);
+            (0..20).for_each(|n| { let _ = run_drop(&m, 0x8000_0001 + n, 7, of); }); // the push after it needs the client's codec
+            let mut s = m.into_inner().unwrap();
+            let object = s.chr_mut().profile_object.as_mut().unwrap();
+            let held = crate::investment::snapshot::Snapshot { profile: object.clone(), ..Default::default() }.quantity(rune);
+            ((0..20).filter(|n| crate::rewards::enemy_drops::take(object, 0x8000_0001 + n, 7, *n).is_some()).count(), held)
+        });
+        let [patrol, strike] = ["Patrol", "Strike"].map(|t| *crate::tables::tables().activities.iter().find(|(_, a)| a.type_name == t).unwrap().0);
+        let (taken, hive, minor, boss) = (left(patrol, &[1150]), left(patrol, &[963]), left(patrol, &[2414]), left(strike, &[1150]));
+        for (k, old, ()) in was {
+            old.map_or_else(|| std::env::remove_var(k), |v| std::env::set_var(k, v));
+        }
+        assert_eq!((taken, hive), ((20, 20), (20, 0)), "a Taken Ultra and a Hive one");
+        assert!(minor.0 < 20 && minor.1 == 0, "{minor:?}");
+        assert!(boss.0 < 20 && boss.1 == 0, "a strike's has its own reward: {boss:?}");
     }
 
     /// A vendor op in flight saves the profile it started from: a drop that did not wait for it would be lost.

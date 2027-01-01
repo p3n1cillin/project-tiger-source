@@ -22,7 +22,7 @@ fn kinds() -> &'static HashMap<u32, Vec<&'static str>> {
 }
 
 /// Every word of a kill.
-pub(super) fn words(of: &[u32]) -> impl Iterator<Item = &'static str> + '_ {
+pub(crate) fn words(of: &[u32]) -> impl Iterator<Item = &'static str> + '_ {
     of.iter().filter_map(|i| kinds().get(i)).flatten().copied()
 }
 
