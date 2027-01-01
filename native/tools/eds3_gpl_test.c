@@ -493,6 +493,22 @@ static void test_gpl_fast_link_and_lto(void) {
 #endif
 }
 
+// The pipeline's key holds blend_state_word(), not the register: both must make the same attachment.
+static void test_blend_word_same_state(void) {
+    u32 b = 1;
+    for (int n = 0; n < 200000; n++) {
+        b = b * 1664525u + 1013904223u;
+        u32 reg = b ^ b >> 15;
+        for (int dual = 0; dual < 2; dual++) {
+            VkPipelineColorBlendAttachmentState a, c;
+            fill_blend_att(&a, reg, 0xf, dual);
+            fill_blend_att(&c, blend_state_word(reg, dual), 0xf, dual);
+            assert(!memcmp(&a, &c, sizeof a));
+        }
+    }
+    assert(blend_state_word(0x3fffffff, 0) == 0);  // not blending: whatever is left in it makes no new pipeline
+}
+
 int main(void) {
     alarm(15);
     unsetenv("D1_SYNC_PIPELINES");
@@ -517,6 +533,7 @@ int main(void) {
     vkCmdSetStencilWriteMask = mock_noop_sf;
     vkCmdSetStencilReference = mock_noop_sf;
 
+    test_blend_word_same_state();
     test_eds3_dynamic_state();
     test_gpl_fast_link_and_lto();
     test_depth_clamp();

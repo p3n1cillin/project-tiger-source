@@ -6725,8 +6725,10 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         dyn_blend[i] = blend_state_word(ctx[0x1E0 + i], dual);
     }
     if (!D.eds3_ok) {
-        for (int i = 0; i < 8; i++) k.blend[i] = col[i] ? ctx[0x1E0 + i] : 0;
-        k.target_mask = tmask;
+        // only what create_pipeline() reads: what the game left behind for a target that doesn't blend or isn't there
+        // made another pipeline, and the draw was left out until it was built
+        memcpy(k.blend, dyn_blend, sizeof k.blend);
+        k.target_mask = dyn_tmask;
         k.color_control = ctx[0x202] & 0x70;
         if (dual) k.color_control |= PIPE_DUAL_SRC;
     }
