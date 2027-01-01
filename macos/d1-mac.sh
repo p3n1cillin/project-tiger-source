@@ -964,9 +964,8 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # A port another program holds: the relay opens a free one instead, for an emulator that can be told. Not beside the socat
     # relays: they forward to the fixed 20080 and 20443.
     if [[ "$NET" == contained ]] && (( ! RELAY80 )) && emu_has D1_NET_MOVED_PORTS; then _d1_relay_args+=(--move-taken-ports); fi
-    # The Discord status of a hosted session: the relay writes it into the file the emulator reads (the Settings switch off: none).
+    # The Discord status of a hosted session: the relay writes it into the file the emulator reads. Written with the Settings switch off too: the Crucible bots read it, and the game then tells Discord nothing (D1_DISCORD=0).
     local statusfile; statusfile="$(sed -n 's/^D1_DISCORD_STATUS_FILE=//p' "$out/profile/emulator.env" | tail -n 1)"
-    [[ "${D1_LAUNCHER_DISCORD:-}" != 0 ]] || statusfile=""
     # The address is on d1-relay's own command line and nowhere else.
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0

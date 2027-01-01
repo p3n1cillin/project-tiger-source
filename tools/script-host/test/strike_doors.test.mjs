@@ -32,6 +32,12 @@ describe("strike doors", () => {
       for (const t of scripts) assert.ok(!new RegExp(`${barrier}\\.(?:set|snap)_device_position\\(`).test(t), `${barrier} is never ordered`);
     }
   });
+  it("mars_portal_3 keeps the root bundle's o_lowergarden_door standing, as recorded", () => {
+    const root = readFileSync(resolve(SCRIPTS, "mars_portal_3", "es", "mars_portal_3", "mars_portal_3.es"), "utf8");
+    const made = root.indexOf("o_lowergarden_door.create()");
+    assert.ok(made >= 0, "o_lowergarden_door is created");
+    assert.ok(root.indexOf("o_lowergarden_door.set_device_position(1)") > made, "o_lowergarden_door is set to 1: recordings of the original only ever see this row at 1 (created standing), never lowered");
+  });
   it("strike_reliquary makes its crypt entrance open as the mission starts, as recorded", () => {
     assert.match(file("strike_reliquary", "enc_crypt_reliquary.es"), /def make_area\(\):\r?\n(    .*\r?\n)*    o_crypt_entrance_door\.create\(\)\r?\n    o_crypt_entrance_door\.set_device_position\(1\)/);
   });

@@ -42,11 +42,13 @@ Nothing is labelled capture: there is none.
 
 **The phases** are the four type-60 rows (`phase_prep`, `phase_fight`, `phase_fight2`, `phase_boss`); the order is inferred from the names (the preparations, the first and second bomb, the boss). **The objectives** are the eight `pobj_*` rows, one to five per phase; their order inside `phase_prep` (console, library, workshop, activate turrets, defend) is the order of the export's rows (inferred).
 
-**The squads and objects** are the one encounter bundle's (`0xc7ffb218`): the ambush (three waves, a hawk and three skiffs) with the defend objective, the left side with the first bomb and the right side with the second (inferred from the names: the bomb sides are a guess, `left_objective` and `right_objective` being the export's enemy objectives), the boss and its fodder with the boss phase. The five turret objects, the alarm and the two salvage bombs are raised by their phases. What completes the console, the workshop and the turret activation is not in any row: an open value of ours does.
+**The squads and objects** are the one encounter bundle's (`0xc7ffb218`): the ambush (three waves, a hawk and three skiffs) with the defend objective, the left side with the first bomb and the right side with the second (inferred from the names: the bomb sides are a guess, `left_objective` and `right_objective` being the export's enemy objectives), the boss and its fodder with the boss phase. The five turret objects, the alarm and the two salvage bombs are raised by their phases. The console, the archives, the workshop and the turrets are a Ghost's scan each: the content has these four in the preparations (`gl_billboard`, `gl_library_console`, `gl_weapons_table`, `gl_turret_billboard`), and the transcript has them in this order. That the first is the tower's database is known from the line said when it is done (`s_billboard_done`).
+
+**The voice lines** are rows of the phases; 19 of the 21 are said, from `mission_research.es`. One thread says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (`reach()`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines, when the Ghost speaks up again at the first bomb (20 s), and that `s_boots_walking` follows the first scan. Not said: `s_blueprint2` and `s_workshop2`, something else found in the archives and the workshop; the transcript has neither.
 
 The squad and object rows the scripts place are rows of the 56578 export, in bundles served in the world's own slice sets; the bundles the world shares with other worlds or serves publicly are not mission content and are not written.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source was consulted**, a transcript of the original (destinypedia, A Symbol of Honor), for the scans of the preparations and for the voice lines. Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -66,7 +68,7 @@ Order is inferred (above): the phase names and the order of the export's rows. T
 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
-| 1 | `phase_prep` | `pvp_city_battleground` (0, the start) | `pobj_console`, `pobj_library`, `pobj_workshop`, `pobj_activate_turrets`, `pobj_defend` | `bundle_c7ffb218` | ready; the console, the library trigger (inferred), the workshop and turrets (open values, ours); the ambush trigger (inferred) and the three waves |
+| 1 | `phase_prep` | `pvp_city_battleground` (0, the start) | `pobj_console`, `pobj_library`, `pobj_workshop`, `pobj_activate_turrets`, `pobj_defend` | `bundle_c7ffb218` | ready; the four scans (each with a longest wait, open values, ours); the ambush trigger (inferred) and the three waves |
 | 2 | `phase_fight` | `pvp_city_battleground` | `pobj_defuse_bomb1` | `bundle_c7ffb218` | the bomb trigger (inferred); the bomb's interaction and the left side's squads (ours) |
 | 3 | `phase_fight2` | `pvp_city_battleground` | `pobj_defuse_bomb2` | `bundle_c7ffb218` | the bomb's interaction and the right side's squads (ours) |
 | 4 | `phase_boss` | `pvp_city_battleground` | `pobj_boss` | `bundle_c7ffb218` | the boss, its fodder and the second hawk; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)` |
@@ -75,25 +77,25 @@ Regions: the world has one slice set.
 
 ## Offline replay against the content export (synthetic, the offline replay's assist release (20 s, ours, a test value); script seconds)
 
-`phase_fight` begins at 146 s, `phase_fight2` 233, `phase_boss` 297, `activity_complete` at about 324 s with 15 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
-The test also checks that every declared member (92 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
+`phase_fight` begins at 204 s, `phase_fight2` 271, `phase_boss` 316, `activity_complete` at about 344 s with 17 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s). Most of it is assist waits where a player would be the real wait. This is a unit test on the content export, not a play.
+The test also checks that every declared member (142 of them) is a row of its bundle with the row type of its native type, that the phases begin once each in the order above, that the start region holds the start slice, that every squad and object the encounter scripts and the phase files declare is placed (its rows change in the replay; every element of an array and every member of a class instance), and that the objectives are announced in the order of the phase files.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 300 s: the longest wait for the scans of the console, the weapons table and the turret board. 3 s: the pause before the end. Open values, ours.
+- The longest waits for the scans: 300 s for the weapons table, 180 s for the database, the archives and the turret board, and 60 s for the archives once somebody is there. 3 s: the pause before the end. Open values, ours.
 - Which squads belong to which bomb and wave, and the order of the groups, are ours.
 
 ## Not observable (open)
 
 Sequences, music and cinematic playback, trigger conditions, what causes a transition, counters, the objectives (there is no capture), failure and retry, checkpoints and rewards are in the rows only as names.
-Open: everything about the order (the way to confirm it is a lab run); what the three untriggered objectives of the preparations are; the conditions of the three triggers; what the bombs' hack devices and capture zones do.
+Open: everything about the order (the way to confirm it is a lab run); the conditions of the three triggers; what the bombs' hack devices and capture zones do.
 Everything the scripts do about them is ours and labelled so above. Where a section waits on a trigger or a monitor whose condition is inferred, it would stall in game if the trigger never fires.
 
 ## Not written
 
-- The dialogue and music sequences (the 20-odd `s_*` sequences of the phases), the objectives' own incoming and completion lines beyond waiting on them, the six glyphs and the six nav points.
+- Two of the voice lines (above) and the objectives' own incoming and completion lines beyond waiting on them.
 - The four enemy objectives (ambush, left, right and boss) and the boss's squad member.
 - What the two hawks bring (`sq_hawk_1`, `sq_hawk_2`): they fly in, wait and leave (`strike-gen/ships.mjs`), like the skiffs. From the content: the ways and their markers, and that a hawk has no doors. Inferred from the names: which way is whose. Ours: the 12 s wait, that they leave from where they stop (there is no way out) and at most 40 s for a flight; the squads placed beside them stay on the ground as before.
 - The firing areas and influencer sets (255 rows), the squad group (the rows list no children).

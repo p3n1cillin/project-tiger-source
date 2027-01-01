@@ -60,6 +60,7 @@ mission_traitor_squadwait cw_0
 
 # The wait on a squad (ours, see mission_traitor_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 static_array<object, 10> candy_dynamic_objects
+sequence captain_announce_sequence  # recorded sequences
 def carry_mark(sq):
     if sq == sq_boss:
         cw_0.mark()
@@ -350,3 +351,16 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_captain.was_reported_alive())
+    captain_announce_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_captain.was_reported_alive())
+    sleep(7)
+    captain_announce_sequence.cue_stop()
+# end of recorded sequences

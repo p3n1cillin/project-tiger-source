@@ -66,6 +66,7 @@ mission_pursuit_squadwait cw_15
 mission_pursuit_squadwait cw_16
 mission_pursuit_squadwait cw_17
 mission_pursuit_squadwait cw_18
+sequence pit_fallen_wave_announce_audio  # recorded sequences
 
 # The wait on a squad (ours, see mission_pursuit_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -563,3 +564,19 @@ script sc_fly_ledge_skiff_squad():
     sleep(2)
     sleep_until_timeout(ledge_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     ledge_skiff_squad__pilot.remove()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(mesa_captain_spear_squad.was_reported_alive())
+    sleep_until(mesa_captain_spear_squad.alive_count() == 0)
+    sleep(0.8)
+    pit_fallen_wave_announce_audio.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(mesa_captain_spear_squad.was_reported_alive())
+    sleep_until(mesa_captain_spear_squad.alive_count() == 0)
+    sleep(7.8)
+    pit_fallen_wave_announce_audio.cue_stop()
+# end of recorded sequences

@@ -180,6 +180,13 @@ const STILL = `    # ours: a loss, a new body and a new placement all change one
         still = 0
     else:
         still = still + 1
+    if sq.was_reported_alive() and not sq.noticed_nobody():
+        seen = true
+    # ours: the game says it has noticed nobody since it was waited on, and nothing changed for ${OV.idle} s: it stands where no player comes (the
+    # live servers' stuck runs of The Sword of Crota). A lone one too, but never a boss
+    if waited and not seen and not done and not fell and not never and sq.was_reported_alive() and still >= ${OV.idle}:
+        done = true
+        print("@WORLD@: " + label + " is alive but has noticed nobody for ${OV.idle} s, going on without it")
 `;
 const STILL_FOR = `# -1: not placed, so it says nothing about the fight
 def still_for():
@@ -213,7 +220,7 @@ def leave_out(label, sq):
 export const spent = (wait) => wait.replace(/^squads_dead\(/, "squads_spent(");
 
 // The world's wait class, text of <world>_squadwait.esu.
-export function waitClass(world, idle = idleWorlds.has(world)) {
+export function waitClass(world, idle = !NO_IDLE_WORLDS.has(world)) {
   const IDLE_NOTE = idle ? ` In this world an ordinary fight that was ended by a clock before (squads_spent() and fight_idle(); never a boss or a tank) also goes on once nothing in it has changed for ${OV.idle} s: no loss, no new body, no new squad (ours); with one body left in the whole wait, ${OV.idleLast} s. The time starts over after nobody was in the squads' area (was_away(): the script's threads stand still then) and while a player is down.` : "";
   return `${HDR.trim()}
 #
@@ -229,7 +236,7 @@ bool fell = false
 bool told = false
 int age = 0
 int quiet = 0
-${idle ? "int last = -1\nint still = 0\n" : ""}
+${idle ? "int last = -1\nint still = 0\nbool seen = false\n" : ""}
 def mark():
     placed = true
     done = false
@@ -238,7 +245,7 @@ def mark():
     fell = false
     age = 0
     quiet = 0
-${idle ? "    last = -1\n    still = 0\n" : ""}
+${idle ? "    last = -1\n    still = 0\n    seen = false\n" : ""}
 # A transport squad: never part of a wait (ours); the line is written once per run (a new placement does not write it again).
 def skip(label):
     if not told:
@@ -256,7 +263,7 @@ def observe(sq, label, never, why):
             age = 0
             quiet = 0
         return false
-${idle ? STILL : ""}    if done:
+${idle ? STILL.replaceAll("@WORLD@", world) : ""}    if done:
         return false
     if sq.was_reported_alive():
         age = 0

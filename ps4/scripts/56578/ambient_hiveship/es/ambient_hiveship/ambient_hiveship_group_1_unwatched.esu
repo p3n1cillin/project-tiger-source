@@ -11,6 +11,7 @@
 
 static_array<squad, 1> _squad
 objective _objective
+bool away = false  # it made room for a public event
 
 def arm():
     for sq in _squad:
@@ -20,10 +21,27 @@ def reached():
     return false
 
 def start():
+    away = false
     for sq in _squad:
         sq.place()
 
+def size():
+    return 1
+
+def leaves():
+    away = true
+    for sq in _squad:
+        sq.activate_temperament("temper_despawn")
+
+def is_gone():
+    if away:
+        for sq in _squad:
+            sq.remove()
+            sq.deactivate_temperament("temper_despawn")
+
 def back():
+    if away:
+        return true
     for sq in _squad:
         if not sq.held_down(10):
             return false

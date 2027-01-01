@@ -13,7 +13,8 @@ use std::collections::HashMap;
 use crate::checkpoints::CharacterId;
 use crate::incident_catalog::{fnv1, IncidentCatalog};
 use crate::rows::RowKey;
-use crate::state::{body_bits, incident_player, incident_victim, kill_credit, kill_facts};
+use crate::pvp::Millis;
+use crate::state::{body_bits, incident_player, incident_player_record, incident_victim, kill_credit, kill_facts, player_incident_body, PlayerRecord};
 
 /// One map's rows for the modes that play for something.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -28,6 +29,9 @@ pub struct ModeRows {
     pub capture_zone: Option<RowKey>,
     pub probe: Option<RowKey>,
     pub probe_users: Option<RowKey>,
+    /// Rift's Spark, and the two Rifts: each lies where the side of its number lands, and the other side ignites it (on all 31 maps).
+    pub spark: Option<RowKey>,
+    pub rifts: Vec<RowKey>,
 }
 
 /// What is out on the map now.
@@ -41,6 +45,12 @@ pub enum Stage {
     Probe { place: usize, side: i32 },
     /// The probe is done, or was stopped: the Relic is gone, and the probe folds itself up.
     Over { place: usize },
+    /// A Spark is on its way and is there `at`, `wait` after it was first seen: nobody can take it yet.
+    SparkComing { at: Millis, wait: Millis },
+    /// It can be taken.
+    Spark,
+    /// `who` of `side` has it: the client gives them its strength and their time, says when they drop it, and ignites the Rift they reach.
+    Runner { who: CharacterId, side: i32 },
 }
 
 /// What every client is shown of what the match plays for.
@@ -59,23 +69,29 @@ pub enum Said {
     Plain(&'static str),
     /// About a side (the catalogue's selector 4).
     Side(&'static str, i32),
+    /// About a player (selector 3), by the record of them in a client's report.
+    Player(&'static str, PlayerRecord),
 }
 
 impl Said {
     pub fn name(self) -> &'static str {
-        let (Self::Plain(name) | Self::Side(name, _)) = self;
+        let (Self::Plain(name) | Self::Side(name, _) | Self::Player(name, _)) = self;
         name
     }
 
-    /// Its body after `head`, the head's 99 bits: nothing, or the side's id in 6 bits, 3 more than it is (`0x80800DD4`).
+    /// Its body after `head`, the head's 99 bits: nothing, the side's id in 6 bits, 3 more than it is (`0x80800DD4`), or the player's record.
     pub fn body(self, mut head: Vec<u8>) -> Vec<u8> {
-        if let Self::Side(_, side) = self {
-            let id = (side + i32::from(crate::scoreboard_rows::CRUCIBLE_TEAM_BASE) + 3) as u8 & 0x3F;
-            head.resize(14, 0);
-            head[12] = head[12] & 0xE0 | id >> 1;
-            head[13] = id << 7;
+        match self {
+            Self::Plain(_) => head,
+            Self::Side(_, side) => {
+                let id = (side + i32::from(crate::scoreboard_rows::CRUCIBLE_TEAM_BASE) + 3) as u8 & 0x3F;
+                head.resize(14, 0);
+                head[12] = head[12] & 0xE0 | id >> 1;
+                head[13] = id << 7;
+                head
+            }
+            Self::Player(_, record) => player_incident_body(&head, &record, record[..8].try_into().expect("a record begins with the key")),
         }
-        head
     }
 }
 
@@ -83,6 +99,20 @@ impl Said {
 pub const HUD_PROBE_RESULT: &str = "hud_salvage_probe_result";
 pub const HUD_CAPTURE_ZONE: &str = "hud_salvage_capture_zone";
 pub const HUD_PROBE: &str = "hud_salvage_probe";
+
+/// The same for a Rift (56578 `0x3db8b8`): the last run's result, who has the Spark, by their own row, and the Spark. Two numbers stand
+/// before the result, which the HUD keeps while somebody runs; their names were not found, and they are sent as 0.
+pub const HUD_RUNNER_NUMBERS: [u32; 2] = [0x34F7_8D5B, 0x22F8_282B];
+pub const HUD_CARRY_RESULT: &str = "hud_carry_result";
+pub const HUD_RUNNER: &str = "hud_energized_player";
+pub const HUD_SPARK: &str = "hud_flag_object";
+
+/// Somebody took the Spark (index 2986, its name not found): the client says it of a player with the pattern the Spark gives
+/// (`energized`), and the scoreboard definition of Rift counts it for them.
+pub const SPARK_TAKEN: u32 = 0xC164_FA96;
+/// How long after a Spark was dropped its runner's reaching the Rift still counts: the client says both when it takes the pattern off,
+/// in no order known. ⚠ OURS.
+pub const SCORED_AFTER_DROP_MS: Millis = 2_000;
 
 /// How long a probe that is done or was stopped stays, for its own end to be seen. ⚠ OURS: the content does not say it.
 pub const PROBE_LINGERS_MS: u64 = 5_000;
@@ -113,6 +143,8 @@ pub fn rows(text: &str) -> Result<HashMap<String, ModeRows>, String> {
             capture_zone: one("salvage.capture_zone"),
             probe: one("salvage.probe"),
             probe_users: one("salvage.probe_interaction_filter"),
+            spark: one("singularity.flag_object"),
+            rifts: list("singularity.flag_capture_zones"),
         })
     }).collect())
 }
@@ -154,6 +186,8 @@ pub struct Heard {
     pub names: Vec<u32>,
     /// The player it is about; of a zone that was taken, everybody who took it; of a Crest, who picked it up.
     pub players: Vec<CharacterId>,
+    /// The record of the one player it is about, to say something of them ourselves.
+    pub record: Option<PlayerRecord>,
     /// Of a kill, and of the one a Crest is left from: who made it, and who died.
     pub killer: Option<CharacterId>,
     pub victim: Option<CharacterId>,
@@ -175,7 +209,10 @@ impl Heard {
                 (heard.killer, heard.victim) = (kill_credit(image).map(u64::from_be_bytes), incident_victim(image).map(u64::from_be_bytes));
                 heard.assists = helpers(image);
             }
-            Some(ABOUT_A_PLAYER | ABOUT_A_USE) => heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect(),
+            Some(ABOUT_A_PLAYER | ABOUT_A_USE) => {
+                heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect();
+                heard.record = incident_player_record(image);
+            }
             Some(ABOUT_A_CAPTURE) => heard.players = takers(image),
             Some(ABOUT_A_CREST) => [heard.killer, heard.victim] = crest(image, &mut heard.players),
             _ => {}
@@ -284,6 +321,7 @@ pub(crate) mod tests {
         for (world, m) in maps.iter().filter(|(w, _)| !races(w)) {
             assert_eq!((m.zones.len(), m.relics.len(), m.tiebreaker.is_some()), (3, 7, true), "{world}");
             assert!(m.capture_zone.is_some() && m.probe.is_some() && m.probe_users.is_some(), "{world}");
+            assert_eq!((m.spark.is_some(), m.rifts.len()), (true, 2), "{world}");
         }
         assert!(rows("m\t5\n").is_err());
     }
@@ -296,7 +334,22 @@ pub(crate) mod tests {
         assert_eq!((body.len(), body_bits(&image, 99, 6), crate::state::incident_sender(&image)), (14, Some(20), Some(0xD1A0_0000_0000_0042u64.to_be_bytes())));
         assert_eq!(Said::Plain("pvp_game_start").body(head.clone()), head);
         let c = catalog();
+        // A player's: the record of the client's report, behind the host's own head.
+        let heard = Heard::read(&Bits::head().player(0x0102_0304_0506_0708, 17).image(&[1020]), &c);
+        let said = Said::Player("pvp_singularity_flag_capture", heard.record.unwrap());
+        let image = crate::state::incident_image(0, &said.body(head.clone()));
+        assert_eq!((incident_player(&image), body_bits(&image, 163, 6)), (Some([1, 2, 3, 4, 5, 6, 7, 8]), Some(20)));
+        assert_eq!(c.index_of(fnv1(said.name())).and_then(|i| c.payload_selector(i)), Some(3));
         assert_eq!(c.index_of(fnv1("pvp_salvage_probe_success")).and_then(|i| c.payload_selector(i)), Some(4));
+    }
+
+    #[test]
+    fn the_clients_words_of_a_spark_are_about_a_player() {
+        let c = catalog();
+        assert_eq!((c.index_of(SPARK_TAKEN), c.payload_selector(2986)), (Some(2986), Some(ABOUT_A_PLAYER)));
+        assert_eq!(c.index_of(fnv1("pvp_singularity_flag_in_zone")).and_then(|i| c.payload_selector(i)), Some(ABOUT_A_PLAYER));
+        assert_eq!(c.index_of(fnv1("pvp_singularity_flag_drop")).and_then(|i| c.payload_selector(i)), Some(0));
+        assert_eq!(c.index_of(fnv1("pvp_singularity_flag_available")).and_then(|i| c.payload_selector(i)), Some(0));
     }
 
     #[test]

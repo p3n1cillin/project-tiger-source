@@ -241,6 +241,7 @@ export class ActivitySession {
     // the world began (a hard wipe starts it again). Only incoming squad_alive messages set them, never the assist.
     this.squadDown = new Map();
     this.squadLost = new Map(); // of a public event's squads: how many each lost since its placement
+    this.squadEngaged = new Map(); // whether a squad has noticed a player, as the game said last (noticed_nobody())
     this.eventCalls = { due: null }; // the public event the host wants to begin (public_event), until its script hears of it
     this.eventSaid = new Map(); // `objective:incident` -> how often the game said it while a public event was on (event_incident)
     this.shieldBreaks = new Map(); // confirmed positive-to-zero transitions per named body
@@ -405,7 +406,7 @@ export class ActivitySession {
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
       activityHash: options.activityHash, shieldBreaks: this.shieldBreaks,
       spawnFrom: this.spawnFrom, objectPlaces: this.objectPlaces,
-      down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, markers: this.markers, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
+      down: this.squadDown, lost: this.squadLost, engaged: this.squadEngaged, said: this.eventSaid, calls: this.eventCalls, markers: this.markers, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers, points: this.points, firingAreas: this.firingAreas, bundles: this.bundles,
       publicArea: /^ambient_/.test(this.activity.name),
     });
     bindDeviceReset(this.runtime);
@@ -1108,6 +1109,8 @@ export class ActivitySession {
         break;
       case "squad_at_area":
       case "squad_engaged":
+        if (msg.type === "squad_engaged") this.squadEngaged.set(this.api.itemKey(item(msg).bundle, item(msg).typeIndex), Boolean(msg.engaged));
+      // falls through
       case "hop_on":
       case "object_held":
       case "monitor_all":

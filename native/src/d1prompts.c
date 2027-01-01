@@ -115,6 +115,7 @@ __attribute__((weak)) int d1_mouse_controller_layout_active(void);
 __attribute__((weak)) int d1_mouse_vehicle_ctx(void);
 __attribute__((weak)) int d1_mouse_in_vehicle(void);
 __attribute__((weak)) int d1_mouse_in_sword(void);
+__attribute__((weak)) int d1_mouse_film(void);
 
 static int keys_wanted(void) {
     if (d1_mouse_controller_layout_active && d1_mouse_controller_layout_active()) return 0;
@@ -175,7 +176,7 @@ static void icon_label(u32 ic, int lone, char* out, size_t n) {
         else action_label(in_veh ? D1_KEY_VEH_EXIT : A_JUMP, menu, out, n);
         break;
     case IC_CIRCLE:
-        if (menu) snprintf(out, n, "Esc");
+        if (menu || (d1_mouse_film && d1_mouse_film())) snprintf(out, n, "Esc");
         else action_label(in_veh ? D1_KEY_VEH_HORN : A_CROUCH, 0, out, n);
         break;
     case IC_SQUARE:

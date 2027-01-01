@@ -88,6 +88,8 @@ act_cosmo_m6_rasputin_squadwait cw_22
 act_cosmo_m6_rasputin_squadwait cw_23
 act_cosmo_m6_rasputin_squadwait cw_24
 act_cosmo_m6_rasputin_squadwait cw_25
+sequence seq_ogre_announce  # recorded sequences
+sequence seq_hive_announce  # recorded sequences
 encounter_handle bundle_ef78ad7a  # recorded sequences
 
 def arm_squad(sq):
@@ -652,18 +654,23 @@ script sc_area():
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
+    sleep_until(sq_boss.was_reported_alive())
+    seq_ogre_announce.cue_start()
+
+@startup()
+script seq_cue_2():
     sleep_until(sq_omnigul.was_reported_alive())
     sleep(2.3)
     bundle_ef78ad7a.seq_dialog_rasputin_hive.cue_start()
 
 @startup()
-script seq_cue_2():
+script seq_cue_3():
     sleep_until(o_core_lights.get_device_position() == 0.5)
     sleep(1.5)
     bundle_ef78ad7a.seq_dialog_rasputin_activate_controls.cue_start()
 
 @startup()
-script seq_cue_3():
+script seq_cue_4():
     sleep_until(o_core_lights.get_device_position() == 1)
     sleep(5.9)
     bundle_ef78ad7a.seq_dialog_rasputin_outro.cue_start()

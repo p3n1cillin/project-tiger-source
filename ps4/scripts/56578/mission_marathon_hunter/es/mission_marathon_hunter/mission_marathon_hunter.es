@@ -13,7 +13,7 @@
 # longshot_end, and the export lists them in that order); the way to confirm it is a lab run.
 # Every start slice, objective order and squad assignment here is ours or inferred.. It is not
 # Bungie's script (see the README beside the scripts). The bundle lists the phases in no order.
-# The mission's dialogue and music sequences and checkpoints are not written.
+# The mission's checkpoints are not written.
 #
 #   mission_marathon_hunter_mission1.esp  phase_longshot_goto            push through to Tevis, the interaction (the start)
 #   mission_marathon_hunter_mission2.esp  phase_longshot_cinematic       the bow (cinematic)
@@ -23,7 +23,8 @@
 # The encounters are the mission's own bundles (both served in slice set 0; slice set 1 serves the
 # phase bundle, a dialogue bundle and the world's group); no name was found for either, so each is
 # a file named for its group id. Which phase and objective a squad belongs to is ours (inferred
-# from the row names; see the README). The mission's dialogue bundle (0xf6c84b0c) is not written.
+# from the row names; see the README). The mission's dialogue bundle (0xf6c84b0c) is served in
+# both.
 
 @activity_bundle("mission_marathon_hunter")
 # The world's two slice sets, 0 and 1, share one region, pvp_longshot (the FNV-1 of that name

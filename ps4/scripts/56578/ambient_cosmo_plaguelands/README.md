@@ -14,6 +14,7 @@ A run starts in every region: one without a recorded public list has the list th
 | Placing a group on a player or after 20 seconds; a group with no monitor row only after the wait | ours |
 | Placing a group again once every squad has been reported dead for 10 seconds, also with a player near | ours, after the 10 seconds Project Golden Age's notes have for the game's own waves |
 | 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
+| While a public event is on, the groups with a player near them stay, and of the others as many as make 5 squads; the rest go, and nobody comes back before it is over | ours: the game has 40 enemies out at a time in an area (seen in the game), and the groups ask for more than that |
 | The patrol beacons (`patrol_beacons[..]`), there from the start | row; the original created them so in recorded missions of these areas |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (`patrol_*`) |
 | Firing areas, squad groups, the transports of sp_fa_dropship, sp_fa_drop_arena_a, sp_fa_drop_smelter_e_a, sp_fa_drop_smelter_n_a, sp_fa_drop_smelter_w_a, amb_dropship_hanger_1, amb_dropship_tankyard_1, amb_dropship_tankyard_2, amb_dropship_upper_dock_1, amb_dropship_upper_dock_2, respawn timer rows | not written |
@@ -44,8 +45,8 @@ the written groups (dropships), and:
 | 8 | ambient_dropship_flyover_2 | 1 | no objective of its own |
 | 8 | ambient_dropship_flyover_3 | 1 | no objective of its own |
 | 8 | pf_key_major_manager_no_cutter | 4 | no objective of its own |
-| 8 | pf_event_tank_drop[0] | 6 | no objective of its own |
-| 8 | pf_event_tank_drop[1] | 6 | no objective of its own |
+| 8 | pf_event_tank_drop[0] | 6 | a public event: written, in the bundle's own script (events.mjs) |
+| 8 | pf_event_tank_drop[1] | 6 | a public event: written, in the bundle's own script (events.mjs) |
 | 8 | mimic_chest[0] | 1 | no objective of its own |
 | 8 | mimic_chest[1] | 1 | no objective of its own |
 | 8 | mimic_chest[2] | 1 | no objective of its own |
@@ -60,17 +61,17 @@ the written groups (dropships), and:
 | 48 | mimic_chest[2] | 1 | no objective of its own |
 | 48 | mimic_chest[3] | 1 | no objective of its own |
 | 48 | pf_siva_door_1 | 1 | no objective of its own |
-| 48 | pf_event_countdown_dropship_only[0] | 11 | no objective of its own |
+| 48 | pf_event_countdown_dropship_only[0] | 11 | a public event: written, in the bundle's own script (events.mjs) |
 | 48 | pf_infestation_battle_manager | 7 | no objective of its own |
 | 48 | pf_infestation_public_vip_manager | 5 | patrol mission target |
 | 56 | ambient_dropship_flyover | 1 | no objective of its own |
 | 56 | ambient_dropship_flyover_1 | 1 | no objective of its own |
 | 56 | ambient_dropship_flyover_2 | 1 | no objective of its own |
 | 56 | ambient_dropship_flyover_3 | 1 | no objective of its own |
-| 56 | pf_event_countdown_dropship_only[0] | 11 | no objective of its own |
+| 56 | pf_event_countdown_dropship_only[0] | 11 | a public event: written, in the bundle's own script (events.mjs) |
 | 56 | pf_event_countdown_dropship_only[1] | 11 | no objective of its own |
-| 56 | pf_event_tank_drop[0] | 6 | no objective of its own |
-| 56 | pf_event_tank_drop[1] | 6 | no objective of its own |
+| 56 | pf_event_tank_drop[0] | 6 | a public event: written, in the bundle's own script (events.mjs) |
+| 56 | pf_event_tank_drop[1] | 6 | a public event: written, in the bundle's own script (events.mjs) |
 | 56 | mimic_chest[0] | 1 | no objective of its own |
 | 56 | mimic_chest[1] | 1 | no objective of its own |
 | 56 | mimic_chest[2] | 1 | no objective of its own |
@@ -89,7 +90,7 @@ the written groups (dropships), and:
 | 112 | strike_starfish_simple[0] | 1 | strike |
 | 112 | strike_starfish_simple[1] | 1 | strike |
 | 112 | strike_starfish_simple[2] | 1 | strike |
-| 112 | pf_event_countdown_dropship_only[0] | 11 | no objective of its own |
+| 112 | pf_event_countdown_dropship_only[0] | 11 | a public event: written, in the bundle's own script (events.mjs) |
 | 112 | pf_infestation_battle_manager | 7 | no objective of its own |
 | 112 | pf_infestation_public_vip_manager | 5 | patrol mission target |
 | 112 | mimic_chest[0] | 1 | no objective of its own |
@@ -102,7 +103,7 @@ the written groups (dropships), and:
 | 136 | ambient_dropship_flyover_2 | 1 | no objective of its own |
 | 136 | ambient_dropship_flyover_3 | 1 | no objective of its own |
 | 136 | pf_key_major_manager_no_cutter | 4 | no objective of its own |
-| 136 | pf_event_tank_drop[0] | 6 | no objective of its own |
+| 136 | pf_event_tank_drop[0] | 6 | a public event: written, in the bundle's own script (events.mjs) |
 | 136 | pf_infestation_battle_manager | 7 | no objective of its own |
 | 136 | pf_infestation_public_vip_manager | 5 | patrol mission target |
 | 136 | mimic_chest[0] | 1 | no objective of its own |

@@ -77,10 +77,11 @@ async function start(main, assist) {
   };
   const advance = (seconds) => { for (let i = 0; i < Math.round(seconds * s.tickHz); i++) take(s.handle({ now: s.ticks + 1, type: "tick" })); };
   const report = (name, count) => take(s.handle({ bundle: row(name).bundle, count, type: "squad_alive", type_index: row(name).typeIndex }));
+  const engage = (name, engaged = true) => take(s.handle({ bundle: row(name).bundle, engaged, type: "squad_engaged", type_index: row(name).typeIndex }));
   const lines = (re) => logs.filter((l) => re.test(l.text));
   const now = () => s.ticks / s.tickHz;
   for (let i = 0; i < s.tickHz; i++) take(s.handle({ now: s.ticks + 1, type: "tick" })); // the squads exist once the first tick has run
-  return { advance, lines, logs, now, report, s };
+  return { advance, engage, lines, logs, now, report, s };
 }
 
 const carried = (name) => new RegExp(`${WORLD}: the client never reported ${name} alive within 60 s of placing it, carrying on$`);
@@ -206,10 +207,12 @@ describe("the shared wait on a squad (synthetic)", { skip }, () => {
     assert.equal(t.lines(/never reported sq_idle/).length, 0);
   });
 
-  it("holds a squad reported alive for as long as it stands (no cap), then releases 3 s after its count reads 0", async () => {
+  it("holds a squad that has met somebody for as long as it stands (no cap), then releases 3 s after its count reads 0", async () => {
     const t = await start(`sq_a.place()\ncarry_mark(sq_a)\nsleep_until(squads_dead([sq_a], []))\nprint("${done}")`);
     t.advance(3);
     t.report("sq_a", 2);
+    t.engage("sq_a", false);
+    t.engage("sq_a");
     t.advance(400);
     assert.equal(released(t), 0, "400 s of standing does not release it");
     assert.equal(t.lines(/never reported sq_a/).length, 0);
@@ -220,6 +223,20 @@ describe("the shared wait on a squad (synthetic)", { skip }, () => {
     t.advance(2.5); // the clock looks once a second: released within the 3 s and the next step
     assert.equal(released(t), 1);
     assert.equal(t.lines(/sq_a fell \(reported alive, its count held at 0 for 3 s\)/).length, 1);
+  });
+
+  it("goes on without a squad that stands where nobody comes: alive, nothing changed and nobody noticed for 180 s", async () => {
+    const t = await start(`sq_a.place()\ncarry_mark(sq_a)\nsleep_until(squads_dead([sq_a], []))\nprint("${done}")`);
+    t.advance(3);
+    t.engage("sq_a", false);
+    t.report("sq_a", 2);
+    t.advance(100);
+    t.report("sq_a", 1); // something changed: the time starts over
+    t.advance(170);
+    assert.equal(released(t), 0);
+    t.advance(30); // the clock's steps are a tick longer than a second
+    assert.equal(released(t), 1);
+    assert.equal(t.lines(/sq_a is alive but has noticed nobody for 180 s, going on without it/).length, 1);
   });
 
   it("a single 0 reading of a real client does not release before 3 s, however soon after its 1", async () => {

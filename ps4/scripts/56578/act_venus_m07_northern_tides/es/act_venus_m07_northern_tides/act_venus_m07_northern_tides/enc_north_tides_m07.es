@@ -54,6 +54,7 @@ squad sq_cloud_right_hobgoblin02
 act_venus_m07_northern_tides_warpgate vex_mega_warpgate
 act_venus_m07_northern_tides_squadwait cw_0
 static_array<object, 15> candy_dynamic_objects
+sequence minotaur_roar  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_north_tides_m07)
@@ -258,3 +259,16 @@ def make_area():
 @startup()
 script sc_area():
     make_area()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_boss.was_reported_alive())
+    minotaur_roar.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_boss.was_reported_alive())
+    sleep(7)
+    minotaur_roar.cue_stop()
+# end of recorded sequences
