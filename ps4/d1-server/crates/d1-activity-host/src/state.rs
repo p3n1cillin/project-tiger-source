@@ -497,6 +497,16 @@ pub fn incident_spawned(image: &[u8]) -> Option<[u8; 8]> {
     player_at(image, 102)
 }
 
+/// Whether a client tells of something one of its bots did: the bots play inside a member's game, which reports for them too. A kill
+/// names its killer; anything else the player it is about, whose record follows the head.
+// shortcut: the Orbs' and medals' own bodies (selectors 30 and 20) are taken to begin with that record as 3 and 15 do; read them in a
+// recording if a bot's medal still counts
+pub fn is_a_bots(image: &[u8]) -> bool {
+    let kill = image.get(4..8).is_some_and(|b| [ANY_KILL, KILL].contains(&u32::from_le_bytes(b.try_into().unwrap())));
+    let who = if kill { kill_credit(image) } else { player_at(image, INCIDENT_PLAYER_AT) };
+    who.is_some_and(d1_mp::identity::is_bot_key)
+}
+
 fn player_at(image: &[u8], bit: usize) -> Option<[u8; 8]> {
     let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
     (len * 8 >= bit + 64).then(|| body_bits(image, bit, 64)).flatten().filter(|id| *id != 0).map(u64::to_be_bytes)
@@ -1581,12 +1591,11 @@ impl ActivityInstance {
             },
         };
         let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created } = crate::script_bridge::pve_counts(catalog, image, n);
-        // A fireteam bot's death is nobody's.
-        let deaths = if incident_victim(image).is_some_and(d1_mp::identity::is_bot_key) { 0 } else { deaths };
+        let orbs_created = if is_a_bots(image) { 0 } else { orbs_created };
         let Some(id) = self.joined_identity() else { return };
         let Some(player) = crate::scoreboard_rows::native_identity(id) else { return };
-        // The physics host can report kills made by another player. Deaths
-        // belong to the reporter, as in the scripted activity path.
+        // The physics host can report kills and deaths of other players and of bots. A death that names nobody is the reporter's.
+        let deaths = if incident_victim(image).is_none_or(|v| v == player) { deaths } else { 0 };
         if let Some(killer) = kill_credit(image).filter(|_| kills != 0) {
             let conn = self.conn_id;
             let mut pay = || {
@@ -1604,7 +1613,7 @@ impl ActivityInstance {
                 }
             }
         }
-        if deaths > 0 && self.step_kills && incident_victim(image).is_none_or(|v| v == player) {
+        if deaths > 0 && self.step_kills {
             let who = crate::rewards::CharacterRef { identity: self.joined_identity().unwrap_or_default().to_vec() };
             if let Some(cfg) = &self.script_config {
                 crate::script_bridge::tell_death(&cfg.rewards, &who);

@@ -102,6 +102,9 @@ pub struct Account {
     /// Stackables have none. Kept beside `slots` so a record written before it reads the same.
     #[serde(default)]
     pub slot_instances: BTreeMap<u16, u64>,
+    /// What each account slot held when it last changed, and the serial it took then ([`Account::stamp`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub slot_serials: BTreeMap<u16, SlotSerial>,
     /// The unlock-flag indices served on 503 and 205 (None: the responder's default set).
     #[serde(default)]
     pub unlock_flags: Option<Vec<u16>>,
@@ -130,6 +133,38 @@ pub struct Account {
     /// Filled for a record from before from what it holds.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub acquired: std::collections::BTreeSet<u16>,
+}
+
+/// An account slot as it last changed: see [`Account::slot_serials`].
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Default)]
+pub struct SlotSerial {
+    pub serial: u32,
+    pub content: u16,
+    pub quantity: u32,
+    #[serde(with = "hex64")]
+    pub instance: u64,
+}
+
+impl Account {
+    /// The serial of every slot of `slots`; one that is new or changed since the last call takes the next, so the vault too
+    /// shows the newest first (`vendor::stamp_slot`). Several at once (a record from before) go by when their instances were made.
+    fn stamp(&mut self, slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>) -> BTreeMap<u16, u32> {
+        let mut next = self.slot_serials.values().map(|s| s.serial + 1).max().unwrap_or(1);
+        self.slot_serials.retain(|s, _| slots.contains_key(s));
+        let mut changed: Vec<(u64, u16)> = slots.keys().map(|s| (instances.get(s).copied().unwrap_or(0), *s))
+            .filter(|(i, s)| self.slot_serials.get(s).map(|k| (k.content, k.quantity, k.instance)) != Some((slots[s].0, slots[s].1, *i))).collect();
+        changed.sort_unstable();
+        for (instance, s) in changed {
+            self.slot_serials.insert(s, SlotSerial { serial: next, content: slots[&s].0, quantity: slots[&s].1, instance });
+            next += 1;
+        }
+        self.slot_serials.iter().map(|(s, k)| (*s, k.serial)).collect()
+    }
+}
+
+/// [`Account::stamp`] for the current player; empty without a store. The caller saves the store with the change itself.
+pub(crate) fn account_serials(slots: &BTreeMap<u16, (u16, u32)>, instances: &BTreeMap<u16, u64>) -> BTreeMap<u16, u32> {
+    current_store().and_then(|m| m.lock().ok().map(|mut s| s.record.account.stamp(slots, instances))).unwrap_or_default()
 }
 
 /// In the account's `attributes`: how many Guardians were made here after the first. In a character's: which of them it
@@ -2900,10 +2935,7 @@ impl PlayerStore for Store {
             let slot = (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == 0xFFFF)
                 .ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x} is full"))?;
             // The entry a purchase writes (vendor::apply): content, instance, quantity 1.
-            let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
-            obj[e..e + 2].copy_from_slice(&content.to_le_bytes());
-            obj[e + 8..e + 16].copy_from_slice(&soid.to_le_bytes());
-            obj[e + 0x10..e + 0x14].copy_from_slice(&1u32.to_le_bytes());
+            crate::vendor::write_slot(obj, slot, content, soid, 1);
             // F49 (run agr31): a weapon that reaches an empty weapon slot is equipped, as a pickup is
             // in the game: the loot cache's special weapon goes straight to the special slot ("Push
             // Triangle to swap to your special weapon"). Delivered unequipped, it did not show.
@@ -2943,11 +2975,8 @@ pub(crate) fn add_profile_stack(obj: &mut [u8], content: u16, bucket: u8, delta:
     let (held, have) = crate::vendor::profile_entry(obj, slot);
     let after = i64::from(if held == content { have } else { 0 }) + delta;
     anyhow::ensure!((0..=i64::from(u32::MAX)).contains(&after), "content {content}: {have} {delta:+} is out of range");
-    let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
     // An emptied stack frees its slot, as a purchase's price does (vendor::apply).
-    obj[e..e + 2].copy_from_slice(&(if after == 0 { 0xFFFF } else { content }).to_le_bytes());
-    obj[e + 8..e + 16].fill(0);
-    obj[e + 0x10..e + 0x14].copy_from_slice(&(after as u32).to_le_bytes());
+    crate::vendor::write_slot(obj, slot, if after == 0 { 0xFFFF } else { content }, 0, after as u32);
     Ok(after as u32)
 }
 
@@ -7400,10 +7429,7 @@ fn hold_instance(profile: &mut [u8], bucket: u8, content: u16, instance: u64) ->
         let e = crate::store::PROFILE_SLOTS + 32 * s as usize;
         profile.get(e..e + 32).is_some_and(|x| x[..2] == [0xFF, 0xFF])
     })?;
-    let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
-    profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
-    profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
-    profile[e + 0x10..e + 0x14].fill(0);
+    crate::vendor::write_slot(profile, slot, content, instance, 0);
     Some(slot)
 }
 
@@ -8481,7 +8507,13 @@ pub fn loot_grant_profile(grant: &[u8]) -> Option<Vec<u8>> {
                        current.len(), base.len());
         return None;
     }
-    let (obj, applied, kept) = apply_pickup(&current, &base, &after);
+    let (mut obj, applied, kept) = apply_pickup(&current, &base, &after);
+    for slot in 0..PROFILE_SLOT_COUNT {
+        let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
+        if obj[e..e + 0x14] != current[e..e + 0x14] && crate::vendor::profile_entry(&obj, slot).0 != 0xFFFF {
+            crate::vendor::stamp_slot(&mut obj, slot);
+        }
+    }
     s.chr_mut().profile_object = Some(obj);
     if let Err(e) = reencode(&mut s) {
         tracing::warn!("      ⛔ player store: the picked-up profile did not encode ({e:#}); its fixture profile goes out");
@@ -11013,6 +11045,22 @@ mod tests {
 
     /// A created Guardian's items reach the client, each with its own push (#670).
     #[test]
+    fn the_vault_keeps_the_order_things_came_in() {
+        let mut a = Account::default();
+        let mut slots = BTreeMap::from([(200u16, (3598u16, 1u32)), (201, (3598, 1))]);
+        let mut instances = BTreeMap::from([(200u16, 9u64), (201, 8)]);
+        assert_eq!(a.stamp(&slots, &instances), BTreeMap::from([(200, 2), (201, 1)]), "from before: the newer instance is newer");
+        slots.remove(&200);
+        instances.remove(&200);
+        a.stamp(&slots, &instances);
+        slots.insert(200, (3598, 1));
+        instances.insert(200, 3);
+        assert!(a.stamp(&slots, &instances)[&200] > 1, "put in last, first in the list");
+        let mut saved: Account = serde_json::from_str(&serde_json::to_string(&a).unwrap()).unwrap();
+        assert_eq!(saved.stamp(&slots, &instances), a.stamp(&slots, &instances), "after signing in again");
+    }
+
+    #[test]
     fn every_created_item_is_pushed_once() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let d = tempdir("created-items");
@@ -11677,7 +11725,8 @@ mod tests {
         profile[at..at + 2].copy_from_slice(&content.to_le_bytes());
         profile[at + 8..at + 16].copy_from_slice(&SOID.to_le_bytes());
         profile[at + 16..at + 20].fill(0);
-        assert_eq!(s.chr().profile_object.as_ref(), Some(&profile), "only the slot changes");
+        crate::vendor::stamp_slot(&mut profile, info.first);
+        assert_eq!(s.chr().profile_object.as_ref(), Some(&profile), "only the slot changes, as the newest");
         assert!(!s.hold_worn_items_at_signon(|_| panic!("nothing loose needs no decode"), same));
     }
 

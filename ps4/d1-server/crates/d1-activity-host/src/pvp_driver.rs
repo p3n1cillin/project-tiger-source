@@ -1231,30 +1231,35 @@ impl MatchDriver {
             }
         }
         let about = self.about(reporter, heard);
+        // Of a bot that plays in the reporter's game and is not in the match.
+        let Some(&who) = about.first() else { return };
         if ["player_spawned", "player_spawned_initial"].iter().any(|n| heard.has(n)) {
             self.down.remove(&about[0]);
         }
         for r in classify(&heard.names) {
             match r {
                 Report::Kill | Report::Suicide | Report::Betrayal => {
-                    self.kills.push_back(PendingKill { killer: reporter, kind: r, of: heard.of.clone(), at: now });
+                    let named = heard.killer.filter(|_| r != Report::Suicide);
+                    let Some(killer) = named.map_or(Some(reporter), |k| self.whose(k, reporter)) else { continue };
+                    self.kills.push_back(PendingKill { killer, kind: r, of: heard.of.clone(), at: now });
                 }
                 Report::Died => self.deaths.push_back((reporter, now)),
                 Report::Assist => self.assists.push_back((reporter, now)),
                 Report::Revived => {
                     // Whoever stands again can die again at once.
-                    self.told.remove(&reporter);
-                    self.down.remove(&reporter);
+                    self.told.remove(&who);
+                    self.down.remove(&who);
                     // shortcut: a revive goes to the only living teammate, with two alive to nobody; read who it was from the
                     // reviver's own report if the bounty must count those. A round's spawn reports this too: only the dead count.
-                    if let Some(by) = self.m.only_living_mate(reporter) {
+                    // A bot is put back on its feet by its own program.
+                    if let Some(by) = self.m.only_living_mate(who).filter(|_| !self.is_bot(who)) {
                         *self.revives.entry(by).or_default() += 1;
                         self.deed(by, "revive");
-                        if self.fireteam_of(by).contains(&reporter) {
+                        if self.fireteam_of(by).contains(&who) {
                             self.fireteam_of(by).into_iter().for_each(|p| self.deed(p, "fireteam_revive"));
                         }
                     }
-                    let fx = self.m.handle(MatchEvent::Revive(reporter));
+                    let fx = self.m.handle(MatchEvent::Revive(who));
                     self.apply(fx);
                 }
                 // The zone's own object says whose it is now: the team has its points from that.
@@ -1343,10 +1348,10 @@ impl MatchDriver {
         }
     }
 
-    /// Everybody here of `who`'s fireteam, and nobody for a player without another.
+    /// Every person here of `who`'s fireteam, and nobody for a player without another.
     fn fireteam_of(&self, who: CharacterId) -> Vec<CharacterId> {
         let Some(team) = self.members.get(&who).map(|m| m.fireteam).filter(|f| *f != 0) else { return Vec::new() };
-        let all: Vec<_> = self.members.iter().filter(|(_, m)| m.present && m.fireteam == team).map(|(id, _)| *id).collect();
+        let all: Vec<_> = self.members.iter().filter(|(id, m)| m.present && m.fireteam == team && !self.is_bot(**id)).map(|(id, _)| *id).collect();
         if all.len() > 1 { all } else { Vec::new() }
     }
 
@@ -1390,10 +1395,20 @@ impl MatchDriver {
         }
     }
 
-    /// The members a report is about: whom its body names, else who sent it.
+    fn is_bot(&self, who: CharacterId) -> bool {
+        self.members.get(&who).is_some_and(|m| m.character.identity.starts_with(BOT))
+    }
+
+    /// Whose a report is that names `named`: theirs if they are here, nobody's if it is a bot that is not, else who sent it.
+    fn whose(&self, named: CharacterId, reporter: CharacterId) -> Option<CharacterId> {
+        if self.members.contains_key(&named) { Some(named) } else { (!d1_mp::identity::is_bot_key(named.to_be_bytes())).then_some(reporter) }
+    }
+
+    /// The members a report is about: whom its body names, else who sent it. Nobody, if it names only bots that are not here.
     fn about(&self, reporter: CharacterId, heard: &Heard) -> Vec<CharacterId> {
         let named: Vec<CharacterId> = heard.players.iter().copied().filter(|p| self.members.contains_key(p)).collect();
-        if named.is_empty() { vec![reporter] } else { named }
+        let bots = !heard.players.is_empty() && heard.players.iter().all(|p| self.whose(*p, reporter).is_none());
+        if named.is_empty() && !bots { vec![reporter] } else { named }
     }
 
     /// Count a report in the columns the mode's scoreboard has of its own, by the content's rules ([`pvp::Board`]).
@@ -1724,10 +1739,13 @@ impl MatchDriver {
         }
     }
 
-    /// A death ends the run of kills of the victim's team and fireteam, and the run with the Spark.
+    /// A death ends the run of kills of the victim's team and fireteam, and the run with the Spark; a bot's only the last.
     fn streak_ends(&mut self, victim: CharacterId) {
         self.down.insert(victim);
         self.runner = self.runner.filter(|r| *r != victim);
+        if self.is_bot(victim) {
+            return;
+        }
         if let Some(m) = self.members.get(&victim) {
             self.fireteam_runs.remove(&m.fireteam);
         }
@@ -1802,6 +1820,10 @@ impl MatchDriver {
         let Some(m) = self.members.get(&killer).filter(|_| self.m.playing().is_some()) else { return };
         let mates: Vec<CharacterId> = self.members.values().filter(|o| o.present && m.team.is_some() && o.team == m.team && o.id() != killer).map(Member::id).collect();
         self.down.remove(&killer);
+        if self.is_bot(killer) {
+            self.first_blood = true;
+            return; // what it does is no goal's of its team
+        }
         // (`primary` and the like are words of a kill too)
         let sixth = WEAPON_TYPES.iter().filter(|t| has(t)).fold(false, |sixth, t| {
             let n = self.with_type.entry((killer, *t)).or_default();
@@ -1861,7 +1883,7 @@ impl MatchDriver {
         }
         self.share_kill(killer, &of);
         let Some(m) = self.members.get(&killer) else { return };
-        let Some(rewards) = self.shared.rewards.as_ref().filter(|_| !m.character.identity.starts_with(BOT)) else { return };
+        let Some(rewards) = self.shared.rewards.as_ref() else { return };
         if let Ok(mut rewards) = rewards.lock() {
             if let Err(e) = rewards.guardian_defeated(&m.character, self.playlist.hash, &of) {
                 tracing::warn!("a Guardian's defeat for {:?}: {e}", m.character);
@@ -3053,6 +3075,43 @@ pub(crate) mod tests {
         m.tick(10_000);
         m.tick(10_000 + 3_600_000);
         assert_eq!((m.lifetime() >= 6, rewards.lock().unwrap().grants.len()), (true, 2), "the clock ran out with both there: one is paid");
+    }
+
+    /// What a bot beside a player does is not the player's, whoever tells of it, and its death ends no run of theirs.
+    #[test]
+    fn what_a_bot_does_is_not_the_players() {
+        use incidents::*;
+        let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+        let d = data();
+        let mut m = MatchDriver::new(MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, "control", None), expected_players: Some(3), fireteams: vec![] }, shared(&rewards), 0).unwrap();
+        let mut bot = identity(2, 11);
+        bot.identity[..8].copy_from_slice(BOT);
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        m.join(Member::new(bot, Some(1), 11), 0);
+        m.join(Member::new(identity(3, 22), Some(2), 22), 0);
+        m.tick(10_000);
+        m.set_team(id(2), m.member(id(1)).unwrap().team.unwrap());
+        let defeat = |m: &mut MatchDriver, killer, victim, at| {
+            m.death(id(1), &Heard { names: vec![ANY_KILL, KILL, PLAYER_DIED], killer: Some(killer), victim: Some(victim), ..Heard::default() }, at);
+        };
+        defeat(&mut m, id(1), id(3), 20_000);
+        defeat(&mut m, id(1), id(3), 30_000);
+        let told = { let r = rewards.lock().unwrap(); (r.guardians.len(), r.medals.len()) };
+        defeat(&mut m, id(2), id(3), 40_000);
+        defeat(&mut m, id(3), id(2), 50_000);
+        // The player's game tells of a bot's kill, zone and return too, also of one that is not in the match.
+        for bot in [id(2), 0xCB0B_0000_0000_0005] {
+            m.heard(id(1), &Heard { names: vec![ANY_KILL, KILL], killer: Some(bot), ..Heard::default() }, 60_000);
+            m.heard(id(1), &Heard { names: vec![ZONE_B, PLAYER_RESURRECTED], players: vec![bot], ..Heard::default() }, 60_000);
+        }
+        m.tick(70_000);
+        let now = rewards.lock().unwrap();
+        assert_eq!((now.guardians.iter().filter(|g| g.0 == identity(1, 11)).count(), now.medals.len()), (told.0, told.1), "{:?}", now.medals);
+        drop(now);
+        assert_eq!(m.m.scoreboard.player_stat(id(1), pvp::fnv1("kills")), 2.0);
+        assert_eq!(m.m.scoreboard.player_stat(id(1), pvp::fnv1("deaths")), 0.0);
+        let team = m.member(id(1)).unwrap().team.unwrap();
+        assert_eq!((m.runs[&team].kills, m.runs[&team].all.team_kills), (2, 2), "their run goes on");
     }
 
     /// A match with a server bot in it goes on no card, so no flawless Passage can be had from bots (#2497).
