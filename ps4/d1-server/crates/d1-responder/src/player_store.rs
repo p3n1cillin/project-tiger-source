@@ -370,7 +370,7 @@ fn soid_key(soid: u64) -> String {
     format!("{soid:#018x}")
 }
 
-fn unix_now() -> u64 {
+pub(crate) fn unix_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
@@ -2211,14 +2211,42 @@ impl Store {
             (None, _) => "; kept in the store only (no runtime index)".to_string(),
         };
         self.chr_mut().progress.insert(name.to_string(), total);
-        let message = format!("{name} +{amount} = {total} (rank {} -> {}){suffix}", curve.level(existing), curve.level(total));
+        let mut message = format!("{name} +{amount} = {total} (rank {} -> {}){suffix}", curve.level(existing), curve.level(total));
         self.touch(&message);
+        // shortcut: earned while the profile is not decoded, a supporter's share is not paid, as the badge cannot be seen
+        let faction = self.chr().profile_object.as_ref().and_then(|o| crate::investment::allegiance::shares(o, name));
+        if let Some(faction) = faction {
+            message += &format!("; a supporter's share: {}", self.add_reputation(faction, amount));
+        }
         message
     }
 
     /// The account flags of every item its Guardians ever held ([`crate::acquired`]).
     pub fn acquired(&self) -> &std::collections::BTreeSet<u16> {
         &self.record.account.acquired
+    }
+
+    /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers).
+    pub fn end_allegiance_week_at_signon(&mut self, week: u64, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
+        use crate::investment::allegiance::{forget, WEEK};
+        if self.chr().attributes.get(WEEK).and_then(Value::as_u64).is_none_or(|w| w >= week) {
+            return false;
+        }
+        let object = self.chr().profile_object.clone().map(Ok).or_else(|| self.chr().profile.as_deref().map(decode));
+        let mut object = match object {
+            Some(Ok(o)) if o.len() == layout::OBJECT_BYTES => o,
+            Some(Err(e)) => {
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the week's allegiance ({e:#})");
+                return false;
+            }
+            _ => return false,
+        };
+        forget(&mut object);
+        let c = self.chr_mut();
+        c.attributes.remove(WEEK);
+        c.profile_object = Some(object);
+        c.profile_stale = true;
+        true
     }
 
     /// The rank of every progression by its hash: the higher of the store's total and what `profile` holds (none is
@@ -2820,6 +2848,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                 // After the item check: it may have just written an element.
                 s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass")), regrid_subclass);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
+                s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
                 s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks")));
                 if s.chr().profile_stale {
@@ -3018,7 +3047,8 @@ fn ready_profile(s: &mut Store, player: &str) -> usize {
     let light = s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light-other")));
     let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
     let unlocks = s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks-other")));
-    if light || slots || unlocks {
+    let week = s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
+    if light || slots || unlocks || week {
         if let Err(e) = reencode(s) {
             tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
         }
@@ -12098,6 +12128,32 @@ mod tests {
         drop(s);
         let s = open(&d.0, &Sources::default());
         assert_eq!((s.chr().progress["faction_pvp"], s.chr().reputation_pending["faction_pvp"]), (150, 50));
+    }
+
+    /// #2345: a supporter's faction grows with the Vanguard and the Crucible, and the week's allegiance is over after the reset.
+    #[test]
+    fn a_supporters_faction_grows_too_and_a_new_week_lets_it_change() {
+        use crate::investment::allegiance::WEEK;
+        let d = tempdir("allegiance");
+        let mut s = open(&d.0, &Sources::default());
+        s.set_profile(b"p1", "push");
+        s.adopt_object(b"p1", profile_object()).unwrap();
+        s.add_reputation("faction_pvp", 100);
+        assert!(!s.chr().progress.contains_key("faction_pvp_new_monarchy"), "no badge");
+        PlayerStore::deliver_stack(&mut s, 4948, crate::content::bucket_of(4948).unwrap(), 1).unwrap();
+        let w = s.add_reputation("faction_fotc_vanguard", 250);
+        assert!(w.contains("faction_pvp_new_monarchy +250 = 250"), "{w}");
+        s.add_reputation("faction_cryptarch", 40);
+        assert_eq!((s.chr().progress["faction_pvp"], s.chr().progress["faction_pvp_new_monarchy"]), (100, 250));
+
+        let at = layout::COMPLETIONS + 1068;
+        s.chr_mut().profile_object.as_mut().unwrap()[at] = 2;
+        s.chr_mut().attributes.insert(WEEK.into(), 7.into());
+        s.chr_mut().profile_stale = false;
+        assert!(!s.end_allegiance_week_at_signon(7, |_| panic!("the same week")) && !s.chr().profile_stale);
+        assert!(s.end_allegiance_week_at_signon(8, |_| panic!("decoded already")) && s.chr().profile_stale);
+        assert_eq!(s.chr().profile_object.as_ref().unwrap()[at], 0);
+        assert!(!s.end_allegiance_week_at_signon(9, |_| panic!("no week is kept")));
     }
 
     /// p1b/p2: a reputation saved while no profile object was decoded reaches the profile served

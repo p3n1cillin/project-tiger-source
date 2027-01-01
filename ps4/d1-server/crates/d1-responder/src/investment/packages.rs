@@ -312,7 +312,7 @@ fn is_allegiance(vendor: u8, sale: u16) -> bool {
 /// these sales from the stock and sell them by a 904: 2,500 Glimmer for the first badge, another faction's badge to change.
 /// The badge is the allegiance: while it is held the client sets the flags its definition lists (2187 Dead Orbit, 2188
 /// Future War Cult, 2189 New Monarchy), which the factions' stock asks for.
-/// shortcut: a change is not limited in time. The offers also ask for flags 4810 to 4812, whose setter is not known.
+/// The offers' other flags, once a week: [`super::allegiance`].
 fn pledge(s: &mut Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale) -> Result<String, Refusal> {
     let first = crate::tables::tables().category_title(vendor, sale) == "Faction Allegiance";
     if first {
@@ -322,10 +322,15 @@ fn pledge(s: &mut Snapshot, vendor: u8, sale: u16, row: &crate::vendor::Sale) ->
             return Err(Refusal::new(Status::NotAvailable, format!("vendor {vendor} sale {sale}: badge {badge} is already held")));
         }
     }
+    let week = super::allegiance::week_of(crate::player_store::unix_now());
+    if let Some(why) = super::allegiance::held_back(s, vendor, first, week) {
+        return Err(Refusal::new(Status::NotAvailable, format!("vendor {vendor} sale {sale}: {why}")));
+    }
     let mut after = s.clone();
     let costs: Vec<(u16, u32)> = row.costs.iter().map(|c| (c.0, c.1)).collect();
     super::talents::charge(&mut after, &costs)?;
     after.give(row.item, 1, 1).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+    super::allegiance::pledge(&mut after, vendor, week);
     *s = after;
     Ok(format!("vendor {vendor} sale {sale}: allegiance, badge {} for {costs:?}", row.item))
 }
@@ -754,6 +759,12 @@ mod tests {
             changes += u32::from(ok);
             assert_eq!((s.quantity(4946), s.quantity(4948)), (1 - changes, changes));
         }
+        // And back in the same week: the badge's text allows one change.
+        let before = s.clone();
+        let back = (0..200).filter(|n| is_allegiance(13, *n) && sales()[&(13, *n)].costs.iter().any(|c| c.0 == 4948)).collect::<Vec<_>>();
+        assert_eq!(back.len(), 1);
+        assert_eq!(interact(&mut s, 13, 4, 0, back[0].into(), &T).unwrap_err().status, Status::NotAvailable);
+        assert_eq!(s, before);
     }
 
     #[test]

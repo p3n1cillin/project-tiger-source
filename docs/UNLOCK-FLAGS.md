@@ -53,6 +53,7 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 3912, 5436 | No activity rule reads them; part of the tested set (removing them together with 3389 left The Dark Below unowned in one test, but that test also changed 3389). |
 | 5015, 5987, 6018 | No activity rule reads them; part of the tested set. |
 | 5021 | Needed by 117 activities (the later story missions, strikes and patrols). |
+| 4810, 4811, 4812 | Not in the list: this week's allegiance, to Dead Orbit, the Future War Cult and New Monarchy. Bytes 1066 to 1068 of the character's completion record; the badge offers read them (`investment/allegiance.rs`). |
 | 5998, 6029 | Needed by about 70 activities each, among them Rise of Iron's (The Plaguelands, Blighted Chalice, A Khvostov Rising). |
 
 ## The list of 50 and the profile's list
