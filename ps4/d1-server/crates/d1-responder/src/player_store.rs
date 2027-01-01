@@ -9220,8 +9220,8 @@ pub(crate) fn cards_follow_level(before: Option<u32>) -> anyhow::Result<()> {
 
 /// The experience bar: the stored peer view with the character's part of the level written in
 /// ([`store_level_part`]), queued for the game when it changed. Only the peer view goes (the character
-/// object is what re-equips the live player), and the game leaves the Guardian's gear alone when nothing
-/// but the bar differs. Read, encoded and stored under one lock, so a swap made meanwhile is not lost.
+/// object is what re-equips the live player), and the game leaves the Guardian's build alone when nothing
+/// but the bar differs: it compares the view up to the bar's own place, not the bar (56578 `0x9118C4`, `0x54DFA0`). Read, encoded and stored under one lock, so a swap made meanwhile is not lost.
 fn card_follows_xp() -> anyhow::Result<bool> {
     change_peer_card("the experience bar", |s, obj| write_level_part(obj, PEER_LEVEL_PART_AT, store_level_part(s)))
 }
