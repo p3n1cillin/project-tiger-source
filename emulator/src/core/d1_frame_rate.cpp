@@ -726,6 +726,66 @@ void PS4_SYSV_ABI ScaleWeaponInterval(D1DetourRegisters* regs, u64) {
     *interval = WeaponInterval(*interval, rate, shots);
 }
 
+// D1: a weapon's cycle (0x7007C0) and the recoil of each round are cut to whole ticks, so above 30
+// they were up to one tick off the PS4's; and a wait "as long as this animation" counted its
+// frames, which are 1/30 s, as ticks, so at 60 it ended halfway. The native game's rules
+// (native/src/d1rate.c, install_cycles), at the same places.
+constexpr u64 CycleSeconds = 0x700855; // vmovss [rbp-0x2c], xmm0: the cycle's seconds
+constexpr u64 CycleEnd = 0x7008BA;     // add rsp, 8; pop rbx: [r15] all, [r14] first phase
+constexpr u64 RoundRecoil = 0x7048BF;  // vmovss [rbp-0x2c], xmm0: whole ticks until the next round
+constexpr u64 AnimationLength = 0x491F47; // vroundss: xmm0 = an animation's seconds x 30
+constexpr u64 AnimationFrames = 0x492FA6; // movsx r12d, word [rax+0x128]: the same in first person
+constexpr u64 RecoilRoundsMin = 0x1648074; // fewer rounds a second: the game takes no time
+constexpr std::array<u8, 5> StoreXmm0Span = {0xC5, 0xFA, 0x11, 0x45, 0xD4};
+constexpr std::array<u8, 5> CycleEndSpan = {0x48, 0x83, 0xC4, 0x08, 0x5B};
+constexpr std::array<u8, 6> AnimationLengthSpan = {0xC4, 0xE3, 0x79, 0x0A, 0xC0, 0x01};
+constexpr std::array<u8, 8> AnimationFramesSpan = {0x44, 0x0F, 0xBF, 0xA0,
+                                                   0x28, 0x01, 0x00, 0x00};
+
+thread_local float t_cycle_seconds, t_cycle_share;
+
+u32 ClockRate() {
+    const uintptr_t clock = ClockBlock();
+    return clock != 0 ? Read<u32>(clock + 0x04) : 0;
+}
+
+void PS4_SYSV_ABI KeepCycleSeconds(D1DetourRegisters* regs, u64) {
+    t_cycle_seconds = *SavedXmm(regs, 0);
+    t_cycle_share = Read<float>(static_cast<uintptr_t>(regs->r13 + regs->rbx) + 0x65C);
+}
+
+void PS4_SYSV_ABI ScaleCycle(D1DetourRegisters* regs, u64) {
+    const auto all_at = static_cast<uintptr_t>(regs->r15);
+    const auto first_at = static_cast<uintptr_t>(regs->r14);
+    s32 all = Read<s32>(all_at);
+    s32 first = Read<s32>(first_at);
+    WeaponCycle(all, first, t_cycle_seconds, t_cycle_share, ClockRate());
+    Write<s32>(all_at, all);
+    Write<s32>(first_at, first);
+}
+
+void PS4_SYSV_ABI ScaleRoundRecoil(D1DetourRegisters* regs, u64) {
+    const u32 rate = ClockRate();
+    const float rounds = Read<float>(static_cast<uintptr_t>(regs->rbp) - 0x30);
+    if (rate > 30 && rounds >= Read<float>(MemoryPatcher::g_eboot_address + RecoilRoundsMin)) {
+        *SavedXmm(regs, 0) = std::ceil(30.0f / rounds) * static_cast<float>(rate) / 30.0f;
+    }
+}
+
+void PS4_SYSV_ABI ScaleAnimationLength(D1DetourRegisters* regs, u64) {
+    *SavedXmm(regs, 0) /= StepScale();
+}
+
+void PS4_SYSV_ABI ScaleAnimationFrames(D1DetourRegisters* regs, u64) {
+    // rax is not used again after this, so it may point at ours.
+    thread_local s16 scaled;
+    const s16 frames = Read<s16>(static_cast<uintptr_t>(regs->rax) + 0x128);
+    if (frames > 1) {
+        scaled = static_cast<s16>(std::min(Ticks(frames - 1, StepScale()) + 1, 0x7FFF));
+        regs->rax = reinterpret_cast<u64>(&scaled) - 0x128;
+    }
+}
+
 // D1: a grenade throw (0x37D250..0x380DE8, action_impl_grenade). RAX holds a time in ticks that is
 // about to be stored in a byte.
 struct ThrowSite {
@@ -960,6 +1020,20 @@ void InstallRateRules() {
         LOG_INFO(Lib_VideoOut, "D1 rate rules: weapon interval rounding follows burst boundaries");
     } else {
         LOG_ERROR(Lib_VideoOut, "D1 rate rules: weapon interval detour was refused");
+    }
+    if (InstallD1Detour(CycleSeconds, StoreXmm0Span, KeepCycleSeconds) &&
+        InstallD1Detour(CycleEnd, CycleEndSpan, ScaleCycle) &&
+        InstallD1Detour(RoundRecoil, StoreXmm0Span, ScaleRoundRecoil)) {
+        LOG_INFO(Lib_VideoOut,
+                 "D1 rate rules: weapon cycles and each round's recoil last as on PS4");
+    } else {
+        LOG_ERROR(Lib_VideoOut, "D1 rate rules: a weapon cycle detour was refused");
+    }
+    if (InstallD1Detour(AnimationLength, AnimationLengthSpan, ScaleAnimationLength) &&
+        InstallD1Detour(AnimationFrames, AnimationFramesSpan, ScaleAnimationFrames)) {
+        LOG_INFO(Lib_VideoOut, "D1 rate rules: what waits for an animation waits for all of it");
+    } else {
+        LOG_ERROR(Lib_VideoOut, "D1 rate rules: an animation wait detour was refused");
     }
     if (InstallThrowRule()) {
         LOG_INFO(Lib_VideoOut, "D1 rate rules: a grenade throw's times fit at any rate");

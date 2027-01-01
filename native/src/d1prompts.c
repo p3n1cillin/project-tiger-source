@@ -160,16 +160,19 @@ static int prompts_key_moves(u16 sc) {
     return 0;
 }
 
-// The name for button icon U+E000+ic; "" leaves the icon. lone: L1 or R1 is a menu's own key here (a tab's mark, a hint).
+// The name for button icon U+E000+ic; "" leaves the icon. lone: 1: L1 or R1 is a menu's own key here (a tab's mark, a hint);
+// IN_PLAY: the key on foot is meant, though a menu shows the text.
+enum { IN_PLAY = -1 };
 static void icon_label(u32 ic, int lone, char* out, size_t n) {
     out[0] = 0;
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
-    int menu = d1_mouse_menu();
-    int cursor_menu = g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
+    int foot = lone == IN_PLAY;
+    int menu = !foot && d1_mouse_menu();
+    int cursor_menu = !foot && g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
     // (a tab's marks are made while the menu still opens: no menu yet)
-    int tabs = lone && g_set.mouse && (cursor_menu || d1_mouse_ui_mode() == D1_UI_MODE_NONE);
-    int in_veh = !menu && d1_mouse_in_vehicle && d1_mouse_in_vehicle();
-    int in_sword = !menu && !in_veh && d1_mouse_in_sword && d1_mouse_in_sword();
+    int tabs = lone > 0 && g_set.mouse && (cursor_menu || d1_mouse_ui_mode() == D1_UI_MODE_NONE);
+    int in_veh = !foot && !menu && d1_mouse_in_vehicle && d1_mouse_in_vehicle();
+    int in_sword = !foot && !menu && !in_veh && d1_mouse_in_sword && d1_mouse_in_sword();
     switch (ic) {
     case IC_CROSS:  // in menus a click selects (or Enter); in play the jump/exit-vehicle key
         if (menu && g_set.mouse) snprintf(out, n, "LMB");
@@ -476,6 +479,57 @@ static int menu_hint(const Part* p, u32 n, u32 at) {
     }
     return bytes <= 40 && !(before && after);
 }
+// The next character of a plain part, or 0 at its end
+static u32 char_of(const Part* p, u32* at) {
+    const u8* t = (const u8*)p + 8 + p->text + *at;
+    u32 left = p->text && !(p->flags & 3) && *at < p->bytes ? p->bytes - *at : 0, c;
+    if (!(p->flags & 4)) {
+        if (left < 2) return 0;
+        *at += 2;
+        c = (u32)(t[0] | t[1] << 8);
+    } else {
+        if (!left) return 0;
+        u32 more = t[0] < 0xC0 ? 0 : t[0] < 0xE0 ? 1 : t[0] < 0xF0 ? 2 : 3;
+        if (more >= left) return 0;
+        *at += more + 1;
+        c = more ? t[0] & (0x3Fu >> more) : t[0];
+        for (u32 k = 1; k <= more; k++) c = c << 6 | (t[k] & 0x3F);
+    }
+    return (c + p->shift) & 0xFFFF;
+}
+// What an ability is bound to, as the subclass menu says it: a few words and the button after them ("Binds to (L1)"), the key in
+// play. The menus' own hints for L1 have it in front ("(L1) Activity report"), so words that end with L1 are these, in any
+// language, and are known again in front of the other buttons.
+static int binding(const Part* p, u32 n, u32 at) {
+    static atomic_ullong words;
+    u64 h = 0xCBF29CE484222325ull;
+    u32 chars = 0, same = 0;
+    for (u32 i = 0; i < n; i++) {
+        if (icon_of(&p[i]) >= 0) continue;
+        for (u32 k = 0, c; (c = char_of(&p[i], &k)) != 0;) {
+            if (c == ' ' || c == '\n' || c == '+') continue;
+            if (i > at) return 0;
+            if (chars++ < 7) same += (c | 0x20) == (u32)("bindsto"[chars - 1]);
+            h = (h ^ c) * 0x100000001B3ull;
+        }
+    }
+    if (!chars || chars > 30) return 0;
+    if (icon_of(&p[at]) == IC_L1) atomic_store_explicit(&words, h, memory_order_relaxed);
+    return same == 7 || atomic_load_explicit(&words, memory_order_relaxed) == h;
+}
+// (L1) + (R1) is the Super, which has a key of its own: how many parts that takes, 0 when it isn't there.
+static u32 super_parts(const Part* p, u32 n, u32 at) {
+    if (icon_of(&p[at]) != IC_L1) return 0;
+    for (u32 i = at + 1, plus = 0; i < n; i++) {
+        if (icon_of(&p[i]) == IC_R1) return plus == 1 ? i + 1 - at : 0;
+        for (u32 k = 0, c; (c = char_of(&p[i], &k)) != 0;) {
+            if (c == '+') plus++;
+            else if (c != ' ') return 0;
+        }
+    }
+    return 0;
+}
+
 // What L1 and R1 were shown as, once for each way they came: a wrong key beside the menus' tabs is told by these lines.
 static void note_tab_mark(int ic, u32 n, int others, const char* name) {
     static atomic_ullong told;
@@ -506,6 +560,7 @@ static u64 swap(u64 rec) {
     int named = 0;
     for (i = 0; i < n; i++) {
         int ic = icon_of(&p[i]);
+        u32 more = 0;  // parts that go with this one
         char name[LABEL - 2] = "";
         if (ic >= 0) {
             if (is_disc(ic) && !g_debug && i + 1 < n) {  // goes with its button's icon
@@ -516,8 +571,11 @@ static u64 swap(u64 rec) {
             } else if (by == BY_KEYS && !g_debug && g_pics && g_font && (ic == IC_R3 || ic == IC_L3)) {
                 // Keep R3/L3 raw in string records so d1mouse.c's Button Layout scan sees them;
                 // on_char() -> loose_icon() substitutes the PC keycap at glyph lookup instead.
+            } else if (by == BY_KEYS && !g_debug && (more = super_parts(p, n, i))) {
+                action_label(D1_KEY_SUPER, 0, name, sizeof name);
+                if (!name[0]) { more = 0; label_by(by, (u32)ic, IN_PLAY, name, sizeof name); }
             } else {
-                label_by(by, (u32)ic, others == 1 || menu_hint(p, n, i), name, sizeof name);
+                label_by(by, (u32)ic, others == 1 ? 1 : binding(p, n, i) ? IN_PLAY : menu_hint(p, n, i), name, sizeof name);
                 if (ic == IC_L1 || ic == IC_R1) note_tab_mark(ic, n, others, name);
                 if (!name[0]) note_unmapped(ic);
             }
@@ -548,6 +606,7 @@ static u64 swap(u64 rec) {
             q->text = p[i].text ? (s64)&p[i] + 8 + p[i].text : 0;
         }
         out++;
+        if (more) i += more - 1;
     }
     if (!named) return rec;
 

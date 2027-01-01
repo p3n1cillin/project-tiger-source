@@ -879,7 +879,9 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
             }
         } else if (ui_mode == D1_UI_MODE_PROMPT) {
             if (mb & 1) ui_pad->buttons |= B_CROSS;
+            if (mb & 4) ui_pad->buttons |= B_TRIANGLE;  // as its prompt says (d1prompts.c: RMB in every menu)
         } else if (ui_mode == D1_UI_MODE_MODAL) {
+            if (mb & 4) ui_pad->buttons |= B_TRIANGLE;
             if (now < g_modal_click_until && g_modal_click_btn) {
                 ui_pad->buttons |= g_modal_click_btn;
                 kbm_used = 1;
@@ -1168,6 +1170,7 @@ static void handle_event(const u8* ev) {
             break;  // the strip's click isn't the game's
         } else if (g_modal_ptr_active && b == 1 && down) {
             u32 hit = d1_mouse_modal_hit_button();
+            if (!hit && d1_mouse_modal_bare()) hit = B_CROSS;  // what such a pop-up calls LMB
             if (hit) {
                 g_modal_click_btn = hit;
                 g_modal_click_until = ms_now() + 90;

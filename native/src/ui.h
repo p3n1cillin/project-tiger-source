@@ -46,6 +46,7 @@ void d1_mouse_modal_set_cursor(float nx, float ny);
 void d1_mouse_modal_clear_cursor(void);
 int d1_mouse_modal_cursor(float* nx, float* ny);
 u32 d1_mouse_modal_hit_button(void);
+int d1_mouse_modal_bare(void);  // 1: a pop-up is up and none of its buttons were found
 int d1_mouse_modal_hover_rect(float* x0, float* y0, float* x1, float* y1, float* fade_out, u64* key_out);
 // d1rate.c
 void d1_rate_set(int fps);
