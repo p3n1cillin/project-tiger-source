@@ -40,6 +40,8 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
   the script engine's mission card and results timer (`tools/script-host/third_party/tiger`).
 - `native/src/hle_av.c`: the pacing of the sound output by a steady clock, from its native client.
 - `ps4/d1-server/crates/d1-responder/src/rewards/strike_hoard.rs`: what each strike's Strike Hoard holds.
+- `ps4/d1-server/crates/d1-activity-host/src/pvp_objectives.rs` (`Ammo`) and `pvp_driver.rs` (`lines_tick`): how the Crucible's ammo crates
+  are put out, which go where and how often, and which of the announcer's lines no client says itself.
 - `ps4/fixtures/56578/scripts/darkness-zones.tsv`: what the content's phase flags mean, from its notes on the darkness zones.
 
 ## T

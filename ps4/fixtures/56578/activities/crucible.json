@@ -3395,6 +3395,14 @@
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3417,6 +3425,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 17.0,
+     "heavy_warned": 1.0,
+     "special_first": 30.0,
+     "special_every": 45.0,
+     "heavy_most": 1.0,
+     "imminent_within": 0.0
     }
    },
    {
@@ -3442,6 +3458,14 @@
      "super_kill": 25.0,
      "heavy_kill": 15.0,
      "crest_collected": 1.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 20.0
     }
    },
    {
@@ -3466,6 +3490,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 120.0,
+     "special_every": 120.0,
+     "heavy_most": 0.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3491,6 +3523,14 @@
      "super_kill": 25.0,
      "heavy_kill": 15.0,
      "crest_collected": 1.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 20.0
     }
    },
    {
@@ -3515,6 +3555,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 500.0
     }
    },
    {
@@ -3546,6 +3594,14 @@
      "kill_with_1_zone": 0.0,
      "kill_with_2_zones": 0.0,
      "kill_with_3_zones": 0.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 200.0
     }
    },
    {
@@ -3579,7 +3635,13 @@
     "delays": {
      "relic_first": 10.0,
      "relic_next": 15.0,
-     "probe_longest": 45.0
+     "probe_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 500.0
     }
    },
    {
@@ -3600,6 +3662,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 250.0
     }
    },
    {
@@ -3633,7 +3703,13 @@
     "delays": {
      "relic_first": 10.0,
      "relic_next": 15.0,
-     "probe_longest": 45.0
+     "probe_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3658,6 +3734,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 250.0
     }
    },
    {
@@ -3682,6 +3766,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3713,6 +3805,14 @@
      "kill_with_1_zone": 0.0,
      "kill_with_2_zones": 0.0,
      "kill_with_3_zones": 0.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 200.0
     }
    },
    {
@@ -3746,7 +3846,13 @@
     "delays": {
      "relic_first": 10.0,
      "relic_next": 15.0,
-     "probe_longest": 45.0
+     "probe_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3771,6 +3877,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3795,6 +3909,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 250.0
     }
    },
    {
@@ -3815,6 +3937,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 250.0
     }
    },
    {
@@ -3848,7 +3978,13 @@
     "delays": {
      "relic_first": 10.0,
      "relic_next": 15.0,
-     "probe_longest": 45.0
+     "probe_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3871,6 +4007,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 30.0,
+     "special_every": 45.0,
+     "heavy_most": 0.0,
+     "imminent_within": 0.0
     }
    },
    {
@@ -3895,6 +4039,14 @@
      "grenade_kill": 100.0,
      "super_kill": 250.0,
      "heavy_kill": 150.0
+    },
+    "delays": {
+     "heavy_every": 90.0,
+     "heavy_warned": 75.0,
+     "special_first": 30.0,
+     "special_every": 30.0,
+     "heavy_most": 100.0,
+     "imminent_within": 10000.0
     }
    },
    {
@@ -3917,6 +4069,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 30.0,
+     "special_every": 45.0,
+     "heavy_most": 1.0,
+     "imminent_within": 0.0
     }
    },
    {
@@ -3946,6 +4106,14 @@
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3970,6 +4138,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -3995,6 +4171,14 @@
      "super_kill": 25.0,
      "heavy_kill": 15.0,
      "crest_collected": 1.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 20.0
     }
    },
    {
@@ -4031,7 +4215,13 @@
      "spark_dropped_shows": 15.0,
      "spark_scored": 30.0,
      "spark_scored_shows": 15.0,
-     "runner_longest": 45.0
+     "runner_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4056,6 +4246,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 500.0
     }
    },
    {
@@ -4076,6 +4274,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 500.0
     }
    },
    {
@@ -4098,6 +4304,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 17.0,
+     "heavy_warned": 1.0,
+     "special_first": 30.0,
+     "special_every": 45.0,
+     "heavy_most": 1.0,
+     "imminent_within": 0.0
     }
    },
    {
@@ -4134,7 +4348,13 @@
      "spark_dropped_shows": 15.0,
      "spark_scored": 30.0,
      "spark_scored_shows": 15.0,
-     "runner_longest": 45.0
+     "runner_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 0.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4171,7 +4391,13 @@
      "spark_dropped_shows": 15.0,
      "spark_scored": 30.0,
      "spark_scored_shows": 15.0,
-     "runner_longest": 45.0
+     "runner_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4192,6 +4418,14 @@
      "grenade_kill": 100.0,
      "super_kill": 250.0,
      "heavy_kill": 150.0
+    },
+    "delays": {
+     "heavy_every": 90.0,
+     "heavy_warned": 75.0,
+     "special_first": 30.0,
+     "special_every": 30.0,
+     "heavy_most": 100.0,
+     "imminent_within": 2500.0
     }
    },
    {
@@ -4212,6 +4446,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 250.0
     }
    },
    {
@@ -4241,6 +4483,14 @@
      "kill_with_1_zone": 500.0,
      "kill_with_2_zones": 1000.0,
      "kill_with_3_zones": 2000.0
+    },
+    "delays": {
+     "heavy_every": 90.0,
+     "heavy_warned": 75.0,
+     "special_first": 30.0,
+     "special_every": 30.0,
+     "heavy_most": 100.0,
+     "imminent_within": 10000.0
     }
    },
    {
@@ -4265,6 +4515,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 500.0
     }
    },
    {
@@ -4289,6 +4547,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 500.0
     }
    },
    {
@@ -4314,6 +4580,14 @@
      "super_kill": 25.0,
      "heavy_kill": 15.0,
      "crest_collected": 1.0
+    },
+    "delays": {
+     "heavy_every": 90.0,
+     "heavy_warned": 75.0,
+     "special_first": 30.0,
+     "special_every": 30.0,
+     "heavy_most": 100.0,
+     "imminent_within": 10000.0
     }
    },
    {
@@ -4343,6 +4617,14 @@
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4367,6 +4649,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4396,6 +4686,14 @@
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 284.0,
+     "special_first": 120.0,
+     "special_every": 120.0,
+     "heavy_most": 0.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4418,6 +4716,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 17.0,
+     "heavy_warned": 1.0,
+     "special_first": 30.0,
+     "special_every": 45.0,
+     "heavy_most": 1.0,
+     "imminent_within": 0.0
     }
    },
    {
@@ -4439,6 +4745,14 @@
      "super_kill": 25.0,
      "heavy_kill": 15.0,
      "crest_collected": 1.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 10.0
     }
    },
    {
@@ -4463,6 +4777,14 @@
      "grenade_kill": 100.0,
      "super_kill": 250.0,
      "heavy_kill": 150.0
+    },
+    "delays": {
+     "heavy_every": 90.0,
+     "heavy_warned": 75.0,
+     "special_first": 30.0,
+     "special_every": 30.0,
+     "heavy_most": 100.0,
+     "imminent_within": 10000.0
     }
    },
    {
@@ -4487,6 +4809,14 @@
      "grenade_kill": 10.0,
      "super_kill": 25.0,
      "heavy_kill": 15.0
+    },
+    "delays": {
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    },
    {
@@ -4523,7 +4853,13 @@
      "spark_dropped_shows": 15.0,
      "spark_scored": 30.0,
      "spark_scored_shows": 15.0,
-     "runner_longest": 45.0
+     "runner_longest": 45.0,
+     "heavy_every": 300.0,
+     "heavy_warned": 285.0,
+     "special_first": 60.0,
+     "special_every": 60.0,
+     "heavy_most": 1.0,
+     "imminent_within": 1000.0
     }
    }
   ],
