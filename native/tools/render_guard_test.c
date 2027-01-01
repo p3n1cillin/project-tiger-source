@@ -248,6 +248,7 @@ int main(void) {
     assert(g_counts && code[0x833411] == 0xE9);
     static const u32 null_site[] = {0xB5900E, 0xB58D43, 0xB58D48, 0xB593D6, 0xFF87B7, 0xFF8740};
     for (int i = 0; i < 6; i++) assert(code[null_site[i]] == 0xE9);
+    assert(code[0x274C4A] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
     static const struct { u32 site; int n; } door[] = {{0x5D18C4, 2}, {0x5D1924, 2}, {0x5D1984, 2}, {0x5D2CA6, 6}, {0x5D2E48, 2}, {0x5D2F4B, 6},
         {0x5D3DBA, 2}, {0x5D3E4A, 2}, {0x5D3EDA, 2}, {0x404178, 6}, {0x5D33CE, 6}};

@@ -57,6 +57,9 @@
 //                  the same way, and not every copy comes after the pass above: past the room they write beyond the copy
 //                  (a crash in the 4-byte copy they call, 0x102E472). Just before the count is read, one past the room
 //                  becomes 0 in both the state and the copy.
+//   no definition  0x274C4A cmp qword [rax+0x18],0: a list of needs is looked up by the number of a definition, and number 0xFFFF
+//                  has none (fault address 0x18; one player twice, with the same registers). Null: an empty list, as the caller
+//                  takes the next lookup of the same number.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -66,7 +69,7 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 14
+#define NGUARDS 15
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
@@ -74,7 +77,7 @@ static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle
                                        "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)",
                                        "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)",
                                        "session result (eboot+0x2b6294)", "list count past its room (eboot+0x1022d00)",
-                                       "copied list count past its room (eboot+0x102e472)"};
+                                       "copied list count past its room (eboot+0x102e472)", "definition that is not there (eboot+0x274c4a)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -255,6 +258,12 @@ static int null_guards(void) {
     return good[0] | good[1] << 1;
 }
 
+static int no_definition(u64* count) {
+    static const u8 span[5] = {0x48, 0x83, 0x78, 0x18, 0x00}, next[6] = {0x0F, 0x8E, 0xFC, 0, 0, 0}, end[6] = {0x89, 0xC8, 0x48, 0x83, 0xC4, 0x38};
+    return !memcmp((void*)(D1_EBOOT + 0x274C4F), next, sizeof next) && !memcmp((void*)(D1_EBOOT + 0x274D51), end, sizeof end) &&
+           d1_pointer_guard(0x274C4A, span, sizeof span, D1_GUARD_RAX, NULL, 0, span, sizeof span, 0x274C4F, NULL, 0, 0x274D51, count);
+}
+
 static int session_result(u64* count) {
     static const u8 ask[] = {0x48, 0x8B, 0x07, 0x48, 0x8D, 0xB5, 0x70, 0xFE, 0xFF, 0xFF, 0xFF, 0x50, 0x28};  // the call for the error
     static const u8 span[] = {0xBF, 0x13, 0, 0, 0, 0xBE, 4, 0, 0, 0}, end[] = {0x48, 0x8B, 0x05, 0x01, 0x88, 0x3B, 0x02, 0x48, 0x85, 0xC0};
@@ -388,6 +397,7 @@ void d1_guards_install(void) {
            ok & 8 ? "cast at once" : ok & 16 ? "background jobs (D1_GROUND_CAST_INLINE=0)" : "NOT FOUND", ok & 32 ? "on" : "NOT FOUND",
            ok & 64 ? "on" : "NOT FOUND");
     d1_log("[guard] session result: %s", session_result(&g_counts[11]) ? "on" : "NOT FOUND");
+    d1_log("[guard] no definition: %s", no_definition(&g_counts[14]) ? "on" : "NOT FOUND");
     d1_log("[guard] list count: %s", list_count() ? "on" : "NOT FOUND");
     d1_log("[guard] copied list count: %s", copied_counts() ? "on" : "NOT FOUND");
     int r = render_guards();
