@@ -291,6 +291,8 @@ pub struct CrucibleConn {
     rounds: bool,
     /// How many times the zone that decides a round was put out.
     tiebreaks: u32,
+    /// The zones this member's game has said anything of.
+    zones_said: std::collections::BTreeSet<usize>,
     /// The match's last lifetime as this connection has it, with `score_to_win`.
     lifetime_now: (i8, Option<(u32, i32)>),
     /// Rounds: the world's last restart for the membership, how many of [`RESTART_LISTS`] have gone out, when this client had
@@ -347,6 +349,7 @@ impl CrucibleConn {
             warned_no_board: false,
             rounds: false,
             tiebreaks: 0,
+            zones_said: Default::default(),
             lifetime_now: (0, None),
             restart: None,
             lists: RESTART_LISTS.len(),
@@ -973,7 +976,7 @@ impl CrucibleConn {
     }
 
     /// This member's own game reported rows (udt 6): a zone says whose it is.
-    pub fn row_states(&self, rows: &[crate::sense::RowStateSense], now: Instant) {
+    pub fn row_states(&mut self, rows: &[crate::sense::RowStateSense], now: Instant) {
         let Some(host) = self.host.filter(|_| !rows.is_empty() && !self.config.objects.is_empty()) else { return };
         let zones = self.zones();
         let relic_zone = self.plays_for("relic").and_then(|m| m.capture_zone);
@@ -989,6 +992,10 @@ impl CrucibleConn {
             let Some(zone) = zones.iter().position(|z| *z == key) else { continue };
             let Some((owner, _)) = crate::row_encoders::zone_state(&r.image) else { continue };
             let team = side(owner);
+            // One who joins later starts with every zone nobody's: that takes none from who has it.
+            if self.zones_said.insert(zone) && team.is_none() {
+                continue;
+            }
             if let Ok(mut m) = self.config.registry.lock() {
                 m.zone(host, zone, zones.len(), team, self.config.ms(now));
             }
@@ -1618,7 +1625,12 @@ mod tests {
             image[0x20] = 1;
             image[0x30..0x34].copy_from_slice(&0x8080_244Du32.to_le_bytes());
             image[0x40] = 17;
-            conns[0].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }], b.at(3_000));
+            conns[0].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image: image.clone() }], b.at(3_000));
+            image[0x40] = 255;
+            let score = |b: &Bench| b.registry.lock().unwrap().get(HOST).unwrap().scoreboard().teams.iter().map(|t| t.stats.iter().map(|s| s.value).sum::<f32>()).collect::<Vec<_>>();
+            let before = score(&b);
+            conns[1].row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }], b.at(9_000));
+            assert_eq!(score(&b), before, "{mode}: a newcomer's game does not take the zone away");
             let board = b.registry.lock().unwrap().get(HOST).unwrap().scoreboard();
             let bravo = board.teams.iter().find(|t| t.team == 1).unwrap().stats.iter().find(|s| s.name_hash == crate::pvp::score_hash()).unwrap().value;
             assert_eq!(bravo > 0.0, put_out, "{mode}: {bravo}");

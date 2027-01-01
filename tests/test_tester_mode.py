@@ -567,6 +567,7 @@ class OrbitProfileParity(unittest.TestCase):
         'D1_AH_OBJECTIVE_INCOMING_MODE': 'script bridge: the incoming objective mode',
         'D1_AH_HARD_WIPE': 'script bridge: the timed hard wipe, kept to the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES',
         'D1_AH_HARD_WIPE_EVERYWHERE': 'script bridge: the hard wipe in every activity',
+        'D1_AH_PUBLIC_AMBIENT': "script bridge: the public areas' enemies and events",
         'D1_SCRIPTS_DIR': 'script sidecar: private restored scripts',
         'D1_TIGER_DIR': 'script sidecar: the tiger checkout',
         'D1_BUNDLES_DIR': 'script sidecar: the private bundle export',
