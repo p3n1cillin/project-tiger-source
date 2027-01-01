@@ -11,6 +11,7 @@ FUNCS(X)
 void d1_log(const char* fmt, ...) { (void)fmt; }
 u64 d1_flip_count(void) { return 0; }
 int d1_render_height(void) { return 1080; }
+int d1_scene_frame(u32* w, u32* h) { (void)w; (void)h; return 0; }
 int d1vk_depth_bounds(void) { return 0; }
 int d1vk_bias_clamp(void) { return 0; }
 void d1_geo_drop(u64 addr, u64 len) { (void)addr; (void)len; }
