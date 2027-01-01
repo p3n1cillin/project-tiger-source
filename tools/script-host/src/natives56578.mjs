@@ -427,6 +427,12 @@ export function installNatives56578(bs, log) {
         return last !== undefined && state.now() - last > AWAY_SECONDS;
       });
     }
+    // noticed_nobody(): the client said of this squad that it has seen no player. False when it said nothing (row_reports.mjs has is_engaged() only in
+    // the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES, and its false can mean either).
+    if (!bs.nativeRegistry.lookup("noticed_nobody")) {
+      bs.nativeRegistry.verb("noticed_nobody", (self) =>
+        self.row?.typeId === self.types.Squad && waitStateByWriter.get(self.writer)?.engaged?.get(bs.api.itemKey(self.row.bundle, self.row.typeIndex)) === false);
+    }
     if (!bs.nativeRegistry.lookup("disable_all_players")) {
       // enable_all_players() undone: nobody can use it any more. That it was used stays known, unlike after clear().
       bs.nativeRegistry.verb("disable_all_players", (self) => {
