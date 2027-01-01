@@ -213,6 +213,8 @@ describe("Prison of Elders: Taken: a party plays it", { skip: skipReplay }, () =
     // Variks' gift: once in each of the four rounds with waves.
     assert.equal(run.events.filter((e) => e.row === "wardens_gift.o_wardens_gift" && e.present).length, 4);
     // The wall at Variks' Servitor is up before the field door lets anybody near him, and gone when he moves aside.
+    // None of the three is there in the boss's round: no recording orders him in one.
+    for (const row of ["o_door_block", "o_door_block_1", "o_warden"]) assert.ok(!run.events.some((e) => e.row === row && e.present && e.at > brought[7].at), row);
     for (const row of ["o_door_block", "o_door_block_1"]) {
       const wall = run.events.filter((e) => e.row === row);
       const aside = run.events.filter((e) => e.row === "o_warden" && e.present && e.position === 1);

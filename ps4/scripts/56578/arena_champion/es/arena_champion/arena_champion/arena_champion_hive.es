@@ -318,10 +318,11 @@ def open_field(final):
     if final:
         hive_dome.create()
         hive_dome.set_device_position(0)
-    o_warden.create()
-    o_warden.set_device_position(0.05)  # recorded, in all five rounds
-    o_door_block.create()
-    o_door_block_1.create()
+    else:
+        o_warden.create()
+        o_warden.set_device_position(0.05)  # recorded: in every round with waves, in no boss's
+        o_door_block.create()
+        o_door_block_1.create()
     field_3_door_object.set_device_position(1)
     teleport_2.create()
     teleport_3.create()
