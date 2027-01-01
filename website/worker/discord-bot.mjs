@@ -4,6 +4,7 @@
 // helpers are in discord-automation.mjs. Replies are visible only to the person who asked unless they choose share.
 import {blogRecords} from './audience.mjs';
 import {readRegisterCounts} from './mission-status.mjs';
+import {clanCommand,clanInteraction} from './clans.mjs';
 import {countsLine,kindsLine,labTime,labNote,stageLine} from './mission.mjs';
 import {liveEntries} from './live.mjs';
 import {cachedChannelIds,refreshNames} from './discord-automation.mjs';
@@ -37,6 +38,7 @@ export const commands=[
  {name:'voice',description:'Call the bot to your voice channel to take bug reports, or send it away',options:[{type:3,name:'action',description:'What should it do?',required:true,choices:[{name:'Join my voice channel',value:'join'},{name:'Leave',value:'leave'}]}]},
  pollCommand,
  ...testerKeyCommands,
+ clanCommand,
  {name:'mission-status',description:'What works in each mission, from testers’ mission notes',options:[{type:3,name:'mission',description:'A mission name or world id (leave empty for the list)',max_length:80},{type:5,name:'share',description:'Post the answer in the channel instead of only showing it to you'}]}
 ];
 
@@ -148,6 +150,7 @@ export async function discordInteraction(request,env,ctx){
  if(interaction.data?.name==='voice')return reply(voiceReply(interaction.data.options));
  if(interaction.data?.name==='poll')return reply(await pollInteraction(interaction,env,{ctx}));
  if(['tester-key','revoke-tester-key','tester-info'].includes(interaction.data?.name))return reply(await testerKeyInteraction(interaction,env));
+ if(interaction.data?.name==='clan')return reply(await clanInteraction(interaction,env));
  if(interaction.data?.name==='mission-status'){
   const opt=k=>interaction.data?.options?.find(o=>o.name===k)?.value;
   let rows=[];try{rows=(await env.DB.prepare('SELECT world,name,works,broken,other,release,message_url,posted_at FROM mission_notes ORDER BY posted_at DESC LIMIT 500').all()).results||[];}catch{/* table missing: no notes yet */}

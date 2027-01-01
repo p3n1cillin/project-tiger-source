@@ -919,7 +919,9 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
     // checks above refused another player's under D1_MP=1.
     let mut summary = summary;
     for (name, n) in &reputation {
-        let w = store.add_reputation(name, *n);
+        // A match's and the Prison's; the Vanguard's booster is for strikes, whose reputation the completion pays.
+        let n = if name == "faction_fotc_vanguard" { *n } else { crate::investment::reputation_boost::boosted(store, name, *n) };
+        let w = store.add_reputation(name, n);
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
@@ -985,10 +987,11 @@ mod tests {
         assert!(g.rules.contains(&"item.skipped"), "item 1 does not exist");
         assert_eq!(s.currency(869), before + 43);
         // A finished patrol mission's line (`patrol_line` there): reputation beside the stacks.
-        let line = format!("grant {:#018x} 0x00000000 completed rep=faction_fotc_vanguard:40 stacks=3159615086:50 xp=250 source=patrol", s.identity().character);
+        let line = format!("grant {:#018x} 0x00000000 completed rep=faction_fotc_vanguard:40 stacks=3159615086:50,1738186005:2 xp=250 source=patrol", s.identity().character);
         let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
         let had = s.chr().progress.get("faction_fotc_vanguard").copied().unwrap_or(0);
-        execute(&mut s, &c, &index, 0, true).unwrap();
+        let g = execute(&mut s, &c, &index, 0, true).unwrap();
+        assert_eq!(g.currencies, [(currencies::GLIMMER, 50), (currencies::STRANGE_COIN, 2)]);
         assert_eq!((s.currency(869), s.chr().progress["faction_fotc_vanguard"]), (before + 93, had + 40));
         assert_eq!(c.xp, 250, "the store pays it (`grant_for_player`)");
         // A won round of the Prison (`prison_round_line` there).

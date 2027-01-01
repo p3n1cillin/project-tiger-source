@@ -163,6 +163,66 @@ static void callbacks(void) {
     assert(fired[0] >= 9 && fired[1] >= 19 && fired[2] >= 3);
 }
 
+// The game's own weapon cycle and recoil and its waits for an animation, at the PS4's rate and at others.
+static void cycles(u8* clk) {
+    u8* at = (u8*)EB;
+    assert(at[0x7008BA] == 0xE9 && at[0x7048BF] == 0xE9 && at[0x491F47] == 0xE9 && at[0x492FA6] == 0xE9);
+    // what 0x7007C0 asks of the weapon: none, no second set of times, not empty
+    static const u32 asks[] = {0x7068D0, 0x6F7A70, 0x6F8400};
+    for (int i = 0; i < 3; i++) assert(!mprotect((void*)((EB + asks[i]) & ~0xFFFull), 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC));
+    memcpy(at + 0x7068D0, "\x31\xC0\xC3", 3);
+    memcpy(at + 0x6F7A70, "\x83\xC8\xFF\xC3", 4);
+    memcpy(at + 0x6F8400, "\x30\xC0\xC3", 3);
+    PS4_SYSV_ABI void (*cycle)(void*, s32*, s32*) = (PS4_SYSV_ABI void (*)(void*, s32*, s32*))(uintptr_t)(EB + 0x7007C0);
+    static u8 weapon[0x800];
+    static const float shares[] = {0, 0.02f, 0.25f, 0.5f, 0.8f, 1};
+    static const u32 rates[] = {30, 60, 90, 120, 240, 144};
+    int kinds[2] = {0};
+    for (int ms = 0; ms < 4000; ms++)
+        for (int k = 0; k < 6; k++) {
+            float seconds = (float)ms / 1000.0f;
+            memcpy(weapon + 0x1DC, &seconds, 4);
+            memcpy(weapon + 0x65C, &shares[k], 4);
+            s32 a30 = 0, b30 = 0;
+            for (int i = 0; i < 6; i++) {
+                s32 a = -1, b = -1;
+                memcpy(clk + 4, &rates[i], 4);
+                cycle(weapon, &a, &b);
+                if (!i) { a30 = a; b30 = b; assert(a == (s32)(seconds * 30.0f)); continue; }
+                int one = a30 == b30 && b30;
+                assert((a == b && b) == one && !b == !b30);
+                double off = (double)(a + one) / rates[i] - (a30 + one) / 30.0;  // the whole cycle against the PS4's
+                assert(fabs(off) < (rates[i] % 30 ? 0.5 / rates[i] + 1e-9 : 1e-9));
+                kinds[one]++;
+            }
+        }
+    assert(kinds[0] > 1000 && kinds[1] > 1000);
+
+    end_site(0x7048BF, 5);
+    end_site(0x491F47, 6);
+    static u8 frame[0x100];
+    for (int i = 0; i < 6; i++) {
+        memcpy(clk + 4, &rates[i], 4);
+        const float rounds = 7.5f * 1.1f;
+        memcpy(frame + 0x80 - 0x30, &rounds, 4);
+        Regs r = {.rbp = (u64)(uintptr_t)frame + 0x80};
+        float x[2] = {ceilf((float)rates[i] / rounds), 0};
+        enter_site(&r, x, EB + 0x7048BF);
+        assert(fabs(x[0] / (float)rates[i] - 4 / 30.0) < 1e-6);
+        // an animation of 81 frames: 80 / 30 s in third person, and the same in first
+        x[0] = 80.0f / 30.0f * 30.0f + 0.01f;
+        enter_site(&r, x, EB + 0x491F47);
+        assert(x[0] == (float)(80 * rates[i] / 30));
+        static u8 clip[0x200];
+        const s16 frames = 81;
+        memcpy(clip + 0x128, &frames, 2);
+        u64 regs[16] = {0};
+        regs[15] = (u64)(uintptr_t)clip;
+        animation_frames(regs, x);
+        assert(*(s16*)(uintptr_t)(regs[15] + 0x128) - 1 == (s16)(80 * rates[i] / 30));
+    }
+}
+
 int main(void) {
     const char* path = getenv("D1_EBOOT");
     if (!path || !*path) {
@@ -174,7 +234,8 @@ int main(void) {
     assert(f);
     static const u64 fixed[] = {0x241190, 0x2A2F6F, 0x434C88, 0x46CDD4, 0x585ECD, 0x591632, 0x6638F0,
                                 0x239230, 0x3D0A6D, 0x3D1EA7, 0x82F514, 0x12AB480, 0x161FBD8, 0x3EB586,
-                                0x3EECF0, 0x3F0C6F, 0x3EE5A2, 0x6519D9, 0x907E31, 0x523DD7, CADENCE_PTR, CLOCK_PTR};
+                                0x3EECF0, 0x3F0C6F, 0x3EE5A2, 0x6519D9, 0x907E31, 0x523DD7, CADENCE_PTR, CLOCK_PTR,
+                                0x7007C0, 0x7068D0, 0x6F7A70, 0x6F8400, 0x591C60, 0x7048BF, 0x491F47, 0x492FA6, 0x1647FE8, 0x1648074};
     const unsigned nfixed = sizeof fixed / sizeof *fixed, nsince = sizeof k_d1clock_since / sizeof *k_d1clock_since;
     for (unsigned i = 0; i < nfixed + nsince; i++) {
         u64 va = i < nfixed ? fixed[i] : k_d1clock_since[i - nfixed];
@@ -209,6 +270,7 @@ int main(void) {
     assert(day0 == 6000 * clk.period);
 
     install_clock_continuity();
+    install_cycles();
     assert(g_clock_hooks_ok && !d1_detour_seal());
     assert(age(obj, 0) == age0 && seconds() == sec0 && day() == day0);  // no change: the same bits
 
@@ -223,6 +285,7 @@ int main(void) {
     apply_rate_locked(60);
     assert(clk.tick == 900 && fabsf(seconds() - 30) < 0.001f);
     callbacks();
+    cycles(at_clock);
     puts("clock_hooks_test: PASS");
     return 0;
 }

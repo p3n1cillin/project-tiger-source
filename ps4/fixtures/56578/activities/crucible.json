@@ -10,7 +10,6 @@
    "score_limit": 20000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -69,7 +68,6 @@
    "score_limit": 15000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -132,7 +130,6 @@
    "score_limit": 10000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -189,7 +186,6 @@
    "score_limit": 110000,
    "time_limit_s": 420,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -241,7 +237,6 @@
    "score_limit": 25000,
    "time_limit_s": 420,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -290,7 +285,6 @@
    "score_limit": 2500,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -343,7 +337,6 @@
    "score_limit": 5000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -398,7 +391,6 @@
    "score_limit": 3500,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -453,7 +445,6 @@
     "time_limit_s": 120,
     "respawn": false
    },
-   "mercy_lead": null,
    "tie": "zone",
    "scoring": [
     {
@@ -508,7 +499,6 @@
    "score_limit": 5000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -567,7 +557,6 @@
    "score_limit": 20000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -627,7 +616,6 @@
    "score_limit": 10000,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -688,7 +676,6 @@
    "score_limit": 2000,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -747,7 +734,6 @@
     "time_limit_s": 120,
     "respawn": false
    },
-   "mercy_lead": null,
    "tie": "zone",
    "scoring": [
     {
@@ -809,7 +795,6 @@
     "time_limit_s": 120,
     "respawn": false
    },
-   "mercy_lead": null,
    "tie": "zone",
    "scoring": [
     {
@@ -864,7 +849,6 @@
    "score_limit": 15000,
    "time_limit_s": 720,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -919,7 +903,6 @@
    "score_limit": null,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -974,7 +957,6 @@
    "score_limit": 2000,
    "time_limit_s": 600,
    "rounds": null,
-   "mercy_lead": null,
    "tie": "draw",
    "scoring": [
     {
@@ -3393,6 +3375,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640879,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3401,6 +3387,11 @@
      "zone_neutralized": 25.0,
      "zone_defense_kill": 25.0,
      "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3420,7 +3411,12 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3430,12 +3426,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "crest_collected": 1.0
     }
    },
@@ -3446,12 +3451,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3461,12 +3475,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "crest_collected": 1.0
     }
    },
@@ -3477,12 +3500,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3492,6 +3524,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 5,
     "board": 2170906014,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3502,6 +3538,11 @@
      "zones_all": 300.0,
      "zone_defense_kill": 0.0,
      "zone_offense_kill": 0.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "kill_with_1_zone": 0.0,
      "kill_with_2_zones": 0.0,
      "kill_with_3_zones": 0.0
@@ -3514,12 +3555,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3534,7 +3584,12 @@
      "player_assist": 25.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3544,12 +3599,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3559,12 +3623,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3574,12 +3647,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3589,6 +3671,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 5,
     "board": 2170906014,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
@@ -3599,6 +3685,11 @@
      "zones_all": 300.0,
      "zone_defense_kill": 0.0,
      "zone_offense_kill": 0.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "kill_with_1_zone": 0.0,
      "kill_with_2_zones": 0.0,
      "kill_with_3_zones": 0.0
@@ -3611,12 +3702,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3626,12 +3726,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3641,12 +3750,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3661,7 +3779,12 @@
      "player_assist": 25.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3671,12 +3794,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640880,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3693,7 +3825,12 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3703,12 +3840,21 @@
     "respawn_s": 0.0,
     "zone_interval_s": 0,
     "board": 2170906013,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 1000.0,
      "player_assist": 500.0,
      "player_revive": 500.0,
      "zone_captured": 1000.0,
-     "zone_neutralized": 500.0
+     "zone_neutralized": 500.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0
     }
    },
    {
@@ -3725,7 +3871,12 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3735,6 +3886,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640879,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3743,6 +3898,11 @@
      "zone_neutralized": 25.0,
      "zone_defense_kill": 25.0,
      "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3755,12 +3915,21 @@
     "respawn_s": 1.0,
     "zone_interval_s": 0,
     "board": 2170906915,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3770,12 +3939,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "crest_collected": 1.0
     }
    },
@@ -3786,13 +3964,22 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
-     "spark_scored": 800.0
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3802,12 +3989,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3822,7 +4018,12 @@
      "player_assist": 25.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3839,7 +4040,12 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3849,13 +4055,22 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
-     "spark_scored": 800.0
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3865,13 +4080,22 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
-     "spark_scored": 800.0
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3886,7 +4110,12 @@
      "player_assist": 250.0,
      "player_revive": 500.0,
      "zone_captured": 1000.0,
-     "zone_neutralized": 500.0
+     "zone_neutralized": 500.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0
     }
    },
    {
@@ -3901,7 +4130,12 @@
      "player_assist": 25.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3911,6 +4145,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906013,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 1000.0,
      "player_assist": 500.0,
@@ -3919,6 +4157,11 @@
      "zone_neutralized": 250.0,
      "zone_defense_kill": 250.0,
      "zone_offense_kill": 250.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0,
      "kill_with_1_zone": 500.0,
      "kill_with_2_zones": 1000.0,
      "kill_with_3_zones": 2000.0
@@ -3931,12 +4174,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2158640878,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3946,12 +4198,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906005,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -3961,12 +4222,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906925,
+    "mercy": [
+     0.5,
+     0.16
+    ],
     "points": {
      "player_kill": 0.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "crest_collected": 1.0
     }
    },
@@ -3977,6 +4247,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2170906914,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -3985,6 +4259,11 @@
      "zone_neutralized": 25.0,
      "zone_defense_kill": 25.0,
      "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -3997,12 +4276,21 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2170906005,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -4012,6 +4300,10 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640879,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
@@ -4020,6 +4312,11 @@
      "zone_neutralized": 25.0,
      "zone_defense_kill": 25.0,
      "zone_offense_kill": 25.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "kill_with_1_zone": 50.0,
      "kill_with_2_zones": 100.0,
      "kill_with_3_zones": 200.0
@@ -4039,7 +4336,12 @@
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -4055,6 +4357,11 @@
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0,
      "crest_collected": 1.0
     }
    },
@@ -4065,12 +4372,21 @@
     "respawn_s": 0.0,
     "zone_interval_s": 0,
     "board": 2170906013,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 1000.0,
      "player_assist": 500.0,
      "player_revive": 500.0,
      "zone_captured": 1000.0,
-     "zone_neutralized": 500.0
+     "zone_neutralized": 500.0,
+     "precision_kill": 100.0,
+     "melee_kill": 100.0,
+     "grenade_kill": 100.0,
+     "super_kill": 250.0,
+     "heavy_kill": 150.0
     }
    },
    {
@@ -4080,12 +4396,21 @@
     "respawn_s": 3.5,
     "zone_interval_s": 0,
     "board": 2158640874,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
-     "zone_neutralized": 50.0
+     "zone_neutralized": 50.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    },
    {
@@ -4095,19 +4420,28 @@
     "respawn_s": 7.0,
     "zone_interval_s": 0,
     "board": 2170906006,
+    "mercy": [
+     0.6,
+     0.2
+    ],
     "points": {
      "player_kill": 100.0,
      "player_assist": 50.0,
      "player_revive": 50.0,
      "zone_captured": 100.0,
      "zone_neutralized": 50.0,
-     "spark_scored": 800.0
+     "spark_scored": 800.0,
+     "precision_kill": 10.0,
+     "melee_kill": 10.0,
+     "grenade_kill": 10.0,
+     "super_kill": 25.0,
+     "heavy_kill": 15.0
     }
    }
   ],
   "evidence": {
    "kind": "content",
-   "source": "mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit and base_*_score. That kills and objectives count for the side and the rest for the player alone is ours"
+   "source": "mode-options.tsv (d1-oracle content-tables): the mode record's own score_to_win, time_limit, mercy_rule_* and base_*_score. Kills, assists and objectives count for the side too, as in recorded matches"
   },
   "boards": [
    {

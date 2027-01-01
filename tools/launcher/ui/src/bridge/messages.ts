@@ -137,6 +137,16 @@ export interface FriendsUpdate {
   error: string;
 }
 
+// The website's clans answer (worker/clans.mjs); on a failure only `error` is set and the UI keeps what it has.
+export interface Clan { name: string; tag: string; open: boolean; founder: boolean; members: { name: string; founder: boolean; online: boolean }[] }
+export interface ClanUpdate {
+  clan?: Clan | null;
+  invites?: string[];
+  clans?: { name: string; tag: string; open: boolean; members: number }[];
+  error: string;
+}
+export type ClanOp = "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close";
+
 export type PlayMode = "ours" | "this-pc" | "test" | "test-this-pc";
 export const JOIN_CODE = /^tiger-[0-9a-f]{96}$/;  // what d1-link prints for a host
 export type TestSession = "orbit" | "mission1" | "tower";
@@ -154,7 +164,8 @@ export type HostMessage =
   | { type: "state/game"; payload: GameState }
   | { type: "state/keys"; payload: KeysState }
   | { type: "state/servers"; payload: ServersState }
-  | { type: "state/friends"; payload: FriendsUpdate };
+  | { type: "state/friends"; payload: FriendsUpdate }
+  | { type: "state/clan"; payload: ClanUpdate };
 
 export type ClientAction =
   | { type: "ui/ready" }
@@ -180,6 +191,7 @@ export type ClientAction =
   | { type: "tools/open-items" }
   | { type: "tools/open-sandbox" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
+  | { type: "clan/action"; payload: { op: ClanOp; name?: string; tag?: string } }
   | { type: "window/close" }
   | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" } };
 
@@ -265,6 +277,18 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     const ok = friends.every((f) => { const r = record(f); return r && typeof r.name === "string" && typeof r.online === "boolean"; }) &&
       lists.every((l) => Array.isArray(l) && l.every((n) => typeof n === "string"));
     return ok ? { type: "state/friends", payload: payload as unknown as FriendsUpdate } : null;
+  }
+  if (message.type === "state/clan") {
+    if (typeof payload.error !== "string") return null;
+    if (payload.clan === undefined) return { type: "state/clan", payload: { error: payload.error } };
+    const rows = (v: unknown, ok: (r: Record<string, unknown>) => boolean) => Array.isArray(v) && v.every((i) => { const r = record(i); return r !== null && ok(r); });
+    const named = (r: Record<string, unknown>) => validStrings(r, ["name", "tag"]) && typeof r.open === "boolean";
+    const own = record(payload.clan);
+    const ok = (payload.clan === null || (own !== null && named(own) && typeof own.founder === "boolean" &&
+        rows(own.members, (m) => typeof m.name === "string" && typeof m.founder === "boolean" && typeof m.online === "boolean"))) &&
+      Array.isArray(payload.invites) && payload.invites.every((n) => typeof n === "string") &&
+      rows(payload.clans, (c) => named(c) && typeof c.members === "number");
+    return ok ? { type: "state/clan", payload: payload as unknown as ClanUpdate } : null;
   }
   return null;
 }

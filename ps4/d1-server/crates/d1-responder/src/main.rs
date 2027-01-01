@@ -56,6 +56,7 @@ use tracing::{info, warn};
 
 mod discord_status; // D1_DISCORD_STATUS_FILE: sign-on / orbit for the emulator's Discord presence
 mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character data (seen items), kept and served in the profile
+mod clans; // D1_CLANS: the clan on a player's card and the roster's Clan page
 mod acquired; // the collections: which items the account ever had (#2083)
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
 mod messages_seen; // D1_MESSAGES_SEEN: the game's one-time messages (user data), and the user data put into a sign-in
@@ -88,6 +89,7 @@ mod vendors;
 mod social_hooks;
 mod age_of_triumph; // D1_AOT_STUB: logs the record-book progression rows (Age of Triumph is data only)
 mod bot_cards; // what the other games are told of a bot in the fireteam: its look, gear and name
+mod bot_friends; // D1_BOT_FRIENDS: the bots in the roster of the one player of a server on this PC
 mod chat; // D1_CHAT: the chat mod's server side (needs D1_MP=1)
 mod mp; // MP(H): multiplayer services, D1_MP=1
 mod players; // stream O3: which player each connection and op is for (D1_MP=1)
@@ -1359,7 +1361,8 @@ async fn deliver_pushes(
     // Another player's gear or activity changed: the games that follow its card get the new one.
     while let Some((family, account, version)) = players::take_due_card() {
         // A player who signed off still has a roster card to send, without an activity.
-        let Some(owner) = players::of_account(account).or_else(|| players::signed_off(account).filter(|_| family == 2)) else { continue };
+        let friend = bot_friends::is_friend(account).then(players::primary);
+        let Some(owner) = players::of_account(account).or_else(|| players::signed_off(account).filter(|_| family == 2)).or(friend) else { continue };
         let Some(b) = card_delta(family, account, owner, version) else { continue };
         match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
             Ok(push) => {
@@ -1380,7 +1383,11 @@ async fn deliver_pushes(
 /// `owner`'s stored card (peer 0/1 or roster 2/1) as a delta for a game that follows it.
 fn card_delta(family: u8, account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
     let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (family.into(), 1))?;
-    let cards = if players::is_off(account) { off_cards(owner) } else { players::run_as(Some(owner), player_store::roster_cards) };
+    let cards = match bot_friends::cards(account) {
+        Some(cards) => Some(cards),
+        None if players::is_off(account) => off_cards(owner),
+        None => players::run_as(Some(owner), player_store::roster_cards),
+    };
     let (key, card) = cards?.into_iter().find_map(|(name, card)| {
         let key = name.strip_prefix(&format!("f{family}t1-"))?.strip_suffix(".bin")?;
         Some((u64::from_str_radix(key, 16).ok()?, card))
@@ -2603,6 +2610,7 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                                 }
                                                                             },
                                                                         };
+                                                                        let unlocks = clans::groups(acct).or(unlocks);
                                                                         // ⭐ D1_FAMILY42=1 - family 4/type 2, the object whose
                                                                         // absence is a MEASURED NULL at selection-manager
                                                                         // `+0x28` on a live orbit client. `0x574340` files six
@@ -3000,7 +3008,12 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
         if fam != family {
             continue;
         }
-        let raw = if (fam, ty) == (2, 1) { mp::with_fireteam_state(root_soid, raw) } else { raw };
+        let raw = match (fam, ty) {
+            (2, 1) => mp::with_fireteam_state(root_soid, raw),
+            // A bot's contact has its name there.
+            (0 | 2, 0) if bot_cards::bot_of(root_soid).is_none() => clans::contact(root_soid, raw),
+            _ => raw,
+        };
         let Some(&(_, instance)) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (fam, ty))
         else {
             warn!("      ⛔ D1_ROSTER_DIR: family {fam}/type {ty} has no known instance checksum - SKIPPED");
@@ -3062,13 +3075,22 @@ fn without_emblem((name, payload): (String, Vec<u8>)) -> (String, Vec<u8>) {
     }
 }
 
+/// Whether a family rooted at `root` is not the player's (`own`) but somebody else's: another player's, or a bot's.
+fn anothers_card(root: u64, own: u64) -> bool {
+    players::of_account(root).is_some_and(|o| o.account != own) || bot_cards::bot_of(root).is_some()
+}
+
 /// The cards served for `root_soid`'s roster: its own, on or off ([`offline_cards`]).
 fn roster_cards_of(root_soid: u64) -> Option<Vec<(String, Vec<u8>)>> {
+    if let Some(cards) = bot_friends::cards(root_soid) {
+        return Some(cards);
+    }
     match players::of_account(root_soid) {
         Some(owner) => players::run_as(Some(owner), player_store::roster_cards),
         // A bot that plays along wears what the server's own player wears, under its own keys and name.
         None => match bot_cards::bot_of(root_soid).filter(|_| std::env::var("D1_BOT_CARDS").is_ok_and(|v| v.trim() == "1")) {
-            Some(n) => players::run_as(Some(players::primary()), player_store::roster_cards).and_then(|c| bot_cards::cards(n, &c)),
+            Some(n) => players::run_as(Some(players::primary()), player_store::roster_cards)
+                .and_then(|c| bot_cards::cards(n, &bot_cards::Look::numbered(n), &c)),
             None if players::is_off(root_soid) => offline_cards(root_soid),
             None => player_store::roster_cards(),
         },
@@ -3338,7 +3360,7 @@ fn details_enabled() -> bool {
 /// Only for a player who is on: one who is off is in no activity.
 fn details_family_body(root: u64) -> Option<Vec<u8>> {
     let own = root == env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
-    if !own && players::of_account(root).is_none() {
+    if !own && players::of_account(root).is_none() && !bot_friends::doing(root).is_some_and(|f| f.online) {
         return None;
     }
     let object = [root.to_le_bytes(), card_key(&roster_cards_of(root)?)?.to_le_bytes()].concat();
@@ -3679,8 +3701,10 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MP_ONE_PLAYER", "0", "MP(H): 1 = this server has one player: whatever online id signs on is the store's own player (private hosted sets)"),
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
     ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, and the server answers its friends' Player Details page, which shows it"),
+    ("D1_CLANS", "<unset>", "MP(H): TSV of the clans (id<TAB>name<TAB>tag<TAB>member,member): on the players' cards and the roster's Clan page; unset = the cards as stored, without the stand-in D1Guardian; clans.rs"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
     ("D1_BOT_CARDS", "0", "1 = answer for the accounts of fireteam bots (the lab's together.py) with the cards of the server's own player, named Bot N"),
+    ("D1_BOT_FRIENDS", "<unset>", "JSON file the lab's friends.py writes: with D1_MP=1, the friends nobody plays whom it lists are in the roster of this server's one player, and can be invited. Refused unless every address of the server is this machine's loopback; gone when a second player comes"),
     ("D1_CHAT", "0", "1 (with D1_MP): the chat mod's channels, commands and moderation; needs shadnet-server --mod-forward; chat.rs"),
     ("D1_CHAT_BIND", "<unset>", "with D1_CHAT: the loopback UDP address shadnet-server's --mod-forward sends to"),
     ("D1_CHAT_VOUCHED", "0", "with D1_CHAT: 1 = only connections the relay vouches for may chat (set for the hosted shared sets)"),
@@ -3700,7 +3724,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_DROP_LIGHT", "<unset>", "1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070); below character level 40 it also keeps decrypts, purchases and named grants in the item's own band (#1432)"),
     ("D1_DECODE_AT_GUARDIAN_LIGHT", "<unset>", "1 = below character level 40 the Cryptarch decodes an engram at the Light curve's value for the Guardian's level (#1679); from level 40 at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in)"),
     ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode of a Common, Uncommon or Rare engram gives only what the manifest's item sources drop at the Guardian's level (Strike's rows, else Crucible's; so no raid or vendor item, no Year 1 item from level 27), below level 40 with the Attack or Defense they drop with there; a Legendary or Exotic one the Cryptarch Guide's list; and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
-    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis, a Mote of Light, a Three of Coins, a Treasure Key or another item that pays reputation, or an inventory package takes one from that stack (after a synthesis the next one waits 5 minutes, with D1_UNLOCK_CLOCK=now; a mote also gives its 1000 experience to the character and the equipped gear, a package its guaranteed contents; a Three of Coins waits for the next Ultra or Crucible match) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
+    ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis, a Mote of Light, a Three of Coins, a Treasure Key or another item that pays reputation, a reputation booster, or an inventory package takes one from that stack (after a synthesis the next one waits 5 minutes, with D1_UNLOCK_CLOCK=now; a mote also gives its 1000 experience to the character and the equipped gear, a package its guaranteed contents; a Three of Coins waits for the next Ultra or Crucible match) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
     ("D1_VENDOR_SALES", "<unset>", "vendor-sales.tsv (d1-oracle vendor-sales write): apply 901 purchases and push the account and profile"),
     ("D1_VENDOR_PROFILE_OBJ", "<unset>", "the served profile as a decoded C object (purchases add items to it)"),
     ("D1_VENDOR_ITEM_TEMPLATE", "<unset>", "a decoded 0x80801732 item element, the template for bought instances"),
@@ -4437,6 +4461,9 @@ async fn main() -> Result<()> {
     let mut tasks = Vec::new();
 
     let mut http_addrs: Vec<SocketAddr> = args.webapi_bind.into_iter().collect();
+    // A `--bind` that is no address counts as one that others reach.
+    let own: std::net::IpAddr = args.bind.parse().unwrap_or(std::net::Ipv4Addr::UNSPECIFIED.into());
+    bot_friends::start(&http_addrs.iter().map(SocketAddr::ip).chain([own]).collect::<Vec<_>>());
     for p in args.http_ports.split(',').filter(|s| !s.is_empty()) {
         let port: u16 = p.trim().parse().with_context(|| format!("bad port {p}"))?;
         http_addrs.push(format!("{}:{port}", args.bind).parse()?);
@@ -4917,6 +4944,11 @@ async fn main() -> Result<()> {
                                                                     let body = plain.get(6..).unwrap_or(&[]);
                                                                     let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
                                                                     match d1_bap::account_id_translation_request(body) {
+                                                                        // The other way round: the Clan page asks who its members are.
+                                                                        Some((_, 0xFF, 7)) => d1_bap::account_id_reverse_request(body).map(|asked| {
+                                                                            warn!("      0x0017 the other way round: {} account(s), seq {}", asked.len(), i.sequence);
+                                                                            d1_bap::account_id_reverse_response(i.sequence, &clans::online_ids(players::current().map_or(acct, |p| p.account), &asked))
+                                                                        }),
                                                                         Some((count, kind_a, kind_b)) => {
                                                                             let ids = d1_bap::account_id_translation_request_ids(body);
                                                                             warn!("      0x0017 account_id_translation: count={count} \
@@ -6215,7 +6247,7 @@ async fn main() -> Result<()> {
                                                                     }
                                                                 };
                                                                 // Another player's cards are not a baseline of this one's.
-                                                                if !players::of_account(root).is_some_and(|o| o.account != acct) {
+                                                                if !anothers_card(root, acct) {
                                                                     reset_loadout_version(class as u32);
                                                                 }
                                                                 if matches!(class, 0 | 2) {

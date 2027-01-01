@@ -54,6 +54,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::investment::reputation_boost;
 use crate::progression::{self, layout, Curves, RefundPolicies, Rewards, VendorResets, XpGrant};
 
 /// Bump on any change a version-1 reader would misread, and add the step to [`migrate`].
@@ -1785,8 +1786,10 @@ impl Store {
                 Ok(_) => {}
                 Err(e) => events.push(format!("⛔ {e}")),
             }
+            let strike = crate::tables::tables().activities.get(&activity).and_then(|a| crate::rewards::tables::tables().activities.get(&a.hash)).is_some_and(|a| a.is_strike());
             for (name, amount) in &r.reputation {
-                events.push(self.add_reputation(name, *amount));
+                let amount = if strike { reputation_boost::boosted(self, name, *amount) } else { *amount };
+                events.push(self.add_reputation(name, amount));
             }
             if r.status != "sourced" {
                 events.push(format!("reward row {activity} is a {}: {}", r.status, r.source));
@@ -2113,9 +2116,23 @@ impl Store {
         repaired.len()
     }
 
+    /// Every faction has an entry in the decoded profile, at zero before its first reputation: the client shows one without as
+    /// "Rank -1, MAX". Whether any was missing.
+    fn ensure_factions(&mut self) -> bool {
+        let Some(mut object) = self.chr().profile_object.clone() else { return false };
+        if let Err(e) = progression::ensure_progressions(&mut object, &progression::FACTION_PROGRESSIONS) {
+            tracing::warn!("      ⛔ player store: not every faction has an entry in the profile ({e:#})");
+            return false;
+        }
+        let changed = self.chr().profile_object.as_ref() != Some(&object);
+        let c = self.chr_mut();
+        c.profile_object = Some(object);
+        c.profile_stale |= changed;
+        changed
+    }
+
     /// Sign-on: the store holds only the served bytes (a reputation saved while no profile object
-    /// was decoded, p1b/p2), so [`Store::sync_reputation`] has nothing to work on. With reputation
-    /// progress or pending grants, decode the stored profile, fold the reputation in and serve the
+    /// was decoded, p1b/p2), so [`Store::sync_reputation`] has nothing to work on. Decode the stored profile, fold the reputation in and serve the
     /// re-encoded object. A decode or encode failure serves the stored bytes unchanged (⛔ logged,
     /// the sign-on never fails) and the pending grants stay pending. Returns whether the served
     /// profile changed; the caller saves the record.
@@ -2124,7 +2141,7 @@ impl Store {
         decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
         encode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
     ) -> bool {
-        if self.chr().profile_object.is_some() || (self.chr().progress.is_empty() && self.chr().reputation_pending.is_empty()) {
+        if self.chr().profile_object.is_some() {
             return false;
         }
         let Some(payload) = self.chr().profile.clone() else { return false };
@@ -2152,8 +2169,9 @@ impl Store {
             c.profile_stale = stale;
         };
         self.chr_mut().profile_object = Some(object);
+        let factions = self.ensure_factions();
         let changed = match self.sync_reputation() {
-            Ok(changed) => changed,
+            Ok(changed) => changed || factions,
             Err(e) => {
                 tracing::warn!("      ⛔ player store: reputation not folded into the stored profile ({e:#}); serving it as stored");
                 restore(self);
@@ -2181,6 +2199,16 @@ impl Store {
         }
     }
 
+    /// Whether the worn class item has the perk "Increases your ... reputation gains" for `name`, unlocked.
+    /// shortcut: while the profile is not decoded nobody can say what is worn, and the perk adds nothing.
+    fn wears_reputation_perk(&self, name: &str) -> bool {
+        const CLASS_ITEM: u8 = 0x0B;
+        let worn = self.chr().profile_object.as_ref().zip(crate::vendor::equipped_index(CLASS_ITEM));
+        let Some(crate::perks::SlotInput::Ready(element)) = worn.map(|(p, at)| worn_element(self, p, at)) else { return false };
+        let perks = &crate::rewards::tables::tables().reputation_perks;
+        grid_input(&element).is_some_and(|g| perks.iter().any(|(grid, node, adds_to)| *grid == g.grid && *adds_to == name && g.active.iter().any(|a| a.0 == *node)))
+    }
+
     /// Reputation into the profile through the curve's exported runtime index; the object is then
     /// stale and [`push_profile`] delivers it. Without a decoded object the grant waits as a
     /// pending delta until one is adopted. A curve without a runtime index stays in the store
@@ -2192,6 +2220,7 @@ impl Store {
         if let Err(e) = self.sync_reputation() {
             return format!("⛔ {e}; reputation unchanged");
         }
+        let amount = if self.wears_reputation_perk(name) { reputation_boost::raised(amount) } else { amount };
         let native = curve.runtime_index.and_then(|index| self.chr().profile_object.as_ref()
             .and_then(|o| progression::progressions(o).get(&index).map(|p| u64::from(p.0))))
             .unwrap_or(0);
@@ -2836,6 +2865,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                     |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-profile-in")),
                     |o| crate::vendor::encode(&oracle, "0x80801743", o, &crate::vendor::unique_name("signon-profile-out")).map(|e| e.0),
                 );
+                s.ensure_factions();
                 if let Err(e) = s.sync_reputation() {
                     tracing::warn!("      ⛔ player store: reputation not folded into the profile ({e:#})");
                 }
@@ -3011,6 +3041,12 @@ pub fn filed_player(dir: &Path, id: &Identity) -> Option<String> {
 /// The player filed with this account and character (a grant's identity names both), if any.
 pub fn filed_identity(dir: &Path, account: u64, character: u64) -> Option<Identity> {
     FILED.read(dir)?.players.values().find(|i| i.account == account && i.named_by(character)).copied()
+}
+
+/// Every filed player by online id with their account. Unlike [`identity_for`], it files nobody.
+pub fn filed_players() -> Vec<(String, u64)> {
+    let filed = Config::from_env().and_then(|cfg| FILED.read(&cfg.dir));
+    filed.map(|ids| ids.players.iter().map(|(name, i)| (name.clone(), i.account)).collect()).unwrap_or_default()
 }
 
 /// The filed player whose character (or profile, [`Identity::named_by`]) is `character` (a grant
@@ -4313,8 +4349,9 @@ pub fn take_acquired() -> Option<Vec<u8>> {
     crate::acquired::delta(account, &flags).map_err(|e| tracing::warn!("      ⛔ collections: not pushed: {e:#}")).ok()
 }
 
-/// `account` to serve at sign-on with everything acquired (`D1_COLLECTIONS`); nothing of it is due any more.
+/// `account` to serve at sign-on with the clan service and everything acquired (`D1_COLLECTIONS`); nothing of it is due any more.
 pub fn with_acquired(account: Vec<u8>) -> Vec<u8> {
+    let account = crate::clans::with_service(account);
     if !crate::acquired::enabled() {
         return account;
     }
@@ -4700,6 +4737,31 @@ fn grid_input(el: &[u8]) -> Option<crate::perks::ItemGridInput> {
     Some(crate::perks::ItemGridInput { grid, active, roll })
 }
 
+/// The decoded item element in entry `eq_idx` of the profile's equipped list.
+fn worn_element(s: &Store, profile: &[u8], eq_idx: usize) -> crate::perks::SlotInput<Vec<u8>> {
+    use crate::perks::SlotInput;
+    let at = crate::progression::layout::EQUIPPED + 8 * eq_idx;
+    let Some(raw) = profile.get(at..at + 8) else { return SlotInput::Failed };
+    let soid = u64::from_le_bytes(raw.try_into().unwrap_or([0; 8]));
+    if soid == 0 {
+        return SlotInput::Empty;
+    }
+    let Some(item) = s.chr().items.iter().find(|i| i.soid == soid) else { return SlotInput::Failed };
+    let wire = &item.element;
+    let el = if wire.len() == 184 {
+        wire.clone()
+    } else {
+        match d1_rsat::decode(ITEM_ELEMENT_TAG, wire) {
+            Ok(d) => d.object,
+            Err(_) => return SlotInput::Failed,
+        }
+    };
+    if el.len() < 0x86 {
+        return SlotInput::Failed;
+    }
+    SlotInput::Ready(el)
+}
+
 fn collect_native_perk_specs(s: &Store) -> anyhow::Result<crate::perks::NativePerkSpecs> {
     use crate::perks::{ItemGridInput, NativePerkSpecs, SlotInput, StatItemInput};
     let profile = s
@@ -4707,30 +4769,7 @@ fn collect_native_perk_specs(s: &Store) -> anyhow::Result<crate::perks::NativePe
         .profile_object
         .as_ref()
         .ok_or_else(|| anyhow::anyhow!("no decoded profile_object"))?;
-    let items = &s.chr().items;
-
-    let decode_equipped = |eq_idx: usize| -> SlotInput<Vec<u8>> {
-        let at = crate::progression::layout::EQUIPPED + 8 * eq_idx;
-        let Some(raw) = profile.get(at..at + 8) else { return SlotInput::Failed };
-        let soid = u64::from_le_bytes(raw.try_into().unwrap_or([0; 8]));
-        if soid == 0 {
-            return SlotInput::Empty;
-        }
-        let Some(item) = items.iter().find(|i| i.soid == soid) else { return SlotInput::Failed };
-        let wire = &item.element;
-        let el = if wire.len() == 184 {
-            wire.clone()
-        } else {
-            match d1_rsat::decode(ITEM_ELEMENT_TAG, wire) {
-                Ok(d) => d.object,
-                Err(_) => return SlotInput::Failed,
-            }
-        };
-        if el.len() < 0x86 {
-            return SlotInput::Failed;
-        }
-        SlotInput::Ready(el)
-    };
+    let decode_equipped = |eq_idx: usize| worn_element(s, profile, eq_idx);
 
     let simple = |eq_idx: usize| -> SlotInput<ItemGridInput> {
         match decode_equipped(eq_idx) {
@@ -5776,7 +5815,7 @@ pub fn write_look(object: &mut [u8], look: &[u8; d1_bap::character_lifecycle::LO
     }
 }
 
-/// A created Guardian's profile gets the completion progressions (117 character level, 118, 124,
+/// A created Guardian's profile gets the factions' (at zero) and the completion progressions (117 character level, 118, 124,
 /// 249, 250: `progression::COMPLETION_PROGRESSIONS`), each with zero progress when absent; entries
 /// already there are left as they are. The creation profile the store edits (the tutorial fixture,
 /// 20764 B) has an empty progression table, and the 56578 client's XP collector (eboot+0x573950,
@@ -5786,18 +5825,18 @@ pub fn write_look(object: &mut [u8], look: &[u8; d1_bap::character_lifecycle::LO
 /// progress is the level-1 state (the client accepted these ids at XP 0 in that set's
 /// activity-start profile push), and the ids are the ones the completion path reads.
 pub fn seed_created_progressions(obj: &mut [u8]) -> String {
-    use crate::progression::{ensure_progressions, layout, progressions, COMPLETION_PROGRESSIONS};
+    use crate::progression::{ensure_progressions, layout, progressions, COMPLETION_PROGRESSIONS, FACTION_PROGRESSIONS};
     if obj.len() != layout::OBJECT_BYTES {
         return format!("⛔ created profile: completion progressions not added (the object is {} bytes, not {})", obj.len(), layout::OBJECT_BYTES);
     }
     let before = progressions(obj).len();
-    match ensure_progressions(obj, &COMPLETION_PROGRESSIONS) {
+    match ensure_progressions(obj, &COMPLETION_PROGRESSIONS).and_then(|()| ensure_progressions(obj, &FACTION_PROGRESSIONS)) {
         Ok(()) => {
             let after = progressions(obj).len();
             if after > before {
-                format!("created profile: {} completion progression(s) added ({before} -> {after})", after - before)
+                format!("created profile: {} completion and faction progression(s) added ({before} -> {after})", after - before)
             } else {
-                format!("created profile: the completion progressions were already there ({after})")
+                format!("created profile: the completion and faction progressions were already there ({after})")
             }
         }
         Err(e) => format!("⛔ created profile: completion progressions not added ({e:#})"),
@@ -7325,7 +7364,8 @@ fn write_level_part(obj: &mut [u8], at: usize, part: Option<f32>) -> bool {
 /// 56578 decoded peer view (`0x808017FD`): the Light stat entry's value (stat table at +0x838, key 0
 /// = Light; notes/ps4-56578-level1-2026-11-02.md). The roster fixtures carry 385 here.
 const PEER_LIGHT_AT: usize = 0x83C;
-/// 56578 decoded roster card (`0x80801810`): Light, after the level at +0x10 (same note: 385 -> 5).
+/// 56578 decoded roster card (`0x80801810`): Light, after the level (same note: 385 -> 5).
+const ROSTER_LEVEL_AT: usize = 0x10;
 const ROSTER_LIGHT_AT: usize = 0x14;
 /// The roster card's own experience bar, f32 (d1-oracle `roster::OFF_CARD_XP`): the plate friends see.
 const ROSTER_LEVEL_PART_AT: usize = 0x18;
@@ -7407,6 +7447,18 @@ fn write_peer_level(obj: &mut [u8], level: Option<u32>, light: Option<u32>) {
     }
 }
 
+/// Write a level and a Light into a decoded roster card (`roster`) or peer view.
+pub fn write_plate_level(card: &mut [u8], roster: bool, level: Option<u32>, light: Option<u32>) {
+    if !roster {
+        return write_peer_level(card, level, light);
+    }
+    for (at, value) in [(ROSTER_LEVEL_AT, level), (ROSTER_LIGHT_AT, light)] {
+        if let (Some(v), Some(w)) = (value, card.get_mut(at..at + 4)) {
+            w.copy_from_slice(&v.to_le_bytes());
+        }
+    }
+}
+
 /// A roster file about to be pushed as a delta (`f0t1-*` / `f2t1-*`, e.g. a loot grant's fixture
 /// card) with the store character's level written in ([`card_with_level`]). Without a store, a level,
 /// or a decodable card, the payload goes out as it is.
@@ -7440,7 +7492,7 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, part: O
     let (tag, at, float_at, light_at) = if name.starts_with("f0t1-") {
         (PEER_VIEW_TAG, 0x30usize, Some(0x38usize), PEER_LIGHT_AT)
     } else if name.starts_with("f2t1-") {
-        (ROSTER_CARD_TAG, 0x10usize, None, ROSTER_LIGHT_AT)
+        (ROSTER_CARD_TAG, ROSTER_LEVEL_AT, None, ROSTER_LIGHT_AT)
     } else {
         return Ok(None);
     };
@@ -10260,25 +10312,25 @@ mod tests {
         assert!(!super::write_look(&mut vec![0u8; 0x20], &look), "too short: left alone");
     }
 
-    /// A created profile with an empty progression table gets the five completion progressions at
+    /// A created profile with an empty progression table gets the completion and faction progressions at
     /// zero; one that already has some keeps their values and gains only the missing ones.
     #[test]
     fn a_created_profile_gets_the_completion_progressions() {
         use crate::progression::{layout, progressions, set_progress, COMPLETION_PROGRESSIONS};
         let mut obj = vec![0u8; layout::OBJECT_BYTES];
         let msg = super::seed_created_progressions(&mut obj);
-        assert!(msg.contains("5 completion progression(s) added (0 -> 5)"), "{msg}");
+        assert!(msg.contains("17 completion and faction progression(s) added (0 -> 17)"), "{msg}");
         let p = progressions(&obj);
-        for id in COMPLETION_PROGRESSIONS {
+        for id in COMPLETION_PROGRESSIONS.into_iter().chain(crate::progression::FACTION_PROGRESSIONS) {
             assert_eq!(p.get(&id), Some(&(0, 0, 0)), "progression {id}");
         }
 
         let mut obj = vec![0u8; layout::OBJECT_BYTES];
         set_progress(&mut obj, 117, 4_000).unwrap();
         let msg = super::seed_created_progressions(&mut obj);
-        assert!(msg.contains("4 completion progression(s) added (1 -> 5)"), "{msg}");
+        assert!(msg.contains("16 completion and faction progression(s) added (1 -> 17)"), "{msg}");
         assert_eq!(progressions(&obj)[&117].0, 4_000, "existing progress kept");
-        assert!(super::seed_created_progressions(&mut obj).contains("already there (5)"));
+        assert!(super::seed_created_progressions(&mut obj).contains("already there (17)"));
 
         assert!(super::seed_created_progressions(&mut vec![0u8; 0x40]).starts_with("⛔"), "not a profile object");
     }
@@ -12188,6 +12240,29 @@ mod tests {
         assert_eq!((s.chr().progress["faction_pvp"], s.chr().reputation_pending["faction_pvp"]), (150, 50));
     }
 
+    /// The worn class item's unlocked Champion perk adds to its own faction's reputation, and to no other.
+    #[test]
+    fn a_worn_champion_perk_raises_its_factions_reputation() {
+        let d = tempdir("champion");
+        let mut s = open(&d.0, &Sources::default());
+        let &(grid, node, _) = crate::rewards::tables::tables().reputation_perks.iter().find(|p| p.2 == "faction_fotc_vanguard").unwrap();
+        let mut element = vec![0u8; 184];
+        element[0x58..0x5A].copy_from_slice(&grid.to_le_bytes());
+        s.put_item(0xC1A5, &element);
+        let mut profile = profile_object();
+        let at = layout::EQUIPPED + 8 * crate::vendor::equipped_index(0x0B).unwrap();
+        profile[at..at + 8].copy_from_slice(&0xC1A5u64.to_le_bytes());
+        s.set_profile(b"p1", "push");
+        s.adopt_object(b"p1", profile).unwrap();
+        s.add_reputation("faction_fotc_vanguard", 250);
+        assert_eq!(s.chr().progress["faction_fotc_vanguard"], 250, "still locked");
+        element[0x5A + node] = 1;
+        s.put_item(0xC1A5, &element);
+        s.add_reputation("faction_fotc_vanguard", 250);
+        s.add_reputation("faction_pvp", 250);
+        assert_eq!((s.chr().progress["faction_fotc_vanguard"], s.chr().progress["faction_pvp"]), (525, 250));
+    }
+
     /// #2345: a supporter's faction grows with the Vanguard and the Crucible, and the week's allegiance is over after the reset.
     #[test]
     fn a_supporters_faction_grows_too_and_a_new_week_lets_it_change() {
@@ -12237,6 +12312,7 @@ mod tests {
         );
         assert!(changed);
         assert_eq!(progression::progressions(&encoded_from.borrow()).get(&vanguard).map(|p| p.0), Some(5000));
+        assert!(progression::FACTION_PROGRESSIONS.iter().filter(|&&f| f != vanguard).all(|&f| progress_at(&s, f) == Some(0)), "rank 0, not -1");
         assert_eq!(s.chr().profile.as_deref(), Some(&b"re-encoded"[..]), "the served profile is the re-encoded object");
         assert_eq!(progress_at(&s, vanguard), Some(5000));
         assert!(s.chr().reputation_pending.is_empty(), "cleared once applied");
@@ -12266,10 +12342,12 @@ mod tests {
         assert_eq!(s.chr(), &before, "an encode failure puts the pending grant back");
         assert_eq!(s.chr().profile.as_deref(), Some(&b"stored"[..]));
         assert_eq!(s.chr().reputation_pending["faction_fotc_vanguard"], 5000);
-        // Nothing to fold: the codec is not even asked.
+        // Nothing to fold, and every faction there: the profile is served as it is.
         let mut none = open(&tempdir("signon-none").0, &Sources::default());
         none.set_profile(b"stored", "push");
-        assert!(!none.fold_reputation_at_signon(|_| panic!("no reputation, no decode"), |_| panic!("no encode")));
+        let mut all = profile_object();
+        progression::ensure_progressions(&mut all, &progression::FACTION_PROGRESSIONS).unwrap();
+        assert!(!none.fold_reputation_at_signon(|_| Ok(all), |_| panic!("no encode")));
     }
 
     #[test]

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { JOIN_CODE, LANGUAGES, type ClientAction, type HomeTarget, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
+import { JOIN_CODE, LANGUAGES, type ClanUpdate, type ClientAction, type HomeTarget, type InfoState, type PlayMode, type TestSession } from "@/bridge/messages";
+import { ClanPanel } from "./ClanPanel";
 import { FriendsPanel, type FriendsView } from "./FriendsPanel";
 
 interface HomeScreenProps {
   info: InfoState;
   friends: FriendsView;
+  clan?: ClanUpdate | null;
   releaseLabel: string;
   testerMode?: boolean;  // a tester release: Setup, the reports and the update check are its buttons (as on the old home)
   onAction: (action: ClientAction) => void;
@@ -47,7 +49,7 @@ export function languageChoices(info: InfoState): { id: number; name: string }[]
   return saved && !have.includes(saved) ? [...have, { id: saved.id, name: `${saved.name} (not in your copy of the game)` }] : have;
 }
 
-export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onAction, onEvents }: HomeScreenProps) {
+export function HomeScreen({ info, friends, clan = null, releaseLabel, testerMode = true, onAction, onEvents }: HomeScreenProps) {
   const [session, setSession] = useState<TestSession>("orbit");
   const [activity, setActivity] = useState("");
   const [code, setCode] = useState("");
@@ -178,6 +180,7 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
               : "The game shows this language only if your copy of the game includes it."}</p>
           </section>
           <FriendsPanel view={friends} onAction={onAction} />
+          <ClanPanel view={clan} onAction={onAction} />
         </aside>
       </div>
       <p className="mt-6 text-xs text-muted">{releaseLabel}</p>

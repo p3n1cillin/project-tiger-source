@@ -804,6 +804,7 @@ impl CrucibleConn {
                     self.put_zones();
                     self.match_clock_row(now);
                 }
+                Publish::Clock => self.match_clock_row(now),
                 Publish::Incident { index, team } => self.say(index, team),
                 Publish::Lifetime { state, score_to_win } => {
                     self.lifetime_now = (state, score_to_win);
@@ -1442,7 +1443,7 @@ mod tests {
                 break;
             }
         }
-        let ended_at = ended_at.expect("the score limit ends the match");
+        let ended_at = ended_at.expect("the mercy rule ends the match");
         {
             let r = b.registry.lock().unwrap();
             let d = r.get(HOST).unwrap();
@@ -1450,7 +1451,7 @@ mod tests {
             let winner = d.member(crate::pvp_driver::tests::id(1)).unwrap().team;
             assert_eq!(res.winning_team, winner);
             let limit = d.mode().score_limit.unwrap();
-            assert!(res.team_scores[&winner.unwrap()] >= limit);
+            assert!(res.mercy && res.team_scores[&winner.unwrap()] >= 0.6 * limit, "75 against 60 % of the limit is no match any more");
             let loser = d.member(crate::pvp_driver::tests::id(3)).unwrap().team.unwrap();
             assert_eq!(res.team_scores[&loser], 75.0, "one zone");
             assert_eq!(d.grants().len(), 4);
@@ -1476,7 +1477,7 @@ mod tests {
             assert_eq!(i32_at(&last_board, scoreboard_rows::PLAYER_COUNT), 4, "every player has a row");
             assert_eq!(i32_at(&last_board, scoreboard_rows::TEAM_COUNT), 2);
             let team_scores: Vec<f32> = (0..2).map(|t| f32_at(&last_board, scoreboard_rows::TEAM_ROWS + scoreboard_rows::TEAM_STRIDE * t + scoreboard_rows::TEAM_STATS)).collect();
-            assert!(team_scores.iter().any(|s| *s >= 15000.0), "{team_scores:?}");
+            assert!(team_scores.iter().any(|s| *s >= 9000.0), "{team_scores:?}");
             assert!(mine[six..].iter().all(|p| board_of(p, board).is_none()), "no board after the results");
         }
         drop(w);
@@ -2235,7 +2236,7 @@ mod tests {
         assert_eq!(rows(), [[1, 1, 1], [1, 0, 0], [0, 1, 0], [0, 2, 0]]);
         let mut scores: Vec<f64> = board().teams.iter().map(|t| t.stats.iter().find(|s| s.name_hash == crate::pvp::score_hash()).map_or(0.0, |s| s.value)).collect();
         scores.sort_by(f64::total_cmp);
-        assert_eq!(scores, [0.0, 200.0], "two kills, one side");
+        assert_eq!(scores, [0.0, 250.0], "two kills and an assist, one side");
     }
 
     #[test]

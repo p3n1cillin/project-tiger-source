@@ -1,6 +1,6 @@
 # Roadmap: from here to the whole game
 
-Updated 31 December 2026. The website's roadmap page and Discord's #roadmap are copies of this file. The figures and the
+Updated 1 January 2027. The website's roadmap page and Discord's #roadmap are copies of this file. The figures and the
 date are filled in from the [status register](coverage.tsv) by `tools/progress/d1-progress.py`, every day; the words are
 written by hand. **Change them in the same pull request as any change that moves a milestone.**
 [`docs/STATUS.md`](../../docs/STATUS.md) lists every activity, [`docs/COVERAGE.md`](../../docs/COVERAGE.md) every system

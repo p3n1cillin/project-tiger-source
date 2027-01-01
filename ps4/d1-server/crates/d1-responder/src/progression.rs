@@ -57,6 +57,10 @@ pub mod layout {
 /// 250 was accepted (runs sense47/sense48, notes/ps4-56578-postgame-2026-10-29.md). A client fact,
 /// not a reward rule.
 pub const COMPLETION_PROGRESSIONS: [u16; 5] = [117, 118, 124, 249, 250];
+
+/// The factions of the Progress screen and the vendors' pages (`progression-curves.tsv`): Cryptarch, Eris, Iron Banner, the
+/// Queen's event, Vanguard, Crucible, Dead Orbit, Future War Cult, New Monarchy, House of Judgment, Queen's Wrath, Gunsmith.
+pub const FACTION_PROGRESSIONS: [u16; 12] = [129, 130, 131, 132, 133, 134, 135, 136, 137, 191, 192, 193];
 pub const CHARACTER_LEVEL: &str = "character_level";
 /// Its runtime index, the key of its entry in a profile.
 pub const CHARACTER_LEVEL_INDEX: u16 = 117;

@@ -87,7 +87,7 @@ The `ambient_*` worlds are there for their chests and material nodes: the host p
 without `<world>.places.json` has none.
 
 For them the runner has
-`enemy_kills()` (from the host's `kill`), `emotes()`, `things_gathered()` and `orbs_made()` (from its `deed`), `missions_dropped()` (`mission_dropped`: a member dropped one), `announce_incident(hash)` (`announce`), `pay_patrol_mission(reputation, glimmer, xp, incident)`
+`enemy_kills()` (from the host's `kill`), `emotes()`, `things_gathered()` and `orbs_made()` (from its `deed`), `missions_dropped()` (`mission_dropped`: a member dropped one), `announce_incident(hash)` (`announce`), `pay_patrol_mission(reputation, glimmer, xp, incident, strange_coins)`
 (`patrol_mission`: the host pays every member and says `bounty_complete` with the incident of that kind), `user_class()` (the `class`
 of the last `interaction`: 0 Titan, 1 Hunter, 2 Warlock, -1 not known), `show_complete()` of an
 objective (`banner`: it stays on the screen as complete until it is cleared), `set_patrol(kind)` of one (`patrol`: the kind of patrol mission, for its picture), `set_directive(n)` of one (`directive`: which of the

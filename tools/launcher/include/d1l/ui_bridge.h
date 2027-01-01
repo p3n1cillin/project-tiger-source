@@ -41,13 +41,14 @@ struct InitSnapshot {
     Servers serversMode = Servers::Hosted;
 };
 
-enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, TestTool, SetLanguage, HomeOpen, GetDisplay, SaveDisplay, GetControls, SaveControls, GetGame, SaveGame, GetServers, SetServers, RenameGuardian, StartOver, SaveKey, GetKeys, SaveKeys };
+enum class ActionType { Invalid, UiReady, UpdateRetry, WindowClose, OpenExternal, Play, Friends, Clan, TestTool, SetLanguage, HomeOpen, GetDisplay, SaveDisplay, GetControls, SaveControls, GetGame, SaveGame, GetServers, SetServers, RenameGuardian, StartOver, SaveKey, GetKeys, SaveKeys };
 
 struct BridgeAction {
     ActionType type = ActionType::Invalid;
     std::string target;  // OpenExternal: "discord" | "logs-folder" | "data-folder"; Play: "ours" | "this-pc" | "test" | "friends-host" | "friends-join" (key: the join code);
                          // HomeOpen: "settings" | "setup" | "report-send" | "report-save" | "activities" | "known-issues";
-                         // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove"
+                         // TestTool: "teleport" (D1_TELEPORT) | "items" (open the item manager); Friends: "refresh" | "request" | "accept" | "decline" | "remove";
+                         // Clan: "refresh" | "create" | "join" | "leave" | "invite" | "kick" | "open" | "close"
     std::string session; // Play on "test" only: "orbit" | "mission1" | "tower", or "test-together" (hosted "test" only) (Our servers and This PC always start the shared set / Orbit)
     int activity = 0;      // Play on "test" with session mission1: the activity index (1-65535), 0 for none
     bool enabled = false;  // TestTool "teleport": the new state of the toggle
@@ -56,7 +57,8 @@ struct BridgeAction {
     LauncherSettings controls;  // SaveControls: the Controls group (setControlsKnobs), as above
     LauncherSettings game;      // SaveGame: the Game group (setGameKnobs), as above
     Servers servers = Servers::Hosted;  // SetServers
-    std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk)
+    std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk). Clan: a clan's or a Guardian's name, for the website to check
+    std::string tag;     // Clan "create"
     std::string key;     // SaveKey: the text as pasted, not checked yet; a secret (wipe it after use, never log it)
     std::string server;  // StartOver: "this-pc", "ours" or "test"
     std::map<std::string, std::string> keys;  // SaveKeys: action id -> key name, one for every action, each a bindableKey
@@ -149,6 +151,12 @@ std::string rotationText(std::string_view json);
 std::string encodeFriendsMessage(int status, std::string_view body);
 // The JSON body of a friends POST: {"name":"<name>"}.
 std::string friendsRequestBody(std::string_view name);
+
+// The clans answer as a "state/clan" message, like encodeFriendsMessage: the website's own shape (website/worker/clans.mjs) with an error of "",
+// or {error:"<text>"} only. The page checks the shape (parseHostMessage) and shows every name as text.
+std::string encodeClanMessage(int status, std::string_view body);
+// The JSON body of a clan POST: {"name":"<name>","tag":"<tag>"}.
+std::string clanRequestBody(std::string_view name, std::string_view tag);
 
 // Format byte count concisely ("12.4 MB", "850 KB", etc.) for bridge payloads.
 std::string formatBridgeBytes(std::uint64_t bytes);

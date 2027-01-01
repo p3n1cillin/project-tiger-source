@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useEffect, useState } from "react";
 import { listenToHost, postClientAction } from "@/bridge/host";
-import { parseHostMessage, type ClientAction, type ControlsState, type DisplayState, type GameState, type KeysState, type ServersState, type InfoState, type InitState, type UpdateState } from "@/bridge/messages";
+import { parseHostMessage, type ClanUpdate, type ClientAction, type ControlsState, type DisplayState, type GameState, type KeysState, type ServersState, type InfoState, type InitState, type UpdateState } from "@/bridge/messages";
 import { ControlsScreen } from "@/screens/ControlsScreen";
 import { DisplayScreen } from "@/screens/DisplayScreen";
 import { EventsScreen } from "@/screens/EventsScreen";
@@ -37,6 +37,7 @@ export default function App() {
   const [update, setUpdate] = useState<UpdateState>(initialUpdate);
   const [info, setInfo] = useState<InfoState | null>(null);  // set once the host sends state/info: the home screen
   const [friends, setFriends] = useState<FriendsView>(noFriends);
+  const [clan, setClan] = useState<ClanUpdate | null>(null);  // null until the site has answered
 
   const [display, setDisplay] = useState<DisplayState | null>(null);
   const [controls, setControls] = useState<ControlsState | null>(null);
@@ -56,6 +57,7 @@ export default function App() {
     if (message?.type === "state/game") setGame(message.payload);
     if (message?.type === "state/keys") setKeys(message.payload);
     if (message?.type === "state/servers") setServers(message.payload);
+    if (message?.type === "state/clan") setClan((old) => ({ ...old, ...message.payload }));
     if (message?.type === "state/friends") {
       const p = message.payload;
       setFriends((old) => (p.friends
@@ -66,7 +68,11 @@ export default function App() {
 
   useEffect(() => { postClientAction({ type: "ui/ready" }); }, []);
   const home = info !== null;
-  useEffect(() => { if (home) postClientAction({ type: "friends/action", payload: { op: "refresh" } }); }, [home]);
+  useEffect(() => {
+    if (!home) return;
+    postClientAction({ type: "friends/action", payload: { op: "refresh" } });
+    postClientAction({ type: "clan/action", payload: { op: "refresh" } });
+  }, [home]);
   // Options opens the settings that have a page here; "Other settings" on them opens the launcher's own screen for the rest. A page asks for
   // its values each time it opens, since that screen or the game's F10 panel may have changed them.
   const openTab = (next: SettingsTab) => {
@@ -94,6 +100,6 @@ export default function App() {
   if (info && tab === "keys") return <KeysScreen state={keys} onAction={postClientAction} nav={nav} />;
   if (info && tab === "servers") return <ServersScreen state={servers} onAction={postClientAction} nav={nav} />;
   if (info && events) return <EventsScreen onBack={() => setEvents(false)} />;
-  if (info) return <HomeScreen info={info} friends={friends} releaseLabel={init.releaseLabel} testerMode={init.testerMode} onAction={homeAction} onEvents={() => setEvents(true)} />;
+  if (info) return <HomeScreen info={info} friends={friends} clan={clan} releaseLabel={init.releaseLabel} testerMode={init.testerMode} onAction={homeAction} onEvents={() => setEvents(true)} />;
   return <UpdateScreen state={update} releaseLabel={init.releaseLabel} onAction={postClientAction} />;
 }

@@ -278,6 +278,17 @@ int main() {
         EXPECT(has(encodeFriendsMessage(0, ""), "no connection"));
         EXPECT(has(encodeFriendsMessage(200, "{}"), "does not understand"));
         EXPECT(friendsRequestBody("Ada") == R"({"name":"Ada"})");
+
+        a = parseClientAction(R"({"type":"clan/action","payload":{"op":"create","name":"Night Owls","tag":"OWL"}})");
+        EXPECT(a.type == ActionType::Clan && a.target == "create" && a.name == "Night Owls" && a.tag == "OWL");
+        EXPECT(parseClientAction(R"({"type":"clan/action","payload":{"op":"leave"}})").type == ActionType::Clan);
+        EXPECT(parseClientAction(R"({"type":"clan/action","payload":{"op":"../internal"}})").type == ActionType::Invalid);
+        EXPECT(parseClientAction(R"({"type":"clan/action","payload":{"op":"create","name":"Owls","tag":"OWLSX"}})").type == ActionType::Invalid);
+        const std::string clan = encodeClanMessage(200, R"({"clan":null,"invites":["Owls"],"clans":[]})");
+        EXPECT(has(clan, R"("type":"state/clan")") && has(clan, R"("invites":["Owls"])") && has(clan, R"("error":"")"));
+        EXPECT(has(encodeClanMessage(400, R"({"error":"You are in no clan."})"), "You are in no clan."));
+        EXPECT(has(encodeClanMessage(0, ""), "no connection"));
+        EXPECT(clanRequestBody("Night Owls", "OWL") == R"({"name":"Night Owls","tag":"OWL"})");
     }
 
     // 5b. The public info endpoints.

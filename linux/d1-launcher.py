@@ -691,12 +691,20 @@ def read_test_relay():
 
 
 def friends_call(key, op, name=""):
-    """GET (refresh) or POST <op> of the project's friends API with the tester key; (HTTP status, body), (0, b"") with no answer."""
+    return site_call(bridge.FRIENDS_URL, key, op, {"name": name})
+
+
+def clan_call(key, op, name="", tag=""):
+    return site_call(bridge.CLANS_URL, key, op, {"name": name, "tag": tag})
+
+
+def site_call(url, key, op, body):
+    """GET (refresh) or POST <op> of a project API with the tester key; (HTTP status, body), (0, b"") with no answer."""
     get = op == "refresh"
     headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"}
     if not get:
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(bridge.FRIENDS_URL + ("" if get else "/" + op), data=None if get else json.dumps({"name": name}).encode(),
+    req = urllib.request.Request(url + ("" if get else "/" + op), data=None if get else json.dumps(body).encode(),
                                  method="GET" if get else "POST", headers=headers)
     try:
         with urllib.request.build_opener(_NoRedirect).open(req, timeout=15) as r:
@@ -3990,6 +3998,13 @@ class Launcher(QMainWindow):
             self.ui_send(bridge.friends_message(0, b""))
             return
         self.ui_call(friends_call, (key, act["op"], act.get("name", "")), lambda r: self.ui_send(bridge.friends_message(*(r or (0, b"")))))
+
+    def ui_clan_action(self, act):
+        key = read_key()
+        if not key:
+            self.ui_send(bridge.clan_message(0, b""))
+            return
+        self.ui_call(clan_call, (key, act["op"], act.get("name", ""), act.get("tag", "")), lambda r: self.ui_send(bridge.clan_message(*(r or (0, b"")))))
 
     # window/close
     def ui_window_close(self, act):

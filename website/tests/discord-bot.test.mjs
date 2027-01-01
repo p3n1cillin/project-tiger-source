@@ -21,7 +21,7 @@ test('bot replies only to the asker by default, never pings, and shares only on 
  assert.equal(commandReply('status',[{name:'share',value:true}],blogs).data.flags,0);
  assert.ok(commandReply('faq',[{name:'topic',value:'files'}],blogs).data.content.includes('never distributes game files'));
  assert.ok(commandReply('faq',[{name:'topic',value:'nope'}],blogs).data.content.startsWith('Sorry'));
- assert.deepEqual(commands.map(c=>c.name),['status','tasks','video','links','faq','where','report','setup','known','rules','voice','poll','tester-key','revoke-tester-key','tester-info','mission-status']);
+ assert.deepEqual(commands.map(c=>c.name),['status','tasks','video','links','faq','where','report','setup','known','rules','voice','poll','tester-key','revoke-tester-key','tester-info','clan','mission-status']);
 });
 
 test('tasks lists open starter issues when GitHub answers, and falls back to links when it does not',()=>{

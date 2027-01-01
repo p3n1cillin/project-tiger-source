@@ -40,6 +40,7 @@ pub mod item_lock;
 pub mod kill_xp;
 pub mod packages;
 pub mod record_books;
+pub mod reputation_boost;
 pub mod sleeper;
 pub mod snapshot;
 pub mod starter_quest;
@@ -191,7 +192,7 @@ fn reputation_of(content: i16) -> Option<(&'static str, u32)> {
 /// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     let content = item.index as u16;
-    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content);
+    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some();
     on && !item.instanced && item.instance == 0 && n > 0 && used()
 }
 
@@ -283,6 +284,11 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
             Job::Request(r) => handle(&mut after, r, &template)?,
             Job::TurnIn(item) => bounties::turn_in(&mut after, *item, store_io::curves().as_ref(), &template)?,
             Job::Consume(item) if packages::is_bag(item.index as u16) => packages::open(&mut after, item.index as u16, &template)?,
+            Job::Consume(item) if reputation_boost::faction(item.index).is_some() => {
+                let faction = reputation_boost::faction(item.index).unwrap_or_default();
+                let on = reputation_boost::used(&mut after, faction, crate::player_store::unix_now())?;
+                format!("{}, {on}", use_one(&mut after, item)?)
+            }
             Job::Consume(item) if item.index == MOTE => {
                 let used = use_one(&mut after, item)?;
                 format!("{used}, {}", bounties::mote_xp(&mut after, store_io::curves().as_ref())?)
@@ -329,6 +335,11 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
                 tracing::info!("a bounty handed in{n}");
             }
         });
+    }
+    if let (Job::Consume(item), true) = (&job, result.is_ok()) {
+        if let Some(faction) = reputation_boost::faction(item.index) {
+            crate::vendor::spawn_as_player(move || reputation_boost::share(faction));
+        }
     }
     match result {
         Ok((what, committed)) => {
