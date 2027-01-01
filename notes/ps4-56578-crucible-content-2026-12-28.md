@@ -140,6 +140,7 @@ Names of the options were found by trying words against their hashes; in every m
 | `special_ammo_respawn_warn_time`, `special_ammo_respawn_time` | 44, 60 | 29, 45 | 14, 30 | 44 or 104, 60 or 120 |
 | `heavy_ammo_warn_time`, `heavy_ammo_respawn_time` | 285, 300 | 1, 17 | 75, 90 | 284, 300 |
 | `neutral_heavy_ammo`, `heavy_ammo_score_threshold` | | yes, 3 | | |
+| `0x864BDD3B` (name not found): how often the heavy ammunition comes | 1 or 0 | 1 or 0 | 100 | 0 |
 
 - **The crates** are objects: three to five special ones a map, one place each; two heavy ones for the sides, two or three places each, and one in the
   middle. The heavy ones' places carry weights (`+0x90` of the row's definition, class `0x808005CB`): with a place below 0 in the row's A (`+4`) the console that
@@ -156,9 +157,9 @@ Names of the options were found by trying words against their hashes; in every m
   object of its own, `pvp_controller.pvp_announcer_shaxx`, with the lines in its content (three more for the factions' people have next to none).
 - **What comes back** is the object's B (`0x80800387`, `0x123DB0`): `+0` which one, `+4` it stands.
 
-With `D1_AH_CRUCIBLE_FIELD` and `D1_AH_CRUCIBLE_OPTIONS` the match host does its part (`pvp_field.rs`). Ours, because the scripts that did it are not in the content: all
-crates of a kind come in one wave, the next one a `respawn_time` after the last; the threshold is the rounds the leading side has won; in a round the heavy
-ammunition comes once, and so it does in a match where its time is 300 s, as in [recorded matches](crucible-modes/README.md) on the last version (Mayhem's, 90 s, comes again). Known from
+With `D1_AH_CRUCIBLE_ZONES` the match host does its part (`pvp_field.rs`). Ours, because the scripts that did it are not in the content: all
+crates of a kind come in one wave, the next one a `respawn_time` after the last; the threshold is the rounds the leading side has won; the heavy
+ammunition comes as often as `0x864BDD3B` says, in a match or in each round: once in most, as in [recorded matches](crucible-modes/README.md) on the last version, again and again in Mayhem, never in Inferno. Known from
 the host's logs of two private matches (native): in a Rift on Rusted Lands (28 December 2026) the client reported four special crates standing from 44 s on and
 two heavy ones from 285 s; one of each was gone once it was used, and that one alone came again with the next wave (the heavy one too, before it was made to come
 once). In a Skirmish on The Anomaly (30 December 2026) the special ones were there at 60 s. Nobody has looked at how a crate and its clock are drawn, or at what a

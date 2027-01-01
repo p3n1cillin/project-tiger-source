@@ -3,10 +3,8 @@
 
 //! What a match puts out on its map beside its mode's own objects: the ammunition crates.
 //!
-//! **What there is** the map's own rows say (`crucible-rows.tsv`: `special_ammo_manager.special_ammo[2]`),
-//! **when** the options of the mode's record (`mode-options.tsv`): `special_ammo_initial_respawn_time`, `heavy_ammo_warn_time`.
-//! A mode without an option has none of it. The table holds the options' hashes only; the names here were
-//! found by trying words against them, and fit by what they are worth in each mode.
+//! **What there is** the map's own rows say (`crucible-rows.tsv`, [`ModeRows`]), **when** and how often the options of the mode's
+//! record ([`crate::pvp::ModeDef::delays`]; `d1-activities-defs.py` has their names). A mode without an option has none of it.
 //!
 //! **What the client does by itself.** The console that simulates the match makes the object, opens it for whoever uses it, gives
 //! ammunition to everybody of their side around (the crate's own content has how far). It
@@ -14,69 +12,13 @@
 //!
 //! **What the host does** is this: a crate is put out some seconds early, shut, with a clock on its marker, and said to be coming;
 //! then it can be used, and that is said too. ⚠ OURS: the scripts that did it were the server's and are not in the content. All crates of a kind come
-//! in one wave, the next one `respawn_time` after the last, and only those that are gone are put out again. The heavy ammunition
-//! comes once a round in a mode played in rounds, and once a match where its time is five minutes: recorded matches on the last
-//! version have one wave there and several in a Mayhem (notes/crucible-modes), whose time is 90 s.
+//! in one wave, the next one `respawn_time` after the last, and only those that are gone are put out again.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
-use crate::pvp::{fnv1, MatchPhase, Millis};
+use crate::pvp::{MatchPhase, Millis};
+use crate::pvp_objectives::ModeRows;
 use crate::rows::RowKey;
-
-/// The options of the game's mode records (`mode-options.tsv`): record, option, value. Flags are 0 and 1.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct ModeOptions(HashMap<u32, HashMap<u32, f64>>);
-
-impl ModeOptions {
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let hash = |s: &str| u32::from_str_radix(s.strip_prefix("0x")?, 16).ok();
-        let mut out = HashMap::new();
-        for line in text.lines().map(str::trim_end).filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("mode\t")) {
-            let (mode, options) = line.split_once('\t').ok_or_else(|| format!("{line:?}: no options"))?;
-            let mut of = HashMap::new();
-            for o in options.split(',') {
-                let mut f = o.splitn(3, ':');
-                let (Some(name), Some(kind), Some(value)) = (f.next().and_then(hash), f.next(), f.next()) else {
-                    return Err(format!("{mode}: bad option {o:?}"));
-                };
-                // The rest are names and lists.
-                if matches!(kind, "b" | "i" | "f") {
-                    of.insert(name, value.parse().map_err(|_| format!("{mode}: bad option {o:?}"))?);
-                }
-            }
-            out.insert(hash(mode).ok_or_else(|| format!("bad mode {mode:?}"))?, of);
-        }
-        Ok(Self(out))
-    }
-
-    /// `name` as the record `mode` has it.
-    pub fn get(&self, mode: u32, name: &str) -> Option<f64> {
-        self.0.get(&mode)?.get(&fnv1(name)).copied()
-    }
-
-    fn on(&self, mode: u32, name: &str) -> bool {
-        self.get(mode, name).is_some_and(|v| v != 0.0)
-    }
-
-    fn ms(&self, mode: u32, name: &str) -> Option<Millis> {
-        self.get(mode, name).filter(|s| *s >= 0.0).map(|s| (s * 1000.0) as Millis)
-    }
-}
-
-/// Every map's rows, by name: `crucible-rows.tsv` (`world group kind index name`).
-pub fn map_rows(text: &str) -> Result<HashMap<String, BTreeMap<String, RowKey>>, String> {
-    let mut out: HashMap<String, BTreeMap<String, RowKey>> = HashMap::new();
-    for line in text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty() && !l.starts_with('#') && !l.starts_with("world\t")) {
-        let row = |f: &[&str]| -> Option<(String, String, RowKey)> {
-            let [world, group, kind, index, name] = f else { return None };
-            let group = u32::from_str_radix(group.strip_prefix("0x")?, 16).ok()?;
-            Some((world.to_string(), name.to_string(), RowKey { group, kind: kind.parse().ok()?, index: index.parse().ok()? }))
-        };
-        let (world, name, key) = row(&line.split('\t').collect::<Vec<_>>()).ok_or_else(|| format!("{line:?}"))?;
-        out.entry(world).or_default().insert(name, key);
-    }
-    Ok(out)
-}
 
 /// A wave of crates: how long after the start, or the last wave, it is said to be coming, and when it is there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,24 +36,22 @@ pub struct FieldRules {
     neutral_heavy: bool,
     /// Rounds a side must have won before the heavy ammunition comes.
     heavy_wins: u32,
-    /// The mode is played in rounds.
-    rounds: bool,
+    /// How often the heavy ammunition comes, in a match or a round.
+    heavy_most: u32,
 }
 
 impl FieldRules {
-    pub fn of(options: &ModeOptions, mode: u32, rounds: bool) -> Self {
-        let wave = |warn: &str, spawn: &str| {
-            let spawn = options.ms(mode, spawn)?;
-            Some(Wave { warn: options.ms(mode, warn).unwrap_or(spawn).min(spawn), spawn })
-        };
-        let special = wave("special_ammo_respawn_warn_time", "special_ammo_respawn_time");
-        let first = wave("special_ammo_initial_respawn_warn_time", "special_ammo_initial_respawn_time");
+    pub fn of(delays: &BTreeMap<String, f64>) -> Self {
+        let get = |name: &str| delays.get(name).copied();
+        let ms = |name: &str| get(name).filter(|s| *s > 0.0).map(|s| (s * 1000.0) as Millis);
+        let wave = |warn: &str, spawn: &str| ms(spawn).map(|spawn| Wave { warn: ms(warn).unwrap_or(spawn).min(spawn), spawn });
+        let special = wave("special_warned", "special_every");
         Self {
-            special: special.map(|s| (first.unwrap_or(s), s)),
-            heavy: wave("heavy_ammo_warn_time", "heavy_ammo_respawn_time"),
-            neutral_heavy: options.on(mode, "neutral_heavy_ammo"),
-            heavy_wins: options.get(mode, "heavy_ammo_score_threshold").unwrap_or(0.0) as u32,
-            rounds,
+            special: special.map(|s| (wave("special_first_warned", "special_first").unwrap_or(s), s)),
+            heavy: wave("heavy_warned", "heavy_every"),
+            neutral_heavy: get("heavy_middle").is_some_and(|v| v != 0.0),
+            heavy_wins: get("heavy_wins").unwrap_or(0.0) as u32,
+            heavy_most: get("heavy_most").unwrap_or(0.0) as u32,
         }
     }
 }
@@ -130,8 +70,6 @@ pub enum Put {
 
 /// The console that simulates the match picks a free place itself.
 const ANY_PLACE: i32 = -1;
-/// Heavy ammunition with this time or a longer one does not come again. ⚠ OURS: every record but Mayhem's (90 s) and the rounds' has it.
-const HEAVY_ONCE: Millis = 300_000;
 
 /// One row's object.
 #[derive(Clone, Copy, Debug, Default)]
@@ -177,41 +115,31 @@ pub struct Field {
     heavy_sides: Vec<RowKey>,
     heavy_neutral: Vec<RowKey>,
     heavy: Crates,
+    /// How many waves of it are left.
+    heavy_left: u32,
     /// The lock on the special crates: the effect, the filter of those it is on, and the empty one.
     lock: Option<(RowKey, RowKey, RowKey)>,
     locks: u32,
     round: Option<u32>,
-    /// The name hashes of the incidents said to everybody, in order; a connection keeps its own place.
-    said: Vec<u32>,
+    /// The incidents to be said to everybody, by name.
+    said: Vec<&'static str>,
 }
 
 impl Field {
     /// The things of a map with these rows, in a mode with these numbers. `there` leaves out what a map's own list has taken away.
-    pub fn new(rows: &BTreeMap<String, RowKey>, rules: FieldRules, there: impl Fn(&RowKey) -> bool) -> Self {
-        let named = |name: &str| -> Vec<RowKey> {
-            let mut v: Vec<(usize, RowKey)> = rows
-                .iter()
-                .filter_map(|(n, k)| {
-                    let i = n.strip_prefix(name)?;
-                    let i = if i.is_empty() { 0 } else { i.strip_prefix('[')?.strip_suffix(']')?.parse().ok()? };
-                    there(k).then_some((i, *k))
-                })
-                .collect();
-            v.sort_by_key(|(i, _)| *i);
-            v.into_iter().map(|(_, k)| k).collect()
-        };
-        let row = |name: &str| rows.get(name).copied();
-        let lock = || Some((row("special_ammo_manager.ho_locked_effect")?, row("special_ammo_manager.of_ammo_filter")?, row("special_ammo_manager.of_empty_filter")?));
+    pub fn new(rows: &ModeRows, rules: FieldRules, there: impl Fn(&RowKey) -> bool) -> Self {
+        let kept = |rows: &[RowKey]| rows.iter().copied().filter(|k| there(k)).collect::<Vec<_>>();
         Self {
-            special: Crates { rows: if rules.special.is_some() { named("special_ammo_manager.special_ammo") } else { Vec::new() }, ..Default::default() },
-            heavy_sides: named("heavy_ammo_manager.heavy_ammo_spawner"),
-            heavy_neutral: named("heavy_ammo_manager.neutral_heavy_spawner"),
+            special: Crates { rows: if rules.special.is_some() { kept(&rows.special) } else { Vec::new() }, ..Default::default() },
+            heavy_sides: kept(&rows.heavy),
+            heavy_neutral: kept(rows.heavy_alone.as_slice()),
             heavy: Crates::default(),
-            lock: lock(),
+            heavy_left: 0,
+            lock: rows.special_lock,
             locks: 0,
             round: None,
             things: BTreeMap::new(),
-            voice: row("pvp_controller.pvp_announcer_shaxx").filter(|k| there(k)),
+            voice: rows.announcer.filter(|k| there(k)),
             said: Vec::new(),
             rules,
         }
@@ -222,11 +150,18 @@ impl Field {
         if let Some(voice) = self.voice.filter(|v| *phase != MatchPhase::Lobby && !self.things.contains_key(v)) {
             self.put(voice, 0, None, None);
         }
-        match phase {
-            MatchPhase::Playing { round, .. } | MatchPhase::SuddenDeath { round } => {
+        let ends_at = match phase {
+            MatchPhase::Playing { round, ends_at } => {
                 if self.round != Some(*round) {
                     self.begin(*round, now, wins);
                 }
+                *ends_at
+            }
+            MatchPhase::SuddenDeath { round } => {
+                if self.round != Some(*round) {
+                    self.begin(*round, now, wins);
+                }
+                None
             }
             // Between two rounds nothing lies about; at the end everything stays as it is.
             MatchPhase::RoundOver { .. } => {
@@ -236,11 +171,9 @@ impl Field {
                 return;
             }
             _ => return,
-        }
-        let (later, once) = (self.rules.special.map(|(_, s)| s), self.rules.rounds);
-        self.crates(now, true, later);
-        let later = self.rules.heavy.filter(|h| !once && h.spawn < HEAVY_ONCE);
-        self.crates(now, false, later);
+        };
+        self.crates(now, true, self.rules.special.map(|(_, s)| s), ends_at);
+        self.crates(now, false, self.rules.heavy.filter(|_| self.heavy_left > 1), ends_at);
     }
 
     fn begin(&mut self, round: u32, now: Millis, wins: u32) {
@@ -249,7 +182,8 @@ impl Field {
         let first = self.rules.special.map(|(first, _)| first).filter(|_| !self.special.rows.is_empty());
         self.special = Crates { rows: std::mem::take(&mut self.special.rows), next: first, since: now, coming: None };
         let rows = if self.rules.neutral_heavy { &self.heavy_neutral } else { &self.heavy_sides };
-        let next = self.rules.heavy.filter(|_| wins >= self.rules.heavy_wins && !rows.is_empty());
+        let next = self.rules.heavy.filter(|_| wins >= self.rules.heavy_wins && self.rules.heavy_most > 0 && !rows.is_empty());
+        self.heavy_left = self.rules.heavy_most;
         self.heavy = Crates { rows: rows.clone(), next, since: now, coming: None };
         tracing::info!(
             "⭐ crucible: round {round}: {} special crate(s) in {:?} ms, {} heavy in {:?} ms",
@@ -267,10 +201,14 @@ impl Field {
     }
 
     /// The crates' waves: shut and with their clock when they are said to be coming, open when they are there.
-    fn crates(&mut self, now: Millis, special: bool, later: Option<Wave>) {
+    fn crates(&mut self, now: Millis, special: bool, later: Option<Wave>, ends_at: Option<Millis>) {
         let (said, c) = if special { (SPECIAL, &self.special) } else { (HEAVY, &self.heavy) };
         let Some(wave) = c.next else { return };
         let (since, spawn) = (c.since, c.since + wave.spawn);
+        // What would come as the time is over is not said to be coming.
+        if c.coming.is_none() && ends_at.is_some_and(|end| spawn >= end) {
+            return;
+        }
         if c.coming.is_none() && now >= since + wave.warn {
             let missing: Vec<RowKey> = c.rows.iter().copied().filter(|k| self.things.get(k).is_none_or(|t| !t.present || t.gone)).collect();
             for k in &missing {
@@ -280,7 +218,7 @@ impl Field {
             }
             if !missing.is_empty() {
                 tracing::info!("⭐ crucible: {} crate(s) are coming: {}", missing.len(), said.warning);
-                self.say(said.warning);
+                self.said.push(said.warning);
             }
             let c = if special { &mut self.special } else { &mut self.heavy };
             c.coming = Some(missing);
@@ -291,6 +229,9 @@ impl Field {
         let c = if special { &mut self.special } else { &mut self.heavy };
         let there = c.coming.take().unwrap_or_default();
         (c.since, c.next) = (spawn, later);
+        if !special {
+            self.heavy_left = self.heavy_left.saturating_sub(1);
+        }
         for k in &there {
             if let Some(t) = self.things.get_mut(k) {
                 (t.usable, t.clock) = (Some(true), None);
@@ -298,7 +239,7 @@ impl Field {
         }
         if !there.is_empty() {
             tracing::info!("⭐ crucible: {} crate(s) are there: {}", there.len(), said.spawn);
-            self.say(said.spawn);
+            self.said.push(said.spawn);
         }
     }
 
@@ -306,10 +247,6 @@ impl Field {
     fn put(&mut self, key: RowKey, place: i32, usable: Option<bool>, clock: Option<(Millis, Millis)>) {
         let t = self.things.entry(key).or_default();
         *t = Thing { incarnation: t.incarnation + 1, place, present: true, usable, clock, stood: false, gone: false };
-    }
-
-    fn say(&mut self, name: &str) {
-        self.said.push(fnv1(name));
     }
 
     /// The console that simulates the match says whether the `incarnation`th object of a row stands. One it had made and has no
@@ -343,9 +280,9 @@ impl Field {
         out
     }
 
-    /// The incidents said so far, by name hash.
-    pub fn said(&self) -> &[u32] {
-        &self.said
+    /// The incidents to be said since the last time.
+    pub fn take_said(&mut self) -> Vec<&'static str> {
+        std::mem::take(&mut self.said)
     }
 }
 
@@ -354,48 +291,44 @@ mod tests {
     use super::*;
 
     const GROUP: u32 = 0x5A5A_0001;
+
     /// Test numbers, not the game's.
-    const CLASH: u32 = 0x11;
-    const ROUNDS: u32 = 0x12;
-
-    fn options() -> ModeOptions {
-        let line = |mode: u32, all: &[(&str, &str, f64)]| {
-            let o: Vec<String> = all.iter().map(|(n, k, v)| format!("{:#010x}:{k}:{v}", fnv1(n))).collect();
-            format!("{mode:#010x}\t{}\n", o.join(","))
-        };
-        let crates = |heavy: f64, warn: f64| {
-            vec![
-                ("special_ammo_initial_respawn_warn_time", "i", 4.0),
-                ("special_ammo_initial_respawn_time", "i", 10.0),
-                ("special_ammo_respawn_warn_time", "i", 14.0),
-                ("special_ammo_respawn_time", "i", 20.0),
-                ("heavy_ammo_warn_time", "i", warn),
-                ("heavy_ammo_respawn_time", "i", heavy),
-            ]
-        };
-        let mut rounds = crates(5.0, 1.0);
-        rounds.extend([("neutral_heavy_ammo", "b", 1.0), ("heavy_ammo_score_threshold", "i", 2.0)]);
-        let text = format!("# c\nmode\toptions\n{}{}0x00000014\t0x942770c1:h:0x39774ee1\n", line(CLASH, &crates(50.0, 40.0)), line(ROUNDS, &rounds));
-        ModeOptions::parse(&text).unwrap()
-    }
-
-    fn rows() -> BTreeMap<String, RowKey> {
-        let names = [
-            ("pvp_controller.pvp_announcer_shaxx", 4),
-            ("special_ammo_manager.special_ammo[0]", 4),
-            ("special_ammo_manager.special_ammo[1]", 4),
-            ("heavy_ammo_manager.heavy_ammo_spawner[0]", 4),
-            ("heavy_ammo_manager.heavy_ammo_spawner[1]", 4),
-            ("heavy_ammo_manager.neutral_heavy_spawner", 4),
-            ("special_ammo_manager.ho_locked_effect", 24),
-            ("special_ammo_manager.of_ammo_filter", 33),
-            ("special_ammo_manager.of_empty_filter", 33),
+    fn clash(heavy_most: f64) -> FieldRules {
+        let delays = [
+            ("special_first_warned", 4.0), ("special_first", 10.0), ("special_warned", 14.0), ("special_every", 20.0),
+            ("heavy_warned", 40.0), ("heavy_every", 50.0), ("heavy_most", heavy_most),
         ];
-        names.iter().enumerate().map(|(i, (n, kind))| (n.to_string(), RowKey { group: GROUP, kind: *kind, index: i as i16 })).collect()
+        FieldRules::of(&delays.map(|(n, v)| (n.to_string(), v)).into())
     }
 
-    fn field(mode: u32) -> Field {
-        Field::new(&rows(), FieldRules::of(&options(), mode, mode == ROUNDS), |_| true)
+    fn rounds() -> FieldRules {
+        FieldRules { heavy: Some(Wave { warn: 1_000, spawn: 5_000 }), neutral_heavy: true, heavy_wins: 2, ..clash(1.0) }
+    }
+
+    fn object_row(index: i16) -> RowKey {
+        RowKey { group: GROUP, kind: 4, index }
+    }
+
+    const VOICE: i16 = 0;
+    const BOX: i16 = 1;
+    const OTHER: i16 = 2;
+    const HEAVY_BOX: i16 = 3;
+    const MIDDLE: i16 = 5;
+
+    fn rows() -> ModeRows {
+        let [effect, filter, empty] = [(24, 6), (33, 7), (33, 8)].map(|(kind, index)| RowKey { kind, ..object_row(index) });
+        ModeRows {
+            announcer: Some(object_row(VOICE)),
+            special: vec![object_row(BOX), object_row(OTHER)],
+            heavy: vec![object_row(HEAVY_BOX), object_row(HEAVY_BOX + 1)],
+            heavy_alone: Some(object_row(MIDDLE)),
+            special_lock: Some((effect, filter, empty)),
+            ..ModeRows::default()
+        }
+    }
+
+    fn field(rules: FieldRules) -> Field {
+        Field::new(&rows(), rules, |_| true)
     }
 
     fn play(round: u32) -> MatchPhase {
@@ -403,8 +336,8 @@ mod tests {
     }
 
     /// `(incarnation, present, usable)` of a row's object.
-    fn object(f: &Field, name: &str) -> Option<(u32, bool, Option<bool>)> {
-        let key = rows()[name];
+    fn object(f: &Field, index: i16) -> Option<(u32, bool, Option<bool>)> {
+        let key = object_row(index);
         f.puts().into_iter().find_map(|(k, p)| match p {
             Put::Object { incarnation, present, usable, .. } if k == key => Some((incarnation, present, usable)),
             _ => None,
@@ -412,7 +345,7 @@ mod tests {
     }
 
     fn locked(f: &Field) -> usize {
-        let (effect, all) = (rows()["special_ammo_manager.ho_locked_effect"], f.puts());
+        let (effect, all) = (rows().special_lock.unwrap().0, f.puts());
         let Some(Put::HopOn { filter, .. }) = all.iter().find(|(k, _)| *k == effect).map(|(_, p)| p.clone()) else { panic!("no lock") };
         match all.iter().find(|(k, _)| *k == filter) {
             Some((_, Put::Filter(objects))) => objects.len(),
@@ -420,34 +353,28 @@ mod tests {
         }
     }
 
-    const VOICE: &str = "pvp_controller.pvp_announcer_shaxx";
-    const BOX: &str = "special_ammo_manager.special_ammo[0]";
-    const OTHER: &str = "special_ammo_manager.special_ammo[1]";
-    const HEAVY_BOX: &str = "heavy_ammo_manager.heavy_ammo_spawner[0]";
-    const MIDDLE: &str = "heavy_ammo_manager.neutral_heavy_spawner";
-
     #[test]
     fn a_crate_is_said_to_come_then_opens_and_only_one_that_is_gone_comes_again() {
-        let mut f = field(CLASH);
+        let mut f = field(clash(2.0));
         f.tick(500, &MatchPhase::Lobby, 0);
         assert_eq!(object(&f, VOICE), None);
         f.tick(700, &MatchPhase::Countdown { starts_at: 1_000 }, 0);
         assert_eq!(object(&f, VOICE), Some((1, true, None)), "there before the first word");
         f.tick(1_000, &play(1), 0);
-        assert_eq!((object(&f, BOX), locked(&f), f.said().len()), (None, 0, 0), "nothing before the warning");
+        assert_eq!((object(&f, BOX), locked(&f), f.take_said().len()), (None, 0, 0), "nothing before the warning");
         f.tick(5_000, &play(1), 0);
         assert_eq!((object(&f, BOX), locked(&f)), (Some((1, true, Some(false))), 2), "there, shut, with the lock's effect on it");
         let clock = f.puts().into_iter().find_map(|(k, p)| match p {
-            Put::Object { clock, .. } if k == rows()[BOX] => clock,
+            Put::Object { clock, .. } if k == object_row(BOX) => clock,
             _ => None,
         });
         assert_eq!(clock, Some((5_000, 11_000)));
-        assert_eq!(f.said(), [fnv1("pvp_special_ammo_warning")]);
+        assert_eq!(f.take_said(), ["pvp_special_ammo_warning"]);
         f.tick(11_000, &play(1), 0);
         assert_eq!((object(&f, BOX), locked(&f)), (Some((1, true, Some(true))), 0));
-        assert_eq!(f.said().last(), Some(&fnv1("pvp_special_ammo_spawn")));
+        assert_eq!(f.take_said(), ["pvp_special_ammo_spawn"]);
         // One is opened, the other is not.
-        let key = rows()[BOX];
+        let key = object_row(BOX);
         f.heard(&key, 1, false);
         f.heard(&key, 1, true);
         f.heard(&key, 1, false);
@@ -460,21 +387,21 @@ mod tests {
         // A word about the one before does not take the new one away.
         f.heard(&key, 1, false);
         f.tick(45_000, &play(1), 0);
-        let special = f.said().iter().filter(|s| [SPECIAL.warning, SPECIAL.spawn].map(fnv1).contains(s)).count();
-        assert_eq!((object(&f, BOX), special), (Some((2, true, Some(true))), 4), "nothing is missing: nothing is said");
+        let special = f.take_said().iter().filter(|s| [SPECIAL.warning, SPECIAL.spawn].contains(s)).count();
+        assert_eq!((object(&f, BOX), special), (Some((2, true, Some(true))), 2), "nothing is missing: nothing is said");
     }
 
     #[test]
     fn the_heavy_ammunition_comes_for_both_sides_and_again() {
-        let mut f = field(CLASH);
+        let mut f = field(clash(2.0));
         f.tick(0, &play(1), 0);
         f.tick(39_999, &play(1), 0);
         assert_eq!(object(&f, HEAVY_BOX), None);
         f.tick(40_000, &play(1), 0);
         f.tick(50_000, &play(1), 0);
         assert_eq!((object(&f, HEAVY_BOX), object(&f, MIDDLE)), (Some((1, true, Some(true))), None));
-        assert!(f.puts().iter().any(|(k, p)| *k == rows()[HEAVY_BOX] && matches!(p, Put::Object { place: ANY_PLACE, .. })));
-        let key = rows()[HEAVY_BOX];
+        assert!(f.puts().iter().any(|(k, p)| *k == object_row(HEAVY_BOX) && matches!(p, Put::Object { place: ANY_PLACE, .. })));
+        let key = object_row(HEAVY_BOX);
         f.heard(&key, 1, true);
         f.heard(&key, 1, false);
         f.tick(90_000, &play(1), 0);
@@ -482,22 +409,29 @@ mod tests {
         assert_eq!(object(&f, HEAVY_BOX), Some((2, true, Some(true))));
         f.tick(100_100, &MatchPhase::Ended, 0);
         assert_eq!(object(&f, HEAVY_BOX), Some((2, true, Some(true))), "the end leaves everything as it is");
-        // Where it comes after five minutes it comes once.
-        let rules = FieldRules { heavy: Some(Wave { warn: 285_000, spawn: 300_000 }), ..FieldRules::of(&options(), CLASH, false) };
-        let mut f = Field::new(&rows(), rules, |_| true);
-        f.tick(0, &play(1), 0);
-        f.tick(285_000, &play(1), 0);
-        f.tick(300_000, &play(1), 0);
-        f.heard(&key, 1, true);
-        f.heard(&key, 1, false);
-        f.tick(585_000, &play(1), 0);
-        f.tick(600_000, &play(1), 0);
-        assert_eq!(object(&f, HEAVY_BOX), Some((1, true, Some(true))));
+        // Two was its most.
+        f.heard(&key, 2, true);
+        f.heard(&key, 2, false);
+        f.tick(140_000, &play(1), 0);
+        f.tick(150_000, &play(1), 0);
+        assert_eq!(object(&f, HEAVY_BOX).map(|o| o.0), Some(2));
+    }
+
+    #[test]
+    fn what_would_come_as_the_time_is_over_is_not_said_to_be_coming() {
+        let said = |ends_at| {
+            let mut f = field(clash(1.0));
+            for now in [0, 40_000, 50_000] {
+                f.tick(now, &MatchPhase::Playing { round: 1, ends_at: Some(ends_at) }, 0);
+            }
+            f.take_said().into_iter().filter(|s| s.starts_with("pvp_heavy")).count()
+        };
+        assert_eq!([said(50_000), said(50_001)], [0, 2]);
     }
 
     #[test]
     fn a_round_has_its_heavy_ammunition_in_the_middle_once_a_side_is_far_enough() {
-        let mut f = field(ROUNDS);
+        let mut f = field(rounds());
         f.tick(0, &play(1), 0);
         f.tick(30_000, &play(1), 0);
         assert_eq!((object(&f, MIDDLE), object(&f, HEAVY_BOX)), (None, None), "nobody has won two");
@@ -509,7 +443,7 @@ mod tests {
         assert_eq!(object(&f, MIDDLE), Some((1, true, Some(false))));
         f.tick(45_000, &play(2), 2);
         assert_eq!(object(&f, MIDDLE), Some((1, true, Some(true))));
-        let key = rows()[MIDDLE];
+        let key = object_row(MIDDLE);
         f.heard(&key, 1, true);
         f.heard(&key, 1, false);
         f.tick(80_000, &play(2), 2);
@@ -518,38 +452,37 @@ mod tests {
 
     #[test]
     fn what_a_map_has_taken_away_stays_away() {
-        let gone = rows()[BOX];
-        let mut f = Field::new(&rows(), FieldRules::of(&options(), CLASH, false), |k| *k != gone);
+        let gone = object_row(BOX);
+        let mut f = Field::new(&rows(), clash(1.0), |k| *k != gone);
         f.tick(0, &play(1), 0);
         f.tick(10_000, &play(1), 0);
         assert_eq!((object(&f, BOX), object(&f, OTHER)), (None, Some((1, true, Some(true)))));
     }
 
-    /// The names above are the content's: every Crucible record has the crates' times.
+    /// Every Crucible record has the crates' times, and every map the crates.
     #[test]
     fn the_contents_records_have_these_options() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578");
-        let o = ModeOptions::parse(&std::fs::read_to_string(root.join("activities/mode-options.tsv")).unwrap()).unwrap();
         let data = crate::pvp_driver::tests::data();
-        let mut neutral = 0;
+        let (mut neutral, mut none) = (0, 0);
         for r in &data.records.rules {
-            let f = FieldRules::of(&o, r.hash, false);
+            let f = FieldRules::of(&r.delays);
             let (first, later) = f.special.unwrap_or_else(|| panic!("{:#010x}: no special ammunition", r.hash));
             let heavy = f.heavy.unwrap();
             for w in [first, later, heavy] {
                 assert!(w.warn < w.spawn && w.spawn > 0, "{:#010x}: {w:?}", r.hash);
             }
             // Mayhem's, and a Supremacy with a Mayhem's times.
-            assert_eq!(heavy.spawn < HEAVY_ONCE && !f.neutral_heavy, r.time_limit_s == 420, "{:#010x}", r.hash);
+            assert_eq!(f.heavy_most > 1, r.time_limit_s == 420, "{:#010x}", r.hash);
+            none += usize::from(f.heavy_most == 0);
             neutral += usize::from(f.neutral_heavy);
             assert_eq!(f.neutral_heavy, f.heavy_wins > 0, "{:#010x}", r.hash);
             assert_eq!(f.neutral_heavy, data.mode_of_record(r.hash).unwrap().rounds.is_some(), "{:#010x}", r.hash);
         }
-        assert!(neutral > 0);
-        let maps = map_rows(&std::fs::read_to_string(root.join("scripts/crucible-rows.tsv")).unwrap()).unwrap();
-        for (world, m) in maps.iter().filter(|(w, _)| !w.starts_with("pvp_srl")) {
-            let f = Field::new(m, FieldRules::of(&o, data.records.rules[0].hash, false), |_| true);
-            assert!(f.special.rows.len() >= 3 && f.heavy_sides.len() == 2 && f.heavy_neutral.len() == 1 && f.lock.is_some(), "{world}");
+        assert!(neutral > 0 && none > 0);
+        let text = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578/scripts/crucible-rows.tsv")).unwrap();
+        for (world, m) in crate::pvp_objectives::rows(&text).unwrap().iter().filter(|(w, _)| !w.starts_with("pvp_srl")) {
+            let f = Field::new(m, FieldRules::of(&data.records.rules[0].delays), |_| true);
+            assert!(f.special.rows.len() >= 3 && f.heavy_sides.len() == 2 && f.heavy_neutral.len() == 1 && f.lock.is_some() && f.voice.is_some(), "{world}");
             assert!(f.special.rows.len() <= crate::row_encoders::FILTER_CAPACITY, "{world}");
         }
     }

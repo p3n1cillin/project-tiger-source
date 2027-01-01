@@ -35,9 +35,8 @@
 //! | `D1_AH_CRUCIBLE_COLUMNS` | The scoreboard's column table ([`crate::scoreboard_rows::Columns`]) |
 //! | `D1_AH_CRUCIBLE_SCORE_TO_WIN` | The int typed value's tag: send `score_to_win` (needs `D1_RSAT_NATIVE=1`; the client's codec has no int typed value registered) |
 //! | `D1_AH_CRUCIBLE_COUNTDOWN_LIFETIME=0`, `_COUNTDOWN_MS`, `_REMATCH_MS`, `_TRIALS_TICKET` | [`crate::pvp_driver::DriverConfig`] |
-//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in Salvage a Relic, its zone and its probe; in Rift the Spark and both Rifts; in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`); in every mode the ammo crates. Unset: a map has none |
+//! | `D1_AH_CRUCIBLE_ZONES` | `crucible-rows.tsv`, each map's rows by the mode they belong to: what a mode plays for is put out when play starts ([`crate::pvp_objectives`]), and scores by what its objects report. In a mode that plays for zones, the map's own three (`dominion.zones`); in Salvage a Relic, its zone and its probe; in Rift the Spark and both Rifts; in a mode played in rounds the zone that decides one once its time is over (`elimination.tiebreaker`); in every mode the ammo crates, at the times of its record ([`crate::pvp_field`]). Unset: a map has none |
 //! | `D1_AH_CRUCIBLE_ANNOUNCE=1` | The mode's name and its beginning ([`crate::pvp_objectives::announcements`]), who leads, the clock's calls and the end are said to every client |
-//! | `D1_AH_CRUCIBLE_FIELD`, `D1_AH_CRUCIBLE_OPTIONS` | `crucible-rows.tsv` and `mode-options.tsv`: the match puts out its map's ammunition crates, at the times of the mode's record ([`crate::pvp_field`]). Either unset: a map has none |
 //! | `D1_AH_CRUCIBLE_IS_FFA=1` | A free-for-all launch's activity state sets the client's `is_ffa` option (off by default) |
 //! | `D1_AH_CRUCIBLE_PLAYER_TEAM` | One spawn team (player bundle A `+0x38`) for every player; unset: each player's match team |
 //! | `D1_AH_PLAYLIST_ACTIVITIES` | Comma-separated activity indices (Private Match game types: Control = 401, ...). When the launched activity is one, the global activity state also names it at `+0x682` (entry 0 at `+0x684`), where the client takes the match mode from ([`crate::messages::GlobalActivityState::set_playlist`]). Unset: those bytes stay as they were |
@@ -52,7 +51,7 @@ use std::time::{Duration, Instant};
 use crate::checkpoints::CharacterId;
 use crate::messages::ClientMessage;
 use crate::pvp_driver::{Member, Publish, SharedRegistry};
-use crate::pvp_objectives::{self, Ammo, Heard, ModeRows, Said, Shown, Stage};
+use crate::pvp_objectives::{self, Heard, ModeRows, Said, Shown, Stage};
 use crate::pvp_field::{Field, FieldRules, Put};
 use crate::row_encoders::{lifetime_image, CodecDone, CodecJob, CodecWorker, KIND_SCOREBOARD, TAG_LIFETIME};
 use crate::rows::{FramePlan, Row, RowKey, RowTable};
@@ -151,8 +150,6 @@ pub struct CrucibleConfig {
     pub objects: HashMap<String, ModeRows>,
     /// The columns of the modes played in rounds; [`Self::columns`] for both when a file names them.
     pub round_columns: Columns,
-    /// `D1_AH_CRUCIBLE_FIELD` and `_OPTIONS`: each map's rows by name, and the options of the game's mode records.
-    pub field: Option<(HashMap<String, std::collections::BTreeMap<String, RowKey>>, crate::pvp_field::ModeOptions)>,
 }
 
 impl std::fmt::Debug for CrucibleConfig {
@@ -230,13 +227,6 @@ impl CrucibleConfig {
                 }
                 None => HashMap::new(),
             },
-            field: match (var("D1_AH_CRUCIBLE_FIELD"), var("D1_AH_CRUCIBLE_OPTIONS")) {
-                (Some(rows), Some(options)) => {
-                    let read = |p: &str| std::fs::read_to_string(p.trim()).map_err(|e| format!("{p}: {e}"));
-                    Some((crate::pvp_field::map_rows(&read(&rows)?)?, crate::pvp_field::ModeOptions::parse(&read(&options)?)?))
-                }
-                _ => None,
-            },
         }))
     }
 
@@ -298,15 +288,12 @@ pub struct CrucibleConn {
     /// The client has reported from the world (udt 6): what is said before that it does not hear (state.rs).
     pub in_world: bool,
     warned_no_board: bool,
-    /// What the match's things were last put in the table as, and how many of its incidents this client has been told.
+    /// What the match's crates were last put in the table as.
     field_puts: HashMap<RowKey, (Put, Vec<u8>)>,
-    field_said: Option<usize>,
     /// Whether the mode is played in rounds.
     rounds: bool,
     /// How many times the zone that decides a round was put out.
     tiebreaks: u32,
-    /// The ammo crates this client has been given.
-    ammo: Ammo,
     /// The zones this member's game has said anything of.
     zones_said: std::collections::BTreeSet<usize>,
     /// The match's last lifetime as this connection has it, with `score_to_win`.
@@ -364,10 +351,8 @@ impl CrucibleConn {
             in_world: false,
             warned_no_board: false,
             field_puts: HashMap::new(),
-            field_said: None,
             rounds: false,
             tiebreaks: 0,
-            ammo: Ammo::default(),
             zones_said: Default::default(),
             lifetime_now: (0, None),
             restart: None,
@@ -496,7 +481,6 @@ impl CrucibleConn {
                         }
                         if let Some(m) = line.as_ref().and_then(|l| self.config.objects.get(&l.world.world)) {
                             d.set_places(if d.mode().objective.as_deref() == Some("sparks") { usize::from(m.spark.is_some() && m.rifts.len() == 2) } else { m.relics.len() });
-                            d.set_ammo(!m.heavy.is_empty() && !m.special.is_empty());
                         }
                     }
                     Ok(())
@@ -551,7 +535,6 @@ impl CrucibleConn {
                 self.says.clear();
                 self.in_world = false;
                 self.field_puts.clear();
-                self.field_said = None;
             }
             // the client's own cues that it (re)built its world: send everything again.
             ClientMessage::RequestStateRefresh { .. } | ClientMessage::ClientAuthoritativeDataUpdate { .. } if self.active() => {
@@ -680,12 +663,6 @@ impl CrucibleConn {
                 self.put_row(key, crate::row_encoders::TAG_OBJECT, crate::row_encoders::tiebreaker_zone(self.tiebreaks, crate::row_encoders::Turn::Gone));
             }
         }
-        // The crates of the round that is over are gone with it.
-        if let (1.., Some(a)) = (self.ammo.special, self.activity.as_ref()) {
-            for key in self.config.objects.get(&a.world.world).map(|m| m.special.clone()).unwrap_or_default() {
-                self.put_row(key, crate::row_encoders::TAG_OBJECT, crate::row_encoders::Turn::Gone.object(self.ammo.special, 0));
-            }
-        }
         self.standing_clock();
         self.set_lifetime_row(0);
         self.rows.restart_generation(epoch);
@@ -793,7 +770,6 @@ impl CrucibleConn {
             _ => {
                 self.queue.clear();
                 self.play_at = None;
-                self.ammo = Ammo::default();
                 // What was said before play began, this client hears once it is in the world. A game that loads longer than the countdown
                 // first asks when play has just begun, always so in a match of one: it hears that it begins.
                 let said = d.published().iter().filter_map(|p| if let Publish::Say(s) = p { Some(*s) } else { None });
@@ -881,7 +857,6 @@ impl CrucibleConn {
                 }
                 Publish::Say(_) => {}
                 Publish::Show(s) => self.show(s),
-                Publish::Ammo(a) => self.put_ammo(a),
                 Publish::Scoreboard(s) => {
                     let Some(key) = self.scoreboard else { continue };
                     let ids = &self.identities;
@@ -901,25 +876,6 @@ impl CrucibleConn {
         let map = self.config.objects.get(&self.activity.as_ref()?.world.world)?;
         let r = self.config.registry.lock().ok()?;
         (r.get(self.host?)?.mode().objective.as_deref() == Some(what)).then_some(map)
-    }
-
-    /// The ammo crates: each time they come, another one at each place.
-    fn put_ammo(&mut self, a: Ammo) {
-        use crate::row_encoders as re;
-        let Some(map) = self.activity.as_ref().and_then(|l| self.config.objects.get(&l.world.world)).cloned() else { return };
-        let (heavy, special) = (a.heavy.saturating_sub(self.ammo.heavy), a.special.saturating_sub(self.ammo.special));
-        self.ammo = a;
-        if heavy > 0 {
-            let crates = if a.alone { map.heavy_alone.map(|k| (k, 0)).into_iter().collect() } else { map.heavy };
-            for (key, place) in crates {
-                self.put_row(key, re::TAG_OBJECT, re::Turn::There.object(a.heavy, place));
-            }
-        }
-        if special > 0 {
-            for key in map.special {
-                self.put_row(key, re::TAG_OBJECT, re::Turn::There.object(a.special, 0));
-            }
-        }
     }
 
     /// Put out what the match plays for, as every client is shown it.
@@ -1079,24 +1035,20 @@ impl CrucibleConn {
         }
     }
 
-    /// Bring the match's crates into this client's table, and tell it what is said of them ([`crate::pvp_field`]).
+    /// Bring the match's crates into this client's table ([`crate::pvp_field`]).
     fn sync_field(&mut self, now: Instant) {
         let config = Arc::clone(&self.config);
-        let (Some((maps, options)), Some(host), Some(a)) = (config.field.as_ref(), self.host, self.activity.as_ref()) else { return };
+        let (Some(host), Some(rows)) = (self.host, self.activity.as_ref().and_then(|a| config.objects.get(&a.world.world))) else { return };
         let ms = config.ms(now);
-        let (puts, said) = {
+        let puts = {
             let Ok(mut r) = config.registry.lock() else { return };
             let Some(d) = r.get_mut(host) else { return };
             if d.field().is_none() {
-                let Some(rows) = maps.get(&a.world.world) else { return };
-                let rules = FieldRules::of(options, d.record().unwrap_or(0), d.mode().rounds.is_some());
                 // A list that serves a row as taken away has its reason (a map made anew has fewer crates).
                 let there = |k: &RowKey| self.rows.get(k).is_some_and(|r| r.a.as_ref().is_none_or(|(_, v)| v.get(8) != Some(&0)));
-                d.set_field(Field::new(rows, rules, there));
+                d.set_field(Field::new(rows, FieldRules::of(&d.mode().delays), there));
             }
-            let Some(f) = d.field() else { return };
-            let from = *self.field_said.get_or_insert(f.said().len());
-            (f.puts(), f.said().get(from..).unwrap_or(&[]).to_vec())
+            d.field().map(Field::puts).unwrap_or_default()
         };
         for (key, put) in puts {
             let held = self.rows.get(&key).and_then(|r| r.a.as_ref());
@@ -1111,14 +1063,11 @@ impl CrucibleConn {
                     continue;
                 }
             };
-            let Some(row) = self.rows.get(&key) else { continue };
-            let row = Row { has_a: true, has_b: row.has_b, a: Some((tag, image.clone())), b: row.b.clone() };
-            self.rows.set(key, row);
+            if self.rows.get(&key).is_none() {
+                continue;
+            }
+            self.put_row(key, tag, image.clone());
             self.field_puts.insert(key, (put, image));
-        }
-        for name in said {
-            self.field_said = self.field_said.map(|n| n + 1);
-            self.tell(name);
         }
     }
 
@@ -1128,25 +1077,9 @@ impl CrucibleConn {
         t.saturating_sub((ago / 100) as u32)
     }
 
-    /// Say an incident that is about nobody to this client: the head alone, which names this host.
-    fn tell(&mut self, name: u32) {
-        let (Some(host), Some(id)) = (self.host, self.config.catalog.index_of(name)) else {
-            tracing::warn!("crucible: no incident of 56578 is named {name:#010x}; not said");
-            return;
-        };
-        if self.config.catalog.payload_selector(id) != Some(0) {
-            tracing::warn!("crucible: incident {id} ({name:#010x}) is about somebody; not said");
-            return;
-        }
-        self.incident_word = self.incident_word.wrapping_add(1);
-        let head = crate::script_bridge::host_incident_head(self.incident_word, host);
-        self.incidents.push_back(crate::state::incident_image(id, &head));
-        tracing::info!("⭐ crucible: incident {id} ({name:#010x}) for {:#x}", self.me.unwrap_or(0));
-    }
-
     /// The console that simulates the match says which of its objects stand.
     fn field_reports(&self, rows: &[crate::sense::RowStateSense], now: Instant) {
-        let (Some(host), Some(me), true) = (self.host, self.me, self.config.field.is_some()) else { return };
+        let (Some(host), Some(me), true) = (self.host, self.me, !self.config.objects.is_empty()) else { return };
         let Ok(mut r) = self.config.registry.lock() else { return };
         let Some(d) = r.get_mut(host).filter(|d| d.physics_host().is_none_or(|h| h == me)) else { return };
         for s in rows.iter().filter(|s| s.kind == crate::row_encoders::KIND_OBJECT) {
@@ -1571,7 +1504,6 @@ mod tests {
         epoch: Instant,
         line: CrucibleActivity,
         objects: HashMap<String, ModeRows>,
-        field: Option<(HashMap<String, std::collections::BTreeMap<String, RowKey>>, crate::pvp_field::ModeOptions)>,
     }
 
     impl Bench {
@@ -1587,7 +1519,7 @@ mod tests {
             let r: Arc<Mutex<dyn ActivityRewards + Send>> = rewards.clone();
             let registry = MatchRegistry::shared(Shared::new(d, config, Some(r)));
             let line = CrucibleActivity::parse(&format!("470 crucible_map {GROUP:#x} list.txt hash={map:#x} playlist={playlist:#x}"), &base(), &|_| Ok(LIST.to_string()), None).unwrap();
-            Self { registry, rewards, wire: Arc::new(Mutex::new(Wire::default())), map, epoch: Instant::now(), line, objects: HashMap::new(), field: None }
+            Self { registry, rewards, wire: Arc::new(Mutex::new(Wire::default())), map, epoch: Instant::now(), line, objects: HashMap::new() }
         }
 
         fn conn(&self, n: usize) -> CrucibleConn {
@@ -1609,7 +1541,6 @@ mod tests {
                 matches_file: None,
                 epoch: self.epoch,
                 objects: self.objects.clone(),
-                field: self.field.clone(),
             };
             CrucibleConn::new(Arc::new(config))
         }
@@ -1863,24 +1794,66 @@ mod tests {
         assert!(told(1, 200_000, 230_000).is_empty());
     }
 
-    /// Every client has the crates at their places, and the one that simulates them makes a new one each time.
+    /// A crate comes shut and with its clock when the mode's record says, every client is told, and the console that simulates the match
+    /// says when it is gone: only that one comes again.
     #[test]
-    fn the_ammo_crates_are_put_out() {
-        let object = |index| RowKey { group: GROUP, kind: crate::row_encoders::KIND_OBJECT, index };
-        let map = ModeRows { heavy: vec![(object(32), 0), (object(33), 1)], heavy_alone: Some(object(34)), special: vec![object(36), object(37)], ..ModeRows::default() };
+    fn the_ammo_crates_are_put_out_told_and_heard() {
+        use crate::row_encoders as re;
+        let key = |kind, index| RowKey { group: GROUP, kind, index };
+        let object = |index| key(re::KIND_OBJECT, index);
+        let (effect, filter, empty) = (key(re::KIND_HOP_ON, 38), key(re::KIND_OBJECT_FILTER, 39), key(re::KIND_OBJECT_FILTER, 40));
+        let map = ModeRows {
+            heavy: vec![object(32), object(33)],
+            heavy_alone: Some(object(34)),
+            special: vec![object(36), object(37)],
+            special_lock: Some((effect, filter, empty)),
+            announcer: Some(object(41)),
+            ..ModeRows::default()
+        };
         let (b, mut conns) = on_a_map_with("mayhem", map);
-        let keys = [32, 33, 34, 36, 37].map(object);
-        let row = |c: &CrucibleConn, k| Some(a_of(c, k)).filter(|i| !i.is_empty()).map(|i| (i32_at(&i, 0), i32_at(&i, 4), i[8]));
-        run(&b, &mut conns, 1_600, 30_500);
-        assert!(conns.iter().all(|c| keys.iter().all(|k| row(c, *k).is_none())), "Mayhem's first after 30 s");
-        run(&b, &mut conns, 31_000, 91_500);
-        for c in &conns {
-            assert_eq!(keys.map(|k| row(c, k)), [Some((2, 0, 1)), Some((2, 1, 1)), None, Some((6, 0, 1)), Some((6, 0, 1))]);
+        let row = |c: &CrucibleConn, index| Some(a_of(c, object(index))).filter(|i| !i.is_empty()).map(|i| (i32_at(&i, 0), i32_at(&i, 4), i[8]));
+        let crates = |c: &CrucibleConn| [32, 33, 34, 36, 37].map(|i| row(c, i));
+        let catalog = Arc::clone(&conns[0].config);
+        let type_of = |name: &str| catalog.catalog.index_of(crate::incident_catalog::fnv1(name)).unwrap();
+        let ammo = ["pvp_special_ammo_warning", "pvp_special_ammo_spawn", "pvp_heavy_ammo_warning", "pvp_heavy_ammo_spawn"].map(type_of);
+        let told = |c: &mut CrucibleConn| std::iter::from_fn(|| c.take_said()).map(|s| s.0).filter(|t| ammo.contains(t)).collect::<Vec<_>>();
+        // Mayhem: special ammunition after 30 s, announced at 14, then each 30 s; heavy each 90 s, announced at 75.
+        run(&b, &mut conns, 1_500, 14_500);
+        for c in &mut conns {
+            assert_eq!((crates(c), row(c, 41), told(c)), ([None; 5], Some((1, 0, 1)), vec![]), "the announcer alone");
         }
-        let said: Vec<u32> = std::iter::from_fn(|| conns[0].take_said()).map(|s| s.0).collect();
-        assert!(said.ends_with(&[1797, 1202]), "{said:?}");
-        run(&b, &mut conns, 91_600, 181_500);
-        assert_eq!(row(&conns[1], object(33)), Some((4, 1, 1)), "another one");
+        run(&b, &mut conns, 14_500, 16_000);
+        for c in &mut conns {
+            let i = a_of(c, object(36));
+            assert_eq!((crates(c)[3], i32_at(&i, 0x20)), (Some((1, 0, 1)), 2), "there, with two commands");
+            assert_eq!((i32_at(&i, 0x30) as u32, i[0x40]), (re::TAG_INTERACTABLE_COMMAND, 1), "nobody can use it yet");
+            assert_eq!((i32_at(&i, 0x70) as u32, i[0xA0]), (re::TAG_COUNTDOWN_COMMAND, 1));
+            assert!((150..=160).contains(&i32_at(&i, 0x8C)), "16 seconds on its marker: {}", i32_at(&i, 0x8C));
+            assert_eq!((i32_at(&a_of(c, filter), 0), a_of(c, effect)[0xE]), (2, 39), "the lock is on both");
+            assert_eq!(told(c), ammo[..1]);
+        }
+        run(&b, &mut conns, 16_000, 32_000);
+        for c in &mut conns {
+            let i = a_of(c, object(36));
+            assert_eq!((i32_at(&i, 0), i[0x40], i[0x80], i[0xA0]), (1, 2, 0, 0), "the same one, open, its clock switched off");
+            assert_eq!(a_of(c, effect)[0xE], 40);
+            assert_eq!(told(c), ammo[1..2]);
+        }
+        let says = |c: &mut CrucibleConn, index, stands: u8, ms| {
+            let mut image = vec![0u8; 240];
+            (image[0], image[4]) = (1, stands);
+            c.row_states(&[crate::sense::RowStateSense { group: GROUP, kind: re::KIND_OBJECT, index, image }], b.at(ms));
+        };
+        says(&mut conns[0], 36, 1, 32_100);
+        says(&mut conns[0], 37, 1, 32_100);
+        says(&mut conns[0], 36, 0, 32_200);
+        // The other console has not made it yet: only the one that simulates the match is asked.
+        says(&mut conns[1], 37, 0, 32_200);
+        run(&b, &mut conns, 32_200, 92_000);
+        for c in &mut conns {
+            assert_eq!(crates(c), [Some((1, -1, 1)), Some((1, -1, 1)), None, Some((2, 0, 1)), Some((1, 0, 1))], "a new one for the one used, and the sides' heavy ones");
+            assert_eq!(told(c), [ammo[0], ammo[1], ammo[2], ammo[3]]);
+        }
     }
 
     /// A match of `mode` for two on a map that has `map`'s rows, past its countdown: play begins at 1 s.
@@ -1888,7 +1861,8 @@ mod tests {
         use crate::row_encoders as re;
         let mut b = Bench::new(mode, None, DriverConfig { countdown_ms: 1_000, announce: true, ..DriverConfig::default() });
         let players = (0..2).map(|index| RowKey { group: GROUP, kind: re::KIND_PLAYER_BUNDLE, index: 7 + index });
-        let crates = map.heavy.iter().map(|(k, _)| k).chain(&map.heavy_alone).chain(&map.special);
+        let lock: Vec<RowKey> = map.special_lock.iter().flat_map(|(e, f, none)| [*e, *f, *none]).collect();
+        let crates = map.heavy.iter().chain(&map.heavy_alone).chain(&map.special).chain(&map.announcer).chain(&lock);
         let own = map.relics.iter().chain(&map.capture_zone).chain(&map.probe).chain(&map.probe_users).chain(&map.spark).chain(&map.rifts).chain(crates).copied();
         for k in own.chain(players).chain([RowKey { group: GROUP, kind: re::KIND_HUD, index: 0 }]) {
             b.line.world.rows.push((k, Row { has_a: true, has_b: true, a: None, b: None }));
@@ -2069,69 +2043,6 @@ mod tests {
             let (t, body) = c.take_said().expect("the host says who did it");
             assert_eq!((t, crate::state::incident_player(&crate::state::incident_image(t, &body))), (0, Some(crate::pvp_driver::tests::id(2).to_be_bytes())));
         }
-    }
-
-
-    /// With `D1_AH_CRUCIBLE_FIELD` a map's crate comes shut and with its clock when the mode's record says, every client is told, and
-    /// the console that simulates the match says when it is gone.
-    #[test]
-    fn a_maps_crates_are_put_out_told_and_heard() {
-        use crate::row_encoders as re;
-        let key = |kind, index| RowKey { group: GROUP, kind, index };
-        let (crate_, effect, filter, empty) = (key(re::KIND_OBJECT, 5), key(re::KIND_HOP_ON, 6), key(re::KIND_OBJECT_FILTER, 7), key(re::KIND_OBJECT_FILTER, 8));
-        let mut b = Bench::new("clash", None, DriverConfig { countdown_ms: 1_000, ..DriverConfig::default() });
-        for k in [crate_, effect, filter, empty] {
-            b.line.world.rows.push((k, Row { has_a: true, has_b: k.kind == re::KIND_OBJECT, a: None, b: None }));
-        }
-        let names = [("special_ammo[0]", crate_), ("ho_locked_effect", effect), ("of_ammo_filter", filter), ("of_empty_filter", empty)];
-        let maps = HashMap::from([(b.line.world.world.clone(), names.iter().map(|(n, k)| (format!("special_ammo_manager.{n}"), *k)).collect())]);
-        let record = data().playlist(b.line.playlist.unwrap()).unwrap().record.unwrap();
-        // Test times: a warning after one second, there after three.
-        let h = |n: &str| crate::pvp::fnv1(n);
-        let options = format!("{record:#010x}\t{:#010x}:i:1,{:#010x}:i:3\n", h("special_ammo_respawn_warn_time"), h("special_ammo_respawn_time"));
-        b.field = Some((maps, crate::pvp_field::ModeOptions::parse(&options).unwrap()));
-        let mut conns: Vec<CrucibleConn> = (0..2).map(|n| b.conn(n)).collect();
-        b.registry.lock().unwrap().formed(crate::pvp_driver::MatchSetup { host: HOST, map: b.map, playlist: b.line.playlist.unwrap(), expected_players: Some(2), fireteams: vec![11, 22] });
-        for (n, c) in conns.iter_mut().enumerate() {
-            c.on_client_message(&join_request(&identity(n as u64 + 1, 11 * (n as u64 + 1)), 11 * (n as u64 + 1)), HOST, 470, Some(n), n == 0, b.at(0));
-        }
-        let word = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
-        let image = |c: &CrucibleConn, k: RowKey| c.rows().get(&k).unwrap().a.clone().unwrap_or_default().1;
-        run(&b, &mut conns, 0, 1_900);
-        assert!(image(&conns[0], crate_).is_empty(), "nothing before the warning");
-        run(&b, &mut conns, 1_900, 2_500);
-        for c in &mut conns {
-            let i = image(c, crate_);
-            assert_eq!((word(&i, 0), i[8], word(&i, 0x20)), (1, 1, 2), "there, with two commands");
-            assert_eq!((word(&i, 0x30), i[0x40]), (re::TAG_INTERACTABLE_COMMAND, 1), "nobody can use it yet");
-            assert_eq!((word(&i, 0x70), word(&i, 0x8C), i[0xA0]), (re::TAG_COUNTDOWN_COMMAND, 20, 1), "two seconds on its marker");
-            assert_eq!((word(&image(c, filter), 0), word(&image(c, effect), 8), image(c, effect)[0xE]), (1, GROUP, 7), "the lock is on it");
-            let told = c.take_incident().expect("the warning");
-            assert_eq!(word(&told, 4), c.config.catalog.index_of(h("pvp_special_ammo_warning")).unwrap());
-            assert_eq!(crate::state::incident_sender(&told), Some(HOST.to_be_bytes()));
-            assert!(c.take_incident().is_none());
-        }
-        run(&b, &mut conns, 2_500, 4_200);
-        for c in &mut conns {
-            let i = image(c, crate_);
-            assert_eq!((word(&i, 0), word(&i, 0x20), i[0x40]), (1, 2, 2), "the same one, open");
-            assert_eq!((word(&i, 0x70), i[0x80], i[0xA0]), (re::TAG_COUNTDOWN_COMMAND, 0, 0), "its clock switched off");
-            assert_eq!(image(c, effect)[0xE], 8);
-            assert!(c.take_incident().is_some());
-        }
-        let says = |c: &CrucibleConn, stands: u8, ms| {
-            let mut image = vec![0u8; 240];
-            (image[0], image[4]) = (1, stands);
-            c.row_states(&[crate::sense::RowStateSense { group: GROUP, kind: 4, index: 5, image }], b.at(ms));
-        };
-        says(&conns[0], 1, 4_300);
-        // The other console has not made it yet: only the one that simulates the match is asked.
-        says(&conns[1], 0, 4_400);
-        run(&b, &mut conns, 4_400, 5_200);
-        assert_eq!(word(&image(&conns[0], crate_), 0), 1);
-        says(&conns[0], 0, 5_250);
-        run(&b, &mut conns, 5_200, 8_200);
-        assert_eq!((word(&image(&conns[0], crate_), 0), word(&image(&conns[1], crate_), 0)), (2, 2), "a new one");
     }
 
     /// ⭐ A whole synthetic Elimination match: three a side, no respawns, rounds from the deaths
