@@ -267,7 +267,10 @@ impl Rule {
                 }
                 (faction.is_some() && t.bounties.get(&content).is_some_and(|b| b.rewards.iter().any(|r| crate::bounties::reward_progression(t, r.0) == faction))).into()
             }
-            (Event::Medal(name), rule) => rule.strip_prefix("medal:").is_some_and(|m| m.split('/').any(|m| m == name)).into(),
+            (Event::Medal(name), rule) => {
+                let (asked, each) = each_kill(rule.strip_prefix("medal:").unwrap_or_default());
+                if asked.split('/').any(|m| m == name) { each } else { 0 }
+            }
             (Event::Encounter(id), rule) => (rule.strip_prefix("encounter:") == Some(id)).into(),
             (Event::Match(word), rule) => {
                 let mut words = word.split(':').skip(1);
@@ -537,6 +540,12 @@ mod tests {
         let vandal = [Kills { count: 2, of: vec![812, 2920], playlist: 0 }];
         assert_eq!(counts(8240, Event::Kills(&vandal), &[at("Patrol Venus")]), [(0, 8)]);
         assert!(counts(8240, Event::Kills(&three), &[at("Patrol Venus")]).is_empty() && counts(8240, Event::Kills(&vandal), &[at("Patrol the Moon")]).is_empty());
+        // And twenty of a Fallen chest there; the Reconnaissance bounties take any chest and node of their place.
+        let gathers = |content: u16, word, place| counts(content, Event::Medal(word), &[at(place)]);
+        assert_eq!(gathers(8240, "chest_fallen", "Patrol Venus"), [(0, 20)]);
+        assert!(gathers(8240, "chest", "Patrol Venus").is_empty() && gathers(8240, "chest_fallen", "Patrol the Moon").is_empty());
+        let recon = crate::content::item_index(4_085_991_205).unwrap();
+        assert!(["chest", "chest_fallen", "node"].iter().all(|w| gathers(recon, w, "Patrol Venus") == [(0, 1)] && gathers(recon, w, "Patrol the Moon").is_empty()));
         assert!(counts(mars[0], Event::Kills(&three), &[]).is_empty(), "nowhere known: not counted");
     }
 
