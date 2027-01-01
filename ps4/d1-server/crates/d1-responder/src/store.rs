@@ -559,20 +559,9 @@ impl PlayerStore for WireStore {
         if self.profile.len() < e + 32 {
             return Err(StoreError::NotRepresentable("a profile this short"));
         }
-        match item {
-            Some(it) => {
-                self.profile[e..e + 2].copy_from_slice(&it.content.to_le_bytes());
-                self.profile[e + 8..e + 16].copy_from_slice(&it.instance.to_le_bytes());
-                // An instanced item is served with quantity 0 (the equip notes); a stack with its count.
-                let q = if it.instance != 0 { 0 } else { it.quantity };
-                self.profile[e + 0x10..e + 0x14].copy_from_slice(&q.to_le_bytes());
-            }
-            None => {
-                self.profile[e..e + 2].copy_from_slice(&EMPTY.to_le_bytes());
-                self.profile[e + 8..e + 16].fill(0);
-                self.profile[e + 0x10..e + 0x14].fill(0);
-            }
-        }
+        // An instanced item is served with quantity 0 (the equip notes); a stack with its count.
+        let (content, instance, q) = item.map_or((EMPTY, 0, 0), |it| (it.content, it.instance, if it.instance != 0 { 0 } else { it.quantity }));
+        crate::vendor::write_slot(&mut self.profile, s, content, instance, q);
         Ok(())
     }
     fn equipped(&self, chr: CharacterId) -> Vec<Instance> {

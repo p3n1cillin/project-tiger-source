@@ -115,9 +115,11 @@ impl Snapshot {
 
     fn write_profile_slot(&mut self, slot: u16, content: u16, instance: u64, quantity: u32, flags: u32) {
         let e = Self::entry(slot);
-        self.profile[e..e + 2].copy_from_slice(&content.to_le_bytes());
-        self.profile[e + 8..e + 16].copy_from_slice(&instance.to_le_bytes());
-        self.profile[e + 0x10..e + 0x14].copy_from_slice(&quantity.to_le_bytes());
+        let (c, i, q, _) = self.profile_slot(slot);
+        // A lock or a tracking mark (the flags alone) makes nothing newer.
+        if (c, i, q) != (content, instance, quantity) {
+            crate::vendor::write_slot(&mut self.profile, slot, content, instance, quantity);
+        }
         self.profile[e + 0x18..e + 0x1C].copy_from_slice(&flags.to_le_bytes());
         self.touch(Touch::Profile);
     }
