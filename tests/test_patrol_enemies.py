@@ -30,7 +30,7 @@ for line in sys.stdin:
     a = json.loads(line)['args']
     tag, out = int(a[a.index('--tag') + 1], 16), a[a.index('-o') + 1]
     src = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tags', f'{tag:08x}')
-    if os.path.exists(src) and os.path.exists(os.path.join(os.environ['D1_PKGDIR'], 'w_base_0.pkg')):
+    if os.path.exists(src) and any(os.path.exists(os.path.join(d, 'w_base_0.pkg')) for d in os.environ['D1_PKGDIR'].split(os.pathsep)):
         shutil.copy(src, out)
     print('\\x01D1-ORACLE-END', flush=True)
 '''
