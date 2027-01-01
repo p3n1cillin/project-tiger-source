@@ -51,7 +51,7 @@ and [the full-game coverage register](docs/COVERAGE.md), which gives every activ
 stands now, on build 56578 (the figures are filled in from the register every day):
 
 - **Story:** <!-- count:story -->42 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game, most of them finished by testers.
-- **Strikes, raids and Prison of Elders:** <!-- count:strike -->10 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game.
+- **Strikes, raids and Prison of Elders:** <!-- count:strike -->11 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game.
 - **Guardians:** all three classes can be created and are saved, with levels, Light, reputation, bounties, quests,
   vendors and loot.
 - **Playing together (beta):** fireteams, the Crucible and shared areas on the project's hosted servers.
