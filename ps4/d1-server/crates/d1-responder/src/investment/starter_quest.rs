@@ -1890,11 +1890,15 @@ mod tests {
         });
     }
 
+    fn subclass_of(grid: u32) -> &'static crate::rewards::tables::ItemDef {
+        crate::rewards::tables::tables().items.values().find(|i| i.talent_grid == grid && i.bucket == 3_284_755_031).unwrap()
+    }
+
     /// The Path of the Striker starts with the super and its sixth step ends with the last node; every first subclass has both.
     #[test]
     fn a_subclass_brings_its_quest() {
         with_knobs(|| for (line, grid) in PATHS {
-            let def = crate::rewards::tables::tables().items.values().find(|i| i.talent_grid == grid && i.bucket == 3_284_755_031).unwrap();
+            let def = subclass_of(grid);
             let content = crate::content::item_index(def.hash).unwrap();
             let nodes = &crate::rewards::tables::tables().grids[&grid].nodes;
             let supers: Vec<_> = nodes.iter().filter(|n| n.row == 0 && n.column == 3).collect();
@@ -2186,7 +2190,8 @@ mod tests {
     #[test]
     fn every_line_that_starts_by_itself_can_be_finished() {
         with_knobs(|| for line in STARTS.iter().map(|l| &l.0).chain([&RISE_OF_IRON.0]).chain(PATHS.iter().map(|p| &p.0)) {
-            let mut s = as_class(1);
+            let path = PATHS.iter().find(|p| p.0 == *line);
+            let mut s = as_class(path.map_or(1, |p| subclass_of(p.1).class_type as u32));
             let first = next_open(&s, *line, 0);
             crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
             for _ in 0..line_steps(*line).len() {
