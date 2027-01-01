@@ -23,7 +23,7 @@ int d1_upscale_offered(int kind);      // a player can choose this one
 
 // What the command stream says at two places of a frame. The words after a NOP packet's header.
 enum { D1_UP_MARK = 0x50553144 /* "D1UP" */, D1_UP_MARK_WORDS = 7 };
-enum { D1_UP_AA = 1, D1_UP_SCALE = 2 };
+enum { D1_UP_AA = 1, D1_UP_SCALE = 2, D1_UP_PLAIN = 3 };  // PLAIN: a SCALE where nothing is to be upscaled (a cinematic)
 typedef struct {
     u32 magic, what;
     u32 color, to;          // surfaces, as address >> 8. AA: the finished scene, and what the game's anti-aliasing puts it into. SCALE: that, and the display's
