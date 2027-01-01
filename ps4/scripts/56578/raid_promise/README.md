@@ -275,8 +275,9 @@ time each phase began and the assists. The replay supplies deliveries, throws, D
   Guard encounter bundles load only there while `z_guard` (176) is the region the state names point at.
   Confirm in the lab which slice set the client reports; the phase regions may need to change.
 - With weekly raid checkpoints enabled, finishing the Siege Engine saves the
-  Perfection Complex at the Guard caves. This keeps containment mandatory on
-  rejoin. Reaching the final Aksis phase advances the save to that fight.
+  Perfection Complex at the trench before the drop into the Server Farm: the
+  farm itself has only spawn points of the ways in, without ground below them
+  (Project Golden Age's lab). This keeps containment mandatory on rejoin. Reaching the final Aksis phase advances the save to that fight.
   Previously saved final-boss checkpoints cannot distinguish a skipped fight
   from a genuine clear and remain valid. Monitor activations are session-local.
   Exact retail spawn positions and checkpoint placement remain unverified.

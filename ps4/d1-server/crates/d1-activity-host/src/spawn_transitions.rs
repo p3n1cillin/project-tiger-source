@@ -165,9 +165,8 @@ mod tests {
     /// #1991, #2000: after the film the party stands at the temple's gate, not on the hill, where the area's `default` is.
     #[test]
     fn the_film_at_the_temples_gate_leaves_the_party_there() {
-        for (world, after) in [("act_moon_m5_strength", "phase_goto_strength"), ("act_moon_m1_launchtubes", "phase_door_launchtubes")] {
-            assert_eq!(phase(world, fnv1(after)), Some(fnv1("moon_m5_post_cutscene")), "{world}");
-        }
+        assert_eq!(phase("act_moon_m5_strength", fnv1("phase_goto_strength")), Some(fnv1("moon_m5_post_cutscene")));
+        assert_eq!(phase("act_moon_m1_launchtubes", fnv1("phase_door_launchtubes")), Some(0x8787_515c), "the recording's");
     }
 
     #[test]

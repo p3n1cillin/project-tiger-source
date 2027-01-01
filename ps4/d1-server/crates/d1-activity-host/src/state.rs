@@ -3514,7 +3514,10 @@ impl ActivityInstance {
         }
         let Some(bridge) = self.script_bridge.as_ref() else { return };
         let region = match bridge.phase_region() {
-            Some(region) => region,
+            Some(region) => {
+                self.spawn_phase = bridge.phase_name_hash();
+                region
+            }
             None => {
                 let Some((phase, area)) = crate::encounter_framework::ActivityRun::checkpoint_phase(def, fw.store.as_ref(), hash, leader, now) else { return };
                 let Some(region) = self.script_config.as_ref().and_then(|c| c.activities.get(&self.activity_index)).and_then(|a| a.region_named(&area)) else {
@@ -3523,6 +3526,8 @@ impl ActivityInstance {
                 };
                 tracing::info!("⭐ {} begins at the checkpoint: phase {phase}, region {region}", def.id);
                 bridge.set_start_phase(std::collections::HashMap::from([(self.activity_index, phase)]));
+                let name = def.script.as_ref().and_then(|s| s.phases.get(phase as usize));
+                self.spawn_phase = name.map(|n| crate::incident_catalog::fnv1(n));
                 region
             }
         };
@@ -8750,7 +8755,7 @@ mod tests {
         assert_eq!(lists(true, "patrol_deltas_com01", false, true, false), 6, "an answer from before the world was built");
     }
 
-    /// #2076: a raid begins at the encounter its first player reached this week, in that encounter's area.
+    /// #2076: a raid begins at the encounter its first player reached this week, in that encounter's area and at its own spawn point.
     #[test]
     fn a_raid_begins_at_the_checkpoint_of_the_week() {
         use crate::activity_driver::Framework;
@@ -8764,22 +8769,26 @@ mod tests {
             store.save(Checkpoint { key: CheckpointKey { character: player, activity_hash: hash }, encounter_index, encounter_id: encounter.into(), week });
             let fw = Framework { lib: lib.clone(), store, rewards: None, loot_push: None, hash_of_index: [(index, hash)].into() };
             let mut cfg = crate::script_bridge::tests::test_config(Arc::new(Mutex::new(crate::open_world::LoggedRewards)));
-            cfg.activities.insert(index, crate::script_bridge::tests::profile_activity(index).0);
+            let activity = crate::script_bridge::tests::profile_activity(index).0;
             let (mut i, _) = instance();
+            i.activity_name = activity.activity.clone();
+            cfg.activities.insert(index, activity);
             i.set_activity_index(index);
             i.set_script_bridge(Arc::new(cfg));
+            i.spawn_transitions = true;
             i.begin_raid_at(&fw, who, now);
-            i.start_region.map(|(r, _)| r)
+            i.start_region
         };
         let week = reset_week(now);
         let (crota, vault, fall, wrath) = (0x6D7C_C3BC, 0x9E80_E7C7, 0x3C98_FF0B, 0x19A3_BC56);
-        assert_eq!(begins(15, crota, "crota", week, player), Some(32));
-        assert_eq!(begins(12, vault, "templar", week, player), Some(128));
-        assert_eq!(begins(12, vault, "atheon", week, player), Some(144));
-        assert_eq!(begins(621, fall, "golgoroth", week, player), Some(32));
-        assert_eq!(begins(621, fall, "oryx", week, player), Some(120));
-        assert_eq!(begins(622, wrath, "vosik", week, player), Some(192));
-        assert_eq!(begins(622, wrath, "aksis", week, player), Some(72));
+        assert_eq!(begins(15, crota, "crota", week, player), Some((32, 0x10be_84b5)));
+        assert_eq!(begins(12, vault, "templar", week, player), Some((128, 0x6bd1_1a08)));
+        assert_eq!(begins(12, vault, "atheon", week, player), Some((144, 0x3d67_a168)));
+        assert_eq!(begins(621, fall, "golgoroth", week, player), Some((32, 0x2ec7_c3bd)));
+        assert_eq!(begins(621, fall, "oryx", week, player), Some((120, 0x896d_d4a5)));
+        assert_eq!(begins(622, wrath, "vosik", week, player), Some((192, 0x94da_5263)));
+        assert_eq!(begins(622, wrath, "perfection-complex", week, player), Some((184, 0x3416_7400)), "before the drop: below it is no ground to stand on");
+        assert_eq!(begins(622, wrath, "aksis", week, player), Some((72, 0x471a_d214)));
         assert_eq!(begins(15, crota, "crota", week - 1, player), None, "last week's");
         assert_eq!(begins(15, crota, "crota", week, player + 1), None, "somebody else's");
     }
