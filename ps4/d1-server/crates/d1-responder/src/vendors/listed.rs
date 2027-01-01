@@ -9,6 +9,7 @@
 //!
 //! What goes in, by the vendors' own definitions:
 //! - **5602** and **3223**: the rank packages of Variks (Judgment's Tribute) and Petra (the Queen's Blessing), while one waits;
+//! - **5600** and **5601**: Variks' two packages for the Challenge of the Elders, while one waits ([`crate::investment::elders`]);
 //! - always, ours, as what the original asked for is in no data: **3285**, Petra takes Etheric Light as a donation; **6691 to
 //!   6694**, Zavala's SIVA Crisis bounties, and **5804**, **5810**, **5842**, **5871**, Lord Shaxx's four of one match type each (the
 //!   manifest says both lists offer all four at a time); **6929**, two Perfected Ornaments for an Age of Triumph one at Shiro-4;
@@ -51,6 +52,7 @@ fn xur_lists() -> [Vec<u16>; 6] {
 pub fn flags(attributes: &BTreeMap<String, Value>, rank: impl Fn(&str) -> Option<u32>, now: i64) -> Vec<u16> {
     let t = crate::tables::tables();
     let mut out = crate::investment::packages::waiting_flags(attributes, rank);
+    out.extend(crate::investment::elders::flags(attributes));
     out.extend(ALWAYS);
     if super::schedule::xur_present(t, now / 60) {
         out.push(XUR_PICKS);

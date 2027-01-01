@@ -15,5 +15,5 @@ lost on the next run. It is not Bungie's script. Replayed offline only so far.
 | Doors, airlock, film and the boss held still | as in the Prison of Elders (`arena_champion`), the same arena |
 | The Taken line for the even bosses | inferred: every faction has two bosses and two lines |
 
-Not written: the score and its bonus timer (`pve_score`), the skulls, the blights of the Taken bosses and the Hive's blight mines, the hop-ons, the performances, the bonus
+Not written: the HUD of the score and its bonus timer (`pve_score`; the host keeps the score itself, `elders_score.rs`), the skulls, the blights of the Taken bosses and the Hive's blight mines, the hop-ons, the performances, the bonus
 round's line.

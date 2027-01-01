@@ -34,6 +34,7 @@ pub mod allegiance;
 pub mod bounties;
 pub mod coins;
 pub mod counts;
+pub mod elders;
 pub mod glimmer_finds;
 pub mod hand_ins;
 pub mod husk;

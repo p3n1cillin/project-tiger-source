@@ -84,7 +84,9 @@ seen in the game yet: 5602 and 3223 (the rank packages of Variks and Petra, whil
 donation), 776 with one flag for each of Xûr's lists on his weekend (without 776 he lists all of them), 6691 to 6694 (Zavala's
 SIVA Crisis bounties), 5804, 5810, 5842 and 5871 (Lord Shaxx's bounties of one match type each), one of each of Tyra Karn's
 three lists of artifacts (5985 to 5992) and 6929 (Shiro-4's trade of Age of Triumph ornaments). Which of a list a week has is
-ours. 4791 is not a rank package, as this page had it: with it Variks offers the choice of weapon for an Elder Cipher.
+ours. 5600 and 5601 offer Variks' two packages for the Challenge of the Elders (`investment/elders.rs`). The flag of a hand-in is on while the
+character holds the item (ours, `investment/hand_ins.rs`): 4703 to 4707 (the first year's Exotic weapon bounties), 4791 (the Elder Cipher:
+Variks' choice of weapon), 4817 (the Cult Ghost), 6044 to 6046 (Siege Engine Tech, Vosik Core, Aksis Core).
 
 ## The week's modifiers
 

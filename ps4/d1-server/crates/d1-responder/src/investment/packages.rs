@@ -543,6 +543,9 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     if !row.costs.is_empty() {
         return Err(Refusal::new(Status::Invalid, format!("vendor {} sale {sale} has a price: a purchase is a 901", v.index)));
     }
+    if let Some(done) = super::elders::claim(s, v.index, sale, template) {
+        return done;
+    }
     if row.bucket == TEMPORARY && !row.instanced {
         // A package: one a rank of the vendor's progression.
         let name = t.progressions.get(&v.progression).map(|p| p.name.clone())

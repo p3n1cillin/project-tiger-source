@@ -207,8 +207,8 @@ fn played(s: &Snapshot, item: u64) -> (u64, bool) {
 /// A new card's element comes from the gear template: give it the perks' grid and clear the perks, rolls and counters it
 /// brought. Without the grid the client has nothing to inspect.
 pub(crate) fn blank(content: u16, e: &mut [u8]) {
-    if content == PASSAGE && e.len() >= el::BYTES {
-        if let Some(grid) = super::talents::item_def(PASSAGE).and_then(|d| crate::content::grid_index(d.talent_grid)) {
+    if [PASSAGE, super::elders::SIGIL].contains(&content) && e.len() >= el::BYTES {
+        if let Some(grid) = super::talents::item_def(content).and_then(|d| crate::content::grid_index(d.talent_grid)) {
             e[el::GRID..el::GRID + 2].copy_from_slice(&grid.to_le_bytes());
         }
         e[el::XP..el::XP + 4].fill(0);

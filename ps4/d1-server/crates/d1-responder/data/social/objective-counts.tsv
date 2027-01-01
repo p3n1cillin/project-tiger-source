@@ -35,6 +35,7 @@
 #   trials:WHAT   of a match with a Trials card: won=5 (1, or 5 for a won one), revives, fireteam (the team's kills),
 #            row=2 (two rounds won in a row), points (3 a round won, 1 lost or tied), streaks (three kills of the team
 #            without a death), passage (the Passage finished)
+#   points, points:run   the fireteam's points in the Challenge of the Elders since the last ones, those of the whole run so far
 #   arena    a won fight somebody called with an item: where = the words it needs (`court`, `court:3`)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # `medal:` is also the words of the activity host's own: `DEEDS` in its pvp_driver.rs (a zone, the Spark, a Crest) and patrol_kind in
@@ -558,7 +559,9 @@ objective	event	where	text
 2281942634	event:gold	*	Public Works: a gold medal in a public event
 360274989	finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	Surgical Strike: a Weekly Heroic Strike
 2028581355	kill:major/ultra	#332|#335|#336|#333|#334|#337|#338	Riot Guard: Champions at level 41 or in the Challenge (ours or Golden Age's reading: Majors and Ultras)
-2150997855	kill:=100	#333|#334|#337|#338	Impressive Performance: points in the Challenge (a placeholder: Golden Age's 100 a kill, the Challenge's own points are not known)
+2150997855	points	#333|#334|#337|#338	Impressive Performance: points in the Challenge (the points are ours: elders_score.rs in the activity host)
+2457231571	points:run	#333|#334|#337|#338	the Elders' Sigil: the highest score of one run
+3899342402	points	#333|#334|#337|#338	the Elders' Sigil: the week's score, all runs together
 3021678542	kill:relic_axe	*	Crushing Blows: kills with the Iron Battle Axe (dropped weapons are not told apart)
 2509211893	kill:major/ultra	Vanguard Legacy|Taken War|SIVA Crisis|Taken War Heroic|SIVA Crisis Heroic	Queen's Harvest: 15 Dark Nuclei from Majors or Ultras in a strike playlist (one from each, ours)
 2099338821	chest	#332|#335|#336	Queen's Treasure: the large chest at level 41

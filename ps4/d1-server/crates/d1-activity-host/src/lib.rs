@@ -81,6 +81,7 @@ pub mod codec;
 pub mod completion;
 pub mod content_options; // D1_AH_CONTENT_OPTIONS: an activity's modifiers and other options
 pub mod controls;
+pub mod elders_score; // the Challenge of the Elders' points
 pub mod encounter_framework;
 pub mod entity;
 pub mod fireteam;
