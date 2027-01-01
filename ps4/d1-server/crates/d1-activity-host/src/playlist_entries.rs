@@ -99,6 +99,11 @@ pub fn members(playlist: u32) -> Vec<u32> {
     committed().lists.get(&playlist).map(|(_, list)| list.iter().map(|e| e.activity_hash).collect()).unwrap_or_default()
 }
 
+/// The flags the responder serves for the events that are on at `now` (unix seconds): the Iron Banner's and the seasons'.
+pub fn event_flags(now: u64) -> Vec<u16> {
+    [d1_bap::iron_banner::flags(now), d1_bap::seasons::flags(now)].concat()
+}
+
 /// The week of `activity` at `now` (unix seconds), where its playlist lists it alone, once for each week: the place of the entry the
 /// content's calendar has on. The Challenge of the Elders (337, 338) is the only one: which bosses it has, and beside them its
 /// modifiers ([`d1_bap::modifier_weeks`]), go by it. The calendar has sixteen weeks; after them it starts over, as a player's guide to
@@ -165,17 +170,12 @@ impl PlaylistEntries {
         Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, set)
     }
 
-    /// The same lists with the flags of an Iron Banner week served too.
-    pub fn in_iron_banner(mut self) -> Self {
-        self.set.insert(d1_bap::iron_banner::ON);
-        self
-    }
-
     /// Every list: the playlist's hash and index, and for each entry in the client's order its activity, its weight and whether
-    /// what it waits for holds with the flags the server serves.
+    /// what it waits for holds with the flags the server serves at `now` (unix seconds).
     #[allow(clippy::type_complexity)]
-    pub fn lists(&self) -> impl Iterator<Item = (u32, u16, Vec<(u16, f32, bool)>)> + '_ {
-        let on = |f: u16| self.set.contains(&f);
+    pub fn lists(&self, now: u64) -> impl Iterator<Item = (u32, u16, Vec<(u16, f32, bool)>)> + '_ {
+        let events = event_flags(now);
+        let on = move |f: u16| self.set.contains(&f) || events.contains(&f);
         self.lists.iter().map(move |(hash, (index, list))| {
             (*hash, *index, list.iter().map(|e| (e.activity, e.weight, holds(&e.needs, &on).unwrap_or(false))).collect())
         })
@@ -266,8 +266,8 @@ mod tests {
     fn a_list_says_which_entries_hold() {
         let e = "7\t0x10\t0\t1\t131\t0xa\t0xc1\t1:5\n7\t0x10\t1\t0.5\t132\t0xb\t0xc1\t1:6\n7\t0x10\t2\t0\t133\t0xc\t0xc1\t-\n";
         let p = PlaylistEntries::parse(e, "", &|_| true, HashSet::from([5])).unwrap();
-        assert_eq!(p.lists().collect::<Vec<_>>(), [(0x10, 7, vec![(131, 1.0, true), (132, 0.5, false), (133, 0.0, true)])]);
-        assert_eq!(committed(&[]).lists().count(), 84);
+        assert_eq!(p.lists(0).collect::<Vec<_>>(), [(0x10, 7, vec![(131, 1.0, true), (132, 0.5, false), (133, 0.0, true)])]);
+        assert_eq!(committed(&[]).lists(0).count(), 84);
     }
 
     fn fixtures() -> std::path::PathBuf {

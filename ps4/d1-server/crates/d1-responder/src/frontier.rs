@@ -296,8 +296,11 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     let petra = s.chr().profile_object.as_deref().and_then(crate::investment::starter_quest::petras_bounties);
     let orders = crate::vendors::armsday::open(crate::tables::tables(), d1_bap::modifier_weeks::now());
     // The Iron Banner's two that more than its vendor reads: the event and its match type.
-    let banner = d1_bap::iron_banner::flags(d1_bap::modifier_weeks::now().unsigned_abs()).into_iter().take(2);
-    for f in banner.chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
+    let now = d1_bap::modifier_weeks::now().unsigned_abs();
+    let banner = d1_bap::iron_banner::flags(now).into_iter().take(2);
+    // An event's own Crucible playlist: Crimson Doubles, Sparrow Racing.
+    let event = d1_bap::seasons::flags(now).into_iter().filter(|f| d1_bap::seasons::PLAYLISTS.contains(f));
+    for f in banner.chain(event).chain(petra).chain(orders).filter(|_| crate::social_hooks::enabled()) {
         if !hold(&mut out, &[f]) {
             tracing::warn!("      ⛔ {KNOB}: no room for the vendors' flag {f} ({LIST_MAX} taken)");
         }
