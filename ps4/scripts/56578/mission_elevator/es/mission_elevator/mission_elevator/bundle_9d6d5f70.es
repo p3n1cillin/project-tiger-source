@@ -12,13 +12,13 @@
 # psion boss squads; the boss snipers (centre, left, right); the ten triggers with volumes it
 # crosses (the elevator, ambush, mid-section, ring, lift, knight-ring, Taken-ring,
 # remove-elevator-squad and boss triggers and pt_ketch_peace_out), declared; and the shade
-# performance, declared and not driven (its verbs are not in the rows). Not written: the first
-# ambush sniper, the elevator objects, the ball elevators' objects (their devices and the middle
-# one's monitors are used), the outer elevators' other devices, the ultra invulnerability hop-on
-# and filters, the Taken fx object, the teleport point, the ketch monitor, the spawn overrides and
-# the squad groups: one run of the live capture does not show them change and what places them is
-# not in the rows. That the squads of a group belong to the trigger named for them is inferred
-# from the row names (open).
+# performance, which plays the boss's entrance from his own list in the content. Not written: the
+# first ambush sniper, the elevator objects, the ball elevators' objects (their devices and the
+# middle one's monitors are used), the outer elevators' other devices, the ultra invulnerability
+# hop-on and filters, the Taken fx object, the teleport point, the ketch monitor, the spawn
+# overrides and the squad groups: one run of the live capture does not show them change and what
+# places them is not in the rows. That the squads of a group belong to the trigger named for them
+# is inferred from the row names (open).
 
 @activity_bundle(0x9d6d5f70)
 bool bridge_done = false
@@ -355,6 +355,7 @@ def begin_boss():
 script sc_boss():
     boss_kill_squad.remove()
     place_squads([boss_squad], [])
+    shade_machine.start_performance("0xF1FD5203", "complete")  # his entrance, the content's own
     sc_boss_waves.wake()
     sleep_until(squads_dead([boss_squad], []))
     sc_boss_waves.kill()

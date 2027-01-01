@@ -8,7 +8,7 @@
 # shows them change (the boss squad, the three psion boss squads, the three boss snipers) are
 # placed once the bundle's boss trigger has fired (inferred from the row name) and the objective
 # is done once the boss squad is dead (ours: that this is what it counts is inferred from the row
-# names). The boss's shade performance is declared; what it does is not in the rows.
+# names). The boss comes in with his own entrance (the shade performance).
 
 mission_elevator_objective pf_gen_obj_boss
 encounter_handle bundle_9d6d5f70

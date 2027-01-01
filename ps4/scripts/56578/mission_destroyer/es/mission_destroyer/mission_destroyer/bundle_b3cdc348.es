@@ -21,6 +21,7 @@ bool kraken_done = false
 object bubbling_tar
 mission_destroyer_carry specops_carry_hive
 squad kraken_squad
+performance ultra_ogre_intro_performance
 squad swarm_s01_squad
 squad swarm_s02_squad
 squad swarm_s03_squad
@@ -803,6 +804,7 @@ def begin_kraken():
 script sc_kraken():
     bubbling_tar.create()
     place_squads([kraken_squad], [])
+    ultra_ogre_intro_performance.start_performance("0x9BE2C7D5", "complete")  # his entrance, the content's own (exp_ultra_ogre_c_intro in his list)
     place_squads([swarm_s01_squad], [])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s02_squad])

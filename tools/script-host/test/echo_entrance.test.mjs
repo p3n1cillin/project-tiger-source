@@ -23,7 +23,7 @@ const WORLDS = [
   { world: "mission_topknot", bundle: 0x9caeadd0, phaseIndex: 4, squad: "ogre_squad", performance: "ogre_machine", hopOn: "ogre_immune_hopon", filter: "ogre_immune_filter", scene: 0x36cd86bb },
 ];
 // Bosses with an entrance of their own in the content and no row that is known to keep them from harm meanwhile.
-const LORD = { world: "mission_mutt", bundle: 0xeff29b22, phaseIndex: 6, scene: 0xdb0e83d8 };
+const LORD = { world: "mission_mutt", bundle: 0xeff29b22, phaseIndex: 6, scene: 0xdb0e83d8, seconds: 800 }; // the scan and the axe before them may take 480 s here
 const SCENES = [
   { world: "mission_elevator", bundle: 0x9d6d5f70, phaseIndex: 3, squad: "boss_squad", performance: "shade_machine" },
   { world: "mission_destroyer", bundle: 0xb3cdc348, phaseIndex: 3, squad: "kraken_squad", performance: "ultra_ogre_intro_performance", scene: 0x9be2c7d5 },
@@ -114,7 +114,7 @@ describe("the Echo of Oryx comes in", { skip }, () => {
 
   for (const w of SCENES) {
     it(`${w.world}: ${w.squad} comes with its own entrance`, async () => {
-      const run = await play(w);
+      const run = await play(w, { seconds: w.seconds });
       assert.deepEqual([run.at("comes").length, run.at("entrance").length, run.at("another scene")], [1, 1, []]);
       assert.ok(Math.abs(run.at("entrance")[0] - run.at("comes")[0]) < 0.5, "as it comes");
     });
