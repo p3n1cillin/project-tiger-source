@@ -4,6 +4,7 @@ import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { PREFAB_DECLS, PREFAB_SHIPS, prefabFlight } from "../strike-gen/ships.mjs";
 import { CUTSCENE_CLASS, buildBatch6 } from "./batch6_common.mjs";
+import { echoComes } from "./echo.mjs";
 
 export const W = "mission_topknot";
 // No name was found for the mission's encounter bundles: each is a file named for its group id (ours).
@@ -11,6 +12,8 @@ const PATROLS = "bundle_4e8d6ed0";
 const WALL = "bundle_71a2d9c5";
 const COURT = "bundle_9e35e180";
 const TOWER = "bundle_9caeadd0";
+// The Ogre of the henchmen: the one entrance in his own list of sequences (table 0x81271A0B), by its name's hash.
+const ogre = echoComes({ squad: "ogre_squad", performance: "ogre_machine", hopOn: "ogre_immune_hopon", filter: "ogre_immune_filter", scene: "0x36CD86BB", from: "spawn_monster_closet_intro" });
 const SHROUD = "bundle_efe9269e";
 const ORB = "bundle_d07a6888";
 const ORYX = "bundle_a8d24bcb";
@@ -339,13 +342,14 @@ def assault_cleared():
     {
       bundle: TOWER,
       id: 0x9caeadd0,
-      header: `The tower: the bundle 0x9caeadd0 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 136, in that order (the first three door minions, then the sixth and seventh, the first door anchor, the fourth and fifth door minions; the visage; the gladiator and the ogre; then the first arena anchor, the first arena minion and the fourth arena anchor). The split into the door steps, the visage and the henchmen steps is ours. Not written: the other door and arena squads, the portal blight, the immune hop-ons and filters, the performances, the monitors, the triggers and the objectives: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The tower: the bundle 0x9caeadd0 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 136, in that order (the first three door minions, then the sixth and seventh, the first door anchor, the fourth and fifth door minions; the visage; the gladiator and the ogre; then the first arena anchor, the first arena minion and the fourth arena anchor). The split into the door steps, the visage and the henchmen steps is ours. Not written: the other door and arena squads, the portal blight, the gladiator's immune hop-on and filter, his and the Visage's performances, the monitors, the triggers and the objectives: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("door_done = false", "backfield_in = false", "henchmen_done = false");
         e.trig("midfield_trigger:midfield_volume");
         e.trig("backfield_trigger:backfield_volume");
         e.decl("device", "entrance_lure_device");
         e.decl("device", "encounter_lure_device");
+        ogre.declare(e);
         return `def rest_lures():
     entrance_lure_device.set_device_position(0)
     encounter_lure_device.set_device_position(0)
@@ -404,10 +408,14 @@ script sc_henchmen():
     ${e.P("gladiator_squad")}
     sc_arena.wake()
     sleep(12.2)
+    ${ogre.before.join("\n    ")}
     ${e.P("ogre_squad")}
+    ${ogre.after.join("\n    ")}
     sleep_until(${e.D("gladiator_squad", "ogre_squad")})
     sc_arena.kill()
     henchmen_done = true
+
+${ogre.script}
 
 script sc_arena():
     sleep(7)

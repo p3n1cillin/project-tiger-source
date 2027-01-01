@@ -176,6 +176,7 @@ set_activity_complete()`,
         e.obj("bubbling_tar");
         e.decl(`${W}_carry`, "specops_carry_hive");
         e.sq("kraken_squad");
+        e.decl("performance", "ultra_ogre_intro_performance");
         const swarm = SWARMS.map((n) => `    ${e.P(n)}\n    sleep_until(${e.D(n)})`).join("\n");
         return `def begin_recon():
     sc_recon.wake()
@@ -210,6 +211,7 @@ def begin_kraken():
 script sc_kraken():
     bubbling_tar.create()
     ${e.P("kraken_squad")}
+    ultra_ogre_intro_performance.start_performance("0x9BE2C7D5", "complete")  # his entrance, the content's own (exp_ultra_ogre_c_intro in his list)
 ${swarm}
 ${steps(e, ADDS)}
     sleep_until(${e.D("kraken_squad")})
