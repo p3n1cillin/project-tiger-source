@@ -940,6 +940,8 @@ pub struct ActivityInstance {
     gather_rewards: bool,
     lighthouse_chest: crate::gather::LighthouseChest,
     gathered: std::collections::HashSet<[u32; 3]>,
+    /// The Strange Coins the level 28 Prison's chests paid in this visit.
+    prison_coins: u32,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     member_progress: std::collections::HashMap<(u32, i16), MemberProgress>,
     rifle_requested: bool,
@@ -1346,6 +1348,7 @@ impl ActivityInstance {
             gather_rewards: crate::gather::knob(),
             lighthouse_chest: crate::gather::LighthouseChest::from_env(),
             gathered: Default::default(),
+            prison_coins: 0,
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             member_progress: Default::default(),
             rifle_requested: false,
@@ -1829,17 +1832,24 @@ impl ActivityInstance {
         Some(says)
     }
 
-    fn pay_opened(&self, opened: crate::gather::Opened, image: &[u8]) {
+    fn pay_opened(&mut self, opened: crate::gather::Opened, image: &[u8]) {
         let (Some(id), Some((_, place))) = (self.joined_identity().map(<[u8]>::to_vec), crate::gather::report(image)) else { return };
         let at = place.map(f32::from_bits);
         let who = crate::rewards::CharacterRef { identity: id };
+        let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place);
+        let hash = crate::activity_driver::Framework::get().and_then(|fw| self.framework_hash(fw)).or(self.followed.map(|(h, _)| h)).unwrap_or(0);
+        let prison = matches!(opened, crate::gather::Opened::PrisonBigChest | crate::gather::Opened::PrisonChest);
+        let coins = (prison && hash == crate::gather::PRISON_28).then(|| crate::gather::prison_28_coins(opened, self.prison_coins, roll));
+        self.prison_coins += coins.unwrap_or(0);
+        let coins = coins.map(|n| (crate::gather::STRANGE_COIN, n));
         if opened == crate::gather::Opened::PrisonBigChest {
-            let hash = crate::activity_driver::Framework::get().and_then(|fw| self.framework_hash(fw)).or(self.followed.map(|(h, _)| h)).unwrap_or(0);
-            tracing::info!("⭐ gathered: {opened:?} at {at:?} in {hash:#010x}");
+            tracing::info!("⭐ gathered: {opened:?} at {at:?} in {hash:#010x}, coins {coins:?}");
             if let Some(cfg) = &self.script_config {
                 crate::script_bridge::pay_prison_chest(&cfg.rewards, &who, hash);
+                crate::script_bridge::pay_stacks(&cfg.rewards, &who, coins.as_slice());
             } else if let Some(forwarder) = &self.step_forwarder {
                 crate::script_bridge::pay_prison_chest(forwarder, &who, hash);
+                crate::script_bridge::pay_stacks(forwarder, &who, coins.as_slice());
             }
             return;
         }
@@ -1852,8 +1862,11 @@ impl ActivityInstance {
             }
             return;
         }
-        let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place);
-        let stacks = crate::gather::pays(opened, crate::open_world::Destination::from_world_name(&self.activity_name), roll);
+        let mut stacks = crate::gather::pays(opened, crate::open_world::Destination::from_world_name(&self.activity_name), roll);
+        if let Some(coins) = coins {
+            stacks.retain(|s| s.0 != coins.0);
+            stacks.push(coins);
+        }
         tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}: {stacks:?}", self.activity_name);
         if let Some(cfg) = &self.script_config {
             crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
@@ -2992,6 +3005,7 @@ impl ActivityInstance {
                 self.rifle_requested = false;
                 self.trigger_reports.clear();
                 self.gathered.clear();
+                self.prison_coins = 0;
                 (self.in_world, self.list_sends, self.list_answered) = (false, (0, 0), None);
                 let mission = match crate::public_host::role_of_join(struct_image) {
                     crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
@@ -5465,6 +5479,14 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         };
         std::fs::remove_file(path).unwrap();
+        // The level 28 Prison's three chests, one report repeated.
+        (i.step_forwarder, i.activity_name, i.followed) = (None, "arena_champion".into(), Some((crate::gather::PRISON_28, 27)));
+        for (chest, x) in [(1742, -5.0), (1741, -1.2), (1742, 2.6), (1742, 2.6)] {
+            i.on_client_message(&report(&[1851, chest], OWN, [x, -422.0, 0.0], 74), now);
+        }
+        assert!(i.gathered.len() == 3 && (3..=7).contains(&i.prison_coins), "{}", i.prison_coins);
+        i.on_client_message(&join, now);
+        assert_eq!(i.prison_coins, 0);
         let [chest, gold, gone, node, ghost] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
         assert!(gold.ends_with(" source=gold-chest chest=gold:earth:276"), "{gold}");
         assert!(gone.ends_with(" discovered 276"), "{gone}");
