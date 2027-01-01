@@ -27,7 +27,7 @@ For testers, in plain words. The figures come from the [register](../ps4/status/
 - **Strikes, raids and Prison of Elders:** <!-- count:strike -->11 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
 - **Your Guardian:** all three classes can be created and are saved. Levels, Light, reputation, bounties, quests, vendors and engrams count. Deleting a Guardian does not work yet.
 - **Playing together (beta):** on Our servers you see each other, invite each other from the game's own menu, and play missions, strikes, raids and Crucible as a fireteam.
-- **Crucible (beta):** matches run with score, time limit and rewards. Trials of Osiris and Iron Banner are not open on Our servers yet.
+- **Crucible (beta):** matches run with score, time limit and rewards. Trials of Osiris is open at the weekend, and the Iron Banner in the weeks its calendar had; neither was played through by testers yet.
 - **Without the emulator (experimental):** a native version runs on Windows, Linux and Apple Silicon Macs. It is a switch in the launcher's settings.
 - **AI players (experimental, off by default):** the native version can add AI teammates and opponents.
 - **What goes wrong:** the open problems are in Discord's #known-issues and [on GitHub](https://github.com/p3n1cillin/project-tiger-source/issues?q=is%3Aissue+is%3Aopen+label%3Atester-visible).

@@ -578,6 +578,14 @@ class OrbitProfileParity(unittest.TestCase):
     SESSION_OVERRIDES = ('D1_AH_MISSION_STEPS', 'D1_AH_SENSOR_AUTHORITY_ACTIVITIES', 'D1_UNLOCK_FLAGS')
     LAB_ONLY_PREFIXES = ('D1_AH_SCRIPTS',)   # the script bridge needs node, the tiger checkout and the bundle export
 
+    def test_trials_on_our_servers_are_those_of_this_pc(self):
+        def trials(path):
+            lines = (line.lstrip('?').split('=', 1) for line in path.read_text(encoding='utf-8').splitlines() if re.match(r'\??[A-Z]', line))
+            return {k: v for k, v in lines if k.startswith(('D1_TRIALS_', 'D1_AH_LIGHTHOUSE_', 'D1_ITEM_LIGHT_BANDS'))}
+        ours = trials(REPO / 'ps4' / 'hosting' / 'sessions' / 'base.env')
+        self.assertEqual(ours, trials(REPO / 'tools' / 'launcher' / 'session-base.env'))
+        self.assertEqual(ours.get('D1_TRIALS_WEEKENDS'), '1')
+
     def resolve(self, lay, profile):
         r = pwsh(['-File', str(FULL_GAME), '-DryRun', '-Json', '-Profile', str(profile), '-Name', 'tester1'], lay.env())
         self.assertEqual(r.returncode, 0, r.stderr + r.stdout)
