@@ -354,6 +354,10 @@ const OFFERS: [(u32, usize); 8] = [
     (1_357_277_120, 1177), // Crucible
 ];
 
+/// The same for the two whose flag is none of the character's: Variks (Judgment's Tribute, vendor 38's interaction 3) and Petra
+/// (the Queen's Blessing, 39's 6). They go in the account's list ([`crate::vendors::listed`]).
+const LISTED: [(u32, u16); 2] = [(3_641_985_238, 5602), (807_090_922, 3223)];
+
 /// The completion byte of flag 303. The Tower's node on the Director has its rewards marker while flag 2820 is on or 303 is off
 /// (56578, the Director's books), and nothing but the server writes 303: left off, everybody was told of rewards (#2173).
 /// Ours: what the original set it for is not known, so it is on for everybody.
@@ -361,13 +365,21 @@ const TOLD_OF_REWARDS: usize = 154;
 
 /// The completion bytes the vendors' offers and the Director's note read, `(byte, on)`: whether a package waits at each vendor of
 /// [`OFFERS`], by the rank and what `attributes` says is claimed.
-pub(crate) fn waiting(attributes: &std::collections::BTreeMap<String, serde_json::Value>, rank: impl Fn(&str) -> Option<u32>) -> Vec<(usize, bool)> {
-    let offers = OFFERS.iter().map(|&(progression, sub)| {
-        let claimed = attributes.get(&claimed_key(progression)).and_then(|x| x.as_u64()).unwrap_or(0);
-        let rank = crate::tables::tables().progressions.get(&progression).and_then(|p| rank(&p.name)).unwrap_or(0);
-        (sub, u64::from(rank) > claimed)
-    });
-    offers.chain([(TOLD_OF_REWARDS, true)]).collect()
+pub(crate) fn waiting(attributes: &Attributes, rank: impl Fn(&str) -> Option<u32>) -> Vec<(usize, bool)> {
+    OFFERS.iter().map(|&(progression, sub)| (sub, waits(attributes, &rank, progression))).chain([(TOLD_OF_REWARDS, true)]).collect()
+}
+
+/// The flags of [`LISTED`] with a package waiting.
+pub(crate) fn waiting_flags(attributes: &Attributes, rank: impl Fn(&str) -> Option<u32>) -> Vec<u16> {
+    LISTED.iter().filter(|o| waits(attributes, &rank, o.0)).map(|o| o.1).collect()
+}
+
+type Attributes = std::collections::BTreeMap<String, serde_json::Value>;
+
+fn waits(attributes: &Attributes, rank: impl Fn(&str) -> Option<u32>, progression: u32) -> bool {
+    let claimed = attributes.get(&claimed_key(progression)).and_then(|x| x.as_u64()).unwrap_or(0);
+    let rank = crate::tables::tables().progressions.get(&progression).and_then(|p| rank(&p.name)).unwrap_or(0);
+    u64::from(rank) > claimed
 }
 
 /// Turn the offers on and off in a profile. Whether one changed.
@@ -729,6 +741,23 @@ mod tests {
         s.minted = vec![0xD100_0000_0000_0903];
         interact(&mut s, 13, 5, 0, 114, &[0; 0xB8]).unwrap();
         assert_eq!(offered(&s), 0);
+    }
+
+    /// Variks (38) and Petra (39): offered while one waits, one a rank.
+    #[test]
+    fn the_reefs_rank_packages_are_offered_and_open() {
+        let t = crate::tables::tables();
+        for (vendor, a, sale, flag) in [(38, 3, 28, 5602), (39, 6, 8, 3223)] {
+            let mut s = snapshot();
+            s.class_type = 1;
+            s.reputation.insert(t.progressions[&t.vendors[&vendor].progression].name.clone(), (1_500, 1));
+            let now = |s: &Snapshot| waiting_flags(&s.attributes, |n| s.reputation.get(n).map(|r| r.1));
+            assert_eq!(now(&s), [flag]);
+            let what = interact(&mut s, vendor as i8, a, 0, sale, &T).unwrap();
+            assert!(!s.given.is_empty() && s.quantity(crate::content::item_index(GLIMMER).unwrap()) == 500, "{what}");
+            assert!(now(&s).is_empty(), "{what}");
+            assert_eq!(interact(&mut s, vendor as i8, a, 0, sale, &T).unwrap_err().status, Status::NotAvailable);
+        }
     }
 
     #[test]

@@ -983,6 +983,8 @@ pub struct Store {
     unsent: std::collections::BTreeSet<u64>,
     /// [`Account::acquired`] has flags the game was not sent yet.
     acquired_due: bool,
+    /// The vendors' flags the game was last sent ([`crate::vendors::listed`]); None before its account was served.
+    listed: Option<Vec<u16>>,
     /// The player a hosted "reset my Guardian" names, and the newest reset this copy was loaded after ([`crate::player_reset`]).
     reset_player: Option<String>,
     reset_at: u64,
@@ -1014,7 +1016,7 @@ impl Store {
     #[allow(dead_code)] // an entry point for streams I, M, J and H; not called by the responder yet
     pub fn in_memory(id: Identity, src: &Sources) -> Store {
         Store { path: None, record: seed(src, id.account, id.character, id.profile), own: id.character, character: id.character, allowed: guardians_allowed(),
-                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), unwritten: false, pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), acquired_due: false, reset_player: None, reset_at: 0 }
+                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), unwritten: false, pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), acquired_due: false, listed: None, reset_player: None, reset_at: 0 }
     }
 
     /// [`Store::open`] for a player named in `identities.json` (allocated on first sight).
@@ -1073,7 +1075,7 @@ impl Store {
         };
         let playing = record.playing.filter(|c| record.characters.contains_key(&soid_key(*c))).unwrap_or(character);
         let mut s = Store { path: Some(path), record, own: character, character: playing, allowed: guardians_allowed(), curves: Curves::load(), rewards: Rewards::load(),
-                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), unwritten: false, pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), acquired_due: false,
+                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), unwritten: false, pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), acquired_due: false, listed: None,
                             reset_player, reset_at };
         s.settle_guardians();
         s.note_acquired();
@@ -1432,6 +1434,17 @@ impl Store {
             self.record.account.acquired.extend(new);
             self.acquired_due = crate::acquired::enabled();
         }
+    }
+
+    /// The flags the played character's vendors read now.
+    fn listed_now(&self) -> Vec<u16> {
+        crate::vendors::listed::flags(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1), unix_now() as i64)
+    }
+
+    /// The same, when the game was sent others: a package waits or is taken, Xûr comes or goes.
+    fn listed_due(&self) -> Option<Vec<u16>> {
+        let sent = self.listed.as_ref()?;
+        Some(self.listed_now()).filter(|now| now != sent)
     }
 
     /// A Guardian found what sets the account flag `sub`: kept for good. Whether it is new.
@@ -4487,29 +4500,43 @@ fn queue_peer_push(peer: Vec<u8>, key: u64) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The account object that tells the game what was acquired since it was last told, taken once.
+/// The account object that tells the game what was acquired, and which flags its vendors read, since it was last told; taken once.
 pub fn take_acquired() -> Option<Vec<u8>> {
-    let (account, flags) = {
+    let (account, flags, listed) = {
         let mut s = current_store()?.lock().ok()?;
-        if !std::mem::take(&mut s.acquired_due) {
-            return None;
+        let listed = s.listed_due();
+        if let Some(l) = &listed {
+            s.listed = Some(l.clone());
         }
-        (s.record.account_soid, s.record.account.acquired.clone())
+        (s.record.account_soid, std::mem::take(&mut s.acquired_due).then(|| s.record.account.acquired.clone()), listed)
     };
-    crate::acquired::delta(account, &flags).map_err(|e| tracing::warn!("      ⛔ collections: not pushed: {e:#}")).ok()
+    if flags.is_none() && listed.is_none() {
+        return None;
+    }
+    let fields = || -> anyhow::Result<Vec<(usize, Vec<u8>)>> {
+        let acquired = flags.map(|f| crate::acquired::image(&f).map(|i| (crate::acquired::FIELD, i)));
+        let listed = listed.map(|l| crate::vendors::listed::image(&l).map(|i| (crate::vendors::listed::FIELD, i)));
+        acquired.into_iter().chain(listed).collect()
+    };
+    fields().and_then(|f| crate::acquired::delta(account, &f)).map_err(|e| tracing::warn!("      ⛔ the account's flags: not pushed: {e:#}")).ok()
 }
 
-/// `account` to serve at sign-on with the clan service and everything acquired (`D1_COLLECTIONS`); nothing of it is due any more.
+/// `account` to serve at sign-on with the clan service, the vendors' flags (`D1_SOCIAL`) and everything acquired
+/// (`D1_COLLECTIONS`); nothing of it is due any more.
 pub fn with_acquired(account: Vec<u8>) -> Vec<u8> {
-    let account = crate::clans::with_service(account);
-    if !crate::acquired::enabled() {
-        return account;
-    }
-    let flags = current_store().and_then(|m| m.lock().ok().map(|mut s| {
+    let mut account = crate::clans::with_service(account);
+    let (flags, listed) = current_store().and_then(|m| m.lock().ok().map(|mut s| {
         s.acquired_due = false;
-        s.record.account.acquired.clone()
+        s.listed = crate::social_hooks::enabled().then(|| s.listed_now());
+        (s.record.account.acquired.clone(), s.listed.clone())
     })).unwrap_or_default();
-    crate::acquired::serve(account, &flags)
+    if let Some(l) = listed {
+        account = crate::acquired::serve(account, crate::vendors::listed::FIELD, crate::vendors::listed::image(&l));
+    }
+    if crate::acquired::enabled() && !flags.is_empty() {
+        account = crate::acquired::serve(account, crate::acquired::FIELD, crate::acquired::image(&flags));
+    }
+    account
 }
 
 /// Whether anything waits to be pushed: the profile or account push file, or an equip's loadout.
@@ -4518,7 +4545,7 @@ pub fn push_waiting() -> bool {
     profile_push_file().is_some_and(|p| p.exists())
         || account_push_file().is_some_and(|p| p.exists())
         || loadout_pushes().lock().is_ok_and(|p| p.contains_key(&pk))
-        || view(|s| s.acquired_due).unwrap_or(false)
+        || view(|s| s.acquired_due || s.listed_due().is_some()).unwrap_or(false)
         || crate::investment::starter_quest::waiting()
         || crate::players::card_due()
 }
@@ -15943,7 +15970,7 @@ content_index	stats
         // What the next sign-on's account says, through the game's own codec: this flag's byte is 2.
         let account = d1_bap::account_rsat(0xD100_0000_0000_0001, &[0xD100_0000_0000_0101], 0xD100_0000_0000_0201);
         let object = |a: &[u8]| d1_rsat::decode(crate::account_user_data::ACCOUNT_TAG, a).unwrap().object;
-        let served = object(&crate::acquired::serve(account.clone(), &[GHOST].into()));
+        let served = object(&crate::acquired::serve(account.clone(), crate::acquired::FIELD, crate::acquired::image(&[GHOST].into())));
         let changed: Vec<(usize, u8)> = object(&account).iter().zip(&served).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (_, b))| (i, *b)).collect();
         assert_eq!(changed, [(0x383C + usize::from(GHOST), 2)]);
     }
