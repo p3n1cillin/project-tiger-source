@@ -590,12 +590,18 @@ script seq_cue_6():
 
 @startup()
 script seq_cue_7():
+    sleep_until(seq_at_a97f1230)
+    sleep(1)
+    bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_mask(3)
+
+@startup()
+script seq_cue_8():
     sleep_until(bundle_7e8804eb.seq_vn02_020_s060.is_done())
     sleep(0.8)
     bundle_7e8804eb.seq_act_venus_m2_cue1_music.cue_mask(7)
 
 @startup()
-script seq_cue_8():
+script seq_cue_9():
     sleep_until(sq_wave3_v5.was_reported_alive())
     sleep_until(sq_wave3_v5.alive_count() == 0)
     sleep(2.2)

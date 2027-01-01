@@ -844,7 +844,7 @@ act_venus_m01_engineering	529d4bdc	venus_m01_music_cue1	stop	after	md_vn01_020_1
 act_venus_m02_southern_tides	726e51de	seq_ambient_music	start	after	seq_vn02_010_s040	8.8	1	nothing recorded within 3 s before it
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:1	with_start	seq_act_venus_m2_cue1_music	0.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:15	after	seq_vn02_020_s065	2.1	1	-
-act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:3	placed	sq_vexcloud_dome1__pilot	1.0	1	nothing here starts the piece
+act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:3	at	enc_southern_tides_m02|sc_defend|place_squads([sq_wave1_v1], [])	1.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	mask:7	after	seq_vn02_020_s060	0.8	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	start	fallen	sq_fallen06	2.0	1	-
 act_venus_m02_southern_tides	7e8804eb	seq_act_venus_m2_cue1_music	stop	fallen	sq_wave3_v5	2.2	1	-
