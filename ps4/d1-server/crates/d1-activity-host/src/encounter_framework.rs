@@ -1503,6 +1503,26 @@ mod tests {
         }
     }
 
+    #[test]
+    fn kings_fall_and_wrath_pay_by_their_mode() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/activities/definitions/raids.json");
+        let defs: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let raid = |id: &str| -> ActivityDef { serde_json::from_value(defs["activities"].as_array().unwrap().iter().find(|a| a["id"] == id).unwrap().clone()).unwrap() };
+        let pays = |raid: &ActivityDef, modes: [u32; 4], item| modes.map(|h| raid.encounters.iter().any(|e| paid_in(&e.rewards, h).contains(&item)));
+        let (kings, modes) = (raid("raid-kings-fall"), [1_733_556_769, 3_534_581_229, 1_016_659_723, 3_978_884_648]); // normal, hard, 390, featured
+        assert_eq!(pays(&kings, modes, 1_457_207_757), [true, false, false, false], "Anguish of Drystan");
+        assert_eq!(pays(&kings, modes, 1_457_207_756), [false, true, false, false], "its Harrowed one of 335 Light");
+        assert_eq!(pays(&kings, modes, 2_744_847_861), [false, false, true, true], "its Harrowed one of 400 Light");
+        assert_eq!(pays(&kings, modes, 1_344_441_638), [false, false, true, true], "its Adept one");
+        let (wrath, modes) = (raid("raid-wrath-of-the-machine"), [260_765_522, 1_387_993_552, 430_160_982, 3_356_249_023]); // normal, Heroic, 390, featured
+        assert_eq!(pays(&wrath, modes, 3_138_343_137), [true, false, false, false], "Cosmoclast Helm");
+        assert_eq!(pays(&wrath, modes, 3_138_343_136), [false, true, true, true], "Spliced Cosmoclast Helm");
+        assert_eq!(pays(&wrath, modes, 1_665_465_325), [false, false, true, true], "the Adept GENESIS CHAIN~");
+        for (raid, modes) in [(&kings, [1_733_556_769, 3_534_581_229, 1_016_659_723]), (&wrath, [260_765_522, 1_387_993_552, 430_160_982])] {
+            assert!(modes.iter().all(|h| raid.encounters.iter().filter(|e| !e.rewards.is_empty()).all(|e| !paid_in(&e.rewards, *h).is_empty())));
+        }
+    }
+
     fn raid() -> Arc<ActivityDef> {
         Arc::new(ActivityDef {
             id: "raid-test".into(),

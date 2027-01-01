@@ -195,7 +195,15 @@
         656520734,
         418165613,
         418165614,
-        418165615
+        418165615,
+        197430987,
+        2922774756,
+        1966937312,
+        3797169074,
+        1986458097,
+        2672986951,
+        738642123,
+        808079384
        ],
        "evidence": {
         "kind": "community",
@@ -732,7 +740,15 @@
         418165613,
         418165614,
         418165615,
-        2810867465
+        2810867465,
+        197430987,
+        2922774756,
+        1966937312,
+        3797169074,
+        1986458097,
+        2672986951,
+        738642123,
+        808079384
        ],
        "evidence": {
         "kind": "community",
@@ -1173,7 +1189,15 @@
         2239590644,
         418165610,
         418165611,
-        418165612
+        418165612,
+        197430987,
+        2922774756,
+        1966937312,
+        3797169074,
+        1986458097,
+        2672986951,
+        738642123,
+        808079384
        ],
        "evidence": {
         "kind": "community",
@@ -1748,12 +1772,54 @@
      "rewards": [
       {
        "label": "Hall of Souls (Chest)",
+       "activity_hashes": [
+        1016659723,
+        3978884648
+       ],
        "items": [
         2810867465
        ],
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 2, normal",
+       "activity_hashes": [
+        1733556769
+       ],
+       "items": [
+        2810867465,
+        3842845801,
+        3164836592,
+        3164836592,
+        3164836592,
+        3164836592,
+        3164836592
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 2, hard",
+       "activity_hashes": [
+        3534581229
+       ],
+       "items": [
+        2810867465,
+        3842845801,
+        3164836592,
+        3164836592,
+        3164836592,
+        3164836592,
+        3164836592
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -1796,6 +1862,10 @@
      "rewards": [
       {
        "label": "Annihilator Totems (Chest)",
+       "activity_hashes": [
+        1016659723,
+        3978884648
+       ],
        "items": [
         211861343,
         928169143,
@@ -1807,6 +1877,38 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 2, normal",
+       "activity_hashes": [
+        1733556769
+       ],
+       "items": [
+        3042333086,
+        3542867423,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 2, hard",
+       "activity_hashes": [
+        3534581229
+       ],
+       "items": [
+        3042333087,
+        3542867423,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -1834,6 +1936,10 @@
      "rewards": [
       {
        "label": "The Warpriest (Boss)",
+       "activity_hashes": [
+        1016659723,
+        3978884648
+       ],
        "items": [
         1344441638,
         690024325,
@@ -1853,6 +1959,40 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 2, normal",
+       "activity_hashes": [
+        1733556769
+       ],
+       "items": [
+        3919765141,
+        1551744702,
+        1397524040,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 2, hard",
+       "activity_hashes": [
+        3534581229
+       ],
+       "items": [
+        3919765140,
+        1551744703,
+        1397524041,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -1880,6 +2020,10 @@
      "rewards": [
       {
        "label": "Golgoroth (Boss)",
+       "activity_hashes": [
+        1016659723,
+        3978884648
+       ],
        "items": [
         1344441638,
         690024325,
@@ -1899,6 +2043,52 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 2, normal",
+       "activity_hashes": [
+        1733556769
+       ],
+       "items": [
+        217447095,
+        3176903681,
+        1601524313,
+        2302693613,
+        3907799187,
+        2549035183,
+        521951204,
+        372855004,
+        2028036494,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 2, hard",
+       "activity_hashes": [
+        3534581229
+       ],
+       "items": [
+        217447094,
+        3176903680,
+        1601524312,
+        2302693612,
+        3907799186,
+        2549035182,
+        521951205,
+        372855005,
+        2028036495,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -1923,6 +2113,10 @@
      "rewards": [
       {
        "label": "Daughters of Oryx (Boss)",
+       "activity_hashes": [
+        1016659723,
+        3978884648
+       ],
        "items": [
         706920989,
         1761960529,
@@ -1932,6 +2126,42 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 2, normal",
+       "activity_hashes": [
+        1733556769
+       ],
+       "items": [
+        130578780,
+        2242715338,
+        1658688593,
+        2201079123,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 2, hard",
+       "activity_hashes": [
+        3534581229
+       ],
+       "items": [
+        130578781,
+        2242715339,
+        1658688592,
+        2201079122,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -1956,6 +2186,10 @@
      "rewards": [
       {
        "label": "Oryx, the Taken King (Boss)",
+       "activity_hashes": [
+        1016659723,
+        3978884648
+       ],
        "items": [
         1344441638,
         690024325,
@@ -1978,6 +2212,57 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 2, normal",
+       "activity_hashes": [
+        1733556769
+       ],
+       "items": [
+        1245063910,
+        3471865172,
+        1846107925,
+        130578780,
+        2242715338,
+        1658688593,
+        1457207757,
+        2536361593,
+        2918358302,
+        962497238,
+        2372257458,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 2, hard",
+       "activity_hashes": [
+        3534581229
+       ],
+       "items": [
+        1245063911,
+        3471865173,
+        1846107924,
+        130578781,
+        2242715339,
+        1658688592,
+        1457207756,
+        2536361592,
+        2918358303,
+        962497239,
+        885685675,
+        2372257458,
+        3842845801,
+        3842845801
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -2127,6 +2412,10 @@
      "rewards": [
       {
        "label": "Vosik, the Archpriest (Boss)",
+       "activity_hashes": [
+        430160982,
+        3356249023
+       ],
        "items": [
         1665465325,
         2706628142,
@@ -2146,6 +2435,45 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 3, normal",
+       "activity_hashes": [
+        260765522
+       ],
+       "items": [
+        2011530290,
+        691310312,
+        1680970217,
+        3598793896,
+        2125403517,
+        2206724918
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 3, heroic",
+       "activity_hashes": [
+        1387993552
+       ],
+       "items": [
+        2206724918,
+        185564351,
+        3598793896,
+        2125403517,
+        3569444312,
+        2001493563,
+        691310313,
+        2011530291,
+        1680970216
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -2170,6 +2498,10 @@
      "rewards": [
       {
        "label": "Siege Engine (Chest)",
+       "activity_hashes": [
+        430160982,
+        3356249023
+       ],
        "items": [
         242628276,
         1784034858,
@@ -2183,6 +2515,48 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 3, normal",
+       "activity_hashes": [
+        260765522
+       ],
+       "items": [
+        3976262648,
+        2903199470,
+        2503707047,
+        307172368,
+        1823306242,
+        2679967697,
+        1784034858,
+        210497928,
+        2242042666,
+        117392811
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 3, heroic",
+       "activity_hashes": [
+        1387993552
+       ],
+       "items": [
+        242628276,
+        1784034858,
+        2903199471,
+        1823306243,
+        3976262649,
+        307172369,
+        2503707046,
+        2679967696
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -2207,6 +2581,10 @@
      "rewards": [
       {
        "label": "The Perfection Complex (Chest)",
+       "activity_hashes": [
+        430160982,
+        3356249023
+       ],
        "items": [
         2436994446,
         2242042667,
@@ -2216,6 +2594,38 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 3, normal",
+       "activity_hashes": [
+        260765522
+       ],
+       "items": [
+        210497928,
+        2242042666,
+        117392811,
+        2436994447
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 3, heroic",
+       "activity_hashes": [
+        1387993552
+       ],
+       "items": [
+        2436994446,
+        2242042667,
+        210497929,
+        117392810
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
@@ -2240,6 +2650,10 @@
      "rewards": [
       {
        "label": "Aksis, Archon Prime (Boss)",
+       "activity_hashes": [
+        430160982,
+        3356249023
+       ],
        "items": [
         1665465325,
         2706628142,
@@ -2266,6 +2680,55 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 3, normal",
+       "activity_hashes": [
+        260765522
+       ],
+       "items": [
+        3138343137,
+        661529959,
+        1299613398,
+        3529294925,
+        1047302227,
+        155972844,
+        621603243,
+        2542033072,
+        2206724918
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
+       }
+      },
+      {
+       "label": "year 3, heroic",
+       "activity_hashes": [
+        1387993552
+       ],
+       "items": [
+        2206724918,
+        185564350,
+        2227954476,
+        3011919237,
+        1050291905,
+        185564350,
+        621603243,
+        2154053164,
+        3632330099,
+        2542033072,
+        661529958,
+        1047302226,
+        3138343136,
+        3529294924,
+        1299613399,
+        155972845
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "Project Golden Age's raid-chest-loot.tsv (wiki and forum pages); items by the manifest's sources; hard King's Fall's places are ours"
        }
       }
      ]
