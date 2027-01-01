@@ -842,13 +842,37 @@ pub fn push_side_command(image: &mut [u8], id: i8, stamp: u32) -> bool {
     }).is_some()
 }
 
-/// Say who may use the object of `image` (its hold of a button): the players of the filter row `users`, and nobody else.
-pub fn push_users_command(image: &mut [u8], users: Option<MappedRef>, stamp: u32) -> bool {
+/// Who may use an object ([`TAG_INTERACTABLE_COMMAND`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Users {
+    Nobody,
+    Everybody,
+    /// The players of this filter row, and nobody else.
+    These(MappedRef),
+}
+
+/// Say who may use the object of `image` (its hold of a button).
+pub fn push_users_command(image: &mut [u8], users: Users, stamp: u32) -> bool {
     push_command(image, TAG_INTERACTABLE_COMMAND, 20).map(|at| {
-        image[at] = 1;
-        put_ref(image, at + 4, users);
+        image[at] = if users == Users::Everybody { 2 } else { 1 };
+        put_ref(image, at + 4, if let Users::These(filter) = users { Some(filter) } else { None });
         put_u32(image, at + 0xC, stamp);
     }).is_some()
+}
+
+/// Show an object's marker with this number, its kind as the content has it ([`TAG_MARKER_COMMAND`]). A Spark's says 0 while it is on
+/// its way and 1 once it can be taken: the HUD shows the time it has left by it (56578 `0x3dc7de`).
+pub fn push_marker_number(image: &mut [u8], number: i32) -> bool {
+    push_command(image, TAG_MARKER_COMMAND, 32).map(|at| put_marker_command(image, at - 0x10, true, -1, NONE_HASH, number)).is_some()
+}
+
+/// An object's clock ([`TAG_COUNTDOWN_COMMAND`]) that fills in `seconds`, `gone` of them by the stamp `now`. In world ticks, as a match's
+/// own clock: by the host's stamps alone a second of it takes three.
+pub fn push_wait_command(image: &mut [u8], seconds: f64, gone: f64, now: u32) -> bool {
+    let ticks = |s: f64| (s * crate::pvp_wire::world_ticks_per_second()).round().max(0.0) as u32;
+    push_timer_command(image, ObjectTimer {
+        active: true, running: true, max: ticks(seconds), offset: ticks(gone), start: now, rate: world_ticks_per_stamp() as f32,
+    })
 }
 
 /// Where the payload of one more command goes in an image's list: `len` bytes, cleared, behind its tag.
@@ -5141,11 +5165,20 @@ mod tests {
     fn a_probe_has_a_side_and_its_users() {
         let filter = MappedRef { group: 0x5A5A_0001, kind: KIND_OBJECT_FILTER, index: 48 };
         let mut b = object_at(4, 6, true);
-        assert!(push_side_command(&mut b, 17, 4) && push_users_command(&mut b, Some(filter), 4));
+        assert!(push_side_command(&mut b, 17, 4) && push_users_command(&mut b, Users::These(filter), 4));
         assert_eq!((u32le(&b, 0), u32le(&b, 4), b[8], u32le(&b, 0x20)), (4, 6, 1, 2));
         assert_eq!((u32le(&b, 0x30), b[0x40], u32le(&b, 0x44)), (TAG_SIDE_COMMAND, 17, 4));
         assert_eq!((u32le(&b, 0x70), b[0x80], u32le(&b, 0x84), b[0x88], b[0x8A], u32le(&b, 0x8C)), (TAG_INTERACTABLE_COMMAND, 1, 0x5A5A_0001, 33, 48, 4));
         assert!(push_side_command(&mut b, 16, 1) && !push_side_command(&mut b, 16, 1), "three is all a list holds");
+        // A Spark on its way: a third of its 15 s gone, nobody can take it, and its marker says 0.
+        let mut b = object_at(2, 0, true);
+        assert!(push_wait_command(&mut b, 15.0, 5.0, 700) && push_users_command(&mut b, Users::Nobody, 1) && push_marker_number(&mut b, 0));
+        assert_eq!((u32le(&b, 0x20), u32le(&b, 0x30), b[0x40], b[0x44]), (3, TAG_COUNTDOWN_COMMAND, 1, 1));
+        assert_eq!([0x4C, 0x50, 0x54, 0x58].map(|at| u32le(&b, at)), [450, 150, 300, 700], "world ticks, 30 a second");
+        assert_eq!((b[0x80], u32le(&b, 0x84)), (1, NONE_HASH));
+        assert_eq!((u32le(&b, 0xB0), b[0xC0], b[0xCC], u32le(&b, 0xD0), u32le(&b, 0xD4)), (TAG_MARKER_COMMAND, 1, 0xFF, NONE_HASH, 0));
+        let mut b = object_at(2, 0, true);
+        assert!(push_users_command(&mut b, Users::Everybody, 2) && b[0x40] == 2);
         let who = [7, 8].map(|index| MappedRef { group: 0xC2DA_CAF7, kind: KIND_PLAYER_BUNDLE, index });
         let f = players_filter(&who);
         assert_eq!((u32le(&f, 0), u32le(&f, 0x10), f[0x20], u32le(&f, 0x24), f[0x28], f[0x2A], f[0x5A]), (2, TAG_PREDICATE_PLAYER, 0, 0xC2DA_CAF7, 12, 7, 8));
@@ -5177,9 +5210,12 @@ mod tests {
         survives(TAG_OBJECT, zone_object(2, 1), "a zone");
         survives(TAG_OBJECT, relic_zone(4, 6, Turn::There), "a Relic's zone");
         let mut probe = object_at(4, 6, true);
-        assert!(push_side_command(&mut probe, 17, 1) && push_users_command(&mut probe, Some(row(KIND_OBJECT_FILTER, 48)), 1));
+        assert!(push_side_command(&mut probe, 17, 1) && push_users_command(&mut probe, Users::These(row(KIND_OBJECT_FILTER, 48)), 1));
         survives(TAG_OBJECT, probe, "a probe");
         survives(TAG_OBJECT_FILTER, players_filter(&[row(KIND_PLAYER_BUNDLE, 7), row(KIND_PLAYER_BUNDLE, 18)]), "who may stop it");
+        let mut spark = object_at(2, 0, true);
+        assert!(push_wait_command(&mut spark, 15.0, 5.0, 700) && push_users_command(&mut spark, Users::Nobody, 1) && push_marker_number(&mut spark, 0));
+        survives(TAG_OBJECT, spark, "a Spark on its way");
     }
 
     #[test]

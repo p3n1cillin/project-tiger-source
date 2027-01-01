@@ -13,6 +13,7 @@ squad _squad
 objective _objective
 trigger_volume _trigger_volume
 player_monitor _player_monitor bind(_trigger_volume)
+bool away = false  # it made room for a public event
 
 def arm():
     _squad.set_objective(_objective)
@@ -21,9 +22,24 @@ def reached():
     return _player_monitor.test_any_inside()
 
 def start():
+    away = false
     _squad.place()
 
+def size():
+    return 1
+
+def leaves():
+    away = true
+    _squad.activate_temperament("temper_despawn")
+
+def is_gone():
+    if away:
+        _squad.remove()
+        _squad.deactivate_temperament("temper_despawn")
+
 def back():
+    if away:
+        return true
     if not _squad.held_down(10):
         return false
     return true

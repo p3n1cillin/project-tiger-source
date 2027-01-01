@@ -637,6 +637,9 @@ pub struct MatchDriver {
     places: usize,
     last_place: Option<usize>,
     due: Option<Millis>,
+    /// When the next Spark is there; and the last runner, their side and when they were last seen to have it.
+    spark_at: Millis,
+    spark_runner: Option<(CharacterId, i32, Millis)>,
 }
 
 /// Each match gets its own number, so a connection can tell a rematch on the same host.
@@ -720,6 +723,8 @@ impl MatchDriver {
             places: 0,
             last_place: None,
             due: None,
+            spark_at: 0,
+            spark_runner: None,
         };
         d.set_lifetime(1);
         Ok(d)
@@ -1083,6 +1088,9 @@ impl MatchDriver {
         if self.physics_host == Some(id) {
             self.physics_host = None;
         }
+        if self.spark_runner.is_some_and(|r| r.0 == id) {
+            self.spark_dropped();
+        }
         if self.lifetime < 6 {
             let fx = self.m.handle(MatchEvent::Leave(id));
             self.apply(fx);
@@ -1181,6 +1189,9 @@ impl MatchDriver {
         self.pair();
         if self.lifetime == 3 && self.plays_for("relic") {
             self.salvage_heard(&about, heard);
+        }
+        if self.lifetime == 3 && self.plays_for("sparks") {
+            self.rift_heard(&about, heard);
         }
         if self.lifetime == 3 {
             self.publish_board();
@@ -1315,7 +1326,7 @@ impl MatchDriver {
         }
     }
 
-    /// The match's map has the rows of what its mode plays for: `places` for a Relic. Without it nothing is put out.
+    /// The match's map has the rows of what its mode plays for: `places` for a Relic, or one for a Spark. Without it nothing is put out.
     pub fn set_places(&mut self, places: usize) {
         self.places = places;
     }
@@ -1336,7 +1347,7 @@ impl MatchDriver {
 
     /// Put out `stage`; what was out before is gone. A new thing has a new turn.
     fn show(&mut self, stage: Stage, result: u8, due: Option<Millis>) {
-        let turn = self.shown.turn + u32::from(matches!(stage, Stage::Relic { .. }));
+        let turn = self.shown.turn + u32::from(matches!(stage, Stage::Relic { .. } | Stage::SparkComing { .. }));
         self.shown = Shown { turn, stage, result };
         self.due = due;
         tracing::info!("⭐ crucible: host {:#018x} turn {turn}: {stage:?}{}", self.setup.host, match result { 1 => ", the last one was done", 2 => ", the last one was lost", _ => "" });
@@ -1392,7 +1403,95 @@ impl MatchDriver {
                 tracing::warn!("crucible: host {:#018x}: nobody has said how the probe ended; it is nobody's", self.setup.host);
                 self.show(Stage::Over { place }, 2, Some(self.now + pvp_objectives::PROBE_LINGERS_MS));
             }
-            Stage::Relic { .. } => {}
+            _ => {}
+        }
+    }
+
+    /// Rift by the clock: a Spark's coming shows some time before it can be taken.
+    fn rift_tick(&mut self) {
+        let Some(since) = self.playing_since.filter(|_| self.lifetime == 3 && self.places > 0 && self.plays_for("sparks")) else { return };
+        if self.due.is_none() {
+            self.next_spark(since, "spark_first", "spark_first_shows");
+        }
+        if let Some(r) = self.spark_runner.as_mut().filter(|_| matches!(self.shown.stage, Stage::Runner { .. })) {
+            r.2 = self.now;
+        }
+        if self.due.is_none_or(|due| self.now < due) {
+            return;
+        }
+        match self.shown.stage {
+            Stage::Nothing => {
+                let (at, now) = (self.spark_at, self.now);
+                self.show(Stage::SparkComing { at, wait: at.saturating_sub(now) }, 0, Some(at));
+            }
+            Stage::SparkComing { .. } => {
+                self.show(Stage::Spark, 0, Some(Millis::MAX));
+                self.say(Said::Plain("pvp_singularity_flag_available"));
+            }
+            Stage::Runner { who, .. } => {
+                tracing::warn!("crucible: host {:#018x}: nobody has said what became of {who:#x}'s Spark; the next one comes", self.setup.host);
+                self.spark_dropped();
+            }
+            _ => {}
+        }
+    }
+
+    /// The next Spark comes by these two waits of the mode record's, from `since` on: when it can be taken and when its coming shows.
+    fn next_spark(&mut self, since: Millis, comes: &str, shows: &str) {
+        self.spark_at = since + self.delay(comes);
+        self.due = Some((since + self.delay(shows)).min(self.spark_at));
+    }
+
+    /// The runner has lost the Spark, or its time was up: the next one is on its way.
+    fn spark_dropped(&mut self) {
+        if matches!(self.shown.stage, Stage::Runner { .. }) {
+            self.next_spark(self.now, "spark_dropped", "spark_dropped_shows");
+            self.show(Stage::Nothing, 2, self.due);
+        }
+    }
+
+    /// What the clients say of a Spark and its runner.
+    fn rift_heard(&mut self, about: &[CharacterId], heard: &Heard) {
+        let who = about[0];
+        let Some(side) = self.members.get(&who).and_then(|m| m.team) else { return };
+        if heard.names.contains(&pvp_objectives::SPARK_TAKEN) && matches!(self.shown.stage, Stage::Spark | Stage::SparkComing { .. }) {
+            self.spark_runner = Some((who, side, self.now));
+            self.show(Stage::Runner { who, side }, 0, Some(self.given_up("runner_longest")));
+            self.m.credit("spark_taken", who);
+        }
+        // The Rift they reach ignites by itself, and takes the Spark from them: what is said of that second is no drop.
+        if heard.has("pvp_singularity_flag_in_zone") {
+            let running = matches!(self.shown.stage, Stage::Runner { .. } | Stage::Spark);
+            let just_now = self.shown.result == 2 && self.spark_runner.is_some_and(|r| r.0 == who && self.now <= r.2 + pvp_objectives::SCORED_AFTER_DROP_MS);
+            if running || just_now {
+                tracing::info!("⭐ crucible: host {:#018x}: {who:#x} ignites the Rift for side {side}", self.setup.host);
+                self.spark_runner = None;
+                self.next_spark(self.now, "spark_scored", "spark_scored_shows");
+                self.show(Stage::Nothing, 1, self.due);
+                let capture = "pvp_singularity_flag_capture";
+                if let Some(record) = heard.record {
+                    self.say(Said::Player(capture, record));
+                }
+                self.count(who, &Heard { names: vec![pvp::fnv1(capture)], players: vec![who], ..Heard::default() });
+                self.side_incident("spark_scored", &[who], side);
+            }
+        } else if heard.has("pvp_singularity_flag_drop") {
+            self.spark_dropped();
+        }
+    }
+
+    /// A kill in a Rift: the runner's death is worth more, and so is what they do before it. Whoever has the Spark loses it with their life.
+    fn runner_in_kill(&mut self, killer: Option<CharacterId>, victim: CharacterId) {
+        let Some((who, _, seen)) = self.spark_runner else { return };
+        let running = matches!(self.shown.stage, Stage::Runner { .. });
+        if killer == Some(who) && running {
+            self.m.credit("runner_kill", who);
+        }
+        if victim == who && (running || self.now <= seen + pvp_objectives::SCORED_AFTER_DROP_MS) {
+            if let Some(killer) = killer {
+                self.m.credit("runner_killed", killer);
+            }
+            self.spark_dropped();
         }
     }
 
@@ -1519,6 +1618,7 @@ impl MatchDriver {
             }
             None => Vec::new(),
         };
+        self.runner_in_kill(killer, victim);
         let fx = self.m.handle(MatchEvent::Kill { killer, victim, assists });
         self.apply(fx);
         self.zone_kill(killer);
@@ -1650,6 +1750,7 @@ impl MatchDriver {
         while let Some((victim, _)) = self.deaths.front().copied().filter(|d| now.saturating_sub(d.1) >= window) {
             self.deaths.pop_front();
             self.streak_ends(victim);
+            self.runner_in_kill(None, victim);
             let fx = self.m.handle(MatchEvent::Kill { killer: None, victim, assists: Vec::new() });
             self.apply(fx);
         }
@@ -1670,6 +1771,7 @@ impl MatchDriver {
         self.hold();
         self.restart_due();
         self.salvage_tick();
+        self.rift_tick();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
         if let (Some(at), 6) = (self.results_at, self.lifetime) {
@@ -2547,6 +2649,66 @@ pub(crate) mod tests {
             m.tick(60_000);
             assert_eq!(m.shown, Shown::default(), "{mode}");
         }
+    }
+
+    /// Rift: a Spark comes to the middle by the content's clock, somebody runs with it, and it is ignited, dropped or taken with their life.
+    #[test]
+    fn a_rift_plays_its_sparks() {
+        let mut m = two_sides("rift", 1);
+        let score = |m: &MatchDriver| (m.m.scoreboard.team_score(0), m.m.scoreboard.team_score(1));
+        let own = |m: &MatchDriver, n: u64, stat: u32| m.m.scoreboard.player_stat(id(n), stat);
+        let taken = |n: u64| Heard { names: vec![pvp_objectives::SPARK_TAKEN], players: vec![id(n)], ..Heard::default() };
+        m.tick(19_900);
+        assert_eq!(m.shown.stage, Stage::Nothing);
+        m.tick(20_000);
+        assert_eq!(m.shown, Shown { turn: 1, stage: Stage::SparkComing { at: 35_000, wait: 15_000 }, result: 0 }, "seen after 10 s, there after 25");
+        m.tick(35_000);
+        assert_eq!((m.shown.turn, m.shown.stage), (1, Stage::Spark));
+        // Player 1 takes it and reaches the Rift: the console says they lost it in the same breath, before or after.
+        for (t, dropped_first) in [(40_000, false), (90_000, true)] {
+            let before = score(&m).0;
+            m.heard(id(2), &taken(1), t);
+            assert_eq!(m.shown.stage, Stage::Runner { who: id(1), side: 0 });
+            m.tick(t + 9_900);
+            let [first, second] = if dropped_first { ["pvp_singularity_flag_drop", "pvp_singularity_flag_in_zone"] } else { ["pvp_singularity_flag_in_zone", "pvp_singularity_flag_drop"] };
+            m.heard(id(1), &says(&[first], (!dropped_first).then_some(1)), t + 10_000);
+            m.heard(id(1), &says(&[second], dropped_first.then_some(1)), t + 10_100);
+            assert_eq!((m.shown.stage, m.shown.result, score(&m).0), (Stage::Nothing, 1, before + 800.0), "{dropped_first}");
+            let scored = t + if dropped_first { 10_100 } else { 10_000 };
+            m.tick(scored + 15_000);
+            assert_eq!(m.shown.stage, Stage::SparkComing { at: scored + 30_000, wait: 15_000 });
+            m.tick(scored + 30_000);
+            assert_eq!(m.shown.stage, Stage::Spark);
+        }
+        assert_eq!((own(&m, 1, 0x63D3_BB97), own(&m, 1, 0xA635_2613)), (2.0, 2.0), "two ignited, two taken");
+        assert_eq!(own(&m, 1, pvp::score_hash()), 2200.0, "300 for each it took, 800 for each it ignited");
+        // Player 2 takes the next one and dies by player 1's hand: 100 and 200, and it comes again.
+        m.heard(id(1), &taken(2), 140_000);
+        m.report(id(1), &[incidents::KILL], 145_000);
+        m.report(id(2), &[incidents::PLAYER_DIED], 145_000);
+        assert_eq!((m.shown.stage, m.shown.result), (Stage::Nothing, 2));
+        assert_eq!((own(&m, 1, pvp::score_hash()), score(&m)), (2500.0, (1700.0, 0.0)));
+        m.tick(160_000);
+        assert_eq!(m.shown.stage, Stage::SparkComing { at: 175_000, wait: 15_000 });
+        // Whoever is not running ignites nothing.
+        m.heard(id(2), &says(&["pvp_singularity_flag_in_zone"], Some(2)), 161_000);
+        assert_eq!(score(&m).1, 0.0);
+        // Gone with the player who had it.
+        m.tick(175_000);
+        m.heard(id(1), &taken(2), 176_000);
+        m.leave(id(2), 177_000);
+        assert_eq!(m.shown.result, 2);
+        // Nobody says what became of it: after twice 45 s the next one is on its way.
+        let mut m = two_sides("rift", 1);
+        m.tick(20_000);
+        m.tick(35_000);
+        m.heard(id(1), &taken(1), 40_000);
+        m.tick(129_900);
+        assert_eq!(m.shown.stage, Stage::Runner { who: id(1), side: 0 });
+        m.tick(130_000);
+        assert_eq!((m.shown.stage, m.shown.result), (Stage::Nothing, 2));
+        m.tick(145_000);
+        assert_eq!(m.shown.stage, Stage::SparkComing { at: 160_000, wait: 15_000 });
     }
 
     #[test]

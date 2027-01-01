@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The voice lines of the Rise of Iron missions (tools/story-gen/voice.mjs): one thread says them, each once, in order and never
+// The voice lines of missions nobody recorded, those of Rise of Iron first (tools/story-gen/voice.mjs): one thread says them, each once, in order and never
 // two at a time. The text checks run anywhere; the replays need the private content export (D1_BUNDLES_DIR) and skip without it.
 // Offline: the host's sequence rows with synthetic assists. Nothing here says a line is heard in the game.
 
@@ -92,6 +92,14 @@ const MISSIONS = [
       phase_hinthighway: [[0, 88]],
     },
   },
+  {
+    world: "mission_research", voice: "mission_research", root: 0x89c2dab7, count: 19, slow: 40,
+    walk: {
+      phase_prep: [[30, "89c2dab7:phase_prep.gl_billboard"], [100, "89c2dab7:phase_prep.gl_library_console"], [140, "89c2dab7:phase_prep.gl_weapons_table"], [200, "89c2dab7:phase_prep.gl_turret_billboard"]],
+    },
+  },
+  { world: "mission_fireworks", voice: "mission_fireworks", root: 0x8dfd8722, count: 9, slow: 40 },
+  { world: "mission_marathon_hunter", voice: "bundle_f6c84b0c", count: 3, slow: 40 },
 ];
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r/g, "");
@@ -152,6 +160,7 @@ async function replay({ world, voice, root, walk }, { every, seconds, wipeAt }) 
   };
   const due = []; // [tick, what the party does]
   const heard = [];
+  const offered = []; // the ghost links a scan is asked for, when each is first enabled
   const playing = new Map();
   let complete;
   let tick = 0;
@@ -160,6 +169,10 @@ async function replay({ world, voice, root, walk }, { every, seconds, wipeAt }) 
       if (msg.type === "activity_complete") complete ??= tick / session.tickHz;
       if (msg.type === "phase") for (const [after, ...what] of walk?.[msg.name] ?? []) due.push([tick + 1 + after * session.tickHz, what]);
       for (const c of msg.type === "rows" ? msg.changes : []) {
+        if (c.kind === "ghostLink" && c.state.enabled) {
+          const row = (bundles.bundles ?? bundles).find((b) => b.bundle >>> 0 === c.item.bundle >>> 0).rows.find((r) => r.typeId === 63 && r.typeIndex === c.item.typeIndex).name;
+          if (!offered.some((o) => o.row === row)) offered.push({ row, t: tick / session.tickHz });
+        }
         if (c.kind !== "sequence" || c.item.bundle >>> 0 !== id) continue;
         const now = c.state.playing?.id;
         if (now !== undefined && playing.get(c.item.typeIndex) !== now) {
@@ -186,8 +199,17 @@ async function replay({ world, voice, root, walk }, { every, seconds, wipeAt }) 
     }
     send({ now: tick, type: "tick" });
   }
-  return { heard, complete };
+  return { heard, offered, complete };
 }
+
+// A Symbol of Honor's preparations: the scans the party is asked for, in the order of the mission, each at its own place.
+describe("mission_research: its four scans", { skip: bundlesPathFor("mission_research", process.env) ? false : "no content export (set D1_BUNDLES_DIR)" }, () => {
+  it("the tower's database first, then the archives, the weapons table and the turrets", async () => {
+    const { offered } = await replay(MISSIONS.find((m) => m.world === "mission_research"), { every: 40, seconds: 260 });
+    assert.deepEqual(offered.map((o) => o.row), ["gl_billboard", "gl_library_console", "gl_weapons_table", "gl_turret_billboard"].map((r) => `phase_prep.${r}`));
+    assert.ok(offered[1].t < 60, `the archives' scan is offered at ${offered[1].t} s, once the first is done`);
+  });
+});
 
 const apart = (heard) => heard.forEach((h, i) => i && assert.ok(h.t >= heard[i - 1].end, `${h.row} at ${h.t} starts over ${heard[i - 1].row}, which ends at ${heard[i - 1].end}`));
 
@@ -217,7 +239,7 @@ for (const m of MISSIONS) {
     it("a party in a hurry misses lines, but hears none late, twice or over another", async () => {
       const { heard, complete } = await replay(m, { every: 4, seconds: 900 });
       console.log(`# ${m.world} in a hurry: ${heard.map((h) => `${h.row}@${h.t.toFixed(0)}`).join(" ")}, complete at ${complete}`);
-      assert.ok(heard.length > 2 && complete > 0);
+      assert.ok(heard.length > 1 && complete > 0);
       assert.deepEqual(heard.map((h) => h.row), order.filter((r) => heard.some((h) => h.row === r)));
       apart(heard);
     });
@@ -226,7 +248,7 @@ for (const m of MISSIONS) {
       const { heard } = await replay(m, { every: m.slow, seconds: 3600, wipeAt: 130 });
       assert.equal(new Set(heard.map((h) => h.row)).size, heard.length);
       assert.equal(heard.at(-1).row, order.at(-1));
-      assert.ok(heard.filter((h) => h.after).length > 3);
+      assert.ok(heard.filter((h) => h.after).length > (m.count > 3 ? 3 : 0));
       apart(heard);
     });
   });

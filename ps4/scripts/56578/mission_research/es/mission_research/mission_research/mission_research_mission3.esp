@@ -9,16 +9,20 @@
 # has been used or a Ghost has scanned the bomb and the right side's squads are dead (ours: the
 # bomb sides are inferred from the squad names). The capture zone, the hack device and the
 # interactable are raised as the objective starts, the second bomb's salvage object and its two
-# skiffs with them. The phase has no trigger of its own. The bomb's sequences are not written.
+# skiffs with them. The phase has no trigger of its own. The voice lines are said from the
+# activity's own file.
 
 mission_research_objective pobj_defuse_bomb2
 nav_point nav_bomb2
 object o_bomb2_capture_zone
 object o_bomb2_interactable
 object o_bomb2_hack_device
+sequence s_bomb2_start
+sequence s_bombs_complete
 interactable _use_bomb2
 interactable_incident_listener il_scan
 encounter_handle bundle_c7ffb218
+encounter_handle mission_research
 
 script init(): pass
 
@@ -39,7 +43,9 @@ script main():
     il_scan.start_scan()
     sleep_until(_use_bomb2.is_active() or il_scan.is_scanned())
     il_scan.stop_scan()
+    mission_research.reach(12)
     sleep_until(bundle_c7ffb218.bomb2_cleared())
+    mission_research.reach(13)
     pobj_defuse_bomb2._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_defuse_bomb2.finish()
 

@@ -14,15 +14,18 @@
 
 mission_marathon_hunter_objective pf_obj_kill_vex
 encounter_handle bundle_df881839
+encounter_handle bundle_f6c84b0c
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_f6c84b0c.reach(2)
     pf_obj_kill_vex.announce()
     bundle_df881839.begin_final()
     sleep_until(bundle_df881839.final_cleared())
+    bundle_f6c84b0c.reach(3)
     pf_obj_kill_vex.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

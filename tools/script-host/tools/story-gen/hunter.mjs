@@ -3,12 +3,14 @@
 import { READY } from "../strike-gen/build.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
 import { CUTSCENE_CLASS, NO_CAPTURE, buildBatch11, sections } from "./batch12_common.mjs";
+import { voice } from "./voice.mjs";
 
 export const W = "mission_marathon_hunter";
 // The mission's two encounter bundles (both served in slice set 0 only; slice set 1 serves the phase bundle, a dialogue bundle and the
 // world's group). No name was found for either: each is a file named for its group id (ours).
 const PUSH = "bundle_def1e620";
 const FINAL = "bundle_df881839";
+const VOICE = "bundle_f6c84b0c"; // both slice sets: the voice lines and the music
 const REGION = "pvp_longshot";
 
 export const spec = {
@@ -20,8 +22,8 @@ export const spec = {
     [`${W}_cutscene`, CUTSCENE_CLASS(W)],
     [`${W}_interact`, INTERACT_CLASS(W, "Used by Tevis's interaction (pf_placement_tevis_interact).", { disarm: true })],
   ],
-  encountersComment: `The encounters are the mission's own bundles (both served in slice set 0; slice set 1 serves the phase bundle, a dialogue bundle and the world's group); no name was found for either, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The mission's dialogue bundle (0xf6c84b0c) is not written.`,
-  rootComment: `A Ranger Found (world ${W}; activity 247). The root starts nothing of its own: it declares the four phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phase rows are longshot_goto (the interaction with Tevis), longshot_cinematic (the bow), longshot_kill and longshot_end, and the export lists them in that order")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences and checkpoints are not written.`,
+  encountersComment: `The encounters are the mission's own bundles (both served in slice set 0; slice set 1 serves the phase bundle, a dialogue bundle and the world's group); no name was found for either, so each is a file named for its group id. Which phase and objective a squad belongs to is ours (inferred from the row names; see the README). The mission's dialogue bundle (0xf6c84b0c) is served in both.`,
+  rootComment: `A Ranger Found (world ${W}; activity 247). The root starts nothing of its own: it declares the four phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export. ${NO_CAPTURE("the phase rows are longshot_goto (the interaction with Tevis), longshot_cinematic (the bow), longshot_kill and longshot_end, and the export lists them in that order")}. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's checkpoints are not written.`,
   regionsComment: `The world's two slice sets, 0 and 1, share one region, pvp_longshot (the FNV-1 of that name equals the region hash). Slice set 0 also serves the two encounter bundles; slice set 1 serves the phase bundle, a dialogue bundle and the world's group only. Every phase is in the one region (the world table's start, slice set 0, is not changed here, see the README).`,
   sliceNote: "# slices: inferred from the row names (no capture); test targets, not constants",
   phases: [
@@ -32,7 +34,9 @@ export const spec = {
       comment: `the start (inferred from its name, goto, and the order of the export's rows), so once the party is ready the activity goes live here. One objective, pf_obj_tevis_interact (an incoming and a completion line, no trigger of its own). The push bundle (${PUSH}) places the squads between the party and Tevis: the first group at the start, nine more each at the spawn trigger of the same name (pt_push_<name>_spawn, inferred from the names), whichever the party comes to first, and the last two at pt_tevis_guards01. The disable triggers are not written. Once those last two are dead Tevis's interaction (an object with an interactable) is armed and the objective is done when a player has used it (ours).`,
       objectives: ["pf_obj_tevis_interact"],
       encs: [PUSH],
+      handles: [VOICE],
       body: `${READY}
+${VOICE}.reach(1)
 pf_obj_tevis_interact.announce()
 ${PUSH}.begin_way()
 ${PUSH}.begin_push()
@@ -61,9 +65,12 @@ sleep_until(pf_135d_bow.done())`,
       comment: `kill the Vex (inferred from the objective's name, pf_obj_kill_vex; an incoming and a completion line, no trigger of its own). The final bundle (${FINAL}) places Tevis's ambush squads, then the anchors, the second and the third ambush as the phase's spawn monitors (pm_final_*_spawn, bound to the volumes of the same name; inferred from the names; in game these waits would stall if nobody enters) see a player inside, each group after the one before is dead (ours). The objective is done when every squad is dead. The two action points, the three ambush announcement sequences are not written; the infinite super hop-on is on for everyone during the final (ours, from its name).`,
       objectives: ["pf_obj_kill_vex"],
       encs: [FINAL],
-      body: `pf_obj_kill_vex.announce()
+      handles: [VOICE],
+      body: `${VOICE}.reach(2)
+pf_obj_kill_vex.announce()
 ${FINAL}.begin_final()
 sleep_until(${FINAL}.final_cleared())
+${VOICE}.reach(3)
 pf_obj_kill_vex.finish()`,
     },
     {
@@ -78,6 +85,23 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    voice({
+      bundle: VOICE,
+      id: 0xf6c84b0c,
+      title: "A Ranger Found",
+      transcript: "destinypedia",
+      left: "vnm_mah_010_30, which has no speech",
+      moments: [
+        [1, "the party is in the Garden"],
+        [2, "the bow is claimed"],
+        [3, "the Vex are beaten"],
+      ],
+      lines: [
+        ["vnm_mah_010_20", 1, 1, "what Tevis is like"],
+        ["vnm_mah_030_10", 2, 2, "the bow"],
+        ["vnm_mah_030_20", 3, 3, "well done, and home"],
+      ],
+    }),
     {
       bundle: PUSH,
       id: 0xdef1e620,

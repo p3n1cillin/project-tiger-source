@@ -25,6 +25,37 @@ ambient_cosmo_plaguelands_group_2 sp_fa_drop_smelter_w_a
 ambient_cosmo_plaguelands_group_1 sp_fa_hill_a
 ambient_cosmo_plaguelands_group_2 sp_fa_plane_a
 ambient_cosmo_plaguelands_group_1 sp_fa_plane_n_a
+bool held = false  # a public event is on: nobody comes back before it is over
+bool making_room = false
+
+# A public event is about to start here (its bundle's script). The game has 40 enemies out at a time in an area (seen in the game), and
+# the groups ask for more than that between them: the event's would wait until one of the others falls. So the groups with a
+# player near them stay, and of the rest as many as make 5 squads; the others go, and come back after it.
+def make_room():
+    held = true
+    groups = [sp_fa_arenaext_a, sp_fa_arenalobby_a, sp_fa_base_high_a, sp_fa_base_low_a, sp_fa_base_low_b, sp_fa_base_mid_a, sp_fa_base_mid_b, sp_fa_cavewatch_a, sp_fa_drop_arena_a, sp_fa_drop_smelter_e_a, sp_fa_drop_smelter_n_a, sp_fa_drop_smelter_w_a, sp_fa_hill_a, sp_fa_plane_a, sp_fa_plane_n_a]
+    staying = 0
+    for group in groups:
+        if group.reached():
+            staying = staying + group.size()
+    for group in groups:
+        if not group.reached():
+            staying = staying + group.size()
+            if staying > 5:
+                group.leaves()
+    making_room = true
+
+# They fade away; whoever is still there then is taken away.
+script sc_makes_room():
+    while true:
+        sleep_until(making_room)
+        making_room = false
+        sleep(6)
+        for group in [sp_fa_arenaext_a, sp_fa_arenalobby_a, sp_fa_base_high_a, sp_fa_base_low_a, sp_fa_base_low_b, sp_fa_base_mid_a, sp_fa_base_mid_b, sp_fa_cavewatch_a, sp_fa_drop_arena_a, sp_fa_drop_smelter_e_a, sp_fa_drop_smelter_n_a, sp_fa_drop_smelter_w_a, sp_fa_hill_a, sp_fa_plane_a, sp_fa_plane_n_a]:
+            group.is_gone()
+
+def event_is_over():
+    held = false
 
 @startup()
 script sc_ambient():
@@ -58,108 +89,139 @@ script sc_ambient():
     sc_sp_fa_hill_a.wake()
     sc_sp_fa_plane_a.wake()
     sc_sp_fa_plane_n_a.wake()
+    sc_makes_room.wake()
 
 script sc_sp_fa_arenaext_a():
     sleep_until_timeout(sp_fa_arenaext_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_arenaext_a.start()
     while true:
-        sleep_until(sp_fa_arenaext_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_arenaext_a.back())  # dead 10 s (open value, ours)
         sp_fa_arenaext_a.start()
 
 script sc_sp_fa_arenalobby_a():
     sleep_until_timeout(sp_fa_arenalobby_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_arenalobby_a.start()
     while true:
-        sleep_until(sp_fa_arenalobby_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_arenalobby_a.back())  # dead 10 s (open value, ours)
         sp_fa_arenalobby_a.start()
 
 script sc_sp_fa_base_high_a():
     sleep_until_timeout(sp_fa_base_high_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_base_high_a.start()
     while true:
-        sleep_until(sp_fa_base_high_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_base_high_a.back())  # dead 10 s (open value, ours)
         sp_fa_base_high_a.start()
 
 script sc_sp_fa_base_low_a():
     sleep_until_timeout(sp_fa_base_low_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_base_low_a.start()
     while true:
-        sleep_until(sp_fa_base_low_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_base_low_a.back())  # dead 10 s (open value, ours)
         sp_fa_base_low_a.start()
 
 script sc_sp_fa_base_low_b():
     sleep_until_timeout(sp_fa_base_low_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_base_low_b.start()
     while true:
-        sleep_until(sp_fa_base_low_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_base_low_b.back())  # dead 10 s (open value, ours)
         sp_fa_base_low_b.start()
 
 script sc_sp_fa_base_mid_a():
     sleep_until_timeout(sp_fa_base_mid_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_base_mid_a.start()
     while true:
-        sleep_until(sp_fa_base_mid_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_base_mid_a.back())  # dead 10 s (open value, ours)
         sp_fa_base_mid_a.start()
 
 script sc_sp_fa_base_mid_b():
     sleep_until_timeout(sp_fa_base_mid_b.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_base_mid_b.start()
     while true:
-        sleep_until(sp_fa_base_mid_b.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_base_mid_b.back())  # dead 10 s (open value, ours)
         sp_fa_base_mid_b.start()
 
 script sc_sp_fa_cavewatch_a():
     sleep_until_timeout(sp_fa_cavewatch_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_cavewatch_a.start()
     while true:
-        sleep_until(sp_fa_cavewatch_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_cavewatch_a.back())  # dead 10 s (open value, ours)
         sp_fa_cavewatch_a.start()
 
 script sc_sp_fa_drop_arena_a():
     sleep_until_timeout(sp_fa_drop_arena_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_drop_arena_a.start()
     while true:
-        sleep_until(sp_fa_drop_arena_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_drop_arena_a.back())  # dead 10 s (open value, ours)
         sp_fa_drop_arena_a.start()
 
 script sc_sp_fa_drop_smelter_e_a():
     sleep_until_timeout(sp_fa_drop_smelter_e_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_drop_smelter_e_a.start()
     while true:
-        sleep_until(sp_fa_drop_smelter_e_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_drop_smelter_e_a.back())  # dead 10 s (open value, ours)
         sp_fa_drop_smelter_e_a.start()
 
 script sc_sp_fa_drop_smelter_n_a():
     sleep_until_timeout(sp_fa_drop_smelter_n_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_drop_smelter_n_a.start()
     while true:
-        sleep_until(sp_fa_drop_smelter_n_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_drop_smelter_n_a.back())  # dead 10 s (open value, ours)
         sp_fa_drop_smelter_n_a.start()
 
 script sc_sp_fa_drop_smelter_w_a():
     sleep_until_timeout(sp_fa_drop_smelter_w_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_drop_smelter_w_a.start()
     while true:
-        sleep_until(sp_fa_drop_smelter_w_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_drop_smelter_w_a.back())  # dead 10 s (open value, ours)
         sp_fa_drop_smelter_w_a.start()
 
 script sc_sp_fa_hill_a():
     sleep_until_timeout(sp_fa_hill_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_hill_a.start()
     while true:
-        sleep_until(sp_fa_hill_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_hill_a.back())  # dead 10 s (open value, ours)
         sp_fa_hill_a.start()
 
 script sc_sp_fa_plane_a():
     sleep_until_timeout(sp_fa_plane_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_plane_a.start()
     while true:
-        sleep_until(sp_fa_plane_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_plane_a.back())  # dead 10 s (open value, ours)
         sp_fa_plane_a.start()
 
 script sc_sp_fa_plane_n_a():
     sleep_until_timeout(sp_fa_plane_n_a.reached(), 20)  # open value, ours
+    if held:
+        sleep_until(not held)
     sp_fa_plane_n_a.start()
     while true:
-        sleep_until(sp_fa_plane_n_a.back())  # dead 10 s (open value, ours)
+        sleep_until(not held and sp_fa_plane_n_a.back())  # dead 10 s (open value, ours)
         sp_fa_plane_n_a.start()

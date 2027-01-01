@@ -92,6 +92,8 @@ act_mars_m05_warbase_squadwait cw_8
 # The wait on a squad (ours, see act_mars_m05_warbase_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 act_mars_m05_warbase_rec_specops_warbase_key specops_warbase_key
 encounter_handle bundle_3d68033c  # recorded sequences
+sequence seq_ogreroar_close  # recorded sequences
+sequence seq_wave_announce1  # recorded sequences
 def carry_mark(sq):
     if sq == sq_bridge_a_a:
         cw_0.mark()
@@ -502,4 +504,26 @@ script seq_cue_2():
     sleep(1.3)
     bundle_3d68033c.seq_music_warbase.cue_mask(1)
     bundle_3d68033c.seq_music_warbase.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_boss.was_reported_alive())
+    seq_ogreroar_close.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(sq_bridge_b_a.was_reported_alive())
+    seq_wave_announce1.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(sq_boss.was_reported_alive())
+    sleep(7)
+    seq_ogreroar_close.cue_stop()
+
+@startup()
+script seq_cue_6():
+    sleep_until(sq_bridge_b_a.was_reported_alive())
+    sleep(7)
+    seq_wave_announce1.cue_stop()
 # end of recorded sequences

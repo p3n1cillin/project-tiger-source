@@ -59,7 +59,7 @@ ${m.provenance}
 
 ${NOT_PUBLIC}
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+${m.community ?? "**No community source was consulted.**"} Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -108,18 +108,21 @@ The compile tests need only BullShcript; the replays skip, saying so, without \`
 const RANGER = {
   world: "mission_marathon_hunter",
   title: "A Ranger Found",
+  community: "**One community source was consulted**, a transcript of the original (destinypedia, A Ranger Found), for the voice lines.",
   activity: "247",
   spec: "hunter.mjs",
   classes: "the cutscene class, the interaction class and the objective class",
-  encCount: "two",
+  encCount: "two, and the voice lines",
   startNote: "The world has two slice sets (0 and 1) that share one region, `pvp_longshot`; our world table starts the world in slice set 0 (`ps4/fixtures/56578/scripts/activities.txt`, activity 247: `start=0`) and the script starts in that region. Slice set 0 serves the two encounter bundles; slice set 1 serves the phase bundle, a dialogue bundle and the world's group only. The world table is not changed in this change; with no capture, which slice set a party really starts in is not known.",
   provenance: `**The phases** are the four type-60 rows (\`phase_longshot_goto\`, \`phase_longshot_cinematic\`, \`phase_longshot_kill\`, \`phase_longshot_end\`); the order is inferred from their names (go to Tevis, the bow cinematic, kill the Vex, the end) and from the order of the export's rows. **The objectives** are \`pf_obj_tevis_interact\` and \`pf_obj_kill_vex\` (each with an incoming and a completion line and no trigger of its own); the cinematic and end phases have none.
 
-**The squads** are the two encounter bundles' (both served in slice set 0): \`0xdef1e620\` (the push to Tevis: 19 squads, ten player triggers, Tevis's interaction and three objects) with the goto and cinematic phases and \`0xdf881839\` (the final: 17 squads and three player monitors) with the kill phase. Which squad belongs to which step is inferred from the names: each \`sq_push_<name>\` waits for the trigger \`pt_push_<name>_spawn\` of its own name where one exists, and the final's groups wait for the monitors \`pm_final_<name>_spawn\`. The order of the groups is ours.`,
+**The squads** are the two encounter bundles' (both served in slice set 0): \`0xdef1e620\` (the push to Tevis: 19 squads, ten player triggers, Tevis's interaction and three objects) with the goto and cinematic phases and \`0xdf881839\` (the final: 17 squads and three player monitors) with the kill phase. Which squad belongs to which step is inferred from the names: each \`sq_push_<name>\` waits for the trigger \`pt_push_<name>_spawn\` of its own name where one exists, and the final's groups wait for the monitors \`pm_final_<name>_spawn\`. The order of the groups is ours.
+
+**The voice lines** are the rows of \`bundle_f6c84b0c\`; the three with speech are said, from its own file. One thread says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (\`reach()\`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines.`,
   names: "The phase bundle is the world's own name (`mission_marathon_hunter`: the FNV-1 of that name is the bundle's group id); no name was found for the two encounter bundles, so each is a file named for its group id. The region `pvp_longshot` is the FNV-1 name of the region hash.",
   bundles: [
     ["`mission_marathon_hunter`", "`0xd3c61d97`", "the phase rows (type 60), the two objectives, the bow cinematic and the action points (18 rows)"],
-    ["(`0xf6c84b0c`)", "`0xf6c84b0c`", "the dialogue sequences and the music (7 rows); not written"],
+    ["`bundle_f6c84b0c`", "`0xf6c84b0c`", "both slice sets: the voice lines and the music (7 rows)"],
     ["`bundle_def1e620`", "`0xdef1e620`", "slice set 0: the push to Tevis, 19 squads, Tevis's interaction, triggers and firing areas (123 rows)"],
     ["`bundle_df881839`", "`0xdf881839`", "slice set 0: the final, 17 squads, monitors and firing areas (84 rows)"],
   ],
@@ -132,12 +135,12 @@ const RANGER = {
     ["4", "`phase_longshot_end`", "`pvp_longshot`", "none", "none", "a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: every phase is in the one region the world has (both slice sets).",
-  replay: "`phase_longshot_cinematic` begins at 453 s, `phase_longshot_kill` 473, `phase_longshot_end` 616, `activity_complete` at about 619 s with 30 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
-  members: 74,
+  replay: "`phase_longshot_cinematic` begins at 65 s, `phase_longshot_kill` 86, `phase_longshot_end` 237, `activity_complete` at about 241 s with 20 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
+  members: 63,
   openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the squad groups, which trigger or monitor each waits for, that the interaction follows the push and that the objective waits on it are ours.\n- That the groups of the final also take a visit from before the wait began (`was_entered()`), so a party that ran ahead is not asked to come back: ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the disable triggers do; what completes the Tevis interaction in the real mission; the conditions of every trigger and monitor.",
   notWritten: [
-    "The dialogue bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the two action points and the nav point.",
+    "The objectives' own incoming and completion lines beyond waiting on them, the two action points and the nav point.",
     "The nine disable triggers and their volumes, the three enemy objectives of the push, the final's objective and its trigger, the three ambush announcement sequences with their action points, the restrict monitors and volumes.",
     "The firing areas and influencer sets, the squad groups (the rows list no children), the kill volumes and the globals.",
     COMMON_NOT_WRITTEN,
@@ -186,6 +189,7 @@ const FORGE = {
 const HONOR = {
   world: "mission_research",
   title: "A Symbol of Honor",
+  community: "**One community source was consulted**, a transcript of the original (destinypedia, A Symbol of Honor), for the scans of the preparations and for the voice lines.",
   activity: "459",
   spec: "research.mjs",
   classes: "the objective class",
@@ -193,7 +197,9 @@ const HONOR = {
   startNote: "The world has one slice set (0) and one region, `pvp_city_battleground`; the script starts there, as our world table does (`activities.txt`, activity 459: `start=0`). There is no known difference, and with no capture no unknown one either.",
   provenance: `**The phases** are the four type-60 rows (\`phase_prep\`, \`phase_fight\`, \`phase_fight2\`, \`phase_boss\`); the order is inferred from the names (the preparations, the first and second bomb, the boss). **The objectives** are the eight \`pobj_*\` rows, one to five per phase; their order inside \`phase_prep\` (console, library, workshop, activate turrets, defend) is the order of the export's rows (inferred).
 
-**The squads and objects** are the one encounter bundle's (\`0xc7ffb218\`): the ambush (three waves, a hawk and three skiffs) with the defend objective, the left side with the first bomb and the right side with the second (inferred from the names: the bomb sides are a guess, \`left_objective\` and \`right_objective\` being the export's enemy objectives), the boss and its fodder with the boss phase. The five turret objects, the alarm and the two salvage bombs are raised by their phases. What completes the console, the workshop and the turret activation is not in any row: an open value of ours does.`,
+**The squads and objects** are the one encounter bundle's (\`0xc7ffb218\`): the ambush (three waves, a hawk and three skiffs) with the defend objective, the left side with the first bomb and the right side with the second (inferred from the names: the bomb sides are a guess, \`left_objective\` and \`right_objective\` being the export's enemy objectives), the boss and its fodder with the boss phase. The five turret objects, the alarm and the two salvage bombs are raised by their phases. The console, the archives, the workshop and the turrets are a Ghost's scan each: the content has these four in the preparations (\`gl_billboard\`, \`gl_library_console\`, \`gl_weapons_table\`, \`gl_turret_billboard\`), and the transcript has them in this order. That the first is the tower's database is known from the line said when it is done (\`s_billboard_done\`).
+
+**The voice lines** are rows of the phases; 19 of the 21 are said, from \`mission_research.es\`. One thread says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (\`reach()\`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines, when the Ghost speaks up again at the first bomb (20 s), and that \`s_boots_walking\` follows the first scan. Not said: \`s_blueprint2\` and \`s_workshop2\`, something else found in the archives and the workshop; the transcript has neither.`,
   names: "The phase bundle is the world's own name (`mission_research`: the FNV-1 of that name is the bundle's group id); no name was found for the encounter bundle, so it is a file named for its group id. The region `pvp_city_battleground` is the FNV-1 name of the region hash.",
   bundles: [
     ["`mission_research`", "`0x89c2dab7`", "the phase rows (type 60), eight objectives, the library, ambush and first bomb triggers, the bombs' objects, sequences (82 rows)"],
@@ -203,18 +209,18 @@ const HONOR = {
   regionCheck: "The region `pvp_city_battleground` equals the region hash of the world's one slice set (0).",
   orderLabel: "the phase names and the order of the export's rows",
   phases: [
-    ["1", "`phase_prep`", "`pvp_city_battleground` (0, the start)", "`pobj_console`, `pobj_library`, `pobj_workshop`, `pobj_activate_turrets`, `pobj_defend`", "`bundle_c7ffb218`", "ready; the console, the library trigger (inferred), the workshop and turrets (open values, ours); the ambush trigger (inferred) and the three waves"],
+    ["1", "`phase_prep`", "`pvp_city_battleground` (0, the start)", "`pobj_console`, `pobj_library`, `pobj_workshop`, `pobj_activate_turrets`, `pobj_defend`", "`bundle_c7ffb218`", "ready; the four scans (each with a longest wait, open values, ours); the ambush trigger (inferred) and the three waves"],
     ["2", "`phase_fight`", "`pvp_city_battleground`", "`pobj_defuse_bomb1`", "`bundle_c7ffb218`", "the bomb trigger (inferred); the bomb's interaction and the left side's squads (ours)"],
     ["3", "`phase_fight2`", "`pvp_city_battleground`", "`pobj_defuse_bomb2`", "`bundle_c7ffb218`", "the bomb's interaction and the right side's squads (ours)"],
     ["4", "`phase_boss`", "`pvp_city_battleground`", "`pobj_boss`", "`bundle_c7ffb218`", "the boss, its fodder and the second hawk; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the world has one slice set.",
-  replay: "`phase_fight` begins at 146 s, `phase_fight2` 233, `phase_boss` 297, `activity_complete` at about 324 s with 15 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
-  members: 92,
-  openValues: "- 300 s: the longest wait for the scans of the console, the weapons table and the turret board. 3 s: the pause before the end. Open values, ours.\n- Which squads belong to which bomb and wave, and the order of the groups, are ours.\n",
-  openList: "Open: everything about the order (the way to confirm it is a lab run); what the three untriggered objectives of the preparations are; the conditions of the three triggers; what the bombs' hack devices and capture zones do.",
+  replay: "`phase_fight` begins at 204 s, `phase_fight2` 271, `phase_boss` 316, `activity_complete` at about 344 s with 17 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
+  members: 142,
+  openValues: "- The longest waits for the scans: 300 s for the weapons table, 180 s for the database, the archives and the turret board, and 60 s for the archives once somebody is there. 3 s: the pause before the end. Open values, ours.\n- Which squads belong to which bomb and wave, and the order of the groups, are ours.\n",
+  openList: "Open: everything about the order (the way to confirm it is a lab run); the conditions of the three triggers; what the bombs' hack devices and capture zones do.",
   notWritten: [
-    "The dialogue and music sequences (the 20-odd `s_*` sequences of the phases), the objectives' own incoming and completion lines beyond waiting on them, the six glyphs and the six nav points.",
+    "Two of the voice lines (above) and the objectives' own incoming and completion lines beyond waiting on them.",
     "The four enemy objectives (ambush, left, right and boss) and the boss's squad member.",
     "What the two hawks bring (`sq_hawk_1`, `sq_hawk_2`): they fly in, wait and leave (`strike-gen/ships.mjs`), like the skiffs. From the content: the ways and their markers, and that a hawk has no doors. Inferred from the names: which way is whose. Ours: the 12 s wait, that they leave from where they stop (there is no way out) and at most 40 s for a flight; the squads placed beside them stay on the ground as before.",
     "The firing areas and influencer sets (255 rows), the squad group (the rows list no children).",
@@ -225,6 +231,7 @@ const HONOR = {
 const FIRE = {
   world: "mission_fireworks",
   title: "Beauty in Delivery",
+  community: "**One community source was consulted**, a transcript of the original (destinypedia, Beauty in Delivery), for the voice lines.",
   activity: "460",
   spec: "fireworks.mjs",
   classes: "the objective class",
@@ -232,7 +239,9 @@ const FIRE = {
   startNote: "The world has one slice set (0) and one region, `pvp_cosmobattle`; the script starts there, as our world table does (`activities.txt`, activity 460: `start=0`). There is no known difference, and with no capture no unknown one either.",
   provenance: `**The phases** are the three type-60 rows (\`phase_approach\`, \`phase_defend\`, \`phase_finale\`); the order is inferred from the names. **The objectives** are the five \`pobj_*\` rows (approach; locate and defend; Gjallarhorn and finale), in the order of the export's rows (inferred).
 
-**The squads and objects** are the one encounter bundle's (\`0x5a332d63\`, 73 squads): the scouts, snipers, pikes and guards with the approach phase, the right, centre, centre melee and left waves (the export's four defend enemy objectives, in that order: ours) with the defend phase, and the spider tanks, pikes, tank-dropping skiffs and the tower's squads with the finale. The grouping is inferred from the names. The Ghost's forge and the Gjallarhorn are interactions (an object with an interactable bound to it, done once used: ours).`,
+**The squads and objects** are the one encounter bundle's (\`0x5a332d63\`, 73 squads): the scouts, snipers, pikes and guards with the approach phase, the right, centre, centre melee and left waves (the export's four defend enemy objectives, in that order: ours) with the defend phase, and the spider tanks, pikes, tank-dropping skiffs and the tower's squads with the finale. The grouping is inferred from the names. The Ghost's forge and the Gjallarhorn are interactions (an object with an interactable bound to it, done once used: ours).
+
+**The voice lines** are rows of the phases; all nine are said, from \`mission_fireworks.es\`. One thread says them in their order, each once, the next only after the one before has ended; a line whose moment has gone by is left out, and nothing waits on one. The phases report how far the mission is (\`reach()\`). Known: the rows and their lengths, and what a line says (the content's own subtitles, not repeated here). The order and the occasions are the transcript's; that our step is the occasion is inferred. Ours: the pause of 1 s between two lines, and which of the four waves the three remarks in the middle go with.`,
   names: "The phase bundle is the world's own name (`mission_fireworks`: the FNV-1 of that name is the bundle's group id); no name was found for the encounter bundle, so it is a file named for its group id. The region `pvp_cosmobattle` is the FNV-1 name of the region hash.",
   bundles: [
     ["`mission_fireworks`", "`0x8dfd8722`", "the phase rows (type 60), five objectives, two triggers and their volumes, the objects and sequences (45 rows)"],
@@ -247,12 +256,12 @@ const FIRE = {
     ["3", "`phase_finale`", "`pvp_cosmobattle`", "`pobj_gjallarhorn`, `pobj_finale`", "`bundle_5a332d63`", "the Gjallarhorn used (ours); the tanks, pikes and tower squads; a 3 s wait (open value, ours); `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the world has one slice set.",
-  replay: "`phase_defend` begins at 64 s, `phase_finale` 195, `activity_complete` at about 286 s with 14 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
-  members: 105,
+  replay: "`phase_defend` begins at 65 s, `phase_finale` 199, `activity_complete` at about 292 s with 14 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
+  members: 132,
   openValues: "- 3 s: the pause before the end. Open value, ours.\n- The order of the four defend waves, that the defend starts on the Ghost's forge being used, which squads belong to the approach, defend and finale, are ours.\n",
-  openList: "Open: everything about the order (the way to confirm it is a lab run); what the countdown hill and the circle do; the defend's progress and warning sequences; the conditions of the two triggers.",
+  openList: "Open: everything about the order (the way to confirm it is a lab run); what the countdown hill and the circle do; the conditions of the two triggers.",
   notWritten: [
-    "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, the three nav points and the zone volume.",
+    "The objectives' own incoming and completion lines beyond waiting on them, and the zone volume.",
     "The six enemy objectives, the squad members (the skiffs' pilots and the spider tanks) and the two skiff passengers, the path points of the skiffs.",
     "The firing areas and influencer sets, the four squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

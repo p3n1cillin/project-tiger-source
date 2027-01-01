@@ -438,7 +438,7 @@ export function scriptDir(out, world, script) {
 // the "few left" of the others: of a group of FROM squads or more, the last two no longer hold back the next. A named enemy still has to fall.
 export const FROM = 3;
 const NAMED = /boss|captain|major|ultra|champion|servitor|walker|tank|elite|commander|baron|wizard|ogre|knight|leader|hydra|minotaur|centurion|colossus|valus/i;
-const NEXT = /^\s+(?:#|sc_fly_\w+\.wake\(\)|\w+\.wake\(\)|carry_mark\(|arm_squad\()/;
+const NEXT = /^\s+(?:#|sc_fly_\w+\.wake\(\)|\w+\.wake\(\)|carry_mark\(|arm_squad\(|\w+\.reach\()/;
 
 export function easeUnrecorded(text) {
   const phase = /^script main\(\):/m.test(text); // a phase file: its big groups stand on the way to the next step
