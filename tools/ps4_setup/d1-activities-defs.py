@@ -629,7 +629,17 @@ DELAYS = {
     'spark_dropped': 'flag_drop_respawn_delay', 'spark_dropped_shows': 'flag_drop_respawn_warn_delay',
     'spark_scored': 'flag_capture_respawn_delay', 'spark_scored_shows': 'flag_capture_respawn_warn_delay',
     'runner_longest': 'base_flag_runner_timeout_time',
+    # The crates: the heavy ones from the beginning and then each time, and how long of that has gone when they are announced; the special
+    # ones from the beginning (of a round), and each time.
+    'heavy_every': 'heavy_ammo_respawn_time', 'heavy_warned': 'heavy_ammo_warn_time',
+    'special_first': 'special_ammo_initial_respawn_time', 'special_every': 'special_ammo_respawn_time',
 }
+# How often the heavy crates come in a match: the name is not known, the reading is Project Golden Age's. It is 1 where recorded matches had
+# them once, 100 in Mayhem, where they come again, and 0 in Inferno.
+HEAVY_MOST = 0x864BDD3B
+# How many points before the limit the announcer says that a side is about to win: the name is not known, the reading is Project Golden
+# Age's. 1000 in Clash and Control, 500 in Skirmish, ten times as much in Mayhem, 0 in rounds.
+IMMINENT = 0x8D445B3A
 # A Crest's worth and Zone Control's 5: only those modes have the options, their names are not known.
 CREST, ZONE_INTERVAL = 0xED33F095, 0x4D934ED3
 # What a kill brings on top with one, two or three zones held: only Control's records have the three. Recorded matches show the first two
@@ -688,6 +698,10 @@ def record_rules(records, options):
             # three recorded matches with a big lead agree, notes/crucible-modes).
             rule['mercy'] = [have[fnv1('mercy_rule_winning_threshold')], have[fnv1('mercy_rule_losing_threshold')]]
         delays = {k: have[fnv1(o)] for k, o in DELAYS.items() if fnv1(o) in have}
+        if HEAVY_MOST in have:
+            delays['heavy_most'] = have[HEAVY_MOST]
+        if IMMINENT in have:
+            delays['imminent_within'] = have[IMMINENT]
         out.append(rule | {'points': points} | ({'delays': delays} if delays else {}))
     return sorted(out, key=lambda r: r['hash'])
 

@@ -41,6 +41,8 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - `ps4/scripts/56578/moon_raid_1/`: that an objective's task is named after its squad, which puts the squads of Crota's End on their own.
 - `native/src/hle_av.c`: the pacing of the sound output by a steady clock, from its native client.
 - `ps4/d1-server/crates/d1-responder/src/rewards/strike_hoard.rs`: what each strike's Strike Hoard holds.
+- `ps4/d1-server/crates/d1-activity-host/src/pvp_objectives.rs` (`Ammo`) and `pvp_driver.rs` (`lines_tick`): how the Crucible's ammo crates
+  are put out, which go where and how often, and which of the announcer's lines no client says itself.
 - `ps4/fixtures/56578/scripts/darkness-zones.tsv`: what the content's phase flags mean, from its notes on the darkness zones.
 
 ## T

@@ -48,6 +48,19 @@ at the objects this row names. Without the row a panel is empty. Salvage and Rif
 `pvp_game_type_*` and `pvp_game_start_*` with the names of the modes' scripts (`deathmatch`, `ffa`, `3v3`, `dominion`, `zone_control`,
 `salvage`, `singularity`, `kill_confirmed`, `elimination`, `combined_arms`) are incidents without a body: a server's to say.
 
+Who leads (`pvp_team_gained_the_lead`, `pvp_team_lost_the_lead`), `pvp_victory_imminent`, the clock's calls at 5:00, 1:00, 0:30 and 0:10 and
+`pvp_game_over` (of a free-for-all `pvp_ffa_gained_the_lead` and `pvp_victory_imminent_ffa`, both found by their hash) are the server's too: no client raises them (Project Golden Age's reading). The ones about a side carry its team id, and each
+client picks the line that is true for its player. The margin for "imminent" is the mode record's option `0x8D445B3A` (its reading too).
+
+## The ammo crates
+
+Every map has two heavy crates (`heavy_ammo_manager.heavy_ammo_spawner`), one in the middle (`.neutral_heavy_spawner`) and three to five
+special ones (`special_ammo_manager.special_ammo`). The times are the mode records' own: `heavy_ammo_respawn_time` 300 s and
+`heavy_ammo_warn_time` in most modes, 90 s in Mayhem; `special_ammo_initial_respawn_time` and `special_ammo_respawn_time` 60 s in most, in rounds 30
+and then 30 or 45 s. [Recorded matches](crucible-modes/README.md) agree on the first ones. How often heavy comes is option `0x864BDD3B`, whose name is not
+known. Guesses, Project Golden Age's: that a free-for-all and the small Clash modes get only the one in the middle. Ours: no heavy ammo in
+rounds (the content does not say which round has it), and all special crates come back together, taken or not.
+
 ## Control
 
 - A zone takes 10 s to fill, by one player; by two 1.5 times, by three and more twice as fast (`0x3E5CD3`, the speeds at `0x15B6210`). With
