@@ -165,9 +165,23 @@ def wrap(a):
 TEAM_MODE = os.environ.get('CB_TEAM_MODE', 'two')   # 14 Dec: 'two' (two teams) or 'ffa' (Rumble: everyone alone)
 
 
+SIDES = {}                # player -> 0 (with you) or 1, where a server says who is on which side (server_fill.py); people by what the game has them on
+OTHERS = []               # the players who are neither you nor bots: other people in a match that is shared
+
+
+def seat_sides(bots, people=()):
+    """CB_SIDES=1,0,1: the sides of the bots, in the order of their numbers (`bots`: their player indices in that order). People are with you until seen otherwise."""
+    OTHERS[:] = [i for i in people if i]
+    said = [int(s) for s in os.environ.get('CB_SIDES', '').split(',') if s in ('0', '1')]
+    if len(said) == len(bots) and TEAM_MODE != 'ffa':
+        SIDES.update({**dict.fromkeys(people, 0), 0: 0, **dict(zip(bots, said))})
+
+
 def team_of(i):
     if FOLLOW:
         return 0          # 06:00 strike mode: every bot is on your side
+    if i in SIDES:
+        return SIDES[i]
     if TEAM_MODE == 'ffa':
         return i          # free-for-all: each player is a side of its own
     return i % 2          # 0: team A (player 0 and even bots), 1: team B
@@ -6041,7 +6055,12 @@ def zone_inside(p, x, y, z, r):
 
 # What the match's host says of the zones (ps4/d1-server: pvp_driver.rs, pvp_wire.rs)
 ZONES_SAID = re.compile(rb'crucible: (?:host 0x[0-9a-f]+ (?:lifetime 0 (?P<new>->)|zone (?P<zone>\d+): \S+ -> (?:Some\((?P<owner>\d+)\)|None))'
-                        rb'|zone \S+ is (?P<open>open)|(?P<who>0x[0-9a-f]+) joins host 0x[0-9a-f]+ on team Some\((?P<team>\d+)\))')
+                        rb'|host 0x[0-9a-f]+ goals \[(?P<goals>[-\d, ]*)\]|zone \S+ is (?P<open>open)|(?P<who>0x[0-9a-f]+) joins host 0x[0-9a-f]+ on team Some\((?P<team>\d+)\))')
+# What the other modes play for, by the names of the map's own things (modeplaces.py), in the order of the host's `goals`. Salvage: a side takes a Relic by standing in its
+# zone. Rift: the Spark, and the Rift its runner goes for: nobody of the bots takes the Spark on purpose, they fight where it is played.
+GOALS = {'salvage': ['salvage.relics[%d]' % k for k in range(16)],
+         'rift': ['singularity.flag_object', 'singularity.flag_capture_zones[0]', 'singularity.flag_capture_zones[1]'],
+         **dict.fromkeys(rounds.MODES, ['elimination.tiebreaker'])}
 ZONE_M = 4.5               # ours: bots that stood so near to a zone's middle have taken The Anomaly's three (30 Dec 2026)
 
 
@@ -6060,8 +6079,11 @@ class ControlZones:
 
     def __init__(self, smap, nav, say):
         self.zones, self.say = [], say
+        self.goals = GOALS.get(os.environ.get('CB_MODE', ''))         # (None: Control)
+        if self.goals:
+            smap = None                                # (nothing is made up for these)
         try:
-            z_ = json.load(open(os.path.join(HERE, 'zones.json'))).get(MAP_KEY)
+            z_ = None if self.goals else json.load(open(os.path.join(HERE, 'zones.json'))).get(MAP_KEY)
             self.zones = [list(z) for z in (z_ or [])]
         except (OSError, ValueError):
             pass
@@ -6070,7 +6092,10 @@ class ControlZones:
             try:
                 with open(os.path.join(HERE, f'places-{MAP_KEY}.json'), encoding='utf-8') as f_:
                     own_ = json.load(f_)
-                self.zones = [[n_, *own_[f'dominion.zones[{k_}]'][0], ZONE_M] for k_, n_ in enumerate('ABC')]
+                if self.goals:
+                    self.zones = [[n_, *own_[n_][0], ZONE_M] for n_ in self.goals if n_ in own_]
+                else:
+                    self.zones = [[n_, *own_[f'dominion.zones[{k_}]'][0], ZONE_M] for k_, n_ in enumerate('ABC')]
                 from_ = "the map's own"
             except (OSError, ValueError, KeyError, IndexError):
                 pass
@@ -6090,6 +6115,7 @@ class ControlZones:
                     if k_ is not None:
                         p_ = nav.c[k_][:3]
                 self.zones.append([n_, round(p_[0], 1), round(p_[1], 1), round(p_[2], 1), 6.0])
+        self.shut = {z[0] for z in self.zones} if self.goals else set()           # not in play now
         self.owner = {z[0]: None for z in self.zones}
         self.prog = {z[0]: [None, 0.0] for z in self.zones}       # (team capturing, seconds)
         self.held_s = {0: 0.0, 1: 0.0}
@@ -6097,7 +6123,7 @@ class ControlZones:
         self.assign, self._t, self._last = {}, 0.0, None
         self.time_in = {}
         self.own, self.host, self.told, self.sides, self._heard = bool(from_), hostlog.HostLog(), False, {}, 0.0      # (told: the host has put its zones out, and says whose they are)
-        say(f'brains: Control zones ({from_ or "made up"}): {self.zones}')
+        say(f'brains: {os.environ.get("CB_MODE") or "Control"}: zones ({from_ or "made up"}): {self.zones}')
 
     def side(self, number):
         """Which of the brains' teams the host's team of that number is; the other one where only one is known."""
@@ -6111,14 +6137,20 @@ class ControlZones:
         if not self.own:                     # (what it says of its zones says nothing of made up ones)
             return
         for m in ZONES_SAID.finditer(self.host.new()):
-            if m['new'] or m['open'] and not self.told:
+            if m['goals'] is not None:
+                said = [int(v) for v in m['goals'].split(b',') if v.strip()]
+                if len(said) == len(self.zones):
+                    self.told = True
+                    self.shut = {z[0] for z, v in zip(self.zones, said) if v == -2}
+                    self.owner = {z[0]: self.side(v) if v >= 0 else None for z, v in zip(self.zones, said)}
+            elif m['new'] or m['open'] and not self.told and not self.goals:
                 self.told = bool(m['open'])
                 self.owner = {z[0]: None for z in self.zones}
                 if m['new']:
-                    self.sides = {}
+                    self.sides, self.shut = {}, {z[0] for z in self.zones} if self.goals else set()
             elif m['who'] and int(m['who'], 16) & ~0xFFFF == BOT_ID:
                 self.sides[int(m['team'])] = team_of_(int(m['who'], 16) & 0xFFFF)
-            elif m['zone'] and int(m['zone']) < len(self.zones):
+            elif m['zone'] and not self.goals and int(m['zone']) < len(self.zones):
                 team = None if m['owner'] is None else self.side(int(m['owner']))
                 self.owner[self.zones[int(m['zone'])][0]] = team
                 if team is not None:
@@ -6128,7 +6160,8 @@ class ControlZones:
         dt = min(0.5, now - self._last) if self._last else 0.0
         self._last = now
         self.hear(now, team_of_)
-        for z in self.zones:
+        zones = [z for z in self.zones if z[0] not in self.shut]
+        for z in zones:
             n_, x_, y_, z_, r_ = z
             inside = {}
             for j, p in poses.items():
@@ -6158,13 +6191,13 @@ class ControlZones:
             mine = {j: p for j, p in poses.items() if p is not None and team_of_(j) == team}
             foes = [p for j, p in poses.items() if p is not None and team_of_(j) != team]
             load = {}
-            for j, p in sorted(mine.items(), key=lambda jp: min((math.dist(jp[1][:2], z[1:3]) for z in self.zones), default=0)):
+            for j, p in sorted(mine.items(), key=lambda jp: min((math.dist(jp[1][:2], z[1:3]) for z in zones), default=0)):
                 best = None
-                for z in self.zones:
+                for z in zones:
                     n_ = z[0]; d_ = math.dist(p[:2], z[1:3])
                     if load.get(n_, 0) >= 3:
                         continue
-                    if self.owner[n_] != team and d_ < 40:
+                    if self.owner[n_] != team and (d_ < 40 or self.goals):      # (only one of them is in play at a time)
                         sc_ = d_
                     elif self.owner[n_] == team and any(math.dist(f[:2], z[1:3]) < 15 for f in foes) and d_ < 30:
                         sc_ = d_ + 5
@@ -6606,6 +6639,11 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
             YOUR_BYTE[0] = game.p.u(firetest.body_team_slot(game, 0), 'B')
         except Exception:  # noqa: BLE001 (you are down)
             pass
+        for j_ in OTHERS if SIDES and YOUR_BYTE[0] is not None else ():
+            try:
+                SIDES[j_] = int(game.p.u(firetest.body_team_slot(game, j_), 'B') != YOUR_BYTE[0])
+            except OSError:
+                pass
         for b_ in brains:
             try:
                 t_ = game_team(team_of(b_.i), YOUR_BYTE[0])
@@ -6919,7 +6957,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                 pass
             # who is alive; deaths -> kill credit; floor and native spawns -> the spawn map
             poses = {}
-            for j in range(0, max(bots) + 1):
+            for j in range(0, max([*bots, *OTHERS]) + 1):
                 try:
                     pz_ = actions.pose(game, j)
                     poses[j] = pz_[0] if pz_ else None

@@ -104,6 +104,29 @@ class Zones(Folder):
         z.update(30.0, {}, lambda i: i % 2)
         self.assertEqual((z.owner, z.told), ({'A': None, 'B': None, 'C': None}, False))
 
+    def test_in_salvage_they_go_for_the_relic_that_is_out(self):
+        places = {f'salvage.relics[{k}]': [[100.0 * k, 0.0, 0.0]] for k in range(3)}
+        with mock.patch.dict(os.environ, CB_MODE='salvage'):
+            z = self.zones(places)
+        bots, at = {1: (0.0, 0.0, 0.0), 2: (5.0, 0.0, 0.0)}, 1.0
+        def goals(said):
+            nonlocal at
+            self.host(NEW.replace('lifetime 0 -> 1', f'goals {said}'))
+            at += 3.0
+            z.update(at, bots, lambda i: i % 2)
+            return {i: a[0] for i, a in z.assign.items()}
+        self.host(joins(brain.BOT_ID | 1, 0))
+        self.assertEqual(goals([-2, -2, -2]), {})
+        self.assertEqual(goals([-2, -2, -1]), {1: 'salvage.relics[2]', 2: 'salvage.relics[2]'})
+        self.assertEqual(goals([-2, -2, 1]), {1: 'salvage.relics[2]'}, "side 1 is bot 2's: it has it")
+
+    def test_every_mode_plays_for_things_the_maps_have(self):
+        names = {r['name'] for r in modeplaces.table('scripts', 'crucible-rows.tsv')}
+        for mode, things in brain.GOALS.items():
+            self.assertIn(things[0], names, mode)
+        self.assertLess(set(brain.GOALS['rift']), names)
+        self.assertNotIn('salvage.relics[16]', names)
+
     def test_the_other_side_has_no_bots(self):
         z = self.zones()
         self.host(NEW, joins(brain.BOT_ID | 1, 0), *OPEN, zone(2, 'None', 'Some(1)'))

@@ -258,7 +258,9 @@ after twelve seconds), and none of its helper programs opens a window over the g
 
 **Rounds** (Elimination, Crimson Doubles; `bodylab/rounds.py`). Nobody comes back by themselves there, so the bots don't either: who falls lies there, a teammate sets
 out from however far to get it up, and when the next round begins everybody without a body gets one, 1.5 s apart. When rounds begin and end is read in the log of the
-match's host on this PC; with a host somewhere else nothing is known of them, and the bots come back within a round.
+match's host on this PC; a hosted server says it in `pvp_fill` of `discord-status.json` (`bodylab/hostlog.py`), with the bots' sides and what there is
+to play for: Control's zones, the Relic that is out in Salvage, the Spark and the Rift its runner goes for, the zone that decides a round. No bot takes the Spark on
+purpose. With a host that says neither, the bots come back within a round.
 
 ### In a strike (PvE)
 

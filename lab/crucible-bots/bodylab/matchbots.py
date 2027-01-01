@@ -287,9 +287,10 @@ def py(*a, env=None, timeout=None):
 
 def mode_env(mode):
     """The brain's mode settings for a Crucible mode row: CB_MODE (revives are gated by mode) and CB_CONTROL (zone play
-    only in Control modes, cleared otherwise so a Control round followed by Clash leaves no zone goals behind)."""
+    only in modes that have places to play for, cleared otherwise so a Control round followed by Clash leaves no zone goals behind)."""
+    import rounds
     m = str(mode.get('id', ''))
-    return {'CB_MODE': m, 'CB_CONTROL': 'auto' if m in ('control', 'zone_control') else ''}
+    return {'CB_MODE': m, 'CB_CONTROL': 'auto' if m in ('control', 'zone_control', 'salvage', 'rift', *rounds.MODES) else ''}
 
 
 def nav_tiles(scan):

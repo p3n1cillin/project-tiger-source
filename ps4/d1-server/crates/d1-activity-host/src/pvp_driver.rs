@@ -590,7 +590,12 @@ impl Shared {
 
 /// ⭐ One instance's match.
 pub struct MatchDriver {
+    /// When bots get the empty seats; `None`: they get none.
     fill_at: Option<Millis>,
+    /// Launched from the lobby of a Private Match.
+    private: bool,
+    /// [`Self::goals`] as the log has them.
+    goals_told: Vec<i8>,
     pub setup: MatchSetup,
     shared: Arc<Shared>,
     playlist: PlaylistDef,
@@ -682,6 +687,7 @@ impl MatchDriver {
         if !shared.data.maps.iter().any(|m| m.hash == setup.map) {
             tracing::warn!("crucible: {:#010x} is not one of the Crucible maps; the match runs anyway", setup.map);
         }
+        let private = !launched.options.is_empty();
         let min_players = if fill { usize::from(mode.max_players) } else { setup.expected_players.unwrap_or(2).clamp(1, usize::from(mode.max_players).max(1)) };
         let wipe_ms = mode.rounds.as_ref().map_or(0, |r| r.wipe_ms() + r.screen_ms());
         let timings = Timings { min_players, countdown_ms: shared.config.countdown_ms, round_break_ms: wipe_ms + shared.config.round_break_ms, tiebreaker_ms: shared.config.tiebreaker_ms };
@@ -696,6 +702,8 @@ impl MatchDriver {
         );
         let mut d = Self {
             fill_at: fill.then(|| now.saturating_add(60_000)),
+            private,
+            goals_told: Vec::new(),
             setup,
             shared,
             playlist,
@@ -1037,7 +1045,15 @@ impl MatchDriver {
 
     /// Match the shared instance's bot identities. Never pay a simulated player.
     fn fill_lobby(&mut self, now: Millis) {
-        if !self.fill_at.is_some_and(|at| now >= at) || self.lifetime >= 6 { return; }
+        let Some(at) = self.fill_at else { return };
+        // Ours: friends in a Private Match play among themselves, and no bot can race: these begin with who is there.
+        let race = self.mode.objective.as_deref() == Some("race");
+        if race && now >= at || self.private && now < at && self.people().count() > 1 {
+            self.fill_at = None;
+            let fx = self.m.open(1);
+            return self.apply(fx);
+        }
+        if now < at || self.lifetime >= 6 { return; }
         let capacity = usize::from(self.mode.max_players);
         let humans = self.members().filter(|m| m.present && !m.character.identity.starts_with(BOT)).count();
         if humans == 0 { return; }
@@ -1052,6 +1068,55 @@ impl MatchDriver {
             }
             self.join(Member::new(CharacterRef { identity }, Some(slot), 0), now);
         }
+        self.even_bots();
+    }
+
+    /// Who came late or changed sides leaves them uneven: the last bots of the bigger one go over.
+    fn even_bots(&mut self) {
+        loop {
+            let on = |t: i32| self.members.values().filter(move |m| m.present && m.team == Some(t));
+            let Some(small) = (0..i32::from(self.mode.teams)).min_by_key(|t| on(*t).count()) else { return };
+            let Some(big) = (0..i32::from(self.mode.teams)).max_by_key(|t| on(*t).count()) else { return };
+            let bot = on(big).filter(|m| m.character.identity.starts_with(BOT)).map(Member::id).max();
+            let Some(bot) = bot.filter(|_| on(big).count() > on(small).count() + 1) else { return };
+            self.set_team(bot, small);
+        }
+    }
+
+    /// What there is to play for, by its place: the side it is, -1: nobody's, -2: not in play now. Control has its zones, Salvage its Relics'
+    /// places, Rift the Spark and then the two Rifts, a mode of rounds the zone that decides one.
+    fn goals(&self) -> Vec<i8> {
+        let only = |n: usize, at: usize, side: i32| (0..n).map(|k| if k == at { side as i8 } else { -2 }).collect();
+        let zone = |z: usize| self.zones.get(&z).copied().flatten().map_or(-1, |t| t as i8);
+        match self.shown.stage {
+            Stage::Relic { place } => only(self.places, place, -1),
+            Stage::Probe { place, side } => only(self.places, place, side),
+            Stage::SparkComing { .. } | Stage::Spark => only(3, 0, -1),
+            // The Rift where the other side lands is the one the runner ignites.
+            Stage::Runner { side, .. } => only(3, usize::from(side == 0) + 1, -1),
+            _ if self.plays_for("relic") => vec![-2; self.places],
+            _ if self.plays_for("sparks") => vec![-2; 3],
+            _ if self.mode.rounds.is_some() => vec![if matches!(self.phase(), MatchPhase::SuddenDeath { .. }) { zone(0) } else { -2 }],
+            _ => (0..self.zones.last_key_value().map_or(0, |(last, _)| last + 1)).map(zone).collect(),
+        }
+    }
+
+    /// What the program that plays the bots on `me`'s console has to know of the match, added to `told`: it has no log of this host.
+    pub fn tell_bots(&self, me: CharacterId, mut told: d1_status::PvpFill) -> d1_status::PvpFill {
+        let mine = self.member(me).and_then(|m| m.team);
+        let side = |team: Option<i32>| u8::from(team != mine);
+        if !self.mode.is_ffa() {
+            told.sides = self.members.values().filter(|m| m.present && m.character.identity.starts_with(BOT)).map(|m| side(m.team)).collect();
+            told.goals = self.goals().into_iter().map(|g| if g < 0 { g } else { side(Some(i32::from(g))) as i8 }).collect();
+        }
+        if self.mode.rounds.is_some() {
+            (told.round, told.playing) = match *self.phase() {
+                MatchPhase::Playing { round, .. } | MatchPhase::SuddenDeath { round } => (round, true),
+                MatchPhase::RoundOver { round, .. } => (round, false),
+                _ => (0, false),
+            };
+        }
+        told
     }
 
     pub fn automatic_seats(&self) -> Option<usize> {
@@ -1877,6 +1942,11 @@ impl MatchDriver {
         self.rift_tick();
         let fx = self.m.handle(MatchEvent::Tick(now));
         self.apply(fx);
+        let goals = self.goals();
+        if goals != self.goals_told {
+            tracing::info!("crucible: host {:#018x} goals {goals:?}", self.setup.host);
+            self.goals_told = goals;
+        }
         let wins = (0..i32::from(self.mode.teams)).map(|t| self.m.round_wins(t)).max().unwrap_or(0);
         if let Some(f) = self.field.as_mut() {
             f.tick(now, self.m.phase(), wins);
@@ -2902,13 +2972,65 @@ pub(crate) mod tests {
             m.tick(60_499);
             assert_eq!(m.members().count(), 1);
             m.tick(60_500);
-            assert_eq!(m.members().filter(|m| m.present).count(), capacity, "{}", p.name);
             assert_eq!(m.lifetime(), 2, "{}", p.name);
+            if p.mode == "sparrow_racing" {
+                assert_eq!((m.members().count(), m.automatic_seats()), (1, None), "nobody of the bots can race");
+                continue;
+            }
+            assert_eq!(m.members().filter(|m| m.present).count(), capacity, "{}", p.name);
             m.join(Member::new(identity(2, 22), Some(1), 22), 60_501);
             m.tick(60_502);
             assert_eq!(m.members().filter(|m| m.present).count(), capacity);
             assert!(m.member(id(2)).unwrap().present);
         }
+    }
+
+    /// The sides stay even whoever comes, and the program that plays the bots is told who is with its player, the round and the zones.
+    #[test]
+    fn the_bots_go_where_people_are_missing() {
+        let d = data();
+        let start = |mode: &str, options: Vec<(u16, u16)>| {
+            let setup = MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, mode, (mode == "trials").then_some("trials")), expected_players: Some(1), fireteams: vec![] };
+            MatchDriver::configured(setup, &Launched { options, ..Default::default() }, shared(&Arc::default()), 0, true).unwrap()
+        };
+        let on = |m: &MatchDriver, t| m.members().filter(|m| m.present && m.team == Some(t)).count();
+        let told = |m: &MatchDriver, n| m.tell_bots(id(n), Default::default());
+        let mut m = start("trials", vec![]);
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        m.join(Member::new(identity(2, 11), Some(1), 11), 0);
+        m.arrived(id(1), 1);
+        m.arrived(id(2), 1);
+        m.tick(60_000);
+        assert_eq!((on(&m, 0), on(&m, 1)), (3, 3));
+        assert_eq!(told(&m, 1).sides.iter().map(|s| u32::from(*s)).sum::<u32>(), 3, "one is with the two, three are against them");
+        m.join(Member::new(identity(3, 11), Some(2), 11), 60_001);
+        m.tick(60_002);
+        assert_eq!((on(&m, 0), on(&m, 1), told(&m, 3).sides), (3, 3, vec![1, 1, 1]), "a third friend: the bots are the other side");
+        m.arrived(id(3), 60_003);
+        m.tick(70_100);
+        assert_eq!((told(&m, 1).round, told(&m, 1).playing, told(&m, 1).goals), (1, true, vec![-2]));
+        m.shown.stage = Stage::Probe { place: 1, side: 1 };
+        m.places = 3;
+        assert_eq!(told(&m, 1).goals, [-2, 1, -2]);
+        m.shown.stage = Stage::Runner { who: id(1), side: 0 };
+        assert_eq!(told(&m, 1).goals, [-2, -2, -1], "the Rift of side 1");
+
+        let mut m = start("control", vec![]);
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        m.tick(60_000);
+        m.zone(1, 3, Some(1), 60_001);
+        m.zone(2, 3, Some(0), 60_002);
+        assert_eq!((told(&m, 1).goals, told(&m, 1).round), (vec![-1, 1, 0], 0));
+
+        // Two friends in a Private Match are left alone; somebody alone in one is not.
+        let mut m = start("clash", vec![(4, 1)]);
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        m.tick(1_000);
+        assert_eq!(m.lifetime(), 1);
+        m.join(Member::new(identity(2, 22), Some(1), 22), 2_000);
+        m.tick(2_001);
+        m.tick(70_000);
+        assert_eq!((m.lifetime(), m.members().count()), (3, 2));
     }
 
     #[test]
