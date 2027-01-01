@@ -2936,21 +2936,35 @@ pub(crate) mod tests {
     /// A match with a server bot in it goes on no card, so no flawless Passage can be had from bots (#2497).
     #[test]
     fn a_match_with_bots_counts_towards_no_passage() {
-        for bot in [false, true] {
-            let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
-            let d = data();
-            let setup = MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, "trials", Some("trials")), expected_players: Some(2), fireteams: vec![] };
-            let mut m = MatchDriver::new(setup, shared(&rewards), 0).unwrap();
-            let mut other = identity(2, 22);
-            if bot {
-                other.identity[..8].copy_from_slice(BOT);
+        // the bot: none, one on the other side, one that left before the end
+        for (bot, left) in [(false, false), (true, false), (true, true)] {
+            for won in [true, false] {
+                let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+                let d = data();
+                let setup = MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, "trials", Some("trials")), expected_players: Some(3), fireteams: vec![] };
+                let mut m = MatchDriver::new(setup, shared(&rewards), 0).unwrap();
+                let mut third = identity(3, 33);
+                if bot {
+                    third.identity[..8].copy_from_slice(BOT);
+                }
+                m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+                m.join(Member::new(identity(2, 22), Some(1), 22), 0);
+                m.join(Member::new(third, Some(1), 33), 0);
+                if left {
+                    m.leave(id(3), 0);
+                }
+                m.finish(&pvp::MatchResult { winning_team: Some(u8::from(!won).into()), team_scores: Default::default(), round_wins: Default::default(), standings: Vec::new(), mercy: false });
+                let grants = &rewards.lock().unwrap().grants;
+                for g in grants {
+                    let ActivityOutcome::Crucible(o) = &g.2 else { panic!("{grants:?}") };
+                    assert_eq!(o.trials.is_some(), !bot, "bot: {bot}, left: {left}, won: {won}");
+                }
+                assert!(grants.len() >= 2);
+                let cards = m.shared.trials.lock().unwrap();
+                for who in [1, 2] {
+                    assert_eq!(cards.card(id(who)).is_some(), !bot, "bot: {bot}, left: {left}, won: {won}");
+                }
             }
-            m.join(Member::new(identity(1, 11), Some(0), 11), 0);
-            m.join(Member::new(other, Some(1), 22), 0);
-            m.finish(&pvp::MatchResult { winning_team: Some(0), team_scores: Default::default(), round_wins: Default::default(), standings: Vec::new(), mercy: false });
-            let grants = &rewards.lock().unwrap().grants;
-            let ActivityOutcome::Crucible(o) = &grants[0].2 else { panic!("{grants:?}") };
-            assert_eq!(o.trials.is_some(), !bot, "bot: {bot}");
         }
     }
 
