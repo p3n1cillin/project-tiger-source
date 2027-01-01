@@ -11,10 +11,11 @@
 # ours. The teleporter up to the ketch (the o_teleporter_* rows) stands from the start, as in the
 # recording of the earlier version (strike_vampire: the same objects in the same places), and
 # comes out in the ketch's own volume (tv_ketch): a party there is not held by the fights on the
-# ground, and the boss is not brought behind its back (ours, as strike_vampire does). The teleport
-# entry's trigger (pt_teleport_entry) is not used: its volume is a small one on the cavern's
-# floor, away from the teleporter, and what the original does with it is not known. The non-combat
-# boss, the turret prefab, the dropship's path and the boss-flee performance are not written.
+# ground, and the boss comes out once the cavern is quiet, without a trip to the ketch first
+# (ours, as strike_vampire does; issue #952, testers). The teleport entry's trigger
+# (pt_teleport_entry) is not used: its volume is a small one on the cavern's floor, away from the
+# teleporter, and what the original does with it is not known. The non-combat boss, the turret
+# prefab, the dropship's path and the boss-flee performance are not written.
 
 strike_oyster_goto_nav ketch_trigger_volume_objective
 encounter_handle bundle_cc212d95
@@ -37,9 +38,10 @@ script main():
     # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(bundle_cc212d95.guard_cleared() or bundle_cc212d95.ketch_reached() or bundle_f35bc347.passed())
+    # he comes out once the crews are down, without a trip to the ketch first (issue #952, testers)
+    bundle_cc212d95.begin_boss()
     sleep_until(ketch_trigger_volume_objective.reached() and bundle_cc212d95.ships_cleared() or bundle_cc212d95.ketch_reached() or bundle_cc212d95.ketch_idle() or bundle_f35bc347.passed())
     ketch_trigger_volume_objective.finish()
-    bundle_cc212d95.begin_boss()
     sleep_until(bundle_cc212d95.boss_cleared() or bundle_f35bc347.passed())
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

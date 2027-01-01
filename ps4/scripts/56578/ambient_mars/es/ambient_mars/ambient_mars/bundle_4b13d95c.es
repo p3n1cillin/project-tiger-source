@@ -30,6 +30,7 @@ static_array<object, 2> patrol_beacons
 script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -92,108 +93,144 @@ script sc_ambient():
 
 script sc_pf_encounter_dropship_bunker():
     sleep_until_timeout(pf_encounter_dropship_bunker.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_dropship_bunker.reached() or out <= 21))
+    out = out + 5
     pf_encounter_dropship_bunker.start()
     while true:
         sleep_until(not held and pf_encounter_dropship_bunker.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_encounter_dropship_bunker.reached() or out <= 21))
+        out = out + 5
         pf_encounter_dropship_bunker.start()
 
 script sc_pf_encounter_simple_crossroad():
     sleep_until_timeout(pf_encounter_simple_crossroad.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_crossroad.reached() or out <= 21))
+    out = out + 5
     pf_encounter_simple_crossroad.start()
     while true:
         sleep_until(not held and pf_encounter_simple_crossroad.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_encounter_simple_crossroad.reached() or out <= 21))
+        out = out + 5
         pf_encounter_simple_crossroad.start()
 
 script sc_pf_encounter_simple_deck_a():
     sleep_until_timeout(pf_encounter_simple_deck_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_deck_a.reached() or out <= 21))
+    out = out + 5
     pf_encounter_simple_deck_a.start()
     while true:
         sleep_until(not held and pf_encounter_simple_deck_a.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_encounter_simple_deck_a.reached() or out <= 21))
+        out = out + 5
         pf_encounter_simple_deck_a.start()
 
 script sc_pf_encounter_simple_deck_b():
     sleep_until_timeout(pf_encounter_simple_deck_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_deck_b.reached() or out <= 22))
+    out = out + 4
     pf_encounter_simple_deck_b.start()
     while true:
         sleep_until(not held and pf_encounter_simple_deck_b.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (pf_encounter_simple_deck_b.reached() or out <= 22))
+        out = out + 4
         pf_encounter_simple_deck_b.start()
 
 script sc_pf_encounter_simple_overlook():
     sleep_until_timeout(pf_encounter_simple_overlook.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_overlook.reached() or out <= 24))
+    out = out + 2
     pf_encounter_simple_overlook.start()
     while true:
         sleep_until(not held and pf_encounter_simple_overlook.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_encounter_simple_overlook.reached() or out <= 24))
+        out = out + 2
         pf_encounter_simple_overlook.start()
 
 script sc_pf_encounter_simple_path():
     sleep_until_timeout(pf_encounter_simple_path.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_path.reached() or out <= 23))
+    out = out + 3
     pf_encounter_simple_path.start()
     while true:
         sleep_until(not held and pf_encounter_simple_path.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (pf_encounter_simple_path.reached() or out <= 23))
+        out = out + 3
         pf_encounter_simple_path.start()
 
 script sc_pf_encounter_simple_perch():
     sleep_until_timeout(pf_encounter_simple_perch.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_perch.reached() or out <= 21))
+    out = out + 5
     pf_encounter_simple_perch.start()
     while true:
         sleep_until(not held and pf_encounter_simple_perch.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_encounter_simple_perch.reached() or out <= 21))
+        out = out + 5
         pf_encounter_simple_perch.start()
 
 script sc_pf_encounter_simple_pit():
     sleep_until_timeout(pf_encounter_simple_pit.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_pit.reached() or out <= 23))
+    out = out + 3
     pf_encounter_simple_pit.start()
     while true:
         sleep_until(not held and pf_encounter_simple_pit.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (pf_encounter_simple_pit.reached() or out <= 23))
+        out = out + 3
         pf_encounter_simple_pit.start()
 
 script sc_pf_encounter_simple_roof():
     sleep_until_timeout(pf_encounter_simple_roof.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_roof.reached() or out <= 21))
+    out = out + 5
     pf_encounter_simple_roof.start()
     while true:
         sleep_until(not held and pf_encounter_simple_roof.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_encounter_simple_roof.reached() or out <= 21))
+        out = out + 5
         pf_encounter_simple_roof.start()
 
 script sc_pf_encounter_simple_skybridge():
     sleep_until_timeout(pf_encounter_simple_skybridge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_skybridge.reached() or out <= 20))
+    out = out + 6
     pf_encounter_simple_skybridge.start()
     while true:
         sleep_until(not held and pf_encounter_simple_skybridge.back())  # dead 10 s (open value, ours)
+        out = out - 6
+        sleep_until(not held and (pf_encounter_simple_skybridge.reached() or out <= 20))
+        out = out + 6
         pf_encounter_simple_skybridge.start()
 
 script sc_pf_encounter_simple_tower_anchor():
     sleep_until_timeout(pf_encounter_simple_tower_anchor.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_tower_anchor.reached() or out <= 21))
+    out = out + 5
     pf_encounter_simple_tower_anchor.start()
     while true:
         sleep_until(not held and pf_encounter_simple_tower_anchor.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_encounter_simple_tower_anchor.reached() or out <= 21))
+        out = out + 5
         pf_encounter_simple_tower_anchor.start()
 
 script sc_pf_encounter_simple_tower_support():
     sleep_until_timeout(pf_encounter_simple_tower_support.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_encounter_simple_tower_support.reached() or out <= 24))
+    out = out + 2
     pf_encounter_simple_tower_support.start()
     while true:
         sleep_until(not held and pf_encounter_simple_tower_support.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_encounter_simple_tower_support.reached() or out <= 24))
+        out = out + 2
         pf_encounter_simple_tower_support.start()

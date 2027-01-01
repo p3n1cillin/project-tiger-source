@@ -21,6 +21,7 @@ script complete(): pass
 
 script main():
     sp_objective_kill.announce()
+    enc_lowergarden_m07.begin_minions()
     sleep_until(enc_lowergarden_m07.minions_cleared())
     enc_lowergarden_m07.place_mino_a()
     sleep_until(enc_lowergarden_m07.mino_a_dead())

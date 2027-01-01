@@ -16,6 +16,7 @@ A run starts in every region: one without a recorded public list has the list th
 | 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | While a public event is on, the groups with a player near them stay, and of the others as many as make 5 squads; the rest go, and nobody comes back before it is over | ours: the game has 40 enemies out at a time in an area (seen in the game), and the groups ask for more than that |
 | The patrol beacons (`patrol_beacons[..]`), there from the start | row; the original created them so in recorded missions of these areas |
+| No more than 26 enemies of an area's groups at a time, as the rows count them; a group with a player near comes all the same, the others wait until some have fallen | the number is Project Golden Age's: the game has 40 enemies out at a time, its dead among them |
 | A beacon's terminal, what a player uses at the post | not here: the patrol's own world has it (`patrol_*`) |
 | Firing areas, squad groups, the transports of sp_enc_ca_champ_fill, sp_enc_ca_champ_w_b, sp_enc_ca_plateau_b, sp_enc_ca_plateau_d, sp_enc_ca_ribs_a, sp_enc_hi_champ_fill, sp_enc_hi_champ_w_a, sp_enc_hi_champ_w_b, sp_amb_drop_e_w_a, sp_amb_drop_e_w_b, sp_amb_drop_n_s_a, sp_amb_drop_n_s_b, sp_amb_drop_s_n_a, sp_amb_drop_s_n_b, sp_amb_drop_w_e_a, sp_amb_drop_w_e_b, respawn timer rows | not written |
 

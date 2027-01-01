@@ -8,6 +8,7 @@
 
 import { FarmBridge } from "./server_farm.mjs";
 import { applySizes } from "./squad_sizes.mjs";
+import { LocationArrivals } from "./location_arrivals.mjs";
 import { StillWaiting } from "./still_waiting.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -460,6 +461,7 @@ export class ActivitySession {
     // OPT-IN (D1_SCRIPTS_EARLY_TRIGGERS): unset, nothing is installed.
     this.stillWaiting = new StillWaiting(this.runtime, (i) => this.activity.phases[i]?.name, (line) => this.log(line));
     this.earlyTriggers = options.earlyTriggers ? keepEarlyTriggers(this.runtime, (line) => this.log(line)) : undefined;
+    this.arrivals = new LocationArrivals(this.api, this.runtime, this.types, options.bundles?.slices, this.bundleArea, (line) => this.log(line));
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
   }
@@ -908,6 +910,7 @@ export class ActivitySession {
         this.who.farm?.update();
         this.assist?.scan();
         this.stillWaiting.tick();
+        this.arrivals.tick();
         this.ticks += 1;
         this.collect();
         const assisted = this.arena?.tick(r.now) ?? [];
@@ -928,6 +931,7 @@ export class ActivitySession {
         r.setActiveBundles(this.activeBundles);
         this.restartInactive();
         for (const b of msg.bundles ?? []) this.areas.add(Number(b) >>> 0);
+        this.arrivals.present((msg.bundles ?? []).map((b) => Number(b) >>> 0));
         // the host's word of now, not a sum; a message without `passed` speaks of a lone client: where it is, everybody is
         this.passed.clear();
         for (const b of msg.passed ?? msg.bundles ?? []) this.passed.add(Number(b) >>> 0);
@@ -1329,6 +1333,7 @@ export class ActivitySession {
         this.passed.clear();
         this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
+        this.arrivals.wiped();
         this.consoles?.forget();
         this.recentUses.clear();
         this.who.wiped();

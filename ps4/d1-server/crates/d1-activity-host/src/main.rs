@@ -219,6 +219,41 @@ fn hand_row(
     Ok(Some((index, world)))
 }
 
+/// The seasonal events' Towers: as the ordinary one's row of the world table, each in its own world.
+struct EventTowers {
+    plans: Vec<d1_activity_host::generated::Plan>,
+    lists: std::collections::HashMap<u16, d1_activity_host::tower_variants::Rows>,
+    /// The ordinary Tower and its sensor list, whose people the others have too.
+    tower: d1_activity_host::state::ServedWorld,
+    people: String,
+    params: d1_oracle::sensor::SensorPhaseUpdate,
+    built: std::sync::Mutex<std::collections::HashMap<(u16, Option<&'static str>), d1_activity_host::state::ServedWorld>>,
+}
+
+impl EventTowers {
+    /// The Tower `index`, with Xûr at his place if he is there; `None`: it has no world of its own.
+    fn world(&self, index: u16, xur: Option<&d1_activity_host::xur::Place>) -> anyhow::Result<Option<d1_activity_host::state::ServedWorld>> {
+        let (Some(p), Some(rows)) = (self.plans.iter().find(|p| p.index == index), self.lists.get(&index)) else { return Ok(None) };
+        let mut built = self.built.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(w) = built.get(&(index, xur.map(|x| x.name))) {
+            return Ok(Some(w.clone()));
+        }
+        let with_him = xur.and_then(|x| x.stand(&self.people));
+        let list = d1_activity_host::tower_variants::list(rows, with_him.as_deref().unwrap_or(&self.people));
+        let known = d1_activity_host::worlds::lookup(&self.tower.name).ok_or_else(|| anyhow::anyhow!("no world {}", self.tower.name))?;
+        let world = d1_activity_host::state::ServedWorld {
+            name: p.world.name.clone(),
+            checksum: p.world.checksum,
+            bubble_count: p.world.bubble_count,
+            chosen: p.world.chosen.clone(),
+            ..table_world(0, known, p.group, self.tower.start_region, &list, &self.params)?
+        };
+        tracing::info!("⭐ the event's Tower: index {index} -> {}", world.name);
+        built.insert((index, xur.map(|x| x.name)), world.clone());
+        Ok(Some(world))
+    }
+}
+
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     // Every world's destination from the world table: most story and quest names carry no planet.
@@ -773,6 +808,7 @@ fn main() -> anyhow::Result<()> {
             let mut world_table: std::collections::HashMap<u16, d1_activity_host::state::ServedWorld> = std::collections::HashMap::new();
             // The table's worlds with Xûr in them, by the name of the place he stands at.
             let mut xur_worlds: std::collections::HashMap<&str, std::collections::HashMap<u16, d1_activity_host::state::ServedWorld>> = Default::default();
+            let mut event_towers: Option<EventTowers> = None;
             let mut mission_steps: std::collections::HashMap<u16, Vec<d1_activity_host::state::MissionStep>> = std::collections::HashMap::new();
             let mut control_builder: Option<d1_activity_host::state::ControlBuilder> = None;
             let mut script_config: Option<std::sync::Arc<d1_activity_host::script_bridge::ScriptConfig>> = None;
@@ -936,29 +972,17 @@ fn main() -> anyhow::Result<()> {
                         if player_bundle {
                             tracing::info!("⭐ D1_AH_WORLDS_PLAYER_BUNDLE: generated worlds serve the joining player's bundle");
                         }
-                        // The Tower of the event that is on: as the ordinary one's row, in its own world. Only that one, as a Tower's
-                        // frames are the slowest to build.
-                        let towers = d1_activity_host::playlist_entries::served_now(d1_activity_host::tower_variants::PLAYLIST);
-                        if let (Some(list), Some(tower)) = (&tower_list, world_table.get(&0).cloned()) {
-                            let known = d1_activity_host::worlds::lookup(&tower.name).expect("the world of activity 0's row");
-                            for p in plans.iter().filter(|p| towers.contains(&p.index) && d1_activity_host::tower_variants::is_variant(&p.world.name)) {
-                                let served = |list: &str| -> anyhow::Result<_> {
-                                    let list = d1_activity_host::tower_variants::list(&generated, &p.world.name, list);
-                                    Ok(d1_activity_host::state::ServedWorld {
-                                        name: p.world.name.clone(),
-                                        checksum: p.world.checksum,
-                                        bubble_count: p.world.bubble_count,
-                                        chosen: p.world.chosen.clone(),
-                                        ..table_world(0, known, p.group, tower.start_region, &list, &params)?
-                                    })
-                                };
-                                world_table.insert(p.index, served(list)?);
-                                for place in &d1_activity_host::xur::TOWER {
-                                    if let Some(list) = place.stand(list) {
-                                        xur_worlds.entry(place.name).or_default().insert(p.index, served(&list)?);
-                                    }
-                                }
-                            }
+                        // A Tower's frames are the slowest to build: an event's are made when it is on (EventTowers).
+                        if let (Some(list), Some(tower)) = (tower_list, world_table.get(&0).cloned()) {
+                            let plans = plans.iter().filter(|p| d1_activity_host::tower_variants::is_variant(&p.world.name));
+                            event_towers = Some(EventTowers {
+                                lists: plans.clone().map(|p| (p.index, d1_activity_host::tower_variants::rows(&generated, &p.world.name))).collect(),
+                                plans: plans.cloned().collect(),
+                                tower,
+                                people: list,
+                                params: params.clone(),
+                                built: Default::default(),
+                            });
                         }
                         for p in plans {
                             if world_table.contains_key(&p.index) {
@@ -1336,14 +1360,20 @@ fn main() -> anyhow::Result<()> {
                 let lists = d1_activity_host::playlist_entries::PlaylistEntries::load(&dir, &|_| true)
                     .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e}"))?;
                 let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
-                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &lists, &scripts)
-                    .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
-                for (hash, members) in &p {
-                    tracing::info!("playlist {hash:#010x}: served as one of {members:?}");
-                }
-                p
+                let served = move |now: u64| {
+                    let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &lists, &scripts, now)
+                        .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
+                    for (hash, members) in &p {
+                        tracing::info!("playlist {hash:#010x}: served as one of {members:?}");
+                    }
+                    Ok::<_, anyhow::Error>(p)
+                };
+                // Made again when an event begins or ends: the Iron Temple or the Tower has another activity then.
+                let now = d1_bap::modifier_weeks::now().unsigned_abs();
+                let first = (d1_activity_host::playlist_entries::event_flags(now), served(now)?);
+                Some((served, std::sync::Mutex::new(first)))
             } else {
-                Default::default()
+                None
             };
 
             if d1_activity_host::state::public_ambient() {
@@ -1503,10 +1533,23 @@ fn main() -> anyhow::Result<()> {
                     let mut i = ActivityInstance::new(ah_id, session_id.clone(), Instant::now());
                     i.set_activity_name(activity.clone());
                     i.set_activity_index(activity_index);
+                    let mut event_tower = None;
                     if let Some((file, map)) = activity_follow.clone() {
                         i.set_activity_follow(file, map);
                         i.set_launched_hashes(launched_hashes.clone());
-                        i.set_strike_playlists(strike_playlists.clone());
+                        if let Some((served, held)) = &strike_playlists {
+                            let now = d1_bap::modifier_weeks::now().unsigned_abs();
+                            let events = d1_activity_host::playlist_entries::event_flags(now);
+                            let mut held = held.lock().unwrap_or_else(|e| e.into_inner());
+                            if held.0 != events {
+                                match served(now) {
+                                    Ok(p) => *held = (events, p),
+                                    Err(e) => tracing::warn!("⚠ the events changed, the playlists did not: {e:#}"),
+                                }
+                            }
+                            event_tower = held.1.get(&d1_activity_host::tower_variants::PLAYLIST).and_then(|m| m.first().copied());
+                            i.set_strike_playlists(held.1.clone());
+                        }
                         i.set_playlist_entries(playlist_entries.clone());
                         i.set_activity_remaps(remapped_hashes.clone());
                     }
@@ -1526,8 +1569,15 @@ fn main() -> anyhow::Result<()> {
                             i.set_sensor_team_frames(a, b, set);
                         }
                         let mut worlds = world_table.clone();
-                        if let Some(his) = d1_activity_host::xur::now().and_then(|place| xur_worlds.get(place.name)) {
+                        let xur = d1_activity_host::xur::now();
+                        if let Some(his) = xur.and_then(|place| xur_worlds.get(place.name)) {
                             worlds.extend(his.clone());
+                        }
+                        if let Some((tower, index)) = event_towers.as_ref().zip(event_tower) {
+                            match tower.world(index, xur) {
+                                Ok(w) => worlds.extend(w.map(|w| (index, w))),
+                                Err(e) => tracing::warn!("⚠ the event's Tower {index} without its people: {e:#}"),
+                            }
                         }
                         i.set_world_table(worlds);
                         i.set_mission_steps(mission_steps.clone());

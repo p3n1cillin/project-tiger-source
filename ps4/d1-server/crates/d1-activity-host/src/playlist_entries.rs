@@ -99,21 +99,9 @@ pub fn members(playlist: u32) -> Vec<u32> {
     committed().lists.get(&playlist).map(|(_, list)| list.iter().map(|e| e.activity_hash).collect()).unwrap_or_default()
 }
 
-/// The flags the responder serves at this moment: `D1_UNLOCK_FLAGS`, the Iron Banner's and the seasonal events'.
-fn served_flags() -> HashSet<u16> {
-    let mut set: HashSet<u16> = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
-    // shortcut: as the responder serves them at this moment; a host that stays up into or out of the Iron Banner's week or a
-    // seasonal event keeps the Iron Temple and the Tower it started with.
-    let now = u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0);
-    set.extend(d1_bap::iron_banner::flags(now).into_iter().chain(d1_bap::seasons::flags(now)));
-    set
-}
-
-/// The activities of `playlist` whose flags the server serves now.
-pub fn served_now(playlist: u32) -> Vec<u16> {
-    let set = served_flags();
-    let list = committed().lists.get(&playlist).map(|(_, list)| &list[..]).unwrap_or_default();
-    list.iter().filter(|e| holds(&e.needs, &|f| set.contains(&f)) == Some(true)).map(|e| e.activity).collect()
+/// The flags the responder serves for the events that are on at `now` (unix seconds): the Iron Banner's and the seasons'.
+pub fn event_flags(now: u64) -> Vec<u16> {
+    [d1_bap::iron_banner::flags(now), d1_bap::seasons::flags(now)].concat()
 }
 
 /// The week of `activity` at `now` (unix seconds), where its playlist lists it alone, once for each week: the place of the entry the
@@ -178,14 +166,16 @@ impl PlaylistEntries {
             let p = dir.join(name);
             std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
         };
-        Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, served_flags())
+        let set = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
+        Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, set)
     }
 
     /// Every list: the playlist's hash and index, and for each entry in the client's order its activity, its weight and whether
-    /// what it waits for holds with the flags the server serves.
+    /// what it waits for holds with the flags the server serves at `now` (unix seconds).
     #[allow(clippy::type_complexity)]
-    pub fn lists(&self) -> impl Iterator<Item = (u32, u16, Vec<(u16, f32, bool)>)> + '_ {
-        let on = |f: u16| self.set.contains(&f);
+    pub fn lists(&self, now: u64) -> impl Iterator<Item = (u32, u16, Vec<(u16, f32, bool)>)> + '_ {
+        let events = event_flags(now);
+        let on = move |f: u16| self.set.contains(&f) || events.contains(&f);
         self.lists.iter().map(move |(hash, (index, list))| {
             (*hash, *index, list.iter().map(|e| (e.activity, e.weight, holds(&e.needs, &on).unwrap_or(false))).collect())
         })
@@ -212,7 +202,8 @@ impl PlaylistEntries {
     /// What `playlist` plays on the host that `salt` stands for, at `now` (unix seconds): the same for everybody who joins it.
     pub fn pick(&self, playlist: u32, salt: u64, now: u64) -> Option<Picked> {
         let (index, list) = self.lists.get(&playlist)?;
-        let week = self.weeks_flags(list, now);
+        let mut week = self.weeks_flags(list, now);
+        week.extend(d1_bap::iron_banner::flags(now)); // as the responder serves them
         let on = |f: u16| {
             self.set.contains(&f) || week.contains(&f) || self.dates.get(&f).is_some_and(|d| d.iter().any(|(from, until)| until.is_none() && *from <= now))
         };
@@ -275,8 +266,8 @@ mod tests {
     fn a_list_says_which_entries_hold() {
         let e = "7\t0x10\t0\t1\t131\t0xa\t0xc1\t1:5\n7\t0x10\t1\t0.5\t132\t0xb\t0xc1\t1:6\n7\t0x10\t2\t0\t133\t0xc\t0xc1\t-\n";
         let p = PlaylistEntries::parse(e, "", &|_| true, HashSet::from([5])).unwrap();
-        assert_eq!(p.lists().collect::<Vec<_>>(), [(0x10, 7, vec![(131, 1.0, true), (132, 0.5, false), (133, 0.0, true)])]);
-        assert_eq!(committed(&[]).lists().count(), 84);
+        assert_eq!(p.lists(0).collect::<Vec<_>>(), [(0x10, 7, vec![(131, 1.0, true), (132, 0.5, false), (133, 0.0, true)])]);
+        assert_eq!(committed(&[]).lists(0).count(), 84);
     }
 
     fn fixtures() -> std::path::PathBuf {

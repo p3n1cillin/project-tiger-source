@@ -50,6 +50,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -138,227 +139,302 @@ script sc_ambient():
 
 script sc_sp_enc_ca_champ_fill():
     sleep_until_timeout(sp_enc_ca_champ_fill.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_champ_fill.reached() or out <= 24))
+    out = out + 2
     sp_enc_ca_champ_fill.start()
     while true:
         sleep_until(not held and sp_enc_ca_champ_fill.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_ca_champ_fill.reached() or out <= 24))
+        out = out + 2
         sp_enc_ca_champ_fill.start()
 
 script sc_sp_enc_ca_champ_w_b():
     sleep_until_timeout(sp_enc_ca_champ_w_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_champ_w_b.reached() or out <= 24))
+    out = out + 2
     sp_enc_ca_champ_w_b.start()
     while true:
         sleep_until(not held and sp_enc_ca_champ_w_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_ca_champ_w_b.reached() or out <= 24))
+        out = out + 2
         sp_enc_ca_champ_w_b.start()
 
 script sc_sp_enc_ca_plateau_a():
     sleep_until_timeout(sp_enc_ca_plateau_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_plateau_a.reached() or out <= 22))
+    out = out + 4
     sp_enc_ca_plateau_a.start()
     while true:
         sleep_until(not held and sp_enc_ca_plateau_a.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (sp_enc_ca_plateau_a.reached() or out <= 22))
+        out = out + 4
         sp_enc_ca_plateau_a.start()
 
 script sc_sp_enc_ca_plateau_b():
     sleep_until_timeout(sp_enc_ca_plateau_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_plateau_b.reached() or out <= 21))
+    out = out + 5
     sp_enc_ca_plateau_b.start()
     while true:
         sleep_until(not held and sp_enc_ca_plateau_b.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (sp_enc_ca_plateau_b.reached() or out <= 21))
+        out = out + 5
         sp_enc_ca_plateau_b.start()
 
 script sc_sp_enc_ca_plateau_c():
     sleep_until_timeout(sp_enc_ca_plateau_c.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_plateau_c.reached() or out <= 24))
+    out = out + 2
     sp_enc_ca_plateau_c.start()
     while true:
         sleep_until(not held and sp_enc_ca_plateau_c.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_ca_plateau_c.reached() or out <= 24))
+        out = out + 2
         sp_enc_ca_plateau_c.start()
 
 script sc_sp_enc_ca_plateau_d():
     sleep_until_timeout(sp_enc_ca_plateau_d.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_plateau_d.reached() or out <= 25))
+    out = out + 1
     sp_enc_ca_plateau_d.start()
     while true:
         sleep_until(not held and sp_enc_ca_plateau_d.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_enc_ca_plateau_d.reached() or out <= 25))
+        out = out + 1
         sp_enc_ca_plateau_d.start()
 
 script sc_sp_enc_ca_plateau_e():
     sleep_until_timeout(sp_enc_ca_plateau_e.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_plateau_e.reached() or out <= 25))
+    out = out + 1
     sp_enc_ca_plateau_e.start()
     while true:
         sleep_until(not held and sp_enc_ca_plateau_e.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_enc_ca_plateau_e.reached() or out <= 25))
+        out = out + 1
         sp_enc_ca_plateau_e.start()
 
 script sc_sp_enc_ca_ribs_a():
     sleep_until_timeout(sp_enc_ca_ribs_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_ribs_a.reached() or out <= 22))
+    out = out + 4
     sp_enc_ca_ribs_a.start()
     while true:
         sleep_until(not held and sp_enc_ca_ribs_a.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (sp_enc_ca_ribs_a.reached() or out <= 22))
+        out = out + 4
         sp_enc_ca_ribs_a.start()
 
 script sc_sp_enc_ca_rift_a():
     sleep_until_timeout(sp_enc_ca_rift_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_rift_a.reached() or out <= 24))
+    out = out + 2
     sp_enc_ca_rift_a.start()
     while true:
         sleep_until(not held and sp_enc_ca_rift_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_ca_rift_a.reached() or out <= 24))
+        out = out + 2
         sp_enc_ca_rift_a.start()
 
 script sc_sp_enc_ca_rift_b():
     sleep_until_timeout(sp_enc_ca_rift_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_rift_b.reached() or out <= 24))
+    out = out + 2
     sp_enc_ca_rift_b.start()
     while true:
         sleep_until(not held and sp_enc_ca_rift_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_ca_rift_b.reached() or out <= 24))
+        out = out + 2
         sp_enc_ca_rift_b.start()
 
 script sc_sp_enc_ca_rift_c():
     sleep_until_timeout(sp_enc_ca_rift_c.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_ca_rift_c.reached() or out <= 25))
+    out = out + 1
     sp_enc_ca_rift_c.start()
     while true:
         sleep_until(not held and sp_enc_ca_rift_c.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_enc_ca_rift_c.reached() or out <= 25))
+        out = out + 1
         sp_enc_ca_rift_c.start()
 
 script sc_sp_enc_hi_bowl_a():
     sleep_until_timeout(sp_enc_hi_bowl_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_bowl_a.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_bowl_a.start()
     while true:
         sleep_until(not held and sp_enc_hi_bowl_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_bowl_a.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_bowl_a.start()
 
 script sc_sp_enc_hi_champ_fill():
     sleep_until_timeout(sp_enc_hi_champ_fill.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_champ_fill.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_champ_fill.start()
     while true:
         sleep_until(not held and sp_enc_hi_champ_fill.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_champ_fill.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_champ_fill.start()
 
 script sc_sp_enc_hi_champ_main():
     sleep_until_timeout(sp_enc_hi_champ_main.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_champ_main.reached() or out <= 25))
+    out = out + 1
     sp_enc_hi_champ_main.start()
     while true:
         sleep_until(not held and sp_enc_hi_champ_main.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_enc_hi_champ_main.reached() or out <= 25))
+        out = out + 1
         sp_enc_hi_champ_main.start()
 
 script sc_sp_enc_hi_champ_w_a():
     sleep_until_timeout(sp_enc_hi_champ_w_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_champ_w_a.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_champ_w_a.start()
     while true:
         sleep_until(not held and sp_enc_hi_champ_w_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_champ_w_a.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_champ_w_a.start()
 
 script sc_sp_enc_hi_champ_w_b():
     sleep_until_timeout(sp_enc_hi_champ_w_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_champ_w_b.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_champ_w_b.start()
     while true:
         sleep_until(not held and sp_enc_hi_champ_w_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_champ_w_b.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_champ_w_b.start()
 
 script sc_sp_enc_hi_harass_a():
     sleep_until_timeout(sp_enc_hi_harass_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_harass_a.reached() or out <= 25))
+    out = out + 1
     sp_enc_hi_harass_a.start()
     while true:
         sleep_until(not held and sp_enc_hi_harass_a.back())  # dead 10 s (open value, ours)
+        out = out - 1
+        sleep_until(not held and (sp_enc_hi_harass_a.reached() or out <= 25))
+        out = out + 1
         sp_enc_hi_harass_a.start()
 
 script sc_sp_enc_hi_harass_b():
     sleep_until_timeout(sp_enc_hi_harass_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_harass_b.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_harass_b.start()
     while true:
         sleep_until(not held and sp_enc_hi_harass_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_harass_b.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_harass_b.start()
 
 script sc_sp_enc_hi_harass_c():
     sleep_until_timeout(sp_enc_hi_harass_c.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_harass_c.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_harass_c.start()
     while true:
         sleep_until(not held and sp_enc_hi_harass_c.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_harass_c.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_harass_c.start()
 
 script sc_sp_enc_hi_plateau_a():
     sleep_until_timeout(sp_enc_hi_plateau_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_plateau_a.reached() or out <= 22))
+    out = out + 4
     sp_enc_hi_plateau_a.start()
     while true:
         sleep_until(not held and sp_enc_hi_plateau_a.back())  # dead 10 s (open value, ours)
+        out = out - 4
+        sleep_until(not held and (sp_enc_hi_plateau_a.reached() or out <= 22))
+        out = out + 4
         sp_enc_hi_plateau_a.start()
 
 script sc_sp_enc_hi_plateau_b():
     sleep_until_timeout(sp_enc_hi_plateau_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_plateau_b.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_plateau_b.start()
     while true:
         sleep_until(not held and sp_enc_hi_plateau_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_plateau_b.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_plateau_b.start()
 
 script sc_sp_enc_hi_ribs_a():
     sleep_until_timeout(sp_enc_hi_ribs_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_ribs_a.reached() or out <= 23))
+    out = out + 3
     sp_enc_hi_ribs_a.start()
     while true:
         sleep_until(not held and sp_enc_hi_ribs_a.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (sp_enc_hi_ribs_a.reached() or out <= 23))
+        out = out + 3
         sp_enc_hi_ribs_a.start()
 
 script sc_sp_enc_hi_ribs_b():
     sleep_until_timeout(sp_enc_hi_ribs_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_ribs_b.reached() or out <= 21))
+    out = out + 5
     sp_enc_hi_ribs_b.start()
     while true:
         sleep_until(not held and sp_enc_hi_ribs_b.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (sp_enc_hi_ribs_b.reached() or out <= 21))
+        out = out + 5
         sp_enc_hi_ribs_b.start()
 
 script sc_sp_enc_hi_rift_a():
     sleep_until_timeout(sp_enc_hi_rift_a.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_rift_a.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_rift_a.start()
     while true:
         sleep_until(not held and sp_enc_hi_rift_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_rift_a.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_rift_a.start()
 
 script sc_sp_enc_hi_rift_b():
     sleep_until_timeout(sp_enc_hi_rift_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (sp_enc_hi_rift_b.reached() or out <= 24))
+    out = out + 2
     sp_enc_hi_rift_b.start()
     while true:
         sleep_until(not held and sp_enc_hi_rift_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (sp_enc_hi_rift_b.reached() or out <= 24))
+        out = out + 2
         sp_enc_hi_rift_b.start()
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours

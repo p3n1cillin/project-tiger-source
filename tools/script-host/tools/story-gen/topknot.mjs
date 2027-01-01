@@ -463,10 +463,11 @@ ${bridge.map((i) => `    bridge0${i}.set_device_position(1)`).join("\n    sleep(
     {
       bundle: ORB,
       id: 0xd07a6888,
-      header: `The orb: the bundle 0xd07a6888 (slice set 104; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 104, in that order (the first stage's first two minions with two turrets, the Dead King's squad, the first anchor; the second stage's minion and anchor; the third stage's two minions and anchor; three nodes of the fourth stage's first minion). Which turret squads the first stage's turrets are is read from the names (the first two minions'): open. Not written: the other minions, anchors and nodes, the blight spawners, the veil, the Dead King's camouflage and teleport destinations, the intro prefab, the hop-ons and filters, the monitor, the kickoff trigger and the objectives: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The orb: the bundle 0xd07a6888 (slice set 104; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 104, in that order (the first stage's first two minions with two turrets, the Dead King's squad, the first anchor; the second stage's minion and anchor; the third stage's two minions and anchor; three nodes of the fourth stage's first minion); the veil, made present as the veil stage of the closing fight begins and gone once the king is dead (a tester: his wings did not block the outside; the moments are ours). Which turret squads the first stage's turrets are is read from the names (the first two minions'): open. Not written: the other minions, anchors and nodes, the blight spawners, the Dead King's camouflage and teleport destinations, the intro prefab, the hop-ons and filters, the monitor, the kickoff trigger and the objectives: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("opening_done = false", "closing_done = false");
         e.decl("device", "orb_inner_door_device");
+        e.decl("object", "veil");
         e.member("deadking_squad__deadking");
         e.trig("deadking_kickoff_trigger:deadking_kickoff_volume");
         return `def open_inner_door():
@@ -518,9 +519,11 @@ script sc_closing():
     sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.25)
     sc_stage3.kill()
     if not king_down():
+        veil.create()
         sc_veil.wake()
     sleep_until(king_down())
     sc_veil.kill()
+    veil.delete_object()
     closing_done = true
 
 script sc_stage3():

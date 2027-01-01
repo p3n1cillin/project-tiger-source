@@ -34,6 +34,7 @@ script sc_patrol_beacons():
     patrol_beacons[0].create()
     patrol_beacons[1].create()
     patrol_beacons[2].create()
+int out = 0  # enemies of the groups that stand: no more than 26, but for a group with a player near (Project Golden Age's number)
 bool held = false  # a public event is on: nobody comes back before it is over
 bool making_room = false
 
@@ -100,128 +101,170 @@ script sc_ambient():
 
 script sc_cloud_d_dropship_encounter():
     sleep_until_timeout(cloud_d_dropship_encounter.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (cloud_d_dropship_encounter.reached() or out <= 24))
+    out = out + 2
     cloud_d_dropship_encounter.start()
     while true:
         sleep_until(not held and cloud_d_dropship_encounter.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (cloud_d_dropship_encounter.reached() or out <= 24))
+        out = out + 2
         cloud_d_dropship_encounter.start()
 
 script sc_pf_cloud_dunes_vex():
     sleep_until_timeout(pf_cloud_dunes_vex.reached(), 35)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_cloud_dunes_vex.reached() or out <= 17))
+    out = out + 9
     pf_cloud_dunes_vex.start()
     while true:
         sleep_until(not held and pf_cloud_dunes_vex.back())  # dead 10 s (open value, ours)
+        out = out - 9
+        sleep_until(not held and (pf_cloud_dunes_vex.reached() or out <= 17))
+        out = out + 9
         pf_cloud_dunes_vex.start()
 
 script sc_pf_cloud_pressure_a():
     sleep_until_timeout(pf_cloud_pressure_a.reached(), 50)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_cloud_pressure_a.reached() or out <= 24))
+    out = out + 2
     pf_cloud_pressure_a.start()
     while true:
         sleep_until(not held and pf_cloud_pressure_a.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_cloud_pressure_a.reached() or out <= 24))
+        out = out + 2
         pf_cloud_pressure_a.start()
 
 script sc_pf_cloud_pressure_b():
     sleep_until_timeout(pf_cloud_pressure_b.reached(), 65)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_cloud_pressure_b.reached() or out <= 24))
+    out = out + 2
     pf_cloud_pressure_b.start()
     while true:
         sleep_until(not held and pf_cloud_pressure_b.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_cloud_pressure_b.reached() or out <= 24))
+        out = out + 2
         pf_cloud_pressure_b.start()
 
 script sc_pf_cloud_pressure_c():
     sleep_until_timeout(pf_cloud_pressure_c.reached(), 80)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_cloud_pressure_c.reached() or out <= 24))
+    out = out + 2
     pf_cloud_pressure_c.start()
     while true:
         sleep_until(not held and pf_cloud_pressure_c.back())  # dead 10 s (open value, ours)
+        out = out - 2
+        sleep_until(not held and (pf_cloud_pressure_c.reached() or out <= 24))
+        out = out + 2
         pf_cloud_pressure_c.start()
 
 script sc_pf_dropship_cmd_a():
     sleep_until_timeout(pf_dropship_cmd_a.reached(), 95)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_cmd_a.reached() or out <= 21))
+    out = out + 5
     pf_dropship_cmd_a.start()
     while true:
         sleep_until(not held and pf_dropship_cmd_a.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_dropship_cmd_a.reached() or out <= 21))
+        out = out + 5
         pf_dropship_cmd_a.start()
 
 script sc_pf_dropship_cmd_c():
     sleep_until_timeout(pf_dropship_cmd_c.reached(), 110)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_cmd_c.reached() or out <= 21))
+    out = out + 5
     pf_dropship_cmd_c.start()
     while true:
         sleep_until(not held and pf_dropship_cmd_c.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_dropship_cmd_c.reached() or out <= 21))
+        out = out + 5
         pf_dropship_cmd_c.start()
 
 script sc_pf_dropship_dunes_cabal():
     sleep_until_timeout(pf_dropship_dunes_cabal.reached(), 125)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_dunes_cabal.reached() or out <= 17))
+    out = out + 9
     pf_dropship_dunes_cabal.start()
     while true:
         sleep_until(not held and pf_dropship_dunes_cabal.back())  # dead 10 s (open value, ours)
+        out = out - 9
+        sleep_until(not held and (pf_dropship_dunes_cabal.reached() or out <= 17))
+        out = out + 9
         pf_dropship_dunes_cabal.start()
 
 script sc_pf_dropship_trenchmid():
     sleep_until_timeout(pf_dropship_trenchmid.reached(), 140)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_dropship_trenchmid.reached() or out <= 16))
+    out = out + 10
     pf_dropship_trenchmid.start()
     while true:
         sleep_until(not held and pf_dropship_trenchmid.back())  # dead 10 s (open value, ours)
+        out = out - 10
+        sleep_until(not held and (pf_dropship_trenchmid.reached() or out <= 16))
+        out = out + 10
         pf_dropship_trenchmid.start()
 
 script sc_pf_simple_cmd_b():
     sleep_until_timeout(pf_simple_cmd_b.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_cmd_b.reached() or out <= 21))
+    out = out + 5
     pf_simple_cmd_b.start()
     while true:
         sleep_until(not held and pf_simple_cmd_b.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_simple_cmd_b.reached() or out <= 21))
+        out = out + 5
         pf_simple_cmd_b.start()
 
 script sc_pf_simple_gate_bridge():
     sleep_until_timeout(pf_simple_gate_bridge.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_gate_bridge.reached() or out <= 23))
+    out = out + 3
     pf_simple_gate_bridge.start()
     while true:
         sleep_until(not held and pf_simple_gate_bridge.back())  # dead 10 s (open value, ours)
+        out = out - 3
+        sleep_until(not held and (pf_simple_gate_bridge.reached() or out <= 23))
+        out = out + 3
         pf_simple_gate_bridge.start()
 
 script sc_pf_simple_gate_low():
     sleep_until_timeout(pf_simple_gate_low.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_gate_low.reached() or out <= 21))
+    out = out + 5
     pf_simple_gate_low.start()
     while true:
         sleep_until(not held and pf_simple_gate_low.back())  # dead 10 s (open value, ours)
+        out = out - 5
+        sleep_until(not held and (pf_simple_gate_low.reached() or out <= 21))
+        out = out + 5
         pf_simple_gate_low.start()
 
 script sc_pf_simple_trenchleft1():
     sleep_until_timeout(pf_simple_trenchleft1.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_trenchleft1.reached() or out <= 16))
+    out = out + 10
     pf_simple_trenchleft1.start()
     while true:
         sleep_until(not held and pf_simple_trenchleft1.back())  # dead 10 s (open value, ours)
+        out = out - 10
+        sleep_until(not held and (pf_simple_trenchleft1.reached() or out <= 16))
+        out = out + 10
         pf_simple_trenchleft1.start()
 
 script sc_pf_simple_trenchright1():
     sleep_until_timeout(pf_simple_trenchright1.reached(), 20)  # open value, ours
-    if held:
-        sleep_until(not held)
+    sleep_until(not held and (pf_simple_trenchright1.reached() or out <= 16))
+    out = out + 10
     pf_simple_trenchright1.start()
     while true:
         sleep_until(not held and pf_simple_trenchright1.back())  # dead 10 s (open value, ours)
+        out = out - 10
+        sleep_until(not held and (pf_simple_trenchright1.reached() or out <= 16))
+        out = out + 10
         pf_simple_trenchright1.start()
 
 # objects a recording of the original has from the moment the area loads: made when it first does

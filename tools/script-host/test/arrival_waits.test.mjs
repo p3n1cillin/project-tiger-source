@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
+import { ARRIVED_FOR } from "../src/location_arrivals.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { FIGHTS, SITES, SPOT_IN } from "../tools/strike-gen/arrival.mjs";
@@ -485,7 +486,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
       run(90);
       const before = phases.length;
       send(active(spot));
-      run(90);
+      run(ARRIVED_FOR - 5); // both spots are whole areas: after that the stay itself counts (location_arrivals.mjs)
       assert.equal(phases.length, before, `phase ${i + 1} ended short of its spot: ${phases}`);
       send(active(past));
       run(90);

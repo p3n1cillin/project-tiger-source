@@ -235,11 +235,11 @@ pub fn strike_playlists_on() -> bool {
 ///
 /// The Tower's names the ordinary Tower itself, and is here only while a seasonal event's entry holds. Ours: of two events at a
 /// time the later in the list has it (the Dawning before Sparrow Racing).
-pub fn strike_playlists(table: &[ActivityRow], lists: &PlaylistEntries, scripted: &HashSet<String>) -> HashMap<u32, Vec<u16>> {
+pub fn strike_playlists(table: &[ActivityRow], lists: &PlaylistEntries, scripted: &HashSet<String>, now: u64) -> HashMap<u32, Vec<u16>> {
     let by_index: HashMap<u16, &ActivityRow> = table.iter().map(|r| (r.index, r)).collect();
     let world = |index: &u16| by_index.get(index).and_then(|r| r.world.as_deref());
     let mut out = HashMap::new();
-    for (hash, index, entries) in lists.lists() {
+    for (hash, index, entries) in lists.lists(now) {
         if let Some(own) = world(&index) {
             let other = entries.iter().rev().find(|e| e.1 > 0.0 && e.2 && world(&e.0).is_some_and(|w| w != own));
             if let Some(other) = other.filter(|_| !own.starts_with("pvp_")) {
@@ -270,12 +270,12 @@ pub fn strike_playlists(table: &[ActivityRow], lists: &PlaylistEntries, scripted
 }
 
 /// [`strike_playlists`] from the folder of `D1_AH_WORLDS`, the client's `lists` and the worlds `D1_SCRIPTS_DIR_FOR`
-/// (`world=folder;...`) has scripts for.
-pub fn strike_playlists_from(worlds_dir: &Path, lists: &PlaylistEntries, scripts_for: &str) -> Result<HashMap<u32, Vec<u16>>> {
+/// (`world=folder;...`) has scripts for, at `now` (unix seconds).
+pub fn strike_playlists_from(worlds_dir: &Path, lists: &PlaylistEntries, scripts_for: &str, now: u64) -> Result<HashMap<u32, Vec<u16>>> {
     let generated = GeneratedWorlds::load(worlds_dir).map_err(|e| anyhow!("{e:#}"))?;
     let tsv = std::fs::read_to_string(worlds_dir.join("activities.tsv")).context("activities.tsv")?;
     let scripted = scripts_for.split(';').filter_map(|e| e.split_once('=')).map(|(w, _)| w.trim().to_string()).collect();
-    Ok(strike_playlists(&rows_from(&generated, &tsv), lists, &scripted))
+    Ok(strike_playlists(&rows_from(&generated, &tsv), lists, &scripted, now))
 }
 
 /// The member instance `host` plays: the same for everyone who joins it, another one for the next.
@@ -305,7 +305,7 @@ mod tests {
             + &entry("98\t0xc0", 0, 5, 1)
             + &entry("0\t0xd0", 0, 1, 1).replace("-\n", "1:5\n");
         let lists = PlaylistEntries::parse(&text, "", &|_| true, HashSet::new()).unwrap();
-        let of = |w: &[&str]| strike_playlists(&table, &lists, &w.iter().map(|w| w.to_string()).collect());
+        let of = |w: &[&str]| strike_playlists(&table, &lists, &w.iter().map(|w| w.to_string()).collect(), 0);
         assert_eq!(of(&["strike_c", "strike_b"]), HashMap::from([(0xA0, vec![4])]), "weight 0 is never picked");
         assert_eq!(of(&[]), HashMap::from([(0xA0, vec![1, 4])]), "none scripted: every strike");
     }
@@ -318,7 +318,7 @@ mod tests {
         let (entries, flags) = (read("playlist-entries.tsv"), read("playlist-flags.tsv"));
         let of = |scripts: &str, set: &[u16]| {
             let lists = PlaylistEntries::parse(&entries, &flags, &|_| true, set.iter().copied().collect()).unwrap();
-            strike_playlists_from(&root.join("worlds"), &lists, scripts).unwrap()
+            strike_playlists_from(&root.join("worlds"), &lists, scripts, 0).unwrap()
         };
         let lists = of("", &[]);
         // The weekly story lists. The Taken War's Dreadnaught missions, Rise of Iron with King of the Mountain.
@@ -337,6 +337,10 @@ mod tests {
         for (flags, tower) in [(&[6733][..], 3), (&[392], 4), (&[4147], 6), (&[6516], 7), (&[392, 6516], 7)] {
             assert_eq!(of("", flags)[&0x8AE8_DA69], [tower], "{flags:?}");
         }
+        // By the clock alone: the Dawning at New Year's, over on 5 January 2027, 09:00 UTC.
+        let lists = PlaylistEntries::parse(&entries, &flags, &|_| true, HashSet::new()).unwrap();
+        let tower = |now| strike_playlists_from(&root.join("worlds"), &lists, "", now).unwrap().remove(&0x8AE8_DA69);
+        assert_eq!((tower(1_798_750_800), tower(1_799_139_600)), (Some(vec![7]), None));
         assert_eq!((&of("", &[6733])[&0xD129_0DE0][..], of("", &[6516]).len()), (&[552][..], 21));
         assert_eq!(lists.len(), 20, "and no Crucible list");
     }

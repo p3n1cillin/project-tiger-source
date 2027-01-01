@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use crate::generated::{Client, GeneratedWorlds};
 use crate::row_encoders::{object_at, KIND_OBJECT, TAG_OBJECT};
 
-/// The Tower's playlist (activity 0): which Tower it is waits for the events' flags.
+/// The Tower's playlist (activity 0): which Tower it is depends on the events' flags.
 pub const PLAYLIST: u32 = 0x8AE8_DA69;
 
 /// The world whose people the others have.
@@ -55,22 +55,30 @@ fn ordinary(group: u32, kind: u8, index: i16) -> Option<(u32, i16)> {
     Some((own, index - back))
 }
 
-/// The sensor list of the variant `world`: all its areas' rows, those the ordinary Tower's list `tower` has with their values.
-pub fn list(worlds: &GeneratedWorlds, world: &str, tower: &str) -> String {
+/// The rows of a world: `(group, row)`.
+pub type Rows = Vec<(u32, Client)>;
+
+/// The rows of all areas of `world`.
+pub fn rows(worlds: &GeneratedWorlds, world: &str) -> Rows {
+    let mut rows = Rows::new();
+    for (group, c) in worlds.slice_sets(world).into_iter().flat_map(|s| worlds.sensor_clients(world, s)) {
+        if !rows.iter().any(|(g, o)| (*g, o.kind, o.index) == (group, c.kind, c.index)) {
+            rows.push((group, c));
+        }
+    }
+    rows
+}
+
+/// The sensor list of the variant with these [`rows`], those the ordinary Tower's list `tower` has with their values.
+pub fn list(rows: &[(u32, Client)], tower: &str) -> String {
     let mut values: HashMap<(u32, u8, i16), &str> = HashMap::new();
     for line in tower.lines().map(|l| l.split('#').next().unwrap_or("").trim()) {
         if let (Some(c), Some((at, _))) = (d1_oracle::sensor::SensorClientRef::parse_line(line), line.match_indices(' ').nth(4)) {
             values.insert((c.name_hash, c.name_i8, c.name_sub), &line[at..]);
         }
     }
-    let mut rows: Vec<(u32, Client)> = Vec::new();
-    for (group, c) in worlds.slice_sets(world).into_iter().flat_map(|s| worlds.sensor_clients(world, s)) {
-        if !rows.iter().any(|(g, o)| (*g, o.kind, o.index) == (group, c.kind, c.index)) {
-            rows.push((group, c));
-        }
-    }
-    let mut out = format!("# {world}: generated, with the people of {ORDINARY}\n");
-    for (group, c) in rows {
+    let mut out = format!("# generated, with the people of {ORDINARY}\n");
+    for &(group, c) in rows {
         let held = ordinary(group, c.kind, c.index).and_then(|(g, i)| values.get(&(g, c.kind, i))).map(|v| v.to_string());
         let stands = || {
             let image: String = object_at(1, 0, true).iter().map(|b| format!("{b:02x}")).collect();
@@ -88,7 +96,7 @@ mod tests {
     use super::*;
     use d1_oracle::sensor::SensorClientRef;
 
-    fn rows(list: &str) -> HashMap<(u32, u8, i16), SensorClientRef> {
+    fn clients(list: &str) -> HashMap<(u32, u8, i16), SensorClientRef> {
         list.lines().filter_map(SensorClientRef::parse_line).map(|c| ((c.name_hash, c.name_i8, c.name_sub), c)).collect()
     }
 
@@ -108,8 +116,8 @@ mod tests {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578");
         let worlds = GeneratedWorlds::load(&root.join("worlds")).unwrap();
         let tower = tower(&root);
-        let ours = rows(&tower);
-        let own = rows(&list(&worlds, ORDINARY, &tower));
+        let ours = clients(&tower);
+        let own = clients(&list(&rows(&worlds, ORDINARY), &tower));
         let valued = |r: &HashMap<(u32, u8, i16), SensorClientRef>, kind: u8| {
             let mut v: Vec<Vec<u8>> = r.values().filter(|c| c.name_i8 == kind).filter_map(|c| Some(c.a_value.clone()?.1)).collect();
             v.sort();
@@ -118,14 +126,14 @@ mod tests {
         assert!(ours.iter().all(|(k, c)| own[k].a_value == c.a_value), "the ordinary Tower's own rows are all in the world table");
         for world in ["queen", "harvest", "srl", "fol", "crimson", "chalice"].map(|w| format!("city_tower_{w}")) {
             assert!(is_variant(&world));
-            let there = rows(&list(&worlds, &world, &tower));
+            let there = clients(&list(&rows(&worlds, &world), &tower));
             for kind in [1, 2, 3, 12, PERFORMANCE] {
                 assert_eq!(valued(&there, kind), valued(&own, kind), "{world}: rows of kind {kind}");
             }
             let objects = valued(&there, KIND_OBJECT).len() - valued(&own, KIND_OBJECT).len();
             assert_eq!(objects, if world.ends_with("chalice") { 10 } else { 0 }, "{world}");
         }
-        let festival = rows(&list(&worlds, "city_tower_harvest", &tower));
+        let festival = clients(&list(&rows(&worlds, "city_tower_harvest"), &tower));
         assert_eq!(festival[&(0x37e3_6902, 1, 47)].a_value, own[&(PLAZA, 1, 44)].a_value, "Eris Morn");
         assert!(festival[&(0x37e3_6902, 1, 44)].a_value.is_none(), "nobody in the extra squad");
     }
@@ -138,7 +146,7 @@ mod tests {
         for place in &crate::xur::TOWER {
             let with_him = place.stand(&tower).unwrap();
             for world in ["city_tower_harvest", "city_tower_chalice"] {
-                let changed = list(&worlds, world, &with_him).lines().zip(list(&worlds, world, &tower).lines()).filter(|(a, b)| a != b).count();
+                let changed = list(&rows(&worlds, world), &with_him).lines().zip(list(&rows(&worlds, world), &tower).lines()).filter(|(a, b)| a != b).count();
                 assert_eq!(changed, 1, "{world}: {}", place.name);
             }
         }
