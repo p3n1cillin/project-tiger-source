@@ -919,7 +919,9 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
     // checks above refused another player's under D1_MP=1.
     let mut summary = summary;
     for (name, n) in &reputation {
-        let w = store.add_reputation(name, *n);
+        // A match's and the Prison's; the Vanguard's booster is for strikes, whose reputation the completion pays.
+        let n = if name == "faction_fotc_vanguard" { *n } else { crate::investment::reputation_boost::boosted(store, name, *n) };
+        let w = store.add_reputation(name, n);
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();

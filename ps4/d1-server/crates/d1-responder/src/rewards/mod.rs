@@ -266,6 +266,7 @@ pub const RULES: &[Rule] = &[
     // Records and quests
     rule("records.complete", "A record completes when every objective reaches its completionValue", "Manifest: DestinyRecordDefinition objectives, DestinyObjectiveDefinition", Verified),
     rule("records.book_points", "Each completed record adds 1000 to its book's progression", "Placeholder, needs evidence", Placeholder),
+    rule("reputation.bonus", "A worn class item's Champion perk, and a reputation booster for two hours, each give 10 % more of their reputation", "The perks' and items' texts, which name no number; 10 % is a player's memory of the class items, needs evidence", Placeholder),
     rule("records.rewards", "Book rank rewards (rank, item, quantity), each claimed once", "Manifest: DestinyRecordBookDefinition rewards", Verified),
     rule("quests.advance", "A quest step completes when all its objectives do, and the next step in its questline replaces it", "Manifest: quest step objectives and questline setItemHashes order; semantics community", Community),
 ];

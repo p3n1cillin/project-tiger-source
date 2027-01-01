@@ -53,6 +53,15 @@ HELD_ITEMS = {491180618}
 # Armour stats an instance rolls: STAT_INTELLECT, STAT_DISCIPLINE, STAT_STRENGTH.
 ROLLED_STATS = (144602215, 1735777505, 4244567218)
 QUEST_BUCKET = 1801258597
+# The perks whose text says that they increase the reputation earned ("Increases your Vanguard reputation gains.").
+REPUTATION_PERKS = {
+    3669655943: 'faction_fotc_vanguard',  # Vanguard Champion
+    1257014586: 'faction_pvp',  # Crucible Champion
+    3388395086: 'faction_pvp_dead_orbit',  # Dead Orbit Champion
+    661319946: 'faction_pvp_future_war_cult',  # Future War Cult Champion
+    3598336611: 'faction_pvp_new_monarchy',  # New Monarchy Champion
+    4060987422: 'd15.winter.racing',  # SRL Champion
+}
 
 
 def sha256(path):
@@ -188,6 +197,13 @@ def grids_table(m, wanted, weapons, armour):
         rows.append((v['gridHash'], v.get('progressionHash', 0) or 0, v.get('maxGridLevel', 0), joined(nodes, ';')))
     rows.sort()
     return rows
+
+
+def reputation_perks_table(m):
+    """The talent nodes with a perk of REPUTATION_PERKS, and the progression it adds to."""
+    return sorted((g['gridHash'], n['nodeIndex'], REPUTATION_PERKS[p])
+                  for g in m['DestinyTalentGridDefinition'].values() for n in g.get('nodes') or []
+                  for p in {p for s in n.get('steps') or [] for p in s.get('perkHashes') or []} & REPUTATION_PERKS.keys())
 
 
 def activities_table(m):
@@ -406,6 +422,7 @@ def main():
                                       '4 lastStepRepeats 8 randomRepurchasable 16 damage 32 lit from the start)'],
           grids_table(m, wanted, {r[7] for r in items if r[2] in WEAPON_BUCKETS},
                       {r[7] for r in items if r[2] in ARMOR_BUCKETS}))
+    write(a.out, 'reputation_perks.tsv', [src, gen, 'grid\tnode\tprogression its perk adds reputation to'], reputation_perks_table(m))
     write(a.out, 'activities.tsv', [src, gen, 'hash\tactivityLevel\tactivityPower\ttier\tactivityType'
                                     '\trewards (displayItem:value)'], activities_table(m))
     write(a.out, 'reward_display.tsv', [src, 'strings: d1-manifest-strings-en.json.gz sha256 ' + sha256(strings),

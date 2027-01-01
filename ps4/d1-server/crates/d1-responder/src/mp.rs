@@ -646,6 +646,17 @@ pub(crate) fn chat_party(npid: &str) -> Option<crate::chat::Party> {
     with(|s| proofs(|p| p.party(&s.sessions, npid)))?
 }
 
+/// The others in the current player's fireteam, as far as it is proven.
+pub(crate) fn fireteam_of_current() -> Vec<crate::player_store::Identity> {
+    use d1_mp::identity::AccountSoid;
+    let Some(me) = crate::players::current() else { return Vec::new() };
+    let Some(Some(npid)) = with(|s| Some(s.identity.online_id_of(AccountSoid(me.account))?.to_string())) else { return Vec::new() };
+    let others = chat_party(&npid).map_or_else(Vec::new, |p| p.members);
+    others.iter().filter(|m| **m != npid)
+        .filter_map(|m| Some(crate::players::identity_for(m, with(|s| Some(s.identity.account_for(&OnlineId::new(m)?).0))??)))
+        .collect()
+}
+
 /// The activity `npid` is in ([`crate::players::activity_of`]).
 pub(crate) fn chat_activity(npid: &str) -> Option<u16> {
     let account = with(|s| Some(s.identity.account_for(&OnlineId::new(npid)?).0))??;

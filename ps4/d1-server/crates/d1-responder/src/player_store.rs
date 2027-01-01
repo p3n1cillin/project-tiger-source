@@ -54,6 +54,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::investment::reputation_boost;
 use crate::progression::{self, layout, Curves, RefundPolicies, Rewards, VendorResets, XpGrant};
 
 /// Bump on any change a version-1 reader would misread, and add the step to [`migrate`].
@@ -370,7 +371,7 @@ fn soid_key(soid: u64) -> String {
     format!("{soid:#018x}")
 }
 
-fn unix_now() -> u64 {
+pub(crate) fn unix_now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
@@ -1778,8 +1779,10 @@ impl Store {
                 Ok(_) => {}
                 Err(e) => events.push(format!("⛔ {e}")),
             }
+            let strike = crate::tables::tables().activities.get(&activity).and_then(|a| crate::rewards::tables::tables().activities.get(&a.hash)).is_some_and(|a| a.is_strike());
             for (name, amount) in &r.reputation {
-                events.push(self.add_reputation(name, *amount));
+                let amount = if strike { reputation_boost::boosted(self, name, *amount) } else { *amount };
+                events.push(self.add_reputation(name, amount));
             }
             if r.status != "sourced" {
                 events.push(format!("reward row {activity} is a {}: {}", r.status, r.source));
@@ -2174,6 +2177,16 @@ impl Store {
         }
     }
 
+    /// Whether the worn class item has the perk "Increases your ... reputation gains" for `name`, unlocked.
+    /// shortcut: while the profile is not decoded nobody can say what is worn, and the perk adds nothing.
+    fn wears_reputation_perk(&self, name: &str) -> bool {
+        const CLASS_ITEM: u8 = 0x0B;
+        let worn = self.chr().profile_object.as_ref().zip(crate::vendor::equipped_index(CLASS_ITEM));
+        let Some(crate::perks::SlotInput::Ready(element)) = worn.map(|(p, at)| worn_element(self, p, at)) else { return false };
+        let perks = &crate::rewards::tables::tables().reputation_perks;
+        grid_input(&element).is_some_and(|g| perks.iter().any(|(grid, node, adds_to)| *grid == g.grid && *adds_to == name && g.active.iter().any(|a| a.0 == *node)))
+    }
+
     /// Reputation into the profile through the curve's exported runtime index; the object is then
     /// stale and [`push_profile`] delivers it. Without a decoded object the grant waits as a
     /// pending delta until one is adopted. A curve without a runtime index stays in the store
@@ -2185,6 +2198,7 @@ impl Store {
         if let Err(e) = self.sync_reputation() {
             return format!("⛔ {e}; reputation unchanged");
         }
+        let amount = if self.wears_reputation_perk(name) { reputation_boost::raised(amount) } else { amount };
         let native = curve.runtime_index.and_then(|index| self.chr().profile_object.as_ref()
             .and_then(|o| progression::progressions(o).get(&index).map(|p| u64::from(p.0))))
             .unwrap_or(0);
@@ -4663,6 +4677,31 @@ fn grid_input(el: &[u8]) -> Option<crate::perks::ItemGridInput> {
     Some(crate::perks::ItemGridInput { grid, active, roll })
 }
 
+/// The decoded item element in entry `eq_idx` of the profile's equipped list.
+fn worn_element(s: &Store, profile: &[u8], eq_idx: usize) -> crate::perks::SlotInput<Vec<u8>> {
+    use crate::perks::SlotInput;
+    let at = crate::progression::layout::EQUIPPED + 8 * eq_idx;
+    let Some(raw) = profile.get(at..at + 8) else { return SlotInput::Failed };
+    let soid = u64::from_le_bytes(raw.try_into().unwrap_or([0; 8]));
+    if soid == 0 {
+        return SlotInput::Empty;
+    }
+    let Some(item) = s.chr().items.iter().find(|i| i.soid == soid) else { return SlotInput::Failed };
+    let wire = &item.element;
+    let el = if wire.len() == 184 {
+        wire.clone()
+    } else {
+        match d1_rsat::decode(ITEM_ELEMENT_TAG, wire) {
+            Ok(d) => d.object,
+            Err(_) => return SlotInput::Failed,
+        }
+    };
+    if el.len() < 0x86 {
+        return SlotInput::Failed;
+    }
+    SlotInput::Ready(el)
+}
+
 fn collect_native_perk_specs(s: &Store) -> anyhow::Result<crate::perks::NativePerkSpecs> {
     use crate::perks::{ItemGridInput, NativePerkSpecs, SlotInput, StatItemInput};
     let profile = s
@@ -4670,30 +4709,7 @@ fn collect_native_perk_specs(s: &Store) -> anyhow::Result<crate::perks::NativePe
         .profile_object
         .as_ref()
         .ok_or_else(|| anyhow::anyhow!("no decoded profile_object"))?;
-    let items = &s.chr().items;
-
-    let decode_equipped = |eq_idx: usize| -> SlotInput<Vec<u8>> {
-        let at = crate::progression::layout::EQUIPPED + 8 * eq_idx;
-        let Some(raw) = profile.get(at..at + 8) else { return SlotInput::Failed };
-        let soid = u64::from_le_bytes(raw.try_into().unwrap_or([0; 8]));
-        if soid == 0 {
-            return SlotInput::Empty;
-        }
-        let Some(item) = items.iter().find(|i| i.soid == soid) else { return SlotInput::Failed };
-        let wire = &item.element;
-        let el = if wire.len() == 184 {
-            wire.clone()
-        } else {
-            match d1_rsat::decode(ITEM_ELEMENT_TAG, wire) {
-                Ok(d) => d.object,
-                Err(_) => return SlotInput::Failed,
-            }
-        };
-        if el.len() < 0x86 {
-            return SlotInput::Failed;
-        }
-        SlotInput::Ready(el)
-    };
+    let decode_equipped = |eq_idx: usize| worn_element(s, profile, eq_idx);
 
     let simple = |eq_idx: usize| -> SlotInput<ItemGridInput> {
         match decode_equipped(eq_idx) {
@@ -12098,6 +12114,29 @@ mod tests {
         drop(s);
         let s = open(&d.0, &Sources::default());
         assert_eq!((s.chr().progress["faction_pvp"], s.chr().reputation_pending["faction_pvp"]), (150, 50));
+    }
+
+    /// The worn class item's unlocked Champion perk adds to its own faction's reputation, and to no other.
+    #[test]
+    fn a_worn_champion_perk_raises_its_factions_reputation() {
+        let d = tempdir("champion");
+        let mut s = open(&d.0, &Sources::default());
+        let &(grid, node, _) = crate::rewards::tables::tables().reputation_perks.iter().find(|p| p.2 == "faction_fotc_vanguard").unwrap();
+        let mut element = vec![0u8; 184];
+        element[0x58..0x5A].copy_from_slice(&grid.to_le_bytes());
+        s.put_item(0xC1A5, &element);
+        let mut profile = profile_object();
+        let at = layout::EQUIPPED + 8 * crate::vendor::equipped_index(0x0B).unwrap();
+        profile[at..at + 8].copy_from_slice(&0xC1A5u64.to_le_bytes());
+        s.set_profile(b"p1", "push");
+        s.adopt_object(b"p1", profile).unwrap();
+        s.add_reputation("faction_fotc_vanguard", 250);
+        assert_eq!(s.chr().progress["faction_fotc_vanguard"], 250, "still locked");
+        element[0x5A + node] = 1;
+        s.put_item(0xC1A5, &element);
+        s.add_reputation("faction_fotc_vanguard", 250);
+        s.add_reputation("faction_pvp", 250);
+        assert_eq!((s.chr().progress["faction_fotc_vanguard"], s.chr().progress["faction_pvp"]), (525, 250));
     }
 
     /// p1b/p2: a reputation saved while no profile object was decoded reaches the profile served
