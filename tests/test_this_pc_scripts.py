@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from test_macos_tools import find_bash
 
@@ -47,13 +48,13 @@ class ThisPcScripts(unittest.TestCase):
         self.node.write_text('', encoding='utf-8')
         self.got = {'tiger': str(self.tmp / 'tiger'), 'bundles': str(self.tmp / 'bundles')}
 
-    def tool(self, prepare):
+    def tool(self, prepare, *more):
         out, before = self.run_dir / 'mission-scripts.env', T.prepare
         T.prepare = prepare
         said = io.TextIOWrapper(io.BytesIO(), encoding='utf-8')
         try:
             with contextlib.redirect_stdout(said):
-                code = T.main(['--node', str(self.node), '--run', str(self.run_dir), '--game', 'x', '--out', str(out)])
+                code = T.main(['--node', str(self.node), '--run', str(self.run_dir), '--game', 'x', '--out', str(out), *more])
         finally:
             T.prepare = before
         said.seek(0)
@@ -96,6 +97,23 @@ class ThisPcScripts(unittest.TestCase):
         keys = set(keys) - {'D1_SCRIPTS_STATE', 'D1_SANDBOX'}
         self.assertGreater(len(keys), 60)
         self.assertEqual({k: (here.get(k, ''), hosted.get(k, '')) for k in sorted(keys) if here.get(k, '') != hosted.get(k, '')}, {}, '(This PC, hosted)')
+
+    def test_the_patrols_content_is_read_where_the_start_names_the_reader(self):
+        ran = []
+        def export(command, **_):
+            ran.append(command)
+            return subprocess.CompletedProcess(command, code)
+        real = subprocess.run
+        for code, want in ((0, str(self.tmp / 'patrols')), (1, '')):
+            with mock.patch.object(T.subprocess, 'run', lambda c, **k: export(c, **k) if 'worldexport.py' in ' '.join(map(str, c)) else real(c, **k)):
+                rc, said, out = self.tool(lambda *_: self.got, '--oracle', 'o', '--eboot', 'e')
+            self.assertEqual(rc, 0, said)      # without them the missions still play
+            self.assertEqual(lines(out.read_text(encoding='utf-8'))['D1_AH_PUBLIC_PATROL_CONTENT'], want)
+            self.assertEqual('Patrols: no beacons' in said, code == 1)
+        self.assertEqual(ran[0][4:], [str(REPO / 'lab' / 'script-runner' / 'tools' / 'worldexport.py'), 'o', 'e', str(self.tmp / 'patrols'), ''])
+        worlds = re.search(r'local worlds=\((.*)\)', (REPO / 'linux' / 'd1-linux.sh').read_text(encoding='utf-8'))[1].split()
+        listed = re.search(r'(?s)PATROLS = \((.*?)\)', (REPO / 'lab' / 'script-runner' / 'tools' / 'worldexport.py').read_text(encoding='utf-8'))[1]
+        self.assertEqual(re.findall(r"'(\w+)'", listed), worlds)
 
     def test_a_failure_says_why_and_leaves_no_profile(self):
         def broken(*_):

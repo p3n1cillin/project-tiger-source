@@ -575,7 +575,7 @@ EOF
     [[ -f "$profile" ]] || profile="$D1_SRC/ps4/profiles/$1"
     [[ -f "$profile" ]] || die "no profile '$1' (orbit, mission1, or a profile file)"
     mkdir -p "$D1_DATA/staging/sensor-cache"
-    if [[ "$want" == orbit ]] && mission_scripts "$profile" "$out" "$D1_SRC/bin/macos/node/$(uname -m)/node"; then profile="$out/this-pc.env"; fi
+    if [[ "$want" == orbit ]] && mission_scripts "$profile" "$out" "$D1_SRC/bin/macos/node/$(uname -m)/node" --oracle "$bin/d1-oracle" --eboot "$ELF"; then profile="$out/this-pc.env"; fi
     [[ "$want" != mission1 ]] || say "Mission scripts: off for this session. Mission 1 and the Tower play without them: start Orbit for the other missions."
     python3 -I "$HERE/d1-profile.py" "$profile" "$out/profile" REPO="$D1_SRC" FIXTURES="$D1_SRC/ps4/fixtures/56578" \
         PROFILES="$D1_SRC/ps4/profiles" RUN="$out" BIN="$bin" STAGING="$D1_DATA/staging" ROOT="$D1_DATA" \
