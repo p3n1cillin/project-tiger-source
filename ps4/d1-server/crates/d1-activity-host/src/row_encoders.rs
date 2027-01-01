@@ -824,6 +824,59 @@ pub(crate) fn zone_object(letter: u32, resets: u32) -> Vec<u8> {
     image
 }
 
+/// The one zone of a Relic, at the Relic's place: open, and another one each `turn`.
+pub(crate) fn relic_zone(turn: u32, place: u32, is: Turn) -> Vec<u8> {
+    let mut image = is.object(turn, place);
+    push_zone_command(&mut image, &serde_json::json!({"icon": 0, "locked": false, "lockStamp": 1, "resetStamp": 1}));
+    image
+}
+
+/// An object's side (`0x808014E4`, 8 bytes): `+0` the id of its team, `+4` the order's count, which has to rise (56578 `0x1da250`).
+pub const TAG_SIDE_COMMAND: u32 = 0x8080_14E4;
+
+/// Give the object of `image` to the team `id`, after the commands already in it. False when the list is full.
+pub fn push_side_command(image: &mut [u8], id: i8, stamp: u32) -> bool {
+    push_command(image, TAG_SIDE_COMMAND, 8).map(|at| {
+        image[at] = id as u8;
+        put_u32(image, at + 4, stamp);
+    }).is_some()
+}
+
+/// Say who may use the object of `image` (its hold of a button): the players of the filter row `users`, and nobody else.
+pub fn push_users_command(image: &mut [u8], users: Option<MappedRef>, stamp: u32) -> bool {
+    push_command(image, TAG_INTERACTABLE_COMMAND, 20).map(|at| {
+        image[at] = 1;
+        put_ref(image, at + 4, users);
+        put_u32(image, at + 0xC, stamp);
+    }).is_some()
+}
+
+/// Where the payload of one more command goes in an image's list: `len` bytes, cleared, behind its tag.
+fn push_command(image: &mut [u8], tag: u32, len: usize) -> Option<usize> {
+    let n = u32_at(image, COMMAND_COUNT)? as usize;
+    let at = COMMAND_FIRST + n * COMMAND_STRIDE;
+    if n >= COMMAND_CAPACITY || image.len() < at + 0x10 + len {
+        return None;
+    }
+    let end = (at + COMMAND_STRIDE).min(image.len());
+    image[at..end].fill(0);
+    put_u32(image, COMMAND_COUNT, n as u32 + 1);
+    put_u32(image, at, tag);
+    Some(at + 0x10)
+}
+
+/// An object filter's image that holds the players of these bundle rows ([`TAG_PREDICATE_PLAYER`]), as many as fit.
+pub fn players_filter(players: &[MappedRef]) -> Vec<u8> {
+    let mut image = vec![0u8; 400];
+    put_u32(&mut image, 0, players.len().min(FILTER_CAPACITY) as u32);
+    for (i, p) in players.iter().take(FILTER_CAPACITY).enumerate() {
+        let at = FILTER_FIRST + FILTER_STRIDE * i;
+        put_u32(&mut image, at, TAG_PREDICATE_PLAYER);
+        put_ref(&mut image, at + 0x14, Some(*p));
+    }
+    image
+}
+
 /// The HUD's own row, kind 8, one beside the lifetime. Its A (`0x808023BA`, 128 bytes) is `+0` a bool nothing was found to read, `+4` a count of up to eight
 /// `{u32 name hash, f32}`, `+0x48` a count of up to four `{u32 name hash, row}` and `+0x7C` a name hash. What a Crucible mode plays
 /// for is drawn from the objects named here, by the mode's option `pvp_objective_hud` (56578 `0x3db790`): for `control` its zones in
@@ -853,6 +906,7 @@ pub fn hud_image(values: &[(u32, f32)], rows: &[(u32, Option<MappedRef>)]) -> Ve
 /// Where an object is that a match puts out once in each of its turns.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Turn {
+    ToCome,
     There,
     Gone,
 }
@@ -863,9 +917,15 @@ impl Turn {
     /// takes one away only for a higher number (`0x123991`). Out of the turn alone, so that every client has the same.
     pub fn number(self, turn: u32) -> u32 {
         match self {
+            Turn::ToCome => (2 * turn).saturating_sub(1),
             Turn::There => 2 * turn,
             Turn::Gone => 2 * turn + 1,
         }
+    }
+
+    /// The object at its `place`, there or not.
+    pub fn object(self, turn: u32, place: u32) -> Vec<u8> {
+        object_at(self.number(turn), place, self == Turn::There)
     }
 }
 
@@ -5078,6 +5138,20 @@ mod tests {
     }
 
     #[test]
+    fn a_probe_has_a_side_and_its_users() {
+        let filter = MappedRef { group: 0x5A5A_0001, kind: KIND_OBJECT_FILTER, index: 48 };
+        let mut b = object_at(4, 6, true);
+        assert!(push_side_command(&mut b, 17, 4) && push_users_command(&mut b, Some(filter), 4));
+        assert_eq!((u32le(&b, 0), u32le(&b, 4), b[8], u32le(&b, 0x20)), (4, 6, 1, 2));
+        assert_eq!((u32le(&b, 0x30), b[0x40], u32le(&b, 0x44)), (TAG_SIDE_COMMAND, 17, 4));
+        assert_eq!((u32le(&b, 0x70), b[0x80], u32le(&b, 0x84), b[0x88], b[0x8A], u32le(&b, 0x8C)), (TAG_INTERACTABLE_COMMAND, 1, 0x5A5A_0001, 33, 48, 4));
+        assert!(push_side_command(&mut b, 16, 1) && !push_side_command(&mut b, 16, 1), "three is all a list holds");
+        let who = [7, 8].map(|index| MappedRef { group: 0xC2DA_CAF7, kind: KIND_PLAYER_BUNDLE, index });
+        let f = players_filter(&who);
+        assert_eq!((u32le(&f, 0), u32le(&f, 0x10), f[0x20], u32le(&f, 0x24), f[0x28], f[0x2A], f[0x5A]), (2, TAG_PREDICATE_PLAYER, 0, 0xC2DA_CAF7, 12, 7, 8));
+    }
+
+    #[test]
     fn the_huds_row_names_its_values_and_objects() {
         let zone = MappedRef { group: 0x5A5A_0001, kind: KIND_OBJECT, index: 16 };
         let b = hud_image(&[(7, 2.0)], &[(NONE_HASH, Some(zone)), (9, None)]);
@@ -5101,6 +5175,11 @@ mod tests {
         };
         survives(TAG_HUD, hud_image(&[(7, 2.0), (8, 0.0), (9, 1.0)], &[(NONE_HASH, Some(row(KIND_OBJECT, 16))), (9, None)]), "the HUD's row");
         survives(TAG_OBJECT, zone_object(2, 1), "a zone");
+        survives(TAG_OBJECT, relic_zone(4, 6, Turn::There), "a Relic's zone");
+        let mut probe = object_at(4, 6, true);
+        assert!(push_side_command(&mut probe, 17, 1) && push_users_command(&mut probe, Some(row(KIND_OBJECT_FILTER, 48)), 1));
+        survives(TAG_OBJECT, probe, "a probe");
+        survives(TAG_OBJECT_FILTER, players_filter(&[row(KIND_PLAYER_BUNDLE, 7), row(KIND_PLAYER_BUNDLE, 18)]), "who may stop it");
     }
 
     #[test]

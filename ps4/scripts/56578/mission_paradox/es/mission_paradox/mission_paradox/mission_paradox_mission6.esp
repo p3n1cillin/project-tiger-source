@@ -31,4 +31,10 @@ script main():
 script seq_cue_1():
     sleep_until(kill_boss_objective.seq_is_done())
     mission_paradox.dialog_110_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x36f21793", "music", "0x1bf")
+
+@startup()
+script seq_cue_2():
+    sleep_until(kill_boss_objective.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x36f21793", "music", "0xbf")
 # end of recorded sequences

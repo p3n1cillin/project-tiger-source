@@ -43,6 +43,7 @@ raid_promise_squadwait cw_15
 raid_promise_squadwait cw_16
 
 # The wait on a squad (ours, see raid_promise_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_c5835f84 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_intro:
         cw_0.mark()
@@ -174,8 +175,10 @@ script sc_guard():
     pt_intro.reset()
     sleep_until(pt_intro.is_triggered())
     s_roar.start()
-    place_group([sq_fallen_spawn_points, sq_intro], obj_infantry)
-    sleep_until(group_dead([sq_fallen_spawn_points, sq_intro]))
+    seq_at_c5835f84 = true  # recorded sequences
+    # sq_fallen_spawn_points has no body in the rows: waiting for it only cost the minute until the wait gave up (Project Golden Age's finding)
+    place_group([sq_intro], obj_infantry)
+    sleep_until(group_dead([sq_intro]))
     for plate in o_servitor_plate:
         plate.create()
     ready = true
@@ -215,3 +218,10 @@ def heroic():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_intro.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_c5835f84)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x7efaf")
+# end of recorded sequences

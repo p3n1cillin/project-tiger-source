@@ -616,6 +616,14 @@ POINTS = {
     # On top of the kill, by what it was done with.
     'precision_kill': 'base_precision_kill_score', 'melee_kill': 'base_melee_kill_score', 'grenade_kill': 'base_grenade_kill_score',
     'super_kill': 'base_super_kill_score', 'heavy_kill': 'base_heavy_kill_score',
+    'relic_captured': 'pvp_salvage_base_capture_score', 'relic_salvaged': 'pvp_salvage_locked_score', 'probe_canceled': 'pvp_probe_cancel_score',
+    'probe_defense_kill': 'pvp_salvage_probe_defense_score', 'probe_offense_kill': 'pvp_salvage_probe_offense_score',
+}
+# How long what a mode plays for keeps its players waiting, in seconds, by the option that says so: a Relic from the beginning, and from the
+# end of the one before.
+DELAYS = {
+    'relic_first': 'pvp_salvage_initial_spawn_delay', 'relic_next': 'pvp_salvage_time_between_spawns',
+    'probe_longest': 'pvp_salvage_time_to_lock',
 }
 # A Crest's worth and Zone Control's 5: only those modes have the options, their names are not known.
 CREST, ZONE_INTERVAL = 0xED33F095, 0x4D934ED3
@@ -674,7 +682,8 @@ def record_rules(records, options):
             # What of score_to_win the leader has at least and the other side at most (the names and how they are read: Project Golden Age; the
             # three recorded matches with a big lead agree, notes/crucible-modes).
             rule['mercy'] = [have[fnv1('mercy_rule_winning_threshold')], have[fnv1('mercy_rule_losing_threshold')]]
-        out.append(rule | {'points': points})
+        delays = {k: have[fnv1(o)] for k, o in DELAYS.items() if fnv1(o) in have}
+        out.append(rule | {'points': points} | ({'delays': delays} if delays else {}))
     return sorted(out, key=lambda r: r['hash'])
 
 

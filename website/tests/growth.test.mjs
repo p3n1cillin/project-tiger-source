@@ -2,16 +2,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,readdir} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
+import {workerModules,migrations} from './worker.mjs';
 
 async function worker(t,outbound){
- const secret=randomBytes(32).toString('hex'),modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const secret=randomBytes(32).toString('hex'),modules=await workerModules();
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{PUBLISH_TOKEN:secret,YOUTUBE_CHANNEL_ID:'UCSuHHWNMChwSPCUmfiLrNSA'},outboundService:outbound,serviceBindings:{ASSETS:async()=>new Response('',{status:404})}}));t.after(()=>mf.dispose());
  const db=await mf.getD1Database('DB');
- for(const name of (await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())for(const sql of (await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).split(';').filter(v=>v.trim()))await db.prepare(sql).run();
+ for(const sql of await migrations())await db.prepare(sql).run();
  const post=(body,headers={})=>mf.dispatchFetch('https://d1reimagined.com/api/internal/growth',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
  return {mf,db,post};
 }

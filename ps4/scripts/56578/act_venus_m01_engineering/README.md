@@ -48,7 +48,7 @@ At each release the script names any earlier or current cloud still reported sta
 
 | Wait | Release | Placed without gating |
 |---|---|---|
-| Scan | Player uses `pf_vex_block` | `sq_dummies` |
+| Scan | Player uses `pf_vex_block` | none (`sq_dummies` is not placed: no recording shows it, and it fought before the scan) |
 | Ghost after use | `md_vn01_020_60` finishes, then `md_vn01_020_70` finishes alongside the first march | |
 | March 1 | `sq_march01` | `sq_cloud01` |
 | March 2 | `sq_march02` | |
@@ -95,7 +95,7 @@ Order is `capture` except the first and last phases, which are inferred (above).
 | 1 | `phase_shattered_coast_intro` | `shattered_coast` (161, the start) | none | none | ready, then the intro cinematic until it is done (inferred first) |
 | 2 | `phase_shattered_coast_sensors` | `0x8E80D8BE` (24) | sensor 1, sensor 2 | `bundle_22859cf8` | each terminal is armed as its objective is announced and the objective waits for a player to use it (the interact prompt; the activity-flag filter form, as the conflux), then the Ghost's scan (the object at 0.3, then 1 after 18 s and 11 s; the sensor's cage opens 2 s later; one run of the live capture; stand-in: whether the player must stay is not observed), then the objective's completion line |
 | 3 | `phase_entrance_goto` | `shattered_coast` (160) | enter the academy | none | the phase's trigger (`pt_entrance`) |
-| 4 | `phase_entrance_vex_conflux` | `entrance` (64) | Vex block, Kill the Vex | `enc_entrance_m01` | Place the model and dummies with the scan. Use starts the two lines and the fight. Announce Kill the Vex after the second line and keep it active into defence. |
+| 4 | `phase_entrance_vex_conflux` | `entrance` (64) | Vex block, Kill the Vex | `enc_entrance_m01` | Place the model with the scan. Use starts the two lines and the fight. Announce Kill the Vex after the second line and keep it active into defence. |
 | 5 | `phase_entrance_resist_vex` | `entrance` (64) | Resist the Vex | `enc_entrance_m01` | Start the objective with the first defensive group. Finish both combat objectives after clearance, then play the closing dialogue. |
 | 6 | `phase_engineering_outro` | `entrance` (65) | none (inferred) | none | the outro cinematic, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 

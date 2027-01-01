@@ -193,6 +193,53 @@ pub fn raid_page(world: &str, phase: &str) -> u32 {
     }
 }
 
+/// Stats the definitions work out from two others, by their own programs: the one over the other, which counts as 1 where it is less.
+/// So whoever never died has their kills as the ratio.
+pub const RATIOS: [(&str, &str, &str); 10] = [
+    ("kd_ratio", "kills", "deaths"),
+    ("score_per_kill", "score", "kills"),
+    ("score_per_life", "score", "deaths"),
+    ("precision_kill_ratio", "precision_kills", "kills"),
+    ("melee_kill_ratio", "melee_kills", "kills"),
+    ("super_kill_ratio", "super_kills", "kills"),
+    ("grenade_kill_ratio", "grenade_kills", "kills"),
+    ("primary_kill_ratio", "primary_kills", "kills"),
+    ("special_kill_ratio", "special_kills", "kills"),
+    ("heavy_kill_ratio", "heavy_kills", "kills"),
+];
+
+/// What a kill was made with, by the incidents of its report: one more in that column for the killer. The rules every Crucible
+/// definition has.
+pub const KILLS_WITH: [(u32, &str); 18] = [
+    (0x596A_D118, "melee_kills"),
+    (0x1389_B1CA, "melee_kills"),
+    (0x43ED_578B, "super_kills"),
+    (0x7225_DCF5, "super_kills"),
+    (0xE8A0_1496, "grenade_kills"),
+    (0x2454_D47C, "grenade_kills"),
+    (0xA3B5_012E, "primary_kills"),
+    (0xA0AD_4E14, "primary_kills"),
+    (0x2EE2_104F, "special_kills"),
+    (0x097B_C9F5, "special_kills"),
+    (0xC780_3293, "heavy_kills"),
+    (0xE73C_1B15, "heavy_kills"),
+    (0x5C49_9528, "precision_kills"),
+    (0x8AE9_1FC7, "precision_kills"),
+    (0xBC0B_95D0, "precision_kills"),
+    (0xC06E_35EF, "precision_kills"),
+    (0xD05B_479A, "precision_kills"),
+    (0xE343_FB23, "precision_kills"),
+];
+
+/// A stat that is worked out from those the host counts ([`RATIOS`], and kills less deaths); `None` for any other.
+fn worked_out(hash: u32, stat: &dyn Fn(u32) -> Option<f64>) -> Option<f64> {
+    let of = |name: &str| stat(fnv1(name)).unwrap_or(0.0);
+    if hash == fnv1("kd_spread") {
+        return Some(of("kills") - of("deaths"));
+    }
+    RATIOS.iter().find(|r| fnv1(r.0) == hash).map(|r| of(r.1) / of(r.2).max(1.0))
+}
+
 /// The stat columns, by stat name hash, in each block's order. `None` is a slot the definition
 /// has but this table cannot name; it is sent as 0.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -222,18 +269,21 @@ impl Default for Columns {
 
 impl Columns {
     /// The Crucible's list: the 30 player stats every mode's definition starts with, in order (read from the running
-    /// game, 56578, in a Rumble match; what follows them differs per mode and is not sent). `None`: a stat with no
-    /// known name. `damage_assists` and `player_deaths` are filled from the host's `assists` and `deaths`.
+    /// game, 56578, in a Rumble match; what follows them differs per mode: [`Self::with_own`]). `None`: the most kills in quick
+    /// succession, which the host does not count. `damage_assists` and `player_deaths` are filled from the host's `assists` and `deaths`.
     pub fn crucible() -> Self {
         const PLAYER: [Option<&str>; 30] = [
             Some("kills"), Some("melee_kills"), Some("precision_kill_ratio"), Some("melee_kill_ratio"), Some("super_kills"),
             Some("super_kill_ratio"), Some("grenade_kills"), Some("grenade_kill_ratio"), Some("primary_kills"),
             Some("primary_kill_ratio"), Some("special_kills"), Some("special_kill_ratio"), Some("heavy_kills"),
             Some("heavy_kill_ratio"), Some("close_calls"), Some("rescues"), Some("precision_kills"), Some("deaths"),
-            Some("orbs_created"), Some("deaths"), Some("score"), Some("assists"), None, None, Some("kd_ratio"), None, None,
+            Some("orbs_created"), Some("deaths"), Some("score"), Some("assists"), Some(crate::pvp::KILLING_SPREE),
+            Some("kd_spread"), Some("kd_ratio"), None, None,
             Some("time_alive"), Some("time_alive_rate"), Some("longest_life"),
         ];
-        Self { player: PLAYER.iter().map(|n| n.map(fnv1)).collect(), ..Self::default() }
+        let mut player: Vec<_> = PLAYER.iter().map(|n| n.map(fnv1)).collect();
+        player[26] = Some(crate::pvp::BEST_SPREE);
+        Self { player, ..Self::default() }
     }
 
     /// The round modes' board (definition `0x80AAEC0C`: Elimination, Trials, Crimson Doubles), from the 56578 definition's own
@@ -407,7 +457,7 @@ pub fn image(state: &ScoreboardState, columns: &Columns, identity_of: &dyn Fn(&s
         b[row + ROW_FLAG] = 0;
         put_i32(&mut b, row + ROW_STAT_COUNT, count(columns.player.len()));
         let stat = |h: u32| p.stats.iter().find(|s| s.name_hash == h).map(|s| s.value);
-        fill(&mut b, row + ROW_STATS, &columns.player, &stat);
+        fill(&mut b, row + ROW_STATS, &columns.player, &|h| stat(h).or_else(|| worked_out(h, &stat)));
         put_i32(&mut b, row + ROW_REWARD_COUNT, 0);
     }
     let teams: Vec<_> = state.teams.iter().take(TEAM_CAPACITY).collect();
@@ -726,5 +776,6 @@ mod tests {
         let f = |row: usize, col: usize| f32::from_le_bytes(b[PLAYER_ROWS + PLAYER_STRIDE * row + ROW_STATS + 4 * col..][..4].try_into().unwrap());
         assert_eq!((f(0, 0), f(0, 19), f(0, 20)), (3.0, 1.0, 300.0));
         assert_eq!((f(1, 0), f(1, 19), f(1, 20)), (0.0, 3.0, 0.0), "three deaths are not a score");
+        assert_eq!([f(0, 23), f(0, 24), f(1, 23), f(1, 24)], [2.0, 3.0, -3.0, 0.0], "kills less deaths, and kills by deaths");
     }
 }

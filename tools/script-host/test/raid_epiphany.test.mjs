@@ -257,6 +257,41 @@ describe("the King's Fall replay on the content export", { skip: skipReplay }, (
     });
   }
 
+  // The secret room of the Transept: the spikes by their numbers, and what they set going.
+  for (const [name, spikes, opens] of [
+    ["1, 6, 5, 2, 4, 3", [1, 6, 5, 2, 4, 3], true],
+    ["4, 1, 6, 5, 2, 3", [4, 1, 6, 5, 2, 3], true],
+    ["a wrong row and then the right one", [1, 6, 2, 1, 6, 5, 2, 4, 3], true],
+    ["one by one", [1, 2, 3, 4, 5, 6], false],
+    ["without the fourth", [1, 6, 5, 2, 3], false],
+  ]) {
+    it(`the Transept's spikes, ${name}: the rod beside the entrance ${opens ? "comes out, and the platforms with the first one over" : "stays in"}`, async () => {
+      const P = await import("./raid_epiphany_parties.mjs");
+      const stats = {};
+      await play("traps_phase", P.transept({ walk: 400, spikes, stats }), () => false, { limit: 80 });
+      assert.deepEqual([stats.rod > 0, stats.platforms], [opens, opens ? 6 : 0]);
+      if (opens) assert.ok(stats.rod >= 5 + 4 * (spikes.length - 1), `not before the last spike (${stats.rod} s)`);
+    });
+  }
+
+  it("six Relics in the secret room's statue make whoever is in there faster for 20 seconds, and it can be done again", async () => {
+    const P = await import("./raid_epiphany_parties.mjs");
+    const stats = {}, runes = [], fast = [];
+    const party = P.transept({ walk: 400, spikes: [1, 6, 5, 2, 4, 3], relics: 7, drop: 1, stats });
+    const w = await play("traps_phase", (world) => {
+      party(world);
+      const lit = [0, 1, 2, 3, 4, 5].filter((i) => world.up(`dark_artifact_scoreboard.o_rune[${i}]`)?.dev === 1).length;
+      if (lit !== runes.at(-1)) runes.push(lit);
+      const on = world.hopOns.get(world.row(24, "ho_haste").key)?.state?.volume;
+      if (!!on !== !!fast.at(-1)?.on) fast.push({ on, at: world.now });
+    }, () => stats.put === 7 && runes.at(-1) === 1 && fast.length === 2, { limit: 300 });
+    assert.equal(stats.free, false, "the statue is open to nobody who carries no Relic");
+    assert.deepEqual([stats.lost, stats.put], [1, 7]);
+    assert.deepEqual(runes, [0, 1, 2, 3, 4, 5, 6, 0, 1]);
+    assert.equal(w.byKey.get(`${fast[0].on.bundle >>> 0}:${fast[0].on.typeIndex}`).name, "tv_bball");
+    assert.ok(Math.abs(fast[1].at - fast[0].at - 200) <= 5, `${(fast[1].at - fast[0].at) / 10} s`);
+  });
+
   // What goes wrong for a party, and what the raid makes of it.
   for (const [name, part, phase, options, check] of [
     ["Golgoroth sleeps until his first sack is shot, also for longer than three minutes", "golgoroth", "ogre_boss_phase", { first: 400 }, (w, s) => assert.ok(s.woke >= 400 && s.woke < 410 && w.wiped === 0, `woke at ${s.woke} s`)],

@@ -47,6 +47,8 @@ object o_meta_chest
 interactable _guard_screen
 interactable _cache
 
+bool seq_at_b9763d56 = false  # recorded sequences
+bool seq_at_c9f6582c = false  # recorded sequences
 def user_import():
     _guard_screen.import_only_bind(o_guard_monitor)
     _cache.import_only_bind(o_meta_chest)
@@ -215,6 +217,7 @@ def lane_round(round):
 
 script sc_aksis():
     s_roar.start()
+    seq_at_b9763d56 = true  # recorded sequences
     for plate in o_servitor_plate:
         plate.create()
     boss.arm_pillars()
@@ -266,6 +269,7 @@ script sc_aksis():
     show_grid()
     sc_cache.wake()
     boss_dead = true
+    seq_at_c9f6582c = true  # recorded sequences
 
 def heroic():
     return obj_boss.is_activity_hash("0x52bb19d0") or obj_boss.is_activity_hash("0x19a3bc56") or obj_boss.is_activity_hash("0xc80c4bbf")
@@ -279,3 +283,15 @@ def defeated():
 
 def cleared():
     return boss_dead
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_b9763d56)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x37efaf")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_c9f6582c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x137efaf")
+# end of recorded sequences

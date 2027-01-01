@@ -25,6 +25,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { minimalKillDetails } from "../src/kills_from_alive.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, raidPlaces, readBundlesFile } from "../src/session.mjs";
+import { lines as sequenceLines } from "../tools/strike-gen/sequences.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FOLDER = resolve(HERE, "../../../ps4/scripts/56578/raid_promise");
@@ -271,6 +272,11 @@ describe("the Wrath of the Machine replay on the content export", { skip: skipRe
     const said = messages.filter((m) => m.type === "announce").map((m) => (m.name_hash >>> 0).toString(16).toUpperCase());
     // This replay defeats Aksis before the first density warning.
     assert.deepEqual([...new Set(said)].slice(0, 7), ["62BD5A04", "51D0A849", "7D2CBE0E", "C1A7E71C", "BB5E484A", "ACEFB569", "B517178B"], "the raid's lines, in order");
+    // its score (tools/strike-gen/sequences.tsv): the sections in the order of the raid, none twice
+    const sections = messages.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "music").map((c) => c.state.sections);
+    const score = sequenceLines().filter((l) => l.world === "raid_promise" && l.op.startsWith("mask:")).map((l) => Number(l.op.slice(5)));
+    assert.ok(sections.length > 10, `${sections.length} sections`);
+    assert.deepEqual(sections, [...new Set(score)]);
 
     const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
     assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t) && !/lua feed is not a row/.test(t)), [], "no script thread failed and no member but the feed, which only speaks, is an inert handle");
@@ -1381,7 +1387,7 @@ describe("Perfection Complex containment", { skip: skipReplay }, () => {
     advance(5);
     report(guard,"pt_intro","trigger",{key:"0"});
     advance(2);
-    clear(guard,["sq_intro","sq_fallen_spawn_points"]);
+    clear(guard,["sq_intro"]);
     assert.equal(session.hardWipeArmed,true);
     changes.length = 0;
     send({type:"hard_wipe"});
@@ -1391,7 +1397,7 @@ describe("Perfection Complex containment", { skip: skipReplay }, () => {
     assert.deepEqual(exposed(),[]);
     report(guard,"pt_intro","trigger",{key:"0"});
     advance(2);
-    clear(guard,["sq_intro","sq_fallen_spawn_points"]);
+    clear(guard,["sq_intro"]);
     assert.equal(!!last(root,"guard_phase.turret[0].o_generator")?.present, heroic);
     if (heroic) {
       clear(root,["guard_phase.turret[2].sq_turret"]);

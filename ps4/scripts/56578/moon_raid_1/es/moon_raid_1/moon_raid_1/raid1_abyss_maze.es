@@ -111,6 +111,8 @@ def group_dead(squads):
             ok = false
     return ok
 
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 @startup()
 script ss_abyss():
     for i in range(0, 4):
@@ -196,6 +198,7 @@ script sc_triggered_5():
 script sc_abyss():
     of_darkness_snare.add_all_players()
     ho_darkness_snare.set_filter(of_darkness_snare)
+    feed.announce("0xAEC75F6E")  # A Dark Burden weighs upon your Light
     o_darkness_snare_protection.create()
     for obj in o_darkness_snare_protection_bridge:
         obj.create()

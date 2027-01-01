@@ -50,6 +50,8 @@ squad sq_bridge_phase02d
 squad sq_bridge_minotaur01
 squad sq_bridge_minotaur02
 squad sq_bridge_minotaur03
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 int rounds_done = 0
 bool guarded = false         # the Vex come (from the first round to the last)
 bool oracles_done = false
@@ -86,6 +88,7 @@ def song(size):
 # One round; true when every Oracle of it was destroyed in time.
 def sing_round(size):
     notes = song(size)
+    feed.announce("0xEA793FBE")  # The Templar summons its Oracles
     for i in range(0, size):
         sleep_until(not notes[i].standing, 0.5)
         notes[i].appear()

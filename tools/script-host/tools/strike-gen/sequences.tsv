@@ -1573,6 +1573,16 @@ mission_paradox	36f21793	dialog_80_sequence	stop	order	music	0.0	2	ends by itsel
 mission_paradox	36f21793	memory_a_sequence	start	report	memory_objects[0]	1.3	1	our scripts name it: left to them
 mission_paradox	36f21793	memory_b_sequence	start	report	memory_objects[1]	0.5	1	our scripts name it: left to them
 mission_paradox	36f21793	memory_c_sequence	start	report	memory_objects[2]	0.8	1	our scripts name it: left to them
+# mission_paradox's score: Paradox. vault_opening, ambush, taken_defeated, boss_fight and boss_defeated follow the objectives, wave_3 and pit the orders that place the third wave and shut the pit's door (inferred). Left out:
+# secret_boss_defeated (a boss our script does not have) and four whose names are not found.
+mission_paradox	36f21793	music	mask:1	start	lifetime	0.0	0	-
+mission_paradox	36f21793	music	mask:3	objective_done	open_vault_objective._player_objective	0.0	0	-
+mission_paradox	36f21793	music	mask:7	objective_up	destroy_taken_objective._player_objective	0.0	0	-
+mission_paradox	36f21793	music	mask:15	at	bundle_f93d2241|sc_waves|wave_3_primary_squads[0].place()	0.0	0	-
+mission_paradox	36f21793	music	mask:31	objective_done	destroy_taken_objective._player_objective	0.0	0	-
+mission_paradox	36f21793	music	mask:63	at	mission_paradox_mission5|main|bundle_f9440ab9.close_door()	0.0	0	-
+mission_paradox	36f21793	music	mask:191	objective_up	kill_boss_objective._player_objective	0.0	0	-
+mission_paradox	36f21793	music	mask:447	objective_done	kill_boss_objective._player_objective	0.0	0	-
 # mission_pitbull's score: Download Complete. near_door and door begin in the volumes named for the music (known), enabled as the way to that door starts (ours). lab_fight and fight_over follow the two fights' objectives (inferred).
 mission_pitbull	3c1908b9	mission_pitbull_music	mask:1	start	lifetime	0.0	0	-
 mission_pitbull	3c1908b9	mission_pitbull_music	mask:7	objective_up	pitbull_atrium_open_door_phase.pitbull_atrium_open_door_objective._player_objective	0.0	0	-
@@ -2331,6 +2341,14 @@ quest_catalyst	ab4edcdd	dialog_20_20_sequence	start	start	lifetime	2.9	1	-
 quest_catalyst	ab4edcdd	dialog_20_30_sequence	start	slice	slice 00000060	1.2	1	-
 quest_catalyst	ab4edcdd	dialog_20_40_sequence	start	fallen	c6348bb7:mid_squad	1.0	1	-
 quest_catalyst	ab4edcdd	dialog_30_10_sequence	start	objective_done	kill_shade_objective._player_objective	0.0	1	-
+# quest_catalyst's score: Entropy's Pinnacle. elevator begins in elevator_volume (known). trans_to_lower_tower is the way down, taken_cleared and boss_defeated follow the objectives (inferred). Two whose names are not found are the
+# fights by their places in the list, before taken_cleared and before boss_defeated (ours). Left out: barrier_down (no barrier of ours).
+quest_catalyst	ab4edcdd	music	mask:1	start	lifetime	0.0	0	-
+quest_catalyst	ab4edcdd	music	mask:11	at	quest_catalyst_mission2|main|bundle_588daa41.begin_waves()	0.0	0	-
+quest_catalyst	ab4edcdd	music	mask:27	objective_up	destroy_taken_objective._player_objective	0.0	0	-
+quest_catalyst	ab4edcdd	music	mask:59	objective_done	destroy_taken_objective._player_objective	0.0	0	-
+quest_catalyst	ab4edcdd	music	mask:123	objective_up	kill_shade_objective._player_objective	0.0	0	-
+quest_catalyst	ab4edcdd	music	mask:251	objective_done	kill_shade_objective._player_objective	0.0	0	-
 quest_deadflower	2fe3797f	_outro	start	report	taken_hunt_shroud._taken_area_fx	0.8	1	a report our scripts do not wait for
 quest_deadflower	2fe3797f	plant0sight_breach_phase._sequence_sighting_outro	start	after	plant0sight_breach_phase.patrol_sighting0._seq_attract	0.7	1	follows a piece nothing here plays
 quest_deadflower	2fe3797f	plant0sight_breach_phase.patrol_sighting0._seq_attract	start	after	plant0sight_breach_phase.plant_beacon0._completion_sequence	2.3	1	loops, and no stop of it that is sure to come can be ordered
@@ -2521,6 +2539,29 @@ quest_sightline	dc9b54a6	taken_invasion_party[3].taken_invasion_spawn[3]._sequen
 quest_sightline	dc9b54a6	taken_invasion_party[3].taken_invasion_spawn[3]._sequence	stop	after	taken_invasion_party[0].taken_invasion_spawn[3]._sequence	0.0	2	the area's Taken invasion, which no script of ours runs
 raid_epiphany	f8df2296	seq_roar	start	placed	sq_glyph_guardian[0]	0.0	1	our scripts name it: left to them
 raid_epiphany	f8df2296	seq_roar	stop	placed	sq_wave_trash[7]	0.9	1	our scripts name it: left to them
+# raid_promise's score: Wrath of the Machine. entering_wall, emerge_from_wall, jump, vault, bridge_to_boss and drop_to_boss begin in the volumes the content names for them (known) and are enabled a step before. boss_appears and
+# door_opens are Vosik in the Foundry and the gate behind him, boss_encounter and first_boss_defeated his fight in the Den, war_rig_intro, first_barrier and war_rig_repaired the Siege Engine, vault_ambush the Fallen in the server farm,
+# boss_part_1 and 2 Aksis (inferred). The later objectives give the same sections again, for a start at a checkpoint. Left out: death_blast_incoming and boss_shield_down (they come back in every round, and the recorded music of
+# older raids takes such a part away again: whether this one does is not known), boss_part_1_alpha_strike (at once with boss_part_1_defeated in ours), entering_wall_no_filter and second_barrier (no step of ours), and one whose name is not found.
+raid_promise	ee9c5f34	music	mask:1	start	lifetime	0.0	0	-
+raid_promise	ee9c5f34	music	mask:3	at	raid_promise_foundry|arrive|feed.announce("0x51D0A849")	0.0	0	-
+raid_promise	ee9c5f34	music	mask:15	at	raid_promise_foundry|sc_foundry|d_door.set_device_position(1)	0.0	0	-
+raid_promise	ee9c5f34	music	mask:15	objective_up	nest_phase.po_nest._player_objective	0.0	0	-
+raid_promise	ee9c5f34	music	mask:47	at	raid_promise_nest_boss|sc_nest_boss|place_group([sq_machine], obj_machine)	0.0	0	-
+raid_promise	ee9c5f34	music	mask:431	at	raid_promise_nest_boss|finish_fight|boss_dead = true	0.0	0	-
+raid_promise	ee9c5f34	music	mask:431	objective_up	nest_exit_phase.po_nest_exit._player_objective	0.0	0	-
+raid_promise	ee9c5f34	music	mask:943	at	raid_promise_mission5|main|raid_promise_horizon.play_intro()	0.0	0	-
+raid_promise	ee9c5f34	music	mask:943	objective_up	horizon_phase.po_horizon._player_objective	0.0	0	-
+raid_promise	ee9c5f34	music	mask:1967	at	raid_promise_horizon|sc_first_stage|first_stage_done = true	0.0	0	-
+raid_promise	ee9c5f34	music	mask:28591	at	raid_promise_horizon|sc_war_rig|d_war_rig.set_device_position(1)	0.0	0	-
+raid_promise	ee9c5f34	music	mask:28591	objective_up	horizon_trench_phase.po_horizon_trench._player_objective	0.0	0	-
+raid_promise	ee9c5f34	music	mask:28591	objective_up	guard_caves_phase.po_guard_caves._player_objective	0.0	0	-
+raid_promise	ee9c5f34	music	mask:257967	at	raid_promise_mission8|sc_ambient|sq_melee.place()	0.0	0	-
+raid_promise	ee9c5f34	music	mask:257967	objective_up	guard_phase.po_guard._player_objective	0.0	0	-
+raid_promise	ee9c5f34	music	mask:520111	at	raid_promise_guard|sc_guard|s_roar.start()	0.0	0	-
+raid_promise	ee9c5f34	music	mask:1568687	at	raid_promise_mission9|main|pt_boss_start.raid_encounter_cleared("guard_phase")	0.0	0	-
+raid_promise	ee9c5f34	music	mask:3665839	at	raid_promise_guard_boss|sc_aksis|s_roar.start()	0.0	0	-
+raid_promise	ee9c5f34	music	mask:20443055	at	raid_promise_guard_boss|sc_aksis|boss_dead = true	0.0	0	-
 strike_kingpin	0234f6c3	mix_kng_030_010_30	start	report	d_reactor_door	0.3	1	a report our scripts do not wait for
 strike_kingpin	0234f6c3	mix_kng_030_040_60	start	objective_done	goto_reactor_phase.pf_obj_goto_reactor._player_objective	0.0	1	-
 strike_kingpin	0234f6c3	mix_kng_030_040_60	stop	objective_done	goto_reactor_phase.pf_obj_goto_reactor._player_objective	26.7	0	-
@@ -2559,6 +2600,16 @@ strike_overlord	d1edbe7a	seq_hss_ovr_040_30	start	objective_done	overlord_crux_b
 strike_overlord	d1edbe7a	seq_hss_ovr_040_30	stop	objective_done	overlord_crux_boss_phase.pf_kill_bosses._player_objective	16.4	0	-
 strike_overlord	d1edbe7a	seq_hss_ovr_wave_spawn_cabal	start	report	o_device_control_1	0.0	1	plays for different reasons (a pool)
 strike_overlord	d1edbe7a	seq_hss_ovr_wave_spawn_cabal	stop	report	ho_slippery	2.1	1	plays for different reasons (a pool)
+# strike_overlord's score: Shield Brothers. hold_encounter_cabal and hold_encounter_complete, tank_defeated, trans_to_crux, cabal_brothers and cabal_brothers_defeated follow the objectives, tank the order that places it (inferred).
+# Left out: hold_encounter_taken (the Taken variant, which our script does not play) and four whose names are not found.
+strike_overlord	d1edbe7a	ms_overlord	mask:1	start	lifetime	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:5	objective_up	overlord_hold_door_phase.pf_hold_door._player_objective	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:13	objective_done	overlord_hold_door_phase.pf_hold_door._player_objective	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:29	at	strike_overlord_mission3|main|enc_hold_overlord.begin_tank()	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:61	objective_done	overlord_hold_tank_phase.pf_destroy_tank._player_objective	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:125	objective_up	overlord_crux_goto_phase.pf_enter_crux._player_objective	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:2173	objective_up	overlord_crux_boss_phase.pf_kill_bosses._player_objective	0.0	0	-
+strike_overlord	d1edbe7a	ms_overlord	mask:6269	objective_done	overlord_crux_boss_phase.pf_kill_bosses._player_objective	0.0	0	-
 # strike_oyster has no recording. It is the later version of strike_vampire, with the same music rows, the same objectives and the same boss fight: its music
 # follows the same moments (inferred), so its lines are strike_vampire's below, each with 0 recordings of its own, without the three left out there. One delay is ours:
 # 63 comes as the party enters the bay, not 13.8 s later, as our script here puts the next objective up (127) once the party is at the eye.
@@ -2588,6 +2639,16 @@ strike_pandora	822c64ec	seq_hss_pan_040_25	start	order	ms_pandora	0.0	1	the even
 strike_pandora	822c64ec	seq_hss_pan_040_30	start	order	ms_pandora	6.0	1	nothing recorded within 3 s before it
 strike_pandora	c6b5b997	seq_wave_announce	start	after	seq_wave_announce	0.6	1	plays for different reasons (a pool)
 strike_pandora	c6b5b997	seq_wave_announce	stop	order	ms_pandora	0.0	1	plays for different reasons (a pool)
+# strike_pandora's score: The Sunless Cell. door_opens, wave_2 and wave_3 are the three fights of the tower in their order, wave_3_complete the end of the third, cell_bubble the way through the cell, into_pit and victory follow the
+# objectives (inferred). Left out: two whose names are not found (one of them comes with the watcher, at once with into_pit in ours).
+strike_pandora	822c64ec	ms_pandora	mask:1	start	lifetime	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:5	objective_up	pandora_tower_open_cell_phase.pf_obj_open_door._player_objective	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:13	objective_up	pandora_tower_open_cell_phase.pf_obj_cleanup._player_objective	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:29	objective_up	pandora_tower_defeat_taken_phase.pf_obj_crypt_keepers._player_objective	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:61	objective_done	pandora_tower_defeat_taken_phase.pf_obj_crypt_keepers._player_objective	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:125	objective_up	pandora_cell_intro_phase.pf_generic_cell_intro._player_objective	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:253	objective_done	pandora_cell_boss_phase.pf_generic_pandora_boss._player_objective	0.0	0	-
+strike_pandora	822c64ec	ms_pandora	mask:765	objective_done	pandora_cell_boss_phase.pf_generic_kill_watcher._player_objective	0.0	0	-
 strike_reliquary	3e36929d	pf_private_countdown_hive_shore.pf_impact.seq_warsat_invis_impact1	start	order	pf_private_countdown_hive_shore.o_warsat_cover[1]	0.0	2	loops, and no stop of it that is sure to come can be ordered
 strike_reliquary	3e36929d	pf_private_countdown_hive_shore.pf_impact.seq_warsat_invis_impact1	stop	after	pf_private_countdown_hive_shore.pf_impact.seq_warsat_invis_impact2	0.0	2	nothing here starts the piece
 strike_reliquary	3e36929d	pf_private_countdown_hive_shore.pf_impact.seq_warsat_invis_impact2	start	order	pf_private_countdown_hive_shore.o_warsat_cover[1]	0.0	2	loops, and no stop of it that is sure to come can be ordered

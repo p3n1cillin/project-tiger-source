@@ -142,6 +142,11 @@ pub trait PlayerStore {
     fn rank(&self, _chr: CharacterId, _hash: u32) -> Option<u32> {
         None
     }
+    /// Whether this character was given a sale without a price ([`crate::vendors::purchase::pays_out`]), and that it is now.
+    fn free_taken(&self, _vendor: u8, _sale: u16) -> bool {
+        false
+    }
+    fn take_free(&mut self, _vendor: u8, _sale: u16) {}
     /// Whether the account ever had the item that sets this account flag ([`crate::acquired`]); None when this store does
     /// not know it, or when the game is not told (without `D1_COLLECTIONS` it takes the item for one never found).
     fn acquired(&self, _sub: u16) -> Option<bool> {
@@ -465,6 +470,8 @@ pub struct WireStore {
     pub ranks: BTreeMap<u32, u32>,
     /// The account's flags of every item it ever had, from the player store; None without one.
     pub acquired: Option<std::collections::BTreeSet<u16>>,
+    /// The free sales this character was given, `(vendor, sale)`, from the player store.
+    pub free_taken: std::collections::BTreeSet<(u8, u16)>,
     /// What the served objects cannot hold yet.
     pub side: MemoryStore,
 }
@@ -597,6 +604,12 @@ impl PlayerStore for WireStore {
     fn rank(&self, chr: CharacterId, hash: u32) -> Option<u32> {
         self.ranks.get(&hash).copied().filter(|_| chr == self.character.id)
     }
+    fn free_taken(&self, vendor: u8, sale: u16) -> bool {
+        self.free_taken.contains(&(vendor, sale))
+    }
+    fn take_free(&mut self, vendor: u8, sale: u16) {
+        self.free_taken.insert((vendor, sale));
+    }
     fn acquired(&self, sub: u16) -> Option<bool> {
         let had = self.acquired.as_ref()?.contains(&sub);
         (!had || crate::acquired::enabled()).then_some(had)
@@ -667,7 +680,7 @@ pub(crate) mod tests {
 
     pub fn wire() -> WireStore {
         WireStore { character: titan(), account: BTreeMap::new(), account_instances: BTreeMap::new(),
-                    profile: empty_profile(), next_soid: 0xD100_0000_0000_0A01, ranks: BTreeMap::new(), acquired: None, side: MemoryStore::new() }
+                    profile: empty_profile(), next_soid: 0xD100_0000_0000_0A01, ranks: BTreeMap::new(), acquired: None, free_taken: Default::default(), side: MemoryStore::new() }
     }
 
     #[test]

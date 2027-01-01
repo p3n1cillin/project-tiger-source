@@ -77,6 +77,8 @@ raid_promise_squadwait cw_24
 raid_promise_squadwait cw_25
 
 # The wait on a squad (ours, see raid_promise_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_e74d32b8 = false  # recorded sequences
+bool seq_at_e6e82835 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_add_anchors[0]:
         cw_0.mark()
@@ -261,6 +263,7 @@ def finish_fight():
         house.open_up()
     d_door_nest_boss.set_device_position(1)
     boss_dead = true
+    seq_at_e6e82835 = true  # recorded sequences
 
 def round_squads(round):
     if round == 0:
@@ -286,6 +289,7 @@ script sc_nest_boss():
         house.reset_room()
     sleep_until(pm_start_fight.test_any_inside())
     place_group([sq_machine], obj_machine)
+    seq_at_e74d32b8 = true  # recorded sequences
     feed.announce("0x51D0A849")  # Vosik enters the field
     of_boss.add(sq_machine)
     round = 0
@@ -395,3 +399,15 @@ def cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_machine.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_e74d32b8)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x2f")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_e6e82835)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x1af")
+# end of recorded sequences

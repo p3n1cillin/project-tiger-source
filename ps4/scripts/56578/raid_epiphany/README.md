@@ -106,8 +106,7 @@ sack.
 ## Not written, and open
 
 - The rows no script here uses because they stayed empty in the run seen are named at the head of each
-  file: the Hall's Captains, the second canal of the ships, the Transept's secret platforms and the slam
-  dunk behind that door, the second chest at the end.
+  file: the Hall's Captains, the second canal of the ships, the second chest at the end.
 - The hard raid (next part) has more to it than its Knights, and the challenges are not written.
 - Which of the bundles named by no candidate (`block`, `deck`, `hold`, `tower` and others) belong to the
   way into the raid is not known; they are not scripted.
@@ -135,6 +134,13 @@ content gives those three the same options (`activity-options.json`: a tier, and
   is the Warpriest's, Golgoroth's and Oryx' is not known, nor what a script did with them.
   `oryx_boss_phase.chest_reward_alt_win` may be the chest for one of them: by its name it belongs to another way of
   winning.
+
+## The Transept's secret room
+
+Six green spikes stand along the way over. Stepped up to in the right order they set a rod beside the entrance going,
+which throws people over to a door; with the first one there six platforms come for the others. Behind the door lie a
+Relic and a statue to put it into, and six of them make everybody in the room faster for 20 seconds. What is from the
+rows, what from players of the time and what is ours is at the head of `raid_epiphany_traps.es`.
 
 ## Loading it
 

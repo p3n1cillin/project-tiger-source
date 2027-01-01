@@ -224,13 +224,17 @@ def open_shriekers():
     of_invulnerable.add(sq_boss__cell_1)
     ho_invulnerable.set_filter(of_invulnerable)
 
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 script sc_song():
     at_record_time.reset(song_seconds)
     at_record_time.start()
     sq_boss__cell_1.execute(cs_root())
     moon_raid_1_audio.song()
+    feed.announce("0x7B17FDEE")  # The Deathsinger prepares her song
     sleep_until(at_record_time.is_expired(), 0.5)
     moon_raid_1_audio.song_ends()
+    feed.announce("0x4C70AEE3")  # The Deathsinger begins the liturgy
     while true:
         sq_boss__cell_1.execute(cs_wipe())
         sleep(45)

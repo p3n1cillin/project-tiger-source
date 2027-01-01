@@ -655,9 +655,9 @@ strike_pandora	enc_tower_pandora.es	sq_right	sq_balcony1+sq_balcony2	together	0	
 strike_pandora	enc_tower_pandora.es	sq_left_wizard	sq_balcony1+sq_balcony2+sq_thrall1	together	0	a trigger stands between
 strike_pandora	enc_tower_pandora.es	sq_right_wizard	sq_balcony1+sq_balcony2+sq_thrall1	together	0	a trigger stands between
 strike_pandora	enc_tower_pandora.es	sq_left_surge_wizard01	sq_left	together	0		13
-strike_pandora	enc_tower_pandora.es	sq_left_surge_wizard02	sq_cutter+sq_cutter_1+sq_cutter_2+sq_cutter_3+sq_left+sq_right+sq_left_wizard+sq_right_wizard	time	10		13
+strike_pandora	enc_tower_pandora.es	sq_left_surge_wizard02	sq_left+sq_right+sq_left_wizard+sq_right_wizard	time	10		13
 strike_pandora	enc_tower_pandora.es	sq_right_surge_wizard01	sq_left+sq_right	together	1		13
-strike_pandora	enc_tower_pandora.es	sq_right_surge_wizard02	sq_cutter+sq_cutter_1+sq_cutter_2+sq_cutter_3+sq_left+sq_right+sq_left_wizard+sq_right_wizard	time	10		13
+strike_pandora	enc_tower_pandora.es	sq_right_surge_wizard02	sq_left+sq_right+sq_left_wizard+sq_right_wizard	time	10		13
 strike_reliquary	enc_mind_a_reliquary.es	sq_mind_a_fallen	sq_mind_a_arc_hall+sq_mind_a_arc_hall_1+sq_mind_a_arc_hall_2+sq_mind_a_arc_hall_4+sq_mind_a_arc_hall_5	together	0	the earlier group is waited on elsewhere
 strike_reliquary	enc_mind_a_reliquary.es	sq_mind_a_fallen_anchor	sq_mind_a_arc_hall+sq_mind_a_arc_hall_1+sq_mind_a_arc_hall_2+sq_mind_a_arc_hall_4+sq_mind_a_arc_hall_5	together	0	the earlier group is waited on elsewhere
 strike_reliquary	enc_mind_a_reliquary.es	sq_mind_a_fallen_1	sq_mind_a_arc_hall+sq_mind_a_arc_hall_1+sq_mind_a_arc_hall_2+sq_mind_a_arc_hall_4+sq_mind_a_arc_hall_5	together	0	the earlier group is waited on elsewhere

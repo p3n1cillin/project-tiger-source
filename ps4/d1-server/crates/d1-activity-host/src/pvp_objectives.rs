@@ -22,7 +22,73 @@ pub struct ModeRows {
     pub zones: Vec<RowKey>,
     /// The zone that decides a round (`elimination.tiebreaker`): on each map the very object of a Control's zone.
     pub tiebreaker: Option<RowKey>,
+    /// Salvage's Relics, one at each of its places; the zone that takes one and the probe that works at it stand at the same places,
+    /// by the same numbers; and the filter that says who may use the probe.
+    pub relics: Vec<RowKey>,
+    pub capture_zone: Option<RowKey>,
+    pub probe: Option<RowKey>,
+    pub probe_users: Option<RowKey>,
 }
+
+/// What is out on the map now.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Stage {
+    #[default]
+    Nothing,
+    /// A Relic lies at `place`, and a side takes it by filling its zone.
+    Relic { place: usize },
+    /// `side` took it, and its probe works there: the client counts its time, says when it is done, and lets the other side stop it.
+    Probe { place: usize, side: i32 },
+    /// The probe is done, or was stopped: the Relic is gone, and the probe folds itself up.
+    Over { place: usize },
+}
+
+/// What every client is shown of what the match plays for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Shown {
+    /// Rises with every new thing that is put out: its rows' incarnation.
+    pub turn: u32,
+    pub stage: Stage,
+    /// How the last one ended, as the HUD has it until the next is out: 1 the side that held it was done, 2 it lost it.
+    pub result: u8,
+}
+
+/// An incident the match host says itself, by its name, with the body its kind has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Said {
+    Plain(&'static str),
+    /// About a side (the catalogue's selector 4).
+    Side(&'static str, i32),
+}
+
+impl Said {
+    pub fn name(self) -> &'static str {
+        let (Self::Plain(name) | Self::Side(name, _)) = self;
+        name
+    }
+
+    /// Its body after `head`, the head's 99 bits: nothing, or the side's id in 6 bits, 3 more than it is (`0x80800DD4`).
+    pub fn body(self, mut head: Vec<u8>) -> Vec<u8> {
+        if let Self::Side(_, side) = self {
+            let id = (side + i32::from(crate::scoreboard_rows::CRUCIBLE_TEAM_BASE) + 3) as u8 & 0x3F;
+            head.resize(14, 0);
+            head[12] = head[12] & 0xE0 | id >> 1;
+            head[13] = id << 7;
+        }
+        head
+    }
+}
+
+/// The names the HUD's row has for what Salvage plays for (56578 `0x3dba15`): the probe's result, its Relic's zone and the probe.
+pub const HUD_PROBE_RESULT: &str = "hud_salvage_probe_result";
+pub const HUD_CAPTURE_ZONE: &str = "hud_salvage_capture_zone";
+pub const HUD_PROBE: &str = "hud_salvage_probe";
+
+/// How long a probe that is done or was stopped stays, for its own end to be seen. ⚠ OURS: the content does not say it.
+pub const PROBE_LINGERS_MS: u64 = 5_000;
+/// After how many times the longest time its record names the host gives something up whose end nobody has said: the console that
+/// simulated it is gone. ⚠ OURS.
+pub const GIVEN_UP_AFTER: u64 = 2;
 
 /// `crucible-rows.tsv` (`world group kind index name`): each world's rows, those of a list by their number.
 pub fn rows(text: &str) -> Result<HashMap<String, ModeRows>, String> {
@@ -38,10 +104,15 @@ pub fn rows(text: &str) -> Result<HashMap<String, ModeRows>, String> {
     }
     Ok(named.into_iter().map(|(world, n)| {
         let list = |name: &str| (0..).map_while(|i| n.get(&format!("{name}[{i}]")).copied()).collect::<Vec<_>>();
+        let one = |name: &str| n.get(name).copied();
         (world, ModeRows {
             zones: list("dominion.zones"),
             // Skyshock's own list calls its script `elimination_mangle`.
             tiebreaker: n.iter().find(|(name, _)| name.ends_with(".tiebreaker")).map(|(_, k)| *k),
+            relics: list("salvage.relics"),
+            capture_zone: one("salvage.capture_zone"),
+            probe: one("salvage.probe"),
+            probe_users: one("salvage.probe_interaction_filter"),
         })
     }).collect())
 }
@@ -69,9 +140,11 @@ pub fn announcements(mode: &str) -> Option<(&'static str, &'static str)> {
 /// a Crest whose owner is on another side than the one who takes it (56578 `0x53b2f0`), so in a Rumble of everybody's but one's own.
 pub const CREST_SECURED: &str = "kill_confirmed_kill_secured";
 
-/// Which kind of body an incident has, by the catalogue: a kill's, the player metadata, a capture's, a Crest's.
+/// Which kind of body an incident has, by the catalogue: a kill's, the player metadata, a capture's, an object's that somebody used (it
+/// begins as the player's), a Crest's.
 const ABOUT_A_KILL: u8 = 1;
 const ABOUT_A_PLAYER: u8 = 3;
+const ABOUT_A_USE: u8 = 15;
 const ABOUT_A_CAPTURE: u8 = 6;
 const ABOUT_A_CREST: u8 = 37;
 
@@ -102,7 +175,7 @@ impl Heard {
                 (heard.killer, heard.victim) = (kill_credit(image).map(u64::from_be_bytes), incident_victim(image).map(u64::from_be_bytes));
                 heard.assists = helpers(image);
             }
-            Some(ABOUT_A_PLAYER) => heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect(),
+            Some(ABOUT_A_PLAYER | ABOUT_A_USE) => heard.players = incident_player(image).into_iter().map(u64::from_be_bytes).collect(),
             Some(ABOUT_A_CAPTURE) => heard.players = takers(image),
             Some(ABOUT_A_CREST) => [heard.killer, heard.victim] = crest(image, &mut heard.players),
             _ => {}
@@ -209,9 +282,21 @@ pub(crate) mod tests {
         let races = |w: &String| w.starts_with("pvp_srl_");
         assert_eq!(maps.keys().filter(|w| !races(w)).count(), 31);
         for (world, m) in maps.iter().filter(|(w, _)| !races(w)) {
-            assert_eq!((m.zones.len(), m.tiebreaker.is_some()), (3, true), "{world}");
+            assert_eq!((m.zones.len(), m.relics.len(), m.tiebreaker.is_some()), (3, 7, true), "{world}");
+            assert!(m.capture_zone.is_some() && m.probe.is_some() && m.probe_users.is_some(), "{world}");
         }
         assert!(rows("m\t5\n").is_err());
+    }
+
+    #[test]
+    fn a_word_about_a_side_names_it_after_the_head() {
+        let head = crate::script_bridge::host_incident_head(9, 0xD1A0_0000_0000_0042);
+        let body = Said::Side("pvp_salvage_probe_success", 1).body(head.clone());
+        let image = crate::state::incident_image(3805, &body);
+        assert_eq!((body.len(), body_bits(&image, 99, 6), crate::state::incident_sender(&image)), (14, Some(20), Some(0xD1A0_0000_0000_0042u64.to_be_bytes())));
+        assert_eq!(Said::Plain("pvp_game_start").body(head.clone()), head);
+        let c = catalog();
+        assert_eq!(c.index_of(fnv1("pvp_salvage_probe_success")).and_then(|i| c.payload_selector(i)), Some(4));
     }
 
     #[test]

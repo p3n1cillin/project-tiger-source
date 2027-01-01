@@ -46,4 +46,9 @@ script main():
 script seq_cue_1():
     sleep_until(pf_generic_cell_intro.seq_is_done())
     bundle_822c64ec.seq_hss_pan_040_10.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_generic_cell_intro.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x822c64ec", "ms_pandora", "0x7d")
 # end of recorded sequences

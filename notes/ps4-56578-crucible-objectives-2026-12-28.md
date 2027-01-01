@@ -1,7 +1,8 @@
 # PS4 56578: what the Crucible's modes play for (28 December 2026)
 
 Read from the owned 56578 executable and packages. **Seen in the game** (native, 30 December 2026, two private Controls on The Anomaly, our
-Guardian and 11 lab bots): Control's zones and its panel; everything else here is offline. The rows' names and places are in
+Guardian and 11 lab bots, and one private Salvage there, 10 minutes with 5 bots): Control's zones and its panel, Salvage's Relics and probes
+that ran to their end; everything else here is offline. The rows' names and places are in
 [the content's Crucible](ps4-56578-crucible-content-2026-12-28.md); addresses are 56578's.
 
 ## The clients play most of it by themselves
@@ -80,3 +81,33 @@ Going over it takes it, without a button. The client says who (`0x3ED170`), and 
 The match host has nothing to put out: it counts 2807. A Crest's worth is 1 (option `0xED33F095`), a kill 0; a denied one is worth
 nothing to the side. The 1 goes to who takes it and to who made the kill, 2 for the side: so it is in
 [recorded matches](crucible-modes/supremacy.md). The scoreboard's own columns: taken, denied, confirmed for the killer, confirmed by oneself, lost.
+
+## Salvage
+
+One of seven Relics lies out at a time. `salvage.capture_zone` and `salvage.probe` are one object each with seven places, and place N is
+`relics[N]`'s on all 31 maps (within 4 m).
+
+1. The Relic and the zone at its place are put out. The zone fills in 10 s (two 1.25, three
+   1.5 times as fast) and locks itself: `pvp_salvage_zone_captured`, with who did it.
+2. The probe is put out at the same place, with the side that took the Relic. It starts by itself (`0x3E9500`) and is done after the
+   30 s its definition has: `pvp_salvage_probe_complete`, about nobody.
+3. The other side holds Square beside it, 5 s (its definition; `0x3C56B0`): `pvp_salvage_probe_canceled`, about who did it. While somebody
+   holds, its time stands still. Who may is the filter `salvage.probe_interaction_filter`, in the order `0x80802140`.
+4. The host says `pvp_salvage_probe_success` of the side when it is done. After `pvp_salvage_time_between_spawns` the next Relic comes.
+
+Panel `salvage`: one value, `hud_salvage_probe_result` (1 done, 2 stopped, 0 while something is out), and two rows,
+`hud_salvage_capture_zone` and `hud_salvage_probe`.
+
+| Option | Value | Used as |
+|---|---|---|
+| `pvp_salvage_initial_spawn_delay`, `pvp_salvage_time_between_spawns` | 10, 15 s | the waits |
+| `pvp_salvage_base_capture_score` | 100 | the Relic taken |
+| `pvp_salvage_locked_score` | 200 | the probe done, as in [recorded matches](crucible-modes/salvage.md), where everybody of the side has it |
+| `pvp_probe_cancel_score` | 200 | the probe stopped |
+| `pvp_salvage_probe_defense_score`, `_offense_score` | 25 | a kill beside the probe, for the one who made it |
+| `pvp_salvage_time_to_lock` | 45 | the client's own time is 30 s, and an order for it cannot be sent: only after twice this the host gives up on a probe nobody has said the end of |
+
+Ours: which Relic is next (any but the last one), and that a probe stays 5 s when it is over.
+
+**Recorded matches differ**: in 3v3 (2016) a probe took 45 s and in the Doubles playlist on the last version 30 s, as here; stopping one brought
+150, on a console with the older rules. With a probe running at 0:00 a match went on for 45 s more, and once a big lead ended it early: neither is here yet.

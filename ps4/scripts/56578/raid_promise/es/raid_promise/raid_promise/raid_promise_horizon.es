@@ -114,6 +114,8 @@ raid_promise_squadwait cw_18
 raid_promise_squadwait cw_19
 
 # The wait on a squad (ours, see raid_promise_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+bool seq_at_db722568 = false  # recorded sequences
+bool seq_at_c4bc7a02 = false  # recorded sequences
 def carry_mark(sq):
     if sq == sq_p1_final_wave:
         cw_0.mark()
@@ -288,6 +290,7 @@ script sc_first_stage():
             place_group([sq_p1_final_wave], obj_p1)
     sleep_until(group_dead([sq_p1_final_wave]))
     first_stage_done = true
+    seq_at_db722568 = true  # recorded sequences
     feed.announce("0xBB5E484A")  # The Siege Engine has suffered a hull breach
 
 # The first stage's ships (ours: strike-gen/ships.mjs): in, a wait, off again.
@@ -440,6 +443,7 @@ script sc_war_rig():
         o_carry_object_c_hard.delete_object()
     feed.announce("0xB517178B")  # Siege Engine is now fully operational
     d_war_rig.set_device_position(1)
+    seq_at_c4bc7a02 = true  # recorded sequences
     pt_encounter_complete.reset_for_new_entry()
     sleep_until(pt_encounter_complete.is_triggered())
     encounter_done = true
@@ -450,3 +454,15 @@ def cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_p1_final_wave.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_db722568)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x7af")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_c4bc7a02)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x6faf")
+# end of recorded sequences

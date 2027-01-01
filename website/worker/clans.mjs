@@ -4,12 +4,13 @@
 //   GET  /api/clans -> {"clan":null|{"name","tag","open","founder":bool,"members":[{"name","founder","online"}]},"invites":["clan"],"clans":[{"name","tag","open","members":N}]}
 //   POST /api/clans/create {"name","tag"} | join {"name"} | leave {} | invite {"name"} | kick {"name"} | open {} | close {}
 //        -> 200 the same shape, or 4xx {"error":"text"}. Auth as /api/friends.
-//   /clan in Discord does the same (clanInteraction).
+//   /clan in Discord does the same (clanInteraction), and so does the website's page /clans (companion.mjs).
 //   GET  /api/internal/clans (Bearer TESTER_KEYS_TOKEN) -> {"clans":[{"id","name","tag","members":["name"]}]}, for the VPS's clans.tsv.
 // An answer stays under the 16 KB the launcher reads, with 200 members too.
 // The game has room for a name of 26 characters, a tag of 4 and 200 members. A founder who leaves hands over to whoever
 // joined first; a clan nobody is left in goes, except the project's own (id 1).
 import {authorizeTester} from './tester-relay.mjs';
+import {accountOfMember} from './tester-account.mjs';
 
 const FRESH_MS=150000,PER_KEY_HOUR=240,PER_IP_HOUR=600,MOST=200,OURS=1,EPHEMERAL=64;
 const NAME=/^[A-Za-z0-9](?:[A-Za-z0-9 '&!.-]{1,24}[A-Za-z0-9!.])$/,TAG=/^[A-Za-z0-9]{1,4}$/;
@@ -121,7 +122,7 @@ const DONE={create:'Your clan is there.',join:'You’re in.',leave:'You left you
 export async function clanInteraction(interaction,env,{now=Date.now()}={}){
  const say=content=>({type:4,data:{content:content.slice(0,1990),flags:EPHEMERAL,allowed_mentions:{parse:[]}}});
  const user=String(interaction.member?.user?.id||interaction.user?.id||''),sub=interaction.data?.options?.[0];
- const me=(await env.DB.prepare('SELECT a.account FROM tester_keys k JOIN tester_accounts a ON a.tester=k.tester WHERE k.discord_user=? AND k.revoked_at IS NULL ORDER BY k.issued_at DESC LIMIT 1').bind(user).first())?.account;
+ const me=(await accountOfMember(env,user))?.account;
  if(!me)return say('You need a Guardian on our servers first. Get a key with `/tester-key` and sign in with the launcher.');
  const opt=k=>String(sub?.options?.find(o=>o.name===k)?.value||'');
  let first='';

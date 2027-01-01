@@ -4,10 +4,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
-import {fileURLToPath} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {check,read,serve,write,DEFAULT} from '../worker/notice.mjs';
+import {workerModules} from './worker.mjs';
 
 async function db(){
  const d=new DatabaseSync(':memory:');d.exec(await readFile(new URL('../migrations/0029_site_notice.sql',import.meta.url),'utf8'));
@@ -96,7 +96,7 @@ test('a broken table serves the empty notice with 200, never an error', async()=
 
 test('routes: public GET, authenticated browserless writes only', async t=>{
  const secret=randomBytes(32).toString('hex');
- const modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const modules=await workerModules();
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{RELEASES_TOKEN:secret},serviceBindings:{ASSETS:async()=>new Response('<html></html>',{headers:{'Content-Type':'text/html'}})}}));
  t.after(()=>mf.dispose());
  const d=await mf.getD1Database('DB');

@@ -3569,7 +3569,17 @@
      "melee_kill": 10.0,
      "grenade_kill": 10.0,
      "super_kill": 25.0,
-     "heavy_kill": 15.0
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
     }
    },
    {
@@ -3613,7 +3623,17 @@
      "melee_kill": 10.0,
      "grenade_kill": 10.0,
      "super_kill": 25.0,
-     "heavy_kill": 15.0
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
     }
    },
    {
@@ -3716,7 +3736,17 @@
      "melee_kill": 10.0,
      "grenade_kill": 10.0,
      "super_kill": 25.0,
-     "heavy_kill": 15.0
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
     }
    },
    {
@@ -3808,7 +3838,17 @@
      "melee_kill": 10.0,
      "grenade_kill": 10.0,
      "super_kill": 25.0,
-     "heavy_kill": 15.0
+     "heavy_kill": 15.0,
+     "relic_captured": 100.0,
+     "relic_salvaged": 200.0,
+     "probe_canceled": 200.0,
+     "probe_defense_kill": 25.0,
+     "probe_offense_kill": 25.0
+    },
+    "delays": {
+     "relic_first": 10.0,
+     "relic_next": 15.0,
+     "probe_longest": 45.0
     }
    },
    {

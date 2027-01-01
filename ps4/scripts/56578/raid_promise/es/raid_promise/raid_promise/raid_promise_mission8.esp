@@ -44,6 +44,7 @@ encounter_handle raid_promise_guard
 interactable _left
 interactable _right
 
+bool seq_at_5f6133de = false  # recorded sequences
 def user_import():
     _left.import_only_bind(o_left_monitor)
     _right.import_only_bind(o_right_monitor)
@@ -56,6 +57,7 @@ script sc_ambient():
     sleep_until(pm_spawn_ambient.was_entered())
     sq_melee.set_objective(obj_server)
     sq_melee.place()
+    seq_at_5f6133de = true  # recorded sequences
     for i in range(0, 3):
         sq_shank[i].set_objective(obj_server)
         sq_shank[i].place()
@@ -98,3 +100,15 @@ script main():
     d_air_lock_2.set_device_position(1)
     sleep_until(pm_air_lock_3.was_entered() or raid_promise_guard.entered())
     po_guard_caves.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(po_guard_caves.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x6faf")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_5f6133de)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x3efaf")
+# end of recorded sequences

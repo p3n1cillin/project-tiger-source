@@ -2,20 +2,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,readdir} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {londonDay} from '../worker/validation.mjs';
+import {workerModules,migrations} from './worker.mjs';
 
 test('daily boundaries follow UK daylight saving time',()=>{
  assert.equal(londonDay('2026-10-06T23:30:00Z'),'2026-10-07');
  assert.equal(londonDay('2026-12-06T23:30:00Z'),'2026-12-06');
 });
 test('concurrent daily releases are atomic; retries and existing article updates remain safe',async t=>{
- const secret=randomBytes(32).toString('hex'),modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const secret=randomBytes(32).toString('hex'),modules=await workerModules();
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{PUBLISH_TOKEN:secret},serviceBindings:{ASSETS:async()=>new Response('<html><head></head><body><main id="main"></main></body></html>',{headers:{'Content-Type':'text/html'}})}}));t.after(()=>mf.dispose());const db=await mf.getD1Database('DB');
- for(const name of (await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())for(const sql of (await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).split(';').filter(v=>v.trim()))await db.prepare(sql).run();
+ for(const sql of await migrations())await db.prepare(sql).run();
  const sample=id=>({id,slug:id,title:'Development report '+id,summary:'Technical context for '+id+'.',article:[{type:'paragraph',text:'Technical detail.'}],published_at:new Date().toISOString()});
  const send=(body,key)=>mf.dispatchFetch('https://d1reimagined.com/api/internal/devblogs',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(body)});
  const bodies=[sample('first-update'),sample('second-update')],keys=['daily-first-key-12345','daily-second-key-12345'];
@@ -34,9 +33,9 @@ test('concurrent daily releases are atomic; retries and existing article updates
  assert.equal((await send({...bodies[loser],published_at:'2020-01-01T00:00:00.000Z'},'backdated-bypass-key-123')).status,429);
 });
 test('a new Dev Blog is pinged to IndexNow once, and the key file is served',async t=>{
- const secret=randomBytes(32).toString('hex'),key='0123456789abcdef0123456789abcdef',pings=[],modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const secret=randomBytes(32).toString('hex'),key='0123456789abcdef0123456789abcdef',pings=[],modules=await workerModules();
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{PUBLISH_TOKEN:secret,INDEXNOW_KEY:key},outboundService:async request=>{pings.push({url:request.url,body:await request.json()});return new Response(null,{status:202});},serviceBindings:{ASSETS:async()=>new Response('',{status:404})}}));t.after(()=>mf.dispose());const db=await mf.getD1Database('DB');
- for(const name of (await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())for(const sql of (await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).split(';').filter(v=>v.trim()))await db.prepare(sql).run();
+ for(const sql of await migrations())await db.prepare(sql).run();
  const body={id:'indexed-update',slug:'indexed-update',title:'Development report',summary:'Technical context.',article:[{type:'paragraph',text:'Technical detail.'}],published_at:new Date().toISOString()};
  const send=(value,idempotency)=>mf.dispatchFetch('https://d1reimagined.com/api/internal/devblogs',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json','Idempotency-Key':idempotency},body:JSON.stringify(value)});
  assert.equal((await send(body,'indexnow-first-key-123')).status,201);
@@ -48,10 +47,10 @@ test('a new Dev Blog is pinged to IndexNow once, and the key file is served',asy
  const file=await mf.dispatchFetch('https://d1reimagined.com/'+key+'.txt');assert.equal(file.status,200);assert.equal(await file.text(),key);
 });
 test('the video release opens one next-episode poll in #polls, never pinging',async t=>{
- const secret=randomBytes(32).toString('hex'),posts=[],modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const secret=randomBytes(32).toString('hex'),posts=[],modules=await workerModules();
  const hook='https://discord.com/api/webhooks/100000000000000001/test-token',updates='https://discord.com/api/webhooks/100000000000000002/updates-token';
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{PUBLISH_TOKEN:secret,DISCORD_POLLS_WEBHOOK:hook,DISCORD_DEVBLOG_WEBHOOK:updates},outboundService:async request=>{posts.push({url:request.url,body:await request.json()});return new Response(null,{status:204});},serviceBindings:{ASSETS:async()=>new Response('',{status:404})}}));t.after(()=>mf.dispose());const db=await mf.getD1Database('DB');
- for(const name of (await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())for(const sql of (await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).split(';').filter(v=>v.trim()))await db.prepare(sql).run();
+ for(const sql of await migrations())await db.prepare(sql).run();
  const body={id:'poll-update',slug:'poll-update',title:'Into the Divide',summary:'Technical context.',article:[{type:'paragraph',text:'Technical detail.'}],published_at:new Date().toISOString(),next_poll:['The first full Fallen fight','Reaching Find the Ship']};
  const send=(value,idempotency)=>mf.dispatchFetch('https://d1reimagined.com/api/internal/devblogs',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json','Idempotency-Key':idempotency},body:JSON.stringify(value)});
  assert.equal((await send(body,'poll-article-key-1234')).status,201);assert.deepEqual(posts.map(p=>p.url),[updates]);posts.length=0;

@@ -55,6 +55,7 @@ mission_paradox_squadwait cw_25
 mission_paradox_squadwait cw_26
 mission_paradox_squadwait cw_27
 
+bool seq_at_c98de43c = false  # recorded sequences
 def arm_squad(sq):
     sq.set_objective(ai_objective)
 
@@ -511,6 +512,7 @@ script sc_waves():
     sleep_until(squads_dead([wave_2_sniper_squads[0], wave_2_sniper_squads[1], wave_2_sniper_squads[2], wave_2_anchor_squads[0], wave_2_anchor_squads[1], wave_2_anchor_squads[2]], []))
     carry_mark(wave_3_primary_squads[0])
     wave_3_primary_squads[0].place()
+    seq_at_c98de43c = true  # recorded sequences
     carry_mark(wave_3_primary_squads[1])
     wave_3_primary_squads[1].place()
     carry_mark(wave_3_primary_squads[2])
@@ -553,3 +555,10 @@ def waves_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return wave_1_skirmisher_squads[0].area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_c98de43c)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x36f21793", "music", "0xf")
+# end of recorded sequences

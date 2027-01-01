@@ -50,6 +50,11 @@ pub fn score_hash() -> u32 {
 pub const ROUND_WON: &str = "round_won";
 pub const IS_ALIVE: &str = "is_alive";
 
+/// A player's kills in this life, and the most they had in one, whose name is not known: the definitions count the first with each
+/// kill, and keep the larger of the two in the second.
+pub const KILLING_SPREE: &str = "killing_spree";
+pub const BEST_SPREE: u32 = 0x925B_3DC8;
+
 // ---------------------------------------------------------------------------------------------
 // Data (crucible.json)
 // ---------------------------------------------------------------------------------------------
@@ -155,6 +160,9 @@ pub struct ModeDef {
     /// The columns its scoreboard has beyond the common ones, from the record ([`RecordRules::board`]).
     #[serde(default)]
     pub board: Option<Board>,
+    /// The waits of what it plays for, from the record ([`RecordRules::delays`]).
+    #[serde(default)]
+    pub delays: BTreeMap<String, f64>,
     pub evidence: Evidence,
 }
 
@@ -258,6 +266,9 @@ pub struct RecordRules {
     /// The mercy rule, in a mode that has it: what of `score_to_win` the leader has at least and the other side at most.
     #[serde(default)]
     pub mercy: Option<[f64; 2]>,
+    /// How long what the mode plays for keeps its players waiting, in seconds.
+    #[serde(default)]
+    pub delays: BTreeMap<String, f64>,
     /// What each incident of ours is worth.
     pub points: BTreeMap<String, f64>,
 }
@@ -265,7 +276,7 @@ pub struct RecordRules {
 impl RecordRules {
     /// What counts for the side as well. The options do not say who gets what; in recorded matches a side's score is the sum of its
     /// players' (notes/crucible-modes), and Clash ends at scores like 10145.
-    const FOR_THE_SIDE: [&'static str; 10] = ["player_kill", "zone_captured", "zone_neutralized", "zone_held", "zones_all", "spark_scored", "crest_collected", ZONE_KILLS[0], ZONE_KILLS[1], ZONE_KILLS[2]];
+    const FOR_THE_SIDE: [&'static str; 13] = ["player_kill", "zone_captured", "zone_neutralized", "zone_held", "zones_all", "spark_scored", "crest_collected", "relic_captured", "relic_salvaged", "probe_canceled", ZONE_KILLS[0], ZONE_KILLS[1], ZONE_KILLS[2]];
 
     /// Put the record's numbers in place of `m`'s own.
     fn apply(&self, m: &mut ModeDef) {
@@ -278,6 +289,7 @@ impl RecordRules {
         }
         m.zone_interval_s = self.zone_interval_s;
         m.mercy = self.mercy;
+        m.delays.clone_from(&self.delays);
         m.scoring.retain(|s| s.stat != default_stat() || !self.points.contains_key(&s.incident));
         // Every record has the kinds of kill and the assist, also where a kill itself is worth nothing. Nothing of the kind is paid there, and
         // where Crests are counted no assist or revive either: they would be fifty Crests.
@@ -979,6 +991,7 @@ impl CrucibleMatch {
         if self.mode.rounds.is_some() {
             for p in self.players.keys().copied().collect::<Vec<_>>() {
                 self.scoreboard.set_player_stat(p, fnv1(IS_ALIVE), 1.0);
+                self.scoreboard.set_player_stat(p, fnv1(KILLING_SPREE), 0.0);
             }
             for t in self.teams() {
                 self.scoreboard.set_team_stat(t, fnv1(ROUND_WON), 0.0);
@@ -1147,6 +1160,18 @@ impl CrucibleMatch {
         for r in self.rules.iter().filter(|r| r.incident_name == h) {
             self.scoreboard.apply_rule(r, players, team);
             any = true;
+        }
+        for &p in players {
+            match incident {
+                "player_kill" => {
+                    self.count(p, fnv1(KILLING_SPREE));
+                    let best = self.scoreboard.player_stat(p, BEST_SPREE).max(self.scoreboard.player_stat(p, fnv1(KILLING_SPREE)));
+                    self.scoreboard.set_player_stat(p, BEST_SPREE, best);
+                }
+                // Here with the death; the definitions, when the next life begins.
+                "player_death" => self.scoreboard.set_player_stat(p, fnv1(KILLING_SPREE), 0.0),
+                _ => {}
+            }
         }
         any
     }
@@ -1415,6 +1440,7 @@ mod tests {
             records: vec![],
             zone_interval_s: 0,
             board: None,
+            delays: BTreeMap::new(),
             evidence: ev(),
         })
     }
@@ -1437,6 +1463,7 @@ mod tests {
             records: vec![],
             zone_interval_s: 0,
             board: None,
+            delays: BTreeMap::new(),
             evidence: ev(),
         })
     }

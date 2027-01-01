@@ -69,6 +69,8 @@ command_script cs_jump(points, place):
     point_targeted_ability("teleport", "command_script", points, place)
 
 # Tasks of obj_shank by their names' hashes: 0 fallback (where they come in), 1/2 center and center_1, 3/4 right, 5/6 left
+bool seq_at_2484f2b4 = false  # recorded sequences
+bool seq_at_faaef825 = false  # recorded sequences
 def send_eater(i):
     eater = eaters()[i]
     eater.set_objective(obj_shank)
@@ -266,11 +268,13 @@ script sc_foundry():
             window = 0
     leave()
     d_door.set_device_position(1)
+    seq_at_faaef825 = true  # recorded sequences
     boss_gone = true
 
 # Nobody is here before the first Voltage is brought.
 def arrive():
     feed.announce("0x51D0A849")  # Vosik enters the field
+    seq_at_2484f2b4 = true  # recorded sequences
     wave(0)
     side(sq_machine, obj_machine, 5)
     of_boss.add(sq_machine)
@@ -369,3 +373,15 @@ def leave():
 
 def cleared():
     return boss_gone
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(seq_at_2484f2b4)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x3")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_faaef825)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0xf")
+# end of recorded sequences

@@ -41,6 +41,7 @@ int age = 0
 int quiet = 0
 int last = -1
 int still = 0
+bool seen = false
 
 def mark():
     placed = true
@@ -52,6 +53,7 @@ def mark():
     quiet = 0
     last = -1
     still = 0
+    seen = false
 
 # A transport squad: never part of a wait (ours); the line is written once per run (a new placement does not write it again).
 def skip(label):
@@ -82,6 +84,13 @@ def observe(sq, label, never, why):
         still = 0
     else:
         still = still + 1
+    if sq.was_reported_alive() and not sq.noticed_nobody():
+        seen = true
+    # ours: the game says it has noticed nobody since it was waited on, and nothing changed for 180 s: it stands where no player comes (the
+    # live servers' stuck runs of The Sword of Crota). A lone one too, but never a boss
+    if waited and not seen and not done and not fell and not never and sq.was_reported_alive() and still >= 180:
+        done = true
+        print("mars_portal_1_com01: " + label + " is alive but has noticed nobody for 180 s, going on without it")
     if done:
         return false
     if sq.was_reported_alive():

@@ -96,7 +96,8 @@ pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMa
     character.level = level.unwrap_or(character.level);
     let ranks = crate::player_store::view(|s| s.ranks(&profile)).unwrap_or_default();
     let acquired = crate::player_store::view(|s| s.acquired().clone());
-    WireStore { character, account, account_instances, profile, next_soid, ranks, acquired, side }
+    let free_taken = crate::player_store::view(|s| s.free_taken()).unwrap_or_default();
+    WireStore { character, account, account_instances, profile, next_soid, ranks, acquired, free_taken, side }
 }
 
 pub fn keep_side(side: MemoryStore) {
@@ -153,7 +154,7 @@ pub fn placeholder_yields(content: u16) -> Option<Vec<(u16, u32, u8)>> {
 /// What an item gives back: `(content, quantity, bucket)`. Nothing for an engram, which is decrypted. Gear and Silver Dust items by
 /// [`crate::rewards::currencies::dismantle_yield`], which goes by the item's tier when its own reward set
 /// has no row (most Year 1 and event gear); anything else by its set's row alone.
-fn yields_of(content: u16) -> Vec<(u16, u32, u8)> {
+pub(crate) fn yields_of(content: u16) -> Vec<(u16, u32, u8)> {
     let items = &crate::tables::tables().items;
     if items.get(&content).is_some_and(|r| r.action == crate::tables::ItemAction::Decrypt) {
         return Vec::new();
@@ -368,6 +369,20 @@ mod tests {
             let e = crate::vendors::purchase::buy(&mut w, &m, chr, vendor, sale, clock(1), opts).unwrap_err();
             assert_eq!(e.status, status, "{}", e.why);
         }
+        TEST_STORE.with(|s| s.set(None));
+    }
+
+    /// A free sale once given is on the character's record, and the next purchase knows it (Eris Morn's Titan mark).
+    #[test]
+    fn a_free_sale_given_is_remembered_by_the_player_store() {
+        use crate::player_store::{Identity, PlayerStore as _, Store, TEST_STORE};
+        let id = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
+        let store: &'static _ = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &Default::default()))));
+        TEST_STORE.with(|s| s.set(Some(store)));
+        let wire = || wire_store(Default::default(), Default::default(), vec![0; 0x10000], 1);
+        assert!(wire().free_taken.is_empty());
+        store.lock().unwrap().set_character_attribute(&crate::vendors::purchase::free_key(30, 1), true.into());
+        assert_eq!(wire().free_taken, [(30, 1)].into());
         TEST_STORE.with(|s| s.set(None));
     }
 

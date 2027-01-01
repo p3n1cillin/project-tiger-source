@@ -29,7 +29,7 @@ export async function overLimit(env,ip,keyHash,now,{bucket='trl',perKey=PER_KEY_
  const rows=await env.DB.batch(buckets.map(([b])=>env.DB.prepare('INSERT INTO rate_limits(bucket,count) VALUES(?,1) ON CONFLICT(bucket) DO UPDATE SET count=count+1 RETURNING count').bind(b)));
  return rows.some((r,i)=>(r.results?.[0]?.count||0)>buckets[i][1])?3600-Math.floor(now/1000)%3600:0;
 }
-export const pruneRelayLimits=(env,now=Date.now())=>env.DB.batch(['trl','tac','tln','tlp','tfr'].map(b=>env.DB.prepare(`DELETE FROM rate_limits WHERE bucket LIKE '${b}:%' AND bucket < ?`).bind(`${b}:${Math.floor(now/3600000)-48}`)));
+export const pruneRelayLimits=(env,now=Date.now())=>env.DB.batch(['trl','tac','tln','tlp','tfr','tcl','wsi','wfo','wft'].map(b=>env.DB.prepare(`DELETE FROM rate_limits WHERE bucket LIKE '${b}:%' AND bucket < ?`).bind(`${b}:${Math.floor(now/3600000)-48}`)));
 
 // 'ok' | 'missing' | 'unknown' (Discord unreachable or refused for a reason that says nothing about the member).
 export async function scoutRole(env,user,load){

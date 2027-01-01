@@ -237,6 +237,7 @@ def there():
 # On once, not kept on: the chalice takes it off its bearer every 1.4 s (hosted runs, 27 and 28 December 2026), and kept
 # on it came straight back, so nobody healed. Put on anew every so often for whoever was raised or gave the chalice on (ours).
 script sc_presence():
+    feed.announce("0x1618DAB1")  # Crota's presence stops health recovery
     while true:
         ho_no_regen.set_all_players()
         sleep(presence_seconds)
@@ -319,6 +320,8 @@ script sc_boomer_right():
         put(sq_knights_boomer_right, obj_knights_boomer, 1)
 
 # One Guardian less in the room than a moment ago.
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 script sc_falls():
     were = pm_wipe_monitor.get_count()
     while true:
@@ -330,6 +333,7 @@ script sc_falls():
 
 def call_oversoul():
     sq_ultra_knight__boss.execute(cs_oversoul())
+    feed.announce("0xA122ABE6")  # Crota summons his Oversoul
     oversoul = 1
     sleep_until(oversoul != 1, 0.25)
     if oversoul == 3:

@@ -17,10 +17,26 @@
 # after. Three plates (pm_ziggurat_*) each hold a pair of o_platform up while somebody is on them.
 #
 # The seconds and the positions are open values, from one run of the original (one run is an
-# example). In it nobody came by group c, the second and the third plate, the secret platforms
-# (o_secret_platform, o_secret_ram_rod, o_secret_door) or the slam dunk behind that door: the
-# rods of c and the other plates are written like those that were used, the secret things stand
-# as they stood and nothing more is written for them. pm_spine is reported and nothing followed.
+# example). In it nobody came by group c, the second and the third plate or the secret room: the
+# rods of c and the other plates are written like those that were used.
+#
+# The secret room, across the chasm from the entrance. Its rows say what there is:
+# six places where a green spike stands (pm_spine), a rod beside the entrance that points at the door
+# (o_secret_ram_rod), six platforms from the entrance up to it, a Relic and a statue to put it into
+# (raid_epiphany_slam_dunk), a tablet with six runes and an effect ho_haste. In the run seen the Relic's
+# place and the dark tablet stood there from the start, somebody passed spikes and nothing followed. What
+# they do is what players of the time wrote:
+#   - the spikes have numbers, by the small ones under each; stepped up to as 1, 6, 5, 2, 4, 3 they
+#     set the rod going, and so does 4, 1, 6, 5, 2, 3
+#   - the rod throws whoever stands before it over to the door, and once one is there the platforms
+#     come for the others
+#   - each Relic put into the statue lights a rune, and with all six everybody in the room is faster
+#     for 20 seconds; who leaves the room loses it, who comes back in time has it again. Then they
+#     are dark and it can be done again
+# pm_spine[n] is spike n + 1: in the level itself one, two, and so on to six of the same small spike
+# stand within ten metres of pm_spine[0] to [5]. Ours: the rule that lets both orders through (4 counts
+# whenever it comes before 3), that a wrong spike starts the row again and one that is lit already does
+# nothing, and the seconds of the rod and the platforms.
 
 @activity_bundle(0x76E5CC97)
 object no_ram_rod_a
@@ -50,9 +66,15 @@ static_array<device, 3> d_ziggurat
 player_monitor pm_ziggurat_0
 player_monitor pm_ziggurat_1
 player_monitor pm_ziggurat_2
+static_array<player_monitor, 6> pm_spine
 static_array<object, 6> o_secret_platform
 object o_secret_ram_rod
 object o_secret_door
+player_monitor pm_secret_door_1
+raid_epiphany_slam_dunk slam_dunk
+raid_epiphany_dark_artifact dark_artifact_scoreboard
+hop_on ho_haste
+trigger_volume tv_bball
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
@@ -76,7 +98,11 @@ def begin():
     for routine in [sc_lure_0, sc_lure_1, sc_lure_2, sc_rods_a, sc_rods_b, sc_rods_c, sc_rods_d, sc_notch_boss,
                     sc_plate_0, sc_plate_1, sc_plate_2]:
         routine.wake()
+    sc_spines.wake()
+    sc_secret_door.wake()
+    sc_secret_room.wake()
 
+# (The secret room stays as it is: nothing says that it ends with the way over.)
 def stop_all():
     for routine in [sc_lure_0, sc_lure_1, sc_lure_2, sc_rods_a, sc_rods_b, sc_rods_c, sc_rods_d, sc_notch_boss,
                     sc_plate_0, sc_plate_1, sc_plate_2]:
@@ -163,3 +189,59 @@ script sc_plate_1():
 
 script sc_plate_2():
     plate(2, pm_ziggurat_2)
+
+# --- The secret room ---
+
+script sc_spines():
+    order = [0, 5, 4, 1, 2]                    # spikes 1, 6, 5, 2 and 3; number 4 is any_time
+    any_time = 3
+    lit = [false, false, false, false, false, false]
+    held = [false, false, false, false, false, false]
+    at = 0
+    while at < 5:
+        sleep(0.1)
+        for n in range(0, 6):
+            inside = pm_spine[n].test_any_inside()
+            if inside and not held[n] and not lit[n]:
+                right = n == any_time
+                if at < 5 and n == order[at]:
+                    right = at < 4 or lit[any_time]
+                    if right:
+                        at = at + 1
+                if right:
+                    lit[n] = true
+                else:
+                    at = 0
+                    for k in range(0, 6):
+                        lit[k] = false
+            held[n] = inside
+    sc_secret_rod.wake()
+
+# Until somebody is over there. It stays out as long as the others do.
+script sc_secret_rod():
+    while not pm_secret_door_1.test_any_inside():
+        o_secret_ram_rod.set_device_position(1)
+        sleep(6)
+        o_secret_ram_rod.set_device_position(0)
+        sleep(4)
+
+script sc_secret_door():
+    sleep_until(pm_secret_door_1.test_any_inside(), 0.1)
+    o_secret_door.set_device_position(1)
+    for i in range(0, 6):
+        o_secret_platform[i].set_device_position(1)
+        sleep(0.5)
+
+script sc_secret_room():
+    dark_artifact_scoreboard.raise()
+    slam_dunk.begin()
+    before = 0
+    while true:
+        for n in range(0, 6):
+            sleep_until(slam_dunk.count() > before + n, 0.25)
+            dark_artifact_scoreboard.light_rune(n)
+        ho_haste.set_volume(tv_bball)
+        sleep(20)
+        ho_haste.clear_filter()
+        dark_artifact_scoreboard.rest()
+        before = before + 6

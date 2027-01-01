@@ -118,6 +118,7 @@ def secret_open():
 script seq_cue_1():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     dialog_11_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x36f21793", "music", "0x1")
 
 @startup()
 script seq_cue_2():

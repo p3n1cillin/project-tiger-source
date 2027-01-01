@@ -2,11 +2,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,readdir} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
 import {randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 import {blueskyRecord,mastodonStatus,shortPost,milestones,celebrate} from '../worker/social.mjs';
+import {workerModules,migrations} from './worker.mjs';
 
 test('Bluesky hashtags point at the right bytes, even after non-ASCII text, and posts stay within the limits',()=>{
  const post={...shortPost({id:'S_6oGoRlgcY',title:'Into the Divide — the Fallen arrive'}),summary:'x'.repeat(400)};
@@ -21,7 +20,7 @@ test('Bluesky hashtags point at the right bytes, even after non-ASCII text, and 
 
 async function site(t,bindings){
  const calls=[];
- const secret=randomBytes(32).toString('hex'),modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const secret=randomBytes(32).toString('hex'),modules=await workerModules();
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{PUBLISH_TOKEN:secret,...bindings},
   outboundService:async request=>{
    const url=new URL(request.url);calls.push({url:url.origin+url.pathname,body:request.method==='POST'&&request.headers.get('content-type')==='application/json'?await request.json():null,auth:request.headers.get('authorization')});
@@ -31,7 +30,7 @@ async function site(t,bindings){
    return Response.json({});
   },serviceBindings:{ASSETS:async()=>new Response('',{status:404})}}));t.after(()=>mf.dispose());
  const db=await mf.getD1Database('DB');
- for(const name of (await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())for(const sql of (await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).split(';').filter(v=>v.trim()))await db.prepare(sql).run();
+ for(const sql of await migrations())await db.prepare(sql).run();
  const send=(value,key)=>mf.dispatchFetch('https://d1reimagined.com/api/internal/devblogs',{method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json','Idempotency-Key':key},body:JSON.stringify(value)});
  return {calls,send};
 }

@@ -11,6 +11,8 @@
 // defaults to the repository's ps4/scripts/56578. Offline; reads the private export, writes
 // only scripts that carry row names and group ids.
 
+import fs from "node:fs";
+
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i += 2) {
   if (args[i] === "--bundles") process.env.D1_BUNDLES_DIR = args[i + 1];
@@ -26,11 +28,17 @@ const { applyArrival } = await import("../arrival.mjs");
 const { applyPositions, applyRecorded } = await import("../recorded.mjs");
 const { applyWaves } = await import("../waves.mjs");
 const { applySequences } = await import("../sequences.mjs");
+const { flyPlaced } = await import("../ships.mjs");
+const { loadWorld, OUT } = await import("./lib.mjs");
 process.on("exit", () => {
   applyArrival();
   applyRecorded();
   applyWaves();
   applySequences();
   applyPositions();
+  for (const [world, script, id] of [["strike_pandora", "enc_tower_pandora", 0x36befb56], ["strike_reliquary", "enc_hive_shore_reliquary", 0x3e36929d]]) {
+    const file = `${OUT}/${world}/es/${world}/${world}/${script}.es`;
+    fs.writeFileSync(file, flyPlaced(fs.readFileSync(file, "utf8"), id, new Map(loadWorld(world).by.get(id).rows.map((r) => [r.name, r]))));
+  }
 });
 console.log("regenerated the four strike folders");

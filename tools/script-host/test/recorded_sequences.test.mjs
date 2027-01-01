@@ -509,7 +509,8 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     mission_touchdown: [3, 7], // the assist scans the three nodes at once: dreadnaught_nodes.test.mjs takes them one by one
     quest_apollo: [63], // subway_fight_over: the assist is in the catacombs as the fight ends
   };
-  for (const world of scores.keys()) {
+  // the raid's fights need what a party does: raid_promise.test.mjs plays them and looks at its score
+  for (const world of [...scores.keys()].filter((w) => w !== "raid_promise")) {
     it(`replay: the score of ${world} gets every section in order, none twice and none again after a wipe`, async () => {
       const expected = [...new Set(scores.get(world).map(maskOf))].filter((m) => !NOT_IN_A_REPLAY[world]?.includes(m));
       const { sections, completeAt } = await replay(world, { seconds: 1500, untilDone: true });
@@ -528,6 +529,8 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     assert.equal(await first("mission_touchdown", 3), 127, "the way to the breach");
     assert.equal(await first("mission_deja", 5), 17631, "the third door and the way up");
     assert.equal(await first("strike_oath", 4), 119, "the nodes in the silo");
+    assert.equal(await first("raid_promise", 5), 943, "the Siege Engine from its checkpoint");
+    assert.equal(await first("raid_promise", 8), 257967, "the bridge and the drop to Aksis");
   });
 
   it("a score's sections are only added, and nothing starts it again once it has ended", async () => {

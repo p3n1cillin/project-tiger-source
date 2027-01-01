@@ -251,6 +251,8 @@ script sc_totems():
     specops_bridge_sentinel_3.rest()
     specops_bridge_sentinel_4.rest()
 
+# the game's own lines in everybody's feed (Project Golden Age's catalogue); when each is said is ours
+incident_listener feed
 script sc_bridge():
     while not across:
         sleep_until(near_held() or far_held() or across, 0.25)
@@ -294,6 +296,7 @@ def stand():
     sleep(piece_seconds)
     specops_lens_bridge.solid()
     stands = true
+    feed.announce("0xB5377FC1")  # The bridge is fully formed
     to_bridge_gravity.deactivate()
     o_bridge_poison.create()
     o_bridge_volume.create()
@@ -304,6 +307,8 @@ def hold():
 
 # It goes to pieces from the end that grew last, quickly (a player's memory). Its harm lasts as long as there is any of it.
 def fall(from_near):
+    if stands:
+        feed.announce("0x5D249420")  # The bridge is deconstructing
     stands = false
     specops_lens_sigil.dim()
     specops_lens_sigil_far.dim()
@@ -482,6 +487,7 @@ script sc_last():
         else:
             seconds = 0
     across = true
+    feed.announce("0xF3F82210")  # The path forward is clear
     # a Gatekeeper that is still there needs a sword, and no Swordbearer comes any more
     for i in range(0, 4):
         if sq_blue_knight[i].alive_count() > 0:

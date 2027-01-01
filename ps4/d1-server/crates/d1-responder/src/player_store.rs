@@ -2249,6 +2249,9 @@ impl Store {
         self.chr_mut().progress.insert(name.to_string(), total);
         let mut message = format!("{name} +{amount} = {total} (rank {} -> {}){suffix}", curve.level(existing), curve.level(total));
         self.touch(&message);
+        if curve.level(total) > curve.level(existing) {
+            self.offer_packages_at_signon(|_| Err(anyhow::anyhow!("offered at the next sign-on")));
+        }
         // shortcut: earned while the profile is not decoded, a supporter's share is not paid, as the badge cannot be seen
         let faction = self.chr().profile_object.as_ref().and_then(|o| crate::investment::allegiance::shares(o, name));
         if let Some(faction) = faction {
@@ -2260,6 +2263,33 @@ impl Store {
     /// The account flags of every item its Guardians ever held ([`crate::acquired`]).
     pub fn acquired(&self) -> &std::collections::BTreeSet<u16> {
         &self.record.account.acquired
+    }
+
+    /// Sign-on, and a new rank: the vendors with a package for this character offer it ([`crate::investment::packages::offer`]).
+    pub fn offer_packages_at_signon(&mut self, decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>) -> bool {
+        let waiting = crate::investment::packages::waiting(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1));
+        let shown = |sub: usize| self.chr().summary.as_ref().is_some_and(|m| m.completion_subs.get(&(sub as u16)) == Some(&2));
+        if waiting.iter().all(|w| shown(w.0) == w.1) {
+            return false;
+        }
+        let object = self.chr().profile_object.clone().map(Ok).or_else(|| self.chr().profile.as_deref().map(decode));
+        let mut object = match object {
+            Some(Ok(o)) if o.len() == layout::OBJECT_BYTES => o,
+            Some(Err(e)) => {
+                tracing::warn!("      ⛔ player store: the stored profile did not decode for the vendors' packages ({e:#})");
+                return false;
+            }
+            _ => return false,
+        };
+        if !crate::investment::packages::offer(&mut object, &waiting) {
+            return false;
+        }
+        let summary = summarize(&object, &self.curves);
+        let c = self.chr_mut();
+        c.profile_object = Some(object);
+        c.summary = Some(summary);
+        c.profile_stale = true;
+        true
     }
 
     /// Sign-on after a weekly reset: the allegiance of the week before no longer holds a change back (its flags hide the offers).
@@ -2283,6 +2313,15 @@ impl Store {
         c.profile_object = Some(object);
         c.profile_stale = true;
         true
+    }
+
+    /// The sales without a price this character was given ([`crate::vendors::purchase::free_key`]).
+    pub fn free_taken(&self) -> std::collections::BTreeSet<(u8, u16)> {
+        let sale = |k: &String| {
+            let (vendor, sale) = k.strip_prefix(crate::vendors::purchase::FREE_KEY)?.split_once('.')?;
+            Some((vendor.parse().ok()?, sale.parse().ok()?))
+        };
+        self.chr().attributes.keys().filter_map(sale).collect()
     }
 
     /// The rank of every progression by its hash: the higher of the store's total and what `profile` holds (none is
@@ -2885,6 +2924,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                 // After the item check: it may have just written an element.
                 s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass")), regrid_subclass);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
+                s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages")));
                 s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
                 s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks")));
@@ -3091,7 +3131,8 @@ fn ready_profile(s: &mut Store, player: &str) -> usize {
     let slots = s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots-other")));
     let unlocks = s.carry_unlocks_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-unlocks-other")));
     let week = s.end_allegiance_week_at_signon(crate::investment::allegiance::week_of(unix_now()), |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-allegiance-other")));
-    if light || slots || unlocks || week {
+    let offers = s.offer_packages_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-packages-other")));
+    if light || slots || unlocks || week || offers {
         if let Err(e) = reencode(s) {
             tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
         }
@@ -12261,6 +12302,28 @@ mod tests {
         s.add_reputation("faction_fotc_vanguard", 250);
         s.add_reputation("faction_pvp", 250);
         assert_eq!((s.chr().progress["faction_fotc_vanguard"], s.chr().progress["faction_pvp"]), (525, 250));
+    }
+
+    /// #2173: a new rank turns its vendor's offer on, and a store from before the offers gets them at sign-on.
+    #[test]
+    fn a_new_rank_offers_its_package() {
+        let d = tempdir("offers");
+        let mut s = open(&d.0, &Sources::default());
+        s.set_profile(b"p1", "push");
+        s.adopt_object(b"p1", profile_object()).unwrap();
+        let at = layout::COMPLETIONS + 1176;
+        let offered = |s: &Store| s.chr().profile_object.as_ref().unwrap()[at];
+        s.add_reputation("faction_fotc_vanguard", 1_400);
+        assert_eq!(offered(&s), 0, "no rank yet");
+        s.add_reputation("faction_fotc_vanguard", 100);
+        assert_eq!(offered(&s), 2);
+        assert_eq!(s.chr().profile_object.as_ref().unwrap()[layout::COMPLETIONS + 154], 2, "the Director's note is off");
+        // Saved without the flag: at sign-on it is there again, once.
+        s.set_profile(b"p2", "push");
+        s.adopt_object(b"p2", profile_object()).unwrap();
+        assert_eq!(offered(&s), 0);
+        assert!(s.offer_packages_at_signon(|_| panic!("decoded already")) && offered(&s) == 2);
+        assert!(!s.offer_packages_at_signon(|_| panic!("nothing to change")));
     }
 
     /// #2345: a supporter's faction grows with the Vanguard and the Crucible, and the week's allegiance is over after the reset.

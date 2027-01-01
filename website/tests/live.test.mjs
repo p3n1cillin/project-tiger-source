@@ -2,19 +2,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile,readdir} from 'node:fs/promises';
-import {fileURLToPath} from 'node:url';
+import {readFile} from 'node:fs/promises';
 import {randomBytes} from 'node:crypto';
 import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 const C={works:32,total:653,kinds:{story:{works:2,partial:10,total:158},strike:{works:1,partial:5,total:215}}};
 import {missionTracker,missionTeaser,labNote,labTime} from '../worker/mission.mjs';
+import {workerModules,migrations} from './worker.mjs';
 
 async function worker(t,outbound=async()=>new Response('',{status:404})){
  const publish=randomBytes(32).toString('hex'),live=randomBytes(32).toString('hex');
- const modules=await Promise.all(['index','validation','discovery','mail','audience','mission','discord-bot','discord-automation','discord-updates','bug-triage','chat-triage','mission-notes','github','live-data','reports','tester-keys','tester-relay','tester-account','tester-link','friends','clans','source-docs','fleet-status','known-github','bug-intake','referrals','growth','social','live','releases','client-knobs','notice','mission-status','completions','status-embeds'].map(async name=>({type:'ESModule',path:fileURLToPath(new URL('../worker/'+name+'.mjs',import.meta.url)),contents:await readFile(new URL('../worker/'+name+'.mjs',import.meta.url),'utf8')})));
+ const modules=await workerModules();
  const mf=new Miniflare(convertV4MiniflareOptions({modules,scriptPath:modules[0].path,compatibilityDate:'2026-10-05',d1Databases:['DB'],bindings:{PUBLISH_TOKEN:publish,LIVE_TOKEN:live,DISCORD_DEVBLOG_WEBHOOK:'https://discord.com/api/webhooks/100000000000000001/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'},outboundService:outbound,serviceBindings:{ASSETS:async()=>new Response('',{status:404})}}));t.after(()=>mf.dispose());
  const db=await mf.getD1Database('DB');
- for(const name of (await readdir(new URL('../migrations/',import.meta.url))).filter(n=>n.endsWith('.sql')).sort())for(const sql of (await readFile(new URL('../migrations/'+name,import.meta.url),'utf8')).split(';').filter(v=>v.trim()))await db.prepare(sql).run();
+ for(const sql of await migrations())await db.prepare(sql).run();
  const post=(body,token=live,headers={})=>mf.dispatchFetch('https://d1reimagined.com/api/internal/live',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
  const unmapped=(token=live)=>mf.dispatchFetch('https://d1reimagined.com/api/internal/live',{headers:{Authorization:'Bearer '+token}});
  return {db,post,publish,unmapped,get:p=>mf.dispatchFetch('https://d1reimagined.com'+p)};

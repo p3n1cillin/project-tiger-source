@@ -1390,6 +1390,16 @@ fn social_buy_apply(st: &mut State, vendor: u8, sale: u16, stamp: u64, opts: cra
         None
     };
     publish(st, sidecar.map(|s| with_perks(p.item.content, s)), &format!("purchase: {}", p.what), None)?;
+    if st.sales.get(&(vendor, sale)).is_some_and(crate::vendors::purchase::pays_out) {
+        // Free and given once: on the character's record, so that it holds after a restart too.
+        let noted = crate::player_store::with_store(|s| {
+            s.set_character_attribute(&crate::vendors::purchase::free_key(vendor, sale), true.into());
+            s.save_now("a free sale was given")
+        });
+        if let Some(Err(e)) = noted {
+            tracing::warn!("      ⛔ vendor {vendor} sale {sale} was given for nothing and is NOT on the record: {e:#}");
+        }
+    }
     crate::social_hooks::bridge_progressions();
     Ok(p.what)
 }

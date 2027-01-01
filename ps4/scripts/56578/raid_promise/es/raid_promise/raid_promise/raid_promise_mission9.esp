@@ -19,6 +19,7 @@ encounter_handle raid_promise_guard
 
 bool defending = false
 
+bool seq_at_f3ef63b0 = false  # recorded sequences
 script sc_turrets():
     for t in turret:
         t.raise()
@@ -72,9 +73,22 @@ script main():
         for t in turret:
             t.retire()
     pt_boss_start.raid_encounter_cleared("guard_phase")
+    seq_at_f3ef63b0 = true  # recorded sequences
     chest_rewards.reveal()
     o_alpha_strike_lights.create()
     o_boss_start.create()
     pt_boss_start.reset_for_new_entry()
     sleep_until(pt_boss_start.is_triggered())
     po_guard.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(po_guard.seq_is_up())
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x3efaf")
+
+@startup()
+script seq_cue_2():
+    sleep_until(seq_at_f3ef63b0)
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0xee9c5f34", "music", "0x17efaf")
+# end of recorded sequences

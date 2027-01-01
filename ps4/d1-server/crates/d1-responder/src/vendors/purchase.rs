@@ -15,6 +15,8 @@
 //! Checks, in order, each refusing with the game's own `VendorItemStatus`:
 //! 1. the sale exists, and the vendor is not a package or preview (`inhibitBuying`): NotAvailable. Nor
 //!    is it a quest's reward without a price, which the quest's turn-in gives (904): NotAvailable;
+//!    A sale without a price that the vendor's conversation gives, or that a package's preview lists, is not bought either, and one
+//!    that can be turned into materials is given once a character ([`free_refused`], [`pays_out`]): NotAvailable;
 //! 2. the vendor offers it now ([`super::rotation`]; Xûr off his weekend): OutsidePurchaseWindow;
 //! 3. the sale's `requiredLevel` (manifest) and the level its own condition asks for against the character's
 //!    level: NoProgression. Not where the first is only the level to wear the item, nor for a sale that
@@ -43,6 +45,47 @@ const HOLD_ONE: &[u8] = &[0x0c, 0x0d, 0x19, 0x1b, 0x1c, 0x1e];
 
 /// The bucket of mission items (`BUCKET_MISSION`).
 const MISSION: u8 = 0x0f;
+
+/// The bucket of the subclasses.
+const SUBCLASS: u8 = 0x06;
+
+/// Whether a sale costs nothing.
+fn is_free(sold: &Sale) -> bool {
+    sold.costs.iter().all(|c| c.1 == 0)
+}
+
+/// Whether a sale costs nothing and gives something that adds up: gear with materials in it, or a stack of consumables, materials
+/// or currency. The server gives such a sale once a character (#1773). shortcut: the original kept a flag for some of them (the
+/// conversation's "not taken yet") and chose the others' time itself; once a character is ours.
+pub(crate) fn pays_out(sold: &Sale) -> bool {
+    is_free(sold)
+        && if sold.instanced { !crate::social_hooks::yields_of(sold.item).is_empty() } else { matches!(sold.bucket, 0x01 | 0x05 | 0x1f..=0x23) }
+}
+
+/// The character's record that a free sale was given (`player_store`'s attributes).
+pub(crate) fn free_key(vendor: u8, sale: u16) -> String {
+    format!("{FREE_KEY}{vendor}.{sale}")
+}
+pub(crate) const FREE_KEY: &str = "investment.free.";
+
+/// Why a sale without a price is not given to who buys it: it is hidden from purchase (the vendor's conversation gives it, a 904),
+/// the vendor is a preview the manifest has no row for (78 to 95: what a bundle holds), or it was given already.
+/// Quests, bounties, missions and subclasses are held once each and left alone.
+fn free_refused<S: PlayerStore + ?Sized>(s: &S, m: &Market, vendor: u8, sale: u16, sold: &Sale) -> Option<String> {
+    if !is_free(sold) || [MISSION, SUBCLASS, store::BOUNTIES, store::QUESTS].contains(&sold.bucket) {
+        return None;
+    }
+    let hidden = || m.t.rules.get(&(vendor, sale)).and_then(|r| m.t.categories.get(&(vendor, r.category))).is_some_and(|c| c.hide);
+    if m.vendor(vendor).is_none() {
+        Some(format!("vendor {vendor} is a preview: its sale {sale} is not for taking"))
+    } else if hidden() {
+        Some(format!("sale {vendor}.{sale} is hidden from purchase: the vendor's conversation gives it"))
+    } else if pays_out(sold) && s.free_taken(vendor, sale) {
+        Some(format!("sale {vendor}.{sale} costs nothing and was given already"))
+    } else {
+        None
+    }
+}
 
 /// The level `sale` asks for, when a character of `level` is short of it. A level the item itself needs is about
 /// wearing it, not about buying it: the client shows it at the top of the item's card and still offers "Acquire"
@@ -131,6 +174,9 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
     if sold.costs.is_empty() && crate::investment::starter_quest::is_reward(vendor, sale) {
         return refuse(Status::NotAvailable, format!("sale {vendor}.{sale} is a quest's reward: its turn-in (904) gives it"));
     }
+    if let Some(why) = free_refused(s, m, vendor, sale, &sold) {
+        return refuse(Status::NotAvailable, why);
+    }
     if opts.check_stock && v.is_some() && !rotation::offered(m.t, vendor, clock.minutes()).contains(&sale) {
         let st = if m.kind(vendor) == Kind::Xur { Status::OutsidePurchaseWindow } else { Status::NotAvailable };
         return refuse(st, format!("vendor {vendor} does not offer sale {sale} this period"));
@@ -214,6 +260,9 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
         }
         _ => None,
     };
+    if pays_out(&sold) {
+        work.take_free(vendor, sale);
+    }
     if m.kind(vendor) == Kind::Gunsmith {
         armsday::record(&mut work, m, chr, vendor, sale, &title, clock);
     }
@@ -696,6 +745,34 @@ mod tests {
             assert_eq!(format!("{s:?}"), before, "{v}.{k}");
         }
         assert_eq!(rewards, 245);
+    }
+
+    /// Every sale without a price: whatever is given can't be had again for materials. Only Eris's five pieces are given at all, once
+    /// each; the rest that would pay out is hidden from purchase, in a preview, or asks for something.
+    #[test]
+    fn no_free_sale_can_be_repeated_for_materials() {
+        let m = market();
+        let mut keys: Vec<_> = m.sales.iter().filter(|(_, x)| pays_out(x)).map(|(k, _)| *k).collect();
+        keys.sort_unstable();
+        let mut given = Vec::new();
+        for &(v, k) in &keys {
+            let mut s = crate::store::tests::wire();
+            if buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).is_ok() {
+                given.push((v, k));
+                let before = format!("{s:?}");
+                let again = buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err();
+                assert!(again.status == Status::NotAvailable && again.why.contains("given already"), "{v}.{k}: {again}");
+                assert_eq!(format!("{s:?}"), before, "{v}.{k}");
+            }
+        }
+        assert_eq!(given, (0..5).map(|k| (30, k)).collect::<Vec<_>>());
+        assert!(keys.len() > 250, "{}", keys.len());
+        // A preview gives nothing at all, and what is held once is still given.
+        for (&(v, k), _) in m.sales.iter().filter(|(k, _)| (78..=95).contains(&k.0)) {
+            assert_eq!(buy(&mut crate::store::tests::wire(), &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).map_err(|e| e.status), Err(Status::NotAvailable), "{v}.{k}");
+        }
+        let shell = buy(&mut crate::store::tests::wire(), &m, CHR, 29, 58, at(WEDNESDAY), ANY_STOCK).unwrap();
+        assert_eq!(shell.bucket, 0x0e, "the Speaker's Frontier Shell, which gives nothing back");
     }
 
     /// Every priced sale that stores nothing either grants a bounty's rewards or is refused with

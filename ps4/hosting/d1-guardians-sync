@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""d1-guardians-sync — every five minutes (d1-guardians-sync.timer), as root.
+Sends the website what a player's own page shows (PUT /api/internal/guardians, website/worker/guardians.mjs): class, level, Light,
+worn gear, faction ranks, quests and bounties held, finished raids and strikes, for each tester account whose Guardians on the
+shared servers were saved since the last time. Reads the saves only. The profile is the decoded one the responder keeps in them, so
+no game file is needed. Everything is read by tools/item_manager from the release that is current; the names of the items are its
+public item list (README.md, D1H_PRIVATE/item-names), and without that list nothing is sent.
+What was sent is remembered by the save's time in STATE; remove that file to send everything again."""
+import base64, json, os, re, sys, urllib.request
+STORE = '/srv/d1-relay/store/together'
+KEYS = '/srv/d1-relay/keys.json'
+STATE = '/var/lib/d1-guardians/sent.json'
+CURRENT = os.environ.get('D1H_CURRENT', '/srv/d1/current')
+NAMES = os.environ.get('D1_DIM_MANIFEST_DIR', '/srv/d1/private/item-names')
+BATCH, MOST, TOO_BIG = 10, 40, 64 << 20
+WORN = {6: 'Subclass', 2: 'Primary', 3: 'Special', 4: 'Heavy', 14: 'Ghost', 7: 'Helmet', 8: 'Gauntlets', 9: 'Chest', 10: 'Legs',
+        11: 'Class item', 36: 'Artifact'}  # bucket -> what the page calls it, in its order
+# The reputations of progression-curves.tsv that are a faction's rank.
+FACTIONS = {'faction_fotc_vanguard': 'Vanguard', 'faction_pvp': 'Crucible', 'faction_cryptarch': 'Cryptarch', 'faction_eris': "Crota's Bane",
+            'faction_pvp_dead_orbit': 'Dead Orbit', 'faction_pvp_future_war_cult': 'Future War Cult', 'faction_pvp_new_monarchy': 'New Monarchy',
+            'faction_event_iron_banner': 'Iron Banner', 'r1_s3_factions_queen': "Queen's Wrath", 'r1_s3_factions_fallen': 'House of Judgment',
+            'r1_s4_factions_gunsmith': 'Gunsmith'}
+
+
+def rows(path):
+    with open(path, encoding='utf-8') as f:
+        lines = [line.rstrip('\n').split('\t') for line in f if not line.startswith('#')]
+    return [dict(zip(lines[0], r)) for r in lines[1:]]
+
+
+def load_tool(repo):
+    """The item manager of the release, in hosted mode: it looks for nothing by itself and fetches nothing."""
+    os.environ.update(D1_ITEMS_HOSTED='1', D1_ITEM_MANAGER_DATA=os.path.dirname(STATE), D1_DIM_MANIFEST_DIR=NAMES)
+    sys.path.insert(0, os.path.join(repo, 'tools', 'item_manager'))
+    import item_manager as m
+    m.ITEMS = m.load_items()
+    return m
+
+
+def tables(repo):
+    social = os.path.join(repo, 'ps4', 'd1-server', 'crates', 'd1-responder', 'data', 'social')
+    curves = rows(os.path.join(repo, 'ps4', 'fixtures', '56578', 'progression', 'progression-curves.tsv'))
+    return {'activities': {r['index']: (r['type_name'], r['name']) for r in rows(os.path.join(social, 'activities.tsv')) if r['type_name'] in ('Raid', 'Strike')},
+            'held': {int(r['content']): 'bounty' if r['item_type'] == '4' else 'quest' for r in rows(os.path.join(social, 'bounties.tsv'))},
+            'factions': [(FACTIONS[c['name']], c['runtime_index'], [int(s) for s in c['steps'].split(',')], c['repeat_last'] == '1')
+                         for name in FACTIONS for c in curves if c['name'] == name]}
+
+
+def rank(steps, repeat_last, progress):
+    """As the responder's Curve::level: a repeating curve goes on with its last step."""
+    level = 0
+    for s in steps:
+        if progress < s:
+            return level
+        progress -= s
+        level += 1
+    return level + (progress // steps[-1] if repeat_last and steps[-1] else 0)
+
+
+def guardian(m, t, c):
+    """One character as the page shows it, or None while its save has no decoded profile."""
+    if not c.get('profile_object') or not c.get('summary'):
+        return None
+    obj, s = base64.b64decode(c['profile_object']), c['summary']
+    if len(obj) != m.PROFILE_BYTES:
+        return None
+    name = lambda content: m.ITEMS.get(content, {}).get('name', '')
+    slots = {m.instance_slot(obj, inst) for inst in m.equipped(obj) if inst} - {None}
+    worn = {m.bucket_of_slot(slot): name(m.entry(obj, slot)[0]) for slot in slots}
+    held = {'quest': [], 'bounty': []}
+    for _, content, _, _ in s.get('inventory', []):
+        if content in t['held'] and name(content):
+            held[t['held'][content]].append(name(content)[:80])
+    finished = {}
+    for index, done in c.get('completions', {}).items():
+        if index in t['activities']:
+            finished[t['activities'][index]] = finished.get(t['activities'][index], 0) + done['count']
+    return {'class': m.guardian_class(obj) or '', 'level': s['level'], 'light': c.get('light'),
+            'gear': [[label, worn[b][:80]] for b, label in WORN.items() if worn.get(b)],
+            'factions': [[label, rank(steps, repeat, s['progressions'][i])] for label, i, steps, repeat in t['factions'] if i in s.get('progressions', {})],
+            'quests': sorted(held['quest'])[:MOST], 'bounties': sorted(held['bounty'])[:MOST],
+            'finished': [[kind, what, n] for (kind, what), n in sorted(finished.items())][:MOST]}
+
+
+def saves(store, keys):
+    """Tester account -> its save file on the shared servers. The responder's identities.json says which Guardians are whose by
+    the tester id; a player it knows by name alone is left out, as that name may have been somebody else's."""
+    with open(os.path.join(store, 'identities.json'), encoding='utf-8') as f:
+        ids = json.load(f)
+    out = {}
+    for k in keys:
+        who = ids['players'].get(ids.get('owners', {}).get(k['tester']))
+        if who and re.fullmatch(r'a[0-9a-f]{12}', k.get('account') or ''):
+            path = os.path.join(store, f"account-{int(who['account'], 16):016x}.json")
+            if os.path.isfile(path) and not os.path.islink(path) and os.path.getsize(path) < TOO_BIG:
+                out[k['account']] = path
+    return out
+
+
+def changed(m, t, found, sent):
+    """(account, the save's time, its Guardians) of each account to send; no Guardians for one whose save is gone."""
+    for account, path in sorted(found.items()):
+        at = os.stat(path).st_mtime_ns
+        if sent.get(account) == at:
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                rec = json.load(f)
+            playing = rec.get('playing')
+            order = sorted(rec.get('characters', {}).items(), key=lambda kc: (kc[0] != playing, kc[0]))
+            yield account, at, [g for g in (guardian(m, t, c) for _, c in order) if g][:3]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:  # one odd save must not stop the others
+            print(f'one save was not read: {type(e).__name__}', file=sys.stderr)
+    for account in sorted(set(sent) - set(found)):
+        yield account, None, []
+
+
+def main():
+    base = os.environ.get('D1_SITE_INTERNAL_API', '')
+    if not base.endswith('/'):
+        sys.exit('d1-guardians-sync: D1_SITE_INTERNAL_API is not set')
+    with open('/etc/d1-relay/keys-feed.token') as f:
+        token = f.read().strip()
+    with open(KEYS, encoding='utf-8') as f:
+        found = saves(STORE, json.load(f)['keys'])
+    try:
+        with open(STATE, encoding='utf-8') as f:
+            sent = json.load(f)
+    except (OSError, ValueError):
+        sent = {}
+    if {a: os.stat(p).st_mtime_ns for a, p in found.items()} == sent:
+        return
+    repo = os.path.join(os.path.realpath(CURRENT), 'repo')
+    m, t = load_tool(repo), tables(repo)
+    if not any(i['name'] for i in m.ITEMS.values()):
+        sys.exit(f'd1-guardians-sync: no item names in {NAMES} (README.md): nothing was sent')
+    todo = list(changed(m, t, found, sent))
+    for n in range(0, len(todo), BATCH):
+        part = todo[n:n + BATCH]
+        req = urllib.request.Request(base + 'guardians', method='PUT', data=json.dumps({'guardians': {a: g for a, _, g in part}}).encode(),
+                                     headers={'Authorization': 'Bearer ' + token, 'User-Agent': 'd1-guardians-sync'})
+        urllib.request.urlopen(req, timeout=20).close()
+        for account, at, _ in part:
+            sent.pop(account, None) if at is None else sent.__setitem__(account, at)
+        with open(STATE + '.new', 'w', encoding='utf-8') as f:
+            json.dump(sent, f)
+        os.replace(STATE + '.new', STATE)
+    print(f'{len(todo)} account(s) sent')
+
+
+if __name__ == '__main__':
+    main()
