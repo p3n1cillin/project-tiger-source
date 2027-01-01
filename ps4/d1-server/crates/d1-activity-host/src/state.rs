@@ -1693,7 +1693,7 @@ impl ActivityInstance {
                     if let Some((_, place)) = crate::gather::report(image) {
                         self.gathered.insert(place);
                     }
-                    self.pay_opened(o, image);
+                    self.pay_opened(o, image, types);
                     self.keep_gold_chest(types);
                 }
                 crate::world_loot::Report::Again(o) => tracing::info!("gathered: {o:?}: this player opened it before; nothing is paid"),
@@ -1719,7 +1719,7 @@ impl ActivityInstance {
         if self.gathered.len() >= crate::gather::PLACES_MAX || !self.gathered.insert(place) {
             return tracing::info!("gathered: {opened:?} at {at:?}: paid before (or {} places paid already)", crate::gather::PLACES_MAX);
         }
-        self.pay_opened(opened, image);
+        self.pay_opened(opened, image, types);
         self.keep_gold_chest(types);
     }
 
@@ -1832,7 +1832,7 @@ impl ActivityInstance {
         Some(says)
     }
 
-    fn pay_opened(&mut self, opened: crate::gather::Opened, image: &[u8]) {
+    fn pay_opened(&mut self, opened: crate::gather::Opened, image: &[u8], types: &[u32]) {
         let (Some(id), Some((_, place))) = (self.joined_identity().map(<[u8]>::to_vec), crate::gather::report(image)) else { return };
         let at = place.map(f32::from_bits);
         let who = crate::rewards::CharacterRef { identity: id };
@@ -1868,10 +1868,11 @@ impl ActivityInstance {
             stacks.push(coins);
         }
         tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}: {stacks:?}", self.activity_name);
+        let word = crate::gather::word(opened, types);
         if let Some(cfg) = &self.script_config {
-            crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
+            crate::script_bridge::pay_gathered(&cfg.rewards, &who, &stacks, word);
         } else if let Some(forwarder) = &self.step_forwarder {
-            crate::script_bridge::pay_stacks(forwarder, &who, &stacks);
+            crate::script_bridge::pay_gathered(forwarder, &who, &stacks, word);
         } else {
             tracing::warn!("gathered: no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL); nothing is paid");
         }
@@ -5477,7 +5478,7 @@ mod tests {
         let until = Instant::now() + Duration::from_secs(5);
         let text = loop {
             let text = std::fs::read_to_string(&path).unwrap_or_default();
-            if text.matches('\n').count() == 5 { break text; }
+            if text.matches('\n').count() == 7 { break text; }
             assert!(Instant::now() < until, "{text:?}");
             std::thread::sleep(Duration::from_millis(5));
         };
@@ -5490,7 +5491,8 @@ mod tests {
         assert!(i.gathered.len() == 3 && (3..=7).contains(&i.prison_coins), "{}", i.prison_coins);
         i.on_client_message(&join, now);
         assert_eq!(i.prison_coins, 0);
-        let [chest, gold, gone, node, ghost] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        let [chest, counted, gold, gone, node, picked, ghost] = text.trim().lines().collect::<Vec<_>>()[..] else { panic!("{text}") };
+        assert!(counted.ends_with(" medal chest") && picked.ends_with(" medal node"), "{counted} {picked}");
         assert!(gold.ends_with(" source=gold-chest chest=gold:earth:276"), "{gold}");
         assert!(gone.ends_with(" discovered 276"), "{gone}");
         assert!(ghost.starts_with("as ") && ghost.ends_with(" found 1225"), "{ghost}");

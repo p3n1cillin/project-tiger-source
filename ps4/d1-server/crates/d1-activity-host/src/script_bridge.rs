@@ -1768,6 +1768,16 @@ pub(crate) fn pay_stacks(rewards: &Mutex<dyn ActivityRewards + Send>, who: &Char
     }
 }
 
+/// What a chest or a node pays, and its word for the goals that count it ([`crate::gather::word`]).
+pub(crate) fn pay_gathered(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, stacks: &[(u32, u32)], word: Option<&str>) {
+    pay_stacks(rewards, who, stacks);
+    if let (Some(word), Ok(mut rewards)) = (word, rewards.lock()) {
+        if let Err(e) = rewards.medal(who, word, 0) {
+            tracing::warn!("{word} for {who:?}: {e}");
+        }
+    }
+}
+
 /// The Prison's large chest, opened in `activity` (`D1_AH_GATHER_REWARDS`).
 pub(crate) fn pay_prison_chest(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, activity: u32) {
     if let Ok(mut rewards) = rewards.lock() {
