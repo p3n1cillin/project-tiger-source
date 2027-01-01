@@ -142,6 +142,41 @@ fn cast_frames(
     Ok(Some(d1_activity_host::state::CastFrames { authority, team0: build(0)?, team_minus1: build(-1)?, personal: personal(&bare) }))
 }
 
+/// What a `D1_AH_WORLD_TABLE` line's activity `index` is served with: the world `known` and the sensor `list`.
+fn table_world(
+    index: u16,
+    known: &d1_activity_host::worlds::KnownWorld,
+    group: u32,
+    start_region: Option<u32>,
+    list: &str,
+    params: &d1_oracle::sensor::SensorPhaseUpdate,
+) -> anyhow::Result<d1_activity_host::state::ServedWorld> {
+    let mut world_params = params.clone();
+    if world_params.authority.is_none() {
+        world_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
+    }
+    let build = |team: i32| {
+        let p = d1_activity_host::sensor_list::params_for_list(&world_params, group, team, list)
+            .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e:#}", known.name))?;
+        Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
+    };
+    let (team0, team_minus1) = (build(0)?, build(-1)?);
+    let cast = cast_frames(known.name, &world_params, group, list, |bare| d1_activity_host::generated::named_frames(bare, group, list))?;
+    Ok(d1_activity_host::state::ServedWorld {
+        name: known.name.to_string(),
+        checksum: known.checksum,
+        bubble_count: known.bubble_count,
+        chosen: known.chosen.to_vec(),
+        start_region,
+        public_regions: Vec::new(),
+        team0,
+        team_minus1,
+        personal: d1_activity_host::generated::named_frames(&world_params, group, list),
+        cast,
+        pregame: None,
+    })
+}
+
 /// One `D1_AH_WORLD_TABLE` line: `index world sensor_group sensor_file [start_region]`. With `xur` the
 /// world with him at that place, `None` when it has no such place.
 fn hand_row(
@@ -174,36 +209,13 @@ fn hand_row(
         }
         None => list,
     };
-    let mut world_params = params.clone();
-    if world_params.authority.is_none() {
-        world_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
-    }
-    let build = |team: i32| {
-        let p = d1_activity_host::sensor_list::params_for_list(&world_params, group, team, &list)
-            .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e:#}", f[3]))?;
-        Ok::<_, anyhow::Error>(d1_activity_host::codec::SchemaCodec::build_sensor(&p)?)
-    };
-    let (team0, team_minus1) = (build(0)?, build(-1)?);
     if xur.is_none() {
         tracing::info!(
             "⭐ world table: index {index} -> {} ({} sensor clients, group {group:#010x})",
             known.name, d1_activity_host::sensor_list::params_for_list(params, group, 0, &list)?.clients.len()
         );
     }
-    let cast = cast_frames(known.name, &world_params, group, &list, |bare| d1_activity_host::generated::named_frames(bare, group, &list))?;
-    let world = d1_activity_host::state::ServedWorld {
-        name: known.name.to_string(),
-        checksum: known.checksum,
-        bubble_count: known.bubble_count,
-        chosen: known.chosen.to_vec(),
-        start_region,
-        public_regions: Vec::new(),
-        team0,
-        team_minus1,
-        personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
-        cast,
-        pregame: None,
-    };
+    let world = table_world(index, known, group, start_region, &list, params)?;
     Ok(Some((index, world)))
 }
 
@@ -882,6 +894,8 @@ fn main() -> anyhow::Result<()> {
                             (Err(e), _) | (_, Err(e)) => tracing::error!("⛔ D1_AH_TEAM0_ACTIVITIES: {e}"),
                         }
                     }
+                    // The ordinary Tower's list (activity 0), whose people the events' Towers have too.
+                    let mut tower_list: Option<String> = None;
                     // ⭐ D1_AH_WORLD_TABLE=<file>: `activity_index world sensor_group sensor_file` per
                     // line; a relative sensor_file is taken from the table's folder. Each world must be
                     // a known world (checksum, bubbles, chosen); its sensor frame is built here for
@@ -893,6 +907,10 @@ fn main() -> anyhow::Result<()> {
                             world_table.extend(hand_row(&path, line, &params, None)?);
                             for place in &d1_activity_host::xur::TOWER {
                                 xur_worlds.entry(place.name).or_default().extend(hand_row(&path, line, &params, Some(place))?);
+                            }
+                            let f: Vec<&str> = line.split_whitespace().collect();
+                            if f[0] == "0" {
+                                tower_list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(&path, f[3])).ok();
                             }
                         }
                     }
@@ -917,6 +935,30 @@ fn main() -> anyhow::Result<()> {
                         let player_bundle = d1_activity_host::generated::player_bundle_enabled();
                         if player_bundle {
                             tracing::info!("⭐ D1_AH_WORLDS_PLAYER_BUNDLE: generated worlds serve the joining player's bundle");
+                        }
+                        // The Tower of the event that is on: as the ordinary one's row, in its own world. Only that one, as a Tower's
+                        // frames are the slowest to build.
+                        let towers = d1_activity_host::playlist_entries::served_now(d1_activity_host::tower_variants::PLAYLIST);
+                        if let (Some(list), Some(tower)) = (&tower_list, world_table.get(&0).cloned()) {
+                            let known = d1_activity_host::worlds::lookup(&tower.name).expect("the world of activity 0's row");
+                            for p in plans.iter().filter(|p| towers.contains(&p.index) && d1_activity_host::tower_variants::is_variant(&p.world.name)) {
+                                let served = |list: &str| -> anyhow::Result<_> {
+                                    let list = d1_activity_host::tower_variants::list(&generated, &p.world.name, list);
+                                    Ok(d1_activity_host::state::ServedWorld {
+                                        name: p.world.name.clone(),
+                                        checksum: p.world.checksum,
+                                        bubble_count: p.world.bubble_count,
+                                        chosen: p.world.chosen.clone(),
+                                        ..table_world(0, known, p.group, tower.start_region, &list, &params)?
+                                    })
+                                };
+                                world_table.insert(p.index, served(list)?);
+                                for place in &d1_activity_host::xur::TOWER {
+                                    if let Some(list) = place.stand(list) {
+                                        xur_worlds.entry(place.name).or_default().insert(p.index, served(&list)?);
+                                    }
+                                }
+                            }
                         }
                         for p in plans {
                             if world_table.contains_key(&p.index) {

@@ -99,6 +99,23 @@ pub fn members(playlist: u32) -> Vec<u32> {
     committed().lists.get(&playlist).map(|(_, list)| list.iter().map(|e| e.activity_hash).collect()).unwrap_or_default()
 }
 
+/// The flags the responder serves at this moment: `D1_UNLOCK_FLAGS`, the Iron Banner's and the seasonal events'.
+fn served_flags() -> HashSet<u16> {
+    let mut set: HashSet<u16> = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
+    // shortcut: as the responder serves them at this moment; a host that stays up into or out of the Iron Banner's week or a
+    // seasonal event keeps the Iron Temple and the Tower it started with.
+    let now = u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0);
+    set.extend(d1_bap::iron_banner::flags(now).into_iter().chain(d1_bap::seasons::flags(now)));
+    set
+}
+
+/// The activities of `playlist` whose flags the server serves now.
+pub fn served_now(playlist: u32) -> Vec<u16> {
+    let set = served_flags();
+    let list = committed().lists.get(&playlist).map(|(_, list)| &list[..]).unwrap_or_default();
+    list.iter().filter(|e| holds(&e.needs, &|f| set.contains(&f)) == Some(true)).map(|e| e.activity).collect()
+}
+
 /// The week of `activity` at `now` (unix seconds), where its playlist lists it alone, once for each week: the place of the entry the
 /// content's calendar has on. The Challenge of the Elders (337, 338) is the only one: which bosses it has, and beside them its
 /// modifiers ([`d1_bap::modifier_weeks`]), go by it. The calendar has sixteen weeks; after them it starts over, as a player's guide to
@@ -161,11 +178,7 @@ impl PlaylistEntries {
             let p = dir.join(name);
             std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))
         };
-        let mut set: HashSet<u16> = std::env::var("D1_UNLOCK_FLAGS").unwrap_or_default().split(',').filter_map(|f| f.trim().parse().ok()).collect();
-        // shortcut: as the responder serves them at this moment; a host that stays up into or out of the Iron Banner's week keeps the
-        // Iron Temple it started with.
-        set.extend(d1_bap::iron_banner::flags(u64::try_from(d1_bap::modifier_weeks::now()).unwrap_or(0)));
-        Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, set)
+        Self::parse(&read("playlist-entries.tsv")?, &read("playlist-flags.tsv")?, wanted, served_flags())
     }
 
     /// Every list: the playlist's hash and index, and for each entry in the client's order its activity, its weight and whether

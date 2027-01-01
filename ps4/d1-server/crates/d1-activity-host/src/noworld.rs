@@ -232,11 +232,21 @@ pub fn strike_playlists_on() -> bool {
 /// order. A member needs a world, a weight and its flags; where no member's flags are set, all count (a Nightfall's flag is its
 /// week's, which the host does not know). One per world, and only worlds in `scripted` unless the playlist has none. The
 /// Crucible's playlists are left out: they pick a map and a mode.
+///
+/// The Tower's names the ordinary Tower itself, and is here only while a seasonal event's entry holds. Ours: of two events at a
+/// time the later in the list has it (the Dawning before Sparrow Racing).
 pub fn strike_playlists(table: &[ActivityRow], lists: &PlaylistEntries, scripted: &HashSet<String>) -> HashMap<u32, Vec<u16>> {
     let by_index: HashMap<u16, &ActivityRow> = table.iter().map(|r| (r.index, r)).collect();
     let world = |index: &u16| by_index.get(index).and_then(|r| r.world.as_deref());
     let mut out = HashMap::new();
-    for (hash, index, entries) in lists.lists().filter(|(_, index, _)| world(index).is_none()) {
+    for (hash, index, entries) in lists.lists() {
+        if let Some(own) = world(&index) {
+            let other = entries.iter().rev().find(|e| e.1 > 0.0 && e.2 && world(&e.0).is_some_and(|w| w != own));
+            if let Some(other) = other.filter(|_| !own.starts_with("pvp_")) {
+                out.insert(hash, vec![other.0]);
+            }
+            continue;
+        }
         let mut all: Vec<(&str, u16, bool)> =
             entries.iter().filter(|e| e.1 > 0.0).filter_map(|&(activity, _, on)| Some((world(&activity)?, activity, on))).collect();
         if all.iter().any(|m| m.0.starts_with("pvp_")) {
@@ -293,7 +303,7 @@ mod tests {
         let entry = |list: &str, place: u16, activity: u16, weight: u16| format!("{list}\t{place}\t{weight}\t{activity}\t0x{activity:x}\t0xc1\t-\n");
         let text = [(1, 1), (2, 1), (3, 0), (4, 1), (98, 1)].iter().enumerate().map(|(n, &(a, w))| entry("280\t0xa0", n as u16, a, w)).collect::<String>()
             + &entry("98\t0xc0", 0, 5, 1)
-            + &entry("0\t0xd0", 0, 1, 1);
+            + &entry("0\t0xd0", 0, 1, 1).replace("-\n", "1:5\n");
         let lists = PlaylistEntries::parse(&text, "", &|_| true, HashSet::new()).unwrap();
         let of = |w: &[&str]| strike_playlists(&table, &lists, &w.iter().map(|w| w.to_string()).collect());
         assert_eq!(of(&["strike_c", "strike_b"]), HashMap::from([(0xA0, vec![4])]), "weight 0 is never picked");
@@ -323,6 +333,11 @@ mod tests {
         // A Nightfall is a week's; a strike list holds a strike once, Echo Chamber only where it is owned.
         assert_eq!((lists[&0x4D11_B2E4].len(), lists[&0x5A75_F57D].len(), of("", &[833])[&0x5A75_F57D].len()), (16, 14, 15));
         assert!(!lists.contains_key(&0x8AE8_DA69), "the Tower has a world of its own");
+        // Each event's Tower, and the Festival's Iron Temple.
+        for (flags, tower) in [(&[6733][..], 3), (&[392], 4), (&[4147], 6), (&[6516], 7), (&[392, 6516], 7)] {
+            assert_eq!(of("", flags)[&0x8AE8_DA69], [tower], "{flags:?}");
+        }
+        assert_eq!((&of("", &[6733])[&0xD129_0DE0][..], of("", &[6516]).len()), (&[552][..], 21));
         assert_eq!(lists.len(), 20, "and no Crucible list");
     }
 

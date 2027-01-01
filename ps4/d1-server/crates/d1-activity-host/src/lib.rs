@@ -126,6 +126,7 @@ pub mod spawn_transitions; // D1_AH_SPAWN_TRANSITIONS: the spawn point a start o
 pub mod state;
 pub mod status_file; // D1_AH_STATUS_FILE: the live mission state as JSON, for the lab bot
 pub mod worlds;
+pub mod tower_variants; // the decorated Towers of the seasonal events, with the ordinary Tower's people
 pub mod xur; // which of his places Xûr stands at on his weekend
 
 pub use codec::{AhWireCodec, RawStructCodec, SchemaCodec};
