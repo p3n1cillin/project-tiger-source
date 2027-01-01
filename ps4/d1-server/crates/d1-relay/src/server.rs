@@ -506,15 +506,11 @@ async fn keep_ready(s: Arc<ServerState>, hub: Arc<PeerHub>, out: OutQueue, playe
     let mut copied: Option<tokio::time::Instant> = None;
     while !out.gone() {
         tick.tick().await;
-        let hold = match &s.takeover_file {
-            None => None,
-            Some(f) => match std::fs::read_to_string(f) {
-                Ok(t) => Some(t.trim().parse().unwrap_or(0)),
-                Err(_) => return,
-            },
-        };
+        // another player's PC names nobody, it only gives the copies; switched off, clients are told of nobody and so stay where they are
+        let on = s.takeover_file.as_ref().map(|f| std::fs::read_to_string(f).ok());
+        let off = on == Some(None);
         let (d, p) = (dir.clone(), player.clone());
-        let copy_due = copied.is_none_or(|t| t.elapsed() >= s.limits.ready_every * 4);
+        let copy_due = !off && copied.is_none_or(|t| t.elapsed() >= s.limits.ready_every * 4);
         let Ok((ids, copy)) = tokio::task::spawn_blocking(move || {
             let ids = std::fs::read(d.join("identities.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).unwrap_or_default();
             (ids, copy_due.then(|| own_copy(&d, &p)).flatten())
@@ -523,8 +519,9 @@ async fn keep_ready(s: Arc<ServerState>, hub: Arc<PeerHub>, out: OutQueue, playe
         else {
             return;
         };
-        if let Some(hold) = hold {
-            let mut players = hub.members();
+        if let Some(on) = on {
+            let hold = on.and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+            let mut players = if off { Vec::new() } else { hub.members() };
             for m in &mut players {
                 m.ids = ids["players"][&m.name].clone();
             }

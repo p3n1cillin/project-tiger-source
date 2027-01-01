@@ -566,7 +566,7 @@ async fn handshake(cfg: &ClientConfig, direct: Option<String>, number: Option<u8
                 Attempt::Refused("the server did not take the chosen activity (it may be older)".into())
             }
             Ok(Ack { ok: true, session: Some(session), slot: Some(slot), items, peer, player, .. }) => {
-                Attempt::Up(Dialled { sink, stream, session, slot, items, peer, player: player.unwrap_or_default() })
+                Attempt::Up(Dialled { sink, stream, session, slot, items: items && ours, peer, player: player.unwrap_or_default() })
             }
             Ok(Ack { ok: false, error, .. }) => Attempt::Refused(error.unwrap_or_else(|| "refused".into())),
             _ => Attempt::Failed("malformed handshake reply".into()),

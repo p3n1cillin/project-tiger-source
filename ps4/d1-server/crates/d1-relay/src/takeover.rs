@@ -16,7 +16,7 @@ use crate::server::{session_on, ServerLimits, ServerState};
 use crate::sets::Sets;
 use crate::ws::{framed, BoxSink, BoxStream, Offer};
 use anyhow::{bail, ensure, Context, Result};
-use iroh::endpoint::{presets, Connection};
+use iroh::endpoint::{presets, Connection, QuicTransportConfig};
 use iroh::{Endpoint, EndpointId, SecretKey};
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -253,6 +253,9 @@ impl TakeOver {
     /// The server's word on who plays here.
     pub fn company(self: &Arc<Self>, json: &[u8]) {
         let Ok(c) = serde_json::from_slice::<Company>(json) else { return };
+        if !self.st.lock().unwrap().word.up {
+            return; // only Our servers say who belongs here, never another player's PC
+        }
         if let Err(e) = write_private(&self.cfg.dir.join("company.json"), json) {
             tracing::warn!("who plays here was not kept: {e}");
         }
@@ -268,7 +271,9 @@ impl TakeOver {
     async fn open(self: &Arc<Self>) -> Result<Endpoint> {
         let open = || async {
             // any free port: on Windows a fixed one would bring up the firewall's question
-            let ep = Endpoint::builder(presets::N0).secret_key(self.key.clone()).alpns(vec![ALPN.to_vec()]).bind().await?;
+            // a PC that is gone is noticed in 12 s, not 30
+            let quick = QuicTransportConfig::builder().max_idle_timeout(Some(Duration::from_secs(12).try_into()?)).build();
+            let ep = Endpoint::builder(presets::N0).transport_config(quick).secret_key(self.key.clone()).alpns(vec![ALPN.to_vec()]).bind().await?;
             tokio::spawn(self.clone().answer(ep.clone()));
             tokio::spawn(self.clone().rounds(ep.clone()));
             anyhow::Ok(ep)
