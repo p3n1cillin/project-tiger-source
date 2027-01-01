@@ -6,11 +6,10 @@
 # Venus, slice set 80: ambient bundle 0xb9d50318, 8 groups, 8 squads, 3 patrol beacons. Generated
 # (tools/script-host/tools/story-gen/ambient.mjs). Row: the names, groups and squad counts.
 # Inferred from the row names: a group's squads take its objective and its monitor opens it. Ours:
-# place on a player or after 20 s, and again once the whole group has been dead 120 s (a group
-# with a monitor row: and no player is in its volume). Open: both numbers. Not Bungie's script.
-# The beacons are there from the start, as the original's were in recorded missions of these areas
-# (act_mars_m01_valley). They are the posts alone: what a player uses at one is the patrol's own
-# (patrol_*).
+# place on a player or after 20 s, and again once the whole group has been dead 10 s, also with a
+# player near. Open: both numbers. Not Bungie's script. The beacons are there from the start, as
+# the original's were in recorded missions of these areas (act_mars_m01_valley). They are the
+# posts alone: what a player uses at one is the patrol's own (patrol_*).
 
 @activity_bundle(0xb9d50318)
 ambient_venus_group_1_skiff_7_2 dropship_fallen_center_hill
@@ -86,7 +85,7 @@ script sc_dropship_fallen_center_hill():
         sleep_until(not held)
     dropship_fallen_center_hill.start()
     while true:
-        sleep_until(not held and dropship_fallen_center_hill.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and dropship_fallen_center_hill.back())  # dead 10 s (open value, ours)
         dropship_fallen_center_hill.start()
 
 script sc_dropship_fallen_cliff_ruins():
@@ -95,7 +94,7 @@ script sc_dropship_fallen_cliff_ruins():
         sleep_until(not held)
     dropship_fallen_cliff_ruins.start()
     while true:
-        sleep_until(not held and dropship_fallen_cliff_ruins.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and dropship_fallen_cliff_ruins.back())  # dead 10 s (open value, ours)
         dropship_fallen_cliff_ruins.start()
 
 script sc_simple_fallen_overhang_hill():
@@ -104,7 +103,7 @@ script sc_simple_fallen_overhang_hill():
         sleep_until(not held)
     simple_fallen_overhang_hill.start()
     while true:
-        sleep_until(not held and simple_fallen_overhang_hill.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and simple_fallen_overhang_hill.back())  # dead 10 s (open value, ours)
         simple_fallen_overhang_hill.start()
 
 script sc_simple_fallen_overhang_island():
@@ -113,7 +112,7 @@ script sc_simple_fallen_overhang_island():
         sleep_until(not held)
     simple_fallen_overhang_island.start()
     while true:
-        sleep_until(not held and simple_fallen_overhang_island.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and simple_fallen_overhang_island.back())  # dead 10 s (open value, ours)
         simple_fallen_overhang_island.start()
 
 script sc_simple_vex_pillars_cave():
@@ -122,7 +121,7 @@ script sc_simple_vex_pillars_cave():
         sleep_until(not held)
     simple_vex_pillars_cave.start()
     while true:
-        sleep_until(not held and simple_vex_pillars_cave.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and simple_vex_pillars_cave.back())  # dead 10 s (open value, ours)
         simple_vex_pillars_cave.start()
 
 script sc_vex_dropship_cliff_support():
@@ -131,7 +130,7 @@ script sc_vex_dropship_cliff_support():
         sleep_until(not held)
     vex_dropship_cliff_support.start()
     while true:
-        sleep_until(not held and vex_dropship_cliff_support.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and vex_dropship_cliff_support.back())  # dead 10 s (open value, ours)
         vex_dropship_cliff_support.start()
 
 script sc_vex_dropship_gate_steps():
@@ -140,7 +139,7 @@ script sc_vex_dropship_gate_steps():
         sleep_until(not held)
     vex_dropship_gate_steps.start()
     while true:
-        sleep_until(not held and vex_dropship_gate_steps.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and vex_dropship_gate_steps.back())  # dead 10 s (open value, ours)
         vex_dropship_gate_steps.start()
 
 script sc_vex_dropship_middle_support():
@@ -149,5 +148,5 @@ script sc_vex_dropship_middle_support():
         sleep_until(not held)
     vex_dropship_middle_support.start()
     while true:
-        sleep_until(not held and vex_dropship_middle_support.back())  # dead 120 s (open value, ours); monitored: no player in its volume
+        sleep_until(not held and vex_dropship_middle_support.back())  # dead 10 s (open value, ours)
         vex_dropship_middle_support.start()

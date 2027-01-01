@@ -656,8 +656,8 @@ class PatrolEnemies(unittest.TestCase):
             for c in first:
                 send(type='squad_alive', bundle=AREA, type_index=c['item']['typeIndex'], count=count)
             self.assertEqual(run(1), [])
-        self.assertEqual(run(110), [], 'not before they were dead for 120 s')
-        again = run(20)
+        self.assertEqual(run(7), [], 'not before they were dead for 10 s')
+        again = run(5)
         self.assertEqual({(c['item']['typeIndex'], c['state']['wave']) for c in again}, {(c['item']['typeIndex'], 1) for c in first})
 
     def test_the_order_tables_name_the_task_and_the_content_its_influencer(self):

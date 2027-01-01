@@ -13,8 +13,8 @@ A run starts only in a region that has a public list. Written regions with one: 
 | The groups, their bundles, slice sets and squad counts | row |
 | Each group's squads take the group's objective; a player in its volume (monitor) opens it | inferred from row names |
 | Placing a group on a player or after 20 seconds; a group with no monitor row only after the wait | ours |
-| Placing a group again once every squad has been reported dead for 120 seconds (a group with a monitor row: and no player is in its volume) | ours |
-| 20 and 120 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
+| Placing a group again once every squad has been reported dead for 10 seconds, also with a player near | ours, after the 10 seconds Project Golden Age's notes have for the game's own waves |
+| 20 and 10 seconds (no row names a count or a time; the `_respawn_timer` rows carry no value) | open value (ours) |
 | Firing areas, squad groups, dropships and their paths, respawn timer rows | not written |
 
 The return needs the client's own squad reports (`held_down`): the activity host passes each member's udt 6 squad and

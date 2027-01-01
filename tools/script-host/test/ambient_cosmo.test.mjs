@@ -79,11 +79,15 @@ it("places a region 48 group again only after the client reported it dead", { sk
   const { session, step } = await run("ambient_cosmo", bs, bundles, scripts, 0xa2f66e1a);
   const first = step(WAIT + 2);
   assert.equal(ids(first).length, 12);
+  // A player stays by every group: that stops none.
+  const monitors = (bundles.bundles ?? bundles).find((b) => b.bundle >>> 0 === 0xa2f66e1a).rows.filter((r) => r.name.endsWith("._player_monitor"));
+  assert.ok(monitors.length > 0);
+  for (const r of monitors) session.handle({ bundle: 0xa2f66e1a, count: 1, type: "player_monitor", type_index: r.typeIndex });
   for (const count of [1, 0]) {
     for (const c of first) session.handle({ bundle: c.item.bundle, count, type: "squad_alive", type_index: c.item.typeIndex });
     assert.deepEqual(step(2), []);
   }
-  assert.deepEqual(step(RETURN - 10), [], "not before the whole wait");
+  assert.deepEqual(step(RETURN - 4), [], "not before the whole wait");
   assert.deepEqual(ids(step(20)), ids(first));
 });
 
