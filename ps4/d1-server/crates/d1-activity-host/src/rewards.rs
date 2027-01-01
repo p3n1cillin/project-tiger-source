@@ -223,8 +223,12 @@ pub trait ActivityRewards {
     fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32, _of: &[u32]) -> Result<(), String> {
         Ok(())
     }
-    /// The character opened a chest that stays gone for them: the progress byte `sub` is set. The default does nothing.
+    /// The character opened a chest or found a fragment that stays gone for them: the progress byte `sub` is set. The default does nothing.
     fn discovered(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
+        Ok(())
+    }
+    /// The character found something the account keeps for good, a dead Ghost for one: the account's flag byte `sub`. The default does nothing.
+    fn found(&mut self, _character: &CharacterRef, _sub: u16) -> Result<(), String> {
         Ok(())
     }
     /// A strike medal the character earned or an Orb of Light they made (`crate::script_bridge::MEDALS`). The default does nothing.

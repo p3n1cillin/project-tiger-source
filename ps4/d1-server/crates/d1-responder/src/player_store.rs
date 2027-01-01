@@ -125,8 +125,8 @@ pub struct Account {
     /// When `account_user_data` last changed (unix seconds).
     #[serde(default)]
     pub account_user_data_at: u64,
-    /// The account flags of every item its Guardians ever held ([`crate::acquired`]). Filled for a record from before
-    /// from what it holds.
+    /// The account flags of every item its Guardians ever held and of what they found in the open world ([`crate::acquired`]).
+    /// Filled for a record from before from what it holds.
     #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
     pub acquired: std::collections::BTreeSet<u16>,
 }
@@ -1431,6 +1431,13 @@ impl Store {
             self.record.account.acquired.extend(new);
             self.acquired_due = crate::acquired::enabled();
         }
+    }
+
+    /// A Guardian found what sets the account flag `sub`: kept for good. Whether it is new.
+    fn note_found(&mut self, sub: u16) -> bool {
+        let new = self.record.account.acquired.insert(sub);
+        self.acquired_due |= new && crate::acquired::enabled();
+        new
     }
 
     /// Persist now (with whatever was waiting for the periodic save): [`atomic_write`]. When that fails the change
@@ -8270,8 +8277,10 @@ pub enum Command {
     ClearActivity,
     /// The activity's completion subs back to 0 (`progression::uncomplete`).
     Uncomplete(u16),
-    /// `discovered SUB`: a gold chest the character opened, by its byte in the profile's field [11]; it stays away.
+    /// `discovered SUB`: a gold chest the character opened or a Calcified Fragment they found, by its byte in the profile's field [11]; it stays away.
     Discovered(u16),
+    /// `found SUB`: something found once in the open world (a dead Ghost), by its byte in the account's field [10].
+    Found(u16),
     /// A strike medal or an Orb of Light, by the activity host's name for it.
     Medal(String),
     /// `uncompleted CHARACTER ACTIVITY_HASH`: the activity no longer completed on the character
@@ -8431,8 +8440,13 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
         }
         Some("discovered") => {
             let sub = num(1)?;
-            anyhow::ensure!((276..=295).contains(&sub), "{line:?}: the gold chests' bytes are 276 to 295");
+            anyhow::ensure!((276..=295).contains(&sub) || (1081..=1130).contains(&sub), "{line:?}: the gold chests' bytes are 276 to 295, the Calcified Fragments' 1081 to 1130");
             Command::Discovered(sub as u16)
+        }
+        Some("found") => {
+            let sub = num(1)?;
+            let sub = u16::try_from(sub).ok().filter(|s| crate::acquired::can_be_found(*s));
+            Command::Found(sub.ok_or_else(|| anyhow::anyhow!("{line:?}: no such thing to find (found-flags.tsv)"))?)
         }
         Some("medal") => match f.as_slice() {
             [_, name] => Command::Medal(name.to_string()),
@@ -8523,7 +8537,7 @@ pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Res
         Command::ClearActivity => progression::clear_activity(obj),
         Command::Discovered(sub) => {
             obj[progression::layout::COMPLETIONS + usize::from(*sub)] = 2;
-            Ok(format!("gold chest {sub} opened for good"))
+            Ok(format!("{} {sub}: found for good", if *sub < 1081 { "gold chest" } else { "Calcified Fragment" }))
         }
         Command::Uncomplete(a) => progression::uncomplete(obj, *a, store.rewards.0.get(a)),
         Command::Recomplete(a) => {
@@ -8595,6 +8609,14 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::Medal(name) => {
             let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal(name), 0);
             return Ok(format!("medal {name}") + &counted.unwrap_or_default());
+        }
+        Command::Found(sub) => {
+            let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+            if !s.note_found(*sub) {
+                return Ok(format!("found {sub}: the account had it already"));
+            }
+            s.save(&format!("found {sub}"))?;
+            return Ok(format!("found {sub}: the account keeps it"));
         }
         Command::StartOver => {
             anyhow::ensure!(create_if_new(), "start-over refused: D1_CREATE_IF_NEW is off, nothing changed");
@@ -11782,6 +11804,11 @@ mod tests {
         assert!(matches!(parse_command("as 0xd100000000000101 medal orb").unwrap(), Command::As(_, c) if *c == Command::Medal("orb".into())));
         assert!(matches!(parse_command("as 0xd100000000000101 discovered 276").unwrap(), Command::As(_, c) if *c == Command::Discovered(276)));
         assert!(parse_command("discovered 296").is_err());
+        assert!(parse_command("discovered 1080").is_err() && parse_command("discovered 1131").is_err());
+        assert!(matches!(parse_command("as 0xd100000000000101 found 1225").unwrap(), Command::As(_, c) if *c == Command::Found(1225)));
+        for bad in ["found", "found 1837", "found 66761"] {
+            assert!(parse_command(bad).is_err(), "{bad}: an Exotic's flag, or none");
+        }
         assert_eq!(parse_command("kill 0xd100000000000101 count=100").unwrap(), Command::Kill(GrantTarget::Key(0xD100_0000_0000_0101), vec![crate::investment::husk::Kills { count: 100, of: vec![], playlist: 0 }]));
         for bad in ["kill", "kill 0xd100000000000101 count=0", "kill 0xd100000000000101 count=101", "kill 0xd100000000000101 3", "kill 0xd100000000000101 count=1 x", "kill 0xd100000000000101 of=x"] {
             assert!(parse_command(bad).is_err(), "{bad}");
@@ -15291,6 +15318,48 @@ content_index	stats
         s.note_acquired();
         assert_eq!((&s.record.account.acquired, s.acquired_due), (&[1837].into(), true));
         std::env::remove_var("D1_COLLECTIONS");
+    }
+
+    /// #2090: a Calcified Fragment's byte, and no other, is set in the profile the game gets now and at each sign-on.
+    #[test]
+    fn a_found_fragment_is_set_in_the_profile() {
+        let d = tempdir("fragment");
+        let s = open(&d.0, &lab_sources());
+        for sub in [1081u16, 1094, 1130] {
+            let mut o = vec![0u8; layout::OBJECT_BYTES];
+            edit_profile(&mut o, &parse_command(&format!("discovered {sub}")).unwrap(), &s).unwrap();
+            let set: Vec<(usize, u8)> = o.iter().copied().enumerate().filter(|b| b.1 != 0).collect();
+            assert_eq!(set, [(layout::COMPLETIONS + usize::from(sub), 2)]);
+        }
+    }
+
+    /// #2090: a dead Ghost found once stays in the account's record, and the game is told of it with the knob.
+    #[test]
+    fn an_account_remembers_what_it_found() {
+        const GHOST: u16 = 1225;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_COLLECTIONS");
+        let d = tempdir("found");
+        let mut s = open(&d.0, &lab_sources());
+        s.record.account.acquired.clear();
+        assert!(s.note_found(GHOST));
+        assert!(!s.note_found(GHOST) && !s.acquired_due, "once, and the game is not told without the knob");
+        s.save("found").unwrap();
+        std::env::set_var("D1_COLLECTIONS", "1");
+        let mut s = open(&d.0, &lab_sources());
+        assert!(s.record.account.acquired.contains(&GHOST), "kept");
+        assert!(!s.note_found(GHOST) && s.note_found(GHOST + 1) && s.acquired_due, "a new one is pushed");
+        std::env::remove_var("D1_COLLECTIONS");
+        if d1_rsat::schemas().is_err() {
+            eprintln!("SKIP: the selected executable is absent; set D1_EBOOT to an owned image");
+            return;
+        }
+        // What the next sign-on's account says, through the game's own codec: this flag's byte is 2.
+        let account = d1_bap::account_rsat(0xD100_0000_0000_0001, &[0xD100_0000_0000_0101], 0xD100_0000_0000_0201);
+        let object = |a: &[u8]| d1_rsat::decode(crate::account_user_data::ACCOUNT_TAG, a).unwrap().object;
+        let served = object(&crate::acquired::serve(account.clone(), &[GHOST].into()));
+        let changed: Vec<(usize, u8)> = object(&account).iter().zip(&served).enumerate().filter(|(_, (a, b))| a != b).map(|(i, (_, b))| (i, *b)).collect();
+        assert_eq!(changed, [(0x383C + usize::from(GHOST), 2)]);
     }
 
     #[test]
