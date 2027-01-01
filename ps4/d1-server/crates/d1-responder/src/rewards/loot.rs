@@ -173,8 +173,8 @@ const CHALLENGE_OF_THE_ELDERS: (u32, u32) = (0xf790_34a8, 0x63c6_2a1a);
 /// The two strike playlists of Rise of Iron, SIVA Crisis and its Heroic: a playlist's grant goes under its own hash.
 const SIVA_CRISIS: [u32; 2] = [0x5A75_F57D, 0x33E4_854F];
 const SKELETON_KEY: u32 = 614_056_762;
-/// `loot.strike_key`: the round number nearest to one player's count, see the rule.
-const STRIKE_KEY_PER_MILLE: u32 = 200;
+/// `loot.strike_key`: two players' counts put together, see the rule.
+const STRIKE_KEY_PER_MILLE: u32 = 235;
 
 /// Grant one player's rewards for an activity. See the module documentation.
 pub fn grant_activity_rewards(store: &mut dyn RewardStore, character: CharacterId, activity_hash: u32, outcome: &ActivityOutcome) -> Result<RewardGrant> {
@@ -505,7 +505,7 @@ mod tests {
                 .count()
         };
         for playlist in SIVA_CRISIS {
-            assert!((150..250).contains(&keys(playlist)), "{playlist:#x}");
+            assert!((190..280).contains(&keys(playlist)), "{playlist:#x}");
         }
         assert_eq!(keys(AGR), 0);
     }

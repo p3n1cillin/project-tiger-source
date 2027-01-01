@@ -12,6 +12,9 @@
 //! - always, ours, as what the original asked for is in no data: **3285**, Petra takes Etheric Light as a donation; **6691 to
 //!   6694**, Zavala's SIVA Crisis bounties, and **5804**, **5810**, **5842**, **5871**, Lord Shaxx's four of one match type each (the
 //!   manifest says both lists offer all four at a time); **6929**, two Perfected Ornaments for an Age of Triumph one at Shiro-4;
+//! - always too, what came with an edition or an order nobody can buy any more (#1990), ours to give to everybody: **5022**, The Taken
+//!   King's Collector's Edition (three emotes, three shaders, three class items); **6032** to **6034**, the Rise of Iron orders' Iron
+//!   Gjallarwing, Gjallar Horn and Iron Gjallarhorn. The collections offer them by these flags;
 //! - one flag for each of Tyra Karn's three lists of Iron Lord artifacts, a new one every week. Which ones is ours. 5987 is on
 //!   for everybody already, so Memory of Felwinter is always there;
 //! - **776** and one flag for each of Xûr's Exotic Gear lists, on his weekend: a weapon, a piece of armour for each class, an
@@ -28,7 +31,7 @@ pub const FIELD: usize = 12;
 const COUNT: usize = 8;
 const PLACES: usize = 64;
 
-const ALWAYS: [u16; 10] = [3285, 5804, 5810, 5842, 5871, 6691, 6692, 6693, 6694, 6929];
+const ALWAYS: [u16; 14] = [3285, 5022, 5804, 5810, 5842, 5871, 6691, 6692, 6693, 6694, 6929, 6032, 6033, 6034];
 const TYRAS_ARTIFACTS: [&[u16]; 3] = [&[5986, 5990, 5992], &[5988, 5989], &[5985, 5991]];
 const XUR_PICKS: u16 = 776;
 const XUR: u8 = 5;

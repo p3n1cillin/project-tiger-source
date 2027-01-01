@@ -5955,9 +5955,14 @@ fn with_later_flags(mut flags: Vec<u16>, seeded: Option<&str>, now: Option<&str>
     flags
 }
 
+/// The flag the Trotting Dance sets when it is acquired. Every list had it until 0.1.48, as a number of build 01.29 (there the flag
+/// that is 6029 here, `d1_bap::UNLOCK_FLAGS_56578`), and the Emote Collection gave everybody the dance for it.
+const TROTTING_DANCE: u16 = 6018;
+
 /// The account's own unlock flags: the store's list with what joined `D1_UNLOCK_FLAGS` since it was seeded.
 fn fixed_unlocks(s: &Store) -> Option<Vec<u16>> {
-    let list = s.record.account.unlock_flags.clone()?;
+    let mut list = s.record.account.unlock_flags.clone()?;
+    list.retain(|f| *f != TROTTING_DANCE);
     Some(with_later_flags(list, s.record.seeded_from.get("D1_UNLOCK_FLAGS").map(String::as_str), std::env::var("D1_UNLOCK_FLAGS").ok().as_deref()))
 }
 
@@ -6659,11 +6664,11 @@ pub fn items_matching_profile(
                     if had == content && id == soid {
                         use crate::investment::snapshot::element as el;
                         if item.len() == el::BYTES && crate::content::drop_light_enabled() && crate::rewards::mission_items::spindle_too_weak(content, el::i32_at(&item, el::LEVEL)) {
-                            let light = crate::content::least_light(content);
+                            let light = crate::rewards::mission_items::given_light(content);
                             let level = crate::content::level_for_drop_light(light).ok_or_else(|| anyhow::anyhow!("no level for Light {light}"))?;
                             el::set_i32(&mut item, el::LEVEL, level);
                             item[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].fill(0);
-                            return Ok(Some((encode_item(&item)?, format!("the Black Spindle was under its least Light: now {light}"))));
+                            return Ok(Some((encode_item(&item)?, format!("the Black Spindle was under the Light it comes at: now {light}"))));
                         }
                         return Ok(None);
                     }
@@ -12571,6 +12576,9 @@ mod tests {
         assert!(flags.contains(&2838) && !flags.contains(&308) && !flags.contains(&3391));
         assert!(s.change_unlock_flags(&(1000..1030).collect::<Vec<_>>(), &[]).is_err(), "50 at most");
         assert_eq!(s.record.account.unlock_flags.as_ref().unwrap(), &flags, "a refused change changes nothing");
+        s.record.account.unlock_flags.as_mut().unwrap().push(TROTTING_DANCE);
+        assert!(!fixed_unlocks(&s).unwrap().contains(&TROTTING_DANCE), "a dance nobody acquired");
+        s.record.account.unlock_flags.as_mut().unwrap().pop();
         assert!(s.add_reputation("faction_fotc_vanguard", 1600).contains("rank 0 -> 1"));
         assert!(s.add_reputation("nonsense", 1).starts_with("⛔"));
         s.set_checkpoint(164, "dock 13");
@@ -14119,10 +14127,10 @@ mod tests {
         assert_eq!(subs.get(&70), Some(&2), "A Key Awaits is done in the profile the Director reads");
     }
 
-    /// The Black Spindle of Lost to Light comes at the least Light the manifest gives it, and one given at the item template's level 40
-    /// (Light 200) is raised as its player signs on. One that was infused stays as it is.
+    /// The Black Spindle of Lost to Light comes at 290 Light, and one given at the item template's level 40
+    /// (Light 200), or at 280, is raised as its player signs on. One that was infused stays as it is.
     #[test]
-    fn the_black_spindle_has_its_least_light_and_a_weaker_one_is_raised() {
+    fn the_black_spindle_comes_at_290_and_a_weaker_one_is_raised() {
         use crate::investment::snapshot::element as el;
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         if d1_rsat::schemas().is_err() {
@@ -14133,7 +14141,7 @@ mod tests {
         std::env::set_var(knobs[0].0, concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/vendor/vendor-item-template.obj"));
         std::env::set_var(knobs[1].0, "1");
         let spindle = crate::content::item_index(3_227_022_822).unwrap();
-        let least = crate::content::least_light(spindle);
+        let least = crate::rewards::mission_items::given_light(spindle);
         let oracle = crate::vendor::oracle_path();
         let d = tempdir("spindle");
         let id = Identity { account: 0xD101_0000_0AAA_0004, character: 0xD101_0000_0AAA_0104, profile: 0xD101_0000_0AAA_0204 };
@@ -14153,10 +14161,10 @@ mod tests {
         assert!(!given.unwrap(), "nothing waits");
         let mut s = m.lock().unwrap();
         let (soid, element) = held(&s);
-        assert!(least > 200 && light(&element) >= least, "{} of {least}", light(&element));
+        assert!(least == 290 && (290..=295).contains(&light(&element)), "{} of {least}", light(&element));
 
         let high = crate::content::level_for_drop_light(least + 50).unwrap();
-        for (level, want) in [(40, light(&element)), (high, crate::content::level_primary(high).unwrap())] {
+        for (level, want) in [(40, light(&element)), (crate::content::level_for_drop_light(280).unwrap(), light(&element)), (high, crate::content::level_primary(high).unwrap())] {
             let mut e = element.clone();
             el::set_i32(&mut e, el::LEVEL, level);
             let wire = crate::vendor::encode(&oracle, "0x80801732", &e, "spindle-test").unwrap().0;

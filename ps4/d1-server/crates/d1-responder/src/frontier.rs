@@ -572,7 +572,7 @@ mod tests {
     #[test]
     fn a_stalled_campaign_does_not_hide_the_class_and_first_side_missions() {
         let mut b = base();
-        b.extend([6001, 6002]);
+        b.extend([6001, 6002, 6003]);
         assert_eq!(b.len(), 40);
         let early = |r: &Row| r.class.is_some() || matches!(r.name, "The Archon-Slayer" | "The Prime's Path");
         for (level, class) in (1..=40).flat_map(|l| (0..3).map(move |c| (l, c))) {

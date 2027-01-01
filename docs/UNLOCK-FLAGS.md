@@ -17,14 +17,14 @@ lists and display checks read them.
 ## The default list
 
 `ps4/profiles/lab-base.env` and the launcher's new-Guardian route (`tools/launcher/Start-D1Session.ps1`)
-serve these 37 flags. With them a Guardian can launch story missions, strikes, patrols, raids and the
+serve these 36 flags. With them a Guardian can launch story missions, strikes, patrols, raids and the
 Crucible, and the Director shows The Dark Below and House of Wolves as owned. 435 (the Dreadnaught and
 the Taken King's activities) is left out since #726: our servers add it only for a picked activity
 that needs it. With it the Director also shows the Dreadnaught.
 
 ```
 98,419,433,440,830,832,833,834,1761,2480,2539,2549,2667,2668,2669,2670,3520,3527,3531,3533,3534,3535,
-3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6018,6029
+3536,3544,3558,3568,3587,3594,3595,3912,5015,5021,5436,5987,5998,6029
 ```
 
 | Flag | What it does |
@@ -51,7 +51,9 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 3520, 3527, 3531, 3533, 3534, 3535, 3536, 3544, 3568, 3594, 3595 | The Director's DLC display: without them the expansions' missions show "requires The Dark Below / House of Wolves". |
 | 3558, 3587 | No activity rule reads them; in the default list since October. |
 | 3912, 5436 | No activity rule reads them; part of the tested set (removing them together with 3389 left The Dark Below unowned in one test, but that test also changed 3389). |
-| 5015, 5987, 6018 | No activity rule reads them; part of the tested set. |
+| 5015, 5987 | No activity rule reads them; part of the tested set. |
+| 6018 | Out of the list since 0.1.48: what the Trotting Dance sets when it is acquired. It was in the list as a number of build 01.29 (that flag is 6029 in 56578), so the Emote Collection gave everybody the dance. Stores that keep it are served without it. |
+| 5022, 6032, 6033, 6034 | Not in this list: served in the account's own (`vendors/listed.rs`). The Taken King's Collector's Edition (Nightstalker Cloak, Mark of the Sunforged, Stormcaller Bond, three emotes, three shaders) and the Rise of Iron orders (Iron Gjallarwing, Gjallar Horn, Iron Gjallarhorn); the collections' sales read them. |
 | 5021 | Needed by 117 activities (the later story missions, strikes and patrols). |
 | 303 | Not in the list: byte 154 of the character's completion record, on for everybody since #2173. With it off, or with 2820 on (no item, vendor or investment table turns that one on), the Tower's node on the Director has its rewards marker. No item or vendor reads either. |
 | 2211 | Not in the list: Radiant Light, until the week's reset after a Nightfall. Byte 464 of the character's completion record; the character screen shows the effect by it (`investment/radiant_light.rs`; not seen in the game yet). |
@@ -133,7 +135,7 @@ The store keeps the list it was seeded with. A flag that joins the default list 
 existing Guardian's list while the game runs, append one line to the run's `store-control.txt` (it applies from the next sign-in):
 
 ```
-unlock -3389 -305 -309 -3392 -307 -310 +435 +830 +832 +833 +1761 +2667 +2669 +3912 +5015 +5436 +5987 +6018
+unlock -3389 -305 -309 -3392 -307 -310 +435 +830 +832 +833 +1761 +2667 +2669 +3912 +5015 +5436 +5987
 ```
 
 ## Finding a flag yourself
