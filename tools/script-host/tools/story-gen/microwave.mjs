@@ -3,6 +3,7 @@
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { CAPTURE_IDENTITY, buildBatch11, plainObjective, sections } from "./batch11_common.mjs";
+import { echoComes } from "./echo.mjs";
 
 export const W = "mission_microwave";
 // No name was found for the mission's two encounter bundles (slice sets 0 and 8): each is a file named for its group id (ours).
@@ -129,9 +130,11 @@ set_activity_complete()`,
       // in `after`: a position order in a body would switch the squad arming off for the whole world (build.mjs)
       after: `def end_fx():
     taken_fx_object.set_device_position(0)  # one recording`,
-      header: `The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). The order of its encounters in the script (d, then c, then the boss) is from one live capture (51539). Written: encounter c (two wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and the encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools and the shade spawner). The order of the encounters (d, c, then the boss), the waves one after the other and what is placed with the boss are ours (inferred from the names). Not written: the floor toggles and volumes, the boss's teleport points and performance, the hop-on and its filter, the firing areas and influencer sets, the squad groups, the utility rows and the objectives: nothing says what places them.`,
+      header: `The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). The order of its encounters in the script (d, then c, then the boss) is from one live capture (51539). Written: encounter c (two wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and the encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools and the shade spawner). The order of the encounters (d, c, then the boss), the waves one after the other and what is placed with the boss are ours (inferred from the names). The boss's entrance is the content's (echo.mjs). Not written: the floor toggles and volumes, the boss's teleport points, the firing areas and influencer sets, the squad groups, the utility rows and the objectives: nothing says what places them.`,
       body(e) {
         e.trig("encounter_c_trigger:encounter_c_trigger_volume");
+        const comes = echoComes({ squad: "boss_squad", performance: "boss_performance", hopOn: "invulnerable_hop_on", filter: "invulnerable_filter" });
+        comes.declare(e);
         e.obj("taken_fx_object", "thermal_vent_objects", "mine_objects", "darkness_pool_high_object", "darkness_pool_low_object", "shade_spawner_object");
         e.bools.push("c_done = false", "d_done = false", "boss_done = false");
         const fight = (...p) => `    ${e.P(...p)}\n    sleep_until(${e.D(...p)})`;
@@ -176,7 +179,9 @@ script sc_boss():
     darkness_pool_high_object.create()
     darkness_pool_low_object.create()
     shade_spawner_object.create()
+    ${comes.before.join("\n    ")}
     ${e.P("boss_squad", "boss_shadow_squad", "boss_turret_squad", "boss_ammo_spawn_owner_squad", "boss_minion_squads")}
+    ${comes.after.join("\n    ")}
 ${fight("boss_wave_1_squads")}
 ${fight("boss_wave_2_squads")}
 ${fight("boss_wave_3_squads", "boss_quest_squad")}
@@ -185,7 +190,9 @@ ${fight("boss_wave_3_squads", "boss_quest_squad")}
     end_fx()  # one recording: as the boss objective ends
 
 def boss_cleared():
-    return boss_done`;
+    return boss_done
+
+${comes.script}`;
       },
       extraDecls: [`static_array<${POLYP}, 3> polyps`, `${POLYP} encounter_c_polyp`],
     },

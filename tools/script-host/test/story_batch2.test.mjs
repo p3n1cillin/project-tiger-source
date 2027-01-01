@@ -539,7 +539,10 @@ describe("no fight waits for the death of a squad it has made invulnerable", () 
     const problems = [];
     const shielded = new Set();
     for (const path of sourceFiles(SCRIPTS)) {
-      for (const block of readFileSync(path, "utf8").replace(/\r/g, "").split(/^(?=(?:def|script|command_script) )/m)) {
+      const text = readFileSync(path, "utf8").replace(/\r/g, "");
+      // A script that takes it off by the clock alone (an entrance's): whoever wakes it waits for nobody out of reach.
+      const clocked = new Map([...text.matchAll(/^script (\w+)\(\):\n +sleep\([\d.]+\)[^\n]*\n +(\w+)\.clear_filter\(\)/gm)].map((m) => [m[1], m[2]]));
+      for (const block of text.split(/^(?=(?:def|script|command_script) )/m)) {
         const filters = new Map(); // filter -> squads in it
         const on = new Map(); // hop-on -> filter
         for (const line of block.split("\n")) {
@@ -549,6 +552,7 @@ describe("no fight waits for the death of a squad it has made invulnerable", () 
           else if (verb === "clear") filters.delete(obj);
           else if (verb === "set_filter" && /invul|invinc/.test(obj)) on.set(obj, arg);
           else if (verb === "clear_filter") on.delete(obj);
+          on.delete(clocked.get(/^\s*(\w+)\.wake\(\)/.exec(line)?.[1]));
           const held = [...on.values()].flatMap((f) => [...(filters.get(f) ?? [])]);
           if (held.length) shielded.add(path);
           if (!/\b(squads_dead|group_dead|arrays_dead|fight|wait_fall)\(|sleep_until.*\bnot\b|alive_count\(\) == 0/.test(line)) continue;

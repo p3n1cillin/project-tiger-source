@@ -7,8 +7,9 @@
 # Rocketyard, then the King's Watch command centre and the Echo of Oryx. Which rows belong to
 # which step and the order of the waves are ours, inferred from the names and the slice
 # membership. The command centre (slice set 32). The waves come one after the other, the Echo with
-# the last (ours). The Taken effect stands from the first wave until the Echo is dead. Not
-# written: his performance and shield, the reinforcement helpers.
+# the last (ours). The Taken effect stands from the first wave until the Echo is dead. His
+# entrance is the content's (echo.mjs). Not written: his teleport points, the reinforcement
+# helpers.
 
 @activity_bundle(0x41a7d88d)
 bool echo_done = false
@@ -22,6 +23,9 @@ static_array<squad, 8> wave_3_squads
 squad wave_3_spawn_owner_squad
 squad boss_squad
 static_array<squad, 4> wave_4_squads
+performance boss_performance
+hop_on invulnerability_hop_on
+object_filter invulnerability_filter
 quest_sightline_squadwait cw_0
 quest_sightline_squadwait cw_1
 quest_sightline_squadwait cw_2
@@ -433,7 +437,12 @@ script sc_echo():
     sleep_until(squads_dead([wave_2_spawn_owner_squad, wave_2_turret_squad], [wave_2_squads]) or squads_low([wave_2_spawn_owner_squad, wave_2_turret_squad], [wave_2_squads], 2))
     place_squads([wave_3_spawn_owner_squad], [wave_3_squads])
     sleep_until(squads_dead([wave_3_spawn_owner_squad], [wave_3_squads]) or squads_low([wave_3_spawn_owner_squad], [wave_3_squads], 2))
+    invulnerability_filter.clear()
+    invulnerability_filter.add(boss_squad)
+    invulnerability_hop_on.set_filter(invulnerability_filter)
     place_squads([boss_squad], [wave_4_squads])
+    boss_performance.start_performance("0xF1FD5203", "complete")
+    sc_entrance.wake()
     shade_spawner_object.set_device_position(1)
     sleep_until(squads_dead([boss_squad], []))
     taken_fx_object.set_device_position(0)
@@ -441,3 +450,9 @@ script sc_echo():
 
 def echo_cleared():
     return echo_done
+
+# His entrance: the content's own (elevator_taken_ultra_knight_spawn). That nobody can hurt him meanwhile is inferred from the names of
+# the rows; the 5 s are ours. They run on the clock alone, so he cannot stay out of reach.
+script sc_entrance():
+    sleep(5)
+    invulnerability_hop_on.clear_filter()
