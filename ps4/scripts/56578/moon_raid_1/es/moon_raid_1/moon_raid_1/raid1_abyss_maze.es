@@ -124,12 +124,6 @@ script ss_abyss():
     sq_knights_finale.set_objective(obj_finale)
     sq_shrieker_finale.set_objective(obj_finale)
     sq_ogres.set_objective(obj_finale)
-    # the tasks by their names' hashes and places (Project Golden Age's reading, checked against the rows)
-    sq_ogres.set_task(1)
-    sq_knights[1].set_task(1)
-    for i in range(0, 2):
-        sq_final_wizards[i].set_objective(obj_finale)
-        sq_final_wizards[i].set_task(3 + i)
 
 # Called once as the phase starts, ahead of every wait: the arm must not come
 # after the party's report.

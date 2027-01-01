@@ -19,7 +19,6 @@ static_array<device, 3> d_nest_grenade_left
 static_array<device, 3> d_nest_grenade_right
 objective obj_machine
 objective obj_add_waves
-objective obj_melee
 squad sq_machine
 squad_member sq_machine__boss
 static_array<squad, 4> sq_center_adds
@@ -239,9 +238,6 @@ def place_group(squads, objective_row):
             sq.remove()
         if objective_row == obj_machine or cleared_wave or not sq.was_reported_alive():
             sq.set_objective(objective_row)
-            # the rush squads have an objective of their own (the rows; Project Golden Age's reading)
-            if sq == sq_rush_adds[0] or sq == sq_rush_adds[1] or sq == sq_rush_adds[2] or sq == sq_rush_adds[3]:
-                sq.set_objective(obj_melee)
             carry_mark(sq)
             sq.place()
 
