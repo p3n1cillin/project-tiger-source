@@ -808,6 +808,24 @@ mod tests {
         println!("UNSERVED {unserved:?}");
     }
 
+    /// #1185: everybody who sells an ammo synthesis does, for what the sale asks.
+    #[test]
+    fn the_syntheses_are_sold_wherever_they_are_offered() {
+        let m = market();
+        let mut sellers = std::collections::BTreeSet::new();
+        for (&(v, k), sold) in m.sales.iter().filter(|(k, s)| [714, 716, 718].contains(&s.item) && s.costs.iter().any(|c| c.1 > 0) && !m.vendor(k.0).is_some_and(|x| x.inhibit_buying)) {
+            let mut s = rich();
+            for (i, n, bucket) in sold.costs.iter().filter(|c| c.1 > 0 && ![869, 872, 873, 4548].contains(&c.0)) {
+                store::give(&mut s, Owner::Character(CHR), *bucket, Item::stack(*i, *n), 0).unwrap();
+            }
+            let had = count(&s, Owner::Character(CHR), sold.bucket, sold.item);
+            buy(&mut s, &m, CHR, v, k, at(SATURDAY), ANY_STOCK).unwrap_or_else(|e| panic!("{v}.{k}: {}", e.why));
+            assert!(count(&s, Owner::Character(CHR), sold.bucket, sold.item) > had, "{v}.{k}");
+            sellers.insert(v);
+        }
+        assert!([5, 24, 38].iter().all(|v| sellers.contains(v)), "{sellers:?}"); // Xûr, the Crucible Quartermaster, Variks
+    }
+
     #[test]
     fn a_bounty_is_picked_up_once() {
         let m = market();

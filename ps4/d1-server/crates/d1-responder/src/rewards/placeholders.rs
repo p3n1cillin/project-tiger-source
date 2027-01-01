@@ -68,11 +68,17 @@ pub const KILL_XP: u32 = 20;
 /// Counted: 2,046 credited kills in 34 live sessions (build 51539) gave 44 Rare and 2 Legendary
 /// engrams; slots look even (Rare: chest 11, head 7, heavy 7, special 6, legs 5, primary 4, class 3,
 /// arms 1). Finished gear came 4 times: it is dropped below level 40, where an Uncommon drop is worth its slot (level 40 turns
-/// it into materials, `engram.uncommon_convert`). Faction items (14) were seen too and are not dropped yet.
+/// it into materials, `engram.uncommon_convert`). Faction items came 14 times: taken as the four races' consumables (`glimmer_finds`).
 pub const KILL_DROP_OF: u32 = 2046;
 pub const KILL_DROP_RARE: u32 = 44;
 pub const KILL_DROP_LEGENDARY: u32 = 2;
 pub const KILL_DROP_UNCOMMON: u32 = 4;
+pub const KILL_DROP_FIND: u32 = 14;
+
+/// `find.glimmer`: what a kill pays while the race's consumable is on, and how often in 1000. ⚠ STAND-INS: recordings of the original
+/// have kills that now and then paid 3 to 30, in some activities only; that it was for these is our guess, one in three too.
+pub const FIND_GLIMMER: (u32, u32) = (3, 30);
+pub const FIND_GLIMMER_PER_MILLE: u32 = 333;
 
 /// The same up to level [`super::loot::LOW_LEVEL_MAX`]. ⚠ STAND-INS, ours: no capture has a Guardian of these levels. Common: one
 /// kill in 12 (a player remembers one in 10 to 15, #2043). Uncommon: the rate of the engrams above, reused.

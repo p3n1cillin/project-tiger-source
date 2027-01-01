@@ -34,6 +34,7 @@ pub mod allegiance;
 pub mod bounties;
 pub mod coins;
 pub mod counts;
+pub mod glimmer_finds;
 pub mod husk;
 pub mod infusion;
 pub mod item_lock;
@@ -200,7 +201,7 @@ fn reputation_of(content: i16) -> Option<(&'static str, u32)> {
 /// The same form dismantles one of a stack whose own action is that (native run, 31 December 2026: a Flawless Vigil Ornament, ten held).
 fn stack_use(item: &ops::ItemSelector, n: i32, on: bool) -> bool {
     let content = item.index as u16;
-    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some() || telemetry::is_one(item.index) || head_row(item.index).is_some();
+    let used = || SYNTHESES.contains(&item.index) || [MOTE, coins::COINS].contains(&item.index) || reputation_of(item.index).is_some() || packages::is_bag(content) || dismantles(content) || reputation_boost::faction(item.index).is_some() || telemetry::is_one(item.index) || head_row(item.index).is_some() || glimmer_finds::is_one(item.index);
     on && !item.instanced && item.instance == 0 && n > 0 && used()
 }
 
@@ -315,6 +316,10 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
                 start_cooldown(&mut after, telemetry::row(item.index), telemetry::SECONDS as i64, crate::live_clock())?;
                 let used = use_one(&mut after, item)?;
                 format!("{used}, {}", telemetry::used(&mut after, item.index, crate::player_store::unix_now()).unwrap_or_default())
+            }
+            Job::Consume(item) if glimmer_finds::is_one(item.index) => {
+                let used = use_one(&mut after, item)?;
+                format!("{used}, {}", glimmer_finds::used(&mut after, item.index, crate::live_clock())?)
             }
             Job::Consume(item) if item.index == coins::COINS => format!("{}, {}", use_one(&mut after, item)?, coins::used(&mut after)),
             Job::Consume(item) => {
