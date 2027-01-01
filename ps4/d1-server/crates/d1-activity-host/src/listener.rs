@@ -855,6 +855,10 @@ async fn drive(
     tracing::info!("AH connection from {peer}");
     let mut last_tick = Instant::now();
     loop {
+        if conn.instance.script_handle().is_some_and(|h| h.dismissed()) {
+            tracing::info!("AH connection from {peer} closed: its activity is over, and another player started it again");
+            return Ok(());
+        }
         conn.instance.note_presence(&peer);
         let n = match tokio::time::timeout(poll, sock.read(&mut chunk)).await {
             Ok(r) => r?,
