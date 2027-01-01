@@ -255,9 +255,9 @@ fn profile_unlocks(object: &[u8]) -> Vec<u16> {
         .map(|e| u16::from_le_bytes([e[0], e[1]])).collect()
 }
 
-/// Jagged Purpose, and the flag Eris's offer of A Light in the Dark asks for (vendor 30's interaction 36: 6096 and not 6937).
+/// Jagged Purpose, and the flag Eris's offer of A Light in the Dark asks for (vendor 30's interaction 36: 6107 and not 7715).
 pub const JAGGED_PURPOSE: u32 = 246897088;
-const THORN_OFFER: u16 = 6096;
+const THORN_OFFER: u16 = 6107;
 
 /// Whether the profile holds a Jagged Purpose, in any of its slots.
 pub(crate) fn holds_purpose(profile: &[u8]) -> bool {
@@ -277,7 +277,7 @@ pub fn serve_flags(s: &Store, mut list: Vec<u16>) -> Vec<u16> {
     if s.chr().profile_object.as_deref().is_some_and(holds_purpose) && !list.contains(&THORN_OFFER) && list.len() < LIST_MAX {
         list.push(THORN_OFFER);
     }
-    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default() {
+    for f in s.chr().profile_object.as_deref().map(crate::investment::sleeper::flags).unwrap_or_default().into_iter().chain(crate::investment::starter_quest::offer_flags(s)) {
         if !list.contains(&f) && list.len() < LIST_MAX {
             list.push(f);
         }

@@ -20,13 +20,23 @@ ROOT = Path(__file__).resolve().parents[2]
 CRATE = ROOT / 'ps4/d1-server/crates/d1-responder'
 OUT = ROOT / 'ps4/fixtures/56578/vendor/quest-missions.tsv'
 
-# the text: the activities' type or name, and their level (0: any)
+# the text: the activities' type or name, and their levels
+ANY = range(100)
 SAID = {
-    'Complete Level 41 Prison of Elders.': ('Prison of Elders', 41),
-    'Complete Challenge of the Elders.': ('Challenge of the Elders', 42),
-    'Complete the Challenge of Elders.': ('Challenge of the Elders', 42),
-    'Defeat Champions in the Challenge of the Elders.': ('Challenge of the Elders', 42),
-    'Finish the Rise of Iron campaign.': ('The Iron Tomb', 0),
+    'Complete Level 41 Prison of Elders.': ('Prison of Elders', [41]),
+    'Complete Challenge of the Elders.': ('Challenge of the Elders', [42]),
+    'Complete the Challenge of Elders.': ('Challenge of the Elders', [42]),
+    'Defeat Champions in the Challenge of the Elders.': ('Challenge of the Elders', [42]),
+    'Finish the Rise of Iron campaign.': ('The Iron Tomb', ANY),
+    "Defeat Sepiks Perfected in the Hard Mode Devils' Lair strike on Earth.": ('Sepiks Perfected', [42]),
+    'Set course for the Twilight Gap on Earth.': ('Shadows at Twilight', ANY),
+    'Explore the Twilight Gap and survive the shadow that hangs above it.': ('Shadows at Twilight', ANY),
+    'Set course for the Black Garden on Mars.': ('Blood in the Garden', ANY),
+    'Enter the Black Garden, draw out the Groundskeeper and destroy it.': ('Blood in the Garden', ANY),
+    # the three Hunger Pangs: an enemy only the harder versions have (that every one of them has it is a guess)
+    'Kill the Taken Centurion at the bottom of the salt mine in Bunker WAR-4.': ('The Promethean Code', [41, 42]),
+    'Enter the Black Garden and claim the Essence of the Feast.': ('The Undying Mind', range(36, 43)),
+    'Return to the base on Phobos. Kill the Wizard and claim the Essence of the Feast.': ("Fear's Embrace", [41]),
 }
 
 
@@ -53,7 +63,7 @@ def main():
         ended_by = activities.get(key(names[0])) if len(names) == 1 else None
         if text.strip() in SAID:
             names = [SAID[text.strip()][0]]
-            ended_by = [int(r[0]) for r in table if names[0] in (r[11], r[12]) and SAID[text.strip()][1] in (0, int(r[2]))]
+            ended_by = [int(r[0]) for r in table if names[0] in (r[11], r[12]) and int(r[2]) in SAID[text.strip()][1]]
         if ended_by:
             out.append((int(line), int(position), ','.join(map(str, sorted(ended_by))), names[0]))
         elif names:

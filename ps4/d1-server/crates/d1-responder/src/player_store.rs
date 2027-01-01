@@ -2257,6 +2257,13 @@ impl Store {
         if let Some(faction) = faction {
             message += &format!("; a supporter's share: {}", self.add_reputation(faction, amount));
         }
+        // on its own thread: this store is held, and counting takes it
+        if crate::investment::counts::asks_for_reputation(name) {
+            let name = name.to_owned();
+            crate::vendor::spawn_as_player(move || {
+                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Reputation(&name, amount), 0);
+            });
+        }
         message
     }
 
@@ -8671,7 +8678,13 @@ fn run_command(cmd: Command) -> anyhow::Result<String> {
     let played = played_store(&cmd);
     // `Complete` records the completion inside; an aside or a restored one is recorded after, and hands out there.
     let completed = matches!(cmd, Command::Complete(_));
+    let fragment = matches!(&cmd, Command::Discovered(sub) if *sub >= 1081 && !view(|s| {
+        s.chr().profile_object.as_ref().is_some_and(|o| o.get(progression::layout::COMPLETIONS + usize::from(*sub)) == Some(&2))
+    }).unwrap_or(false));
     let out = run_command_inner(cmd)?;
+    if fragment {
+        crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal("calcified_fragment"), 0);
+    }
     // A story mission's item (nested completions run as the player they are for).
     if completed {
         crate::vendor::hand_out_mission_items(crate::players::current());
@@ -9677,6 +9690,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
                     Some(Event::Public(gold))
                 }
                 "prison-chest" => Some(Event::PrisonChest),
+                "strike-hoard" => Some(Event::Medal("strike_hoard")),
                 "gathered" => match &g.item {
                     Some(remote::NamedItem::Stacks(stacks)) => Some(Event::Gathered(stacks)),
                     _ => None,
