@@ -21,6 +21,13 @@ PS4 = pathlib.Path(__file__).resolve().parents[2] / "ps4"
 VENDOR = PS4 / "fixtures/56578/vendor"
 RESPONDER = PS4 / "d1-server/crates/d1-responder"
 
+CODE_ENDED = {
+    0xA97C7CB0: (0, 3, 5), 0x10C9E3B4: (0, 3, 5), 0x787D6BB1: (0, 3, 5),  # A Titan, Hunter, Warlock Rises: fly to the Tower, wear what was given
+    **{line: (5,) for line in (0xE8234878, 0xE13B35D2, 0x9ECF24A9, 0xD15F114E, 0xFC265F1F, 0x36C41BA0)},  # the six Paths: the full grid
+    0x786AC5BA: (2, 5, 8),  # Channeling the Corruption: the SIVA Engines (siva.rs)
+    0xE1DB58B6: (0,), 0x2D640E92: (0,),  # The Crux of Darkness (husk.rs), The Sleeper Stirs (sleeper.rs)
+}
+
 
 def rows(path):
     lines = [l for l in path.read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
@@ -55,8 +62,13 @@ def main(base, strings, everything=False):
         missions[int(r["questline_hash"], 16), int(r["step"])] = r["name"]
     code = "".join((RESPONDER / "src/investment" / f).read_text(encoding="utf-8") for f in ("starter_quest.rs", "sleeper.rs"))
     code = code.split("#[cfg(test)]")[0].replace("_", "").lower()
+    for name, value in re.findall(r"const (\w+): (?:u32|\(u32, \[u32; 3\]\)) = \(?(0x[0-9a-f]{8})", code):
+        code = re.sub(rf"\b{name}(?:\.0)?, (?=\d)", value + ", ", code)
     by_code = {(int(a, 0), int(b)) for a, b in re.findall(r"\((0x[0-9a-f]{8}), (\d+)[,)]", code.replace("riseofiron.0", "0x18546b24"))}
     named = {int(n, 0) for n in re.findall(r"\b(?:0x[0-9a-f]{6,8}|\d{8,10})\b", code)}
+
+    # Ended by code whose tables name no step: the first subclass quests, the sixth step of the six others, two first steps.
+    by_code |= {(line, step) for line, steps in CODE_ENDED.items() for step in steps}
 
     out = csv.writer(sys.stdout, delimiter="\t", lineterminator="\n")
     out.writerow(["kind", "content", "name", "objectives", "offered", "ends"])

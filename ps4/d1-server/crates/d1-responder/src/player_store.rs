@@ -1438,7 +1438,10 @@ impl Store {
 
     /// The flags the played character's vendors read now.
     fn listed_now(&self) -> Vec<u16> {
-        crate::vendors::listed::flags(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1), unix_now() as i64)
+        let now = unix_now();
+        let mut out = crate::vendors::listed::flags(&self.chr().attributes, |name| PlayerStore::reputation(self, name).map(|r| r.1), now as i64);
+        out.extend(crate::investment::starter_quest::late_offers(self, now).into_iter().flatten());
+        out
     }
 
     /// The same, when the game was sent others: a package waits or is taken, Xûr comes or goes.
@@ -8957,6 +8960,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             let index = activity_index_of(*hash).ok_or_else(|| anyhow::anyhow!("activity {hash:#010x} is not in the activity table"))?;
             return crate::players::run_as(who, || {
                 crate::players::note_activity(Some(index));
+                crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal("arrived"), *hash);
                 let shown = m.lock().ok().and_then(|s| s.chr().summary.as_ref().and_then(|x| x.activity));
                 if shown == Some((index, false)) {
                     return Ok(format!("activity {index} ({hash:#010x}): the profile already shows it started"));
@@ -9637,6 +9641,13 @@ fn run_claim(claim: &d1_bap::loot::LootClaim) -> anyhow::Result<String> {
         (what, items.into_iter().map(|(soid, _)| soid).collect::<Vec<_>>())
     };
     push_store_state(m, false, true, &items, &what)?;
+    let engram = view(|s| s.chr().profile_object.clone().is_some_and(|profile| {
+        let s = crate::investment::snapshot::Snapshot { profile, ..Default::default() };
+        items.iter().filter_map(|i| s.content_of(*i)).any(crate::content::is_engram)
+    })).unwrap_or(false);
+    if engram {
+        crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Medal("engram"), 0);
+    }
     Ok(what)
 }
 

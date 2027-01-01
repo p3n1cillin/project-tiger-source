@@ -1668,6 +1668,11 @@ const MEDALS: [&str; 27] = [
     "fireteam_deathless", "bronze_tier", "silver_tier", "gold_tier",
 ];
 
+/// The words for a finished run: 150 kills, and no death (a wipe starts the board again, so it says so itself).
+fn run_words(score: &MissionScore, wiped: bool) -> impl Iterator<Item = &'static str> {
+    [("brutal_efficiency", score.kills >= 150), ("indestructible", score.deaths == 0 && !wiped)].into_iter().filter(|w| w.1).map(|w| w.0)
+}
+
 /// The [`MEDALS`] and Orbs of one udt 18 chain, each as often as it lists it.
 fn medal_names(incidents: &IncidentCatalog, image: &[u8], n: u32) -> Vec<&'static str> {
     use crate::incident_catalog::fnv1;
@@ -7300,6 +7305,17 @@ impl ScriptBridge {
                         for h in stood_in.into_iter().chain(playlist) {
                             if let Err(e) = rewards.activity_completed_aside(c, h) {
                                 tracing::warn!("completion aside of {h:#010x} for {c:?}: {e}");
+                            }
+                        }
+                    }
+                }
+                // What a strike bounty asks of the whole run; told under the playlist, as the completion is.
+                if let Ok(mut rewards) = self.config.rewards.lock() {
+                    for c in present_of(&self.players, &self.left_players) {
+                        let score = crate::scoreboard_rows::native_identity(&c.identity).and_then(|i| run.score.get(&i)).copied().unwrap_or_default();
+                        for word in run_words(&score, run.wiped) {
+                            if let Err(e) = rewards.medal(c, word, playlist.unwrap_or(run.activity.hash)) {
+                                tracing::warn!("{word} for {c:?}: {e}");
                             }
                         }
                     }
@@ -14644,6 +14660,13 @@ pub(crate) mod tests {
     }
 
     /// A death in a public area starts none, by a report or by the scripts; back in the mission's own area one does.
+    #[test]
+    fn a_finished_run_says_150_kills_and_no_death() {
+        let words = |kills, deaths, wiped| run_words(&MissionScore { kills, deaths, ..Default::default() }, wiped).collect::<Vec<_>>();
+        assert_eq!(words(150, 0, false), ["brutal_efficiency", "indestructible"]);
+        assert!(words(149, 1, false).is_empty() && words(0, 0, true).is_empty());
+    }
+
     #[test]
     fn nobody_in_a_public_area_is_wiped() {
         let shared = Arc::new(Mutex::new(Shared::default()));

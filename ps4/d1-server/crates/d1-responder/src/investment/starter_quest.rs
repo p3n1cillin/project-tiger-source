@@ -103,7 +103,7 @@ enum After {
 /// The story lines no vendor offers, and what each follows (ours, from the lines' own order; The Taken
 /// King's levels are those of `story-frontier.tsv`: its first mission opens at 25, and from 34 the line
 /// counts as finished so that what follows it is open; held, it would close that again).
-const STARTS: [(u32, After); 6] = [
+const STARTS: [(u32, After); 7] = [
     (0x1aa5_b459, After::Starter),                     // Nothing Left but the Fall
     (0x79eb_42ad, After::Done(&[168, 169, 607])),      // Against the Hive, after The Dark Within
     (0x3fe5_f79c, After::Done(&[180, 181, 522, 580])), // Fruit of the Garden, after Chamber of Night
@@ -111,6 +111,8 @@ const STARTS: [(u32, After); 6] = [
     (HUSK_LINE, After::Holds(&super::husk::HUSKS_3)),  // The Crux of Darkness
     // Beauty in Destruction: the steps of Echoes of the Past call themselves `gjallarhorn_start`, and no vendor offers this one.
     (0x0e16_1b98, After::Line(ECHOES)),
+    // Songs from the Void, whose first step brings a schematic nothing gives: ours, with a Thunderlord. Zavala offers Hymns of Fire after it.
+    (0x1342_b22e, After::Holds(&[57_660_787, 3_191_797_831])),
 ];
 
 const ECHOES: u32 = 0xded2_3b60;
@@ -138,8 +140,8 @@ const RISE_OF_IRON: (u32, [u16; 3]) = (0x1854_6b24, [387, 388, 601]);
 const HUSK_LINE: u32 = 0xe1db_58b6;
 
 /// The most items [`settle`] can give at once: each line above, a class line's start and its level step,
-/// a subclass's start and its full grid, [`PASSED_REWARD`], [`BUYS`] and [`ARMSDAY`].
-pub(super) const STARTS_MAX: usize = STARTS.len() + 6 + BUYS.len() + ARMSDAY.len();
+/// a subclass's start and its full grid, [`PASSED_REWARD`], [`BUYS`], [`ARMSDAY`], [`WEEKDAYS`] [`TWO_GUARDIANS`]' level and three SIVA Engines.
+pub(super) const STARTS_MAX: usize = STARTS.len() + 6 + BUYS.len() + ARMSDAY.len() + WEEKDAYS.len() + 1 + 3;
 
 /// Each class's own quest, `(class, the line to 30, the line to 40)`: the first follows the starter quest,
 /// the second the first.
@@ -154,6 +156,20 @@ const BUYS: [(u32, u32, u32); 2] = [(0x14f7_f490, 2, 3595264322), (0x33c9_1451, 
 
 /// The steps that wait for an Armsday, a Wednesday (A Sword Reforged, one line for each element).
 const ARMSDAY: [(u32, u32); 3] = [(0x6785_42a6, 2), (0xcc78_8bcf, 2), (0xfaf4_9cd8, 2)];
+/// The others that wait for a day of the week, `(line, step, how many days it is before a Thursday)`: Imprecation for an Armsday, twice,
+/// and Jolly Holliday for the weekly reset on a Tuesday.
+const WEEKDAYS: [(u32, u32, u64); 3] = [(0x2865_0f19, 2, WEDNESDAY), (0x2865_0f19, 6, WEDNESDAY), (JOLLY_HOLLIDAY, 8, 2)];
+const WEDNESDAY: u64 = 1;
+const JOLLY_HOLLIDAY: u32 = 0x33c9_1451;
+
+/// Blighted Worlds, whose one step is done with The Taken War on Earth, Venus and Mars.
+const BLIGHTED_WORLDS: (u32, [u32; 3]) = (0x1b57_d5ce, [0x9471_2b7f, 0x851c_4765, 0xa395_c859]);
+/// A Tale of Two Guardians; its step 3 asks for level 40.
+const TWO_GUARDIANS: u32 = 0x4a05_3b0d;
+/// Attune Memory of Jolder, Silimar, Felwinter, Timur, Skorri, Perun, Radegast and Gheleon: the flags 5969 to 5976 in that order.
+const ARTIFACTS: [u32; 8] = [0xac39_b704, 0xac39_b705, 0xac39_b702, 0xac39_b703, 0xac39_b700, 0xac39_b701, 0xac39_b70e, 0xac39_b707];
+/// Old Wolf, New Tricks; Saladin takes its first step with 6784.
+const OLD_WOLF: u32 = 0x5f6f_cfa9;
 /// The character attribute with the Unix second each of them was first seen: `line` -> time.
 const WAITS: &str = "investment.quest_waits";
 
@@ -475,22 +491,25 @@ pub(super) fn subclass_bought(s: &mut Snapshot, item: u64, template: &[u8]) -> S
     notes.iter().map(|n| format!("; {n}")).collect()
 }
 
-/// The held steps end that ask for a whole subclass, or for an Armsday since they were first seen (`now`: Unix seconds).
-/// shortcut: an Armsday is seen at the next quest change, mission end or sign-on.
+/// The held steps end that ask for a whole subclass, for other lines, or for a day of the week since they were first seen (`now`: Unix seconds).
+/// shortcut: the day is seen at the next quest change, mission end or sign-on.
 fn end_waits(s: &mut Snapshot, template: &[u8], now: u64) -> Vec<String> {
     // the week's reset, 09:00 UTC; the first day of 1970 was a Thursday
-    let armsday = |t: u64| (t.saturating_sub(9 * 3600) / 86_400 + 1) / 7;
-    let today = (now.saturating_sub(9 * 3600) / 86_400 + 1) % 7 == 0;
+    let days = |t: u64, before: u64| t.saturating_sub(9 * 3600) / 86_400 + before;
     let mut ended: Vec<(u32, u32)> = PATHS.iter().filter(|p| worn_grid(s, p.1).is_some_and(|bought| bought(&|n| n.column > 0))).map(|p| (p.0, PATH_FULL)).collect();
     let mut seen = s.attribute(WAITS).and_then(Value::as_object).cloned().unwrap_or_default();
     let before = seen.clone();
-    for (line, step) in ARMSDAY {
-        let key = line.to_string();
-        if held_line(s, line).is_none_or(|h| h.1 != step) {
-            seen.remove(&key);
-        } else if today || armsday(now) > armsday(seen.entry(key).or_insert(now.into()).as_u64().unwrap_or(now)) {
+    let waiting: Vec<_> = ARMSDAY.map(|(line, step)| (line, step, WEDNESDAY)).into_iter().chain(WEEKDAYS)
+        .filter(|w| held_line(s, w.0).is_some_and(|h| h.1 == w.1)).collect();
+    seen.retain(|key, _| waiting.iter().any(|w| w.0.to_string() == *key));
+    for (line, step, day) in waiting {
+        let since = seen.entry(line.to_string()).or_insert(now.into()).as_u64().unwrap_or(now);
+        if day == WEDNESDAY && days(now, day) % 7 == 0 || days(now, day) / 7 > days(since, day) / 7 {
             ended.push((line, step));
         }
+    }
+    if BLIGHTED_WORLDS.1.iter().all(|l| is_done(s, *l)) {
+        ended.push((BLIGHTED_WORLDS.0, 0));
     }
     if seen != before {
         s.set_attribute(WAITS, seen.into());
@@ -508,6 +527,42 @@ pub(crate) fn offer_flags(s: &Store) -> Vec<u16> {
     offered(&Snapshot { profile, attributes, completions: c.completions.keys().copied().collect(), ..Default::default() })
 }
 
+/// The Calcified Fragments the Dreadnaught's map has.
+const PLACED: usize = 33;
+
+/// The same for the quests whose flags nothing else here sets, a group for each: last in the list, so that they take no mission's place.
+/// All of these reasons are ours, except The Vanguard's Hand, which the offer itself asks for.
+pub(crate) fn late_offers(s: &Store, now: u64) -> Vec<Vec<u16>> {
+    let c = s.chr();
+    let Some(profile) = c.profile_object.clone().filter(|_| values_enabled()) else { return Vec::new() };
+    let attributes = c.attributes.iter().filter(|(k, _)| *k == DONE).map(|(k, v)| (k.clone(), v.clone())).collect();
+    offered_late(&Snapshot { profile, attributes, completions: c.completions.keys().copied().collect(), ..Default::default() }, now)
+}
+
+fn offered_late(s: &Snapshot, now: u64) -> Vec<Vec<u16>> {
+    let finished = |name: &str| crate::tables::tables().activities.values().any(|a| a.name == name && s.completions.contains(&a.index));
+    let open = |line: u32| !is_done(s, line) && held_line(s, line).is_none();
+    let (regicide, iron_tomb) = (finished("Regicide"), finished("The Iron Tomb"));
+    let of = [
+        (vec![5092], BLIGHTED_WORLDS.0, BLIGHTED_WORLDS.1.iter().any(|l| !open(*l))),
+        (vec![5099, 5100], 0xeb11_efd6, regicide),              // The Court of Oryx
+        (vec![5104], 0x6b20_67f5, is_done(s, 0x2add_f94e)),     // Lost and Found, after The Vanguard's Hand
+        (vec![6291], 0x2614_73d0, iron_tomb),                   // We Found a Rifle
+        (vec![1164], JOLLY_HOLLIDAY, super::counts::has(s, "last_word")),
+        (vec![5173], TWO_GUARDIANS, starter_line(s.class_type).is_some_and(|l| is_done(s, l))),
+    ];
+    let mut out: Vec<_> = of.into_iter().filter(|(_, line, due)| *due && open(*line)).map(|f| f.0).collect();
+    // One Artifact at a time, another each week.
+    let left: Vec<u16> = (5969..).zip(ARTIFACTS).filter(|(_, line)| !is_done(s, *line)).map(|f| f.0).collect();
+    if iron_tomb && !left.is_empty() && ARTIFACTS.iter().all(|l| held_line(s, *l).is_none()) {
+        out.push(vec![left[(now / (7 * 86_400)) as usize % left.len()]]);
+    }
+    if held_line(s, OLD_WOLF).is_some_and(|h| h.1 == 0) && super::counts::has_on(s, "saladin") {
+        out.push(vec![6784]);
+    }
+    out
+}
+
 fn offered(s: &Snapshot) -> Vec<u16> {
     let finished = |name: &str| crate::tables::tables().activities.values().any(|a| a.name == name && s.completions.contains(&a.index));
     let holds = |item: u32| crate::content::item_index(item).is_some_and(|c| (0..super::snapshot::PROFILE_SLOTS).any(|n| s.profile_slot(n).0 == c));
@@ -521,7 +576,8 @@ fn offered(s: &Snapshot) -> Vec<u16> {
         (4780, 0xb7f9_ada8, fragments > 0),       // Shattered Past
         (5075, AGAIN[1], fragments >= 15),
         (5076, AGAIN[2], fragments >= 30),
-        (5077, AGAIN[3], fragments >= 45),
+        // In the original 45: of the fifty the map places 33 (`calcified-fragments.tsv`), so all of those is ours.
+        (5077, AGAIN[3], fragments >= PLACED),
     ];
     // A Sword Reforged: first for any of the three swords, then the line of its element.
     // shortcut: the 280 Attack the guides name is not asked for.
@@ -542,7 +598,7 @@ fn end_level_steps(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
     let (class, level) = (s.class_type, crate::progression::character_level(&s.profile).unwrap_or(0));
     let mut notes = Vec::new();
     for (line, need) in LEGENDS.iter().filter(|l| l.0 == class)
-        .flat_map(|l| LEGEND_LEVELS.iter().enumerate().map(|(n, need)| ((l.1, 2 * n as u32), *need)).chain([((l.2, 0), LEGEND_LAST)]))
+        .flat_map(|l| LEGEND_LEVELS.iter().enumerate().map(|(n, need)| ((l.1, 2 * n as u32), *need)).chain([((l.2, 0), LEGEND_LAST), ((TWO_GUARDIANS, 3), LEGEND_LAST)]))
     {
         let Some((instance, _)) = held_line(s, line.0).filter(|h| h.1 == line.1 && level >= need) else { continue };
         notes.push(swap(s, line.0, instance, line.1, template).unwrap_or_else(|e| e));
@@ -561,6 +617,7 @@ pub(super) fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>)
     notes.extend(end_waits(s, template, crate::player_store::unix_now()));
     notes.extend(pay_passed(s, template));
     notes.extend(end_done_missions(s, template));
+    notes.extend(super::siva::supply(s, template));
     write_values(s);
     super::bounties::live_order(&mut s.log);
 }
@@ -1108,6 +1165,7 @@ fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &
         let Some(need) = super::bounties::objectives(*content) else { continue };
         let Some(mut e) = s.elements.get(instance).cloned() else { continue };
         let now = |e: &[u8], slot: usize| el::u32_at(e, el::OBJECTIVES + 4 * slot);
+        let (before, noted) = (s.clone(), notes.len());
         let mut changed = false;
         for &(slot, n) in gains {
             let (was, full) = (now(&e, slot), need[slot].1);
@@ -1136,6 +1194,17 @@ fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &
         let step = held_step(*content).filter(|(line, step)| ends && values_enabled() && visit_mask(*line, *step) == 0);
         if let Some((line, step)) = step {
             notes.push(swap(s, line, *instance, step, template)?);
+            // What the next step lists too is given there, by its vendor.
+            let later: Vec<u16> = own_rewards(line, step + 1).iter().map(|r| r.0).collect();
+            // Some lists name a stand-in ("Legendary Weapon", "Unknown Rewards") that is no item.
+            let real = |c: u16| super::talents::item_def(c).is_some() || crate::tables::tables().reward_items.contains_key(&c);
+            let gifts: Vec<_> = own_rewards(line, step).into_iter().filter(|r| !later.contains(&r.0) && real(r.0)).collect();
+            if !super::bounties::pay(s, &gifts, store_io::curves().as_ref(), &|c| super::packages::at_level(template, c, 0), &mut notes) {
+                *s = before; // no room: the last of it is to be done again
+                notes.truncate(noted);
+                tracing::warn!("quest {line:#010x} step {step}: no room for its reward, not counted");
+                continue;
+            }
             settle(s, template, &mut notes);
         }
     }
@@ -1170,8 +1239,9 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
     let run = || -> anyhow::Result<Option<String>> {
         let adds = |profile: Vec<u8>| -> Vec<(u64, u16, Vec<(usize, u32)>)> {
             let s = Snapshot { profile, ..Default::default() };
+            let worn = super::counts::Loadout::worn(&s);
             [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b)).chain(field_tests_worn(&s))
-                .map(|(content, instance)| (instance, content, super::counts::counts(content, event, &at)))
+                .map(|(content, instance)| (instance, content, super::counts::count_equipped(content, event, &at, &worn)))
                 .filter(|a| !a.2.is_empty() || (matches!(event, super::counts::Event::Kills(_))
                     && super::counts::needs_loadout(a.1))).collect()
         };
@@ -1182,12 +1252,12 @@ pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
         let _turn = crate::vendor::between_ops();
         let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
         let mut held = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten().map(adds).unwrap_or_default();
-        let before = store_io::load(&held.iter().map(|a| a.0).collect::<Vec<_>>(), held.len() + STARTS_MAX)?;
+        let before = store_io::load(&held.iter().map(|a| a.0).collect::<Vec<_>>(), 4 * held.len() + STARTS_MAX)?; // the next step, and up to three rewards
         // Decode the equipped items only once, from the snapshot we will commit.
         if held.iter().any(|a| super::counts::needs_loadout(a.1)) {
             let weapons = super::counts::Loadout::equipped(&before);
             for (_, content, gains) in &mut held {
-                *gains = super::counts::count_equipped(*content, event, &at, weapons);
+                *gains = super::counts::count_equipped(*content, event, &at, &weapons);
             }
         }
         let mut after = before.clone();
@@ -1979,6 +2049,76 @@ mod tests {
             let mut s = start();
             end_waits(&mut s, &T, monday + 2 * DAY);
             assert_eq!(step(&s), 3, "taken on a Wednesday");
+        });
+    }
+
+    #[test]
+    fn the_last_steps_that_had_no_end_have_one() {
+        with_knobs(|| {
+            const DAY: u64 = 86_400;
+            let held_at = |line: u32, step: u32| {
+                let mut s = as_class(0);
+                s.minted = (0x9000..0x9020).collect();
+                with_instance(&mut s, line_step(line, step).unwrap(), 0x501, vec![0; el::BYTES]);
+                s
+            };
+            // Day 0 was a Thursday: the reset after it is on day 5, a Tuesday.
+            let mut s = held_at(JOLLY_HOLLIDAY, 8);
+            for (day, is) in [(20_000 - 20_000 % 7, 8), (20_000 - 20_000 % 7 + 4, 8), (20_000 - 20_000 % 7 + 5, 9)] {
+                end_waits(&mut s, &T, day * DAY + 12 * 3600);
+                assert_eq!(held_line(&s, JOLLY_HOLLIDAY).unwrap().1, is, "day {day}");
+            }
+            let mut s = held_at(BLIGHTED_WORLDS.0, 0);
+            for (n, line) in BLIGHTED_WORLDS.1.into_iter().enumerate() {
+                end_waits(&mut s, &T, 0);
+                assert!(held_line(&s, BLIGHTED_WORLDS.0).is_some(), "{n} of three done");
+                mark_done(&mut s, line);
+            }
+            end_waits(&mut s, &T, 0);
+            assert!(held_line(&s, BLIGHTED_WORLDS.0).is_none() && is_done(&s, BLIGHTED_WORLDS.0));
+        });
+    }
+
+    #[test]
+    fn a_counted_step_pays_what_it_lists_once() {
+        with_knobs(|| {
+            let mut paid = 0;
+            for (line, step) in [(TWO_GUARDIANS, 0), (TWO_GUARDIANS, 1), (TWO_GUARDIANS, 2)] {
+                let mut s = as_class(0);
+                s.minted = (0x9000..0x9020).collect();
+                let content = line_step(line, step).unwrap();
+                with_instance(&mut s, content, 0x501, vec![0; el::BYTES]);
+                let gains = crate::tables::tables().bounties[&content].objectives.iter().enumerate().map(|(n, o)| (n, o.1)).collect::<Vec<_>>();
+                let before = s.clone();
+                counted(&mut s, &[(0x501, content, gains)], &T).unwrap().unwrap();
+                assert_eq!(held_line(&s, line).unwrap().1, step + 1);
+                for (item, _) in own_rewards(line, step).into_iter().filter(|r| super::super::talents::item_def(r.0).is_some()) {
+                    if !own_rewards(line, step + 1).iter().any(|r| r.0 == item) {
+                        assert!(s.quantity(item) > before.quantity(item) || s.given.iter().any(|i| s.content_of(*i) == Some(item)), "step {step}: {item}");
+                        paid += 1;
+                    }
+                }
+            }
+            assert!(paid > 0);
+        });
+    }
+
+    #[test]
+    fn the_late_offers_come_with_their_reason_and_one_artifact_at_a_time() {
+        with_knobs(|| {
+            let done = |name: &str| crate::tables::tables().activities.values().find(|a| a.name == name).unwrap().index;
+            let mut s = as_class(0);
+            assert!(offered_late(&s, 0).is_empty());
+            s.completions.insert(done("Regicide"));
+            assert_eq!(offered_late(&s, 0), [vec![5099, 5100]]);
+            mark_done(&mut s, 0xeb11_efd6);
+            s.completions.insert(done("The Iron Tomb"));
+            assert_eq!(offered_late(&s, 0), [vec![6291], vec![5969]]);
+            assert_eq!(offered_late(&s, 7 * 86_400)[1], [5970], "another week");
+            mark_done(&mut s, ARTIFACTS[0]);
+            assert_eq!(offered_late(&s, 0)[1], [5970], "never one that is done");
+            with_instance(&mut s, line_step(ARTIFACTS[3], 0).unwrap(), 0x501, vec![0; el::BYTES]);
+            assert_eq!(offered_late(&s, 0), [vec![6291]], "one is held");
         });
     }
 

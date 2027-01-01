@@ -269,7 +269,8 @@ impl Tables {
             let opt = |s: &str| s.parse::<i32>().ok().filter(|v| *v >= 0).map(|v| v as u16);
             t.bounties.insert(n(r[0]), BountyRow {
                 item_type: n(r[1]),
-                objectives: pairs(r[2]).into_iter().map(|(a, b)| (a as u32, b as u32)).collect(),
+                // shortcut: the manifest hides what Songs from the Void and Hymns of Fire ask for (0): 100 is ours, until the client's content is read for it.
+                objectives: pairs(r[2]).into_iter().map(|(a, b)| (a as u32, if matches!(a, 1_569_705_395 | 3_770_325_999) { 100 } else { b as u32 })).collect(),
                 rewards: pairs(r[3]).into_iter().filter(|(a, _)| *a >= 0).map(|(a, b)| (a as u16, b as u32)).collect(),
                 next: opt(r[4]),
                 questline: opt(r[5]),

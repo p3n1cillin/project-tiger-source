@@ -58,8 +58,24 @@ const MATCH_FACTS: [(u32, &str); 35] = [
 
 /// Weapon damage from the equipped instance in the reported slot. Never infer a
 /// weapon from the active subclass or from another gun in the loadout.
-#[derive(Default, Clone, Copy)]
-pub(super) struct Loadout([Option<&'static str>; 3], Option<&'static str>);
+/// Then the items worn, and whether another of the fireteam is there (asked only where an objective wants it).
+#[derive(Default, Clone)]
+pub(super) struct Loadout([Option<&'static str>; 3], Option<&'static str>, Vec<u32>, Option<fn() -> bool>);
+
+/// Whether one of the items `name` lists is held anywhere, or is on.
+pub(super) fn has(s: &super::snapshot::Snapshot, name: &str) -> bool {
+    let held: Vec<u32> = (0..super::snapshot::PROFILE_SLOTS).filter_map(|n| crate::content::item_hash(s.profile_slot(n).0)).collect();
+    wears(&held, name)
+}
+pub(super) fn has_on(s: &super::snapshot::Snapshot, name: &str) -> bool {
+    wears(&Loadout::worn(s).2, name)
+}
+
+/// What `as:NAME:` asks to have on (`worn.tsv`): one item of each row of that name.
+fn wears(items: &[u32], name: &str) -> bool {
+    let mut rows = crate::tables::rows(include_str!("../../data/social/worn.tsv")).filter(|r| r[0] == name).peekable();
+    rows.peek().is_some() && rows.all(|r| r[1].split(',').any(|h| h.parse().is_ok_and(|h: u32| items.contains(&h))))
+}
 
 fn damage(grid: u32, node: u16, step: u16) -> Option<&'static str> {
     static MAP: OnceLock<HashMap<(u32, u16), &'static str>> = OnceLock::new();
@@ -78,8 +94,14 @@ fn damage(grid: u32, node: u16, step: u16) -> Option<&'static str> {
 }
 
 impl Loadout {
+    /// What the profile alone says: the items worn, not their elements.
+    pub(super) fn worn(s: &super::snapshot::Snapshot) -> Self {
+        let worn = s.equipped().into_iter().filter_map(|i| s.content_of(i).and_then(crate::content::item_hash)).collect();
+        Self([None; 3], None, worn, Some(|| !crate::mp::fireteam_of_current().is_empty()))
+    }
+
     pub(super) fn equipped(s: &super::snapshot::Snapshot) -> Self {
-        let mut result = Self::default();
+        let mut result = Self::worn(s);
         for id in s.equipped() {
             let Some(item) = s.content_of(id).and_then(super::talents::item_def) else { continue };
             if item.bucket == 3_284_755_031 {
@@ -104,7 +126,7 @@ impl Loadout {
         result
     }
 
-    fn matches(self, of: &[u32], source: &str, asked: &str) -> bool {
+    fn matches(&self, of: &[u32], source: &str, asked: &str) -> bool {
         let has = |word: &str| word.split('/').any(|w| words(of).any(|fact| fact == w));
         let mut filter = asked.split('+');
         let element = filter.next();
@@ -164,17 +186,27 @@ struct Rule {
     places: Vec<&'static str>,
     /// It has to be done in one life: a death takes an unfinished count back to nothing.
     life: bool,
+    /// Only with this on ([`wears`]).
+    worn: Option<&'static str>,
+    /// Only with another of the fireteam.
+    with: bool,
 }
 
 fn rules() -> &'static [Rule] {
     static R: OnceLock<Vec<Rule>> = OnceLock::new();
     R.get_or_init(|| {
         crate::tables::rows(include_str!("../../data/social/objective-counts.tsv"))
-            .map(|r| Rule {
-                objective: r[0].parse().expect("objective-counts.tsv: an objective hash"),
-                event: r[1].trim_start_matches("life:"),
-                places: r[2].split('|').collect(),
-                life: r[1].starts_with("life:"),
+            .map(|r| {
+                let worn = r[1].strip_prefix("as:").and_then(|e| e.split_once(':'));
+                let event = worn.map_or(r[1], |w| w.1);
+                Rule {
+                    objective: r[0].parse().expect("objective-counts.tsv: an objective hash"),
+                    event: event.trim_start_matches("life:").trim_start_matches("with:"),
+                    places: r[2].split('|').collect(),
+                    life: event.starts_with("life:"),
+                    worn: worn.map(|w| w.0),
+                    with: event.starts_with("with:"),
+                }
             })
             .collect()
     })
@@ -217,10 +249,18 @@ impl Rule {
     /// How much `event`, in one of `at`, adds.
     #[cfg(test)]
     fn adds(&self, event: Event, at: &[&ActivityRow]) -> u32 {
-        self.with_loadout(event, at, Loadout::default())
+        self.with_loadout(event, at, &Loadout::default())
     }
 
-    fn with_loadout(&self, event: Event, at: &[&ActivityRow], gear: Loadout) -> u32 {
+    fn with_loadout(&self, event: Event, at: &[&ActivityRow], gear: &Loadout) -> u32 {
+        if self.worn.is_some_and(|w| !wears(&gear.2, w)) {
+            return 0;
+        }
+        let n = self.of_event(event, at, gear);
+        if n > 0 && self.with && !gear.3.is_some_and(|there| there()) { 0 } else { n }
+    }
+
+    fn of_event(&self, event: Event, at: &[&ActivityRow], gear: &Loadout) -> u32 {
         // a match's playlist says where it was
         if let (Event::Kills(k), Some(asked)) = (event, self.event.strip_prefix("kill:").filter(|a| a.starts_with("guardian"))) {
             let (asked, each) = each_kill(asked);
@@ -283,6 +323,7 @@ impl Rule {
                 let number = |of: &str| word.split(':').find_map(|w| w.strip_prefix(of)?.strip_prefix('=')?.parse::<u32>().ok()).unwrap_or(0);
                 match rule {
                     "played" => 1,
+                    r if r.starts_with("played=") => r[7..].parse().unwrap_or(0),
                     "fireteam" => word.split(':').any(|w| w == "fireteam").into(),
                     "fireteam:win" => (won && word.split(':').any(|w| w == "fireteam")).into(),
                     r if r.starts_with("top:") => (1..=r[4..].parse().unwrap_or(0)).contains(&number("top")).into(),
@@ -348,11 +389,12 @@ fn of_trials(word: &str, what: &str) -> u32 {
 }
 
 /// What `event` adds to the objectives of `content`, as (objective slot, amount); 0: its count starts again.
+#[cfg(test)]
 pub fn counts(content: u16, event: Event, at: &[&ActivityRow]) -> Vec<(usize, u32)> {
-    count_equipped(content, event, at, Loadout::default())
+    count_equipped(content, event, at, &Loadout::default())
 }
 
-pub(super) fn count_equipped(content: u16, event: Event, at: &[&ActivityRow], gear: Loadout) -> Vec<(usize, u32)> {
+pub(super) fn count_equipped(content: u16, event: Event, at: &[&ActivityRow], gear: &Loadout) -> Vec<(usize, u32)> {
     let Some(objectives) = super::bounties::objectives(content) else { return Vec::new() };
     if matches!(event, Event::Medal("died")) {
         return objectives.iter().enumerate().filter(|(_, o)| rules().iter().any(|r| r.life && r.objective == o.0)).map(|(slot, _)| (slot, 0)).collect();
@@ -385,9 +427,9 @@ mod tests {
 
     #[test]
     fn elemental_kills_use_only_the_reported_slot_and_super_counts_once() {
-        let weapons = Loadout([Some("solar"), Some("void"), Some("arc")], Some("solar"));
+        let weapons = Loadout([Some("solar"), Some("void"), Some("arc")], Some("solar"), vec![], None);
         let credit = |id, of: &[u32]| rules().iter().find(|r| r.objective == id).unwrap()
-            .with_loadout(Event::Kills(&[Kills { count: 2, of: of.to_vec(), playlist: 0 }]), &[], weapons);
+            .with_loadout(Event::Kills(&[Kills { count: 2, of: of.to_vec(), playlist: 0 }]), &[], &weapons);
         for (id, slot) in [(467655704, 2512), (656253640, 678), (1970485255, 3067)] {
             assert_eq!(credit(id, &[slot]), 2);
             for facts in [&[2512, 678][..], &[993, slot], &[3571, slot], &[]] {
@@ -406,7 +448,7 @@ mod tests {
         }
         // In the Crucible: The Portable Sun (solar grenades), Erupting Void (void ones), Feast Upon the Light (any void damage).
         let of = |id, of: &[u32], playlist| rules().iter().find(|r| r.objective == id).unwrap()
-            .with_loadout(Event::Kills(&[Kills { count: 1, of: of.to_vec(), playlist }]), &[], weapons);
+            .with_loadout(Event::Kills(&[Kills { count: 1, of: of.to_vec(), playlist }]), &[], &weapons);
         assert_eq!([of(943899224, &[124], 1), of(943899224, &[124], 0), of(943899224, &[993], 1), of(2674293911, &[124], 1)], [1, 0, 0, 0]);
         assert_eq!([of(2264201639, &[678], 1), of(2264201639, &[678], 0), of(2264201639, &[2512], 1)], [1, 0, 0]);
         assert_eq!(of(2392690548, &[124], 1), 0, "no `+guardian`: not in the Crucible");
@@ -499,6 +541,7 @@ mod tests {
         for r in rules() {
             assert!(tables().bounties.values().map(|b| &b.objectives).chain(tables().field_tests.values()).flatten().any(|o| o.0 == r.objective), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective && o.event == r.event).count(), 1, "{} is listed twice", r.objective);
+            assert!(r.worn.is_none_or(|w| include_str!("../../data/social/worn.tsv").contains(&format!("\n{w}\t"))), "{:?}", r.worn);
             if r.event == "arena" {
                 let known = |p: &&str| p.split(':').all(|w| ["court", "1", "2", "3"].contains(&w));
                 assert!(r.places.iter().all(known), "{:?}", r.places);
@@ -509,14 +552,28 @@ mod tests {
             assert!(["best", "fireteam:best", "fireteam:podium", "balance", "kills:15", "win+primary:9", "match:3", "ib", "rounds=5", "xp", "gather", "gather:3164836592", "chest", "event:gold"].contains(&r.event)
                 || asked == Some("")
                 || ["kill", "patrol", "finish", "win", "match", "trials", "played", "assists", "rounds", "event", "fireteam", "fireteam:win"].contains(&r.event)
-                || r.event == "trials/ib" || r.event.strip_prefix("reputation:").or_else(|| r.event.strip_prefix("rank:")?.split('=').next()).is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:"].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
-                || matches!(r.event, "ability:solar" | "ability:void" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
+                || r.event == "trials/ib" || r.event.strip_prefix("reputation:").or_else(|| r.event.strip_prefix("rank:")?.split('=').next()).is_some_and(|n| include_str!("../rewards/tables/progressions.tsv").contains(n)) || r.event.strip_prefix("turnin:vendor=").is_some_and(|v| v.parse::<u8>().is_ok()) || r.event.starts_with("trials:") || r.event.starts_with("encounter:") || r.event.starts_with("medal:") || ["place:", "top:", "score:", "win:", "turnin:", "played="].iter().any(|p| r.event.strip_prefix(p).is_some_and(|n| n.parse::<u32>().is_ok()))
+                || matches!(r.event, "ability:solar" | "ability:void" | "ability:solar+guardian" | "ability:void+guardian" | "ability:arc" | "weapon:arc" | "weapon:solar" | "weapon:void" | "damage:arc+fallen" | "damage:arc" | "damage:solar" | "damage:void" | "damage:void+guardian")
                 || ["arc", "solar", "void"].iter().any(|e| r.event == format!("ability:{e}+grenade+guardian"))
                 || asked.is_some_and(|k| k == "guardian" || k.trim_start_matches("guardian+").split(['+', '/']).all(|w| kinds().values().flatten().any(|x| *x == w) || MATCH_FACTS.iter().any(|f| f.1 == w))), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
             }
         }
+    }
+
+    #[test]
+    fn what_has_to_be_worn_and_who_has_to_be_there_counts_only_then() {
+        let of = |objective: u32| rules().iter().find(|r| r.objective == objective).unwrap();
+        let gear = |items: &[u32], there: fn() -> bool| Loadout([None; 3], None, items.to_vec(), Some(there));
+        let kill = [Kills { count: 2, of: vec![], playlist: 0 }];
+        let adds = |items: &[u32]| of(1_362_750_270).with_loadout(Event::Kills(&kill), &[], &gear(items, || false));
+        // Dead Orbit's shader, emblem and class item.
+        let all = [3_060_686_468, 2_267_965_728, 142_001_566];
+        assert_eq!([adds(&all), adds(&all[..2]), adds(&[])], [2, 0, 0]);
+        let patrol = |there| of(2_513_696_405).with_loadout(Event::Patrol, &[], &gear(&[], there));
+        assert_eq!([patrol(|| true), patrol(|| false)], [1, 0]);
+        assert_eq!(of(2_513_696_405).adds(Event::Patrol, &[]), 0);
     }
 
     #[test]

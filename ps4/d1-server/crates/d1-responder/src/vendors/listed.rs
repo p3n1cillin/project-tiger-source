@@ -16,6 +16,7 @@
 //!   for everybody already, so Memory of Felwinter is always there;
 //! - **776** and one flag for each of Xûr's Exotic Gear lists, on his weekend: a weapon, a piece of armour for each class, an
 //!   Exotic engram and a Legacy engram. Without 776 he lists all of them. Which ones is ours: what he had is in no data;
+//! - the quests [`crate::investment::starter_quest::late_offers`] opens, added by the store;
 //! - in the Iron Banner's week what [`d1_bap::iron_banner`] says: the event, and what its vendor sells.
 
 use std::collections::BTreeMap;

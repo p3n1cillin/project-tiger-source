@@ -44,6 +44,7 @@ pub mod radiant_light;
 pub mod record_books;
 pub mod reputation_boost;
 pub mod runes;
+pub mod siva;
 pub mod sleeper;
 pub mod snapshot;
 pub mod starter_quest;
@@ -99,8 +100,7 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
     match *r {
         Request::ItemFlags { item, .. } => (vec![item.instance], 0),
         // A weapon's last node can end a quest step ([`husk`]).
-        Request::ActivateNode { item, .. } => (vec![item], 1 + starter_quest::STARTS_MAX),
-        Request::ChangeNodeStep { item, .. } => (vec![item], 1),
+        Request::ActivateNode { item, .. } | Request::ChangeNodeStep { item, .. } => (siva::with_others(item), 1 + starter_quest::STARTS_MAX),
         Request::Infuse { target, source, .. } => (vec![target, source], 0),
         // A quest turn-in gives the next step, a line that starts then, and may give instanced rewards.
         Request::VendorInteract { vendor, a, sale, .. } => {
@@ -116,7 +116,7 @@ pub fn handle(s: &mut snapshot::Snapshot, r: &Request, template: &[u8]) -> Resul
     match *r {
         Request::ItemFlags { item, flags } => item_lock::set_flags(s, item, flags),
         Request::ActivateNode { item, node } => talents::activate(s, item, node, template),
-        Request::ChangeNodeStep { item, node } => sleeper::activate(s, item, node, template).unwrap_or_else(|| talents::change_step(s, item, node)),
+        Request::ChangeNodeStep { item, node } => sleeper::activate(s, item, node, template).or_else(|| siva::activate(s, item, node, template)).unwrap_or_else(|| talents::change_step(s, item, node)),
         Request::Infuse { target, node, source } => infusion::infuse(s, target, node, source),
         Request::VendorInteract { vendor, a, b, sale } => packages::interact(s, vendor, a, b, sale, template),
         Request::RedeemRecordReward { reward } => record_books::redeem(s, reward),
@@ -368,6 +368,14 @@ fn answer(service: u16, job: Job, version: u32) -> Served {
         crate::vendor::spawn_as_player(move || {
             if let Some(n) = starter_quest::on_counted(counts::Event::TurnIn(content), 0) {
                 tracing::info!("a bounty handed in{n}");
+            }
+        });
+    }
+    if let (Job::Request(Request::Infuse { target, .. }), true) = (&job, result.is_ok()) {
+        let target = *target;
+        crate::vendor::spawn_as_player(move || {
+            if let Some(content) = store_io::load(&[target], 0).ok().and_then(|s| s.content_of(target)) {
+                starter_quest::on_counted(counts::Event::Medal(&format!("infused_{content}")), 0);
             }
         });
     }

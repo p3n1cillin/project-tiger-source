@@ -8,7 +8,7 @@
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
 #   kill:guardian+WHAT   another Guardian in the Crucible (never counted by the two above), in the same words, those of the match
 #            (`MATCH_FACTS` in counts.rs) or, with nothing behind it, any; where: the playlist
-#   played   a played Crucible match                fireteam, fireteam:win   with another member of the fireteam in it
+#   played   a played Crucible match (played=N: N)  fireteam, fireteam:win   with another member of the fireteam in it
 #   place:N, top:N   among the first N of the match, of the own team of four or more       score:N, win:N   N points, and won
 #   assists, rounds   as many as the player's assists and the team's won rounds
 #   turnin:P  a bounty handed in that pays reputation P         event    a finished public event
@@ -21,11 +21,14 @@
 #   fireteam_kill:WHAT, team_kill:WHAT   another Guardian's defeat by any of the player's fireteam (of two or more), by either of
 #            a team of two; WHAT as behind kill:guardian+
 #   life:EVENT   EVENT, and a death before the goal is reached starts it again
+#   with:EVENT   EVENT, with another member of the fireteam       as:NAME:EVENT   EVENT, with that worn (worn.tsv); before life: or with:
 #   xp       experience from kills and finished activities                 gather, gather:H   planetary materials from nodes and chests
 #   chest    the large chest of the Prison of Elders     event:gold   a public event that ended in gold
 #   medal:NAME   a strike medal, or `orb`: an Orb of Light (names: `MEDALS` in the activity host's script_bridge.rs, `/` or)
 #            `=N` behind it: each counts N
-#   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard; telemetry_KIND in a kill: that telemetry is on
+#   also medal: chest, chest_fallen, node (opened in the open world), salvage_KIND (weapon-kinds.tsv), mote, calcified_fragment, strike_hoard, engram (one taken up), arrived (in an activity),
+#            infused_N (the item with content index N), brutal_efficiency (150 kills in a finished strike), indestructible (finished without a
+#            death); telemetry_KIND in a kill: that telemetry is on
 #   reputation:NAME   reputation earned, by its progression's name      rank:NAME=N   reputation earned at rank N or above
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 #   trials/ib   a match with a Trials card, or an Iron Banner match
@@ -36,7 +39,7 @@
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # `medal:` is also the words of the activity host's own: `DEEDS` in its pvp_driver.rs (a zone, the Spark, a Crest) and patrol_kind in
 # completion.rs. An objective listed with several events counts each.
-# A bounty that asks for more than the server sees (a mask or a faction's gear worn, a linked friend) is not listed: it would count wrongly.
+# No account here is another's linked friend: those objectives count with anybody of the fireteam (ours).
 # What is a reading of ours or a placeholder says so in its text.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
@@ -709,6 +712,84 @@ objective	event	where	text
 2381005628	event	2897855902	Call Out Their Mightiest: Court of Oryx Champions (a placeholder: a public event aboard)
 1558092893	event	2897855902	Gather the Essence: Court of Oryx Champions (a placeholder: a public event aboard)
 1881000304	kill:fallen+ultra	4072959335	Hunt the Archon: the Archon Priest (a placeholder: any Fallen Ultra on Mars)
+4202708813	kill:=100	SIVA Crisis|SIVA Crisis Heroic	Vanguard Elite: Strike Score (100 points a kill is ours)
+4171558293	medal:brutal_efficiency	SIVA Crisis|SIVA Crisis Heroic	Strike Efficient: 150 kills in a strike, and finish it
+1018601909	medal:indestructible	SIVA Crisis|SIVA Crisis Heroic	Look, No Ghost: a strike without dying
+3079026747	as:last_word:kill:guardian+hand_cannon=15	*	Jolly Holliday: Renown in the Crucible with The Last Word (15 a kill is ours)
+4129466299	kill:hand_cannon+telemetry_primary/telemetry_hand_cannon	*	Imprecation: Hand Cannon kills with a Primary or Hand Cannon Telemetry
+1460371118	medal:infused_4993	*	Imprecation: infuse the weapon
+1557794293	kill:guardian+fifth_in_life	*	Imprecation: a kill spree (five in a life; the text says seven sprees, its number is 1)
+2279101262	life:kill:guardian+precision	*	Imprecation: a precision kill spree in the Crucible, seven in a life
+1362750270	as:dead_orbit:kill	*	The Arach's Champion: Slay Minions of the Darkness
+584178729	as:dead_orbit:finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	The Arach's Champion: Heroic Strikes
+2378618368	as:dead_orbit:kill:guardian	*	The Arach's Champion: Slay Crucible Foes
+2708013808	as:dead_orbit:win	*	The Arach's Champion: Win Crucible Matches
+3232175144	as:future_war_cult:kill	*	Champion of the Cult: Slay Minions of the Darkness
+1572327679	as:future_war_cult:finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	Champion of the Cult: Heroic Strikes
+958568930	as:future_war_cult:kill:guardian	*	Champion of the Cult: Slay Crucible Foes
+1226951570	as:future_war_cult:win	*	Champion of the Cult: Win Crucible Matches
+201395767	as:new_monarchy:kill	*	The Executor's Champion: Slay Minions of the Darkness
+2355756206	as:new_monarchy:finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	The Executor's Champion: Heroic Strikes
+2134049311	as:new_monarchy:kill:guardian	*	The Executor's Champion: Slay Crucible Foes
+753434849	as:new_monarchy:win	*	The Executor's Champion: Win Crucible Matches
+506065656	as:traveler:arena	court:2	Court of Oryx as Traveler (a Stolen Rune)
+2407697038	as:traveler:arena	court:2	Court of Oryx as Traveler (a Stolen Rune)
+2080091663	as:speaker:finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	Heroic Strike as Speaker
+2778152785	as:speaker:finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	Heroic Strike as Speaker
+1717724739	as:engram:kill:guardian	*	Crucible Kills as an Engram
+4214861846	as:engram:kill:guardian	*	Crucible Kills as an Engram
+595455509	as:crota:kill:guardian+sword	*	Crucible Sword Kills as Crota
+3200583203	as:tiger:event:gold	*	Public Events Gold Medals as Tiger
+2690003164	as:tiger:event:gold	*	Public Events Gold Medals as Tiger
+938322618	as:cryptarch:medal:engram	*	Loot Engrams as Cryptarch
+2173139595	as:cryptarch:medal:engram	*	Loot Engrams as Cryptarch
+1532184622	as:atheon:medal:arrived	Tower	"Trip" off Tower as Atheon (ours: no report of the fall is known, coming to the Tower as Atheon does it)
+749591078	medal:arrived	Tower	The Masks We Wear: Talk to Eva Levante (no vendor takes it in: coming to the Tower ends it)
+986878981	medal:arrived	Tower	Face Off!: Return to Eva Levante (the same)
+1668103407	medal:arrived	Tower	Playing Pretend: Speak to Eva Levante (the same)
+4086469576	as:saladin:ability:solar	*	Old Wolf, New Tricks: Kills with Solar Abilities
+475702339	as:saladin:kill:relic_axe	*	Old Wolf, New Tricks: Kills with Relic Axe
+1356134076	medal:arrived	Tower	In the Presents of Friends: Eva's gifts (ours: the box is not there, coming to the Tower opens it)
+2012035917	with:finish	Story	A Tale of Two Guardians: a Story mission
+2513696405	with:patrol	*	A Tale of Two Guardians: Patrols
+1783950856	with:event:gold	*	A Tale of Two Guardians: Gold in a Public Event
+111756973	fireteam:win	*	A Tale of Two Guardians: a Crucible match won
+2659963725	with:finish	Earth and Moon|Mars and Venus|Dark Champions|The Taken War|The Iron Lords	A Tale of Two Guardians: the Weekly Story Playlist
+3963546461	with:finish	Weekly Heroic Strike|SIVA Crisis Heroic|Taken War Heroic	A Tale of Two Guardians: a Heroic Strike
+2512655627	with:finish	Vanguard Nightfall|Weekly Nightfall Strike	A Tale of Two Guardians: the Weekly Nightfall
+203919731	played	Sparrow Racing	Races Finished
+2548156458	played	Sparrow Racing	Races Finished
+2424763916	played=60	Sparrow Racing	Gates Hit (ours: no report of a gate is known, a finished race counts 60)
+938790719	played=60	Sparrow Racing	Gates Hit (ours: no report of a gate is known, a finished race counts 60)
+1570687779	played=60	Sparrow Racing	Gates Hit (ours: no report of a gate is known, a finished race counts 60)
+1578012316	played=60	Sparrow Racing	Gates Hit (ours: no report of a gate is known, a finished race counts 60)
+3703251479	place:3	Sparrow Racing	Finish in Top 3
+1528933098	place:3	Sparrow Racing	Finish in Top 3
+1487545696	played=15	Sparrow Racing	15 Consecutive Gates (ours: a finished race)
+1450149999	played=15	Sparrow Racing	15 Consecutive Gates (ours: a finished race)
+649182002	place:1	Sparrow Racing	Win Races
+2357305153	place:1	Sparrow Racing	Win Races
+1112374889	played	Sparrow Racing	Finish without Destruction (ours: a finished race)
+54466860	played	Sparrow Racing	Finish without Destruction (ours: a finished race)
+1716520658	medal:patrol_collect	2468353467	Quarantine Patrols (ours: the Plaguelands' collect missions, none of ours is a quarantine)
+1786596287	kill:major/ultra	2468353467	We Found a Rifle: Manual Pages (ours: each strong enemy of the Plaguelands has one)
+2371694409	patrol	2468353467	We Found a Rifle: Khvostov Parts (ours: one for each patrol mission)
+2371694409	event	2468353467	We Found a Rifle: Khvostov Parts (ours: one for each public event)
+2143260487	medal:arrived	Iron Temple	Attune Memory of Radegast (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+1765837772	medal:arrived	Iron Temple	Attune Memory of Gheleon (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+3373702897	medal:arrived	Iron Temple	Attune Memory of Jolder (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+1100104910	medal:arrived	Iron Temple	Attune Memory of Silimar (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+4169795315	medal:arrived	Iron Temple	Attune Memory of Felwinter (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+827114496	medal:arrived	Iron Temple	Attune Memory of Timur (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+3391288965	medal:arrived	Iron Temple	Attune Memory of Skorri (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+3679607138	medal:arrived	Iron Temple	Attune Memory of Perun (ours: no report of a statue is known, bringing the Artifact to the Iron Temple does it)
+1569705395	ability:void	*	Songs from the Void: kills with Void abilities, out of 100 (ours: the definition hides the number)
+1569705395	ability:void+guardian	*	Songs from the Void: the same in the Crucible
+3770325999	ability:solar	*	Hymns of Fire: kills with Solar abilities, out of 100 (ours, the same)
+3770325999	ability:solar+guardian	*	Hymns of Fire: the same in the Crucible
+1715744898	arena	court:1	Challenge the Court: a Reciprocal Rune (the time is not asked for)
+839033504	arena	court:2	Challenge the Court: a Stolen Rune (the same)
+2414105502	arena	court:3	Challenge the Court: an Antiquated Rune (the same)
 2977079936	rank:faction_event_iron_banner=1	*	An Oath Fulfilled: rank 1 in the Iron Banner
 3150292496	rank:faction_event_iron_banner=3	*	Dragon of Light: rank 3 in the Iron Banner
 3952467896	rank:faction_event_iron_banner=5	*	Dragon of Light: rank 5 in the Iron Banner
