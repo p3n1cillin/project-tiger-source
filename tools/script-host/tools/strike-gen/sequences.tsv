@@ -1513,6 +1513,8 @@ mission_microwave	0eaa3407	music	mask:15	at	bundle_6bb0c6e1|sc_boss|place_squads
 mission_microwave	0eaa3407	music	mask:31	at	bundle_6bb0c6e1|sc_boss|place_squads([], [boss_wave_2_squads])	0.0	0	-
 mission_microwave	0eaa3407	music	mask:63	at	bundle_6bb0c6e1|sc_boss|place_squads([boss_quest_squad], [boss_wave_3_squads])	0.0	0	-
 mission_microwave	0eaa3407	music	mask:127	objective_done	base_boss_phase.kill_shade_objective._player_objective	0.0	0	-
+# mission_mutt's score: The Iron Tomb. Its first section begins with the mission (ours); no moment is known for the others.
+mission_mutt	ebf366f3	mission_mutt_music	mask:1	start	lifetime	0.0	0	-
 mission_omen	9368148a	_seq_approach_cabal_ship	start	objcount	goto_hold_phase._pf_obj_weaken_cabal._player_objective	4.6	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_approach_rupture	start	objective_done	contain_rupture_phase.pf_obj_approach_rupture._player_objective	1.0	1	-
 mission_omen	9368148a	_seq_boots_on_ground	start	start	lifetime	2.1	1	-
@@ -1540,6 +1542,8 @@ mission_omen	9368148a	_seq_taken_boss_defeated	start	order	_music_score_omen	4.0
 mission_omen	9368148a	_seq_taken_boss_spawns	start	report	_o_gateway_extended_push[0]	6.0	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_thrall_spilling_out	start	after	_seq_approach_rupture	2.6	1	-
 mission_omen	9368148a	_seq_trigger_volume_near_first_statue	start	monitor	pm_thrall_tracker_mid	2.5	1	a report our scripts do not wait for
+# mission_omen's score: Enemy of My Enemy. Its first section begins with the mission (ours); no moment is known for the others.
+mission_omen	c4a08a41	_music_score_omen	mask:1	start	lifetime	0.0	0	-
 # mission_pact: three bundles have a sq_fallen_servitor and the recording does not say which. The first is the shore's (99f4fbfa) and the second
 # the refinery's (61b048de), told apart by the two delays and by the area the content gives servitor_a_done_dialog and servitor_b_done_dialog.
 mission_pact	0f0a7e94	command_enter_dialog	start	fallen	61b048de:sq_fallen_servitor	1.7	1	-
@@ -1710,6 +1714,8 @@ mission_souvenir	2879c98c	mnm_svr_010_183_sequence	start	report	right_front_blig
 mission_souvenir	2879c98c	mnm_svr_010_190_sequence	start	report	left_back_blight.blight	2.1	1	our scripts name it: left to them
 mission_souvenir	2879c98c	mnm_svr_010_200_sequence	start	after	mnm_svr_010_190_sequence	1.3	1	our scripts name it: left to them
 mission_souvenir	2879c98c	mnm_svr_010_220_sequence	start	after	mnm_svr_010_200_sequence	0.6	1	our scripts name it: left to them
+# mission_souvenir's score: Last Rites. Its first section begins with the mission (ours); no moment is known for the others.
+mission_souvenir	2879c98c	souvenir_music	mask:1	start	lifetime	0.0	0	-
 mission_toaster	24360d4c	cabal_alarm_sequence	start	monitor	sp_enc_ca_rift_a._player_monitor	2.0	1	loops, and no stop of it that is sure to come can be ordered
 mission_toaster	24360d4c	tos0020_dialogue	start	start	lifetime	2.3	1	-
 mission_toaster	24360d4c	tos0080_dialogue	start	report	hanger1_door_device	0.1	1	a report our scripts do not wait for
@@ -1719,6 +1725,8 @@ mission_toaster	24360d4c	tos0095_dialogue	start	report	command_door_device	0.1	1
 mission_toaster	24360d4c	tos0100_dialogue	start	placed	taken_ultra_squad	2.0	1	-
 mission_toaster	24360d4c	tos0110_dialogue	start	report	command_door_device	1.4	1	a report our scripts do not wait for
 mission_toaster	24360d4c	tos0120_dialogue	start	after	tos0110_dialogue	0.4	1	follows a piece nothing here plays
+# mission_toaster's score: Outbound Signal. Its first section begins with the mission (ours); no moment is known for the others.
+mission_toaster	24360d4c	music	mask:1	start	lifetime	0.0	0	-
 mission_topknot	9caeadd0	wave_announce_sequence	start	order	taken_fx.taken_area_fx_object	0.0	1	the event's row is not in our scripts
 mission_topknot	a8d24bcb	squelch_dialogue	start	report	catacomb_gate_device	0.8	1	loops, and no stop of it that is sure to come can be ordered
 mission_topknot	a8d24bcb	top0010_dialogue	start	start	lifetime	0.0	1	-
@@ -1741,6 +1749,8 @@ mission_topknot	a8d24bcb	top0210_dialogue	stop	order	music	0.0	1	nothing here st
 mission_topknot	a8d24bcb	top0220_dialogue	start	at	bundle_d07a6888|sc_opening|sc_stage2.kill()	0.0	1	-
 mission_topknot	a8d24bcb	top0340_dialogue	start	at	bundle_d07a6888|sc_opening|sc_stage2.wake()	0.0	1	-
 mission_topknot	a8d24bcb	top0420_dialogue	start	at	bundle_d07a6888|sc_closing|sc_veil.wake()	0.0	1	-
+# mission_topknot's score: Regicide. Its first section begins with the mission (ours); no moment is known for the others.
+mission_topknot	a8d24bcb	music	mask:1	start	lifetime	0.0	0	-
 mission_touchdown	0c6ea3a4	cabal_alarm_sequence	start	fallen	hive_w1s1_squad	1.2	1	-
 mission_touchdown	0c6ea3a4	cabal_alarm_sequence	stop	fallen	hive_w1s1_squad	8.2	0	-
 mission_touchdown	0c6ea3a4	cabal_door_tank_sequence	start	report	door_stern	0.0	1	loops, and no stop of it that is sure to come can be ordered
@@ -1828,6 +1838,10 @@ mission_turing	0e629db4	cdm_tur_020_030_dialogue_sequence	stop	objective_done	go
 mission_turing	0e629db4	cdm_tur_020_050_dialogue_sequence	start	objective_done	clear_taken_mind_a_phase.clear_taken._player_objective	0.0	1	-
 mission_turing	0e629db4	cdm_tur_020_060_dialogue_sequence	start	objective_done	open_door_mind_a_phase.goto_elevator._player_objective	0.0	1	-
 mission_turing	0e629db4	cdm_tur_020_065_dialogue_sequence	start	after	cdm_tur_020_060_dialogue_sequence	0.4	1	-
+# mission_turing's score: The Promethean Code. Its first section begins with the mission (ours); no moment is known for the others.
+mission_turing	0e629db4	turing_music	mask:1	start	lifetime	0.0	0	-
+# mission_word's score: Bad Blood. Its first section begins with the mission (ours); no moment is known for the others.
+mission_word	6830b9bc	music	mask:1	start	lifetime	0.0	0	-
 moon_portal_2	3e3c20e0	phase01.moon_portal2_wave_announce1	start	after	mns01_020_020_trigger._dialog_sequence	0.9	1	our scripts name it: left to them
 moon_portal_2	3e3c20e0	phase01.moon_portal2_wave_announce2	start	placed	sq_wave_right01	0.9	1	our scripts name it: left to them
 moon_portal_2	3e3c20e0	phase01.moon_portal2_wave_announce3	start	placed	sq_wave_rear01	0.8	1	our scripts name it: left to them
@@ -2607,6 +2621,10 @@ strike_kingpin	0234f6c3	music	mask:1	start	lifetime	0.0	0	-
 strike_kingpin	0234f6c3	music	mask:3	objective_up	boss_reactor_phase.pf_destroy_blight._player_objective	0.0	0	-
 strike_kingpin	0234f6c3	music	mask:11	objective_up	boss_reactor_phase.pf_kill_boss._player_objective	0.0	0	-
 strike_kingpin	0234f6c3	music	mask:43	objective_done	boss_reactor_phase.pf_kill_boss._player_objective	0.0	0	-
+# strike_lobster's score: The Nexus. Nobody recorded it. Its own audio bundle holds the score, the row music (type 11), and the
+# dig site's music volume (tv_dig_site_music) says where it changes. Ours: the first section begins with the strike; the later
+# ones wait for a section name the export's section hashes give.
+strike_lobster	2667ec3a	music	mask:1	start	lifetime	0.0	0	-
 # strike_oath's score: The Wretched Eye. nodes_in_silo begins in music_tv_silo_nodes (known) and is enabled from the way to the silo on (ours). past_bridge follows the end of the fight there, nodes_in_bunker, midboss_defeated,
 # ogre_discovered and boss_defeated the objectives, midboss_attack and boss_fight_begins the orders that place the two (inferred). Left out: three whose names are not found.
 strike_oath	128a5b29	oath_music	mask:1	start	lifetime	0.0	0	-

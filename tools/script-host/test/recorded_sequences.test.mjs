@@ -522,7 +522,7 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
       const { sections, completeAt } = await replay(world, { seconds: 1500, untilDone: true });
       assert.deepEqual(sections.map((s) => s[0]), expected);
       assert.ok(sections[0][1] < 20 && sections.at(-1)[1] <= completeAt, `${sections.map((s) => s[1])}, the end at ${completeAt} s`);
-      const wipeAt = (sections.at(-2)[1] + sections.at(-1)[1]) / 2;
+      const wipeAt = ((sections.at(-2)?.[1] ?? completeAt) + sections.at(-1)[1]) / 2;    // a score of one section: after it
       const again = await replay(world, { seconds: 1500, untilDone: true, wipeAt });
       assert.ok(again.completeAt, "and the activity still ends");
       assert.deepEqual(again.sections.map((s) => s[0]), expected);

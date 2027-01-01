@@ -67,4 +67,5 @@ script seq_cue_1():
     bundle_0e629db4.cdm_tur_010_030_dialogue_sequence.cue_start()
     bundle_0e629db4.cdm_tur_010_040_dialogue_sequence.cue_start()
     bundle_0e629db4.cdm_tur_010_050_dialogue_sequence.cue_start()
+    c_lifetime_script_utilities.get_lifetime_sensor().cue_music("0x0e629db4", "turing_music", "0x1")
 # end of recorded sequences
