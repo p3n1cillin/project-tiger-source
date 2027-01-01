@@ -60,6 +60,11 @@ them. Whoever no direct path reaches is served through the server as before. Pla
 internet address, so it is only on with `D1_DIRECT=1` (the launcher's setting), and the server names nobody until the file
 `D1R_DIRECT_FILE` points at exists.
 
+With `D1_TAKEOVER_DIR` as well, the client goes on with another player's PC when the server is gone (`src/takeover.rs`,
+[the design](../../../../docs/players-pcs-take-over.md)), and says so: `d1-relay: servers none`, `this PC`, `a player's PC` or `ours`.
+`D1_TAKEOVER_SERVE` is the program that starts this PC's servers, as a JSON list. The server names who plays here, and gives each player's
+client a copy of their own Guardian, only while the file `D1R_TAKEOVER_FILE` points at exists.
+
 Logs go to stderr (`RUST_LOG` to adjust) and never contain the key.
 
 A TCP stream is closed in both directions as soon as either side closes; half-close (shutting down only

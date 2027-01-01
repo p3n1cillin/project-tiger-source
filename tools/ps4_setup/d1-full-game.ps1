@@ -283,7 +283,7 @@ function Say([string]$m) { $m; if (-not $DryRun) { Add-Content -LiteralPath $log
 if (-not $DryRun) {
     if (-not $IsWin) { Write-Error 'd1-full-game: the lab runs on Windows only (use -DryRun elsewhere)'; exit 1 }
     $running = @(Get-Process shadPS4, d1-activity-host, d1-responder, shadnet-server -ErrorAction SilentlyContinue)
-    if ($Only -ne 'emulator' -and $running.Count) { Write-Error "d1-full-game: a lab run is active (process ids $($running.Id -join ', ')); end it first"; exit 2 }
+    if ($Only -ne 'emulator' -and $running.Count -and $env:D1_LAUNCHER_FRIENDS -ne 'serve') { Write-Error "d1-full-game: a lab run is active (process ids $($running.Id -join ', ')); end it first"; exit 2 }
     if ($Only -eq 'emulator' -and @($running | Where-Object ProcessName -eq 'shadPS4').Count) { Write-Error 'd1-full-game: an emulator is already running'; exit 2 }
     if ($problems.Count) { $problems | ForEach-Object { Write-Error "d1-full-game: $_" -ErrorAction Continue }; exit 2 }
     New-Item -ItemType Directory -Force $(if ($ServerBinDir) { $loc.RUN } else { $loc.RUN, $loc.BIN }) | Out-Null
@@ -521,7 +521,7 @@ $pathVars = @('D1_GAME', 'D1_SERVER_BIN', 'D1_MANIFEST', 'D1_EBOOT', 'D1_ROOT', 
 # D1_LAUNCHER_* are the session script's own (the hosted relay's address, the status file): never listed, never passed on.
 # D1_NOTICE_FILE, D1_MARK_FILE and D1_ITEMS_URL are set by the launcher for the emulator (maintenance notice, marks, the item manager), D1_BOTS_* by
 # the session script for the native game: not listed either.
-$inherited = @(Get-ChildItem env: | Where-Object { $_.Name -like 'D1_*' -and $_.Name -notlike 'D1_LAUNCHER_*' -and @('D1_NOTICE_FILE', 'D1_MARK_FILE', 'D1_ITEMS_URL', 'D1_BOTS_PYTHON', 'D1_BOTS_SCRIPT') -notcontains $_.Name -and -not ($knobs.Values | Where-Object key -eq $_.Name) -and $pathVars -notcontains $_.Name } | ForEach-Object { "$($_.Name)=$($_.Value)" })
+$inherited = @(Get-ChildItem env: | Where-Object { $_.Name -like 'D1_*' -and $_.Name -notlike 'D1_LAUNCHER_*' -and @('D1_NOTICE_FILE', 'D1_MARK_FILE', 'D1_ITEMS_URL', 'D1_BOTS_PYTHON', 'D1_BOTS_SCRIPT', 'D1_TAKEOVER_DIR', 'D1_TAKEOVER_SERVE', 'D1_TAKEOVER_STORE') -notcontains $_.Name -and -not ($knobs.Values | Where-Object key -eq $_.Name) -and $pathVars -notcontains $_.Name } | ForEach-Object { "$($_.Name)=$($_.Value)" })
 foreach ($i in $inherited) { Warn "inherited from this shell, not in the profile: $i" }
 
 # -- git ------------------------------------------------------------------------------------------

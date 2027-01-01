@@ -232,16 +232,18 @@ function Resolve-Profile([string]$Wanted) {
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
 # Playing on a friend's PC, or having friends on this one (d1-link; the launcher sets D1_LAUNCHER_FRIENDS for this script only). A host runs This PC's
 # servers; a friend connects as to Our servers, through d1-link's port on this PC. The boot does the rest.
-$friends = [string]$env:D1_LAUNCHER_FRIENDS
-if ($friends -notin '', 'host', 'join') { throw "D1_LAUNCHER_FRIENDS is 'host' or 'join', not '$friends'" }
+# 'serve': the relay client of a running game starts this script again, for the servers alone: this PC goes on for the players of Our servers
+# (docs/players-pcs-take-over.md). It wants them until it closes this script's input.
+$friends = if ($env:D1_TAKEOVER_STORE) { 'serve' } else { [string]$env:D1_LAUNCHER_FRIENDS }
+if ($friends -notin '', 'host', 'join', 'serve') { throw "D1_LAUNCHER_FRIENDS is 'host' or 'join', not '$friends'" }
 if ($friends) {
     if ($Session -ne 'orbit' -or $Activity -ne 0) { throw 'Playing with friends starts in orbit.' }
     $Hosted = $friends -eq 'join'
     if ($Hosted) { $Session = 'together' }
 }
 # The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
-$noIdleKick = -not $Hosted -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -ne '0'
-$ascendToLight = -not $Hosted -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -ne '0'
+$noIdleKick = -not $Hosted -and $friends -ne 'serve' -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -and $own['D1_LAUNCHER_NO_IDLE_KICK'] -ne '0'
+$ascendToLight = -not $Hosted -and $friends -ne 'serve' -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -and $own['D1_LAUNCHER_ASCEND_TO_LIGHT'] -ne '0'
 $testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
@@ -340,9 +342,31 @@ function Get-D1ReleaseVersion([string]$ReleaseFile) {
     if ($first -match 'tester release (\S+)') { $Matches[1] } else { '' }
 }
 if ($friends) {
-    $env:D1_LAUNCHER_FRIENDS_DIR = Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'friends'
+    $env:D1_LAUNCHER_FRIENDS = $friends
+    $env:D1_LAUNCHER_FRIENDS_DIR = if ($friends -eq 'serve') { Split-Path $env:D1_TAKEOVER_STORE } else { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'friends' }
     $env:D1_LAUNCHER_FRIENDS_RELEASE = Get-D1ReleaseVersion (Join-Path $Repo 'RELEASE.txt')
     if (-not $DryRun) { New-Item -ItemType Directory -Force $env:D1_LAUNCHER_FRIENDS_DIR | Out-Null }
+}
+# What the relay client needs to go on without Our servers, in the environment. A PC without the servers, or not prepared for them yet, can't run
+# them for the others; the second is then done beside this session, for the next one.
+function Set-D1TakeOver([string]$Dir) {
+    $env:D1_TAKEOVER_DIR = $Dir   # the native game reads it too
+    Remove-Item -LiteralPath (Join-Path $Dir 'moved') -ErrorAction SilentlyContinue
+    $env:D1_TAKEOVER_SERVE = $null
+    if ($env:D1_TAKEOVER_WINDOWS -ne '1') { return }   # this PC joins but does not host until that was seen to work on Windows
+    try {
+        $bin = Get-D1ServerBin
+        if ((Test-D1Wine) -or -not $bin -or @('shadnet-server', 'd1-responder', 'd1-activity-host', 'd1-pkg' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $bin "$_.exe")) }).Count) { return }
+        if ((Test-Path -LiteralPath (Get-D1ManifestPath)) -and (Test-Path -LiteralPath (Get-D1Path Elf))) {
+            $words = @($pwsh, '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $PSCommandPath, '-Session', 'orbit', '-Name', 'take-over')
+            if ($Settings) { $words += '-Settings', $Settings }
+            $env:D1_TAKEOVER_SERVE = ConvertTo-Json -Compress -InputObject $words
+        } else {
+            $words = '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $Setup 'd1-tester-setup.ps1'), '-MakeManifest'
+            $p = Start-Process -FilePath $pwsh -WindowStyle Hidden -PassThru -ArgumentList @($words | ForEach-Object { ConvertTo-D1ProcessArg $_ })
+            $p.PriorityClass = 'Idle'
+        }
+    } catch { Write-Warning "This PC can't run the servers for others: $($_.Exception.Message)" }
 }
 $relay = $null
 if ($Hosted) {
@@ -357,6 +381,7 @@ if ($Hosted) {
         InstallId = (Get-D1InstallId (Join-Path $appData 'install-id.txt') -NoWrite:$DryRun)
         Release = (Get-D1ReleaseVersion (Join-Path $Repo 'RELEASE.txt'))
     }
+    if ($Session -eq 'together' -and -not $friends -and -not $DryRun) { Set-D1TakeOver (Join-Path $appData 'take-over') }
 }
 
 # The processes of THIS install that are still running: those named in $Names whose program file is inside one of $Folders (the
@@ -418,7 +443,7 @@ function Get-D1OwnRunningText([object[]]$Found, [switch]$FoldersUnknown) {
     $lead = if ($FoldersUnknown) { "The install's emulator and server folders could not be read, so any program with these names counts as running" } else { "This install's own game or servers are still running" }
     "${lead}: $($parts -join '; '). Close the game window and wait a few seconds, then press Play again. If it does not go away, end that process in Task Manager.$(if (-not $FoldersUnknown) { ' Other emulator windows you have open are fine and are not touched.' })"
 }
-if (-not $DryRun) {
+if (-not $DryRun -and $friends -ne 'serve') {   # those run beside this PC's own game
     $ownFolders = @()
     try { $ownFolders += Get-D1Path ShadPS4 } catch { }
     try { $sb = Get-D1ServerBin; if ($sb) { $ownFolders += $sb } else { $ownFolders += Get-D1Path Workspace 'd1-server\target\release' } } catch { }
@@ -680,6 +705,24 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
         # The voices of This PC's servers follow the game language (Start-D1ContainedBoot.ps1 Get-D1VoiceManifest). d1-full-game.ps1
         # drops an optional [emulator] knob the game's program does not name, and shadPS4 (unlike d1native) does not name this one.
         if ($lang = $own['D1_LAUNCHER_LANGUAGE']) { $env:D1_LAUNCHER_LANGUAGE = $lang }
+        if ($friends -eq 'serve') {
+            $env:D1_LAUNCHER_SERVE_PID = "$PID"   # the servers end with this script, however it ends
+            $null | & $pwsh @fullArgs -Only servers
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $boot = Join-Path (Get-ChildItem -LiteralPath (Join-Path (Get-Loc Staging) 'full-game') -Directory -Filter "*-$Name" | Sort-Object Name | Select-Object -Last 1).FullName 'boot'
+            $closed = [Console]::OpenStandardInput().ReadAsync([byte[]]::new(1), 0, 1)
+            $told = $false
+            while (-not $closed.Wait(500)) {
+                if (Test-Path -LiteralPath (Join-Path $boot 'servers-stopped.txt')) { exit 1 }
+                if (-not $told -and (Test-Path -LiteralPath (Join-Path $boot 'servers.ready'))) {
+                    $told = $true
+                    [Console]::Out.WriteLine('d1-servers: ready 127.77.0.2 127.0.0.1 22000')   # $ContainedHost and $FriendsPortOffset of Start-D1ContainedBoot.ps1
+                    [Console]::Out.Flush()
+                }
+            }
+            New-Item -ItemType File -Force (Join-Path $boot 'stop') | Out-Null
+            exit 0
+        }
         & $pwsh @fullArgs
         $code = $LASTEXITCODE
         # A Guardian Rises' post-game screens in an Orbit session on This PC. The store is on, so this is the store-aware

@@ -329,6 +329,8 @@ pub struct Mux {
     pub dialed: Arc<Dialed>,
     /// Client: where a STATUS frame goes. Unset: it is ignored.
     pub on_status: OnceLock<Arc<dyn Fn(&[u8]) + Send + Sync>>,
+    /// Client: where COMPANY and GUARDIAN frames go.
+    pub take_over: OnceLock<Arc<crate::takeover::TakeOver>>,
 }
 
 impl Mux {
@@ -398,6 +400,7 @@ impl Mux {
             }),
             dialed: Arc::default(),
             on_status: OnceLock::new(),
+            take_over: OnceLock::new(),
         });
         match &mux.peer {
             Some(PeerLink::Server { n, .. }) => mux.out.counts.name(mux.short_id(), *n),
@@ -932,7 +935,22 @@ impl Mux {
                     d.ways(&ways);
                 }
             }
-            (Side::Server(_), Frame::Status(_) | Frame::Ways(_)) => return Err(End::Protocol("STATUS or WAYS sent to a server".into())),
+            (Side::Client, Frame::Company(json)) => {
+                if let Some(t) = self.take_over.get() {
+                    t.company(&json);
+                }
+            }
+            (Side::Client, Frame::Guardian { last, data }) => {
+                if let Some(t) = self.take_over.get() {
+                    t.guardian(&data, last);
+                }
+            }
+            (Side::Server(_), Frame::Company(json)) => {
+                if let (Some(PeerLink::Server { hub, n, token }), Ok(v)) = (&self.peer, serde_json::from_slice::<serde_json::Value>(&json)) {
+                    hub.score(*n, *token, v["score"].as_u64().unwrap_or(0));
+                }
+            }
+            (Side::Server(_), Frame::Status(_) | Frame::Ways(_) | Frame::Guardian { .. }) => return Err(End::Protocol("STATUS, WAYS or GUARDIAN sent to a server".into())),
             (Side::Client, Frame::OpenTcp { .. }) => {
                 return Err(End::Protocol("OPEN_TCP sent to a client".into()))
             }

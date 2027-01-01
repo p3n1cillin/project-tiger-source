@@ -282,7 +282,7 @@ class Wiring(unittest.TestCase):
         run = SH[SH.index("\ncmd_run() {"):]
         run = run[:run.index("\n}\n")]
         # before the version check, the emulator's program and the network are looked at, and before any server starts
-        order = [run.index(step) for step in ("! native_wanted || native_prepare\n", "    check_version\n", "    resolve_emu\n", "choose_net", "shadnet-server\" --bind")]
+        order = [run.index(step) for step in ("! native_wanted || native_prepare\n", "    check_version\n", " resolve_emu\n", "choose_net", "shadnet-server\" --bind")]
         self.assertEqual(order, sorted(order))
         runner = (ROOT / "tools" / "launcher" / "src" / "destiny_main.cpp").read_text(encoding="utf-8")
         runner = runner[runner.index("\nvoid chooseGameRunner("):]

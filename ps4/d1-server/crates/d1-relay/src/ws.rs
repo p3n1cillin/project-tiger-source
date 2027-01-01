@@ -8,6 +8,7 @@ use futures_util::{Sink, SinkExt, Stream, StreamExt};
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::sync::{mpsc, oneshot};
 
 pub const SUBPROTOCOL: &str = "d1-relay.v1";
@@ -148,6 +149,60 @@ pub struct Hello {
     /// This client's public key for direct connections between players (`crate::direct`): it takes WAYS frames. None when that is off.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direct: Option<String>,
+    /// This client can go on with another player's PC when this server is gone (`crate::takeover`): it takes COMPANY and GUARDIAN frames.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub take_over: Option<Offer>,
+    /// The player number the game on this PC already runs with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub number: Option<u8>,
+}
+
+#[derive(serde::Serialize, serde::Deserialize, Clone, Debug)]
+pub struct Offer {
+    /// The public key its PC is reached under.
+    pub key: String,
+    /// How well it would host; 0: it can't.
+    pub score: u32,
+}
+
+/// The same messages over any pair of byte streams (a connection between two PCs): `u32 length (BE) | t, b or c | data`.
+pub fn framed(r: impl AsyncRead + Unpin + Send + 'static, w: impl AsyncWrite + Unpin + Send + 'static) -> (BoxSink, BoxStream) {
+    let sink = futures_util::sink::unfold(w, |mut w, o: WsOut| async move {
+        let (kind, data) = match o {
+            WsOut::Text(t) => (b't', t.into_bytes()),
+            WsOut::Binary(b) => (b'b', b),
+            WsOut::Close(code) => (b'c', code.to_be_bytes().to_vec()),
+        };
+        let mut v = Vec::with_capacity(5 + data.len());
+        v.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        v.push(kind);
+        v.extend_from_slice(&data);
+        w.write_all(&v).await.map_err(|e| e.to_string())?;
+        w.flush().await.map_err(|e| e.to_string())?;
+        Ok::<_, String>(w)
+    });
+    let stream = futures_util::stream::unfold(Some(r), |r| async move {
+        let mut r = r?;
+        let one = async {
+            let n = r.read_u32().await.map_err(|e| e.to_string())? as usize;
+            if n > MAX_MESSAGE {
+                return Err("message too large".to_string());
+            }
+            let mut b = vec![0; n + 1];
+            r.read_exact(&mut b).await.map_err(|e| e.to_string())?;
+            let data = b.split_off(1);
+            Ok(match b[0] {
+                b't' => WsIn::Text(String::from_utf8(data).map_err(|e| e.to_string())?),
+                b'b' => WsIn::Binary(data),
+                b'c' => WsIn::Close(data.try_into().ok().map(u16::from_be_bytes)),
+                _ => WsIn::Other,
+            })
+        }
+        .await;
+        let next = one.is_ok().then_some(r);
+        Some((one, next))
+    });
+    (Box::pin(sink), Box::pin(stream))
 }
 
 /// Server reply to the handshake.

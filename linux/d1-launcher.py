@@ -3706,7 +3706,7 @@ class Launcher(QMainWindow):
 
     def write_notice(self):
         """The file the emulator shows the notice from (D1_NOTICE_FILE), kept current while the game runs."""
-        text = bridge.notice_file_text(self.current_notice(), time.time())
+        text = bridge.notice_file_text(self.current_notice(), time.time(), None if self.ui_mode in ("this-pc", "test-this-pc") else data_dir())
         try:
             if text:
                 NOTICE_FILE.parent.mkdir(parents=True, exist_ok=True)

@@ -4,7 +4,8 @@
 //! reverse proxy; it never sees or logs a peer address.
 
 use crate::keys::{Account, KeyHit, KeyStore};
-use crate::mux::{out_queue, End, Limits, Mux, Side};
+use crate::frame::Frame;
+use crate::mux::{out_queue, End, Limits, Mux, OutQueue, Side};
 use crate::peer::PeerHub;
 use crate::ports::Allowlist;
 use crate::sets::{SessionEnder, Sets};
@@ -44,11 +45,13 @@ pub struct ServerLimits {
     pub max_sessions_per_tester: usize,
     /// How often the keys file is re-checked so revoked testers are cut off.
     pub keys_poll: Duration,
+    /// How often a client that can go on without us is told what changed; its Guardian at a quarter of that.
+    pub ready_every: Duration,
 }
 
 impl Default for ServerLimits {
     fn default() -> Self {
-        ServerLimits { max_conns: 64, max_sessions_per_tester: 2, keys_poll: Duration::from_secs(10) }
+        ServerLimits { max_conns: 64, max_sessions_per_tester: 2, keys_poll: Duration::from_secs(10), ready_every: Duration::from_secs(15) }
     }
 }
 
@@ -76,6 +79,11 @@ pub struct ServerState {
     pause_file: Option<std::path::PathBuf>,
     /// While this file is there, players who can be reached directly are told of each other (`crate::direct`).
     direct_file: Option<std::path::PathBuf>,
+    /// While this file is there, the players of Our servers can go on without us (`crate::takeover`). A unix time in it: we are back by then,
+    /// so nobody takes over before (an update).
+    takeover_file: Option<std::path::PathBuf>,
+    /// The shared set's player store.
+    shared_store: Option<std::path::PathBuf>,
 }
 
 /// Parse an activities file: one activity per line, the first whitespace-separated field the decimal
@@ -195,6 +203,32 @@ impl ServerState {
         self
     }
 
+    pub fn with_takeover_file(mut self, path: std::path::PathBuf) -> Self {
+        self.takeover_file = Some(path);
+        self
+    }
+
+    /// A player's PC that runs the servers for the others: their numbers, and where the Guardians are.
+    pub fn for_company(mut self, seats: impl IntoIterator<Item = (u8, String)>, store: std::path::PathBuf) -> Self {
+        self.peers = PeerHub::seated(seats);
+        self.shared_store = Some(store);
+        self
+    }
+
+    /// How many play in the shared set.
+    pub fn playing(&self) -> usize {
+        self.peers.held()
+    }
+
+    pub fn closed(&self) -> watch::Receiver<bool> {
+        self.shutdown.subscribe()
+    }
+
+    /// Ends every session.
+    pub fn close(&self) {
+        let _ = self.shutdown.send(true);
+    }
+
     pub fn with_pause_file(mut self, path: std::path::PathBuf) -> Self {
         self.pause_file = Some(path);
         self
@@ -250,6 +284,7 @@ impl ServerState {
         if let Sets::Managed(m) = &sets {
             m.set_ender(sessions.clone());
         }
+        let shared_store = sets.store_root().map(|r| r.join(SHARED_SESSION));
         ServerState {
             keys,
             ports,
@@ -264,6 +299,8 @@ impl ServerState {
             activities: None,
             pause_file: None,
             direct_file: None,
+            takeover_file: None,
+            shared_store,
             items_port: None,
         }
     }
@@ -447,6 +484,73 @@ pub fn router(state: Arc<ServerState>) -> Router {
 const RESET_BODY_LIMIT: usize = 256;
 /// One Guardian reset per account and server in this many seconds.
 const RESET_EVERY: u64 = 86_400;
+
+/// The activity host's file of how far everybody is in the raids (d1-activity-host/src/checkpoints.rs).
+pub const RAIDS: &str = "raid-checkpoints.json";
+
+/// The player's own Guardian as the responder keeps it, without our paths and the history.
+fn own_copy(dir: &std::path::Path, player: &str) -> Option<Vec<u8>> {
+    let json = |f: &std::path::Path| serde_json::from_slice::<serde_json::Value>(&std::fs::read(f).ok()?).ok();
+    let account = json(&dir.join("identities.json"))?["players"][player]["account"].clone();
+    let account = u64::from_str_radix(account.as_str()?.trim_start_matches("0x"), 16).ok()?;
+    let mut record = json(&dir.join(format!("account-{account:016x}.json")))?;
+    let fields = record.as_object_mut()?;
+    fields.remove("seeded_from");
+    fields.remove("history");
+    serde_json::to_vec(&record).ok()
+}
+
+/// Keeps a client that can go on without us (`crate::takeover`) told of who plays here, and gives it its own player's Guardian whenever that
+/// changed, at most once in `COPY_EVERY`. Whether we offer it at all is the operator's `D1R_TAKEOVER_FILE`.
+async fn keep_ready(s: Arc<ServerState>, hub: Arc<PeerHub>, out: OutQueue, player: String) {
+    let Some(dir) = s.shared_store.clone() else { return };
+    let (mut told, mut given) = (Vec::new(), Vec::new());
+    let mut tick = tokio::time::interval(s.limits.ready_every);
+    let mut copied: Option<tokio::time::Instant> = None;
+    while !out.gone() {
+        tick.tick().await;
+        // another player's PC names nobody, it only gives the copies; switched off, clients are told of nobody and so stay where they are
+        let on = s.takeover_file.as_ref().map(|f| std::fs::read_to_string(f).ok());
+        let off = on == Some(None);
+        let (d, p) = (dir.clone(), player.clone());
+        let copy_due = !off && copied.is_none_or(|t| t.elapsed() >= s.limits.ready_every * 4);
+        let Ok((ids, raids, copy)) = tokio::task::spawn_blocking(move || {
+            let ids = std::fs::read(d.join("identities.json")).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).unwrap_or_default();
+            let raids = std::fs::read(d.join(RAIDS)).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok()).unwrap_or_default();
+            (ids, raids, copy_due.then(|| own_copy(&d, &p)).flatten())
+        })
+        .await
+        else {
+            return;
+        };
+        if let Some(on) = on {
+            let hold = on.and_then(|t| t.trim().parse().ok()).unwrap_or(0);
+            let mut players = if off { Vec::new() } else { hub.members() };
+            for m in &mut players {
+                m.ids = ids["players"][&m.name].clone();
+            }
+            let mut c = crate::takeover::Company { hold, raids: crate::takeover::raids_of(&raids, &players), players };
+            let mut now = serde_json::to_vec(&c).unwrap_or_default();
+            if now.len() > crate::frame::MAX_COMPANY {
+                c.raids = serde_json::Value::Null; // who belongs together matters more
+                now = serde_json::to_vec(&c).unwrap_or_default();
+            }
+            if now != told && now.len() <= crate::frame::MAX_COMPANY {
+                out.send(&Frame::Company(now.clone()));
+                told = now;
+            }
+        }
+        if let Some(copy) = copy.filter(|c| *c != given) {
+            let mut parts = copy.chunks(crate::frame::MAX_DATA).peekable();
+            while let Some(part) = parts.next() {
+                out.wait_room().await; // the game's own traffic goes first
+                out.send(&Frame::Guardian { last: parts.peek().is_none(), data: part.to_vec() });
+            }
+            given = copy;
+            copied = Some(tokio::time::Instant::now());
+        }
+    }
+}
 
 /// "Reset my Guardian": `POST /relay/v1`, `Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`. The
 /// answer is `{"result":..}`: 200 ok, 400 bad_request, 401 key_refused, 403/404 not_available, 409 session_open,
@@ -891,7 +995,12 @@ mod tier_tests {
 }
 
 async fn session(s: Arc<ServerState>, sock: WebSocket) {
-    let (mut sink, mut stream) = adapt(sock);
+    let (sink, stream) = adapt(sock);
+    session_on(s, sink, stream, None).await
+}
+
+/// A session over any transport. `known`: the connection itself says who this is, and no key is asked for.
+pub async fn session_on(s: Arc<ServerState>, mut sink: BoxSink, mut stream: BoxStream, known: Option<KeyHit>) {
     let first = tokio::time::timeout(HANDSHAKE_TIMEOUT, stream.next()).await;
     let hello: Hello = match first {
         Ok(Some(Ok(WsIn::Text(t)))) => {
@@ -912,7 +1021,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     if hello.v != 1 {
         return refuse(&mut sink, "unsupported protocol version").await;
     }
-    let Some(hit) = s.keys.lookup_hit(&hello.tester_key) else {
+    let Some(hit) = known.or_else(|| s.keys.lookup_hit(&hello.tester_key)) else {
         tracing::info!(%install, "handshake refused: unknown key");
         return refuse(&mut sink, "unknown key").await;
     };
@@ -954,7 +1063,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     // A number in the shared set, before its (maybe slow) start; kept until the session is gone.
     let seat = if let Some(set) = shared {
         let hub = if set == TEST_SHARED_SESSION { &s.test_peers } else { &s.peers };
-        match hub.join(&tester, &hello.install_id, out.clone()) {
+        match hub.join_as(hello.number, &tester, &hello.install_id, out.clone()) {
             Some(seat) => Some(seat),
             None => return refuse(&mut sink, "server full").await,
         }
@@ -1003,7 +1112,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         },
     )
     .await;
-    let status_out = out.clone();
+    let (status_out, out_ready) = (out.clone(), out.clone());
     let mux = Mux::with_peer(
         Side::Server(lease.targets.clone()),
         out,
@@ -1022,6 +1131,18 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         let secret = shared.and_then(|_| s.sets.seat_secret(lease.slot));
         mux.vouch(&shared_name(&tester, account.as_ref(), p.nth), &tester, secret.as_deref());
     }
+    let ready = match (&seat, &hello.take_over, shared) {
+        (Some(p), Some(o), Some(SHARED_SESSION)) => {
+            let name = shared_name(&tester, account.as_ref(), p.nth);
+            let key = o.key.to_ascii_lowercase();
+            if key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                let score = o.score.min(crate::takeover::SCORE_MOST as u32);
+                s.peers.offer(p, crate::takeover::Member { n: p.n, key, name: name.clone(), release: clean(&hello.release), score, ids: Default::default() });
+            }
+            Some(tokio::spawn(keep_ready(s.clone(), s.peers.clone(), out_ready, name)).abort_handle())
+        }
+        _ => None,
+    };
     // The player's Discord status, to a client that can take it. Test servers: every session of a tester
     // but the Our servers' shared set.
     let status = hello.status.then(|| {
@@ -1030,8 +1151,8 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         tokio::spawn(crate::status::push(mux.dialed.clone(), status_out, ah, badge, crate::status::STALE)).abort_handle()
     });
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;
-    if let Some(s) = status {
-        s.abort();
+    for t in [status, ready].into_iter().flatten() {
+        t.abort();
     }
     tracing::info!(%tester, session = %session_id, ?end, "session end");
     lease.finish().await;

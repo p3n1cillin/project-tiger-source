@@ -255,10 +255,44 @@ LINK_CODE=''
 FRIENDS_OFFSET=22000
 FRIENDS_DIR="$D1_DATA/friends"
 friends_env() { # as the set of Our servers (ps4/hosting/d1-set-run, together); the Guardians are kept beside This PC's own, never in them
-    mkdir -p "$FRIENDS_DIR/store"
-    export D1_STORE=1 D1_STORE_DIR="$FRIENDS_DIR/store" D1_STORE_PLAYER=together-host D1_STORE_CONTROL="$1/store-control.txt" D1_MP=1 D1_MP_ONE_PLAYER=0 \
+    local store="$FRIENDS_DIR/store"; [[ -z "$SERVE" ]] || store="$D1_TAKEOVER_STORE"
+    mkdir -p "$store"
+    export D1_STORE=1 D1_STORE_DIR="$store" D1_STORE_PLAYER=together-host D1_STORE_CONTROL="$1/store-control.txt" D1_MP=1 D1_MP_ONE_PLAYER=0 \
         D1_AH_SHARED_INSTANCES=1 D1_AH_DISTINCT_HOST_IDS=1 D1_AH_PUBLIC_GROW=1 D1_SOCIAL=1 D1_SOCIAL_STOCK=0 D1_CREATE_IF_NEW=1 D1_CHARACTER_SELECT=1 D1_SHADNET_PUSH=127.0.0.1:31316
     unset D1_STORE_IMPORT D1_MM_MIN_PLAYERS D1_MM_START_WAIT_S
+    # Somebody was playing: straight on with the Guardian they had. The relay asks the activity host what they do, and goes back only from orbit.
+    [[ -z "$SERVE" ]] || export D1_CHARACTER_SELECT=0 D1_DISCORD_STATUS_QUERY=1
+}
+
+# -- this PC's servers for the players of Our servers while those are gone (docs/players-pcs-take-over.md): d1-relay starts them and ends them
+# by closing their input. Beside the running game: the same ports as with friends, a run folder and a pid file of their own, nothing asked.
+SERVE=''
+TAKEOVER_DIR="$D1_DATA/take-over"
+cmd_serve() {
+    need D1_TAKEOVER_STORE
+    SERVE=1; FRIENDS=host; PIDFILE="$TAKEOVER_DIR/servers.pid"
+    cmd_run orbit
+}
+serve_ready() { # says where they are, and waits until the client wants them no longer or one of them ends
+    local p rc
+    printf 'd1-servers: ready %s 127.0.0.1 %s\n' "$HOST_IP" "$FRIENDS_OFFSET"
+    while true; do
+        rc=0; read -r -t 5 || rc=$?
+        (( rc > 128 )) || return 0
+        for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null || die "a server ended; see $out/*.err.log"; done
+    done
+}
+# What d1-relay is told about it, in TAKEOVER: no words to start the servers with when this copy has none or isn't prepared for them yet. That is
+# then done beside this session, for the next one.
+takeover_env() {
+    local s; TAKEOVER=()
+    for s in shadnet-server d1-responder d1-activity-host d1-pkg; do [[ -x "$(bin_dir)/$s" ]] || return 0; done
+    if [[ ! -f "$ELF" || ! -f "$MANIFEST" ]]; then
+        [[ -d "$D1_UPDATE" ]] || return 0
+        nice -n 19 bash "$HERE/$(basename "${BASH_SOURCE[0]}")" prepare </dev/null >"$out/take-over-prepare.log" 2>&1 & pids+=($!)
+        return 0
+    fi
+    TAKEOVER+=(D1_TAKEOVER_SERVE="$(python3 -I -c 'import json, sys; print(json.dumps(sys.argv[1:]))' bash "$HERE/$(basename "${BASH_SOURCE[0]}")" serve)")
 }
 friends_release() { local r; r="$(head -n 1 "$D1_SRC/RELEASE.txt" 2>/dev/null | sed -n 's/.*tester release \([^[:space:]]*\).*/\1/p')"; printf '%s' "${r:-dev}"; }
 # Starts d1-link and waits until it is ready. Its last word when it fails is a sentence for the player.
@@ -940,27 +974,27 @@ patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
 }
 
 cmd_run() {
-    need D1_GAME; need D1_SRC; need D1_EMU
+    need D1_GAME; need D1_SRC; [[ -n "$SERVE" ]] || need D1_EMU
     check_drives
-    ! native_wanted || native_prepare
+    [[ -n "$SERVE" ]] || ! native_wanted || native_prepare
     check_version
     local bin; bin="$(bin_dir)"
-    resolve_emu
+    [[ -n "$SERVE" ]] || resolve_emu
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-linux.sh prepare"; done
     voice_manifest
     for s in shadnet-server d1-responder d1-activity-host; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cd $D1_SRC/ps4/d1-server && cargo build --release"; done
-    [[ -x "$EMU_EXE" ]] || die "no emulator at $EMU_EXE: build the emulator (linux/README.md)"
+    [[ -n "$SERVE" || -x "$EMU_EXE" ]] || die "no emulator at $EMU_EXE: build the emulator (linux/README.md)"
     has_cmd openssl || die "openssl is needed (a short-lived certificate for the sign-on names)"
-    choose_net || exit 1
-    [[ "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is new on Linux; D1_LINUX_NET=lab (after net-up) is the older route."
-    check_net
+    if [[ -n "$SERVE" ]]; then NET=contained; HOST_IP="$CONTAINED_HOST"; else choose_net || exit 1; fi   # only the relay server beside them talks to them
+    [[ -n "$SERVE" || "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is new on Linux; D1_LINUX_NET=lab (after net-up) is the older route."
+    [[ -n "$SERVE" ]] || { check_net; rm -f "$TAKEOVER_DIR/moved"; }   # what an earlier session on Our servers left
     # Leftovers of an earlier run that ended without its cleanup (terminal closed): only the pids that run wrote down.
     stop_leftovers "$bin"
     local move=0
-    if [[ "$NET" == contained ]] && emu_has D1_NET_MOVED_PORTS; then move=1; fi
+    if [[ -z "$SERVE" && "$NET" == contained ]] && emu_has D1_NET_MOVED_PORTS; then move=1; fi
     server_ports "$move"
     local busy="" a p who
-    for a in "$HOST_IP" 127.0.0.1; do for p in "${PORT[@]}" 8788; do
+    for a in "$HOST_IP" 127.0.0.1; do for p in "${PORT[@]}" "$PORT_8788"; do
         port_up "$a" "$p" || continue
         # the program's name where ss can see it (a program of the same user)
         who="$(ss -ltnpH "sport = :$p" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)",pid=\([0-9]*\).*/ (\1, pid \2)/p' | head -n 1)" || who=""
@@ -968,7 +1002,9 @@ cmd_run() {
     done; done
     [[ -z "$busy" ]] || die "server ports already in use:$busy (another program holds them; nothing was stopped: close it, or the other run, and start again)"
 
-    out="$D1_DATA/runs/$(date -u +%Y%m%d-%H%M%S)"; mkdir -p "$out/uploads" "$out/character-transcripts"
+    out="$D1_DATA/runs/$(date -u +%Y%m%d-%H%M%S)"
+    if [[ -n "$SERVE" ]]; then out="$TAKEOVER_DIR/run"; rm -rf "$out"; fi   # not the newest run: that one is the game's
+    mkdir -p "$out/uploads" "$out/character-transcripts"
     # A short-lived lab certificate for the sign-on names (the client does not pin it).
     cat > "$out/cert.cnf" <<EOF
 [req]
@@ -1089,6 +1125,7 @@ EOF
     fi
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
+    if [[ -n "$SERVE" ]]; then serve_ready; return; fi
     if [[ "$FRIENDS" == host ]]; then
         friends_open "$out"
         D1_LAUNCHER_RELAY_URL=ws://127.0.0.1:47710/relay/v1 cmd_hosted together
@@ -1343,7 +1380,8 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     # The address is on d1-relay's own command line and nowhere else.
     # The Settings switch "Connect straight to other players" (D1_LAUNCHER_DIRECT, on unless 0).
     local direct=1; [[ "${D1_LAUNCHER_DIRECT:-}" != 0 ]] || direct=0
-    D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" "${_d1_relay_args[@]}" </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
+    local TAKEOVER=(); [[ "$session" != together || -n "$FRIENDS" ]] || { takeover_env; rm -f "$TAKEOVER_DIR/moved"; export D1_TAKEOVER_DIR="$TAKEOVER_DIR"; }   # the native game reads it too
+    env "${TAKEOVER[@]}" D1_DISCORD_STATUS_FILE="$statusfile" D1_DIRECT="$direct" "$bin/d1-relay" "${_d1_relay_args[@]}" </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     say "connecting to our servers (the first start of a session can take a few minutes)..."
     local t=0 line="" bad=""
@@ -1485,6 +1523,7 @@ case "${1:-}" in
     prepare) cmd_prepare "${2:-}" ;; net-up) cmd_net_up "${2:-}" ;; net-down) cmd_net_down ;;
     config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;;
     status) cmd_status ;; pre-start) cmd_pre_start ;; perfcheck) cmd_perfcheck ;; items-env) cmd_items_env ;;
+    serve) cmd_serve ;;
     host) FRIENDS=host; cmd_run orbit ;;
     join) FRIENDS=join; LINK_CODE="${D1_LINK_CODE:-}"; unset D1_LINK_CODE; export D1_LAUNCHER_RELAY_URL=ws://127.0.0.1:47711/relay/v1; cmd_hosted together ;;
     store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;;

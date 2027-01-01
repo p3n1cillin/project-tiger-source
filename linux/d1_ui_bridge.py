@@ -691,9 +691,14 @@ def notice_banner(notice, now, local_time=""):
     return f"{text} ({local_time + ', ' if local_time else ''}{when})"
 
 
-def notice_file_text(notice, now):
-    """What the emulator reads from D1_NOTICE_FILE; "" when there is no notice (the file goes away)."""
-    return f"v1\n{notice[0]}\n{notice[1]}\n" if notice_active(notice, now) else ""
+def notice_file_text(notice, now, data=None):
+    """What the emulator reads from D1_NOTICE_FILE; "" when there is no notice (the file goes away). While the game is on a player's PC
+    (docs/players-pcs-take-over.md) that is the notice: the relay client has it in the folder `data`."""
+    try:
+        moved = (data / "take-over/moved").read_text(encoding="utf-8")[:600] if data else ""
+    except (OSError, ValueError):
+        moved = ""
+    return moved if moved.startswith("v1\n") else f"v1\n{notice[0]}\n{notice[1]}\n" if notice_active(notice, now) else ""
 
 
 def players_text(body):
