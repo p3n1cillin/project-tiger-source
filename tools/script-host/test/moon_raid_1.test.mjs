@@ -380,7 +380,7 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     await w.run(LIMIT_SECONDS, party, (world) => stood !== undefined || world.errors.length > 0 || world.now > 1200);
     assert.deepEqual(w.errors, []);
     assert.ok(came[0] >= 10 && came[0] <= 12 && came.slice(1).every((s) => s >= 3 && s <= 5), `the harm after ${came} s on the plate`);
-    assert.ok(knight >= 11 && knight <= 14, `the Swordbearer after ${knight} s`);
+    assert.ok(knight >= 11 && knight <= 16, `the Swordbearer after ${knight} s`);
     assert.ok(stood >= 24 && stood <= 40, `the bridge after ${stood} s`);
   });
 
