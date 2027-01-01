@@ -24,7 +24,7 @@ release.
 For testers, in plain words. The figures come from the [register](../ps4/status/coverage.tsv), which follows what testers finish on Our servers.
 
 - **Story:** <!-- count:story -->42 of 50<!-- /count --> missions and <!-- count:quest -->20 of 26<!-- /count --> quests work in game. Some still have places where you can get stuck.
-- **Strikes, raids and Prison of Elders:** <!-- count:strike -->10 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
+- **Strikes, raids and Prison of Elders:** <!-- count:strike -->11 of 22<!-- /count --> strikes, <!-- count:raid -->2 of 4<!-- /count --> raids and <!-- count:arena -->2 of 9<!-- /count --> arena activities work in game. King's Fall and Wrath of the Machine run in part.
 - **Your Guardian:** all three classes can be created and are saved. Levels, Light, reputation, bounties, quests, vendors and engrams count. Deleting a Guardian does not work yet.
 - **Playing together (beta):** on Our servers you see each other, invite each other from the game's own menu, and play missions, strikes, raids and Crucible as a fireteam.
 - **Crucible (beta):** matches run with score, time limit and rewards. Trials of Osiris and Iron Banner are not open on Our servers yet.
@@ -49,8 +49,8 @@ An activity with several levels counts once, with its best state; the evidence i
 
 ### Strikes
 
-- **Works in game (10):** Cerberus Vae III, Dust Palace, Shield Brothers, The Devils' Lair, The Nexus, The Shadow Thief, The Summoning Pits, The Undying Mind, The Will of Crota, Winter's Run
-- **Partial (7):** Echo Chamber, Fallen S.A.B.E.R., Sepiks Perfected, The Abomination Heist, The Sunless Cell, The Wretched Eye, Weekly Nightfall Strike
+- **Works in game (11):** Cerberus Vae III, Dust Palace, Fallen S.A.B.E.R., Shield Brothers, The Devils' Lair, The Nexus, The Shadow Thief, The Summoning Pits, The Undying Mind, The Will of Crota, Winter's Run
+- **Partial (6):** Echo Chamber, Sepiks Perfected, The Abomination Heist, The Sunless Cell, The Wretched Eye, Weekly Nightfall Strike
 - **Offline only (2):** Blighted Chalice, Weekly Heroic Strike
 - **Stub (3):** SIVA Crisis, SIVA Crisis Heroic, Vanguard Nightfall
 
